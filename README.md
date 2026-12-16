@@ -27,11 +27,14 @@ npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
 | `src/ui` | React screens and HUD; the chronicle stores translatable references, not strings. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report). |
+| `dev` | Preview pages for the 3D assets, served by `npm run dev` (for example `/dev/characters.html`, `props.html`, `fx.html`, `dice.html`, `title.html`). Not part of the build. |
 
 ## Content checks
 
 `npx tsx scripts/showquest.ts [questId]` prints a quest map with its pieces and validation result.
 `npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
+
+In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 
 ## Deploy
 
