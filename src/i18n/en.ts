@@ -6,6 +6,7 @@ export const en = {
   'game.title': 'Ashen Vaults',
   'game.tagline': 'A dungeon crawl beneath fallen Varnhold',
   'game.version': 'v{v}',
+  'game.kicker': 'A tabletop dungeon crawl',
 
   // ---------------------------------------------------------------- title & menus
   'menu.continue': 'Continue',
@@ -22,6 +23,14 @@ export const en = {
   'menu.cancel': 'Cancel',
   'menu.install': 'Install',
   'menu.pressStart': 'Enter the vaults',
+  'install.ios': 'In Safari, tap Share, then Add to Home Screen.',
+  'install.iosOther': 'Tap Share in your browser, then Add to Home Screen.',
+  'install.inApp': 'Open this page in your browser (Safari or Chrome) to install it.',
+  'install.android': 'Open your browser menu and choose Install app or Add to Home screen.',
+  'install.macSafari': 'In Safari, choose File, then Add to Dock.',
+  'install.firefox': 'Firefox cannot install web games. Open this page in Chrome or Edge to install it.',
+  'install.desktop': 'Use the install icon in the address bar, or Install in the browser menu.',
+  'install.prompt': 'Install Ashen Vaults as an app.',
 
   // ---------------------------------------------------------------- party setup
   'party.title': 'Your company',
@@ -396,6 +405,8 @@ export const en = {
   'settings.speed': 'Animation speed',
   'settings.speed.normal': 'Normal',
   'settings.speed.fast': 'Fast',
+  'settings.coach': 'Tutorial tips',
+  'settings.defaults': 'Default settings',
   'settings.reset': 'Reset progress',
   'settings.resetConfirm': 'Erase the campaign and saved quest? Settings are kept.',
   'settings.resetDone': 'Progress erased.',
@@ -449,6 +460,14 @@ export const en = {
   'help.key.end': 'End turn',
   'help.key.camera': 'Next camera view',
   'help.key.cancel': 'Cancel / close',
+  'help.key.door': 'Open a door',
+  'help.key.pan': 'Move the camera',
+  'help.key.rotate': 'Turn the camera',
+  'help.key.zoom': 'Zoom',
+  'help.face.hero': 'Heroes block',
+  'help.face.foe': 'Foes block',
+  'help.face.both': 'Everyone blocks',
+  'help.foe': 'Foe',
 
   // ---------------------------------------------------------------- tutorial coach
   'coach.roll': 'Each turn starts with a movement roll. Press Roll move ({key}).',
@@ -468,6 +487,15 @@ export const en = {
   'misc.reload': 'Reload',
   'misc.and': ' and ',
   'misc.none': 'nothing',
+  'misc.ambush': 'Ambush!',
+  'misc.blocked': 'Blocked',
+  'misc.miss': 'Miss',
+  'misc.resisted': 'Resisted',
+  'misc.veiled': 'Veiled',
+  'misc.foundSomething': 'Found!',
+  'misc.nothing': 'Nothing',
+  'misc.cleave': 'Cleave!',
+  'misc.bossPhase': 'The foe rises again, stronger!',
 } as const;
 
 export type Key = keyof typeof en;

@@ -1,0 +1,28 @@
+import { t } from '../i18n';
+import type { Actor, GameState, MonsterState } from '../engine/types';
+
+/** A piece of text that is translated when shown, so a language switch re-translates history. */
+export type TextRef = { k: string; p?: Record<string, TextParam> };
+export type TextParam = string | number | TextRef;
+
+export const ref = (k: string, p?: Record<string, TextParam>): TextRef => ({ k, p });
+
+export function tr(r: TextRef): string {
+  const p: Record<string, string | number> = {};
+  for (const [name, v] of Object.entries(r.p ?? {})) p[name] = typeof v === 'object' ? tr(v) : v;
+  return t(r.k, p);
+}
+
+export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
+export const monsterName = (m: Pick<MonsterState, 'name' | 'type'>): TextRef =>
+  ref(m.name ?? `monster.${m.type}`);
+
+export function actorName(s: GameState, a: Actor): TextRef {
+  if (a.kind === 'hero') return heroName(a.id);
+  if (a.kind === 'companion') return ref('companion.name');
+  const m = s.monsters.find((mm) => mm.id === a.id);
+  return m ? monsterName(m) : ref('misc.none');
+}
+
+/** Capitalises the first letter (French boss names start lower-case mid-sentence). */
+export const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);

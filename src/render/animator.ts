@@ -1,0 +1,504 @@
+// Plays one batch of engine events on the World as timed animations, with
+// sound and dice. A shadow copy of the previous state is advanced event by
+// event, so the fog of war and monster sightings unfold step by step.
+
+import * as THREE from 'three';
+import { boardOf } from '../engine/board';
+import { computeVisible } from '../engine/los';
+import type { Actor, Face, GameEvent, GameState, HeroClass, SpellId } from '../engine/types';
+import { questById } from '../content/quests';
+import { HEROES } from '../content/heroes';
+import { countBlocks, countHits } from '../engine/dice';
+import type { FigureKey, World } from './scene/world';
+import type { SpellVisual } from './types';
+import { t } from '../i18n';
+
+export type DiceRequest = Array<{ kind: 'rune'; face: Face; side: 'hero' | 'foe' } | { kind: 'd6'; value: number }>;
+
+export interface AnimHooks {
+  sound(name: string): void;
+  /** Rolls the 3D dice; resolves when they settle. `highlight` marks counted dice. */
+  dice(req: DiceRequest, highlight?: { hits: number[]; blocks: number[] }): Promise<void>;
+  banner(text: string, tone: 'info' | 'danger' | 'victory'): Promise<void>;
+  /** Called as each event starts playing (chronicle, coach). */
+  event?(e: GameEvent): void;
+}
+
+export interface AnimOptions {
+  fast: boolean;
+  reducedMotion: boolean;
+}
+
+export const keyOf = (a: Actor): FigureKey =>
+  a.kind === 'hero' ? `hero:${a.id}` : a.kind === 'monster' ? `monster:${a.id}` : 'companion';
+
+const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');
+
+export async function animate(
+  world: World,
+  prev: GameState,
+  next: GameState,
+  events: GameEvent[],
+  hooks: AnimHooks,
+  o: AnimOptions
+) {
+  const q = questById(prev.questId);
+  const b = boardOf(q);
+  const sh: GameState = structuredClone(prev);
+  const speed = o.fast ? 0.55 : 1;
+  const stepDur = (o.reducedMotion ? 0.12 : 0.2) * speed;
+  const pause = (s: number) => world.wait(s * speed);
+  const explored = Uint8Array.from(sh.explored);
+
+  const refreshVision = () => {
+    const vis = computeVisible(b, sh);
+    for (let i = 0; i < vis.length; i++) if (vis[i]) explored[i] = 1;
+    world.setFog(vis, explored);
+    for (const m of sh.monsters) {
+      if (!m.alive) continue;
+      const key = `monster:${m.id}`;
+      if (!world.has(key)) {
+        const nm = next.monsters.find((x) => x.id === m.id);
+        if (nm) world.addMonster(nm, false);
+      }
+      world.setShown(key, Boolean(vis[m.y * b.w + m.x]));
+    }
+    if (sh.companion && world.has('companion'))
+      world.setShown('companion', !sh.companion.escaped && Boolean(vis[sh.companion.y * b.w + sh.companion.x] || sh.companion.freed));
+    return vis;
+  };
+
+  const setPos = (a: Actor, x: number, y: number) => {
+    if (a.kind === 'hero') {
+      const h = sh.heroes.find((hh) => hh.id === a.id)!;
+      h.x = x;
+      h.y = y;
+    } else if (a.kind === 'monster') {
+      const m = sh.monsters.find((mm) => mm.id === a.id);
+      if (m) {
+        m.x = x;
+        m.y = y;
+      }
+    } else if (sh.companion) {
+      sh.companion.x = x;
+      sh.companion.y = y;
+    }
+  };
+
+  const spellTo = (e: Extract<GameEvent, { t: 'cast' }>): THREE.Vector3 => {
+    if (e.target) {
+      if (e.target.startsWith('m')) return world.chest(`monster:${e.target}`);
+      return world.chest(`hero:${e.target}`);
+    }
+    if (e.x != null && e.y != null) return world.chest([e.x, e.y]);
+    return world.chest(`hero:${e.hero}`);
+  };
+
+  const showAttackDice = async (e: Extract<GameEvent, { t: 'attack' }>) => {
+    const atkSide = SIDE(e.from);
+    const defSide = SIDE(e.to);
+    const req: DiceRequest = [
+      ...e.atk.map((f) => ({ kind: 'rune' as const, face: f, side: atkSide })),
+      ...e.def.map((f) => ({ kind: 'rune' as const, face: f, side: defSide })),
+    ];
+    const hits: number[] = [];
+    const blocks: number[] = [];
+    e.atk.forEach((f, i) => countHits([f]) && hits.push(i));
+    e.def.forEach((f, i) => countBlocks([f], defSide) && blocks.push(e.atk.length + i));
+    // blocks only count up to the number of hits
+    await hooks.dice(req, { hits, blocks: blocks.slice(0, Math.max(0, hits.length)) });
+  };
+
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i];
+    hooks.event?.(e);
+    switch (e.t) {
+      case 'select':
+        sh.active = e.hero;
+        world.setActive(`hero:${e.hero}`);
+        hooks.sound('select');
+        break;
+
+      case 'roll':
+        hooks.sound('dice');
+        await hooks.dice([{ kind: 'd6', value: e.die }]);
+        world.floatText(world.head(`hero:${e.hero}`), `${e.total}`, '#ffd27a');
+        break;
+
+      case 'step': {
+        // a run of steps by the same figure plays as one walk
+        const key = keyOf(e.who);
+        let j = i;
+        while (j < events.length) {
+          const s = events[j];
+          if (s.t !== 'step' || keyOf(s.who) !== key) {
+            // the companion's step is interleaved with its leader's: let it ride along
+            if (s.t === 'step' && s.who.kind === 'companion' && e.who.kind === 'hero') {
+              setPos(s.who, s.x, s.y);
+              void world.stepTo('companion', s.x, s.y, stepDur);
+              j++;
+              continue;
+            }
+            break;
+          }
+          setPos(s.who, s.x, s.y);
+          if (j % 2 === 0) hooks.sound(e.who.kind === 'monster' ? 'stepMonster' : 'step');
+          await world.stepTo(key, s.x, s.y, stepDur);
+          refreshVision();
+          j++;
+        }
+        world.stopMoving(key);
+        world.stopMoving('companion');
+        i = j - 1;
+        break;
+      }
+
+      case 'monsterRoll':
+        break;
+
+      case 'door': {
+        const d = sh.doors.find((dd) => dd.id === e.id);
+        if (d) d.open = true;
+        const hero = `hero:${e.hero}`;
+        if (d) world.face(hero, d.x, d.y);
+        world.openDoor(e.id);
+        hooks.sound('door');
+        if (d) world.fx.burst('door', world.chest([d.x, d.y]));
+        await pause(0.45);
+        refreshVision();
+        break;
+      }
+
+      case 'spotted':
+        refreshVision();
+        hooks.sound('alert');
+        for (const id of e.ids) world.floatText(world.head(`monster:${id}`), '!', '#ff6a4a', true);
+        await pause(0.55);
+        break;
+
+      case 'ambush': {
+        const m = sh.monsters.find((mm) => mm.id === e.id);
+        if (m) {
+          world.setShown(`monster:${e.id}`, true);
+          await world.appear(`monster:${e.id}`);
+        }
+        hooks.sound('alert');
+        world.floatText(world.head(`monster:${e.id}`), t('misc.ambush'), '#ff6a4a', true);
+        world.shake(0.12);
+        await pause(0.5);
+        break;
+      }
+
+      case 'attack': {
+        const from = keyOf(e.from);
+        const to = keyOf(e.to);
+        const tt = world.tileOf(to);
+        const ft = world.tileOf(from);
+        if (tt) world.face(from, tt[0], tt[1]);
+        if (!e.spell) {
+          if (ft && !e.ranged) world.face(to, ft[0], ft[1]);
+          const isBow = e.from.kind === 'hero' && e.ranged;
+          const dur = world.anim(from, e.ranged ? (isBow ? 'shoot' : 'cast') : 'attack');
+          await pause(dur * 0.55);
+          if (e.ranged) {
+            const kind =
+              e.from.kind === 'hero'
+                ? HEROES[e.from.id as HeroClass] && sh.heroes.find((h) => h.id === (e.from as { id: HeroClass }).id)?.equipment.weapon === 'crossbow'
+                  ? 'bolt'
+                  : 'arrow'
+                : 'ash';
+            hooks.sound(kind === 'ash' ? 'ash' : 'bow');
+            const flight = world.fx.bolt(kind, world.chest(from), world.chest(to));
+            await pause(flight * 0.9);
+          } else hooks.sound('swing');
+        }
+        await showAttackDice(e);
+        world.fx.impact(world.chest(to), e.damage > 0);
+        if (e.damage > 0) {
+          hooks.sound(e.to.kind === 'hero' ? 'hurt' : 'hit');
+          world.anim(to, 'hit');
+          world.floatText(world.head(to), `-${e.damage}`, '#ff5a4a', e.damage > 1);
+          world.shake(0.05 + e.damage * 0.03);
+          // hit-stop
+          await pause(o.reducedMotion ? 0.05 : 0.12);
+        } else {
+          hooks.sound('block');
+          world.floatText(world.head(to), e.hits ? t('misc.blocked') : t('misc.miss'), '#b9d3ff');
+        }
+        await pause(0.35);
+        break;
+      }
+
+      case 'damage': {
+        const to = keyOf(e.to);
+        world.fx.impact(world.chest(to), true);
+        world.anim(to, 'hit');
+        world.floatText(world.head(to), `-${e.amount}`, '#ff5a4a');
+        hooks.sound('hurt');
+        await pause(0.4);
+        break;
+      }
+
+      case 'heal':
+        world.fx.burst('heal', world.chest(`hero:${e.to}`));
+        world.floatText(world.head(`hero:${e.to}`), `+${e.amount}`, '#8fe39a');
+        hooks.sound('heal');
+        await pause(0.5);
+        break;
+
+      case 'death': {
+        const key = keyOf(e.who);
+        hooks.sound(e.who.kind === 'hero' ? 'heroDeath' : 'death');
+        const dur = world.anim(key, 'death');
+        if (e.who.kind === 'monster') {
+          const m = sh.monsters.find((mm) => mm.id === (e.who as { id: string }).id);
+          if (m) m.alive = false;
+          if (m?.boss) world.shake(0.3);
+        } else if (e.who.kind === 'hero') {
+          const h = sh.heroes.find((hh) => hh.id === (e.who as { id: HeroClass }).id);
+          if (h) h.alive = false;
+        }
+        world.fx.burst('ash', world.chest(key));
+        await pause(Math.min(dur, 1.4));
+        if (e.who.kind === 'monster') world.remove(key);
+        else world.setShown(key, false);
+        refreshVision();
+        break;
+      }
+
+      case 'cast': {
+        const caster = `hero:${e.hero}`;
+        const to = spellTo(e);
+        const tp = e.target ? world.tileOf(e.target.startsWith('m') ? `monster:${e.target}` : `hero:${e.target}`) : e.x != null ? [e.x, e.y!] : null;
+        if (tp && e.target !== e.hero) world.face(caster, tp[0], tp[1]);
+        const dur = world.anim(caster, 'cast');
+        hooks.sound(`spell_${schoolSound(e.spell)}`);
+        await pause(dur * 0.5);
+        const fxDur = world.fx.spell(e.spell as SpellVisual, world.chest(caster), to);
+        if (e.spell === 'ember_burst' || e.spell === 'cinder_bolt' || e.spell === 'chain_lightning') world.shake(0.08);
+        await pause(Math.min(1.1, fxDur * 0.75));
+        break;
+      }
+
+      case 'resist':
+        world.floatText(world.head(`monster:${e.id}`), t('misc.resisted'), '#cfc4ff');
+        await pause(0.4);
+        break;
+
+      case 'frozen':
+        world.setFrozen(`monster:${e.id}`, true);
+        hooks.sound('freeze');
+        await pause(0.3);
+        break;
+
+      case 'thaw':
+        world.setFrozen(`monster:${e.id}`, false);
+        world.fx.burst('dust', world.chest(`monster:${e.id}`));
+        break;
+
+      case 'pushed': {
+        setPos({ kind: 'monster', id: e.id }, e.x, e.y);
+        await world.slide(`monster:${e.id}`, e.x, e.y, 0.35 * speed);
+        refreshVision();
+        break;
+      }
+
+      case 'buff': {
+        const key = `hero:${e.to}`;
+        if (e.buff === 'ward' || e.buff === 'veil') world.setWard(key, true);
+        const label = { kindle: `+${e.amount ?? 0}⚔`, ward: `+${e.amount ?? 0}⛨`, veil: t('misc.veiled'), haste: `+${e.amount ?? 0}` }[e.buff];
+        world.floatText(world.head(key), label, '#cfe3ff');
+        await pause(0.3);
+        break;
+      }
+
+      case 'trap': {
+        const h = sh.heroes.find((hh) => hh.id === e.hero)!;
+        const tr = next.traps.find((tt) => tt.x === h.x && tt.y === h.y);
+        if (tr) world.revealTrap(tr.id, tr.type, tr.x, tr.y);
+        hooks.sound(`trap_${e.trap}`);
+        world.fx.trap(e.trap, world.chest([h.x, h.y]));
+        world.shake(0.15);
+        if (e.dice?.length) await hooks.dice(e.dice.map((f) => ({ kind: 'rune' as const, face: f, side: 'foe' as const })));
+        if (e.damage > 0) {
+          world.anim(`hero:${e.hero}`, 'hit');
+          world.floatText(world.head(`hero:${e.hero}`), `-${e.damage}`, '#ff5a4a');
+        }
+        await pause(0.6);
+        break;
+      }
+
+      case 'found': {
+        for (const tr of next.traps) if (tr.found && !tr.spent) world.revealTrap(tr.id, tr.type, tr.x, tr.y);
+        hooks.sound(e.traps || e.secrets ? 'found' : 'search');
+        world.floatText(
+          world.head(`hero:${e.hero}`),
+          e.traps || e.secrets ? t('misc.foundSomething') : t('misc.nothing'),
+          e.traps || e.secrets ? '#ffd27a' : '#c8c0b0'
+        );
+        for (const d of next.doors) if (d.secret && d.found) world.fx.burst('dust', world.chest([d.x, d.y]));
+        await pause(0.6);
+        break;
+      }
+
+      case 'disarm': {
+        const tr = sh.traps.find((tt) => tt.id === e.trap);
+        if (tr) world.fx.burst('dust', world.chest([tr.x, tr.y]));
+        world.removeTrap(e.trap);
+        hooks.sound('disarm');
+        await pause(0.4);
+        break;
+      }
+
+      case 'chest': {
+        world.openChest(e.id);
+        hooks.sound('chest');
+        const c = sh.chests.find((cc) => cc.id === e.id);
+        const at = c ? world.chest([c.x, c.y]) : world.chest(`hero:${e.hero}`);
+        await pause(0.35);
+        if (e.gold) {
+          world.fx.burst('gold', at);
+          world.floatText(at.clone().setY(1), `+${e.gold}`, '#ffd27a');
+          hooks.sound('gold');
+        }
+        if (e.relic) world.fx.burst('confetti', at);
+        await pause(0.5);
+        break;
+      }
+
+      case 'card': {
+        const at = world.chest(`hero:${e.hero}`);
+        if (e.gold) {
+          world.fx.burst('gold', at);
+          world.floatText(world.head(`hero:${e.hero}`), `+${e.gold}`, '#ffd27a');
+          hooks.sound('gold');
+        } else if (!e.damage && e.card !== 'wanderer') hooks.sound('found');
+        await pause(0.5);
+        break;
+      }
+
+      case 'empty':
+        world.floatText(world.head(`hero:${e.hero}`), t('misc.nothing'), '#c8c0b0');
+        hooks.sound('search');
+        await pause(0.4);
+        break;
+
+      case 'pickup':
+      case 'drop':
+        hooks.sound(e.t === 'pickup' ? 'found' : 'drop');
+        world.fx.burst('gold', world.chest(`hero:${e.hero}`));
+        break;
+
+      case 'spawn': {
+        const m = next.monsters.find((mm) => mm.id === e.id);
+        if (!m) break;
+        sh.monsters.push(structuredClone(m));
+        world.addMonster(m, false);
+        const vis = computeVisible(b, sh);
+        if (vis[m.y * b.w + m.x]) {
+          world.fx.burst('spawn', world.chest([m.x, m.y]));
+          hooks.sound('spawn');
+          await world.appear(`monster:${m.id}`);
+          await pause(0.25);
+        }
+        break;
+      }
+
+      case 'message':
+        hooks.sound('alert');
+        await hooks.banner(t(e.key), 'danger');
+        break;
+
+      case 'free':
+      case 'lead':
+        if (sh.companion) {
+          sh.companion.freed = true;
+          sh.companion.leader = e.hero;
+        }
+        world.fx.burst(e.t === 'free' ? 'seal' : 'dust', world.chest('companion'));
+        hooks.sound(e.t === 'free' ? 'free' : 'select');
+        world.anim('companion', 'cheer');
+        await pause(0.6);
+        break;
+
+      case 'seal': {
+        world.sealAltar(e.id);
+        const p = sh.props.find((pp) => pp.id === e.id);
+        if (p) {
+          p.sealed = true;
+          world.fx.burst('seal', world.chest([p.x, p.y]));
+        }
+        hooks.sound('seal');
+        world.shake(0.1);
+        await pause(0.9);
+        break;
+      }
+
+      case 'escape': {
+        const key = keyOf(e.who);
+        hooks.sound('escape');
+        await world.descend(key);
+        if (e.who.kind === 'hero') {
+          const h = sh.heroes.find((hh) => hh.id === (e.who as { id: HeroClass }).id);
+          if (h) h.escaped = true;
+        } else if (sh.companion) sh.companion.escaped = true;
+        refreshVision();
+        break;
+      }
+
+      case 'cleave':
+        world.floatText(world.head(`hero:${e.hero}`), t('misc.cleave'), '#ffb347', true);
+        hooks.sound('cleave');
+        await pause(0.3);
+        break;
+
+      case 'bossPhase':
+        hooks.sound('boss');
+        world.shake(0.4);
+        world.fx.burst('spawn', world.chest(`monster:${e.id}`));
+        world.anim(`monster:${e.id}`, 'cast');
+        await hooks.banner(t('misc.bossPhase'), 'danger');
+        break;
+
+      case 'holyWater':
+        world.anim(`hero:${e.hero}`, 'cast');
+        world.fx.burst('seal', world.chest(`monster:${e.target}`));
+        hooks.sound('holy');
+        await pause(0.5);
+        break;
+
+      case 'phase':
+        if (e.phase === 'enemies') {
+          world.setActive(null, false);
+          await hooks.banner(t('hud.enemyTurn'), 'danger');
+        } else {
+          for (const h of next.heroes) world.setWard(`hero:${h.id}`, false);
+          await hooks.banner(t('hud.round', { n: e.round }), 'info');
+        }
+        break;
+
+      case 'won':
+        hooks.sound('victory');
+        for (const h of next.heroes) if (h.alive && !h.escaped) world.anim(`hero:${h.id}`, 'cheer');
+        world.fx.burst('confetti', world.chest(`hero:${next.active}`));
+        await pause(1.2);
+        break;
+
+      case 'lost':
+        hooks.sound('defeat');
+        await pause(1.2);
+        break;
+
+      default:
+        break;
+    }
+  }
+  world.sync(next, computeVisible(b, next));
+}
+
+function schoolSound(spell: SpellId): string {
+  if (spell === 'cinder_bolt' || spell === 'ember_burst' || spell === 'kindle') return 'ember';
+  if (spell === 'rime_lance' || spell === 'frostbind' || spell === 'glacial_ward') return 'frost';
+  if (spell === 'chain_lightning' || spell === 'gale' || spell === 'tailwind') return 'storm';
+  return 'grove';
+}

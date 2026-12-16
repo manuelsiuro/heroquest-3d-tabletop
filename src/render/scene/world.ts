@@ -1,0 +1,1280 @@
+// The 3D tabletop for one quest: owns the renderer, camera, lights, board,
+// props, figures, overlays and effects. It knows nothing about rules: the
+// animator tells it what to show, and it reports picks (tile / figure / door).
+
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { Board, boardOf } from '../../engine/board';
+import { DX, DY, GameState, MonsterState, QuestDef } from '../../engine/types';
+import { questById } from '../../content/quests';
+import { createFx } from '../fx/fx';
+import { createPost, FpsGovernor, pickQuality } from '../post';
+import { createCompanionRig, createHeroRig, createMonsterRig } from '../models';
+import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap } from '../models/props';
+import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind } from '../models/decor';
+import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
+import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
+import { buildBoardMeshes, BoardMeshes, tileToWorld } from './board';
+import { FogOfWar } from './fog';
+
+export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
+
+export interface PickResult {
+  tile: number | null;
+  figure: FigureKey | null;
+  door: string | null;
+}
+
+export interface Highlights {
+  reach?: Iterable<number>;
+  path?: number[];
+  targets?: number[];
+  tiles?: number[];
+  hover?: number | null;
+  selected?: number | null;
+}
+
+export type CameraView = 'table' | 'iso' | 'top' | 'hero';
+
+export interface WorldOptions {
+  quality: Quality | 'auto';
+  reducedMotion: boolean;
+  shake: boolean;
+  onPick(p: PickResult, kind: 'hover' | 'click'): void;
+  onQuality?(q: Quality): void;
+}
+
+interface Figure {
+  rig: Rig;
+  x: number;
+  y: number;
+  shown: boolean;
+  fade: number;
+  ice?: THREE.Mesh;
+  ward?: THREE.Mesh;
+}
+
+interface Tween {
+  t: number;
+  dur: number;
+  fn(k: number): void;
+  done(): void;
+}
+
+interface Floater {
+  sprite: THREE.Sprite;
+  t: number;
+  dur: number;
+  y0: number;
+}
+
+const TMP = new THREE.Vector3();
+const RAY = new THREE.Raycaster();
+const NDC = new THREE.Vector2();
+
+export class World {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly controls: OrbitControls;
+  fx!: FxSystem;
+  quality: Quality;
+  private auto: boolean;
+  private governor: FpsGovernor;
+  private post: ReturnType<typeof createPost>;
+  private q!: QuestDef;
+  private b!: Board;
+  private fog!: FogOfWar;
+  private boardMeshes!: BoardMeshes;
+  private level = new THREE.Group();
+  private figures = new Map<FigureKey, Figure>();
+  private doors = new Map<string, DoorProp>();
+  private chests = new Map<string, ChestProp>();
+  private traps = new Map<string, Prop>();
+  private altars = new Map<string, AltarProp>();
+  private relics = new Map<string, THREE.Object3D>();
+  private props: Prop[] = [];
+  private torches: Array<{ prop: TorchProp; tile: number }> = [];
+  private lightPool: THREE.PointLight[] = [];
+  private lightAnchors: Array<{ anchor: LightAnchor; tile: number; obj: THREE.Object3D }> = [];
+  private lantern = new THREE.PointLight(0xffb27a, 0, 7.5, 1.6);
+  private key = new THREE.DirectionalLight(0xffd8b0, 0.55);
+  private hemi = new THREE.HemisphereLight(0x8a7560, 0x120e14, 0.5);
+  private overlay!: THREE.InstancedMesh;
+  private overlayMat!: THREE.ShaderMaterial;
+  private tweens: Tween[] = [];
+  private floaters: Floater[] = [];
+  private raf = 0;
+  private last = 0;
+  private time = 0;
+  private shakeAmt = 0;
+  private shakeOffset = new THREE.Vector3();
+  private activeKey: FigureKey | null = null;
+  private lightTimer = 0;
+  private resizeObs: ResizeObserver;
+  private down: { x: number; y: number } | null = null;
+  private ownedGeo: THREE.BufferGeometry[] = [];
+  private ownedMat: THREE.Material[] = [];
+  private follow = new THREE.Vector3();
+  private following = false;
+  private disposed = false;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private opts: WorldOptions
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    setAnisotropy(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    this.auto = opts.quality === 'auto';
+    this.quality = opts.quality === 'auto' ? pickQuality(this.renderer) : opts.quality;
+    this.governor = new FpsGovernor(this.quality);
+
+    this.scene.background = new THREE.Color(0x050405);
+    this.scene.fog = new THREE.FogExp2(0x050405, 0.018);
+    this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
+    this.camera.position.set(0, 13, 11);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.09;
+    this.controls.minDistance = 5;
+    this.controls.maxDistance = 26;
+    this.controls.minPolarAngle = 0.28;
+    this.controls.maxPolarAngle = 1.12;
+    this.controls.screenSpacePanning = false;
+    this.controls.zoomToCursor = true;
+    // drag turns, right-drag pans; a click without movement picks (see onUp)
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.controls.addEventListener('start', () => (this.following = false));
+
+    this.scene.add(this.hemi, this.key, this.key.target, this.lantern, this.level);
+    this.key.position.set(-6, 14, 8);
+    this.key.castShadow = true;
+    this.key.shadow.bias = -0.0004;
+    this.key.shadow.normalBias = 0.02;
+
+    this.fx = createFx(this.scene, this.quality);
+    this.post = createPost(this.renderer, this.scene, this.camera, this.quality);
+    this.applyQuality();
+
+    canvas.addEventListener('pointerdown', this.onDown);
+    canvas.addEventListener('pointerup', this.onUp);
+    canvas.addEventListener('pointermove', this.onMove);
+    canvas.addEventListener('pointerleave', this.onLeave);
+    canvas.addEventListener('contextmenu', this.onContext);
+    this.resizeObs = new ResizeObserver(() => this.resize());
+    this.resizeObs.observe(canvas.parentElement ?? canvas);
+    this.resize();
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  // ---------------------------------------------------------------- level
+
+  load(s: GameState, visible: ArrayLike<number>) {
+    this.clearLevel();
+    this.q = questById(s.questId);
+    this.b = boardOf(this.q);
+    const b = this.b;
+    this.fog = new FogOfWar(b);
+    this.fog.set(visible, s.explored, true);
+    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7);
+    this.level.add(this.boardMeshes.group);
+
+    // dark ground beyond the map
+    const groundGeo = new THREE.PlaneGeometry(b.w + 60, b.h + 60);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x080708, roughness: 1 });
+    this.ownedGeo.push(groundGeo);
+    this.ownedMat.push(groundMat);
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.3;
+    this.level.add(ground);
+
+    // shadow camera covers the board
+    const half = Math.max(b.w, b.h) * 0.62;
+    const sc = this.key.shadow.camera;
+    sc.left = -half;
+    sc.right = half;
+    sc.top = half;
+    sc.bottom = -half;
+    sc.near = 1;
+    sc.far = 60;
+    sc.updateProjectionMatrix();
+
+    this.buildOverlay();
+    this.buildProps(s);
+    this.buildTorches(s);
+    this.scatterDecor(s);
+
+    for (const h of s.heroes) {
+      const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.quality, reducedMotion: this.opts.reducedMotion });
+      this.addFigure(`hero:${h.id}`, rig, h.x, h.y, h.alive && !h.escaped);
+    }
+    for (const m of s.monsters) this.addMonster(m, Boolean(visible[m.y * b.w + m.x]) && m.alive);
+    if (s.companion) {
+      const c = s.companion;
+      const rig = createCompanionRig({ seed: 77, quality: this.quality, reducedMotion: this.opts.reducedMotion });
+      this.addFigure('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
+    }
+    this.sync(s, visible);
+
+    // frame the party
+    const start = s.heroes.find((h) => h.alive) ?? s.heroes[0];
+    const p = tileToWorld(b, start.x, start.y);
+    this.controls.target.copy(p);
+    this.camera.position.set(p.x, 11.5, p.z + 9.5);
+    this.controls.update();
+    this.renderer.compile(this.scene, this.camera);
+  }
+
+  private clearLevel() {
+    for (const f of this.figures.values()) {
+      f.rig.dispose();
+      f.ice?.geometry.dispose();
+      f.ward?.geometry.dispose();
+    }
+    this.figures.clear();
+    for (const p of [...this.props, ...this.doors.values(), ...this.chests.values(), ...this.traps.values(), ...this.altars.values()])
+      p.dispose();
+    for (const t of this.torches) t.prop.dispose();
+    this.props = [];
+    this.torches = [];
+    this.lightAnchors = [];
+    this.doors.clear();
+    this.chests.clear();
+    this.traps.clear();
+    this.altars.clear();
+    this.relics.clear();
+    this.boardMeshes?.dispose();
+    this.fog?.dispose();
+    this.ownedGeo.forEach((g) => g.dispose());
+    this.ownedMat.forEach((m) => m.dispose());
+    this.ownedGeo = [];
+    this.ownedMat = [];
+    this.level.clear();
+    this.floaters.forEach((f) => this.disposeSprite(f.sprite));
+    this.floaters = [];
+  }
+
+  private world(x: number, y: number) {
+    return tileToWorld(this.b, x, y);
+  }
+
+  private buildProps(s: GameState) {
+    const b = this.b;
+    const q = this.q;
+    q.furniture.forEach((f, i) => {
+      const w = f.w ?? 1;
+      const h = f.h ?? 1;
+      const rot = f.rot ?? 0;
+      const odd = rot % 2 === 1;
+      const prop = createFurniture(f.type, odd ? h : w, odd ? w : h, i * 13 + 5, this.quality);
+      const c = this.world(f.x + (w - 1) / 2, f.y + (h - 1) / 2);
+      prop.root.position.copy(c);
+      prop.root.rotation.y = (-rot * Math.PI) / 2;
+      this.level.add(prop.root);
+      this.props.push(prop);
+      const light = (prop as Partial<TorchProp>).light;
+      if (light) this.lightAnchors.push({ anchor: light, tile: f.y * b.w + f.x, obj: prop.root });
+    });
+    for (const d of s.doors) {
+      const prop = createDoor(d.secret, this.quality);
+      const p = this.world(d.x, d.y);
+      prop.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
+      prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
+      prop.root.userData.door = d.id;
+      prop.setOpen(d.open);
+      this.level.add(prop.root);
+      this.doors.set(d.id, prop);
+    }
+    for (const c of s.chests) {
+      const prop = createChest(Boolean(c.relic), this.quality);
+      prop.root.position.copy(this.world(c.x, c.y));
+      prop.root.rotation.y = (hashStr(c.id) % 4) * (Math.PI / 2) * 0 + this.facingIntoRoom(c.x, c.y);
+      prop.setOpen(c.opened);
+      this.level.add(prop.root);
+      this.chests.set(c.id, prop);
+    }
+    for (const p of s.props) {
+      const prop = createAltar();
+      prop.root.position.copy(this.world(p.x, p.y));
+      prop.setSealed(p.sealed);
+      this.level.add(prop.root);
+      this.altars.set(p.id, prop);
+      const light = (prop as Partial<TorchProp>).light;
+      if (light) this.lightAnchors.push({ anchor: light, tile: p.y * b.w + p.x, obj: prop.root });
+    }
+    if (q.exit) {
+      const st = createStairs();
+      st.root.position.copy(this.world(q.exit[0], q.exit[1]));
+      st.root.rotation.y = this.facingIntoRoom(q.exit[0], q.exit[1]);
+      this.level.add(st.root);
+      this.props.push(st);
+    }
+  }
+
+  /** Rotation that turns a prop's front (+Z) away from the nearest wall. */
+  private facingIntoRoom(x: number, y: number) {
+    const b = this.b;
+    let best = 0;
+    let bestOpen = -1;
+    for (let d = 0; d < 4; d++) {
+      let open = 0;
+      let cx = x;
+      let cy = y;
+      for (let k = 0; k < 3; k++) {
+        cx += DX[d];
+        cy += DY[d];
+        if (cx < 0 || cy < 0 || cx >= b.w || cy >= b.h || b.region[cy * b.w + cx] < 0) break;
+        open++;
+      }
+      if (open > bestOpen) {
+        bestOpen = open;
+        best = d;
+      }
+    }
+    return Math.atan2(DX[best], DY[best]);
+  }
+
+  private buildTorches(s: GameState) {
+    const b = this.b;
+    const r = rng(b.w * 131 + b.h);
+    const spots = this.boardMeshes.torchSpots;
+    const byRegion = new Map<number, typeof spots>();
+    for (const sp of spots) {
+      if (!byRegion.has(sp.region)) byRegion.set(sp.region, []);
+      byRegion.get(sp.region)!.push(sp);
+    }
+    const taken = new Set<number>();
+    const blocked = new Set<number>();
+    for (const d of s.doors) blocked.add(d.y * b.w + d.x);
+    byRegion.forEach((list, region) => {
+      const count = region === 0 ? Math.max(1, Math.round(list.length / 14)) : Math.min(3, 1 + Math.floor(list.length / 10));
+      // spread: pick spots far from each other
+      const chosen: typeof list = [];
+      for (let k = 0; k < count; k++) {
+        let best: (typeof list)[number] | null = null;
+        let bestD = -1;
+        for (let tries = 0; tries < 12; tries++) {
+          const c = list[Math.floor(r() * list.length)];
+          if (taken.has(c.tile) || blocked.has(c.tile)) continue;
+          const d = chosen.length ? Math.min(...chosen.map((o) => o.pos.distanceTo(c.pos))) : 1;
+          if (d > bestD) {
+            bestD = d;
+            best = c;
+          }
+        }
+        if (best && (chosen.length === 0 || bestD > 2.5)) {
+          chosen.push(best);
+          taken.add(best.tile);
+        }
+      }
+      for (const sp of chosen) {
+        const t = createTorch();
+        t.root.position.copy(sp.pos);
+        t.root.rotation.y = sp.rotY;
+        this.level.add(t.root);
+        this.torches.push({ prop: t, tile: sp.tile });
+        this.lightAnchors.push({ anchor: t.light, tile: sp.tile, obj: t.root });
+      }
+    });
+    // wall decor on some unused spots
+    let wallDecor = 0;
+    for (const sp of spots) {
+      if (taken.has(sp.tile) || r() > 0.09 || wallDecor > 18) continue;
+      taken.add(sp.tile);
+      const kind = DECOR_WALL[Math.floor(r() * DECOR_WALL.length)];
+      const d = createDecor(kind, Math.floor(r() * 1e6));
+      d.root.position.copy(sp.pos);
+      d.root.position.y = 0;
+      d.root.rotation.y = sp.rotY;
+      this.level.add(d.root);
+      this.props.push(d);
+      wallDecor++;
+    }
+  }
+
+  private scatterDecor(s: GameState) {
+    const b = this.b;
+    const q = this.q;
+    const r = rng(b.w * 17 + b.h * 3 + 1);
+    const busy = new Set<number>();
+    const mark = (x: number, y: number) => busy.add(y * b.w + x);
+    s.heroes.forEach((h) => mark(h.x, h.y));
+    s.monsters.forEach((m) => mark(m.x, m.y));
+    s.chests.forEach((c) => mark(c.x, c.y));
+    s.traps.forEach((t) => mark(t.x, t.y));
+    s.props.forEach((p) => mark(p.x, p.y));
+    q.start.forEach(([x, y]) => mark(x, y));
+    if (q.exit) mark(q.exit[0], q.exit[1]);
+    if (s.companion) mark(s.companion.x, s.companion.y);
+    for (let i = 0; i < b.w * b.h; i++) if (b.solid[i]) busy.add(i);
+    const themed: Partial<Record<string, DecorKind[]>> = {
+      crypt: ['bones', 'skull_pile', 'urn', 'candles', 'cobweb'],
+      flooded: ['puddle', 'moss', 'rubble_small'],
+      forge: ['ash_pile', 'barrel', 'crates', 'rubble_small'],
+      library: ['candles', 'crates', 'cobweb'],
+      throne: ['ash_pile', 'bones', 'candles', 'urn'],
+      shrine: ['candles', 'urn', 'ash_pile'],
+      cell: ['bones', 'puddle', 'rubble_small'],
+      hall: ['barrel', 'crates', 'candles'],
+    };
+    for (let i = 0; i < b.w * b.h; i++) {
+      const reg = b.region[i];
+      if (reg < 0 || busy.has(i)) continue;
+      const chance = reg === 0 ? 0.06 : 0.11;
+      if (r() > chance) continue;
+      const pool = (reg > 0 && themed[b.themes[reg]]) || DECOR_FLOOR;
+      const kind = pool[Math.floor(r() * pool.length)];
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      const d = createDecor(kind, Math.floor(r() * 1e6));
+      const p = this.world(x, y);
+      // push towards the corner nearest a wall so figures stay readable
+      let ox = 0;
+      let oz = 0;
+      for (let dd = 0; dd < 4; dd++) {
+        const nx = x + DX[dd];
+        const ny = y + DY[dd];
+        if (nx < 0 || ny < 0 || nx >= b.w || ny >= b.h || b.region[ny * b.w + nx] !== reg) {
+          ox += DX[dd] * 0.3;
+          oz += DY[dd] * 0.3;
+        }
+      }
+      if (ox === 0 && oz === 0) {
+        ox = (r() - 0.5) * 0.5;
+        oz = (r() - 0.5) * 0.5;
+      }
+      d.root.position.set(p.x + ox, 0, p.z + oz);
+      d.root.rotation.y = r() * Math.PI * 2;
+      this.level.add(d.root);
+      this.props.push(d);
+    }
+  }
+
+  // ---------------------------------------------------------------- figures
+
+  private addFigure(key: FigureKey, rig: Rig, x: number, y: number, shown: boolean) {
+    rig.root.position.copy(this.world(x, y));
+    rig.root.visible = shown;
+    rig.root.traverse((o) => (o.userData.figure = key));
+    this.level.add(rig.root);
+    this.figures.set(key, { rig, x, y, shown, fade: shown ? 1 : 0 });
+    // face the nearest open direction
+    rig.root.rotation.y = this.facingIntoRoom(x, y);
+  }
+
+  addMonster(m: MonsterState, shown: boolean) {
+    if (this.figures.has(`monster:${m.id}`)) return;
+    const rig = createMonsterRig(m.type, {
+      seed: hashStr(m.id),
+      quality: this.quality,
+      boss: m.boss,
+      reducedMotion: this.opts.reducedMotion,
+    });
+    this.addFigure(`monster:${m.id}`, rig, m.x, m.y, shown);
+  }
+
+  has(key: FigureKey) {
+    return this.figures.has(key);
+  }
+
+  tileOf(key: FigureKey): [number, number] | null {
+    const f = this.figures.get(key);
+    return f ? [f.x, f.y] : null;
+  }
+
+  /** Chest-height world point of a figure (or a tile). */
+  chest(keyOrTile: FigureKey | [number, number]): THREE.Vector3 {
+    if (Array.isArray(keyOrTile)) return this.world(keyOrTile[0], keyOrTile[1]).setY(0.5);
+    const f = this.figures.get(keyOrTile);
+    if (!f) return new THREE.Vector3();
+    return f.rig.root.position.clone().setY(Math.max(0.35, f.rig.height * 0.6));
+  }
+
+  head(key: FigureKey): THREE.Vector3 {
+    const f = this.figures.get(key);
+    if (!f) return new THREE.Vector3();
+    return f.rig.root.position.clone().setY(f.rig.height + 0.15);
+  }
+
+  setShown(key: FigureKey, shown: boolean) {
+    const f = this.figures.get(key);
+    if (!f || f.shown === shown) return;
+    f.shown = shown;
+    if (shown) f.rig.root.visible = true;
+  }
+
+  face(key: FigureKey, x: number, y: number) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    const p = this.world(x, y);
+    const dx = p.x - f.rig.root.position.x;
+    const dz = p.z - f.rig.root.position.z;
+    if (Math.abs(dx) + Math.abs(dz) < 0.01) return;
+    const target = Math.atan2(dx, dz);
+    const from = f.rig.root.rotation.y;
+    const diff = Math.atan2(Math.sin(target - from), Math.cos(target - from));
+    void this.tween(this.opts.reducedMotion ? 0.01 : 0.16, (k) => (f.rig.root.rotation.y = from + diff * k));
+  }
+
+  /** Walks one tile (with turn and bob). */
+  async stepTo(key: FigureKey, x: number, y: number, dur: number) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    this.face(key, x, y);
+    const from = f.rig.root.position.clone();
+    const to = this.world(x, y);
+    f.x = x;
+    f.y = y;
+    f.rig.setMoving(true);
+    await this.tween(dur, (k) => f.rig.root.position.lerpVectors(from, to, k));
+    if (key === this.activeKey || key.startsWith('hero:')) this.keepInView(to);
+  }
+
+  stopMoving(key: FigureKey) {
+    this.figures.get(key)?.rig.setMoving(false);
+  }
+
+  /** Sliding push (gale) without a walk cycle. */
+  async slide(key: FigureKey, x: number, y: number, dur: number) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    const from = f.rig.root.position.clone();
+    const to = this.world(x, y);
+    f.x = x;
+    f.y = y;
+    await this.tween(dur, (k) => f.rig.root.position.lerpVectors(from, to, 1 - (1 - k) * (1 - k)));
+  }
+
+  anim(key: FigureKey, a: RigAnim): number {
+    const f = this.figures.get(key);
+    if (!f) return 0;
+    return f.rig.play(a);
+  }
+
+  /** Removes a figure after its death animation finished. */
+  remove(key: FigureKey) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    this.level.remove(f.rig.root);
+    f.rig.dispose();
+    f.ice?.geometry.dispose();
+    f.ward?.geometry.dispose();
+    this.figures.delete(key);
+  }
+
+  /** Sinks a figure into the stairs. */
+  async descend(key: FigureKey) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    const y0 = f.rig.root.position.y;
+    await this.tween(0.6, (k) => {
+      f.rig.root.position.y = y0 - k * 0.9;
+      f.rig.root.scale.setScalar(1 - k * 0.3);
+    });
+    f.shown = false;
+    f.rig.root.visible = false;
+    f.rig.root.position.y = y0;
+    f.rig.root.scale.setScalar(1);
+  }
+
+  async appear(key: FigureKey) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    f.shown = true;
+    f.rig.root.visible = true;
+    const y0 = f.rig.root.position.y;
+    await this.tween(this.opts.reducedMotion ? 0.01 : 0.45, (k) => {
+      const e = 1 - Math.pow(1 - k, 3);
+      f.rig.root.scale.setScalar(0.2 + 0.8 * e);
+      f.rig.root.position.y = y0 + (1 - e) * 0.6;
+    });
+  }
+
+  setFrozen(key: FigureKey, on: boolean) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    if (on && !f.ice) {
+      const g = new THREE.IcosahedronGeometry(0.42, 0);
+      g.scale(1, (f.rig.height + 0.1) / 0.84, 1);
+      g.translate(0, (f.rig.height + 0.1) / 2, 0);
+      f.ice = new THREE.Mesh(g, iceMaterial());
+      f.rig.root.add(f.ice);
+    } else if (!on && f.ice) {
+      f.rig.root.remove(f.ice);
+      f.ice.geometry.dispose();
+      f.ice = undefined;
+    }
+  }
+
+  setWard(key: FigureKey, on: boolean) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    if (on && !f.ward) {
+      const g = new THREE.SphereGeometry(0.55, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+      f.ward = new THREE.Mesh(g, wardMaterial());
+      f.rig.root.add(f.ward);
+    } else if (!on && f.ward) {
+      f.rig.root.remove(f.ward);
+      f.ward.geometry.dispose();
+      f.ward = undefined;
+    }
+  }
+
+  setActive(key: FigureKey | null, focus = true) {
+    if (this.activeKey && this.figures.has(this.activeKey)) this.figures.get(this.activeKey)!.rig.setHighlight(0);
+    this.activeKey = key;
+    const f = key ? this.figures.get(key) : null;
+    if (f) {
+      f.rig.setHighlight(1);
+      if (focus) this.focus(f.x, f.y);
+    }
+  }
+
+  setTargets(keys: FigureKey[]) {
+    for (const [k, f] of this.figures) if (k !== this.activeKey) f.rig.setHighlight(keys.includes(k) ? 2 : 0);
+  }
+
+  // ---------------------------------------------------------------- state sync
+
+  /** Makes doors, chests, traps, altars, relics and figure visibility match the state. */
+  sync(s: GameState, visible: ArrayLike<number>) {
+    const b = this.b;
+    this.fog.set(visible, s.explored);
+    for (const d of s.doors) {
+      const p = this.doors.get(d.id);
+      if (!p) continue;
+      p.setOpen(d.open);
+      p.root.userData.door = d.id;
+    }
+    for (const c of s.chests) this.chests.get(c.id)?.setOpen(c.opened);
+    for (const a of s.props) this.altars.get(a.id)?.setSealed(a.sealed);
+    for (const t of s.traps) {
+      const want = t.found || t.spent;
+      const have = this.traps.get(t.id);
+      if (want && !have) this.revealTrap(t.id, t.type, t.x, t.y);
+    }
+    // relics lying on the floor
+    const keep = new Set<string>();
+    for (const d of s.dropped) {
+      const k = `${d.x},${d.y}`;
+      keep.add(k);
+      if (!this.relics.has(k)) {
+        const r = relicMarker();
+        r.position.copy(this.world(d.x, d.y)).setY(0.35);
+        this.level.add(r);
+        this.relics.set(k, r);
+      }
+    }
+    for (const [k, o] of this.relics)
+      if (!keep.has(k)) {
+        this.level.remove(o);
+        this.relics.delete(k);
+      }
+    // figures
+    for (const h of s.heroes) {
+      const key = `hero:${h.id}`;
+      const f = this.figures.get(key);
+      if (!f) continue;
+      this.place(f, h.x, h.y);
+      this.setShown(key, h.alive && !h.escaped);
+      this.setWard(key, h.ward > 0 || h.veil);
+    }
+    for (const m of s.monsters) {
+      const key = `monster:${m.id}`;
+      if (!m.alive) {
+        if (this.figures.has(key) && !this.figures.get(key)!.shown) this.remove(key);
+        continue;
+      }
+      if (!this.figures.has(key)) this.addMonster(m, false);
+      const f = this.figures.get(key)!;
+      this.place(f, m.x, m.y);
+      this.setShown(key, Boolean(visible[m.y * b.w + m.x]));
+      this.setFrozen(key, m.frozen);
+    }
+    if (s.companion && this.figures.has('companion')) {
+      const c = s.companion;
+      const f = this.figures.get('companion')!;
+      this.place(f, c.x, c.y);
+      this.setShown('companion', !c.escaped && Boolean(visible[c.y * b.w + c.x] || c.freed));
+    }
+    this.setActive(s.phase === 'heroes' ? `hero:${s.active}` : null, false);
+  }
+
+  setFog(visible: ArrayLike<number>, explored: ArrayLike<number>) {
+    this.fog.set(visible, explored);
+  }
+
+  private place(f: Figure, x: number, y: number) {
+    if (f.x === x && f.y === y) return;
+    f.x = x;
+    f.y = y;
+    f.rig.root.position.copy(this.world(x, y));
+  }
+
+  openDoor(id: string) {
+    this.doors.get(id)?.setOpen(true);
+  }
+  openChest(id: string) {
+    this.chests.get(id)?.setOpen(true);
+  }
+  sealAltar(id: string) {
+    this.altars.get(id)?.setSealed(true);
+  }
+  revealTrap(id: string, type: 'pit' | 'spear' | 'glyph', x: number, y: number) {
+    if (this.traps.has(id)) return;
+    const t = createTrap(type);
+    t.root.position.copy(this.world(x, y));
+    this.level.add(t.root);
+    this.traps.set(id, t);
+  }
+  removeTrap(id: string) {
+    const t = this.traps.get(id);
+    if (!t) return;
+    this.level.remove(t.root);
+    t.dispose();
+    this.traps.delete(id);
+  }
+
+  // ---------------------------------------------------------------- overlays
+
+  private buildOverlay() {
+    const n = this.b.w * this.b.h;
+    const geo = new THREE.PlaneGeometry(0.94, 0.94);
+    geo.rotateX(-Math.PI / 2);
+    this.overlayMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vCol;
+        void main() {
+          vUv = uv;
+          vCol = vec3(1.0);
+          #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vCol;
+        void main() {
+          vec2 q = abs(vUv - 0.5) * 2.0;
+          float box = max(q.x, q.y);
+          float edge = smoothstep(0.62, 0.93, box) * (1.0 - smoothstep(0.93, 1.0, box));
+          float fill = 0.16 * (1.0 - smoothstep(0.0, 0.95, box));
+          float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
+          gl_FragColor = vec4(vCol * (edge * 0.9 + fill) * pulse, 1.0);
+        }`,
+    });
+    this.overlay = new THREE.InstancedMesh(geo, this.overlayMat, n);
+    this.overlay.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+    this.overlay.count = 0;
+    this.overlay.frustumCulled = false;
+    this.overlay.renderOrder = 2;
+    this.ownedGeo.push(geo);
+    this.ownedMat.push(this.overlayMat);
+    this.level.add(this.overlay);
+  }
+
+  setHighlights(h: Highlights) {
+    if (!this.overlay) return;
+    const colors = new Map<number, THREE.Color>();
+    const set = (i: number, c: number, mul = 1) => colors.set(i, new THREE.Color(c).multiplyScalar(mul));
+    for (const i of h.reach ?? []) set(i, 0xd9a54a, 0.45);
+    for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8);
+    for (const i of h.path ?? []) set(i, 0xffd27a, 1.1);
+    for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1);
+    if (h.selected != null) set(h.selected, 0xffe2a0, 0.9);
+    if (h.hover != null && !colors.has(h.hover)) set(h.hover, 0xffffff, 0.35);
+    const m = new THREE.Matrix4();
+    let k = 0;
+    colors.forEach((c, i) => {
+      const x = i % this.b.w;
+      const y = (i - x) / this.b.w;
+      const p = this.world(x, y);
+      m.makeTranslation(p.x, 0.012, p.z);
+      this.overlay.setMatrixAt(k, m);
+      this.overlay.setColorAt(k, c);
+      k++;
+    });
+    this.overlay.count = k;
+    this.overlay.instanceMatrix.needsUpdate = true;
+    if (this.overlay.instanceColor) this.overlay.instanceColor.needsUpdate = true;
+  }
+
+  // ---------------------------------------------------------------- floating text
+
+  floatText(at: THREE.Vector3, text: string, color: string, big = false) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 96;
+    const ctx = c.getContext('2d')!;
+    ctx.font = `700 ${big ? 58 : 46}px Cinzel, Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(10,6,4,0.92)';
+    ctx.strokeText(text, 128, 50, 246);
+    ctx.fillStyle = color;
+    ctx.fillText(text, 128, 50, 246);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
+    const s = new THREE.Sprite(mat);
+    s.scale.set(big ? 1.9 : 1.5, big ? 0.71 : 0.56, 1);
+    s.position.copy(at);
+    s.renderOrder = 10;
+    this.scene.add(s);
+    this.floaters.push({ sprite: s, t: 0, dur: big ? 1.6 : 1.2, y0: at.y });
+  }
+
+  private disposeSprite(s: THREE.Sprite) {
+    this.scene.remove(s);
+    s.material.map?.dispose();
+    s.material.dispose();
+  }
+
+  shake(amount: number) {
+    if (!this.opts.shake || this.opts.reducedMotion) return;
+    this.shakeAmt = Math.max(this.shakeAmt, amount);
+  }
+
+  // ---------------------------------------------------------------- camera
+
+  focus(x: number, y: number, instant = false) {
+    const p = this.world(x, y);
+    this.follow.copy(p);
+    this.following = true;
+    if (instant || this.opts.reducedMotion) this.moveTarget(p);
+  }
+
+  private keepInView(p: THREE.Vector3) {
+    if (this.controls.target.distanceTo(p) > 3.2) {
+      this.follow.copy(p);
+      this.following = true;
+    }
+  }
+
+  private moveTarget(p: THREE.Vector3) {
+    const delta = p.clone().sub(this.controls.target);
+    this.controls.target.add(delta);
+    this.camera.position.add(delta);
+  }
+
+  /** Camera presets: polar angle from vertical, distance, and azimuth (null keeps the current one). */
+  setView(v: CameraView) {
+    const presets: Record<CameraView, { polar: number; dist: number; az: number | null }> = {
+      table: { polar: 0.72, dist: 14.5, az: 0 },
+      iso: { polar: 0.85, dist: 16, az: Math.PI / 4 },
+      top: { polar: 0.3, dist: 19, az: null },
+      hero: { polar: 1.02, dist: 7.5, az: null },
+    };
+    const p = presets[v];
+    if (v === 'hero' && this.activeKey) {
+      const f = this.figures.get(this.activeKey);
+      if (f) this.focus(f.x, f.y);
+    }
+    const off = this.camera.position.clone().sub(this.controls.target);
+    const sph = new THREE.Spherical().setFromVector3(off);
+    const from = { polar: sph.phi, dist: sph.radius, az: sph.theta };
+    let toAz = p.az ?? from.az;
+    toAz = from.az + Math.atan2(Math.sin(toAz - from.az), Math.cos(toAz - from.az));
+    this.following = v === 'hero';
+    void this.tween(this.opts.reducedMotion ? 0.01 : 0.7, (k) => {
+      const e = k * k * (3 - 2 * k);
+      const s = new THREE.Spherical(from.dist + (p.dist - from.dist) * e, from.polar + (p.polar - from.polar) * e, from.az + (toAz - from.az) * e);
+      this.camera.position.copy(this.controls.target).add(new THREE.Vector3().setFromSpherical(s));
+    });
+  }
+
+  /** Keyboard camera: pan in screen-aligned ground axes, rotate, zoom. */
+  pan(right: number, forward: number) {
+    this.following = false;
+    const dir = new THREE.Vector3();
+    this.camera.getWorldDirection(dir);
+    dir.y = 0;
+    dir.normalize();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const d = side.multiplyScalar(right).add(dir.multiplyScalar(forward));
+    this.moveTarget(this.controls.target.clone().add(d));
+    this.clampTarget();
+  }
+
+  rotate(angle: number) {
+    const off = this.camera.position.clone().sub(this.controls.target);
+    off.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+    this.camera.position.copy(this.controls.target).add(off);
+  }
+
+  zoom(f: number) {
+    const off = this.camera.position.clone().sub(this.controls.target);
+    const len = THREE.MathUtils.clamp(off.length() * f, this.controls.minDistance, this.controls.maxDistance);
+    off.setLength(len);
+    this.camera.position.copy(this.controls.target).add(off);
+  }
+
+  private clampTarget() {
+    if (!this.b) return;
+    const t = this.controls.target;
+    const hx = this.b.w / 2 + 1;
+    const hz = this.b.h / 2 + 1;
+    const cx = THREE.MathUtils.clamp(t.x, -hx, hx);
+    const cz = THREE.MathUtils.clamp(t.z, -hz, hz);
+    if (cx !== t.x || cz !== t.z) this.moveTarget(new THREE.Vector3(cx, t.y, cz));
+  }
+
+  // ---------------------------------------------------------------- picking
+
+  private onDown = (e: PointerEvent) => {
+    if (e.button === 0) this.down = { x: e.clientX, y: e.clientY };
+  };
+  private onUp = (e: PointerEvent) => {
+    if (e.button !== 0 || !this.down) return;
+    const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
+    this.down = null;
+    if (moved > 8) return;
+    this.opts.onPick(this.pick(e.clientX, e.clientY), 'click');
+  };
+  private onMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    this.opts.onPick(this.pick(e.clientX, e.clientY), 'hover');
+  };
+  private onLeave = () => this.opts.onPick({ tile: null, figure: null, door: null }, 'hover');
+  private onContext = (e: Event) => e.preventDefault();
+
+  pick(cx: number, cy: number): PickResult {
+    const out: PickResult = { tile: null, figure: null, door: null };
+    if (!this.b) return out;
+    const rect = this.canvas.getBoundingClientRect();
+    NDC.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+    RAY.setFromCamera(NDC, this.camera);
+    // figures first (approximate each as a sphere at chest height)
+    let best = Infinity;
+    for (const [k, f] of this.figures) {
+      if (!f.shown || !f.rig.root.visible) continue;
+      const c = TMP.copy(f.rig.root.position).setY(f.rig.height * 0.5);
+      const r = Math.max(0.32, f.rig.height * 0.42);
+      const d = RAY.ray.distanceSqToPoint(c);
+      if (d < r * r) {
+        const along = RAY.ray.origin.distanceTo(c);
+        if (along < best) {
+          best = along;
+          out.figure = k;
+        }
+      }
+    }
+    // doors
+    const doorRoots = [...this.doors.values()].map((d) => d.root);
+    const hit = RAY.intersectObjects(doorRoots, true)[0];
+    if (hit && hit.distance < best) {
+      let o: THREE.Object3D | null = hit.object;
+      while (o && !o.userData.door) o = o.parent;
+      if (o) out.door = o.userData.door as string;
+    }
+    // ground plane
+    const t = -RAY.ray.origin.y / RAY.ray.direction.y;
+    if (t > 0) {
+      const p = RAY.ray.at(t, TMP);
+      const x = Math.round(p.x + (this.b.w - 1) / 2);
+      const y = Math.round(p.z + (this.b.h - 1) / 2);
+      if (x >= 0 && y >= 0 && x < this.b.w && y < this.b.h) out.tile = y * this.b.w + x;
+    }
+    if (out.figure) {
+      const f = this.figures.get(out.figure)!;
+      out.tile = f.y * this.b.w + f.x;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- tweens
+
+  tween(dur: number, fn: (k: number) => void): Promise<void> {
+    return new Promise((done) => {
+      if (dur <= 0.011) {
+        fn(1);
+        done();
+        return;
+      }
+      this.tweens.push({ t: 0, dur, fn, done });
+    });
+  }
+
+  wait(sec: number) {
+    return this.tween(sec, () => {});
+  }
+
+  // ---------------------------------------------------------------- quality
+
+  setQuality(q: Quality | 'auto') {
+    this.auto = q === 'auto';
+    const next = q === 'auto' ? pickQuality(this.renderer) : q;
+    this.governor = new FpsGovernor(next);
+    if (next !== this.quality) {
+      this.quality = next;
+      this.applyQuality();
+    }
+  }
+
+  setOptions(o: Partial<Pick<WorldOptions, 'reducedMotion' | 'shake'>>) {
+    Object.assign(this.opts, o);
+  }
+
+  private applyQuality() {
+    const q = this.quality;
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(Math.min(dpr, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.key.castShadow = q !== 'low';
+    const size = q === 'high' ? 2048 : 1024;
+    if (this.key.shadow.mapSize.x !== size) {
+      this.key.shadow.mapSize.set(size, size);
+      this.key.shadow.map?.dispose();
+      this.key.shadow.map = null;
+    }
+    this.key.shadow.radius = q === 'high' ? 4 : 2;
+    const pool = q === 'high' ? 8 : q === 'medium' ? 5 : 2;
+    while (this.lightPool.length > pool) {
+      const l = this.lightPool.pop()!;
+      this.scene.remove(l);
+      l.dispose();
+    }
+    while (this.lightPool.length < pool) {
+      const l = new THREE.PointLight(0xff9a4a, 0, 6.5, 1.7);
+      l.userData.anchor = null;
+      this.scene.add(l);
+      this.lightPool.push(l);
+    }
+    this.post.setQuality(q);
+    this.fx.setQuality(q);
+    this.resize();
+    this.opts.onQuality?.(q);
+  }
+
+  resize() {
+    const host = this.canvas.parentElement ?? this.canvas;
+    const w = Math.max(1, host.clientWidth);
+    const h = Math.max(1, host.clientHeight);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    // portrait screens: widen the view so the board still fits
+    this.camera.fov = w < h ? 55 : 42;
+    this.camera.updateProjectionMatrix();
+    this.post.setSize(w, h);
+  }
+
+  // ---------------------------------------------------------------- frame
+
+  private frame = (now: number) => {
+    if (this.disposed) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0.016);
+    this.last = now;
+    if (document.hidden) return;
+    this.time += dt;
+    const reduced = this.opts.reducedMotion;
+
+    // tweens
+    for (let i = this.tweens.length - 1; i >= 0; i--) {
+      const tw = this.tweens[i];
+      tw.t += dt;
+      const k = Math.min(1, tw.t / tw.dur);
+      tw.fn(k);
+      if (k >= 1) {
+        this.tweens.splice(i, 1);
+        tw.done();
+      }
+    }
+
+    for (const f of this.figures.values()) {
+      if (f.shown) {
+        f.fade = Math.min(1, f.fade + dt * 4);
+        f.rig.root.visible = true;
+      } else {
+        f.fade = Math.max(0, f.fade - dt * 4);
+        if (f.fade === 0) f.rig.root.visible = false;
+      }
+      if (f.rig.root.visible) f.rig.update(dt, this.time);
+    }
+    for (const p of this.props) p.update?.(dt, this.time);
+    for (const p of this.doors.values()) p.update?.(dt, this.time);
+    for (const p of this.chests.values()) p.update?.(dt, this.time);
+    for (const p of this.traps.values()) p.update?.(dt, this.time);
+    for (const p of this.altars.values()) p.update?.(dt, this.time);
+    for (const t of this.torches) t.prop.update?.(dt, this.time);
+    for (const r of this.relics.values()) if (!reduced) r.rotation.y += dt * 1.2;
+    this.fx.update(dt, this.time);
+    this.fog?.update(dt, reduced);
+    this.overlayMat && (this.overlayMat.uniforms.uTime.value = reduced ? 0 : this.time);
+
+    // floating texts
+    for (let i = this.floaters.length - 1; i >= 0; i--) {
+      const f = this.floaters[i];
+      f.t += dt;
+      const k = f.t / f.dur;
+      f.sprite.position.y = f.y0 + (reduced ? 0.2 : k * 0.9);
+      f.sprite.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      if (k >= 1) {
+        this.disposeSprite(f.sprite);
+        this.floaters.splice(i, 1);
+      }
+    }
+
+    // lights
+    this.updateLights(dt);
+
+    // camera follow, controls, shake
+    this.camera.position.sub(this.shakeOffset);
+    if (this.following) {
+      const d = this.follow.clone().sub(this.controls.target);
+      if (d.length() < 0.02) this.following = false;
+      else this.moveTarget(this.controls.target.clone().add(d.multiplyScalar(Math.min(1, dt * 4))));
+    }
+    this.controls.update();
+    this.clampTarget();
+    if (this.shakeAmt > 0.001) {
+      this.shakeAmt *= Math.pow(0.02, dt);
+      this.shakeOffset.set((Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt);
+    } else this.shakeOffset.set(0, 0, 0);
+    this.camera.position.add(this.shakeOffset);
+    this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
+
+    this.post.render(dt);
+
+    if (this.auto) {
+      const nq = this.governor.sample(dt);
+      if (nq && nq !== this.quality) {
+        this.quality = nq;
+        this.applyQuality();
+      }
+    }
+  };
+
+  private updateLights(dt: number) {
+    // the lantern follows the active hero
+    const f = this.activeKey ? this.figures.get(this.activeKey) : null;
+    const want = f && f.shown ? 1 : 0;
+    this.lantern.intensity += ((want ? 5.5 : 0) - this.lantern.intensity) * Math.min(1, dt * 5);
+    if (f) {
+      this.lantern.position.copy(f.rig.root.position).add(TMP.set(0.15, 1.25, 0.1));
+    }
+    // torches/braziers/altars: give pooled lights to the explored anchors nearest the view centre
+    this.lightTimer -= dt;
+    if (this.lightTimer <= 0 && this.fog) {
+      this.lightTimer = 0.3;
+      const c = this.controls.target;
+      const ranked = this.lightAnchors
+        .filter((a) => this.fog.explored(a.tile))
+        .map((a) => {
+          a.obj.updateWorldMatrix(true, false);
+          const wp = a.anchor.position.clone().applyMatrix4(a.obj.matrixWorld);
+          return { a, wp, d: wp.distanceToSquared(c) };
+        })
+        .sort((x, y) => x.d - y.d)
+        .slice(0, this.lightPool.length);
+      this.lightPool.forEach((l, i) => {
+        const r = ranked[i];
+        if (!r) {
+          l.userData.anchor = null;
+          return;
+        }
+        if (l.userData.anchor !== r.a) {
+          l.userData.anchor = r.a;
+          l.intensity = 0;
+          l.color.set(r.a.anchor.color);
+        }
+        l.position.copy(r.wp);
+        l.userData.base = r.a.anchor.intensity;
+        l.userData.flicker = r.a.anchor.flicker;
+      });
+    }
+    const reduced = this.opts.reducedMotion;
+    this.lightPool.forEach((l, i) => {
+      const base = l.userData.anchor ? (l.userData.base as number) : 0;
+      const fl = reduced ? 0 : (l.userData.flicker as number) ?? 0;
+      const n = Math.sin(this.time * 11 + i * 3.1) * 0.5 + Math.sin(this.time * 23.7 + i) * 0.3 + Math.sin(this.time * 5.3 + i * 1.7) * 0.2;
+      const target = base * (1 + n * 0.18 * fl);
+      l.intensity += (target - l.intensity) * Math.min(1, dt * 8);
+    });
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.resizeObs.disconnect();
+    this.canvas.removeEventListener('pointerdown', this.onDown);
+    this.canvas.removeEventListener('pointerup', this.onUp);
+    this.canvas.removeEventListener('pointermove', this.onMove);
+    this.canvas.removeEventListener('pointerleave', this.onLeave);
+    this.canvas.removeEventListener('contextmenu', this.onContext);
+    this.tweens.forEach((t) => t.done());
+    this.tweens = [];
+    this.clearLevel();
+    this.fx.dispose();
+    this.post.dispose();
+    this.controls.dispose();
+    this.lightPool.forEach((l) => l.dispose());
+    disposeMaterials();
+    this.renderer.dispose();
+  }
+}
+
+// ---------------------------------------------------------------- helpers
+
+export function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+let ice: THREE.MeshPhysicalMaterial | null = null;
+function iceMaterial() {
+  ice ??= new THREE.MeshPhysicalMaterial({
+    color: 0xbfe6ff,
+    roughness: 0.15,
+    transmission: 0.6,
+    thickness: 0.3,
+    transparent: true,
+    opacity: 0.55,
+    emissive: new THREE.Color(0x3a7bd5),
+    emissiveIntensity: 0.4,
+    flatShading: true,
+  });
+  return ice;
+}
+
+let ward: THREE.MeshBasicMaterial | null = null;
+function wardMaterial() {
+  ward ??= new THREE.MeshBasicMaterial({
+    color: 0x7fb8ff,
+    transparent: true,
+    opacity: 0.12,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  return ward;
+}
+
+let relicGeo: THREE.BufferGeometry | null = null;
+let glowTex: THREE.Texture | null = null;
+function relicMarker(): THREE.Object3D {
+  relicGeo ??= new THREE.OctahedronGeometry(0.14, 0);
+  glowTex ??= radialTexture('rgba(255,160,60,0.9)', 'rgba(255,120,30,0)');
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(relicGeo, glowMaterial('#ff9a3a', 3));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(0.9);
+  g.add(m, s);
+  return g;
+}

@@ -1,0 +1,52 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+class MemStorage {
+  m = new Map<string, string>();
+  getItem(k: string) {
+    return this.m.has(k) ? this.m.get(k)! : null;
+  }
+  setItem(k: string, v: string) {
+    this.m.set(k, v);
+  }
+  removeItem(k: string) {
+    this.m.delete(k);
+  }
+}
+
+describe('storage', () => {
+  beforeEach(() => {
+    (globalThis as unknown as { localStorage: MemStorage }).localStorage = new MemStorage();
+  });
+
+  it('round-trips a campaign and a quest save, and resets only progress', async () => {
+    const st = await import('../src/game/storage');
+    const { newCampaign } = await import('../src/engine/campaign');
+    const { createGame, freshParty } = await import('../src/engine/state');
+    const { QUESTS } = await import('../src/content/quests');
+    const c = newCampaign();
+    st.saveCampaign(c);
+    expect(st.loadCampaign()?.party.length).toBe(4);
+    st.saveQuest({ state: createGame(QUESTS[0], freshParty(), 1), log: [], savedAt: 1 });
+    expect(st.loadQuest()?.state.questId).toBe('ashgate');
+    st.writeJSON(st.KEYS.settings, { muted: true });
+    st.resetProgress();
+    expect(st.loadCampaign()).toBeNull();
+    expect(st.loadQuest()).toBeNull();
+    expect(st.readJSON(st.KEYS.settings, {})).toEqual({ muted: true });
+  });
+
+  it('never throws on garbage and falls back to the right shape', async () => {
+    const st = await import('../src/game/storage');
+    localStorage.setItem(st.KEYS.campaign, '{not json');
+    expect(st.loadCampaign()).toBeNull();
+    localStorage.setItem(st.KEYS.seen, '{"a":1}');
+    expect(st.loadSeen()).toEqual([]);
+  });
+
+  it('settings keep only well-typed fields', async () => {
+    const { mergeSettings, DEFAULTS } = await import('../src/game/settings');
+    const s = mergeSettings({ music: 'loud' as unknown as number, muted: true });
+    expect(s.music).toBe(DEFAULTS.music);
+    expect(s.muted).toBe(true);
+  });
+});

@@ -78,6 +78,7 @@ const AZERTY: Record<string, string> = { KeyQ: 'A', KeyA: 'Q', KeyW: 'Z', KeyZ: 
 
 /** The label printed on the physical key `code` (e.g. 'KeyA' shows 'Q' on AZERTY). */
 export function keyLabel(code: string): string {
+  if (code.startsWith('Digit')) return code.slice(5);
   const fromLayout = layout?.get(code);
   if (fromLayout) return fromLayout.toUpperCase();
   if (lang === 'fr' && AZERTY[code]) return AZERTY[code];

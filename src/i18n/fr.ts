@@ -7,6 +7,7 @@ const raw: Record<Key, string> = {
   'game.title': 'Les Caveaux de Cendre',
   'game.tagline': 'Une descente sous Varnhold déchue',
   'game.version': 'v{v}',
+  'game.kicker': 'Une exploration de donjon sur table',
 
   'menu.continue': 'Continuer',
   'menu.continueSub': '{quest} · tour {round}',
@@ -22,6 +23,14 @@ const raw: Record<Key, string> = {
   'menu.cancel': 'Annuler',
   'menu.install': 'Installer',
   'menu.pressStart': 'Entrer dans les caveaux',
+  'install.ios': 'Dans Safari, touche Partager, puis Sur l’écran d’accueil.',
+  'install.iosOther': 'Touche Partager dans ton navigateur, puis Sur l’écran d’accueil.',
+  'install.inApp': 'Ouvre cette page dans ton navigateur (Safari ou Chrome) pour l’installer.',
+  'install.android': 'Ouvre le menu du navigateur et choisis Installer l’application ou Ajouter à l’écran d’accueil.',
+  'install.macSafari': 'Dans Safari, choisis Fichier, puis Ajouter au Dock.',
+  'install.firefox': 'Firefox ne sait pas installer les jeux web. Ouvre cette page dans Chrome ou Edge pour l’installer.',
+  'install.desktop': 'Utilise l’icône d’installation dans la barre d’adresse, ou Installer dans le menu du navigateur.',
+  'install.prompt': 'Installer Les Caveaux de Cendre comme une application.',
 
   'party.title': 'Ta compagnie',
   'party.intro':
@@ -381,6 +390,8 @@ const raw: Record<Key, string> = {
   'settings.speed': 'Vitesse des animations',
   'settings.speed.normal': 'Normale',
   'settings.speed.fast': 'Rapide',
+  'settings.coach': 'Conseils du tutoriel',
+  'settings.defaults': 'Réglages par défaut',
   'settings.reset': 'Effacer la progression',
   'settings.resetConfirm': 'Effacer la campagne et la quête sauvegardée ? Les réglages sont conservés.',
   'settings.resetDone': 'Progression effacée.',
@@ -434,6 +445,14 @@ const raw: Record<Key, string> = {
   'help.key.end': 'Fin du tour',
   'help.key.camera': 'Vue suivante',
   'help.key.cancel': 'Annuler / fermer',
+  'help.key.door': 'Ouvrir une porte',
+  'help.key.pan': 'Déplacer la caméra',
+  'help.key.rotate': 'Tourner la caméra',
+  'help.key.zoom': 'Zoomer',
+  'help.face.hero': 'Les héros parent',
+  'help.face.foe': 'Les ennemis parent',
+  'help.face.both': 'Tout le monde pare',
+  'help.foe': 'Ennemi',
 
   'coach.roll': 'Chaque tour commence par un lancer de déplacement. Appuie sur Lancer le dé ({key}).',
   'coach.move': 'Les cases éclairées montrent où Kaela peut aller. Marche jusqu’à la porte du mur est.',
@@ -451,6 +470,15 @@ const raw: Record<Key, string> = {
   'misc.reload': 'Recharger',
   'misc.and': ' et ',
   'misc.none': 'rien',
+  'misc.ambush': 'Embuscade !',
+  'misc.blocked': 'Paré',
+  'misc.miss': 'Raté',
+  'misc.resisted': 'Résiste',
+  'misc.veiled': 'Voilé',
+  'misc.foundSomething': 'Trouvé !',
+  'misc.nothing': 'Rien',
+  'misc.cleave': 'Enchaînement !',
+  'misc.bossPhase': 'L’ennemi se relève, plus fort !',
 };
 
 const NNBSP = ' ';

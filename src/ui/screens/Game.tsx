@@ -1,0 +1,622 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { questById } from '../../content/quests';
+import { Campaign, finishQuest } from '../../engine/campaign';
+import {
+  activeHero,
+  adjacentDoors,
+  attackTargets,
+  boardOfState,
+  canAct,
+  disarmable,
+  heroSpells,
+  holyWaterTargets,
+  interactables,
+  reachable,
+  spellTargets,
+  visibleOf,
+} from '../../engine/queries';
+import { step } from '../../engine/reducer';
+import { createGame } from '../../engine/state';
+import { Action, GameEvent, GameState, HERO_ORDER, HeroClass, SpellId } from '../../engine/types';
+import { audio } from '../../game/audio';
+import { useSettings } from '../../game/settings';
+import { clearQuest, QuestSave, saveQuest } from '../../game/storage';
+import { t, useLang } from '../../i18n';
+import { animate, DiceRequest } from '../../render/animator';
+import { DiceTray } from '../../render/dice3d';
+import { renderPortraits } from '../../render/portraits';
+import { CameraView, PickResult, World } from '../../render/scene/world';
+import { linesFor, LogLine } from '../chronicle';
+import { ref } from '../text';
+import { ActionBar, Mode } from '../hud/ActionBar';
+import { HeroCards } from '../hud/HeroCards';
+import { Chronicle } from '../hud/Chronicle';
+import { TopBar } from '../hud/TopBar';
+import { Coach, coachTip, CoachState } from '../hud/Coach';
+import { Banner, BannerState } from '../hud/Banner';
+import { QuestIntro } from '../hud/QuestIntro';
+import { GameMenu } from '../hud/GameMenu';
+
+export interface QuestEnd {
+  state: GameState;
+  won: boolean;
+  stats: { rounds: number; gold: number; slain: number; fallen: number };
+}
+
+const VIEWS: CameraView[] = ['table', 'iso', 'top', 'hero'];
+
+export function Game(props: {
+  questId: string;
+  campaign: Campaign;
+  resume: QuestSave | null;
+  onExit(): void;
+  onEnd(end: QuestEnd, next: Campaign): void;
+  onHelp(): void;
+  onSettings(): void;
+}) {
+  useLang();
+  const settings = useSettings();
+  const quest = questById(props.questId);
+  const [s, setS] = useState<GameState>(
+    () => props.resume?.state ?? createGame(quest, props.campaign.party, (Date.now() & 0x7fffffff) ^ 0x5bd1e995)
+  );
+  const sRef = useRef(s);
+  const startGold = useRef(props.resume ? null : s.heroes.reduce((a, h) => a + h.gold, 0));
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [mode, setMode] = useState<Mode>(null);
+  const [hover, setHover] = useState<number | null>(null);
+  const [log, setLog] = useState<LogLine[]>(() =>
+    (props.resume?.log as LogLine[] | undefined) ?? [
+      { id: 0, round: 1, tone: 'info', text: ref('log.start', { quest: ref(`quest.${quest.id}.title`), goal: ref(`quest.${quest.id}.goal`) }) },
+    ]
+  );
+  const [banner, setBanner] = useState<BannerState | null>(null);
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const [intro, setIntro] = useState(!props.resume);
+  const [menu, setMenu] = useState(false);
+  const [diceCaption, setDiceCaption] = useState<string | null>(null);
+  const [view, setView] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
+  const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const trayRef = useRef<HTMLCanvasElement>(null);
+  const world = useRef<World | null>(null);
+  const tray = useRef<DiceTray | null>(null);
+  const pickRef = useRef<(p: PickResult, kind: 'hover' | 'click') => void>(() => {});
+  const setSpellsOpenRef = useRef<(f: (v: boolean) => boolean) => void>(() => {});
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  // ---------------------------------------------------------------- world lifecycle
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    let w: World;
+    try {
+      w = new World(canvas, {
+        quality: settings.quality,
+        reducedMotion: settings.reducedMotion,
+        shake: settings.shake,
+        onPick: (p, k) => pickRef.current(p, k),
+      });
+      w.load(sRef.current, visibleOf(sRef.current));
+    } catch (e) {
+      console.error(e);
+      setFailed(true);
+      return;
+    }
+    world.current = w;
+    if (trayRef.current) tray.current = new DiceTray(trayRef.current);
+    renderPortraits();
+    audio.startMusic(quest.order + 1);
+    return () => {
+      tray.current?.dispose();
+      tray.current = null;
+      w.dispose();
+      world.current = null;
+    };
+    // created once per quest
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    world.current?.setOptions({ reducedMotion: settings.reducedMotion, shake: settings.shake });
+  }, [settings.reducedMotion, settings.shake]);
+  useEffect(() => {
+    world.current?.setQuality(settings.quality);
+  }, [settings.quality]);
+
+  // ---------------------------------------------------------------- derived
+  const h = s.phase === 'heroes' ? activeHero(s) : null;
+  const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
+  const targets = useMemo((): string[] => {
+    if (!h || !mode) return [];
+    if (mode.kind === 'attack') return attackTargets(s, h).map((m) => m.id);
+    if (mode.kind === 'spell') return spellTargets(s, h, mode.spell);
+    if (mode.kind === 'holy') return holyWaterTargets(s, h);
+    return [];
+  }, [s, h, mode]);
+
+  // highlights on the board
+  useEffect(() => {
+    const w = world.current;
+    if (!w) return;
+    if (busy || !h) {
+      w.setHighlights({});
+      w.setTargets([]);
+      return;
+    }
+    const b = boardOfState(s);
+    const tileOfTarget = (id: string): number | null => {
+      if (/^\d+$/.test(id)) return Number(id);
+      const m = s.monsters.find((mm) => mm.id === id);
+      if (m) return m.y * b.w + m.x;
+      const hh = s.heroes.find((x) => x.id === id);
+      return hh ? hh.y * b.w + hh.x : null;
+    };
+    if (mode) {
+      const tt = targets.map(tileOfTarget).filter((x): x is number => x != null);
+      const tileTargets = mode.kind === 'spell' && targets.every((x) => /^\d+$/.test(x));
+      w.setHighlights(tileTargets ? { tiles: tt, hover } : { targets: tt, hover });
+      w.setTargets(targets.filter((x) => !/^\d+$/.test(x)).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
+      return;
+    }
+    w.setTargets(canAct(s, h) ? attackTargets(s, h).map((m) => `monster:${m.id}`) : []);
+    const path = hover != null && reach?.get(hover);
+    w.setHighlights({
+      reach: reach ? reach.keys() : [],
+      path: path ? path : undefined,
+      hover,
+      selected: h.y * b.w + h.x,
+    });
+  }, [s, h, reach, mode, targets, hover, busy]);
+
+  // ---------------------------------------------------------------- feedback
+  const showToast = useCallback((text: string) => {
+    setToast({ text, id: Date.now() });
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 2600);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const hooks = useMemo(
+    () => ({
+      sound: (n: string) => audio.play(n),
+      dice: async (req: DiceRequest, hl?: { hits: number[]; blocks: number[] }) => {
+        const st = settingsRef.current;
+        const d6 = req.find((r) => r.kind === 'd6');
+        setDiceCaption(null);
+        await tray.current?.roll(req, { fast: st.fast, reducedMotion: st.reducedMotion, shapes: st.shapes });
+        if (d6 && d6.kind === 'd6') setDiceCaption(`${t('dice.move')} · ${d6.value}`);
+        if (hl) {
+          tray.current?.highlight(hl.hits, 'hit');
+          tray.current?.highlight(hl.blocks, 'block');
+          const dmg = Math.max(0, hl.hits.length - hl.blocks.length);
+          setDiceCaption(
+            `${t('dice.hits', { n: hl.hits.length })} · ${t('dice.blocks', { n: hl.blocks.length })} → ${dmg ? t('dice.damage', { n: dmg }) : t('dice.noDamage')}`
+          );
+          await world.current?.wait(st.fast ? 0.25 : 0.5);
+        }
+      },
+      banner: (text: string, tone: 'info' | 'danger' | 'victory') =>
+        new Promise<void>((done) => {
+          const st = settingsRef.current;
+          const dur = st.fast ? 900 : 1400;
+          setBanner({ text, tone, id: Date.now() });
+          setTimeout(() => {
+            setBanner(null);
+            done();
+          }, dur);
+        }),
+    }),
+    []
+  );
+
+  // ---------------------------------------------------------------- dispatch
+  const finish = useCallback(
+    (end: GameState) => {
+      const won = end.phase === 'won';
+      const gold = end.heroes.reduce((a, hh) => a + (hh.alive ? hh.gold : 0), 0) - (startGold.current ?? 0);
+      const result: QuestEnd = {
+        state: end,
+        won,
+        stats: {
+          rounds: end.round,
+          gold: Math.max(0, gold),
+          slain: end.monsters.filter((m) => !m.alive).length,
+          fallen: end.heroes.filter((hh) => !hh.alive).length,
+        },
+      };
+      clearQuest();
+      props.onEnd(result, finishQuest(props.campaign, end, quest.reward));
+    },
+    [props, quest.reward]
+  );
+
+  const dispatch = useCallback(
+    async (a: Action) => {
+      if (busyRef.current) return;
+      const w = world.current;
+      const prev = sRef.current;
+      const res = step(prev, a);
+      if (res.error) {
+        showToast(t(res.error));
+        audio.play('error');
+        return;
+      }
+      busyRef.current = true;
+      setBusy(true);
+      setMode(null);
+      const st = settingsRef.current;
+      const onEvent = (e: GameEvent) => {
+        const lines = linesFor([e], res.state);
+        if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
+        setCoach((c) => advanceCoach(c, e));
+      };
+      try {
+        if (w) await animate(w, prev, res.state, res.events, { ...hooks, event: onEvent }, { fast: st.fast, reducedMotion: st.reducedMotion });
+        else res.events.forEach(onEvent);
+      } catch (err) {
+        console.error(err);
+        w?.sync(res.state, visibleOf(res.state));
+      }
+      sRef.current = res.state;
+      setS(res.state);
+      busyRef.current = false;
+      setBusy(false);
+      // music follows danger
+      const vis = visibleOf(res.state);
+      const b = boardOfState(res.state);
+      audio.setIntensity(res.state.monsters.some((m) => m.alive && m.aware && vis[m.y * b.w + m.x]) ? 1 : 0);
+      if (res.state.phase === 'won' || res.state.phase === 'lost') {
+        setTimeout(() => finish(res.state), 900);
+      } else {
+        setLog((l) => {
+          saveQuest({ state: res.state, log: l, savedAt: Date.now() });
+          return l;
+        });
+      }
+    },
+    [hooks, showToast, finish]
+  );
+
+  // ---------------------------------------------------------------- picking
+  pickRef.current = (p, kind) => {
+    const cur = sRef.current;
+    const b = boardOfState(cur);
+    if (kind === 'hover') {
+      setHover(p.tile);
+      return;
+    }
+    if (busyRef.current || cur.phase !== 'heroes' || intro || menu) return;
+    const hh = activeHero(cur);
+    const tileId = p.tile;
+    // target modes
+    if (mode) {
+      let target: string | null = null;
+      if (p.figure?.startsWith('monster:')) target = p.figure.slice(8);
+      else if (p.figure?.startsWith('hero:')) target = p.figure.slice(5);
+      if (mode.kind === 'spell' && targets.every((x) => /^\d+$/.test(x)) && tileId != null) target = String(tileId);
+      if (target && targets.includes(target)) {
+        if (mode.kind === 'attack') void dispatch({ a: 'attack', target });
+        else if (mode.kind === 'holy') void dispatch({ a: 'holyWater', target });
+        else if (/^\d+$/.test(target)) void dispatch({ a: 'cast', spell: mode.spell, x: Number(target) % b.w, y: Math.floor(Number(target) / b.w) });
+        else void dispatch({ a: 'cast', spell: mode.spell, target });
+      } else {
+        setMode(null);
+      }
+      return;
+    }
+    if (p.figure?.startsWith('hero:')) {
+      const id = p.figure.slice(5) as HeroClass;
+      if (id !== cur.active) {
+        void dispatch({ a: 'select', hero: id });
+        return;
+      }
+    }
+    if (p.figure?.startsWith('monster:')) {
+      const id = p.figure.slice(8);
+      if (canAct(cur, hh) && attackTargets(cur, hh).some((m) => m.id === id)) {
+        void dispatch({ a: 'attack', target: id });
+        return;
+      }
+    }
+    if (p.door) {
+      if (adjacentDoors(cur, hh).includes(p.door)) {
+        void dispatch({ a: 'door', id: p.door });
+        return;
+      }
+    }
+    if (tileId != null) {
+      const x = tileId % b.w;
+      const y = Math.floor(tileId / b.w);
+      // chests, altars, the prisoner
+      const inter = interactables(cur, hh);
+      const chest = cur.chests.find((c) => c.x === x && c.y === y && inter.includes(c.id));
+      const prop = cur.props.find((pp) => pp.x === x && pp.y === y && inter.includes(pp.id));
+      const comp = cur.companion && cur.companion.x === x && cur.companion.y === y && inter.includes('companion');
+      if (chest || prop || comp) {
+        void dispatch({ a: 'interact', id: chest?.id ?? prop?.id ?? 'companion' });
+        return;
+      }
+      const r = reachable(cur, hh.id);
+      if (r.has(tileId) && !(x === hh.x && y === hh.y)) {
+        void dispatch({ a: 'move', x, y });
+        return;
+      }
+      if (hh.turn.rolled == null && !(x === hh.x && y === hh.y)) showToast(t('err.rollFirst'));
+    }
+  };
+
+  // ---------------------------------------------------------------- actions
+  const act = useCallback(
+    (name: string) => {
+      const cur = sRef.current;
+      if (busyRef.current || cur.phase !== 'heroes') return;
+      const hh = activeHero(cur);
+      audio.play('click');
+      switch (name) {
+        case 'roll':
+          void dispatch({ a: 'roll' });
+          break;
+        case 'attack': {
+          const tg = attackTargets(cur, hh);
+          if (tg.length === 1) void dispatch({ a: 'attack', target: tg[0].id });
+          else setMode((m) => (m?.kind === 'attack' ? null : { kind: 'attack' }));
+          break;
+        }
+        case 'treasure':
+          void dispatch({ a: 'searchTreasure' });
+          break;
+        case 'traps':
+          void dispatch({ a: 'searchTraps' });
+          break;
+        case 'disarm': {
+          const d = disarmable(cur, hh);
+          if (d.length) void dispatch({ a: 'disarm', trap: d[0] });
+          break;
+        }
+        case 'use': {
+          const i = interactables(cur, hh);
+          if (i.length) void dispatch({ a: 'interact', id: i[0] });
+          else {
+            const d = disarmable(cur, hh);
+            if (d.length) void dispatch({ a: 'disarm', trap: d[0] });
+          }
+          break;
+        }
+        case 'door': {
+          const d = adjacentDoors(cur, hh);
+          if (d.length) void dispatch({ a: 'door', id: d[0] });
+          break;
+        }
+        case 'drink':
+          void dispatch({ a: 'drink' });
+          break;
+        case 'holy': {
+          const tg = holyWaterTargets(cur, hh);
+          if (tg.length === 1) void dispatch({ a: 'holyWater', target: tg[0] });
+          else setMode({ kind: 'holy' });
+          break;
+        }
+        case 'end':
+          void dispatch({ a: 'end' });
+          break;
+      }
+    },
+    [dispatch]
+  );
+
+  const cast = useCallback(
+    (spell: SpellId) => {
+      const cur = sRef.current;
+      const hh = activeHero(cur);
+      const tg = spellTargets(cur, hh, spell);
+      audio.play('click');
+      if (tg.length === 1 && (tg[0] === hh.id || heroSpells(hh).find((x) => x.id === spell)?.target === 'self')) {
+        void dispatch({ a: 'cast', spell, target: tg[0] === hh.id ? hh.id : undefined });
+        return;
+      }
+      setMode({ kind: 'spell', spell });
+    },
+    [dispatch]
+  );
+
+  const selectHero = useCallback(
+    (id: HeroClass) => {
+      if (busyRef.current) return;
+      const cur = sRef.current;
+      if (cur.active === id) {
+        const hh = activeHero(cur);
+        world.current?.focus(hh.x, hh.y);
+        return;
+      }
+      void dispatch({ a: 'select', hero: id });
+    },
+    [dispatch]
+  );
+
+  const nextView = useCallback(() => {
+    setView((v) => {
+      const n = (v + 1) % VIEWS.length;
+      world.current?.setView(VIEWS[n]);
+      return n;
+    });
+  }, []);
+
+  // ---------------------------------------------------------------- keyboard
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat && !e.code.startsWith('Arrow')) return;
+      if (intro || menu || document.querySelector('[role="dialog"]')) return;
+      const tgt = e.target as HTMLElement;
+      if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
+      const w = world.current;
+      const map: Record<string, () => void> = {
+        KeyR: () => act('roll'),
+        KeyF: () => act('attack'),
+        KeyT: () => act('treasure'),
+        KeyP: () => act('traps'),
+        KeyE: () => act('use'),
+        KeyO: () => act('door'),
+        KeyD: () => act('drink'),
+        Space: () => act('end'),
+        KeyC: () => setSpellsOpenRef.current((v) => !v),
+        KeyV: () => nextView(),
+        Escape: () => {
+          if (mode) setMode(null);
+          else setMenu(true);
+        },
+        ArrowLeft: () => w?.pan(-1, 0),
+        ArrowRight: () => w?.pan(1, 0),
+        ArrowUp: () => w?.pan(0, 1),
+        ArrowDown: () => w?.pan(0, -1),
+        Comma: () => w?.rotate(Math.PI / 8),
+        Period: () => w?.rotate(-Math.PI / 8),
+        Equal: () => w?.zoom(0.85),
+        Minus: () => w?.zoom(1.18),
+        NumpadAdd: () => w?.zoom(0.85),
+        NumpadSubtract: () => w?.zoom(1.18),
+      };
+      const digit = /^Digit([1-4])$/.exec(e.code);
+      if (digit) {
+        e.preventDefault();
+        selectHero(HERO_ORDER[Number(digit[1]) - 1]);
+        return;
+      }
+      const f = map[e.code];
+      if (f && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        f();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [act, selectHero, nextView, mode, intro, menu]);
+
+  // ---------------------------------------------------------------- coach
+  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach) : null;
+
+  if (failed) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center">
+        <div className="panel max-w-md p-6">
+          <p className="mb-4">{t('misc.noWebgl')}</p>
+          <button className="btn" onClick={props.onExit}>
+            {t('menu.back')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-ink select-none">
+      <div className="absolute inset-0">
+        <canvas ref={canvasRef} className="block h-full w-full touch-none" aria-label={t(`quest.${quest.id}.title`)} />
+      </div>
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]" />
+
+      <TopBar
+        state={s}
+        onMenu={() => setMenu(true)}
+        onChronicle={() => setChronicleOpen((v) => !v)}
+        chronicleOpen={chronicleOpen}
+        onView={nextView}
+        view={VIEWS[view]}
+      />
+
+      <HeroCards state={s} busy={busy} onSelect={selectHero} />
+
+      {chronicleOpen && <Chronicle lines={log} onClose={() => setChronicleOpen(false)} />}
+
+      <div
+        className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
+        style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
+      >
+        <canvas ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
+        {diceCaption && (
+          <p className="panel nums px-3 py-1 text-xs text-brass-hi" role="status">
+            {diceCaption}
+          </p>
+        )}
+      </div>
+
+      <ActionBar
+        state={s}
+        busy={busy}
+        mode={mode}
+        onAct={act}
+        onCast={cast}
+        onCancel={() => setMode(null)}
+        bindSpells={(f) => (setSpellsOpenRef.current = f)}
+      />
+
+      {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+
+      {toast && (
+        <div
+          key={toast.id}
+          className="panel anim-rise pointer-events-none absolute left-1/2 -translate-x-1/2 px-4 py-2 text-sm text-bone"
+          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
+          role="alert"
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {banner && <Banner banner={banner} />}
+
+      {intro && (
+        <QuestIntro
+          questId={quest.id}
+          onBegin={() => {
+            setIntro(false);
+            audio.play('select');
+          }}
+        />
+      )}
+      {menu && (
+        <GameMenu
+          onResume={() => setMenu(false)}
+          onHelp={() => {
+            setMenu(false);
+            props.onHelp();
+          }}
+          onSettings={() => {
+            setMenu(false);
+            props.onSettings();
+          }}
+          onLeave={() => {
+            audio.stopMusic();
+            props.onExit();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function advanceCoach(c: CoachState, e: GameEvent): CoachState {
+  const mark = (k: string) => (c.done.includes(k) ? c : { ...c, done: [...c.done, k] });
+  switch (e.t) {
+    case 'roll':
+      return mark('roll');
+    case 'door':
+      return mark('move');
+    case 'attack':
+      return e.from.kind === 'hero' ? mark('attack') : c;
+    case 'phase':
+      return e.phase === 'enemies' ? mark('end') : c;
+    case 'card':
+    case 'empty':
+      return mark('treasure');
+    case 'found':
+      return mark('traps');
+    default:
+      return c;
+  }
+}

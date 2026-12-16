@@ -1,0 +1,161 @@
+import { useState } from 'react';
+import { DEFAULTS, QualitySetting, Settings, updateSettings, useSettings } from '../../game/settings';
+import { resetProgress } from '../../game/storage';
+import { t, useLang } from '../../i18n';
+import { Modal } from '../components/Modal';
+import { audio } from '../../game/audio';
+
+function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
+  return (
+    <div className="flex min-h-12 items-center gap-3 border-b border-[var(--line)] py-2 last:border-0">
+      <label htmlFor={id} className="flex-1 text-sm">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function Toggle({ id, on, set }: { id: string; on: boolean; set(v: boolean): void }) {
+  return (
+    <button
+      id={id}
+      role="switch"
+      aria-checked={on}
+      onClick={() => set(!on)}
+      className={`relative h-7 w-12 shrink-0 rounded-full border transition ${on ? 'border-ember-hi bg-[#8a3712]' : 'border-[var(--line)] bg-black/40'}`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-bone shadow transition-all ${on ? 'left-6' : 'left-0.5'}`} />
+    </button>
+  );
+}
+
+function Segmented<T extends string>({ id, value, options, set }: { id: string; value: T; options: Array<[T, string]>; set(v: T): void }) {
+  return (
+    <div id={id} role="radiogroup" className="flex flex-wrap justify-end gap-1">
+      {options.map(([v, label]) => (
+        <button key={v} role="radio" aria-checked={value === v} className={`btn h-9 min-h-9 px-2.5 text-xs ${value === v ? 'btn-primary' : ''}`} onClick={() => set(v)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset(): void }) {
+  useLang();
+  const s = useSettings();
+  const [confirm, setConfirm] = useState(false);
+  const [done, setDone] = useState(false);
+  const set = (p: Partial<Settings>) => {
+    updateSettings(p);
+    audio.play('click');
+  };
+  if (confirm)
+    return (
+      <Modal
+        title={t('settings.reset')}
+        onClose={() => setConfirm(false)}
+        footer={
+          <>
+            <button className="btn" onClick={() => setConfirm(false)} data-autofocus>
+              {t('menu.cancel')}
+            </button>
+            <button
+              className="btn btn-danger"
+              onClick={() => {
+                resetProgress();
+                setConfirm(false);
+                setDone(true);
+                onReset();
+              }}
+            >
+              {t('settings.reset')}
+            </button>
+          </>
+        }
+      >
+        <p>{t('settings.resetConfirm')}</p>
+      </Modal>
+    );
+  return (
+    <Modal title={t('settings.title')} onClose={onClose}>
+      <Row label={t('settings.language')} id="set-lang">
+        <Segmented
+          id="set-lang"
+          value={s.lang}
+          options={[
+            ['auto', t('settings.lang.auto')],
+            ['en', t('settings.lang.en')],
+            ['fr', t('settings.lang.fr')],
+          ]}
+          set={(v) => set({ lang: v })}
+        />
+      </Row>
+      <Row label={t('settings.quality')} id="set-q">
+        <Segmented<QualitySetting>
+          id="set-q"
+          value={s.quality}
+          options={[
+            ['auto', t('settings.quality.auto')],
+            ['low', t('settings.quality.low')],
+            ['medium', t('settings.quality.medium')],
+            ['high', t('settings.quality.high')],
+          ]}
+          set={(v) => set({ quality: v })}
+        />
+      </Row>
+      <Row label={t('settings.music')} id="set-music">
+        <input id="set-music" type="range" min={0} max={1} step={0.05} value={s.music} onChange={(e) => updateSettings({ music: Number(e.target.value) })} className="w-36 accent-[#ff7a2a]" />
+      </Row>
+      <Row label={t('settings.sfx')} id="set-sfx">
+        <input
+          id="set-sfx"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={s.sfx}
+          onChange={(e) => updateSettings({ sfx: Number(e.target.value) })}
+          onPointerUp={() => audio.play('hit')}
+          className="w-36 accent-[#ff7a2a]"
+        />
+      </Row>
+      <Row label={t('settings.mute')} id="set-mute">
+        <Toggle id="set-mute" on={s.muted} set={(v) => set({ muted: v })} />
+      </Row>
+      <Row label={t('settings.speed')} id="set-speed">
+        <Segmented
+          id="set-speed"
+          value={s.fast ? 'fast' : 'normal'}
+          options={[
+            ['normal', t('settings.speed.normal')],
+            ['fast', t('settings.speed.fast')],
+          ]}
+          set={(v) => set({ fast: v === 'fast' })}
+        />
+      </Row>
+      <Row label={t('settings.motion')} id="set-motion">
+        <Toggle id="set-motion" on={s.reducedMotion} set={(v) => set({ reducedMotion: v })} />
+      </Row>
+      <Row label={t('settings.shake')} id="set-shake">
+        <Toggle id="set-shake" on={s.shake && !s.reducedMotion} set={(v) => set({ shake: v })} />
+      </Row>
+      <Row label={t('settings.colorblind')} id="set-shapes">
+        <Toggle id="set-shapes" on={s.shapes} set={(v) => set({ shapes: v })} />
+      </Row>
+      <Row label={t('settings.coach')} id="set-coach">
+        <Toggle id="set-coach" on={s.coach} set={(v) => set({ coach: v })} />
+      </Row>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button className="btn btn-danger" onClick={() => setConfirm(true)}>
+          {t('settings.reset')}
+        </button>
+        <button className="btn btn-ghost" onClick={() => set({ ...DEFAULTS, lang: s.lang })}>
+          {t('settings.defaults')}
+        </button>
+        {done && <span className="text-sm text-moss">{t('settings.resetDone')}</span>}
+      </div>
+    </Modal>
+  );
+}
