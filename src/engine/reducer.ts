@@ -213,6 +213,10 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
   if (h.turn.moveLeft <= 0) return 'err.noSteps';
   const path = reachable(s, h.id).get(y * b.w + x);
   if (!path) return 'err.unreachable';
+  // a tile nobody else stands on: where the hero falls back to if the walk stops on an ally or a foe
+  const shared = (tx: number, ty: number) =>
+    Boolean(monsterAt(s, tx, ty)) || s.heroes.some((o) => o !== h && onBoard(o) && o.x === tx && o.y === ty);
+  let lastFree = { x: h.x, y: h.y };
   for (const i of path) {
     const nx = i % b.w;
     const ny = (i - nx) / b.w;
@@ -230,13 +234,13 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     h.turn.moveLeft -= 1;
     ctx.ev.push({ t: 'step', who: heroActor(h.id), x: nx, y: ny });
     const comp = s.companion;
-    const freeBehind = !monsterAt(s, px, py) && !s.heroes.some((o) => o !== h && onBoard(o) && o.x === px && o.y === py);
     if (comp && comp.freed && !comp.escaped && comp.leader === h.id && !(comp.x === nx && comp.y === ny)) {
       // follow into the tile just left, unless an ally or a foe stands there (it catches up later)
-      if (!freeBehind) continue;
-      comp.x = px;
-      comp.y = py;
-      ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
+      if (!shared(px, py)) {
+        comp.x = px;
+        comp.y = py;
+        ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
+      }
     } else if (comp && comp.leader === h.id && comp.x === nx && comp.y === ny) {
       // passing through the companion: swap places
       comp.x = px;
@@ -249,6 +253,7 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
       s.dropped.splice(drop, 1);
       ctx.ev.push({ t: 'pickup', hero: h.id, relic: h.relic });
     }
+    if (!shared(nx, ny)) lastFree = { x: nx, y: ny };
     if (atExit(ctx, h) && tryEscape(ctx, h)) return null;
     const trap = s.traps.find((t) => t.x === nx && t.y === ny && !t.spent);
     if (trap) {
@@ -257,6 +262,12 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
       break;
     }
     if (updateVision(ctx).length) break;
+  }
+  // stopped early (ambush, spotted foe, trap) on a tile someone else holds: step back
+  if (onBoard(h) && shared(h.x, h.y)) {
+    h.x = lastFree.x;
+    h.y = lastFree.y;
+    ctx.ev.push({ t: 'step', who: heroActor(h.id), x: h.x, y: h.y });
   }
   return null;
 }

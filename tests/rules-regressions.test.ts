@@ -134,4 +134,33 @@ describe('rules regressions', () => {
     }
     expect(checked).toBeGreaterThan(0);
   });
+
+  it('leading the companion past an ally still springs traps on the way', () => {
+    let s = createGame(CARTOGRAPHER, freshParty(), 1);
+    s.companion = { x: 1, y: 2, freed: true, leader: 'sellsword', escaped: false };
+    Object.assign(s.traps[0], { x: 4, y: 2, type: 'pit' });
+    s = step(s, { a: 'roll' }).state;
+    const r = step(s, { a: 'move', x: 4, y: 2 });
+    expect(r.events.map((e) => e.t)).toContain('trap');
+    expect(r.state.traps[0].spent).toBe(true);
+  });
+
+  it('a walk that stops on a foe it slipped past steps back to a free tile', () => {
+    let s = createGame(ASHGATE, freshParty(), 1);
+    s.explored.fill(1);
+    s.doors.forEach((d) => (d.open = true));
+    const pos: Array<[number, number]> = [[2, 1], [3, 3], [2, 3]];
+    s.heroes.filter((h) => h.id !== 'ranger').forEach((h, k) => ([h.x, h.y] = pos[k]));
+    Object.assign(hero(s, 'ranger'), { x: 6, y: 2 });
+    s.active = 'ranger';
+    s.monsters.forEach((m) => Object.assign(m, { x: 0, y: 0, alive: false }));
+    s = step(s, { a: 'cast', spell: 'verdant_veil' }).state;
+    s = step(s, { a: 'roll' }).state;
+    hero(s, 'ranger').turn.moveLeft = 12;
+    Object.assign(s.monsters[0], { alive: true, aware: true, x: 9, y: 2 });
+    Object.assign(s.monsters[1], { alive: true, aware: true, x: 9, y: 3 });
+    const r = step(s, { a: 'move', x: 9, y: 3 });
+    const rg = hero(r.state, 'ranger');
+    expect(r.state.monsters.some((m) => m.alive && m.x === rg.x && m.y === rg.y)).toBe(false);
+  });
 });

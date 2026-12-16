@@ -55,6 +55,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
   if (confirm)
     return (
       <Modal
+        key="confirm"
         title={t('settings.reset')}
         onClose={() => setConfirm(false)}
         footer={

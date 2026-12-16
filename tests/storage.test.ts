@@ -49,4 +49,14 @@ describe('storage', () => {
     expect(s.music).toBe(DEFAULTS.music);
     expect(s.muted).toBe(true);
   });
+
+  it('migrates v1 settings so reduced motion follows the system again', async () => {
+    const st = await import('../src/game/storage');
+    localStorage.setItem(st.KEYS.version, '1');
+    localStorage.setItem('ashenvaults.settings', JSON.stringify({ lang: 'fr', reducedMotion: false, music: 0.4 }));
+    st.migrate();
+    expect(JSON.parse(localStorage.getItem('ashenvaults.settings')!)).toEqual({ lang: 'fr', music: 0.4 });
+    expect(localStorage.getItem(st.KEYS.version)).toBe(String(st.SAVE_VERSION));
+  });
 });
+

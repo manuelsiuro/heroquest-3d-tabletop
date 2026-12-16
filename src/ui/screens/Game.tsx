@@ -62,7 +62,7 @@ export function Game(props: {
   );
   const sRef = useRef(s);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
-  const startGold = useRef(props.campaign.party.reduce((a, h) => a + h.gold, 0));
+  const startGold = useRef(props.resume?.startGold ?? props.campaign.party.reduce((a, h) => a + h.gold, 0));
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [mode, setMode] = useState<Mode>(null);
@@ -290,6 +290,8 @@ export function Game(props: {
         console.error(err);
         w?.sync(res.state, visibleOf(res.state));
       }
+      // the player left the quest mid-animation: the last save stands, nothing else to do
+      if (w && !w.alive) return;
       sRef.current = res.state;
       setS(res.state);
       busyRef.current = false;
@@ -302,7 +304,7 @@ export function Game(props: {
         setTimeout(() => finish(res.state), 900);
       } else {
         setLog((l) => {
-          saveQuest({ state: res.state, log: l, savedAt: Date.now() });
+          saveQuest({ state: res.state, log: l, savedAt: Date.now(), startGold: startGold.current });
           return l;
         });
       }
@@ -482,7 +484,7 @@ export function Game(props: {
       const tgt = e.target as HTMLElement;
       if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
       // Space and Enter belong to a focused button, not to "end turn"
-      if ((e.code === 'Space' || e.code === 'Enter') && tgt instanceof Element && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
+      if ((e.code === 'Space' || e.code === 'Enter') && tgt instanceof Element && tgt.matches(':focus-visible') && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
       const w = world.current;
       const map: Record<string, () => void> = {
         KeyR: () => act('roll'),

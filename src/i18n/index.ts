@@ -74,7 +74,17 @@ export async function loadKeyboardLayout() {
   }
 }
 
-const AZERTY: Record<string, string> = { KeyQ: 'A', KeyA: 'Q', KeyW: 'Z', KeyZ: 'W', KeyM: ',', Semicolon: 'M' };
+const AZERTY: Record<string, string> = {
+  KeyQ: 'A',
+  KeyA: 'Q',
+  KeyW: 'Z',
+  KeyZ: 'W',
+  KeyM: ',',
+  Semicolon: 'M',
+  Comma: ';',
+  Period: ':',
+  Minus: ')',
+};
 
 /** The label printed on the physical key `code` (e.g. 'KeyA' shows 'Q' on AZERTY). */
 export function keyLabel(code: string): string {
@@ -84,6 +94,16 @@ export function keyLabel(code: string): string {
   if (lang === 'fr' && AZERTY[code]) return AZERTY[code];
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
-  const named: Record<string, string> = { Space: lang === 'fr' ? 'Espace' : 'Space', Enter: '↵', Escape: 'Esc', Tab: 'Tab' };
+  // fallbacks for browsers without a keyboard layout map (Firefox, Safari)
+  const named: Record<string, string> = {
+    Space: lang === 'fr' ? 'Espace' : 'Space',
+    Enter: '↵',
+    Escape: 'Esc',
+    Tab: 'Tab',
+    Comma: ',',
+    Period: '.',
+    Equal: '=',
+    Minus: '-',
+  };
   return named[code] ?? code;
 }

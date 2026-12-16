@@ -17,9 +17,19 @@ export const KEYS = {
 /** What "Reset progress" wipes; settings survive it. */
 export const PROGRESS_KEYS = [KEYS.campaign, KEYS.quest, KEYS.seen];
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const MIGRATIONS: Array<() => boolean> = [
-  // index i migrates version i → i+1; none yet.
+  // index i migrates version i+1 → i+2
+  // 1 → 2: settings used to be saved whole; keep only what differs from the defaults the
+  // player could not have chosen, so reduced motion follows the system again
+  () => {
+    const s = readJSON<Record<string, unknown> | null>(KEYS.settings, null);
+    if (s && s.reducedMotion === false) {
+      delete s.reducedMotion;
+      return writeJSON(KEYS.settings, s) !== false;
+    }
+    return true;
+  },
 ];
 
 function store(): Storage | null {
@@ -78,6 +88,8 @@ export interface QuestSave {
   /** Chronicle lines (keys + params) so the log survives a reload. */
   log: unknown[];
   savedAt: number;
+  /** The party's gold when the quest began, for "gold found". */
+  startGold?: number;
 }
 
 export const loadCampaign = (): Campaign | null => {
