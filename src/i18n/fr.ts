@@ -52,6 +52,10 @@ const raw: Record<Key, string> = {
   'campaign.reward': 'Récompense : {n} or',
   'campaign.allDone': 'Le Roi Creux est tombé. Varnhold respire de nouveau. Tu peux rejouer chaque quête.',
   'campaign.chapter': 'Quête {n}',
+  'campaign.prologue': 'Prologue',
+  'shop.slot.helm': 'Tête',
+  'shop.slot.shield': 'Bouclier',
+  'shop.slot.body': 'Corps',
 
   'shop.title': 'Armurerie de la Dernière Lanterne',
   'shop.intro': 'Dépense l’or de tes héros. Chacun paie avec sa propre bourse.',

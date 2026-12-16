@@ -14,7 +14,7 @@ export function QuestIntro({ questId, onBegin }: { questId: string; onBegin(): v
         </button>
       }
     >
-      <p className="mb-1 text-xs tracking-widest text-brass uppercase">{t('campaign.chapter', { n: q.order })}</p>
+      <p className="mb-1 text-xs tracking-widest text-brass uppercase">{(q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order }))}</p>
       <p className="mb-4 leading-relaxed text-bone/90">{t(`quest.${questId}.brief`)}</p>
       <p className="rounded-lg border border-[var(--line)] bg-black/25 px-3 py-2 text-sm">
         <span className="font-semibold text-ember-hi">{t('objective.label')} · </span>

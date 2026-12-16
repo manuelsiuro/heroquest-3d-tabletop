@@ -65,7 +65,7 @@ export function CampaignScreen(props: {
                     }}
                     aria-pressed={active}
                   >
-                    <span className="text-[11px] tracking-widest text-brass uppercase">{t('campaign.chapter', { n: i })}</span>
+                    <span className="text-[11px] tracking-widest text-brass uppercase">{(i === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: i }))}</span>
                     <span className="font-display text-base leading-tight">{t(`quest.${qq.id}.title`)}</span>
                     <span className="mt-auto flex items-center gap-1 pt-1 text-[11px] text-ash">
                       {isDone ? (
@@ -89,7 +89,7 @@ export function CampaignScreen(props: {
           </ol>
 
           <article className="panel panel-inlay anim-fade flex flex-col gap-3 p-5" key={sel}>
-            <p className="text-xs tracking-widest text-brass uppercase">{t('campaign.chapter', { n: q.order })}</p>
+            <p className="text-xs tracking-widest text-brass uppercase">{(q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order }))}</p>
             <h2 className="font-display text-2xl text-brass-hi">{t(`quest.${q.id}.title`)}</h2>
             <p className="leading-relaxed text-bone/90">{t(`quest.${q.id}.brief`)}</p>
             <p className="flex items-start gap-2 rounded-lg border border-[var(--line)] bg-black/25 px-3 py-2 text-sm">

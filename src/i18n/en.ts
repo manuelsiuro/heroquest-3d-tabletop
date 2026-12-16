@@ -54,6 +54,10 @@ export const en = {
   'campaign.reward': 'Reward: {n} gold',
   'campaign.allDone': 'The Hollow King has fallen. Varnhold breathes again. You may replay any quest.',
   'campaign.chapter': 'Quest {n}',
+  'campaign.prologue': 'Prologue',
+  'shop.slot.helm': 'Head',
+  'shop.slot.shield': 'Shield',
+  'shop.slot.body': 'Body',
 
   // ---------------------------------------------------------------- armory
   'shop.title': 'Armory of the Last Lantern',

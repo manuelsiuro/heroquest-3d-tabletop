@@ -85,6 +85,12 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
                         <Coins size={13} aria-hidden="true" /> {ITEMS[id].price}
                       </span>
                     </div>
+                    {(() => {
+                      const slot = (ITEMS[id] as { slot?: string }).slot;
+                      return slot === 'helm' || slot === 'shield' || slot === 'body' ? (
+                        <p className="text-[11px] tracking-wider text-ash uppercase">{t(`shop.slot.${slot}`)}</p>
+                      ) : null;
+                    })()}
                     <p className="text-sm text-bone/85">{itemDesc(id)}</p>
                     {n != null && <p className="text-xs text-ash">{t('shop.carried', { n })}</p>}
                     <button className={`btn mt-auto h-10 ${why ? '' : 'btn-primary'}`} disabled={Boolean(why)} onClick={() => purchase(id)}>
