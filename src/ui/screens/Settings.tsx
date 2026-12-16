@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DEFAULTS, QualitySetting, Settings, updateSettings, useSettings } from '../../game/settings';
+import { QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { resetProgress } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -151,7 +151,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <button className="btn btn-danger" onClick={() => setConfirm(true)}>
           {t('settings.reset')}
         </button>
-        <button className="btn btn-ghost" onClick={() => set({ ...DEFAULTS, lang: s.lang })}>
+        <button className="btn btn-ghost" onClick={resetSettings}>
           {t('settings.defaults')}
         </button>
         {done && <span className="text-sm text-moss">{t('settings.resetDone')}</span>}

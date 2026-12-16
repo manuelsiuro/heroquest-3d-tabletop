@@ -42,15 +42,36 @@ export function mergeSettings(raw: Partial<Settings>): Settings {
   return out;
 }
 
-let current: Settings = mergeSettings(loadSettingsRaw());
+// Only the fields the player changed are saved, so the defaults that follow the
+// system (reduced motion) keep following it until the player picks a value.
+let chosen: Partial<Settings> = loadSettingsRaw();
+let current: Settings = mergeSettings(chosen);
 const listeners = new Set<() => void>();
 
 export const getSettings = () => current;
 
-export function updateSettings(patch: Partial<Settings>) {
-  current = { ...current, ...patch };
-  saveSettingsRaw(current);
+function publish() {
+  current = mergeSettings(chosen);
   listeners.forEach((f) => f());
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  chosen = { ...chosen, ...patch };
+  saveSettingsRaw(chosen);
+  publish();
+}
+
+/** Back to the defaults (the language is kept). */
+export function resetSettings() {
+  chosen = chosen.lang ? { lang: chosen.lang } : {};
+  saveSettingsRaw(chosen);
+  publish();
+}
+
+if (typeof matchMedia === 'function') {
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => {
+    if (chosen.reducedMotion === undefined) publish();
+  });
 }
 
 export function subscribeSettings(f: () => void) {

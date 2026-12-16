@@ -94,7 +94,7 @@ export const saveQuest = (q: QuestSave) => writeJSON(KEYS.quest, q);
 export const clearQuest = () => remove(KEYS.quest);
 
 export const loadSettingsRaw = () => readJSON<Partial<Settings>>(KEYS.settings, {});
-export const saveSettingsRaw = (s: Settings) => writeJSON(KEYS.settings, s);
+export const saveSettingsRaw = (s: Partial<Settings>) => writeJSON(KEYS.settings, s);
 
 export const loadSeen = () => readJSON<string[]>(KEYS.seen, []);
 export const saveSeen = (s: string[]) => writeJSON(KEYS.seen, s);
