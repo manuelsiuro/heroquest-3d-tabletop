@@ -233,6 +233,7 @@ export class World {
   }
 
   private clearLevel() {
+    if (this.overlay) this.scene.remove(this.overlay);
     for (const f of this.figures.values()) {
       f.rig.dispose();
       f.ice?.geometry.dispose();
@@ -784,7 +785,8 @@ export class World {
     this.overlay.renderOrder = 2;
     this.ownedGeo.push(geo);
     this.ownedMat.push(this.overlayMat);
-    this.level.add(this.overlay);
+    this.overlay.userData.noAO = true;
+    this.scene.add(this.overlay);
   }
 
   setHighlights(h: Highlights) {
@@ -835,6 +837,7 @@ export class World {
     s.scale.set(big ? 1.9 : 1.5, big ? 0.71 : 0.56, 1);
     s.position.copy(at);
     s.renderOrder = 10;
+    s.userData.noAO = true;
     this.scene.add(s);
     this.floaters.push({ sprite: s, t: 0, dur: big ? 1.6 : 1.2, y0: at.y });
   }
@@ -1032,8 +1035,6 @@ export class World {
 
   private applyQuality() {
     const q = this.quality;
-    const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(Math.min(dpr, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
     this.renderer.shadowMap.enabled = q !== 'low';
     this.key.castShadow = q !== 'low';
     const size = q === 'high' ? 2048 : 1024;
@@ -1065,11 +1066,11 @@ export class World {
     const host = this.canvas.parentElement ?? this.canvas;
     const w = Math.max(1, host.clientWidth);
     const h = Math.max(1, host.clientHeight);
-    this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     // portrait screens: widen the view so the board still fits
     this.camera.fov = w < h ? 55 : 42;
     this.camera.updateProjectionMatrix();
+    // post.setSize sizes the renderer and caps the pixel ratio for the tier
     this.post.setSize(w, h);
   }
 
