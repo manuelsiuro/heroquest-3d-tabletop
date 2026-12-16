@@ -25,6 +25,7 @@ export const ARCHIVE: QuestDef = {
     '########################',
   ],
   themes: { A: 'hall', B: 'library', C: 'flooded', D: 'flooded', E: 'library', F: 'crypt', G: 'flooded' },
+  biome: 'flooded',
   start: [
     [2, 2],
     [3, 2],

@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Soundscape audition</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #14110f; color: #ddd; font: 14px/1.5 sans-serif; }
+      main { max-width: 860px; margin: 0 auto; padding: 20px; }
+      h1 { font-size: 18px; } h2 { font-size: 15px; margin-top: 28px; }
+      button { margin: 0 6px 6px 0; padding: 8px 12px; background: #2b241f; color: #eee; border: 1px solid #5a4a3a; border-radius: 6px; font: inherit; }
+      button.on { background: #6b3d1c; border-color: #d08a3c; }
+      table { border-collapse: collapse; margin-top: 10px; font: 12px/1.4 ui-monospace, monospace; }
+      td, th { border: 1px solid #3a302a; padding: 3px 8px; text-align: right; }
+      td:first-child, th:first-child { text-align: left; }
+      p { color: #a99; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ashen Vaults: background audition</h1>
+      <p>Pick a setting. "Foes in sight" adds the combat layer. Listen on headphones and on the phone speaker.</p>
+      <div id="amb"></div>
+      <div>
+        <button id="combat">Foes in sight</button><button id="stop">Stop</button>
+        <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.5" /></label>
+      </div>
+      <h2>Compare with the 0.1 background</h2>
+      <div><button id="old">Play the old background (24 s)</button><button id="oldc">Old, foes in sight</button></div>
+      <h2>Measure</h2>
+      <p>Renders 24 s of each setting offline and reports how low it sits. "Heard" figures are weighted the way the ear hears: a lower heard centre means a darker sound.</p>
+      <button id="measure">Measure all</button>
+      <div id="out"></div>
+    </main>
+    <script type="module" src="./audio.ts"></script>
+  </body>
+</html>

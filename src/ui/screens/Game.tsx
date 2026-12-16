@@ -125,7 +125,7 @@ export function Game(props: {
       trayObs.observe(trayRef.current);
     }
     renderPortraits();
-    audio.startMusic(quest.order + 1);
+    audio.startMusic(quest.biome);
     return () => {
       trayObs?.disconnect();
       tray.current?.dispose();

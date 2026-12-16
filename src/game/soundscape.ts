@@ -1,0 +1,602 @@
+// The background of the game, all synthesised: a sub-bass drone, beds of wind
+// and rumble, far-off events (drips, groans, metal), a slow low motif, and a
+// combat layer of war drums and a heartbeat. Each quest setting has a preset.
+//
+// Every sound is scheduled at an absolute time, so the same code plays live
+// (schedule() called from a timer) and renders offline (dev/audio.html).
+
+import type { Biome } from '../engine/types';
+
+export type Ambience = 'title' | Biome;
+export const AMBIENCES: Ambience[] = ['title', 'gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne'];
+
+type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust';
+
+interface Preset {
+  /** MIDI note of the drone's fundamental (26 = D1, 36.7 Hz). */
+  root: number;
+  wind: number;
+  windFreq: number;
+  rumble: number;
+  /** Level of a minor second above the drone's octave: unease. */
+  unease: number;
+  /** Seconds between events, [min, max]; null = never. */
+  drip: [number, number] | null;
+  groan: [number, number];
+  metal: [number, number] | null;
+  motif: [number, number];
+  extras: Extra[];
+}
+
+const PRESETS: Record<Ambience, Preset> = {
+  title: { root: 26, wind: 0.6, windFreq: 300, rumble: 0.7, unease: 0.25, drip: null, groan: [22, 40], metal: [26, 48], motif: [16, 28], extras: ['choir'] },
+  gate: { root: 26, wind: 1.0, windFreq: 340, rumble: 0.6, unease: 0.0, drip: [6, 14], groan: [18, 34], metal: [30, 55], motif: [30, 55], extras: ['gust'] },
+  catacomb: { root: 24, wind: 0.35, windFreq: 240, rumble: 0.8, unease: 0.45, drip: [4, 9], groan: [16, 30], metal: [34, 60], motif: [34, 60], extras: ['whisper'] },
+  mine: { root: 27, wind: 0.45, windFreq: 220, rumble: 1.0, unease: 0.15, drip: [5, 11], groan: [12, 24], metal: null, motif: [32, 58], extras: ['chain'] },
+  forge: { root: 25, wind: 0.25, windFreq: 200, rumble: 1.0, unease: 0.3, drip: null, groan: [16, 30], metal: [18, 36], motif: [34, 60], extras: ['fire'] },
+  flooded: { root: 28, wind: 0.3, windFreq: 280, rumble: 0.6, unease: 0.2, drip: [1.4, 3.8], groan: [20, 38], metal: [36, 64], motif: [30, 55], extras: ['water'] },
+  throne: { root: 23, wind: 0.4, windFreq: 260, rumble: 0.9, unease: 0.6, drip: null, groan: [18, 32], metal: [20, 40], motif: [26, 46], extras: ['choir'] },
+};
+
+/** Slow phrases in the Phrygian mode, in semitones above the motif's base note. */
+const PHRASES = [
+  [0, 1, 0, -2],
+  [7, 8, 7, 5, 3],
+  [0, 3, 1, 0],
+  [5, 3, 1, 0],
+  [0, -4, -5],
+  [12, 8, 7],
+  [3, 1, 0, -2, 0],
+];
+
+/** Output level after the compressor. */
+const TRIM = 0.5;
+
+const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
+
+interface Voice {
+  type?: OscillatorType;
+  vol: number;
+  /** Seconds to full level. */
+  attack?: number;
+  /** Seconds of fade at the end; without it the note decays from the attack on. */
+  release?: number;
+  /** Glide to this frequency over the note. */
+  slideTo?: number;
+  /** Low-pass cutoff. */
+  filter?: number;
+  filterTo?: number;
+  detune?: number;
+  /** Share sent to the reverb. */
+  rev?: number;
+  dest?: AudioNode;
+}
+
+interface Hit {
+  type?: BiquadFilterType;
+  freq: number;
+  freqTo?: number;
+  q?: number;
+  vol: number;
+  attack?: number;
+  release?: number;
+  rev?: number;
+  dest?: AudioNode;
+}
+
+interface Timed {
+  next: number;
+  gap(): number;
+  fire(t: number): void;
+}
+
+/** A dark, long vault reverb: noise that decays and loses its highs as it goes. */
+export function darkReverb(ctx: BaseAudioContext, rand: () => number = Math.random, seconds = 4.2): AudioBuffer {
+  const len = Math.floor(ctx.sampleRate * seconds);
+  const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    let y = 0;
+    for (let i = 0; i < len; i++) {
+      const k = i / len;
+      // one-pole low-pass whose cutoff falls from about 5 kHz to about 300 Hz
+      const a = 0.5 * Math.pow(1 - k, 2.2) + 0.04;
+      y += a * ((rand() * 2 - 1) - y);
+      // a short pre-delay, then the decay
+      const pre = Math.min(1, i / (ctx.sampleRate * 0.02));
+      data[i] = y * pre * Math.pow(1 - k, 2.8);
+    }
+  }
+  return ir;
+}
+
+export class Soundscape {
+  private bus: GainNode;
+  private explore: GainNode;
+  private combat: GainNode;
+  private noise: AudioBuffer;
+  private beds: { gain: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
+  private events: Timed[] = [];
+  private amb: Ambience | null = null;
+  private preset: Preset = PRESETS.title;
+  private intensity = 0;
+  private combatUntil = 0;
+  private beatT = 0;
+  private step = 0;
+  private lastPhrase = -1;
+
+  /**
+   * @param out     where the dry background goes (the music volume)
+   * @param send    where reverb sends go (a gain in front of the shared reverb)
+   * @param rand    random source (seeded for offline renders)
+   */
+  constructor(private ctx: BaseAudioContext, out: AudioNode, private send: AudioNode, private rand: () => number = Math.random) {
+    const c = ctx;
+    this.bus = c.createGain();
+    // darken the whole background: roll the highs off, then glue it together
+    const shelf = c.createBiquadFilter();
+    shelf.type = 'highshelf';
+    shelf.frequency.value = 2600;
+    shelf.gain.value = -12;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 5200;
+    lp.Q.value = 0.5;
+    const comp = c.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 12;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.03;
+    comp.release.value = 0.4;
+    // the compressor adds make-up gain of its own: feed it gently, then set the level
+    this.bus.gain.value = 0.5;
+    const trim = c.createGain();
+    trim.gain.value = TRIM;
+    this.bus.connect(shelf).connect(lp).connect(comp).connect(trim).connect(out);
+    this.explore = c.createGain();
+    this.combat = c.createGain();
+    this.combat.gain.value = 0;
+    this.explore.connect(this.bus);
+    // the combat layer goes round the compressor, so the drums land on top of the drone
+    const drumLp = c.createBiquadFilter();
+    drumLp.type = 'lowpass';
+    drumLp.frequency.value = 2400;
+    const drumOut = c.createGain();
+    drumOut.gain.value = 1.5;
+    this.combat.connect(drumLp).connect(drumOut).connect(out);
+    this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = rand() * 2 - 1;
+  }
+
+  get ambience() {
+    return this.amb;
+  }
+
+  /** Starts (or cross-fades to) the background of a setting. */
+  start(amb: Ambience) {
+    if (this.amb === amb) return;
+    const t = this.ctx.currentTime;
+    this.fadeBeds(t);
+    this.amb = amb;
+    this.preset = PRESETS[amb];
+    this.buildBeds(t);
+    this.buildEvents(t);
+    this.beatT = t + 0.2;
+    this.step = 0;
+  }
+
+  stop() {
+    if (!this.amb) return;
+    this.fadeBeds(this.ctx.currentTime);
+    this.amb = null;
+    this.events = [];
+  }
+
+  /** 0 = exploring, 1 = foes in sight. A rise plays a short swell. */
+  setIntensity(v: number) {
+    const t = this.ctx.currentTime;
+    if (v > 0.5 && this.intensity <= 0.5 && this.amb) this.riser(t);
+    if (v <= 0.5 && this.intensity > 0.5) this.combatUntil = t + 5;
+    this.intensity = v;
+    this.combat.gain.setTargetAtTime(v, t, 0.9);
+    this.explore.gain.setTargetAtTime(1 - v * 0.15, t, 1.2);
+  }
+
+  /** Schedules everything that starts before `until`. Call it often, a second or so ahead. */
+  schedule(until: number) {
+    if (!this.amb) return;
+    const now = this.ctx.currentTime;
+    for (const ev of this.events) {
+      // after a long pause (a hidden tab) skip what was missed instead of playing it all at once
+      if (ev.next < now - 0.25) ev.next = now + ev.gap() * this.rand();
+      while (ev.next < until) {
+        ev.fire(ev.next);
+        ev.next += ev.gap();
+      }
+    }
+    if (this.beatT < now - 0.25) this.beatT = now + 0.05;
+    while (this.beatT < until) {
+      this.beat(this.beatT, this.step++);
+      this.beatT += this.stepLen();
+    }
+  }
+
+  // ---------------------------------------------------------------- building blocks
+
+  private between([a, b]: [number, number]) {
+    return a + this.rand() * (b - a);
+  }
+
+  private voice(t: number, freq: number, dur: number, o: Voice) {
+    const c = this.ctx;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = o.type ?? 'sine';
+    osc.frequency.setValueAtTime(freq, t);
+    if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(18, o.slideTo), t + dur);
+    if (o.detune) osc.detune.value = o.detune;
+    const attack = Math.min(o.attack ?? 0.01, dur * 0.6);
+    g.gain.setValueAtTime(0.0001, t);
+    if (o.release) {
+      g.gain.linearRampToValueAtTime(o.vol, t + attack);
+      g.gain.setValueAtTime(o.vol, Math.max(t + attack, t + dur - o.release));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    } else {
+      g.gain.exponentialRampToValueAtTime(o.vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
+    let node: AudioNode = osc;
+    if (o.filter) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(o.filter, t);
+      if (o.filterTo) f.frequency.exponentialRampToValueAtTime(o.filterTo, t + dur);
+      osc.connect(f);
+      node = f;
+    }
+    node.connect(g);
+    g.connect(o.dest ?? this.explore);
+    if (o.rev) {
+      const s = c.createGain();
+      s.gain.value = o.rev;
+      g.connect(s).connect(this.send);
+    }
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+  }
+
+  private hit(t: number, dur: number, o: Hit) {
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const f = c.createBiquadFilter();
+    f.type = o.type ?? 'bandpass';
+    f.frequency.setValueAtTime(o.freq, t);
+    if (o.freqTo) f.frequency.exponentialRampToValueAtTime(o.freqTo, t + dur);
+    f.Q.value = o.q ?? 1;
+    const g = c.createGain();
+    const attack = Math.min(o.attack ?? 0.005, dur * 0.6);
+    g.gain.setValueAtTime(0.0001, t);
+    if (o.release) {
+      g.gain.linearRampToValueAtTime(o.vol, t + attack);
+      g.gain.setValueAtTime(o.vol, Math.max(t + attack, t + dur - o.release));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+    } else {
+      g.gain.exponentialRampToValueAtTime(o.vol, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    }
+    src.connect(f).connect(g).connect(o.dest ?? this.explore);
+    if (o.rev) {
+      const s = c.createGain();
+      s.gain.value = o.rev;
+      g.connect(s).connect(this.send);
+    }
+    src.start(t, this.rand() * 3);
+    src.stop(t + dur + 0.05);
+  }
+
+  // ---------------------------------------------------------------- continuous beds
+
+  private fadeBeds(t: number) {
+    const b = this.beds;
+    if (!b) return;
+    this.beds = null;
+    b.gain.gain.cancelScheduledValues(t);
+    b.gain.gain.setTargetAtTime(0, t, 0.5);
+    for (const n of b.nodes) {
+      try {
+        n.stop(t + 3);
+      } catch {
+        /* already stopped */
+      }
+    }
+  }
+
+  private buildBeds(t: number) {
+    const c = this.ctx;
+    const p = this.preset;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + 3.5);
+    gain.connect(this.explore);
+    const nodes: AudioScheduledSourceNode[] = [];
+    const f0 = midi(p.root);
+
+    const osc = (type: OscillatorType, freq: number, detune = 0) => {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      o.detune.value = detune;
+      o.start(t);
+      nodes.push(o);
+      return o;
+    };
+    const level = (v: number, dest: AudioNode = gain) => {
+      const g = c.createGain();
+      g.gain.value = v;
+      g.connect(dest);
+      return g;
+    };
+    /** A slow wobble added to a parameter. */
+    const lfo = (rate: number, depth: number, target: AudioParam) => {
+      const o = osc('sine', rate);
+      const g = c.createGain();
+      g.gain.value = depth;
+      o.connect(g).connect(target);
+    };
+    const noise = () => {
+      const s = c.createBufferSource();
+      s.buffer = this.noise;
+      s.loop = true;
+      s.start(t, this.rand() * 3);
+      nodes.push(s);
+      return s;
+    };
+    const filter = (type: BiquadFilterType, freq: number, q = 0.7) => {
+      const f = c.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      return f;
+    };
+
+    // ---- the drone: sub fundamental, its fifth, an octave that beats slowly, and
+    // filtered saws that carry it on small speakers
+    osc('sine', f0).connect(level(0.1));
+    osc('sine', f0 * 1.5).connect(level(0.05));
+    const oct = level(0.12);
+    osc('sine', f0 * 2).connect(oct);
+    osc('sine', f0 * 2 + 0.37).connect(oct);
+    lfo(0.043, 0.04, oct.gain);
+    const sawLp = filter('lowpass', 330, 0.9);
+    lfo(0.027, 130, sawLp.frequency);
+    const saws = level(0.12);
+    sawLp.connect(saws);
+    osc('sawtooth', f0 * 2, -7).connect(sawLp);
+    osc('sawtooth', f0 * 2, 6).connect(sawLp);
+    osc('sawtooth', f0 * 3, 3).connect(sawLp);
+    // an octave higher, quiet: what a phone speaker actually plays
+    const high = level(0.06);
+    osc('triangle', f0 * 4, -4).connect(high);
+    osc('triangle', f0 * 6, 5).connect(level(0.028));
+    osc('sine', f0 * 8, -3).connect(level(0.016));
+    lfo(0.061, 0.024, high.gain);
+    if (p.unease > 0) {
+      const u = level(0.03 * p.unease);
+      osc('sine', f0 * 2 * 1.0595).connect(u);
+      osc('triangle', f0 * 4 * 1.0595, 4).connect(level(0.012 * p.unease));
+      lfo(0.019, 0.02 * p.unease, u.gain);
+    }
+    // a little of the drone in the vault
+    saws.connect(level(0.5, this.send));
+
+    // ---- rumble: very low noise that swells
+    const rumbleLp = filter('lowpass', 120, 0.6);
+    const rumble = level(0.12 * p.rumble);
+    noise().connect(rumbleLp).connect(rumble);
+    lfo(0.05, 0.05 * p.rumble, rumble.gain);
+
+    // ---- wind: a band of noise that wanders
+    const windBp = filter('bandpass', p.windFreq, 1.3);
+    const wind = level(0.05 * p.wind);
+    noise().connect(windBp).connect(wind);
+    lfo(0.047, p.windFreq * 0.45, windBp.frequency);
+    lfo(0.031, 0.03 * p.wind, wind.gain);
+    wind.connect(level(0.4, this.send));
+
+    for (const x of p.extras) {
+      if (x === 'fire') {
+        // the forge: a low roar that flutters
+        const roar = level(0.2);
+        noise().connect(filter('lowpass', 170, 0.8)).connect(roar);
+        lfo(5.3, 0.045, roar.gain);
+        lfo(0.21, 0.06, roar.gain);
+      } else if (x === 'water') {
+        // the flooded vaults: water moving somewhere below
+        const water = level(0.04);
+        const bp = filter('bandpass', 420, 0.7);
+        noise().connect(bp).connect(water);
+        lfo(0.09, 0.018, water.gain);
+        lfo(0.13, 120, bp.frequency);
+        water.connect(level(0.5, this.send));
+      } else if (x === 'choir') {
+        // a low wordless choir: saws through two vowel bands
+        const vowel = c.createGain();
+        const a = filter('bandpass', 380, 4);
+        const b = filter('bandpass', 700, 5);
+        vowel.connect(a);
+        vowel.connect(b);
+        const out = level(0.08);
+        a.connect(out);
+        b.connect(level(0.5, out));
+        for (const n of [24, 31, 27]) {
+          osc('sawtooth', midi(p.root + n), -6).connect(vowel);
+          osc('sawtooth', midi(p.root + n), 7).connect(vowel);
+        }
+        lfo(0.037, 0.05, out.gain);
+        lfo(0.11, 50, a.frequency);
+        out.connect(level(0.9, this.send));
+      }
+    }
+    this.beds = { gain, nodes };
+  }
+
+  // ---------------------------------------------------------------- far-off events
+
+  private buildEvents(t0: number) {
+    const p = this.preset;
+    const ev: Timed[] = [];
+    const add = (first: number, gap: [number, number], fire: (t: number) => void) =>
+      ev.push({ next: t0 + first, gap: () => this.between(gap), fire });
+    const r = this.rand;
+
+    if (p.drip)
+      add(this.between([2, 5]), p.drip, (t) => {
+        // a deep drip and its echo
+        const f = 300 + r() * 320;
+        this.voice(t, f, 0.28, { vol: 0.05, slideTo: f * 0.68, rev: 1.2 });
+        this.voice(t + 0.19 + r() * 0.1, f * 0.84, 0.22, { vol: 0.016, slideTo: f * 0.6, rev: 1.2 });
+      });
+
+    add(this.between([6, 12]), p.groan, (t) => {
+      // stone settling: a low growl that sinks
+      const f = 44 + r() * 26;
+      const dur = 3 + r() * 2.5;
+      this.voice(t, f, dur, { type: 'sawtooth', vol: 0.085, attack: 1.1, release: 1.4, slideTo: f * (0.74 + r() * 0.12), filter: 210, filterTo: 120, rev: 0.6 });
+      this.voice(t, f * 1.51, dur, { type: 'sawtooth', vol: 0.03, attack: 1.4, release: 1.4, slideTo: f * 1.2, filter: 260, rev: 0.6 });
+    });
+
+    if (p.metal)
+      add(this.between([10, 20]), p.metal, (t) => {
+        // far-off iron: a cluster of partials that are not in tune with each other
+        const f = 110 + r() * 90;
+        [1, 1.47, 2.09, 2.56, 3.41].forEach((k, i) =>
+          this.voice(t + i * 0.004, f * k, 5.5 - i * 0.7, { vol: 0.03 / (1 + i * 0.6), attack: 0.012, rev: 1.4, filter: 1400 })
+        );
+        this.hit(t, 0.08, { type: 'lowpass', freq: 500, vol: 0.03, rev: 1 });
+      });
+
+    add(this.between([14, 26]), [24, 48], (t) => {
+      // something heavy falls, a long way off
+      this.voice(t, 72, 0.9, { vol: 0.12, slideTo: 36, rev: 0.9 });
+      this.hit(t, 0.35, { type: 'lowpass', freq: 160, vol: 0.1, rev: 0.9 });
+    });
+
+    add(this.between([7, 12]), p.motif, (t) => this.motif(t));
+
+    for (const x of p.extras) {
+      if (x === 'whisper')
+        add(this.between([5, 10]), [9, 19], (t) => {
+          // breath between the tombs
+          const f = 900 + r() * 500;
+          const dur = 1.6 + r() * 1.2;
+          this.hit(t, dur, { freq: f, freqTo: f * 0.62, q: 4, vol: 0.035, attack: dur * 0.45, release: dur * 0.45, rev: 1.5 });
+          this.hit(t + 0.05, dur, { freq: f * 2.3, freqTo: f * 1.5, q: 6, vol: 0.012, attack: dur * 0.5, release: dur * 0.4, rev: 1.5 });
+        });
+      else if (x === 'chain')
+        add(this.between([4, 9]), [11, 24], (t) => {
+          // chains shifting down a shaft
+          const n = 3 + Math.floor(r() * 4);
+          let at = t;
+          for (let i = 0; i < n; i++) {
+            const f = 430 + r() * 420;
+            this.voice(at, f, 0.3, { vol: 0.018, rev: 1.6, attack: 0.004 });
+            this.voice(at, f * 1.51, 0.2, { vol: 0.009, rev: 1.6, attack: 0.004 });
+            at += 0.06 + r() * 0.16;
+          }
+          // and a pick striking rock
+          if (r() < 0.5) this.hit(at + 0.6, 0.12, { type: 'lowpass', freq: 380, vol: 0.05, rev: 1.3 });
+        });
+      else if (x === 'fire')
+        add(1, [0.12, 0.9], (t) => {
+          // embers cracking
+          this.hit(t, 0.02 + r() * 0.03, { type: 'bandpass', freq: 900 + r() * 1100, q: 1.5, vol: 0.02 + r() * 0.03 });
+        });
+      else if (x === 'water')
+        add(this.between([3, 7]), [6, 14], (t) => {
+          // a slow swallow of water
+          const f = 150 + r() * 60;
+          this.voice(t, f, 0.34, { vol: 0.05, slideTo: f * 0.6, rev: 1 });
+          this.voice(t + 0.12, f * 1.3, 0.3, { vol: 0.03, slideTo: f * 0.7, rev: 1 });
+        });
+      else if (x === 'gust')
+        add(this.between([4, 9]), [10, 22], (t) => {
+          // wind through the broken gate
+          const dur = 4 + r() * 3;
+          const f = 240 + r() * 120;
+          this.hit(t, dur, { freq: f, freqTo: f * 1.9, q: 2.2, vol: 0.085, attack: dur * 0.5, release: dur * 0.45, rev: 0.5 });
+        });
+    }
+    this.events = ev;
+  }
+
+  /** A slow phrase on a bowed bell, low in the register. */
+  private motif(t: number) {
+    let i = Math.floor(this.rand() * PHRASES.length);
+    if (i === this.lastPhrase) i = (i + 1) % PHRASES.length;
+    this.lastPhrase = i;
+    const base = this.preset.root + 24;
+    let at = t;
+    for (const n of PHRASES[i]) {
+      const f = midi(base + n);
+      const ring = 5.5;
+      this.voice(at, f, ring, { vol: 0.07, attack: 0.3, rev: 1.1 });
+      this.voice(at, f * 2, ring * 0.7, { vol: 0.018, attack: 0.4, rev: 1.1 });
+      this.voice(at, f * 3.01, ring * 0.4, { type: 'triangle', vol: 0.006, attack: 0.05, rev: 1.1 });
+      this.voice(at, f * 0.5, ring, { vol: 0.045, attack: 0.5, rev: 0.6 });
+      at += 2.3 + this.rand() * 0.6;
+    }
+  }
+
+  // ---------------------------------------------------------------- combat
+
+  private stepLen() {
+    return 60 / (this.intensity > 0.5 ? 72 : 60) / 2; // eighth notes
+  }
+
+  private beat(t: number, n: number) {
+    // nothing to play while exploring (a few seconds of tail after a fight)
+    if (this.intensity <= 0.5 && t > this.combatUntil) return;
+    const dest = this.combat;
+    const root = midi(this.preset.root + 12);
+    const step = n % 16;
+    const bar = Math.floor(n / 16);
+    // war drums
+    if (step === 0 || step === 6 || step === 8 || (step === 11 && bar % 2 === 1)) {
+      const big = step === 0 || step === 8;
+      this.voice(t, big ? 105 : 130, 0.55, { vol: big ? 0.34 : 0.24, slideTo: big ? 42 : 55, dest, rev: 0.35 });
+      this.hit(t, 0.12, { type: 'lowpass', freq: big ? 260 : 340, vol: big ? 0.2 : 0.14, dest, rev: 0.3 });
+    }
+    // a heartbeat between the drums
+    if (step === 3 || step === 4 || step === 13 || step === 14) {
+      const dub = step === 4 || step === 14;
+      this.voice(t, dub ? 62 : 70, 0.24, { vol: dub ? 0.13 : 0.19, slideTo: 40, dest });
+    }
+    // a low pulse
+    if (step % 2 === 0) this.voice(t, root, 0.26, { type: 'sawtooth', vol: 0.085, filter: 240, dest });
+    // a low brass swell, one a bar, alternating the fifth and the minor sixth
+    if (step === 0) {
+      const dur = this.stepLen() * 16;
+      const top = bar % 2 ? 8 : 7;
+      for (const [iv, det] of [
+        [0, -5],
+        [0, 6],
+        [top, 0],
+      ])
+        this.voice(t, root * Math.pow(2, iv / 12), dur, { type: 'sawtooth', vol: 0.05, attack: dur * 0.45, release: dur * 0.3, filter: 170, filterTo: 420, detune: det, dest, rev: 0.4 });
+    }
+  }
+
+  /** Foes have seen the heroes: a swell out of the dark, then a blow. */
+  private riser(t: number) {
+    const dest = this.bus;
+    const root = midi(this.preset.root + 12);
+    this.hit(t, 1.5, { type: 'lowpass', freq: 70, freqTo: 480, vol: 0.2, attack: 1.3, release: 0.15, dest, rev: 0.4 });
+    this.voice(t, root, 1.5, { type: 'sawtooth', vol: 0.07, attack: 1.3, release: 0.15, filter: 140, filterTo: 520, dest });
+    this.voice(t, root * 1.0595, 1.5, { type: 'sawtooth', vol: 0.05, attack: 1.3, release: 0.15, filter: 140, filterTo: 520, dest });
+    this.voice(t + 1.5, 110, 0.9, { vol: 0.34, slideTo: 38, dest, rev: 0.5 });
+    this.hit(t + 1.5, 0.16, { type: 'lowpass', freq: 260, vol: 0.2, dest });
+  }
+}

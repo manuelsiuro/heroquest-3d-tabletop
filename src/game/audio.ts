@@ -1,7 +1,9 @@
 // Procedural audio: every sound is synthesised with Web Audio (no files).
-// Buses: master → music (ambience + score) and sfx. The score has two layers,
-// "explore" (a slow minor pad with a sparse arpeggio) and "combat" (a low
-// pulse and drums) cross-faded by intensity; it ducks under fanfares.
+// Buses: master → music (the background, see soundscape.ts) and sfx. The
+// background ducks under fanfares. Effects and the background share one dark
+// vault reverb.
+
+import { Ambience, darkReverb, Soundscape } from './soundscape';
 
 type Wave = OscillatorType;
 
@@ -9,27 +11,25 @@ class AudioEngine {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private music!: GainNode;
+  private musicSend!: GainNode;
   private sfx!: GainNode;
   private duck!: GainNode;
-  private combatGain!: GainNode;
-  private exploreGain!: GainNode;
   private noise!: AudioBuffer;
   private reverb!: ConvolverNode;
   private wet!: GainNode;
-  private musicOn = false;
+  private scape: Soundscape | null = null;
   private timer: number | null = null;
-  private beat = 0;
-  private nextTime = 0;
   private vol = { music: 0.5, sfx: 0.8, muted: false };
+  /** The background asked for; it starts as soon as the browser lets audio run. */
+  private wanted: Ambience | null = null;
   private intensity = 0;
-  private theme = 0;
 
-  /** Must be called from a user gesture the first time. */
   /** True once the browser lets the audio context run. */
   get running() {
     return this.ctx?.state === 'running';
   }
 
+  /** Must be called from a user gesture the first time. */
   unlock() {
     if (!this.ctx) {
       try {
@@ -40,6 +40,7 @@ class AudioEngine {
       this.build();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.wanted) this.startMusic(this.wanted);
   }
 
   private build() {
@@ -51,27 +52,19 @@ class AudioEngine {
     this.music.connect(this.duck).connect(this.master);
     this.sfx = c.createGain();
     this.sfx.connect(this.master);
-    this.exploreGain = c.createGain();
-    this.combatGain = c.createGain();
-    this.combatGain.gain.value = 0;
-    this.exploreGain.connect(this.music);
-    this.combatGain.connect(this.music);
     // white noise buffer
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    // a cheap vault reverb: decaying noise impulse
     this.reverb = c.createConvolver();
-    const len = c.sampleRate * 2.6;
-    const ir = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = ir.getChannelData(ch);
-      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
-    }
-    this.reverb.buffer = ir;
+    this.reverb.buffer = darkReverb(c);
     this.wet = c.createGain();
-    this.wet.gain.value = 0.28;
+    this.wet.gain.value = 0.3;
     this.reverb.connect(this.wet).connect(this.master);
+    // the background's reverb sends follow the music volume
+    this.musicSend = c.createGain();
+    this.musicSend.connect(this.reverb);
+    this.scape = new Soundscape(c, this.music, this.musicSend);
     this.applyVolumes();
   }
 
@@ -84,7 +77,8 @@ class AudioEngine {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(this.vol.muted ? 0 : 1, t, 0.05);
-    this.music.gain.setTargetAtTime(this.vol.music * 0.55, t, 0.1);
+    this.music.gain.setTargetAtTime(this.vol.music * MUSIC_LEVEL, t, 0.1);
+    this.musicSend.gain.setTargetAtTime(this.vol.music * MUSIC_LEVEL, t, 0.1);
     this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
   }
 
@@ -351,147 +345,38 @@ class AudioEngine {
     }
   }
 
-  // ---------------------------------------------------------------- score & ambience
+  // ---------------------------------------------------------------- background
 
-  /** theme: 0 title, 1+ quest index (changes key and tempo slightly). */
-  startMusic(theme: number) {
-    this.theme = theme;
-    if (!this.ctx || this.musicOn) return;
-    this.musicOn = true;
-    this.nextTime = this.ctx.currentTime + 0.1;
-    this.beat = 0;
-    this.startAmbience();
-    const tick = () => {
-      if (!this.ctx || !this.musicOn) return;
-      while (this.nextTime < this.ctx.currentTime + 0.3) {
-        this.scheduleBeat(this.nextTime);
-        this.nextTime += this.beatLen();
-        this.beat++;
-      }
-    };
-    this.timer = window.setInterval(tick, 100);
-    tick();
+  /** Starts the background of a setting, or cross-fades to it. */
+  startMusic(amb: Ambience) {
+    this.wanted = amb;
+    if (!this.ctx || !this.scape) return;
+    this.scape.start(amb);
+    this.scape.setIntensity(this.intensity);
+    if (this.timer == null) {
+      const tick = () => {
+        if (this.ctx && this.ctx.state === 'running') this.scape?.schedule(this.ctx.currentTime + 1.5);
+      };
+      this.timer = window.setInterval(tick, 200);
+      tick();
+    }
   }
 
   stopMusic() {
-    this.musicOn = false;
+    this.wanted = null;
     if (this.timer != null) clearInterval(this.timer);
     this.timer = null;
-    this.stopAmbience();
+    this.scape?.stop();
   }
 
   /** 0 = exploring, 1 = foes in sight. */
   setIntensity(v: number) {
     this.intensity = v;
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.combatGain.gain.setTargetAtTime(v * 0.9, t, 1.2);
-    this.exploreGain.gain.setTargetAtTime(1 - v * 0.45, t, 1.2);
-  }
-
-  private beatLen() {
-    return 60 / (this.intensity > 0.5 ? 84 : 66) / 2; // eighth notes
-  }
-
-  private scheduleBeat(t: number) {
-    const c = this.ctx!;
-    const roots = [62, 58, 60, 57]; // D, Bb, C, A (minor-ish progression), MIDI
-    const shift = [0, 0, -2, 1, -1, 2, -3][this.theme % 7];
-    const bar = Math.floor(this.beat / 16) % roots.length;
-    const step = this.beat % 16;
-    const root = roots[bar] + shift;
-    const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
-    const at = (fn: () => void) => {
-      const delay = t - c.currentTime;
-      window.setTimeout(fn, Math.max(0, delay * 1000 - 5));
-    };
-    // pad at the start of each bar
-    if (step === 0) {
-      const minor = bar === 3 ? [0, 4, 7] : [0, 3, 7];
-      for (const iv of minor) {
-        const f = midi(root - 12 + iv);
-        at(() => this.pad(f, this.beatLen() * 16, this.exploreGain));
-      }
-      at(() => this.tone(midi(root - 24), this.beatLen() * 16, { type: 'sine', vol: 0.16, attack: 1, dest: this.exploreGain }));
-    }
-    // sparse arpeggio
-    const arp = [0, 7, 12, 15, 12, 7, 3, 7];
-    if (step % 2 === 0 && Math.random() < 0.55) {
-      const n = root + arp[(step / 2) % arp.length];
-      at(() => this.tone(midi(n), 0.9, { type: 'triangle', vol: 0.045, attack: 0.02, dest: this.exploreGain, rev: 0.6 }));
-    }
-    // combat layer: pulse bass and a low drum
-    if (step % 2 === 0) at(() => this.tone(midi(root - 24), 0.22, { type: 'sawtooth', vol: 0.12, filter: 260, dest: this.combatGain }));
-    if (step % 8 === 0 || step === 11)
-      at(() => {
-        this.tone(58, 0.35, { type: 'sine', vol: 0.5, slide: 0.5, dest: this.combatGain });
-        this.hiss(0.1, { freq: 160, type: 'lowpass', vol: 0.25, dest: this.combatGain });
-      });
-    if (step % 4 === 2) at(() => this.hiss(0.05, { freq: 7000, q: 1, vol: 0.05, dest: this.combatGain }));
-  }
-
-  private pad(freq: number, dur: number, dest: AudioNode) {
-    const c = this.ctx!;
-    const t = c.currentTime;
-    const g = c.createGain();
-    const f = c.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 900;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.035, t + dur * 0.3);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.05);
-    for (const det of [-7, 7]) {
-      const o = c.createOscillator();
-      o.type = 'sawtooth';
-      o.frequency.value = freq;
-      o.detune.value = det;
-      o.connect(f);
-      o.start(t);
-      o.stop(t + dur * 1.1);
-    }
-    f.connect(g).connect(dest);
-    const s = c.createGain();
-    s.gain.value = 0.5;
-    g.connect(s).connect(this.reverb);
-  }
-
-  private amb: { src: AudioBufferSourceNode; lfo: OscillatorNode; drip: number } | null = null;
-  private startAmbience() {
-    const c = this.ctx!;
-    if (this.amb) return;
-    const src = c.createBufferSource();
-    src.buffer = this.noise;
-    src.loop = true;
-    const f = c.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 220;
-    const lfo = c.createOscillator();
-    const lfoGain = c.createGain();
-    lfo.frequency.value = 0.07;
-    lfoGain.gain.value = 90;
-    lfo.connect(lfoGain).connect(f.frequency);
-    const g = c.createGain();
-    g.gain.value = 0.12;
-    src.connect(f).connect(g).connect(this.music);
-    src.start();
-    lfo.start();
-    const drip = window.setInterval(() => {
-      if (Math.random() < 0.35) this.tone(1400 + Math.random() * 900, 0.12, { vol: 0.03, slide: 0.6, dest: this.music, rev: 0.9 });
-    }, 1700);
-    this.amb = { src, lfo, drip };
-  }
-
-  private stopAmbience() {
-    if (!this.amb) return;
-    try {
-      this.amb.src.stop();
-      this.amb.lfo.stop();
-    } catch {
-      /* already stopped */
-    }
-    clearInterval(this.amb.drip);
-    this.amb = null;
+    this.scape?.setIntensity(v);
   }
 }
+
+/** The background's level at full music volume. */
+const MUSIC_LEVEL = 0.9;
 
 export const audio = new AudioEngine();

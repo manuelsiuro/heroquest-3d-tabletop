@@ -50,12 +50,6 @@ export function Title(props: {
     scene.current?.setReducedMotion(settings.reducedMotion);
   }, [settings.reducedMotion]);
 
-  useEffect(() => {
-    const start = () => audio.startMusic(0);
-    window.addEventListener('pointerdown', start, { once: true });
-    return () => window.removeEventListener('pointerdown', start);
-  }, []);
-
   const click = (fn: () => void) => () => {
     audio.unlock();
     audio.play('click');

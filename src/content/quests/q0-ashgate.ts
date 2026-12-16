@@ -19,6 +19,7 @@ export const ASHGATE: QuestDef = {
     '#################',
   ],
   themes: { A: 'hall', B: 'cell', C: 'crypt' },
+  biome: 'gate',
   start: [
     [2, 2],
     [3, 2],

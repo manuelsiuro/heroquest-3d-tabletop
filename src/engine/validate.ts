@@ -1,5 +1,5 @@
 import { buildBoard, DIR_OF, furnitureTiles, inside } from './board';
-import { DX, DY, QuestDef } from './types';
+import { BIOMES, DX, DY, QuestDef } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -14,6 +14,7 @@ export function validateQuest(q: QuestDef): string[] {
   q.map.forEach((row, y) => {
     if (row.length !== width) errs.push(`row ${y} has width ${row.length}, expected ${width}`);
   });
+  if (!BIOMES.includes(q.biome)) errs.push(`unknown biome ${String(q.biome)}`);
   const b = buildBoard(q);
   const floor = (x: number, y: number) => inside(b, x, y) && b.region[y * b.w + x] >= 0;
 

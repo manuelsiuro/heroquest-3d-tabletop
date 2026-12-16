@@ -43,6 +43,14 @@ export default function App() {
     document.documentElement.dataset.reducedMotion = String(settings.reducedMotion);
   }, [settings]);
 
+  // outside a quest the title's background plays (it starts once a tap or key lets audio run)
+  const inQuest = screen.id === 'game' || screen.id === 'results';
+  useEffect(() => {
+    if (inQuest) return;
+    audio.setIntensity(0);
+    audio.startMusic('title');
+  }, [inQuest]);
+
   // hero portraits are rendered from the 3D models once, in the background
   useEffect(() => renderPortraits(), []);
 

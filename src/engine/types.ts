@@ -88,6 +88,10 @@ export type FurnitureType =
 
 export type Theme = 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine' | 'cell' | 'throne';
 
+/** The setting of a whole quest: its stone, light, air and background sound. No effect on the rules. */
+export type Biome = 'gate' | 'catacomb' | 'mine' | 'forge' | 'flooded' | 'throne';
+export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne'];
+
 // ---------------------------------------------------------------- content
 
 export interface DoorDef {
@@ -168,6 +172,7 @@ export interface QuestDef {
   order: number;
   map: string[];
   themes: Record<string, Theme>;
+  biome: Biome;
   start: Array<[number, number]>;
   exit?: [number, number];
   doors: DoorDef[];

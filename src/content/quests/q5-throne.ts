@@ -27,6 +27,7 @@ export const THRONE: QuestDef = {
     '############################',
   ],
   themes: { T: 'throne', B: 'crypt', C: 'forge', D: 'shrine', E: 'cell', F: 'hall', G: 'crypt' },
+  biome: 'throne',
   start: [
     [14, 15],
     [15, 15],

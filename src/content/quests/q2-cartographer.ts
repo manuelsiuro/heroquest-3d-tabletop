@@ -25,6 +25,7 @@ export const CARTOGRAPHER: QuestDef = {
     '##########################',
   ],
   themes: { A: 'hall', B: 'cell', C: 'forge', D: 'crypt', E: 'library', F: 'shrine', G: 'crypt', H: 'cell', I: 'hall' },
+  biome: 'mine',
   start: [
     [2, 2],
     [3, 2],

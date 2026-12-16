@@ -22,6 +22,7 @@ export const LANTERNS: QuestDef = {
     '########################',
   ],
   themes: { A: 'hall', B: 'shrine', C: 'crypt', D: 'crypt', E: 'library', F: 'shrine' },
+  biome: 'catacomb',
   start: [
     [2, 2],
     [3, 2],
