@@ -259,7 +259,7 @@ export async function animate(
           if (h) h.alive = false;
         }
         world.fx.burst('ash', world.chest(key));
-        await pause(Math.min(dur, 1.4));
+        await world.wait(Math.min(dur, 1.8) * (o.fast ? 0.7 : 1));
         if (e.who.kind === 'monster') world.remove(key);
         else world.setShown(key, false);
         refreshVision();

@@ -9,7 +9,8 @@ import { DX, DY, GameState, MonsterState, QuestDef } from '../../engine/types';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
-import { createCompanionRig, createHeroRig, createMonsterRig } from '../models';
+import { createCompanionRig, createHeroRig, createMonsterRig, disposeCharacterCache } from '../models';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   BOARD_RENDER_ORDER,
   createAltar,
@@ -130,6 +131,7 @@ export class World {
   private follow = new THREE.Vector3();
   private following = false;
   private disposed = false;
+  private envMap: THREE.Texture;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -147,6 +149,14 @@ export class World {
     this.governor = new FpsGovernor(this.quality);
 
     this.scene.background = new THREE.Color(0x050405);
+    // a faint room reflection so metals and wet stone catch something besides the torches
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const room = new RoomEnvironment();
+    this.envMap = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
+    this.scene.environment = this.envMap;
+    this.scene.environmentIntensity = 0.22;
     this.scene.fog = new THREE.FogExp2(0x050405, 0.018);
     this.camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
     this.camera.position.set(0, 13, 11);
@@ -1246,6 +1256,8 @@ export class World {
     this.post.dispose();
     this.controls.dispose();
     this.lightPool.forEach((l) => l.dispose());
+    disposeCharacterCache();
+    this.envMap.dispose();
     disposePropCaches();
     disposeDecorMaterials();
     disposeFlameMaterials();

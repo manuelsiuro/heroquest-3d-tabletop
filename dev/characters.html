@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ashen Vaults · character preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0d0b0a; color: #e8dcc8; font: 12px system-ui, sans-serif; overflow: hidden; }
+      #ui { position: fixed; top: 8px; left: 8px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 70vw; z-index: 2; }
+      #ui button, #ui select { background: #2a2420; color: #e8dcc8; border: 1px solid #5a4a3a; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+      #info { position: fixed; bottom: 8px; left: 8px; z-index: 2; opacity: 0.8; }
+    </style>
+  </head>
+  <body>
+    <div id="ui"></div>
+    <div id="info"></div>
+    <script type="module" src="./characters.ts"></script>
+  </body>
+</html>
