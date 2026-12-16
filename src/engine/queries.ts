@@ -118,7 +118,8 @@ export function touching(s: GameState, b: Board, ax: number, ay: number, bx: num
 /**
  * Where the hero can walk with the steps left: a map from tile index to the
  * path (tile indices). Heroes pass through allies, never through foes they
- * can see (unless veiled), never onto found traps or into the unexplored.
+ * can see (unless veiled), never into the unexplored. A found trap can be stepped
+ * on on purpose (it springs and ends the move) but not crossed.
  */
 export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
   const out = new Map<number, number[]>();
@@ -131,8 +132,8 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
     s.monsters.filter((m) => m.alive && vis[m.y * b.w + m.x]).map((m) => m.y * b.w + m.x)
   );
   const enter = (i: number) =>
-    standable(s, b, i) && s.explored[i] === 1 && !foundTrap.has(i) && (h.veil || !seenFoe.has(i));
-  const r = bfs(b, s.doors, h.x, h.y, enter, h.turn.moveLeft);
+    standable(s, b, i) && s.explored[i] === 1 && (h.veil || !seenFoe.has(i));
+  const r = bfs(b, s.doors, h.x, h.y, enter, h.turn.moveLeft, (i) => foundTrap.has(i));
   for (let i = 0; i < r.dist.length; i++) {
     if (r.dist[i] <= 0) continue;
     const x = i % b.w;
@@ -205,8 +206,9 @@ export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string
       .map((m) => m.id);
   }
   if (def.target === 'ally') {
+    // haste only helps a hero who still has a turn to move in
     return s.heroes
-      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y))
+      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y) && (def.id !== 'tailwind' || !o.turn.done))
       .map((o) => o.id);
   }
   // tile: any visible tile in sight that has at least one foe within the radius
@@ -218,7 +220,9 @@ export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string
     const y = (i - x) / b.w;
     if (!lineOfSight(b, s.doors, h.x, h.y, x, y)) continue;
     const r = def.radius ?? 0;
-    if (foes.some((m) => Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r)) out.push(String(i));
+    // the blast does not go through walls
+    if (foes.some((m) => Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r && lineOfSight(b, s.doors, x, y, m.x, m.y)))
+      out.push(String(i));
   }
   return out;
 }

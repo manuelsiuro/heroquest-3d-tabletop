@@ -14,7 +14,8 @@ export function runEnemyPhase(ctx: Ctx) {
   const { s } = ctx;
   s.phase = 'enemies';
   ctx.ev.push({ t: 'phase', phase: 'enemies', round: s.round });
-  const field = heroDistance(ctx);
+  let field = heroDistance(ctx);
+  let standing = s.heroes.filter(onBoard).length;
   for (const m of s.monsters.slice()) {
     if (s.phase !== 'enemies') break;
     if (!m.alive || !m.aware) continue;
@@ -22,6 +23,12 @@ export function runEnemyPhase(ctx: Ctx) {
       m.frozen = false;
       ctx.ev.push({ t: 'thaw', id: m.id });
       continue;
+    }
+    // a hero fell (or left) earlier in this phase: hunt the ones still standing
+    const now = s.heroes.filter(onBoard).length;
+    if (now !== standing) {
+      standing = now;
+      field = heroDistance(ctx);
     }
     monsterTurn(ctx, m, field);
   }

@@ -425,7 +425,7 @@ const raw: Record<Key, string> = {
     'Ouvrir une porte à côté de toi est gratuit. Les salles sont éclairées : en voir une case, c’est la voir entière. Les couloirs sont sombres : tu n’y vois qu’en ligne droite.',
   'help.search.title': 'Fouiller',
   'help.search.body':
-    'Chercher un trésor tire une carte, une fois par salle sans ennemi. Chercher les pièges révèle les pièges et passages secrets de ta salle, ou du couloir que tu vois. Un piège trouvé peut être désamorcé.',
+    'Chercher un trésor tire une carte, une fois par salle sans ennemi. Chercher les pièges révèle les pièges et passages secrets de ta salle, ou du couloir que tu vois. Un piège trouvé peut être désamorcé, ou franchi exprès en marchant dessus : il se déclenche et ton déplacement s’arrête là.',
   'help.dice.title': 'Dés de runes',
   'help.dice.body':
     'Chaque dé de runes montre trois fois la Lame, et une fois le Soleil, la Lune et l’Étoile. L’attaquant compte ses Lames. Un héros bloque avec Soleil ou Étoile, un ennemi avec Lune ou Étoile. Chaque blocage annule une touche.',

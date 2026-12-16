@@ -75,6 +75,7 @@ export function step(state: GameState, action: Action): StepResult {
   const ctx: Ctx = { s, b: boardOfState(s), q: questOf(s), ev: [] };
   setWorking(s, true);
   const err = dispatch(ctx, action);
+  if (!err) settle(ctx);
   setWorking(s, false);
   if (err) return { state, events: [], error: err };
   return { state: s, events: ctx.ev };
@@ -216,7 +217,8 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     const nx = i % b.w;
     const ny = (i - nx) / b.w;
     const hidden = monsterAt(s, nx, ny);
-    if (hidden && !h.veil) {
+    // a veiled hero slips past unseen foes, but cannot end the walk on one
+    if (hidden && (!h.veil || i === path[path.length - 1])) {
       hidden.aware = true;
       ctx.ev.push({ t: 'ambush', hero: h.id, id: hidden.id });
       break;
@@ -228,7 +230,10 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     h.turn.moveLeft -= 1;
     ctx.ev.push({ t: 'step', who: heroActor(h.id), x: nx, y: ny });
     const comp = s.companion;
+    const freeBehind = !monsterAt(s, px, py) && !s.heroes.some((o) => o !== h && onBoard(o) && o.x === px && o.y === py);
     if (comp && comp.freed && !comp.escaped && comp.leader === h.id && !(comp.x === nx && comp.y === ny)) {
+      // follow into the tile just left, unless an ally or a foe stands there (it catches up later)
+      if (!freeBehind) continue;
       comp.x = px;
       comp.y = py;
       ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
@@ -248,6 +253,7 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     const trap = s.traps.find((t) => t.x === nx && t.y === ny && !t.spent);
     if (trap) {
       springTrap(ctx, h, trap.id);
+      updateVision(ctx);
       break;
     }
     if (updateVision(ctx).length) break;
@@ -446,7 +452,12 @@ function doCast(
       const r = spell.radius ?? 1;
       const vis = visibleOf(s);
       const hit = s.monsters.filter(
-        (m) => m.alive && vis[m.y * b.w + m.x] && Math.abs(m.x - tx!) <= r && Math.abs(m.y - ty!) <= r
+        (m) =>
+          m.alive &&
+          vis[m.y * b.w + m.x] &&
+          Math.abs(m.x - tx!) <= r &&
+          Math.abs(m.y - ty!) <= r &&
+          lineOfSight(b, s.doors, tx!, ty!, m.x, m.y)
       );
       for (const m of hit) resolveAttack(ctx, caster, monsterActor(m.id), spell.dice!, { spell: spellId });
       break;
@@ -705,6 +716,19 @@ function endHeroTurn(ctx: Ctx, h: HeroState) {
     runEnemyPhase(ctx);
     if (s.phase === 'enemies') startRound(ctx);
   }
+}
+
+/**
+ * After any action: if the active hero has left the board (fell or escaped) and
+ * nobody else still has a turn, the foes act now instead of the game stalling.
+ */
+function settle(ctx: Ctx) {
+  const { s } = ctx;
+  if (s.phase !== 'heroes' || onBoard(activeHero(s))) return;
+  if (pickNextHero(ctx)) return;
+  runEnemyPhase(ctx);
+  // runEnemyPhase changes the phase (TypeScript still sees the narrowed 'heroes')
+  if ((s.phase as GameState['phase']) === 'enemies') startRound(ctx);
 }
 
 /** Selects the next hero who still has a turn. Returns false when none is left. */

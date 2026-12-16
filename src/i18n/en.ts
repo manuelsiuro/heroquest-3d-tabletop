@@ -442,7 +442,7 @@ export const en = {
     'Opening a door next to you is free. Rooms are lit: see one tile of a room and you see all of it. Corridors are dark: you only see along straight lines of sight.',
   'help.search.title': 'Searching',
   'help.search.body':
-    'Search treasure draws a card, once per room with no foes in it. Search traps reveals traps and secret doors in your room, or along the corridor you see. Found traps can be disarmed.',
+    'Search treasure draws a card, once per room with no foes in it. Search traps reveals traps and secret doors in your room, or along the corridor you see. Found traps can be disarmed, or stepped on on purpose: the trap springs and your move ends there.',
   'help.dice.title': 'Rune dice',
   'help.dice.body':
     'Each rune die shows Blade three times, Sun, Moon and Star once. The attacker counts Blades. A hero blocks with Sun or Star, a foe with Moon or Star. Each block cancels one hit.',

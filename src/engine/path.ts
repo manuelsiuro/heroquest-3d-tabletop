@@ -18,7 +18,9 @@ export function bfs(
   sx: number,
   sy: number,
   enter: (i: number) => boolean,
-  limit = 9999
+  limit = 9999,
+  /** Tiles that can be entered but not crossed (the walk ends there). */
+  stop?: (i: number) => boolean
 ): BfsResult {
   const n = b.w * b.h;
   const dist = new Int16Array(n).fill(-1);
@@ -28,7 +30,7 @@ export function bfs(
   const queue = [start];
   for (let qi = 0; qi < queue.length; qi++) {
     const cur = queue[qi];
-    if (dist[cur] >= limit) continue;
+    if (dist[cur] >= limit || (cur !== start && stop?.(cur))) continue;
     const x = cur % b.w;
     const y = (cur - x) / b.w;
     for (let d = 0; d < 4; d++) {
