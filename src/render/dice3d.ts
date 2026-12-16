@@ -381,6 +381,7 @@ export class DiceTray {
   private textures: THREE.Texture[] = [];
   private faceUp: THREE.Vector3[];
   private dice: Die[] = [];
+  private steady = false;
   private raf = 0;
   private rollStart = 0;
   private rollEnd = 0;
@@ -458,6 +459,7 @@ export class DiceTray {
       return Promise.resolve();
     }
 
+    this.steady = !!opts.reducedMotion;
     const total = opts.reducedMotion ? 0 : opts.fast ? 0.45 : 0.9;
     const rows = list.length <= 4 ? 1 : 2;
     const perRow = Math.ceil(list.length / rows);
@@ -608,6 +610,7 @@ export class DiceTray {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 
   // ------------------------------------------------------------ internals
@@ -798,7 +801,7 @@ export class DiceTray {
       const t = now - d.glowStart;
       // ramp in, two soft pulses, then hold steady
       const ramp = Math.min(1, t / 0.22);
-      const pulse = t < 1.3 ? 0.35 * Math.sin((t / 1.3) * Math.PI * 4) * (1 - t / 1.3) : 0;
+      const pulse = t < 1.3 && !this.steady ? 0.35 * Math.sin((t / 1.3) * Math.PI * 4) * (1 - t / 1.3) : 0;
       d.topMat.emissiveIntensity = (2.6 + pulse * 3) * ramp;
       d.haloMat.opacity = (0.75 + pulse) * ramp;
       d.halo.scale.setScalar(2.1 + pulse * 0.4);

@@ -1279,6 +1279,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       renderer.dispose();
+      renderer.forceContextLoss();
     },
   };
 }

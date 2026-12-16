@@ -13,6 +13,8 @@ export type RigAnim = 'attack' | 'shoot' | 'cast' | 'hit' | 'death' | 'cheer';
 
 /** A posable, procedurally animated figure (hero, monster, companion). */
 export interface Rig {
+  /** Turns idle motion, pulses and glows off or on mid-quest. */
+  setReducedMotion(v: boolean): void;
   /** Placed by the scene at the tile centre; the rig never moves its own root's x/z. */
   root: THREE.Group;
   /** Top of the head above the base, for labels and damage numbers. */
@@ -99,5 +101,7 @@ export interface FxSystem {
   burst(kind: 'gold' | 'heal' | 'dust' | 'ash' | 'spawn' | 'seal' | 'door' | 'confetti', at: THREE.Vector3): number;
   update(dt: number, time: number): void;
   setQuality(q: Quality): void;
+  /** Steady flashes instead of flickering ones. */
+  setReducedMotion(v: boolean): void;
   dispose(): void;
 }

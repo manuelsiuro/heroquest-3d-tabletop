@@ -212,6 +212,8 @@ export class ParticlePool {
   private mat: THREE.ShaderMaterial;
   private head = 0;
   private live = 0;
+  /** One past the highest slot that may be alive: only [0, hi) is updated, uploaded and drawn. */
+  private hi = 0;
   private scratch = defaults({} as ParticleDef);
   /** Optional hook: receives the camera every time the points are drawn. */
   onCamera: ((camera: THREE.Camera) => void) | null = null;
@@ -308,7 +310,10 @@ export class ParticlePool {
   }
 
   emit(d: ParticleDef): void {
+    // restart from slot 0 when the pool is empty, so live particles stay packed at the front
+    if (this.live === 0) this.head = 0;
     const i = this.head;
+    if (i + 1 > this.hi) this.hi = i + 1;
     this.head = (this.head + 1) % this.capacity;
     if (this.life[i] <= 0) this.live++;
     const i3 = i * 3;
@@ -346,7 +351,7 @@ export class ParticlePool {
     this.aMisc[i * 2 + 1] = Math.random();
     // Resolve the first frame immediately so a particle emitted after update still draws sensibly.
     this.resolve(i, 0);
-    this.geom.setDrawRange(0, this.capacity);
+    this.geom.setDrawRange(0, this.hi);
   }
 
   private resolve(i: number, t: number) {
@@ -370,7 +375,8 @@ export class ParticlePool {
   update(dt: number): void {
     if (this.live === 0) return;
     let live = 0;
-    const n = this.capacity;
+    let top = 0;
+    const n = this.hi;
     for (let i = 0; i < n; i++) {
       if (this.life[i] <= 0) continue;
       const age = this.age[i] + dt;
@@ -382,6 +388,7 @@ export class ParticlePool {
         continue;
       }
       live++;
+      top = i + 1;
       this.age[i] = age;
       const i3 = i * 3;
       const i4 = i * 4;
@@ -429,8 +436,14 @@ export class ParticlePool {
       this.resolve(i, age / life);
     }
     this.live = live;
-    for (const at of this.attrs) at.needsUpdate = true;
-    if (live === 0) this.geom.setDrawRange(0, 0);
+    // upload only the slots that were touched this frame
+    for (const at of this.attrs) {
+      at.clearUpdateRanges();
+      at.addUpdateRange(0, n * at.itemSize);
+      at.needsUpdate = true;
+    }
+    this.hi = top;
+    this.geom.setDrawRange(0, top);
   }
 
   /** Kill every particle. */
@@ -438,8 +451,12 @@ export class ParticlePool {
     this.life.fill(0);
     this.aSize.fill(0);
     this.live = 0;
+    this.hi = 0;
     this.geom.setDrawRange(0, 0);
-    for (const at of this.attrs) at.needsUpdate = true;
+    for (const at of this.attrs) {
+      at.clearUpdateRanges();
+      at.needsUpdate = true;
+    }
   }
 
   dispose(): void {

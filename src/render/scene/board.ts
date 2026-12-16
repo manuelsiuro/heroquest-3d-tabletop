@@ -173,14 +173,21 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const capMat = fog.apply(cutaway(stoneMaterial('#4a443d').clone()));
   owned.push(wallMat, capMat);
   const uniforms = [wallMat, capMat].map((m) => m.userData.cutaway as CutawayUniforms);
+  // the shadow pass draws with a depth material: give it the same cutaway, so lowered
+  // walls stop casting full-height shadows into the room
+  const depthMat = cutaway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms[0]);
+  owned.push(depthMat);
   if (wallGeos.length) {
     const merged = mergeGeometries(wallGeos.map(stripForMerge));
     wallGeos.forEach((g) => g.dispose());
     owned.push(merged);
     const walls = new THREE.Mesh(merged, wallMat);
     walls.castShadow = quality !== 'low';
+    walls.customDepthMaterial = depthMat;
     walls.receiveShadow = true;
     walls.name = 'walls';
+    // GTAO draws depth with its own material (no cutaway): leave lowered walls out of it
+    walls.userData.noAO = true;
     group.add(walls);
   }
   if (capGeos.length) {
@@ -189,19 +196,22 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     owned.push(merged);
     const caps = new THREE.Mesh(merged, capMat);
     caps.castShadow = quality !== 'low';
+    caps.customDepthMaterial = depthMat;
     caps.receiveShadow = true;
+    caps.userData.noAO = true;
     caps.name = 'wallcaps';
     group.add(caps);
   }
 
   const tmpCam = new THREE.Vector3();
+  const tmpDir = new THREE.Vector3();
   return {
     group,
     torchSpots,
     updateCutaway(camera, target, enabled) {
       tmpCam.copy(camera.position);
       // how steep the view is: top-down views need no cutaway
-      const dir = tmpCam.clone().sub(target);
+      const dir = tmpDir.copy(tmpCam).sub(target);
       const flat = Math.hypot(dir.x, dir.z) / Math.max(0.001, dir.length());
       for (const u of uniforms) {
         u.uCam.value.set(tmpCam.x, tmpCam.z);
@@ -241,8 +251,8 @@ function stripForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** Walls between the camera and the target sink to knee height, smoothly. */
-function cutaway<M extends THREE.MeshStandardMaterial>(m: M): M {
-  const u: CutawayUniforms = {
+function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms): M {
+  const u: CutawayUniforms = shared ?? {
     uCam: { value: new THREE.Vector2() },
     uTarget: { value: new THREE.Vector2() },
     uAmount: { value: 1 },
@@ -274,6 +284,8 @@ uniform float uAmount;`
 }`
       );
   };
-  m.customProgramCacheKey = () => `cutaway:${m.uuid}`;
+  // the patch is the same for every material and uniforms are bound per material,
+  // so one program per base material type is enough
+  m.customProgramCacheKey = () => 'cutaway1';
   return m;
 }

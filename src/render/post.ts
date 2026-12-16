@@ -132,9 +132,10 @@ export function createPost(
       // Keep transparent effects (fx root, etc.) out of the AO depth/normal pass:
       // any direct child of the scene with userData.noAO = true is hidden while it renders.
       const aoRender = ao.render.bind(ao);
+      const hidden: THREE.Object3D[] = [];
       ao.render = (r, wb, rb, dt, mask) => {
         // anything flagged noAO, at any depth, plus every transparent mesh/sprite/points
-        const hidden: THREE.Object3D[] = [];
+        hidden.length = 0;
         scene.traverseVisible((o) => {
           if (o.userData.noAO) {
             hidden.push(o);

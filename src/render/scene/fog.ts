@@ -125,7 +125,7 @@ uniform vec2 uFogSize;`
 }`
         );
     };
-    m.customProgramCacheKey = () => `fog:${prevKey ? prevKey() : ''}:${m.uuid}`;
+    m.customProgramCacheKey = () => `fog1:${prevKey ? prevKey() : ''}`;
     return m;
   }
 

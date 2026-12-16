@@ -110,6 +110,8 @@ export async function animate(
   };
 
   for (let i = 0; i < events.length; i++) {
+    // the quest was left mid-animation: the World is gone, stop here
+    if (!world.alive) return;
     const e = events[i];
     hooks.event?.(e);
     switch (e.t) {

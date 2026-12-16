@@ -70,7 +70,8 @@ export function Title(props: {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-ink">
-      <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+      {/* a fresh canvas per quality, because the old scene releases its WebGL context */}
+      <canvas key={settings.quality} ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
       {failed && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_60%_40%,#3a1c0c_0%,#0b0a09_70%)]" />}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(8,6,5,0.88)_0%,rgba(8,6,5,0.55)_38%,rgba(8,6,5,0)_70%)]" />
 

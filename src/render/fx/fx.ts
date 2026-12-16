@@ -76,6 +76,9 @@ const CONF_EMBER = L('#e0602a', 1.1);
 
 // ------------------------------------------------------------------ small math
 
+/** Reduced motion: flash lights hold steady instead of flickering. */
+let steadyFlashes = false;
+
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -474,7 +477,7 @@ class FlashLights {
       if (s.follow) l.position.copy(s.follow);
       const attack = clamp01(s.t / 0.04);
       const decay = s.t < s.hold ? 1 : Math.pow(1 - clamp01((s.t - s.hold) / Math.max(0.01, s.dur - s.hold)), 2);
-      const fl = s.flicker > 0 ? 1 - s.flicker * Math.random() : 1;
+      const fl = s.flicker > 0 && !steadyFlashes ? 1 - s.flicker * Math.random() : 1;
       l.intensity = s.peak * attack * decay * fl;
     }
   }
@@ -2170,6 +2173,10 @@ class Fx implements FxSystem {
     this.add.update(dt);
     this.norm.update(dt);
     this.lights.update(dt);
+  }
+
+  setReducedMotion(v: boolean): void {
+    steadyFlashes = v;
   }
 
   setQuality(q: Quality): void {

@@ -96,7 +96,7 @@ export function Game(props: {
   // ---------------------------------------------------------------- world lifecycle
   useEffect(() => {
     const canvas = canvasRef.current!;
-    let w: World;
+    let w: World | undefined;
     try {
       w = new World(canvas, {
         quality: settings.quality,
@@ -107,6 +107,7 @@ export function Game(props: {
       w.load(sRef.current, visibleOf(sRef.current));
     } catch (e) {
       console.error(e);
+      w?.dispose();
       setFailed(true);
       return;
     }
@@ -481,7 +482,7 @@ export function Game(props: {
       const tgt = e.target as HTMLElement;
       if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
       // Space and Enter belong to a focused button, not to "end turn"
-      if ((e.code === 'Space' || e.code === 'Enter') && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
+      if ((e.code === 'Space' || e.code === 'Enter') && tgt instanceof Element && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
       const w = world.current;
       const map: Record<string, () => void> = {
         KeyR: () => act('roll'),

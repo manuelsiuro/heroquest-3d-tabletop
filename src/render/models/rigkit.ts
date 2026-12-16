@@ -1368,6 +1368,11 @@ class RigInstance implements Rig {
   private scale: number;
   private baseGlow = 1;
 
+  /** Follows the setting mid-quest (idle breathing, pulses, boss glow). */
+  setReducedMotion(v: boolean) {
+    this.opts = { ...this.opts, reducedMotion: v };
+  }
+
   constructor(tpl: Template, private opts: RigOptions, plinth: PlinthStyle, tint?: (kind: Kind, r: () => number) => THREE.Color | null) {
     this.tpl = tpl;
     this.motion = tpl.motion;

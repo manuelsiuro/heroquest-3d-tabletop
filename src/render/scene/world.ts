@@ -183,6 +183,7 @@ export class World {
     this.key.shadow.normalBias = 0.02;
 
     this.fx = createFx(this.scene, this.quality);
+    this.fx.setReducedMotion(this.opts.reducedMotion);
     this.post = createPost(this.renderer, this.scene, this.camera, this.quality);
     this.applyQuality();
 
@@ -193,6 +194,7 @@ export class World {
     canvas.addEventListener('contextmenu', this.onContext);
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(canvas.parentElement ?? canvas);
+    this.watchDpr();
     this.resize();
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -264,7 +266,10 @@ export class World {
   }
 
   private clearLevel() {
-    if (this.overlay) this.scene.remove(this.overlay);
+    if (this.overlay) {
+      this.scene.remove(this.overlay);
+      this.overlay.dispose();
+    }
     for (const f of this.figures.values()) {
       f.rig.dispose();
       f.ice?.geometry.dispose();
@@ -282,6 +287,7 @@ export class World {
     this.chests.clear();
     this.traps.clear();
     this.altars.clear();
+    this.relics.forEach(disposeRelic);
     this.relics.clear();
     this.boardMeshes?.dispose();
     this.fog?.dispose();
@@ -728,6 +734,7 @@ export class World {
     for (const [k, o] of this.relics)
       if (!keep.has(k)) {
         this.level.remove(o);
+        disposeRelic(o);
         this.relics.delete(k);
       }
     // figures
@@ -1031,7 +1038,7 @@ export class World {
       }
     }
     // doors
-    const doorRoots = [...this.doors.values()].map((d) => d.root);
+    const doorRoots = [...this.doors.values()].map((d) => d.root).filter((r) => r.visible);
     const hit = RAY.intersectObjects(doorRoots, true)[0];
     if (hit && hit.distance < best) {
       let o: THREE.Object3D | null = hit.object;
@@ -1055,9 +1062,14 @@ export class World {
 
   // ---------------------------------------------------------------- tweens
 
+  /** False once disposed: animations stop early instead of waiting on a dead frame loop. */
+  get alive() {
+    return !this.disposed;
+  }
+
   tween(dur: number, fn: (k: number) => void): Promise<void> {
     return new Promise((done) => {
-      if (dur <= 0.011) {
+      if (dur <= 0.011 || this.disposed) {
         fn(1);
         done();
         return;
@@ -1086,9 +1098,12 @@ export class World {
     Object.assign(this.opts, o);
     setPropsReducedMotion(this.opts.reducedMotion);
     setFlameMotion(this.opts.reducedMotion);
+    for (const f of this.figures.values()) f.rig.setReducedMotion(this.opts.reducedMotion);
+    this.fx.setReducedMotion(this.opts.reducedMotion);
   }
 
-  private applyQuality() {
+  /** `manual` is a settings change; the FPS governor's steps keep the light count, so no shader recompiles. */
+  private applyQuality(manual = true) {
     const q = this.quality;
     this.renderer.shadowMap.enabled = q !== 'low';
     this.key.castShadow = q !== 'low';
@@ -1099,7 +1114,7 @@ export class World {
       this.key.shadow.map = null;
     }
     this.key.shadow.radius = q === 'high' ? 4 : 2;
-    const pool = q === 'high' ? 8 : q === 'medium' ? 5 : 2;
+    const pool = manual ? (q === 'high' ? 8 : q === 'medium' ? 5 : 2) : this.lightPool.length;
     while (this.lightPool.length > pool) {
       const l = this.lightPool.pop()!;
       this.scene.remove(l);
@@ -1115,6 +1130,19 @@ export class World {
     this.fx.setQuality(q);
     this.resize();
     this.opts.onQuality?.(q);
+  }
+
+  // moving the window to a screen with another pixel density changes no size, so watch it
+  private dprQuery: MediaQueryList | null = null;
+  private onDpr = () => {
+    this.dprQuery?.removeEventListener('change', this.onDpr);
+    this.watchDpr();
+    this.resize();
+  };
+  private watchDpr() {
+    if (typeof matchMedia !== 'function') return;
+    this.dprQuery = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    this.dprQuery.addEventListener('change', this.onDpr);
   }
 
   resize() {
@@ -1134,7 +1162,8 @@ export class World {
   private frame = (now: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0.016);
+    const rawDt = this.last ? (now - this.last) / 1000 : 0.016;
+    const dt = Math.min(0.1, rawDt);
     this.last = now;
     if (document.hidden) return;
     this.time += dt;
@@ -1192,9 +1221,11 @@ export class World {
     // camera follow, controls, shake
     this.camera.position.sub(this.shakeOffset);
     if (this.following) {
-      const d = this.follow.clone().sub(this.controls.target);
-      if (d.length() < 0.02) this.following = false;
-      else this.moveTarget(this.controls.target.clone().add(d.multiplyScalar(Math.min(1, dt * 4))));
+      const d = FOLLOW_D.copy(this.follow).sub(this.controls.target);
+      if (d.length() < 0.02 || this.opts.reducedMotion) {
+        this.following = false;
+        this.moveTarget(FOLLOW_P.copy(this.follow));
+      } else this.moveTarget(FOLLOW_P.copy(this.controls.target).add(d.multiplyScalar(Math.min(1, dt * 4))));
     }
     this.controls.update();
     this.clampTarget();
@@ -1208,10 +1239,11 @@ export class World {
     this.post.render(dt);
 
     if (this.auto) {
-      const nq = this.governor.sample(dt);
+      // the raw frame time, so the governor can skip hitches (shader compiles, tab switches)
+      const nq = this.governor.sample(rawDt);
       if (nq && nq !== this.quality) {
         this.quality = nq;
-        this.applyQuality();
+        this.applyQuality(false);
       }
     }
   };
@@ -1280,6 +1312,9 @@ export class World {
     this.post.dispose();
     this.controls.dispose();
     this.lightPool.forEach((l) => l.dispose());
+    this.key.dispose();
+    this.dprQuery?.removeEventListener('change', this.onDpr);
+    disposeWorldCaches();
     disposeCharacterCache();
     this.envMap.dispose();
     disposePropCaches();
@@ -1287,6 +1322,8 @@ export class World {
     disposeFlameMaterials();
     disposeMaterials();
     this.renderer.dispose();
+    // the canvas is thrown away with this World: release the context now, not at GC
+    this.renderer.forceContextLoss();
   }
 }
 
@@ -1296,6 +1333,27 @@ export function hashStr(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return h >>> 0;
+}
+
+const FOLLOW_D = new THREE.Vector3();
+const FOLLOW_P = new THREE.Vector3();
+
+function disposeRelic(o: THREE.Object3D) {
+  o.traverse((c) => {
+    if (c instanceof THREE.Sprite) c.material.dispose();
+  });
+}
+
+/** The module caches below outlive one World; free them with it. */
+function disposeWorldCaches() {
+  ice?.dispose();
+  ward?.dispose();
+  relicGeo?.dispose();
+  ice = null;
+  ward = null;
+  relicGeo = null;
+  // glowTex belongs to materials.ts (freed by disposeMaterials); just forget it
+  glowTex = null;
 }
 
 let ice: THREE.MeshPhysicalMaterial | null = null;
