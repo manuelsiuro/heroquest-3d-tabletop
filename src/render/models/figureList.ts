@@ -1,0 +1,30 @@
+// What a figure model must contain. No imports: the tests and scripts read this too.
+
+export const FIGURE_IDS = [
+  'sellsword',
+  'runesmith',
+  'ranger',
+  'arcanist',
+  'companion',
+  'goblin',
+  'orc',
+  'skeleton',
+  'ghoul',
+  'hound',
+  'cultist',
+  'revenant',
+  'sentinel',
+  'hollow_king',
+] as const;
+export type FigureId = (typeof FIGURE_IDS)[number];
+
+/** Figures that have a Blender model in public/models. */
+export const MODELLED: readonly string[] = ['sellsword', 'goblin'];
+
+export const CLIPS = ['idle', 'walk', 'attack', 'shoot', 'cast', 'hit', 'death', 'cheer'] as const;
+
+/** Bones every figure has, whatever its shape. */
+export const BONES = ['root', 'base', 'hips', 'torso', 'head'] as const;
+
+/** Limits for one packed .glb. */
+export const BUDGET = { bytes: 600 * 1024, bossBytes: 800 * 1024, tris: 12000, bossTris: 15000, totalBytes: 7 * 1024 * 1024 };

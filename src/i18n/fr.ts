@@ -482,6 +482,9 @@ const raw: Record<Key, string> = {
 
   'misc.loading': 'On allume les lanternes…',
   'misc.noWebgl': 'Ton navigateur ne peut pas afficher la 3D pour l’instant (WebGL indisponible).',
+  'misc.loadingFigures': 'Invocation des figurines…',
+  'misc.figuresFailed': 'Les figurines n’ont pas pu être chargées. Vérifie ta connexion et réessaie.',
+  'misc.retry': 'Réessayer',
   'misc.updateReady': 'Une nouvelle version est prête.',
   'misc.reload': 'Recharger',
   'misc.and': ' et ',

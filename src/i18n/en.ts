@@ -500,6 +500,9 @@ export const en = {
   // ---------------------------------------------------------------- misc
   'misc.loading': 'Lighting the lanterns…',
   'misc.noWebgl': 'Your browser cannot show 3D right now (WebGL is unavailable).',
+  'misc.loadingFigures': 'Summoning the miniatures…',
+  'misc.figuresFailed': 'The miniatures could not be loaded. Check your connection and try again.',
+  'misc.retry': 'Try again',
   'misc.updateReady': 'A new version is ready.',
   'misc.reload': 'Reload',
   'misc.and': ' and ',

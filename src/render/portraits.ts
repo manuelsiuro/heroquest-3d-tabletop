@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { HERO_ORDER, HeroClass } from '../engine/types';
 import { HEROES } from '../content/heroes';
-import { createHeroRig } from './models';
+import { createHeroRig, loadFigures } from './models';
 
 const urls = new Map<HeroClass, string>();
 const listeners = new Set<() => void>();
@@ -25,6 +25,7 @@ export function renderPortraits() {
   started = true;
   const run = async () => {
     try {
+      await loadFigures(HERO_ORDER);
       const size = 192;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;

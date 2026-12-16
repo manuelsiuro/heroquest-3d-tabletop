@@ -1,0 +1,326 @@
+"""Baking the high-detail model onto the game mesh, the final material, export and previews."""
+
+import math
+import os
+
+import bpy
+import numpy as np
+from mathutils import Vector
+
+from . import kit, mats
+
+
+def _cycles(samples):
+    scene = bpy.context.scene
+    scene.render.engine = 'CYCLES'
+    # CPU by default: it gives the same result on every machine, and Cycles' first GPU use
+    # compiles its kernels for minutes. ASHEN_GPU=1 switches to Metal.
+    scene.cycles.device = 'CPU'
+    if os.environ.get('ASHEN_GPU') == '1':
+        try:
+            prefs = bpy.context.preferences.addons['cycles'].preferences
+            prefs.compute_device_type = 'METAL'
+            prefs.refresh_devices()
+            for d in prefs.devices:
+                d.use = True
+            scene.cycles.device = 'GPU'
+        except Exception as e:
+            print('[bake] GPU not set:', e)
+    scene.cycles.samples = samples
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new('world')
+    return scene
+
+
+def _image(name, size, srgb):
+    im = bpy.data.images.new(name, size, size, alpha=False, float_buffer=False)
+    im.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'
+    return im
+
+
+def _emit_swap(materials, socket):
+    """Routes what feeds `socket` of each material's Principled shader into an emission shader,
+    so an EMIT bake captures that channel. Returns an undo function."""
+    undo = []
+    for m in materials:
+        t = m.node_tree
+        out = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL')
+        bsdf = mats.principled(m)
+        em = t.nodes.new('ShaderNodeEmission')
+        if socket == 'Emission':
+            strength = bsdf.inputs['Emission Strength'].default_value
+            em.inputs['Color'].default_value = bsdf.inputs['Emission Color'].default_value if strength > 0 else (0, 0, 0, 1)
+        else:
+            s = bsdf.inputs[socket]
+            if s.is_linked:
+                t.links.new(s.links[0].from_socket, em.inputs['Color'])
+            else:
+                v = s.default_value
+                em.inputs['Color'].default_value = (v, v, v, 1) if isinstance(v, float) else tuple(v)
+        old = out.inputs['Surface'].links[0].from_socket
+        t.links.new(em.outputs[0], out.inputs['Surface'])
+        undo.append((t, out, old, em))
+
+    def restore():
+        for t, out, old, em in undo:
+            t.links.new(old, out.inputs['Surface'])
+            t.nodes.remove(em)
+
+    return restore
+
+
+def bake_all(high, low, size, name):
+    scene = _cycles(48)
+    bake = scene.render.bake
+    bake.use_selected_to_active = True
+    bake.cage_extrusion = 0.012
+    bake.max_ray_distance = 0.03
+    bake.margin = 10
+    bake.margin_type = 'EXTEND'
+    bake.use_clear = True
+    bake.target = 'IMAGE_TEXTURES'
+    scene.world.light_settings.distance = 0.12
+
+    # the game mesh needs a material with an image node to bake into
+    bm = bpy.data.materials.new(name + '_bake')
+    if hasattr(bm, 'use_nodes'):
+        try:
+            bm.use_nodes = True
+        except Exception:
+            pass
+    tex = bm.node_tree.nodes.new('ShaderNodeTexImage')
+    bm.node_tree.nodes.active = tex
+    low.data.materials.clear()
+    low.data.materials.append(bm)
+
+    used = []
+    for o in high:
+        for m in o.data.materials:
+            if m and m not in used:
+                used.append(m)
+    has_glow = any(mats.principled(m).inputs['Emission Strength'].default_value > 0 for m in used)
+
+    def run(kind, image, **kw):
+        tex.image = image
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in high:
+            o.select_set(True)
+        low.select_set(True)
+        bpy.context.view_layer.objects.active = low
+        bpy.ops.object.bake(type=kind, **kw)
+
+    small = max(256, size // 2)
+    images = {}
+    images['normal'] = _image(name + '_normal', small, False)
+    run('NORMAL', images['normal'], normal_space='TANGENT')
+
+    images['albedo'] = _image(name + '_albedo', size, True)
+    scene.cycles.samples = 64
+    undo = _emit_swap(used, 'Base Color')
+    run('EMIT', images['albedo'])
+    undo()
+
+    scene.cycles.samples = 64
+    ao = _image(name + '_ao', small, False)
+    run('AO', ao)
+    scene.cycles.samples = 8
+    rough = _image(name + '_rough', small, False)
+    undo = _emit_swap(used, 'Roughness')
+    run('EMIT', rough)
+    undo()
+    metal = _image(name + '_metal', small, False)
+    undo = _emit_swap(used, 'Metallic')
+    run('EMIT', metal)
+    undo()
+
+    def px(im):
+        a = np.empty(im.size[0] * im.size[1] * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        return a.reshape(-1, 4)
+
+    orm = _image(name + '_orm', small, False)
+    a = np.ones((small * small, 4), dtype=np.float32)
+    a[:, 0] = np.clip(px(ao)[:, 0] * 1.15, 0, 1)
+    a[:, 1] = px(rough)[:, 0]
+    a[:, 2] = px(metal)[:, 0]
+    orm.pixels.foreach_set(a.ravel())
+    orm.update()
+    images['orm'] = orm
+    for im in (ao, rough, metal):
+        bpy.data.images.remove(im)
+
+    images['emit'] = None
+    if has_glow:
+        images['emit'] = _image(name + '_emit', small, True)
+        undo = _emit_swap(used, 'Emission')
+        run('EMIT', images['emit'])
+        undo()
+    low.data.materials.clear()
+    bpy.data.materials.remove(bm)
+    return images
+
+
+def _gltf_output_group():
+    """The node group the glTF exporter reads the occlusion map from."""
+    name = 'glTF Material Output'
+    g = bpy.data.node_groups.get(name)
+    if g is None:
+        g = bpy.data.node_groups.new(name, 'ShaderNodeTree')
+        g.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat')
+        g.nodes.new('NodeGroupInput')
+    return g
+
+
+def final_material(low, images, name):
+    m = bpy.data.materials.new(name)
+    if hasattr(m, 'use_nodes'):
+        try:
+            m.use_nodes = True
+        except Exception:
+            pass
+    t = m.node_tree
+    t.nodes.clear()
+    out = t.nodes.new('ShaderNodeOutputMaterial')
+    bsdf = t.nodes.new('ShaderNodeBsdfPrincipled')
+    t.links.new(bsdf.outputs[0], out.inputs['Surface'])
+
+    def tex(key):
+        n = t.nodes.new('ShaderNodeTexImage')
+        n.image = images[key]
+        return n
+
+    t.links.new(tex('albedo').outputs['Color'], bsdf.inputs['Base Color'])
+    nm = t.nodes.new('ShaderNodeNormalMap')
+    t.links.new(tex('normal').outputs['Color'], nm.inputs['Color'])
+    t.links.new(nm.outputs[0], bsdf.inputs['Normal'])
+    sep = t.nodes.new('ShaderNodeSeparateColor')
+    t.links.new(tex('orm').outputs['Color'], sep.inputs[0])
+    t.links.new(sep.outputs[1], bsdf.inputs['Roughness'])
+    t.links.new(sep.outputs[2], bsdf.inputs['Metallic'])
+    grp = t.nodes.new('ShaderNodeGroup')
+    grp.node_tree = _gltf_output_group()
+    t.links.new(sep.outputs[0], grp.inputs['Occlusion'])
+    if images.get('emit'):
+        t.links.new(tex('emit').outputs['Color'], bsdf.inputs['Emission Color'])
+        bsdf.inputs['Emission Strength'].default_value = 1.0
+    low.data.materials.clear()
+    low.data.materials.append(m)
+    return m
+
+
+def export_glb(arm, low, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    arm.select_set(True)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        export_format='GLB',
+        use_selection=True,
+        export_yup=True,
+        export_apply=False,
+        export_tangents=False,
+        export_image_format='AUTO',
+        export_animations=True,
+        export_animation_mode='NLA_TRACKS',
+        export_force_sampling=True,
+        export_optimize_animation_size=True,
+        export_def_bones=False,
+        export_skins=True,
+        export_morph=False,
+        export_extras=True,
+        export_cameras=False,
+        export_lights=False,
+    )
+    print('[bake] exported', path, f'{os.path.getsize(path) / 1024:.0f} KB')
+
+
+def preview(arm, low, path, height):
+    """A sheet of four views of the finished game model: front, three-quarter, back, and mid-attack."""
+    scene = _cycles(48)
+    scene.cycles.use_denoising = True
+    scene.render.film_transparent = False
+    w = scene.world
+    w.use_nodes = True if hasattr(w, 'use_nodes') else None
+    bg = next((n for n in w.node_tree.nodes if n.type == 'BACKGROUND'), None)
+    if bg:
+        bg.inputs[0].default_value = (0.03, 0.028, 0.03, 1)
+        bg.inputs[1].default_value = 1.0
+    for kind, loc, energy, color in (
+        ('SUN', (1.5, -2.5, 3.5), 2.6, (1.0, 0.9, 0.78)),
+        ('SUN', (-2.5, -1.0, 1.5), 0.45, (0.6, 0.72, 1.0)),
+        ('SUN', (0.5, 3.0, 2.0), 1.3, (1.0, 0.62, 0.4)),
+    ):
+        d = bpy.data.lights.new('l', kind)
+        d.energy = energy
+        d.color = color
+        o = bpy.data.objects.new('l', d)
+        o.location = loc
+        o.rotation_euler = Vector(loc).to_track_quat('Z', 'Y').to_euler()
+        scene.collection.objects.link(o)
+    ground = kit.box((0, -0.005, 0), (60, 0.01, 60))
+    gm = bpy.data.materials.new('ground')
+    try:
+        gm.use_nodes = True
+    except Exception:
+        pass
+    b = mats.principled(gm)
+    b.inputs['Base Color'].default_value = (0.03, 0.028, 0.03, 1)
+    b.inputs['Roughness'].default_value = 0.9
+    ground.data.materials.append(gm)
+
+    cam_d = bpy.data.cameras.new('cam')
+    cam_d.lens = 85
+    cam = bpy.data.objects.new('cam', cam_d)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    W, H = 400, 520
+    scene.render.resolution_x = W
+    scene.render.resolution_y = H
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = 'Standard'
+    shots = [(0, 0.2, None, 1.0), (-38, 0.3, None, 1.0), (180, 0.2, None, 1.0), (-25, 0.3, 'attack', 1.0), (-18, 0.12, None, 0.42)]
+    tiles = []
+    tmp = path + '.tmp.png'
+    for yaw, pitch, clip, zoom in shots:
+        a = math.radians(yaw)
+        # the last shot is a close-up of the head and shoulders
+        target = Vector((0, 0, height * (0.5 if zoom == 1.0 else 0.8)))
+        dist = max(1.0, height * 3.3) * zoom
+        cam.location = target + Vector((math.sin(a) * dist * math.cos(pitch), -math.cos(a) * dist * math.cos(pitch), dist * math.sin(pitch)))
+        cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        if clip:
+            act = bpy.data.actions.get(clip)
+            arm.animation_data.action = act
+            # Blender 4.4+: an action needs its slot chosen
+            try:
+                if act.slots and arm.animation_data.action_slot is None:
+                    arm.animation_data.action_slot = act.slots[0]
+            except Exception:
+                pass
+            f0, f1 = act.frame_range
+            scene.frame_set(int(f0 + (f1 - f0) * 0.62))
+        else:
+            arm.animation_data.action = None
+            for pb in arm.pose.bones:
+                pb.rotation_quaternion = (1, 0, 0, 0)
+                pb.location = (0, 0, 0)
+            scene.frame_set(0)
+        scene.render.filepath = tmp
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(tmp)
+        a = np.empty(W * H * 4, dtype=np.float32)
+        im.pixels.foreach_get(a)
+        tiles.append(a.reshape(H, W, 4))
+        bpy.data.images.remove(im)
+    sheet = np.concatenate(tiles, axis=1)
+    out = bpy.data.images.new('sheet', W * len(tiles), H, alpha=False)
+    out.pixels.foreach_set(sheet.ravel())
+    out.filepath_raw = path
+    out.file_format = 'JPEG'
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    out.save(quality=88)
+    os.remove(tmp)
+    arm.animation_data.action = None
+    print('[bake] preview', path)

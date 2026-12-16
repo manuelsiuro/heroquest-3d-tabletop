@@ -1,0 +1,71 @@
+# Figures, made in Blender
+
+Every hero and monster is a Blender model built by a Python script. Three things are kept for each:
+
+| File | What it is |
+|---|---|
+| `figures/<id>.py` | the script that builds the figure |
+| `src/<id>.blend` | the result, to open and refine by hand in Blender |
+| `previews/<id>.jpg` | five renders: front, three-quarter, back, mid-attack, head |
+| `../public/models/<id>.glb` | what the game loads |
+
+## Building
+
+```sh
+npm run models              # every figure (about 45 s each)
+npm run models -- goblin    # only these
+```
+
+Needs Blender 5.x. Set `BLENDER` to its path if it is not the macOS app. The build bakes on the CPU;
+`ASHEN_GPU=1` uses the graphics card.
+
+`npm run models:pack` only re-packs `blender/out/*.glb` (what Blender exported) into `public/models`.
+Use it after exporting a hand-edited `.blend`: File → Export → glTF, to `blender/out/<id>.glb`, with
+the armature and the mesh selected, animations as NLA tracks.
+
+## How a figure is made
+
+1. **High detail.** The script lays out the body as overlapping balls and limbs. Each `Skin` is fused
+   into one surface (voxel remesh) and then carved. Armour, cloth and weapons are separate parts.
+2. **Paint.** `paint(colour, kind)` gives each part a miniature painter's recipe: an uneven base coat,
+   a dark wash in the recesses, a dry-brushed highlight on the edges, and a grain for the kind
+   (cloth, leather, skin, fur, metal, mail, bone, stone, wood, scale).
+3. **Game mesh.** Every part is reduced to its share of the triangle budget and joined.
+4. **Bake.** Colour, normal, occlusion, roughness, metal and glow are baked from the high-detail
+   model into one texture set.
+5. **Rig and clips.** A skeleton with the game's bone names; eight clips (`idle`, `walk`, `attack`,
+   `shoot`, `cast`, `hit`, `death`, `cheer`) made from the figure's `motion` settings.
+6. **Export and pack.** glTF, then WebP textures and mesh compression.
+
+## Writing a figure
+
+Coordinates are the game's: **x to the figure's left, y up, z forward**, in board tiles (a human is
+about 0.8 tall), feet at y = 0. The base is added underneath.
+
+```python
+fig = Figure('goblin', height=0.53, base_r=0.32, tris=8000, motion=dict(attack='thrust', ...))
+J = biped(fig, dict(hipY=..., shoulderY=..., armR=(pitch, splay), ...))   # bones + joint positions
+plinth(fig, 'monster')                       # 'hero' takes the class colour
+
+body = fig.skin('body', paint('#66752e', 'skin'))
+mannequin(body, J, dict(muscle=0.7))         # a whole bare body
+fist(body, J, 'R'); open_hand(body, J, 'L')
+head(fig, J, skin_material, dict(nose=3.2, ears='bat', eyes='#ffd23a', eye_glow=2.6))
+
+fig.add(blade(...), paint('iron', 'metal'), 'itemR')          # a rigid part on one bone
+fig.add(cloak, paint('#5a4a38', 'cloth'), weights=fn)         # cloth: fn(point) -> {bone: weight}
+fig.socket('itemL', J['handL'])              # where the casting glow appears
+fig.finish()
+```
+
+- `lib/kit.py`: shapes (`ball`, `limb`, `tube`, `lathe`, `box`, `plate`, `blade`, `sheet`, `ring`)
+  and tools (`subdiv`, `solidify`, `cut`, `deform`, `noise_displace`, `inflate`, `crease`, `fuse`).
+- `lib/anatomy.py`: `biped`, `mannequin`, `head`, hands, `boot`, cloth weights, `plinth`.
+- `lib/mats.py`: `paint`. `lib/anim.py`: the clips. `lib/bake.py`: baking, export, previews.
+
+`detail=` gives a part a bigger share of triangles; `uv=` a bigger share of the texture.
+
+## Limits the game checks
+
+`npm test` reads every `.glb`: the eight clips, the bones, one draw call, at most 12,000 triangles
+and 600 KB (the boss: 15,000 and 800 KB), 7 MB for all figures.
