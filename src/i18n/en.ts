@@ -281,6 +281,11 @@ export const en = {
   'act.holyWater': 'Holy water',
   'act.end': 'End turn',
   'act.door': 'Open door',
+  'act.short.treasure': 'Treasure',
+  'act.short.traps': 'Traps',
+  'act.short.end': 'End',
+  'act.short.door': 'Door',
+  'act.short.holy': 'Water',
 
   'tip.roll': 'Roll 1d6 and add your speed to know how far you can walk.',
   'tip.attack': 'Strike an adjacent foe, or shoot one in sight with a bow or crossbow.',
@@ -482,7 +487,7 @@ export const en = {
   'help.foe': 'Foe',
 
   // ---------------------------------------------------------------- tutorial coach
-  'coach.roll': 'Each turn starts with a movement roll. Press Roll move ({key}).',
+  'coach.roll': 'Each turn starts with a movement roll. Press Roll move{key}.',
   'coach.move': 'The lit tiles show where Kaela can walk. Walk to the door on the east wall.',
   'coach.door': 'Opening a door next to you is free. Tap the door, or press Open door.',
   'coach.attack': 'A goblin! Walk next to it and Attack. Blades hit; its Moons and Stars block.',

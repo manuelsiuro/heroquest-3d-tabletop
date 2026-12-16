@@ -922,6 +922,27 @@ export class World {
     if (instant || this.opts.reducedMotion) this.moveTarget(p);
   }
 
+  /**
+   * If any of these tiles is off screen (or near an edge), glide to their centre, so a
+   * spotted foe is not left outside a narrow phone view.
+   */
+  frameTiles(tiles: Array<[number, number]>) {
+    if (!tiles.length) return;
+    const c = FRAME_C.set(0, 0, 0);
+    let outside = false;
+    for (const [x, y] of tiles) {
+      const p = this.world(x, y);
+      c.add(p);
+      FRAME_P.copy(p).project(this.camera);
+      if (Math.abs(FRAME_P.x) > 0.82 || Math.abs(FRAME_P.y) > 0.75) outside = true;
+    }
+    if (!outside) return;
+    c.divideScalar(tiles.length);
+    this.follow.copy(c);
+    this.following = true;
+    if (this.opts.reducedMotion) this.moveTarget(c);
+  }
+
   private keepInView(p: THREE.Vector3) {
     if (this.controls.target.distanceTo(p) > 3.2) {
       this.follow.copy(p);
@@ -1322,8 +1343,9 @@ export class World {
     disposeFlameMaterials();
     disposeMaterials();
     this.renderer.dispose();
-    // the canvas is thrown away with this World: release the context now, not at GC
-    this.renderer.forceContextLoss();
+    // release the context now rather than at GC, but only if the canvas has left the page:
+    // a canvas that stays (hot reload) is reused, and a lost context would break the next World
+    if (!this.canvas.isConnected) this.renderer.forceContextLoss();
   }
 }
 
@@ -1336,6 +1358,8 @@ export function hashStr(s: string): number {
 }
 
 const FOLLOW_D = new THREE.Vector3();
+const FRAME_C = new THREE.Vector3();
+const FRAME_P = new THREE.Vector3();
 const FOLLOW_P = new THREE.Vector3();
 
 function disposeRelic(o: THREE.Object3D) {

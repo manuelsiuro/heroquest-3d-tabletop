@@ -48,7 +48,7 @@ export function TopBar(props: {
       <div className="panel pointer-events-auto min-w-0 flex-1 px-3 py-1.5 sm:max-w-xl sm:flex-none">
         <div className="flex items-baseline gap-2">
           <h1 className="font-display truncate text-sm text-brass-hi sm:text-base">{t(`quest.${s.questId}.title`)}</h1>
-          <span className="nums ml-auto shrink-0 text-[11px] text-ash">{t('hud.round', { n: s.round })}</span>
+          <span className="nums ml-auto hidden shrink-0 text-[11px] text-ash min-[420px]:inline">{t('hud.round', { n: s.round })}</span>
         </div>
         <p className="truncate text-xs text-bone/85" title={t(`quest.${s.questId}.goal`)}>
           <span className="text-ember-hi">◆ </span>
@@ -59,8 +59,9 @@ export function TopBar(props: {
         <button className="btn btn-icon" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>
           <Camera size={19} />
         </button>
+        {/* on narrow phones mute lives in Settings, so the quest title fits */}
         <button
-          className="btn btn-icon"
+          className="btn btn-icon hidden min-[420px]:inline-flex"
           onClick={() => updateSettings({ muted: !settings.muted })}
           aria-label={settings.muted ? t('hud.unmute') : t('hud.mute')}
           aria-pressed={settings.muted}

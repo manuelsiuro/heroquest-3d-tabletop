@@ -40,6 +40,8 @@ interface Btn {
   id: string;
   icon: LucideIcon;
   label: string;
+  /** Shorter label for phones. */
+  short?: string;
   tip: string;
   code: string;
   enabled: boolean;
@@ -121,6 +123,7 @@ export function ActionBar(props: {
           id: 'door',
           icon: DoorOpen,
           label: t('act.door'),
+          short: t('act.short.door'),
           tip: t('tip.door'),
           code: 'KeyO',
           enabled: adjacentDoors(s, h).length > 0,
@@ -141,6 +144,7 @@ export function ActionBar(props: {
           id: 'treasure',
           icon: Gem,
           label: t('act.treasure'),
+          short: t('act.short.treasure'),
           tip: t('tip.treasure'),
           code: 'KeyT',
           enabled: canSearchTreasure(s, h) == null,
@@ -151,6 +155,7 @@ export function ActionBar(props: {
           id: 'traps',
           icon: ScanSearch,
           label: t('act.traps'),
+          short: t('act.short.traps'),
           tip: t('tip.traps'),
           code: 'KeyP',
           enabled: canSearchTraps(s, h) == null,
@@ -171,6 +176,7 @@ export function ActionBar(props: {
           id: 'holy',
           icon: Droplet,
           label: `${t('act.holyWater')} ×${h.holyWater}`,
+          short: `${t('act.short.holy')} ×${h.holyWater}`,
           tip: t('tip.holyWater'),
           code: '',
           enabled: acting && holyWaterTargets(s, h).length > 0,
@@ -180,6 +186,7 @@ export function ActionBar(props: {
           id: 'end',
           icon: Hourglass,
           label: t('act.end'),
+          short: t('act.short.end'),
           tip: t('tip.end'),
           code: 'Space',
           enabled: true,
@@ -236,7 +243,7 @@ export function ActionBar(props: {
         </div>
       )}
 
-      <div className="panel pointer-events-auto flex max-w-full flex-wrap items-stretch justify-center gap-1 p-1.5" role="toolbar" aria-label={t('hud.yourTurn')}>
+      <div className="panel pointer-events-auto flex w-full max-w-full flex-nowrap items-stretch justify-center gap-1 p-1.5 sm:w-auto sm:flex-wrap" role="toolbar" aria-label={t('hud.yourTurn')}>
         {!heroesTurn && <p className="font-display px-4 py-2.5 text-brass-hi">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
         {btns
           .filter((b) => b.show)
@@ -248,7 +255,7 @@ export function ActionBar(props: {
             return (
               <button
                 key={b.id}
-                className={`btn group relative h-auto min-h-[52px] min-w-[52px] flex-col gap-0.5 px-2 py-1.5 text-[11px] sm:min-w-[74px] ${on && b.primary ? 'btn-primary' : ''} ${pressed ? 'ring-2 ring-ember-hi' : ''}`}
+                className={`btn group relative h-auto min-h-[52px] min-w-0 flex-1 basis-0 flex-col gap-0.5 px-1 py-1.5 text-[10.5px] sm:min-w-[74px] sm:flex-none sm:basis-auto sm:px-2 sm:text-[11px] ${on && b.primary ? 'btn-primary' : ''} ${pressed ? 'ring-2 ring-ember-hi' : ''}`}
                 disabled={!on}
                 aria-pressed={b.id === 'attack' || b.id === 'spells' ? pressed : undefined}
                 aria-label={`${b.label}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
@@ -258,7 +265,10 @@ export function ActionBar(props: {
                 }}
               >
                 <Icon size={20} aria-hidden="true" />
-                <span className="line-clamp-2 max-w-[84px] text-center leading-[1.15] whitespace-normal">{b.label}</span>
+                <span className="line-clamp-2 max-w-[84px] text-center leading-[1.15] whitespace-normal">
+                  <span className="sm:hidden">{b.short ?? b.label}</span>
+                  <span className="hidden sm:inline">{b.label}</span>
+                </span>
                 {b.code && <span className="kbd absolute top-0.5 right-0.5 hidden scale-90 opacity-70 lg:inline-flex">{b.code === 'Space' ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"

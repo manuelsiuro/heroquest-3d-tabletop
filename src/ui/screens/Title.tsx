@@ -76,12 +76,12 @@ export function Title(props: {
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(8,6,5,0.88)_0%,rgba(8,6,5,0.55)_38%,rgba(8,6,5,0)_70%)]" />
 
       <main
-        className="relative z-10 flex h-full max-w-[560px] flex-col justify-center gap-6 px-6 sm:px-12"
+        className="title-stack relative z-10 flex h-full max-w-[560px] flex-col justify-center gap-6 px-6 sm:px-12"
         style={{ paddingTop: 'calc(var(--safe-top) + 24px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
       >
         <div className="anim-rise">
           <p className="font-display mb-2 text-xs tracking-[0.4em] text-brass/80 uppercase">{t('game.kicker')}</p>
-          <h1 className="font-display title-glow text-5xl leading-[0.95] font-black sm:text-7xl">{t('game.title')}</h1>
+          <h1 className="title-logo font-display title-glow text-5xl leading-[0.95] font-black sm:text-7xl">{t('game.title')}</h1>
           <p className="mt-3 max-w-sm text-sm text-ash sm:text-base">{t('game.tagline')}</p>
         </div>
 

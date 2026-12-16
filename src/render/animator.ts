@@ -171,12 +171,16 @@ export async function animate(
         break;
       }
 
-      case 'spotted':
+      case 'spotted': {
         refreshVision();
         hooks.sound('alert');
+        const hero = sh.heroes.find((h) => h.id === sh.active);
+        const seen = sh.monsters.filter((m) => e.ids.includes(m.id)).map((m) => [m.x, m.y] as [number, number]);
+        world.frameTiles(hero ? [[hero.x, hero.y], ...seen] : seen);
         for (const id of e.ids) world.floatText(world.head(`monster:${id}`), '!', '#ff6a4a', true);
         await pause(0.55);
         break;
+      }
 
       case 'ambush': {
         const m = sh.monsters.find((mm) => mm.id === e.id);

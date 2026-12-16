@@ -25,6 +25,11 @@ class AudioEngine {
   private theme = 0;
 
   /** Must be called from a user gesture the first time. */
+  /** True once the browser lets the audio context run. */
+  get running() {
+    return this.ctx?.state === 'running';
+  }
+
   unlock() {
     if (!this.ctx) {
       try {

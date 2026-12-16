@@ -271,6 +271,11 @@ const raw: Record<Key, string> = {
   'act.holyWater': 'Eau bénite',
   'act.end': 'Fin du tour',
   'act.door': 'Ouvrir la porte',
+  'act.short.treasure': 'Trésor',
+  'act.short.traps': 'Pièges',
+  'act.short.end': 'Fin',
+  'act.short.door': 'Porte',
+  'act.short.holy': 'Eau',
 
   'tip.roll': 'Lance 1d6 et ajoute ta vitesse pour savoir jusqu’où marcher.',
   'tip.attack': 'Frappe un ennemi adjacent, ou tire sur un ennemi en vue avec un arc ou une arbalète.',
@@ -465,7 +470,7 @@ const raw: Record<Key, string> = {
   'help.face.both': 'Tout le monde bloque',
   'help.foe': 'Ennemi',
 
-  'coach.roll': 'Chaque tour commence par un lancer de déplacement. Appuie sur Lancer le dé ({key}).',
+  'coach.roll': 'Chaque tour commence par un lancer de déplacement. Appuie sur Lancer le dé{key}.',
   'coach.move': 'Les cases éclairées montrent où Kaela peut aller. Marche jusqu’à la porte du mur est.',
   'coach.door': 'Ouvrir une porte à côté de toi est gratuit. Touche la porte, ou appuie sur Ouvrir la porte.',
   'coach.attack': 'Un gobelin ! Va à côté de lui et Attaque. Les Lames touchent ; ses Lunes et Étoiles bloquent.',

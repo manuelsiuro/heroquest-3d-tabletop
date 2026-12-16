@@ -289,9 +289,30 @@
   }
 }
 
-/* Narrow screens: the tutorial tip sits above the dice tray */
+/* Phones in landscape: the title sits beside the menu, both inside the short height */
+@media (max-height: 520px) and (min-width: 600px) {
+  .title-stack {
+    max-width: 920px !important;
+    flex-direction: row !important;
+    align-items: center;
+    gap: 2.5rem !important;
+  }
+  .title-stack > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .title-logo {
+    font-size: clamp(2.25rem, 13vh, 3.5rem) !important;
+  }
+}
+
+/* Narrow screens: the tutorial tip sits at the top, under the hero row, clear of the board's
+   centre, the dice tray and the action bar */
 @media (max-width: 639px) {
-  :root {
-    --coach-lift: 116px;
+  .coach {
+    top: calc(var(--safe-top, 0px) + 136px);
+    bottom: auto !important;
+    right: 8px;
+    max-width: none !important;
   }
 }

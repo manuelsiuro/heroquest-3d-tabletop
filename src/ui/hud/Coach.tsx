@@ -47,7 +47,8 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
     >
       <Lightbulb size={18} className="mt-0.5 shrink-0 text-ember-hi" aria-hidden="true" />
       <p className="text-sm leading-snug" key={tip}>
-        {t(`coach.${tip}`, { key: keyLabel('KeyR') })}
+        {/* the key hint only makes sense with a keyboard */}
+        {t(`coach.${tip}`, { key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel('KeyR')})` : '' })}
       </p>
       <button
         className="btn btn-ghost btn-icon h-8 min-h-8 w-8 min-w-8 shrink-0"

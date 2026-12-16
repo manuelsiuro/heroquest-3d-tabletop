@@ -1279,7 +1279,8 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       renderer.dispose();
-      renderer.forceContextLoss();
+      // only once the canvas has left the page; a canvas that stays is reused
+      if (!canvas.isConnected) renderer.forceContextLoss();
     },
   };
 }

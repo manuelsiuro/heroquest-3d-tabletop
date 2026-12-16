@@ -48,15 +48,20 @@ export default function App() {
 
   // the first gesture unlocks audio
   useEffect(() => {
+    const events = ['pointerup', 'touchend', 'click', 'keydown'] as const;
     const unlock = () => {
+      if (audio.running) {
+        for (const ev of events) window.removeEventListener(ev, unlock);
+        return;
+      }
       audio.unlock();
       audio.setVolumes(settings.music, settings.sfx, settings.muted);
     };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+    // pointerup/touchend/click are user activations on touch screens (pointerdown is not),
+    // so keep listening until the audio context is actually running
+    for (const ev of events) window.addEventListener(ev, unlock);
     return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      for (const ev of events) window.removeEventListener(ev, unlock);
     };
   }, [settings.music, settings.sfx, settings.muted]);
 

@@ -610,7 +610,8 @@ export class DiceTray {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     this.renderer.dispose();
-    this.renderer.forceContextLoss();
+    // a canvas that stays on the page is reused (hot reload): keep its context alive
+    if (!this.canvas.isConnected) this.renderer.forceContextLoss();
   }
 
   // ------------------------------------------------------------ internals
