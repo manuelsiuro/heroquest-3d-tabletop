@@ -10,8 +10,20 @@ import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
 import { createCompanionRig, createHeroRig, createMonsterRig } from '../models';
-import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap } from '../models/props';
-import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind } from '../models/decor';
+import {
+  BOARD_RENDER_ORDER,
+  createAltar,
+  createChest,
+  createDoor,
+  createFurniture,
+  createStairs,
+  createTorch,
+  createTrap,
+  disposePropCaches,
+  setPropsReducedMotion,
+} from '../models/props';
+import { disposeFlameMaterials, setFlameMotion } from '../models/flame';
+import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
 import { buildBoardMeshes, BoardMeshes, tileToWorld } from './board';
@@ -183,7 +195,14 @@ export class World {
     this.fog = new FogOfWar(b);
     this.fog.set(visible, s.explored, true);
     this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7);
+    // the floor draws first so pits and the stairwell can cut real holes into it
+    this.boardMeshes.group.traverse((o) => {
+      if (o.name.startsWith('floor:')) o.renderOrder = BOARD_RENDER_ORDER;
+    });
     this.level.add(this.boardMeshes.group);
+    setDecorQuality(this.quality);
+    setPropsReducedMotion(this.opts.reducedMotion);
+    setFlameMotion(this.opts.reducedMotion);
 
     // dark ground beyond the map
     const groundGeo = new THREE.PlaneGeometry(b.w + 60, b.h + 60);
@@ -392,7 +411,7 @@ export class World {
       const kind = DECOR_WALL[Math.floor(r() * DECOR_WALL.length)];
       const d = createDecor(kind, Math.floor(r() * 1e6));
       d.root.position.copy(sp.pos);
-      d.root.position.y = 0;
+      d.root.position.y = WALL_DECOR_MOUNT_Y[kind] ?? 0.9;
       d.root.rotation.y = sp.rotY;
       this.level.add(d.root);
       this.props.push(d);
@@ -1031,6 +1050,8 @@ export class World {
 
   setOptions(o: Partial<Pick<WorldOptions, 'reducedMotion' | 'shake'>>) {
     Object.assign(this.opts, o);
+    setPropsReducedMotion(this.opts.reducedMotion);
+    setFlameMotion(this.opts.reducedMotion);
   }
 
   private applyQuality() {
@@ -1225,6 +1246,9 @@ export class World {
     this.post.dispose();
     this.controls.dispose();
     this.lightPool.forEach((l) => l.dispose());
+    disposePropCaches();
+    disposeDecorMaterials();
+    disposeFlameMaterials();
     disposeMaterials();
     this.renderer.dispose();
   }

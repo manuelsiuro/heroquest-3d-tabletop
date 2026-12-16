@@ -133,13 +133,17 @@ export function createPost(
       // any direct child of the scene with userData.noAO = true is hidden while it renders.
       const aoRender = ao.render.bind(ao);
       ao.render = (r, wb, rb, dt, mask) => {
+        // anything flagged noAO, at any depth, plus every transparent mesh/sprite/points
         const hidden: THREE.Object3D[] = [];
-        for (const o of scene.children) {
-          if (o.visible && o.userData.noAO) {
-            o.visible = false;
+        scene.traverseVisible((o) => {
+          if (o.userData.noAO) {
             hidden.push(o);
+            return;
           }
-        }
+          const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+          if (m && (Array.isArray(m) ? m.some((x) => x.transparent) : m.transparent)) hidden.push(o);
+        });
+        for (const o of hidden) o.visible = false;
         try {
           aoRender(r, wb, rb, dt, mask);
         } finally {
