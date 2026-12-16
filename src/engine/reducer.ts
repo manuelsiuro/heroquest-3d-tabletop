@@ -1,0 +1,755 @@
+// The only way a game state changes: step(state, action) → { state, events }.
+// Each step works on a deep copy, so earlier states stay valid (undo, replays, tests).
+
+import { HEROES } from '../content/heroes';
+import { DRAUGHT_HEAL } from '../content/items';
+import { MONSTERS } from '../content/monsters';
+import { SPELLS, SPELL_NUMBERS } from '../content/spells';
+import { CARDS } from '../content/treasure';
+import { Board, inside } from './board';
+import { countBlocks, countHits, rollRunes } from './dice';
+import { lineOfSight, passable } from './los';
+import { runEnemyPhase } from './ai';
+import {
+  activeHero,
+  adjacentDoors,
+  attackTargets,
+  boardOfState,
+  canCast,
+  canDrink,
+  canSearchTraps,
+  canSearchTreasure,
+  disarmable,
+  heroAtk,
+  heroById,
+  heroDef,
+  heroRanged,
+  heroSpeed,
+  holyWaterTargets,
+  interactables,
+  isConstruct,
+  isFree,
+  meleeTargets,
+  monsterAt,
+  monsterById,
+  onBoard,
+  questOf,
+  rangedTargets,
+  reachable,
+  setWorking,
+  spellTargets,
+  visibleOf,
+} from './queries';
+import { computeVisible } from './los';
+import { d6, shuffle } from './rng';
+import {
+  Action,
+  Actor,
+  DX,
+  DY,
+  GameEvent,
+  GameState,
+  HeroClass,
+  HeroState,
+  MonsterState,
+  MonsterType,
+  QuestDef,
+  SpellId,
+  StepResult,
+  TriggerWhen,
+} from './types';
+
+export interface Ctx {
+  s: GameState;
+  b: Board;
+  q: QuestDef;
+  ev: GameEvent[];
+}
+
+const heroActor = (id: HeroClass): Actor => ({ kind: 'hero', id });
+const monsterActor = (id: string): Actor => ({ kind: 'monster', id });
+
+export function step(state: GameState, action: Action): StepResult {
+  if (state.phase === 'won' || state.phase === 'lost') return { state, events: [], error: 'err.over' };
+  const s = structuredClone(state);
+  const ctx: Ctx = { s, b: boardOfState(s), q: questOf(s), ev: [] };
+  setWorking(s, true);
+  const err = dispatch(ctx, action);
+  setWorking(s, false);
+  if (err) return { state, events: [], error: err };
+  return { state: s, events: ctx.ev };
+}
+
+function dispatch(ctx: Ctx, act: Action): string | null {
+  const { s } = ctx;
+  if (s.phase !== 'heroes') return 'err.notYourTurn';
+  const h = activeHero(s);
+
+  switch (act.a) {
+    case 'select': {
+      const t = heroById(s, act.hero);
+      if (!t || !onBoard(t) || t.turn.done) return 'err.cannotSelect';
+      s.active = t.id;
+      ctx.ev.push({ t: 'select', hero: t.id });
+      return null;
+    }
+    case 'roll': {
+      if (!onBoard(h) || h.turn.done) return 'err.cannotSelect';
+      if (h.turn.rolled !== null) return 'err.rolled';
+      const die = d6(s);
+      const base = heroSpeed(h);
+      const total = base + die + h.turn.moveBonus;
+      h.turn.rolled = total;
+      h.turn.moveLeft = total;
+      h.turn.moveBonus = 0;
+      ctx.ev.push({ t: 'roll', hero: h.id, die, base, total });
+      return null;
+    }
+    case 'move':
+      return doMove(ctx, h, act.x, act.y);
+    case 'door': {
+      if (!adjacentDoors(s, h).includes(act.id)) return 'err.doorFar';
+      const door = s.doors.find((d) => d.id === act.id)!;
+      door.open = true;
+      ctx.ev.push({ t: 'door', hero: h.id, id: door.id });
+      updateVision(ctx);
+      return null;
+    }
+    case 'attack': {
+      const m = monsterById(s, act.target);
+      if (!m) return 'err.noTarget';
+      const melee = meleeTargets(s, h).some((t) => t.id === m.id);
+      const ranged = !melee && rangedTargets(s, h).some((t) => t.id === m.id);
+      if (!melee && !ranged) return attackTargets(s, h).length ? 'err.badTarget' : 'err.noTarget';
+      const usingCleave = h.turn.acted && h.turn.cleave === 1;
+      if (usingCleave && !melee) return 'err.badTarget';
+      let dice = ranged ? heroRanged(h) : heroAtk(h);
+      if (HEROES[h.cls].runecraft && isConstruct(m)) dice += 1;
+      h.kindled = false;
+      h.turn.acted = true;
+      if (usingCleave) h.turn.cleave = 2;
+      const killed = resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged });
+      if (killed && HEROES[h.cls].cleave && h.turn.cleave === 0 && !ranged && s.phase === 'heroes') {
+        h.turn.cleave = 1;
+        ctx.ev.push({ t: 'cleave', hero: h.id });
+        if (meleeTargets(s, h).length === 0) h.turn.cleave = 2;
+      }
+      return null;
+    }
+    case 'cast':
+      return doCast(ctx, h, act.spell, act.target, act.x, act.y);
+    case 'searchTreasure': {
+      const e = canSearchTreasure(s, h);
+      if (e) return e;
+      doSearchTreasure(ctx, h);
+      return null;
+    }
+    case 'searchTraps': {
+      const e = canSearchTraps(s, h);
+      if (e) return e;
+      doSearchTraps(ctx, h);
+      return null;
+    }
+    case 'disarm': {
+      if (!disarmable(s, h).includes(act.trap)) return 'err.cannotDisarm';
+      const t = s.traps.find((tt) => tt.id === act.trap)!;
+      const kit = !HEROES[h.cls].runecraft;
+      if (kit) h.trapKits -= 1;
+      t.spent = true;
+      h.turn.acted = true;
+      ctx.ev.push({ t: 'disarm', hero: h.id, trap: t.id, kit });
+      return null;
+    }
+    case 'interact':
+      if (!interactables(s, h).includes(act.id)) return 'err.cannotInteract';
+      doInteract(ctx, h, act.id);
+      return null;
+    case 'drink': {
+      if (!canDrink(s, h)) return h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody';
+      h.draughts -= 1;
+      const amount = heal(h, DRAUGHT_HEAL);
+      ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'draught' });
+      return null;
+    }
+    case 'holyWater': {
+      if (!holyWaterTargets(s, h).includes(act.target)) return 'err.noTarget';
+      const m = monsterById(s, act.target)!;
+      h.holyWater -= 1;
+      h.turn.acted = true;
+      ctx.ev.push({ t: 'holyWater', hero: h.id, target: m.id });
+      damageMonster(ctx, m, m.boss ? 3 : m.body, 'spell');
+      return null;
+    }
+    case 'end':
+      endHeroTurn(ctx, h);
+      return null;
+  }
+}
+
+// ---------------------------------------------------------------- vision
+
+/** Marks what the party sees as explored and wakes monsters that come into view. */
+export function updateVision(ctx: Ctx): string[] {
+  const { s, b } = ctx;
+  const vis = computeVisible(b, s);
+  for (let i = 0; i < vis.length; i++) if (vis[i]) s.explored[i] = 1;
+  const spotted: string[] = [];
+  for (const m of s.monsters) {
+    if (m.alive && !m.aware && vis[m.y * b.w + m.x]) {
+      m.aware = true;
+      spotted.push(m.id);
+    }
+  }
+  if (spotted.length) ctx.ev.push({ t: 'spotted', ids: spotted });
+  return spotted;
+}
+
+// ---------------------------------------------------------------- movement
+
+function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
+  const { s, b } = ctx;
+  if (h.turn.rolled === null) return 'err.rollFirst';
+  if (h.turn.moveLeft <= 0) return 'err.noSteps';
+  const path = reachable(s, h.id).get(y * b.w + x);
+  if (!path) return 'err.unreachable';
+  for (const i of path) {
+    const nx = i % b.w;
+    const ny = (i - nx) / b.w;
+    const hidden = monsterAt(s, nx, ny);
+    if (hidden && !h.veil) {
+      hidden.aware = true;
+      ctx.ev.push({ t: 'ambush', hero: h.id, id: hidden.id });
+      break;
+    }
+    const px = h.x;
+    const py = h.y;
+    h.x = nx;
+    h.y = ny;
+    h.turn.moveLeft -= 1;
+    ctx.ev.push({ t: 'step', who: heroActor(h.id), x: nx, y: ny });
+    const comp = s.companion;
+    if (comp && comp.freed && !comp.escaped && comp.leader === h.id && !(comp.x === nx && comp.y === ny)) {
+      comp.x = px;
+      comp.y = py;
+      ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
+    } else if (comp && comp.leader === h.id && comp.x === nx && comp.y === ny) {
+      // passing through the companion: swap places
+      comp.x = px;
+      comp.y = py;
+      ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
+    }
+    const drop = s.dropped.findIndex((d) => d.x === nx && d.y === ny);
+    if (drop >= 0 && !h.relic) {
+      h.relic = s.dropped[drop].relic;
+      s.dropped.splice(drop, 1);
+      ctx.ev.push({ t: 'pickup', hero: h.id, relic: h.relic });
+    }
+    if (atExit(ctx, h) && tryEscape(ctx, h)) return null;
+    const trap = s.traps.find((t) => t.x === nx && t.y === ny && !t.spent);
+    if (trap) {
+      springTrap(ctx, h, trap.id);
+      break;
+    }
+    if (updateVision(ctx).length) break;
+  }
+  return null;
+}
+
+function atExit(ctx: Ctx, h: HeroState): boolean {
+  const ex = ctx.q.exit;
+  return Boolean(ex && ex[0] === h.x && ex[1] === h.y);
+}
+
+/** A hero on the exit leaves if that completes the quest. */
+function tryEscape(ctx: Ctx, h: HeroState): boolean {
+  const { s, q } = ctx;
+  const o = q.objective;
+  const comp = s.companion;
+  const ok =
+    o.kind === 'escape' ||
+    (o.kind === 'retrieve' && h.relic === o.relic) ||
+    (o.kind === 'rescue' && comp !== null && comp.freed && comp.leader === h.id);
+  if (!ok) return false;
+  h.escaped = true;
+  ctx.ev.push({ t: 'escape', who: heroActor(h.id) });
+  if (o.kind === 'rescue' && comp) {
+    comp.escaped = true;
+    ctx.ev.push({ t: 'escape', who: { kind: 'companion' } });
+  }
+  win(ctx);
+  return true;
+}
+
+function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
+  const { s } = ctx;
+  const trap = s.traps.find((t) => t.id === trapId)!;
+  trap.found = true;
+  trap.spent = true;
+  h.turn.moveLeft = 0;
+  if (trap.type === 'pit') {
+    ctx.ev.push({ t: 'trap', hero: h.id, trap: 'pit', damage: 1 });
+    damageHero(ctx, h, 1, 'trap');
+  } else if (trap.type === 'spear') {
+    const dice = rollRunes(s, 2);
+    const dmg = countHits(dice);
+    ctx.ev.push({ t: 'trap', hero: h.id, trap: 'spear', damage: dmg, dice });
+    if (dmg) damageHero(ctx, h, dmg, 'trap');
+  } else {
+    ctx.ev.push({ t: 'trap', hero: h.id, trap: 'glyph', damage: 1 });
+    // the glyph burns the hero and every hero next to them
+    const near = s.heroes.filter(
+      (o) => onBoard(o) && Math.abs(o.x - h.x) <= 1 && Math.abs(o.y - h.y) <= 1
+    );
+    for (const o of near) damageHero(ctx, o, 1, 'fire');
+  }
+}
+
+// ---------------------------------------------------------------- combat
+
+interface AttackOpts {
+  ranged?: boolean;
+  spell?: SpellId;
+  /** Ignore this many of the defender's blocks. */
+  pierce?: number;
+}
+
+/** Rolls an attack and applies damage. Returns true when the target died. */
+export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, opts: AttackOpts = {}): boolean {
+  const { s } = ctx;
+  const atk = rollRunes(s, dice);
+  const hits = countHits(atk);
+  let def: ReturnType<typeof rollRunes>;
+  let blocks: number;
+  if (to.kind === 'hero') {
+    const h = heroById(s, to.id);
+    def = rollRunes(s, heroDef(h));
+    blocks = countBlocks(def, 'hero');
+  } else if (to.kind === 'monster') {
+    const m = monsterById(s, to.id)!;
+    def = rollRunes(s, m.def);
+    blocks = countBlocks(def, 'foe');
+  } else {
+    return false;
+  }
+  const effective = Math.max(0, blocks - (opts.pierce ?? 0));
+  const damage = Math.max(0, hits - effective);
+  ctx.ev.push({
+    t: 'attack',
+    from,
+    to,
+    ranged: Boolean(opts.ranged),
+    spell: opts.spell,
+    atk,
+    def,
+    hits,
+    blocks,
+    damage,
+  });
+  if (to.kind === 'hero') {
+    const h = heroById(s, to.id);
+    if (damage > 0) damageHero(ctx, h, damage, null);
+    return !h.alive;
+  }
+  const m = monsterById(s, to.id)!;
+  if (damage > 0) damageMonster(ctx, m, damage, null);
+  return !m.alive;
+}
+
+export function damageHero(
+  ctx: Ctx,
+  h: HeroState,
+  amount: number,
+  cause: 'trap' | 'chest' | 'card' | 'spell' | 'fire' | null
+) {
+  if (!onBoard(h) || amount <= 0) return;
+  h.body = Math.max(0, h.body - amount);
+  if (cause) ctx.ev.push({ t: 'damage', to: heroActor(h.id), amount, cause });
+  if (h.body > 0) return;
+  h.alive = false;
+  ctx.ev.push({ t: 'death', who: heroActor(h.id) });
+  if (h.relic) {
+    ctx.s.dropped.push({ x: h.x, y: h.y, relic: h.relic });
+    ctx.ev.push({ t: 'drop', hero: h.id, relic: h.relic });
+    h.relic = undefined;
+  }
+  const comp = ctx.s.companion;
+  if (comp && comp.leader === h.id) comp.leader = null;
+  checkLoss(ctx);
+  if (ctx.s.phase === 'heroes' && ctx.s.active === h.id) pickNextHero(ctx);
+}
+
+export function damageMonster(ctx: Ctx, m: MonsterState, amount: number, cause: 'spell' | 'fire' | null) {
+  if (!m.alive || amount <= 0) return;
+  m.aware = true;
+  m.body = Math.max(0, m.body - amount);
+  if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
+  if (m.body <= 0) {
+    m.alive = false;
+    ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
+    const o = ctx.q.objective;
+    if (o.kind === 'slay' && o.target === m.id) win(ctx);
+    return;
+  }
+  if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
+    m.phase = 2;
+    m.atk += 1;
+    ctx.ev.push({ t: 'bossPhase', id: m.id });
+    for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
+  }
+}
+
+function heal(h: HeroState, amount: number): number {
+  const before = h.body;
+  h.body = Math.min(h.maxBody, h.body + amount);
+  return h.body - before;
+}
+
+// ---------------------------------------------------------------- spells
+
+function doCast(
+  ctx: Ctx,
+  h: HeroState,
+  spellId: SpellId,
+  target?: string,
+  tx?: number,
+  ty?: number
+): string | null {
+  const { s, b } = ctx;
+  const err = canCast(s, h, spellId);
+  if (err) return err;
+  const spell = SPELLS[spellId];
+  const targets = spellTargets(s, h, spellId);
+  let tileKey: string | undefined;
+  if (spell.target === 'tile') {
+    if (tx === undefined || ty === undefined) return 'err.noTarget';
+    tileKey = String(ty * b.w + tx);
+    if (!targets.includes(tileKey)) return 'err.badTarget';
+  } else if (spell.target === 'self') {
+    target = h.id;
+  } else if (!target || !targets.includes(target)) {
+    return 'err.badTarget';
+  }
+
+  h.usedSpells.push(spellId);
+  h.turn.acted = true;
+  ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target, x: tx, y: ty });
+  const caster = heroActor(h.id);
+
+  switch (spellId) {
+    case 'cinder_bolt':
+      resolveAttack(ctx, caster, monsterActor(target!), spell.dice!, { spell: spellId });
+      break;
+    case 'rime_lance':
+      resolveAttack(ctx, caster, monsterActor(target!), spell.dice!, { spell: spellId, pierce: 1 });
+      break;
+    case 'ember_burst': {
+      const r = spell.radius ?? 1;
+      const vis = visibleOf(s);
+      const hit = s.monsters.filter(
+        (m) => m.alive && vis[m.y * b.w + m.x] && Math.abs(m.x - tx!) <= r && Math.abs(m.y - ty!) <= r
+      );
+      for (const m of hit) resolveAttack(ctx, caster, monsterActor(m.id), spell.dice!, { spell: spellId });
+      break;
+    }
+    case 'chain_lightning': {
+      const first = monsterById(s, target!)!;
+      const fx = first.x;
+      const fy = first.y;
+      resolveAttack(ctx, caster, monsterActor(first.id), spell.dice!, { spell: spellId });
+      if (s.phase !== 'heroes') break;
+      const vis = visibleOf(s);
+      const jump = s.monsters
+        .filter(
+          (m) =>
+            m.alive &&
+            m.id !== first.id &&
+            vis[m.y * b.w + m.x] &&
+            Math.max(Math.abs(m.x - fx), Math.abs(m.y - fy)) <= SPELL_NUMBERS.chainJump &&
+            lineOfSight(b, s.doors, fx, fy, m.x, m.y)
+        )
+        .sort((a, c) => dist(a, fx, fy) - dist(c, fx, fy) || a.id.localeCompare(c.id))[0];
+      if (jump) resolveAttack(ctx, caster, monsterActor(jump.id), spell.dice!, { spell: spellId });
+      break;
+    }
+    case 'frostbind':
+    case 'gale': {
+      const m = monsterById(s, target!)!;
+      const save = rollRunes(s, m.mind);
+      if (countBlocks(save, 'foe') > 0) {
+        ctx.ev.push({ t: 'resist', id: m.id, spell: spellId, dice: save });
+        break;
+      }
+      if (spellId === 'gale') push(ctx, m, h.x, h.y, SPELL_NUMBERS.galePush);
+      m.frozen = true;
+      ctx.ev.push({ t: 'frozen', id: m.id });
+      break;
+    }
+    case 'kindle': {
+      const a = heroById(s, target as HeroClass);
+      a.kindled = true;
+      ctx.ev.push({ t: 'buff', to: a.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
+      break;
+    }
+    case 'glacial_ward': {
+      const a = heroById(s, target as HeroClass);
+      a.ward = Math.max(a.ward, SPELL_NUMBERS.wardDice);
+      ctx.ev.push({ t: 'buff', to: a.id, buff: 'ward', amount: SPELL_NUMBERS.wardDice });
+      break;
+    }
+    case 'tailwind': {
+      const a = heroById(s, target as HeroClass);
+      if (a.turn.rolled === null && !a.turn.done) a.turn.moveBonus += SPELL_NUMBERS.tailwindSteps;
+      else a.turn.moveLeft += SPELL_NUMBERS.tailwindSteps;
+      ctx.ev.push({ t: 'buff', to: a.id, buff: 'haste', amount: SPELL_NUMBERS.tailwindSteps });
+      break;
+    }
+    case 'mending_bloom': {
+      const a = heroById(s, target as HeroClass);
+      ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, spell.heal!), cause: 'spell' });
+      break;
+    }
+    case 'verdant_veil':
+      h.veil = true;
+      h.ward = Math.max(h.ward, 1);
+      ctx.ev.push({ t: 'buff', to: h.id, buff: 'veil' });
+      break;
+    case 'renewal':
+      for (const a of s.heroes) {
+        if (!onBoard(a) || !lineOfSight(b, s.doors, h.x, h.y, a.x, a.y)) continue;
+        ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, spell.heal!), cause: 'spell' });
+      }
+      break;
+  }
+  return null;
+}
+
+const dist = (m: MonsterState, x: number, y: number) => Math.abs(m.x - x) + Math.abs(m.y - y);
+
+/** Push a monster up to n tiles straight away from (fx, fy) along the main axis. */
+function push(ctx: Ctx, m: MonsterState, fx: number, fy: number, n: number) {
+  const { s, b } = ctx;
+  const dx = m.x - fx;
+  const dy = m.y - fy;
+  const d = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 1 : 3) : dy >= 0 ? 2 : 0;
+  let moved = false;
+  for (let i = 0; i < n; i++) {
+    const nx = m.x + DX[d];
+    const ny = m.y + DY[d];
+    if (!passable(b, s.doors, m.x, m.y, d) || !isFree(s, b, nx, ny)) break;
+    m.x = nx;
+    m.y = ny;
+    moved = true;
+  }
+  if (moved) ctx.ev.push({ t: 'pushed', id: m.id, x: m.x, y: m.y });
+}
+
+// ---------------------------------------------------------------- search & interact
+
+function doSearchTreasure(ctx: Ctx, h: HeroState) {
+  const { s, b } = ctx;
+  const room = b.region[h.y * b.w + h.x];
+  s.searchedRooms.push(room);
+  h.turn.acted = true;
+  if (s.deck.length === 0) s.deck = shuffle(s, CARDS.map((_, i) => i));
+  const card = CARDS[s.deck.shift()!];
+  if (card.empty) {
+    ctx.ev.push({ t: 'empty', hero: h.id });
+    return;
+  }
+  ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gold: card.gold, damage: card.damage });
+  if (card.gold) h.gold += card.gold;
+  if (card.draught) h.draughts += 1;
+  if (card.holyWater) h.holyWater += 1;
+  if (card.damage) damageHero(ctx, h, card.damage, 'card');
+  if (card.wanderer) spawnNear(ctx, ctx.q.wanderer, h.x, h.y, 'card');
+}
+
+function doSearchTraps(ctx: Ctx, h: HeroState) {
+  const { s, b } = ctx;
+  h.turn.acted = true;
+  const room = b.region[h.y * b.w + h.x];
+  const vis = visibleOf(s);
+  const inArea = (x: number, y: number) => {
+    if (!inside(b, x, y)) return false;
+    const i = y * b.w + x;
+    return room > 0 ? b.region[i] === room : b.region[i] === 0 && vis[i] === 1;
+  };
+  let traps = 0;
+  for (const t of s.traps) {
+    if (!t.found && !t.spent && inArea(t.x, t.y)) {
+      t.found = true;
+      traps++;
+    }
+  }
+  let secrets = 0;
+  for (const d of s.doors) {
+    if (!d.secret || d.found) continue;
+    if (inArea(d.x, d.y) || inArea(d.x + DX[d.d], d.y + DY[d.d])) {
+      d.found = true;
+      secrets++;
+    }
+  }
+  ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
+}
+
+function doInteract(ctx: Ctx, h: HeroState, id: string) {
+  const { s } = ctx;
+  h.turn.acted = true;
+  if (id === 'companion') {
+    const c = s.companion!;
+    const wasFree = c.freed;
+    c.freed = true;
+    c.leader = h.id;
+    ctx.ev.push(wasFree ? { t: 'lead', hero: h.id } : { t: 'free', hero: h.id });
+    return;
+  }
+  const chest = s.chests.find((c) => c.id === id);
+  if (chest) {
+    chest.opened = true;
+    h.gold += chest.gold;
+    for (const it of chest.items) {
+      if (it === 'draught') h.draughts++;
+      else if (it === 'holy_water') h.holyWater++;
+      else h.trapKits++;
+    }
+    if (chest.relic) h.relic = chest.relic;
+    ctx.ev.push({
+      t: 'chest',
+      hero: h.id,
+      id: chest.id,
+      gold: chest.gold,
+      items: chest.items,
+      relic: chest.relic,
+      trap: chest.trap,
+    });
+    if (chest.trap) damageHero(ctx, h, chest.trap, 'chest');
+    return;
+  }
+  const prop = s.props.find((p) => p.id === id);
+  if (prop) {
+    prop.sealed = true;
+    const sealed = s.props.filter((p) => p.sealed).length;
+    ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total: s.props.length });
+    fireTriggers(ctx, (w) => w.kind === 'sealed' && w.count === sealed);
+    if (ctx.q.objective.kind === 'seal' && sealed === s.props.length) win(ctx);
+  }
+}
+
+// ---------------------------------------------------------------- spawning & triggers
+
+/** Places a new, aware monster on the free tile nearest to (x, y). */
+export function spawnNear(
+  ctx: Ctx,
+  type: MonsterType,
+  x: number,
+  y: number,
+  cause: 'card' | 'trigger' | 'boss'
+): MonsterState | null {
+  const { s, b } = ctx;
+  const seen = new Set<number>([y * b.w + x]);
+  const queue: Array<[number, number]> = [[x, y]];
+  for (let qi = 0; qi < queue.length; qi++) {
+    const [cx, cy] = queue[qi];
+    if (!(cx === x && cy === y && cause !== 'trigger') && isFree(s, b, cx, cy)) {
+      const def = MONSTERS[type];
+      const m: MonsterState = {
+        id: `w${s.nextId++}`,
+        type,
+        x: cx,
+        y: cy,
+        body: def.body,
+        maxBody: def.body,
+        atk: def.atk,
+        def: def.def,
+        mind: def.mind,
+        aware: true,
+        frozen: false,
+        alive: true,
+        boss: false,
+        phase: 1,
+      };
+      s.monsters.push(m);
+      ctx.ev.push({ t: 'spawn', id: m.id, type, cause });
+      return m;
+    }
+    for (let d = 0; d < 4; d++) {
+      if (!passable(b, s.doors, cx, cy, d)) continue;
+      const nx = cx + DX[d];
+      const ny = cy + DY[d];
+      const k = ny * b.w + nx;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      queue.push([nx, ny]);
+    }
+  }
+  return null;
+}
+
+export function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
+  for (const tr of ctx.q.triggers ?? []) {
+    if (ctx.s.fired.includes(tr.id) || !match(tr.when)) continue;
+    ctx.s.fired.push(tr.id);
+    if (tr.message) ctx.ev.push({ t: 'message', key: tr.message });
+    for (const sp of tr.spawn) spawnNear(ctx, sp.type, sp.x, sp.y, 'trigger');
+  }
+}
+
+// ---------------------------------------------------------------- turn flow
+
+function endHeroTurn(ctx: Ctx, h: HeroState) {
+  const { s } = ctx;
+  h.turn.done = true;
+  h.turn.moveLeft = 0;
+  h.veil = false;
+  if (!pickNextHero(ctx)) {
+    runEnemyPhase(ctx);
+    if (s.phase === 'enemies') startRound(ctx);
+  }
+}
+
+/** Selects the next hero who still has a turn. Returns false when none is left. */
+function pickNextHero(ctx: Ctx): boolean {
+  const { s } = ctx;
+  const next = s.heroes.find((o) => onBoard(o) && !o.turn.done);
+  if (!next) return false;
+  if (next.id !== s.active) {
+    s.active = next.id;
+    ctx.ev.push({ t: 'select', hero: next.id });
+  }
+  return true;
+}
+
+function startRound(ctx: Ctx) {
+  const { s } = ctx;
+  s.round += 1;
+  s.phase = 'heroes';
+  for (const h of s.heroes) {
+    h.turn = { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0 };
+    h.ward = 0;
+    h.veil = false;
+  }
+  ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
+  fireTriggers(ctx, (w) => w.kind === 'round' && w.n === s.round);
+  updateVision(ctx);
+  const first = s.heroes.find(onBoard);
+  if (first) {
+    s.active = first.id;
+    ctx.ev.push({ t: 'select', hero: first.id });
+  }
+}
+
+export function win(ctx: Ctx) {
+  if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
+  ctx.s.phase = 'won';
+  ctx.ev.push({ t: 'won' });
+}
+
+export function checkLoss(ctx: Ctx) {
+  const { s } = ctx;
+  if (s.phase === 'won' || s.phase === 'lost') return;
+  if (!s.heroes.some(onBoard)) {
+    s.phase = 'lost';
+    ctx.ev.push({ t: 'lost' });
+  }
+}
+

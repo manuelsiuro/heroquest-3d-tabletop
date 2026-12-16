@@ -1,0 +1,402 @@
+// Pure data types shared by the engine, the content and the UI.
+// Nothing in src/engine may import React, Three.js or the DOM.
+
+export type Dir = 0 | 1 | 2 | 3; // N E S W
+export const DX = [0, 1, 0, -1] as const;
+export const DY = [-1, 0, 1, 0] as const;
+
+export type HeroClass = 'sellsword' | 'runesmith' | 'ranger' | 'arcanist';
+export const HERO_ORDER: HeroClass[] = ['sellsword', 'runesmith', 'ranger', 'arcanist'];
+
+export type MonsterType =
+  | 'goblin'
+  | 'orc'
+  | 'skeleton'
+  | 'ghoul'
+  | 'hound'
+  | 'cultist'
+  | 'revenant'
+  | 'sentinel'
+  | 'hollow_king';
+
+export type School = 'ember' | 'frost' | 'storm' | 'grove';
+
+export type SpellId =
+  | 'cinder_bolt'
+  | 'ember_burst'
+  | 'kindle'
+  | 'rime_lance'
+  | 'frostbind'
+  | 'glacial_ward'
+  | 'chain_lightning'
+  | 'gale'
+  | 'tailwind'
+  | 'mending_bloom'
+  | 'verdant_veil'
+  | 'renewal';
+
+export type SpellTarget = 'foe' | 'ally' | 'self' | 'tile';
+
+export interface SpellDef {
+  id: SpellId;
+  school: School;
+  target: SpellTarget;
+  /** Attack dice rolled against the target's defence. */
+  dice?: number;
+  /** Dice rolled against each foe within `radius` of the target tile. */
+  radius?: number;
+  heal?: number;
+  /** Foe rolls its Mind in dice; any block resists. */
+  mindSave?: boolean;
+}
+
+export type Face = 'blade' | 'sun' | 'moon' | 'star';
+
+export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
+export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
+export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit';
+export type ItemId = WeaponId | ArmorId | ConsumableId;
+
+export interface ItemDef {
+  id: ItemId;
+  slot: 'weapon' | 'helm' | 'shield' | 'body' | 'consumable';
+  price: number;
+  atk?: number;
+  def?: number;
+  move?: number;
+  ranged?: number; // ranged attack dice
+  reach?: boolean; // can strike diagonally adjacent foes
+  twoHanded?: boolean;
+  forbidden?: HeroClass[];
+}
+
+export type TrapType = 'pit' | 'spear' | 'glyph';
+
+export type FurnitureType =
+  | 'table'
+  | 'bookcase'
+  | 'altar'
+  | 'sarcophagus'
+  | 'throne'
+  | 'weapon_rack'
+  | 'alchemy_bench'
+  | 'cage'
+  | 'brazier'
+  | 'pillar'
+  | 'rubble'
+  | 'well';
+
+export type Theme = 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine' | 'cell' | 'throne';
+
+// ---------------------------------------------------------------- content
+
+export interface DoorDef {
+  x: number;
+  y: number;
+  d: 'N' | 'E' | 'S' | 'W';
+  secret?: boolean;
+}
+
+export interface MonsterPlacement {
+  id?: string;
+  type: MonsterType;
+  x: number;
+  y: number;
+  /** i18n key for a unique name, e.g. 'boss.matron'. */
+  name?: string;
+  boss?: boolean;
+  body?: number;
+  atk?: number;
+  def?: number;
+  /** When body drops to this value or below the first time, the boss enters phase 2. */
+  phase2At?: number;
+  phase2Summon?: MonsterType[];
+}
+
+export interface ChestDef {
+  id?: string;
+  x: number;
+  y: number;
+  gold: number;
+  items?: ConsumableId[];
+  /** Quest objective item carried by whoever opens it. */
+  relic?: string;
+  trap?: number;
+}
+
+export interface FurnitureDef {
+  type: FurnitureType;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  rot?: 0 | 1 | 2 | 3;
+}
+
+export interface TrapDef {
+  x: number;
+  y: number;
+  type: TrapType;
+}
+
+export interface PropDef {
+  id: string;
+  type: 'ward_altar';
+  x: number;
+  y: number;
+}
+
+export type Objective =
+  | { kind: 'escape' }
+  | { kind: 'slay'; target: string }
+  | { kind: 'rescue' }
+  | { kind: 'retrieve'; relic: string }
+  | { kind: 'seal' };
+
+export type TriggerWhen = { kind: 'round'; n: number } | { kind: 'sealed'; count: number };
+
+export interface TriggerDef {
+  id: string;
+  when: TriggerWhen;
+  spawn: Array<{ type: MonsterType; x: number; y: number }>;
+  /** i18n key of a chronicle line. */
+  message?: string;
+}
+
+export interface QuestDef {
+  id: string;
+  order: number;
+  map: string[];
+  themes: Record<string, Theme>;
+  start: Array<[number, number]>;
+  exit?: [number, number];
+  doors: DoorDef[];
+  monsters: MonsterPlacement[];
+  chests: ChestDef[];
+  furniture: FurnitureDef[];
+  traps: TrapDef[];
+  props?: PropDef[];
+  companion?: { x: number; y: number };
+  objective: Objective;
+  wanderer: MonsterType;
+  triggers?: TriggerDef[];
+  /** Coach steps shown in the tutorial. */
+  tutorial?: boolean;
+  reward: number;
+}
+
+// ---------------------------------------------------------------- state
+
+export interface Equipment {
+  weapon?: WeaponId;
+  helm?: boolean;
+  shield?: boolean;
+  body?: 'chain_mail' | 'plate';
+}
+
+/** What a hero carries between quests. */
+export interface PartyHero {
+  cls: HeroClass;
+  gold: number;
+  equipment: Equipment;
+  draughts: number;
+  holyWater: number;
+  trapKits: number;
+  schools: School[];
+}
+
+export interface HeroTurn {
+  rolled: number | null;
+  moveLeft: number;
+  moveBonus: number;
+  acted: boolean;
+  done: boolean;
+  /** Sellsword: 0 none, 1 a free strike is ready (after a kill), 2 used this turn. */
+  cleave: 0 | 1 | 2;
+}
+
+export interface HeroState extends PartyHero {
+  id: HeroClass;
+  x: number;
+  y: number;
+  body: number;
+  maxBody: number;
+  mind: number;
+  usedSpells: SpellId[];
+  turn: HeroTurn;
+  kindled: boolean;
+  ward: number;
+  veil: boolean;
+  alive: boolean;
+  escaped: boolean;
+  relic?: string;
+}
+
+export interface MonsterState {
+  id: string;
+  type: MonsterType;
+  name?: string;
+  x: number;
+  y: number;
+  body: number;
+  maxBody: number;
+  atk: number;
+  def: number;
+  mind: number;
+  aware: boolean;
+  frozen: boolean;
+  alive: boolean;
+  boss: boolean;
+  phase: 1 | 2;
+  phase2At?: number;
+  phase2Summon?: MonsterType[];
+}
+
+export interface DoorState {
+  id: string;
+  x: number;
+  y: number;
+  d: Dir;
+  secret: boolean;
+  found: boolean;
+  open: boolean;
+}
+
+export interface TrapState {
+  id: string;
+  x: number;
+  y: number;
+  type: TrapType;
+  found: boolean;
+  spent: boolean;
+}
+
+export interface ChestState {
+  id: string;
+  x: number;
+  y: number;
+  gold: number;
+  items: ConsumableId[];
+  relic?: string;
+  trap: number;
+  opened: boolean;
+}
+
+export interface PropState {
+  id: string;
+  type: 'ward_altar';
+  x: number;
+  y: number;
+  sealed: boolean;
+}
+
+export interface CompanionState {
+  x: number;
+  y: number;
+  freed: boolean;
+  leader: HeroClass | null;
+  escaped: boolean;
+}
+
+export type Phase = 'heroes' | 'enemies' | 'won' | 'lost';
+
+export interface GameState {
+  v: 1;
+  questId: string;
+  round: number;
+  phase: Phase;
+  rng: number;
+  active: HeroClass;
+  heroes: HeroState[];
+  monsters: MonsterState[];
+  doors: DoorState[];
+  traps: TrapState[];
+  chests: ChestState[];
+  props: PropState[];
+  companion: CompanionState | null;
+  /** 1 where a tile has ever been seen. */
+  explored: number[];
+  searchedRooms: number[];
+  /** Treasure card indices still to draw. */
+  deck: number[];
+  /** Relics dropped by a fallen hero, picked up by stepping on the tile. */
+  dropped: Array<{ x: number; y: number; relic: string }>;
+  fired: string[];
+  nextId: number;
+}
+
+// ---------------------------------------------------------------- actions & events
+
+export type Action =
+  | { a: 'select'; hero: HeroClass }
+  | { a: 'roll' }
+  | { a: 'move'; x: number; y: number }
+  | { a: 'door'; id: string }
+  | { a: 'attack'; target: string }
+  | { a: 'cast'; spell: SpellId; target?: string; x?: number; y?: number }
+  | { a: 'searchTreasure' }
+  | { a: 'searchTraps' }
+  | { a: 'disarm'; trap: string }
+  | { a: 'interact'; id: string }
+  | { a: 'drink' }
+  | { a: 'holyWater'; target: string }
+  | { a: 'end' };
+
+export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
+
+export type GameEvent =
+  | { t: 'select'; hero: HeroClass }
+  | { t: 'roll'; hero: HeroClass; die: number; base: number; total: number }
+  | { t: 'step'; who: Actor; x: number; y: number }
+  | { t: 'monsterRoll'; id: string; die: number; total: number }
+  | { t: 'door'; hero: HeroClass; id: string }
+  | { t: 'spotted'; ids: string[] }
+  | { t: 'ambush'; hero: HeroClass; id: string }
+  | {
+      t: 'attack';
+      from: Actor;
+      to: Actor;
+      ranged: boolean;
+      spell?: SpellId;
+      atk: Face[];
+      def: Face[];
+      hits: number;
+      blocks: number;
+      damage: number;
+    }
+  | { t: 'damage'; to: Actor; amount: number; cause: 'trap' | 'chest' | 'card' | 'spell' | 'fire' }
+  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' }
+  | { t: 'death'; who: Actor }
+  | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
+  | { t: 'resist'; id: string; spell: SpellId; dice: Face[] }
+  | { t: 'frozen'; id: string }
+  | { t: 'thaw'; id: string }
+  | { t: 'pushed'; id: string; x: number; y: number }
+  | { t: 'buff'; to: HeroClass; buff: 'kindle' | 'ward' | 'veil' | 'haste'; amount?: number }
+  | { t: 'trap'; hero: HeroClass; trap: TrapType; damage: number; dice?: Face[] }
+  | { t: 'found'; traps: number; secrets: number; hero: HeroClass }
+  | { t: 'disarm'; hero: HeroClass; trap: string; kit: boolean }
+  | { t: 'chest'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; relic?: string; trap: number }
+  | { t: 'card'; hero: HeroClass; card: string; gold?: number; damage?: number }
+  | { t: 'pickup'; hero: HeroClass; relic: string }
+  | { t: 'drop'; hero: HeroClass; relic: string }
+  | { t: 'lead'; hero: HeroClass }
+  | { t: 'empty'; hero: HeroClass }
+  | { t: 'spawn'; id: string; type: MonsterType; cause: 'card' | 'trigger' | 'boss' }
+  | { t: 'message'; key: string }
+  | { t: 'free'; hero: HeroClass }
+  | { t: 'seal'; hero: HeroClass; id: string; sealed: number; total: number }
+  | { t: 'escape'; who: Actor }
+  | { t: 'cleave'; hero: HeroClass }
+  | { t: 'bossPhase'; id: string }
+  | { t: 'holyWater'; hero: HeroClass; target: string }
+  | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
+  | { t: 'won' }
+  | { t: 'lost' };
+
+export interface StepResult {
+  state: GameState;
+  events: GameEvent[];
+  /** i18n key explaining why the action was refused. */
+  error?: string;
+}

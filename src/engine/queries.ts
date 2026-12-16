@@ -1,0 +1,297 @@
+// Read-only questions about a game state. The reducer validates actions with
+// these, the UI enables buttons with them, and the test bot plays with them.
+
+import { HEROES } from '../content/heroes';
+import { ITEMS } from '../content/items';
+import { MONSTERS } from '../content/monsters';
+import { SPELLS, spellsOfSchool } from '../content/spells';
+import { questById } from '../content/quests';
+import { Board, boardOf, dirBetween } from './board';
+import { computeVisible, lineOfSight, passable } from './los';
+import { bfs } from './path';
+import {
+  DX,
+  DY,
+  GameState,
+  HeroClass,
+  HeroState,
+  MonsterState,
+  QuestDef,
+  SpellDef,
+  SpellId,
+} from './types';
+
+export const questOf = (s: GameState): QuestDef => questById(s.questId);
+export const boardOfState = (s: GameState): Board => boardOf(questOf(s));
+
+const visCache = new WeakMap<GameState, Uint8Array>();
+const working = new WeakSet<GameState>();
+/** The reducer's working copy changes during a step: never cache its visibility. */
+export function setWorking(s: GameState, on: boolean) {
+  if (on) working.add(s);
+  else working.delete(s);
+}
+/** Tiles the party sees now (cached per finished state object). */
+export function visibleOf(s: GameState): Uint8Array {
+  if (working.has(s)) return computeVisible(boardOfState(s), s);
+  let v = visCache.get(s);
+  if (!v) {
+    v = computeVisible(boardOfState(s), s);
+    visCache.set(s, v);
+  }
+  return v;
+}
+
+export const heroById = (s: GameState, id: HeroClass) => s.heroes.find((h) => h.id === id)!;
+export const monsterById = (s: GameState, id: string) => s.monsters.find((m) => m.id === id);
+export const activeHero = (s: GameState) => heroById(s, s.active);
+export const onBoard = (h: HeroState) => h.alive && !h.escaped;
+
+// ---------------------------------------------------------------- hero stats
+
+export function heroAtk(h: HeroState): number {
+  const w = h.equipment.weapon ? ITEMS[h.equipment.weapon] : undefined;
+  return HEROES[h.cls].atk + (w?.atk ?? 0) + (h.kindled ? 2 : 0);
+}
+
+export function heroDef(h: HeroState): number {
+  let d = HEROES[h.cls].def + h.ward;
+  if (h.equipment.helm) d += ITEMS.helm.def!;
+  if (h.equipment.shield) d += ITEMS.buckler.def!;
+  if (h.equipment.body) d += ITEMS[h.equipment.body].def!;
+  return d;
+}
+
+export function heroSpeed(h: HeroState | { cls: HeroClass; equipment: HeroState['equipment'] }): number {
+  const plate = h.equipment.body === 'plate' ? ITEMS.plate.move! : 0;
+  return Math.max(1, HEROES[h.cls].speed + plate);
+}
+
+/** Ranged dice: the Ranger's bow or a crossbow, whichever is better (0 = none). */
+export function heroRanged(h: HeroState): number {
+  const bow = HEROES[h.cls].bow ?? 0;
+  const xbow = h.equipment.weapon === 'crossbow' ? ITEMS.crossbow.ranged! : 0;
+  const best = Math.max(bow, xbow);
+  return best > 0 ? best + (h.kindled ? 2 : 0) : 0;
+}
+
+export const heroReach = (h: HeroState) => h.equipment.weapon === 'staff';
+
+export function heroSpells(h: HeroState): SpellDef[] {
+  return h.schools.flatMap((sc) => spellsOfSchool(sc));
+}
+
+export const isConstruct = (m: MonsterState) => Boolean(MONSTERS[m.type].construct);
+export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
+
+// ---------------------------------------------------------------- occupancy
+
+export function heroAt(s: GameState, x: number, y: number) {
+  return s.heroes.find((h) => onBoard(h) && h.x === x && h.y === y);
+}
+export function monsterAt(s: GameState, x: number, y: number) {
+  return s.monsters.find((m) => m.alive && m.x === x && m.y === y);
+}
+export function companionAt(s: GameState, x: number, y: number) {
+  const c = s.companion;
+  return Boolean(c && !c.escaped && c.x === x && c.y === y);
+}
+
+/** A tile any figure could stand on, ignoring figures. */
+export function standable(_s: GameState, b: Board, i: number): boolean {
+  return b.region[i] >= 0 && !b.solid[i];
+}
+
+export function isFree(s: GameState, b: Board, x: number, y: number): boolean {
+  const i = y * b.w + x;
+  return standable(s, b, i) && !heroAt(s, x, y) && !monsterAt(s, x, y) && !companionAt(s, x, y);
+}
+
+/** Orthogonally adjacent with no wall or closed door between. */
+export function touching(s: GameState, b: Board, ax: number, ay: number, bx: number, by: number) {
+  const d = dirBetween(ax, ay, bx, by);
+  return d >= 0 && passable(b, s.doors, ax, ay, d);
+}
+
+// ---------------------------------------------------------------- movement
+
+/**
+ * Where the hero can walk with the steps left: a map from tile index to the
+ * path (tile indices). Heroes pass through allies, never through foes they
+ * can see (unless veiled), never onto found traps or into the unexplored.
+ */
+export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  const h = heroById(s, id);
+  if (s.phase !== 'heroes' || !onBoard(h) || h.turn.done || h.turn.moveLeft <= 0) return out;
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  const foundTrap = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
+  const seenFoe = new Set(
+    s.monsters.filter((m) => m.alive && vis[m.y * b.w + m.x]).map((m) => m.y * b.w + m.x)
+  );
+  const enter = (i: number) =>
+    standable(s, b, i) && s.explored[i] === 1 && !foundTrap.has(i) && (h.veil || !seenFoe.has(i));
+  const r = bfs(b, s.doors, h.x, h.y, enter, h.turn.moveLeft);
+  for (let i = 0; i < r.dist.length; i++) {
+    if (r.dist[i] <= 0) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    if (heroAt(s, x, y) || companionAt(s, x, y) || seenFoe.has(i)) continue;
+    const path: number[] = [];
+    let cur = i;
+    while (r.prev[cur] !== -1) {
+      path.push(cur);
+      cur = r.prev[cur];
+    }
+    out.set(i, path.reverse());
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- targets
+
+export function canAct(s: GameState, h: HeroState): boolean {
+  return s.phase === 'heroes' && onBoard(h) && !h.turn.done && (!h.turn.acted || h.turn.cleave === 1);
+}
+
+export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
+  if (!canAct(s, h)) return [];
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  return s.monsters.filter((m) => {
+    if (!m.alive || !vis[m.y * b.w + m.x]) return false;
+    if (touching(s, b, h.x, h.y, m.x, m.y)) return true;
+    if (heroReach(h) && Math.abs(m.x - h.x) === 1 && Math.abs(m.y - h.y) === 1) {
+      return lineOfSight(b, s.doors, h.x, h.y, m.x, m.y);
+    }
+    return false;
+  });
+}
+
+export function rangedTargets(s: GameState, h: HeroState): MonsterState[] {
+  if (!canAct(s, h) || heroRanged(h) === 0 || h.turn.cleave === 1) return [];
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  return s.monsters.filter(
+    (m) =>
+      m.alive &&
+      vis[m.y * b.w + m.x] === 1 &&
+      Math.abs(m.x - h.x) + Math.abs(m.y - h.y) > 1 &&
+      lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
+  );
+}
+
+export function attackTargets(s: GameState, h: HeroState): MonsterState[] {
+  return [...meleeTargets(s, h), ...rangedTargets(s, h)];
+}
+
+export function canCast(s: GameState, h: HeroState, spell: SpellId): string | null {
+  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (!heroSpells(h).some((sp) => sp.id === spell)) return 'err.unknownSpell';
+  if (h.usedSpells.includes(spell)) return 'err.spellUsed';
+  return null;
+}
+
+/** Monster ids, hero ids, or tile indices a spell may target. */
+export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string[] {
+  const def = SPELLS[spell];
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  if (def.target === 'self') return [h.id];
+  if (def.target === 'foe') {
+    return s.monsters
+      .filter((m) => m.alive && vis[m.y * b.w + m.x] && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
+      .map((m) => m.id);
+  }
+  if (def.target === 'ally') {
+    return s.heroes
+      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y))
+      .map((o) => o.id);
+  }
+  // tile: any visible tile in sight that has at least one foe within the radius
+  const out: string[] = [];
+  const foes = s.monsters.filter((m) => m.alive && vis[m.y * b.w + m.x]);
+  for (let i = 0; i < vis.length; i++) {
+    if (!vis[i]) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    if (!lineOfSight(b, s.doors, h.x, h.y, x, y)) continue;
+    const r = def.radius ?? 0;
+    if (foes.some((m) => Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r)) out.push(String(i));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- doors, search, interact
+
+export function adjacentDoors(s: GameState, h: HeroState): string[] {
+  if (s.phase !== 'heroes' || !onBoard(h) || h.turn.done) return [];
+  return s.doors
+    .filter((d) => {
+      if (d.open || (d.secret && !d.found)) return false;
+      const ox = d.x + DX[d.d];
+      const oy = d.y + DY[d.d];
+      return (d.x === h.x && d.y === h.y) || (ox === h.x && oy === h.y);
+    })
+    .map((d) => d.id);
+}
+
+function foesInSight(s: GameState): boolean {
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  return s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x]);
+}
+
+export function canSearchTreasure(s: GameState, h: HeroState): string | null {
+  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  const b = boardOfState(s);
+  const room = b.region[h.y * b.w + h.x];
+  if (room <= 0) return 'err.notInRoom';
+  const vis = visibleOf(s);
+  if (s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x] && b.region[m.y * b.w + m.x] === room)) {
+    return 'err.foesInRoom';
+  }
+  if (s.searchedRooms.includes(room)) return 'err.searched';
+  return null;
+}
+
+export function canSearchTraps(s: GameState, h: HeroState): string | null {
+  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (foesInSight(s)) return 'err.foesInSight';
+  return null;
+}
+
+export function disarmable(s: GameState, h: HeroState): string[] {
+  if (!canAct(s, h) || h.turn.cleave === 1) return [];
+  if (!HEROES[h.cls].runecraft && h.trapKits <= 0) return [];
+  const b = boardOfState(s);
+  return s.traps
+    .filter((t) => t.found && !t.spent && touching(s, b, h.x, h.y, t.x, t.y))
+    .map((t) => t.id);
+}
+
+/** Chests, altars and the companion the hero can use right now. */
+export function interactables(s: GameState, h: HeroState): string[] {
+  if (!canAct(s, h) || h.turn.cleave === 1) return [];
+  const b = boardOfState(s);
+  const out: string[] = [];
+  for (const c of s.chests) if (!c.opened && touching(s, b, h.x, h.y, c.x, c.y)) out.push(c.id);
+  for (const p of s.props) if (!p.sealed && touching(s, b, h.x, h.y, p.x, p.y)) out.push(p.id);
+  const comp = s.companion;
+  if (comp && !comp.escaped && (!comp.freed || comp.leader === null) && touching(s, b, h.x, h.y, comp.x, comp.y)) {
+    out.push('companion');
+  }
+  return out;
+}
+
+export function holyWaterTargets(s: GameState, h: HeroState): string[] {
+  if (!canAct(s, h) || h.turn.cleave === 1 || h.holyWater <= 0) return [];
+  return meleeTargets(s, h)
+    .filter((m) => isUndead(m))
+    .map((m) => m.id);
+}
+
+export function canDrink(s: GameState, h: HeroState): boolean {
+  return s.phase === 'heroes' && onBoard(h) && h.draughts > 0 && h.body < h.maxBody;
+}

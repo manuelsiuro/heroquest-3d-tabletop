@@ -1,0 +1,71 @@
+import { HeroClass, School } from '../engine/types';
+
+export interface HeroClassDef {
+  cls: HeroClass;
+  body: number;
+  mind: number;
+  atk: number;
+  def: number;
+  /** Movement is base + 1d6. */
+  speed: number;
+  /** How many spell schools this class picks. */
+  schools: number;
+  defaultSchools: School[];
+  /** Built-in bow: ranged dice (Ranger). */
+  bow?: number;
+  /** Disarms discovered traps without a kit; +1 die against constructs. */
+  runecraft?: boolean;
+  /** A free extra strike after a kill, once per turn. */
+  cleave?: boolean;
+  color: string;
+}
+
+export const HEROES: Record<HeroClass, HeroClassDef> = {
+  sellsword: {
+    cls: 'sellsword',
+    body: 8,
+    mind: 2,
+    atk: 3,
+    def: 2,
+    speed: 3,
+    schools: 0,
+    defaultSchools: [],
+    cleave: true,
+    color: '#c0392b',
+  },
+  runesmith: {
+    cls: 'runesmith',
+    body: 7,
+    mind: 3,
+    atk: 2,
+    def: 3,
+    speed: 2,
+    schools: 0,
+    defaultSchools: [],
+    runecraft: true,
+    color: '#d4a017',
+  },
+  ranger: {
+    cls: 'ranger',
+    body: 6,
+    mind: 4,
+    atk: 2,
+    def: 2,
+    speed: 4,
+    schools: 1,
+    defaultSchools: ['grove'],
+    bow: 2,
+    color: '#2e8b57',
+  },
+  arcanist: {
+    cls: 'arcanist',
+    body: 4,
+    mind: 6,
+    atk: 1,
+    def: 2,
+    speed: 3,
+    schools: 2,
+    defaultSchools: ['ember', 'frost'],
+    color: '#3b6fd8',
+  },
+};

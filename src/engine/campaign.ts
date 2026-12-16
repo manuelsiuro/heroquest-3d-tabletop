@@ -1,0 +1,83 @@
+import { ITEMS } from '../content/items';
+import { QUESTS } from '../content/quests';
+import { freshParty } from './state';
+import { GameState, HeroClass, ItemId, PartyHero, School } from './types';
+
+export interface Campaign {
+  v: 1;
+  party: PartyHero[];
+  /** Quest ids won, in order. */
+  completed: string[];
+  started: number;
+}
+
+export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>): Campaign {
+  const party = freshParty();
+  for (const p of party) if (schools?.[p.cls]) p.schools = schools[p.cls]!.slice();
+  return { v: 1, party, completed: [], started: Date.now() };
+}
+
+/** Quest ids the player may start: every completed quest and the next one. */
+export function unlockedQuests(c: Campaign): string[] {
+  const out: string[] = [];
+  for (const q of QUESTS) {
+    out.push(q.id);
+    if (!c.completed.includes(q.id)) break;
+  }
+  return out;
+}
+
+/**
+ * Folds a finished quest back into the campaign. A win keeps what the heroes
+ * found plus the quest's reward (split between the heroes who survived);
+ * a fallen hero returns for the next quest but loses the gold they carried.
+ * A loss changes nothing: the party tries again as it set out.
+ */
+export function finishQuest(c: Campaign, end: GameState, reward: number): Campaign {
+  if (end.phase !== 'won') return c;
+  const survivors = end.heroes.filter((h) => h.alive);
+  const share = survivors.length ? Math.floor(reward / survivors.length) : 0;
+  const party: PartyHero[] = end.heroes.map((h) => ({
+    cls: h.cls,
+    gold: h.alive ? h.gold + share : 0,
+    equipment: { ...h.equipment },
+    draughts: h.draughts,
+    holyWater: h.holyWater,
+    trapKits: h.trapKits,
+    schools: h.schools.slice(),
+  }));
+  const completed = c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
+  return { ...c, party, completed };
+}
+
+export function canBuy(p: PartyHero, item: ItemId): string | null {
+  const def = ITEMS[item];
+  if (def.forbidden?.includes(p.cls)) return 'shop.forbidden';
+  if (p.gold < def.price) return 'shop.tooPoor';
+  const e = p.equipment;
+  if (def.slot === 'weapon' && e.weapon === item) return 'shop.owned';
+  if (def.slot === 'helm' && e.helm) return 'shop.owned';
+  if (def.slot === 'shield' && e.shield) return 'shop.owned';
+  if (def.slot === 'body' && e.body === item) return 'shop.owned';
+  if (def.slot === 'body' && e.body === 'plate' && item === 'chain_mail') return 'shop.better';
+  if (def.slot === 'shield' && e.weapon && ITEMS[e.weapon].twoHanded) return 'shop.twoHanded';
+  return null;
+}
+
+/** Buys an item. A new weapon or body armour replaces the old one; a two-handed weapon drops the buckler. */
+export function buy(p: PartyHero, item: ItemId): PartyHero {
+  if (canBuy(p, item)) return p;
+  const def = ITEMS[item];
+  const n: PartyHero = structuredClone(p);
+  n.gold -= def.price;
+  if (def.slot === 'weapon') {
+    n.equipment.weapon = item as PartyHero['equipment']['weapon'];
+    if (def.twoHanded) n.equipment.shield = false;
+  } else if (def.slot === 'helm') n.equipment.helm = true;
+  else if (def.slot === 'shield') n.equipment.shield = true;
+  else if (def.slot === 'body') n.equipment.body = item as 'chain_mail' | 'plate';
+  else if (item === 'draught') n.draughts++;
+  else if (item === 'holy_water') n.holyWater++;
+  else if (item === 'trap_kit') n.trapKits++;
+  return n;
+}

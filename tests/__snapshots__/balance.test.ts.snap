@@ -1,0 +1,193 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`every quest is winnable and the curve rises > a seeded playthrough of the tutorial is stable 1`] = `
+[
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 4,
+    "y": 2,
+  },
+  {
+    "a": "door",
+    "id": "d1",
+  },
+  {
+    "a": "move",
+    "x": 6,
+    "y": 2,
+  },
+  {
+    "a": "attack",
+    "target": "m1",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 4,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 8,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 3,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 7,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 7,
+  },
+  {
+    "a": "door",
+    "id": "d3",
+  },
+  {
+    "a": "move",
+    "x": 12,
+    "y": 7,
+  },
+  {
+    "a": "attack",
+    "target": "m3",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 4,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 10,
+    "y": 7,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 11,
+    "y": 7,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "attack",
+    "target": "m3",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 7,
+  },
+  {
+    "a": "cast",
+    "spell": "ember_burst",
+    "x": 11,
+    "y": 7,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "attack",
+    "target": "m3",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 15,
+    "y": 9,
+  },
+]
+`;
