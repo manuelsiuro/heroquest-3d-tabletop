@@ -1,0 +1,6 @@
+{
+  "name": "HeroQuest 3D Tabletop",
+  "description": "Playable 3D HeroQuest dungeon-crawling board game built with Three.js featuring four classic heroes, combat dice, fog-of-war exploration, furniture, traps, and Zargon AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
