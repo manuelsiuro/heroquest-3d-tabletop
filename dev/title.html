@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Title scene preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 14px sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      .menu { position: fixed; left: 6%; top: 30%; color: #e8d9b8; font-family: serif; }
+      .menu h1 { font-size: 56px; margin: 0 0 24px; letter-spacing: 4px; text-shadow: 0 2px 12px #000; }
+      .menu div { font-size: 22px; margin: 10px 0; opacity: 0.9; }
+      .ctl { position: fixed; right: 10px; bottom: 10px; color: #aaa; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div class="menu"><h1>ASHEN VAULTS</h1><div>New campaign</div><div>Continue</div><div>Settings</div></div>
+    <div class="ctl" id="fps"></div>
+    <script type="module" src="./title.ts"></script>
+  </body>
+</html>

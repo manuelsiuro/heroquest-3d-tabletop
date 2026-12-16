@@ -3,7 +3,7 @@ import type { Campaign } from './engine/campaign';
 import { audio } from './game/audio';
 import { useSettings } from './game/settings';
 import { clearQuest, loadCampaign, loadQuest, QuestSave, saveCampaign } from './game/storage';
-import { setLang, useLang } from './i18n';
+import { setLang, t, useLang } from './i18n';
 import { Help } from './ui/screens/Help';
 import { SettingsPanel } from './ui/screens/Settings';
 import { Title } from './ui/screens/Title';
@@ -27,6 +27,13 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ id: 'title' });
   const [campaign, setCampaign] = useState<Campaign | null>(() => loadCampaign());
   const [overlay, setOverlay] = useState<null | 'help' | 'settings'>(null);
+  const [update, setUpdate] = useState<null | (() => void)>(null);
+
+  useEffect(() => {
+    const on = (e: Event) => setUpdate(() => (e as CustomEvent<{ restart: () => void }>).detail.restart);
+    window.addEventListener('ashen-update', on);
+    return () => window.removeEventListener('ashen-update', on);
+  }, []);
 
   useEffect(() => {
     setLang(settings.lang);
@@ -145,7 +152,14 @@ export default function App() {
         setCampaign(null);
         setScreen({ id: 'title' });
       }} />}
-      <div aria-live="polite" className="sr-only" id="live" />
+      {update && screen.id !== 'game' && (
+        <div className="panel anim-rise fixed top-3 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-sm" role="status">
+          {t('misc.updateReady')}
+          <button className="btn btn-primary h-9 min-h-9" onClick={update}>
+            {t('misc.reload')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

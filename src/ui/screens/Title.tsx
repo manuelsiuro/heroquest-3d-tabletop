@@ -35,10 +35,10 @@ export function Title(props: {
     } catch {
       setFailed(true);
     }
-    const onResize = () => scene.current?.resize();
-    window.addEventListener('resize', onResize);
+    const ro = new ResizeObserver(() => scene.current?.resize());
+    ro.observe(canvas.current);
     return () => {
-      window.removeEventListener('resize', onResize);
+      ro.disconnect();
       scene.current?.dispose();
       scene.current = null;
     };

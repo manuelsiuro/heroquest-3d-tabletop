@@ -107,10 +107,16 @@ export function Game(props: {
       return;
     }
     world.current = w;
-    if (trayRef.current) tray.current = new DiceTray(trayRef.current);
+    let trayObs: ResizeObserver | null = null;
+    if (trayRef.current) {
+      tray.current = new DiceTray(trayRef.current);
+      trayObs = new ResizeObserver(() => tray.current?.resize());
+      trayObs.observe(trayRef.current);
+    }
     renderPortraits();
     audio.startMusic(quest.order + 1);
     return () => {
+      trayObs?.disconnect();
       tray.current?.dispose();
       tray.current = null;
       w.dispose();

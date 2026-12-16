@@ -9,10 +9,37 @@
     <meta property="og:title" content="Ashen Vaults" />
     <meta property="og:description" content="A 3D tabletop dungeon crawl beneath fallen Varnhold." />
     <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   </head>
   <body>
     <div id="root"></div>
     <noscript>Ashen Vaults needs JavaScript.</noscript>
+    <script>
+      // The browser's install dialog can be offered before the game's code has loaded: keep it for ui/install.ts.
+      addEventListener('beforeinstallprompt', function (e) {
+        window.__ashenInstall = e;
+      });
+      // Boot guard: if the game hasn't started after a while (a broken offline copy, a missing
+      // file), forget the offline copy and load once more from the server. main.tsx sets __ashenBooted.
+      setTimeout(function () {
+        if (window.__ashenBooted || sessionStorage.getItem('ashenvaults.rescued')) return;
+        try {
+          sessionStorage.setItem('ashenvaults.rescued', '1');
+        } catch (e) {}
+        var regs = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]);
+        Promise.all([
+          regs.then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }),
+          window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : null,
+        ]).finally(function () {
+          location.reload();
+        });
+      }, 15000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

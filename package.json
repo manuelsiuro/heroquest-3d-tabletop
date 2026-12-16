@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
-    "icons": "tsx scripts/icons.ts"
+    "icons": "rsvg-convert -w 512 public/icon.svg -o public/icon-512.png && rsvg-convert -w 192 public/icon.svg -o public/icon-192.png && rsvg-convert -w 512 public/icon-maskable.svg -o public/icon-maskable-512.png && rsvg-convert -w 180 public/icon-maskable.svg -o public/apple-touch-icon.png"
   },
   "dependencies": {
     "@fontsource/cinzel": "^5.2.5",

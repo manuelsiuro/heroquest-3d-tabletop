@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Dice tray preview</title>
+    <style>
+      html, body { margin: 0; min-height: 100%; background: #1a1512; color: #ddd; font: 14px sans-serif; }
+      .hud { position: absolute; left: 20px; top: 20px; display: flex; flex-direction: column; gap: 12px; }
+      canvas { width: 260px; height: 120px; background: rgba(20, 16, 14, 0.75); border: 1px solid #5a4a3a; border-radius: 10px; }
+      .big canvas { width: 520px; height: 240px; }
+      button { margin-right: 6px; }
+    </style>
+  </head>
+  <body>
+    <div class="hud">
+      <canvas id="a"></canvas>
+      <div class="big"><canvas id="b"></canvas></div>
+      <div>
+        <button id="r">roll hero 4</button><button id="f">foe 3 + hero 3</button><button id="d">2d6</button
+        ><button id="e">8 dice shapes</button><button id="fast">fast</button><button id="rm">reduced</button>
+      </div>
+      <div id="log"></div>
+    </div>
+    <script type="module" src="./dice.ts"></script>
+  </body>
+</html>
