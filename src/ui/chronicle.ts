@@ -13,11 +13,13 @@ export interface LogLine {
   tone: Tone;
 }
 
-let nextId = 1;
+// unique across reloads (saved logs keep their ids)
+let nextId = Date.now() * 1000;
 
-export function linesFor(events: GameEvent[], s: GameState): LogLine[] {
+/** `round` is the round the events belong to (the state may already be in the next one). */
+export function linesFor(events: GameEvent[], s: GameState, round = s.round): LogLine[] {
   const out: LogLine[] = [];
-  const push = (text: TextRef, tone: Tone = 'info') => out.push({ id: nextId++, round: s.round, text, tone });
+  const push = (text: TextRef, tone: Tone = 'info') => out.push({ id: nextId++, round, text, tone });
   const mon = (id: string) => {
     const m = s.monsters.find((mm) => mm.id === id);
     return m ? monsterName(m) : ref('misc.none');
@@ -151,7 +153,8 @@ export function linesFor(events: GameEvent[], s: GameState): LogLine[] {
         push(ref('log.drop', { hero: heroName(e.hero), relic: ref(`relic.${e.relic}`) }), 'danger');
         break;
       case 'phase':
-        push(ref(e.phase === 'enemies' ? 'log.enemies' : 'log.round', { n: e.round }), e.phase === 'enemies' ? 'danger' : 'info');
+        // a new round shows as a heading in the chronicle, not as a line
+        if (e.phase === 'enemies') push(ref('log.enemies'), 'danger');
         break;
       case 'won':
         push(ref('log.won'), 'victory');

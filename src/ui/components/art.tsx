@@ -47,7 +47,7 @@ export function RuneFace({ face, size = 22, shapes }: { face: Face; size?: numbe
           ))}
         </g>
       )}
-      {face === 'moon' && <path d="M19 6 A10 10 0 1 0 19 26 A7.5 7.5 0 1 1 19 6 Z" fill={col} />}
+      {face === 'moon' && <path d="M20 5 A11 11 0 1 0 20 27 A13 13 0 0 1 20 5 Z" fill={col} />}
       {face === 'star' && <path d="M16 5 L18.2 13.8 L27 16 L18.2 18.2 L16 27 L13.8 18.2 L5 16 L13.8 13.8 Z" fill={col} />}
     </svg>
   );

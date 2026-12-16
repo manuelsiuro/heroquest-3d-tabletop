@@ -27,7 +27,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
         return (
           <button
             key={h.id}
-            className={`panel pointer-events-auto relative flex items-center gap-2 p-1.5 text-left transition sm:w-[212px] sm:p-2 ${active ? 'ring-2 ring-ember-hi' : ''} ${h.turn.done && !active ? 'opacity-70' : ''}`}
+            className={`hero-card panel pointer-events-auto relative flex items-center gap-2 p-1.5 text-left transition sm:w-[212px] sm:p-2 ${active ? 'ring-2 ring-ember-hi' : ''} ${h.turn.done && !active ? 'opacity-70' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
             aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}`}
@@ -35,9 +35,9 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
           >
             <span className="relative">
               <HeroPortrait cls={h.id} size={44} dim={gone} ring={active} />
-              <span className="kbd absolute -right-1 -bottom-1 hidden sm:inline-flex">{i + 1}</span>
+              <span className="hero-kbd kbd absolute -right-1 -bottom-1 hidden sm:inline-flex">{i + 1}</span>
             </span>
-            <span className="hidden min-w-0 flex-1 sm:block">
+            <span className="hero-detail hidden min-w-0 flex-1 sm:block">
               <span className="flex items-center gap-1">
                 <span className="font-display truncate text-sm" style={{ color: active ? '#ffe2b0' : undefined }}>
                   {t(`hero.${h.id}.name`)}
@@ -57,7 +57,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
               </span>
             </span>
             {/* phones: a compact body bar under the portrait */}
-            <span className="absolute inset-x-1.5 bottom-0.5 h-1 overflow-hidden rounded bg-black/60 sm:hidden" aria-hidden="true">
+            <span className="hero-bar absolute inset-x-1.5 bottom-0.5 h-1 overflow-hidden rounded bg-black/60 sm:hidden" aria-hidden="true">
               <span className="block h-full bg-blood" style={{ width: `${(Math.max(0, h.body) / h.maxBody) * 100}%` }} />
             </span>
           </button>

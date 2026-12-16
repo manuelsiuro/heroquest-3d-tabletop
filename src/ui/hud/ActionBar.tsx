@@ -65,7 +65,10 @@ export function ActionBar(props: {
   const h = heroesTurn ? activeHero(s) : null;
   const live = Boolean(h && h.alive && !h.escaped && !props.busy);
 
-  useEffect(() => props.bindSpells((fn) => setSpellsOpen(fn)), [props]);
+  const { bindSpells } = props;
+  useEffect(() => {
+    bindSpells((fn) => setSpellsOpen(fn));
+  }, [bindSpells]);
   useEffect(() => {
     if (props.busy) setSpellsOpen(false);
   }, [props.busy]);
@@ -255,8 +258,8 @@ export function ActionBar(props: {
                 }}
               >
                 <Icon size={20} aria-hidden="true" />
-                <span className="max-w-[86px] truncate leading-tight">{b.label}</span>
-                {b.code && <span className="kbd absolute top-0.5 right-0.5 hidden scale-90 opacity-70 lg:inline-flex">{keyLabel(b.code)}</span>}
+                <span className="line-clamp-2 max-w-[84px] text-center leading-[1.15] whitespace-normal">{b.label}</span>
+                {b.code && <span className="kbd absolute top-0.5 right-0.5 hidden scale-90 opacity-70 lg:inline-flex">{b.code === 'Space' ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"
                   className="panel pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-56 -translate-x-1/2 px-3 py-2 text-left text-xs font-normal whitespace-normal text-bone group-hover:block group-focus-visible:block"

@@ -269,7 +269,7 @@ uniform float uAmount;`
   vec2 rel = aCenter - uTarget;
   float ahead = dot(rel, toCam);
   float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
-  float cut = smoothstep(0.4, 1.6, ahead) * (1.0 - smoothstep(5.0, 9.0, side)) * uAmount;
+  float cut = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;
   transformed.y = min(transformed.y, mix(transformed.y, ${(0.24).toFixed(2)}, cut));
 }`
       );

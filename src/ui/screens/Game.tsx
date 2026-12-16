@@ -86,6 +86,9 @@ export function Game(props: {
   const tray = useRef<DiceTray | null>(null);
   const pickRef = useRef<(p: PickResult, kind: 'hover' | 'click') => void>(() => {});
   const setSpellsOpenRef = useRef<(f: (v: boolean) => boolean) => void>(() => {});
+  const bindSpells = useCallback((f: (fn: (v: boolean) => boolean) => void) => {
+    setSpellsOpenRef.current = f;
+  }, []);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
@@ -107,6 +110,12 @@ export function Game(props: {
       return;
     }
     world.current = w;
+    if (import.meta.env.DEV)
+      Object.assign(window, {
+        __world: w,
+        __state: () => sRef.current,
+        __win: () => finishRef.current({ ...structuredClone(sRef.current), phase: 'won' }),
+      });
     let trayObs: ResizeObserver | null = null;
     if (trayRef.current) {
       tray.current = new DiceTray(trayRef.current);
@@ -183,6 +192,11 @@ export function Game(props: {
     setToast({ text, id: Date.now() });
   }, []);
   useEffect(() => {
+    if (!diceCaption || busy) return;
+    const id = setTimeout(() => setDiceCaption(null), 3500);
+    return () => clearTimeout(id);
+  }, [diceCaption, busy]);
+  useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(id);
@@ -242,6 +256,9 @@ export function Game(props: {
     [props, quest.reward]
   );
 
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
   const dispatch = useCallback(
     async (a: Action) => {
       if (busyRef.current) return;
@@ -257,8 +274,10 @@ export function Game(props: {
       setBusy(true);
       setMode(null);
       const st = settingsRef.current;
+      let round = prev.round;
       const onEvent = (e: GameEvent) => {
-        const lines = linesFor([e], res.state);
+        if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
+        const lines = linesFor([e], res.state, round);
         if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
         setCoach((c) => advanceCoach(c, e));
       };
@@ -558,7 +577,7 @@ export function Game(props: {
         onAct={act}
         onCast={cast}
         onCancel={() => setMode(null)}
-        bindSpells={(f) => (setSpellsOpenRef.current = f)}
+        bindSpells={bindSpells}
       />
 
       {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}

@@ -16,7 +16,16 @@ export function coachTip(s: GameState, c: CoachState): string | null {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   const foes = s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x]);
-  const done = (k: string) => c.done.includes(k);
+  // tips also retire from the state itself, so they stay right after a reload
+  const opened = s.doors.some((d) => d.open);
+  const fought = s.monsters.some((m) => !m.alive) || s.round > 2;
+  const done = (k: string) =>
+    c.done.includes(k) ||
+    (k === 'roll' && (s.round > 1 || s.heroes.some((hh) => hh.turn.rolled != null))) ||
+    (k === 'move' && opened) ||
+    (k === 'attack' && fought) ||
+    (k === 'end' && s.round > 1) ||
+    (k === 'treasure' && s.searchedRooms.length > 0);
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';
@@ -32,7 +41,7 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
   useLang();
   return (
     <aside
-      className="panel anim-rise absolute left-2 z-20 flex max-w-[min(360px,calc(100vw-16px))] items-start gap-2 border-ember-hi/40 p-3 pr-1.5 sm:left-4"
+      className="coach panel anim-rise absolute left-2 z-20 flex max-w-[min(360px,calc(100vw-16px))] items-start gap-2 border-ember-hi/40 p-3 pr-1.5 sm:left-4"
       style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 8px)' }}
       role="note"
     >

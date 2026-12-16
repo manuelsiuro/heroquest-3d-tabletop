@@ -135,6 +135,11 @@ export const en = {
   'stat.speedValue': '{n} + 1d6',
   'stat.gold': 'Gold',
   'stat.bodyShort': 'Body {n}/{max}',
+  'stat.abbr.body': 'Body',
+  'stat.abbr.mind': 'Mind',
+  'stat.abbr.attack': 'Atk',
+  'stat.abbr.defence': 'Def',
+  'stat.abbr.speed': 'Move',
 
   // ---------------------------------------------------------------- monsters
   'monster.goblin': 'Goblin Skulker',
@@ -487,6 +492,7 @@ export const en = {
   'misc.reload': 'Reload',
   'misc.and': ' and ',
   'misc.none': 'nothing',
+  'misc.crash': 'Something went wrong in the vaults.',
   'misc.ambush': 'Ambush!',
   'misc.blocked': 'Blocked',
   'misc.miss': 'Miss',

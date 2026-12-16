@@ -131,6 +131,8 @@ export class World {
   private follow = new THREE.Vector3();
   private following = false;
   private disposed = false;
+  /** Props shown only once one of their tiles has been explored. */
+  private gated: Array<{ obj: THREE.Object3D; tiles: number[] }> = [];
   private envMap: THREE.Texture;
 
   constructor(
@@ -256,7 +258,7 @@ export class World {
     const start = s.heroes.find((h) => h.alive) ?? s.heroes[0];
     const p = tileToWorld(b, start.x, start.y);
     this.controls.target.copy(p);
-    this.camera.position.set(p.x, 11.5, p.z + 9.5);
+    this.camera.position.set(p.x, 8.6, p.z + 7.4);
     this.controls.update();
     this.renderer.compile(this.scene, this.camera);
   }
@@ -275,6 +277,7 @@ export class World {
     this.props = [];
     this.torches = [];
     this.lightAnchors = [];
+    this.gated = [];
     this.doors.clear();
     this.chests.clear();
     this.traps.clear();
@@ -289,6 +292,15 @@ export class World {
     this.level.clear();
     this.floaters.forEach((f) => this.disposeSprite(f.sprite));
     this.floaters = [];
+  }
+
+  private gate(obj: THREE.Object3D, tiles: number[]) {
+    this.gated.push({ obj, tiles });
+    obj.visible = tiles.some((i) => this.fog.explored(i));
+  }
+
+  private applyGates() {
+    for (const g of this.gated) g.obj.visible = g.tiles.some((i) => this.fog.explored(i));
   }
 
   private world(x: number, y: number) {
@@ -309,6 +321,9 @@ export class World {
       prop.root.rotation.y = (-rot * Math.PI) / 2;
       this.level.add(prop.root);
       this.props.push(prop);
+      const ft: number[] = [];
+      for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
+      this.gate(prop.root, ft);
       const light = (prop as Partial<TorchProp>).light;
       if (light) this.lightAnchors.push({ anchor: light, tile: f.y * b.w + f.x, obj: prop.root });
     });
@@ -321,6 +336,7 @@ export class World {
       prop.setOpen(d.open);
       this.level.add(prop.root);
       this.doors.set(d.id, prop);
+      this.gate(prop.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
     }
     for (const c of s.chests) {
       const prop = createChest(Boolean(c.relic), this.quality);
@@ -329,6 +345,7 @@ export class World {
       prop.setOpen(c.opened);
       this.level.add(prop.root);
       this.chests.set(c.id, prop);
+      this.gate(prop.root, [c.y * b.w + c.x]);
     }
     for (const p of s.props) {
       const prop = createAltar();
@@ -336,6 +353,7 @@ export class World {
       prop.setSealed(p.sealed);
       this.level.add(prop.root);
       this.altars.set(p.id, prop);
+      this.gate(prop.root, [p.y * b.w + p.x]);
       const light = (prop as Partial<TorchProp>).light;
       if (light) this.lightAnchors.push({ anchor: light, tile: p.y * b.w + p.x, obj: prop.root });
     }
@@ -345,6 +363,7 @@ export class World {
       st.root.rotation.y = this.facingIntoRoom(q.exit[0], q.exit[1]);
       this.level.add(st.root);
       this.props.push(st);
+      this.gate(st.root, [q.exit[1] * b.w + q.exit[0]]);
     }
   }
 
@@ -410,6 +429,7 @@ export class World {
         t.root.rotation.y = sp.rotY;
         this.level.add(t.root);
         this.torches.push({ prop: t, tile: sp.tile });
+        this.gate(t.root, [sp.tile]);
         this.lightAnchors.push({ anchor: t.light, tile: sp.tile, obj: t.root });
       }
     });
@@ -425,6 +445,7 @@ export class World {
       d.root.rotation.y = sp.rotY;
       this.level.add(d.root);
       this.props.push(d);
+      this.gate(d.root, [sp.tile]);
       wallDecor++;
     }
   }
@@ -484,6 +505,7 @@ export class World {
       d.root.rotation.y = r() * Math.PI * 2;
       this.level.add(d.root);
       this.props.push(d);
+      this.gate(d.root, [i]);
     }
   }
 
@@ -677,6 +699,7 @@ export class World {
   sync(s: GameState, visible: ArrayLike<number>) {
     const b = this.b;
     this.fog.set(visible, s.explored);
+    this.applyGates();
     for (const d of s.doors) {
       const p = this.doors.get(d.id);
       if (!p) continue;
@@ -739,6 +762,7 @@ export class World {
 
   setFog(visible: ArrayLike<number>, explored: ArrayLike<number>) {
     this.fog.set(visible, explored);
+    this.applyGates();
   }
 
   private place(f: Figure, x: number, y: number) {

@@ -46,7 +46,9 @@ export function Title(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.quality]);
 
-  useEffect(() => scene.current?.setReducedMotion(settings.reducedMotion), [settings.reducedMotion]);
+  useEffect(() => {
+    scene.current?.setReducedMotion(settings.reducedMotion);
+  }, [settings.reducedMotion]);
 
   useEffect(() => {
     const start = () => audio.startMusic(0);

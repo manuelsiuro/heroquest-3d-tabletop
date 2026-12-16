@@ -269,3 +269,22 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Short landscape screens (phones on their side): compact hero cards */
+@media (max-height: 520px) {
+  .hero-card {
+    width: auto !important;
+    padding: 4px !important;
+  }
+  .hero-detail,
+  .hero-kbd {
+    display: none !important;
+  }
+  .hero-bar {
+    display: block !important;
+  }
+  .coach {
+    left: 72px !important;
+    max-width: min(330px, calc(100vw - 80px)) !important;
+  }
+}

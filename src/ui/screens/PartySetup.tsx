@@ -54,7 +54,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
                 <div className="flex items-center gap-3">
                   <HeroPortrait cls={cls} size={72} />
                   <div className="min-w-0">
-                    <h2 className="font-display text-xl" style={{ color: h.color === '#c0392b' ? '#ff8b7a' : h.color }}>
+                    <h2 className="font-display text-xl" style={{ color: `color-mix(in srgb, ${h.color} 60%, #fff4e0)` }}>
                       {t(`hero.${cls}.name`)}
                     </h2>
                     <p className="text-sm text-ash">{t(`hero.${cls}.class`)}</p>
@@ -72,7 +72,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
                   ).map(([k, v]) => (
                     <div key={k} className="rounded-lg border border-[var(--line)] bg-black/25 px-1 py-1.5">
                       <dt className="truncate text-ash" title={t(k)}>
-                        {t(k)}
+                        {t(k.replace('stat.', 'stat.abbr.'))}
                       </dt>
                       <dd className="nums text-base text-bone">{v}</dd>
                     </div>

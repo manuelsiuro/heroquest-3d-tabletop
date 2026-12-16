@@ -16,7 +16,9 @@ const TONE: Record<Tone, string> = {
 export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): void }) {
   useLang();
   const end = useRef<HTMLLIElement>(null);
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [lines.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [lines.length]);
   return (
     <aside
       className="panel anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col sm:right-4"

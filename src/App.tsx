@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Campaign } from './engine/campaign';
 import { audio } from './game/audio';
 import { useSettings } from './game/settings';
+import { renderPortraits } from './render/portraits';
 import { clearQuest, loadCampaign, loadQuest, QuestSave, saveCampaign } from './game/storage';
 import { setLang, t, useLang } from './i18n';
 import { Help } from './ui/screens/Help';
+import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { SettingsPanel } from './ui/screens/Settings';
 import { Title } from './ui/screens/Title';
 import { PartySetup } from './ui/screens/PartySetup';
@@ -40,6 +42,9 @@ export default function App() {
     audio.setVolumes(settings.music, settings.sfx, settings.muted);
     document.documentElement.dataset.reducedMotion = String(settings.reducedMotion);
   }, [settings]);
+
+  // hero portraits are rendered from the 3D models once, in the background
+  useEffect(() => renderPortraits(), []);
 
   // the first gesture unlocks audio
   useEffect(() => {
@@ -146,7 +151,7 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full">
-      {body}
+      <ErrorBoundary onReset={() => setScreen({ id: 'title' })}>{body}</ErrorBoundary>
       {overlay === 'help' && <Help onClose={() => setOverlay(null)} />}
       {overlay === 'settings' && <SettingsPanel onClose={() => setOverlay(null)} onReset={() => {
         setCampaign(null);
