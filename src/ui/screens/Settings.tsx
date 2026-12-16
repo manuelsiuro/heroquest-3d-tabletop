@@ -8,7 +8,7 @@ import { audio } from '../../game/audio';
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
   return (
     <div className="flex min-h-12 items-center gap-3 border-b border-[var(--line)] py-2 last:border-0">
-      <label htmlFor={id} className="flex-1 text-sm">
+      <label htmlFor={id} id={`${id}-label`} className="flex-1 text-sm">
         {label}
       </label>
       {children}
@@ -16,14 +16,15 @@ function Row({ label, children, id }: { label: string; children: React.ReactNode
   );
 }
 
-function Toggle({ id, on, set }: { id: string; on: boolean; set(v: boolean): void }) {
+function Toggle({ id, on, set, disabled }: { id: string; on: boolean; set(v: boolean): void; disabled?: boolean }) {
   return (
     <button
       id={id}
+      disabled={disabled}
       role="switch"
       aria-checked={on}
       onClick={() => set(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full border transition ${on ? 'border-ember-hi bg-[#8a3712]' : 'border-[var(--line)] bg-black/40'}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full border transition disabled:opacity-40 ${on ? 'border-ember-hi bg-[#8a3712]' : 'border-[var(--line)] bg-black/40'}`}
     >
       <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-bone shadow transition-all ${on ? 'left-6' : 'left-0.5'}`} />
     </button>
@@ -32,7 +33,7 @@ function Toggle({ id, on, set }: { id: string; on: boolean; set(v: boolean): voi
 
 function Segmented<T extends string>({ id, value, options, set }: { id: string; value: T; options: Array<[T, string]>; set(v: T): void }) {
   return (
-    <div id={id} role="radiogroup" className="flex flex-wrap justify-end gap-1">
+    <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} className="flex flex-wrap justify-end gap-1">
       {options.map(([v, label]) => (
         <button key={v} role="radio" aria-checked={value === v} className={`btn h-9 min-h-9 px-2.5 text-xs ${value === v ? 'btn-primary' : ''}`} onClick={() => set(v)}>
           {label}
@@ -139,7 +140,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Toggle id="set-motion" on={s.reducedMotion} set={(v) => set({ reducedMotion: v })} />
       </Row>
       <Row label={t('settings.shake')} id="set-shake">
-        <Toggle id="set-shake" on={s.shake && !s.reducedMotion} set={(v) => set({ shake: v })} />
+        <Toggle id="set-shake" on={s.shake && !s.reducedMotion} disabled={s.reducedMotion} set={(v) => set({ shake: v })} />
       </Row>
       <Row label={t('settings.colorblind')} id="set-shapes">
         <Toggle id="set-shapes" on={s.shapes} set={(v) => set({ shapes: v })} />

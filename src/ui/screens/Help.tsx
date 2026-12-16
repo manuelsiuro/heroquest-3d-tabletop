@@ -197,5 +197,5 @@ export function Help({ onClose }: { onClose(): void }) {
 }
 
 function arrow(code: string): string | null {
-  return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Comma: ',', Period: '.', Equal: '+', Minus: '−' }[code] ?? null;
+  return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc' }[code] ?? null;
 }

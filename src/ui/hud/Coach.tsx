@@ -42,7 +42,7 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
   return (
     <aside
       className="coach panel anim-rise absolute left-2 z-20 flex max-w-[min(360px,calc(100vw-16px))] items-start gap-2 border-ember-hi/40 p-3 pr-1.5 sm:left-4"
-      style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 8px)' }}
+      style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + var(--coach-lift, 8px))' }}
       role="note"
     >
       <Lightbulb size={18} className="mt-0.5 shrink-0 text-ember-hi" aria-hidden="true" />

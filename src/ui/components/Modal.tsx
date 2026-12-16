@@ -18,15 +18,18 @@ export function Modal({
 }) {
   useLang();
   const ref = useRef<HTMLDivElement>(null);
+  // callers pass inline callbacks; keep the latest in a ref so focus is set only once
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     const el = ref.current!;
     const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button, [href], input, select, [tabindex]:not([tabindex="-1"])');
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && onClose) {
+      if (e.key === 'Escape' && closeRef.current) {
         e.stopPropagation();
-        onClose();
+        closeRef.current();
       }
       if (e.key === 'Tab') {
         const items = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, [tabindex]:not([tabindex="-1"])')];
@@ -47,7 +50,7 @@ export function Modal({
       el.removeEventListener('keydown', onKey);
       opener?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 anim-fade" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div

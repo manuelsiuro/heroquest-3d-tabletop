@@ -61,7 +61,8 @@ export function Game(props: {
     () => props.resume?.state ?? createGame(quest, props.campaign.party, (Date.now() & 0x7fffffff) ^ 0x5bd1e995)
   );
   const sRef = useRef(s);
-  const startGold = useRef(props.resume ? null : s.heroes.reduce((a, h) => a + h.gold, 0));
+  // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
+  const startGold = useRef(props.campaign.party.reduce((a, h) => a + h.gold, 0));
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [mode, setMode] = useState<Mode>(null);
@@ -239,7 +240,7 @@ export function Game(props: {
   const finish = useCallback(
     (end: GameState) => {
       const won = end.phase === 'won';
-      const gold = end.heroes.reduce((a, hh) => a + (hh.alive ? hh.gold : 0), 0) - (startGold.current ?? 0);
+      const gold = Math.max(0, end.heroes.reduce((a, hh) => a + (hh.alive ? hh.gold : 0), 0) - startGold.current);
       const result: QuestEnd = {
         state: end,
         won,
@@ -479,6 +480,8 @@ export function Game(props: {
       if (intro || menu || document.querySelector('[role="dialog"]')) return;
       const tgt = e.target as HTMLElement;
       if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
+      // Space and Enter belong to a focused button, not to "end turn"
+      if ((e.code === 'Space' || e.code === 'Enter') && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
       const w = world.current;
       const map: Record<string, () => void> = {
         KeyR: () => act('roll'),
@@ -489,10 +492,13 @@ export function Game(props: {
         KeyO: () => act('door'),
         KeyD: () => act('drink'),
         Space: () => act('end'),
-        KeyC: () => setSpellsOpenRef.current((v) => !v),
+        KeyC: () => {
+          if (!busyRef.current) setSpellsOpenRef.current((v) => !v);
+        },
         KeyV: () => nextView(),
         Escape: () => {
-          if (mode) setMode(null);
+          if (document.querySelector('[role="menu"]')) setSpellsOpenRef.current(() => false);
+          else if (mode) setMode(null);
           else setMenu(true);
         },
         ArrowLeft: () => w?.pan(-1, 0),

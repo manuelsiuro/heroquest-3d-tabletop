@@ -122,11 +122,11 @@ export function CampaignScreen(props: {
                       .join(' · ') || t(`hero.${p.cls}.class`)}
                   </p>
                   <p className="mt-0.5 flex items-center gap-2 text-[11px] text-ash">
-                    <span className="nums">
+                    <span className="nums" aria-label={t('stat.defence')}>
                       <Shield size={11} className="mr-0.5 inline" aria-hidden="true" />
                       {HEROES[p.cls].def + (p.equipment.helm ? 1 : 0) + (p.equipment.shield ? 1 : 0) + (p.equipment.body ? ITEMS[p.equipment.body].def! : 0)}
                     </span>
-                    <span className="nums">⇢ {heroSpeed(p)}+</span>
+                    <span className="nums" aria-label={t('stat.speed')}>⇢ {heroSpeed(p)}+</span>
                     {p.schools.map((s) => (
                       <SchoolIcon key={s} school={s} size={12} />
                     ))}

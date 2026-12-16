@@ -288,3 +288,10 @@
     max-width: min(330px, calc(100vw - 80px)) !important;
   }
 }
+
+/* Narrow screens: the tutorial tip sits above the dice tray */
+@media (max-width: 639px) {
+  :root {
+    --coach-lift: 116px;
+  }
+}

@@ -57,7 +57,9 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
       }
       case 'damage':
         if (e.cause === 'chest' && e.to.kind === 'hero') push(ref('log.chestTrap', { hero: heroName(e.to.id), n: e.amount }), 'danger');
-        else if (e.cause === 'fire' || e.cause === 'card') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'danger');
+        // card damage is already in the card's own line
+        else if (e.cause === 'fire') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'danger');
+        else if (e.cause === 'spell' && e.to.kind === 'monster') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'combat');
         break;
       case 'heal':
         push(ref('log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
@@ -86,7 +88,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
         break;
       }
       case 'trap':
-        push(ref(`log.trap.${e.trap}`, { hero: heroName(e.hero), n: e.damage }), 'danger');
+        push(ref(e.trap === 'spear' && !e.damage ? 'log.trap.spearMiss' : `log.trap.${e.trap}`, { hero: heroName(e.hero), n: e.damage }), 'danger');
         break;
       case 'found':
         push(

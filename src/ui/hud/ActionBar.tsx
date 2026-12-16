@@ -121,7 +121,7 @@ export function ActionBar(props: {
           id: 'door',
           icon: DoorOpen,
           label: t('act.door'),
-          tip: t('err.doorFar'),
+          tip: t('tip.door'),
           code: 'KeyO',
           enabled: adjacentDoors(s, h).length > 0,
           show: adjacentDoors(s, h).length > 0,
@@ -222,7 +222,7 @@ export function ActionBar(props: {
                   setSpellsOpen(false);
                   props.onCast(sp.id);
                 }}
-                title={err ? t(err) : undefined}
+                title={err ? t(err) : !ok ? t('err.noSpellTarget') : undefined}
               >
                 <SchoolIcon school={sp.school} size={18} />
                 <span className="min-w-0">
