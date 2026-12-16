@@ -1,0 +1,103 @@
+// Contracts between the scene, the animator and the model/FX builders.
+// World units: one board tile = 1.0. The board top is y = 0. A figure stands at
+// its tile centre, facing +Z when rotation.y = 0. Walls are 1.15 tall.
+
+import type * as THREE from 'three';
+
+export type Quality = 'low' | 'medium' | 'high';
+
+export const WALL_HEIGHT = 1.15;
+export const WALL_THICKNESS = 0.14;
+
+export type RigAnim = 'attack' | 'shoot' | 'cast' | 'hit' | 'death' | 'cheer';
+
+/** A posable, procedurally animated figure (hero, monster, companion). */
+export interface Rig {
+  /** Placed by the scene at the tile centre; the rig never moves its own root's x/z. */
+  root: THREE.Group;
+  /** Top of the head above the base, for labels and damage numbers. */
+  height: number;
+  /** Starts a one-shot animation and returns its length in seconds. 'death' ends lying down / dissolved. */
+  play(anim: RigAnim): number;
+  /** True while walking between tiles (drives the walk cycle). */
+  setMoving(moving: boolean): void;
+  /** Highlight for selection / targeting (0 = none, 1 = selected hero, 2 = valid target). */
+  setHighlight(mode: 0 | 1 | 2): void;
+  /** Called every frame. `time` is seconds since start; idle animation must be subtle. */
+  update(dt: number, time: number): void;
+  dispose(): void;
+}
+
+export interface RigOptions {
+  /** Deterministic variety (stance, tint, idle phase). */
+  seed: number;
+  quality: Quality;
+  boss?: boolean;
+  /** Reduced motion: keep poses but no looping idle sway. */
+  reducedMotion?: boolean;
+}
+
+/** A static or lightly animated prop. */
+export interface Prop {
+  root: THREE.Group;
+  /** Optional per-frame animation (flames, glows). */
+  update?(dt: number, time: number): void;
+  dispose(): void;
+}
+
+export interface DoorProp extends Prop {
+  /** 0 closed … 1 open; the prop animates towards it. */
+  setOpen(open: boolean): void;
+}
+
+export interface ChestProp extends Prop {
+  setOpen(open: boolean): void;
+}
+
+export interface AltarProp extends Prop {
+  setSealed(sealed: boolean): void;
+}
+
+/** A light the scene may assign one of its pooled point lights to. */
+export interface LightAnchor {
+  position: THREE.Vector3;
+  color: number;
+  intensity: number;
+  /** Flicker amount 0..1. */
+  flicker: number;
+}
+
+export interface TorchProp extends Prop {
+  light: LightAnchor;
+}
+
+export type SpellVisual =
+  | 'cinder_bolt'
+  | 'ember_burst'
+  | 'kindle'
+  | 'rime_lance'
+  | 'frostbind'
+  | 'glacial_ward'
+  | 'chain_lightning'
+  | 'gale'
+  | 'tailwind'
+  | 'mending_bloom'
+  | 'verdant_veil'
+  | 'renewal';
+
+/** Particle and effect system owned by the scene. All methods return the effect's length in seconds. */
+export interface FxSystem {
+  /** A spell travelling from the caster to the target (or centred on `to` for areas/buffs). */
+  spell(id: SpellVisual, from: THREE.Vector3, to: THREE.Vector3): number;
+  /** Second hop of chain lightning, ranged shots, monster ash darts. */
+  bolt(kind: 'arrow' | 'bolt' | 'ash' | 'lightning', from: THREE.Vector3, to: THREE.Vector3): number;
+  /** Impact on a figure: sparks/blood-dust when damaged, a ring of sparks when blocked. */
+  impact(at: THREE.Vector3, damaged: boolean): number;
+  /** Trap visuals. */
+  trap(kind: 'pit' | 'spear' | 'glyph', at: THREE.Vector3): number;
+  /** Generic bursts. */
+  burst(kind: 'gold' | 'heal' | 'dust' | 'ash' | 'spawn' | 'seal' | 'door' | 'confetti', at: THREE.Vector3): number;
+  update(dt: number, time: number): void;
+  setQuality(q: Quality): void;
+  dispose(): void;
+}
