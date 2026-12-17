@@ -1,8 +1,9 @@
-"""Armory item pictures: Blender --background --python blender/items.py -- [<id> …]
+"""Armory item and trinket pictures: Blender --background --python blender/items.py -- [<id> …]
 
-Each of the twelve Armory items is modelled here with the figure kit (the same shapes and
-painted-miniature materials as the heroes' own gear), then rendered by Cycles on a transparent
-background to public/items/<id>.webp. All items are kept side by side in src/items.blend.
+Each Armory item (ITEMS) and each trinket (TRINKETS) is modelled here with the figure kit (the
+same shapes and painted-miniature materials as the heroes' own gear), then rendered by Cycles on a
+transparent background to public/items/<id>.webp. All are kept side by side in src/items.blend.
+Arguments: item ids, or `items` / `trinkets` for one list; none renders everything.
 
 Coordinates are the figures': x left, y up, z forward, in board tiles (a hero is about 0.8 tall).
 Items are modelled upright along y; `SHOW` turns each one for its picture.
@@ -27,7 +28,11 @@ ROOT = os.path.dirname(HERE)
 OUT = os.path.join(ROOT, 'public', 'items')
 SIZE = 384
 
-ITEMS = ['short_sword', 'staff', 'broadsword', 'war_axe', 'crossbow', 'helm', 'buckler', 'chain_mail', 'plate', 'draught', 'holy_water', 'trap_kit']
+ITEMS = ['short_sword', 'staff', 'broadsword', 'war_axe', 'crossbow', 'helm', 'buckler', 'chain_mail', 'plate', 'draught', 'holy_water', 'trap_kit',
+         'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil']
+# small magical keepsakes, rendered the same way to the same folder
+TRINKETS = ['wayfarer_buckle', 'bloodstone', 'owl_lens', 'iron_knot', 'cinder_ring', 'gamblers_coin', 'ward_sigil', 'hunters_fang', 'lantern_shard', 'quickdraw_glove']
+ALL = ITEMS + TRINKETS
 
 
 # ---------------------------------------------------------------- materials
@@ -51,6 +56,30 @@ def M():
         cork=paint('#9a7650', 'wood', grain=0.6),
         string=paint('#c9b28a', 'cloth'),
         ember=paint('#ff8a3a', 'glow', emit=3.0),
+        # consumables and trinkets
+        rag=paint('#b5a07a', 'cloth', dirt=0.0),
+        char=paint('#241a14', 'stone', edge=0.2),
+        clay=paint('#4d3b2f', 'skin', edge=0.5, wash=0.8),
+        parchment=paint('#d9c49a', 'cloth', grain=0.4, wash=0.6),
+        parchment_dark=paint('#9c8258', 'cloth', grain=0.3),
+        ribbon=paint('#8a1f1a', 'cloth'),
+        wax=paint('#a3221c', 'paint', edge=0.6),
+        tin=paint('#a9a59b', 'metal', rough=0.38),
+        bronze=paint('bronze', 'metal', rough=0.4),
+        bronze_dark=paint('#5e4026', 'metal', rough=0.55),
+        emblem=paint('#d4a253', 'metal', rough=0.3),
+        bone=paint('#e0d0aa', 'bone'),
+        feather=paint('#c9a878', 'fur', grain=0.6),
+        feather_dark=paint('#3e2a1c', 'fur', grain=0.6),
+        glove=paint('#7a4f2e', 'leather', edge=0.55, grain=0.5),
+        shadow=paint('#140e0a', 'cloth', wash=0.0, edge=0.0, grain=0.0),
+        cinder=paint('#2a1a14', 'stone', edge=0.3),
+        blood_glow=paint('#ff2a1a', 'glow', emit=0.7),
+        smoulder=paint('#ff5a14', 'glow', emit=2.2),
+        glint=paint('#eef4ff', 'glow', emit=0.9),
+        ward=paint('#5fb4ff', 'glow', emit=1.4),
+        flame=paint('#ff7a1a', 'glow', emit=2.4),
+        flame_core=paint('#ffd36a', 'glow', emit=3.5),
     )
 
 
@@ -68,6 +97,39 @@ def glass(tint=(0.92, 0.95, 1.0)):
         if name in b.inputs:
             b.inputs[name].default_value = 1.0
             break
+    return m
+
+
+def gem(color, transmission=0.7):
+    """A polished translucent stone."""
+    m = glass(color)
+    b = mats.principled(m)
+    b.inputs['Roughness'].default_value = 0.08
+    b.inputs['IOR'].default_value = 1.55
+    b.inputs['Transmission Weight'].default_value = transmission
+    return m
+
+
+def shard_glass():
+    """Lantern glass, amber, lit a little from the flame inside."""
+    m = glass((1.0, 0.86, 0.62))
+    b = mats.principled(m)
+    b.inputs['Emission Color'].default_value = (1.0, 0.55, 0.18, 1)
+    b.inputs['Emission Strength'].default_value = 0.05
+    return m
+
+
+def smoke():
+    """Soft grey smoke: half see-through."""
+    m = bpy.data.materials.new('smoke')
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    b = mats.principled(m)
+    b.inputs['Base Color'].default_value = (0.36, 0.35, 0.34, 1)
+    b.inputs['Roughness'].default_value = 1.0
+    b.inputs['Alpha'].default_value = 0.35
     return m
 
 
@@ -403,8 +465,366 @@ def trap_kit(m):
     return it
 
 
+def fire_flask(m):
+    it = Item('fire_flask')
+    # a squat flask of liquid fire, stoppered, a rag fuse knotted round the neck and stuffed in the mouth
+    flask = [(0.0, 0.0), (0.07, 0.003), (0.096, 0.028), (0.103, 0.06), (0.094, 0.09), (0.064, 0.112), (0.03, 0.122), (0.025, 0.15), (0.03, 0.16), (0.022, 0.163)]
+    o = lathe(flask, c=(0, 0, 0), seg=40)
+    kit.solidify(o, 0.003)
+    it.add(o, glass((1.0, 0.93, 0.82)))
+    it.add(lathe([(0.0, 0.006), (0.067, 0.009), (0.092, 0.031), (0.098, 0.06), (0.092, 0.086), (0.0, 0.086)], c=(0, 0, 0), seg=40), liquid((1.0, 0.26, 0.02), 1.3))
+    it.add(lathe([(0.0, 0.14), (0.022, 0.14), (0.024, 0.18), (0.02, 0.186), (0, 0.186)], c=(0, 0, 0), seg=20), m['cork'])
+    # the rag: a band round the neck, a knot and two tails, and a twist rising out of the cork
+    it.add(ring((0, 0.135, 0), 0.03, 0.007, seg=24, rseg=8, flat=1.6), m['rag'])
+    it.add(ball((0.03, 0.132, 0.012), 0.011, sq=(0.8, 1, 1)), m['rag'], 1)
+    for k, s in enumerate((-1, 1)):
+        it.add(tube([(0.033, 0.13, 0.014), (0.046 + 0.01 * k, 0.1, 0.02 + 0.006 * s), (0.05 + 0.016 * k, 0.07 - 0.012 * k, 0.026 + 0.01 * s)], [0.008, 0.007, 0.005], seg=8, sq=0.4, hint=(1, 0, 0)), m['rag'])
+    it.add(tube([(0, 0.18, 0), (0.004, 0.215, 0), (0.016, 0.245, 0.004), (0.036, 0.262, 0.008)], [0.011, 0.01, 0.008, 0.006], seg=10, sq=0.6), m['rag'])
+    it.add(ball((0.04, 0.264, 0.009), 0.0075), m['char'])
+    it.add(ball((0.044, 0.266, 0.01), 0.005), m['ember'])
+    return it
+
+
+def smoke_bomb(m):
+    it = Item('smoke_bomb')
+    # a round clay pot bound in twine, a stub of wick and a curl of grey smoke
+    pot = ball((0, 0.08, 0), 0.08, sub=4)
+    kit.noise_displace(pot, 0.0016, 0.02, seed=3)
+    it.add(pot, m['clay'])
+    it.add(lathe([(0.026, 0.145), (0.03, 0.162), (0.024, 0.168), (0.016, 0.168), (0.016, 0.155)], c=(0, 0, 0), seg=24), m['clay'])
+    for a in (0.0, 1.05, 2.1):
+        it.add(ring((0, 0.08, 0), 0.0802, 0.0028, rot=(0, a, math.pi / 2), seg=48, rseg=6), m['string'])
+    it.add(ring((0, 0.08, 0), 0.0802, 0.003, seg=48, rseg=6), m['string'])
+    it.add(ring((0, 0.152, 0), 0.03, 0.0035, seg=24, rseg=6), m['string'])
+    it.add(tube([(0, 0.16, 0), (0.004, 0.185, 0.002), (0.014, 0.2, 0.004)], [0.0045, 0.0042, 0.004], seg=8), m['string'])
+    it.add(ball((0.015, 0.2, 0.004), 0.0062), m['char'])
+    it.add(ball((0.017, 0.203, 0.006), 0.0045), m['ember'])
+    plume = [(0.017, 0.205, 0.005), (0.022, 0.23, 0.004), (0.012, 0.255, 0.0), (0.02, 0.28, -0.004), (0.045, 0.3, -0.008), (0.07, 0.31, -0.01)]
+    sm = smoke()
+    it.add(tube(plume, [0.003, 0.006, 0.009, 0.012, 0.014, 0.0], seg=12, samples=6), sm)
+    for x, y, z, r in ((0.026, 0.236, 0.006, 0.009), (0.01, 0.262, 0.0, 0.012), (0.03, 0.29, -0.006, 0.014), (0.06, 0.305, -0.01, 0.012)):
+        it.add(ball((x, y, z), r, sq=(1.3, 0.8, 1)), sm)
+    return it
+
+
+def ember_scroll(m):
+    it = Item('ember_scroll')
+    # a parchment roll lying along x, its loose end hanging down the front, burnt along the bottom edge
+    L, r = 0.15, 0.034
+    it.add(limb((-L, 0, 0), (L, 0, 0), r, r, seg=28, hint=(0, 1, 0)), m['parchment'])
+    for s in (-1, 1):
+        sp = [(s * (L + 0.031), 0.025 * math.sin(t * 0.4) * (0.25 + 0.75 * t / 40), 0.025 * math.cos(t * 0.4) * (0.25 + 0.75 * t / 40)) for t in range(41)]
+        it.add(tube(sp, 0.0022, seg=6, samples=1, hint=(1, 0, 0)), m['parchment_dark'])
+
+    def edge(u):
+        return -0.15 + 0.012 * math.sin(u * 17 + 1) + 0.006 * math.sin(u * 43)
+
+    def tongue(u, v, lift=0.0):
+        x = (u - 0.5) * 2 * (L - 0.02)
+        y = v * edge(u) + lift * (1 - v)
+        return (x, y, r + 0.003 + 0.02 * v * v + 0.004 * math.sin(u * 9))
+
+    it.add(sheet(lambda u, v: tongue(u, v), nu=40, nv=10, thick=0.004), m['parchment'])
+    # scorched margin and the smouldering edge
+    it.add(sheet(lambda u, v: add(tongue(u, 1.0), (0, 0.03 * (1 - v) * (0.6 + 0.4 * math.sin(u * 23) * math.sin(u * 7 + 2)), 0.0032)), nu=40, nv=2, thick=0.0015), m['char'])
+    glow = [add(tongue(i / 60, 1.0), (0, -0.001, 0.003)) for i in range(61)]
+    it.add(tube(glow, 0.0026, seg=6, samples=1), m['smoulder'])
+    for u, v in ((0.2, 0.82), (0.55, 0.86), (0.8, 0.8)):
+        it.add(ball(add(tongue(u, v), (0, 0, 0.003)), 0.0035, sq=(1.4, 1, 0.5)), m['smoulder'])
+    # a red ribbon round the roll with a wax seal on the front
+    it.add(ring((0.04, 0, 0), r + 0.002, 0.004, rot=(0, 0, math.pi / 2), seg=28, rseg=6, flat=2.4), m['ribbon'])
+    for k in (-1, 1):
+        it.add(plate([(-0.006, 0.0), (0.006, 0.0), (0.008 + 0.003 * k, -0.075), (0.0, -0.064), (-0.006 + 0.003 * k, -0.077)], 0.002, at=(0.04 + 0.009 * k, -0.02, r + 0.03), rot=(0.25, 0, k * 0.18)), m['ribbon'])
+    seal = lathe([(0.0, 0.009), (0.018, 0.008), (0.025, 0.004), (0.027, 0.0), (0.0, 0.0)], c=(0, 0, 0), seg=32)
+    kit.deform(seal, lambda p: (p[0] * (1 + 0.08 * math.sin(math.atan2(p[2], p[0]) * 7)), p[1], p[2] * (1 + 0.08 * math.sin(math.atan2(p[2], p[0]) * 7))))
+    kit.transform(seal, at=(0.04, -0.018, r + 0.024), rot=(math.pi / 2 - 0.3, 0, 0))
+    it.add(seal, m['wax'])
+    it.add(ring((0.04, -0.018, r + 0.024), 0.011, 0.0022, rot=(math.pi / 2 - 0.3, 0, 0), seg=20, rseg=6), m['wax'])
+    it.add(ball((0.04, -0.016, r + 0.033), 0.0045), m['wax'])
+    return it
+
+
+def lantern_oil(m):
+    it = Item('lantern_oil')
+    # a small tin oil can: a sight window of amber oil, a brass spout, a carrying loop
+    body = [(0.0, 0.0), (0.068, 0.0), (0.074, 0.006), (0.074, 0.11), (0.068, 0.118), (0.034, 0.142), (0.02, 0.146), (0.0, 0.146)]
+    it.add(lathe(body, c=(0, 0, 0), seg=40), m['tin'])
+    for y in (0.008, 0.112):
+        it.add(ring((0, y, 0), 0.073, 0.004, seg=40, rseg=6), m['brass'])
+    it.add(lathe([(0.0, 0.17), (0.016, 0.168), (0.02, 0.158), (0.02, 0.14), (0.0, 0.14)], c=(0, 0, 0), seg=20), m['brass'], 1)
+    # spout from the shoulder, rising forward and to the right
+    it.add(tube([(0.04, 0.125, 0.012), (0.08, 0.16, 0.02), (0.13, 0.215, 0.028), (0.155, 0.245, 0.03)], [0.016, 0.01, 0.006, 0.0045], seg=14), m['brass'])
+    it.add(ring((0.155, 0.245, 0.03), 0.006, 0.0022, rot=(0, 0, -0.75), seg=14, rseg=6), m['brass'])
+    it.add(ball((0.159, 0.231, 0.03), 0.0065, sq=(0.9, 1.3, 0.9)), liquid((0.95, 0.45, 0.06), 0.45))
+    # handle on the back
+    it.add(tube([(-0.055, 0.118, 0), (-0.11, 0.135, 0), (-0.12, 0.08, 0), (-0.076, 0.035, 0)], 0.007, seg=10, sq=0.6, hint=(1, 0, 0)), m['tin'])
+    # sight window
+    win = lathe([(0.0, 0.004), (0.024, 0.0025), (0.026, 0.0), (0.0, 0.0)], c=(0, 0, 0), seg=28)
+    kit.transform(win, at=(0, 0.06, 0.072), rot=(math.pi / 2, 0, 0))
+    it.add(win, liquid((0.95, 0.45, 0.06), 0.45))
+    it.add(ring((0, 0.06, 0.074), 0.027, 0.0045, rot=(math.pi / 2, 0, 0), seg=28, rseg=6), m['brass'])
+    for a in range(4):
+        q = a * math.pi / 2 + math.pi / 4
+        it.add(ball((math.cos(q) * 0.027, 0.06 + math.sin(q) * 0.027, 0.078), 0.0035), m['brass'])
+    return it
+
+
+def feather(it, m, top, length, width, tilt=0.0):
+    """An owl feather hanging from `top`: a quill and a soft vane in light and dark bands."""
+    bands = 7
+
+    def vane(u, v, k):
+        t = (k + v) / bands
+        w = width * (math.sin(math.pi * min(1, t * 1.05)) ** 0.6) * (1 - 0.25 * t)
+        s = u * 2 - 1
+        x = s * w * (0.8 if s < 0 else 1.0)
+        y = -length * t - 0.022 * abs(s)
+        z = 0.008 * (1 - s * s) - 0.012 * t * t
+        c, sn = math.cos(tilt), math.sin(tilt)
+        return (top[0] + x * c - y * sn, top[1] + x * sn + y * c, top[2] + z)
+
+    for k in range(bands):
+        it.add(sheet(lambda u, v, k=k: vane(u, v, k), nu=10, nv=3, thick=0.002), m['feather_dark'] if k % 2 else m['feather'])
+    c, sn = math.cos(tilt), math.sin(tilt)
+    q = [(top[0] - y * sn, top[1] + y * c, top[2] + 0.009 - 0.012 * (y / length) ** 2) for y in (0.02, 0.0, -length * 0.5, -length)]
+    it.add(tube(q, [0.0028, 0.0026, 0.002, 0.0008], seg=6), m['string'])
+
+
+def wayfarer_buckle(m):
+    it = Item('wayfarer_buckle')
+    # a belt plate buckle in worn bronze: a raised rim, a winged boot, the strap behind and the prong
+    w, h = 0.11, 0.08
+    oval = [(math.cos(a) * w * (1 - 0.06 * math.cos(a) ** 2), math.sin(a) * h) for a in (i / 40 * math.pi * 2 for i in range(40))]
+    it.add(plate(oval, 0.014, bevel=0.004, bseg=2), m['bronze_dark'])
+    it.add(tube([(x, y, 0.004) for x, y in oval + oval[:2]], 0.006, seg=8, samples=2), m['bronze'])
+    # the emblem: a boot in profile, toe to the right, two wings swept back from the heel of the shaft
+    bx = 0.014
+    boot = [(-0.015, 0.048), (0.015, 0.048), (0.013, 0.004), (0.028, -0.008), (0.046, -0.014), (0.056, -0.024), (0.055, -0.036), (-0.002, -0.036), (-0.004, -0.044), (-0.019, -0.044), (-0.019, -0.01)]
+    it.add(plate([(x + bx, y) for x, y in boot], 0.008, at=(0, 0, 0.009), bevel=0.0025), m['emblem'])
+    it.add(box((bx, 0.045, 0.0135), (0.036, 0.009, 0.004), bevel=0.0015), m['emblem'])
+    # one swept wing with three feather tips, its root at the back of the shaft
+    wing = [(0.0, 0.014), (-0.02, 0.032), (-0.044, 0.046), (-0.07, 0.052), (-0.058, 0.036), (-0.068, 0.028), (-0.052, 0.018), (-0.058, 0.006), (-0.04, 0.002), (-0.038, -0.008), (-0.02, -0.006), (0.0, -0.004)]
+    root = (bx - 0.016, 0.012)
+    it.add(plate([(root[0] + x, root[1] + y) for x, y in wing], 0.007, at=(0, 0, 0.0105), bevel=0.0022), m['emblem'])
+    for a, b in (((-0.006, 0.01), (-0.056, 0.032)), ((-0.006, 0.003), (-0.046, 0.012))):
+        it.add(tube([(root[0] + a[0], root[1] + a[1], 0.0142), (root[0] + b[0], root[1] + b[1], 0.0142)], 0.0014, seg=6, samples=2), m['bronze_dark'])
+    # strap behind and the prong at the left edge
+    it.add(box((0.0, 0.0, -0.014), (0.36, 0.062, 0.008), bevel=0.003), m['leather'])
+    it.add(tube([(-0.105, 0.0, 0.002), (-0.13, 0.0, 0.006), (-0.15, 0.0, 0.002)], [0.0055, 0.005, 0.003], seg=8), m['bronze'])
+    for x in (-0.15, 0.15):
+        it.add(ball((x, 0.0, -0.009), 0.005), m['bronze'])
+    return it
+
+
+def bloodstone(m):
+    it = Item('bloodstone')
+    # a polished drop of dark red stone in a silver cap, a faint ember inside, on a leather cord
+    stone = lathe([(0.0, -0.085), (0.022, -0.075), (0.042, -0.045), (0.05, -0.015), (0.046, 0.012), (0.03, 0.032), (0.0, 0.04)], c=(0, 0, 0), seg=32, sq=0.72)
+    kit.subdiv(stone, 1)
+    it.add(stone, gem((0.16, 0.006, 0.012), 0.3))
+    it.add(ball((0, -0.03, 0), 0.026, sq=(1, 1.3, 0.6)), m['blood_glow'])
+    it.add(lathe([(0.0, 0.052), (0.014, 0.05), (0.026, 0.04), (0.032, 0.026), (0.03, 0.022), (0.0, 0.03)], c=(0, 0, 0), seg=24, sq=0.8), m['silver'], 1)
+    for a in (0.5, math.pi - 0.5, math.pi + 0.9, -0.9):
+        x, z = math.cos(a) * 0.03, math.sin(a) * 0.024
+        it.add(tube([(x, 0.026, z), (x * 1.45, 0.0, z * 1.4), (x * 1.35, -0.02, z * 1.25)], [0.003, 0.0026, 0.0018], seg=6), m['silver'])
+    it.add(ring((0, 0.063, 0), 0.012, 0.0035, rot=(math.pi / 2, 0, 0), seg=18, rseg=6), m['silver'])
+    cord = [(-0.002, 0.07, -0.002), (-0.03, 0.1, 0.0), (-0.06, 0.16, 0.0), (-0.055, 0.22, 0.0), (0.0, 0.25, 0.0), (0.055, 0.22, 0.0), (0.06, 0.16, 0.0), (0.03, 0.1, 0.0), (0.002, 0.07, 0.002)]
+    it.add(tube(cord, 0.0045, seg=8, samples=6), m['leather'])
+    return it
+
+
+def owl_lens(m):
+    it = Item('owl_lens')
+    # a round brass-rimmed monocle with a loop at the side, an owl feather hung from it
+    lens = lathe([(0.0, 0.006), (0.04, 0.0045), (0.064, 0.002), (0.066, 0.0), (0.064, -0.002), (0.04, -0.0045), (0.0, -0.006)], c=(0, 0, 0), rot=(math.pi / 2, 0, 0), seg=48)
+    it.add(lens, glass((0.8, 0.9, 1.0)))
+    # the painter's glint on the glass
+    glint = [(math.cos(a) * 0.045, math.sin(a) * 0.045, 0.0055) for a in (1.75 + 0.12 * i for i in range(9))]
+    it.add(tube(glint, [0.002, 0.004, 0.005, 0.005, 0.005, 0.005, 0.004, 0.003, 0.0015], seg=6, samples=2), m['glint'])
+    it.add(ball((math.cos(1.25) * 0.045, math.sin(1.25) * 0.045, 0.0055), 0.004, sq=(1, 1, 0.3)), m['glint'])
+    it.add(ring((0, 0, 0), 0.068, 0.0075, rot=(math.pi / 2, 0, 0), seg=48, rseg=8, flat=1.4), m['brass'])
+    it.add(ring((0, 0, 0.004), 0.062, 0.0025, rot=(math.pi / 2, 0, 0), seg=48, rseg=6), m['brass'])
+    a = -0.85
+    lp = (math.cos(a) * 0.082, math.sin(a) * 0.082, 0)
+    it.add(ring(lp, 0.011, 0.003, rot=(math.pi / 2, 0, a), seg=16, rseg=6), m['brass'])
+    it.add(ring(lp, 0.011, 0.003, rot=(0, 0, a), seg=16, rseg=6), m['brass'])
+    tie = add(lp, (0.008, -0.014, 0))
+    it.add(tube([tie, add(tie, (0.012, -0.02, 0.004)), add(tie, (0.018, -0.04, 0.006))], 0.0025, seg=6), m['string'])
+    it.add(ring(add(tie, (0.018, -0.042, 0.006)), 0.0055, 0.0028, seg=12, rseg=6), m['string'])
+    feather(it, m, add(tie, (0.018, -0.044, 0.002)), 0.19, 0.038, tilt=0.22)
+    return it
+
+
+def iron_knot(m):
+    it = Item('iron_knot')
+    # an iron ring knotted on itself like rope (a trefoil), its three strands twisted along it
+    s, n, twists = 0.034, 240, 21
+
+    def at(t):
+        return Vector((s * (math.sin(t) + 2 * math.sin(2 * t)), s * (math.cos(t) - 2 * math.cos(2 * t)), -1.35 * s * math.sin(3 * t)))
+
+    path = [at(2 * math.pi * i / n) for i in range(n + 1)]
+    for k in range(3):
+        pts = []
+        for i in range(n + 1):
+            t = 2 * math.pi * i / n
+            T = (at(t + 1e-3) - at(t - 1e-3)).normalized()
+            N = T.cross(Vector((0, 0, 1))).normalized()
+            B = T.cross(N)
+            ph = t * twists + k * 2 * math.pi / 3
+            pts.append(tuple(path[i] + (N * math.cos(ph) + B * math.sin(ph)) * 0.0085))
+        it.add(tube(pts, 0.0092, seg=8, samples=1), m['iron'])
+    return it
+
+
+def cinder_ring(m):
+    it = Item('cinder_ring')
+    # a heavy black-iron ring, a claw setting on top holding a glowing ember stone
+    band = ring((0, 0, 0), 0.068, 0.011, rot=(0, 0, math.pi / 2), seg=48, rseg=10, flat=1.7)
+    kit.noise_displace(band, 0.0012, 0.012, seed=5)
+    it.add(band, m['dark'])
+    for s in (-1, 1):
+        it.add(ball((s * 0.012, 0.066, 0), 0.012, sq=(0.9, 1, 1.2)), m['dark'], 1)
+    it.add(lathe([(0.0, 0.07), (0.036, 0.07), (0.042, 0.08), (0.04, 0.092), (0.035, 0.094), (0.0, 0.086)], c=(0, 0, 0), seg=28), m['dark'], 1)
+    # the ember: a glowing core showing through the cracks of a dark crust
+    crust = ball((0, 0.106, 0), 0.041, sq=(1, 0.75, 1), sub=5)
+    kit.noise_displace(crust, 0.01, 0.01, seed=2)
+    it.add(crust, m['cinder'])
+    it.add(ball((0, 0.106, 0), 0.0385, sq=(1, 0.72, 1), sub=4), m['ember'])
+    for a in range(6):
+        q = a / 6 * math.pi * 2 + 0.3
+        x, z = math.cos(q), math.sin(q)
+        it.add(tube([(x * 0.041, 0.086, z * 0.041), (x * 0.044, 0.106, z * 0.044), (x * 0.034, 0.125, z * 0.034)], [0.005, 0.0042, 0.0024], seg=6), m['dark'])
+    return it
+
+
+def gamblers_coin(m):
+    it = Item('gamblers_coin')
+    # a big old gold coin: a laughing sun on this face, a sorrowing moon on the other, bent a little
+    R = 0.1
+    it.add(lathe([(0.0, 0.004), (R - 0.004, 0.004), (R, 0.0015), (R, -0.0015), (R - 0.004, -0.004), (0.0, -0.004)], c=(0, 0, 0), rot=(math.pi / 2, 0, 0), seg=64), m['gold'])
+    for z in (1, -1):
+        it.add(ring((0, 0, z * 0.004), R - 0.006, 0.0035, rot=(math.pi / 2, 0, 0), seg=64, rseg=6), m['gold'])
+        for i in range(40):
+            a = i / 40 * math.pi * 2
+            it.add(ball((math.cos(a) * (R - 0.016), math.sin(a) * (R - 0.016), z * 0.004), 0.0028), m['gold'])
+    # sun: a domed face with rays, eyes and a grin
+    it.add(lathe([(0.0, 0.009), (0.025, 0.007), (0.04, 0.003), (0.043, 0.0), (0.0, 0.0)], c=(0, 0, 0.003), rot=(math.pi / 2, 0, 0), seg=40), m['gold'])
+    for i in range(12):
+        a = i / 12 * math.pi * 2
+        ray = plate([(-0.008, 0.0), (0.008, 0.0), (0.0, 0.026)], 0.004, at=(math.cos(a) * 0.042, math.sin(a) * 0.042, 0.005), rot=(0, 0, a - math.pi / 2), bevel=0.0012)
+        it.add(ray, m['gold'])
+    for s in (-1, 1):
+        it.add(ball((s * 0.015, 0.01, 0.011), 0.0055, sq=(1, 0.75, 0.6)), m['gold'])
+        it.add(tube([(s * 0.023, 0.02, 0.012), (s * 0.015, 0.024, 0.0125), (s * 0.007, 0.021, 0.012)], 0.0018, seg=6), m['gold'])
+    it.add(tube([(-0.02, -0.008, 0.011), (-0.01, -0.02, 0.012), (0.0, -0.023, 0.012), (0.01, -0.02, 0.012), (0.02, -0.008, 0.011)], 0.0026, seg=6), m['gold'])
+    it.add(ball((0, -0.002, 0.012), 0.0045, sq=(0.8, 1.2, 0.6)), m['gold'])
+    # moon on the back: a crescent with a downturned mouth
+    moon = [(math.cos(a) * 0.045, math.sin(a) * 0.045) for a in (i / 24 * math.pi * 2 for i in range(13))]
+    moon = [(-y, x) for x, y in moon] + [(-y * 0.75 + 0.012, x * 0.8) for x, y in reversed(moon)]
+    it.add(plate([(x, y) for x, y in moon], 0.004, at=(0, 0, -0.006), bevel=0.0012), m['gold'])
+    it.add(tube([(-0.01, -0.014, -0.008), (-0.004, -0.008, -0.009), (0.004, -0.014, -0.008)], 0.0018, seg=6), m['gold'])
+
+    def bend(p):
+        return (p[0], p[1], p[2] - 0.6 * (p[0] * 0.75 + p[1] * 0.35) ** 2)
+
+    for o in it.parts:
+        kit.deform(o, bend)
+    return it
+
+
+def ward_sigil(m):
+    it = Item('ward_sigil')
+    # a silver disc with a raised rim and a hanging loop, a warding rune cut into it, glowing pale blue
+    R = 0.095
+    it.add(lathe([(0.0, 0.006), (R - 0.004, 0.006), (R, 0.003), (R, -0.003), (R - 0.004, -0.006), (0.0, -0.006)], c=(0, 0, 0), rot=(math.pi / 2, 0, 0), seg=64), m['silver'])
+    it.add(ring((0, 0, 0.005), R - 0.007, 0.0045, rot=(math.pi / 2, 0, 0), seg=64, rseg=6), m['silver'])
+    it.add(ring((0, R + 0.012, 0), 0.014, 0.0045, rot=(math.pi / 2, 0, 0), seg=20, rseg=6), m['silver'])
+    it.add(ball((0, R - 0.002, 0), 0.01, sq=(1.2, 1, 0.8)), m['silver'])
+    z = 0.006
+    g = m['ward']
+    it.add(ring((0, 0, z), 0.064, 0.0028, rot=(math.pi / 2, 0, 0), seg=56, rseg=6), g)
+    it.add(tube([(0, -0.06, z), (0, 0.06, z)], 0.0032, seg=6, samples=2), g)
+    for y in (0.034, -0.002):
+        it.add(tube([(-0.032, y - 0.022, z), (0, y, z), (0.032, y - 0.022, z)], 0.003, seg=6, samples=2), g)
+    it.add(tube([(-0.026, -0.04, z), (0.026, -0.04, z)], 0.003, seg=6, samples=2), g)
+    for a in (0.0, 2.1, 4.2):
+        it.add(ball((math.sin(a + 0.5) * 0.078, math.cos(a + 0.5) * 0.078, z), 0.0045, sq=(1, 1, 0.5)), g)
+    return it
+
+
+def hunters_fang(m):
+    it = Item('hunters_fang')
+    # a long curved beast fang, its root capped in banded silver, hung on a leather thong
+    fang = tube([(0, 0.0, 0), (0.006, -0.06, 0), (0.026, -0.13, 0), (0.06, -0.195, 0), (0.105, -0.235, 0)], [0.026, 0.025, 0.019, 0.01, 0.0], seg=18, samples=8, sq=0.78, hint=(1, 0, 0))
+    it.add(fang, m['bone'])
+    it.add(lathe([(0.0, 0.04), (0.012, 0.039), (0.022, 0.033), (0.027, 0.02), (0.027, -0.008), (0.024, -0.014), (0.0, -0.01)], c=(0, 0, 0), seg=32, sq=0.85), m['silver'], 1)
+    for y in (0.0, 0.016):
+        it.add(ring((0, y, 0), 0.0275, 0.0026, sq=0.85, seg=32, rseg=6), m['silver'])
+    it.add(ring((0, 0.05, 0), 0.011, 0.0036, rot=(math.pi / 2, 0, 0), seg=18, rseg=6), m['silver'])
+    thong = [(-0.002, 0.058, -0.002), (-0.025, 0.085, 0.0), (-0.045, 0.13, 0.0), (-0.035, 0.17, 0.0), (0.0, 0.183, 0.0), (0.035, 0.17, 0.0), (0.045, 0.13, 0.0), (0.025, 0.085, 0.0), (0.002, 0.058, 0.002)]
+    it.add(tube(thong, 0.0045, seg=8, samples=6), m['leather'])
+    it.add(ball((0, 0.075, 0.004), 0.008, sq=(1.3, 1, 0.9)), m['leather'], 1)
+    return it
+
+
+def lantern_shard(m):
+    it = Item('lantern_shard')
+    # a thick broken pane of lantern glass, a strip of its brass frame still on, a tiny flame alive inside
+    outline = [(-0.056, -0.085), (0.05, -0.1), (0.066, -0.04), (0.052, 0.0), (0.07, 0.04), (0.024, 0.14), (0.008, 0.085), (-0.022, 0.1), (-0.064, 0.02), (-0.048, -0.025)]
+    pane = plate(outline, 0.03, bevel=0.002, bseg=1)
+    kit.shade_flat(pane)
+    it.add(pane, shard_glass())
+    flame = lathe([(0.0, -0.04), (0.014, -0.032), (0.018, -0.014), (0.013, 0.01), (0.005, 0.032), (0.0, 0.05)], c=(0, 0, 0), seg=20, sq=0.55)
+    kit.deform(flame, lambda p: (p[0] + 0.012 * kit.smoothstep(0.0, 0.05, p[1]) ** 2, p[1], p[2]))
+    it.add(flame, m['flame'])
+    it.add(ball((0, -0.022, 0), 0.0085, sq=(1, 1.4, 0.7)), m['flame_core'])
+    a, b = Vector(outline[0]), Vector(outline[1])
+    mid = (a + b) / 2
+    ang = math.atan2(b[1] - a[1], b[0] - a[0])
+    it.add(box((mid[0], mid[1] - 0.004, 0), ((b - a).length * 0.92, 0.014, 0.05), rot=(0, 0, ang), bevel=0.003), m['brass'])
+    for t in (0.2, 0.8):
+        p = a.lerp(b, t)
+        it.add(ball((p[0], p[1] - 0.002, 0.026), 0.0045), m['brass'])
+    return it
+
+
+def quickdraw_glove(m):
+    it = Item('quickdraw_glove')
+    # a leather archer's half-glove, back of the hand towards us: open finger stubs, a wrist strap, brass rivets
+    parts = [ball((0, 0.1, 0), 0.062, sq=(1, 1.15, 0.42), sub=3)]
+    fingers = [(-0.042, 0.166, 0.05), (-0.014, 0.176, 0.058), (0.014, 0.173, 0.056), (0.04, 0.158, 0.044)]
+    for x, y, ln in fingers:
+        parts.append(limb((x * 0.85, y - 0.04, 0.002), (x * 1.08, y + ln * 0.5, 0.004), 0.0145, 0.0132, seg=12))
+    parts.append(limb((0.05, 0.075, 0.006), (0.092, 0.13, 0.016), 0.019, 0.0155, seg=12))
+    parts.append(lathe([(0.0, -0.07), (0.052, -0.07), (0.056, -0.02), (0.056, 0.03), (0.0, 0.05)], c=(0, 0, 0), seg=24, sq=0.55))
+    glove = kit.fuse(parts, 0.0035, 1, 'glove')
+    it.add(glove, m['glove'])
+    for x, y, ln in fingers:
+        end = (x * 1.08, y + ln * 0.5 + 0.006, 0.004)
+        it.add(ring(end, 0.0142, 0.003, rot=(0, 0, -x * 1.2), sq=0.95, seg=18, rseg=6), m['dark_leather'])
+        it.add(ball(end, 0.0115, sq=(1, 0.2, 0.9), rot=(0, 0, -x * 1.2)), m['shadow'])
+    it.add(ring((0.092, 0.133, 0.016), 0.0158, 0.003, rot=(0, 0, -0.75), seg=18, rseg=6), m['dark_leather'])
+    it.add(ball((0.092, 0.133, 0.016), 0.0128, sq=(1, 0.2, 0.9), rot=(0, 0, -0.75)), m['shadow'])
+    # wrist strap with a buckle, a cuff hem, rivets across the knuckles and down the back
+    it.add(ring((0, 0.0, 0), 0.059, 0.007, sq=0.58, seg=40, rseg=8, flat=1.8), m['dark_leather'])
+    it.add(box((0.0, 0.0, 0.036), (0.03, 0.026, 0.008), bevel=0.003), m['brass'])
+    it.add(box((0.0, 0.0, 0.038), (0.018, 0.014, 0.006), bevel=0.002), m['dark_leather'])
+    it.add(ring((0, -0.07, 0), 0.054, 0.0045, sq=0.56, seg=40, rseg=6), m['dark_leather'])
+    for x in (-0.036, -0.012, 0.012, 0.036):
+        it.add(ball((x, 0.148, 0.029), 0.0055, sq=(1, 1, 0.6)), m['brass'])
+    for y in (0.05, 0.08, 0.11):
+        it.add(ball((-0.03, y, 0.029), 0.0048, sq=(1, 1, 0.6)), m['brass'])
+        it.add(ball((0.03, y, 0.029), 0.0048, sq=(1, 1, 0.6)), m['brass'])
+    return it
+
+
 BUILD = dict(short_sword=short_sword, staff=staff, broadsword=broadsword, war_axe=war_axe, crossbow=crossbow, helm=helm, buckler=buckler,
-             chain_mail=chain_mail, plate=plate_armour, draught=draught, holy_water=holy_water, trap_kit=trap_kit)
+             chain_mail=chain_mail, plate=plate_armour, draught=draught, holy_water=holy_water, trap_kit=trap_kit,
+             fire_flask=fire_flask, smoke_bomb=smoke_bomb, ember_scroll=ember_scroll, lantern_oil=lantern_oil,
+             wayfarer_buckle=wayfarer_buckle, bloodstone=bloodstone, owl_lens=owl_lens, iron_knot=iron_knot, cinder_ring=cinder_ring,
+             gamblers_coin=gamblers_coin, ward_sigil=ward_sigil, hunters_fang=hunters_fang, lantern_shard=lantern_shard,
+             quickdraw_glove=quickdraw_glove)
 
 # how each item is turned for its picture (Blender Euler, radians) and how much of the frame it fills
 SHOW = dict(
@@ -420,6 +840,20 @@ SHOW = dict(
     draught=((0.0, 0.0, 0.3), 0.8),
     holy_water=((0.0, 0.0, 0.3), 0.8),
     trap_kit=((-0.9, 0.0, 0.25), 0.9),
+    fire_flask=((0.0, 0.0, 0.3), 0.82),
+    smoke_bomb=((0.0, 0.0, 0.3), 0.84),
+    ember_scroll=((0.15, 0.0, 0.45), 0.9),
+    lantern_oil=((0.0, 0.0, -0.35), 0.84),
+    wayfarer_buckle=((0.25, 0.0, 0.3), 0.9),
+    bloodstone=((0.0, 0.0, 0.25), 0.84),
+    owl_lens=((0.0, 0.0, 0.45), 0.88),
+    iron_knot=((0.35, 0.0, 0.2), 0.86),
+    cinder_ring=((0.5, 0.0, 0.6), 0.84),
+    gamblers_coin=((0.15, 0.0, 0.45), 0.86),
+    ward_sigil=((0.1, 0.0, 0.3), 0.84),
+    hunters_fang=((0.0, 0.0, 0.5), 0.88),
+    lantern_shard=((0.0, 0.0, 0.35), 0.82),
+    quickdraw_glove=((-0.25, -0.2, 0.3), 0.86),
 )
 
 
@@ -481,15 +915,15 @@ def frame(cam, o, fill):
 
 def main():
     args = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
-    ids = ITEMS if not args or args == ['all'] else args
+    ids = ALL if not args or args == ['all'] else ITEMS if args == ['items'] else TRINKETS if args == ['trinkets'] else args
     unknown = [a for a in ids if a not in BUILD]
     if unknown:
-        raise SystemExit(f'[items] unknown item: {", ".join(unknown)} (known: {", ".join(ITEMS)})')
+        raise SystemExit(f'[items] unknown item: {", ".join(unknown)} (known: {", ".join(ALL)})')
     kit.reset_scene()
     mats.clear_cache()
     m = M()
     built = {}
-    for i, iid in enumerate(ITEMS):
+    for i, iid in enumerate(ALL):
         print(f'[items] {iid}')
         o = BUILD[iid](m).join()
         o.rotation_euler = Euler(SHOW[iid][0], 'XYZ')
@@ -511,6 +945,9 @@ def main():
     for i, iid in enumerate(ITEMS):
         built[iid].hide_render = False
         built[iid].location = ((i % 6) * 0.7, (i // 6) * 0.9, 0)
+    for i, iid in enumerate(TRINKETS):
+        built[iid].hide_render = False
+        built[iid].location = ((i % 6) * 0.4, -0.6 - (i // 6) * 0.4, 0)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'src', 'items.blend'), compress=True)
 
 
