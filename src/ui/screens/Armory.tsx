@@ -9,6 +9,7 @@ import { itemDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
+import { TrinketBadge } from '../forge/trinket';
 import { ScreenHeader } from '../forge/screen';
 import { ItemStats } from '../forge/stats';
 import { menuStage, useMenuStage } from '../stage/menuStage';
@@ -53,7 +54,10 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
         const h = campaign.party.find((x) => x.cls === c)!;
         return (
           <button key={c} role="tab" aria-selected={c === who} className="f-tab" onClick={() => pick(c)}>
-            <FramedPortrait cls={c} size={tall ? 50 : 60} hot={c === who} dim={c !== who} />
+            <span className="relative flex">
+              <FramedPortrait cls={c} size={tall ? 50 : 60} hot={c === who} dim={c !== who} />
+              {h.trinket && <TrinketBadge id={h.trinket} size={tall ? 22 : 24} />}
+            </span>
             <span className="max-w-[78px] truncate">{t(`hero.${c}.name`)}</span>
             <span className="f-num flex items-center gap-1 text-[0.8rem] tracking-normal text-[#e8c27a]">
               <Icon name="coin" size={11} />

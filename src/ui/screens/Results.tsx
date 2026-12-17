@@ -1,17 +1,38 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { QUESTS } from '../../content/quests';
-import type { Campaign } from '../../engine/campaign';
+import { pendingOffer, type Campaign } from '../../engine/campaign';
+import type { TrinketId } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Icon, IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { StatSocket } from '../forge/screen';
+import { TrinketBadge } from '../forge/trinket';
+import { TrinketOffer } from '../hud/TrinketOffer';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './Game';
 
-/** Back in the vault with the company: they cheer a victory; a defeat is met in silence. */
-export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; campaign: Campaign; onCamp(): void; onRetry(): void }) {
+/**
+ * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
+ * offer the quest ended with (a boss's last blow) is chosen here first; `onPick` folds the choice
+ * into the campaign.
+ */
+export function Results({
+  end,
+  campaign,
+  onCamp,
+  onRetry,
+  onPick,
+}: {
+  end: QuestEnd;
+  campaign: Campaign;
+  onCamp(): void;
+  onRetry(): void;
+  onPick(trinket: TrinketId | null): void;
+}) {
   useLang();
+  const offer = pendingOffer(end.state);
+  const [chosen, setChosen] = useState(false);
   const q = QUESTS.find((qq) => qq.id === end.state.questId)!;
   const finale = end.won && q.order === QUESTS.length - 1;
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
@@ -71,7 +92,10 @@ export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; cam
             const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
             return (
               <li key={p.cls} className="flex flex-col items-center gap-0.5">
-                <FramedPortrait cls={p.cls} size={tall ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
+                <span className="relative flex">
+                  <FramedPortrait cls={p.cls} size={tall ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
+                  {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}
+                </span>
                 <span className="f-num flex items-center gap-1 text-[0.8rem] text-[#e8c27a]">
                   <Icon name="coin" size={11} />
                   {p.gold}
@@ -91,6 +115,20 @@ export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; cam
           </button>
         </div>
       </section>
+      {offer && !chosen && (
+        <div className="pointer-events-auto">
+          <TrinketOffer
+            offer={offer}
+            worn={end.state.heroes.find((h) => h.id === offer.hero)?.trinket}
+            onPick={(trinket) => {
+              audio.play(trinket ? 'buy' : 'click');
+              if (trinket) menuStage.play(offer.hero, 'cheer');
+              setChosen(true);
+              onPick(trinket);
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

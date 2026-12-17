@@ -1,41 +1,24 @@
 // A hero's inventory: vitals, fighting stats with where each point comes from, the gear worn
-// (with its Armory picture), the belt of consumables (usable on the hero's own turn), relic,
+// (with its Armory picture), the trinket, the belt of consumables (usable on the hero's own turn), relic,
 // spells and active effects. Opened by tapping the selected hero's card again, the bag button
 // or the I key. Gear itself is changed only in the Armory, between quests.
 import type { ReactNode } from 'react';
 import { spellsOfSchool } from '../../content/spells';
 import { beltCount, canAct, canDrink, canUse, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
-import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameState, type HeroClass, type ItemId } from '../../engine/types';
+import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameState, type HeroClass, type ItemId, type TrinketId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { beltError, beltRule, heroAbility, itemDesc, spellDesc } from '../contentText';
+import { beltError, beltRule, heroAbility, itemDesc, spellDesc, trinketRule } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
+import { partText, statTotal } from '../statParts';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
 
-function partLabel(p: StatPart): string {
-  switch (p.from) {
-    case 'base':
-      return t('inv.base');
-    case 'bow':
-      return t('inv.bow');
-    case 'kindled':
-      return t('hud.kindled');
-    case 'ward':
-      return t('hud.warded');
-    case 'floor':
-      return t('inv.floor');
-    default:
-      return t(`item.${p.from}.name`);
-  }
-}
-
 const dice = (n: number) => t(n === 1 ? 'inv.die' : 'inv.dice', { n });
-const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`);
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -56,13 +39,28 @@ function StatRow({ stat, label, value, parts }: { stat: Stat; label: string; val
           <span className="f-num text-[1.15rem] leading-none text-[#f6e2bb]">{value}</span>
         </div>
         <p className="text-[0.76rem] leading-snug text-[#a8977a]">
+          {/* a part that counts only in its case (a trinket's) is told, not added */}
           {parts.map((p, i) => (
-            <span key={i} className="whitespace-nowrap">
+            <span key={i} className={p.when ? 'text-[#d9b277] italic' : 'whitespace-nowrap'}>
               {i > 0 && ' · '}
-              {partLabel(p)} {i === 0 ? p.n : signed(p.n)}
+              {partText(p, i === 0)}
             </span>
           ))}
         </p>
+      </div>
+    </div>
+  );
+}
+
+/** The trinket worn (its rule; the ward sigil says when it is spent), or a faint ghost of one. */
+function TrinketSlot({ id, spent }: { id?: TrinketId; spent: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {id ? <ItemArt id={id} size={54} /> : <ItemArt id="wayfarer_buckle" size={54} className="[&>img]:opacity-20 [&>img]:grayscale" />}
+      <div className="min-w-0">
+        <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#7d705e]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
+        <p className="text-[0.76rem] leading-snug text-[#a8977a]">{id ? trinketRule(id) : t('inv.noTrinket')}</p>
+        {spent && <p className="text-[0.72rem] leading-snug text-[#d98a5a] italic">{t('inv.sigilSpent')}</p>}
       </div>
     </div>
   );
@@ -207,17 +205,17 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
 
           <Section title={t('inv.stats')}>
             <div className="grid gap-2">
-              <StatRow stat="attack" label={t('stat.attack')} value={dice(parts.attack.reduce((a, p) => a + p.n, 0))} parts={parts.attack} />
-              <StatRow stat="defence" label={t('stat.defence')} value={dice(parts.defence.reduce((a, p) => a + p.n, 0))} parts={parts.defence} />
+              <StatRow stat="attack" label={t('stat.attack')} value={dice(statTotal(parts.attack))} parts={parts.attack} />
+              <StatRow stat="defence" label={t('stat.defence')} value={dice(statTotal(parts.defence))} parts={parts.defence} />
               <StatRow
                 stat="speed"
                 label={t('stat.speed')}
                 value={t('stat.speedValue', {
-                  n: parts.speed.reduce((a, p) => a + p.n, 0),
+                  n: statTotal(parts.speed),
                 })}
                 parts={parts.speed}
               />
-              {parts.ranged.length > 0 && <StatRow stat="ranged" label={t('stat.ranged')} value={dice(parts.ranged.reduce((a, p) => a + p.n, 0))} parts={parts.ranged} />}
+              {parts.ranged.length > 0 && <StatRow stat="ranged" label={t('stat.ranged')} value={dice(statTotal(parts.ranged))} parts={parts.ranged} />}
             </div>
           </Section>
           {h.schools.length > 0 && (
@@ -260,6 +258,10 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
               <Slot id={eq.shield ? 'buckler' : undefined} slot={t('shop.slot.shield')} ghost="buckler" />
               <Slot id={eq.body} slot={t('shop.slot.body')} ghost="chain_mail" />
             </div>
+          </Section>
+
+          <Section title={t('trinket.slot')}>
+            <TrinketSlot id={h.trinket} spent={h.trinket === 'ward_sigil' && Boolean(h.sigilUsed)} />
           </Section>
 
           <Section title={t('inv.belt')}>

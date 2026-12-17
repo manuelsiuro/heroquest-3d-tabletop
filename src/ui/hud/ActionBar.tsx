@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { DREAD } from '../../content/dread';
 import { ROOM } from '../../content/events';
+import { PIECE } from '../../content/pieces';
 import { SPELLS } from '../../content/spells';
 import {
   activeHero,
@@ -18,6 +19,8 @@ import {
   heroSpells,
   holyWaterTargets,
   interactables,
+  pieceById,
+  pieceTargets,
   spellTargets,
 } from '../../engine/queries';
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
@@ -48,12 +51,31 @@ interface Btn {
   badge?: number;
 }
 
-/** What the Use action does with the first thing the hero can use: kindle a brazier, pray at a shrine, or the rest. */
-export function interactKind(s: GameState, id: string | undefined): 'kindle' | 'pray' | 'interact' {
+export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge';
+
+/**
+ * What the Use action does with the first thing the hero can use: kindle a brazier, pray at a
+ * shrine, bring down a chandelier, pull a lever, shove a statue, cut a bridge, or the rest
+ * (a chest, an altar, the prisoner).
+ */
+export function interactKind(s: GameState, id: string | undefined): UseKind {
   if (!id) return 'interact';
   if (brazierIndex(s, id) >= 0) return 'kindle';
   if (s.props.some((p) => p.id === id && p.type === 'shrine')) return 'pray';
+  const piece = pieceById(s, id);
+  if (piece && piece.type !== 'barrel') return piece.type;
   return 'interact';
+}
+
+const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords' };
+
+/** The Use button's rule for what it would do. */
+function useTip(use: UseKind): string {
+  if (use === 'kindle') return t('tip.kindle', { n: -DREAD.kindle, r: DREAD.kindleLight });
+  if (use === 'pray') return t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
+  if (use === 'chandelier') return t('tip.chandelier', { n: PIECE.chandelierDamage });
+  if (use === 'interact') return t('tip.interact');
+  return t(`tip.${use}`);
 }
 
 export function ActionBar(props: {
@@ -110,6 +132,8 @@ export function ActionBar(props: {
   // the Use action names what it does to the first thing within reach
   const inter = h ? interactables(s, h) : [];
   const use = interactKind(s, inter[0]);
+  // foes and the powder barrels the hero could strike or shoot
+  const strikes = h ? attackTargets(s, h).length + pieceTargets(s, h).length : 0;
   const btns: Btn[] = h
     ? [
         {
@@ -128,10 +152,10 @@ export function ActionBar(props: {
           label: t('act.attack'),
           tip: t('tip.attack'),
           code: 'KeyF',
-          enabled: acting && attackTargets(s, h).length > 0,
+          enabled: acting && strikes > 0,
           reason: !acting ? 'err.acted' : 'err.noTarget',
           show: true,
-          primary: acting && attackTargets(s, h).length > 0,
+          primary: acting && strikes > 0,
         },
         {
           id: 'spells',
@@ -156,16 +180,10 @@ export function ActionBar(props: {
         },
         {
           id: 'use',
-          icon: !inter.length ? 'hand' : use === 'kindle' ? 'flame' : use === 'pray' ? 'candle' : 'hand',
+          icon: !inter.length ? 'hand' : USE_ICON[use],
           label: !inter.length ? t('act.disarm') : t(`act.${use}`),
-          short: inter.length ? undefined : t('act.short.disarm'),
-          tip: !inter.length
-            ? t('tip.disarm')
-            : use === 'kindle'
-              ? t('tip.kindle', { n: -DREAD.kindle, r: DREAD.kindleLight })
-              : use === 'pray'
-                ? t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine })
-                : t('tip.interact'),
+          short: !inter.length ? t('act.short.disarm') : use === 'lever' || use === 'bridge' ? t(`act.short.${use}`) : undefined,
+          tip: !inter.length ? t('tip.disarm') : useTip(use),
           code: 'KeyE',
           enabled: acting && (inter.length > 0 || disarmable(s, h).length > 0),
           show: inter.length > 0 || disarmable(s, h).length > 0,

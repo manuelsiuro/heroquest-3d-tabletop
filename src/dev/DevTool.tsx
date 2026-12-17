@@ -13,9 +13,27 @@ import * as dev from '../engine/devOps';
 import { passable } from '../engine/los';
 import { beltCount, boardOfState, dreadLevel, heroById, isFree, onBoard, terrainAt } from '../engine/queries';
 import type { Ctx } from '../engine/reducer';
-import { BELT_ITEMS, BeltItem, ConsumableId, DX, DY, GameState, HERO_ORDER, HeroClass, ItemId, PartyHero, Terrain, TERRAINS } from '../engine/types';
+import {
+  BELT_ITEMS,
+  BeltItem,
+  ConsumableId,
+  DX,
+  DY,
+  ELITE_TRAITS,
+  EliteTrait,
+  GameState,
+  HERO_ORDER,
+  HeroClass,
+  ItemId,
+  PartyHero,
+  Terrain,
+  TERRAINS,
+  TRINKETS,
+  TrinketId,
+} from '../engine/types';
 import { inSandbox, setSandbox } from '../game/storage';
 import { t } from '../i18n';
+import { monsterName, tr } from '../ui/text';
 import { useDevBridge } from './bridge';
 import { frameWholeMap, XRay, XRAY_COLORS } from './xray';
 
@@ -84,6 +102,21 @@ const Row = (props: { label?: ReactNode; children: ReactNode }) => (
 );
 
 const heroName = (c: HeroClass) => t(`hero.${c}.name`);
+const selectCls = 'f-socket min-w-0 flex-1 bg-[#15110e] px-2 py-1 text-[0.82rem] text-[#f6e2bb]';
+
+/** The trinket a hero wears: '' for none. */
+function TrinketSelect(props: { value?: TrinketId; onChange(id: TrinketId | null): void }) {
+  return (
+    <select className={selectCls} value={props.value ?? ''} onChange={(e) => props.onChange((e.target.value || null) as TrinketId | null)} aria-label="Trinket">
+      <option value="">none</option>
+      {TRINKETS.map((id) => (
+        <option key={id} value={id}>
+          {t(`item.${id}.name`)}
+        </option>
+      ))}
+    </select>
+  );
+}
 const itemName = (id: ItemId) => t(`item.${id}.name`);
 const narrow = () => window.innerWidth < 760;
 
@@ -288,13 +321,33 @@ export default function DevTool() {
                   {s.monsters.map((m) => (
                     <li key={m.id} className={`flex items-center gap-1.5 text-[0.78rem] ${m.alive ? '' : 'opacity-40'}`}>
                       <span className="min-w-0 flex-1 truncate">
-                        <b className="font-display">{m.name ? t(m.name) : t(`monster.${m.type}`)}</b> ({m.x},{m.y}) · {m.body}/{m.maxBody} · A{m.atk} D{m.def}
+                        <b className="font-display">{tr(monsterName(m))}</b> ({m.x},{m.y}) · {m.body}/{m.maxBody} · A{m.atk} D{m.def}
                         {m.alive && !m.aware && ' · asleep'}
+                        {m.lurking && ' · lurking'}
+                        {m.ritual !== undefined && ' · ritual'}
+                        {m.risen && ' · risen'}
                         {m.frozen && ' · frozen'}
-                        {!m.alive && ' · dead'}
+                        {!m.alive && (s.bones.some((bn) => bn.id === m.id) ? ' · bones' : ' · dead')}
                       </span>
                       {m.alive && (
                         <>
+                          {!m.boss && (
+                            <select
+                              className="f-socket w-[4.6rem] shrink-0 bg-[#15110e] px-1 py-1 text-[0.72rem] text-[#f6e2bb]"
+                              value={m.elite ?? ''}
+                              disabled={busy}
+                              onChange={(e) => e.target.value && void cheat(dev.makeElite(m.id, e.target.value as EliteTrait))}
+                              aria-label="Make elite"
+                              title="Make elite"
+                            >
+                              <option value="">elite…</option>
+                              {ELITE_TRAITS.map((k) => (
+                                <option key={k} value={k}>
+                                  {k}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <Btn onClick={() => look(m.x, m.y)}>Look</Btn>
                           <Btn danger disabled={busy} onClick={() => void cheat(dev.killMonster(m.id))}>
                             Kill
@@ -304,6 +357,24 @@ export default function DevTool() {
                     </li>
                   ))}
                 </ul>
+                {s.pieces.length > 0 && (
+                  <>
+                    <p className="f-kicker !text-[0.62rem]">Things to use</p>
+                    <ul className="flex flex-col gap-1 text-[0.78rem]">
+                      {s.pieces.map((pc) => (
+                        <li key={pc.id} className={`flex items-center gap-1.5 ${pc.gone ? 'opacity-40' : ''}`}>
+                          <span className="min-w-0 flex-1">
+                            {t(`piece.${pc.type}`)} {pc.id} ({pc.x},{pc.y})
+                            {pc.tiles && ` · ${pc.tiles.length} tiles`}
+                            {pc.type === 'lever' && ` · ${pc.door} ${pc.on ? 'up' : 'down'}`}
+                            {pc.gone && ' · gone'}
+                          </span>
+                          <Btn onClick={() => look(pc.x, pc.y)}>Look</Btn>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
                 <p className="f-kicker !text-[0.62rem]">Chests, loot and hidden things</p>
                 <ul className="flex flex-col gap-1 text-[0.78rem]">
                   {s.loot.map((l) => (
@@ -373,6 +444,14 @@ export default function DevTool() {
                     </Row>
                   ))}
                   <GearRows cls={h.cls} worn={h.equipment} onEquip={(i) => void cheat(dev.equip(sel, i))} onRemove={(sl) => void cheat(dev.unequipSlot(sel, sl))} />
+                  <Row label={`Trinket${h.sigilUsed ? ' (sigil spent)' : ''}`}>
+                    <TrinketSelect value={h.trinket} onChange={(id) => void cheat(dev.giveTrinket(sel, id))} />
+                  </Row>
+                  <Row>
+                    <Btn disabled={busy || s.phase !== 'heroes'} onClick={() => void cheat(dev.offerTrinkets(sel))} title="As a reliquary would">
+                      Offer trinkets to {heroName(sel)}
+                    </Btn>
+                  </Row>
                   <Row>
                     <Btn onClick={() => void cheat(dev.restoreSpells(sel))} disabled={!h.usedSpells.length}>
                       Restore spells
@@ -528,6 +607,11 @@ export default function DevTool() {
                       onEquip={(i) => camp((c) => dev.campaignEquip(c, sel, i))}
                       onRemove={(sl) => camp((c) => ({ ...c, party: c.party.map((p) => (p.cls === sel ? dev.unequip(p, sl) : p)) }))}
                     />
+                  )}
+                  {hpart && (
+                    <Row label="Trinket">
+                      <TrinketSelect value={hpart.trinket} onChange={(id) => camp((c) => dev.campaignTrinket(c, sel, id))} />
+                    </Row>
                   )}
                   <Row>
                     <Btn onClick={() => camp(dev.unlockAll)}>Unlock all quests</Btn>

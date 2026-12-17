@@ -9,6 +9,7 @@ import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
+import { TrinketBadge } from '../forge/trinket';
 import { ScreenHeader } from '../forge/screen';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
@@ -86,14 +87,19 @@ export function CampaignScreen(props: {
       <ul className="flex gap-1.5" aria-label={t('campaign.party')}>
         {c.party.map((p) => {
           const def = HEROES[p.cls].def + (p.equipment.helm ? 1 : 0) + (p.equipment.shield ? 1 : 0) + (p.equipment.body ? ITEMS[p.equipment.body].def! : 0);
-          const gear = [p.equipment.weapon && t(`item.${p.equipment.weapon}.name`), p.equipment.body && t(`item.${p.equipment.body}.name`)].filter(Boolean).join(' · ');
+          const gear = [p.equipment.weapon && t(`item.${p.equipment.weapon}.name`), p.equipment.body && t(`item.${p.equipment.body}.name`), p.trinket && t(`item.${p.trinket}.name`)]
+            .filter(Boolean)
+            .join(' · ');
           return (
             <li
               key={p.cls}
               className="flex flex-col items-center gap-0.5"
               title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+`}
             >
-              <FramedPortrait cls={p.cls} size={tall ? 44 : 52} />
+              <span className="relative flex">
+                <FramedPortrait cls={p.cls} size={tall ? 44 : 52} />
+                {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 20 : 22} />}
+              </span>
               <span className="f-num flex items-center gap-1 text-[0.78rem] text-[#e8c27a] [text-shadow:0_1px_3px_#000]">
                 <Icon name="coin" size={11} />
                 {p.gold}

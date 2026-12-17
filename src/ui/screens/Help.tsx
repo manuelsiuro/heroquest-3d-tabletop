@@ -7,7 +7,9 @@ import { CACHE_GOLD, CARDS } from '../../content/treasure';
 import { DREAD } from '../../content/dread';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
 import { TERRAIN } from '../../content/terrain';
-import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Terrain } from '../../engine/types';
+import { TRINKET, TRINKETS } from '../../content/trinkets';
+import { ELITE, ELITE_TRAITS } from '../../content/elites';
+import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type PieceType, type Terrain } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -15,7 +17,7 @@ import { RuneFace, SchoolIcon } from '../components/art';
 import { StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
-import { beltRule, eventIsGood, heroAbility, spellDesc } from '../contentText';
+import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, spellDesc, trinketRule } from '../contentText';
 import { tr } from '../text';
 import { TIDE_COLORS } from '../hud/TideGauge';
 import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
@@ -45,15 +47,18 @@ function roomRule(k: (typeof ROOM_WEIGHTS)[number][0]): string {
   if (k === 'omen') return t('help.rooms.omen', { n: ROOM.omen });
   if (k === 'shrine') return t('help.rooms.shrine', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
   if (k === 'cache') return t('help.rooms.cache', { min: ROOM.cacheMin, max: ROOM.cacheMin + ROOM.cacheStep * ROOM.cacheSteps });
+  if (k === 'reliquary') return t('help.rooms.reliquary', { n: TRINKET.offer });
   return t(`help.rooms.${k}`);
 }
 
 const FOES: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
 
+/** Things to use in a room; a portcullis comes with its lever. */
+const PIECES: PieceType[] = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'];
+
 export function Help({ onClose }: { onClose(): void }) {
   const lang = useLang();
-  // French sets a narrow no-break space before %
-  const pct = (p: number) => `${Math.round(p * 100)}${lang === 'fr' ? '\u202f' : ''}%`;
+  const pct = (p: number) => percent(p, lang);
   const { shapes } = useSettings();
   const [tab, setTab] = useState<Tab>('basics');
   return (
@@ -191,6 +196,18 @@ export function Help({ onClose }: { onClose(): void }) {
                 </li>
               ))}
             </ul>
+            <Section title={t('help.trinkets.title')} body={t('help.trinkets.body', { n: TRINKET.offer })} />
+            <ul className="mb-5 grid gap-2.5 sm:grid-cols-2">
+              {TRINKETS.map((id) => (
+                <li key={id} className="flex items-start gap-2.5">
+                  <ItemArt id={id} size={48} />
+                  <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
+                    <span className="block font-bold text-[#f0dcb4]">{t(`item.${id}.name`)}</span>
+                    {trinketRule(id)}
+                  </p>
+                </li>
+              ))}
+            </ul>
             <Section title={t('help.deck.title')} body={t('help.deck.body', { cards: CARDS.length, gold: CACHE_GOLD })} />
           </>
         )}
@@ -221,11 +238,13 @@ export function Help({ onClose }: { onClose(): void }) {
               <tbody>
                 {FOES.map((m) => {
                   const d = MONSTERS[m];
+                  const ways = foeBehaviour(m);
                   return (
                     <tr key={m} className="border-t border-[rgba(200,160,110,0.14)]">
                       <td className="py-1.5">
                         <span className="font-bold text-[#f0dcb4]">{t(`monster.${m}`)}</span>
                         <span className="block text-[0.75rem] text-[#a8977a]">{t(`monster.${m}.lore`)}</span>
+                        {ways && <span className="mt-0.5 block text-[0.8rem] leading-snug text-[#d9b277]">{ways}</span>}
                       </td>
                       <td className="f-num text-center">{d.body}</td>
                       <td className="f-num text-center">{d.atk}</td>
@@ -237,6 +256,20 @@ export function Help({ onClose }: { onClose(): void }) {
                 })}
               </tbody>
             </table>
+            <div className="mt-5">
+              <Section
+                title={t('help.elites.title')}
+                body={t('help.elites.body', { body: ELITE.body, tide: -ELITE.tide, max: pct(Math.max(...ELITE.chance)), wander: pct(ELITE.tideChance) })}
+              />
+            </div>
+            <ul className="mb-2 grid gap-1.5 sm:grid-cols-2">
+              {ELITE_TRAITS.map((k) => (
+                <li key={k} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
+                  <span className="block font-bold text-[#ffd29a]">{t(`elite.${k}`)}</span>
+                  <span className="text-[#cdbb98]">{eliteRule(k)}</span>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         {tab === 'dungeon' && (
@@ -247,6 +280,16 @@ export function Help({ onClose }: { onClose(): void }) {
                 <div key={k} className="contents">
                   <dt className="font-bold text-[#f0dcb4]">{t(`terrain.${k}`)}</dt>
                   <dd className="mb-1 text-[#cdbb98] sm:mb-0">{terrainRule(k)}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <Section title={t('help.pieces.title')} body={t('help.pieces.body')} />
+            <dl className="mb-5 grid gap-x-3 gap-y-1.5 text-[0.9rem] sm:grid-cols-[auto_1fr]">
+              {PIECES.map((k) => (
+                <div key={k} className="contents">
+                  <dt className="font-bold text-[#f0dcb4]">{t(`piece.${k}`)}</dt>
+                  <dd className="mb-1 text-[#cdbb98] sm:mb-0">{pieceRule(k)}</dd>
                 </div>
               ))}
             </dl>
