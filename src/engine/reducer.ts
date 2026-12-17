@@ -736,7 +736,8 @@ function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
   const fits = CACHE_POOL.filter((item) => {
     const def = ITEMS[item];
     if (canBuy({ ...h, gold: 1e9 }, item)) return false;
-    if (def.slot === 'weapon') return !e.weapon || ITEMS[e.weapon].price < def.price;
+    // a better blade, or a crossbow only for empty hands (it would take a melee weapon's dice away)
+    if (def.slot === 'weapon') return !e.weapon || (!def.ranged && !ITEMS[e.weapon].ranged && ITEMS[e.weapon].price < def.price);
     if (def.slot === 'body') return !e.body;
     if (def.slot === 'helm') return !e.helm;
     if (def.slot === 'shield') return !e.shield;
