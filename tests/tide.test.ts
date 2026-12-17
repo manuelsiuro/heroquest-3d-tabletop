@@ -91,7 +91,7 @@ describe('terrain', () => {
     expect(s.terrain.length).toBe(boardOfState(s).w * boardOfState(s).h);
     expect(terrainAt(s, 13, 2)).toBe('rubble');
     expect(terrainAt(s, 2, 2)).toBeNull();
-    expect(TERRAINS).toEqual(['water', 'rubble', 'chasm', 'embers', 'dark']);
+    expect(TERRAINS).toEqual(['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge']);
   });
 
   it.each(['water', 'rubble'] as const)('%s costs 2 movement to enter', (t) => {

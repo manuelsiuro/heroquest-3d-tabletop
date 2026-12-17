@@ -49,7 +49,7 @@ export const ARCHIVE: QuestDef = {
     { type: 'skeleton', x: 14, y: 1 },
     { type: 'skeleton', x: 17, y: 3 },
     { type: 'ghoul', x: 18, y: 2 },
-    { type: 'ghoul', x: 6, y: 9 },
+    { type: 'ghoul', x: 12, y: 13 },
     { type: 'skeleton', x: 3, y: 7 },
     { type: 'orc', x: 12, y: 8 },
     { type: 'orc', x: 17, y: 10 },
@@ -96,6 +96,8 @@ export const ARCHIVE: QuestDef = {
     { type: 'water', x: 5, y: 9, w: 3, h: 2 },
     { type: 'water', x: 13, y: 14, w: 4, h: 2 },
   ],
+  // a drowned scholar's statue by the well
+  pieces: [{ type: 'statue', x: 15, y: 9 }],
   objective: { kind: 'seal' },
   wanderer: 'skeleton',
   triggers: [

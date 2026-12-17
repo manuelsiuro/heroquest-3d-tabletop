@@ -2,20 +2,24 @@
 // every quest can be won and to measure the difficulty curve.
 
 import { buy } from '../src/engine/campaign';
+import { BELT_NUMBERS } from '../src/content/items';
 import { SPELLS } from '../src/content/spells';
 import { QUESTS } from '../src/content/quests';
 import { EDGE_OPEN, EDGE_WALL } from '../src/engine/board';
+import { lineOfSight } from '../src/engine/los';
 import { step } from '../src/engine/reducer';
 import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  barrelBlast,
   beltTargets,
   boardOfState,
   canCast,
   canDrink,
   canSearchTreasure,
   canUse,
+  chandelierVictims,
   dreadLevel,
   flaskVictims,
   hazardous,
@@ -25,7 +29,10 @@ import {
   meleeTargets,
   monsterVisible,
   moveCost,
+  leverOf,
   onBoard,
+  pieceById,
+  pieceTargets,
   questOf,
   reachable,
   standable,
@@ -33,7 +40,7 @@ import {
   visibleOf,
 } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
-import { Action, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero } from '../src/engine/types';
+import { Action, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero, TrinketId } from '../src/engine/types';
 
 export interface BotRun {
   state: GameState;
@@ -56,8 +63,9 @@ const HAZARD_COST = 6;
 /**
  * Planning path over the map: doors count as passable (they can be opened), figures ignored;
  * water and rubble cost 2, embers and marked vents are walked round when it is not too far.
+ * A closed portcullis blocks the way unless `gates` (when looking for a lever to pull).
  */
-function plan(s: GameState, h: HeroState, gx: number, gy: number): number[] {
+function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false): number[] {
   const b = boardOfState(s);
   const n = b.w * b.h;
   const prev = new Int32Array(n).fill(-2);
@@ -79,6 +87,7 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number): number[] {
         if (e !== EDGE_OPEN) {
           const door = s.doors[e];
           if (door.secret && !door.found) continue;
+          if (door.portcullis && !door.open && !gates) continue;
         }
         const ni = (y + DY[d]) * b.w + x + DX[d];
         if (ni !== goal && (!standable(s, b, ni) || found.has(ni))) continue;
@@ -158,6 +167,38 @@ function goalFor(s: GameState, h: HeroState): [number, number] | null {
 /** The bot kindles a brazier it touches once dread is at least this. */
 const KINDLE_AT = 5;
 
+/** Fire landing on (x, y) with this radius sets off no barrel whose blast would reach a hero. */
+function fireSafe(s: GameState, x: number, y: number, r: number): boolean {
+  const b = boardOfState(s);
+  return s.pieces.every(
+    (p) =>
+      p.type !== 'barrel' ||
+      p.gone ||
+      Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > r ||
+      !lineOfSight(b, s.doors, x, y, p.x, p.y) ||
+      !barrelBlast(s, p.id).heroes.length
+  );
+}
+
+/** A pending trinket offer: the bot takes the first one. */
+function takeOffer(run: BotRun) {
+  const o = run.state.offer;
+  if (o && run.state.phase === 'heroes') act(run, { a: 'pick', trinket: o.options[0] });
+}
+
+/** The first closed portcullis a path crosses (from the hero's tile), or undefined. */
+function gateOn(s: GameState, h: HeroState, p: number[]) {
+  const b = boardOfState(s);
+  let cur = h.y * b.w + h.x;
+  for (const i of p) {
+    const d = [0, 1, 2, 3].find((dd) => cur + DY[dd] * b.w + DX[dd] === i)!;
+    const e = b.edge[cur * 4 + d];
+    if (e >= 0 && s.doors[e].portcullis && !s.doors[e].open) return s.doors[e];
+    cur = i;
+  }
+  return undefined;
+}
+
 function tryAction(run: BotRun): void {
   const s = run.state;
   const h = activeHero(s);
@@ -189,6 +230,17 @@ function tryAction(run: BotRun): void {
     if (t && act(run, { a: 'cast', spell: sp.id, target: sp.target === 'self' ? undefined : t.id })) return;
   }
 
+  // a barrel that blows up two foes or more and no hero; a chandelier brought down on two foes or more
+  for (const id of pieceTargets(s, h)) {
+    const blast = barrelBlast(s, id);
+    if (blast.monsters.length >= 2 && !blast.heroes.length && act(run, { a: 'attack', target: id })) return;
+  }
+  for (const id of inter) {
+    if (pieceById(s, id)?.type !== 'chandelier') continue;
+    const v = chandelierVictims(s, id);
+    if (v.monsters.length >= 2 && !v.heroes.length && act(run, { a: 'interact', id })) return;
+  }
+
   // a fire flask where it burns two foes or more
   if (!canUse(s, h, 'fire_flask')) {
     const b = boardOfState(s);
@@ -198,7 +250,7 @@ function tryAction(run: BotRun): void {
     for (const key of beltTargets(s, h, 'fire_flask')) {
       const i = Number(key);
       const n = flaskVictims(s, i % b.w, Math.floor(i / b.w)).filter((m) => vis[m.y * b.w + m.x]).length;
-      if (n > most) {
+      if (n > most && fireSafe(s, i % b.w, Math.floor(i / b.w), BELT_NUMBERS.flaskRadius)) {
         most = n;
         best = i;
       }
@@ -211,6 +263,18 @@ function tryAction(run: BotRun): void {
   const pick = (list: typeof targets) =>
     list.slice().sort((a, c) => Number(c.boss) - Number(a.boss) || a.body - c.body)[0];
   if (melee.length && act(run, { a: 'attack', target: pick(melee).id })) return;
+
+  // break a cultist's ritual: an arrow, else a bolt
+  const rites = s.monsters.filter((m) => m.alive && m.ritual !== undefined);
+  if (rites.length) {
+    const t = targets.find((m) => rites.includes(m));
+    if (t && act(run, { a: 'attack', target: t.id })) return;
+    for (const sp of heroSpells(h)) {
+      if (canCast(s, h, sp.id) || SPELLS[sp.id].target !== 'foe' || !SPELLS[sp.id].dice) continue;
+      const r = rites.find((m) => spellTargets(s, h, sp.id).includes(m.id));
+      if (r && act(run, { a: 'cast', spell: sp.id, target: r.id })) return;
+    }
+  }
 
   // push the Ash Tide back: kindle a brazier within reach, burn lantern oil when it runs high
   const brazier = inter.find((id) => /^f\d+$/.test(id));
@@ -228,9 +292,16 @@ function tryAction(run: BotRun): void {
       if (t && (t.body >= 2 || t.boss) && act(run, { a: 'cast', spell: sp.id, target: t.id })) return;
     }
     if (def.target === 'tile') {
-      const tiles = spellTargets(s, h, sp.id);
+      const b = boardOfState(s);
+      const vis = visibleOf(s);
+      const r = def.radius ?? 0;
+      // a tile with a foe in the blast and no barrel that would burn a hero
+      const tiles = spellTargets(s, h, sp.id).filter((k) => {
+        const x = Number(k) % b.w;
+        const y = Math.floor(Number(k) / b.w);
+        return s.monsters.some((m) => monsterVisible(s, vis, m) && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= r) && fireSafe(s, x, y, r);
+      });
       if (tiles.length) {
-        const b = boardOfState(s);
         const i = Number(tiles[0]);
         if (act(run, { a: 'cast', spell: sp.id, x: i % b.w, y: Math.floor(i / b.w) })) return;
       }
@@ -250,16 +321,19 @@ function tryAction(run: BotRun): void {
   if (!canSearchTreasure(s, h)) act(run, { a: 'searchTreasure' });
 }
 
-/** The nearest loot pile the hero can reach this turn, when no foe is in sight (-1: none). */
+/**
+ * The nearest loot pile (or skeleton's bones, to crush them) the hero can reach this turn,
+ * when no foe is in sight (-1: none).
+ */
 function lootStep(s: GameState, h: HeroState): number {
-  if (!s.loot.length) return -1;
+  if (!s.loot.length && !s.bones.length) return -1;
   const b = boardOfState(s);
   const vis = visibleOf(s);
   if (s.monsters.some((m) => monsterVisible(s, vis, m))) return -1;
   const reach = reachable(s, h.id);
   let best = -1;
   let bestLen = 9999;
-  for (const l of s.loot) {
+  for (const l of [...s.loot, ...s.bones]) {
     const i = l.y * b.w + l.x;
     const p = reach.get(i);
     // not over embers or a vent for a handful of coins
@@ -271,7 +345,19 @@ function lootStep(s: GameState, h: HeroState): number {
   return best;
 }
 
+/** Walks onto a skeleton's bones within reach (not over hazards). True when it did. */
+function toBones(run: BotRun): boolean {
+  const s = run.state;
+  const h = activeHero(s);
+  if (!s.bones.length || !onBoard(h) || h.turn.moveLeft <= 0) return false;
+  const b = boardOfState(s);
+  const reach = reachable(s, h.id);
+  const i = s.bones.map((o) => o.y * b.w + o.x).find((k) => reach.has(k) && !hazardsOn(s, reach.get(k)!));
+  return i !== undefined && act(run, { a: 'move', x: i % b.w, y: Math.floor(i / b.w) });
+}
+
 function heroTurn(run: BotRun) {
+  takeOffer(run);
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
   if (meleeTargets(run.state, h).length) tryAction(run);
@@ -283,12 +369,25 @@ function heroTurn(run: BotRun) {
     if (!onBoard(h) || h.turn.moveLeft <= 0) break;
     if (meleeTargets(s, h).length && !h.turn.acted) break;
     const b0 = boardOfState(s);
+    // done fighting: end the turn on a skeleton's bones, so they are crushed when they stir
+    if (h.turn.acted && toBones(run)) break;
     const loot = lootStep(s, h);
     if (loot >= 0 && act(run, { a: 'move', x: loot % b0.w, y: Math.floor(loot / b0.w) })) continue;
     const goal = goalFor(s, h);
     if (!goal) break;
-    const p = plan(s, h, goal[0], goal[1]);
-    if (!p.length) break;
+    let p = plan(s, h, goal[0], goal[1]);
+    if (!p.length) {
+      // the way is barred by a portcullis: pull its lever, or walk to it
+      const gate = gateOn(s, h, plan(s, h, goal[0], goal[1], true));
+      const lever = gate && leverOf(s, gate.id);
+      if (!lever) break;
+      if (interactables(s, h).includes(lever.id)) {
+        if (act(run, { a: 'interact', id: lever.id })) continue;
+        break;
+      }
+      p = plan(s, h, lever.x, lever.y);
+      if (!p.length) break;
+    }
     const b = boardOfState(s);
     // a closed door on the next edge: open it
     const doors = adjacentDoors(s, h);
@@ -316,12 +415,14 @@ function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes' && onBoard(activeHero(run.state)) && !activeHero(run.state).turn.acted) {
     tryAction(run);
   }
+  takeOffer(run);
   // a free cleave
   const after = activeHero(run.state);
   if (run.state.phase === 'heroes' && after.turn.cleave === 1) {
     const m = meleeTargets(run.state, after)[0];
     if (m) act(run, { a: 'attack', target: m.id });
   }
+  if (run.state.phase === 'heroes') toBones(run);
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
@@ -362,5 +463,11 @@ export function kitFor(order: number): PartyHero[] {
     budget -= cost;
     party = party.map((pp, j) => (j === i ? { ...after, gold: 0 } : pp));
   }
+  // a trinket from each boss felled on the way (the matron's from quest 2, the warden's from quest 4)
+  const trinkets: Array<[number, HeroState['cls'], TrinketId]> = [
+    [2, 'sellsword', 'bloodstone'],
+    [4, 'ranger', 'quickdraw_glove'],
+  ];
+  for (const [from, cls, t] of trinkets) if (order >= from) party = party.map((p) => (p.cls === cls ? { ...p, trinket: t } : p));
   return party;
 }

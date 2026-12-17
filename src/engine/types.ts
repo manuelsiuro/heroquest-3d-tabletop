@@ -60,6 +60,35 @@ export const BELT_ITEMS: BeltItem[] = ['fire_flask', 'smoke_bomb', 'ember_scroll
 export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
 export type ItemId = WeaponId | ArmorId | ConsumableId;
 
+/** A hero wears one trinket (see content/trinkets.ts); its picture is public/items/<id>.webp. */
+export type TrinketId =
+  | 'wayfarer_buckle'
+  | 'bloodstone'
+  | 'owl_lens'
+  | 'iron_knot'
+  | 'cinder_ring'
+  | 'gamblers_coin'
+  | 'ward_sigil'
+  | 'hunters_fang'
+  | 'lantern_shard'
+  | 'quickdraw_glove';
+export const TRINKETS: TrinketId[] = [
+  'wayfarer_buckle',
+  'bloodstone',
+  'owl_lens',
+  'iron_knot',
+  'cinder_ring',
+  'gamblers_coin',
+  'ward_sigil',
+  'hunters_fang',
+  'lantern_shard',
+  'quickdraw_glove',
+];
+
+/** What makes an elite monster stand out (see content/elites.ts). */
+export type EliteTrait = 'burning' | 'armoured' | 'swift' | 'vampiric';
+export const ELITE_TRAITS: EliteTrait[] = ['burning', 'armoured', 'swift', 'vampiric'];
+
 export interface ItemDef {
   id: ItemId;
   slot: 'weapon' | 'helm' | 'shield' | 'body' | 'consumable';
@@ -98,19 +127,26 @@ export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 
 /**
  * Ground with rules. Water and rubble cost 2 movement to enter; a chasm cannot be stood on or
  * crossed (it blocks nothing for sight); embers burn whoever enters (1 damage); a monster on a
- * dark tile is seen only by a hero next to it. Stored per tile in GameState.terrain as
- * 0 (plain) or 1 + the index in TERRAINS.
+ * dark tile is seen only by a hero next to it; a bridge is plain ground over a chasm (a bridge
+ * piece's tiles; cut, they turn to chasm). Stored per tile in GameState.terrain as 0 (plain) or
+ * 1 + the index in TERRAINS (new terrains go at the end so the codes never change).
  */
-export type Terrain = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark';
-export const TERRAINS: Terrain[] = ['water', 'rubble', 'chasm', 'embers', 'dark'];
+export type Terrain = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark' | 'bridge';
+export const TERRAINS: Terrain[] = ['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge'];
 
 /** What a room shows the first time a hero steps in (nothing for 'quiet'). */
-export type RoomKind = 'ambush' | 'omen' | 'shrine' | 'cache';
+export type RoomKind = 'ambush' | 'omen' | 'shrine' | 'cache' | 'reliquary';
 
-export type DreadCause = 'round' | 'search' | 'trap' | 'kindle' | 'seal' | 'oil' | 'shrine' | 'event';
+export type DreadCause = 'round' | 'search' | 'trap' | 'kindle' | 'seal' | 'oil' | 'shrine' | 'event' | 'kill';
 export type HeroDamageCause = 'trap' | 'chest' | 'card' | 'spell' | 'fire' | 'hazard';
 export type MonsterDamageCause = 'spell' | 'fire' | 'hazard';
-export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room';
+export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room' | 'ritual';
+
+/**
+ * Things to use in a room. Barrel, lever and statue stand on their tile (nobody else can); a
+ * chandelier hangs over its tile; a bridge is a line of tiles over a chasm.
+ */
+export type PieceType = 'barrel' | 'chandelier' | 'lever' | 'statue' | 'bridge';
 
 // ---------------------------------------------------------------- content
 
@@ -119,6 +155,8 @@ export interface DoorDef {
   y: number;
   d: 'N' | 'E' | 'S' | 'W';
   secret?: boolean;
+  /** An iron grille: blocks movement but not sight, opened and closed only by its lever. */
+  portcullis?: boolean;
 }
 
 export interface MonsterPlacement {
@@ -173,6 +211,17 @@ export interface PropDef {
   y: number;
 }
 
+export interface PieceDef {
+  type: PieceType;
+  /** The piece's tile (a bridge: its first tile). */
+  x: number;
+  y: number;
+  /** Bridge: every tile it spans (x, y included). */
+  tiles?: Array<[number, number]>;
+  /** Lever: the id (`d<n>`) of the portcullis door it works. */
+  door?: string;
+}
+
 export type Objective =
   | { kind: 'escape' }
   | { kind: 'slay'; target: string }
@@ -210,6 +259,8 @@ export interface QuestDef {
   objective: Objective;
   wanderer: MonsterType;
   triggers?: TriggerDef[];
+  /** Barrels, chandeliers, levers, statues and bridges (state ids `s<n>`, in this order from 1). */
+  pieces?: PieceDef[];
   /** Coach steps shown in the tutorial. */
   tutorial?: boolean;
   reward: number;
@@ -235,6 +286,8 @@ export interface PartyHero {
   /** Fire flasks, smoke bombs, ember scrolls (absent in saves older than 0.6). */
   belt?: Partial<Record<BeltItem, number>>;
   schools: School[];
+  /** The one trinket the hero wears (from 0.8). */
+  trinket?: TrinketId;
 }
 
 export interface HeroTurn {
@@ -264,6 +317,8 @@ export interface HeroState extends PartyHero {
   alive: boolean;
   escaped: boolean;
   relic?: string;
+  /** The ward sigil already saved this hero in this quest. */
+  sigilUsed?: boolean;
 }
 
 export interface MonsterState {
@@ -284,6 +339,16 @@ export interface MonsterState {
   phase: 1 | 2;
   phase2At?: number;
   phase2Summon?: MonsterType[];
+  /** An elite: one more Body and a trait (see content/elites.ts). */
+  elite?: EliteTrait;
+  /** A skeleton that already rose from its bones once: its next death is final. */
+  risen?: boolean;
+  /** A ghoul hidden by a sarcophagus: unseen and unaware until a hero comes next to it. */
+  lurking?: boolean;
+  /** A cultist's ritual under way: the round it began. */
+  ritual?: number;
+  /** Rituals this cultist completed. */
+  rites?: number;
 }
 
 export interface DoorState {
@@ -294,6 +359,38 @@ export interface DoorState {
   secret: boolean;
   found: boolean;
   open: boolean;
+  /** An iron grille (see DoorDef.portcullis). */
+  portcullis: boolean;
+}
+
+export interface PieceState {
+  id: string;
+  type: PieceType;
+  x: number;
+  y: number;
+  /** Bridge: its tiles (y * w + x). */
+  tiles?: number[];
+  /** Lever: the portcullis door id. */
+  door?: string;
+  /** Lever: pulled (its portcullis is open). */
+  on?: boolean;
+  /** Exploded, fallen, sunk into a chasm or cut: no longer there. */
+  gone?: boolean;
+}
+
+/** Bones a skeleton left: it rises from them at the start of the next enemy phase. */
+export interface BonesState {
+  /** The skeleton's monster id. */
+  id: string;
+  x: number;
+  y: number;
+}
+
+/** Trinkets offered to one hero (a fallen boss, a reliquary). */
+export interface TrinketOffer {
+  hero: HeroClass;
+  options: TrinketId[];
+  source: 'boss' | 'reliquary';
 }
 
 export interface TrapState {
@@ -394,6 +491,12 @@ export interface GameState {
   empowered: number;
   /** Room regions a hero has stepped into. */
   entered: number[];
+  /** Trinkets waiting for a hero's choice (the `pick` action), or null. */
+  offer: TrinketOffer | null;
+  /** Barrels, chandeliers, levers, statues and bridges. */
+  pieces: PieceState[];
+  /** Skeleton bones waiting to rise. */
+  bones: BonesState[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean };
 }
@@ -414,6 +517,8 @@ export type Action =
   | { a: 'drink' }
   | { a: 'holyWater'; target: string }
   | { a: 'use'; item: BeltItem; target?: string; x?: number; y?: number }
+  /** Wear an offered trinket (null: decline). Costs no action. */
+  | { a: 'pick'; trinket: TrinketId | null }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
@@ -441,7 +546,7 @@ export type GameEvent =
       crit?: boolean;
     }
   | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
-  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' }
+  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' }
   /** `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
@@ -459,7 +564,7 @@ export type GameEvent =
   | { t: 'drop'; hero: HeroClass; relic: string }
   | { t: 'lead'; hero: HeroClass }
   | { t: 'empty'; hero: HeroClass }
-  | { t: 'spawn'; id: string; type: MonsterType; cause: SpawnCause }
+  | { t: 'spawn'; id: string; type: MonsterType; cause: SpawnCause; elite?: EliteTrait }
   | { t: 'message'; key: string }
   | { t: 'free'; hero: HeroClass }
   | { t: 'seal'; hero: HeroClass; id: string; sealed: number; total: number }
@@ -492,6 +597,31 @@ export type GameEvent =
   | { t: 'erupt'; tiles: number[] }
   | { t: 'room'; hero: HeroClass; room: number; kind: RoomKind }
   | { t: 'pray'; hero: HeroClass; id: string; heal: number }
+  /** Trinkets offered to a hero; a `pick` event follows the choice. */
+  | { t: 'offer'; hero: HeroClass; options: TrinketId[]; source: 'boss' | 'reliquary' }
+  | { t: 'pick'; hero: HeroClass; trinket: TrinketId | null }
+  /** The ward sigil kept a hero standing at 1 Body (in place of their death). */
+  | { t: 'sigil'; hero: HeroClass }
+  /** A vampiric elite drank `amount` Body back from the blow it dealt. */
+  | { t: 'drain'; id: string; amount: number }
+  /** A barrel blows up; its blast damage follows. */
+  | { t: 'explode'; id: string; x: number; y: number }
+  | { t: 'chandelier'; id: string; x: number; y: number }
+  | { t: 'lever'; id: string; on: boolean }
+  /** A portcullis (door id) rises or falls. */
+  | { t: 'gate'; id: string; open: boolean }
+  /** A statue pushed to (x, y); `filled`: it sank into the chasm there, now rubble. */
+  | { t: 'shove'; id: string; x: number; y: number; filled?: boolean }
+  /** A bridge is cut: its tiles turn to chasm (a `terrain` event follows, then any falls). */
+  | { t: 'cut'; id: string; tiles: number[] }
+  /** A skeleton (monster id) fell and left its bones, which rise next enemy phase. */
+  | { t: 'bones'; id: string; x: number; y: number }
+  | { t: 'rise'; id: string; x: number; y: number }
+  /** A hero stood on the bones when they stirred: crushed for good. */
+  | { t: 'crush'; id: string; hero: HeroClass }
+  /** A lurking ghoul bursts out next to a hero (its attack follows). */
+  | { t: 'lurk'; id: string; hero: HeroClass }
+  | { t: 'ritual'; id: string; stage: 'begin' | 'done' | 'broken' }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };

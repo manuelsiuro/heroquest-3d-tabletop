@@ -44,7 +44,7 @@ export const THRONE: QuestDef = {
     { x: 25, y: 9, d: 'E' },
     { x: 5, y: 13, d: 'N' },
     { x: 14, y: 13, d: 'N' },
-    { x: 23, y: 13, d: 'N' },
+    { x: 23, y: 13, d: 'N', portcullis: true },
   ],
   monsters: [
     {
@@ -62,7 +62,7 @@ export const THRONE: QuestDef = {
     { type: 'cultist', x: 6, y: 1 },
     { type: 'cultist', x: 21, y: 1 },
     { type: 'ghoul', x: 4, y: 8 },
-    { type: 'ghoul', x: 6, y: 10 },
+    { type: 'ghoul', x: 22, y: 16 },
     { type: 'orc', x: 12, y: 8 },
     { type: 'orc', x: 16, y: 9 },
     { type: 'cultist', x: 18, y: 10 },
@@ -110,6 +110,12 @@ export const THRONE: QuestDef = {
     { type: 'embers', x: 8, y: 4, w: 2 },
     { type: 'embers', x: 17, y: 4, w: 2 },
     { type: 'embers', x: 16, y: 7, w: 2 },
+  ],
+  // the crypt's grille, wound up from the gaol; chandeliers over the court
+  pieces: [
+    { type: 'lever', x: 8, y: 15, door: 'd10' },
+    { type: 'chandelier', x: 11, y: 3 },
+    { type: 'chandelier', x: 16, y: 3 },
   ],
   objective: { kind: 'slay', target: 'king' },
   wanderer: 'ghoul',

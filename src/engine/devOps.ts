@@ -8,9 +8,24 @@ import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import { buy, Campaign } from './campaign';
 import { boardOfState, heroAt, heroById, isFree, monsterAt, onBoard, questOf, setWorking, terrainOf } from './queries';
-import { Ctx, damageMonster, settle, startRound, updateVision, win } from './reducer';
+import { Ctx, applyElite, damageMonster, makeOffer, settle, startRound, updateVision, win } from './reducer';
 import { playEvent, setDreadValue, setTerrainTiles } from './tide';
-import { BeltItem, ConsumableId, GameState, HeroClass, HeroState, ItemId, PartyHero, StepResult, Terrain, TERRAINS } from './types';
+import {
+  BeltItem,
+  ConsumableId,
+  ELITE_TRAITS,
+  EliteTrait,
+  GameState,
+  HeroClass,
+  HeroState,
+  ItemId,
+  PartyHero,
+  StepResult,
+  Terrain,
+  TERRAINS,
+  TRINKETS,
+  TrinketId,
+} from './types';
 
 /** Runs `fn` on a copy of the state, like an action. `fn` returns an i18n-free error string to refuse. */
 export function devStep(state: GameState, fn: (ctx: Ctx) => string | void): StepResult {
@@ -146,16 +161,40 @@ export const setInvulnerable = (on: boolean) => (ctx: Ctx) => {
 
 // ---------------------------------------------------------------- monsters, turn, quest
 
-/** Kills one monster the way a blow would (boss phases, slay objectives and all). */
+/** Kills one monster the way a blow would (boss phases, slay objectives and all); a skeleton leaves no bones. */
 export const killMonster = (id: string) => (ctx: Ctx) => {
   const m = ctx.s.monsters.find((mm) => mm.id === id);
   if (!m || !m.alive) return 'no such monster';
   // a boss with a second phase rises again: strike until it stays down
-  for (let i = 0; i < 4 && m.alive; i++) damageMonster(ctx, m, m.body, null);
+  for (let i = 0; i < 4 && m.alive; i++) damageMonster(ctx, m, m.body, null, undefined, true);
 };
 
 export const killAll = () => (ctx: Ctx) => {
-  for (let i = 0; i < 4; i++) for (const m of ctx.s.monsters) if (m.alive) damageMonster(ctx, m, m.body, null);
+  for (let i = 0; i < 4; i++) for (const m of ctx.s.monsters) if (m.alive) damageMonster(ctx, m, m.body, null, undefined, true);
+};
+
+/** Makes a living monster an elite with `trait` (or changes its trait). */
+export const makeElite = (monsterId: string, trait: EliteTrait) => (ctx: Ctx) => {
+  const m = ctx.s.monsters.find((mm) => mm.id === monsterId);
+  if (!m || !m.alive) return 'no such monster';
+  if (!ELITE_TRAITS.includes(trait)) return 'no such trait';
+  applyElite(m, trait);
+};
+
+// ---------------------------------------------------------------- trinkets
+
+/** The hero wears trinket `id` (null: takes theirs off). */
+export const giveTrinket = (hero: HeroClass, id: TrinketId | null) => (ctx: Ctx) => {
+  if (id !== null && !TRINKETS.includes(id)) return 'no such trinket';
+  const h = heroById(ctx.s, hero);
+  if (id) h.trinket = id;
+  else delete h.trinket;
+};
+
+/** Offers the hero a choice of trinkets now, as a reliquary would. */
+export const offerTrinkets = (hero: HeroClass) => (ctx: Ctx) => {
+  if (ctx.s.phase !== 'heroes') return 'not the heroes’ phase';
+  makeOffer(ctx, hero, 'reliquary');
 };
 
 /** Ends every hero's turn and starts the next round without the foes acting. */
@@ -243,6 +282,16 @@ export const unlockAll = (c: Campaign): Campaign => ({
 export const campaignEquip = (c: Campaign, cls: HeroClass, item: ItemId): Campaign => ({
   ...c,
   party: c.party.map((p) => (p.cls === cls ? equipFree(p, item) : p)),
+});
+
+/** A campaign hero wears trinket `id` (null: none). */
+export const campaignTrinket = (c: Campaign, cls: HeroClass, id: TrinketId | null): Campaign => ({
+  ...c,
+  party: c.party.map((p) => {
+    if (p.cls !== cls) return p;
+    const { trinket: _old, ...rest } = p;
+    return id ? { ...rest, trinket: id } : rest;
+  }),
 });
 
 export const campaignConsumable = (c: Campaign, cls: HeroClass | 'all', item: ConsumableId, n: number): Campaign => ({

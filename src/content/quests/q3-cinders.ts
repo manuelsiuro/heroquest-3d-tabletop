@@ -103,6 +103,11 @@ export const CINDERS: QuestDef = {
     { type: 'embers', x: 17, y: 15, w: 2 },
     { type: 'embers', x: 21, y: 13 },
   ],
+  // powder kegs by the forges
+  pieces: [
+    { type: 'barrel', x: 20, y: 14 },
+    { type: 'barrel', x: 22, y: 9 },
+  ],
   objective: { kind: 'retrieve', relic: 'ember_crown' },
   wanderer: 'hound',
   reward: 300,
