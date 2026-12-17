@@ -1,9 +1,11 @@
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
+import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
 import { boardOf, DIR_OF } from './board';
 import { updateVision } from './reducer';
 import { hash, shuffle } from './rng';
+import { questTerrain, shuffledEvents, startRooms } from './tide';
 import { GameState, HERO_ORDER, HeroState, PartyHero, QuestDef } from './types';
 
 export function freshParty(): PartyHero[] {
@@ -109,20 +111,43 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     loot: [],
     dry: 0,
     smoke: [],
+    terrain: questTerrain(quest, b.w, b.h),
+    dread: 0,
+    kindled: [],
+    events: [],
+    vents: [],
+    empowered: 0,
+    entered: startRooms(quest, b.region, b.w),
   };
   s.deck = shuffle(s, CARDS.map((_, i) => i));
+  s.events = shuffledEvents(s, quest);
   updateVision({ s, b, q: quest, ev: [] });
   return s;
 }
 
 /**
  * Fills what a game saved by an older version lacks (loot, smoke, the pity counter, kill counts,
- * the belt). Changes and returns the same object.
+ * the belt; from 0.7 terrain, the Ash Tide, the event deck and entered rooms). Changes and
+ * returns the same object.
  */
 export function upgradeState(s: GameState): GameState {
   s.loot ??= [];
   s.dry ??= 0;
   s.smoke ??= [];
+  const q = questById(s.questId);
+  const b = boardOf(q);
+  s.terrain ??= questTerrain(q, b.w, b.h);
+  s.dread ??= 0;
+  s.kindled ??= [];
+  s.events ??= shuffledEvents(s, q);
+  s.vents ??= [];
+  s.empowered ??= 0;
+  if (!s.entered) {
+    // every room the party has already seen counts as entered
+    const rooms = new Set(startRooms(q, b.region, b.w));
+    for (let i = 0; i < s.explored.length; i++) if (s.explored[i] && b.region[i] > 0) rooms.add(b.region[i]);
+    s.entered = [...rooms].sort((a, c) => a - c);
+  }
   for (const h of s.heroes) {
     h.belt ??= {};
     if (h.turn) h.turn.kills ??= 0;

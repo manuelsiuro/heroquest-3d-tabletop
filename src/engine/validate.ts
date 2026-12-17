@@ -1,12 +1,14 @@
 import { buildBoard, DIR_OF, furnitureTiles, inside } from './board';
-import { BIOMES, DX, DY, QuestDef } from './types';
+import { BIOMES, DX, DY, QuestDef, TERRAINS } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
  * rows of equal width, each room one connected piece, doors on a wall
  * between two different regions, every figure and object on its own floor
  * tile, and every objective reachable from the start with all ordinary
- * doors open (secret doors may only be shortcuts).
+ * doors open (secret doors may only be shortcuts). Terrain lies on open floor
+ * (never on a start, furniture, a chest, a prop or the exit), and chasms never
+ * cut anything the quest needs off from the start.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -79,6 +81,32 @@ export function validateQuest(q: QuestDef): string[] {
   if (q.companion) claim(q.companion.x, q.companion.y, 'companion');
   if (q.exit) claim(q.exit[0], q.exit[1], 'exit');
   if (q.start.length !== 4) errs.push('a quest needs 4 start tiles');
+
+  // terrain: open floor only, one kind per tile
+  const chasm = new Uint8Array(b.w * b.h);
+  const ground = new Map<string, string>();
+  const blocked = new Set<string>();
+  q.furniture.forEach((f) => furnitureTiles(f).forEach(([x, y]) => blocked.add(`${x},${y}`)));
+  q.chests.forEach((c) => blocked.add(`${c.x},${c.y}`));
+  (q.props ?? []).forEach((p) => blocked.add(`${p.x},${p.y}`));
+  q.start.forEach(([x, y]) => blocked.add(`${x},${y}`));
+  if (q.exit) blocked.add(`${q.exit[0]},${q.exit[1]}`);
+  for (const t of q.terrain ?? []) {
+    if (!TERRAINS.includes(t.type)) errs.push(`unknown terrain ${String(t.type)}`);
+    for (const [x, y] of furnitureTiles(t)) {
+      const what = `terrain ${t.type} at (${x},${y})`;
+      if (!floor(x, y)) errs.push(`${what} is not on a floor tile`);
+      else if (blocked.has(`${x},${y}`)) errs.push(`${what} is on ${used.get(`${x},${y}`) ?? 'a blocked tile'}`);
+      if (ground.has(`${x},${y}`)) errs.push(`${what} overlaps ${ground.get(`${x},${y}`)}`);
+      ground.set(`${x},${y}`, t.type);
+      if (t.type === 'chasm' && floor(x, y)) {
+        chasm[y * b.w + x] = 1;
+        const other = used.get(`${x},${y}`);
+        if (other) errs.push(`${what} swallows ${other}`);
+        if (q.triggers?.some((tr) => tr.spawn.some((sp) => sp.x === x && sp.y === y))) errs.push(`${what} swallows a trigger spawn`);
+      }
+    }
+  }
   for (const tr of q.triggers ?? []) for (const sp of tr.spawn) if (!floor(sp.x, sp.y)) errs.push(`trigger ${tr.id} spawns off the floor`);
 
   // objective reachability with ordinary doors open, nothing in the way but furniture & objects
@@ -95,7 +123,7 @@ export function validateQuest(q: QuestDef): string[] {
         const e = b.edge[cur * 4 + d];
         if (e === -1 || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
         const ni = (y + DY[d]) * b.w + x + DX[d];
-        if (out[ni] || b.solid[ni]) continue;
+        if (out[ni] || b.solid[ni] || chasm[ni]) continue;
         out[ni] = 1;
         queue.push(ni);
       }
@@ -134,5 +162,16 @@ export function validateQuest(q: QuestDef): string[] {
     for (const p of q.props ?? []) if (!touchable(p.x, p.y)) errs.push(`altar ${p.id} is unreachable`);
   }
   for (const c of q.chests) if (!touchable(c.x, c.y, reachAll)) errs.push(`chest at (${c.x},${c.y}) cannot be reached`);
+  // nothing the quest needs is cut off (chasms are the only terrain that blocks)
+  q.start.forEach(([x, y], i) => {
+    if (!reach[y * b.w + x]) errs.push(`start ${i + 1} is cut off`);
+  });
+  q.monsters.forEach((m, i) => {
+    if (!reachAll[m.y * b.w + m.x]) errs.push(`monster ${m.id ?? i + 1} ${m.type} cannot be reached`);
+  });
+  for (const p of q.props ?? []) if (!touchable(p.x, p.y, reachAll)) errs.push(`prop ${p.id} cannot be reached`);
+  q.furniture.forEach((f, i) => {
+    if (f.type === 'brazier' && !touchable(f.x, f.y, reachAll)) errs.push(`brazier f${i} cannot be reached`);
+  });
   return errs;
 }

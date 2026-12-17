@@ -55,8 +55,8 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
 /** Consumables any hero may carry on the belt and use as their action. */
-export type BeltItem = 'fire_flask' | 'smoke_bomb' | 'ember_scroll';
-export const BELT_ITEMS: BeltItem[] = ['fire_flask', 'smoke_bomb', 'ember_scroll'];
+export type BeltItem = 'fire_flask' | 'smoke_bomb' | 'ember_scroll' | 'lantern_oil';
+export const BELT_ITEMS: BeltItem[] = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'];
 export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
 export type ItemId = WeaponId | ArmorId | ConsumableId;
 
@@ -94,6 +94,23 @@ export type Theme = 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine
 /** The setting of a whole quest: its stone, light, air and background sound. No effect on the rules. */
 export type Biome = 'gate' | 'catacomb' | 'mine' | 'forge' | 'flooded' | 'throne';
 export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne'];
+
+/**
+ * Ground with rules. Water and rubble cost 2 movement to enter; a chasm cannot be stood on or
+ * crossed (it blocks nothing for sight); embers burn whoever enters (1 damage); a monster on a
+ * dark tile is seen only by a hero next to it. Stored per tile in GameState.terrain as
+ * 0 (plain) or 1 + the index in TERRAINS.
+ */
+export type Terrain = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark';
+export const TERRAINS: Terrain[] = ['water', 'rubble', 'chasm', 'embers', 'dark'];
+
+/** What a room shows the first time a hero steps in (nothing for 'quiet'). */
+export type RoomKind = 'ambush' | 'omen' | 'shrine' | 'cache';
+
+export type DreadCause = 'round' | 'search' | 'trap' | 'kindle' | 'seal' | 'oil' | 'shrine' | 'event';
+export type HeroDamageCause = 'trap' | 'chest' | 'card' | 'spell' | 'fire' | 'hazard';
+export type MonsterDamageCause = 'spell' | 'fire' | 'hazard';
+export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room';
 
 // ---------------------------------------------------------------- content
 
@@ -146,9 +163,12 @@ export interface TrapDef {
   type: TrapType;
 }
 
+/** A ward altar (sealed by the `seal` objective) or a shrine (appears in a room; praying there heals once). */
+export type PropType = 'ward_altar' | 'shrine';
+
 export interface PropDef {
   id: string;
-  type: 'ward_altar';
+  type: PropType;
   x: number;
   y: number;
 }
@@ -184,6 +204,8 @@ export interface QuestDef {
   furniture: FurnitureDef[];
   traps: TrapDef[];
   props?: PropDef[];
+  /** Terrain rectangles (w, h default 1). */
+  terrain?: Array<{ type: Terrain; x: number; y: number; w?: number; h?: number }>;
   companion?: { x: number; y: number };
   objective: Objective;
   wanderer: MonsterType;
@@ -296,7 +318,7 @@ export interface ChestState {
 
 export interface PropState {
   id: string;
-  type: 'ward_altar';
+  type: PropType;
   x: number;
   y: number;
   sealed: boolean;
@@ -358,6 +380,20 @@ export interface GameState {
   /** Consecutive monster deaths that dropped nothing (the next drop is guaranteed after a few). */
   dry: number;
   smoke: SmokeState[];
+  /** Per tile: 0 plain, else 1 + index in TERRAINS. */
+  terrain: number[];
+  /** The Ash Tide, 0..DREAD.max (see content/dread.ts). */
+  dread: number;
+  /** Ids of kindled braziers (`f<index>` in the quest's furniture list). */
+  kindled: string[];
+  /** Dungeon event draw pile: indices into EVENT_CARDS (empty in the tutorial). */
+  events: number[];
+  /** Tiles marked by a vent rumble: they erupt at the start of this round's enemy phase. */
+  vents: number[];
+  /** The round in which monsters roll one more attack die (a king's voice), or 0. */
+  empowered: number;
+  /** Room regions a hero has stepped into. */
+  entered: number[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean };
 }
@@ -404,8 +440,8 @@ export type GameEvent =
       /** Every attack die hit: one extra damage. */
       crit?: boolean;
     }
-  | { t: 'damage'; to: Actor; amount: number; cause: 'trap' | 'chest' | 'card' | 'spell' | 'fire' }
-  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' }
+  | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
+  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' }
   /** `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
@@ -423,7 +459,7 @@ export type GameEvent =
   | { t: 'drop'; hero: HeroClass; relic: string }
   | { t: 'lead'; hero: HeroClass }
   | { t: 'empty'; hero: HeroClass }
-  | { t: 'spawn'; id: string; type: MonsterType; cause: 'card' | 'trigger' | 'boss' }
+  | { t: 'spawn'; id: string; type: MonsterType; cause: SpawnCause }
   | { t: 'message'; key: string }
   | { t: 'free'; hero: HeroClass }
   | { t: 'seal'; hero: HeroClass; id: string; sealed: number; total: number }
@@ -433,12 +469,29 @@ export type GameEvent =
   | { t: 'holyWater'; hero: HeroClass; target: string }
   /** Emitted before the item's effects. */
   | { t: 'use'; hero: HeroClass; item: BeltItem; target?: string; x?: number; y?: number }
-  /** A slain monster (`from`) dropped loot; merged into a pile already there (same id, new totals). */
+  /**
+   * A slain monster (`from`, a monster id) dropped loot; merged into a pile already there (same id,
+   * new totals). `from` is 'event' for a pile a dungeon event left, 'room' for a room's cache.
+   */
   | { t: 'loot'; id: string; x: number; y: number; gold: number; items: ConsumableId[]; from: string }
   /** A hero picked loot up; `end` when it was gathered at victory. */
   | { t: 'gather'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; end?: boolean }
   | { t: 'smoke'; x: number; y: number; r: number }
   | { t: 'smokeFade'; x: number; y: number }
+  /** Tiles (y*w+x) whose terrain changed to `terrain` (null: plain again). */
+  | { t: 'terrain'; tiles: number[]; terrain: Terrain | null }
+  /** A monster pushed into a chasm; a `death` follows. */
+  | { t: 'fall'; id: string }
+  | { t: 'kindle'; hero: HeroClass; id: string }
+  | { t: 'dread'; value: number; delta: number; level: number; cause: DreadCause }
+  | { t: 'dreadLevel'; level: number; rising: boolean }
+  /** A dungeon event card is drawn; its own events follow. */
+  | { t: 'dungeon'; card: string }
+  | { t: 'cart'; tiles: number[] }
+  | { t: 'vents'; tiles: number[] }
+  | { t: 'erupt'; tiles: number[] }
+  | { t: 'room'; hero: HeroClass; room: number; kind: RoomKind }
+  | { t: 'pray'; hero: HeroClass; id: string; heal: number }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };

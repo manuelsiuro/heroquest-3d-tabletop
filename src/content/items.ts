@@ -16,6 +16,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   fire_flask: { id: 'fire_flask', slot: 'consumable', price: 120 },
   smoke_bomb: { id: 'smoke_bomb', slot: 'consumable', price: 90 },
   ember_scroll: { id: 'ember_scroll', slot: 'consumable', price: 160 },
+  lantern_oil: { id: 'lantern_oil', slot: 'consumable', price: 80 },
 };
 
 export const SHOP_ORDER: ItemId[] = [
@@ -33,6 +34,7 @@ export const SHOP_ORDER: ItemId[] = [
   'fire_flask',
   'smoke_bomb',
   'ember_scroll',
+  'lantern_oil',
   'trap_kit',
 ];
 

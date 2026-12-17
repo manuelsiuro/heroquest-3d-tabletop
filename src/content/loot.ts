@@ -25,6 +25,7 @@ export const DROP_ITEMS: Array<[ConsumableId, number]> = [
   ['holy_water', 15],
   ['smoke_bomb', 15],
   ['ember_scroll', 10],
+  ['lantern_oil', 10],
 ];
 
 export const LOOT = {

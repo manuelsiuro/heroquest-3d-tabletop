@@ -65,11 +65,17 @@ export const LANTERNS: QuestDef = {
     { type: 'bookcase', x: 9, y: 8, w: 2 },
     { type: 'table', x: 15, y: 8, w: 2 },
     { type: 'brazier', x: 1, y: 1 },
+    { type: 'brazier', x: 6, y: 11 },
   ],
   traps: [
     { x: 6, y: 2, type: 'pit' },
     { x: 21, y: 9, type: 'spear' },
     { x: 16, y: 12, type: 'glyph' },
+  ],
+  // unlit crypt corners where the dead wait unseen
+  terrain: [
+    { type: 'dark', x: 3, y: 9, w: 2, h: 2 },
+    { type: 'dark', x: 15, y: 3, w: 3, h: 2 },
   ],
   objective: { kind: 'slay', target: 'matron' },
   wanderer: 'skeleton',

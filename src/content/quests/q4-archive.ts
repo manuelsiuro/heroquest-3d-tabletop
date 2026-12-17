@@ -80,12 +80,21 @@ export const ARCHIVE: QuestDef = {
     { type: 'table', x: 12, y: 10, w: 2 },
     { type: 'sarcophagus', x: 11, y: 13, h: 2 },
     { type: 'rubble', x: 18, y: 4 },
+    { type: 'brazier', x: 1, y: 1 },
+    { type: 'brazier', x: 19, y: 8 },
+    { type: 'brazier', x: 8, y: 13 },
   ],
   traps: [
     { x: 9, y: 8, type: 'pit' },
     { x: 21, y: 13, type: 'glyph' },
     { x: 1, y: 12, type: 'spear' },
     { x: 12, y: 16, type: 'pit' },
+  ],
+  // the flooded rooms stand knee-deep
+  terrain: [
+    { type: 'water', x: 13, y: 3, w: 3, h: 2 },
+    { type: 'water', x: 5, y: 9, w: 3, h: 2 },
+    { type: 'water', x: 13, y: 14, w: 4, h: 2 },
   ],
   objective: { kind: 'seal' },
   wanderer: 'skeleton',

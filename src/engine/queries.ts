@@ -2,13 +2,15 @@
 // these, the UI enables buttons with them, and the test bot plays with them.
 
 import { HEROES } from '../content/heroes';
+import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { BELT_NUMBERS, ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
+import { TERRAIN } from '../content/terrain';
 import { SPELLS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
 import { Board, boardOf, dirBetween } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
-import { bfs } from './path';
+import { costed } from './path';
 import {
   BeltItem,
   DX,
@@ -21,6 +23,8 @@ import {
   QuestDef,
   SpellDef,
   SpellId,
+  Terrain,
+  TERRAINS,
 } from './types';
 
 export const questOf = (s: GameState): QuestDef => questById(s.questId);
@@ -121,6 +125,72 @@ export function heroSpells(h: HeroState): SpellDef[] {
 export const isConstruct = (m: MonsterState) => Boolean(MONSTERS[m.type].construct);
 export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
 
+// ---------------------------------------------------------------- terrain
+
+/** The terrain of tile i, or null for plain ground. */
+export function terrainOf(s: GameState, i: number): Terrain | null {
+  const c = s.terrain?.[i] ?? 0;
+  return c > 0 ? TERRAINS[c - 1] : null;
+}
+
+export function terrainAt(s: GameState, x: number, y: number): Terrain | null {
+  const b = boardOfState(s);
+  if (x < 0 || y < 0 || x >= b.w || y >= b.h) return null;
+  return terrainOf(s, y * b.w + x);
+}
+
+/** The code GameState.terrain stores for a terrain (0: plain). */
+export const terrainCode = (t: Terrain | null) => (t ? TERRAINS.indexOf(t) + 1 : 0);
+
+/** Movement it costs to enter tile i: 2 for water and rubble, else 1. */
+export function moveCost(s: GameState, i: number): number {
+  const t = terrainOf(s, i);
+  return t === 'water' || t === 'rubble' ? TERRAIN.roughCost : 1;
+}
+
+/** Tiles that hurt whoever enters: embers, and vents about to erupt. */
+export function hazardous(s: GameState, i: number): boolean {
+  return terrainOf(s, i) === 'embers' || s.vents?.includes(i);
+}
+
+/**
+ * Whether the party sees monster m (`vis`: visibleOf). A monster on a dark tile is seen only by
+ * a hero next to it (Chebyshev distance 1).
+ */
+export function monsterVisible(s: GameState, vis: Uint8Array, m: MonsterState): boolean {
+  if (!m.alive) return false;
+  const b = boardOfState(s);
+  const i = m.y * b.w + m.x;
+  if (!vis[i]) return false;
+  if (terrainOf(s, i) !== 'dark') return true;
+  return s.heroes.some((h) => onBoard(h) && Math.max(Math.abs(h.x - m.x), Math.abs(h.y - m.y)) <= TERRAIN.darkSight);
+}
+
+/** Living monsters the party sees now. */
+export const seenMonsters = (s: GameState): MonsterState[] => {
+  const vis = visibleOf(s);
+  return s.monsters.filter((m) => monsterVisible(s, vis, m));
+};
+
+// ---------------------------------------------------------------- the Ash Tide
+
+/** The tide's level, 0–3 (see content/dread.ts). */
+export const dreadLevel = (s: GameState) => dreadLevelOf(s.dread ?? 0);
+
+/** Extra squares every monster walks (tide level 1 and up). */
+export const monsterWalkBonus = (s: GameState) => (dreadLevel(s) >= DREAD_EFFECT_LEVEL.walk ? DREAD.walkBonus : 0);
+
+/** Extra attack dice every monster rolls: tide level 3, and a king's voice this round. */
+export const monsterAttackBonus = (s: GameState) =>
+  (dreadLevel(s) >= DREAD_EFFECT_LEVEL.attack ? DREAD.attackBonus : 0) + (s.empowered && s.empowered === s.round ? 1 : 0);
+
+/** Furniture index of a brazier id (`f<index>`), or -1. */
+export function brazierIndex(s: GameState, id: string): number {
+  if (!/^f\d+$/.test(id)) return -1;
+  const i = Number(id.slice(1));
+  return questOf(s).furniture[i]?.type === 'brazier' ? i : -1;
+}
+
 // ---------------------------------------------------------------- occupancy
 
 export function heroAt(s: GameState, x: number, y: number) {
@@ -134,9 +204,12 @@ export function companionAt(s: GameState, x: number, y: number) {
   return Boolean(c && !c.escaped && c.x === x && c.y === y);
 }
 
-/** A tile any figure could stand on, ignoring figures. */
-export function standable(_s: GameState, b: Board, i: number): boolean {
-  return b.region[i] >= 0 && !b.solid[i];
+/** A tile any figure could stand on, ignoring figures: floor, no furniture or object, no chasm. */
+export function standable(s: GameState, b: Board, i: number): boolean {
+  if (b.region[i] < 0 || b.solid[i]) return false;
+  if (terrainOf(s, i) === 'chasm') return false;
+  // shrines appear during play, so the board does not know them
+  return !s.props.some((p) => p.type === 'shrine' && p.y * b.w + p.x === i);
 }
 
 export function isFree(s: GameState, b: Board, x: number, y: number): boolean {
@@ -156,7 +229,9 @@ export function touching(s: GameState, b: Board, ax: number, ay: number, bx: num
  * Where the hero can walk with the steps left: a map from tile index to the
  * path (tile indices). Heroes pass through allies, never through foes they
  * can see (unless veiled), never into the unexplored. A found trap can be stepped
- * on on purpose (it springs and ends the move) but not crossed.
+ * on on purpose (it springs and ends the move) but not crossed. Water and rubble
+ * cost 2 steps to enter; of two paths that cost the same, the one over fewer
+ * embers and vents is taken.
  */
 export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
   const out = new Map<number, number[]>();
@@ -166,11 +241,21 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
   const vis = visibleOf(s);
   const foundTrap = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
   const seenFoe = new Set(
-    s.monsters.filter((m) => m.alive && vis[m.y * b.w + m.x]).map((m) => m.y * b.w + m.x)
+    s.monsters.filter((m) => monsterVisible(s, vis, m)).map((m) => m.y * b.w + m.x)
   );
   const enter = (i: number) =>
     standable(s, b, i) && s.explored[i] === 1 && (h.veil || !seenFoe.has(i));
-  const r = bfs(b, s.doors, h.x, h.y, enter, h.turn.moveLeft, (i) => foundTrap.has(i));
+  const r = costed(
+    b,
+    s.doors,
+    h.x,
+    h.y,
+    enter,
+    (i) => moveCost(s, i),
+    h.turn.moveLeft,
+    (i) => foundTrap.has(i),
+    (i) => (hazardous(s, i) ? 1 : 0)
+  );
   for (let i = 0; i < r.dist.length; i++) {
     if (r.dist[i] <= 0) continue;
     const x = i % b.w;
@@ -198,7 +283,7 @@ export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters.filter((m) => {
-    if (!m.alive || !vis[m.y * b.w + m.x]) return false;
+    if (!monsterVisible(s, vis, m)) return false;
     if (touching(s, b, h.x, h.y, m.x, m.y)) return true;
     if (heroReach(h) && Math.abs(m.x - h.x) === 1 && Math.abs(m.y - h.y) === 1) {
       return lineOfSight(b, s.doors, h.x, h.y, m.x, m.y);
@@ -213,8 +298,7 @@ export function rangedTargets(s: GameState, h: HeroState): MonsterState[] {
   const vis = visibleOf(s);
   return s.monsters.filter(
     (m) =>
-      m.alive &&
-      vis[m.y * b.w + m.x] === 1 &&
+      monsterVisible(s, vis, m) &&
       Math.abs(m.x - h.x) + Math.abs(m.y - h.y) > 1 &&
       lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
   );
@@ -239,7 +323,7 @@ export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string
   if (def.target === 'self') return [h.id];
   if (def.target === 'foe') {
     return s.monsters
-      .filter((m) => m.alive && vis[m.y * b.w + m.x] && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
+      .filter((m) => monsterVisible(s, vis, m) && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
       .map((m) => m.id);
   }
   if (def.target === 'ally') {
@@ -250,7 +334,7 @@ export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string
   }
   // tile: any visible tile in sight that has at least one foe within the radius
   const out: string[] = [];
-  const foes = s.monsters.filter((m) => m.alive && vis[m.y * b.w + m.x]);
+  const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
   for (let i = 0; i < vis.length; i++) {
     if (!vis[i]) continue;
     const x = i % b.w;
@@ -278,10 +362,9 @@ export function adjacentDoors(s: GameState, h: HeroState): string[] {
     .map((d) => d.id);
 }
 
-function foesInSight(s: GameState): boolean {
-  const b = boardOfState(s);
+export function foesInSight(s: GameState): boolean {
   const vis = visibleOf(s);
-  return s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x]);
+  return s.monsters.some((m) => monsterVisible(s, vis, m));
 }
 
 export function canSearchTreasure(s: GameState, h: HeroState): string | null {
@@ -290,7 +373,7 @@ export function canSearchTreasure(s: GameState, h: HeroState): string | null {
   const room = b.region[h.y * b.w + h.x];
   if (room <= 0) return 'err.notInRoom';
   const vis = visibleOf(s);
-  if (s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x] && b.region[m.y * b.w + m.x] === room)) {
+  if (s.monsters.some((m) => monsterVisible(s, vis, m) && b.region[m.y * b.w + m.x] === room)) {
     return 'err.foesInRoom';
   }
   if (s.searchedRooms.includes(room)) return 'err.searched';
@@ -312,13 +395,17 @@ export function disarmable(s: GameState, h: HeroState): string[] {
     .map((t) => t.id);
 }
 
-/** Chests, altars and the companion the hero can use right now. */
+/** Chests, altars, shrines, unlit braziers (`f<index>`) and the companion the hero can use right now. */
 export function interactables(s: GameState, h: HeroState): string[] {
   if (!canAct(s, h) || h.turn.cleave === 1) return [];
   const b = boardOfState(s);
   const out: string[] = [];
   for (const c of s.chests) if (!c.opened && touching(s, b, h.x, h.y, c.x, c.y)) out.push(c.id);
   for (const p of s.props) if (!p.sealed && touching(s, b, h.x, h.y, p.x, p.y)) out.push(p.id);
+  questOf(s).furniture.forEach((f, i) => {
+    if (f.type !== 'brazier' || s.kindled?.includes(`f${i}`)) return;
+    if (touching(s, b, h.x, h.y, f.x, f.y)) out.push(`f${i}`);
+  });
   const comp = s.companion;
   if (comp && !comp.escaped && (!comp.freed || comp.leader === null) && touching(s, b, h.x, h.y, comp.x, comp.y)) {
     out.push('companion');
@@ -344,6 +431,8 @@ export const beltCount = (h: { belt?: Partial<Record<BeltItem, number>> }, item:
 /** Monster ids, the hero's own id, or tile indices a belt item may target. */
 export function beltTargets(s: GameState, h: HeroState, item: BeltItem): string[] {
   if (item === 'smoke_bomb') return [h.id];
+  // lantern oil only helps while the tide is up
+  if (item === 'lantern_oil') return (s.dread ?? 0) > 0 ? [h.id] : [];
   if (item === 'ember_scroll') return spellTargets(s, h, 'cinder_bolt');
   // fire flask: any explored tile in sight within throwing range
   const b = boardOfState(s);

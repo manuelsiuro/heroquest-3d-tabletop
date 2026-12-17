@@ -3,12 +3,14 @@
 // Game cheats run like an action: on a working copy, pushing the same events the
 // reducer would, so the 3D view, the chronicle and the end of a quest follow.
 
+import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import { buy, Campaign } from './campaign';
-import { boardOfState, heroById, isFree, onBoard, questOf, setWorking } from './queries';
+import { boardOfState, heroAt, heroById, isFree, monsterAt, onBoard, questOf, setWorking, terrainOf } from './queries';
 import { Ctx, damageMonster, settle, startRound, updateVision, win } from './reducer';
-import { BeltItem, ConsumableId, GameState, HeroClass, HeroState, ItemId, PartyHero, StepResult } from './types';
+import { playEvent, setDreadValue, setTerrainTiles } from './tide';
+import { BeltItem, ConsumableId, GameState, HeroClass, HeroState, ItemId, PartyHero, StepResult, Terrain, TERRAINS } from './types';
 
 /** Runs `fn` on a copy of the state, like an action. `fn` returns an i18n-free error string to refuse. */
 export function devStep(state: GameState, fn: (ctx: Ctx) => string | void): StepResult {
@@ -172,6 +174,58 @@ export const loseQuest = () => (ctx: Ctx) => {
   ctx.s.phase = 'lost';
   ctx.ev.push({ t: 'lost' });
 };
+
+// ---------------------------------------------------------------- the Ash Tide, events, terrain
+// Each works both ways: `devStep(s, (ctx) => setDread(ctx, 9))` or `devStep(s, setDread(9))`.
+
+type Op = (ctx: Ctx) => string | void;
+const isCtx = (a: unknown): a is Ctx => typeof a === 'object' && a !== null && 'ev' in a && 's' in a;
+
+function doSetDread(ctx: Ctx, n: number): string | void {
+  if (!Number.isFinite(n)) return 'not a number';
+  setDreadValue(ctx, n);
+}
+
+/** Sets the Ash Tide to n (clamped to 0..max), with the usual dread events. */
+export function setDread(n: number): Op;
+export function setDread(ctx: Ctx, n: number): string | void;
+export function setDread(a: Ctx | number, n?: number): Op | string | void {
+  return isCtx(a) ? doSetDread(a, n!) : (ctx: Ctx) => doSetDread(ctx, a);
+}
+
+function doDrawEvent(ctx: Ctx, cardId: string): string | void {
+  if (!EVENT_CARDS.some((c) => c.id === cardId)) return 'no such event card';
+  if (ctx.s.phase !== 'heroes') return 'not the heroes’ phase';
+  playEvent(ctx, cardId as EventCardId);
+}
+
+/** Plays a given dungeon event card now (any biome's; the draw pile is left alone). */
+export function drawEvent(cardId: EventCardId | string): Op;
+export function drawEvent(ctx: Ctx, cardId: EventCardId | string): string | void;
+export function drawEvent(a: Ctx | string, cardId?: string): Op | string | void {
+  return isCtx(a) ? doDrawEvent(a, cardId!) : (ctx: Ctx) => doDrawEvent(ctx, a);
+}
+
+function doSetTerrain(ctx: Ctx, x: number, y: number, terrain: Terrain | null): string | void {
+  const { s, b } = ctx;
+  if (terrain !== null && !TERRAINS.includes(terrain)) return 'no such terrain';
+  if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.region[y * b.w + x] < 0) return 'not a floor tile';
+  const i = y * b.w + x;
+  if (terrain === 'chasm' && (b.solid[i] || heroAt(s, x, y) || monsterAt(s, x, y) || s.props.some((p) => p.x === x && p.y === y))) {
+    return 'something stands there';
+  }
+  if (terrainOf(s, i) === terrain) return;
+  setTerrainTiles(ctx, [i], terrain);
+  updateVision(ctx);
+}
+
+/** Changes one tile's terrain (null: plain ground). A chasm only opens under nobody. */
+export function setTerrain(x: number, y: number, terrain: Terrain | null): Op;
+export function setTerrain(ctx: Ctx, x: number, y: number, terrain: Terrain | null): string | void;
+export function setTerrain(a: Ctx | number, b: number, c: number | Terrain | null, d?: Terrain | null): Op | string | void {
+  if (isCtx(a)) return doSetTerrain(a, b, c as number, d ?? null);
+  return (ctx: Ctx) => doSetTerrain(ctx, a, b, c as Terrain | null);
+}
 
 // ---------------------------------------------------------------- campaign
 

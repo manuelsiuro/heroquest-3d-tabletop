@@ -1,11 +1,14 @@
 // The only way a game state changes: step(state, action) → { state, events }.
 // Each step works on a deep copy, so earlier states stay valid (undo, replays, tests).
 
+import { DREAD } from '../content/dread';
+import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { BELT_NUMBERS, DRAUGHT_HEAL, ITEMS } from '../content/items';
 import { CRIT_BONUS, DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
 import { MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
+import { TERRAIN } from '../content/terrain';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { Board, inside } from './board';
 import { buy, canBuy } from './campaign';
@@ -37,14 +40,18 @@ import {
   meleeTargets,
   monsterAt,
   monsterById,
+  monsterVisible,
+  moveCost,
   onBoard,
   questOf,
   rangedTargets,
   reachable,
   setWorking,
   spellTargets,
+  terrainOf,
   visibleOf,
 } from './queries';
+import { changeDread, enterRoom, kindleBrazier, tideRound } from './tide';
 import { computeVisible } from './los';
 import { d6, int, next, shuffle } from './rng';
 import {
@@ -57,12 +64,15 @@ import {
   GameEvent,
   GameState,
   HeroClass,
+  HeroDamageCause,
   HeroState,
   ItemId,
+  MonsterDamageCause,
   MonsterState,
   MonsterType,
   PartyHero,
   QuestDef,
+  SpawnCause,
   SpellId,
   StepResult,
   TriggerWhen,
@@ -207,7 +217,7 @@ export function updateVision(ctx: Ctx): string[] {
   for (let i = 0; i < vis.length; i++) if (vis[i]) s.explored[i] = 1;
   const spotted: string[] = [];
   for (const m of s.monsters) {
-    if (m.alive && !m.aware && vis[m.y * b.w + m.x]) {
+    if (!m.aware && monsterVisible(s, vis, m)) {
       m.aware = true;
       spotted.push(m.id);
     }
@@ -242,7 +252,7 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     const py = h.y;
     h.x = nx;
     h.y = ny;
-    h.turn.moveLeft -= 1;
+    h.turn.moveLeft = Math.max(0, h.turn.moveLeft - moveCost(s, i));
     ctx.ev.push({ t: 'step', who: heroActor(h.id), x: nx, y: ny });
     const comp = s.companion;
     if (comp && comp.freed && !comp.escaped && comp.leader === h.id && !(comp.x === nx && comp.y === ny)) {
@@ -266,14 +276,21 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     }
     gatherAt(ctx, h, nx, ny);
     if (!shared(nx, ny)) lastFree = { x: nx, y: ny };
+    // embers burn whoever walks onto them
+    if (terrainOf(s, i) === 'embers') {
+      damageHero(ctx, h, TERRAIN.embersDamage, 'fire');
+      if (!onBoard(h)) break;
+    }
     if (atExit(ctx, h) && tryEscape(ctx, h)) return null;
+    // the first step into a room may meet what it holds
+    const ambushed = enterRoom(ctx, h, b.region[i]);
     const trap = s.traps.find((t) => t.x === nx && t.y === ny && !t.spent);
     if (trap) {
       springTrap(ctx, h, trap.id);
       updateVision(ctx);
       break;
     }
-    if (updateVision(ctx).length) break;
+    if (updateVision(ctx).length || ambushed) break;
   }
   // stopped early (ambush, spotted foe, trap) on a tile someone else holds: step back
   if (onBoard(h) && shared(h.x, h.y)) {
@@ -315,6 +332,7 @@ function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
   trap.found = true;
   trap.spent = true;
   h.turn.moveLeft = 0;
+  changeDread(ctx, DREAD.trap, 'trap');
   if (trap.type === 'pit') {
     ctx.ev.push({ t: 'trap', hero: h.id, trap: 'pit', damage: 1 });
     damageHero(ctx, h, 1, 'trap');
@@ -389,12 +407,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   return !m.alive;
 }
 
-export function damageHero(
-  ctx: Ctx,
-  h: HeroState,
-  amount: number,
-  cause: 'trap' | 'chest' | 'card' | 'spell' | 'fire' | null
-) {
+export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDamageCause | null) {
   if (!onBoard(h) || amount <= 0 || ctx.s.dev?.invulnerable) return;
   h.body = Math.max(0, h.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: heroActor(h.id), amount, cause });
@@ -413,24 +426,13 @@ export function damageHero(
 }
 
 /** Damages a monster; `by` is the hero whose blow, spell or item it was (for kill streaks). */
-export function damageMonster(ctx: Ctx, m: MonsterState, amount: number, cause: 'spell' | 'fire' | null, by?: HeroClass) {
+export function damageMonster(ctx: Ctx, m: MonsterState, amount: number, cause: MonsterDamageCause | null, by?: HeroClass) {
   if (!m.alive || amount <= 0) return;
   m.aware = true;
   m.body = Math.max(0, m.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
   if (m.body <= 0) {
-    m.alive = false;
-    const killer = by ? heroById(ctx.s, by) : undefined;
-    if (killer) {
-      killer.turn.kills = (killer.turn.kills ?? 0) + 1;
-      const streak = killer.turn.kills;
-      ctx.ev.push({ t: 'death', who: monsterActor(m.id), by: killer.id, ...(streak >= 2 ? { streak } : {}) });
-    } else {
-      ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
-    }
-    rollDrop(ctx, m);
-    const o = ctx.q.objective;
-    if (o.kind === 'slay' && o.target === m.id) win(ctx);
+    slay(ctx, m, by, true);
     return;
   }
   if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
@@ -441,7 +443,23 @@ export function damageMonster(ctx: Ctx, m: MonsterState, amount: number, cause: 
   }
 }
 
-function heal(h: HeroState, amount: number): number {
+/** A monster dies: the death event (with the killer's streak), its drop, a slay objective. */
+function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop: boolean) {
+  m.alive = false;
+  const killer = by ? heroById(ctx.s, by) : undefined;
+  if (killer) {
+    killer.turn.kills = (killer.turn.kills ?? 0) + 1;
+    const streak = killer.turn.kills;
+    ctx.ev.push({ t: 'death', who: monsterActor(m.id), by: killer.id, ...(streak >= 2 ? { streak } : {}) });
+  } else {
+    ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
+  }
+  if (drop) rollDrop(ctx, m);
+  const o = ctx.q.objective;
+  if (o.kind === 'slay' && o.target === m.id) win(ctx);
+}
+
+export function heal(h: HeroState, amount: number): number {
   const before = h.body;
   h.body = Math.min(h.maxBody, h.body + amount);
   return h.body - before;
@@ -529,7 +547,8 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   if (item === 'fire_flask') {
     if (tx === undefined || ty === undefined) return 'err.noTarget';
     if (!targets.includes(String(ty * b.w + tx))) return 'err.badTarget';
-  } else if (item === 'smoke_bomb') {
+  } else if (item === 'smoke_bomb' || item === 'lantern_oil') {
+    if (!targets.includes(h.id)) return 'err.noTarget';
     target = h.id;
   } else if (!target || !targets.includes(target)) {
     return 'err.badTarget';
@@ -545,6 +564,8 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
     const r = BELT_NUMBERS.smokeRadius;
     s.smoke.push({ x: h.x, y: h.y, r, until: s.round });
     ctx.ev.push({ t: 'smoke', x: h.x, y: h.y, r });
+  } else if (item === 'lantern_oil') {
+    changeDread(ctx, DREAD.oil, 'oil');
   } else {
     resolveAttack(ctx, heroActor(h.id), monsterActor(target!), BELT_NUMBERS.scrollDice, { spell: 'cinder_bolt' });
   }
@@ -594,8 +615,7 @@ function doCast(
       const vis = visibleOf(s);
       const hit = s.monsters.filter(
         (m) =>
-          m.alive &&
-          vis[m.y * b.w + m.x] &&
+          monsterVisible(s, vis, m) &&
           Math.abs(m.x - tx!) <= r &&
           Math.abs(m.y - ty!) <= r &&
           lineOfSight(b, s.doors, tx!, ty!, m.x, m.y)
@@ -613,9 +633,8 @@ function doCast(
       const jump = s.monsters
         .filter(
           (m) =>
-            m.alive &&
             m.id !== first.id &&
-            vis[m.y * b.w + m.x] &&
+            monsterVisible(s, vis, m) &&
             Math.max(Math.abs(m.x - fx), Math.abs(m.y - fy)) <= SPELL_NUMBERS.chainJump &&
             lineOfSight(b, s.doors, fx, fy, m.x, m.y)
         )
@@ -631,7 +650,8 @@ function doCast(
         ctx.ev.push({ t: 'resist', id: m.id, spell: spellId, dice: save });
         break;
       }
-      if (spellId === 'gale') push(ctx, m, h.x, h.y, SPELL_NUMBERS.galePush);
+      if (spellId === 'gale') push(ctx, m, h, SPELL_NUMBERS.galePush);
+      if (!m.alive) break;
       m.frozen = true;
       ctx.ev.push({ t: 'frozen', id: m.id });
       break;
@@ -677,22 +697,41 @@ function doCast(
 
 const dist = (m: MonsterState, x: number, y: number) => Math.abs(m.x - x) + Math.abs(m.y - y);
 
-/** Push a monster up to n tiles straight away from (fx, fy) along the main axis. */
-function push(ctx: Ctx, m: MonsterState, fx: number, fy: number, n: number) {
+/**
+ * Push a monster up to n tiles straight away from the hero along the main axis. Pushed into a
+ * chasm it falls to its death (the hero's kill); over embers it burns.
+ */
+function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
   const { s, b } = ctx;
-  const dx = m.x - fx;
-  const dy = m.y - fy;
+  const dx = m.x - by.x;
+  const dy = m.y - by.y;
   const d = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 1 : 3) : dy >= 0 ? 2 : 0;
   let moved = false;
+  let falls = false;
+  let burns = 0;
   for (let i = 0; i < n; i++) {
     const nx = m.x + DX[d];
     const ny = m.y + DY[d];
-    if (!passable(b, s.doors, m.x, m.y, d) || !isFree(s, b, nx, ny)) break;
+    if (!passable(b, s.doors, m.x, m.y, d)) break;
+    const into = ny * b.w + nx;
+    const chasm = terrainOf(s, into) === 'chasm' && b.region[into] >= 0 && !b.solid[into];
+    if (!chasm && !isFree(s, b, nx, ny)) break;
     m.x = nx;
     m.y = ny;
     moved = true;
+    if (chasm) {
+      falls = true;
+      break;
+    }
+    if (terrainOf(s, into) === 'embers') burns++;
   }
   if (moved) ctx.ev.push({ t: 'pushed', id: m.id, x: m.x, y: m.y });
+  if (falls) {
+    ctx.ev.push({ t: 'fall', id: m.id });
+    slay(ctx, m, by.id, false);
+    return;
+  }
+  if (burns) damageMonster(ctx, m, burns * TERRAIN.embersDamage, 'fire', by.id);
 }
 
 // ---------------------------------------------------------------- search & interact
@@ -702,6 +741,7 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
   const room = b.region[h.y * b.w + h.x];
   s.searchedRooms.push(room);
   h.turn.acted = true;
+  changeDread(ctx, DREAD.search, 'search');
   if (s.deck.length === 0) s.deck = shuffle(s, CARDS.map((_, i) => i));
   const card = CARDS[s.deck.shift()!];
   if (card.empty) {
@@ -809,51 +849,62 @@ function doInteract(ctx: Ctx, h: HeroState, id: string) {
     return;
   }
   const prop = s.props.find((p) => p.id === id);
+  if (prop && prop.type === 'shrine') {
+    prop.sealed = true;
+    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal) });
+    changeDread(ctx, DREAD.shrine, 'shrine');
+    return;
+  }
   if (prop) {
     prop.sealed = true;
-    const sealed = s.props.filter((p) => p.sealed).length;
-    ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total: s.props.length });
+    // only ward altars count towards the seal objective (shrines are props too)
+    const altars = s.props.filter((p) => p.type === 'ward_altar');
+    const sealed = altars.filter((p) => p.sealed).length;
+    ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total: altars.length });
+    changeDread(ctx, DREAD.seal, 'seal');
     fireTriggers(ctx, (w) => w.kind === 'sealed' && w.count === sealed);
-    if (ctx.q.objective.kind === 'seal' && sealed === s.props.length) win(ctx);
+    if (ctx.q.objective.kind === 'seal' && sealed === altars.length) win(ctx);
+    return;
   }
+  if (/^f\d+$/.test(id)) kindleBrazier(ctx, h, id);
 }
 
 // ---------------------------------------------------------------- spawning & triggers
 
+/** Puts a new, aware monster on (x, y) (the caller checks the tile is free). */
+export function addMonster(ctx: Ctx, type: MonsterType, x: number, y: number, cause: SpawnCause): MonsterState {
+  const { s } = ctx;
+  const def = MONSTERS[type];
+  const m: MonsterState = {
+    id: `w${s.nextId++}`,
+    type,
+    x,
+    y,
+    body: def.body,
+    maxBody: def.body,
+    atk: def.atk,
+    def: def.def,
+    mind: def.mind,
+    aware: true,
+    frozen: false,
+    alive: true,
+    boss: false,
+    phase: 1,
+  };
+  s.monsters.push(m);
+  ctx.ev.push({ t: 'spawn', id: m.id, type, cause });
+  return m;
+}
+
 /** Places a new, aware monster on the free tile nearest to (x, y). */
-export function spawnNear(
-  ctx: Ctx,
-  type: MonsterType,
-  x: number,
-  y: number,
-  cause: 'card' | 'trigger' | 'boss'
-): MonsterState | null {
+export function spawnNear(ctx: Ctx, type: MonsterType, x: number, y: number, cause: SpawnCause): MonsterState | null {
   const { s, b } = ctx;
   const seen = new Set<number>([y * b.w + x]);
   const queue: Array<[number, number]> = [[x, y]];
   for (let qi = 0; qi < queue.length; qi++) {
     const [cx, cy] = queue[qi];
-    if (!(cx === x && cy === y && cause !== 'trigger') && isFree(s, b, cx, cy)) {
-      const def = MONSTERS[type];
-      const m: MonsterState = {
-        id: `w${s.nextId++}`,
-        type,
-        x: cx,
-        y: cy,
-        body: def.body,
-        maxBody: def.body,
-        atk: def.atk,
-        def: def.def,
-        mind: def.mind,
-        aware: true,
-        frozen: false,
-        alive: true,
-        boss: false,
-        phase: 1,
-      };
-      s.monsters.push(m);
-      ctx.ev.push({ t: 'spawn', id: m.id, type, cause });
-      return m;
+    if (!(cx === x && cy === y && cause !== 'trigger') && isFree(s, b, cx, cy) && terrainOf(s, cy * b.w + cx) !== 'embers') {
+      return addMonster(ctx, type, cx, cy, cause);
     }
     for (let d = 0; d < 4; d++) {
       if (!passable(b, s.doors, cx, cy, d)) continue;
@@ -928,6 +979,7 @@ export function startRound(ctx: Ctx) {
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
   fireTriggers(ctx, (w) => w.kind === 'round' && w.n === s.round);
+  tideRound(ctx);
   updateVision(ctx);
   const first = s.heroes.find(onBoard);
   if (first) {
