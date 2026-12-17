@@ -27,9 +27,9 @@ export class AirMotes {
     this.mat = new THREE.PointsMaterial({
       map: radialTexture(),
       color,
-      size: kind === 'mist' ? 0.9 : kind === 'embers' ? 0.045 : 0.035,
+      size: kind === 'mist' ? 1.5 : kind === 'embers' ? 0.045 : 0.035,
       transparent: true,
-      opacity: kind === 'mist' ? 0.05 : kind === 'embers' ? 0.9 : 0.3,
+      opacity: kind === 'mist' ? 0.022 : kind === 'embers' ? 0.9 : 0.3,
       depthWrite: false,
       blending: kind === 'embers' ? THREE.AdditiveBlending : THREE.NormalBlending,
       toneMapped: kind !== 'embers',

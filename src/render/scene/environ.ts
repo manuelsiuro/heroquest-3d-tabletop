@@ -348,18 +348,21 @@ function wetFloor(p: Pen, d: FloorDef, v: number) {
     p.c.arc(r() * S, r() * S, 3 + r() * 7, 0, Math.PI * 2);
     p.c.fill();
   }
-  for (let i = 0; i < 1 + v; i++) {
-    const x = S * (0.2 + r() * 0.6);
-    const y = S * (0.2 + r() * 0.6);
-    const rx = 24 + r() * 44;
-    const ry = 16 + r() * 30;
-    const a = r() * 3;
-    p.c.fillStyle = 'rgba(14,34,38,0.55)';
-    p.h.fillStyle = grey(120, 0.9);
-    p.m.fillStyle = rm(0.05);
-    for (const ctx of [p.c, p.h, p.m]) {
+  // damp patches: darker and glossier, with soft edges (the water itself is a sheet in board.ts)
+  for (let i = 0; i < 2 + v; i++) {
+    const x = S * (0.15 + r() * 0.7);
+    const y = S * (0.15 + r() * 0.7);
+    const rad = 30 + r() * 50;
+    for (const [ctx, inner, outer] of [
+      [p.c, 'rgba(14,30,34,0.4)', 'rgba(14,30,34,0)'],
+      [p.m, rm(0.12), rm(0.12, 0, 0)],
+    ] as const) {
+      const g = ctx.createRadialGradient(x, y, rad * 0.2, x, y, rad);
+      g.addColorStop(0, inner);
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.ellipse(x, y, rx, ry, a, 0, Math.PI * 2);
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -919,10 +922,21 @@ export function marksMaterial(): THREE.MeshStandardMaterial {
   for (const i of MARKS.stain) cell(i, () => blot((a) => (i === 8 ? `rgba(40,12,10,${a * 0.6})` : `rgba(26,20,14,${a * 0.6})`), 20, 34, 18));
   for (const i of MARKS.puddle)
     cell(i, () => {
-      c.fillStyle = 'rgba(10,22,26,0.6)';
+      // a soft-edged dark pool
+      const rx = 36 + r() * 10;
+      const g = c.createRadialGradient(S / 2, S / 2, rx * 0.45, S / 2, S / 2, rx);
+      g.addColorStop(0, 'rgba(10,22,26,0.42)');
+      g.addColorStop(1, 'rgba(10,22,26,0)');
+      c.fillStyle = g;
+      c.save();
+      c.translate(S / 2, S / 2);
+      c.rotate(r() * 3);
+      c.scale(1, 0.62 + r() * 0.25);
+      c.translate(-S / 2, -S / 2);
       c.beginPath();
-      c.ellipse(S / 2, S / 2, 36 + r() * 10, 24 + r() * 10, r() * 3, 0, Math.PI * 2);
+      c.arc(S / 2, S / 2, rx, 0, Math.PI * 2);
       c.fill();
+      c.restore();
       c.strokeStyle = 'rgba(150,190,200,0.22)';
       c.lineWidth = 1.5;
       c.beginPath();
@@ -1077,6 +1091,7 @@ export function waterMaterial(): THREE.MeshStandardMaterial {
     normalMap: tex(normalFromHeight(hgt, 1.6), false),
     normalScale: new THREE.Vector2(0.5, 0.5),
     roughness: 0.07,
+    envMapIntensity: 0.4,
     metalness: 0,
     opacity: 0.6,
     blending: THREE.CustomBlending,

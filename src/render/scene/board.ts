@@ -108,7 +108,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       hall: { stain: 2 },
       library: { stain: 1, crack: 0, moss: 0, puddle: 0, rubble: 0.3 },
       forge: { soot: 5, moss: 0, puddle: 0 },
-      flooded: { puddle: 5, moss: 4, straw: 0, soot: 0 },
+      flooded: { puddle: 0, moss: 4, crack: 2, straw: 0, soot: 0 },
       shrine: { stain: 1, straw: 0, rubble: 0.5 },
       cell: { straw: 5, stain: 2 },
       throne: { crack: 1.5, straw: 0, moss: 0, puddle: 0, soot: 1 },
