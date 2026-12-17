@@ -12,7 +12,6 @@ import { createPost, FpsGovernor, pickQuality } from '../post';
 import { createCompanionRig, createHeroRig, createMonsterRig, disposeCharacterCache } from '../models';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
-  BOARD_RENDER_ORDER,
   createAltar,
   createChest,
   createDoor,
@@ -28,6 +27,9 @@ import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials,
 import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
 import { buildBoardMeshes, BoardMeshes, tileToWorld } from './board';
+import { AirMotes } from './air';
+import { disposeEnviron, setEnvironAnisotropy } from './environ';
+import { BIOME_DEFS, BiomeDef } from '../biomes';
 import { FogOfWar } from './fog';
 
 export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
@@ -99,6 +101,8 @@ export class World {
   private b!: Board;
   private fog!: FogOfWar;
   private boardMeshes!: BoardMeshes;
+  private biome: BiomeDef = BIOME_DEFS.gate;
+  private air: AirMotes | null = null;
   private level = new THREE.Group();
   private figures = new Map<FigureKey, Figure>();
   private doors = new Map<string, DoorProp>();
@@ -146,6 +150,7 @@ export class World {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     setAnisotropy(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
+    setEnvironAnisotropy(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()));
     this.auto = opts.quality === 'auto';
     this.quality = opts.quality === 'auto' ? pickQuality(this.renderer) : opts.quality;
     this.governor = new FpsGovernor(this.quality);
@@ -208,12 +213,27 @@ export class World {
     const b = this.b;
     this.fog = new FogOfWar(b);
     this.fog.set(visible, s.explored, true);
-    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7);
-    // the floor draws first so pits and the stairwell can cut real holes into it
-    this.boardMeshes.group.traverse((o) => {
-      if (o.name.startsWith('floor:')) o.renderOrder = BOARD_RENDER_ORDER;
-    });
+    // the quest's setting: its stone, its light, its air
+    const biome = (this.biome = BIOME_DEFS[this.q.biome]);
+    (this.scene.background as THREE.Color).setHex(biome.background);
+    const sceneFog = this.scene.fog as THREE.FogExp2;
+    sceneFog.color.setHex(biome.fog);
+    sceneFog.density = biome.fogDensity;
+    this.hemi.color.setHex(biome.sky);
+    this.hemi.groundColor.setHex(biome.ground);
+    this.hemi.intensity = biome.hemi;
+    this.key.color.setHex(biome.key);
+    this.key.intensity = biome.keyIntensity;
+    this.lantern.color.setHex(biome.lantern);
+    this.lightPool.forEach((l) => l.color.setHex(biome.torch));
+    // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
+    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome);
     this.level.add(this.boardMeshes.group);
+    const motes = this.quality === 'low' ? 0 : Math.round(b.w * b.h * (this.quality === 'high' ? 0.7 : 0.35));
+    if (motes) {
+      this.air = new AirMotes(biome.air, biome.airColor, b.w, b.h, motes, b.w * 13 + b.h);
+      this.level.add(this.air.points);
+    }
     setDecorQuality(this.quality);
     setPropsReducedMotion(this.opts.reducedMotion);
     setFlameMotion(this.opts.reducedMotion);
@@ -290,6 +310,8 @@ export class World {
     this.relics.forEach(disposeRelic);
     this.relics.clear();
     this.boardMeshes?.dispose();
+    this.air?.dispose();
+    this.air = null;
     this.fog?.dispose();
     this.ownedGeo.forEach((g) => g.dispose());
     this.ownedMat.forEach((m) => m.dispose());
@@ -1142,7 +1164,7 @@ export class World {
       l.dispose();
     }
     while (this.lightPool.length < pool) {
-      const l = new THREE.PointLight(0xff9a4a, 0, 6.5, 1.7);
+      const l = new THREE.PointLight(this.biome.torch, 0, 6.5, 1.7);
       l.userData.anchor = null;
       this.scene.add(l);
       this.lightPool.push(l);
@@ -1256,6 +1278,10 @@ export class World {
     } else this.shakeOffset.set(0, 0, 0);
     this.camera.position.add(this.shakeOffset);
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
+    if (!this.opts.reducedMotion) {
+      this.boardMeshes?.update(this.time);
+      this.air?.update(dt, this.time);
+    }
 
     this.post.render(dt);
 
@@ -1342,6 +1368,7 @@ export class World {
     disposeDecorMaterials();
     disposeFlameMaterials();
     disposeMaterials();
+    disposeEnviron();
     this.renderer.dispose();
     // release the context now rather than at GC, but only if the canvas has left the page:
     // a canvas that stays (hot reload) is reused, and a lost context would break the next World

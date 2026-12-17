@@ -1,15 +1,18 @@
-// Builds the static dungeon for a quest: bevelled flagstones per room theme,
-// thin stone walls on every region edge (with a camera cutaway shader), low
-// rock where there is no floor, corner posts that hide wall seams, and the
-// spots where torches may hang.
+// Builds the static dungeon for a quest. The quest's setting (biome) gives the
+// stone, the rock and the wear; each room theme gives its own paving and its
+// own wall style, on its own side of every wall. Walls have a camera cutaway
+// shader; all pieces carry `aCenter` for it.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { Board, EDGE_OPEN, EDGE_WALL } from '../../engine/board';
-import { DX, DY } from '../../engine/types';
-import { FloorTheme, floorMaterial, rng, stoneMaterial, wallMaterial } from '../materials';
+import { Board, EDGE_OPEN } from '../../engine/board';
+import { Biome, DX, DY } from '../../engine/types';
+import { BIOME_DEFS, RoomTheme, WallStyle, wallStyleOf } from '../biomes';
+import { rng, stoneMaterial } from '../materials';
+import { BOARD_RENDER_ORDER } from '../models/props';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
+import { atlas, floorSet, Mark, MARKS, marksMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
 import { FogOfWar } from './fog';
 
 export interface TorchSpot {
@@ -26,96 +29,270 @@ export interface BoardMeshes {
   torchSpots: TorchSpot[];
   /** Per-frame: lower the walls between the camera and the target. */
   updateCutaway(camera: THREE.Camera, target: THREE.Vector3, enabled: boolean): void;
+  /** Per-frame: moving water. */
+  update(time: number): void;
   dispose(): void;
 }
 
 export const tileToWorld = (b: { w: number; h: number }, x: number, y: number) =>
   new THREE.Vector3(x - (b.w - 1) / 2, 0, y - (b.h - 1) / 2);
 
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number): BoardMeshes {
+/** The board draws first (see props.ts): floor, then what lies on it, then pits cut through both. */
+const FLOOR_ORDER = BOARD_RENDER_ORDER;
+const MARK_ORDER = BOARD_RENDER_ORDER + 1;
+const WATER_ORDER = BOARD_RENDER_ORDER + 2;
+
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome = 'gate'): BoardMeshes {
   const group = new THREE.Group();
   group.name = 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
   const r = rng(seed);
+  const biome = BIOME_DEFS[biomeId];
+  const texSize = quality === 'low' ? 128 : 256;
+  const themeAt = (i: number) => b.themes[b.region[i]] as RoomTheme;
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
 
-  // ---- floor tiles: one instanced mesh per theme
+  // ---- floor tiles: one instanced mesh per theme, four paving variants each
   const seg = quality === 'low' ? 1 : 2;
   const tileGeo = new RoundedBoxGeometry(0.985, 0.14, 0.985, seg, 0.025);
   tileGeo.translate(0, -0.07, 0);
+  {
+    // the paving is laid by position, so patterns can run from tile to tile
+    const pos = tileGeo.attributes.position;
+    const uv = tileGeo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) + 0.5, 0.5 - pos.getZ(i));
+  }
   owned.push(tileGeo);
-  const byTheme = new Map<FloorTheme, number[]>();
+  const byTheme = new Map<RoomTheme, number[]>();
   for (let i = 0; i < b.w * b.h; i++) {
-    const reg = b.region[i];
-    if (reg < 0) continue;
-    const theme = b.themes[reg] as FloorTheme;
+    if (b.region[i] < 0) continue;
+    const theme = themeAt(i);
     if (!byTheme.has(theme)) byTheme.set(theme, []);
     byTheme.get(theme)!.push(i);
   }
-  const dummy = new THREE.Object3D();
   byTheme.forEach((tiles, theme) => {
-    const mat = fog.apply(floorMaterial(theme).clone());
+    const set = floorSet(theme, texSize);
+    const mat = fog.apply(atlas(set.material.clone(), 2));
     owned.push(mat);
-    const mesh = new THREE.InstancedMesh(tileGeo, mat, tiles.length);
+    const geo = tileGeo.clone();
+    owned.push(geo);
+    const cells = new Float32Array(tiles.length * 2);
+    const mesh = new THREE.InstancedMesh(geo, mat, tiles.length);
     tiles.forEach((i, k) => {
       const x = i % b.w;
       const y = (i - x) / b.w;
       const p = tileToWorld(b, x, y);
-      dummy.position.set(p.x, (r() - 0.5) * 0.012, p.z);
-      dummy.rotation.set(0, Math.floor(r() * 4) * (Math.PI / 2), 0);
+      dummy.position.set(p.x, (r() - 0.5) * 0.012 * (0.3 + set.rough), p.z);
+      dummy.rotation.set((r() - 0.5) * 0.012 * set.rough, set.turn ? Math.floor(r() * 4) * (Math.PI / 2) : 0, (r() - 0.5) * 0.012 * set.rough);
       dummy.updateMatrix();
       mesh.setMatrixAt(k, dummy.matrix);
+      const v = set.checker ? ((x + y) & 1) * 2 + (r() < 0.5 ? 0 : 1) : Math.floor(r() * 4);
+      cells[k * 2] = v % 2;
+      cells[k * 2 + 1] = 1 - Math.floor(v / 2);
+      const tone = 0.9 + r() * 0.18;
+      mesh.setColorAt(k, tint.setRGB(biome.floor[0] * tone, biome.floor[1] * tone, biome.floor[2] * tone));
     });
+    geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
     mesh.receiveShadow = true;
     mesh.name = `floor:${theme}`;
+    mesh.renderOrder = FLOOR_ORDER;
     group.add(mesh);
   });
 
-  // ---- rock where there is no floor: low, uneven blocks
+  // ---- marks on the floor: cracks, moss, soot, stains, puddles, straw, rubble
+  const density = quality === 'low' ? 0 : quality === 'medium' ? 0.3 : 0.55;
+  if (density > 0) {
+    const themeMarks: Partial<Record<RoomTheme, Partial<Record<Mark, number>>>> = {
+      crypt: { crack: 3, rubble: 2 },
+      hall: { stain: 2 },
+      library: { stain: 1, crack: 0, moss: 0, puddle: 0, rubble: 0.3 },
+      forge: { soot: 5, moss: 0, puddle: 0 },
+      flooded: { puddle: 5, moss: 4, straw: 0, soot: 0 },
+      shrine: { stain: 1, straw: 0, rubble: 0.5 },
+      cell: { straw: 5, stain: 2 },
+      throne: { crack: 1.5, straw: 0, moss: 0, puddle: 0, soot: 1 },
+    };
+    const kinds = Object.keys(MARKS) as Mark[];
+    const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number }> = [];
+    for (let i = 0; i < b.w * b.h; i++) {
+      if (b.region[i] < 0 || b.furnitureAt[i] >= 0 || r() > density) continue;
+      const w = kinds.map((k) => themeMarks[themeAt(i)]?.[k] ?? biome.marks[k]);
+      let pick = r() * w.reduce((a, c) => a + c, 0);
+      let kind = kinds[0];
+      for (let k = 0; k < kinds.length; k++) {
+        pick -= w[k];
+        if (pick <= 0) {
+          kind = kinds[k];
+          break;
+        }
+      }
+      const cellsOf = MARKS[kind];
+      const s = 0.55 + r() * 0.4;
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      const room = (0.97 - s) / 2;
+      placed.push({ x: p.x + (r() - 0.5) * 2 * room, z: p.z + (r() - 0.5) * 2 * room, rot: r() * Math.PI * 2, s, cell: cellsOf[Math.floor(r() * cellsOf.length)] });
+    }
+    if (placed.length) {
+      const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      const mat = fog.apply(atlas(marksMaterial().clone(), 4));
+      owned.push(geo, mat);
+      const mesh = new THREE.InstancedMesh(geo, mat, placed.length);
+      const cells = new Float32Array(placed.length * 2);
+      placed.forEach((m, k) => {
+        dummy.position.set(m.x, 0.011 + (k % 7) * 0.0004, m.z);
+        dummy.rotation.set(0, m.rot, 0);
+        dummy.scale.setScalar(m.s);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(k, dummy.matrix);
+        cells[k * 2] = m.cell % 4;
+        cells[k * 2 + 1] = 3 - Math.floor(m.cell / 4);
+      });
+      dummy.scale.setScalar(1);
+      geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
+      mesh.receiveShadow = true;
+      mesh.name = 'marks';
+      mesh.renderOrder = MARK_ORDER;
+      mesh.userData.noAO = true;
+      group.add(mesh);
+    }
+  }
+
+  // ---- standing water in flooded rooms
+  let water: THREE.MeshStandardMaterial | null = null;
+  {
+    const quads: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < b.w * b.h; i++) {
+      if (b.region[i] < 0 || themeAt(i) !== 'flooded') continue;
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      g.translate(p.x, 0.03, p.z);
+      const pos = g.attributes.position;
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let k = 0; k < pos.count; k++) uv.setXY(k, pos.getX(k) * 0.45, pos.getZ(k) * 0.45);
+      quads.push(g);
+    }
+    if (quads.length && quality !== 'low') {
+      const merged = mergeGeometries(quads);
+      quads.forEach((g) => g.dispose());
+      water = waterMaterial().clone();
+      water.normalMap = water.normalMap!.clone();
+      fog.apply(water);
+      owned.push(merged, water);
+      const mesh = new THREE.Mesh(merged, water);
+      mesh.name = 'water';
+      mesh.renderOrder = WATER_ORDER;
+      mesh.userData.noAO = true;
+      group.add(mesh);
+    } else quads.forEach((g) => g.dispose());
+  }
+
+  // ---- rock where there is no floor: a low bed, boulders on it, a stalagmite here and there
   const rockTiles: number[] = [];
   for (let i = 0; i < b.w * b.h; i++) if (b.region[i] < 0) rockTiles.push(i);
   if (rockTiles.length) {
-    const rockGeo = new RoundedBoxGeometry(1.0, 0.5, 1.0, 1, 0.06);
-    rockGeo.translate(0, 0.0, 0);
-    owned.push(rockGeo);
-    const rockMat = fog.apply(stoneMaterial('#3b3631').clone());
+    const rockMat = fog.apply(rockMaterial(biome.rock, quality === 'low' ? undefined : biome.rockGlow).clone());
     owned.push(rockMat);
-    const rock = new THREE.InstancedMesh(rockGeo, rockMat, rockTiles.length);
+    const bedGeo = new THREE.BoxGeometry(1, 0.3, 1);
+    owned.push(bedGeo);
+    const bed = new THREE.InstancedMesh(bedGeo, rockMat, rockTiles.length);
+    const boulderGeo = new THREE.IcosahedronGeometry(0.5, quality === 'low' ? 0 : 1);
+    {
+      const pos = boulderGeo.attributes.position;
+      const br = rng(seed + 17);
+      const bump = new Map<string, number>();
+      for (let i = 0; i < pos.count; i++) {
+        // the same push for every copy of a corner, so the facets stay closed
+        const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+        if (!bump.has(key)) bump.set(key, 0.72 + br() * 0.4);
+        const k = bump.get(key)!;
+        pos.setXYZ(i, pos.getX(i) * k, Math.max(-0.1, pos.getY(i) * k * 0.7), pos.getZ(i) * k);
+      }
+      boulderGeo.computeVertexNormals();
+    }
+    owned.push(boulderGeo);
+    const boulders = new THREE.InstancedMesh(boulderGeo, rockMat, rockTiles.length);
+    const spikeGeo = new THREE.ConeGeometry(0.12, 0.6, 6, 2);
+    spikeGeo.translate(0, 0.3, 0);
+    owned.push(spikeGeo);
+    const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => r() < 0.16);
+    const spikes = new THREE.InstancedMesh(spikeGeo, rockMat, Math.max(1, spikeTiles.length));
+    spikes.count = spikeTiles.length;
+    const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
     rockTiles.forEach((i, k) => {
       const x = i % b.w;
-      const y = (i - x) / b.w;
+      const y = Math.floor(i / b.w);
       const p = tileToWorld(b, x, y);
-      const hgt = 0.22 + r() * 0.12;
-      dummy.position.set(p.x, hgt / 2 - 0.25 + 0.0, p.z);
-      dummy.scale.set(1, hgt / 0.5 + 0.0001, 1);
-      dummy.position.y = hgt - 0.25;
+      // one level bed, so no seams show between tiles
+      dummy.position.set(p.x, 0.03, p.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      rock.setMatrixAt(k, dummy.matrix);
       dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      bed.setMatrixAt(k, dummy.matrix);
+      // boulders: small beside a wall (they must not poke through it), big and loose further out
+      let near = false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (floorAt(x + dx, y + dy)) near = true;
+      const kind = r();
+      const s = near ? 0.7 + r() * 0.3 : kind < 0.3 ? 0.45 + r() * 0.3 : kind < 0.8 ? 0.9 + r() * 0.5 : 1.5 + r() * 0.5;
+      const off = near ? 0.04 : 0.5;
+      dummy.position.set(p.x + (r() - 0.5) * off, 0.15 + (near ? 0 : (r() - 0.5) * 0.1), p.z + (r() - 0.5) * off);
+      dummy.rotation.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5);
+      dummy.scale.set(s * (0.8 + r() * 0.4), s * (0.4 + r() * 0.8), s * (0.8 + r() * 0.4));
+      if (near) dummy.scale.set(Math.min(dummy.scale.x, 1), dummy.scale.y, Math.min(dummy.scale.z, 1));
+      dummy.updateMatrix();
+      boulders.setMatrixAt(k, dummy.matrix);
+      const tone = 0.75 + r() * 0.45;
+      boulders.setColorAt(k, tint.setRGB(tone, tone, tone * (0.96 + r() * 0.06)));
     });
-    rock.receiveShadow = true;
-    rock.name = 'rock';
-    group.add(rock);
+    spikeTiles.forEach((i, k) => {
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      dummy.position.set(p.x + (r() - 0.5) * 0.5, 0.2, p.z + (r() - 0.5) * 0.5);
+      dummy.rotation.set((r() - 0.5) * 0.2, r() * 6, (r() - 0.5) * 0.2);
+      dummy.scale.set(0.7 + r() * 0.8, 0.6 + r() * 1.1, 0.7 + r() * 0.8);
+      dummy.updateMatrix();
+      spikes.setMatrixAt(k, dummy.matrix);
+    });
+    dummy.scale.set(1, 1, 1);
+    for (const [m, name] of [
+      [bed, 'rock'],
+      [boulders, 'boulders'],
+      [spikes, 'stalagmites'],
+    ] as const) {
+      m.receiveShadow = true;
+      m.name = name;
+      group.add(m);
+    }
   }
 
-  // ---- walls: a segment on every edge between a floor tile and something else (not an open edge, not a door)
-  const wallGeos: THREE.BufferGeometry[] = [];
-  const capGeos: THREE.BufferGeometry[] = [];
-  const posts = new Set<string>();
+  // ---- walls: on every edge between a floor tile and something else (not an open edge, not a door).
+  // Each side shows the style of the room it faces.
+  const wallGeos = new Map<WallStyle, THREE.BufferGeometry[]>();
+  const trimGeos: THREE.BufferGeometry[] = [];
+  /** How many wall sections meet at a point, by direction. */
+  const joints = new Map<string, { x: number; z: number; ax: number; az: number }>();
   const torchSpots: TorchSpot[] = [];
   const half = WALL_THICKNESS / 2;
-  const addSegment = (cx: number, cz: number, alongX: boolean) => {
-    const g = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS, WALL_HEIGHT, alongX ? WALL_THICKNESS : 1.0, 1, 1, 1);
-    // world-ish UVs: 1 unit = half a texture repeat horizontally, wall height = 0.58 repeat
+  const slab = (style: WallStyle, cx: number, cz: number, alongX: boolean, thick: number, off: number, height: number) => {
+    const g = new THREE.BoxGeometry(alongX ? 1.0 : thick, height, alongX ? thick : 1.0);
+    g.translate(cx + (alongX ? 0 : off), height / 2, cz + (alongX ? off : 0));
+    // 2 tiles to one texture sideways, one wall height upwards
+    const pos = g.attributes.position;
     const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.5 + (cx + cz) * 0.5, uv.getY(i) * 0.58);
-    g.translate(cx, WALL_HEIGHT / 2, cz);
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (alongX ? pos.getX(i) : pos.getZ(i)) * 0.5, pos.getY(i) / WALL_HEIGHT);
     tagCenter(g, cx, cz);
-    wallGeos.push(g);
-    const cap = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.05, 0.05, alongX ? WALL_THICKNESS + 0.05 : 1.0);
-    cap.translate(cx, WALL_HEIGHT + 0.025, cz);
-    tagCenter(cap, cx, cz);
-    capGeos.push(cap);
+    if (!wallGeos.has(style)) wallGeos.set(style, []);
+    wallGeos.get(style)!.push(g);
+  };
+  const trim = (g: THREE.BufferGeometry, cx: number, cz: number) => {
+    tagCenter(g, cx, cz);
+    trimGeos.push(g);
+  };
+  const joint = (x: number, z: number, alongX: boolean) => {
+    const key = `${x.toFixed(2)},${z.toFixed(2)}`;
+    const j = joints.get(key) ?? { x, z, ax: 0, az: 0 };
+    if (alongX) j.ax++;
+    else j.az++;
+    joints.set(key, j);
   };
   for (let y = 0; y < b.h; y++) {
     for (let x = 0; x < b.w; x++) {
@@ -131,17 +308,47 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const neighbourFloor = nx >= 0 && ny >= 0 && nx < b.w && ny < b.h && b.region[nIdx] >= 0;
         // a wall between two floor tiles is built once (from the lower index)
         if (neighbourFloor && nIdx < i) continue;
-        void EDGE_WALL;
         const cx = p.x + DX[d] * 0.5;
         const cz = p.z + DY[d] * 0.5;
-        addSegment(cx, cz, d === 0 || d === 2);
-        // posts at both ends of the segment
-        if (d === 0 || d === 2) {
-          posts.add(`${(cx - 0.5).toFixed(2)},${cz.toFixed(2)}`);
-          posts.add(`${(cx + 0.5).toFixed(2)},${cz.toFixed(2)}`);
+        const alongX = d === 0 || d === 2;
+        // d points from this tile to the wall: +1 or -1 across the wall
+        const side = alongX ? DY[d] : DX[d];
+        const mine = wallStyleOf(themeAt(i), biomeId);
+        const theirs = neighbourFloor ? wallStyleOf(themeAt(nIdx), biomeId) : mine;
+        // a broken top, in ruined places
+        const broken = r() < biome.ruin;
+        const height = broken ? WALL_HEIGHT * (0.8 + r() * 0.12) : WALL_HEIGHT;
+        if (mine === theirs) slab(mine, cx, cz, alongX, WALL_THICKNESS, 0, height);
+        else {
+          slab(mine, cx, cz, alongX, half, -side * half * 0.5, height);
+          slab(theirs, cx, cz, alongX, half, side * half * 0.5, height);
+        }
+        if (broken) {
+          // loose blocks left on the break
+          for (let k = 0; k < 3; k++) {
+            const s = 0.07 + r() * 0.07;
+            const g = new THREE.BoxGeometry(s * 1.6, s, WALL_THICKNESS * 0.9);
+            if (!alongX) g.rotateY(Math.PI / 2);
+            g.rotateY((r() - 0.5) * 0.3);
+            const t = (k - 1) * 0.3 + (r() - 0.5) * 0.1;
+            g.translate(cx + (alongX ? t : 0), height + s / 2 - 0.01, cz + (alongX ? 0 : t));
+            trim(g, cx, cz);
+          }
         } else {
-          posts.add(`${cx.toFixed(2)},${(cz - 0.5).toFixed(2)}`);
-          posts.add(`${cx.toFixed(2)},${(cz + 0.5).toFixed(2)}`);
+          const cap = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.05, 0.05, alongX ? WALL_THICKNESS + 0.05 : 1.0);
+          cap.translate(cx, WALL_HEIGHT + 0.025, cz);
+          trim(cap, cx, cz);
+        }
+        // a base course at the foot
+        const base = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.045, 0.1, alongX ? WALL_THICKNESS + 0.045 : 1.0);
+        base.translate(cx, 0.05, cz);
+        trim(base, cx, cz);
+        if (alongX) {
+          joint(cx - 0.5, cz, true);
+          joint(cx + 0.5, cz, true);
+        } else {
+          joint(cx, cz - 0.5, false);
+          joint(cx, cz + 0.5, false);
         }
         // torch spots face into floor tiles of rooms and corridors (both sides of an inner wall)
         torchSpots.push({
@@ -161,47 +368,53 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       }
     }
   }
-  for (const key of posts) {
-    const [px, pz] = key.split(',').map(Number);
-    const g = new RoundedBoxGeometry(WALL_THICKNESS + 0.07, WALL_HEIGHT + 0.08, WALL_THICKNESS + 0.07, 1, 0.02);
-    g.translate(px, (WALL_HEIGHT + 0.08) / 2, pz);
-    tagCenter(g, px, pz);
-    capGeos.push(g);
+  // posts at corners, ends and junctions; slimmer pilasters every third tile of a straight run
+  for (const j of joints.values()) {
+    const straight = (j.ax === 2 && j.az === 0) || (j.az === 2 && j.ax === 0);
+    if (straight) {
+      const along = Math.round((j.ax ? j.x : j.z) - 0.5);
+      if (((along % 3) + 3) % 3 !== 0) continue;
+      const g = new RoundedBoxGeometry(j.ax ? 0.16 : WALL_THICKNESS + 0.06, WALL_HEIGHT * 0.94, j.ax ? WALL_THICKNESS + 0.06 : 0.16, 1, 0.015);
+      g.translate(j.x, (WALL_HEIGHT * 0.94) / 2, j.z);
+      trim(g, j.x, j.z);
+    } else {
+      const g = new RoundedBoxGeometry(WALL_THICKNESS + 0.08, WALL_HEIGHT + 0.09, WALL_THICKNESS + 0.08, 1, 0.02);
+      g.translate(j.x, (WALL_HEIGHT + 0.09) / 2, j.z);
+      trim(g, j.x, j.z);
+      const top = new THREE.BoxGeometry(WALL_THICKNESS + 0.14, 0.04, WALL_THICKNESS + 0.14);
+      top.translate(j.x, WALL_HEIGHT + 0.1, j.z);
+      trim(top, j.x, j.z);
+    }
   }
 
-  const wallMat = fog.apply(cutaway(wallMaterial().clone()));
-  const capMat = fog.apply(cutaway(stoneMaterial('#4a443d').clone()));
-  owned.push(wallMat, capMat);
-  const uniforms = [wallMat, capMat].map((m) => m.userData.cutaway as CutawayUniforms);
+  const uniforms: CutawayUniforms[] = [];
+  const cut = <M extends THREE.MeshStandardMaterial>(m: M): M => {
+    const out = fog.apply(cutaway(m, uniforms[0]));
+    uniforms.push(out.userData.cutaway as CutawayUniforms);
+    owned.push(out);
+    return out;
+  };
   // the shadow pass draws with a depth material: give it the same cutaway, so lowered
   // walls stop casting full-height shadows into the room
+  const trimMat = cut(stoneMaterial(biome.trim).clone());
   const depthMat = cutaway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms[0]);
   owned.push(depthMat);
-  if (wallGeos.length) {
-    const merged = mergeGeometries(wallGeos.map(stripForMerge));
-    wallGeos.forEach((g) => g.dispose());
+  const addWalls = (geos: THREE.BufferGeometry[], mat: THREE.Material, name: string) => {
+    if (!geos.length) return;
+    const merged = mergeGeometries(geos.map(stripForMerge));
+    geos.forEach((g) => g.dispose());
     owned.push(merged);
-    const walls = new THREE.Mesh(merged, wallMat);
-    walls.castShadow = quality !== 'low';
-    walls.customDepthMaterial = depthMat;
-    walls.receiveShadow = true;
-    walls.name = 'walls';
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = quality !== 'low';
+    mesh.customDepthMaterial = depthMat;
+    mesh.receiveShadow = true;
+    mesh.name = name;
     // GTAO draws depth with its own material (no cutaway): leave lowered walls out of it
-    walls.userData.noAO = true;
-    group.add(walls);
-  }
-  if (capGeos.length) {
-    const merged = mergeGeometries(capGeos.map(stripForMerge));
-    capGeos.forEach((g) => g.dispose());
-    owned.push(merged);
-    const caps = new THREE.Mesh(merged, capMat);
-    caps.castShadow = quality !== 'low';
-    caps.customDepthMaterial = depthMat;
-    caps.receiveShadow = true;
-    caps.userData.noAO = true;
-    caps.name = 'wallcaps';
-    group.add(caps);
-  }
+    mesh.userData.noAO = true;
+    group.add(mesh);
+  };
+  wallGeos.forEach((geos, style) => addWalls(geos, cut(wallSet(style, biome.stone, texSize).clone()), `walls:${style}`));
+  addWalls(trimGeos, trimMat, 'wallcaps');
 
   const tmpCam = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
@@ -213,14 +426,18 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       // how steep the view is: top-down views need no cutaway
       const dir = tmpDir.copy(tmpCam).sub(target);
       const flat = Math.hypot(dir.x, dir.z) / Math.max(0.001, dir.length());
-      for (const u of uniforms) {
-        u.uCam.value.set(tmpCam.x, tmpCam.z);
-        u.uTarget.value.set(target.x, target.z);
-        u.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
-      }
+      const u = uniforms[0];
+      if (!u) return;
+      u.uCam.value.set(tmpCam.x, tmpCam.z);
+      u.uTarget.value.set(target.x, target.z);
+      u.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
+    },
+    update(time) {
+      if (water?.normalMap) water.normalMap.offset.set(time * 0.012, time * 0.02);
     },
     dispose() {
       owned.forEach((o) => o.dispose());
+      water?.normalMap?.dispose();
     },
   };
 }
@@ -250,7 +467,7 @@ function stripForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g.index ? g.toNonIndexed() : g;
 }
 
-/** Walls between the camera and the target sink to knee height, smoothly. */
+/** Walls between the camera and the target sink to knee height, smoothly. All wall materials share one set of uniforms. */
 function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms): M {
   const u: CutawayUniforms = shared ?? {
     uCam: { value: new THREE.Vector2() },
