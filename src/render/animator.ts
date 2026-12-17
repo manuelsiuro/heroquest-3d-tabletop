@@ -18,7 +18,7 @@ export type DiceRequest = Array<{ kind: 'rune'; face: Face; side: 'hero' | 'foe'
 export interface AnimHooks {
   sound(name: string): void;
   /** Rolls the 3D dice; resolves when they settle. `highlight` marks counted dice. */
-  dice(req: DiceRequest, highlight?: { hits: number[]; blocks: number[] }): Promise<void>;
+  dice(req: DiceRequest, highlight?: { hits: number[]; blocks: number[]; damage?: number; crit?: boolean }): Promise<void>;
   banner(text: string, tone: 'info' | 'danger' | 'victory'): Promise<void>;
   /** Called as each event starts playing (chronicle, coach). */
   event?(e: GameEvent): void;
@@ -110,7 +110,7 @@ export async function animate(
     e.atk.forEach((f, i) => countHits([f]) && hits.push(i));
     e.def.forEach((f, i) => countBlocks([f], defSide) && blocks.push(e.atk.length + i));
     // blocks only count up to the number of hits
-    await hooks.dice(req, { hits, blocks: blocks.slice(0, Math.max(0, hits.length)) });
+    await hooks.dice(req, { hits, blocks: blocks.slice(0, Math.max(0, hits.length)), damage: e.damage, crit: e.crit });
   };
 
   for (let i = 0; i < events.length; i++) {

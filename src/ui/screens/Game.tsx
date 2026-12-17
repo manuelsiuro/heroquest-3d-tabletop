@@ -232,7 +232,7 @@ export function Game(props: {
   const hooks = useMemo(
     () => ({
       sound: (n: string) => audio.play(n),
-      dice: async (req: DiceRequest, hl?: { hits: number[]; blocks: number[] }) => {
+      dice: async (req: DiceRequest, hl?: { hits: number[]; blocks: number[]; damage?: number; crit?: boolean }) => {
         const st = settingsRef.current;
         const d6 = req.find((r) => r.kind === 'd6');
         setDiceCaption(null);
@@ -241,9 +241,10 @@ export function Game(props: {
         if (hl) {
           tray.current?.highlight(hl.hits, 'hit');
           tray.current?.highlight(hl.blocks, 'block');
-          const dmg = Math.max(0, hl.hits.length - hl.blocks.length);
+          // the engine's own damage (a critical adds to it; the developer tool's invulnerable heroes take none)
+          const dmg = hl.damage ?? Math.max(0, hl.hits.length - hl.blocks.length);
           setDiceCaption(
-            `${t('dice.hits', { n: hl.hits.length })} · ${t('dice.blocks', { n: hl.blocks.length })} → ${dmg ? t('dice.damage', { n: dmg }) : t('dice.noDamage')}`
+            `${hl.crit ? `${t('fx.crit')} · ` : ''}${t('dice.hits', { n: hl.hits.length })} · ${t('dice.blocks', { n: hl.blocks.length })} → ${dmg ? t('dice.damage', { n: dmg }) : t('dice.noDamage')}`
           );
           await world.current?.wait(st.fast ? 0.25 : 0.5);
         }
