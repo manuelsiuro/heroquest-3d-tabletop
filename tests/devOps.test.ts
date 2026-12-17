@@ -43,6 +43,18 @@ describe('developer cheats', () => {
     expect(s.heroes.every((h) => h.holyWater === 2)).toBe(true);
   });
 
+  it('give and take belt items (fire flask, smoke bomb, ember scroll)', () => {
+    let s = run(game(), dev.giveConsumable('all', 'fire_flask', 2)).state;
+    expect(s.heroes.every((h) => h.belt?.fire_flask === 2)).toBe(true);
+    s = run(s, dev.giveConsumable('ranger', 'fire_flask', -5)).state;
+    expect(heroById(s, 'ranger').belt?.fire_flask).toBe(0);
+    s = run(s, dev.giveConsumable('ranger', 'ember_scroll', 1)).state;
+    expect(heroById(s, 'ranger').belt).toEqual({ fire_flask: 0, ember_scroll: 1 });
+    const c = dev.campaignConsumable(newCampaign(), 'arcanist', 'smoke_bomb', 2);
+    expect(c.party.find((p) => p.cls === 'arcanist')!.belt).toEqual({ smoke_bomb: 2 });
+    expect(c.party.find((p) => p.cls === 'ranger')!.belt).toEqual({});
+  });
+
   it('equip with the Armory rules, for free', () => {
     let s = game();
     s = run(s, dev.equip('sellsword', 'buckler')).state;
