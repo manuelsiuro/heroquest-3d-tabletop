@@ -35,6 +35,10 @@ const WATER_TINT: Record<Biome, number> = {
   forge: 0x261b16,
   flooded: 0x0f2a2b,
   throne: 0x1b1726,
+  graveyard: 0x141c22,
+  cavern: 0x18201f,
+  sunken: 0x10282a,
+  ruin: 0x1c1a20,
 };
 
 interface Anim {
