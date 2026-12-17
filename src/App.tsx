@@ -234,7 +234,7 @@ export default function App() {
       )}
       {update && screen.id !== "game" && (
         <div
-          className="forge-ui f-plate anim-rise fixed top-3 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-[0.95rem] text-[#eadbbf]"
+          className="forge-ui f-plate anim-rise fixed top-3 left-1/2 z-[60] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-[0.95rem] text-[#eadbbf]"
           role="status"
         >
           {t("misc.updateReady")}

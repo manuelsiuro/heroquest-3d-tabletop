@@ -42,13 +42,13 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
   return (
     <aside
       className="coach forge-ui f-panel anim-rise absolute left-2 z-20 flex max-w-[min(380px,calc(100vw-16px))] items-start gap-3 py-3 pr-2 pl-3 sm:left-4"
-      style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + var(--coach-lift, 8px))' }}
+      style={{ bottom: 'calc(var(--safe-bottom) + var(--toolbar-h, 80px) + 20px + var(--coach-lift, 8px))' }}
       role="note"
     >
       <span className="f-medal !h-9 !w-9 shrink-0 text-[#ffcf8a]" aria-hidden="true">
         <Icon name="candle" size={18} className="drop-shadow-[0_0_6px_rgba(255,150,60,0.9)]" />
       </span>
-      <p className="self-center text-[0.95rem] leading-snug text-[#eadbbf]" key={tip}>
+      <p className="self-center text-[0.95rem] leading-snug text-pretty text-[#eadbbf]" key={tip}>
         {/* the key hint only makes sense with a keyboard */}
         {t(`coach.${tip}`, { key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel('KeyR')})` : '' })}
       </p>

@@ -160,7 +160,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <button className="f-btn f-btn-danger" onClick={() => setConfirm(true)}>
           {t('settings.reset')}
         </button>
-        <button className="f-ghost min-h-11 px-3 font-display text-[0.85rem] font-bold tracking-wide whitespace-nowrap" onClick={resetSettings}>
+        <button className="f-ghost !h-auto min-h-11 !w-auto shrink-0 px-3 font-display text-[0.85rem] font-bold tracking-wide whitespace-nowrap" onClick={resetSettings}>
           {t('settings.defaults')}
         </button>
         {done && <span className="text-[0.92rem] text-[#9fd08a]">{t('settings.resetDone')}</span>}

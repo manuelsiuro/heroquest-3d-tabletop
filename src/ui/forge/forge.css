@@ -104,7 +104,10 @@
     color: #e6d6b8;
     text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 225, 180, 0.12);
     user-select: none;
-    white-space: nowrap;
+    /* long labels (French runs a third longer) wrap inside the button instead of spilling out */
+    max-width: 100%;
+    text-align: center;
+    text-wrap: balance;
     transition: transform 0.1s, color 0.15s, filter 0.15s;
   }
   .f-btn::before {

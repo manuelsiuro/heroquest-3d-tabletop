@@ -288,6 +288,7 @@ export const en = {
   'act.short.end': 'End',
   'act.short.door': 'Door',
   'act.short.holy': 'Water',
+  'act.short.disarm': 'Disarm',
 
   'tip.roll': 'Roll 1d6 and add your speed to know how far you can walk.',
   'tip.attack': 'Strike an adjacent foe, or shoot one in sight with a bow or crossbow.',
@@ -489,11 +490,11 @@ export const en = {
   'help.foe': 'Foe',
 
   // ---------------------------------------------------------------- tutorial coach
-  'coach.roll': 'Each turn starts with a movement roll. Press Roll move{key}.',
+  'coach.roll': 'Each turn starts with a movement roll. Press Roll move{key}.',
   'coach.move': 'The lit tiles show where Kaela can walk. Walk to the door on the east wall.',
-  'coach.door': 'Opening a door next to you is free. Tap the door, or press Open door.',
+  'coach.door': 'Opening a door next to you is free. Tap the door, or press Open door.',
   'coach.attack': 'A goblin! Walk next to it and Attack. Blades hit; its Moons and Stars block.',
-  'coach.end': 'When a hero is done, End turn. The others act next, then the foes.',
+  'coach.end': 'When a hero is done, End turn. The others act next, then the foes.',
   'coach.treasure': 'The room is clear. Search treasure to draw a card from the treasure deck.',
   'coach.traps': 'Corridors hide traps. Search traps before you walk down the dark passage.',
   'coach.stair': 'The stair is in the eastern crypt. Get any hero there to finish.',

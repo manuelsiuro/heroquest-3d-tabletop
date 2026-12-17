@@ -73,22 +73,25 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
           {p.gold}
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-1.5 px-5 pb-2" role="tablist" aria-label={t('shop.title')}>
-        {GROUPS.map((g, i) => (
-          <button
-            key={g.key}
-            role="tab"
-            aria-selected={i === group}
-            className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.8rem] font-bold tracking-wide max-[420px]:px-1 max-[420px]:text-[0.74rem] max-[420px]:tracking-normal ${i === group ? 'is-on' : ''}`}
-            onClick={() => {
-              audio.play('click');
-              setGroup(i);
-            }}
-          >
-            <Icon name={g.icon} size={15} className="max-[420px]:hidden" />
-            <span className="truncate">{t(g.key)}</span>
-          </button>
-        ))}
+      {/* compact tabs when the board is narrow: a phone held upright, or the side panel in landscape */}
+      <div className="@container px-5 pb-2">
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label={t('shop.title')}>
+          {GROUPS.map((g, i) => (
+            <button
+              key={g.key}
+              role="tab"
+              aria-selected={i === group}
+              className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.8rem] font-bold tracking-wide @max-[22rem]:px-1 @max-[22rem]:text-[0.74rem] @max-[22rem]:tracking-normal ${i === group ? 'is-on' : ''}`}
+              onClick={() => {
+                audio.play('click');
+                setGroup(i);
+              }}
+            >
+              <Icon name={g.icon} size={15} className="@max-[22rem]:hidden" />
+              <span className="truncate">{t(g.key)}</span>
+            </button>
+          ))}
+        </div>
       </div>
       <ul key={`${who}-${group}`} className="anim-fade scroll-y flex min-h-0 flex-1 flex-col gap-2 px-5 pt-1 pb-3">
         {GROUPS[group].items.map((id) => {

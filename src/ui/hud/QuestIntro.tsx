@@ -10,7 +10,7 @@ export function QuestIntro({ questId, onBegin }: { questId: string; onBegin(): v
       title={t(`quest.${questId}.title`)}
       kicker={q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order })}
       footer={
-        <button className="f-btn f-btn-ember h-14 px-10 text-[1.05rem]" onClick={onBegin} data-autofocus>
+        <button className="f-btn f-btn-ember min-h-14 w-full px-6 text-[1.05rem] sm:w-auto sm:px-10" onClick={onBegin} data-autofocus>
           {t('menu.pressStart')}
         </button>
       }

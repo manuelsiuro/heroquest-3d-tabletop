@@ -594,7 +594,7 @@ export function Game(props: {
       {toast && (
         <div
           key={toast.id}
-          className="forge-ui f-plate anim-rise pointer-events-none absolute left-1/2 -translate-x-1/2 px-5 py-2.5 text-[0.95rem] text-[#eadbbf]"
+          className="forge-ui f-plate anim-rise pointer-events-none absolute left-1/2 w-max max-w-[min(32rem,calc(100vw-24px))] -translate-x-1/2 px-5 py-2.5 text-center text-[0.95rem] text-balance text-[#eadbbf]"
           style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
           role="alert"
         >

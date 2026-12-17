@@ -146,7 +146,8 @@
    centre, the dice tray and the action bar */
 @media (max-width: 639px) {
   .coach {
-    top: calc(var(--safe-top, 0px) + 136px);
+    /* below the top bar (its measured height) and the hero row (74px tall) */
+    top: calc(var(--topbar-h, calc(var(--safe-top, 0px) + 70px)) + 82px);
     bottom: auto !important;
     right: 8px;
     max-width: none !important;

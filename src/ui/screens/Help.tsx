@@ -122,14 +122,14 @@ export function Help({ onClose }: { onClose(): void }) {
           <>
             <p className="mb-3 text-[0.95rem] text-[#e3d3b4]">{t('help.foes.body')}</p>
             <table className="w-full text-left text-[0.9rem] text-[#e3d3b4]">
-              <thead className="f-kicker !text-[0.58rem]">
+              <thead className="f-kicker !text-[0.58rem] !tracking-[0.08em]">
                 <tr>
                   <th className="py-1 font-normal">{t('help.foe')}</th>
-                  <th className="py-1 text-center font-normal">{t('stat.body')}</th>
-                  <th className="py-1 text-center font-normal">{t('stat.attack')}</th>
-                  <th className="py-1 text-center font-normal">{t('stat.defence')}</th>
-                  <th className="py-1 text-center font-normal">{t('stat.mind')}</th>
-                  <th className="py-1 text-center font-normal">{t('stat.speed')}</th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.body')}>{t('stat.abbr.body')}</th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.attack')}>{t('stat.abbr.attack')}</th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.defence')}>{t('stat.abbr.defence')}</th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.mind')}>{t('stat.abbr.mind')}</th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.speed')}>{t('stat.abbr.speed')}</th>
                 </tr>
               </thead>
               <tbody>

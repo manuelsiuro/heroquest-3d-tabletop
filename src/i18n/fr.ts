@@ -278,6 +278,7 @@ const raw: Record<Key, string> = {
   'act.short.end': 'Fin',
   'act.short.door': 'Porte',
   'act.short.holy': 'Eau',
+  'act.short.disarm': 'Désarmer',
 
   'tip.roll': 'Lance 1d6 et ajoute ta vitesse pour savoir jusqu’où marcher.',
   'tip.attack': 'Frappe un ennemi adjacent, ou tire sur un ennemi en vue avec un arc ou une arbalète.',
@@ -472,11 +473,11 @@ const raw: Record<Key, string> = {
   'help.face.both': 'Tout le monde bloque',
   'help.foe': 'Ennemi',
 
-  'coach.roll': 'Chaque tour commence par un lancer de déplacement. Appuie sur Lancer le dé{key}.',
+  'coach.roll': 'Chaque tour commence par un lancer de déplacement. Appuie sur Lancer le dé{key}.',
   'coach.move': 'Les cases éclairées montrent où Kaela peut aller. Marche jusqu’à la porte du mur est.',
-  'coach.door': 'Ouvrir une porte à côté de toi est gratuit. Touche la porte, ou appuie sur Ouvrir la porte.',
+  'coach.door': 'Ouvrir une porte à côté de toi est gratuit. Touche la porte, ou appuie sur Ouvrir la porte.',
   'coach.attack': 'Un gobelin ! Va à côté de lui et Attaque. Les Lames touchent ; ses Lunes et Étoiles bloquent.',
-  'coach.end': 'Quand un héros a fini, Fin du tour. Les autres jouent ensuite, puis les ennemis.',
+  'coach.end': 'Quand un héros a fini, Fin du tour. Les autres jouent ensuite, puis les ennemis.',
   'coach.treasure': 'La salle est vide. Cherche un trésor pour tirer une carte du paquet de trésors.',
   'coach.traps': 'Les couloirs cachent des pièges. Cherche les pièges avant de t’engager dans le passage sombre.',
   'coach.stair': 'L’escalier est dans la crypte est. Amène n’importe quel héros dessus pour finir.',

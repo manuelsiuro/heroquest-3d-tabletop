@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { SPELLS } from '../../content/spells';
 import {
   activeHero,
@@ -49,6 +49,7 @@ export function ActionBar(props: {
   useLang();
   const [spellsOpen, setSpellsOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
+  const tools = useRef<HTMLDivElement>(null);
   const s = props.state;
   const heroesTurn = s.phase === 'heroes';
   const h = heroesTurn ? activeHero(s) : null;
@@ -66,8 +67,15 @@ export function ActionBar(props: {
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--actionbar-h', `${el.offsetHeight + 12}px`));
+    const root = document.documentElement.style;
+    // --actionbar-h: the whole bar, spell list included; --toolbar-h: the row of actions alone,
+    // which is what the spell list measures its own room against (no feedback loop)
+    const ro = new ResizeObserver(() => {
+      root.setProperty('--actionbar-h', `${el.offsetHeight + 12}px`);
+      if (tools.current) root.setProperty('--toolbar-h', `${tools.current.offsetHeight}px`);
+    });
     ro.observe(el);
+    if (tools.current) ro.observe(tools.current);
     return () => ro.disconnect();
   }, []);
 
@@ -121,6 +129,7 @@ export function ActionBar(props: {
           id: 'use',
           icon: 'hand',
           label: interactables(s, h).length ? t('act.interact') : t('act.disarm'),
+          short: interactables(s, h).length ? undefined : t('act.short.disarm'),
           tip: interactables(s, h).length ? t('tip.interact') : t('tip.disarm'),
           code: 'KeyE',
           enabled: acting && (interactables(s, h).length > 0 || disarmable(s, h).length > 0),
@@ -182,11 +191,12 @@ export function ActionBar(props: {
         },
       ]
     : [];
+  const shown = btns.filter((b) => b.show);
 
   return (
     <div
       ref={bar}
-      className="forge-ui pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2"
+      className="forge-ui pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 px-2"
       style={{ paddingBottom: 'calc(var(--safe-bottom) + 8px)' }}
     >
       {props.mode && (
@@ -199,7 +209,15 @@ export function ActionBar(props: {
       )}
 
       {spellsOpen && h && (
-        <div className="f-panel pointer-events-auto anim-rise grid w-full max-w-2xl gap-1.5 p-3 sm:grid-cols-2" role="menu" aria-label={t('act.spells')}>
+        // the frame stays put and the list scrolls when it is taller than the room between the
+        // top bar and the action bar (an Arcanist's six spells on a phone)
+        <div
+          className="f-panel pointer-events-auto anim-rise flex w-full max-w-2xl flex-col px-3 pt-3 pb-4"
+          style={{ maxHeight: 'calc(100dvh - var(--topbar-h, 80px) - var(--toolbar-h, 80px) - var(--safe-bottom, 0px) - 24px)' }}
+          role="menu"
+          aria-label={t('act.spells')}
+        >
+          <div className="scroll-y grid min-h-0 gap-1.5 sm:grid-cols-2">
           {spells.map((sp) => {
             const err = canCast(s, h, sp.id);
             const tg = err ? [] : spellTargets(s, h, sp.id);
@@ -227,22 +245,29 @@ export function ActionBar(props: {
               </button>
             );
           })}
-          <p className="text-[0.8rem] text-[#a9987a] italic sm:col-span-2">{t('spell.once')}</p>
+          </div>
+          <p className="px-3 pt-1.5 text-[0.8rem] text-[#a9987a] italic">{t('spell.once')}</p>
         </div>
       )}
 
-      <div className="f-panel pointer-events-auto flex w-full max-w-full flex-nowrap items-stretch justify-center gap-1 px-3 py-2.5 [--fw:20px] sm:w-auto sm:flex-wrap" role="toolbar" aria-label={t('hud.yourTurn')}>
-        {!heroesTurn && <p className="f-title px-6 py-3 text-[#ffcf8a]">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
-        {btns
-          .filter((b) => b.show)
-          .map((b) => {
+      {/* phones: a balanced grid, one row up to six actions and two rows past that, so every
+          label keeps room for its longest word (French "Attaquer", English "Treasure") */}
+      <div
+        ref={tools}
+        className="f-panel pointer-events-auto grid w-full max-w-full grid-cols-[repeat(var(--cols),minmax(0,1fr))] items-stretch gap-0.5 px-1.5 py-2.5 min-[400px]:gap-1 [--fw:20px] min-[400px]:px-3 sm:flex sm:w-auto sm:flex-wrap sm:justify-center"
+        style={{ '--cols': shown.length > 6 ? Math.ceil(shown.length / 2) : Math.max(1, shown.length) } as CSSProperties}
+        role="toolbar"
+        aria-label={t('hud.yourTurn')}
+      >
+        {!heroesTurn && <p className="f-title col-span-full px-6 py-3 text-center text-[#ffcf8a]">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
+        {shown.map((b) => {
             const on = live && b.enabled;
             const reason = !on && b.reason ? t(b.reason) : '';
             const pressed = (b.id === 'attack' && props.mode?.kind === 'attack') || (b.id === 'spells' && spellsOpen);
             return (
               <button
                 key={b.id}
-                className={`f-socket f-slot group relative h-auto min-h-[60px] min-w-0 flex-1 basis-0 px-1 py-2 text-[0.64rem] sm:min-w-[84px] sm:flex-none sm:basis-auto sm:px-2 sm:text-[0.72rem] ${on && b.primary ? 'is-primary' : ''}`}
+                className={`f-socket f-slot group relative h-auto min-h-[60px] min-w-0 px-0.5 py-2 text-[0.64rem] tracking-[0.01em] ${shown.length === 6 ? 'max-[400px]:text-[0.6rem]' : ''} sm:min-w-[84px] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
                 disabled={!on}
                 aria-pressed={b.id === 'attack' || b.id === 'spells' ? pressed : undefined}
                 aria-label={`${b.label}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
@@ -252,7 +277,7 @@ export function ActionBar(props: {
                 }}
               >
                 <Icon name={b.icon} size={24} />
-                <span className="line-clamp-2 max-w-[86px] text-center leading-[1.15] whitespace-normal">
+                <span className="line-clamp-2 max-w-[86px] text-center leading-[1.15] text-balance whitespace-normal">
                   <span className="sm:hidden">{b.short ?? b.label}</span>
                   <span className="hidden sm:inline">{b.label}</span>
                 </span>

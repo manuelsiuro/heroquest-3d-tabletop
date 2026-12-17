@@ -6,7 +6,7 @@ import { t, useLang } from '../../i18n';
 import { Icon, IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { StatSocket } from '../forge/screen';
-import { menuStage, useMenuStage } from '../stage/menuStage';
+import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './Game';
 
 /** Back in the vault with the company: they cheer a victory; a defeat is met in silence. */
@@ -15,6 +15,7 @@ export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; cam
   const q = QUESTS.find((qq) => qq.id === end.state.questId)!;
   const finale = end.won && q.order === QUESTS.length - 1;
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
+  const short = useShort();
   useEffect(() => {
     audio.setIntensity(0);
     if (!end.won) return;
@@ -35,14 +36,14 @@ export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; cam
       <div className={`absolute inset-0 ${end.won ? 'bg-[radial-gradient(ellipse_at_50%_30%,transparent_30%,rgba(8,6,5,0.7)_85%)]' : 'bg-[radial-gradient(ellipse_at_50%_30%,rgba(40,8,6,0.35)_20%,rgba(8,6,5,0.85)_85%)]'}`} />
       <div className="f-wash-b absolute inset-x-0 bottom-0 h-[60%]" />
       <section
-        className="anim-rise relative flex w-full max-w-xl flex-col items-center gap-3 px-4 text-center"
-        style={{ paddingBottom: `calc(var(--safe-bottom) + ${tall ? 14 : 28}px)` }}
+        className="anim-rise relative flex w-full max-w-xl flex-col items-center gap-3 px-4 text-center [@media(max-height:520px)]:gap-1.5"
+        style={{ paddingBottom: `calc(var(--safe-bottom) + ${tall || short ? 14 : 28}px)` }}
         aria-live="polite"
       >
         <p className="f-kicker">{t(`quest.${q.id}.title`)}</p>
-        <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
+        <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
         <div className="f-rule w-64" aria-hidden="true" />
-        <p className="max-w-md text-[1.02rem] text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000]">
+        <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
           {finale ? t('result.finale') : end.won ? t('result.wonText', { n: q.reward }) : t('result.lostText')}
         </p>
         <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">

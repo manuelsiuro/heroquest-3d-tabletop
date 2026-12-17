@@ -66,7 +66,7 @@ export function Modal({
         aria-label={title}
         className={`f-panel anim-rise flex max-h-[calc(100dvh-24px)] w-full flex-col [--fw:20px] ${wide ? 'max-w-4xl' : 'max-w-lg'}`}
       >
-        <header className="flex items-start gap-3 px-8 pt-6 pb-2">
+        <header className="flex items-start gap-3 px-5 pt-6 pb-2 sm:px-8">
           <div className="min-w-0 flex-1">
             {kicker && <p className="f-kicker mb-1">{kicker}</p>}
             <h2 className="f-title text-[1.35rem] leading-tight">{title}</h2>
@@ -77,9 +77,9 @@ export function Modal({
             </button>
           )}
         </header>
-        <div className="f-rule mx-8" aria-hidden="true" />
-        <div className="scroll-y flex-1 px-8 py-4 text-[#e6d6b8]">{children}</div>
-        {footer && <footer className="flex flex-wrap justify-end gap-2 px-8 pt-1 pb-7">{footer}</footer>}
+        <div className="f-rule mx-5 sm:mx-8" aria-hidden="true" />
+        <div className="scroll-y flex-1 px-5 py-4 text-[#e6d6b8] sm:px-8">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2 px-5 pt-1 pb-7 sm:px-8">{footer}</footer>}
       </div>
     </div>
   );

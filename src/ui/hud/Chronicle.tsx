@@ -22,7 +22,7 @@ export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): voi
   return (
     <aside
       className="forge-ui f-sheet anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)] sm:right-4"
-      style={{ top: 'calc(var(--safe-top) + 70px)', bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 150px)' }}
+      style={{ top: 'var(--topbar-h, calc(var(--safe-top) + 70px))', bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 150px)' }}
       aria-label={t('hud.chronicle')}
     >
       <header className="flex items-center px-4 pt-3 pb-1">

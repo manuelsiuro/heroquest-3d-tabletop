@@ -35,7 +35,7 @@ npm run models     # rebuild the figures with Blender, then pack them (see Figur
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`). |
-| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`. Not part of the build. |
+| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
 
 ## Figures
 

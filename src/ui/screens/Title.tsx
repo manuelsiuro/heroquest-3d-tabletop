@@ -55,12 +55,12 @@ export function Title(props: {
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_25%,rgba(8,6,5,0.72)_50%,rgba(8,6,5,0.8)_100%)] sm:hidden" />
 
       <main
-        className="title-stack forge-ui relative z-10 flex h-full max-w-[560px] flex-col justify-center gap-7 px-6 sm:px-14"
+        className="title-stack forge-ui scroll-y relative z-10 flex h-full max-w-[560px] flex-col gap-7 px-6 py-6 [justify-content:safe_center] max-[400px]:gap-5 sm:px-14"
         style={{ paddingTop: 'calc(var(--safe-top) + 24px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
       >
         <div className="anim-rise">
           <p className="f-kicker mb-3">{t('game.kicker')}</p>
-          <h1 className="title-logo f-logo text-[3.4rem] sm:text-[5.4rem]">{t('game.title')}</h1>
+          <h1 className="title-logo f-logo text-[min(3.4rem,11.5vw,8vh)] sm:text-[5.4rem]">{t('game.title')}</h1>
           <div className="f-rule mt-4 mb-3 max-w-[340px]" aria-hidden="true" />
           <p className="max-w-sm text-base text-[#c9b897] italic sm:text-lg">{t('game.tagline')}</p>
         </div>

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { questById } from '../../content/quests';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
@@ -35,8 +36,22 @@ export function TopBar(props: {
   const settings = useSettings();
   const s = props.state;
   const progress = objectiveProgress(s);
+  // publish where the bar ends, so the hero cards and the chronicle sit below it even when
+  // a long quest title or objective takes two lines
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight + 8}px`));
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      document.documentElement.style.removeProperty('--topbar-h');
+    };
+  }, []);
   return (
     <header
+      ref={bar}
       className="forge-ui pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start gap-2 px-2 sm:px-4"
       style={{ paddingTop: 'calc(var(--safe-top) + 8px)' }}
     >
@@ -47,10 +62,10 @@ export function TopBar(props: {
       </div>
       <div className="f-plate pointer-events-auto flex min-w-0 flex-1 items-center gap-3 py-1.5 pr-2 pl-4 sm:max-w-xl sm:flex-none sm:pr-2.5">
         <div className="min-w-0 flex-1">
-          <h1 className="f-title truncate text-[0.9rem] sm:text-base">{t(`quest.${s.questId}.title`)}</h1>
-          <p className="flex items-center gap-1.5 truncate text-[0.82rem] leading-tight text-[#d6c4a1]" title={t(`quest.${s.questId}.goal`)}>
-            <span className="inline-block h-1.5 w-1.5 shrink-0 rotate-45 bg-[#ffb35c] shadow-[0_0_6px_#ff7a2a]" aria-hidden="true" />
-            <span className="truncate">{progress ?? t(`quest.${s.questId}.goal`)}</span>
+          <h1 className="f-title line-clamp-2 text-[0.9rem] leading-tight text-balance max-[400px]:text-[0.8rem] max-[400px]:tracking-[0.02em] sm:text-base">{t(`quest.${s.questId}.title`)}</h1>
+          <p className="flex items-start gap-1.5 text-[0.82rem] leading-tight text-[#d6c4a1] max-[400px]:text-[0.76rem]" title={t(`quest.${s.questId}.goal`)}>
+            <span className="mt-[0.4em] inline-block h-1.5 w-1.5 shrink-0 rotate-45 bg-[#ffb35c] shadow-[0_0_6px_#ff7a2a]" aria-hidden="true" />
+            <span className="line-clamp-2">{progress ?? t(`quest.${s.questId}.goal`)}</span>
           </p>
         </div>
         <span className="f-medal hidden shrink-0 min-[420px]:inline-flex" title={t('hud.round', { n: s.round })}>

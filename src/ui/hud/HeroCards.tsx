@@ -8,7 +8,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
   return (
     <nav
       className="forge-ui pointer-events-none absolute left-2 z-10 flex gap-1.5 sm:left-4 sm:flex-col sm:gap-2"
-      style={{ top: 'calc(var(--safe-top) + 70px)' }}
+      style={{ top: 'var(--topbar-h, calc(var(--safe-top) + 70px))' }}
       aria-label={t('campaign.party')}
     >
       {s.heroes.map((h, i) => {
