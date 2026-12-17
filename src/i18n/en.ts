@@ -797,6 +797,7 @@ export const en = {
   'misc.bossPhase': 'The foe rises again, stronger!',
   'fx.crit': 'Critical!',
   'fx.streak': 'Streak ×{n}',
+  'fx.tideRises': 'The Ash Tide rises',
 } as const;
 
 export type Key = keyof typeof en;

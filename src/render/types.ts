@@ -111,7 +111,21 @@ export type BurstKind =
   /** Embers swirling around a hero (kill streak). */
   | 'ember'
   /** A smoke bomb bursting at the feet. */
-  | 'smoke';
+  | 'smoke'
+  /** A brazier kindled: a column of flame and sparks rising out of its bowl (`at` = the flame). */
+  | 'flare'
+  /** Water welling up over a tile. */
+  | 'splash'
+  /** Coals catching on a tile: a ring of fire and a spray of sparks. */
+  | 'embers'
+  /** Unnatural darkness creeping over a tile. */
+  | 'mist'
+  /** Darkness on a tile lifting: pale motes rising. */
+  | 'dispel'
+  /** A soft green-gold glow on a figure (a dungeon event's healing). */
+  | 'mend'
+  /** A cold breath around a figure (a room's ill omen). */
+  | 'omen';
 
 /** Particle and effect system owned by the scene. All methods return the effect's length in seconds. */
 export interface FxSystem {

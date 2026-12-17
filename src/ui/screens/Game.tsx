@@ -14,6 +14,7 @@ import {
   canAct,
   canUse,
   disarmable,
+  dreadLevel,
   flaskVictims,
   heroSpells,
   holyWaterTargets,
@@ -153,6 +154,7 @@ export function Game(props: {
     }
     renderPortraits();
     audio.startMusic(quest.biome);
+    audio.setDread(dreadLevel(sRef.current));
     return () => {
       trayObs?.disconnect();
       tray.current?.dispose();
@@ -353,6 +355,8 @@ export function Game(props: {
       const vis = visibleOf(res.state);
       const b = boardOfState(res.state);
       audio.setIntensity(res.state.monsters.some((m) => m.alive && m.aware && vis[m.y * b.w + m.x]) ? 1 : 0);
+      // the tide's drone follows the Ash Tide's level
+      audio.setDread(dreadLevel(res.state));
       if (res.state.phase === 'won' || res.state.phase === 'lost') {
         setTimeout(() => finish(res.state), 900);
       } else {

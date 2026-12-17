@@ -779,6 +779,7 @@ const raw: Record<Key, string> = {
   'misc.bossPhase': 'L’ennemi se relève, plus fort !',
   'fx.crit': 'Critique !',
   'fx.streak': 'Série ×{n}',
+  'fx.tideRises': 'La Marée de cendre monte',
 };
 
 const NNBSP = ' ';

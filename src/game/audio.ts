@@ -23,6 +23,7 @@ class AudioEngine {
   /** The background asked for; it starts as soon as the browser lets audio run. */
   private wanted: Ambience | null = null;
   private intensity = 0;
+  private dread = 0;
 
   /** True once the browser lets the audio context run. */
   get running() {
@@ -399,6 +400,76 @@ class AudioEngine {
       case 'page':
         this.hiss(0.18, { freq: 3000, sweep: 0.5, q: 0.7, vol: 0.06 });
         break;
+      case 'tide':
+        // the Ash Tide rises: a low boom far below, a slow breath of wind, a cold beating pair
+        this.duckFor(1.8);
+        this.tone(46, 1.8, { type: 'sine', vol: 0.34, slide: 0.7, attack: 0.04, rev: 0.6 });
+        this.tone(69, 1.4, { type: 'sawtooth', vol: 0.06, slide: 0.75, filter: 260, attack: 0.08 });
+        this.hiss(2.2, { freq: 180, type: 'lowpass', vol: 0.22, attack: 0.3, rev: 0.5 });
+        this.hiss(1.8, { freq: 900, sweep: 0.3, q: 0.8, vol: 0.05, attack: 0.5, delay: 0.2, rev: 0.6 });
+        this.tone(110, 1.6, { type: 'triangle', vol: 0.04, delay: 0.3, filter: 500, rev: 0.6 });
+        this.tone(116.5, 1.6, { type: 'triangle', vol: 0.04, delay: 0.3, filter: 500 });
+        break;
+      case 'ebb':
+        // the tide falls back: a soft, rising breath with a warm glint
+        this.hiss(1.1, { freq: 300, sweep: 3, q: 0.7, vol: 0.06, attack: 0.3, rev: 0.5 });
+        [392, 587].forEach((f, i) => this.tone(f, 0.9, { type: 'sine', vol: 0.035, delay: 0.15 + i * 0.12, rev: 0.6 }));
+        break;
+      case 'stir':
+        // something moving far off in the dark: a distant scrape and a dragging step
+        this.hiss(0.6, { freq: 700 + r() * 200, sweep: 0.6, q: 2.5, vol: 0.05, attack: 0.15, rev: 0.8 });
+        this.hiss(0.35, { freq: 380, q: 1.6, vol: 0.05, type: 'bandpass', delay: 0.55, attack: 0.05, rev: 0.8 });
+        this.tone(62, 0.5, { type: 'sine', vol: 0.08, delay: 0.6, rev: 0.6 });
+        break;
+      case 'rumble':
+        // stone grinding: a deep rolling roar with grit falling through it
+        this.tone(38, 1.4, { type: 'sawtooth', vol: 0.16, filter: 140, attack: 0.1, rev: 0.4 });
+        this.hiss(1.5, { freq: 120, type: 'lowpass', vol: 0.4, attack: 0.12, rev: 0.4 });
+        for (let i = 0; i < 6; i++) this.hiss(0.05, { freq: 1500 + r() * 1500, q: 2, vol: 0.06, delay: 0.2 + r() * 1.0 });
+        break;
+      case 'cart':
+        // iron wheels on iron rails: a rolling clatter that rushes past and away
+        this.hiss(1.6, { freq: 500, sweep: 0.5, q: 1.2, vol: 0.2, attack: 0.2, rev: 0.4 });
+        this.tone(55, 1.5, { type: 'sawtooth', vol: 0.1, slide: 0.6, filter: 300, attack: 0.15 });
+        for (let i = 0; i < 12; i++) this.tone(900 + r() * 300, 0.04, { type: 'square', vol: 0.025 * (1 - i / 14), delay: 0.1 + i * 0.11, filter: 2200 });
+        this.hiss(0.3, { freq: 5000, q: 3, vol: 0.06, delay: 0.5, sweep: 0.5 });
+        break;
+      case 'erupt':
+        // a vent bursts: a thump, a roar of flame, crackling embers
+        this.tone(52, 0.7, { type: 'sine', vol: 0.36, slide: 0.5 });
+        this.hiss(1.4, { freq: 350, sweep: 3, q: 0.7, vol: 0.32, attack: 0.04, rev: 0.4 });
+        this.hiss(0.9, { freq: 160, type: 'lowpass', vol: 0.3 });
+        for (let i = 0; i < 10; i++) this.hiss(0.02, { freq: 2500 + r() * 3000, q: 3, vol: 0.07, delay: 0.2 + r() * 1.1 });
+        break;
+      case 'kindle':
+        // fire caught: a soft whump and a rising roar of flame
+        this.tone(80, 0.3, { type: 'sine', vol: 0.22, slide: 1.5 });
+        this.hiss(1.0, { freq: 300, sweep: 4, q: 0.8, vol: 0.2, attack: 0.06, rev: 0.4 });
+        for (let i = 0; i < 6; i++) this.hiss(0.015, { freq: 3000 + r() * 2500, q: 3, vol: 0.07, delay: 0.25 + r() * 0.6 });
+        break;
+      case 'pray':
+        // a held, hushed chord and a small bell
+        this.duckFor(1.6);
+        [294, 440, 587].forEach((f, i) => this.tone(f, 1.6, { type: 'sine', vol: 0.05, attack: 0.25, delay: i * 0.08, rev: 0.8 }));
+        this.tone(1175, 1.2, { type: 'sine', vol: 0.04, delay: 0.5, rev: 0.8 });
+        this.tone(1762, 0.8, { type: 'sine', vol: 0.015, delay: 0.5 });
+        break;
+      case 'splash':
+        // water welling up: a low gurgle and a few drops
+        this.hiss(1.2, { freq: 400, sweep: 0.5, q: 1.5, vol: 0.14, attack: 0.25, rev: 0.4 });
+        for (let i = 0; i < 6; i++) this.tone(500 + r() * 700, 0.08, { type: 'sine', vol: 0.05, slide: 1.8, delay: 0.1 + r() * 0.8 });
+        break;
+      case 'gloom':
+        // darkness creeping in: a cold, falling whisper
+        this.hiss(1.4, { freq: 2400, sweep: 0.25, q: 1.2, vol: 0.07, attack: 0.4, rev: 0.7 });
+        this.tone(98, 1.4, { type: 'triangle', vol: 0.05, slide: 0.8, attack: 0.4, filter: 400, rev: 0.6 });
+        break;
+      case 'omen':
+        // an ill omen: a glassy shiver and a hollow tone bending down
+        this.hiss(0.9, { freq: 5000, sweep: 0.4, q: 4, vol: 0.05, attack: 0.2, rev: 0.8 });
+        this.tone(330, 1.2, { type: 'sine', vol: 0.06, slide: 0.94, attack: 0.1, rev: 0.7 });
+        this.tone(349, 1.2, { type: 'sine', vol: 0.05, slide: 0.92, attack: 0.1 });
+        break;
       default:
         break;
     }
@@ -412,6 +483,7 @@ class AudioEngine {
     if (!this.ctx || !this.scape || this.silent) return;
     this.scape.start(amb);
     this.scape.setIntensity(this.intensity);
+    this.scape.setDread(this.dread);
     if (this.timer == null) {
       const tick = () => {
         if (this.ctx && this.ctx.state === 'running') this.scape?.schedule(this.ctx.currentTime + 1.5);
@@ -436,6 +508,12 @@ class AudioEngine {
   setIntensity(v: number) {
     this.intensity = v;
     this.scape?.setIntensity(v);
+  }
+
+  /** The Ash Tide's level (0–3): a darker drone under the background as it rises. */
+  setDread(level: number) {
+    this.dread = level;
+    this.scape?.setDread(level);
   }
 }
 

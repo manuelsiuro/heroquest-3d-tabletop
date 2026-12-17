@@ -2162,6 +2162,77 @@ class Fx implements FxSystem {
           rotVel: 1, fadeIn: 0.05,
         });
         return 0.6;
+      case 'flare': {
+        // a brazier roused: a tall tongue of flame, sparks thrown high, a warm flash
+        this.burstP({
+          pool: 'add', count: this.lite(34), at, spread: 0.08, dir: 'up', cone: 0.25, speed: [1.2, 2.4], life: [0.35, 0.65], size: [0.16, 0.26],
+          grow: 0.35, c0: [FLAME_HOT, FLAME], c1: FLAME_DEEP, drag: 1.2, fadeOut: 0.6, flicker: 0.3,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(30), at, spread: 0.1, dir: 'up', cone: 0.6, speed: [1.8, 3.6], life: [0.6, 1.1], size: [0.025, 0.04],
+          c0: [FIRE_HOT, FIRE], c1: FIRE_DEEP, gravity: -1.5, drag: 0.5, shape: Shape.Spark, stretch: 0.04, flicker: 0.5,
+        });
+        this.ring(new THREE.Vector3(at.x, at.y, at.z), { style: 'soft', color: FIRE, r0: 0.05, r1: 0.7, dur: 0.45, width: 0.06, billboard: true });
+        this.flash(at, 0xff9a40, 10, 1.1, { hold: 0.35, flicker: 0.3 });
+        return 1.1;
+      }
+      case 'splash':
+        // water welling up: a slow ring spreading over the tile and a few droplets
+        this.ring(c, { style: 'disc', color: L('#6fa6b8', 0.6), r0: 0.1, r1: 0.5, dur: 1.0, alpha: 0.25, fadeIn: 0.1, fadeOut: 0.6, y: gy + 0.03 });
+        this.ring(c, { style: 'soft', color: L('#bfe4ee', 0.5), r0: 0.05, r1: 0.42, dur: 0.8, width: 0.025, alpha: 0.6, y: gy + 0.04, delay: 0.15 });
+        this.burstP({
+          pool: 'norm', count: this.lite(8), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.35, disc: true, dir: 'up', cone: 0.5,
+          speed: [0.5, 1.1], life: [0.35, 0.6], size: [0.025, 0.04], c0: L('#a8d0dc', 1), alpha: 0.7, gravity: -6, drag: 0.4, fadeIn: 0.05,
+        });
+        return 1.0;
+      case 'embers':
+        // coals catching: a ring of fire running out over the tile, sparks and a low glow
+        this.ring(c, { style: 'fire', color: EMBER, r0: 0.08, r1: 0.6, dur: 0.7, width: 0.09, fadeOut: 0.6 });
+        this.burstP({
+          pool: 'add', count: this.lite(22), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.4, disc: true, dir: 'up', cone: 0.5,
+          speed: [0.6, 1.6], life: [0.5, 0.9], size: [0.025, 0.04], c0: [FIRE_HOT, FIRE, EMBER], c1: FIRE_DEEP, gravity: -1.2, drag: 0.6,
+          shape: Shape.Spark, stretch: 0.03, flicker: 0.6,
+        });
+        this.flash(new THREE.Vector3(at.x, gy, at.z), 0xff6a2a, 4, 0.8);
+        return 0.8;
+      case 'mist':
+        // darkness creeping in: black wisps curling low over the tile
+        this.burstP({
+          pool: 'norm', count: this.lite(12), at: new THREE.Vector3(at.x, gy + 0.12, at.z), spread: 0.45, disc: true, dir: 'ring', speed: [0.05, 0.25],
+          vy: 0.08, life: [1.0, 1.6], size: [0.22, 0.34], grow: 1.8, c0: [VOID_ASH, SMOKE_DARK], alpha: 0.55, drag: 0.8, shape: Shape.Smoke,
+          rotVel: 0.6, spin: 0.6, radial: -0.08, fadeIn: 0.35, fadeOut: 0.5,
+        });
+        return 1.2;
+      case 'dispel':
+        // darkness lifting: pale-gold motes rising where it stood
+        this.burstP({
+          pool: 'add', count: this.lite(12), at: new THREE.Vector3(at.x, gy + 0.1, at.z), spread: 0.4, disc: true, speed: [0, 0.08], vy: 0.6,
+          life: [0.8, 1.3], size: [0.03, 0.05], c0: [GROVE_GOLD, GLINT], c1: GOLD_DEEP, drag: 0.6, fadeIn: 0.2, flicker: 0.3,
+        });
+        this.burstP({
+          pool: 'norm', count: this.lite(6), at: new THREE.Vector3(at.x, gy + 0.3, at.z), spread: 0.35, disc: true, speed: [0, 0.05], vy: 0.4,
+          life: [0.7, 1.0], size: [0.2, 0.3], grow: 2, c0: VOID_ASH, alpha: 0.4, drag: 0.6, shape: Shape.Smoke, rotVel: 0.8, fadeIn: 0.05,
+        });
+        return 1.0;
+      case 'mend':
+        // a dungeon's grace: a soft green-gold glow wrapping the figure
+        this.burstP({ pool: 'add', count: 1, at, speed: [0, 0], life: [0.9, 1.0], size: [0.9, 0.9], grow: 1.25, c0: L('#d8f0a0', 0.6), fadeIn: 0.35, fadeOut: 0.6 });
+        this.burstP({
+          pool: 'add', count: this.lite(22), at: new THREE.Vector3(at.x, gy + 0.1, at.z), spread: 0.32, disc: true, speed: [0, 0.05], vy: 0.55,
+          life: [0.9, 1.4], size: [0.035, 0.06], c0: [GROVE_GOLD, GROVE], c1: GROVE_DEEP, spin: 1.2, fadeIn: 0.25, flicker: 0.2,
+        });
+        this.ring(c, { style: 'disc', color: GROVE_GOLD, r0: 0.35, r1: 0.48, dur: 1.1, alpha: 0.35, fadeIn: 0.3, fadeOut: 0.5 });
+        this.flash(at, 0xd8e890, 2.5, 1.0, { hold: 0.4 });
+        return 1.1;
+      case 'omen':
+        // an ill omen: a cold breath curling round the figure
+        this.ring(c, { style: 'soft', color: L('#8fb0ff', 1.4), r0: 0.7, r1: 0.25, dur: 0.9, width: 0.05, fadeIn: 0.2, fadeOut: 0.5 });
+        this.burstP({
+          pool: 'norm', count: this.lite(14), at: new THREE.Vector3(at.x, gy + 0.2, at.z), spread: 0.6, disc: true, speed: [0, 0.05], vy: 0.25,
+          life: [0.9, 1.4], size: [0.16, 0.26], grow: 1.8, c0: L('#6a7a96', 0.9), alpha: 0.35, spin: -1.5, radial: -0.25, drag: 0.5,
+          shape: Shape.Smoke, rotVel: 0.6, fadeIn: 0.3,
+        });
+        return 1.0;
       case 'gold':
         this.burstP({
           pool: 'add', count: 24, at: new THREE.Vector3(at.x, at.y - 0.2, at.z), spread: 0.3, speed: [0, 0.2], vy: 0.9, life: [0.7, 1.1],
