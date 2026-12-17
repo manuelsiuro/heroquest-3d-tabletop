@@ -254,6 +254,7 @@ void main() {
 // ---------------------------------------------------------------- the rig
 
 const DISSOLVE = 1.0;
+const TINT = new THREE.Color();
 const ASH_COUNT = 48;
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
@@ -288,6 +289,10 @@ class GltfRig implements Rig {
   private shadow: THREE.Mesh;
   private seedPhase: number;
   private flash = 0;
+  /** The colour of the next flash (a hit flashes red; `pulse` picks another). */
+  private flashCol = new THREE.Color(1.25, 0.1, 0.05);
+  /** The rim the figure always has (a boss's ember rim), before any tint. */
+  private baseRim = new THREE.Color(0, 0, 0);
   private bodyH: number;
 
   constructor(private asset: Asset, private opts: RigOptions, style: FigureStyle) {
@@ -309,6 +314,7 @@ class GltfRig implements Rig {
       uHeight: { value: asset.height * scale },
     };
     if (opts.boss) this.U.uRim.value.set('#ff6a1a').multiplyScalar(0.25);
+    this.baseRim.copy(this.U.uRim.value);
 
     this.model = SkeletonUtils.clone(asset.scene);
     this.scaleG.add(this.model);
@@ -452,13 +458,27 @@ class GltfRig implements Rig {
     this.anim = anim;
     this.animT = 0;
     this.animDur = dur;
-    if (anim === 'hit') this.flash = 1;
+    if (anim === 'hit') {
+      this.flash = 1;
+      this.flashCol.setRGB(1.25, 0.1, 0.05);
+    }
     if (anim === 'death') {
       this.dead = true;
       this.moving = false;
       return dur + DISSOLVE;
     }
     return dur;
+  }
+
+  setTint(color: THREE.ColorRepresentation | null, amount = 1) {
+    const u = this.U.uRim.value.copy(this.baseRim);
+    if (color !== null && amount > 0) u.add(TINT.set(color).multiplyScalar(amount));
+  }
+
+  pulse(color: THREE.ColorRepresentation, strength = 1) {
+    if (this.dead) return;
+    this.flash = 1;
+    this.flashCol.set(color).multiplyScalar(strength);
   }
 
   setMoving(moving: boolean) {
@@ -504,7 +524,7 @@ class GltfRig implements Rig {
 
     this.flash = Math.max(0, this.flash - dt / 0.3);
     const f = this.flash * this.flash;
-    this.U.uFlash.value.setRGB(1.25 * f, 0.1 * f, 0.05 * f);
+    this.U.uFlash.value.copy(this.flashCol).multiplyScalar(f);
 
     let glow = 1;
     let flareAmt = 0;

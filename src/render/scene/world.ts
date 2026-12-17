@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { ConsumableId, DX, DY, GameState, MonsterState, PropState, QuestDef, Terrain } from '../../engine/types';
+import { ConsumableId, DX, DY, EliteTrait, GameState, MonsterState, PropState, QuestDef, Terrain } from '../../engine/types';
 import { interactables, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
@@ -24,7 +24,16 @@ import {
   setPropsReducedMotion,
 } from '../models/props';
 import { disposeFlameMaterials, setFlameMotion } from '../models/flame';
-import { createShrine, disposeSetpieceCaches, setSetpiecesReducedMotion, type ShrineProp } from '../models/setpieces';
+import {
+  createEliteAura,
+  createPortcullis,
+  createShrine,
+  disposeSetpieceCaches,
+  setSetpiecesReducedMotion,
+  type AuraProp,
+  type PortcullisProp,
+  type ShrineProp,
+} from '../models/setpieces';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
@@ -38,6 +47,7 @@ import { BIOME_DEFS, BiomeDef } from '../biomes';
 import { FogOfWar } from './fog';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
+import { PieceLayer, type PieceHost } from './pieces';
 
 export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
 
@@ -74,7 +84,18 @@ interface Figure {
   fade: number;
   ice?: THREE.Mesh;
   ward?: THREE.Mesh;
+  /** An elite's trait: its aura at the base and a faint rim of its colour. */
+  elite?: EliteTrait;
+  aura?: AuraProp;
+  /** A flare of the aura as the elite acts, decaying from 1. */
+  flare?: number;
+  /** A cultist chanting a ritual: a pulsing red rim. */
+  chant?: boolean;
 }
+
+/** Each elite trait's colour (its rim on the figure and its flare). */
+const ELITE_COLOR: Record<EliteTrait, string> = { burning: '#ff5a1a', armoured: '#7fa8ff', swift: '#bfffe8', vampiric: '#d01430' };
+const AURA_BASE = 0.8;
 
 interface Tween {
   t: number;
@@ -154,6 +175,12 @@ export class World {
   private level = new THREE.Group();
   private figures = new Map<FigureKey, Figure>();
   private doors = new Map<string, DoorProp>();
+  /** Portcullises, by door id: raised and lowered by their levers, never picked as doors. */
+  private gates = new Map<string, PortcullisProp>();
+  /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
+  private pieces: PieceLayer | null = null;
+  /** Furniture props by their index in the quest (a sarcophagus a ghoul bursts out of). */
+  private furnitureProps = new Map<number, Prop>();
   private chests = new Map<string, ChestProp>();
   private traps = new Map<string, Prop>();
   private altars = new Map<string, AltarProp>();
@@ -325,6 +352,8 @@ export class World {
     this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.terrainHost(), s.terrain ?? []);
     this.level.add(this.terrain.root);
     this.terrain.setVents(s.vents ?? []);
+    this.pieces = new PieceLayer(b, this.quality, this.pieceHost());
+    this.level.add(this.pieces.root);
 
     // dark ground beyond the map
     const groundGeo = new THREE.PlaneGeometry(b.w + 60, b.h + 60);
@@ -385,11 +414,17 @@ export class World {
       this.overlay.dispose();
     }
     for (const f of this.figures.values()) {
+      f.aura?.dispose();
       f.rig.dispose();
       f.ice?.geometry.dispose();
       f.ward?.geometry.dispose();
     }
     this.figures.clear();
+    for (const g of this.gates.values()) g.dispose();
+    this.gates.clear();
+    this.pieces?.dispose();
+    this.pieces = null;
+    this.furnitureProps.clear();
     for (const p of [...this.props, ...this.doors.values(), ...this.chests.values(), ...this.traps.values(), ...this.altars.values()])
       p.dispose();
     for (const t of this.torches) t.prop.dispose();
@@ -438,6 +473,7 @@ export class World {
   private applyGates() {
     for (const g of this.gated) g.obj.visible = g.obj.userData.explored = g.tiles.some((i) => this.fog.explored(i));
     this.loot.gate((i) => this.fog.explored(i));
+    this.pieces?.gate();
   }
 
   /**
@@ -461,7 +497,7 @@ export class World {
       o.visible = o.userData.explored === true && k > 0.01;
     }
     // doors (and their stone frames) sink with the wall they stand in, to the same stub height
-    for (const d of this.doors.values()) {
+    for (const d of [...this.doors.values(), ...this.gates.values()]) {
       const sy = 1 - bm.cutAt(d.root.position.x, d.root.position.z) * (1 - CUT_HEIGHT / WALL_HEIGHT);
       if (d.root.scale.y === sy) continue;
       d.root.scale.y = sy;
@@ -487,6 +523,7 @@ export class World {
       prop.root.rotation.y = (-rot * Math.PI) / 2;
       this.level.add(prop.root);
       this.props.push(prop);
+      this.furnitureProps.set(i, prop);
       const ft: number[] = [];
       for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
       this.gate(prop.root, ft);
@@ -502,6 +539,18 @@ export class World {
       }
     });
     for (const d of s.doors) {
+      if (d.portcullis) {
+        // an iron grille in the doorway, worked from a lever
+        const g = createPortcullis(this.quality);
+        const p = this.world(d.x, d.y);
+        g.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
+        g.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
+        g.setOpen(d.open);
+        this.level.add(g.root);
+        this.gates.set(d.id, g);
+        this.gate(g.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
+        continue;
+      }
       const prop = createDoor(d.secret, this.quality);
       const p = this.world(d.x, d.y);
       prop.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
@@ -648,6 +697,8 @@ export class World {
     s.chests.forEach((c) => mark(c.x, c.y));
     s.traps.forEach((t) => mark(t.x, t.y));
     s.props.forEach((p) => mark(p.x, p.y));
+    (s.pieces ?? []).forEach((p) => (p.tiles ?? [p.y * b.w + p.x]).forEach((i) => busy.add(i)));
+    s.bones?.forEach((bn) => mark(bn.x, bn.y));
     q.start.forEach(([x, y]) => mark(x, y));
     if (q.exit) mark(q.exit[0], q.exit[1]);
     if (s.companion) mark(s.companion.x, s.companion.y);
@@ -717,6 +768,45 @@ export class World {
       reducedMotion: this.opts.reducedMotion,
     });
     this.addFigure(`monster:${m.id}`, rig, m.x, m.y, shown);
+    this.setElite(`monster:${m.id}`, m.elite);
+  }
+
+  /** An elite's aura at its base and a faint rim of its trait's colour (undefined: none). */
+  setElite(key: FigureKey, trait: EliteTrait | undefined) {
+    const f = this.figures.get(key);
+    if (!f || f.elite === trait) return;
+    if (f.aura) {
+      f.aura.dispose();
+      f.aura = undefined;
+    }
+    f.elite = trait;
+    if (trait) {
+      f.aura = createEliteAura(trait, this.rigQuality, 0.34);
+      f.aura.setStrength(AURA_BASE);
+      f.rig.root.add(f.aura.root);
+    }
+    if (!f.chant) f.rig.setTint?.(trait ? ELITE_COLOR[trait] : null, 0.22);
+  }
+
+  /** An elite acts: its aura flares and a ring of its colour runs out at its feet. */
+  eliteFlare(key: FigureKey) {
+    const f = this.figures.get(key);
+    if (!f?.elite || !f.shown) return;
+    f.flare = 1;
+    f.rig.pulse?.(ELITE_COLOR[f.elite], 0.6);
+    this.fx.eliteFlare(f.rig.root.position, ELITE_COLOR[f.elite]);
+  }
+
+  isElite(key: FigureKey) {
+    return Boolean(this.figures.get(key)?.elite);
+  }
+
+  /** A cultist's chant: a pulsing red rim while its ritual runs. */
+  setChant(key: FigureKey, on: boolean) {
+    const f = this.figures.get(key);
+    if (!f || Boolean(f.chant) === on) return;
+    f.chant = on;
+    if (!on) f.rig.setTint?.(f.elite ? ELITE_COLOR[f.elite] : null, 0.22);
   }
 
   has(key: FigureKey) {
@@ -794,6 +884,12 @@ export class World {
   anim(key: FigureKey, a: RigAnim): number {
     const f = this.figures.get(key);
     if (!f) return 0;
+    if (a === 'death') {
+      // the aura and the chant die with the figure
+      f.aura?.setStrength(0);
+      f.chant = false;
+      f.flare = 0;
+    }
     return f.rig.play(a);
   }
 
@@ -802,6 +898,7 @@ export class World {
     const f = this.figures.get(key);
     if (!f) return;
     this.level.remove(f.rig.root);
+    f.aura?.dispose();
     f.rig.dispose();
     f.ice?.geometry.dispose();
     f.ward?.geometry.dispose();
@@ -909,11 +1006,14 @@ export class World {
     this.smoke.sync(s.smoke ?? [], true);
     this.applyGates();
     for (const d of s.doors) {
+      const g = this.gates.get(d.id);
+      if (g && g.open !== d.open) g.setOpen(d.open);
       const p = this.doors.get(d.id);
       if (!p) continue;
       p.setOpen(d.open);
       p.root.userData.door = d.id;
     }
+    this.pieces?.sync(s);
     for (const c of s.chests) this.chests.get(c.id)?.setOpen(c.opened);
     for (const a of s.props) {
       if (a.type === 'shrine') {
@@ -964,6 +1064,8 @@ export class World {
       this.place(f, m.x, m.y);
       this.setShown(key, this.sees(s, visible, m));
       this.setFrozen(key, m.frozen);
+      this.setElite(key, m.elite);
+      this.setChant(key, m.ritual !== undefined);
     }
     if (s.companion && this.figures.has('companion')) {
       const c = s.companion;
@@ -1201,6 +1303,226 @@ export class World {
       r.scale.set(1 + 0.12 * q, 1 - 0.16 * q, 1 + 0.12 * q);
     });
     r.scale.setScalar(1);
+  }
+
+  // ---------------------------------------------------------------- room pieces, bones, rituals (0.8)
+
+  private pieceHost(): PieceHost {
+    return {
+      fx: this.fx,
+      addLight: (anchor, tile, obj) => this.lightAnchors.push({ anchor, tile, obj }),
+      removeLight: (anchor) => {
+        this.lightAnchors = this.lightAnchors.filter((a) => a.anchor !== anchor);
+        for (const l of this.lightPool) if ((l.userData.anchor as AnchorEntry | null)?.anchor === anchor) l.userData.anchor = null;
+      },
+      shake: (n) => this.shake(n),
+      reduced: () => this.opts.reducedMotion,
+      explored: (i) => this.reveal || this.fog.explored(i),
+      facing: (x, y) => this.facingIntoRoom(x, y),
+    };
+  }
+
+  /** Where a piece stands (a bridge: its middle tile). */
+  pieceTile(id: string): [number, number] | null {
+    return this.pieces?.where(id) ?? null;
+  }
+
+  /** A powder barrel's fuse burns down; resolves at the blast (fire ball and shock ring included). */
+  async explodeBarrel(id: string, x: number, y: number) {
+    await this.pieces?.explode(id);
+    const at = this.world(x, y).setY(0.35);
+    this.fx.burst('blast', at);
+    this.shake(0.38);
+    if (!this.opts.reducedMotion) this.hitStop(0.06);
+  }
+
+  /** A chandelier drops; resolves when it crashes onto `tiles` (dust on each). */
+  async dropChandelier(id: string, tiles: Array<[number, number]>) {
+    await this.pieces?.dropChandelier(id);
+    for (const [x, y] of tiles) this.fx.burst('crash', this.world(x, y));
+    this.shake(0.3);
+  }
+
+  pullLever(id: string, on: boolean): Promise<void> {
+    return this.pieces?.pullLever(id, on) ?? Promise.resolve();
+  }
+
+  /** A portcullis rises (resolves when up) or drops (resolves after the slam). */
+  async setGate(doorId: string, open: boolean) {
+    const g = this.gates.get(doorId);
+    if (!g) return;
+    if (open) await g.raise();
+    else {
+      await g.lower();
+      this.shake(0.12);
+    }
+  }
+
+  /** The tiles either side of a door (to frame it). */
+  doorTiles(doorId: string): Array<[number, number]> {
+    const d = this.synced?.s.doors.find((dd) => dd.id === doorId);
+    return d ? [[d.x, d.y], [d.x + DX[d.d], d.y + DY[d.d]]] : [];
+  }
+
+  shoveStatue(id: string, x: number, y: number, filled: boolean): Promise<void> {
+    return this.pieces?.shove(id, x, y, filled) ?? Promise.resolve();
+  }
+
+  cutBridge(id: string): Promise<void> {
+    return this.pieces?.cut(id) ?? Promise.resolve();
+  }
+
+  /**
+   * A skeleton falls apart where it stands: it crumples, then its bones lie on the tile (they may
+   * rise). The figure fades out and is removed.
+   */
+  async collapseToBones(key: FigureKey, id: string, x: number, y: number) {
+    const f = this.figures.get(key);
+    const rm = this.opts.reducedMotion;
+    if (f) {
+      const dur = f.rig.play('death');
+      f.aura?.setStrength(0);
+      // the crumple, not the burning away that follows it
+      await this.wait(rm ? 0.25 : Math.min(0.8, Math.max(0.3, (dur - 1) * 0.6)));
+      f.shown = false;
+    }
+    this.pieces?.addBones(id, x, y, true);
+    this.fx.burst('bonebreak', this.world(x, y).setY(0.15));
+    await this.wait(0.3);
+    this.remove(key);
+  }
+
+  /** Bones lying where a skeleton fell (when no collapse played). */
+  addBones(id: string, x: number, y: number) {
+    this.pieces?.addBones(id, x, y, true);
+  }
+
+  hasBones(id: string) {
+    return this.pieces?.hasBones(id) ?? false;
+  }
+
+  /** The bones knit back together; resolves as they flash (show the figure then). */
+  async riseBones(id: string, x: number, y: number) {
+    this.fx.burst('rise', this.world(x, y).setY(0.4));
+    await this.pieces?.rise(id);
+  }
+
+  crushBones(id: string): Promise<void> {
+    return this.pieces?.crush(id) ?? Promise.resolve();
+  }
+
+  /** A figure stands up out of the floor (a skeleton the ritual summoned, or one risen from its bones). */
+  async riseFromGround(key: FigureKey, depth = 0.9) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    f.shown = true;
+    f.fade = 1;
+    const r = f.rig.root;
+    r.visible = true;
+    const y0 = 0;
+    this.fx.burst('dust', this.chest([f.x, f.y]));
+    if (this.opts.reducedMotion) {
+      await this.appear(key);
+      return;
+    }
+    await this.tween(0.75, (k) => {
+      const e = 1 - Math.pow(1 - k, 3);
+      r.position.y = y0 - depth * (1 - e);
+      r.rotation.z = Math.sin(k * Math.PI * 3) * 0.06 * (1 - k);
+    });
+    r.position.y = y0;
+    r.rotation.z = 0;
+  }
+
+  /**
+   * A lurking ghoul bursts out of the sarcophagus next to its tile: the lid shudders, grave dust
+   * and chips fly, and the ghoul leaps out onto its tile.
+   */
+  async burstOut(key: FigureKey) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    const b = this.b;
+    let lid: THREE.Object3D | null = null;
+    for (let d = 0; d < 4 && !lid; d++) {
+      const nx: number = f.x + DX[d];
+      const ny: number = f.y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= b.w || ny >= b.h) continue;
+      const fi: number = b.furnitureAt[ny * b.w + nx];
+      if (fi >= 0 && this.q.furniture[fi]?.type === 'sarcophagus') lid = this.furnitureProps.get(fi)?.root ?? null;
+    }
+    const rm = this.opts.reducedMotion;
+    const home = this.world(f.x, f.y);
+    const from = lid ? lid.position.clone() : home.clone();
+    // the lid shudders
+    if (lid && !rm) {
+      const p0 = lid.position.clone();
+      const r0 = lid.rotation.y;
+      await this.tween(0.45, (k) => {
+        const a = (1 - k) * 0.035;
+        lid!.position.set(p0.x + Math.sin(k * 70) * a, p0.y + Math.abs(Math.sin(k * 45)) * a, p0.z + Math.cos(k * 63) * a);
+        lid!.rotation.y = r0 + Math.sin(k * 50) * a * 0.6;
+        lid!.updateMatrix();
+      });
+      lid.position.copy(p0);
+      lid.rotation.y = r0;
+      lid.updateMatrix();
+    }
+    this.fx.burst('lidburst', from.clone().setY(0.2));
+    this.shake(0.2);
+    // the leap: out of the stone box, over its edge, onto the tile
+    f.shown = true;
+    f.fade = 1;
+    const r = f.rig.root;
+    r.visible = true;
+    this.face(key, f.x + (f.x - Math.round(from.x + (b.w - 1) / 2)), f.y + (f.y - Math.round(from.z + (b.h - 1) / 2)));
+    if (rm) {
+      r.position.copy(home);
+      await this.appear(key);
+      return;
+    }
+    const start = from.clone().setY(0.35);
+    await this.tween(0.42, (k) => {
+      r.position.lerpVectors(start, home, k);
+      r.position.y = start.y * (1 - k) + 0.9 * 4 * k * (1 - k) * 0.5;
+      r.scale.setScalar(0.85 + 0.15 * k);
+    });
+    r.position.copy(home);
+    this.fx.burst('dust', this.chest([f.x, f.y]));
+    await this.tween(0.16, (k) => {
+      const q = Math.sin(k * Math.PI);
+      r.scale.set(1 + 0.1 * q, 1 - 0.14 * q, 1 + 0.1 * q);
+    });
+    r.scale.setScalar(1);
+  }
+
+  /** A cultist begins a ritual: a circle kindles under it and it starts to chant. */
+  ritualBegin(key: FigureKey, id: string) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    this.pieces?.ritualBegin(id, f.x, f.y);
+    this.setChant(key, true);
+  }
+
+  ritualProgress(id: string, p: number) {
+    this.pieces?.ritualProgress(id, p);
+  }
+
+  /** The ritual completes: the circle blazes; resolves at the flare. */
+  async ritualDone(key: FigureKey, id: string) {
+    this.setChant(key, false);
+    this.figures.get(key)?.rig.pulse?.('#ff3a1a', 1.2);
+    await this.pieces?.ritualDone(id);
+  }
+
+  ritualBroken(key: FigureKey, id: string): Promise<void> {
+    this.setChant(key, false);
+    return this.pieces?.ritualBroken(id) ?? Promise.resolve();
+  }
+
+  /** A red mist drawn out of `from` into the vampire `to`. Returns its length. */
+  drain(from: FigureKey, to: FigureKey): number {
+    this.figures.get(to)?.rig.pulse?.('#ff2030', 0.9);
+    return this.fx.drain(this.chest(from), this.chest(to));
   }
 
   // ---------------------------------------------------------------- overlays
@@ -1656,6 +1978,7 @@ export class World {
     // the governor can drop a tier mid-quest: what the low tier leaves out goes with it
     this.boardMeshes?.setQuality(q);
     this.terrain?.setQuality(q);
+    this.pieces?.setQuality(q);
     if (this.air) this.air.points.visible = q !== 'low';
     this.mood.setAsh(q === 'low' ? null : this.ash);
     this.resize();
@@ -1722,6 +2045,15 @@ export class World {
         if (f.fade === 0) f.rig.root.visible = false;
       }
       if (f.rig.root.visible) f.rig.update(dt, this.time);
+      if (f.aura && f.rig.root.visible) {
+        if (f.flare) {
+          f.flare = Math.max(0, f.flare - dt * 1.6);
+          f.aura.setStrength(AURA_BASE + (1 - AURA_BASE) * f.flare + 0.4 * f.flare);
+        }
+        f.aura.update(dt, this.time);
+      }
+      // a chanting cultist's rim breathes red
+      if (f.chant && f.rig.root.visible) f.rig.setTint?.('#ff3a1a', reduced ? 0.45 : 0.4 + 0.3 * Math.sin(this.time * 5.5));
     }
     for (const p of this.props) p.update?.(dt, this.time);
     for (const p of this.doors.values()) p.update?.(dt, this.time);
@@ -1730,6 +2062,8 @@ export class World {
     for (const p of this.altars.values()) p.update?.(dt, this.time);
     for (const p of this.shrines.values()) p.update(dt, this.time);
     for (const t of this.torches) t.prop.update?.(dt, this.time);
+    for (const g of this.gates.values()) g.update(dt, this.time);
+    this.pieces?.update(dt, this.time);
     this.terrain?.update(dt, this.time);
     this.mood.update(dt, this.time, reduced);
     this.updateFlames(dt);

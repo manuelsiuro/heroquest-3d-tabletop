@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { boardOf } from '../engine/board';
 import { computeVisible } from '../engine/los';
 import type { Actor, Face, GameEvent, GameState, HeroClass, SpellId } from '../engine/types';
-import { monsterVisible, terrainCode } from '../engine/queries';
+import { chandelierTiles, monsterVisible, terrainCode } from '../engine/queries';
 import { questById } from '../content/quests';
 import { HEROES } from '../content/heroes';
 import { countBlocks, countHits } from '../engine/dice';
@@ -56,6 +56,25 @@ export async function animate(
   const fallen = new Set<string>();
   /** A room's ambush was announced: the monster that follows drops in from above. */
   let ambushRoom = false;
+  /** The hero the last monster blow landed on (a vampiric elite drinks from them). */
+  let lastWounded: FigureKey | null = null;
+  /** The active hero turns to a piece and works it (a pull, a push, a cut, a shot). */
+  const heroWorks = async (tile: [number, number] | null, shotAt?: number) => {
+    const shot = shotAt !== undefined;
+    if (sh.phase !== 'heroes' || !tile) return;
+    const hero = `hero:${sh.active}`;
+    const at = world.tileOf(hero);
+    if (!at) return;
+    world.face(hero, tile[0], tile[1]);
+    const far = Math.max(Math.abs(at[0] - tile[0]), Math.abs(at[1] - tile[1])) > 1;
+    const d = world.anim(hero, shot && far ? 'shoot' : 'attack');
+    await pause(d * 0.45);
+    if (shot && far) {
+      hooks.sound('bow');
+      const flight = world.fx.bolt('arrow', world.chest(hero), world.chest(tile).setY(shotAt));
+      await pause(flight * 0.9);
+    } else hooks.sound('swing');
+  };
   /** Float texts stacked over one figure in this batch rise from a little higher each time. */
   const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
 
@@ -209,6 +228,10 @@ export async function animate(
         const to = keyOf(e.to);
         const tt = world.tileOf(to);
         const ft = world.tileOf(from);
+        if (e.from.kind === 'monster') {
+          lastWounded = e.damage > 0 ? to : null;
+          if (world.isElite(from)) world.eliteFlare(from);
+        }
         if (tt) world.face(from, tt[0], tt[1]);
         if (e.spell && scrollBolt) {
           // the ember scroll's bolt: no cast event played it
@@ -272,6 +295,14 @@ export async function animate(
       }
 
       case 'heal':
+        if (e.cause === 'trinket') {
+          // the bloodstone drinks a kill: a small blood-red glint
+          world.fx.burst('bloodglint', world.chest(`hero:${e.to}`));
+          world.floatText(nameAt(`hero:${e.to}`, 1), `+${e.amount}`, '#ff6a7a');
+          hooks.sound('drain');
+          await pause(0.35);
+          break;
+        }
         world.fx.burst(e.cause === 'event' ? 'mend' : 'heal', world.chest(`hero:${e.to}`));
         world.floatText(world.head(`hero:${e.to}`), `+${e.amount}`, '#8fe39a');
         hooks.sound('heal');
@@ -291,6 +322,23 @@ export async function animate(
             hooks.sound('cleave');
           }
           world.remove(key);
+          refreshVision();
+          break;
+        }
+        // a skeleton that leaves its bones crumples into a pile instead of burning away
+        const mid = e.who.kind === 'monster' ? e.who.id : null;
+        if (mid && events.some((x, k) => k > i && x.t === 'bones' && x.id === mid)) {
+          const m = sh.monsters.find((mm) => mm.id === mid);
+          const bn = events.find((x, k) => k > i && x.t === 'bones' && x.id === mid) as Extract<GameEvent, { t: 'bones' }>;
+          if (m) m.alive = false;
+          if (e.by && e.streak) {
+            const hero = `hero:${e.by}`;
+            world.fx.burst('ember', world.chest(hero));
+            world.floatText(nameAt(hero, 1), t('fx.streak', { n: e.streak }), '#ff9a3a', true, { stroke: '#5a1404', dur: 1.8 });
+            hooks.sound('cleave');
+          }
+          hooks.sound('bones');
+          await world.collapseToBones(key, mid, bn.x, bn.y);
           refreshVision();
           break;
         }
@@ -383,7 +431,14 @@ export async function animate(
       }
 
       case 'found': {
-        for (const tr of next.traps) if (tr.found && !tr.spent) world.revealTrap(tr.id, tr.type, tr.x, tr.y);
+        for (const tr of next.traps) {
+          if (!tr.found || tr.spent) continue;
+          // a trap newly seen (the owl lens finds them as the hero walks): a puff where it lies
+          if (!sh.traps.find((x) => x.id === tr.id)?.found) world.fx.burst('dust', world.chest([tr.x, tr.y]));
+          const st = sh.traps.find((x) => x.id === tr.id);
+          if (st) st.found = true;
+          world.revealTrap(tr.id, tr.type, tr.x, tr.y);
+        }
         hooks.sound(e.traps || e.secrets ? 'found' : 'search');
         world.floatText(
           world.head(`hero:${e.hero}`),
@@ -458,7 +513,15 @@ export async function animate(
         world.addMonster(m, false);
         const vis = computeVisible(b, sh);
         const key = `monster:${m.id}`;
-        if (e.cause === 'room' && ambushRoom && monsterVisible(sh, vis, sm)) {
+        if (e.cause === 'ritual' && monsterVisible(sh, vis, sm)) {
+          // the rite's summoned dead climb out of the floor beside the circle
+          world.frameTiles([[m.x, m.y]]);
+          world.fx.burst('rise', world.chest([m.x, m.y]));
+          hooks.sound('rise');
+          await world.riseFromGround(key);
+          if (e.elite) world.eliteFlare(key);
+          await pause(0.2);
+        } else if (e.cause === 'room' && ambushRoom && monsterVisible(sh, vis, sm)) {
           // a room's ambush: it drops from above
           ambushRoom = false;
           world.frameTiles([[m.x, m.y]]);
@@ -470,6 +533,7 @@ export async function animate(
           world.fx.burst('spawn', world.chest([m.x, m.y]));
           hooks.sound('spawn');
           await world.appear(key);
+          if (e.elite) world.eliteFlare(key);
           await pause(0.25);
         } else hooks.sound('stir');
         break;
@@ -614,7 +678,9 @@ export async function animate(
         const code = terrainCode(e.terrain);
         const was = new Set(e.tiles.map((i) => sh.terrain[i]));
         for (const i of e.tiles) sh.terrain[i] = code;
-        const seen = e.tiles.filter((i) => explored[i]);
+        // a cut bridge leaves the chasm it spanned: the cut itself was the show
+        const bridged = e.terrain === 'chasm' && was.size === 1 && was.has(terrainCode('bridge'));
+        const seen = bridged ? [] : e.tiles.filter((i) => explored[i]);
         if (seen.length) {
           world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
           if (e.terrain === 'rubble') hooks.sound('rumble');
@@ -741,12 +807,225 @@ export async function animate(
         break;
       }
 
+      // ---------------------------------------------------------------- 0.8: room pieces
+
+      case 'explode': {
+        const p = sh.pieces.find((pp) => pp.id === e.id);
+        // the hero's blow or shot set it off (a flask or a scroll played its own throw)
+        if (i === 0) await heroWorks([e.x, e.y], 0.3);
+        if (p) p.gone = true;
+        world.frameTiles([[e.x, e.y]]);
+        hooks.sound('fuse');
+        await world.explodeBarrel(e.id, e.x, e.y);
+        hooks.sound('blast');
+        await pause(o.reducedMotion ? 0.3 : 0.5);
+        break;
+      }
+
+      case 'chandelier': {
+        const p = sh.pieces.find((pp) => pp.id === e.id);
+        if (i === 0) await heroWorks([e.x, e.y], 1.05);
+        const tiles = p ? chandelierTiles(sh, p) : [[e.x, e.y] as [number, number]];
+        if (p) p.gone = true;
+        world.frameTiles(tiles);
+        hooks.sound('chain');
+        await world.dropChandelier(e.id, tiles);
+        hooks.sound('crash');
+        await pause(0.35);
+        break;
+      }
+
+      case 'lever': {
+        const p = sh.pieces.find((pp) => pp.id === e.id);
+        if (i === 0) await heroWorks(world.pieceTile(e.id));
+        if (p) p.on = e.on;
+        hooks.sound('lever');
+        await world.pullLever(e.id, e.on);
+        break;
+      }
+
+      case 'gate': {
+        const d = sh.doors.find((dd) => dd.id === e.id);
+        if (d) d.open = e.open;
+        world.frameTiles(world.doorTiles(e.id));
+        hooks.sound(e.open ? 'gate' : 'gateDown');
+        const done = world.setGate(e.id, e.open);
+        await Promise.race([done, world.wait((e.open ? 1.0 : 0.6) * speed)]);
+        refreshVision();
+        break;
+      }
+
+      case 'shove': {
+        const p = sh.pieces.find((pp) => pp.id === e.id);
+        if (i === 0) await heroWorks(world.pieceTile(e.id));
+        if (p) {
+          p.x = e.x;
+          p.y = e.y;
+          if (e.filled) p.gone = true;
+        }
+        hooks.sound('scrape');
+        const done = world.shoveStatue(e.id, e.x, e.y, Boolean(e.filled));
+        if (e.filled) await done;
+        else await Promise.race([done, world.wait(1.3 * speed)]);
+        if (e.filled) hooks.sound('crash');
+        break;
+      }
+
+      case 'cut': {
+        const p = sh.pieces.find((pp) => pp.id === e.id);
+        if (i === 0) await heroWorks(world.pieceTile(e.id));
+        if (p) p.gone = true;
+        hooks.sound('snap');
+        const done = world.cutBridge(e.id);
+        await Promise.race([done, world.wait(0.9 * speed)]);
+        break;
+      }
+
+      // ---------------------------------------------------------------- 0.8: monsters that behave
+
+      case 'bones': {
+        if (!sh.bones.some((bn) => bn.id === e.id)) sh.bones.push({ id: e.id, x: e.x, y: e.y });
+        // the collapse already laid them (see 'death'); bones from an unseen fall just lie there
+        if (!world.hasBones(e.id)) world.addBones(e.id, e.x, e.y);
+        break;
+      }
+
+      case 'rise': {
+        const key = `monster:${e.id}`;
+        sh.bones = sh.bones.filter((bn) => bn.id !== e.id);
+        const m = sh.monsters.find((mm) => mm.id === e.id);
+        if (m) {
+          m.alive = true;
+          m.x = e.x;
+          m.y = e.y;
+        }
+        const nm = next.monsters.find((mm) => mm.id === e.id);
+        const seen = explored[e.y * b.w + e.x] === 1;
+        if (seen) world.frameTiles([[e.x, e.y]]);
+        hooks.sound('rise');
+        await world.riseBones(e.id, e.x, e.y);
+        if (nm && !world.has(key)) world.addMonster({ ...nm, alive: true, x: e.x, y: e.y }, false);
+        const vis = computeVisible(b, sh);
+        if (m && monsterVisible(sh, vis, m)) {
+          world.setShown(key, true);
+          await world.appear(key);
+        }
+        refreshVision();
+        await pause(0.2);
+        break;
+      }
+
+      case 'crush': {
+        sh.bones = sh.bones.filter((bn) => bn.id !== e.id);
+        const hero = `hero:${e.hero}`;
+        world.anim(hero, 'attack');
+        await pause(0.25);
+        hooks.sound('crush');
+        await world.crushBones(e.id);
+        await pause(0.2);
+        break;
+      }
+
+      case 'lurk': {
+        const key = `monster:${e.id}`;
+        const m = sh.monsters.find((mm) => mm.id === e.id);
+        if (m) {
+          m.lurking = false;
+          m.aware = true;
+        }
+        if (!world.has(key)) {
+          const nm = next.monsters.find((mm) => mm.id === e.id);
+          if (nm) world.addMonster(nm, false);
+        }
+        const at = world.tileOf(key);
+        if (at) world.frameTiles([at]);
+        hooks.sound('burst');
+        await world.burstOut(key);
+        world.floatText(world.head(key), t('misc.ambush'), '#ff6a4a', true);
+        refreshVision();
+        await pause(0.15);
+        break;
+      }
+
+      case 'ritual': {
+        const key = `monster:${e.id}`;
+        const m = sh.monsters.find((mm) => mm.id === e.id);
+        if (e.stage === 'begin') {
+          if (m) m.ritual = sh.round;
+          const at = world.tileOf(key);
+          if (at) world.frameTiles([at]);
+          const d = world.anim(key, 'cast');
+          hooks.sound('chant');
+          world.ritualBegin(key, e.id);
+          await pause(Math.max(0.6, d * 0.8));
+        } else if (e.stage === 'done') {
+          if (m) m.ritual = undefined;
+          world.anim(key, 'cast');
+          hooks.sound('chant');
+          await world.ritualDone(key, e.id);
+          hooks.sound('spawn');
+          await pause(0.2);
+        } else {
+          if (m) m.ritual = undefined;
+          hooks.sound('fizzle');
+          await world.ritualBroken(key, e.id);
+        }
+        break;
+      }
+
+      case 'drain': {
+        // a vampiric elite drinks from the wound it dealt
+        const key = `monster:${e.id}`;
+        const from = lastWounded ?? key;
+        hooks.sound('drain');
+        const d = world.drain(from, key);
+        await pause(d * 0.9);
+        world.floatText(nameAt(key, 1), `+${e.amount}`, '#ff5a6a');
+        await pause(0.25);
+        break;
+      }
+
+      // ---------------------------------------------------------------- 0.8: trinkets
+
+      case 'sigil': {
+        const hero = `hero:${e.hero}`;
+        hooks.sound('ward');
+        world.fx.burst('ward', world.chest(hero));
+        world.floatText(nameAt(hero, 1), t('fx.sigil'), '#cfe4ff', true, { stroke: '#0a1a40', scale: 1.15, dur: 1.8 });
+        world.shake(0.12);
+        if (!o.reducedMotion) world.hitStop(0.1);
+        await pause(0.9);
+        break;
+      }
+
+      case 'offer': {
+        // the choice shows in the interface: a warm shaft of light on the hero meanwhile
+        const hero = `hero:${e.hero}`;
+        world.fx.burst('shaft', world.chest(hero));
+        hooks.sound('offer');
+        await pause(0.6);
+        break;
+      }
+
+      case 'pick':
+        if (e.trinket) {
+          const hero = `hero:${e.hero}`;
+          world.fx.burst('glint', world.chest(hero));
+          world.fx.burst('sparkle', world.head(hero).setY(world.head(hero).y - 0.25));
+          hooks.sound('found');
+          await pause(0.4);
+        }
+        break;
+
       case 'phase':
         if (e.phase === 'enemies') {
           world.setActive(null, false);
           await hooks.banner(t('hud.enemyTurn'), 'danger');
         } else {
+          sh.round = e.round;
           for (const h of next.heroes) world.setWard(`hero:${h.id}`, false);
+          // rituals under way glow brighter: they complete on the cultist's next turn
+          for (const m of sh.monsters) if (m.alive && m.ritual !== undefined) world.ritualProgress(m.id, e.round > m.ritual ? 0.8 : 0.4);
           await hooks.banner(t('hud.round', { n: e.round }), 'info');
         }
         break;

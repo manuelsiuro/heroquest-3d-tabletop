@@ -869,6 +869,7 @@ const raw: Record<Key, string> = {
   'fx.crit': 'Critique !',
   'fx.streak': 'Série ×{n}',
   'fx.tideRises': 'La Marée de cendre monte',
+  'fx.sigil': 'Protégé !',
 };
 
 const NNBSP = ' ';

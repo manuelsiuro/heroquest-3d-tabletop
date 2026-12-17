@@ -887,6 +887,7 @@ export const en = {
   'fx.crit': 'Critical!',
   'fx.streak': 'Streak ×{n}',
   'fx.tideRises': 'The Ash Tide rises',
+  'fx.sigil': 'Warded!',
 } as const;
 
 export type Key = keyof typeof en;

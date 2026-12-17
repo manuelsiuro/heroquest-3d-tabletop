@@ -470,6 +470,128 @@ class AudioEngine {
         this.tone(330, 1.2, { type: 'sine', vol: 0.06, slide: 0.94, attack: 0.1, rev: 0.7 });
         this.tone(349, 1.2, { type: 'sine', vol: 0.05, slide: 0.92, attack: 0.1 });
         break;
+      case 'fuse':
+        // a fuse spitting down to the powder
+        this.hiss(0.5, { freq: 3800, q: 2.5, vol: 0.07, attack: 0.02, sweep: 0.8 });
+        for (let i = 0; i < 6; i++) this.hiss(0.012, { freq: 4500 + r() * 2500, q: 4, vol: 0.06, delay: r() * 0.45 });
+        break;
+      case 'blast':
+        // a powder barrel: a deep boom, a tearing roar of flame, staves clattering down
+        this.duckFor(1.2);
+        this.tone(44, 1.1, { type: 'sine', vol: 0.5, slide: 0.45, attack: 0.004, rev: 0.6 });
+        this.hiss(0.12, { freq: 2400, q: 0.5, vol: 0.4 });
+        this.hiss(1.5, { freq: 320, sweep: 0.35, q: 0.6, vol: 0.38, attack: 0.01, rev: 0.6 });
+        this.hiss(1.2, { freq: 130, type: 'lowpass', vol: 0.4, attack: 0.01 });
+        for (let i = 0; i < 8; i++) this.tone(180 + r() * 220, 0.06, { type: 'triangle', vol: 0.06, delay: 0.45 + r() * 0.8, filter: 1400 });
+        break;
+      case 'chain':
+        // a chain letting go: links rattling through a ring
+        for (let i = 0; i < 7; i++) this.tone(1500 + r() * 900, 0.05, { type: 'triangle', vol: 0.045 * (1 - i / 9), delay: i * 0.035, filter: 3500 });
+        this.hiss(0.25, { freq: 4200, q: 3, vol: 0.05 });
+        break;
+      case 'crash':
+        // iron and candles hitting stone: a thud, a clang that rings off, grit
+        this.tone(62, 0.5, { type: 'sine', vol: 0.4, slide: 0.55 });
+        this.hiss(0.2, { freq: 1600, q: 0.7, vol: 0.3 });
+        [410, 655, 990, 1460].forEach((f, i) => this.tone(f + r() * 20, 1.1 - i * 0.18, { type: 'triangle', vol: 0.05 - i * 0.008, delay: 0.01, rev: 0.6 }));
+        this.hiss(0.9, { freq: 220, type: 'lowpass', vol: 0.2, delay: 0.05, rev: 0.4 });
+        for (let i = 0; i < 6; i++) this.hiss(0.03, { freq: 2000 + r() * 2000, q: 2, vol: 0.05, delay: 0.1 + r() * 0.5 });
+        break;
+      case 'lever':
+        // a heavy iron lever thrown: a grinding swing, then a clunk as it locks
+        this.hiss(0.35, { freq: 700, sweep: 1.8, q: 2, vol: 0.09 });
+        this.tone(90, 0.18, { type: 'square', vol: 0.12, delay: 0.38, filter: 500 });
+        this.tone(58, 0.3, { type: 'sine', vol: 0.3, delay: 0.38 });
+        this.tone(1240, 0.25, { type: 'triangle', vol: 0.04, delay: 0.39, rev: 0.4 });
+        break;
+      case 'gate':
+        // the portcullis winched up: chains ratcheting through a pawl, iron grating on stone
+        for (let i = 0; i < 12; i++) {
+          this.tone(260 + r() * 60, 0.04, { type: 'square', vol: 0.05, delay: i * 0.1, filter: 1600 });
+          this.hiss(0.03, { freq: 2600, q: 3, vol: 0.06, delay: i * 0.1 + 0.01 });
+        }
+        this.hiss(1.3, { freq: 380, q: 1.5, vol: 0.1, attack: 0.1, rev: 0.5 });
+        this.tone(48, 1.2, { type: 'sawtooth', vol: 0.06, filter: 160, attack: 0.1 });
+        break;
+      case 'gateDown':
+        // it drops: a rush of chain and a slam of iron bars into the sill
+        this.hiss(0.35, { freq: 1800, sweep: 0.5, q: 1, vol: 0.12 });
+        this.tone(52, 0.6, { type: 'sine', vol: 0.45, delay: 0.3, slide: 0.6 });
+        [620, 930, 1390].forEach((f, i) => this.tone(f, 0.8 - i * 0.15, { type: 'triangle', vol: 0.05, delay: 0.31, rev: 0.6 }));
+        break;
+      case 'scrape':
+        // a stone statue ground across stone: an uneven, gritty drag
+        this.hiss(1.3, { freq: 240, q: 1.2, vol: 0.28, attack: 0.08, rev: 0.4 });
+        this.tone(41, 1.2, { type: 'sawtooth', vol: 0.12, filter: 120, attack: 0.08 });
+        for (let i = 0; i < 9; i++) this.hiss(0.08, { freq: 900 + r() * 900, q: 2, vol: 0.06, delay: 0.05 + i * 0.13 + r() * 0.05 });
+        break;
+      case 'snap':
+        // ropes parting with two cracks, then planks tumbling away into the dark
+        this.hiss(0.06, { freq: 3000, q: 1, vol: 0.35 });
+        this.hiss(0.06, { freq: 2600, q: 1, vol: 0.3, delay: 0.09 });
+        this.tone(140, 0.2, { type: 'triangle', vol: 0.1, slide: 0.5, delay: 0.02 });
+        for (let i = 0; i < 6; i++) this.tone(160 + r() * 120, 0.1, { type: 'triangle', vol: 0.06 * (1 - i / 7), delay: 0.35 + i * 0.16, filter: 900, rev: 0.6 });
+        break;
+      case 'bones':
+        // a skeleton falling apart: a dry rattle of bones on stone
+        for (let i = 0; i < 12; i++) {
+          const at = Math.pow(i / 12, 0.7) * 0.55 + r() * 0.03;
+          this.tone(700 + r() * 1300, 0.04, { type: 'triangle', vol: 0.05 * (1 - i / 16), delay: at, filter: 3000 });
+          this.hiss(0.02, { freq: 3200, q: 3, vol: 0.05, delay: at });
+        }
+        this.tone(95, 0.2, { type: 'sine', vol: 0.12, delay: 0.1 });
+        break;
+      case 'rise':
+        // bones knitting together: a rattle that gathers, under a cold rising breath
+        this.hiss(1.1, { freq: 500, sweep: 4, q: 1.4, vol: 0.09, attack: 0.3, rev: 0.7 });
+        for (let i = 0; i < 10; i++) this.tone(900 + r() * 1100, 0.035, { type: 'triangle', vol: 0.035 + i * 0.003, delay: 0.1 + i * 0.09, filter: 3000 });
+        this.tone(147, 1.0, { type: 'sine', vol: 0.05, slide: 1.5, attack: 0.3, rev: 0.6 });
+        break;
+      case 'crush':
+        // bones crushed under a heel: a crunch and splinters
+        this.hiss(0.1, { freq: 1400, q: 0.8, vol: 0.3 });
+        this.tone(110, 0.15, { type: 'square', vol: 0.08, slide: 0.5, filter: 700 });
+        for (let i = 0; i < 6; i++) this.tone(1200 + r() * 1500, 0.03, { type: 'triangle', vol: 0.04, delay: 0.03 + r() * 0.2 });
+        break;
+      case 'burst':
+        // a stone lid shoved aside from within, a snarl, rubble skittering
+        this.tone(70, 0.5, { type: 'sawtooth', vol: 0.12, slide: 0.6, filter: 300 });
+        this.hiss(0.5, { freq: 450, q: 1.4, vol: 0.25, sweep: 0.6, rev: 0.4 });
+        this.tone(56, 0.4, { type: 'sine', vol: 0.32, delay: 0.42 });
+        this.tone(190, 0.45, { type: 'sawtooth', vol: 0.08, slide: 0.7, filter: 900, delay: 0.45, rev: 0.4 });
+        for (let i = 0; i < 6; i++) this.hiss(0.03, { freq: 1500 + r() * 2000, q: 2, vol: 0.06, delay: 0.45 + r() * 0.4 });
+        break;
+      case 'chant':
+        // a low murmured chant: two voices a dark interval apart, breathing
+        this.tone(98, 1.6, { type: 'sawtooth', vol: 0.05, filter: 420, attack: 0.3, rev: 0.7 });
+        this.tone(104, 1.6, { type: 'sawtooth', vol: 0.045, filter: 420, attack: 0.35, delay: 0.1 });
+        this.tone(147, 1.2, { type: 'triangle', vol: 0.03, attack: 0.4, delay: 0.3, filter: 600, rev: 0.6 });
+        this.hiss(1.4, { freq: 700, q: 4, vol: 0.04, attack: 0.4, rev: 0.6 });
+        break;
+      case 'fizzle':
+        // a broken rite: a crack and a hiss dying down
+        this.hiss(0.08, { freq: 2600, q: 1, vol: 0.2 });
+        this.hiss(1.0, { freq: 1200, sweep: 0.3, q: 0.8, vol: 0.12, attack: 0.02, rev: 0.5 });
+        this.tone(220, 0.8, { type: 'sawtooth', vol: 0.04, slide: 0.5, filter: 800 });
+        break;
+      case 'ward':
+        // the sigil turns death aside: a bright struck chime and a shimmering swell
+        this.duckFor(1.4);
+        this.tone(70, 0.4, { type: 'sine', vol: 0.25, slide: 0.6 });
+        [880, 1320, 1760, 2640].forEach((f, i) => this.tone(f, 1.3 - i * 0.2, { type: 'sine', vol: 0.07 - i * 0.012, delay: 0.02 + i * 0.03, rev: 0.8 }));
+        this.hiss(0.9, { freq: 6000, q: 2, vol: 0.05, attack: 0.1, sweep: 0.5 });
+        break;
+      case 'drain':
+        // blood drawn off: a wet, falling whisper and a slow low pulse
+        this.hiss(0.8, { freq: 900, sweep: 0.35, q: 2.5, vol: 0.12, attack: 0.1, rev: 0.5 });
+        this.tone(73, 0.25, { type: 'sine', vol: 0.22, delay: 0.35 });
+        this.tone(73, 0.25, { type: 'sine', vol: 0.16, delay: 0.62 });
+        break;
+      case 'offer':
+        // a trinket offered: a soft rising shimmer of bells
+        [659, 880, 1109, 1319].forEach((f, i) => this.tone(f, 1.0, { type: 'sine', vol: 0.045, attack: 0.05, delay: i * 0.12, rev: 0.8 }));
+        this.hiss(1.2, { freq: 5000, q: 2, vol: 0.03, attack: 0.4, rev: 0.6 });
+        break;
       default:
         break;
     }

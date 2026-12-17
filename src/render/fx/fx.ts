@@ -1851,6 +1851,76 @@ class Fx implements FxSystem {
     return T;
   }
 
+  /** A thin red mist drawn out of the wounded figure and into the drinker, ending in a pulse on it. */
+  drain(from: V3, to: V3): number {
+    const a = from.clone();
+    const b = to.clone();
+    const T = this.reduced ? 0.45 : 0.75;
+    const mist = new Rate();
+    const drops = new Rate();
+    const p = new THREE.Vector3();
+    const prev = a.clone();
+    const ctrl = a.clone().lerp(b, 0.5);
+    ctrl.y += 0.35 + 0.1 * a.distanceTo(b);
+    const at = (u: number, out: V3) => {
+      const k = 1 - u;
+      return out.set(k * k * a.x + 2 * k * u * ctrl.x + u * u * b.x, k * k * a.y + 2 * k * u * ctrl.y + u * u * b.y, k * k * a.z + 2 * k * u * ctrl.z + u * u * b.z);
+    };
+    this.run((t, dt) => {
+      const u = Math.min(1, t / T);
+      prev.copy(p.lengthSq() ? p : a);
+      at(u, p);
+      this.trail(this.norm, mist.tick(dt, 90 * this.mul), prev, p, (d) => {
+        d.vx = rand(-0.08, 0.08);
+        d.vy = rand(0, 0.12);
+        d.vz = rand(-0.08, 0.08);
+        d.drag = 1.2;
+        d.life = rand(0.45, 0.75);
+        d.size0 = 0.1;
+        d.size1 = rand(0.2, 0.28);
+        this.col(d, L('#8a0a1c', 1), L('#2a0008', 1));
+        d.alpha = 0.7;
+        d.shape = Shape.Smoke;
+        d.rot = Math.random() * 6;
+        d.rotVel = rand(-1, 1);
+        d.fadeIn = 0.15;
+      });
+      this.trail(this.add, drops.tick(dt, 120 * this.mul), prev, p, (d) => {
+        randomDir(_d);
+        d.vx = _d.x * 0.2;
+        d.vy = _d.y * 0.2;
+        d.vz = _d.z * 0.2;
+        d.life = rand(0.35, 0.6);
+        d.size0 = rand(0.05, 0.08);
+        d.size1 = 0.015;
+        this.col(d, L('#ff2a3a', 3), L('#5a0008', 1));
+        d.flicker = 0.3;
+      });
+      if (u >= 1) {
+        this.burstP({
+          pool: 'add', count: this.lite(14), at: b, spread: 0.2, speed: [0.2, 0.6], life: [0.4, 0.7], size: [0.04, 0.06], c0: L('#ff2a3a', 3),
+          c1: L('#5a0008', 1), spin: 2, radial: -0.3, fadeIn: 0.1,
+        });
+        this.flash(b, 0xff2030, 4, 0.5);
+        return false;
+      }
+      return true;
+    });
+    return T;
+  }
+
+  eliteFlare(at: V3, color: THREE.ColorRepresentation): number {
+    const col = new THREE.Color(color);
+    const rgb: RGB = [col.r * 3, col.g * 3, col.b * 3];
+    const c = new THREE.Vector3(at.x, ground(at), at.z);
+    this.ring(c, { style: 'soft', color: rgb, r0: 0.25, r1: 0.7, dur: 0.45, width: 0.06, fadeOut: 0.7 });
+    this.burstP({
+      pool: 'add', count: this.lite(10), at: new THREE.Vector3(at.x, c.y + 0.05, at.z), spread: 0.35, disc: true, speed: [0, 0.05], vy: 0.8,
+      life: [0.35, 0.6], size: [0.03, 0.05], c0: rgb, spin: 2, fadeIn: 0.1,
+    });
+    return 0.5;
+  }
+
   // ---------------------------------------------------------------- impacts, traps, bursts
 
   impact(at: V3, damaged: boolean): number {
@@ -2233,6 +2303,141 @@ class Fx implements FxSystem {
           shape: Shape.Smoke, rotVel: 0.6, fadeIn: 0.3,
         });
         return 1.0;
+      case 'blast': {
+        // a powder barrel: a white-hot core, a rolling fire ball, a shock ring over the floor, sparks and black smoke
+        const p = new THREE.Vector3(at.x, gy + 0.35, at.z);
+        this.burstP({ pool: 'add', count: 1, at: p, speed: [0, 0], life: [0.22, 0.26], size: [2.2, 2.2], grow: 0.4, c0: CRIT_HOT, fadeIn: 0.01 });
+        this.explode(p, this.reduced ? 1.1 : 1.8);
+        this.burstP({
+          pool: 'add', count: this.lite(40), at: p, spread: 0.25, dir: 'sphere', speed: [0.8, 2.4], vy: 0.6, life: [0.45, 0.8], size: [0.3, 0.45],
+          grow: 2.2, c0: [FLAME_HOT, FLAME], c1: FLAME_DEEP, alpha: 0.85, drag: 3, fadeOut: 0.7, flicker: 0.2,
+        });
+        this.ring(c, { style: 'fire', color: EMBER, r0: 0.2, r1: 1.7, dur: 0.55, width: 0.16, fadeOut: 0.6 });
+        this.ring(c, { style: 'soft', color: FIRE_HOT, r0: 0.1, r1: 2.1, dur: 0.35, width: 0.06, fadeOut: 0.7 });
+        this.burstP({
+          pool: 'norm', count: this.lite(26), at: new THREE.Vector3(at.x, gy + 0.1, at.z), spread: 0.4, disc: true, dir: 'ring', speed: [1.2, 2.6],
+          vy: 0.15, life: [0.9, 1.5], size: [0.3, 0.45], grow: 2.4, c0: [SMOKE, SMOKE_DARK], c1: SMOKE_END, alpha: 0.6, drag: 2.2, shape: Shape.Smoke,
+          rotVel: 1, fadeIn: 0.05,
+        });
+        this.after(0.2, () =>
+          this.burstP({
+            pool: 'norm', count: this.lite(18), at: new THREE.Vector3(at.x, gy + 0.6, at.z), spread: 0.35, speed: [0.1, 0.4], vy: 0.7, life: [1.4, 2.2],
+            size: [0.4, 0.55], grow: 2.2, c0: [SMOKE_DARK, SMOKE], c1: SMOKE_END, alpha: 0.5, drag: 0.8, shape: Shape.Smoke, rotVel: 0.6, fadeIn: 0.2,
+          }),
+        );
+        this.flash(p, 0xff8a3a, 26, 0.9, { flicker: 0.3 });
+        return 1.2;
+      }
+      case 'crash':
+        // a heavy fall: dust rolling out low over the floor, grit thrown up, a dull flash of sparks
+        this.burstP({
+          pool: 'norm', count: this.lite(30), at: new THREE.Vector3(at.x, gy + 0.06, at.z), spread: 0.35, disc: true, dir: 'ring', speed: [0.9, 2.0],
+          vy: 0.12, life: [0.8, 1.3], size: [0.2, 0.3], grow: 2.6, c0: DUST, c1: DUST_END, alpha: 0.55, drag: 2.6, shape: Shape.Smoke, rotVel: 1,
+          fadeIn: 0.05,
+        });
+        this.burstP({
+          pool: 'norm', count: this.lite(16), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.3, disc: true, dir: 'up', cone: 0.8,
+          speed: [1.2, 2.4], life: [0.4, 0.7], size: [0.03, 0.05], c0: STONE, gravity: -9, drag: 0.4, shape: Shape.Shard, rotVel: 10,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(14), at: new THREE.Vector3(at.x, gy + 0.08, at.z), spread: 0.3, disc: true, dir: 'up', cone: 1,
+          speed: [1, 2.2], life: [0.25, 0.45], size: [0.03, 0.04], c0: [FIRE_HOT, FIRE], c1: FIRE_DEEP, gravity: -6, drag: 1, shape: Shape.Spark,
+          stretch: 0.03,
+        });
+        return 1.1;
+      case 'ward': {
+        // the sigil turns the blow: a blazing rune ring at the feet, a pale dome flashing round the figure
+        this.ring(c, { style: 'rune', color: SEAL_CORE, r0: 0.25, r1: 0.85, dur: 1.0, width: 0.2, fadeOut: 0.5 });
+        this.ring(c, { style: 'soft', color: GLINT, r0: 0.1, r1: 1.3, dur: 0.5, width: 0.06, fadeOut: 0.7 });
+        const p = this.front(at, undefined, 0.2);
+        this.burstP({ pool: 'add', count: 1, at: p, speed: [0, 0], life: [0.4, 0.45], size: [1.6, 1.6], grow: 0.6, c0: SEAL_CORE, fadeIn: 0.02 });
+        this.ring(at, { style: 'soft', color: SEAL, r0: 0.2, r1: 0.75, dur: 0.45, width: 0.08, billboard: true });
+        this.burstP({
+          pool: 'add', count: this.lite(36), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.5, disc: true, dir: 'up', cone: 0.15,
+          speed: [0.8, 1.6], life: [0.6, 1.0], size: [0.04, 0.07], c0: [SEAL_CORE, GLINT, SEAL], c1: FROST_DEEP, drag: 0.8, spin: 2, fadeIn: 0.1,
+          flicker: 0.25,
+        });
+        this.flash(at, 0xcfe4ff, 14, 0.9, { hold: 0.2 });
+        return 1.0;
+      }
+      case 'shaft':
+        // a trinket offered: warm motes drifting down a soft column of light onto the figure
+        this.burstP({
+          pool: 'add', count: 1, at: new THREE.Vector3(at.x, gy + 0.9, at.z), speed: [0, 0], life: [1.5, 1.6], size: [1.4, 1.4], grow: 1.1,
+          c0: L('#ffd98a', 0.5), fadeIn: 0.4, fadeOut: 0.5,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(30), at: new THREE.Vector3(at.x, gy + 2.2, at.z), spread: 0.32, disc: true, speed: [0, 0.04], vy: -0.9,
+          life: [1.3, 2.0], size: [0.03, 0.06], c0: [GOLD, GLINT, GROVE_GOLD], c1: GOLD_DEEP, drag: 0.2, fadeIn: 0.3, fadeOut: 0.5, flicker: 0.3,
+        });
+        this.ring(c, { style: 'disc', color: GROVE_GOLD, r0: 0.3, r1: 0.5, dur: 1.6, alpha: 0.4, fadeIn: 0.5, fadeOut: 0.5 });
+        this.flash(new THREE.Vector3(at.x, gy + 1.4, at.z), 0xffd98a, 6, 1.6, { hold: 0.8 });
+        return 1.6;
+      case 'bloodglint':
+        // the bloodstone drinks: a small red star and a few drops rising into the hero
+        this.burstP({
+          pool: 'add', count: 1, at: this.front(at, undefined, 0.3), speed: [0, 0], life: [0.5, 0.55], size: [0.45, 0.45], grow: 0.2,
+          c0: L('#ff2a3a', 5), c1: L('#7a0010', 2), shape: Shape.Star, rotVel: 2, fadeIn: 0.3,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(12), at: new THREE.Vector3(at.x, gy + 0.1, at.z), spread: 0.3, disc: true, speed: [0, 0.05], vy: 0.7,
+          life: [0.6, 0.9], size: [0.035, 0.05], c0: L('#ff3040', 3), c1: L('#5a0008', 1), spin: 1.5, radial: -0.2, fadeIn: 0.2,
+        });
+        this.flash(at, 0xff3040, 3, 0.5);
+        return 0.6;
+      case 'bonebreak':
+        // bones crushed underfoot: pale splinters and bone dust
+        this.burstP({
+          pool: 'norm', count: this.lite(22), at: new THREE.Vector3(at.x, gy + 0.08, at.z), spread: 0.2, disc: true, dir: 'up', cone: 1.1,
+          speed: [1.2, 2.6], life: [0.45, 0.8], size: [0.035, 0.06], c0: L('#d8cdb4', 1), c1: L('#8a8070', 0.8), gravity: -9, drag: 0.5,
+          shape: Shape.Shard, rotVel: 12,
+        });
+        this.burstP({
+          pool: 'norm', count: this.lite(12), at: new THREE.Vector3(at.x, gy + 0.06, at.z), spread: 0.25, disc: true, dir: 'ring', speed: [0.4, 0.9],
+          life: [0.7, 1.1], size: [0.16, 0.24], grow: 2.2, c0: L('#b8ae9a', 0.8), alpha: 0.45, drag: 2.5, shape: Shape.Smoke, rotVel: 1,
+        });
+        return 0.8;
+      case 'lidburst':
+        // a lid thrown aside from within: stone chips, grave dust and a breath of rot
+        this.burstP({
+          pool: 'norm', count: this.lite(24), at: new THREE.Vector3(at.x, gy + 0.45, at.z), spread: 0.35, dir: 'hemi', speed: [1.4, 3],
+          life: [0.5, 0.9], size: [0.04, 0.08], c0: STONE, c1: L('#2e2a26', 1), gravity: -9, drag: 0.6, shape: Shape.Shard, rotVel: 10,
+        });
+        this.burstP({
+          pool: 'norm', count: this.lite(22), at: new THREE.Vector3(at.x, gy + 0.4, at.z), spread: 0.4, dir: 'hemi', speed: [0.5, 1.4], life: [0.9, 1.4],
+          size: [0.2, 0.3], grow: 2.4, c0: DUST, c1: DUST_END, alpha: 0.55, drag: 2.2, shape: Shape.Smoke, rotVel: 1, fadeIn: 0.05,
+        });
+        this.burstP({
+          pool: 'norm', count: this.lite(8), at: new THREE.Vector3(at.x, gy + 0.3, at.z), spread: 0.3, speed: [0.1, 0.3], vy: 0.3, life: [1.2, 1.8],
+          size: [0.25, 0.35], grow: 2, c0: L('#3e4a2e', 0.9), alpha: 0.35, drag: 0.8, shape: Shape.Smoke, rotVel: 0.5, fadeIn: 0.2,
+        });
+        return 1.0;
+      case 'ritual':
+        // a rite completes: a column of red fire out of the circle, cinders thrown high
+        this.ring(c, { style: 'rune', color: CRIT_RED, r0: 0.3, r1: 0.6, dur: 0.9, width: 0.2, fadeOut: 0.5 });
+        this.ring(c, { style: 'fire', color: EMBER, r0: 0.1, r1: 1.1, dur: 0.6, width: 0.1, fadeOut: 0.6 });
+        this.burstP({
+          pool: 'add', count: this.lite(40), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.35, disc: true, dir: 'up', cone: 0.12,
+          speed: [1.6, 3.2], life: [0.4, 0.7], size: [0.14, 0.24], grow: 0.4, c0: [L('#ff5a2a', 3), L('#ff2a1a', 2.5)], c1: L('#4a0606', 1), drag: 1,
+          fadeOut: 0.6, flicker: 0.3,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(24), at: new THREE.Vector3(at.x, gy + 0.1, at.z), spread: 0.4, disc: true, dir: 'up', cone: 0.5,
+          speed: [2, 4], life: [0.7, 1.2], size: [0.03, 0.045], c0: [FIRE, EMBER], c1: FIRE_DEEP, gravity: -2, drag: 0.5, shape: Shape.Spark,
+          stretch: 0.04, flicker: 0.5,
+        });
+        this.flash(new THREE.Vector3(at.x, gy + 0.6, at.z), 0xff3a1a, 12, 1.0, { hold: 0.3, flicker: 0.3 });
+        return 1.0;
+      case 'rise':
+        // bones knitting into a figure: pale cold motes spiralling up and a dull flash
+        this.burstP({
+          pool: 'add', count: this.lite(30), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.4, disc: true, speed: [0, 0.05], vy: 0.9,
+          life: [0.6, 1.0], size: [0.03, 0.05], c0: [L('#dfe6ff', 3), L('#a8b4ff', 2)], c1: L('#3a3a6a', 1), spin: 4, radial: -0.25, fadeIn: 0.15,
+          flicker: 0.3,
+        });
+        this.ring(c, { style: 'soft', color: L('#b8c4ff', 2), r0: 0.55, r1: 0.15, dur: 0.7, width: 0.05, fadeIn: 0.1, fadeOut: 0.4 });
+        this.flash(at, 0xc8d4ff, 5, 0.7);
+        return 0.8;
       case 'gold':
         this.burstP({
           pool: 'add', count: 24, at: new THREE.Vector3(at.x, at.y - 0.2, at.z), spread: 0.3, speed: [0, 0.2], vy: 0.9, life: [0.7, 1.1],
