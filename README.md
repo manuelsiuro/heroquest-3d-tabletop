@@ -37,7 +37,7 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`). |
-| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
+| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `setpieces.html` (room pieces, terrain and their animations), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
 
 ## Figures
 
@@ -122,9 +122,17 @@ Tapping the selected hero's card again (or the bag in the top bar, or the I key)
 hero's inventory (`src/ui/hud/Inventory.tsx`): the hero's gold at the top, Body and Mind,
 each fighting stat with where its dice come from (`heroStatParts` in
 `src/engine/queries.ts`, tested to add up to the rules' own numbers), the gear worn, the
-belt, spells, relic and active effects. The hero
+trinket, the belt, spells, relic and active effects. A trinket bonus that only counts in some
+fights (against a foe at full Body, against arrows) is listed under its stat but left out of
+the total. The hero
 whose turn it is can drink a draught or throw holy water from there; gear is changed only in
 the Armory.
+
+The top bar also carries the Ash Tide gauge (`src/ui/hud/TideGauge.tsx`; the round medal
+shows from 640 px up), and while a hall collapses a red strip under it gives the distance to
+the exit. The round's event card shows in `EventCard.tsx`. On desktop, hovering a tile tells
+its terrain, a seen foe (Body, elite trait, its ways) or a thing to use. Phones have no hover,
+so every danger that matters (cracks, falling stones, terrain) is also drawn on the board.
 
 ## Loot and the belt
 
@@ -151,7 +159,7 @@ shared cards plus two per setting), and the first step into a room may bring an 
 omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D side is
 `scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
 light and ash follow the tide) and `models/setpieces.ts` (shrines, the mine cart, vents and
-the pieces of later releases, previewed in `/dev/setpieces.html`).
+the room pieces, previewed in `/dev/setpieces.html`).
 
 ## Places beyond the dungeon
 
@@ -180,14 +188,21 @@ choice of trinket is `ui/hud/TrinketOffer.tsx`.
 ## Sound
 
 `src/game/soundscape.ts` builds the background from oscillators and noise: a low drone, an
-ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Open
+ambience per biome (ten, one per setting), a sparse low motif, and drums and a heartbeat in
+combat. A second drone swells with each level of the Ash Tide (`audio.setDread`), and a
+tense layer holds while a hall collapses (`audio.setCollapse`). Open
 `/dev/audio.html` to hear each ambience at both intensities and to measure it (spectral
 centroid, energy below 250 Hz, peak).
 
 ## Content checks
 
-`npx tsx scripts/showquest.ts [questId]` prints a quest map with its pieces and validation result.
+`npx tsx scripts/showquest.ts [questId]` prints a quest map with its pieces, terrain (`~` water,
+`:` rubble, `_` chasm, `░` dark), room pieces, portcullises, triggers, objective, reward and
+validation result.
 `npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
+`tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
+of the time) and checks that difficulty rises across the ten; old quests keep the kits and
+rewards they were tuned with (`kitFor` in `tests/bot.ts`).
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 
@@ -217,8 +232,14 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
   kill a monster or all of them (a boss through its second phase, so slay quests are won),
   skip the enemies' turn, win or lose at once, and restart the quest with a seed (the seed
   sets the dice and the treasure deck; the maps are fixed per quest).
-- **Campaign** (outside a quest): party gold, belt items and gear, unlock every quest, start
-  any quest with a seed, a new campaign.
+- **Dungeon** (in a quest): the Ash Tide (−3, +3, 0, max), draw a chosen event card, paint
+  terrain on a tile (at the hero, or tap one), and for the new places begin the collapse
+  (in the Falling Hall) or raise the water by a number of tiles with a chill.
+- **Trinkets and elites**: give a hero any trinket, offer three to choose from, and make any
+  monster an elite of a chosen trait (the Map's monster list also shows lurking ghouls,
+  rituals and risen skeletons, and *Things to use* lists the room pieces with Look).
+- **Campaign** (outside a quest): party gold, belt items, gear and trinkets, unlock every
+  quest, start any of the ten with a seed, a new campaign.
 
 The first cheat turns the session into a **sandbox**: the tab reads *DEV · NOT SAVED*, and the
 campaign and quest are no longer written (`setSandbox` in `storage.ts`; settings still save).
@@ -253,7 +274,10 @@ like an action, through the same animation, chronicle and end-of-quest path as p
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
   Audio only starts after a tap, as browsers require.
 - Not covered by tests: how the sound actually sounds, how the figures look (read
-  `blender/previews/`), and playing quests 2–5 by hand (the bot wins them).
+  `blender/previews/`), and playing quests 1–8 by hand (the bot wins them).
+- Room pieces, terrain and the four new settings can be previewed alone at
+  `/dev/setpieces.html` and `/dev/environments.html` (with buttons for the collapse, cracks,
+  falling stones and floods).
 
 ## Deploy
 
