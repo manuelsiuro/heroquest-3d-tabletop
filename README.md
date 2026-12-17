@@ -1,7 +1,7 @@
 # Ashen Vaults
 
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
-Four heroes, rune dice, twelve spells in four schools, an armory and a six-quest campaign,
+Four heroes, rune dice, twelve spells in four schools, an armory and a ten-quest campaign,
 in English and French. Nothing is downloaded from an asset store: the figures are built by
 Blender scripts kept in this repo, and the dungeon, its textures, the effects, the music and
 the sound are made by code at run time.
@@ -27,10 +27,10 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | Folder | What it holds |
 | --- | --- |
 | `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}`, seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters, spells, items, treasure cards and the six quests (ASCII maps). |
+| `src/content` | Heroes, monsters, spells, items, treasure cards and the ten quests (ASCII maps). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the background). |
-| `src/render` | The 3D table: `scene/` (world, board, environment textures, air, fog of war), `biomes.ts` (the six quest settings), `models/` (figure loader, props, decor), `fx/` (particles, spells), `post.ts` (quality tiers), `dice3d.ts`, `title.ts`, `animator.ts` (plays engine events). |
+| `src/render` | The 3D table: `scene/` (world, board, environment textures, air, fog of war), `biomes.ts` (the ten quest settings), `models/` (figure loader, props, decor), `fx/` (particles, spells), `post.ts` (quality tiers), `dice3d.ts`, `title.ts`, `animator.ts` (plays engine events). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. |
@@ -152,6 +152,18 @@ omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D 
 `scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
 light and ash follow the tide) and `models/setpieces.ts` (shrines, the mine cart, vents and
 the pieces of later releases, previewed in `/dev/setpieces.html`).
+
+## Places beyond the dungeon
+
+Four quests leave the halls behind. The Bellfield is a churchyard under the night sky, with
+low broken walls and ghouls waiting in open graves. The Rope Galleries cross deep chasms on
+rope bridges and narrow ledges. In the Sunken Quarter the water rises every few rounds (a
+repeating quest trigger with `flood`). In the Falling Hall, slaying the warden starts the
+collapse (objective `slayEscape`): each round a band of floor cracks and falls the next, and
+the party must reach the exit (`src/engine/collapse.ts`, numbers in `src/content/collapse.ts`).
+Each place has its own event cards, look (`biomes.ts`, `scene/environ.ts`) and soundscape.
+The campaign unlocks every completed quest plus the next one, so saves from before keep every
+quest they had.
 
 ## Trinkets, elites, things to use and monster ways
 
