@@ -36,6 +36,11 @@ const PRESETS: Record<Ambience, Preset> = {
   forge: { root: 25, wind: 0.25, windFreq: 200, rumble: 1.0, unease: 0.3, drip: null, groan: [16, 30], metal: [18, 36], motif: [34, 60], extras: ['fire'] },
   flooded: { root: 28, wind: 0.3, windFreq: 280, rumble: 0.6, unease: 0.2, drip: [1.4, 3.8], groan: [20, 38], metal: [36, 64], motif: [30, 55], extras: ['water'] },
   throne: { root: 23, wind: 0.4, windFreq: 260, rumble: 0.9, unease: 0.6, drip: null, groan: [18, 32], metal: [20, 40], motif: [26, 46], extras: ['choir'] },
+  // stand-ins for the 0.9 places until they get a sound of their own
+  get graveyard() { return PRESETS.catacomb; },
+  get cavern() { return PRESETS.mine; },
+  get sunken() { return PRESETS.flooded; },
+  get ruin() { return PRESETS.throne; },
 };
 
 /** Slow phrases in the Phrygian mode, in semitones above the motif's base note. */

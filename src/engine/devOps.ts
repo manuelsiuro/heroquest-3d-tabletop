@@ -10,6 +10,7 @@ import { buy, Campaign } from './campaign';
 import { boardOfState, heroAt, heroById, isFree, monsterAt, onBoard, questOf, setWorking, terrainOf } from './queries';
 import { Ctx, applyElite, damageMonster, makeOffer, settle, startRound, updateVision, win } from './reducer';
 import { playEvent, setDreadValue, setTerrainTiles } from './tide';
+import { floodRise, startCollapse } from './collapse';
 import {
   BeltItem,
   ConsumableId,
@@ -202,6 +203,19 @@ export const skipEnemyTurn = () => (ctx: Ctx) => {
   if (ctx.s.phase !== 'heroes') return 'not the heroes’ phase';
   for (const h of ctx.s.heroes) h.turn.done = true;
   startRound(ctx);
+};
+
+/** Starts the collapse of a `slayEscape` quest now, as if its target had fallen. */
+export const beginCollapse = () => (ctx: Ctx) => {
+  if (ctx.q.objective.kind !== 'slayEscape') return 'no collapse in this quest';
+  if (ctx.s.collapse) return 'already collapsing';
+  startCollapse(ctx);
+};
+
+/** The water rises now (up to `spread` tiles next to water; `chill` damage to heroes standing in it). */
+export const raiseWater = (spread: number, chill = 0) => (ctx: Ctx) => {
+  if (!Number.isFinite(spread) || spread < 1) return 'not a number';
+  floodRise(ctx, Math.floor(spread), Math.max(0, Math.floor(chill)));
 };
 
 export const winQuest = () => (ctx: Ctx) => {

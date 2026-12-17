@@ -7,6 +7,8 @@ import { validateQuest } from '../src/engine/validate';
 const MON: Record<string, string> = {
   goblin: 'g', orc: 'o', skeleton: 's', ghoul: 'u', hound: 'h', cultist: 'c', revenant: 'R', sentinel: 'S', hollow_king: 'K',
 };
+const GROUND: Record<string, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
+const PIECE: Record<string, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=' };
 
 for (const q of QUESTS) {
   if (process.argv[2] && q.id !== process.argv[2]) continue;
@@ -18,6 +20,8 @@ for (const q of QUESTS) {
     const i = b.roomTiles[r][0];
     grid[Math.floor(i / b.w)][i % b.w] = b.letters[r];
   }
+  for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) grid[y][x] = GROUND[t.type] ?? '?';
+  for (const p of q.pieces ?? []) for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) grid[y][x] = PIECE[p.type];
   for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) grid[y][x] = '▒';
   for (const t of q.traps) grid[t.y][t.x] = '^';
   for (const c of q.chests) grid[c.y][c.x] = c.relic ? '$' : '¢';
@@ -29,11 +33,21 @@ for (const q of QUESTS) {
   // doors drawn on the tile on their 'from' side as an arrow
   const arrow = ['↑', '→', '↓', '←'];
   const doorMarks: string[] = [];
-  q.doors.forEach((d, i) => doorMarks.push(`${i + 1}:${d.x},${d.y}${arrow[DIR_OF[d.d]]}${d.secret ? 's' : ''}`));
-  console.log(`\n== ${q.id} (${b.w}x${b.h})`);
+  q.doors.forEach((d, i) => doorMarks.push(`${i + 1}:${d.x},${d.y}${arrow[DIR_OF[d.d]]}${d.secret ? 's' : ''}${d.portcullis ? 'p' : ''}`));
+  console.log(`\n== ${q.id} (${b.w}x${b.h}) order ${q.order}, ${q.biome}, objective ${JSON.stringify(q.objective)}, reward ${q.reward}`);
   console.log('   ' + Array.from({ length: b.w }, (_, x) => x % 10).join(''));
   grid.forEach((row, y) => console.log(String(y).padStart(2) + ' ' + row.join('')));
   console.log('doors ' + doorMarks.join('  '));
+  for (const tr of q.triggers ?? []) {
+    const w = tr.when;
+    const when = w.kind === 'every' ? `every ${w.n} rounds from ${w.from ?? w.n}` : w.kind === 'round' ? `round ${w.n}` : `${w.count} sealed`;
+    const what = [tr.spawn.length ? `spawns ${tr.spawn.map((sp) => sp.type).join(', ')}` : '', tr.flood ? `floods ${tr.flood.spread} (chill ${tr.flood.chill ?? 0})` : '']
+      .filter(Boolean)
+      .join('; ');
+    console.log(`trigger ${tr.id}: ${when}: ${what}`);
+  }
+  console.log(`${q.monsters.length} monsters, ${q.chests.length} chests, wanderer ${q.wanderer}`);
+  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion  ~ water  : rubble  _ chasm  * embers  ░ dark  = bridge  b barrel  ¤ chandelier  / lever  & statue');
   const errs = validateQuest(q);
   console.log(errs.length ? 'PROBLEMS:\n  ' + errs.join('\n  ') : 'valid');
 }

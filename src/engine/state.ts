@@ -111,11 +111,14 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     kindled: [],
     events: [],
     vents: [],
+    masonry: [],
     empowered: 0,
     entered: startRooms(quest, b.region, b.w),
     offer: null,
     pieces: questPieces(quest, b),
     bones: [],
+    collapse: null,
+    cracks: [],
   };
   s.deck = shuffle(s, CARDS.map((_, i) => i));
   s.events = shuffledEvents(s, quest);
@@ -193,6 +196,10 @@ export function upgradeState(s: GameState): GameState {
     if (h.turn) h.turn.kills ??= 0;
     h.sigilUsed ??= false;
   }
+  // 0.9: the collapse, falling masonry
+  s.collapse ??= null;
+  s.masonry ??= [];
+  s.cracks ??= [];
   // 0.8: trinket offers, pieces, bones, portcullises
   s.offer ??= null;
   s.bones ??= [];

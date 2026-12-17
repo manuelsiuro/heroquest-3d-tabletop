@@ -21,6 +21,7 @@ describe('every quest is winnable and the curve rises', () => {
   });
 
   it('difficulty never drops by much from one quest to the next', () => {
+    expect(results.length).toBe(10);
     const score = results.map((r) => r.deaths + 4 * (1 - r.win));
     for (let i = 1; i < score.length; i++) expect(score[i]).toBeGreaterThan(score[i - 1] - 0.35);
     expect(score[score.length - 1]).toBeGreaterThan(score[0] + 1);

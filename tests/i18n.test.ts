@@ -7,6 +7,7 @@ import { SPELLS } from '../src/content/spells';
 import { ITEMS } from '../src/content/items';
 import { MONSTERS } from '../src/content/monsters';
 import { CARDS } from '../src/content/treasure';
+import { EVENT_CARDS } from '../src/content/events';
 import { HERO_ORDER } from '../src/engine/types';
 
 const placeholders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(",");
@@ -35,6 +36,8 @@ describe('i18n', () => {
       ...CARDS.filter((c) => !c.empty).map((c) => `card.${c.id}`),
       ...HERO_ORDER.flatMap((h) => [`hero.${h}.name`, `hero.${h}.class`, `hero.${h}.ability`]),
       ...QUESTS.flatMap((q) => [...(q.triggers ?? []).map((tr) => tr.message!), ...q.monsters.filter((m) => m.name).map((m) => m.name!)]),
+      ...QUESTS.flatMap((q) => (q.objective.kind === 'retrieve' ? [`relic.${q.objective.relic}`] : [])),
+      ...EVENT_CARDS.flatMap((c) => [`event.${c.id}`, `event.${c.id}.desc`]),
     ];
     for (const k of keys) expect(`${k} ${k in en}`).toBe(`${k} true`);
   });

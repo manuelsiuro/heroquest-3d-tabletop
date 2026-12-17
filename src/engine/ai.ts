@@ -33,7 +33,7 @@ import {
 } from './queries';
 import { Ctx, checkLoss, finalDeath, gatherAt, resolveAttack, spawnNear } from './reducer';
 import { d6, next } from './rng';
-import { changeDread, eruptVents } from './tide';
+import { changeDread, eruptVents, fallMasonry } from './tide';
 import { HeroState, MonsterState } from './types';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -42,6 +42,7 @@ export function runEnemyPhase(ctx: Ctx) {
   ctx.ev.push({ t: 'phase', phase: 'enemies', round: s.round });
   riseBones(ctx);
   eruptVents(ctx);
+  fallMasonry(ctx);
   checkLoss(ctx);
   if (s.phase !== 'enemies') return;
   let field = heroDistance(ctx);

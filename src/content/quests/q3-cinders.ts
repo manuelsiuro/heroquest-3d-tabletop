@@ -3,7 +3,7 @@ import { QuestDef } from '../../engine/types';
 /** Take the Ember Crown from the forge and carry it out. */
 export const CINDERS: QuestDef = {
   id: 'cinders',
-  order: 3,
+  order: 5,
   map: [
     '##########################',
     '#AAAA#CCCCC#.#DDDDD#EEEE##',

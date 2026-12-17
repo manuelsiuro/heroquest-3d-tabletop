@@ -61,6 +61,7 @@ import {
   visibleOf,
 } from './queries';
 import { changeDread, enterRoom, kindleBrazier, setTerrainTiles, tideRound } from './tide';
+import { collapseRound, floodRise, startCollapse } from './collapse';
 import { computeVisible } from './los';
 import { d6, int, next, shuffle } from './rng';
 import {
@@ -140,7 +141,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       if (h.turn.rolled !== null) return 'err.rolled';
       const die = d6(s);
       const base = heroSpeed(h);
-      const total = base + die + h.turn.moveBonus;
+      // never below 1 (an undertow takes squares away)
+      const total = Math.max(1, base + die + h.turn.moveBonus);
       h.turn.rolled = total;
       h.turn.moveLeft = total;
       h.turn.moveBonus = 0;
@@ -373,7 +375,7 @@ function atExit(ctx: Ctx, h: HeroState): boolean {
   return Boolean(ex && ex[0] === h.x && ex[1] === h.y);
 }
 
-/** A hero on the exit leaves if that completes the quest. */
+/** A hero on the exit leaves if that completes the quest (or, in a collapse, to save themselves). */
 function tryEscape(ctx: Ctx, h: HeroState): boolean {
   const { s, q } = ctx;
   const o = q.objective;
@@ -381,10 +383,16 @@ function tryEscape(ctx: Ctx, h: HeroState): boolean {
   const ok =
     o.kind === 'escape' ||
     (o.kind === 'retrieve' && h.relic === o.relic) ||
-    (o.kind === 'rescue' && comp !== null && comp.freed && comp.leader === h.id);
+    (o.kind === 'rescue' && comp !== null && comp.freed && comp.leader === h.id) ||
+    (o.kind === 'slayEscape' && s.collapse !== null);
   if (!ok) return false;
   h.escaped = true;
   ctx.ev.push({ t: 'escape', who: heroActor(h.id) });
+  // fleeing the collapse: won once nobody is left on the board
+  if (o.kind === 'slayEscape') {
+    if (!s.heroes.some(onBoard)) win(ctx);
+    return true;
+  }
   if (o.kind === 'rescue' && comp) {
     comp.escaped = true;
     ctx.ev.push({ t: 'escape', who: { kind: 'companion' } });
@@ -557,7 +565,7 @@ export function damageMonster(
  * boss's trinket offer, a slay objective. A skeleton that has not risen yet, felled by anything
  * but fire or holy water (`final`), leaves its bones instead: it rises next enemy phase.
  */
-function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop: boolean, final = true) {
+export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop: boolean, final = true) {
   const { s } = ctx;
   m.alive = false;
   m.ritual = undefined;
@@ -589,6 +597,7 @@ function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop: boolea
   }
   const o = ctx.q.objective;
   if (o.kind === 'slay' && o.target === m.id) win(ctx);
+  if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
 }
 
 /** What a monster leaves when it is gone for good: an elite lowers the tide; its loot. */
@@ -1182,11 +1191,23 @@ export function spawnNear(ctx: Ctx, type: MonsterType, x: number, y: number, cau
   return null;
 }
 
+/** Whether a trigger's condition holds at the start of `round` (`every`: r ≥ from, (r - from) % n === 0). */
+export function firesAtRound(w: TriggerWhen, round: number): boolean {
+  if (w.kind === 'round') return w.n === round;
+  if (w.kind !== 'every' || w.n < 1) return false;
+  const from = w.from ?? w.n;
+  return round >= from && (round - from) % w.n === 0;
+}
+
+/** Fires the quest's triggers that match: a message, rising water, then monsters. Only `every` triggers fire again. */
 export function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
   for (const tr of ctx.q.triggers ?? []) {
-    if (ctx.s.fired.includes(tr.id) || !match(tr.when)) continue;
-    ctx.s.fired.push(tr.id);
+    const again = tr.when.kind === 'every';
+    if ((!again && ctx.s.fired.includes(tr.id)) || !match(tr.when)) continue;
+    if (!again) ctx.s.fired.push(tr.id);
     if (tr.message) ctx.ev.push({ t: 'message', key: tr.message });
+    if (tr.flood) floodRise(ctx, tr.flood.spread, tr.flood.chill ?? 0);
+    if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
     for (const sp of tr.spawn) spawnNear(ctx, sp.type, sp.x, sp.y, 'trigger');
   }
 }
@@ -1241,7 +1262,11 @@ export function startRound(ctx: Ctx) {
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
-  fireTriggers(ctx, (w) => w.kind === 'round' && w.n === s.round);
+  // the collapse goes first: the marked ground falls, the next band cracks
+  collapseRound(ctx);
+  if (s.phase !== 'heroes') return;
+  fireTriggers(ctx, (w) => firesAtRound(w, s.round));
+  if (s.phase !== 'heroes') return;
   tideRound(ctx);
   updateVision(ctx);
   const first = s.heroes.find(onBoard);
@@ -1262,6 +1287,11 @@ export function checkLoss(ctx: Ctx) {
   const { s } = ctx;
   if (s.phase === 'won' || s.phase === 'lost') return;
   if (!s.heroes.some(onBoard)) {
+    // the last hero on the board fell in the collapse, but others got out: the quest is won
+    if (s.collapse && s.heroes.some((h) => h.alive && h.escaped)) {
+      win(ctx);
+      return;
+    }
     s.phase = 'lost';
     ctx.ev.push({ t: 'lost' });
   }

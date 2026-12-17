@@ -3,7 +3,7 @@ import { QuestDef } from '../../engine/types';
 /** Seal the three ward altars of the drowned archive while the dead rise. */
 export const ARCHIVE: QuestDef = {
   id: 'archive',
-  order: 4,
+  order: 7,
   map: [
     '########################',
     '#AAAA#BBBBBB.CCCCCC#####',

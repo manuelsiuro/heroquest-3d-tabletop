@@ -24,7 +24,15 @@ export type EventCardId =
   | 'rising_water'
   | 'cold_water'
   | 'kings_voice'
-  | 'hollow_procession';
+  | 'hollow_procession'
+  | 'grave_mist'
+  | 'restless_graves'
+  | 'rockfall'
+  | 'echoes'
+  | 'swell'
+  | 'undertow'
+  | 'quake'
+  | 'falling_masonry';
 
 export interface EventCardDef {
   id: EventCardId;
@@ -53,6 +61,14 @@ export const EVENT_CARDS: EventCardDef[] = [
   { id: 'cold_water', copies: 2, biome: 'flooded' },
   { id: 'kings_voice', copies: 2, biome: 'throne' },
   { id: 'hollow_procession', copies: 2, biome: 'throne' },
+  { id: 'grave_mist', copies: 2, biome: 'graveyard' },
+  { id: 'restless_graves', copies: 2, biome: 'graveyard' },
+  { id: 'rockfall', copies: 2, biome: 'cavern' },
+  { id: 'echoes', copies: 2, biome: 'cavern' },
+  { id: 'swell', copies: 2, biome: 'sunken' },
+  { id: 'undertow', copies: 2, biome: 'sunken' },
+  { id: 'quake', copies: 2, biome: 'ruin' },
+  { id: 'falling_masonry', copies: 2, biome: 'ruin' },
 ];
 
 /** Every number the event cards use. */
@@ -95,6 +111,23 @@ export const EVENTS = {
   coldWater: 1,
   /** hollow_procession: skeletons that appear out of sight. */
   procession: 2,
+  /** grave_mist: this many tiles near the company go dark. */
+  graveMist: 5,
+  /** restless_graves: skeletons that climb out of their graves, out of sight. */
+  restlessGraves: 2,
+  /** rockfall: this many tiles near the company turn to rubble. */
+  rockfall: 4,
+  /** echoes: dread rises by this much. */
+  echoes: 2,
+  /** swell: at most this many tiles next to the water flood. */
+  swell: 5,
+  /** undertow: squares of movement each hero standing in water loses this round. */
+  undertow: 2,
+  /** quake: this many tiles near the company turn to rubble. */
+  quake: 3,
+  /** falling_masonry: up to this many tiles within `ventNear` steps of a hero are marked; when the monsters act stones fall there (damage), leaving rubble. */
+  masonry: 3,
+  masonryDamage: 2,
   /** Monsters an event brings (out of sight) hunt at once only if true; else they lurk until seen. */
   spawnAware: false,
 };

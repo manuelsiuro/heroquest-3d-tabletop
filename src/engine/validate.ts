@@ -11,7 +11,8 @@ import { BIOMES, DX, DY, QuestDef, TERRAINS } from './types';
  * cut anything the quest needs off from the start. Pieces lie on the floor without
  * overlapping anything solid; a lever works a portcullis; the objective stays within
  * reach with every bridge cut and the portcullises down, but for those whose lever the
- * company can reach from its side.
+ * company can reach from its side. Triggers: unique ids; a repeating one (`every`) first fires in
+ * round 2 or later; rising water floods a whole number of tiles, in a quest that has water.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -150,6 +151,23 @@ export function validateQuest(q: QuestDef): string[] {
     }
   }
   for (const tr of q.triggers ?? []) for (const sp of tr.spawn) if (!floor(sp.x, sp.y)) errs.push(`trigger ${tr.id} spawns off the floor`);
+  // triggers: a repeating one runs from round 2 on (round 1 never starts, it is the first); rising water needs water
+  const ids = new Set<string>();
+  for (const tr of q.triggers ?? []) {
+    if (ids.has(tr.id)) errs.push(`two triggers named ${tr.id}`);
+    ids.add(tr.id);
+    const w = tr.when;
+    if (w.kind === 'every') {
+      if (!Number.isInteger(w.n) || w.n < 1) errs.push(`trigger ${tr.id} repeats every ${w.n} rounds`);
+      if (w.from !== undefined && (!Number.isInteger(w.from) || w.from < 2)) errs.push(`trigger ${tr.id} starts at round ${w.from}`);
+      if ((w.from ?? w.n) < 2) errs.push(`trigger ${tr.id} would first fire before round 2`);
+    }
+    if (tr.flood) {
+      if (!Number.isInteger(tr.flood.spread) || tr.flood.spread < 1) errs.push(`trigger ${tr.id} floods ${tr.flood.spread} tiles`);
+      if (tr.flood.chill !== undefined && (!Number.isInteger(tr.flood.chill) || tr.flood.chill < 0)) errs.push(`trigger ${tr.id} chills by ${tr.flood.chill}`);
+      if (!(q.terrain ?? []).some((t) => t.type === 'water')) errs.push(`trigger ${tr.id} floods a quest without water`);
+    }
+  }
 
   // objective reachability with ordinary doors open, nothing in the way but furniture & objects.
   // `strict`: every bridge cut, and a portcullis open only once its lever can be reached.
@@ -193,11 +211,11 @@ export function validateQuest(q: QuestDef): string[] {
   const reach = flood(false, true);
   const reachAll = flood(true, false);
   const o = q.objective;
-  if (o.kind === 'escape' || o.kind === 'retrieve' || o.kind === 'rescue') {
+  if (o.kind === 'escape' || o.kind === 'retrieve' || o.kind === 'rescue' || o.kind === 'slayEscape') {
     if (!q.exit) errs.push('objective needs an exit');
     else if (!reach[q.exit[1] * b.w + q.exit[0]]) errs.push('exit is unreachable');
   }
-  if (o.kind === 'slay') {
+  if (o.kind === 'slay' || o.kind === 'slayEscape') {
     const m = q.monsters.find((mm) => mm.id === o.target);
     if (!m) errs.push(`slay target ${o.target} missing`);
     else if (!reach[m.y * b.w + m.x]) errs.push('slay target is unreachable');

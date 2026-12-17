@@ -167,6 +167,11 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     airColor: 0x8a8090,
     marks: { crack: 2.5, moss: 0, soot: 2, stain: 1.5, puddle: 0, straw: 0, rubble: 2 },
   },
+  // stand-ins for the 0.9 places until they get a look of their own
+  get graveyard() { return BIOME_DEFS.catacomb; },
+  get cavern() { return BIOME_DEFS.mine; },
+  get sunken() { return BIOME_DEFS.flooded; },
+  get ruin() { return BIOME_DEFS.throne; },
 };
 
 /** The wall style a room shows on its own side of a wall. */
