@@ -417,7 +417,7 @@ const raw: Record<Key, string> = {
   'err.noItem': 'Plus rien de tel à ta ceinture.',
   'err.noTide': 'La Marée de cendre est déjà au plus bas.',
 
-  'log.start': '{quest} commence. {goal}',
+  'log.start': 'Début de la quête : {quest}. {goal}',
   'log.round': 'Manche {n}.',
   'log.enemies': 'Les ennemis se déplacent.',
   'log.roll': '{hero} lance {die} : {total} cases.',
