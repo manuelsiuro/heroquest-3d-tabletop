@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { boardOf } from '../engine/board';
 import { computeVisible } from '../engine/los';
 import type { Actor, Face, GameEvent, GameState, HeroClass, SpellId } from '../engine/types';
+import { monsterVisible, terrainCode } from '../engine/queries';
 import { questById } from '../content/quests';
 import { HEROES } from '../content/heroes';
 import { countBlocks, countHits } from '../engine/dice';
@@ -51,6 +52,10 @@ export async function animate(
   const explored = Uint8Array.from(sh.explored);
   /** An ember scroll just burnt: the next spell attack plays its own bolt (no cast event comes before it). */
   let scrollBolt = false;
+  /** Monsters that fell into a chasm: their death plays no second animation. */
+  const fallen = new Set<string>();
+  /** A room's ambush was announced: the monster that follows drops in from above. */
+  let ambushRoom = false;
   /** Float texts stacked over one figure in this batch rise from a little higher each time. */
   const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
 
@@ -65,7 +70,7 @@ export async function animate(
         const nm = next.monsters.find((x) => x.id === m.id);
         if (nm) world.addMonster(nm, false);
       }
-      world.setShown(key, Boolean(vis[m.y * b.w + m.x]));
+      world.setShown(key, monsterVisible(sh, vis, m));
     }
     if (sh.companion && world.has('companion'))
       world.setShown('companion', !sh.companion.escaped && Boolean(vis[sh.companion.y * b.w + sh.companion.x] || sh.companion.freed));
@@ -259,13 +264,15 @@ export async function animate(
         world.fx.impact(world.chest(to), true);
         world.anim(to, 'hit');
         world.floatText(world.head(to), `-${e.amount}`, '#ff5a4a');
-        hooks.sound('hurt');
+        hooks.sound(e.to.kind === 'hero' ? 'hurt' : 'hit');
+        // the dungeon itself struck (a cart, a vent, cold water, whispers): a jolt like a trap's
+        if (e.cause === 'hazard') world.shake(0.12);
         await pause(0.4);
         break;
       }
 
       case 'heal':
-        world.fx.burst('heal', world.chest(`hero:${e.to}`));
+        world.fx.burst(e.cause === 'event' ? 'mend' : 'heal', world.chest(`hero:${e.to}`));
         world.floatText(world.head(`hero:${e.to}`), `+${e.amount}`, '#8fe39a');
         hooks.sound('heal');
         await pause(0.5);
@@ -273,6 +280,20 @@ export async function animate(
 
       case 'death': {
         const key = keyOf(e.who);
+        if (e.who.kind === 'monster' && fallen.has(e.who.id)) {
+          // it fell into a chasm: already gone from sight
+          const m = sh.monsters.find((mm) => mm.id === (e.who as { id: string }).id);
+          if (m) m.alive = false;
+          if (e.by && e.streak) {
+            const hero = `hero:${e.by}`;
+            world.fx.burst('ember', world.chest(hero));
+            world.floatText(nameAt(hero, 1), t('fx.streak', { n: e.streak }), '#ff9a3a', true, { stroke: '#5a1404', dur: 1.8 });
+            hooks.sound('cleave');
+          }
+          world.remove(key);
+          refreshVision();
+          break;
+        }
         hooks.sound(e.who.kind === 'hero' ? 'heroDeath' : 'death');
         const dur = world.anim(key, 'death');
         if (e.who.kind === 'monster') {
@@ -432,15 +453,25 @@ export async function animate(
       case 'spawn': {
         const m = next.monsters.find((mm) => mm.id === e.id);
         if (!m) break;
-        sh.monsters.push(structuredClone(m));
+        const sm = structuredClone(m);
+        sh.monsters.push(sm);
         world.addMonster(m, false);
         const vis = computeVisible(b, sh);
-        if (vis[m.y * b.w + m.x]) {
+        const key = `monster:${m.id}`;
+        if (e.cause === 'room' && ambushRoom && monsterVisible(sh, vis, sm)) {
+          // a room's ambush: it drops from above
+          ambushRoom = false;
+          world.frameTiles([[m.x, m.y]]);
+          hooks.sound('alert');
+          await world.dropIn(key);
+          world.floatText(world.head(key), t('misc.ambush'), '#ff6a4a', true);
+          await pause(0.45);
+        } else if (monsterVisible(sh, vis, sm)) {
           world.fx.burst('spawn', world.chest([m.x, m.y]));
           hooks.sound('spawn');
-          await world.appear(`monster:${m.id}`);
+          await world.appear(key);
           await pause(0.25);
-        }
+        } else hooks.sound('stir');
         break;
       }
 
@@ -577,6 +608,138 @@ export async function animate(
       case 'smokeFade':
         world.fadeSmoke(e.x, e.y);
         break;
+
+      case 'terrain': {
+        // the ground changes under the party's eyes
+        const code = terrainCode(e.terrain);
+        const was = new Set(e.tiles.map((i) => sh.terrain[i]));
+        for (const i of e.tiles) sh.terrain[i] = code;
+        const seen = e.tiles.filter((i) => explored[i]);
+        if (seen.length) {
+          world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+          if (e.terrain === 'rubble') hooks.sound('rumble');
+          else if (e.terrain === 'water') hooks.sound('splash');
+          else if (e.terrain === 'embers') hooks.sound('kindle');
+          else if (e.terrain === 'dark') hooks.sound('gloom');
+          else if (e.terrain === 'chasm') hooks.sound('rumble');
+          if (e.terrain === 'rubble' || e.terrain === 'chasm') world.shake(0.14);
+        }
+        const settle = world.terrainChange(e.tiles, e.terrain);
+        // darkness lifting is quiet; the rest is worth watching
+        if (seen.length && !(e.terrain === null && was.has(terrainCode('dark')))) await Promise.race([settle, world.wait(1.1 * speed)]);
+        else if (seen.length) await pause(0.5);
+        refreshVision();
+        break;
+      }
+
+      case 'fall': {
+        fallen.add(e.id);
+        hooks.sound('trap_pit');
+        await world.fall(`monster:${e.id}`);
+        break;
+      }
+
+      case 'kindle': {
+        const hero = `hero:${e.hero}`;
+        const tile = world.brazierTile(e.id);
+        if (tile) world.face(hero, tile[0], tile[1]);
+        world.anim(hero, 'cast');
+        if (!sh.kindled.includes(e.id)) sh.kindled.push(e.id);
+        await pause(0.2);
+        hooks.sound('kindle');
+        const d = world.kindle(e.id);
+        await pause(Math.min(0.8, d * 0.7));
+        break;
+      }
+
+      case 'dread':
+        sh.dread = e.value;
+        world.setDread(e.value);
+        break;
+
+      case 'dreadLevel':
+        world.tidePulse(e.rising);
+        if (e.rising) {
+          hooks.sound('tide');
+          const at = world.head(`hero:${sh.active}`).add(new THREE.Vector3(0, 0.35, 0));
+          world.floatText(at, t('fx.tideRises'), '#ff8a5a', true, { stroke: '#3a0a04', scale: 0.8, dur: 2.2 });
+          await pause(o.reducedMotion ? 0.6 : 1.0);
+        } else {
+          hooks.sound('ebb');
+          await pause(0.4);
+        }
+        break;
+
+      case 'dungeon':
+        // the card shows in the interface; give it a beat before its effects play
+        if (e.card !== 'quiet') await pause(0.6);
+        break;
+
+      case 'cart': {
+        hooks.sound('cart');
+        world.shake(0.1);
+        await world.runCart(e.tiles);
+        break;
+      }
+
+      case 'vents':
+        sh.vents = e.tiles.slice();
+        world.frameTiles(e.tiles.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        hooks.sound('rumble');
+        world.addVents(e.tiles);
+        await pause(0.9);
+        break;
+
+      case 'erupt': {
+        sh.vents = [];
+        hooks.sound('erupt');
+        const done = world.eruptVents(e.tiles);
+        // the blast lands before the burns that follow; the fire dies down behind them
+        await Promise.race([done, world.wait(0.9 * speed)]);
+        break;
+      }
+
+      case 'room': {
+        const hero = `hero:${e.hero}`;
+        if (e.kind === 'ambush') ambushRoom = true;
+        else if (e.kind === 'omen') {
+          hooks.sound('omen');
+          world.omenRoom(e.room);
+          world.fx.burst('omen', world.chest(hero));
+          await pause(1.1);
+        } else if (e.kind === 'shrine') {
+          // the shrine the engine placed: the one in the new state the shadow does not know yet
+          const p = next.props.find((pp) => pp.type === 'shrine' && !sh.props.some((q2) => q2.id === pp.id));
+          if (p) {
+            sh.props.push({ ...p, sealed: false });
+            world.frameTiles([[p.x, p.y]]);
+            hooks.sound('rumble');
+            await world.raiseShrine({ ...p, sealed: false });
+            await pause(0.2);
+          }
+        }
+        break;
+      }
+
+      case 'pray': {
+        const hero = `hero:${e.hero}`;
+        const p = sh.props.find((pp) => pp.id === e.id);
+        if (p) {
+          p.sealed = true;
+          world.face(hero, p.x, p.y);
+        }
+        world.anim(hero, 'cast');
+        hooks.sound('pray');
+        const d = world.pray(e.id);
+        await pause(Math.min(1.2, d * 0.7));
+        if (e.heal > 0) {
+          world.fx.burst('mend', world.chest(hero));
+          world.floatText(world.head(hero), `+${e.heal}`, '#8fe39a');
+          hooks.sound('heal');
+          await pause(0.4);
+        }
+        break;
+      }
 
       case 'phase':
         if (e.phase === 'enemies') {

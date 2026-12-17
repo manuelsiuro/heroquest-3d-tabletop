@@ -37,6 +37,8 @@ export interface BoardMeshes {
   update(time: number): void;
   /** Marks and water are left out on the low tier. */
   setQuality(q: Quality): void;
+  /** Leaves out the paving (and its floor marks) of these tiles: a chasm opens there. */
+  setFloorHidden(tiles: Iterable<number>): void;
   dispose(): void;
 }
 
@@ -70,6 +72,13 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) + 0.5, 0.5 - pos.getZ(i));
   }
   owned.push(tileGeo);
+  /** Where each tile's paving (and the marks lying on it) sit, so a chasm can leave them out. */
+  const slots = new Map<number, Array<{ mesh: THREE.InstancedMesh; k: number; m: THREE.Matrix4 }>>();
+  const slot = (i: number, mesh: THREE.InstancedMesh, k: number, m: THREE.Matrix4) => {
+    let l = slots.get(i);
+    if (!l) slots.set(i, (l = []));
+    l.push({ mesh, k, m: m.clone() });
+  };
   const byTheme = new Map<RoomTheme, number[]>();
   for (let i = 0; i < b.w * b.h; i++) {
     if (b.region[i] < 0) continue;
@@ -93,6 +102,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       dummy.rotation.set((r() - 0.5) * 0.008 * set.rough, set.turn ? Math.floor(r() * 4) * (Math.PI / 2) : 0, (r() - 0.5) * 0.008 * set.rough);
       dummy.updateMatrix();
       mesh.setMatrixAt(k, dummy.matrix);
+      slot(i, mesh, k, dummy.matrix);
       const v = set.checker ? ((x + y) & 1) * 2 + (r() < 0.5 ? 0 : 1) : Math.floor(r() * 4);
       cells[k * 2] = v % 2;
       cells[k * 2 + 1] = 1 - Math.floor(v / 2);
@@ -123,7 +133,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       throne: { crack: 1.5, straw: 0, moss: 0, puddle: 0, soot: 1 },
     };
     const kinds = Object.keys(MARKS) as Mark[];
-    const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number }> = [];
+    const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number; tile: number }> = [];
     for (let i = 0; i < b.w * b.h; i++) {
       if (b.region[i] < 0 || b.furnitureAt[i] >= 0 || r() > density) continue;
       const w = kinds.map((k) => themeMarks[themeAt(i)]?.[k] ?? biome.marks[k]);
@@ -140,7 +150,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const s = 0.55 + r() * 0.4;
       const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
       const room = (0.97 - s) / 2;
-      placed.push({ x: p.x + (r() - 0.5) * 2 * room, z: p.z + (r() - 0.5) * 2 * room, rot: r() * Math.PI * 2, s, cell: cellsOf[Math.floor(r() * cellsOf.length)] });
+      placed.push({ x: p.x + (r() - 0.5) * 2 * room, z: p.z + (r() - 0.5) * 2 * room, rot: r() * Math.PI * 2, s, cell: cellsOf[Math.floor(r() * cellsOf.length)], tile: i });
     }
     if (placed.length) {
       const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -154,6 +164,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         dummy.scale.setScalar(m.s);
         dummy.updateMatrix();
         mesh.setMatrixAt(k, dummy.matrix);
+        slot(m.tile, mesh, k, dummy.matrix);
         cells[k * 2] = m.cell % 4;
         cells[k * 2 + 1] = 3 - Math.floor(m.cell / 4);
       });
@@ -452,6 +463,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
 
   const tmpCam = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
+  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  let hidden = new Set<number>();
   return {
     group,
     torchSpots,
@@ -476,6 +489,22 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     },
     setQuality(q) {
       for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = q !== 'low';
+    },
+    setFloorHidden(tiles) {
+      const next = new Set(tiles);
+      const touched = new Set<THREE.InstancedMesh>();
+      for (const i of new Set([...hidden, ...next])) {
+        if (hidden.has(i) === next.has(i)) continue;
+        for (const sl of slots.get(i) ?? []) {
+          sl.mesh.setMatrixAt(sl.k, next.has(i) ? zero : sl.m);
+          touched.add(sl.mesh);
+        }
+      }
+      touched.forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        m.computeBoundingSphere();
+      });
+      hidden = next;
     },
     dispose() {
       // instanced meshes own their matrix and colour buffers

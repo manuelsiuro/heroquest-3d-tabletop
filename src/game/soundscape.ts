@@ -204,6 +204,67 @@ export class Soundscape {
     this.fadeBeds(this.ctx.currentTime);
     this.amb = null;
     this.events = [];
+    this.stopTide(this.ctx.currentTime);
+  }
+
+  /**
+   * The Ash Tide's level (0–3): a low, slowly beating drone grows under the background as the
+   * tide rises (built on first need, released when the setting stops).
+   */
+  setDread(level: number) {
+    const t = this.ctx.currentTime;
+    const lv = Math.max(0, Math.min(3, Math.round(level)));
+    const want = this.amb ? [0, 0.05, 0.085, 0.12][lv] : 0;
+    if (want > 0 && !this.tide) this.tide = this.buildTide(t);
+    const td = this.tide;
+    if (!td) return;
+    td.gain.gain.setTargetAtTime(want, t, 2.5);
+    td.filter.frequency.setTargetAtTime(130 + lv * 35, t, 2);
+    // the beating quickens at the top
+    td.lfo.frequency.setTargetAtTime(lv >= 3 ? 0.42 : 0.12 + lv * 0.05, t, 2);
+  }
+
+  private tide: { gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode; nodes: AudioScheduledSourceNode[] } | null = null;
+
+  private buildTide(t: number) {
+    const c = this.ctx;
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0, t);
+    const filter = c.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 140;
+    filter.Q.value = 0.7;
+    const swell = c.createGain();
+    swell.gain.value = 0.75;
+    const lfo = c.createOscillator();
+    lfo.frequency.value = 0.12;
+    const depth = c.createGain();
+    depth.gain.value = 0.25;
+    lfo.connect(depth).connect(swell.gain);
+    filter.connect(swell).connect(gain).connect(this.bus);
+    const nodes: AudioScheduledSourceNode[] = [lfo];
+    for (const [f, type] of [
+      [36.7, 'sawtooth'],
+      [36.95, 'sawtooth'],
+      [27.5, 'sine'],
+    ] as const) {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.value = f;
+      o.connect(filter);
+      nodes.push(o);
+    }
+    nodes.forEach((n) => n.start(t));
+    return { gain, filter, lfo, nodes };
+  }
+
+  private stopTide(t: number) {
+    const td = this.tide;
+    if (!td) return;
+    this.tide = null;
+    td.gain.gain.cancelScheduledValues(t);
+    td.gain.gain.setTargetAtTime(0, t, 0.5);
+    td.nodes.forEach((n) => n.stop(t + 3));
   }
 
   /** 0 = exploring, 1 = foes in sight. A rise plays a short swell. */
