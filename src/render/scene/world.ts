@@ -103,6 +103,9 @@ export class World {
   private fog!: FogOfWar;
   private boardMeshes!: BoardMeshes;
   private biome: BiomeDef = BIOME_DEFS.gate;
+  /** The tier the quest's figures are made for: fixed at load, so a figure that joins after a
+   *  mid-quest tier change needs no new shader. */
+  private rigQuality: Quality = 'high';
   private air: AirMotes | null = null;
   private level = new THREE.Group();
   private figures = new Map<FigureKey, Figure>();
@@ -214,6 +217,7 @@ export class World {
     const b = this.b;
     this.fog = new FogOfWar(b);
     this.fog.set(visible, s.explored, true);
+    this.rigQuality = this.quality;
     // the quest's setting: its stone, its light, its air
     const biome = (this.biome = BIOME_DEFS[this.q.biome]);
     (this.scene.background as THREE.Color).setHex(biome.background);
@@ -266,13 +270,13 @@ export class World {
     this.scatterDecor(s);
 
     for (const h of s.heroes) {
-      const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.quality, reducedMotion: this.opts.reducedMotion });
+      const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.rigQuality, reducedMotion: this.opts.reducedMotion });
       this.addFigure(`hero:${h.id}`, rig, h.x, h.y, h.alive && !h.escaped);
     }
     for (const m of s.monsters) this.addMonster(m, Boolean(visible[m.y * b.w + m.x]) && m.alive);
     if (s.companion) {
       const c = s.companion;
-      const rig = createCompanionRig({ seed: 77, quality: this.quality, reducedMotion: this.opts.reducedMotion });
+      const rig = createCompanionRig({ seed: 77, quality: this.rigQuality, reducedMotion: this.opts.reducedMotion });
       this.addFigure('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
     }
     this.sync(s, visible);
@@ -559,7 +563,7 @@ export class World {
     if (this.figures.has(`monster:${m.id}`)) return;
     const rig = createMonsterRig(m.type, {
       seed: hashStr(m.id),
-      quality: this.quality,
+      quality: this.rigQuality,
       boss: m.boss,
       reducedMotion: this.opts.reducedMotion,
     });

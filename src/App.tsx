@@ -155,6 +155,7 @@ export default function App() {
     case "game":
       body = campaign ? (
         <FigureGate
+          key={screen.key}
           ids={questFigures(
             questById(screen.questId),
             campaign.party.map((h) => h.cls),

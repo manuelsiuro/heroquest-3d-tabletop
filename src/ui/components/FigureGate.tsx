@@ -12,6 +12,10 @@ export function FigureGate({ ids, onBack, children }: { ids: readonly string[]; 
   useEffect(() => {
     let live = true;
     setState('loading');
+    // a stalled connection never fails on its own: give up after a while and offer the retry
+    const timer = window.setTimeout(() => {
+      if (live) setState((s) => (s === 'loading' ? 'failed' : s));
+    }, 30000);
     loadFigures(key ? key.split(',') : []).then(
       () => live && setState('ready'),
       (e) => {
@@ -21,6 +25,7 @@ export function FigureGate({ ids, onBack, children }: { ids: readonly string[]; 
     );
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [key, attempt]);
 
@@ -28,9 +33,14 @@ export function FigureGate({ ids, onBack, children }: { ids: readonly string[]; 
   return (
     <div className="flex h-full items-center justify-center p-6 text-center">
       {state === 'loading' ? (
-        <p className="font-display text-lg tracking-wide text-bone/80" role="status">
-          {t('misc.loadingFigures')}
-        </p>
+        <div>
+          <p className="mb-5 font-display text-lg tracking-wide text-bone/80" role="status">
+            {t('misc.loadingFigures')}
+          </p>
+          <button className="btn" onClick={onBack}>
+            {t('menu.back')}
+          </button>
+        </div>
       ) : (
         <div className="panel max-w-md p-6" role="alert">
           <p className="mb-4">{t('misc.figuresFailed')}</p>

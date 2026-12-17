@@ -24,12 +24,13 @@ export function renderPortraits() {
   if (started) return;
   started = true;
   const run = async () => {
+    let renderer: THREE.WebGLRenderer | null = null;
     try {
       await loadFigures(HERO_ORDER);
       const size = 192;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;
-      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
       renderer.setSize(size, size, false);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -57,10 +58,12 @@ export function renderPortraits() {
         listeners.forEach((f) => f());
         await new Promise((r) => setTimeout(r, 30));
       }
-      renderer.dispose();
-      renderer.forceContextLoss();
     } catch {
-      /* portraits are optional: crests stay */
+      // portraits are optional: crests stay for now, and the next call tries again
+      started = false;
+    } finally {
+      renderer?.dispose();
+      renderer?.forceContextLoss();
     }
   };
   const idle = (window as unknown as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback;

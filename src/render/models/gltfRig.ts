@@ -325,11 +325,18 @@ class GltfRig implements Rig {
       mesh.material = m;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      // a posed figure leaves its rest-pose bounds; there are few enough to draw them all
-      mesh.frustumCulled = false;
       this.mats.push(m);
       this.meshes.push(mesh);
     });
+    // A posed figure leaves its rest-pose bounds (and the packed positions are not in tiles),
+    // so each mesh is culled by one generous sphere round the whole figure, given in the
+    // mesh's own space: off-screen figures are neither skinned nor drawn.
+    this.root.updateMatrixWorld(true);
+    const reach = Math.max(this.height * 1.1, asset.baseR * 2.4);
+    for (const mesh of this.meshes) {
+      const toMesh = new THREE.Matrix4().copy(mesh.matrixWorld).invert().multiply(this.root.matrixWorld);
+      (mesh as THREE.SkinnedMesh).boundingSphere = new THREE.Sphere(new THREE.Vector3(0, this.height * 0.5, 0), reach).applyMatrix4(toMesh);
+    }
 
     this.mixer = new THREE.AnimationMixer(this.model);
     this.idle = this.mixer.clipAction(asset.clips.idle);

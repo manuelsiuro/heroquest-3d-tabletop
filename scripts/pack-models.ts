@@ -26,6 +26,14 @@ const files = readdirSync(src)
 let total = 0;
 for (const f of files) {
   const doc = await io.read(join(src, f));
+  // no clip scales a bone and the game ignores scale keys: leave them out
+  for (const anim of doc.getRoot().listAnimations()) {
+    for (const ch of anim.listChannels()) {
+      if (ch.getTargetPath() !== 'scale') continue;
+      ch.getSampler()?.dispose();
+      ch.dispose();
+    }
+  }
   // keep bones the mesh does not deform (the casting socket) and the figure's custom properties
   await doc.transform(
     dedup(),

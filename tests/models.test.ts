@@ -1,7 +1,8 @@
 // The figure models the game ships (public/models/*.glb) hold what the loader
 // expects, and stay inside the download budget.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { BONES, BUDGET, CLIPS, FIGURE_IDS, MODELLED } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
@@ -16,12 +17,36 @@ describe('figure models', () => {
     for (const id of MODELLED) expect(FIGURE_IDS as readonly string[]).toContain(id);
   });
 
+  it('ships no model the game does not list', () => {
+    // every file in the folder is downloaded for offline play
+    const files = readdirSync(dir).filter((f) => f.endsWith('.glb'));
+    expect(files.sort()).toEqual(MODELLED.map((id) => `${id}.glb`).sort());
+  });
+
   for (const id of MODELLED) {
-    it(`${id}.glb keeps the contract`, () => {
+    it(`${id}.glb keeps the contract`, async () => {
       expect(existsSync(file(id)), `${id}.glb is missing: run "npm run models -- ${id}"`).toBe(true);
       const buf = readFileSync(file(id));
-      const { json } = readGlb(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
+      const { json, bin } = readGlb(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
       const boss = id === 'hollow_king';
+
+      // only what the loader is set up to decode
+      for (const ext of json.extensionsRequired ?? []) expect(['EXT_meshopt_compression', 'KHR_mesh_quantization', 'EXT_texture_webp']).toContain(ext);
+
+      // the loader plays clips as offsets from the rest pose: that only holds for stepped or
+      // linear turns and moves, never for scale or spline keys
+      for (const a of json.animations ?? []) {
+        for (const ch of a.channels) expect(['rotation', 'translation'], `${a.name}: animated ${ch.target.path}`).toContain(ch.target.path);
+        for (const sm of a.samplers) expect(sm.interpolation ?? 'LINEAR', `${a.name}: interpolation`).not.toBe('CUBICSPLINE');
+      }
+
+      // texture memory: one 1024 colour map, the rest 512 at most
+      for (const im of json.images ?? []) {
+        const view = json.bufferViews[im.bufferView];
+        const meta = await sharp(Buffer.from(bin!.buffer, bin!.byteOffset + (view.byteOffset ?? 0), view.byteLength)).metadata();
+        const cap = /albedo/.test(im.name ?? '') ? 1024 : 512;
+        expect(Math.max(meta.width ?? 0, meta.height ?? 0), `${im.name} size`).toBeLessThanOrEqual(cap);
+      }
 
       const clips = (json.animations ?? []).map((a: { name: string }) => a.name);
       for (const c of CLIPS) expect(clips, `clip ${c}`).toContain(c);
