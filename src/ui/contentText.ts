@@ -3,8 +3,11 @@ import { DREAD } from '../content/dread';
 import { BELT_NUMBERS, DRAUGHT_HEAL } from '../content/items';
 import { HEROES } from '../content/heroes';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
-import type { BeltItem, HeroClass, ItemId, Objective, SpellId } from '../engine/types';
-import { t } from '../i18n';
+import { TRINKET } from '../content/trinkets';
+import { ELITE } from '../content/elites';
+import { BEHAVIOUR, PIECE } from '../content/pieces';
+import type { BeltItem, EliteTrait, HeroClass, ItemId, MonsterType, Objective, PieceType, SpellId, TrinketId } from '../engine/types';
+import { getLang, t, type Lang } from '../i18n';
 
 export function spellDesc(id: SpellId): string {
   const s = SPELLS[id];
@@ -51,4 +54,47 @@ export function heroAbility(cls: HeroClass): string {
 
 export function objectiveText(questId: string, _o: Objective): string {
   return t(`quest.${questId}.goal`);
+}
+
+/** A share as a percentage; French sets a narrow no-break space before %. */
+export const percent = (p: number, lang: Lang = getLang()) => `${Math.round(p * 100)}${lang === 'fr' ? '\u202f' : ''}%`;
+
+/** A trinket's rule in one line, its numbers from TRINKET. */
+export function trinketRule(id: TrinketId): string {
+  const T = TRINKET;
+  const n: Record<TrinketId, number> = {
+    wayfarer_buckle: T.buckleMove,
+    bloodstone: T.bloodstoneHeal,
+    owl_lens: T.owlRange,
+    iron_knot: T.knotDice,
+    cinder_ring: T.ringPierce,
+    gamblers_coin: 0,
+    ward_sigil: T.sigilBody,
+    hunters_fang: T.fangDice,
+    lantern_shard: -T.shardTide,
+    quickdraw_glove: T.gloveDice,
+  };
+  return t(`tip.trinket.${id}`, { n: n[id], pct: percent(T.coinShare) });
+}
+
+/** An elite trait's rule, its number from ELITE. */
+export function eliteRule(trait: EliteTrait): string {
+  const n = { burning: ELITE.burningDamage, armoured: ELITE.armouredDef, swift: ELITE.swiftMove, vampiric: ELITE.vampiricHeal }[trait];
+  return t(`tip.elite.${trait}`, { n });
+}
+
+/** What a thing in a room does, its numbers from PIECE. */
+export function pieceRule(type: PieceType): string {
+  if (type === 'barrel') return t('help.piece.barrel', { n: PIECE.barrelRadius, dmg: PIECE.barrelDamage });
+  if (type === 'chandelier') return t('help.piece.chandelier', { n: PIECE.chandelierRange, dmg: PIECE.chandelierDamage });
+  return t(`help.piece.${type}`);
+}
+
+/** Monsters with ways of their own (BEHAVIOUR's numbers); null for the others. */
+export function foeBehaviour(type: MonsterType): string | null {
+  if (type === 'skeleton') return t('help.foe.skeleton', { n: BEHAVIOUR.riseBody });
+  if (type === 'ghoul') return t('help.foe.ghoul');
+  if (type === 'hound') return t('help.foe.hound', { n: BEHAVIOUR.packDice });
+  if (type === 'cultist') return t('help.foe.cultist', { n: BEHAVIOUR.ritualTide, pct: percent(BEHAVIOUR.ritualChance), max: BEHAVIOUR.ritualsMax });
+  return null;
 }

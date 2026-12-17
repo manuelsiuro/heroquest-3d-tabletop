@@ -1,5 +1,6 @@
-// 0.6 chronicle lines (belt items, loot, smoke, critical hits, kill streaks, the new treasure cards) and
-// 0.7 ones (the Ash Tide, event cards, terrain, rooms, braziers, shrines) give known keys, and read without a missing key or placeholder in both languages.
+// 0.6 chronicle lines (belt items, loot, smoke, critical hits, kill streaks, the new treasure cards),
+// 0.7 ones (the Ash Tide, event cards, terrain, rooms, braziers, shrines) and 0.8 ones (trinkets, elites,
+// things to use in a room, monsters' own ways) give known keys, and read without a missing key or placeholder in both languages.
 import { describe, expect, it } from 'vitest';
 import { ASHGATE } from '../src/content/quests/q0-ashgate';
 import { createGame, freshParty } from '../src/engine/state';
@@ -13,6 +14,8 @@ import { beltError, beltRule } from '../src/ui/contentText';
 import { linesFor, lootGoldOf, newNarration } from '../src/ui/chronicle';
 import { TextRef } from '../src/ui/text';
 import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../src/ui/tide';
+import { TRINKET } from '../src/content/trinkets';
+import { monsterName } from '../src/ui/text';
 
 const s = createGame(ASHGATE, freshParty(), 1);
 const goblin = s.monsters[0];
@@ -221,5 +224,76 @@ describe('chronicle 0.7', () => {
     setLang('en');
     expect(beltError('lantern_oil', 'err.noTarget')).toBe('err.noTide');
     expect(beltError('ember_scroll', 'err.noTarget')).toBe('err.noTarget');
+  });
+});
+
+// 0.8 chronicle lines: trinkets, elites, things to use in a room, monsters with their own ways.
+describe('chronicle 0.8', () => {
+  it('narrates trinket offers and choices', () => {
+    const boss = check({ t: 'offer', hero: 'ranger', options: ['bloodstone', 'owl_lens', 'iron_knot'], source: 'boss' }, ['log.offer.boss']);
+    expect(boss[0].tone).toBe('treasure');
+    expect(render(boss[0].text, 'en')).toContain('3');
+    check({ t: 'offer', hero: 'ranger', options: ['bloodstone', 'owl_lens', 'iron_knot'], source: 'reliquary' }, ['log.offer.reliquary']);
+    expect(render(check({ t: 'pick', hero: 'ranger', trinket: 'owl_lens' }, ['log.pick'])[0].text, 'fr')).toContain('Lentille de chouette');
+    expect(check({ t: 'pick', hero: 'ranger', trinket: null }, ['log.pickNone'])[0].tone).toBe('info');
+    expect(render(check({ t: 'sigil', hero: 'sellsword' }, ['log.sigil'])[0].text, 'en')).toContain(`${TRINKET.sigilBody} Body`);
+    check({ t: 'heal', to: 'sellsword', amount: 1, cause: 'trinket' }, ['log.healTrinket']);
+  });
+
+  it('tells traps the owl lens spots on a walk apart from a search', () => {
+    const walk = linesFor(
+      [
+        { t: 'step', who: { kind: 'hero', id: 'ranger' }, x: 2, y: 2 },
+        { t: 'found', traps: 2, secrets: 0, hero: 'ranger' },
+      ],
+      s,
+    );
+    expect(walk.map((l) => l.text.k)).toEqual(['log.owl']);
+    expect(render(walk[0].text, 'fr')).toContain('2 pièges cachés');
+    check({ t: 'found', traps: 1, secrets: 0, hero: 'ranger' }, ['log.found']);
+  });
+
+  it('narrates barrels, chandeliers, portcullises, statues and bridges', () => {
+    check({ t: 'explode', id: 's1', x: 1, y: 1 }, ['log.explode']);
+    check({ t: 'chandelier', id: 's1', x: 1, y: 1 }, ['log.chandelier']);
+    // the lever's portcullis tells it
+    check({ t: 'lever', id: 's1', on: true }, []);
+    check({ t: 'gate', id: 'd1', open: true }, ['log.gate.open']);
+    check({ t: 'gate', id: 'd1', open: false }, ['log.gate.shut']);
+    check({ t: 'shove', id: 's1', x: 1, y: 1 }, ['log.shove']);
+    expect(check({ t: 'shove', id: 's1', x: 1, y: 1, filled: true }, ['log.shoveFill'])[0].tone).toBe('treasure');
+    check({ t: 'cut', id: 's1', tiles: [1, 2] }, ['log.cut']);
+  });
+
+  it('narrates bones, lurkers, rituals and draining elites', () => {
+    check({ t: 'bones', id: goblin.id, x: 1, y: 1 }, ['log.bones']);
+    expect(check({ t: 'rise', id: goblin.id, x: 1, y: 1 }, ['log.rise'])[0].tone).toBe('danger');
+    expect(check({ t: 'crush', id: goblin.id, hero: 'runesmith' }, ['log.crush'])[0].tone).toBe('victory');
+    check({ t: 'lurk', id: goblin.id, hero: 'arcanist' }, ['log.lurk']);
+    check({ t: 'ritual', id: goblin.id, stage: 'begin' }, ['log.ritual.begin']);
+    check({ t: 'ritual', id: goblin.id, stage: 'done' }, ['log.ritual.done']);
+    expect(check({ t: 'ritual', id: goblin.id, stage: 'broken' }, ['log.ritual.broken'])[0].tone).toBe('combat');
+    check({ t: 'drain', id: goblin.id, amount: 1 }, ['log.drain']);
+  });
+
+  it('names an elite by its trait, in agreement in French', () => {
+    expect(render(monsterName({ type: 'orc', elite: 'burning' }), 'en')).toBe('Burning Orc Brute');
+    expect(render(monsterName({ type: 'orc', elite: 'burning' }), 'fr')).toBe('Brute orque ardente');
+    expect(render(monsterName({ type: 'goblin', elite: 'armoured' }), 'fr')).toBe('Gobelin rôdeur cuirassé');
+    expect(render(monsterName({ type: 'sentinel', elite: 'armoured' }), 'fr')).toBe('Sentinelle de pierre cuirassée');
+    expect(render(monsterName({ type: 'ghoul' }), 'en')).toBe('Ghoul');
+    // an elite that comes into sight is announced as one; its name carries the trait in every line
+    const elite = structuredClone(s);
+    const m = elite.monsters[0];
+    m.elite = 'swift';
+    const h = elite.heroes[0];
+    m.x = h.x + 1;
+    m.y = h.y;
+    if (monsterVisible(elite, visibleOf(elite), m)) {
+      const line = linesFor([{ t: 'spawn', id: m.id, type: m.type, cause: 'room', elite: 'swift' }], elite);
+      expect(line.map((l) => l.text.k)).toEqual(['log.spawnElite']);
+      expect(render(line[0].text, 'en')).toContain('Swift');
+    }
+    expect(render(linesFor([{ t: 'frozen', id: m.id }], elite)[0].text, 'en')).toContain('Swift');
   });
 });

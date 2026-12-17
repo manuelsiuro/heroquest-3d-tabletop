@@ -9,15 +9,20 @@ import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  barrelBlast,
   beltTargets,
   boardOfState,
   canAct,
   canUse,
   disarmable,
   flaskVictims,
+  heroById,
   heroSpells,
   holyWaterTargets,
   interactables,
+  monsterVisible,
+  pieceById,
+  pieceTargets,
   reachable,
   spellTargets,
   terrainOf,
@@ -25,7 +30,7 @@ import {
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
 import { createGame } from '../../engine/state';
-import { Action, BeltItem, GameEvent, GameState, HERO_ORDER, HeroClass, SpellId, StepResult } from '../../engine/types';
+import { Action, BeltItem, GameEvent, GameState, HERO_ORDER, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
@@ -37,9 +42,9 @@ import { DiceTray } from '../../render/dice3d';
 import { renderPortraits } from '../../render/portraits';
 import { CameraView, PickResult, World } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
-import { beltError } from '../contentText';
-import { ref } from '../text';
-import { ActionBar, Menu, Mode } from '../hud/ActionBar';
+import { beltError, eliteRule, foeBehaviour, pieceRule } from '../contentText';
+import { cap, monsterName, ref, tr } from '../text';
+import { ActionBar, interactKind, Menu, Mode } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
@@ -49,6 +54,7 @@ import { QuestIntro } from '../hud/QuestIntro';
 import { GameMenu } from '../hud/GameMenu';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
+import { TrinketOffer } from '../hud/TrinketOffer';
 
 export interface QuestEnd {
   state: GameState;
@@ -176,7 +182,8 @@ export function Game(props: {
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
   const targets = useMemo((): string[] => {
     if (!h || !mode) return [];
-    if (mode.kind === 'attack') return attackTargets(s, h).map((m) => m.id);
+    // foes, and the powder barrels the hero could strike or shoot
+    if (mode.kind === 'attack') return [...attackTargets(s, h).map((m) => m.id), ...pieceTargets(s, h)];
     if (mode.kind === 'spell') return spellTargets(s, h, mode.spell);
     if (mode.kind === 'holy') return holyWaterTargets(s, h);
     if (mode.kind === 'belt') return beltTargets(s, h, mode.item);
@@ -197,9 +204,13 @@ export function Game(props: {
       if (/^\d+$/.test(id)) return Number(id);
       const m = s.monsters.find((mm) => mm.id === id);
       if (m) return m.y * b.w + m.x;
+      const piece = s.pieces?.find((pp) => pp.id === id);
+      if (piece) return piece.y * b.w + piece.x;
       const hh = s.heroes.find((x) => x.id === id);
       return hh ? hh.y * b.w + hh.x : null;
     };
+    // barrels are not figures: they show as target tiles only
+    const figure = (id: string) => !/^\d+$/.test(id) && !s.pieces?.some((pp) => pp.id === id);
     if (mode) {
       const tt = targets.map(tileOfTarget).filter((x): x is number => x != null);
       const tileTargets = (mode.kind === 'spell' || mode.kind === 'belt') && targets.every((x) => /^\d+$/.test(x));
@@ -213,14 +224,16 @@ export function Game(props: {
         return;
       }
       w.setHighlights(tileTargets ? { tiles: tt, hover } : { targets: tt, hover });
-      w.setTargets(targets.filter((x) => !/^\d+$/.test(x)).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
+      w.setTargets(targets.filter(figure).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
       return;
     }
     w.setTargets(canAct(s, h) ? attackTargets(s, h).map((m) => `monster:${m.id}`) : []);
     const path = hover != null && reach?.get(hover);
+    const barrels = pieceTargets(s, h).map(tileOfTarget).filter((x): x is number => x != null);
     w.setHighlights({
       reach: reach ? reach.keys() : [],
       path: path ? path : undefined,
+      targets: barrels.length ? barrels : undefined,
       hover,
       selected: h.y * b.w + h.x,
     });
@@ -411,6 +424,23 @@ export function Game(props: {
   }, [s, busy]);
 
   // ---------------------------------------------------------------- picking
+  /**
+   * A tap that could hurt or strand the company (a chandelier, a bridge, a barrel with a hero in its
+   * blast): the first tap says what a second one would do.
+   */
+  const armed = useRef<{ id: string; at: number } | null>(null);
+  const confirmTap = (piece: PieceState, action: Action) => {
+    const a = armed.current;
+    if (a && a.id === piece.id && Date.now() - a.at < 4000) {
+      armed.current = null;
+      void dispatch(action);
+      return;
+    }
+    armed.current = { id: piece.id, at: Date.now() };
+    const label = piece.type === 'barrel' ? t('act.attack') : t(`act.${interactKind(sRef.current, piece.id)}`);
+    showToast(t('hud.confirmTap', { act: label }));
+  };
+
   pickRef.current = (p, kind) => {
     const cur = sRef.current;
     const b = boardOfState(cur);
@@ -418,7 +448,7 @@ export function Game(props: {
       setHover(p.tile);
       // ground with a rule of its own, on a tile the party has seen: its name and rule by the pointer
       const tile = p.tile;
-      const ruled = tile != null && cur.explored[tile] === 1 && (terrainOf(cur, tile) != null || cur.vents?.includes(tile));
+      const ruled = tile != null && cur.explored[tile] === 1 && (terrainOf(cur, tile) != null || cur.vents?.includes(tile) || tipFoe(cur, tile) != null || tipPiece(cur, tile) != null);
       setGroundTip((g) => (!ruled ? null : g && g.tile === tile ? g : { tile: tile!, ...pointer.current }));
       return;
     }
@@ -431,6 +461,8 @@ export function Game(props: {
       let target: string | null = null;
       if (p.figure?.startsWith('monster:')) target = p.figure.slice(8);
       else if (p.figure?.startsWith('hero:')) target = p.figure.slice(5);
+      // a powder barrel is struck by tapping its tile
+      if (mode.kind === 'attack' && !target && tileId != null) target = barrelAt(cur, tileId)?.id ?? null;
       if ((mode.kind === 'spell' || mode.kind === 'belt') && targets.every((x) => /^\d+$/.test(x)) && tileId != null) target = String(tileId);
       if (target && targets.includes(target)) {
         if (mode.kind === 'attack') void dispatch({ a: 'attack', target });
@@ -460,7 +492,22 @@ export function Game(props: {
         return;
       }
     }
+    if (tileId != null && !p.figure) {
+      const barrel = barrelAt(cur, tileId);
+      if (barrel && pieceTargets(cur, hh).includes(barrel.id)) {
+        if (barrelBlast(cur, barrel.id).heroes.length) confirmTap(barrel, { a: 'attack', target: barrel.id });
+        else void dispatch({ a: 'attack', target: barrel.id });
+        return;
+      }
+    }
     if (p.door) {
+      // a portcullis answers only to its lever
+      const door = cur.doors.find((d) => d.id === p.door);
+      if (door?.portcullis && !door.open) {
+        showToast(t('err.gate'));
+        audio.play('error');
+        return;
+      }
       if (adjacentDoors(cur, hh).includes(p.door)) {
         void dispatch({ a: 'door', id: p.door });
         return;
@@ -476,13 +523,23 @@ export function Game(props: {
       const fi = b.furnitureAt[tileId];
       const brazier = fi >= 0 && inter.includes(`f${fi}`) ? `f${fi}` : null;
       const comp = cur.companion && cur.companion.x === x && cur.companion.y === y && inter.includes('companion');
-      if (chest || prop || brazier || comp) {
-        void dispatch({ a: 'interact', id: chest?.id ?? prop?.id ?? brazier ?? 'companion' });
+      // a lever or a statue fills its tile: tapping it pulls or shoves
+      const solid = cur.pieces?.find((pp) => (pp.type === 'lever' || pp.type === 'statue') && pp.x === x && pp.y === y && inter.includes(pp.id));
+      if (chest || prop || brazier || comp || solid) {
+        void dispatch({ a: 'interact', id: chest?.id ?? prop?.id ?? brazier ?? solid?.id ?? 'companion' });
         return;
       }
       const r = reachable(cur, hh.id);
       if (r.has(tileId) && !(x === hh.x && y === hh.y)) {
         void dispatch({ a: 'move', x, y });
+        return;
+      }
+      // a chandelier overhead or a bridge underfoot, when the tap is not a walk there
+      const overhead = cur.pieces?.find(
+        (pp) => inter.includes(pp.id) && ((pp.type === 'chandelier' && pp.x === x && pp.y === y) || (pp.type === 'bridge' && pp.tiles?.includes(tileId)))
+      );
+      if (overhead && !(x === hh.x && y === hh.y)) {
+        confirmTap(overhead, { a: 'interact', id: overhead.id });
         return;
       }
       if (hh.turn.rolled == null && !(x === hh.x && y === hh.y)) showToast(t('err.rollFirst'));
@@ -501,8 +558,9 @@ export function Game(props: {
           void dispatch({ a: 'roll' });
           break;
         case 'attack': {
-          const tg = attackTargets(cur, hh);
-          if (tg.length === 1) void dispatch({ a: 'attack', target: tg[0].id });
+          // a lone foe is struck at once; a barrel is always picked on the board (its blast is wide)
+          const tg = [...attackTargets(cur, hh).map((m) => m.id), ...pieceTargets(cur, hh)];
+          if (tg.length === 1 && !pieceById(cur, tg[0])) void dispatch({ a: 'attack', target: tg[0] });
           else setMode((m) => (m?.kind === 'attack' ? null : { kind: 'attack' }));
           break;
         }
@@ -791,6 +849,19 @@ export function Game(props: {
         />
       )}
 
+      {/* a trinket offer waits for the step's animation, and for the menu and the inventory to close */}
+      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && (
+        <TrinketOffer
+          key={s.offer.options.join()}
+          offer={s.offer}
+          worn={heroById(s, s.offer.hero).trinket}
+          onPick={(trinket) => {
+            audio.play(trinket ? 'select' : 'click');
+            void dispatch({ a: 'pick', trinket });
+          }}
+        />
+      )}
+
       {menu && (
         <GameMenu
           onResume={() => setMenu(false)}
@@ -812,27 +883,76 @@ export function Game(props: {
   );
 }
 
-/** Desktop hover: the name and rule of the ground under the mouse (terrain, or a vent about to erupt). */
+/** A powder barrel still standing on tile `i`. */
+function barrelAt(s: GameState, i: number): PieceState | undefined {
+  const w = boardOfState(s).w;
+  return s.pieces?.find((p) => p.type === 'barrel' && !p.gone && p.y * w + p.x === i);
+}
+
+/** A monster the party sees on tile `i`. */
+function tipFoe(s: GameState, i: number) {
+  const w = boardOfState(s).w;
+  const m = s.monsters.find((mm) => mm.alive && mm.y * w + mm.x === i);
+  return m && monsterVisible(s, visibleOf(s), m) ? m : null;
+}
+
+/** A thing to use on tile `i` (a bridge on any of its tiles). */
+function tipPiece(s: GameState, i: number): PieceState | null {
+  const w = boardOfState(s).w;
+  return s.pieces?.find((p) => !p.gone && (p.y * w + p.x === i || p.tiles?.includes(i))) ?? null;
+}
+
+/**
+ * Desktop hover: the name and rule of what is under the mouse: a foe (an elite's trait, a
+ * monster's own ways), a thing to use, the ground (terrain, or a vent about to erupt).
+ */
 function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: number; x: number; y: number } }) {
   const terrain = terrainOf(s, tip.tile);
   const vent = s.vents?.includes(tip.tile);
-  if (!terrain && !vent) return null;
+  const foe = tipFoe(s, tip.tile);
+  const piece = tipPiece(s, tip.tile);
+  if (!terrain && !vent && !foe && !piece) return null;
+  const ways = foe && !foe.boss ? foeBehaviour(foe.type) : null;
   const W = 256;
   const left = Math.max(8, Math.min(tip.x + 18, window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(tip.y + 20, window.innerHeight - 140));
+  const top = Math.max(8, Math.min(tip.y + 20, window.innerHeight - (foe || piece ? 220 : 140)));
   return (
     <div
       className="forge-ui f-plate anim-fade pointer-events-none absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8]"
       style={{ left, top, width: W }}
       role="tooltip"
     >
+      {foe && (
+        <span className="mb-1 block">
+          <span className="flex items-baseline gap-2">
+            <span className="f-title min-w-0 flex-1 text-[0.82rem]">{cap(tr(monsterName(foe)))}</span>
+            <span className="f-num shrink-0 text-[0.78rem] text-[#e8c27a]">{t('stat.bodyShort', { n: Math.max(0, foe.body), max: foe.maxBody })}</span>
+          </span>
+          {foe.elite && (
+            <span className="mt-0.5 block">
+              <span className="mr-1.5 inline-block rounded-sm bg-[#5a1e0c] px-1.5 py-px font-display text-[0.66rem] font-bold tracking-[0.08em] text-[#ffd29a] uppercase shadow-[0_0_0_1px_#a0522d]">
+                {t('elite.name')} · {t(`elite.${foe.elite}`)}
+              </span>
+              {eliteRule(foe.elite)}
+            </span>
+          )}
+          {ways && <span className="mt-0.5 block text-[#cdbb98] italic">{ways}</span>}
+        </span>
+      )}
+      {piece && !foe && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem]">{t(`piece.${piece.type}`)}</span>
+          <span className="block">{pieceRule(piece.type)}</span>
+          {piece.type === 'lever' && <span className="block text-[#cdbb98] italic">{t(piece.on ? 'hud.lever.on' : 'hud.lever.off')}</span>}
+        </span>
+      )}
       {vent && (
         <>
           <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('hud.vent')}</span>
           <span className="block">{t('hud.vent.desc', { n: EVENTS.ventDamage })}</span>
         </>
       )}
-      {terrain && (
+      {terrain && piece?.type !== 'bridge' && (
         <>
           <span className={`f-title block text-[0.82rem] ${vent ? 'mt-1' : ''}`}>{t(`terrain.${terrain}`)}</span>
           <span className="block">{t(`terrain.${terrain}.desc`)}</span>

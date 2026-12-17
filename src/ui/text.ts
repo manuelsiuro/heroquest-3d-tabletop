@@ -14,8 +14,17 @@ export function tr(r: TextRef): string {
 }
 
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
-export const monsterName = (m: Pick<MonsterState, 'name' | 'type'>): TextRef =>
-  ref(m.name ?? `monster.${m.type}`);
+/**
+ * A monster's name; an elite's carries its trait ("Burning Orc Brute", « Brute orque ardente »).
+ * French adjectives agree with the name: `foe.feminine` lists the types whose French name is
+ * feminine (English has one form, so the choice is made once, from the French table).
+ */
+export function monsterName(m: Pick<MonsterState, 'name' | 'type' | 'elite'>): TextRef {
+  const base = ref(m.name ?? `monster.${m.type}`);
+  if (!m.elite) return base;
+  const fem = t('foe.feminine', undefined, 'fr').split(' ').includes(m.type);
+  return ref(`foe.elite.${m.elite}${fem ? '.f' : ''}`, { name: base });
+}
 
 export function actorName(s: GameState, a: Actor): TextRef {
   if (a.kind === 'hero') return heroName(a.id);

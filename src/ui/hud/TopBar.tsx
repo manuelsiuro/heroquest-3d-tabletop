@@ -4,8 +4,7 @@ import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import type { CameraView } from '../../render/scene/world';
-import { cap, tr } from '../text';
-import { ref } from '../text';
+import { cap, monsterName, tr } from '../text';
 import { Icon } from '../forge/icons';
 import { TideGauge } from './TideGauge';
 
@@ -20,7 +19,7 @@ export function objectiveProgress(s: GameState): string | null {
   if (o.kind === 'rescue' && s.companion?.leader) return t('objective.ledBy', { hero: t(`hero.${s.companion.leader}.name`) });
   if (o.kind === 'slay') {
     const m = s.monsters.find((mm) => mm.id === o.target || mm.name === o.target);
-    if (m && m.aware) return `${cap(tr(ref(m.name ?? `monster.${m.type}`)))} · ${t('stat.bodyShort', { n: Math.max(0, m.body), max: m.maxBody })}`;
+    if (m && m.aware) return `${cap(tr(monsterName(m)))} · ${t('stat.bodyShort', { n: Math.max(0, m.body), max: m.maxBody })}`;
   }
   return null;
 }

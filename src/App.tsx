@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { newCampaign, type Campaign } from "./engine/campaign";
+import { finishQuest, newCampaign, type Campaign } from "./engine/campaign";
 import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
 import { useSettings } from "./game/settings";
@@ -232,6 +232,17 @@ export default function App() {
           campaign={campaign}
           onCamp={() => setScreen({ id: "camp" })}
           onRetry={() => startQuest(screen.end.state.questId)}
+          onPick={(pick) =>
+            // the quest's end folded again from the campaign it began with, now with the trinket chosen
+            updateCampaign(
+              finishQuest(
+                screen.before,
+                screen.end.state,
+                questById(screen.end.state.questId).reward,
+                pick,
+              ),
+            )
+          }
         />
       ) : null;
       break;

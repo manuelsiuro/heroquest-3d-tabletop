@@ -2,8 +2,9 @@
 
 import { DREAD } from '../content/dread';
 import { SPELL_NUMBERS } from '../content/spells';
+import { TRINKET } from '../content/trinkets';
 import { monsterVisible, visibleOf } from '../engine/queries';
-import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass } from '../engine/types';
 import { eventIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
@@ -38,14 +39,16 @@ export function lootGoldOf(lines: LogLine[]): number {
 
 /**
  * What the chronicle remembers between the events of one step (the game screen narrates them one
- * at a time): the dungeon event card being played, and whether an unseen arrival was told already.
+ * at a time): the dungeon event card being played, whether an unseen arrival was told already,
+ * and the hero who just took a step (traps found then are the owl lens's, not a search's).
  */
 export interface Narration {
   card: string | null;
   erupted: boolean;
   hiddenSpawn: boolean;
+  stepped?: HeroClass | null;
 }
-export const newNarration = (): Narration => ({ card: null, erupted: false, hiddenSpawn: false });
+export const newNarration = (): Narration => ({ card: null, erupted: false, hiddenSpawn: false, stepped: null });
 
 /** Cards whose effect no other line tells. */
 const TOLD_BY_DESC = ['quiet', 'kings_voice', 'whispers', 'cold_water'];
@@ -62,10 +65,13 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
     return m ? monsterName(m) : ref('misc.none');
   };
   for (const e of events) {
+    // a search finds traps in an action of its own; traps found in a walk are the owl lens's
+    if (e.t === 'step' && e.who.kind === 'hero') nar.stepped = e.who.id;
     // an event card's effects follow it until a turn or a phase begins
     if (e.t === 'select' || e.t === 'phase') {
       nar.card = null;
       nar.erupted = false;
+      nar.stepped = null;
     }
     switch (e.t) {
       case 'roll':
@@ -108,7 +114,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else if (e.cause === 'hazard') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         break;
       case 'heal':
-        push(ref('log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
+        push(ref(e.cause === 'trinket' ? 'log.healTrinket' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
         break;
       case 'death':
         if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
@@ -139,6 +145,11 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref(e.trap === 'spear' && !e.damage ? 'log.trap.spearMiss' : `log.trap.${e.trap}`, { hero: heroName(e.hero), n: e.damage }), 'danger');
         break;
       case 'found':
+        // the owl lens spots traps as its wearer walks
+        if (nar.stepped === e.hero && !e.secrets && e.traps) {
+          push(ref('log.owl', { hero: heroName(e.hero), n: e.traps }), 'treasure');
+          break;
+        }
         push(
           e.traps || e.secrets
             ? ref('log.found', { hero: heroName(e.hero), traps: e.traps, secrets: e.secrets })
@@ -191,7 +202,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         // the tide's wanderers and an event's arrivals come out of sight: say only that something stirs
         const m = s.monsters.find((mm) => mm.id === e.id);
         const unseen = (e.cause === 'tide' || e.cause === 'event') && !(m && monsterVisible(s, visibleOf(s), m));
-        if (!unseen) push(ref('log.spawn', { monster: mon(e.id) }), 'danger');
+        if (!unseen) push(ref(e.elite || m?.elite ? 'log.spawnElite' : 'log.spawn', { monster: mon(e.id) }), 'danger');
         else if (!nar.hiddenSpawn) {
           nar.hiddenSpawn = true;
           push(ref(e.cause === 'tide' ? 'log.spawnTide' : 'log.spawnHidden'), 'danger');
@@ -276,6 +287,50 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'fall':
         push(ref('log.fall', { monster: mon(e.id) }), 'combat');
+        break;
+      case 'offer':
+        push(ref(`log.offer.${e.source}`, { hero: heroName(e.hero), n: e.options.length }), 'treasure');
+        break;
+      case 'pick':
+        push(e.trinket ? ref('log.pick', { hero: heroName(e.hero), item: ref(`item.${e.trinket}.name`) }) : ref('log.pickNone', { hero: heroName(e.hero) }), e.trinket ? 'treasure' : 'info');
+        break;
+      case 'sigil':
+        push(ref('log.sigil', { hero: heroName(e.hero), n: TRINKET.sigilBody }), 'magic');
+        break;
+      case 'drain':
+        push(ref('log.drain', { monster: mon(e.id), n: e.amount }), 'danger');
+        break;
+      // a blast's and a fall's damage lines follow, one per figure caught
+      case 'explode':
+        push(ref('log.explode'), 'combat');
+        break;
+      case 'chandelier':
+        push(ref('log.chandelier'), 'combat');
+        break;
+      // the lever's portcullis tells it
+      case 'gate':
+        push(ref(e.open ? 'log.gate.open' : 'log.gate.shut'), 'info');
+        break;
+      case 'shove':
+        push(ref(e.filled ? 'log.shoveFill' : 'log.shove'), e.filled ? 'treasure' : 'info');
+        break;
+      case 'cut':
+        push(ref('log.cut'), 'combat');
+        break;
+      case 'bones':
+        push(ref('log.bones', { monster: mon(e.id) }), 'danger');
+        break;
+      case 'rise':
+        push(ref('log.rise', { monster: mon(e.id) }), 'danger');
+        break;
+      case 'crush':
+        push(ref('log.crush', { hero: heroName(e.hero), monster: mon(e.id) }), 'victory');
+        break;
+      case 'lurk':
+        push(ref('log.lurk', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
+        break;
+      case 'ritual':
+        push(ref(`log.ritual.${e.stage}`, { monster: mon(e.id) }), e.stage === 'broken' ? 'combat' : 'danger');
         break;
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line
