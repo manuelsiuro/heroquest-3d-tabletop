@@ -282,6 +282,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const trimGeos: THREE.BufferGeometry[] = [];
   /** How many wall sections meet at a point, by direction. */
   const joints = new Map<string, { x: number; z: number; ax: number; az: number }>();
+  /** Where a doorway's sides meet the wall: the door's own stone frame stands there. */
+  const doorEnds = new Set<string>();
   const torchSpots: TorchSpot[] = [];
   const half = WALL_THICKNESS / 2;
   const slab = (style: WallStyle, cx: number, cz: number, alongX: boolean, thick: number, off: number, height: number) => {
@@ -320,6 +322,14 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const p = tileToWorld(b, x, y);
       for (let d = 0; d < 4; d++) {
         const e = b.edge[i * 4 + d];
+        if (e >= 0) {
+          const dx = p.x + DX[d] * 0.5;
+          const dz = p.z + DY[d] * 0.5;
+          const ax = d === 0 || d === 2 ? 0.5 : 0;
+          const az = ax ? 0 : 0.5;
+          doorEnds.add(`${(dx - ax).toFixed(2)},${(dz - az).toFixed(2)}`);
+          doorEnds.add(`${(dx + ax).toFixed(2)},${(dz + az).toFixed(2)}`);
+        }
         if (e === EDGE_OPEN || e >= 0) continue; // open floor or a door: no wall
         const nx = x + DX[d];
         const ny = y + DY[d];
@@ -390,8 +400,11 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
   // posts at corners, ends and junctions; slimmer pilasters every third tile of a straight run
-  for (const j of joints.values()) {
+  for (const [key, j] of joints) {
     const straight = (j.ax === 2 && j.az === 0) || (j.az === 2 && j.ax === 0);
+    // at a doorway's sides the door's stone frame is the post (and covers a corridor wall's
+    // junction there): a post would poke up through the frame's head
+    if (doorEnds.has(key)) continue;
     if (straight) {
       const along = Math.round((j.ax ? j.x : j.z) - 0.5);
       if (((along % 3) + 3) % 3 !== 0) continue;
