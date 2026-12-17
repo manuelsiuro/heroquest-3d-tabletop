@@ -31,6 +31,8 @@ export interface BoardMeshes {
   torchSpots: TorchSpot[];
   /** Per-frame: lower the walls between the camera and the target. */
   updateCutaway(camera: THREE.Camera, target: THREE.Vector3, enabled: boolean): void;
+  /** How far the wall at (x, z) is cut away right now: 0 standing, 1 lowered (same as the shader). */
+  cutAt(x: number, z: number): number;
   /** Per-frame: moving water. */
   update(time: number): void;
   /** Marks and water are left out on the low tier. */
@@ -285,16 +287,23 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const slab = (style: WallStyle, cx: number, cz: number, alongX: boolean, thick: number, off: number, height: number) => {
     const g = new THREE.BoxGeometry(alongX ? 1.0 : thick, height, alongX ? thick : 1.0);
     g.translate(cx + (alongX ? 0 : off), height / 2, cz + (alongX ? off : 0));
-    // 2 tiles to one texture sideways, one wall height upwards
+    // 2 tiles to one texture sideways, one wall height upwards; the top takes the
+    // texture across its width (it shows on broken and lowered walls)
     const pos = g.attributes.position;
+    const nrm = g.attributes.normal;
     const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, (alongX ? pos.getX(i) : pos.getZ(i)) * 0.5, pos.getY(i) / WALL_HEIGHT);
-    tagCenter(g, cx, cz);
+    for (let i = 0; i < pos.count; i++) {
+      const along = (alongX ? pos.getX(i) : pos.getZ(i)) * 0.5;
+      const across = (alongX ? pos.getZ(i) : pos.getX(i)) * 0.5;
+      uv.setXY(i, along, Math.abs(nrm.getY(i)) > 0.5 ? across + pos.getY(i) / WALL_HEIGHT : pos.getY(i) / WALL_HEIGHT);
+    }
+    tagCenter(g, cx, cz, height - CUT_HEIGHT);
     if (!wallGeos.has(style)) wallGeos.set(style, []);
     wallGeos.get(style)!.push(g);
   };
-  const trim = (g: THREE.BufferGeometry, cx: number, cz: number) => {
-    tagCenter(g, cx, cz);
+  /** `drop`: how far the piece's upper part sinks when the wall is cut away. */
+  const trim = (g: THREE.BufferGeometry, cx: number, cz: number, drop = WALL_HEIGHT - CUT_HEIGHT) => {
+    tagCenter(g, cx, cz, drop);
     trimGeos.push(g);
   };
   const joint = (x: number, z: number, alongX: boolean) => {
@@ -342,7 +351,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
             g.rotateY((rw() - 0.5) * 0.3);
             const t = (k - 1) * 0.3 + (rw() - 0.5) * 0.1;
             g.translate(cx + (alongX ? t : 0), height + s / 2 - 0.01, cz + (alongX ? 0 : t));
-            trim(g, cx, cz);
+            trim(g, cx, cz, height - CUT_HEIGHT);
           }
         } else {
           const cap = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.05, 0.05, alongX ? WALL_THICKNESS + 0.05 : 1.0);
@@ -352,7 +361,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         // a base course at the foot
         const base = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.045, 0.1, alongX ? WALL_THICKNESS + 0.045 : 1.0);
         base.translate(cx, 0.05, cz);
-        trim(base, cx, cz);
+        trim(base, cx, cz, 0);
         if (alongX) {
           joint(cx - 0.5, cz, true);
           joint(cx + 0.5, cz, true);
@@ -444,6 +453,11 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       u.uTarget.value.set(target.x, target.z);
       u.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
     },
+    cutAt(x, z) {
+      const u = uniforms[0];
+      if (!u || u.uAmount.value === 0) return 0;
+      return cutFactor(u, x, z);
+    },
     update(time) {
       if (water?.normalMap) water.normalMap.offset.set(time * 0.012, time * 0.02);
     },
@@ -467,14 +481,36 @@ interface CutawayUniforms {
   uAmount: { value: number };
 }
 
-function tagCenter(g: THREE.BufferGeometry, cx: number, cz: number) {
+/** The shader's cut factor, on the CPU (keep the two in step). */
+function cutFactor(u: CutawayUniforms, x: number, z: number): number {
+  let tx = u.uCam.value.x - u.uTarget.value.x;
+  let tz = u.uCam.value.y - u.uTarget.value.y;
+  const len = Math.hypot(tx, tz) || 1;
+  tx /= len;
+  tz /= len;
+  const rx = x - u.uTarget.value.x;
+  const rz = z - u.uTarget.value.y;
+  const ahead = rx * tx + rz * tz;
+  const side = Math.abs(-rx * tz + rz * tx);
+  const ss = THREE.MathUtils.smoothstep;
+  return ss(ahead, 0.05, 0.6) * (1 - ss(side, 6, 10)) * u.uAmount.value;
+}
+
+/** Where a lowered wall stands. */
+const CUT_HEIGHT = 0.24;
+/** Vertices above this sink with the wall; the base course below stays. */
+const CUT_SPLIT = 0.18;
+
+/** `aCenter` = (wall centre x, wall centre z, how far the piece sinks when cut). */
+function tagCenter(g: THREE.BufferGeometry, cx: number, cz: number, drop: number) {
   const n = g.attributes.position.count;
-  const a = new Float32Array(n * 2);
+  const a = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
-    a[i * 2] = cx;
-    a[i * 2 + 1] = cz;
+    a[i * 3] = cx;
+    a[i * 3 + 1] = cz;
+    a[i * 3 + 2] = drop;
   }
-  g.setAttribute('aCenter', new THREE.BufferAttribute(a, 2));
+  g.setAttribute('aCenter', new THREE.BufferAttribute(a, 3));
 }
 
 /** mergeGeometries needs the same attribute set on every piece. */
@@ -484,7 +520,12 @@ function stripForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g.index ? g.toNonIndexed() : g;
 }
 
-/** Walls between the camera and the target sink to knee height, smoothly. All wall materials share one set of uniforms. */
+/**
+ * Walls between the camera and the target sink to knee height, smoothly. The wall is
+ * cut, not squashed: the upper vertices of each piece move down by the piece's drop
+ * (so caps and post tops ride down whole and sit on the stub), and the texture moves
+ * with them so its bricks keep their size. All wall materials share one set of uniforms.
+ */
 function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms): M {
   const u: CutawayUniforms = shared ?? {
     uCam: { value: new THREE.Vector2() },
@@ -500,26 +541,36 @@ function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms): M {
       .replace(
         '#include <common>',
         `#include <common>
-attribute vec2 aCenter;
+attribute vec3 aCenter;
 uniform vec2 uCam;
 uniform vec2 uTarget;
 uniform float uAmount;`
       )
       .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
+        '#include <uv_vertex>',
+        `float cutDrop = 0.0;
 {
   vec2 toCam = normalize(uCam - uTarget);
-  vec2 rel = aCenter - uTarget;
+  vec2 rel = aCenter.xy - uTarget;
   float ahead = dot(rel, toCam);
   float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
   float cut = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;
-  transformed.y = min(transformed.y, mix(transformed.y, ${(0.24).toFixed(2)}, cut));
-}`
+  cutDrop = cut * aCenter.z * step(${CUT_SPLIT.toFixed(2)}, position.y);
+}
+vec2 cutUv = vec2(uv.x, uv.y - cutDrop / ${WALL_HEIGHT.toFixed(3)});
+#define uv cutUv
+#include <uv_vertex>
+#undef uv`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+transformed.y -= cutDrop;`
       );
   };
+  // keep in step with cutFactor()
   // the patch is the same for every material and uniforms are bound per material,
   // so one program per base material type is enough
-  m.customProgramCacheKey = () => 'cutaway1';
+  m.customProgramCacheKey = () => 'cutaway2';
   return m;
 }

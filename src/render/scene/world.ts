@@ -141,6 +141,8 @@ export class World {
   private disposed = false;
   /** Props shown only once one of their tiles has been explored. */
   private gated: Array<{ obj: THREE.Object3D; tiles: number[] }> = [];
+  /** Torches and decor hung on walls: they shrink away when their wall is cut away. */
+  private wallHung: THREE.Object3D[] = [];
   private envMap: THREE.Texture;
 
   constructor(
@@ -308,6 +310,7 @@ export class World {
     this.torches = [];
     this.lightAnchors = [];
     this.gated = [];
+    this.wallHung = [];
     this.doors.clear();
     this.chests.clear();
     this.traps.clear();
@@ -329,11 +332,33 @@ export class World {
 
   private gate(obj: THREE.Object3D, tiles: number[]) {
     this.gated.push({ obj, tiles });
-    obj.visible = tiles.some((i) => this.fog.explored(i));
+    obj.visible = obj.userData.explored = tiles.some((i) => this.fog.explored(i));
   }
 
   private applyGates() {
-    for (const g of this.gated) g.obj.visible = g.tiles.some((i) => this.fog.explored(i));
+    for (const g of this.gated) g.obj.visible = g.obj.userData.explored = g.tiles.some((i) => this.fog.explored(i));
+  }
+
+  /**
+   * Per-frame, after the cutaway: wall-hung things shrink away as their wall sinks.
+   * The parts shrink, not the root, so a torch's light (placed from the root) stays.
+   */
+  private updateWallHung() {
+    const bm = this.boardMeshes;
+    if (!bm) return;
+    for (const o of this.wallHung) {
+      const k = 1 - THREE.MathUtils.smoothstep(bm.cutAt(o.position.x, o.position.z), 0.2, 0.55);
+      if (o.userData.hungScale !== k) {
+        o.userData.hungScale = k;
+        for (const c of o.children) {
+          const base = (c.userData.hungBase ??= c.scale.clone()) as THREE.Vector3;
+          c.scale.copy(base).multiplyScalar(Math.max(k, 0.001));
+          // prop parts are static (matrixAutoUpdate off): refresh by hand
+          c.updateMatrix();
+        }
+      }
+      o.visible = o.userData.explored === true && k > 0.01;
+    }
   }
 
   private world(x: number, y: number) {
@@ -465,6 +490,7 @@ export class World {
         this.level.add(t.root);
         this.torches.push({ prop: t, tile: sp.tile });
         this.gate(t.root, [sp.tile]);
+        this.wallHung.push(t.root);
         this.lightAnchors.push({ anchor: t.light, tile: sp.tile, obj: t.root });
       }
     });
@@ -484,6 +510,7 @@ export class World {
       this.level.add(d.root);
       this.props.push(d);
       this.gate(d.root, [sp.tile]);
+      this.wallHung.push(d.root);
       wallDecor++;
     }
   }
@@ -1291,6 +1318,7 @@ export class World {
     } else this.shakeOffset.set(0, 0, 0);
     this.camera.position.add(this.shakeOffset);
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
+    this.updateWallHung();
     if (!this.opts.reducedMotion) {
       this.boardMeshes?.update(this.time);
       if (this.air?.points.visible) this.air.update(dt, this.time);
