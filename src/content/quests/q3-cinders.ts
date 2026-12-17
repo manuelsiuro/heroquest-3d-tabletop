@@ -88,12 +88,20 @@ export const CINDERS: QuestDef = {
     { type: 'brazier', x: 16, y: 16 },
     { type: 'alchemy_bench', x: 21, y: 9, rot: 1 },
     { type: 'altar', x: 1, y: 14 },
+    { type: 'brazier', x: 4, y: 1 },
+    { type: 'brazier', x: 5, y: 7 },
   ],
   traps: [
     { x: 12, y: 2, type: 'pit' },
     { x: 1, y: 10, type: 'spear' },
     { x: 13, y: 14, type: 'glyph' },
     { x: 20, y: 12, type: 'pit' },
+  ],
+  // glowing grates in the forge floors
+  terrain: [
+    { type: 'embers', x: 20, y: 7, h: 2 },
+    { type: 'embers', x: 17, y: 15, w: 2 },
+    { type: 'embers', x: 21, y: 13 },
   ],
   objective: { kind: 'retrieve', relic: 'ember_crown' },
   wanderer: 'hound',

@@ -42,8 +42,15 @@ export const ASHGATE: QuestDef = {
     { type: 'table', x: 11, y: 1, w: 2 },
     { type: 'brazier', x: 1, y: 1 },
     { type: 'sarcophagus', x: 13, y: 6, w: 2, rot: 1 },
+    { type: 'brazier', x: 10, y: 1 },
   ],
   traps: [{ x: 9, y: 5, type: 'spear' }],
+  // fallen stones in the ruined gatehouse (light: this is the tutorial)
+  terrain: [
+    { type: 'rubble', x: 13, y: 2 },
+    { type: 'rubble', x: 14, y: 3 },
+    { type: 'rubble', x: 11, y: 9 },
+  ],
   objective: { kind: 'escape' },
   wanderer: 'goblin',
   reward: 100,

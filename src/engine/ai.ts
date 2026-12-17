@@ -1,21 +1,39 @@
 // The enemy phase. Every aware monster acts in order: a frozen one thaws and
 // skips, a monster next to a hero strikes, a caster shoots when it has a line,
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
+// Water and rubble cost 2 to enter, monsters never walk over embers or into a chasm,
+// and the Ash Tide makes them walk further and strike harder (content/dread.ts).
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
 
 import { MONSTERS } from '../content/monsters';
 import { lineOfSight } from './los';
-import { bfs } from './path';
-import { companionAt, heroAt, inSmoke, monsterAt, onBoard, standable, touching } from './queries';
+import { costed } from './path';
+import {
+  companionAt,
+  heroAt,
+  inSmoke,
+  monsterAt,
+  monsterAttackBonus,
+  monsterWalkBonus,
+  moveCost,
+  onBoard,
+  standable,
+  terrainOf,
+  touching,
+} from './queries';
 import { Ctx, checkLoss, resolveAttack } from './reducer';
 import { d6 } from './rng';
+import { eruptVents } from './tide';
 import { HeroState, MonsterState } from './types';
 
 export function runEnemyPhase(ctx: Ctx) {
   const { s } = ctx;
   s.phase = 'enemies';
   ctx.ev.push({ t: 'phase', phase: 'enemies', round: s.round });
+  eruptVents(ctx);
+  checkLoss(ctx);
+  if (s.phase !== 'enemies') return;
   let field = heroDistance(ctx);
   let standing = s.heroes.filter(onBoard).length;
   for (const m of s.monsters.slice()) {
@@ -40,30 +58,41 @@ export function runEnemyPhase(ctx: Ctx) {
 /** A hero the foes can see to hunt or shoot: on the board and not hidden in smoke. */
 const exposed = (ctx: Ctx, h: HeroState) => onBoard(h) && !inSmoke(ctx.s, h);
 
-/** Steps from every tile to the nearest exposed hero, through tiles monsters can walk (monsters ignored). */
+/** Tiles a monster may walk over: no embers, no chasm, no furniture (figures aside). */
+const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && terrainOf(ctx.s, i) !== 'embers';
+
+/**
+ * Movement from every tile to the nearest exposed hero, over tiles monsters can walk (monsters
+ * ignored; water and rubble cost 2). A bucket-queue Dijkstra, deterministic.
+ */
 function heroDistance(ctx: Ctx): Int16Array {
   const { s, b } = ctx;
   const n = b.w * b.h;
   const dist = new Int16Array(n).fill(-1);
-  const queue: number[] = [];
+  const buckets: number[][] = [[]];
   for (const h of s.heroes) {
     if (!exposed(ctx, h)) continue;
     const i = h.y * b.w + h.x;
     dist[i] = 0;
-    queue.push(i);
+    buckets[0].push(i);
   }
-  for (let qi = 0; qi < queue.length; qi++) {
-    const cur = queue[qi];
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const nx = x + [0, 1, 0, -1][d];
-      const ny = y + [-1, 0, 1, 0][d];
-      const ni = ny * b.w + nx;
-      if (!touching(s, b, x, y, nx, ny) || dist[ni] !== -1) continue;
-      if (!standable(s, b, ni) || companionAt(s, nx, ny)) continue;
-      dist[ni] = dist[cur] + 1;
-      queue.push(ni);
+  for (let k = 0; k < buckets.length; k++) {
+    for (const cur of buckets[k] ?? []) {
+      if (dist[cur] !== k) continue;
+      const x = cur % b.w;
+      const y = (cur - x) / b.w;
+      // the cost is paid entering a tile: walking towards the hero leaves `ni` into `cur`
+      const c = k + (k === 0 ? 1 : moveCost(s, cur));
+      for (let d = 0; d < 4; d++) {
+        const nx = x + [0, 1, 0, -1][d];
+        const ny = y + [-1, 0, 1, 0][d];
+        const ni = ny * b.w + nx;
+        if (!touching(s, b, x, y, nx, ny)) continue;
+        if (dist[ni] !== -1 && dist[ni] <= c) continue;
+        if (!walkable(ctx, ni) || companionAt(s, nx, ny)) continue;
+        dist[ni] = c;
+        (buckets[c] ??= []).push(ni);
+      }
     }
   }
   return dist;
@@ -82,7 +111,7 @@ function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean): boolean {
   const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
   const target = weakest(near);
-  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk);
+  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s));
   return true;
 }
 
@@ -102,7 +131,7 @@ function shoot(ctx: Ctx, m: MonsterState): boolean {
   const targets = shootTargets(ctx, m);
   if (!r || !targets.length) return false;
   const t = weakest(targets);
-  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: t.id }, r.dice, { ranged: true });
+  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: t.id }, r.dice + monsterAttackBonus(ctx.s), { ranged: true });
   return true;
 }
 
@@ -116,10 +145,10 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   if (!s.heroes.some((h) => exposed(ctx, h))) return;
 
   const die = d6(s);
-  const steps = MONSTERS[m.type].speed + die;
+  const steps = MONSTERS[m.type].speed + die + monsterWalkBonus(s);
   ctx.ev.push({ t: 'monsterRoll', id: m.id, die, total: steps });
 
-  const walk = bfs(
+  const walk = costed(
     b,
     s.doors,
     m.x,
@@ -127,8 +156,9 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     (i) => {
       const x = i % b.w;
       const y = (i - x) / b.w;
-      return standable(s, b, i) && !heroAt(s, x, y) && !companionAt(s, x, y);
+      return walkable(ctx, i) && !heroAt(s, x, y) && !companionAt(s, x, y);
     },
+    (i) => moveCost(s, i),
     steps
   );
 

@@ -16,14 +16,19 @@ import {
   canDrink,
   canSearchTreasure,
   canUse,
+  dreadLevel,
   flaskVictims,
+  hazardous,
   heroSpells,
   holyWaterTargets,
   interactables,
   meleeTargets,
+  monsterVisible,
+  moveCost,
   onBoard,
   questOf,
   reachable,
+  standable,
   spellTargets,
   visibleOf,
 } from '../src/engine/queries';
@@ -45,33 +50,44 @@ function act(run: BotRun, a: Action): boolean {
   return true;
 }
 
-/** Planning path over the map: doors count as passable (they can be opened), figures ignored. */
+/** What stepping on a hazard (embers, a vent about to erupt) weighs when planning. */
+const HAZARD_COST = 6;
+
+/**
+ * Planning path over the map: doors count as passable (they can be opened), figures ignored;
+ * water and rubble cost 2, embers and marked vents are walked round when it is not too far.
+ */
 function plan(s: GameState, h: HeroState, gx: number, gy: number): number[] {
   const b = boardOfState(s);
   const n = b.w * b.h;
   const prev = new Int32Array(n).fill(-2);
+  const cost = new Int32Array(n).fill(-1);
   const start = h.y * b.w + h.x;
   const goal = gy * b.w + gx;
   const found = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
   prev[start] = -1;
-  const q = [start];
-  for (let qi = 0; qi < q.length; qi++) {
-    const cur = q[qi];
-    if (cur === goal) break;
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const e = b.edge[cur * 4 + d];
-      if (e === EDGE_WALL) continue;
-      if (e !== EDGE_OPEN) {
-        const door = s.doors[e];
-        if (door.secret && !door.found) continue;
+  cost[start] = 0;
+  const buckets: number[][] = [[start]];
+  for (let k = 0; k < buckets.length && (cost[goal] === -1 || k < cost[goal]); k++) {
+    for (const cur of buckets[k] ?? []) {
+      if (cost[cur] !== k) continue;
+      const x = cur % b.w;
+      const y = (cur - x) / b.w;
+      for (let d = 0; d < 4; d++) {
+        const e = b.edge[cur * 4 + d];
+        if (e === EDGE_WALL) continue;
+        if (e !== EDGE_OPEN) {
+          const door = s.doors[e];
+          if (door.secret && !door.found) continue;
+        }
+        const ni = (y + DY[d]) * b.w + x + DX[d];
+        if (ni !== goal && (!standable(s, b, ni) || found.has(ni))) continue;
+        const c = k + moveCost(s, ni) + (hazardous(s, ni) ? HAZARD_COST : 0);
+        if (cost[ni] !== -1 && cost[ni] <= c) continue;
+        cost[ni] = c;
+        prev[ni] = cur;
+        (buckets[c] ??= []).push(ni);
       }
-      const ni = (y + DY[d]) * b.w + x + DX[d];
-      if (prev[ni] !== -2) continue;
-      if (ni !== goal && (b.solid[ni] || found.has(ni))) continue;
-      prev[ni] = cur;
-      q.push(ni);
     }
   }
   if (prev[goal] === -2) return [];
@@ -80,11 +96,12 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number): number[] {
   return out.reverse();
 }
 
+const hazardsOn = (s: GameState, path: number[]) => path.filter((i) => hazardous(s, i)).length;
+
 function goalFor(s: GameState, h: HeroState): [number, number] | null {
-  const b = boardOfState(s);
   const vis = visibleOf(s);
   const q = questOf(s);
-  const foes = s.monsters.filter((m) => m.alive && vis[m.y * b.w + m.x]);
+  const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
   if (foes.length) {
     let best: [number, number] | null = null;
     let bestLen = 9999;
@@ -123,7 +140,7 @@ function goalFor(s: GameState, h: HeroState): [number, number] | null {
       return [c.x, c.y];
     }
     case 'seal': {
-      const left = s.props.filter((p) => !p.sealed);
+      const left = s.props.filter((p) => !p.sealed && p.type === 'ward_altar');
       let best: [number, number] | null = null;
       let bestLen = 9999;
       for (const p of left) {
@@ -138,6 +155,9 @@ function goalFor(s: GameState, h: HeroState): [number, number] | null {
   }
 }
 
+/** The bot kindles a brazier it touches once dread is at least this. */
+const KINDLE_AT = 5;
+
 function tryAction(run: BotRun): void {
   const s = run.state;
   const h = activeHero(s);
@@ -147,10 +167,13 @@ function tryAction(run: BotRun): void {
   const priority = inter.find(
     (id) =>
       id === 'companion' ||
-      s.props.some((p) => p.id === id) ||
+      s.props.some((p) => p.id === id && p.type === 'ward_altar') ||
       (o.kind === 'retrieve' && s.chests.some((c) => c.id === id && c.relic))
   );
   if (priority && act(run, { a: 'interact', id: priority })) return;
+  // pray at a shrine when hurt
+  const shrine = inter.find((id) => s.props.some((p) => p.id === id && p.type === 'shrine'));
+  if (shrine && h.body < h.maxBody && act(run, { a: 'interact', id: shrine })) return;
 
   const hw = holyWaterTargets(s, h);
   const boss = s.monsters.find((m) => m.alive && m.boss);
@@ -188,6 +211,11 @@ function tryAction(run: BotRun): void {
   const pick = (list: typeof targets) =>
     list.slice().sort((a, c) => Number(c.boss) - Number(a.boss) || a.body - c.body)[0];
   if (melee.length && act(run, { a: 'attack', target: pick(melee).id })) return;
+
+  // push the Ash Tide back: kindle a brazier within reach, burn lantern oil when it runs high
+  const brazier = inter.find((id) => /^f\d+$/.test(id));
+  if (brazier && s.dread >= KINDLE_AT && act(run, { a: 'interact', id: brazier })) return;
+  if (dreadLevel(s) >= 2 && !canUse(s, h, 'lantern_oil') && act(run, { a: 'use', item: 'lantern_oil' })) return;
 
   // offensive spells at the toughest visible foe
   for (const sp of heroSpells(h)) {
@@ -227,14 +255,15 @@ function lootStep(s: GameState, h: HeroState): number {
   if (!s.loot.length) return -1;
   const b = boardOfState(s);
   const vis = visibleOf(s);
-  if (s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x])) return -1;
+  if (s.monsters.some((m) => monsterVisible(s, vis, m))) return -1;
   const reach = reachable(s, h.id);
   let best = -1;
   let bestLen = 9999;
   for (const l of s.loot) {
     const i = l.y * b.w + l.x;
     const p = reach.get(i);
-    if (p && p.length < bestLen) {
+    // not over embers or a vent for a handful of coins
+    if (p && p.length < bestLen && !hazardsOn(s, p)) {
       best = i;
       bestLen = p.length;
     }
@@ -274,7 +303,9 @@ function heroTurn(run: BotRun) {
     const reach = reachable(s, h.id);
     let target = -1;
     for (let i = p.length - 1; i >= 0; i--) {
-      if (reach.has(p[i])) {
+      const walk = reach.get(p[i]);
+      // never over more embers or vents than the plan itself crosses
+      if (walk && hazardsOn(s, walk) <= hazardsOn(s, p.slice(0, i + 1))) {
         target = p[i];
         break;
       }

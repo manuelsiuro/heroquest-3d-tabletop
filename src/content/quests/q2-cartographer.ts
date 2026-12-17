@@ -77,6 +77,9 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'cage', x: 14, y: 16 },
     { type: 'rubble', x: 17, y: 14 },
     { type: 'table', x: 9, y: 4, rot: 1 },
+    { type: 'brazier', x: 4, y: 1 },
+    { type: 'brazier', x: 8, y: 11 },
+    { type: 'brazier', x: 17, y: 11 },
   ],
   traps: [
     { x: 1, y: 9, type: 'spear' },
@@ -84,6 +87,13 @@ export const CARTOGRAPHER: QuestDef = {
     { x: 12, y: 12, type: 'glyph' },
   ],
   companion: { x: 13, y: 15 },
+  // a shaft splits the old forge (one stone bridge at y 2), a pit in the cells, a rockfall
+  terrain: [
+    { type: 'chasm', x: 20, y: 1 },
+    { type: 'chasm', x: 20, y: 3, h: 2 },
+    { type: 'chasm', x: 15, y: 13, h: 2 },
+    { type: 'rubble', x: 12, y: 3, w: 2 },
+  ],
   objective: { kind: 'rescue' },
   wanderer: 'orc',
   triggers: [

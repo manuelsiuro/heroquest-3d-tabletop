@@ -115,7 +115,7 @@ export const saveCampaign = (c: Campaign) => writeJSON(KEYS.campaign, c);
 export const loadQuest = (): QuestSave | null => {
   const q = readJSON<QuestSave | null>(KEYS.quest, null);
   if (!(q && q.state && typeof q.state.questId === 'string' && q.state.v === 1)) return null;
-  // games saved before 0.6 lack loot, smoke and the belt
+  // games saved before 0.6 lack loot, smoke and the belt; before 0.7 terrain, the Ash Tide and the event deck
   upgradeState(q.state);
   return q;
 };
