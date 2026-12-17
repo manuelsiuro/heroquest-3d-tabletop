@@ -4,12 +4,14 @@ import { CRIT_BONUS, DROP_CHANCE, LOOT } from '../../content/loot';
 import { MONSTERS } from '../../content/monsters';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
+import { COLLAPSE } from '../../content/collapse';
 import { DREAD } from '../../content/dread';
+import { QUESTS } from '../../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
 import { TERRAIN } from '../../content/terrain';
 import { TRINKET, TRINKETS } from '../../content/trinkets';
 import { ELITE, ELITE_TRAITS } from '../../content/elites';
-import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type PieceType, type Terrain } from '../../engine/types';
+import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Biome, type PieceType, type Terrain } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -49,6 +51,26 @@ function roomRule(k: (typeof ROOM_WEIGHTS)[number][0]): string {
   if (k === 'cache') return t('help.rooms.cache', { min: ROOM.cacheMin, max: ROOM.cacheMin + ROOM.cacheStep * ROOM.cacheSteps });
   if (k === 'reliquary') return t('help.rooms.reliquary', { n: TRINKET.offer });
   return t(`help.rooms.${k}`);
+}
+
+/** The kinds of place beyond the vaults (0.9), each with a rule of its own. */
+const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
+
+/** A place's rule, its numbers from the content (the drowned quarter's rising water, the collapse). */
+function placeRule(k: Biome): string {
+  if (k === 'sunken') {
+    const rise = QUESTS.find((q) => q.biome === 'sunken')?.triggers?.find((x) => x.flood && x.when.kind === 'every');
+    const every = rise?.when.kind === 'every' ? rise.when : null;
+    return t('help.place.sunken.body', {
+      every: every?.n ?? 0,
+      from: every?.from ?? every?.n ?? 0,
+      spread: rise?.flood?.spread ?? 0,
+      n: rise?.flood?.chill ?? 0,
+      cost: TERRAIN.roughCost,
+    });
+  }
+  if (k === 'ruin') return t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage });
+  return t(`help.place.${k}.body`);
 }
 
 const FOES: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
@@ -336,6 +358,32 @@ export function Help({ onClose }: { onClose(): void }) {
                 </li>
               ))}
             </ul>
+
+            <Section title={t('help.places.title')} body={t('help.places.body')} />
+            <div className="mb-5 flex flex-col gap-4">
+              {PLACES.map((k) => {
+                const quest = QUESTS.find((q) => q.biome === k);
+                return (
+                  <section key={k}>
+                    <h4 className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="font-bold text-[#f0dcb4]">{t(`help.place.${k}`)}</span>
+                      {quest && <span className="text-[0.8rem] text-[#a8977a] italic">{t(`quest.${quest.id}.title`)}</span>}
+                    </h4>
+                    <p className="mb-1.5 text-[0.9rem] leading-relaxed text-[#cdbb98]">{placeRule(k)}</p>
+                    <ul className="grid gap-1.5 sm:grid-cols-2">
+                      {EVENT_CARDS.filter((c) => c.biome === k).map((c) => (
+                        <li key={c.id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
+                          <span className="block font-bold text-[#f0dcb4]">
+                            {t(`event.${c.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{c.copies}</span>
+                          </span>
+                          <span className="text-[#cdbb98]">{t(`event.${c.id}.desc`)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
 
             <Section title={t('help.rooms.title')} body={t('help.rooms.body')} />
             <ul className="mb-2 flex flex-col gap-1 text-[0.9rem]">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ITEMS } from '../../content/items';
 import { HEROES } from '../../content/heroes';
 import { QUESTS } from '../../content/quests';
@@ -36,6 +36,11 @@ export function CampaignScreen(props: {
   const tall = useMenuStage('map', { quest: idx, marks: QUESTS.map((qq) => mark(qq.id)), wide: [-0.04, 0.03], tall: [0, -0.3] });
 
   const short = useShort();
+  // ten quests: the chosen one scrolls into view in the side list (landscape phones show a few at a time)
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
+  }, [sel]);
   const choose = (id: string) => {
     if (id === sel) return;
     audio.play('page');
@@ -122,11 +127,11 @@ export function CampaignScreen(props: {
   );
 
   const list = (
-    <ol className="pointer-events-auto flex flex-col" aria-label={t('campaign.title')}>
+    <ol ref={listRef} className="pointer-events-auto flex flex-col" aria-label={t('campaign.title')}>
       {QUESTS.map((qq) => (
         <li key={qq.id}>
           <button
-            className={`f-menu-item !min-h-[52px] !py-1 !text-[0.95rem] ${mark(qq.id) === 'locked' ? 'opacity-60' : ''}`}
+            className={`f-menu-item !py-1 !text-[0.95rem] ${short ? '!min-h-[44px]' : '!min-h-[52px]'} ${mark(qq.id) === 'locked' ? 'opacity-60' : ''}`}
             aria-current={qq.id === sel ? 'true' : undefined}
             onClick={() => choose(qq.id)}
           >
@@ -142,14 +147,15 @@ export function CampaignScreen(props: {
   );
 
   const chips = (
-    <div className="pointer-events-auto flex justify-center gap-1.5" role="tablist" aria-label={t('campaign.title')}>
+    // one row of ten: 44 px each where there is room, about 30 px on a 360 px phone
+    <div className="pointer-events-auto mx-auto grid w-full max-w-[30rem] grid-cols-10 gap-1" role="tablist" aria-label={t('campaign.title')}>
       {QUESTS.map((qq) => (
         <button
           key={qq.id}
           role="tab"
           aria-selected={qq.id === sel}
           aria-label={t(`quest.${qq.id}.title`)}
-          className={`f-choice flex h-11 w-11 items-center justify-center ${qq.id === sel ? 'is-on' : ''}`}
+          className={`f-choice flex h-11 min-w-0 items-center justify-center [--fw:8px] ${qq.id === sel ? 'is-on' : ''}`}
           onClick={() => choose(qq.id)}
         >
           {mark(qq.id) === 'locked' ? status(qq.id) : qq.order === 0 ? <Icon name="door" size={16} /> : <span className="f-num text-[1rem]">{qq.order}</span>}
