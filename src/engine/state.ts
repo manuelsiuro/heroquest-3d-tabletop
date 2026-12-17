@@ -14,6 +14,7 @@ export function freshParty(): PartyHero[] {
     draughts: cls === 'arcanist' ? 1 : 0,
     holyWater: 0,
     trapKits: 0,
+    belt: {},
     schools: HEROES[cls].defaultSchools.slice(),
   }));
 }
@@ -27,6 +28,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     const [x, y] = quest.start[i];
     return {
       ...structuredClone(p),
+      belt: { ...p.belt },
       id: cls,
       x,
       y,
@@ -34,7 +36,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
       maxBody: def.body,
       mind: def.mind,
       usedSpells: [],
-      turn: { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0 },
+      turn: { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 },
       kindled: false,
       ward: 0,
       veil: false,
@@ -104,8 +106,26 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     dropped: [],
     fired: [],
     nextId: 1,
+    loot: [],
+    dry: 0,
+    smoke: [],
   };
   s.deck = shuffle(s, CARDS.map((_, i) => i));
   updateVision({ s, b, q: quest, ev: [] });
+  return s;
+}
+
+/**
+ * Fills what a game saved by an older version lacks (loot, smoke, the pity counter, kill counts,
+ * the belt). Changes and returns the same object.
+ */
+export function upgradeState(s: GameState): GameState {
+  s.loot ??= [];
+  s.dry ??= 0;
+  s.smoke ??= [];
+  for (const h of s.heroes) {
+    h.belt ??= {};
+    if (h.turn) h.turn.kills ??= 0;
+  }
   return s;
 }

@@ -1,7 +1,7 @@
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import { freshParty } from './state';
-import { GameState, HeroClass, ItemId, PartyHero, School } from './types';
+import { BeltItem, GameState, HeroClass, ItemId, PartyHero, School } from './types';
 
 export interface Campaign {
   v: 1;
@@ -44,6 +44,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number): Campai
     draughts: h.draughts,
     holyWater: h.holyWater,
     trapKits: h.trapKits,
+    belt: { ...h.belt },
     schools: h.schools.slice(),
   }));
   const completed = c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
@@ -79,5 +80,9 @@ export function buy(p: PartyHero, item: ItemId): PartyHero {
   else if (item === 'draught') n.draughts++;
   else if (item === 'holy_water') n.holyWater++;
   else if (item === 'trap_kit') n.trapKits++;
+  else if (def.slot === 'consumable') {
+    const b = item as BeltItem;
+    n.belt = { ...n.belt, [b]: (n.belt?.[b] ?? 0) + 1 };
+  }
   return n;
 }

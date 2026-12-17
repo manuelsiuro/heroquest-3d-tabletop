@@ -1,3 +1,5 @@
+import { BeltItem, ItemId } from '../engine/types';
+
 /**
  * The treasure deck. Card ids are i18n keys under `card.<id>`; numbers come from here.
  * The deck is shuffled with the quest's seed and reshuffled when it runs out.
@@ -10,6 +12,10 @@ export interface CardDef {
   damage?: number;
   wanderer?: boolean;
   empty?: boolean;
+  /** A cache of gear: a free upgrade the hero may wear (see CACHE_POOL), or CACHE_GOLD. */
+  gear?: boolean;
+  /** A belt item (the card id is the item id). */
+  item?: BeltItem;
 }
 
 export const CARDS: CardDef[] = [
@@ -22,21 +28,27 @@ export const CARDS: CardDef[] = [
   { id: 'purse', gold: 40 },
   { id: 'gem', gold: 60 },
   { id: 'jewel', gold: 100 },
+  { id: 'relic_shard', gold: 75 },
   { id: 'draught', draught: true },
   { id: 'draught', draught: true },
   { id: 'holy_water', holyWater: true },
+  { id: 'fire_flask', item: 'fire_flask' },
+  { id: 'smoke_bomb', item: 'smoke_bomb' },
+  { id: 'ember_scroll', item: 'ember_scroll' },
+  { id: 'cache', gear: true },
+  { id: 'cache', gear: true },
   { id: 'ash_vent', damage: 1 },
   { id: 'falling_stones', damage: 1 },
   { id: 'wanderer', wanderer: true },
   { id: 'wanderer', wanderer: true },
-  { id: 'wanderer', wanderer: true },
   { id: 'nothing', empty: true },
-  { id: 'nothing', empty: true },
-  { id: 'nothing', empty: true },
-  { id: 'nothing', empty: true },
-  { id: 'coins_small', gold: 15 },
-  { id: 'relic_shard', gold: 75 },
   { id: 'nothing', empty: true },
 ];
+
+/** Gear a cache may hold, if the hero may wear it and it is an upgrade. */
+export const CACHE_POOL: ItemId[] = ['short_sword', 'staff', 'helm', 'buckler', 'broadsword', 'chain_mail', 'crossbow'];
+
+/** What a cache gives when nothing in it is an upgrade for the hero. */
+export const CACHE_GOLD = 50;
 
 export const cardByIndex = (i: number) => CARDS[i];

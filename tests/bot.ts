@@ -10,10 +10,13 @@ import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  beltTargets,
   boardOfState,
   canCast,
   canDrink,
   canSearchTreasure,
+  canUse,
+  flaskVictims,
   heroSpells,
   holyWaterTargets,
   interactables,
@@ -163,6 +166,23 @@ function tryAction(run: BotRun): void {
     if (t && act(run, { a: 'cast', spell: sp.id, target: sp.target === 'self' ? undefined : t.id })) return;
   }
 
+  // a fire flask where it burns two foes or more
+  if (!canUse(s, h, 'fire_flask')) {
+    const b = boardOfState(s);
+    const vis = visibleOf(s);
+    let best = -1;
+    let most = 1;
+    for (const key of beltTargets(s, h, 'fire_flask')) {
+      const i = Number(key);
+      const n = flaskVictims(s, i % b.w, Math.floor(i / b.w)).filter((m) => vis[m.y * b.w + m.x]).length;
+      if (n > most) {
+        most = n;
+        best = i;
+      }
+    }
+    if (best >= 0 && act(run, { a: 'use', item: 'fire_flask', x: best % b.w, y: Math.floor(best / b.w) })) return;
+  }
+
   const melee = meleeTargets(s, h);
   const targets = attackTargets(s, h);
   const pick = (list: typeof targets) =>
@@ -190,9 +210,36 @@ function tryAction(run: BotRun): void {
   }
   if (targets.length && act(run, { a: 'attack', target: pick(targets).id })) return;
 
+  // an ember scroll at a foe nothing else reaches
+  if (!canUse(s, h, 'ember_scroll')) {
+    const ids = beltTargets(s, h, 'ember_scroll');
+    const t = s.monsters.filter((m) => ids.includes(m.id)).sort((a, c) => Number(c.boss) - Number(a.boss) || c.body - a.body)[0];
+    if (t && act(run, { a: 'use', item: 'ember_scroll', target: t.id })) return;
+  }
+
   const chest = inter.find((id) => s.chests.some((c) => c.id === id));
   if (chest && h.body > 2 && act(run, { a: 'interact', id: chest })) return;
   if (!canSearchTreasure(s, h)) act(run, { a: 'searchTreasure' });
+}
+
+/** The nearest loot pile the hero can reach this turn, when no foe is in sight (-1: none). */
+function lootStep(s: GameState, h: HeroState): number {
+  if (!s.loot.length) return -1;
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  if (s.monsters.some((m) => m.alive && vis[m.y * b.w + m.x])) return -1;
+  const reach = reachable(s, h.id);
+  let best = -1;
+  let bestLen = 9999;
+  for (const l of s.loot) {
+    const i = l.y * b.w + l.x;
+    const p = reach.get(i);
+    if (p && p.length < bestLen) {
+      best = i;
+      bestLen = p.length;
+    }
+  }
+  return best;
 }
 
 function heroTurn(run: BotRun) {
@@ -206,6 +253,9 @@ function heroTurn(run: BotRun) {
     h = activeHero(s);
     if (!onBoard(h) || h.turn.moveLeft <= 0) break;
     if (meleeTargets(s, h).length && !h.turn.acted) break;
+    const b0 = boardOfState(s);
+    const loot = lootStep(s, h);
+    if (loot >= 0 && act(run, { a: 'move', x: loot % b0.w, y: Math.floor(loot / b0.w) })) continue;
     const goal = goalFor(s, h);
     if (!goal) break;
     const p = plan(s, h, goal[0], goal[1]);
