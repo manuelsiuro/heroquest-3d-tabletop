@@ -153,6 +153,18 @@ omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D 
 light and ash follow the tide) and `models/setpieces.ts` (shrines, the mine cart, vents and
 the pieces of later releases, previewed in `/dev/setpieces.html`).
 
+## Trinkets, elites, things to use and monster ways
+
+A hero wears one trinket (`src/content/trinkets.ts`): a fallen boss or a reliquary room
+offers three to choose from, or none. From the second quest on, a few monsters come as elites
+(`src/content/elites.ts`: burning, armoured, swift or vampiric). Rooms hold things to use
+(`src/content/pieces.ts`): powder barrels to blow up, chandeliers to bring down, levers that
+raise portcullises, statues to shove (into a chasm, to fill it) and rope bridges to cut.
+Monsters have ways of their own: skeletons rise again unless burnt or blessed, ghouls lie in
+wait by sarcophagi, hounds hunt in packs and cultists perform rituals. The rules sit in the
+engine; the 3D side is `scene/pieces.ts` with the models of `models/setpieces.ts`, and the
+choice of trinket is `ui/hud/TrinketOffer.tsx`.
+
 ## Sound
 
 `src/game/soundscape.ts` builds the background from oscillators and noise: a low drone, an
