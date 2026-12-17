@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clothMaterial, leatherMaterial, metalMaterial, woodMaterial } from '../materials';
-import type { FxSystem, Quality, SpellVisual } from '../types';
+import type { BurstKind, FxSystem, Quality, SpellVisual } from '../types';
 import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
 
 type V3 = THREE.Vector3;
@@ -73,6 +73,13 @@ const SEAL = L('#7fb8ff', 3.5);
 const SEAL_CORE = L('#e0f0ff', 5);
 const CONF_GOLD = L('#e8b64a', 1.1);
 const CONF_EMBER = L('#e0602a', 1.1);
+const CRIT = L('#ff9a2a', 4);
+const CRIT_HOT = L('#fff0c8', 9);
+const CRIT_RED = L('#ff3a1a', 3);
+const GLINT = L('#fff6d8', 8);
+const GLASS = L('#ffe2b8', 2.4);
+const SMOKE_DARK = L('#2a2624', 1);
+const SMOKE_GREY = L('#4c4844', 1);
 
 // ------------------------------------------------------------------ small math
 
@@ -559,6 +566,7 @@ class Fx implements FxSystem {
   private running: Running[] = [];
   private quality: Quality;
   private mul = 1;
+  private reduced = false;
   private cam = new THREE.Vector3(0, 14, 12);
   private uTime = { value: 0 };
 
@@ -686,6 +694,11 @@ class Fx implements FxSystem {
 
   private n(k: number) {
     return Math.max(1, Math.round(k * this.mul));
+  }
+
+  /** Reduced motion: the newer effects (loot, crits, belt items) emit about half as many particles. */
+  private lite(k: number) {
+    return this.reduced ? Math.max(1, Math.round(k * 0.5)) : k;
   }
 
   private run(tick: Tick, end?: () => void) {
@@ -1159,42 +1172,47 @@ class Fx implements FxSystem {
       () => {
         core.dispose();
         this.explode(this.front(to, from, 0.2), 1.3);
-        const c = new THREE.Vector3(to.x, gy + 0.05, to.z);
-        this.ring(c, { style: 'fire', color: L('#ff8a30', 2.4), r0: 0.15, r1: 1.45, dur: 0.85, width: 0.16, fadeOut: 0.5 });
-        this.ring(c, { style: 'disc', color: FIRE_DEEP, r0: 1.2, r1: 1.5, dur: 1.0, alpha: 0.35, fadeOut: 0.7 });
-        // Flames racing outward with the ring.
-        const count = this.n(70);
-        for (let i = 0; i < count; i++) {
-          const d = this.add.def();
-          const a = (i / count) * Math.PI * 2 + rand(-0.05, 0.05);
-          const sp = rand(1.6, 2.1);
-          d.x = c.x + Math.cos(a) * 0.15;
-          d.y = c.y + 0.05;
-          d.z = c.z + Math.sin(a) * 0.15;
-          d.vx = Math.cos(a) * sp;
-          d.vy = rand(0.3, 0.9);
-          d.vz = Math.sin(a) * sp;
-          d.drag = 1.6;
-          d.life = rand(0.45, 0.75);
-          d.size0 = rand(0.22, 0.32);
-          d.size1 = 0.08;
-          this.col(d, Math.random() < 0.3 ? FLAME_HOT : FLAME, FLAME_DEEP);
-          d.fadeOut = 0.6;
-          this.add.emit(d);
-        }
-        this.burstP({
-          pool: 'add', count: 40, at: c, dir: 'up', cone: 1.2, speed: [2.5, 5], life: [0.6, 1.1], size: [0.04, 0.06], grow: 0.4,
-          c0: [FIRE_HOT, FIRE], c1: EMBER, gravity: -6, drag: 0.8, shape: Shape.Spark, stretch: 0.045, flicker: 0.4,
-        });
-        this.burstP({
-          pool: 'norm', count: 16, at: c, spread: 1.0, disc: true, dir: 'up', speed: [0.3, 0.7], life: [1, 1.6], size: [0.35, 0.45],
-          grow: 2.2, c0: SMOKE, c1: SMOKE_END, alpha: 0.45, drag: 1.5, shape: Shape.Smoke, fadeIn: 0.2, rotVel: 0.8,
-        });
-        this.flash(to, 0xff7a2a, 20, 0.8, { flicker: 0.2 });
+        this.fireBloom(to, gy);
       },
     );
     this.flash(from, 0xff8a3a, 6, T + 0.05, { hold: T, follow: lightPos, flicker: 0.25 });
     return T + 0.6;
+  }
+
+  /** The landing of a fire blast: a ring of flame racing out over a 3×3 square, sparks and smoke. */
+  private fireBloom(to: V3, gy: number) {
+    const c = new THREE.Vector3(to.x, gy + 0.05, to.z);
+    this.ring(c, { style: 'fire', color: L('#ff8a30', 2.4), r0: 0.15, r1: 1.45, dur: 0.85, width: 0.16, fadeOut: 0.5 });
+    this.ring(c, { style: 'disc', color: FIRE_DEEP, r0: 1.2, r1: 1.5, dur: 1.0, alpha: 0.35, fadeOut: 0.7 });
+    // Flames racing outward with the ring.
+    const count = this.n(70);
+    for (let i = 0; i < count; i++) {
+      const d = this.add.def();
+      const a = (i / count) * Math.PI * 2 + rand(-0.05, 0.05);
+      const sp = rand(1.6, 2.1);
+      d.x = c.x + Math.cos(a) * 0.15;
+      d.y = c.y + 0.05;
+      d.z = c.z + Math.sin(a) * 0.15;
+      d.vx = Math.cos(a) * sp;
+      d.vy = rand(0.3, 0.9);
+      d.vz = Math.sin(a) * sp;
+      d.drag = 1.6;
+      d.life = rand(0.45, 0.75);
+      d.size0 = rand(0.22, 0.32);
+      d.size1 = 0.08;
+      this.col(d, Math.random() < 0.3 ? FLAME_HOT : FLAME, FLAME_DEEP);
+      d.fadeOut = 0.6;
+      this.add.emit(d);
+    }
+    this.burstP({
+      pool: 'add', count: 40, at: c, dir: 'up', cone: 1.2, speed: [2.5, 5], life: [0.6, 1.1], size: [0.04, 0.06], grow: 0.4,
+      c0: [FIRE_HOT, FIRE], c1: EMBER, gravity: -6, drag: 0.8, shape: Shape.Spark, stretch: 0.045, flicker: 0.4,
+    });
+    this.burstP({
+      pool: 'norm', count: 16, at: c, spread: 1.0, disc: true, dir: 'up', speed: [0.3, 0.7], life: [1, 1.6], size: [0.35, 0.45],
+      grow: 2.2, c0: SMOKE, c1: SMOKE_END, alpha: 0.45, drag: 1.5, shape: Shape.Smoke, fadeIn: 0.2, rotVel: 0.8,
+    });
+    this.flash(to, 0xff7a2a, 20, 0.8, { flicker: 0.2 });
   }
 
   private kindle(to: V3) {
@@ -2028,10 +2046,122 @@ class Fx implements FxSystem {
     return 1.1;
   }
 
-  burst(kind: 'gold' | 'heal' | 'dust' | 'ash' | 'spawn' | 'seal' | 'door' | 'confetti', at: V3): number {
+  burst(kind: BurstKind, at: V3): number {
     const gy = ground(at);
     const c = new THREE.Vector3(at.x, gy, at.z);
     switch (kind) {
+      case 'sparkle':
+        // one coin catching the light: a four-pointed glint that swells and fades
+        this.burstP({
+          pool: 'add', count: 1, at, speed: [0, 0], life: [0.5, 0.65], size: [0.2, 0.26], grow: 0.15, c0: GLINT, c1: GOLD, shape: Shape.Star,
+          rotVel: 1.5, fadeIn: 0.4, fadeOut: 0.55,
+        });
+        return 0.6;
+      case 'coins':
+        // coins hitting the floor: a spray of gold sparks and a puff of dust
+        this.burstP({
+          pool: 'add', count: this.lite(14), at: new THREE.Vector3(at.x, gy + 0.06, at.z), spread: 0.18, disc: true, dir: 'up', cone: 0.9,
+          speed: [0.8, 1.8], life: [0.3, 0.55], size: [0.03, 0.04], c0: [GOLD, GLINT], c1: GOLD_DEEP, gravity: -5, drag: 1, shape: Shape.Spark,
+          stretch: 0.03, flicker: 0.3,
+        });
+        this.burstP({
+          pool: 'norm', count: this.lite(6), at: new THREE.Vector3(at.x, gy + 0.05, at.z), spread: 0.2, disc: true, dir: 'ring', speed: [0.2, 0.5],
+          life: [0.5, 0.8], size: [0.1, 0.14], grow: 2, c0: DUST, c1: DUST_END, alpha: 0.35, drag: 2.5, shape: Shape.Smoke, rotVel: 1,
+        });
+        return 0.5;
+      case 'crit': {
+        // a critical blow: a white-gold star, two shock rings and a fan of sparks
+        const p = this.front(at, undefined, 0.34);
+        this.burstP({ pool: 'add', count: 1, at: p, speed: [0, 0], life: [0.2, 0.24], size: [1.1, 1.1], grow: 0.2, c0: CRIT_HOT, shape: Shape.Star });
+        this.ring(p, { style: 'soft', color: CRIT, r0: 0.1, r1: 1.05, dur: 0.34, width: 0.1, billboard: true });
+        this.ring(p, { style: 'soft', color: CRIT_HOT, r0: 0.05, r1: 0.65, dur: 0.22, width: 0.05, billboard: true, delay: 0.05 });
+        this.ring(c, { style: 'fire', color: CRIT_RED, r0: 0.15, r1: 0.95, dur: 0.45, width: 0.1, fadeOut: 0.6 });
+        this.burstP({
+          pool: 'add', count: this.lite(46), at: p, dir: 'screen', speed: [3.8, 6.5], life: [0.22, 0.42], size: [0.045, 0.065],
+          c0: [CRIT_HOT, GOLD, CRIT], c1: CRIT_RED, drag: 4, shape: Shape.Spark, stretch: 0.05,
+        });
+        this.flash(p, 0xffc070, 12, 0.3);
+        return 0.45;
+      }
+      case 'flask': {
+        // a fire flask shatters: glass shards, a burst of flame, then fire over the 3×3 square
+        const p = new THREE.Vector3(at.x, gy + 0.12, at.z);
+        this.burstP({
+          pool: 'add', count: this.lite(26), at: p, spread: 0.05, dir: 'hemi', speed: [1.4, 3.2], vy: 0.8, life: [0.35, 0.6], size: [0.05, 0.09],
+          grow: 0.6, c0: GLASS, c1: EMBER, gravity: -7, drag: 1.2, shape: Shape.Shard, rotVel: 12, fadeOut: 0.4,
+        });
+        this.explode(p, this.reduced ? 0.8 : 1.15);
+        this.fireBloom(at, gy);
+        // a few tongues of flame linger on the burning square
+        const left = this.lite(this.n(10));
+        for (let i = 0; i < left; i++) {
+          const fx = at.x + rand(-1.2, 1.2);
+          const fz = at.z + rand(-1.2, 1.2);
+          const delay = rand(0.1, 0.5);
+          this.after(delay, () =>
+            this.burstP({
+              pool: 'add', count: 6, at: new THREE.Vector3(fx, gy + 0.05, fz), spread: 0.08, dir: 'up', cone: 0.25, speed: [0.5, 1.1],
+              life: [0.35, 0.6], size: [0.14, 0.22], grow: 0.3, c0: [FLAME_HOT, FLAME], c1: FLAME_DEEP, drag: 1.5, fadeOut: 0.6, flicker: 0.3,
+            }),
+          );
+        }
+        return 0.9;
+      }
+      case 'scroll': {
+        // an ember scroll flares and burns away: a hot glow, curling flames, then ash drifting up
+        this.burstP({ pool: 'add', count: 1, at, speed: [0, 0], life: [0.5, 0.55], size: [0.9, 0.9], grow: 0.4, c0: FIRE, c1: FIRE_DEEP, fadeIn: 0.15 });
+        this.ring(at, { style: 'soft', color: EMBER, r0: 0.05, r1: 0.55, dur: 0.4, width: 0.06, billboard: true, delay: 0.1 });
+        this.burstP({
+          pool: 'add', count: this.lite(40), at, spread: 0.14, dir: 'up', cone: 0.5, speed: [0.4, 1.2], life: [0.3, 0.6], size: [0.1, 0.18],
+          grow: 0.3, c0: [FLAME_HOT, FLAME], c1: FLAME_DEEP, drag: 1.4, fadeOut: 0.6, flicker: 0.3,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(18), at, spread: 0.12, dir: 'up', cone: 0.9, speed: [0.6, 1.6], life: [0.6, 1.1], size: [0.03, 0.045],
+          c0: FIRE, c1: FIRE_DEEP, gravity: -1.2, drag: 0.8, shape: Shape.Spark, stretch: 0.04, flicker: 0.6,
+        });
+        this.after(0.25, () =>
+          this.burstP({
+            pool: 'norm', count: this.lite(30), at, spread: 0.16, speed: [0.05, 0.3], vy: 0.45, life: [1.1, 1.7], size: [0.035, 0.06],
+            c0: [ASH, ASH_DARK], drag: 0.8, shape: Shape.Leaf, rotVel: 5, spin: 0.6, fadeIn: 0.1,
+          }),
+        );
+        this.flash(at, 0xff8a3a, 7, 0.7, { hold: 0.3, flicker: 0.3 });
+        return 0.75;
+      }
+      case 'glint':
+        // a find: a bright star on the hero and a few motes of gold rising
+        this.burstP({
+          pool: 'add', count: 1, at: this.front(at, undefined, 0.3), speed: [0, 0], life: [0.55, 0.6], size: [0.55, 0.55], grow: 0.2, c0: GLINT,
+          c1: GOLD, shape: Shape.Star, rotVel: 2, fadeIn: 0.3,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(16), at, spread: 0.3, speed: [0, 0.15], vy: 0.7, life: [0.7, 1.1], size: [0.05, 0.09], grow: 0.3,
+          c0: [GOLD, GLINT], c1: GOLD_DEEP, drag: 1.2, shape: Shape.Star, rotVel: 3, fadeIn: 0.15,
+        });
+        this.flash(at, 0xffe0a0, 4, 0.5);
+        return 0.6;
+      case 'ember':
+        // a kill streak: embers swirl up around the hero over a ring of fire
+        this.ring(c, { style: 'fire', color: EMBER, r0: 0.2, r1: 0.75, dur: 0.6, width: 0.08, fadeOut: 0.6 });
+        this.burstP({
+          pool: 'add', count: this.lite(40), at: new THREE.Vector3(at.x, gy + 0.1, at.z), spread: 0.4, disc: true, speed: [0, 0.1], vy: 1.4,
+          life: [0.6, 1.0], size: [0.04, 0.07], c0: [FIRE_HOT, FIRE, EMBER], c1: FIRE_DEEP, spin: 4, radial: -0.15, drag: 0.6, flicker: 0.5,
+          fadeIn: 0.1,
+        });
+        this.burstP({
+          pool: 'add', count: this.lite(18), at, dir: 'up', cone: 0.7, speed: [1.5, 3], life: [0.5, 0.9], size: [0.03, 0.05], c0: FIRE,
+          c1: FIRE_DEEP, gravity: -3, drag: 0.6, shape: Shape.Spark, stretch: 0.04, flicker: 0.5,
+        });
+        this.flash(at, 0xff8a3a, 6, 0.6);
+        return 0.8;
+      case 'smoke':
+        // a smoke bomb bursting at the feet: a low dark puff rolling outward
+        this.burstP({
+          pool: 'norm', count: this.lite(22), at: new THREE.Vector3(at.x, gy + 0.12, at.z), spread: 0.15, dir: 'hemi', speed: [0.6, 1.6],
+          life: [0.8, 1.3], size: [0.25, 0.4], grow: 2.6, c0: [SMOKE_GREY, SMOKE_DARK], c1: SMOKE_DARK, alpha: 0.6, drag: 2.2, shape: Shape.Smoke,
+          rotVel: 1, fadeIn: 0.05,
+        });
+        return 0.6;
       case 'gold':
         this.burstP({
           pool: 'add', count: 24, at: new THREE.Vector3(at.x, at.y - 0.2, at.z), spread: 0.3, speed: [0, 0.2], vy: 0.9, life: [0.7, 1.1],
@@ -2177,6 +2307,7 @@ class Fx implements FxSystem {
 
   setReducedMotion(v: boolean): void {
     steadyFlashes = v;
+    this.reduced = v;
   }
 
   setQuality(q: Quality): void {

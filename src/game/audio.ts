@@ -316,6 +316,42 @@ class AudioEngine {
       case 'drop':
         this.tone(440, 0.3, { type: 'triangle', vol: 0.08, slide: 0.5 });
         break;
+      case 'coins':
+        // a spill of coins: clinks that crowd together and settle, each a pair of inharmonic partials
+        for (let i = 0; i < 10; i++) {
+          const at = 0.03 + Math.pow(i / 10, 0.8) * 0.42 + r() * 0.02;
+          const f = 2300 + r() * 1900;
+          const v = 0.045 * (1 - i / 14);
+          this.tone(f, 0.09 + r() * 0.06, { type: 'sine', vol: v, delay: at });
+          this.tone(f * 1.48, 0.06, { type: 'sine', vol: v * 0.5, delay: at });
+          this.hiss(0.02, { freq: 6500, q: 4, vol: v * 1.4, delay: at });
+        }
+        break;
+      case 'glass':
+        // a flask shattering: a bright crack, glass tinkling down, a dull thud under it
+        this.hiss(0.16, { freq: 5200, q: 0.8, vol: 0.24, sweep: 0.6 });
+        this.tone(95, 0.16, { type: 'sine', vol: 0.18, slide: 0.6 });
+        for (let i = 0; i < 9; i++) this.tone(3200 + r() * 3600, 0.05 + r() * 0.12, { type: 'sine', vol: 0.03 + r() * 0.025, delay: 0.02 + r() * 0.3 });
+        break;
+      case 'smoke':
+        // a soft clay pop, then a long hiss of smoke rolling out
+        this.tone(140, 0.12, { type: 'sine', vol: 0.18, slide: 0.5 });
+        this.hiss(0.08, { freq: 900, q: 0.8, vol: 0.14 });
+        this.hiss(1.4, { freq: 1400, sweep: 0.25, q: 0.5, vol: 0.12, attack: 0.15, delay: 0.04, rev: 0.4 });
+        break;
+      case 'crit':
+        // a crushing blow: a deep thump, a crack, and a short ring of struck steel
+        this.tone(78, 0.35, { type: 'sine', vol: 0.32, slide: 0.45 });
+        this.hiss(0.09, { freq: 2600, q: 0.7, vol: 0.32 });
+        this.tone(160, 0.22, { type: 'square', vol: 0.08, slide: 0.5, filter: 1100 });
+        [1320, 1980, 2970].forEach((f, i) => this.tone(f + r() * 30, 0.5 - i * 0.1, { type: 'triangle', vol: 0.05 - i * 0.012, delay: 0.015, rev: 0.4 }));
+        break;
+      case 'scroll':
+        // parchment catching fire: a whoosh of flame and crackles as it burns away
+        this.hiss(0.7, { freq: 500, sweep: 3.5, q: 0.9, vol: 0.18, attack: 0.05, rev: 0.3 });
+        for (let i = 0; i < 7; i++) this.hiss(0.015, { freq: 3000 + r() * 2500, q: 3, vol: 0.09, delay: 0.08 + r() * 0.55 });
+        this.tone(220, 0.4, { type: 'sawtooth', vol: 0.04, slide: 1.8, filter: 1200 });
+        break;
       case 'spawn':
         this.hiss(0.9, { freq: 150, sweep: 6, q: 1.5, vol: 0.2, rev: 0.6 });
         this.tone(55, 0.9, { type: 'sawtooth', vol: 0.1, filter: 300 });

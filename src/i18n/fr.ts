@@ -542,6 +542,8 @@ const raw: Record<Key, string> = {
   'misc.nothing': 'Rien',
   'misc.cleave': 'Enchaînement !',
   'misc.bossPhase': 'L’ennemi se relève, plus fort !',
+  'fx.crit': 'Critique !',
+  'fx.streak': 'Série ×{n}',
 };
 
 const NNBSP = ' ';

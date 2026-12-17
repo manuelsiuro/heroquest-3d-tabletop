@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { DX, DY, GameState, MonsterState, QuestDef } from '../../engine/types';
+import { ConsumableId, DX, DY, GameState, MonsterState, QuestDef } from '../../engine/types';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
@@ -32,6 +32,8 @@ import { AirMotes } from './air';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
 import { BIOME_DEFS, BiomeDef } from '../biomes';
 import { FogOfWar } from './fog';
+import { LootLayer } from './loot';
+import { SmokeLayer } from './smoke';
 
 export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
 
@@ -82,6 +84,17 @@ interface Floater {
   t: number;
   dur: number;
   y0: number;
+  rise: number;
+}
+
+/** Optional look of a floating text. */
+export interface FloatStyle {
+  /** Outline colour (default near-black). */
+  stroke?: string;
+  /** Size multiplier over the normal/big size. */
+  scale?: number;
+  /** Seconds on screen (default 1.2, big 1.6). */
+  dur?: number;
 }
 
 const TMP = new THREE.Vector3();
@@ -144,6 +157,15 @@ export class World {
   /** Torches and decor hung on walls: they shrink away when their wall is cut away. */
   private wallHung: THREE.Object3D[] = [];
   private envMap: THREE.Texture;
+  /** Coin heaps and belt items on the floor. */
+  private loot: LootLayer;
+  private smoke: SmokeLayer;
+  /** Slow motion (a killing blow): real seconds elapsed, length, lowest time scale, and where to lean the camera. */
+  private slow: { t: number; dur: number; low: number; at: THREE.Vector3; push: number } | null = null;
+  /** Real seconds of hit-stop left (a critical hit). */
+  private freeze = 0;
+  private pushOffset = new THREE.Vector3();
+  private appliedPush = new THREE.Vector3();
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -195,6 +217,12 @@ export class World {
 
     this.fx = createFx(this.scene, this.quality);
     this.fx.setReducedMotion(this.opts.reducedMotion);
+    const toWorld = (x: number, y: number) => this.world(x, y);
+    this.loot = new LootLayer(toWorld, (kind, at) => this.fx.burst(kind, at));
+    this.smoke = new SmokeLayer(toWorld);
+    this.smoke.setQuality(this.quality);
+    this.smoke.setReducedMotion(this.opts.reducedMotion);
+    this.scene.add(this.loot.root, this.smoke.root);
     this.post = createPost(this.renderer, this.scene, this.camera, this.quality);
     this.applyQuality();
 
@@ -220,6 +248,7 @@ export class World {
     this.fog = new FogOfWar(b);
     this.fog.set(visible, s.explored, true);
     this.rigQuality = this.quality;
+    this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
     // the quest's setting: its stone, its light, its air
     const biome = (this.biome = BIOME_DEFS[this.q.biome]);
     (this.scene.background as THREE.Color).setHex(biome.background);
@@ -283,7 +312,13 @@ export class World {
     }
     this.sync(s, visible);
 
-    // frame the party
+    // frame the party (no shake, lean or slow motion left over from the last quest)
+    this.slow = null;
+    this.freeze = 0;
+    this.shakeAmt = 0;
+    this.shakeOffset.set(0, 0, 0);
+    this.pushOffset.set(0, 0, 0);
+    this.appliedPush.set(0, 0, 0);
     const start = s.heroes.find((h) => h.alive) ?? s.heroes[0];
     const p = tileToWorld(b, start.x, start.y);
     this.controls.target.copy(p);
@@ -328,6 +363,8 @@ export class World {
     this.level.clear();
     this.floaters.forEach((f) => this.disposeSprite(f.sprite));
     this.floaters = [];
+    this.loot.clear();
+    this.smoke.clear();
   }
 
   private gate(obj: THREE.Object3D, tiles: number[]) {
@@ -337,6 +374,7 @@ export class World {
 
   private applyGates() {
     for (const g of this.gated) g.obj.visible = g.obj.userData.explored = g.tiles.some((i) => this.fog.explored(i));
+    this.loot.gate((i) => this.fog.explored(i));
   }
 
   /**
@@ -784,6 +822,9 @@ export class World {
     this.synced = { s, visible: seen };
     const visible = this.reveal ? this.everything() : seen;
     this.fog.set(visible, this.reveal ? visible : s.explored);
+    // loot first, so the gates below see the heaps
+    this.loot.sync(s.loot ?? []);
+    this.smoke.sync(s.smoke ?? [], true);
     this.applyGates();
     for (const d of s.doors) {
       const p = this.doors.get(d.id);
@@ -957,7 +998,7 @@ export class World {
 
   // ---------------------------------------------------------------- floating text
 
-  floatText(at: THREE.Vector3, text: string, color: string, big = false) {
+  floatText(at: THREE.Vector3, text: string, color: string, big = false, style: FloatStyle = {}) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 96;
@@ -966,20 +1007,27 @@ export class World {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 9;
-    ctx.strokeStyle = 'rgba(10,6,4,0.92)';
+    ctx.strokeStyle = style.stroke ?? 'rgba(10,6,4,0.92)';
     ctx.strokeText(text, 128, 50, 246);
+    if (style.stroke) {
+      // a dark inner outline keeps a coloured outline readable on light floors
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(10,6,4,0.85)';
+      ctx.strokeText(text, 128, 50, 246);
+    }
     ctx.fillStyle = color;
     ctx.fillText(text, 128, 50, 246);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
     const s = new THREE.Sprite(mat);
-    s.scale.set(big ? 1.9 : 1.5, big ? 0.71 : 0.56, 1);
+    const k = style.scale ?? 1;
+    s.scale.set((big ? 1.9 : 1.5) * k, (big ? 0.71 : 0.56) * k, 1);
     s.position.copy(at);
     s.renderOrder = 10;
     s.userData.noAO = true;
     this.scene.add(s);
-    this.floaters.push({ sprite: s, t: 0, dur: big ? 1.6 : 1.2, y0: at.y });
+    this.floaters.push({ sprite: s, t: 0, dur: style.dur ?? (big ? 1.6 : 1.2), y0: at.y, rise: 0.9 });
   }
 
   private disposeSprite(s: THREE.Sprite) {
@@ -991,6 +1039,88 @@ export class World {
   shake(amount: number) {
     if (!this.opts.shake || this.opts.reducedMotion) return;
     this.shakeAmt = Math.max(this.shakeAmt, amount);
+  }
+
+  // ---------------------------------------------------------------- time
+
+  /**
+   * A killing blow's beat: the world's animations slow to about a third for `dur` real
+   * seconds while the camera leans a little towards `at`, then all eases back. Nothing
+   * under reduced motion; the camera is never left displaced.
+   */
+  slowMo(at: THREE.Vector3, dur = 0.5, low = 0.35) {
+    if (this.opts.reducedMotion) return;
+    const dist = this.camera.position.distanceTo(at);
+    this.slow = { t: 0, dur, low, at: at.clone(), push: THREE.MathUtils.clamp(dist * 0.08, 0.4, 1.3) };
+  }
+
+  /** A short freeze of every animation (hit-stop), in real seconds. */
+  hitStop(sec: number) {
+    if (this.opts.reducedMotion) return;
+    this.freeze = Math.max(this.freeze, sec);
+  }
+
+  /** This frame's animation time scale (1 normally); advances slow motion and hit-stop by real time. */
+  private stepTimeScale(dt: number) {
+    let k = 1;
+    let lean = 0;
+    if (this.freeze > 0) {
+      this.freeze -= dt;
+      k = 0.03;
+    }
+    const s = this.slow;
+    if (s) {
+      s.t += dt;
+      const u = s.t / s.dur;
+      if (u >= 1) this.slow = null;
+      else {
+        // drop fast, hold, ease back over the last 40%
+        const e = u < 0.12 ? u / 0.12 : u > 0.6 ? 1 - THREE.MathUtils.smoothstep(u, 0.6, 1) : 1;
+        k = Math.min(k, 1 - (1 - s.low) * e);
+        lean = e;
+      }
+    }
+    if (s && lean > 0) {
+      FOLLOW_D.subVectors(s.at, this.camera.position);
+      const len = FOLLOW_D.length();
+      this.pushOffset.copy(FOLLOW_D).multiplyScalar(len > 1e-4 ? (s.push * lean) / len : 0);
+    } else this.pushOffset.set(0, 0, 0);
+    return k;
+  }
+
+  // ---------------------------------------------------------------- loot, belt items, smoke
+
+  /** A slain foe's drop flies out of `from` and lands as (or onto) the heap at (x, y). Returns its length. */
+  dropLoot(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3): number {
+    return this.loot.spill(id, x, y, gold, items, from);
+  }
+
+  /** A hero gathers a heap: its coins stream into them. Returns the time until the last coin arrives. */
+  gatherLoot(id: string, hero: FigureKey, quick: boolean): number {
+    return this.loot.gather(id, this.chest(hero), quick);
+  }
+
+  /** A belt item thrown in a spinning arc. Returns the flight time. */
+  throwItem(item: ConsumableId, from: THREE.Vector3, to: THREE.Vector3, arc?: number): number {
+    return this.loot.throwItem(item, from, to, arc);
+  }
+
+  /** An ember scroll held up in front of a hero flares and burns to ash. Returns its length. */
+  burnScroll(hero: FigureKey): number {
+    const f = this.figures.get(hero);
+    if (!f) return 0;
+    const yaw = f.rig.root.rotation.y;
+    const at = f.rig.root.position.clone().add(TMP.set(Math.sin(yaw) * 0.42, Math.max(0.5, f.rig.height * 0.62), Math.cos(yaw) * 0.42));
+    this.fx.burst('scroll', at);
+    return this.loot.burnItem('ember_scroll', at, yaw + Math.PI / 2);
+  }
+
+  addSmoke(x: number, y: number, r: number) {
+    this.smoke.add(x, y, r);
+  }
+
+  fadeSmoke(x: number, y: number) {
+    this.smoke.fade(x, y);
   }
 
   // ---------------------------------------------------------------- camera
@@ -1201,6 +1331,12 @@ export class World {
     setFlameMotion(this.opts.reducedMotion);
     for (const f of this.figures.values()) f.rig.setReducedMotion(this.opts.reducedMotion);
     this.fx.setReducedMotion(this.opts.reducedMotion);
+    this.loot.setReducedMotion(this.opts.reducedMotion);
+    this.smoke.setReducedMotion(this.opts.reducedMotion);
+    if (this.opts.reducedMotion) {
+      this.slow = null;
+      this.freeze = 0;
+    }
   }
 
   /** `manual` is a settings change; the FPS governor's steps keep the light count, so no shader recompiles. */
@@ -1229,6 +1365,7 @@ export class World {
     }
     this.post.setQuality(q);
     this.fx.setQuality(q);
+    this.smoke?.setQuality(q);
     // the governor can drop a tier mid-quest: what the low tier leaves out goes with it
     this.boardMeshes?.setQuality(q);
     if (this.air) this.air.points.visible = q !== 'low';
@@ -1267,9 +1404,11 @@ export class World {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
     const rawDt = this.last ? (now - this.last) / 1000 : 0.016;
-    const dt = Math.min(0.1, rawDt);
+    const realDt = Math.min(0.1, rawDt);
     this.last = now;
     if (document.hidden) return;
+    // slow motion and hit-stop scale every animation; the camera keeps real time
+    const dt = realDt * this.stepTimeScale(realDt);
     this.time += dt;
     const reduced = this.opts.reducedMotion;
 
@@ -1303,6 +1442,8 @@ export class World {
     for (const t of this.torches) t.prop.update?.(dt, this.time);
     for (const r of this.relics.values()) if (!reduced) r.rotation.y += dt * 1.2;
     this.fx.update(dt, this.time);
+    this.loot.update(dt);
+    this.smoke.update(dt);
     this.fog?.update(dt, reduced);
     this.overlayMat && (this.overlayMat.uniforms.uTime.value = reduced ? 0 : this.time);
 
@@ -1311,7 +1452,7 @@ export class World {
       const f = this.floaters[i];
       f.t += dt;
       const k = f.t / f.dur;
-      f.sprite.position.y = f.y0 + (reduced ? 0.2 : k * 0.9);
+      f.sprite.position.y = f.y0 + (reduced ? 0.2 : k * f.rise);
       f.sprite.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
       if (k >= 1) {
         this.disposeSprite(f.sprite);
@@ -1323,21 +1464,24 @@ export class World {
     this.updateLights(dt);
 
     // camera follow, controls, shake
-    this.camera.position.sub(this.shakeOffset);
+    this.camera.position.sub(this.shakeOffset).sub(this.appliedPush);
     if (this.following) {
       const d = FOLLOW_D.copy(this.follow).sub(this.controls.target);
       if (d.length() < 0.02 || this.opts.reducedMotion) {
         this.following = false;
         this.moveTarget(FOLLOW_P.copy(this.follow));
-      } else this.moveTarget(FOLLOW_P.copy(this.controls.target).add(d.multiplyScalar(Math.min(1, dt * 4))));
+      } else this.moveTarget(FOLLOW_P.copy(this.controls.target).add(d.multiplyScalar(Math.min(1, realDt * 4))));
     }
     this.controls.update();
     this.clampTarget();
     if (this.shakeAmt > 0.001) {
-      this.shakeAmt *= Math.pow(0.02, dt);
+      this.shakeAmt *= Math.pow(0.02, realDt);
       this.shakeOffset.set((Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt);
     } else this.shakeOffset.set(0, 0, 0);
     this.camera.position.add(this.shakeOffset);
+    // the slow-motion lean, measured from the camera's own place, removed again next frame
+    this.appliedPush.copy(this.pushOffset);
+    this.camera.position.add(this.appliedPush);
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
     this.updateWallHung();
     if (!this.opts.reducedMotion) {
@@ -1417,6 +1561,8 @@ export class World {
     this.tweens.forEach((t) => t.done());
     this.tweens = [];
     this.clearLevel();
+    this.loot.dispose();
+    this.smoke.dispose();
     this.fx.dispose();
     this.post.dispose();
     this.controls.dispose();

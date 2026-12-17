@@ -560,6 +560,8 @@ export const en = {
   'misc.nothing': 'Nothing',
   'misc.cleave': 'Cleave!',
   'misc.bossPhase': 'The foe rises again, stronger!',
+  'fx.crit': 'Critical!',
+  'fx.streak': 'Streak ×{n}',
 } as const;
 
 export type Key = keyof typeof en;
