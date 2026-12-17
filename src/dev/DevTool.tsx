@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
 import { ITEMS } from '../content/items';
-import { QUESTS } from '../content/quests';
+import { QUESTS, questById } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { passable } from '../engine/los';
@@ -133,6 +133,9 @@ export default function DevTool() {
   const [eventId, setEventId] = useState<string>(EVENT_CARDS[0].id);
   const [ground, setGround] = useState<Terrain | ''>('rubble');
   const [seed, setSeed] = useState('1');
+  // rising water: how many tiles flood, and the chill dealt to heroes standing in water
+  const [spread, setSpread] = useState('5');
+  const [chill, setChill] = useState('1');
   const xrayRef = useRef<XRay | null>(null);
 
   const game = b.game;
@@ -581,6 +584,25 @@ export default function DevTool() {
                     Tap a tile
                   </Btn>
                 </Row>
+                <Row label="Places">
+                  <Btn
+                    danger
+                    disabled={busy || questById(s.questId).objective.kind !== 'slayEscape' || s.collapse !== null}
+                    onClick={() => void cheat(dev.beginCollapse())}
+                    title={s.collapse ? `Collapsing since round ${s.collapse.from}` : 'As if the warden had fallen (slay-and-escape quests only)'}
+                  >
+                    Begin collapse
+                  </Btn>
+                </Row>
+                <Row label="Raise water">
+                  <span className="text-[0.74rem] text-[#8f8068]">tiles</span>
+                  <SeedInput value={spread} onChange={setSpread} label="Tiles that flood" narrow />
+                  <span className="text-[0.74rem] text-[#8f8068]">chill</span>
+                  <SeedInput value={chill} onChange={setChill} label="Chill damage" narrow />
+                  <Btn disabled={busy} onClick={() => void cheat(dev.raiseWater(Number(spread), Number(chill) || 0))} title="Floods plain tiles next to water; heroes in water take the chill">
+                    Raise
+                  </Btn>
+                </Row>
               </Section>
             </>
           )}
@@ -660,14 +682,14 @@ export default function DevTool() {
   );
 }
 
-function SeedInput(props: { value: string; onChange(v: string): void }) {
+function SeedInput(props: { value: string; onChange(v: string): void; label?: string; narrow?: boolean }) {
   return (
     <input
-      className="f-socket w-24 bg-transparent px-2 py-1 text-[0.85rem] text-[#f6e2bb]"
+      className={`f-socket bg-transparent px-2 py-1 text-[0.85rem] text-[#f6e2bb] ${props.narrow ? 'w-12' : 'w-24'}`}
       inputMode="numeric"
       value={props.value}
       onChange={(e) => props.onChange(e.target.value.replace(/[^0-9]/g, ''))}
-      aria-label="Seed"
+      aria-label={props.label ?? 'Seed'}
     />
   );
 }

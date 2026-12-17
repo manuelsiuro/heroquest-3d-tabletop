@@ -1,6 +1,7 @@
 // Engine events → chronicle lines (translated on display).
 
 import { DREAD } from '../content/dread';
+import { questById } from '../content/quests';
 import { SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { monsterVisible, visibleOf } from '../engine/queries';
@@ -51,7 +52,7 @@ export interface Narration {
 export const newNarration = (): Narration => ({ card: null, erupted: false, hiddenSpawn: false, stepped: null });
 
 /** Cards whose effect no other line tells. */
-const TOLD_BY_DESC = ['quiet', 'kings_voice', 'whispers', 'cold_water'];
+const TOLD_BY_DESC = ['quiet', 'kings_voice', 'whispers', 'cold_water', 'undertow'];
 
 /**
  * `round` is the round the events belong to (the state may already be in the next one); `nar`
@@ -64,6 +65,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
     const m = s.monsters.find((mm) => mm.id === id);
     return m ? monsterName(m) : ref('misc.none');
   };
+  // a place of its own words: the gate of a graveyard, the quay of a drowned quarter
+  const biome = questById(s.questId).biome;
   for (const e of events) {
     // a search finds traps in an action of its own; traps found in a walk are the owl lens's
     if (e.t === 'step' && e.who.kind === 'hero') nar.stepped = e.who.id;
@@ -222,7 +225,11 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.seal', { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory');
         break;
       case 'escape':
-        push(ref('log.escape', { who: actorName(s, e.who) }), 'victory');
+        // out of a falling hall; by the gate of a graveyard, onto the quay of a drowned quarter
+        push(
+          ref(s.collapse ? 'log.escapeCollapse' : biome === 'graveyard' || biome === 'sunken' ? `log.escape.${biome}` : 'log.escape', { who: actorName(s, e.who) }),
+          'victory'
+        );
         break;
       case 'cleave':
         push(ref('log.cleave', { hero: heroName(e.hero) }), 'combat');
@@ -264,7 +271,9 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'terrain':
         // ground an event changes (a kindled brazier's light and vents turning to embers have their own lines)
-        if (nar.card && !nar.erupted && e.terrain) push(ref(`log.terrain.${e.terrain}`, { n: e.tiles.length }), e.terrain === 'dark' || e.terrain === 'embers' ? 'danger' : 'info');
+        // in a collapse, the cracked floor falling into the dark
+        if (!nar.card && s.collapse && e.terrain === 'chasm') push(ref('log.terrain.chasm', { n: e.tiles.length }), 'danger');
+        else if (nar.card && !nar.erupted && e.terrain) push(ref(`log.terrain.${e.terrain}`, { n: e.tiles.length }), e.terrain === 'dark' || e.terrain === 'embers' ? 'danger' : 'info');
         break;
       case 'cart':
         push(ref('log.cart'), 'danger');
@@ -275,6 +284,24 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'erupt':
         nar.erupted = true;
         push(ref('log.erupt'), 'danger');
+        break;
+      case 'masonry':
+        push(ref('log.masonry', { n: e.tiles.length }), 'danger');
+        break;
+      // the damage lines follow, one per figure struck
+      case 'masonryFall':
+        push(ref('log.masonryFall'), 'danger');
+        break;
+      case 'collapse':
+        push(ref('log.collapse'), 'danger');
+        break;
+      // one line per band, whatever its size
+      case 'cracks':
+        push(ref('log.cracks'), 'danger');
+        break;
+      // the damage line follows
+      case 'tumble':
+        push(ref('log.tumble', { hero: heroName(e.hero) }), 'danger');
         break;
       case 'room':
         push(ref(`room.${e.kind}`), e.kind === 'ambush' || e.kind === 'omen' ? 'danger' : 'treasure');
@@ -327,7 +354,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.crush', { hero: heroName(e.hero), monster: mon(e.id) }), 'victory');
         break;
       case 'lurk':
-        push(ref('log.lurk', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
+        push(ref(biome === 'graveyard' ? 'log.lurk.grave' : 'log.lurk', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
         break;
       case 'ritual':
         push(ref(`log.ritual.${e.stage}`, { monster: mon(e.id) }), e.stage === 'broken' ? 'combat' : 'danger');

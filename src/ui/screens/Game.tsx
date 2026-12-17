@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EVENTS, type EventCardId } from '../../content/events';
+import { COLLAPSE } from '../../content/collapse';
 import { BELT_NUMBERS } from '../../content/items';
 import { questById } from '../../content/quests';
 import { inside } from '../../engine/board';
@@ -346,6 +347,8 @@ export function Game(props: {
         // an event card (a quiet one only makes a chronicle line) and a room's surprise
         if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });
         if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
+        // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
+        if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
         const lines = linesFor([e], res.state, round, nar);
         if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
         setCoach((c) => advanceCoach(c, e));
@@ -452,7 +455,7 @@ export function Game(props: {
       setHover(p.tile);
       // ground with a rule of its own, on a tile the party has seen: its name and rule by the pointer
       const tile = p.tile;
-      const ruled = tile != null && cur.explored[tile] === 1 && (terrainOf(cur, tile) != null || cur.vents?.includes(tile) || tipFoe(cur, tile) != null || tipPiece(cur, tile) != null);
+      const ruled = tile != null && cur.explored[tile] === 1 && (terrainOf(cur, tile) != null || cur.vents?.includes(tile) || cur.cracks?.includes(tile) || cur.masonry?.includes(tile) || tipFoe(cur, tile) != null || tipPiece(cur, tile) != null);
       setGroundTip((g) => (!ruled ? null : g && g.tile === tile ? g : { tile: tile!, ...pointer.current }));
       return;
     }
@@ -908,14 +911,17 @@ function tipPiece(s: GameState, i: number): PieceState | null {
 
 /**
  * Desktop hover: the name and rule of what is under the mouse: a foe (an elite's trait, a
- * monster's own ways), a thing to use, the ground (terrain, or a vent about to erupt).
+ * monster's own ways), a thing to use, the ground (terrain, a vent about to erupt, a crack about
+ * to give way in a collapse, stones about to fall).
  */
 function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: number; x: number; y: number } }) {
   const terrain = terrainOf(s, tip.tile);
   const vent = s.vents?.includes(tip.tile);
+  const cracked = s.cracks?.includes(tip.tile);
+  const masonry = s.masonry?.includes(tip.tile);
   const foe = tipFoe(s, tip.tile);
   const piece = tipPiece(s, tip.tile);
-  if (!terrain && !vent && !foe && !piece) return null;
+  if (!terrain && !vent && !cracked && !masonry && !foe && !piece) return null;
   const ways = foe && !foe.boss ? foeBehaviour(foe.type) : null;
   const W = 256;
   const left = Math.max(8, Math.min(tip.x + 18, window.innerWidth - W - 8));
@@ -955,6 +961,18 @@ function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: number; x
           <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('hud.vent')}</span>
           <span className="block">{t('hud.vent.desc', { n: EVENTS.ventDamage })}</span>
         </>
+      )}
+      {cracked && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem] text-[#ff7a5a]">{t('tip.cracked')}</span>
+          <span className="block">{t('tip.cracked.desc', { n: COLLAPSE.tumbleDamage })}</span>
+        </span>
+      )}
+      {masonry && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('tip.masonry')}</span>
+          <span className="block">{t('tip.masonry.desc', { n: EVENTS.masonryDamage })}</span>
+        </span>
       )}
       {terrain && piece?.type !== 'bridge' && (
         <>

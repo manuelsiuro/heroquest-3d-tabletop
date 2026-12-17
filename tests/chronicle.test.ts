@@ -1,6 +1,7 @@
 // 0.6 chronicle lines (belt items, loot, smoke, critical hits, kill streaks, the new treasure cards),
-// 0.7 ones (the Ash Tide, event cards, terrain, rooms, braziers, shrines) and 0.8 ones (trinkets, elites,
-// things to use in a room, monsters' own ways) give known keys, and read without a missing key or placeholder in both languages.
+// 0.7 ones (the Ash Tide, event cards, terrain, rooms, braziers, shrines), 0.8 ones (trinkets, elites,
+// things to use in a room, monsters' own ways) and 0.9 ones (new places: the collapse, falling masonry,
+// rising water) give known keys, and read without a missing key or placeholder in both languages.
 import { describe, expect, it } from 'vitest';
 import { ASHGATE } from '../src/content/quests/q0-ashgate';
 import { createGame, freshParty } from '../src/engine/state';
@@ -16,6 +17,15 @@ import { TextRef } from '../src/ui/text';
 import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../src/ui/tide';
 import { TRINKET } from '../src/content/trinkets';
 import { monsterName } from '../src/ui/text';
+import { BELLFIELD } from '../src/content/quests/bellfield';
+import { FALLINGHALL } from '../src/content/quests/fallinghall';
+import { SUNKEN } from '../src/content/quests/sunken';
+import { CINDERS } from '../src/content/quests/q3-cinders';
+import { COLLAPSE } from '../src/content/collapse';
+import { EVENTS } from '../src/content/events';
+import { beginCollapse, devStep, raiseWater } from '../src/engine/devOps';
+import { exitDistance, objectiveProgress, objectiveUrgent } from '../src/ui/hud/TopBar';
+import type { GameState } from '../src/engine/types';
 
 const s = createGame(ASHGATE, freshParty(), 1);
 const goblin = s.monsters[0];
@@ -136,7 +146,7 @@ describe('chronicle 0.7', () => {
 
   it('names every event card', () => {
     for (const c of EVENT_CARDS) {
-      const told = ['quiet', 'kings_voice', 'whispers', 'cold_water'].includes(c.id);
+      const told = ['quiet', 'kings_voice', 'whispers', 'cold_water', 'undertow'].includes(c.id);
       check({ t: 'dungeon', card: c.id }, [told ? 'log.eventDesc' : 'log.event']);
     }
     expect(check({ t: 'dungeon', card: 'omen_of_light' }, ['log.event'])[0].tone).toBe('treasure');
@@ -295,5 +305,139 @@ describe('chronicle 0.8', () => {
       expect(render(line[0].text, 'en')).toContain('Swift');
     }
     expect(render(linesFor([{ t: 'frozen', id: m.id }], elite)[0].text, 'en')).toContain('Swift');
+  });
+});
+
+/** Every line for these events, with no missing key or placeholder in either language. */
+function lines(events: GameEvent[], st: GameState) {
+  const out = linesFor(events, st, st.round, newNarration());
+  for (const l of out) {
+    for (const k of keysOf(l.text)) if (!k.startsWith('{')) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
+    for (const lang of ['en', 'fr'] as const) expect(render(l.text, lang)).not.toMatch(/\{\w+\}/);
+  }
+  return out;
+}
+
+// 0.9 chronicle lines and objectives: the collapse of a slay-and-escape quest, falling masonry,
+// rising water, the relics of the new places.
+describe('chronicle 0.9', () => {
+  const hall = createGame(FALLINGHALL, freshParty(), 1);
+  const falling = devStep(hall, beginCollapse()).state;
+
+  it('narrates the collapse, its cracks and the heroes caught in it', () => {
+    const begin = check({ t: 'collapse' }, ['log.collapse']);
+    expect(begin[0].tone).toBe('danger');
+    expect(render(begin[0].text, 'en')).toBe('The hall begins to fall! Get out!');
+    // one line per band, whatever its size
+    expect(render(check({ t: 'cracks', tiles: [1, 2, 3, 4, 5, 6] }, ['log.cracks'])[0].text, 'en')).toContain('next round');
+    expect(render(check({ t: 'tumble', hero: 'ranger', x: 2, y: 2 }, ['log.tumble'])[0].text, 'en')).toMatch(/stumbles as the floor falls away/);
+    // the cracked floor falling (no event card in play) is told only in a collapse
+    expect(lines([{ t: 'terrain', tiles: [1, 2, 3], terrain: 'chasm' }], falling).map((l) => l.text.k)).toEqual(['log.terrain.chasm']);
+    expect(lines([{ t: 'terrain', tiles: [1, 2, 3], terrain: 'chasm' }], hall).map((l) => l.text.k)).toEqual([]);
+  });
+
+  it('tells a hero getting out of a falling hall, a graveyard and a drowned quarter apart', () => {
+    const who = { kind: 'hero', id: 'ranger' } as const;
+    expect(check({ t: 'escape', who }, ['log.escape'])[0].tone).toBe('victory');
+    expect(lines([{ t: 'escape', who }], falling).map((l) => l.text.k)).toEqual(['log.escapeCollapse']);
+    expect(lines([{ t: 'escape', who }], hall).map((l) => l.text.k)).toEqual(['log.escape']);
+    expect(lines([{ t: 'escape', who }], createGame(BELLFIELD, freshParty(), 1)).map((l) => l.text.k)).toEqual(['log.escape.graveyard']);
+    expect(lines([{ t: 'escape', who }], createGame(SUNKEN, freshParty(), 1)).map((l) => l.text.k)).toEqual(['log.escape.sunken']);
+  });
+
+  it('narrates falling masonry, the undertow and ghouls out of graves', () => {
+    expect(render(check({ t: 'masonry', tiles: [1, 2, 3] }, ['log.masonry'])[0].text, 'en')).toContain('3 tiles');
+    expect(render(check({ t: 'masonry', tiles: [1] }, ['log.masonry'])[0].text, 'fr')).toContain('1 case');
+    check({ t: 'masonryFall', tiles: [1, 2, 3] }, ['log.masonryFall']);
+    // the undertow's effect has no line of its own: its card tells it
+    expect(render(check({ t: 'dungeon', card: 'undertow' }, ['log.eventDesc'])[0].text, 'en')).toContain(`${EVENTS.undertow} squares less`);
+    const yard = createGame(BELLFIELD, freshParty(), 1);
+    expect(lines([{ t: 'lurk', id: yard.monsters[0].id, hero: 'arcanist' }], yard).map((l) => l.text.k)).toEqual(['log.lurk.grave']);
+  });
+
+  it('tells the new cards’ ground, and water that rises with a trigger by its message alone', () => {
+    for (const [card, terrain] of [
+      ['grave_mist', 'dark'],
+      ['rockfall', 'rubble'],
+      ['quake', 'rubble'],
+      ['swell', 'water'],
+    ] as const) {
+      const out = lines([{ t: 'dungeon', card }, { t: 'terrain', tiles: [1, 2], terrain }], s);
+      expect(out.map((l) => l.text.k)).toEqual(['log.event', `log.terrain.${terrain}`]);
+    }
+    const drowned = createGame(SUNKEN, freshParty(), 1);
+    const rise = devStep(drowned, raiseWater(5, 1));
+    expect(rise.events.some((e) => e.t === 'terrain' && e.terrain === 'water')).toBe(true);
+    const told = lines([{ t: 'phase', phase: 'heroes', round: 4 }, { t: 'message', key: 'msg.sunken.rising' }, ...rise.events], rise.state);
+    expect(told.map((l) => l.text.k).filter((k) => k.startsWith('log.terrain'))).toEqual([]);
+    expect(told[0].text.k).toBe('msg.sunken.rising');
+  });
+});
+
+describe('objective line 0.9', () => {
+  it('names the warden to slay, then counts who is still inside once the hall falls', () => {
+    setLang('en');
+    const hall = createGame(FALLINGHALL, freshParty(), 1);
+    expect(objectiveProgress(hall)).toBe('Slay the Stone Seneschal');
+    expect(objectiveUrgent(hall)).toBe(false);
+    const seen = structuredClone(hall);
+    const boss = seen.monsters.find((m) => m.id === 'seneschal')!;
+    boss.aware = true;
+    expect(objectiveProgress(seen)).toBe(`The Stone Seneschal · Body ${boss.body}/${boss.maxBody}`);
+    setLang('fr');
+    expect(objectiveProgress(hall)).toBe('Abats le Sénéchal de pierre');
+    setLang('en');
+
+    const falling = devStep(hall, beginCollapse()).state;
+    expect(falling.collapse).not.toBeNull();
+    expect(objectiveProgress(falling)).toBe('Escape! 4 still inside');
+    expect(objectiveUrgent(falling)).toBe(true);
+    falling.heroes[0].escaped = true;
+    expect(objectiveProgress(falling)).toBe('Escape! 3 still inside');
+    setLang('fr');
+    expect(objectiveProgress(falling)).toBe('Fuis\u202f! Encore 3 à l’intérieur');
+    setLang('en');
+    // how far the exit is: a number of squares while heroes are inside
+    expect(exitDistance(falling)).toBeGreaterThan(COLLAPSE.safe);
+  });
+
+  it('names the relic carried', () => {
+    const carried = (quest: typeof SUNKEN, relic: string) => {
+      const st = createGame(quest, freshParty(), 1);
+      expect(objectiveProgress(st)).toBeNull();
+      st.heroes[0].relic = relic;
+      return st;
+    };
+    const ledger = carried(SUNKEN, 'drowned_ledger');
+    const clapper = carried(BELLFIELD, 'silver_clapper');
+    const crown = carried(CINDERS, 'ember_crown');
+    const name = t(`hero.${ledger.heroes[0].id}.name`, {}, 'en');
+    setLang('en');
+    expect(objectiveProgress(ledger)).toBe(`${name} carries the Drowned Ledger`);
+    expect(objectiveProgress(clapper)).toBe(`${name} carries the Silver Clapper`);
+    expect(objectiveProgress(crown)).toBe(`${name} carries the Ember Crown`);
+    setLang('fr');
+    expect(objectiveProgress(ledger)).toBe(`Registre noyé aux mains de ${name}`);
+    expect(objectiveProgress(clapper)).toBe(`Battant d’argent aux mains de ${name}`);
+    expect(objectiveProgress(crown)).toBe(`${name} porte la Couronne de Braise`);
+    setLang('en');
+    for (const st of [ledger, clapper, crown]) expect(objectiveUrgent(st)).toBe(false);
+  });
+
+  it('has every text the new places show', () => {
+    const keys = [
+      'hud.collapse',
+      'hud.collapse.exit',
+      'tip.cracked',
+      'tip.cracked.desc',
+      'tip.masonry',
+      'tip.masonry.desc',
+      'help.places.title',
+      'help.places.body',
+      ...['graveyard', 'cavern', 'sunken', 'ruin'].flatMap((k) => [`help.place.${k}`, `help.place.${k}.body`]),
+    ];
+    for (const k of keys) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
+    expect(t('hud.collapse.exit', { n: 1 }, 'en')).toBe('Exit: 1 square');
+    expect(t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage }, 'fr')).toContain(`${COLLAPSE.band} cases`);
   });
 });
