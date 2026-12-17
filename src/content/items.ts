@@ -13,6 +13,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   draught: { id: 'draught', slot: 'consumable', price: 100 },
   holy_water: { id: 'holy_water', slot: 'consumable', price: 150 },
   trap_kit: { id: 'trap_kit', slot: 'consumable', price: 120 },
+  fire_flask: { id: 'fire_flask', slot: 'consumable', price: 120 },
+  smoke_bomb: { id: 'smoke_bomb', slot: 'consumable', price: 90 },
+  ember_scroll: { id: 'ember_scroll', slot: 'consumable', price: 160 },
 };
 
 export const SHOP_ORDER: ItemId[] = [
@@ -27,7 +30,22 @@ export const SHOP_ORDER: ItemId[] = [
   'plate',
   'draught',
   'holy_water',
+  'fire_flask',
+  'smoke_bomb',
+  'ember_scroll',
   'trap_kit',
 ];
 
 export const DRAUGHT_HEAL = 4;
+
+/** Numbers quoted by the belt items' texts. */
+export const BELT_NUMBERS = {
+  /** Fire flask: thrown up to `flaskRange` tiles (Chebyshev), burns every foe within `flaskRadius` of where it lands. */
+  flaskRange: 4,
+  flaskRadius: 1,
+  flaskDamage: 1,
+  /** Smoke bomb: a cloud of this radius around the hero, until the end of the round. */
+  smokeRadius: 2,
+  /** Ember scroll: a bolt of this many attack dice. */
+  scrollDice: 4,
+};

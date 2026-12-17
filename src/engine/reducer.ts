@@ -2,11 +2,13 @@
 // Each step works on a deep copy, so earlier states stay valid (undo, replays, tests).
 
 import { HEROES } from '../content/heroes';
-import { DRAUGHT_HEAL } from '../content/items';
+import { BELT_NUMBERS, DRAUGHT_HEAL, ITEMS } from '../content/items';
+import { CRIT_BONUS, DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
 import { MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
-import { CARDS } from '../content/treasure';
+import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { Board, inside } from './board';
+import { buy, canBuy } from './campaign';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { lineOfSight, passable } from './los';
 import { runEnemyPhase } from './ai';
@@ -14,12 +16,15 @@ import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  beltTargets,
   boardOfState,
   canCast,
+  canUse,
   canDrink,
   canSearchTraps,
   canSearchTreasure,
   disarmable,
+  flaskVictims,
   heroAtk,
   heroById,
   heroDef,
@@ -41,18 +46,22 @@ import {
   visibleOf,
 } from './queries';
 import { computeVisible } from './los';
-import { d6, shuffle } from './rng';
+import { d6, int, next, shuffle } from './rng';
 import {
   Action,
   Actor,
+  BeltItem,
+  ConsumableId,
   DX,
   DY,
   GameEvent,
   GameState,
   HeroClass,
   HeroState,
+  ItemId,
   MonsterState,
   MonsterType,
+  PartyHero,
   QuestDef,
   SpellId,
   StepResult,
@@ -178,9 +187,11 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       h.holyWater -= 1;
       h.turn.acted = true;
       ctx.ev.push({ t: 'holyWater', hero: h.id, target: m.id });
-      damageMonster(ctx, m, m.boss ? 3 : m.body, 'spell');
+      damageMonster(ctx, m, m.boss ? 3 : m.body, 'spell', h.id);
       return null;
     }
+    case 'use':
+      return doUse(ctx, h, act.item, act.target, act.x, act.y);
     case 'end':
       endHeroTurn(ctx, h);
       return null;
@@ -253,6 +264,7 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
       s.dropped.splice(drop, 1);
       ctx.ev.push({ t: 'pickup', hero: h.id, relic: h.relic });
     }
+    gatherAt(ctx, h, nx, ny);
     if (!shared(nx, ny)) lastFree = { x: nx, y: ny };
     if (atExit(ctx, h) && tryEscape(ctx, h)) return null;
     const trap = s.traps.find((t) => t.x === nx && t.y === ny && !t.spent);
@@ -349,8 +361,11 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     return false;
   }
   const effective = Math.max(0, blocks - (opts.pierce ?? 0));
+  // a hero's critical: two dice or more, every one a hit — the blow lands whatever the blocks, and harder
+  const crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 2 && hits === atk.length;
   // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
-  const damage = to.kind === 'hero' && s.dev?.invulnerable ? 0 : Math.max(0, hits - effective);
+  const damage =
+    to.kind === 'hero' && s.dev?.invulnerable ? 0 : crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
   ctx.ev.push({
     t: 'attack',
     from,
@@ -362,6 +377,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     hits,
     blocks,
     damage,
+    ...(crit ? { crit: true } : {}),
   });
   if (to.kind === 'hero') {
     const h = heroById(s, to.id);
@@ -369,7 +385,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     return !h.alive;
   }
   const m = monsterById(s, to.id)!;
-  if (damage > 0) damageMonster(ctx, m, damage, null);
+  if (damage > 0) damageMonster(ctx, m, damage, null, from.kind === 'hero' ? from.id : undefined);
   return !m.alive;
 }
 
@@ -396,14 +412,23 @@ export function damageHero(
   if (ctx.s.phase === 'heroes' && ctx.s.active === h.id) pickNextHero(ctx);
 }
 
-export function damageMonster(ctx: Ctx, m: MonsterState, amount: number, cause: 'spell' | 'fire' | null) {
+/** Damages a monster; `by` is the hero whose blow, spell or item it was (for kill streaks). */
+export function damageMonster(ctx: Ctx, m: MonsterState, amount: number, cause: 'spell' | 'fire' | null, by?: HeroClass) {
   if (!m.alive || amount <= 0) return;
   m.aware = true;
   m.body = Math.max(0, m.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
   if (m.body <= 0) {
     m.alive = false;
-    ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
+    const killer = by ? heroById(ctx.s, by) : undefined;
+    if (killer) {
+      killer.turn.kills = (killer.turn.kills ?? 0) + 1;
+      const streak = killer.turn.kills;
+      ctx.ev.push({ t: 'death', who: monsterActor(m.id), by: killer.id, ...(streak >= 2 ? { streak } : {}) });
+    } else {
+      ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
+    }
+    rollDrop(ctx, m);
     const o = ctx.q.objective;
     if (o.kind === 'slay' && o.target === m.id) win(ctx);
     return;
@@ -420,6 +445,110 @@ function heal(h: HeroState, amount: number): number {
   const before = h.body;
   h.body = Math.min(h.maxBody, h.body + amount);
   return h.body - before;
+}
+
+// ---------------------------------------------------------------- loot
+
+/** Puts a consumable in the hero's pack. */
+export function addConsumable(h: PartyHero, item: ConsumableId, n = 1) {
+  if (item === 'draught') h.draughts += n;
+  else if (item === 'holy_water') h.holyWater += n;
+  else if (item === 'trap_kit') h.trapKits += n;
+  else h.belt = { ...h.belt, [item]: (h.belt?.[item] ?? 0) + n };
+}
+
+/** A slain monster may leave gold and a consumable on its tile (see content/loot.ts). */
+function rollDrop(ctx: Ctx, m: MonsterState) {
+  const { s } = ctx;
+  const drops = m.boss || s.dry >= LOOT.pity || next(s) < DROP_CHANCE[m.type];
+  if (!drops) {
+    s.dry += 1;
+    return;
+  }
+  s.dry = 0;
+  const gold = LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0);
+  const items: ConsumableId[] = [];
+  if (m.boss || next(s) < LOOT.itemChance) {
+    const total = DROP_ITEMS.reduce((t, [, w]) => t + w, 0);
+    let roll = int(s, total);
+    for (const [item, w] of DROP_ITEMS) {
+      if (roll < w) {
+        items.push(item);
+        break;
+      }
+      roll -= w;
+    }
+  }
+  let pile = s.loot.find((l) => l.x === m.x && l.y === m.y);
+  if (pile) {
+    pile.gold += gold;
+    pile.items.push(...items);
+  } else {
+    pile = { id: `l${s.nextId++}`, x: m.x, y: m.y, gold, items };
+    s.loot.push(pile);
+  }
+  ctx.ev.push({ t: 'loot', id: pile.id, x: pile.x, y: pile.y, gold: pile.gold, items: pile.items.slice(), from: m.id });
+  // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
+  if (s.phase === 'won') gatherAll(ctx);
+}
+
+function takeLoot(ctx: Ctx, h: HeroState, index: number, end: boolean) {
+  const pile = ctx.s.loot[index];
+  ctx.s.loot.splice(index, 1);
+  h.gold += pile.gold;
+  for (const it of pile.items) addConsumable(h, it);
+  ctx.ev.push({ t: 'gather', hero: h.id, id: pile.id, gold: pile.gold, items: pile.items, ...(end ? { end: true } : {}) });
+}
+
+/** A hero stepping on a loot pile gathers it. */
+function gatherAt(ctx: Ctx, h: HeroState, x: number, y: number) {
+  const i = ctx.s.loot.findIndex((l) => l.x === x && l.y === y);
+  if (i >= 0) takeLoot(ctx, h, i, false);
+}
+
+/** At victory every pile goes to the nearest living hero (an escaped hero counts from where they left). */
+function gatherAll(ctx: Ctx) {
+  const { s } = ctx;
+  const living = s.heroes.filter((h) => h.alive);
+  if (!living.length) return;
+  while (s.loot.length) {
+    const pile = s.loot[0];
+    const d = (h: HeroState) => Math.abs(h.x - pile.x) + Math.abs(h.y - pile.y);
+    const h = living.reduce((best, o) => (d(o) < d(best) ? o : best));
+    takeLoot(ctx, h, 0, true);
+  }
+}
+
+// ---------------------------------------------------------------- belt items
+
+function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: number, ty?: number): string | null {
+  const { s, b } = ctx;
+  const err = canUse(s, h, item);
+  if (err) return err;
+  const targets = beltTargets(s, h, item);
+  if (item === 'fire_flask') {
+    if (tx === undefined || ty === undefined) return 'err.noTarget';
+    if (!targets.includes(String(ty * b.w + tx))) return 'err.badTarget';
+  } else if (item === 'smoke_bomb') {
+    target = h.id;
+  } else if (!target || !targets.includes(target)) {
+    return 'err.badTarget';
+  }
+
+  h.belt = { ...h.belt, [item]: (h.belt?.[item] ?? 0) - 1 };
+  h.turn.acted = true;
+  ctx.ev.push({ t: 'use', hero: h.id, item, target, x: tx, y: ty });
+
+  if (item === 'fire_flask') {
+    for (const m of flaskVictims(s, tx!, ty!)) damageMonster(ctx, m, BELT_NUMBERS.flaskDamage, 'fire', h.id);
+  } else if (item === 'smoke_bomb') {
+    const r = BELT_NUMBERS.smokeRadius;
+    s.smoke.push({ x: h.x, y: h.y, r, until: s.round });
+    ctx.ev.push({ t: 'smoke', x: h.x, y: h.y, r });
+  } else {
+    resolveAttack(ctx, heroActor(h.id), monsterActor(target!), BELT_NUMBERS.scrollDice, { spell: 'cinder_bolt' });
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- spells
@@ -579,12 +708,46 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
     ctx.ev.push({ t: 'empty', hero: h.id });
     return;
   }
-  ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gold: card.gold, damage: card.damage });
+  if (card.gear) {
+    const gear = cacheGear(ctx, h);
+    if (gear) {
+      equipFound(h, gear);
+      ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gear });
+    } else {
+      h.gold += CACHE_GOLD;
+      ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gold: CACHE_GOLD });
+    }
+    return;
+  }
+  const items: ConsumableId[] = [];
+  if (card.draught) items.push('draught');
+  if (card.holyWater) items.push('holy_water');
+  if (card.item) items.push(card.item);
+  ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gold: card.gold, damage: card.damage, ...(items.length ? { items } : {}) });
   if (card.gold) h.gold += card.gold;
-  if (card.draught) h.draughts += 1;
-  if (card.holyWater) h.holyWater += 1;
+  for (const it of items) addConsumable(h, it);
   if (card.damage) damageHero(ctx, h, card.damage, 'card');
   if (card.wanderer) spawnNear(ctx, ctx.q.wanderer, h.x, h.y, 'card');
+}
+
+/** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
+function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
+  const e = h.equipment;
+  const fits = CACHE_POOL.filter((item) => {
+    const def = ITEMS[item];
+    if (canBuy({ ...h, gold: 1e9 }, item)) return false;
+    if (def.slot === 'weapon') return !e.weapon || ITEMS[e.weapon].price < def.price;
+    if (def.slot === 'body') return !e.body;
+    if (def.slot === 'helm') return !e.helm;
+    if (def.slot === 'shield') return !e.shield;
+    return false;
+  });
+  return fits.length ? fits[int(ctx.s, fits.length)] : null;
+}
+
+/** Wears found gear for free, with the Armory's rules. */
+function equipFound(h: HeroState, item: ItemId) {
+  h.equipment = buy({ ...h, gold: ITEMS[item].price }, item).equipment;
 }
 
 function doSearchTraps(ctx: Ctx, h: HeroState) {
@@ -630,11 +793,7 @@ function doInteract(ctx: Ctx, h: HeroState, id: string) {
   if (chest) {
     chest.opened = true;
     h.gold += chest.gold;
-    for (const it of chest.items) {
-      if (it === 'draught') h.draughts++;
-      else if (it === 'holy_water') h.holyWater++;
-      else h.trapKits++;
-    }
+    for (const it of chest.items) addConsumable(h, it);
     if (chest.relic) h.relic = chest.relic;
     ctx.ev.push({
       t: 'chest',
@@ -760,11 +919,13 @@ export function startRound(ctx: Ctx) {
   s.round += 1;
   s.phase = 'heroes';
   for (const h of s.heroes) {
-    h.turn = { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0 };
+    h.turn = { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 };
     h.ward = 0;
     h.veil = false;
   }
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
+  for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
+  s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
   fireTriggers(ctx, (w) => w.kind === 'round' && w.n === s.round);
   updateVision(ctx);
   const first = s.heroes.find(onBoard);
@@ -777,6 +938,7 @@ export function startRound(ctx: Ctx) {
 export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
   ctx.s.phase = 'won';
+  gatherAll(ctx);
   ctx.ev.push({ t: 'won' });
 }
 

@@ -1,11 +1,13 @@
 // The enemy phase. Every aware monster acts in order: a frozen one thaws and
 // skips, a monster next to a hero strikes, a caster shoots when it has a line,
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
+// A hero inside a smoke cloud is struck only by a foe already next to them: nobody
+// shoots them or walks to them (with every hero hidden, the foes hold still).
 
 import { MONSTERS } from '../content/monsters';
 import { lineOfSight } from './los';
 import { bfs } from './path';
-import { companionAt, heroAt, monsterAt, onBoard, standable, touching } from './queries';
+import { companionAt, heroAt, inSmoke, monsterAt, onBoard, standable, touching } from './queries';
 import { Ctx, checkLoss, resolveAttack } from './reducer';
 import { d6 } from './rng';
 import { HeroState, MonsterState } from './types';
@@ -35,14 +37,17 @@ export function runEnemyPhase(ctx: Ctx) {
   checkLoss(ctx);
 }
 
-/** Steps from every tile to the nearest hero, through tiles monsters can walk (monsters ignored). */
+/** A hero the foes can see to hunt or shoot: on the board and not hidden in smoke. */
+const exposed = (ctx: Ctx, h: HeroState) => onBoard(h) && !inSmoke(ctx.s, h);
+
+/** Steps from every tile to the nearest exposed hero, through tiles monsters can walk (monsters ignored). */
 function heroDistance(ctx: Ctx): Int16Array {
   const { s, b } = ctx;
   const n = b.w * b.h;
   const dist = new Int16Array(n).fill(-1);
   const queue: number[] = [];
   for (const h of s.heroes) {
-    if (!onBoard(h)) continue;
+    if (!exposed(ctx, h)) continue;
     const i = h.y * b.w + h.x;
     dist[i] = 0;
     queue.push(i);
@@ -64,16 +69,17 @@ function heroDistance(ctx: Ctx): Int16Array {
   return dist;
 }
 
-function touchingHeroes(ctx: Ctx, m: MonsterState): HeroState[] {
+/** Heroes next to the monster; after it walked, only exposed ones (it did not come for a hidden hero). */
+function touchingHeroes(ctx: Ctx, m: MonsterState, hiddenToo: boolean): HeroState[] {
   const { s, b } = ctx;
-  return s.heroes.filter((h) => onBoard(h) && touching(s, b, m.x, m.y, h.x, h.y));
+  return s.heroes.filter((h) => (hiddenToo ? onBoard(h) : exposed(ctx, h)) && touching(s, b, m.x, m.y, h.x, h.y));
 }
 
 const weakest = (list: HeroState[]) =>
   list.slice().sort((a, c) => a.body - c.body || a.maxBody - c.maxBody)[0];
 
-function strike(ctx: Ctx, m: MonsterState): boolean {
-  const near = touchingHeroes(ctx, m);
+function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean): boolean {
+  const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
   const target = weakest(near);
   resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk);
@@ -85,7 +91,7 @@ function shootTargets(ctx: Ctx, m: MonsterState, x = m.x, y = m.y): HeroState[] 
   if (!r) return [];
   const { s, b } = ctx;
   return s.heroes.filter((h) => {
-    if (!onBoard(h)) return false;
+    if (!exposed(ctx, h)) return false;
     const dist = Math.abs(h.x - x) + Math.abs(h.y - y);
     return dist > 1 && dist <= r.range && lineOfSight(b, s.doors, x, y, h.x, h.y);
   });
@@ -103,9 +109,11 @@ function shoot(ctx: Ctx, m: MonsterState): boolean {
 function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
-  if (strike(ctx, m)) return;
+  if (strike(ctx, m, true)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
   if (ranged && shoot(ctx, m)) return;
+  // every hero hidden in smoke: nobody to hunt
+  if (!s.heroes.some((h) => exposed(ctx, h))) return;
 
   const die = d6(s);
   const steps = MONSTERS[m.type].speed + die;
@@ -166,5 +174,5 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   }
 
   if (ranged && shoot(ctx, m)) return;
-  strike(ctx, m);
+  strike(ctx, m, false);
 }

@@ -247,6 +247,12 @@ const raw: Record<Key, string> = {
   'item.holy_water.desc': 'Détruit un mort-vivant adjacent (3 dégâts à un boss).',
   'item.trap_kit.name': 'Trousse de désamorçage',
   'item.trap_kit.desc': 'Désamorce un piège trouvé à côté de toi.',
+  'item.fire_flask.name': 'Fiole de feu grégeois',
+  'item.fire_flask.desc': 'Se lance jusqu’à 4 cases : chaque ennemi dans un carré de 3×3 subit 1 dégât de feu. Compte comme ton action.',
+  'item.smoke_bomb.name': 'Bombe fumigène',
+  'item.smoke_bomb.desc': 'Un nuage de 2 cases autour de toi jusqu’à la fin du tour : les héros cachés dedans ne peuvent pas être visés à distance, et seuls les ennemis déjà à leur côté les attaquent. Compte comme ton action.',
+  'item.ember_scroll.name': 'Parchemin de braise',
+  'item.ember_scroll.desc': 'Il se consume en lançant un trait de feu sur un ennemi en vue : 4 dés d’attaque. Compte comme ton action.',
 
   'face.blade': 'Lame',
   'face.sun': 'Soleil',
@@ -342,6 +348,7 @@ const raw: Record<Key, string> = {
   'err.cannotInteract': 'Rien à utiliser à côté de toi.',
   'err.noDraught': 'Plus de breuvage de soin.',
   'err.fullBody': 'Corps déjà au maximum.',
+  'err.noItem': 'Plus rien de tel à ta ceinture.',
 
   'log.start': '{quest} commence. {goal}',
   'log.round': 'Manche {n}.',
@@ -406,6 +413,10 @@ const raw: Record<Key, string> = {
   'card.ash_vent': 'une bouche de cendre s’embrase ({n} dégât)|une bouche de cendre s’embrase ({n} dégâts)',
   'card.falling_stones': 'des pierres tombent ({n} dégât)',
   'card.wanderer': 'un monstre errant !',
+  'card.fire_flask': 'une fiole bouchée de feu liquide',
+  'card.smoke_bomb': 'une bombe fumigène en terre cuite',
+  'card.ember_scroll': 'un parchemin aux bords rougeoyants',
+  'card.cache': 'une cache d’équipement oubliée',
 
   'result.won': 'Victoire',
   'result.lost': 'Défaite',

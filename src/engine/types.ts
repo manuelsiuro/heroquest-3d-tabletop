@@ -54,7 +54,10 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
-export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit';
+/** Consumables any hero may carry on the belt and use as their action. */
+export type BeltItem = 'fire_flask' | 'smoke_bomb' | 'ember_scroll';
+export const BELT_ITEMS: BeltItem[] = ['fire_flask', 'smoke_bomb', 'ember_scroll'];
+export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
 export type ItemId = WeaponId | ArmorId | ConsumableId;
 
 export interface ItemDef {
@@ -207,6 +210,8 @@ export interface PartyHero {
   draughts: number;
   holyWater: number;
   trapKits: number;
+  /** Fire flasks, smoke bombs, ember scrolls (absent in saves older than 0.6). */
+  belt?: Partial<Record<BeltItem, number>>;
   schools: School[];
 }
 
@@ -218,6 +223,8 @@ export interface HeroTurn {
   done: boolean;
   /** Sellsword: 0 none, 1 a free strike is ready (after a kill), 2 used this turn. */
   cleave: 0 | 1 | 2;
+  /** Foes this hero felled this turn. */
+  kills: number;
 }
 
 export interface HeroState extends PartyHero {
@@ -303,6 +310,24 @@ export interface CompanionState {
   escaped: boolean;
 }
 
+/** Gold and consumables a slain monster left on its tile; a hero gathers them by stepping there. */
+export interface LootState {
+  id: string;
+  x: number;
+  y: number;
+  gold: number;
+  items: ConsumableId[];
+}
+
+/** A smoke cloud: heroes within Chebyshev distance r of its centre are hidden. */
+export interface SmokeState {
+  x: number;
+  y: number;
+  r: number;
+  /** The last round it lasts. */
+  until: number;
+}
+
 export type Phase = 'heroes' | 'enemies' | 'won' | 'lost';
 
 export interface GameState {
@@ -328,6 +353,11 @@ export interface GameState {
   dropped: Array<{ x: number; y: number; relic: string }>;
   fired: string[];
   nextId: number;
+  /** Loot lying on the board. */
+  loot: LootState[];
+  /** Consecutive monster deaths that dropped nothing (the next drop is guaranteed after a few). */
+  dry: number;
+  smoke: SmokeState[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean };
 }
@@ -347,6 +377,7 @@ export type Action =
   | { a: 'interact'; id: string }
   | { a: 'drink' }
   | { a: 'holyWater'; target: string }
+  | { a: 'use'; item: BeltItem; target?: string; x?: number; y?: number }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
@@ -370,10 +401,13 @@ export type GameEvent =
       hits: number;
       blocks: number;
       damage: number;
+      /** Every attack die hit: one extra damage. */
+      crit?: boolean;
     }
   | { t: 'damage'; to: Actor; amount: number; cause: 'trap' | 'chest' | 'card' | 'spell' | 'fire' }
   | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' }
-  | { t: 'death'; who: Actor }
+  /** `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
+  | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
   | { t: 'resist'; id: string; spell: SpellId; dice: Face[] }
   | { t: 'frozen'; id: string }
@@ -384,7 +418,7 @@ export type GameEvent =
   | { t: 'found'; traps: number; secrets: number; hero: HeroClass }
   | { t: 'disarm'; hero: HeroClass; trap: string; kit: boolean }
   | { t: 'chest'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; relic?: string; trap: number }
-  | { t: 'card'; hero: HeroClass; card: string; gold?: number; damage?: number }
+  | { t: 'card'; hero: HeroClass; card: string; gold?: number; damage?: number; gear?: ItemId; items?: ConsumableId[] }
   | { t: 'pickup'; hero: HeroClass; relic: string }
   | { t: 'drop'; hero: HeroClass; relic: string }
   | { t: 'lead'; hero: HeroClass }
@@ -397,6 +431,14 @@ export type GameEvent =
   | { t: 'cleave'; hero: HeroClass }
   | { t: 'bossPhase'; id: string }
   | { t: 'holyWater'; hero: HeroClass; target: string }
+  /** Emitted before the item's effects. */
+  | { t: 'use'; hero: HeroClass; item: BeltItem; target?: string; x?: number; y?: number }
+  /** A slain monster (`from`) dropped loot; merged into a pile already there (same id, new totals). */
+  | { t: 'loot'; id: string; x: number; y: number; gold: number; items: ConsumableId[]; from: string }
+  /** A hero picked loot up; `end` when it was gathered at victory. */
+  | { t: 'gather'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; end?: boolean }
+  | { t: 'smoke'; x: number; y: number; r: number }
+  | { t: 'smokeFade'; x: number; y: number }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };

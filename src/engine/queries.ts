@@ -2,7 +2,7 @@
 // these, the UI enables buttons with them, and the test bot plays with them.
 
 import { HEROES } from '../content/heroes';
-import { ITEMS } from '../content/items';
+import { BELT_NUMBERS, ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
 import { SPELLS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
@@ -10,6 +10,7 @@ import { Board, boardOf, dirBetween } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
 import { bfs } from './path';
 import {
+  BeltItem,
   DX,
   DY,
   GameState,
@@ -334,4 +335,48 @@ export function holyWaterTargets(s: GameState, h: HeroState): string[] {
 
 export function canDrink(s: GameState, h: HeroState): boolean {
   return s.phase === 'heroes' && onBoard(h) && h.draughts > 0 && h.body < h.maxBody;
+}
+
+// ---------------------------------------------------------------- belt items
+
+export const beltCount = (h: { belt?: Partial<Record<BeltItem, number>> }, item: BeltItem) => h.belt?.[item] ?? 0;
+
+/** Monster ids, the hero's own id, or tile indices a belt item may target. */
+export function beltTargets(s: GameState, h: HeroState, item: BeltItem): string[] {
+  if (item === 'smoke_bomb') return [h.id];
+  if (item === 'ember_scroll') return spellTargets(s, h, 'cinder_bolt');
+  // fire flask: any explored tile in sight within throwing range
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  const r = BELT_NUMBERS.flaskRange;
+  const out: string[] = [];
+  for (let y = Math.max(0, h.y - r); y <= Math.min(b.h - 1, h.y + r); y++) {
+    for (let x = Math.max(0, h.x - r); x <= Math.min(b.w - 1, h.x + r); x++) {
+      const i = y * b.w + x;
+      if (vis[i] && s.explored[i] === 1 && lineOfSight(b, s.doors, h.x, h.y, x, y)) out.push(String(i));
+    }
+  }
+  return out;
+}
+
+/** Why the hero cannot use a belt item now (an i18n key), or null. */
+export function canUse(s: GameState, h: HeroState, item: BeltItem): string | null {
+  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (beltCount(h, item) <= 0) return 'err.noItem';
+  if (!beltTargets(s, h, item).length) return 'err.noTarget';
+  return null;
+}
+
+/** Foes a fire flask landing on (x, y) burns: the square around it, not through walls. */
+export function flaskVictims(s: GameState, x: number, y: number): MonsterState[] {
+  const b = boardOfState(s);
+  const r = BELT_NUMBERS.flaskRadius;
+  return s.monsters.filter(
+    (m) => m.alive && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r && lineOfSight(b, s.doors, x, y, m.x, m.y)
+  );
+}
+
+/** A hero inside a smoke cloud: ranged foes cannot shoot them, and only foes already next to them hunt them. */
+export function inSmoke(s: GameState, h: { x: number; y: number }): boolean {
+  return s.smoke.some((c) => Math.max(Math.abs(h.x - c.x), Math.abs(h.y - c.y)) <= c.r);
 }

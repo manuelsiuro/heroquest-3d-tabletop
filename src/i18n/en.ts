@@ -255,6 +255,12 @@ export const en = {
   'item.holy_water.desc': 'Destroys an adjacent undead foe (3 damage to a boss).',
   'item.trap_kit.name': 'Trap Kit',
   'item.trap_kit.desc': 'Disarm one found trap next to you.',
+  'item.fire_flask.name': 'Fire Flask',
+  'item.fire_flask.desc': 'Thrown up to 4 tiles: every foe in a 3×3 square takes 1 fire damage. Your action.',
+  'item.smoke_bomb.name': 'Smoke Bomb',
+  'item.smoke_bomb.desc': 'A cloud 2 tiles around you until the end of the round: heroes in it cannot be shot, and only foes already beside them attack them. Your action.',
+  'item.ember_scroll.name': 'Ember Scroll',
+  'item.ember_scroll.desc': 'Burns to ash as it unleashes a bolt of fire at a foe in sight: 4 attack dice. Your action.',
 
   // ---------------------------------------------------------------- dice
   'face.blade': 'Blade',
@@ -353,6 +359,7 @@ export const en = {
   'err.cannotInteract': 'Nothing to use next to you.',
   'err.noDraught': 'No healing draught left.',
   'err.fullBody': 'Already at full Body.',
+  'err.noItem': 'None left on your belt.',
 
   // ---------------------------------------------------------------- chronicle
   'log.start': '{quest} begins. {goal}',
@@ -419,6 +426,10 @@ export const en = {
   'card.ash_vent': 'an ash vent flares ({n} damage)',
   'card.falling_stones': 'falling stones ({n} damage)',
   'card.wanderer': 'a wandering monster!',
+  'card.fire_flask': 'a stoppered flask of liquid fire',
+  'card.smoke_bomb': 'a clay smoke bomb',
+  'card.ember_scroll': 'a scroll that smoulders at the edges',
+  'card.cache': 'a forgotten cache of gear',
 
   // ---------------------------------------------------------------- results
   'result.won': 'Victory',

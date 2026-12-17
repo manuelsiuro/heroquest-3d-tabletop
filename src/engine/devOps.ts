@@ -8,7 +8,7 @@ import { QUESTS } from '../content/quests';
 import { buy, Campaign } from './campaign';
 import { boardOfState, heroById, isFree, onBoard, questOf, setWorking } from './queries';
 import { Ctx, damageMonster, settle, startRound, updateVision, win } from './reducer';
-import { ConsumableId, GameState, HeroClass, HeroState, ItemId, PartyHero, StepResult } from './types';
+import { BeltItem, ConsumableId, GameState, HeroClass, HeroState, ItemId, PartyHero, StepResult } from './types';
 
 /** Runs `fn` on a copy of the state, like an action. `fn` returns an i18n-free error string to refuse. */
 export function devStep(state: GameState, fn: (ctx: Ctx) => string | void): StepResult {
@@ -49,14 +49,22 @@ export const changeBody = (who: Who, n: number) => (ctx: Ctx) => {
   for (const h of heroesOf(ctx.s, who)) if (onBoard(h)) h.body = Math.min(h.maxBody, Math.max(1, h.body + n));
 };
 
-const BELT: Record<ConsumableId, 'draughts' | 'holyWater' | 'trapKits'> = {
+const COUNTER: Partial<Record<ConsumableId, 'draughts' | 'holyWater' | 'trapKits'>> = {
   draught: 'draughts',
   holy_water: 'holyWater',
   trap_kit: 'trapKits',
 };
 
+/** Adds n (may be negative) of a consumable, never below 0. Belt items go to `belt`. Returns a copy. */
+function withConsumable<T extends PartyHero>(p: T, item: ConsumableId, n: number): T {
+  const key = COUNTER[item];
+  if (key) return { ...p, [key]: Math.max(0, p[key] + n) };
+  const belt = item as BeltItem;
+  return { ...p, belt: { ...p.belt, [belt]: Math.max(0, (p.belt?.[belt] ?? 0) + n) } };
+}
+
 export const giveConsumable = (who: Who, item: ConsumableId, n: number) => (ctx: Ctx) => {
-  for (const h of heroesOf(ctx.s, who)) h[BELT[item]] = Math.max(0, h[BELT[item]] + n);
+  ctx.s.heroes = ctx.s.heroes.map((h) => (who === 'all' || h.id === who ? withConsumable(h, item, n) : h));
 };
 
 /** Items this class may wear (the Armory's rules, without the price). */
@@ -185,5 +193,5 @@ export const campaignEquip = (c: Campaign, cls: HeroClass, item: ItemId): Campai
 
 export const campaignConsumable = (c: Campaign, cls: HeroClass | 'all', item: ConsumableId, n: number): Campaign => ({
   ...c,
-  party: c.party.map((p) => (cls === 'all' || p.cls === cls ? { ...p, [BELT[item]]: Math.max(0, p[BELT[item]] + n) } : p)),
+  party: c.party.map((p) => (cls === 'all' || p.cls === cls ? withConsumable(p, item, n) : p)),
 });
