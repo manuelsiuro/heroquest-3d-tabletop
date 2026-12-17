@@ -167,6 +167,13 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
         {heroAbility(h.cls)}
       </p>
 
+      {/* the purse, first: what the hero can spend in the Armory between quests */}
+      <div className="f-socket mb-4 flex items-center gap-2.5 px-3 py-2">
+        <StatIcon stat="gold" size={24} />
+        <span className="font-display text-[0.95rem] font-bold text-[#e8d6b2]">{t('stat.gold')}</span>
+        <span className="f-num ml-auto text-[1.35rem] leading-none text-[#f0c46a]">{h.gold}</span>
+      </div>
+
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <Section title={t('inv.vitals')}>
@@ -298,13 +305,7 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
         </div>
       </div>
 
-      <p className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#3a3029] pt-3 text-[0.86rem] text-[#cdbb98]">
-        <span className="flex items-center gap-1.5">
-          <StatIcon stat="gold" size={16} />
-          {t('stat.gold')} <span className="f-num text-[#f0c46a]">{h.gold}</span>
-        </span>
-        <span className="text-[0.74rem] text-[#8f8068] italic">{t('inv.armoryNote')}</span>
-      </p>
+      <p className="mt-4 border-t border-[#3a3029] pt-3 text-[0.74rem] text-[#8f8068] italic">{t('inv.armoryNote')}</p>
     </Modal>
   );
 }
