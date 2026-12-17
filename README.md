@@ -84,6 +84,13 @@ between two rooms shows each room its own side. Paving has four variants per pat
 floor marks (cracks, moss, soot, straw…) are scattered by the quest's seed, so a quest
 always looks the same. The low quality tier leaves out marks, water and air.
 
+Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
+`src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU). What stands in or on
+a wall follows it in `World.updateWallHung()`: torches and wall decor shrink away, and doors
+squash to the stub's height. A doorway's stone frame is the end of its walls, so no wall post
+is built at its sides (it would poke through the frame's head), and an open door stops at 85°
+so its leaf stays clear of a side wall that starts at the jamb.
+
 ## Interface
 
 The interface is forged iron and embers, drawn without image files.
@@ -112,9 +119,10 @@ Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Bod
 Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a
 coin), used on the company screen, in the Armory, in How to play and in the inventory.
 Tapping the selected hero's card again (or the bag in the top bar, or the I key) opens that
-hero's inventory (`src/ui/hud/Inventory.tsx`): Body and Mind, each fighting stat with where
-its dice come from (`heroStatParts` in `src/engine/queries.ts`, tested to add up to the
-rules' own numbers), the gear worn, the belt, spells, relic and active effects. The hero
+hero's inventory (`src/ui/hud/Inventory.tsx`): the hero's gold at the top, Body and Mind,
+each fighting stat with where its dice come from (`heroStatParts` in
+`src/engine/queries.ts`, tested to add up to the rules' own numbers), the gear worn, the
+belt, spells, relic and active effects. The hero
 whose turn it is can drink a draught or throw holy water from there; gear is changed only in
 the Armory.
 
