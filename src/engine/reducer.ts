@@ -349,7 +349,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     return false;
   }
   const effective = Math.max(0, blocks - (opts.pierce ?? 0));
-  const damage = Math.max(0, hits - effective);
+  // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
+  const damage = to.kind === 'hero' && s.dev?.invulnerable ? 0 : Math.max(0, hits - effective);
   ctx.ev.push({
     t: 'attack',
     from,
@@ -378,7 +379,7 @@ export function damageHero(
   amount: number,
   cause: 'trap' | 'chest' | 'card' | 'spell' | 'fire' | null
 ) {
-  if (!onBoard(h) || amount <= 0) return;
+  if (!onBoard(h) || amount <= 0 || ctx.s.dev?.invulnerable) return;
   h.body = Math.max(0, h.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: heroActor(h.id), amount, cause });
   if (h.body > 0) return;
@@ -733,7 +734,7 @@ function endHeroTurn(ctx: Ctx, h: HeroState) {
  * After any action: if the active hero has left the board (fell or escaped) and
  * nobody else still has a turn, the foes act now instead of the game stalling.
  */
-function settle(ctx: Ctx) {
+export function settle(ctx: Ctx) {
   const { s } = ctx;
   if (s.phase !== 'heroes' || onBoard(activeHero(s))) return;
   if (pickNextHero(ctx)) return;
@@ -754,7 +755,7 @@ function pickNextHero(ctx: Ctx): boolean {
   return true;
 }
 
-function startRound(ctx: Ctx) {
+export function startRound(ctx: Ctx) {
   const { s } = ctx;
   s.round += 1;
   s.phase = 'heroes';

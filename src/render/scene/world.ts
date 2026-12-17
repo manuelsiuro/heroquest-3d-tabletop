@@ -761,9 +761,22 @@ export class World {
   // ---------------------------------------------------------------- state sync
 
   /** Makes doors, chests, traps, altars, relics and figure visibility match the state. */
-  sync(s: GameState, visible: ArrayLike<number>) {
+  /** Developer tool: the whole map lit and every figure shown. A view only; the game state is untouched. */
+  private reveal = false;
+  private synced: { s: GameState; visible: ArrayLike<number> } | null = null;
+  setReveal(on: boolean) {
+    this.reveal = on;
+    if (this.synced) this.sync(this.synced.s, this.synced.visible);
+  }
+  private everything() {
+    return new Uint8Array(this.b.w * this.b.h).fill(1);
+  }
+
+  sync(s: GameState, seen: ArrayLike<number>) {
     const b = this.b;
-    this.fog.set(visible, s.explored);
+    this.synced = { s, visible: seen };
+    const visible = this.reveal ? this.everything() : seen;
+    this.fog.set(visible, this.reveal ? visible : s.explored);
     this.applyGates();
     for (const d of s.doors) {
       const p = this.doors.get(d.id);
@@ -827,6 +840,7 @@ export class World {
   }
 
   setFog(visible: ArrayLike<number>, explored: ArrayLike<number>) {
+    if (this.reveal) visible = explored = this.everything();
     this.fog.set(visible, explored);
     this.applyGates();
   }

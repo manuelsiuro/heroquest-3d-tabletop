@@ -58,5 +58,22 @@ describe('storage', () => {
     expect(JSON.parse(localStorage.getItem('ashenvaults.settings')!)).toEqual({ lang: 'fr', music: 0.4 });
     expect(localStorage.getItem(st.KEYS.version)).toBe(String(st.SAVE_VERSION));
   });
+
+  it('keeps the real save untouched while the developer sandbox is on', async () => {
+    const st = await import('../src/game/storage');
+    const { newCampaign } = await import('../src/engine/campaign');
+    const real = newCampaign();
+    st.saveCampaign(real);
+    st.setSandbox(true);
+    try {
+      st.saveCampaign({ ...real, completed: ['ashgate'] });
+      st.resetProgress();
+      st.writeJSON(st.KEYS.settings, { muted: true });
+    } finally {
+      st.setSandbox(false);
+    }
+    expect(st.loadCampaign()).toEqual(real);
+    expect(st.readJSON(st.KEYS.settings, {})).toEqual({ muted: true });
+  });
 });
 

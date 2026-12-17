@@ -328,6 +328,8 @@ export interface GameState {
   dropped: Array<{ x: number; y: number; relic: string }>;
   fired: string[];
   nextId: number;
+  /** Developer-tool switches (dev server only; never set in normal play). */
+  dev?: { invulnerable?: boolean };
 }
 
 // ---------------------------------------------------------------- actions & events

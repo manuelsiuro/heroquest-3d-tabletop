@@ -17,7 +17,9 @@ import {
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
 import { createGame } from '../../engine/state';
-import { Action, GameEvent, GameState, HERO_ORDER, HeroClass, SpellId } from '../../engine/types';
+import { Action, GameEvent, GameState, HERO_ORDER, HeroClass, SpellId, StepResult } from '../../engine/types';
+import { devStep } from '../../engine/devOps';
+import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { clearQuest, QuestSave, saveQuest } from '../../game/storage';
@@ -59,7 +61,9 @@ export function Game(props: {
   const settings = useSettings();
   const quest = questById(props.questId);
   const [s, setS] = useState<GameState>(
-    () => props.resume?.state ?? createGame(quest, props.campaign.party, (Date.now() & 0x7fffffff) ^ 0x5bd1e995)
+    () =>
+      props.resume?.state ??
+      createGame(quest, props.campaign.party, (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995)
   );
   const sRef = useRef(s);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
@@ -264,17 +268,10 @@ export function Game(props: {
   const finishRef = useRef(finish);
   finishRef.current = finish;
 
-  const dispatch = useCallback(
-    async (a: Action) => {
-      if (busyRef.current) return;
+  /** Plays a step's events on the board, then makes its state current and saves it. */
+  const play = useCallback(
+    async (prev: GameState, res: StepResult) => {
       const w = world.current;
-      const prev = sRef.current;
-      const res = step(prev, a);
-      if (res.error) {
-        showToast(t(res.error));
-        audio.play('error');
-        return;
-      }
       busyRef.current = true;
       setBusy(true);
       setMode(null);
@@ -318,8 +315,53 @@ export function Game(props: {
         });
       }
     },
-    [hooks, showToast, finish]
+    [hooks, finish]
   );
+
+  const dispatch = useCallback(
+    async (a: Action) => {
+      if (busyRef.current) return;
+      const prev = sRef.current;
+      const res = step(prev, a);
+      if (res.error) {
+        showToast(t(res.error));
+        audio.play('error');
+        return;
+      }
+      await play(prev, res);
+    },
+    [play, showToast]
+  );
+
+  // the developer drawer (dev server only) runs its cheats through the same path
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    devBridge.game = {
+      state: () => sRef.current,
+      world: () => world.current,
+      busy: () => busyRef.current,
+      run: async (fn) => {
+        if (busyRef.current) return 'busy';
+        const prev = sRef.current;
+        if (prev.phase === 'won' || prev.phase === 'lost') return 'the quest is over';
+        const res = devStep(prev, fn);
+        if (res.error) return res.error;
+        await playRef.current(prev, res);
+        return null;
+      },
+    };
+    devBridge.changed();
+    return () => {
+      devBridge.game = null;
+      devBridge.pick = null;
+      devBridge.changed();
+    };
+  }, []);
+  useEffect(() => {
+    if (import.meta.env.DEV) devBridge.changed();
+  }, [s, busy]);
 
   // ---------------------------------------------------------------- picking
   pickRef.current = (p, kind) => {
@@ -329,6 +371,7 @@ export function Game(props: {
       setHover(p.tile);
       return;
     }
+    if (import.meta.env.DEV && devBridge.pick?.(p)) return;
     if (busyRef.current || cur.phase !== 'heroes' || intro || menu) return;
     const hh = activeHero(cur);
     const tileId = p.tile;

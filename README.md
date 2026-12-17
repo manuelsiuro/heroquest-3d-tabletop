@@ -34,6 +34,7 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. |
+| `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`). |
 | `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
@@ -137,6 +138,33 @@ All storage goes through `src/game/storage.ts`, which never throws. When a saved
 changes, bump `SAVE_VERSION` and add a step to its migration (with a test in
 `tests/storage.test.ts`). Settings only store the fields the player changed, so the rest
 (reduced motion, language) keep following the system.
+
+## Developer tool
+
+`npm run dev` adds a **DEV** tab on the right edge of every screen (the `` ` `` key, `²` on a
+French keyboard, opens it too). The live site has none of it: `src/dev/` is loaded only when
+`import.meta.env.DEV` is true, and `tests/prodBuild.test.ts` fails CI if any of it reaches
+`dist/`. On the phone, open the dev server over USB as described in Testing.
+
+- **Map** (viewing only, changes nothing): no fog (the whole map lit and every monster
+  shown), x-ray (markers through walls for secret doors not found, hidden traps and closed
+  chests), whole map (looks down on the board), the monster list with Body, attack, defence
+  and state, and the chests with what they hold. Look moves the camera there.
+- **Hero** (the hero picked at the top): gold, Body (Full also revives a fallen hero), belt
+  items, any gear the class may wear (the Armory's rules, free), restore used spells, and
+  invulnerable heroes (attacks and traps do no damage).
+- **Turn and quest**: +6 movement, a fresh action, move a hero to any free tile (tap it),
+  kill a monster or all of them (a boss through its second phase, so slay quests are won),
+  skip the enemies' turn, win or lose at once, and restart the quest with a seed (the seed
+  sets the dice and the treasure deck; the maps are fixed per quest).
+- **Campaign** (outside a quest): party gold, belt items and gear, unlock every quest, start
+  any quest with a seed, a new campaign.
+
+The first cheat turns the session into a **sandbox**: the tab reads *DEV · NOT SAVED*, and the
+campaign and quest are no longer written (`setSandbox` in `storage.ts`; settings still save).
+*Reload the real save* in the drawer, or any reload, brings back the save as it was before.
+Cheats are pure functions in `src/engine/devOps.ts` (tested in `tests/devOps.test.ts`) and run
+like an action, through the same animation, chronicle and end-of-quest path as play.
 
 ## Offline app (PWA)
 

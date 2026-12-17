@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
-import type { Campaign } from "./engine/campaign";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { newCampaign, type Campaign } from "./engine/campaign";
+import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
 import { useSettings } from "./game/settings";
 import { renderPortraits } from "./render/portraits";
@@ -24,6 +25,9 @@ import { FigureGate } from "./ui/components/FigureGate";
 import { questFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
+
+// the developer drawer: dev server only, absent from the production build
+const DevTool = import.meta.env.DEV ? lazy(() => import("./dev/DevTool")) : null;
 
 export type Screen =
   | { id: "title" }
@@ -118,6 +122,26 @@ export default function App() {
     if (!resume) clearQuest();
     setScreen({ id: "game", questId, resume, key: Date.now() });
   };
+
+  // the developer drawer reaches the campaign and quest start through the bridge
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    devBridge.app = {
+      screen: () => screen.id,
+      campaign: () => campaign,
+      setCampaign: updateCampaign,
+      startQuest: (id, seed) => {
+        devBridge.nextSeed = seed ?? null;
+        startQuest(id);
+      },
+      newCampaign: () => {
+        clearQuest();
+        updateCampaign(newCampaign());
+        setScreen({ id: "camp" });
+      },
+    };
+    devBridge.changed();
+  });
 
   const openHelp = () => setOverlay("help");
   const openSettings = () => setOverlay("settings");
@@ -242,6 +266,11 @@ export default function App() {
             {t("misc.reload")}
           </button>
         </div>
+      )}
+      {DevTool && (
+        <Suspense fallback={null}>
+          <DevTool />
+        </Suspense>
       )}
     </div>
   );

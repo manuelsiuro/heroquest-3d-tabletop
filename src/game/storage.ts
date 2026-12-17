@@ -17,6 +17,17 @@ export const KEYS = {
 /** What "Reset progress" wipes; settings survive it. */
 export const PROGRESS_KEYS = [KEYS.campaign, KEYS.quest, KEYS.seen];
 
+/**
+ * Developer tool (dev server only): once a cheat is used the session becomes a sandbox and
+ * progress is neither written nor removed, so a reload brings back the real save.
+ */
+let sandbox = false;
+export function setSandbox(on: boolean) {
+  sandbox = on;
+}
+export const inSandbox = () => import.meta.env.DEV && sandbox;
+const held = (key: string) => inSandbox() && (PROGRESS_KEYS as readonly string[]).includes(key);
+
 export const SAVE_VERSION = 2;
 const MIGRATIONS: Array<() => boolean> = [
   // index i migrates version i+1 → i+2
@@ -56,6 +67,7 @@ export function readJSON<T>(key: string, fallback: T): T {
 }
 
 export function writeJSON(key: string, value: unknown): boolean {
+  if (held(key)) return true;
   try {
     store()?.setItem(key, JSON.stringify(value));
     return true;
@@ -65,6 +77,7 @@ export function writeJSON(key: string, value: unknown): boolean {
 }
 
 export function remove(key: string) {
+  if (held(key)) return;
   try {
     store()?.removeItem(key);
   } catch {
