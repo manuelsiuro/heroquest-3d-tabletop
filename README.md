@@ -91,6 +91,14 @@ the armory (the chosen hero steps into the light; they cheer a victory), and a c
 table with a map of the descent for the campaign. Screens ask for a stage through
 `src/ui/stage/menuStage.ts`; on phones held upright the scene sits above the panels.
 
+In a quest, the HUD pieces publish their measured heights as CSS variables so the others can
+stay clear of them: `--topbar-h` (the top bar, whose title and objective may take two lines),
+`--actionbar-h` (the whole action bar, spell list included) and `--toolbar-h` (the row of
+actions alone). The hero cards, chronicle and tutorial tip sit below `--topbar-h`; the dice
+tray and messages sit above `--actionbar-h`; the spell list and the tip measure against
+`--toolbar-h`, since measuring against a height that includes themselves would loop.
+Buttons wrap a label that does not fit rather than letting it spill out of the frame.
+
 ## Sound
 
 `src/game/soundscape.ts` builds the background from oscillators and noise: a low drone, an
@@ -126,9 +134,14 @@ changes, bump `SAVE_VERSION` and add a step to its migration (with a test in
 
 ## Testing
 
-- Layouts to check: desktop, 412×915 portrait, 915×412 landscape, and a phone's landscape
-  browser view (about 780×330, where the title screen goes side by side). Narrow phones
-  (under 640 px) get the one-row action bar with short labels and the tutorial tip at the top.
+- Layouts to check, in English and in French (French runs about a third longer): desktop,
+  360×641 (a small phone such as a Galaxy S24), 412×915 portrait, 915×412 landscape, and a
+  phone's landscape browser view (about 780×330, where the title screen goes side by side).
+  `dev/uiSweep.ts` walks every screen, dialog and HUD state in the current language and
+  window size and lists text that is cut off, off screen or spilling out of its frame; an
+  empty result means nothing was found. It cannot judge looks: still read screenshots.
+- Narrow phones (under 640 px) get short action labels in a grid (one row up to six actions,
+  two rows past that) and the tutorial tip at the top, under the hero row.
 - On an Android phone over USB (developer options and USB debugging on):
   `adb reverse tcp:5291 tcp:5291`, then open `http://localhost:5291` in the phone's Chrome
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
