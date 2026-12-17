@@ -3,8 +3,8 @@
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
 Four heroes, rune dice, twelve spells in four schools, an armory and a six-quest campaign,
 in English and French. Nothing is downloaded from an asset store: the figures are built by
-Blender scripts kept in this repo, and the dungeon, its
-textures, the effects, the music and the sound are made by code at run time.
+Blender scripts kept in this repo, and the dungeon, its textures, the effects, the music and
+the sound are made by code at run time.
 
 Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs as an app
 (the Install button on the title screen) and works offline once loaded.
@@ -14,7 +14,7 @@ Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs
 ```sh
 npm install        # .npmrc sets legacy-peer-deps
 npm run dev        # http://localhost:5291
-npm test           # Vitest: engine, content, campaign, balance bot, i18n, storage
+npm test           # Vitest: engine, content, campaign, balance bot, i18n, storage, figure models
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
@@ -51,10 +51,18 @@ exactly one model for each.
   `blender/out/<id>.glb`, then run `npm run models:pack`. A later `npm run models` for that
   figure overwrites hand edits, so save hand-made scenes under another name.
 - `tests/models.test.ts` checks each file: the eight clips (`idle`, `walk`, `attack`,
-  `shoot`, `cast`, `hit`, `death`, `cheer`), the bones the game needs, one draw call, and the
-  triangle and size budgets (`src/render/models/figureList.ts`).
-- In the game, `src/render/models/gltfRig.ts` loads the files a quest needs before it
-  starts, and adds the hit flash, the highlight ring and the ash dissolve.
+  `shoot`, `cast`, `hit`, `death`, `cheer`), the bones the game needs, one draw call, the
+  triangle and size budgets (`src/render/models/figureList.ts`), texture sizes, and that
+  the file only needs what the loader can decode. `blender/README.md` lists the limits.
+- In the game, a quest's figures are loaded before it starts
+  (`src/ui/components/FigureGate.tsx`). If a download fails, or takes more than 30 seconds,
+  the player gets a panel with Back and Try again.
+- `src/render/models/gltfRig.ts` turns a loaded model into a figure on the board: it plays
+  the clips and adds the hit flash, the highlight ring, the contact shadow, the boss aura
+  and the ash dissolve. Figures off screen are not drawn.
+- A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`) and in
+  `FIGURES` (`blender/build.py`), a script in `blender/figures/`, and its place in the
+  rules (`HeroClass` or `MonsterType` in `src/engine/types.ts`, then `src/content`).
 - Each rebuild rewrites `blender/src/<id>.blend` (about 3 MB), so rebuild only the figures
   you changed before committing.
 
@@ -93,6 +101,9 @@ changes, bump `SAVE_VERSION` and add a step to its migration (with a test in
 - `vite-sw.ts` writes `sw.js` at build time. Its cache is named `ashen-<build hash>`, and
   older `ashen-` caches are deleted when a new version activates. A boot guard
   (`window.__ashenBooted`) reloads from the network if a cached copy fails to start.
+- The cache holds every file of the build, the fourteen figure models included (about
+  6 MB), so a quest starts offline. A new version is downloaded in the background and
+  takes over the next time the game is opened.
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
   other apps on `manuelsiuro.github.io` must not share it, or Chrome treats them as one app.
 - Icons are drawn from `public/icon.svg` and `public/icon-maskable.svg` (`npm run icons`).
@@ -114,3 +125,6 @@ changes, bump `SAVE_VERSION` and add a step to its migration (with a test in
 `.github/workflows/ci.yml` builds, tests and publishes `dist/` to GitHub Pages on every push
 to `main`. In the repository settings, Pages must use **GitHub Actions** as its source.
 Commits in this repo are authored as `msiuro`.
+
+The title screen shows the version from `package.json`. To release, set it with
+`npm version <x.y.z> --no-git-tag-version`, commit and push; the repo uses no git tags.

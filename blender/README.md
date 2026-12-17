@@ -1,6 +1,7 @@
 # Figures, made in Blender
 
-Every hero and monster is a Blender model built by a Python script. Three things are kept for each:
+Every figure (the four heroes, the companion and the nine monsters) is a Blender model built by a
+Python script. Four things are kept for each:
 
 | File | What it is |
 |---|---|
@@ -12,12 +13,16 @@ Every hero and monster is a Blender model built by a Python script. Three things
 ## Building
 
 ```sh
-npm run models              # every figure (about 45 s each)
+npm run models              # every figure (about a minute each)
 npm run models -- goblin    # only these
 ```
 
-Needs Blender 5.x. Set `BLENDER` to its path if it is not the macOS app. The build bakes on the CPU;
-`ASHEN_GPU=1` uses the graphics card.
+Needs Blender 5.x. Set `BLENDER` to its path if it is not the macOS app. The build bakes on the CPU,
+which gives the same result on every machine; `ASHEN_GPU=1` tries the graphics card (Metal) instead.
+
+Blender writes its export to `blender/out/<id>.glb` (not kept in git), and the pack step turns that
+into `public/models/<id>.glb`. Each build also rewrites `src/<id>.blend` (about 3 MB), so rebuild
+only the figures you changed before committing.
 
 `npm run models:pack` only re-packs `blender/out/*.glb` (what Blender exported) into `public/models`.
 Use it after exporting a hand-edited `.blend`: File → Export → glTF, to `blender/out/<id>.glb`, with
@@ -36,7 +41,8 @@ the armature and the mesh selected, animations as NLA tracks.
    do not print themselves onto the flagstones.
 5. **Rig and clips.** A skeleton with the game's bone names; eight clips (`idle`, `walk`, `attack`,
    `shoot`, `cast`, `hit`, `death`, `cheer`) made from the figure's `motion` settings.
-6. **Export and pack.** glTF, then WebP textures and mesh compression.
+6. **Export and pack.** glTF, then WebP textures and mesh compression (`scripts/pack-models.ts`).
+   The pack step drops scale keys: the game plays turns and moves of bones only.
 
 ## Writing a figure
 
@@ -89,5 +95,24 @@ Things the fourteen figures taught us:
 
 ## Limits the game checks
 
-`npm test` reads every `.glb`: the eight clips, the bones, one draw call, at most 12,000 triangles
-and 600 KB (the boss: 15,000 and 800 KB), 7 MB for all figures.
+`npm test` reads every `.glb` (`tests/models.test.ts`):
+
+- the eight clips, the bones the game needs (`root`, `base`, `hips`, `torso`, `head`, `focus`), one
+  skeleton and one draw call;
+- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 7 MB for all figures (the
+  fourteen take about 6 MB);
+- textures: 1024 px for the colour map, 512 px for the others;
+- clips that only turn and move bones, with stepped or linear keys (no scale, no spline keys): the
+  game plays each clip as an offset from the rest pose;
+- no glTF extension beyond mesh compression, quantisation and WebP;
+- exactly one file in `public/models` for each id in `FIGURE_IDS`
+  (`src/render/models/figureList.ts`), and no other: every file there is downloaded for offline play.
+
+## Adding a figure
+
+1. Write `figures/<id>.py` with a `build()` function, and add the id to `FIGURES` in `build.py`.
+2. Add the id to `FIGURE_IDS` in `src/render/models/figureList.ts`.
+3. `npm run models -- <id>`, then read `previews/<id>.jpg`. Add the figure to the list in
+   `dev/characters.ts` and open `/dev/characters.html?only=<id>` (`npm run dev`) to see the clips
+   play (the companion is `only=odo`).
+4. Commit the script, the `.blend`, the preview and the packed `.glb` together.
