@@ -27,7 +27,7 @@ import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials,
 import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
 import { WALL_HEIGHT } from '../types';
-import { buildBoardMeshes, BoardMeshes, tileToWorld } from './board';
+import { buildBoardMeshes, BoardMeshes, CUT_HEIGHT, tileToWorld } from './board';
 import { AirMotes } from './air';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
 import { BIOME_DEFS, BiomeDef } from '../biomes';
@@ -358,6 +358,13 @@ export class World {
         }
       }
       o.visible = o.userData.explored === true && k > 0.01;
+    }
+    // doors (and their stone frames) sink with the wall they stand in, to the same stub height
+    for (const d of this.doors.values()) {
+      const sy = 1 - bm.cutAt(d.root.position.x, d.root.position.z) * (1 - CUT_HEIGHT / WALL_HEIGHT);
+      if (d.root.scale.y === sy) continue;
+      d.root.scale.y = sy;
+      d.root.updateMatrix();
     }
   }
 

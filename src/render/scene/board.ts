@@ -497,7 +497,7 @@ function cutFactor(u: CutawayUniforms, x: number, z: number): number {
 }
 
 /** Where a lowered wall stands. */
-const CUT_HEIGHT = 0.24;
+export const CUT_HEIGHT = 0.24;
 /** Vertices above this sink with the wall; the base course below stays. */
 const CUT_SPLIT = 0.18;
 
