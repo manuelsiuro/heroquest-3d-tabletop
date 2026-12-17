@@ -79,13 +79,13 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
             key={g.key}
             role="tab"
             aria-selected={i === group}
-            className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.8rem] font-bold tracking-wide ${i === group ? 'is-on' : ''}`}
+            className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.8rem] font-bold tracking-wide max-[420px]:px-1 max-[420px]:text-[0.74rem] max-[420px]:tracking-normal ${i === group ? 'is-on' : ''}`}
             onClick={() => {
               audio.play('click');
               setGroup(i);
             }}
           >
-            <Icon name={g.icon} size={15} />
+            <Icon name={g.icon} size={15} className="max-[420px]:hidden" />
             <span className="truncate">{t(g.key)}</span>
           </button>
         ))}

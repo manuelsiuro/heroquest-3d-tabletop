@@ -102,10 +102,16 @@ export function CampaignScreen(props: {
           );
         })}
       </ul>
-      <button className="f-btn mb-5 ml-1" onClick={props.onArmory}>
-        <Icon name="shield" size={18} />
-        {t('campaign.armory')}
-      </button>
+      {tall ? (
+        <button className="f-btn f-btn-icon mb-5 ml-1" onClick={props.onArmory} aria-label={t('campaign.armory')} title={t('campaign.armory')}>
+          <Icon name="shield" size={20} />
+        </button>
+      ) : (
+        <button className="f-btn mb-5 ml-1" onClick={props.onArmory}>
+          <Icon name="shield" size={18} />
+          {t('campaign.armory')}
+        </button>
+      )}
     </div>
   );
 

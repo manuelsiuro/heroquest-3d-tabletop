@@ -1238,7 +1238,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     wantPos.copy(shot.pos);
     wantLook.copy(shot.look);
     // narrow screens see less across: step back so the subject still fits
-    const back = Math.min(1.4, Math.max(1, 0.6 / camera.aspect));
+    const back = Math.min(1.45, Math.max(1, 0.75 / camera.aspect));
     if (back > 1) wantPos.sub(wantLook).multiplyScalar(back).add(wantLook);
     if (!still) {
       // a breath of handheld drift
