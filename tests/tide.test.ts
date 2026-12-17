@@ -524,7 +524,7 @@ describe('the dungeon event deck', () => {
     expect(spared).toBeGreaterThan(0);
   });
 
-  it('mine cart: everyone on the longest straight run of corridor with a figure on it takes 2', () => {
+  it('mine cart: everyone on the longest straight run of corridor with a figure on it takes the cart damage', () => {
     const s = sandbox(LANTERNS);
     place(s, 'sellsword', 5, 13);
     revive(s, 'm9'); // a hound on the same corridor
@@ -533,8 +533,8 @@ describe('the dungeon event deck', () => {
     expect(cart.tiles).toHaveLength(21);
     expect(cart.tiles).toContain(tile(s, 5, 13));
     expect(of(r.events, 'damage')).toEqual([
-      { t: 'damage', to: { kind: 'monster', id: 'm9' }, amount: 2, cause: 'hazard' },
-      { t: 'damage', to: { kind: 'hero', id: 'sellsword' }, amount: 2, cause: 'hazard' },
+      { t: 'damage', to: { kind: 'monster', id: 'm9' }, amount: EVENTS.cartDamage, cause: 'hazard' },
+      { t: 'damage', to: { kind: 'hero', id: 'sellsword' }, amount: EVENTS.cartDamage, cause: 'hazard' },
     ]);
     // nobody on a corridor: it rolls past unseen
     expect(play(sandbox(LANTERNS), 'mine_cart').events).toHaveLength(1);

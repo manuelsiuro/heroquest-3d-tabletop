@@ -81,7 +81,7 @@ export const EVENTS = {
   lightsOut: 6,
   /** mine_cart: the shortest track it runs on, and the damage to everyone on it. */
   cartMin: 4,
-  cartDamage: 2,
+  cartDamage: 1,
   /** vent_rumble: up to this many tiles within `ventNear` steps of a hero, damage when they erupt. */
   vents: 4,
   ventNear: 3,
