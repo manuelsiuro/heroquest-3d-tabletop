@@ -87,6 +87,32 @@ export type SpellVisual =
   | 'verdant_veil'
   | 'renewal';
 
+export type BurstKind =
+  | 'gold'
+  | 'heal'
+  | 'dust'
+  | 'ash'
+  | 'spawn'
+  | 'seal'
+  | 'door'
+  | 'confetti'
+  /** A coin catching the light (idle loot shimmer). */
+  | 'sparkle'
+  /** Coins landing on the floor. */
+  | 'coins'
+  /** A critical hit on a figure. */
+  | 'crit'
+  /** A fire flask shattering: flames over the 3×3 square around `at`. */
+  | 'flask'
+  /** An ember scroll burning to ash at `at`. */
+  | 'scroll'
+  /** A find (treasure gear) glinting on a hero. */
+  | 'glint'
+  /** Embers swirling around a hero (kill streak). */
+  | 'ember'
+  /** A smoke bomb bursting at the feet. */
+  | 'smoke';
+
 /** Particle and effect system owned by the scene. All methods return the effect's length in seconds. */
 export interface FxSystem {
   /** A spell travelling from the caster to the target (or centred on `to` for areas/buffs). */
@@ -98,7 +124,7 @@ export interface FxSystem {
   /** Trap visuals. */
   trap(kind: 'pit' | 'spear' | 'glyph', at: THREE.Vector3): number;
   /** Generic bursts. */
-  burst(kind: 'gold' | 'heal' | 'dust' | 'ash' | 'spawn' | 'seal' | 'door' | 'confetti', at: THREE.Vector3): number;
+  burst(kind: BurstKind, at: THREE.Vector3): number;
   update(dt: number, time: number): void;
   setQuality(q: Quality): void;
   /** Steady flashes instead of flickering ones. */

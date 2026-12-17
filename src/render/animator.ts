@@ -49,6 +49,10 @@ export async function animate(
   const stepDur = (o.reducedMotion ? 0.12 : 0.2) * speed;
   const pause = (s: number) => world.wait(s * speed);
   const explored = Uint8Array.from(sh.explored);
+  /** An ember scroll just burnt: the next spell attack plays its own bolt (no cast event comes before it). */
+  let scrollBolt = false;
+  /** Float texts stacked over one figure in this batch rise from a little higher each time. */
+  const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
 
   const refreshVision = () => {
     const vis = computeVisible(b, sh);
@@ -201,6 +205,14 @@ export async function animate(
         const tt = world.tileOf(to);
         const ft = world.tileOf(from);
         if (tt) world.face(from, tt[0], tt[1]);
+        if (e.spell && scrollBolt) {
+          // the ember scroll's bolt: no cast event played it
+          scrollBolt = false;
+          hooks.sound('spell_ember');
+          const fxDur = world.fx.spell(e.spell as SpellVisual, world.chest(from), world.chest(to));
+          world.shake(0.08);
+          await pause(Math.min(1.1, fxDur * 0.75));
+        }
         if (!e.spell) {
           if (ft && !e.ranged) world.face(to, ft[0], ft[1]);
           const isBow = e.from.kind === 'hero' && e.ranged;
@@ -224,7 +236,14 @@ export async function animate(
           hooks.sound(e.to.kind === 'hero' ? 'hurt' : 'hit');
           world.anim(to, 'hit');
           world.floatText(world.head(to), `-${e.damage}`, '#ff5a4a', e.damage > 1);
-          world.shake(0.05 + e.damage * 0.03);
+          if (e.crit) {
+            // a critical: a bright star and rings on the target, a heavier shake and a real freeze
+            hooks.sound('crit');
+            world.fx.burst('crit', world.chest(to));
+            world.floatText(nameAt(to, 1), t('fx.crit'), '#ffd04a', true, { stroke: '#8a1a08', scale: 1.25, dur: 1.8 });
+            world.shake(0.2 + e.damage * 0.04);
+            if (!o.reducedMotion) world.hitStop(0.12);
+          } else world.shake(0.05 + e.damage * 0.03);
           // hit-stop
           await pause(o.reducedMotion ? 0.05 : 0.12);
         } else {
@@ -258,6 +277,14 @@ export async function animate(
         const dur = world.anim(key, 'death');
         if (e.who.kind === 'monster') {
           const m = sh.monsters.find((mm) => mm.id === (e.who as { id: string }).id);
+          // a hero's killing blow: a brief slow-motion beat leaning towards the victim (longer for a boss)
+          if (e.by && !o.fast && !o.reducedMotion) world.slowMo(world.chest(key), m?.boss ? 1.1 : 0.5);
+          if (e.by && e.streak) {
+            const hero = `hero:${e.by}`;
+            world.fx.burst('ember', world.chest(hero));
+            world.floatText(nameAt(hero, 1), t('fx.streak', { n: e.streak }), '#ff9a3a', true, { stroke: '#5a1404', dur: 1.8 });
+            hooks.sound('cleave');
+          }
           if (m) m.alive = false;
           if (m?.boss) world.shake(0.3);
         } else if (e.who.kind === 'hero') {
@@ -373,12 +400,19 @@ export async function animate(
       }
 
       case 'card': {
-        const at = world.chest(`hero:${e.hero}`);
+        const hero = `hero:${e.hero}`;
+        const at = world.chest(hero);
+        const finds = [...(e.gear ? [e.gear] : []), ...(e.items ?? [])];
         if (e.gold) {
           world.fx.burst('gold', at);
-          world.floatText(world.head(`hero:${e.hero}`), `+${e.gold}`, '#ffd27a');
+          world.floatText(world.head(hero), `+${e.gold}`, '#ffd27a');
           hooks.sound('gold');
         } else if (!e.damage && e.card !== 'wanderer') hooks.sound('found');
+        if (finds.length) {
+          world.fx.burst('glint', at);
+          finds.forEach((id, k) => world.floatText(nameAt(hero, k + (e.gold ? 1 : 0)), t(`item.${id}.name`), '#ffe2a0'));
+          await pause(0.3);
+        }
         await pause(0.5);
         break;
       }
@@ -471,6 +505,77 @@ export async function animate(
         world.fx.burst('seal', world.chest(`monster:${e.target}`));
         hooks.sound('holy');
         await pause(0.5);
+        break;
+
+      case 'loot': {
+        // coins burst out of the fallen foe and land as a heap (a drop on a heap grows it)
+        const dur = world.dropLoot(e.id, e.x, e.y, e.gold, e.items, world.chest([e.x, e.y]).setY(0.7));
+        hooks.sound('coins');
+        await pause(Math.min(0.6, dur * 0.85));
+        break;
+      }
+
+      case 'gather': {
+        const hero = `hero:${e.hero}`;
+        const quick = Boolean(e.end);
+        const dur = world.gatherLoot(e.id, hero, quick);
+        // the clink as the coins land in the purse
+        await pause(dur * 0.65);
+        hooks.sound('coins');
+        let row = 0;
+        if (e.gold) world.floatText(nameAt(hero, row++), `+${e.gold}`, '#ffd27a', true);
+        for (const it of e.items) world.floatText(nameAt(hero, row++), t(`item.${it}.name`), '#ffe2a0');
+        if (e.items.length) world.fx.burst('glint', world.chest(hero));
+        // at victory the heaps are handed out quickly, one after another
+        await pause(quick ? 0.12 : Math.max(0.2, dur * 0.35));
+        break;
+      }
+
+      case 'use': {
+        const hero = `hero:${e.hero}`;
+        if (e.item === 'fire_flask' && e.x != null && e.y != null) {
+          // a spinning flask arcs to the tile, shatters, and the 3×3 square bursts into flame
+          world.face(hero, e.x, e.y);
+          const d = world.anim(hero, 'attack');
+          await pause(d * 0.4);
+          hooks.sound('swing');
+          const flight = world.throwItem('fire_flask', world.chest(hero).setY(0.9), world.chest([e.x, e.y]).setY(0.1));
+          await pause(flight);
+          hooks.sound('glass');
+          hooks.sound('spell_ember');
+          world.fx.burst('flask', world.chest([e.x, e.y]));
+          world.shake(0.14);
+          await pause(0.45);
+        } else if (e.item === 'smoke_bomb') {
+          // dashed down at the hero's feet; the cloud itself comes with the next event
+          const d = world.anim(hero, 'attack');
+          await pause(d * 0.35);
+          const at = world.chest(hero);
+          const flight = world.throwItem('smoke_bomb', at.clone().setY(0.9), at.clone().setY(0.06), 0.15);
+          await pause(flight);
+          world.fx.burst('smoke', at);
+        } else if (e.item === 'ember_scroll') {
+          // the parchment flares and burns to ash; the bolt follows with the attack
+          const tp = e.target ? world.tileOf(`monster:${e.target}`) : null;
+          if (tp) world.face(hero, tp[0], tp[1]);
+          world.anim(hero, 'cast');
+          await pause(0.12);
+          hooks.sound('scroll');
+          const d = world.burnScroll(hero);
+          await pause(d * 0.8);
+          scrollBolt = true;
+        }
+        break;
+      }
+
+      case 'smoke':
+        world.addSmoke(e.x, e.y, e.r);
+        hooks.sound('smoke');
+        await pause(0.6);
+        break;
+
+      case 'smokeFade':
+        world.fadeSmoke(e.x, e.y);
         break;
 
       case 'phase':
