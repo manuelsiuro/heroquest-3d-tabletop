@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { normalFromHeight, rng } from '../materials';
-import type { RoomTheme, WallStyle } from '../biomes';
+import type { FloorKind, WallStyle } from '../biomes';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -461,7 +461,266 @@ function marble(p: Pen, d: FloorDef, v: number) {
   if (v % 2) crack(p, r() * S, r() * S, 90, 8, 1.2);
 }
 
-const FLOORS: Record<RoomTheme, FloorDef> = {
+/** Dark earth with tufts of night grass, leaf litter and a stone or two. */
+function grass(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  p.c.fillStyle = d.base;
+  p.c.fillRect(0, 0, S, S);
+  p.h.fillStyle = grey(120);
+  p.h.fillRect(0, 0, S, S);
+  p.m.fillStyle = rm(0.96);
+  p.m.fillRect(0, 0, S, S);
+  // soft patches of bare earth and darker turf
+  for (let i = 0; i < 18; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 20 + r() * 50;
+    const g = p.c.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, r() < 0.5 ? shade(d.alt, 1.05, 0.55) : 'rgba(20,22,14,0.45)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    p.c.fillStyle = g;
+    p.c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // blades: short strokes in clumps, raised in the height map
+  p.c.lineCap = 'round';
+  p.h.lineCap = 'round';
+  const clumps = 34 + v * 6;
+  for (let k = 0; k < clumps; k++) {
+    const cx = r() * S;
+    const cy = r() * S;
+    const n = 10 + Math.floor(r() * 16);
+    for (let i = 0; i < n; i++) {
+      const x = cx + (r() - 0.5) * 22;
+      const y = cy + (r() - 0.5) * 22;
+      const a = -Math.PI / 2 + (r() - 0.5) * 1.6;
+      const l = 5 + r() * 11;
+      const t = r();
+      p.c.strokeStyle = `rgba(${48 + t * 40},${62 + t * 46},${34 + t * 20},0.85)`;
+      p.c.lineWidth = 1 + r() * 1.2;
+      p.c.beginPath();
+      p.c.moveTo(x, y);
+      p.c.lineTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l);
+      p.c.stroke();
+      p.h.strokeStyle = grey(150 + t * 90, 0.8);
+      p.h.lineWidth = 1.4;
+      p.h.beginPath();
+      p.h.moveTo(x, y);
+      p.h.lineTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l);
+      p.h.stroke();
+    }
+  }
+  // dead leaves and a few stones
+  for (let i = 0; i < 26; i++) {
+    p.c.fillStyle = `rgba(${70 + r() * 40},${48 + r() * 20},${24 + r() * 12},0.75)`;
+    p.c.beginPath();
+    p.c.ellipse(r() * S, r() * S, 2 + r() * 3, 1 + r() * 1.5, r() * 3, 0, Math.PI * 2);
+    p.c.fill();
+  }
+  for (let i = 0; i < 3 + v; i++) stone(p, r() * S, r() * S, 6 + r() * 10, 5 + r() * 8, 3, '#5a5a54', 0.9, 0.9);
+}
+
+/** A gravel path: dense small stones in grey and buff, a little grass at the edges. */
+function gravel(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  p.c.fillStyle = d.grout;
+  p.c.fillRect(0, 0, S, S);
+  const n = 420;
+  for (let i = 0; i < n; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const s = 3 + r() * 6;
+    stone(p, x - s / 2, y - s / 2, s, s * (0.7 + r() * 0.4), s * 0.45, r() < 0.55 ? d.base : d.alt, 0.92, 0.6);
+  }
+  for (let i = 0; i < 4 + v * 2; i++) {
+    const x = r() < 0.5 ? r() * 30 : S - r() * 30;
+    const y = r() * S;
+    for (let k = 0; k < 8; k++) {
+      p.c.strokeStyle = `rgba(${50 + r() * 30},${64 + r() * 30},${36 + r() * 14},0.8)`;
+      p.c.lineWidth = 1.2;
+      p.c.beginPath();
+      p.c.moveTo(x + (r() - 0.5) * 12, y + (r() - 0.5) * 12);
+      p.c.lineTo(x + (r() - 0.5) * 14, y - 6 - r() * 8);
+      p.c.stroke();
+    }
+  }
+}
+
+/** The uneven floor of a cave: bulging rock, cracks, grit and a damp hollow. */
+function caveFloor(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  p.c.fillStyle = d.base;
+  p.c.fillRect(0, 0, S, S);
+  p.h.fillStyle = grey(110);
+  p.h.fillRect(0, 0, S, S);
+  p.m.fillStyle = rm(0.9);
+  p.m.fillRect(0, 0, S, S);
+  // bulges and hollows, wrapped so the rock runs on across tiles
+  for (let i = 0; i < 26; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 18 + r() * 46;
+    const up = r() < 0.6;
+    for (const [ox, oy] of [[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]]) {
+      const hg = p.h.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+      hg.addColorStop(0, up ? grey(220, 0.55) : grey(10, 0.5));
+      hg.addColorStop(1, grey(128, 0));
+      p.h.fillStyle = hg;
+      p.h.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+      const cg = p.c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+      cg.addColorStop(0, up ? shade(d.alt, 1.18, 0.5) : 'rgba(10,9,8,0.4)');
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      p.c.fillStyle = cg;
+      p.c.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+    }
+  }
+  // strata: faint bands running one way
+  for (let i = 0; i < 6; i++) {
+    const y = r() * S;
+    p.c.strokeStyle = `rgba(${r() < 0.5 ? '210,200,180' : '10,8,6'},${0.05 + r() * 0.06})`;
+    p.c.lineWidth = 3 + r() * 6;
+    p.c.beginPath();
+    p.c.moveTo(0, y);
+    p.c.bezierCurveTo(S * 0.3, y + (r() - 0.5) * 30, S * 0.7, y + (r() - 0.5) * 30, S, y);
+    p.c.stroke();
+  }
+  for (let i = 0; i < 4 + v; i++) crack(p, r() * S, r() * S, 40 + r() * 70, 8, 1.8);
+  // grit
+  for (let i = 0; i < 60; i++) {
+    const s = 2 + r() * 4;
+    stone(p, r() * S, r() * S, s, s * 0.8, s * 0.4, r() < 0.5 ? d.alt : d.base, 0.95, 0.7);
+  }
+  if (v % 2 === 1) {
+    // a damp hollow, dark and glossy
+    const x = S * (0.25 + r() * 0.5);
+    const y = S * (0.25 + r() * 0.5);
+    const rad = 26 + r() * 30;
+    for (const [ctx, inner, outer] of [
+      [p.c, 'rgba(12,18,20,0.5)', 'rgba(12,18,20,0)'],
+      [p.m, rm(0.15), rm(0.15, 0, 0)],
+    ] as const) {
+      const g = ctx.createRadialGradient(x, y, rad * 0.2, x, y, rad);
+      g.addColorStop(0, inner);
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** A drowned street: round cobbles, slick and dark between the stones, slime in the joints. */
+function street(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  // the joints hold water: glossy (the stones lay their own roughness over this)
+  p.m.fillStyle = rm(0.25);
+  p.m.fillRect(0, 0, S, S);
+  // squared setts laid in staggered rows, tight joints
+  const rows = 7;
+  const u = S / rows;
+  for (let j = 0; j < rows; j++) {
+    const len = u * (1.25 + r() * 0.2);
+    let x = (j % 2 ? -0.5 : 0) * len;
+    while (x < S) {
+      const w = len * (0.8 + r() * 0.4);
+      const seed = Math.floor(r() * 1e9);
+      const save = p.r;
+      for (const ox of x < 0 ? [0, S] : x + w > S ? [0, -S] : [0]) {
+        p.r = rng(seed);
+        stone(p, x + ox + 1.5, j * u + 1.5, w - 3, u - 3, u * 0.22, seed % 2 ? d.base : d.alt, 0.9, 1.1);
+      }
+      p.r = save;
+      x += w;
+    }
+  }
+  for (let i = 0; i < 30; i++) {
+    p.c.fillStyle = `rgba(${36 + r() * 24},${70 + r() * 30},${52 + r() * 20},${0.18 + r() * 0.22})`;
+    p.c.beginPath();
+    p.c.arc(r() * S, r() * S, 3 + r() * 8, 0, Math.PI * 2);
+    p.c.fill();
+  }
+  for (let i = 0; i < 1 + v; i++) {
+    const x = S * (0.2 + r() * 0.6);
+    const y = S * (0.2 + r() * 0.6);
+    const rad = 26 + r() * 36;
+    for (const [ctx, inner, outer] of [
+      [p.c, 'rgba(10,24,26,0.42)', 'rgba(10,24,26,0)'],
+      [p.m, rm(0.1), rm(0.1, 0, 0)],
+    ] as const) {
+      const g = ctx.createRadialGradient(x, y, rad * 0.2, x, y, rad);
+      g.addColorStop(0, inner);
+      g.addColorStop(1, outer);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** The broken marble of a great hall: big pale slabs, cracked through, corners gone, dust in the cracks. */
+function ruinedMarble(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  const g = 3;
+  // one great slab, or two
+  if (v < 2) stone(p, g / 2, g / 2, S - g, S - g, 4, v === 0 ? d.base : d.alt, 0.45, 0.6);
+  else {
+    const t = 0.4 + r() * 0.2;
+    stone(p, g / 2, g / 2, S - g, S * t - g, 4, d.base, 0.45, 0.6);
+    stone(p, g / 2, S * t + g / 2, S - g, S * (1 - t) - g, 4, d.alt, 0.45, 0.6);
+  }
+  p.c.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    let x = r() * S;
+    let y = r() * S;
+    let a = r() * Math.PI * 2;
+    p.c.strokeStyle = `rgba(90,80,70,${0.1 + r() * 0.16})`;
+    p.c.lineWidth = 0.6 + r() * 1.4;
+    p.c.beginPath();
+    p.c.moveTo(x, y);
+    for (let k = 0; k < 6; k++) {
+      a += (r() - 0.5) * 0.9;
+      x += Math.cos(a) * 26;
+      y += Math.sin(a) * 26;
+      p.c.lineTo(x, y);
+    }
+    p.c.stroke();
+  }
+  // a dark inlay border, half worn away
+  p.c.strokeStyle = 'rgba(40,34,30,0.45)';
+  p.c.lineWidth = 5;
+  p.c.setLineDash([30 + r() * 40, 8 + r() * 20]);
+  p.c.strokeRect(16, 16, S - 32, S - 32);
+  p.c.setLineDash([]);
+  // cracks right through, with grit
+  for (let i = 0; i < 3 + v; i++) crack(p, r() * S, r() * S, 80 + r() * 110, 9, 2.2);
+  // a corner broken off, showing the bed below
+  const cx = r() < 0.5 ? 0 : S;
+  const cy = r() < 0.5 ? 0 : S;
+  const cs = 30 + r() * 40;
+  for (const ctx of [p.c, p.h]) {
+    ctx.fillStyle = ctx === p.c ? '#2a2420' : grey(20);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + (cx ? -cs : cs), cy);
+    ctx.lineTo(cx + (cx ? -cs * 0.4 : cs * 0.4), cy + (cy ? -cs * 0.5 : cs * 0.5));
+    ctx.lineTo(cx, cy + (cy ? -cs * 0.9 : cs * 0.9));
+    ctx.fill();
+  }
+  // dust settled in the low parts
+  for (let i = 0; i < 5; i++) {
+    const x = r() * S;
+    const y = r() * S;
+    const rad = 20 + r() * 40;
+    const gg = p.c.createRadialGradient(x, y, 0, x, y, rad);
+    gg.addColorStop(0, 'rgba(200,190,170,0.16)');
+    gg.addColorStop(1, 'rgba(200,190,170,0)');
+    p.c.fillStyle = gg;
+    p.c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+}
+
+const FLOORS: Record<FloorKind, FloorDef> = {
   corridor: { base: '#5b564f', alt: '#4a4640', grout: '#1b1714', turn: true, uneven: 0.8, draw: flags },
   crypt: { base: '#62656a', alt: '#51545a', grout: '#17181a', turn: true, uneven: 0.6, draw: slab },
   hall: { base: '#86694a', alt: '#74583e', grout: '#1f1711', turn: false, uneven: 0.3, draw: herring },
@@ -471,10 +730,15 @@ const FLOORS: Record<RoomTheme, FloorDef> = {
   shrine: { base: '#8a7f78', alt: '#4f6a72', grout: '#1a1416', turn: false, uneven: 0.15, draw: mosaic },
   cell: { base: '#625c54', alt: '#514b45', grout: '#2a2119', turn: true, uneven: 1, draw: cobbles },
   throne: { base: '#2f2a36', alt: '#a39c92', grout: '#0c0a0e', turn: false, checker: true, uneven: 0.05, draw: marble },
+  grass: { base: '#2c2c20', alt: '#3a3426', grout: '#141410', turn: true, uneven: 0.9, draw: grass },
+  gravel: { base: '#6e6a62', alt: '#7a6e5a', grout: '#22201c', turn: true, uneven: 0.6, draw: gravel },
+  cave: { base: '#4e4a44', alt: '#5e5850', grout: '#141210', turn: true, uneven: 1, draw: caveFloor },
+  street: { base: '#565e5a', alt: '#4a524e', grout: '#121a18', turn: true, uneven: 0.9, draw: street },
+  ruined: { base: '#a8a296', alt: '#948e82', grout: '#1c1814', turn: true, uneven: 0.45, draw: ruinedMarble },
 };
 
-/** The paving of a room theme: one material holding four variants (2×2 atlas). */
-export function floorSet(theme: RoomTheme, size = 256): FloorSet {
+/** A paving (a room theme's or a setting's): one material holding four variants (2×2 atlas). */
+export function floorSet(theme: FloorKind, size = 256): FloorSet {
   const def = FLOORS[theme] ?? FLOORS.corridor;
   const key = `floor:${theme}:${size}`;
   let m = cache.get(key) as THREE.MeshStandardMaterial | undefined;
@@ -508,7 +772,7 @@ export function floorSet(theme: RoomTheme, size = 256): FloorSet {
         ctx.scale(size / 256, size / 256);
       }
       def.draw(p, def, v);
-      speckle(p, 0.07, 0.16, theme === 'throne' || theme === 'shrine' ? 0.1 : 0.6);
+      speckle(p, 0.07, 0.16, theme === 'throne' || theme === 'shrine' || theme === 'ruined' ? 0.1 : 0.6);
       for (const ctx of [c, h, mc, ec]) ctx?.restore();
     }
     const rmt = tex(rmc, false, false);
@@ -816,6 +1080,252 @@ const WALLS: Record<WallStyle, (p: Pen, stoneCol: string) => void> = {
     p.h.fillStyle = grey(235);
     p.h.fillRect(0, S * 0.33 - 2, S, 4);
   },
+  yard(p, col) {
+    // a churchyard wall: rough fieldstone laid dry, lichen and moss, grass at the foot
+    const { S, r } = p;
+    rubble(p, col, 0, S);
+    for (let i = 0; i < 70; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const t = r();
+      p.c.fillStyle = t < 0.5 ? `rgba(${150 + r() * 40},${160 + r() * 30},${110 + r() * 30},${0.12 + r() * 0.2})` : `rgba(${50 + r() * 20},${74 + r() * 30},${40 + r() * 14},${0.25 + r() * 0.3})`;
+      p.c.beginPath();
+      p.c.arc(x, y, 2 + r() * 7, 0, Math.PI * 2);
+      p.c.fill();
+    }
+    const g = p.c.createLinearGradient(0, S * 0.78, 0, S);
+    g.addColorStop(0, 'rgba(22,30,16,0)');
+    g.addColorStop(1, 'rgba(22,30,16,0.6)');
+    p.c.fillStyle = g;
+    p.c.fillRect(0, S * 0.78, S, S * 0.22);
+  },
+  cave(p, col) {
+    // raw rock: no blocks, only bulges, strata, fissures and damp streaks
+    const { S, r } = p;
+    p.c.fillStyle = shade(col, 0.82);
+    p.c.fillRect(0, 0, S, S);
+    p.h.fillStyle = grey(120);
+    p.h.fillRect(0, 0, S, S);
+    for (let i = 0; i < 40; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const rad = 14 + r() * 50;
+      const up = r() < 0.55;
+      for (const ox of [0, S, -S]) {
+        const hg = p.h.createRadialGradient(x + ox, y, 0, x + ox, y, rad);
+        hg.addColorStop(0, up ? grey(230, 0.6) : grey(10, 0.55));
+        hg.addColorStop(1, grey(128, 0));
+        p.h.fillStyle = hg;
+        p.h.fillRect(x + ox - rad, y - rad, rad * 2, rad * 2);
+        const cg = p.c.createRadialGradient(x + ox, y, 0, x + ox, y, rad);
+        cg.addColorStop(0, up ? shade(col, 1.15, 0.45) : 'rgba(8,7,6,0.4)');
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        p.c.fillStyle = cg;
+        p.c.fillRect(x + ox - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+    // strata running sideways, gently tilted
+    for (let i = 0; i < 9; i++) {
+      const y = r() * S;
+      const tilt = (r() - 0.5) * 30;
+      for (const ctx of [p.c, p.h]) {
+        ctx.strokeStyle = ctx === p.c ? `rgba(${r() < 0.5 ? '200,190,170' : '8,6,5'},${0.07 + r() * 0.08})` : grey(r() < 0.5 ? 200 : 40, 0.4);
+        ctx.lineWidth = 2 + r() * 5;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(S * 0.33, y + tilt * 0.5 + (r() - 0.5) * 12, S * 0.66, y - tilt * 0.5 + (r() - 0.5) * 12, S, y);
+        ctx.stroke();
+      }
+    }
+    for (let i = 0; i < 7; i++) crack(p, r() * S, r() * S, 40 + r() * 80, 8, 1.8);
+    // damp streaks running down, glossy
+    for (let i = 0; i < 10; i++) {
+      const x = r() * S;
+      const y = r() * S * 0.5;
+      const h = S * (0.2 + r() * 0.5);
+      p.c.fillStyle = 'rgba(14,18,20,0.3)';
+      p.c.fillRect(x, y, 2 + r() * 4, h);
+      p.m.fillStyle = rm(0.3);
+      p.m.fillRect(x, y, 2 + r() * 4, h);
+    }
+  },
+  house(p, col) {
+    // a drowned house front: a stone plinth, plastered walls between dark timbers, a shuttered
+    // window over one tile, a boarded doorway on the other, the old water line and slime below it
+    const { S, r } = p;
+    const plaster = new THREE.Color(col).lerp(new THREE.Color('#b8b49a'), 0.45).getStyle();
+    p.c.fillStyle = plaster;
+    p.c.fillRect(0, 0, S, S * 0.8);
+    p.h.fillStyle = grey(150);
+    p.h.fillRect(0, 0, S, S * 0.8);
+    p.m.fillStyle = rm(0.95);
+    p.m.fillRect(0, 0, S, S * 0.8);
+    // plaster blotches and flaking
+    for (let i = 0; i < 40; i++) {
+      const x = r() * S;
+      const y = r() * S * 0.78;
+      const rad = 6 + r() * 24;
+      const g = p.c.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, r() < 0.6 ? 'rgba(60,64,50,0.22)' : 'rgba(230,226,200,0.14)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      p.c.fillStyle = g;
+      p.c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 6; i++) {
+      // flaked off, showing the bricks below
+      const x = r() * S;
+      const y = S * (0.1 + r() * 0.6);
+      const w = 10 + r() * 26;
+      const h = 8 + r() * 16;
+      p.c.fillStyle = '#5a4236';
+      p.h.fillStyle = grey(90);
+      for (const ctx of [p.c, p.h]) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, w / 2, h / 2, r(), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // the stone plinth
+    courses(p, shade(col, 0.75), 2, S * 0.8, S, 1.8, 0.9, 1);
+    // timbers: posts at the tile joints and a rail under the eaves and at mid height
+    for (const x of [0, S * 0.5]) wood(p, x - 7, 0, 14, S * 0.8, '#3a2a1c', true);
+    wood(p, -2, S * 0.04, S + 4, 12, '#33251a', false);
+    wood(p, -2, S * 0.44, S + 4, 10, '#3a2a1c', false);
+    // a shuttered window on the left tile
+    {
+      const x = S * 0.12;
+      const w = S * 0.26;
+      const y = S * 0.12;
+      const h = S * 0.26;
+      p.c.fillStyle = '#0e0c0a';
+      p.c.fillRect(x, y, w, h);
+      p.h.fillStyle = grey(30);
+      p.h.fillRect(x, y, w, h);
+      wood(p, x - 4, y + h, w + 8, 6, '#2e2216', false);
+      // two shutters, one hanging askew
+      wood(p, x - w * 0.42, y, w * 0.42, h, '#4a3826', true);
+      p.c.save();
+      p.c.translate(x + w, y);
+      p.c.rotate(0.12);
+      p.c.translate(-(x + w), -y);
+      wood(p, x + w, y, w * 0.42, h, '#443222', true);
+      p.c.restore();
+      for (const sx of [x - w * 0.21, x + w * 1.21]) rivet(p, sx, y + h * 0.5, 1.6);
+    }
+    // a boarded doorway on the right tile
+    {
+      const x = S * 0.62;
+      const w = S * 0.24;
+      const top = S * 0.5;
+      for (const ctx of [p.c, p.h, p.m]) {
+        ctx.fillStyle = ctx === p.c ? '#0f0d0b' : ctx === p.h ? grey(20) : rm(1);
+        ctx.beginPath();
+        ctx.moveTo(x, S * 0.8);
+        ctx.lineTo(x, top + w / 2);
+        ctx.arc(x + w / 2, top + w / 2, w / 2, Math.PI, 0);
+        ctx.lineTo(x + w, S * 0.8);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (let k = 0; k < 4; k++) {
+        const y = top + 10 + k * (S * 0.075);
+        p.c.save();
+        p.c.translate(x + w / 2, y);
+        p.c.rotate((r() - 0.5) * 0.25);
+        wood(p, -w * 0.62, -5, w * 1.24, 10, r() < 0.5 ? '#4a3826' : '#3e2e1e', false);
+        p.c.restore();
+      }
+    }
+    // the old water line, slime and wet below it
+    const line = S * 0.62;
+    const g = p.c.createLinearGradient(0, line, 0, S);
+    g.addColorStop(0, 'rgba(14,34,30,0.25)');
+    g.addColorStop(0.3, 'rgba(14,34,30,0.45)');
+    g.addColorStop(1, 'rgba(8,22,20,0.65)');
+    p.c.fillStyle = g;
+    p.c.fillRect(0, line, S, S - line);
+    p.c.fillStyle = 'rgba(200,210,190,0.2)';
+    p.c.fillRect(0, line - 1, S, 2.5);
+    p.m.fillStyle = rm(0.35, 0, 0.8);
+    p.m.fillRect(0, line, S, S - line);
+    for (let i = 0; i < 70; i++) {
+      const y = line + Math.pow(r(), 0.7) * (S - line);
+      p.c.fillStyle = `rgba(${36 + r() * 24},${78 + r() * 40},${46 + r() * 20},${0.25 + r() * 0.35})`;
+      p.c.beginPath();
+      p.c.arc(r() * S, y, 2 + r() * 6, 0, Math.PI * 2);
+      p.c.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      p.c.fillStyle = 'rgba(16,26,22,0.2)';
+      p.c.fillRect(r() * S, r() * S * 0.5, 1.5 + r() * 2.5, S * (0.15 + r() * 0.35));
+    }
+  },
+  colossal(p, col) {
+    // monumental masonry: a blind arcade of two tall round-headed niches between pilasters, a
+    // carved frieze under the top, and great blocks below
+    const { S, r } = p;
+    courses(p, col, 3, 0, S, 2.8, 0.75, 1.1);
+    // frieze: a band of square cuts
+    stone(p, -4, S * 0.03, S + 8, S * 0.09, 2, shade(col, 1.06), 0.7, 1.2);
+    for (let i = 0; i < 16; i++) {
+      const x = (i + 0.5) * (S / 16);
+      for (const ctx of [p.c, p.h]) {
+        ctx.fillStyle = ctx === p.c ? 'rgba(20,16,12,0.5)' : grey(30);
+        ctx.fillRect(x - 3, S * 0.05, 6, S * 0.05);
+      }
+    }
+    for (let i = 0; i < 2; i++) {
+      const cx = (i + 0.5) * (S / 2);
+      const w = S * 0.26;
+      const top = S * 0.2;
+      const bottom = S * 0.94;
+      // the pilaster between the niches (at the tile joint) stands proud
+      stone(p, i * (S / 2) - 9, S * 0.13, 18, S * 0.85, 2, shade(col, 1.1), 0.7, 1.3);
+      // the niche: a deep recess, darker inward
+      for (const ctx of [p.c, p.h, p.m]) {
+        const g = ctx === p.c ? ctx.createLinearGradient(cx - w / 2, 0, cx + w / 2, 0) : null;
+        if (g) {
+          g.addColorStop(0, shade(col, 0.32));
+          g.addColorStop(0.5, shade(col, 0.5));
+          g.addColorStop(1, shade(col, 0.28));
+        }
+        ctx.fillStyle = ctx === p.c ? g! : ctx === p.h ? grey(25) : rm(0.95);
+        ctx.beginPath();
+        ctx.moveTo(cx - w / 2, bottom);
+        ctx.lineTo(cx - w / 2, top + w / 2);
+        ctx.arc(cx, top + w / 2, w / 2, Math.PI, 0);
+        ctx.lineTo(cx + w / 2, bottom);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // the arch's voussoirs
+      for (let k = 0; k <= 8; k++) {
+        const a = Math.PI + (k / 8) * Math.PI;
+        const x0 = cx + Math.cos(a) * (w / 2);
+        const y0 = top + w / 2 + Math.sin(a) * (w / 2);
+        const x1 = cx + Math.cos(a) * (w / 2 + 12);
+        const y1 = top + w / 2 + Math.sin(a) * (w / 2 + 12);
+        for (const ctx of [p.c, p.h]) {
+          ctx.strokeStyle = ctx === p.c ? 'rgba(20,16,12,0.55)' : grey(40);
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        }
+      }
+      for (const ctx of [p.c, p.h]) {
+        ctx.strokeStyle = ctx === p.c ? 'rgba(20,16,12,0.5)' : grey(60);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, top + w / 2, w / 2 + 12, Math.PI, 0);
+        ctx.stroke();
+      }
+      // a ledge at the niche's foot
+      stone(p, cx - w / 2 - 6, bottom - 8, w + 12, 10, 2, shade(col, 1.08), 0.7, 1.2);
+    }
+    for (let i = 0; i < 5; i++) crack(p, r() * S, r() * S, 50 + r() * 70, 8, 1.6);
+  },
 };
 
 /** A wall texture: 2 tiles wide, one wall high (the top of the canvas is the top of the wall). */
@@ -836,7 +1346,7 @@ export function wallSet(style: WallStyle, stoneCol: string, size = 256): THREE.M
   const p: Pen = { c, h, m: mc, e: null, S: 256, r: rng(style.length * 613 + style.charCodeAt(1) * 17 + stoneCol.charCodeAt(2)) };
   WALLS[style](p, stoneCol);
   speckle(p, 0.08, 0.2, 0.7);
-  if (style !== 'soot' && style !== 'panel') {
+  if (style !== 'soot' && style !== 'panel' && style !== 'yard' && style !== 'house') {
     // soot under the ceiling, damp at the foot
     const g = c.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, 'rgba(8,6,5,0.4)');
@@ -1053,6 +1563,28 @@ export function rockMaterial(color: string, glow?: string): THREE.MeshStandardMa
     m.emissive = new THREE.Color(0xffffff);
     m.emissiveIntensity = 1.4;
   }
+  cache.set(key, m);
+  return m;
+}
+
+/** Dark night earth for outside a churchyard: soil, grass in clumps, leaf litter (tiles every 2 units). */
+export function earthMaterial(color: string): THREE.MeshStandardMaterial {
+  const key = `earth:${color}`;
+  const hit = cache.get(key) as THREE.MeshStandardMaterial | undefined;
+  if (hit) return hit;
+  const S = 256;
+  const [col, c] = canvas(S);
+  const [hgt, h] = canvas(S);
+  const [, mc] = canvas(S);
+  const p: Pen = { c, h, m: mc, e: null, S, r: rng(color.charCodeAt(2) * 91 + 3) };
+  grass(p, { ...FLOORS.grass, base: color, alt: shade(color, 1.25) }, 2);
+  speckle(p, 0.06, 0.2, 0.8);
+  const m = new THREE.MeshStandardMaterial({
+    map: tex(col, true),
+    normalMap: tex(normalFromHeight(hgt, 3), false),
+    roughness: 0.97,
+    metalness: 0,
+  });
   cache.set(key, m);
   return m;
 }

@@ -1,0 +1,666 @@
+// What stands beyond the map in the open-air and drowned settings (0.9), and the glowing
+// pockets of a cave. Rock tiles inside the board (the strips between rooms) and a margin of
+// ground around it are dressed: a churchyard at night (earth, bushes, leaning slabs, small
+// obelisks, dead trees, a ring of far silhouettes), a drowned quarter (black water, house
+// fronts and roofs rising out of it, piles, lantern posts, drifting wreckage) or a fallen hall
+// (marble rubble, toppled column drums, stumps, a colonnade of giant columns all round).
+// Everything is instanced and samples the fog of war (the margin borrows the board's edge).
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Board } from '../../engine/board';
+import type { BiomeDef } from '../biomes';
+import { rng, stoneMaterial, woodMaterial } from '../materials';
+import type { Quality } from '../types';
+import { WALL_HEIGHT } from '../types';
+import { rockMaterial, wallSet, waterMaterial } from './environ';
+import type { FogOfWar } from './fog';
+
+export interface OutsideDressing {
+  group: THREE.Group;
+  update(time: number): void;
+  dispose(): void;
+}
+
+interface Spot {
+  x: number;
+  z: number;
+  /** Next to a floor tile (inside the board): only low things go here. */
+  near: boolean;
+  /** Beyond the board's edge. */
+  margin: boolean;
+}
+
+const MARGIN = 7;
+
+class Kit {
+  readonly group = new THREE.Group();
+  readonly owned: Array<{ dispose(): void }> = [];
+  private dummy = new THREE.Object3D();
+  constructor(
+    private fog: FogOfWar,
+    private shadows: boolean,
+  ) {}
+
+  mat<M extends THREE.Material>(m: M): M {
+    const c = this.fog.apply(m.clone() as M);
+    this.owned.push(c);
+    return c;
+  }
+
+  geo<G extends THREE.BufferGeometry>(g: G): G {
+    this.owned.push(g);
+    return g;
+  }
+
+  /** One instanced mesh; `place` fills each instance's position, rotation, scale (and returns a tone). */
+  inst(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, n: number, place: (o: THREE.Object3D, k: number) => number | void, cast = false) {
+    if (n <= 0) return null;
+    const m = new THREE.InstancedMesh(geo, mat, n);
+    const c = new THREE.Color();
+    for (let k = 0; k < n; k++) {
+      const o = this.dummy;
+      o.position.set(0, 0, 0);
+      o.rotation.set(0, 0, 0);
+      o.scale.set(1, 1, 1);
+      const tone = place(o, k);
+      o.updateMatrix();
+      m.setMatrixAt(k, o.matrix);
+      if (typeof tone === 'number') m.setColorAt(k, c.setScalar(tone));
+    }
+    m.name = name;
+    m.castShadow = cast && this.shadows;
+    m.receiveShadow = true;
+    this.group.add(m);
+    return m;
+  }
+
+  dispose() {
+    for (const o of this.group.children) if (o instanceof THREE.InstancedMesh) o.dispose();
+    this.owned.forEach((o) => o.dispose());
+    this.group.removeFromParent();
+  }
+}
+
+/** Rock tiles inside the board and a ring of ground beyond it, as world positions. */
+function spots(b: Board, rockTiles: number[], margin: number): Spot[] {
+  const out: Spot[] = [];
+  const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
+  for (const i of rockTiles) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (floorAt(x + dx, y + dy)) near = true;
+    out.push({ x: x - (b.w - 1) / 2, z: y - (b.h - 1) / 2, near, margin: false });
+  }
+  for (let y = -margin; y < b.h + margin; y++)
+    for (let x = -margin; x < b.w + margin; x++) {
+      if (x >= 0 && y >= 0 && x < b.w && y < b.h) continue;
+      out.push({ x: x - (b.w - 1) / 2, z: y - (b.h - 1) / 2, near: false, margin: true });
+    }
+  return out;
+}
+
+/** A plane over the board and its margin, its texture repeating every `rep` units. */
+function groundPlane(b: Board, y: number, rep: number, extra = 24): THREE.BufferGeometry {
+  const w = b.w + 2 * MARGIN + extra;
+  const h = b.h + 2 * MARGIN + extra;
+  const g = new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2);
+  g.translate(0, y, 0);
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / rep, (uv.getY(i) * h) / rep);
+  return g;
+}
+
+/** Bumps every corner of a closed shape (corners shared by faces move together). */
+function lumpy(g: THREE.BufferGeometry, amount: number, seed: number): THREE.BufferGeometry {
+  const pos = g.attributes.position;
+  const r = rng(seed);
+  const by = new Map<string, number>();
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+    if (!by.has(key)) by.set(key, 1 + (r() - 0.5) * amount);
+    const k = by.get(key)!;
+    pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Keeps position, normal and uv only, unindexed, so pieces merge. */
+function plain(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = g.index ? g.toNonIndexed() : g;
+  for (const name of Object.keys(out.attributes)) if (!['position', 'normal', 'uv'].includes(name)) out.deleteAttribute(name);
+  if (out !== g) g.dispose();
+  return out;
+}
+
+function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const flat = list.map(plain);
+  const m = mergeGeometries(flat)!;
+  flat.forEach((g) => g.dispose());
+  return m;
+}
+
+// ================================================================ the churchyard
+
+/** A dead tree: a leaning trunk and a few bare, forking branches (origin at its foot). */
+function deadTree(seed: number): THREE.BufferGeometry {
+  const r = rng(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const limb = (from: THREE.Vector3, dir: THREE.Vector3, len: number, rad: number, depth: number) => {
+    const g = new THREE.CylinderGeometry(rad * 0.6, rad, len, 5, 1);
+    g.translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize()));
+    g.translate(from.x, from.y, from.z);
+    parts.push(g);
+    if (depth <= 0) return;
+    const tip = from.clone().add(dir.clone().normalize().multiplyScalar(len));
+    const n = depth > 1 ? 2 + Math.floor(r() * 2) : 2;
+    for (let i = 0; i < n; i++) {
+      const at = from.clone().lerp(tip, 0.55 + r() * 0.45);
+      const d = dir
+        .clone()
+        .normalize()
+        .add(new THREE.Vector3((r() - 0.5) * 1.6, 0.2 + r() * 0.5, (r() - 0.5) * 1.6))
+        .normalize();
+      limb(at, d, len * (0.45 + r() * 0.25), rad * 0.55, depth - 1);
+    }
+  };
+  limb(new THREE.Vector3(0, -0.05, 0), new THREE.Vector3((r() - 0.5) * 0.25, 1, (r() - 0.5) * 0.25), 1.1 + r() * 0.5, 0.075, 3);
+  return merge(parts);
+}
+
+/** A grave slab with a rounded head (origin at its foot, standing). */
+function graveSlab(): THREE.BufferGeometry {
+  const s = new THREE.Shape();
+  const w = 0.15;
+  s.moveTo(-w, 0);
+  s.lineTo(-w, 0.36);
+  s.absarc(0, 0.36, w, Math.PI, 0, true);
+  s.lineTo(w, 0);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 1, curveSegments: 6 });
+  g.translate(0, -0.04, -0.03);
+  return plain(g);
+}
+
+/** A small obelisk on a stepped base. */
+function obelisk(): THREE.BufferGeometry {
+  const base = new THREE.BoxGeometry(0.3, 0.1, 0.3).translate(0, 0.05, 0);
+  const step = new THREE.BoxGeometry(0.22, 0.08, 0.22).translate(0, 0.14, 0);
+  const shaft = new THREE.CylinderGeometry(0.055, 0.085, 0.8, 4, 1).rotateY(Math.PI / 4).translate(0, 0.58, 0);
+  const tip = new THREE.ConeGeometry(0.06, 0.1, 4, 1).rotateY(Math.PI / 4).translate(0, 1.03, 0);
+  return merge([base, step, shaft, tip]);
+}
+
+/** A ragged bush: a few lumpy balls. */
+function bush(seed: number): THREE.BufferGeometry {
+  const r = rng(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 4; i++) {
+    const g = lumpy(new THREE.IcosahedronGeometry(0.22 + r() * 0.1, 1), 0.5, seed + i);
+    g.scale(1, 0.75, 1);
+    g.translate((r() - 0.5) * 0.4, 0.14 + r() * 0.12, (r() - 0.5) * 0.4);
+    parts.push(g);
+  }
+  return merge(parts);
+}
+
+/** Far silhouettes against the sky: trees, a broken spire, roofs and a wall (white on clear). */
+function skylineTexture(seed: number): THREE.CanvasTexture {
+  const W = 2048;
+  const H = 256;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const r = rng(seed);
+  g.fillStyle = '#fff';
+  g.strokeStyle = '#fff';
+  g.lineCap = 'round';
+  // a low line of hedges and walls
+  g.beginPath();
+  g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 16) g.lineTo(x, H - 26 - Math.sin(x * 0.01) * 6 - r() * 8);
+  g.lineTo(W, H);
+  g.fill();
+  const br = (x0: number, y0: number, a: number, len: number, w: number, d: number) => {
+    const x1 = x0 + Math.cos(a) * len;
+    const y1 = y0 + Math.sin(a) * len;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x1, y1);
+    g.stroke();
+    if (d > 0) for (let k = 0; k < 2 + (r() < 0.4 ? 1 : 0); k++) br(x1, y1, a + (r() - 0.5) * 1.3, len * (0.55 + r() * 0.2), w * 0.6, d - 1);
+  };
+  for (let i = 0; i < 14; i++) br(r() * W, H - 20, -Math.PI / 2 + (r() - 0.5) * 0.2, (90 + r() * 110) * 0.45, 7, 4);
+  // a broken spire and a roof or two
+  const spire = W * (0.3 + r() * 0.2);
+  g.beginPath();
+  g.moveTo(spire - 26, H - 20);
+  g.lineTo(spire - 26, H - 130);
+  g.lineTo(spire - 8, H - 210);
+  g.lineTo(spire + 4, H - 170);
+  g.lineTo(spire + 10, H - 178);
+  g.lineTo(spire + 26, H - 130);
+  g.lineTo(spire + 26, H - 20);
+  g.fill();
+  for (let i = 0; i < 3; i++) {
+    const x = r() * W;
+    const w = 60 + r() * 80;
+    g.beginPath();
+    g.moveTo(x - w, H - 20);
+    g.lineTo(x - w, H - 60);
+    g.lineTo(x, H - 100 - r() * 20);
+    g.lineTo(x + w, H - 60);
+    g.lineTo(x + w, H - 20);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  return t;
+}
+
+function yard(k: Kit, b: Board, list: Spot[], seed: number, bed: THREE.Material | null, q: Quality) {
+  const r = rng(seed + 11);
+  // earth under everything (the floor tiles lie on it)
+  if (bed) {
+    const ground = new THREE.Mesh(k.geo(groundPlane(b, -0.012, 2)), k.mat(bed));
+    ground.receiveShadow = true;
+    ground.name = 'ground';
+    k.group.add(ground);
+  }
+  const slabs: Array<[Spot, number]> = [];
+  const bushes: Spot[] = [];
+  const trees: Spot[] = [];
+  const obelisks: Spot[] = [];
+  const mounds: Spot[] = [];
+  for (const s of list) {
+    const p = r();
+    if (s.near) {
+      // between the yards: low things only, so the walls and figures read
+      if (p < 0.4) bushes.push(s);
+      else if (p < 0.62) slabs.push([s, 1 + Math.floor(r() * 2)]);
+      else if (p < 0.72) mounds.push(s);
+    } else {
+      if (p < (s.margin ? 0.13 : 0.08)) trees.push(s);
+      else if (p < 0.19) obelisks.push(s);
+      else if (p < 0.42) slabs.push([s, 1 + Math.floor(r() * 3)]);
+      else if (p < 0.56) bushes.push(s);
+      else if (p < 0.68) mounds.push(s);
+    }
+  }
+  const stone = k.mat(stoneMaterial('#7a7b74'));
+  const slabList: Array<{ x: number; z: number; rot: number; lean: number; side: number; s: number }> = [];
+  for (const [s, n] of slabs)
+    for (let i = 0; i < n; i++)
+      slabList.push({ x: s.x + (r() - 0.5) * 0.6, z: s.z + (r() - 0.5) * 0.6, rot: Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.4, lean: (r() - 0.5) * 0.5, side: (r() - 0.5) * 0.3, s: 0.75 + r() * 0.5 });
+  k.inst(
+    'grave-slabs',
+    k.geo(graveSlab()),
+    stone,
+    slabList.length,
+    (o, i) => {
+      const sl = slabList[i];
+      o.position.set(sl.x, 0, sl.z);
+      o.rotation.set(sl.lean, sl.rot, sl.side);
+      o.scale.setScalar(sl.s);
+      return 0.6 + r() * 0.5;
+    },
+    true,
+  );
+  k.inst(
+    'obelisks',
+    k.geo(obelisk()),
+    stone,
+    obelisks.length,
+    (o, i) => {
+      const s = obelisks[i];
+      o.position.set(s.x + (r() - 0.5) * 0.3, 0, s.z + (r() - 0.5) * 0.3);
+      o.rotation.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.12);
+      o.scale.setScalar(0.8 + r() * 0.5);
+      return 0.55 + r() * 0.4;
+    },
+    true,
+  );
+  const leaf = k.mat(new THREE.MeshStandardMaterial({ color: '#2a3626', roughness: 1, flatShading: true }));
+  k.inst('bushes', k.geo(bush(seed + 3)), leaf, bushes.length, (o, i) => {
+    const s = bushes[i];
+    o.position.set(s.x + (r() - 0.5) * 0.2, 0, s.z + (r() - 0.5) * 0.2);
+    o.rotation.y = r() * Math.PI * 2;
+    const sc = s.near ? 0.8 + r() * 0.35 : 1 + r() * 0.8;
+    o.scale.set(sc, sc * (0.7 + r() * 0.5), sc);
+    return 0.6 + r() * 0.6;
+  });
+  const soil = k.mat(new THREE.MeshStandardMaterial({ color: '#2a271f', roughness: 1 }));
+  k.inst('mounds', k.geo(new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2)), soil, mounds.length, (o, i) => {
+    const s = mounds[i];
+    o.position.set(s.x + (r() - 0.5) * 0.2, -0.02, s.z + (r() - 0.5) * 0.2);
+    o.rotation.y = Math.floor(r() * 2) * (Math.PI / 2) + (r() - 0.5) * 0.2;
+    o.scale.set(0.6, 0.16, 1.1);
+    return 0.7 + r() * 0.5;
+  });
+  const bark = k.mat(new THREE.MeshStandardMaterial({ color: '#2b2520', roughness: 0.95 }));
+  // a few tree shapes, each drawn many times
+  const kinds = q === 'low' ? 1 : 3;
+  for (let t = 0; t < kinds; t++) {
+    const mine = trees.filter((_, i) => i % kinds === t);
+    k.inst(
+      `trees${t}`,
+      k.geo(deadTree(seed * 7 + t * 131)),
+      bark,
+      mine.length,
+      (o, i) => {
+        const s = mine[i];
+        o.position.set(s.x + (r() - 0.5) * 0.5, 0, s.z + (r() - 0.5) * 0.5);
+        o.rotation.y = r() * Math.PI * 2;
+        o.scale.setScalar(1.1 + r() * 0.9);
+        return 0.7 + r() * 0.4;
+      },
+      true,
+    );
+  }
+  // far silhouettes all round, under the sky
+  const R = Math.max(b.w, b.h) * 0.5 + MARGIN + 6;
+  const alpha = skylineTexture(seed);
+  alpha.repeat.set(3, 1);
+  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.016, 0.03), alphaMap: alpha, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false });
+  k.owned.push(ringMat, alpha);
+  const ring = new THREE.Mesh(k.geo(new THREE.CylinderGeometry(R, R, 9, 64, 1, true)), ringMat);
+  ring.position.y = 4.2;
+  ring.name = 'skyline';
+  ring.renderOrder = -5;
+  ring.userData.noAO = true;
+  k.group.add(ring);
+}
+
+// ================================================================ the drowned quarter
+
+function drowned(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q: Quality): (time: number) => void {
+  const r = rng(seed + 23);
+  // black water everywhere beyond the streets, the mud bed under it
+  const water = waterMaterial().clone();
+  water.normalMap = water.normalMap!.clone();
+  water.color.setHex(0x0c1e20);
+  water.opacity = 0.94;
+  water.roughness = 0.06;
+  k.owned.push(water, water.normalMap);
+  const wm = k.mat(water);
+  const sea = new THREE.Mesh(k.geo(groundPlane(b, -0.06, 3)), wm);
+  sea.name = 'deep-water';
+  sea.userData.noAO = true;
+  k.group.add(sea);
+  k.group.add(new THREE.Mesh(k.geo(groundPlane(b, -0.4, 4)), k.mat(new THREE.MeshStandardMaterial({ color: '#0a1312', roughness: 1 }))));
+
+  const fronts: Spot[] = [];
+  const piles: Spot[] = [];
+  const lamps: Spot[] = [];
+  const drift: Spot[] = [];
+  for (const s of list) {
+    const p = r();
+    if (s.near) {
+      if (p < 0.12) piles.push(s);
+      else if (p < 0.2) drift.push(s);
+    } else if (s.margin) {
+      const ring = Math.max(Math.abs(s.x) - b.w / 2, Math.abs(s.z) - b.h / 2);
+      if (ring > 1.5 && p < 0.34) fronts.push(s);
+      else if (p < 0.42) piles.push(s);
+      else if (p < 0.5) drift.push(s);
+      else if (p < 0.56 && ring < 3) lamps.push(s);
+    } else if (p < 0.25) drift.push(s);
+    else if (p < 0.4) piles.push(s);
+  }
+  // house fronts rising out of the water, with roofs
+  const houseMat = k.mat(wallSet('house', biome.stone, q === 'low' ? 128 : 256));
+  const roof = new THREE.CylinderGeometry(0.6, 0.6, 1, 3, 1);
+  roof.rotateZ(Math.PI / 2);
+  roof.rotateX(Math.PI / 6);
+  roof.scale(1, 0.7, 1);
+  const slate = k.mat(new THREE.MeshStandardMaterial({ color: '#2a3132', roughness: 0.6, flatShading: true }));
+  const homes = fronts.map((s) => ({ s, w: 1 + Math.floor(r() * 2), h: 1.4 + r() * 1.3, d: 0.9 + r() * 0.7, rot: Math.floor(r() * 4) * (Math.PI / 2), lean: (r() - 0.5) * 0.06 }));
+  k.inst(
+    'house-fronts',
+    k.geo(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)),
+    houseMat,
+    homes.length,
+    (o, i) => {
+      const h = homes[i];
+      o.position.set(h.s.x, -0.3, h.s.z);
+      o.rotation.set(h.lean, h.rot, 0);
+      o.scale.set(h.w, h.h, h.d);
+      return 0.55 + r() * 0.35;
+    },
+    true,
+  );
+  k.inst('roofs', k.geo(roof), slate, homes.length, (o, i) => {
+    const h = homes[i];
+    o.position.set(h.s.x, -0.3 + h.h + 0.18 * h.d, h.s.z);
+    o.rotation.set(h.lean, h.rot, 0);
+    o.scale.set(h.w * 1.08, h.d * 0.6, h.d * 1.05);
+    return 0.7 + r() * 0.4;
+  });
+  // rotten piles and mooring posts
+  const wood = k.mat(woodMaterial('dark'));
+  const pileList = piles.flatMap((s) => Array.from({ length: 1 + Math.floor(r() * 3) }, () => ({ x: s.x + (r() - 0.5) * 0.7, z: s.z + (r() - 0.5) * 0.7, h: 0.3 + r() * 0.9, tx: (r() - 0.5) * 0.4, tz: (r() - 0.5) * 0.4 })));
+  k.inst('piles', k.geo(new THREE.CylinderGeometry(0.05, 0.065, 1, 6, 1).translate(0, 0.5, 0)), wood, pileList.length, (o, i) => {
+    const p = pileList[i];
+    o.position.set(p.x, -0.2, p.z);
+    o.rotation.set(p.tx, 0, p.tz);
+    o.scale.set(1, p.h + 0.2, 1);
+    return 0.6 + r() * 0.5;
+  });
+  // lantern posts at the water's edge, their glass lit
+  const iron = k.mat(new THREE.MeshStandardMaterial({ color: '#1c1c1e', roughness: 0.5, metalness: 0.7 }));
+  const postGeo = k.geo(
+    merge([
+      new THREE.CylinderGeometry(0.03, 0.045, 1.5, 6, 1).translate(0, 0.75, 0),
+      new THREE.BoxGeometry(0.24, 0.025, 0.025).translate(0.1, 1.45, 0),
+      new THREE.ConeGeometry(0.08, 0.08, 4, 1).rotateY(Math.PI / 4).translate(0.2, 1.5, 0),
+    ]),
+  );
+  const glassMat = k.mat(new THREE.MeshStandardMaterial({ color: '#000000', emissive: new THREE.Color(biome.lantern), emissiveIntensity: 2.4 }));
+  const lampGeo = k.geo(new THREE.BoxGeometry(0.1, 0.13, 0.1).translate(0.2, 1.39, 0));
+  const turns = lamps.map(() => r() * Math.PI * 2);
+  for (const [geo, mat, name] of [
+    [postGeo, iron, 'lamp-posts'],
+    [lampGeo, glassMat, 'lamp-glass'],
+  ] as const)
+    k.inst(name, geo, mat, lamps.length, (o, i) => {
+      o.position.set(lamps[i].x, -0.06, lamps[i].z);
+      o.rotation.y = turns[i];
+    });
+  // wreckage adrift: planks, barrels, shutters
+  const shapes = [new THREE.BoxGeometry(0.5, 0.03, 0.09), new THREE.CylinderGeometry(0.13, 0.13, 0.32, 8, 1).rotateZ(Math.PI / 2), new THREE.BoxGeometry(0.3, 0.025, 0.36)].map((g) => k.geo(g));
+  type Bob = { x: number; z: number; rot: number; ph: number; sp: number };
+  const groups = shapes.map(() => [] as Bob[]);
+  for (const s of drift) {
+    const n = 1 + Math.floor(r() * 2);
+    for (let i = 0; i < n; i++) groups[r() < 0.6 ? 0 : r() < 0.5 ? 1 : 2].push({ x: s.x + (r() - 0.5) * 0.8, z: s.z + (r() - 0.5) * 0.8, rot: r() * Math.PI * 2, ph: r() * 6, sp: 0.6 + r() * 0.6 });
+  }
+  const bobs: Array<{ mesh: THREE.InstancedMesh; list: Bob[]; y: number }> = [];
+  shapes.forEach((g, gi) => {
+    const list = groups[gi];
+    const y = gi === 1 ? -0.07 : -0.05;
+    const m = k.inst(`drift${gi}`, g, wood, list.length, (o, i) => {
+      o.position.set(list[i].x, y, list[i].z);
+      o.rotation.y = list[i].rot;
+      return 0.5 + r() * 0.5;
+    });
+    if (m) bobs.push({ mesh: m, list, y });
+  });
+  const o = new THREE.Object3D();
+  return (time) => {
+    wm.normalMap?.offset.set(time * 0.008, time * 0.013);
+    for (const bb of bobs) {
+      bb.list.forEach((d, i) => {
+        o.position.set(d.x + Math.sin(time * 0.05 * d.sp + d.ph) * 0.15, bb.y + Math.sin(time * d.sp + d.ph) * 0.012, d.z);
+        o.rotation.set(Math.sin(time * d.sp * 0.8 + d.ph) * 0.06, d.rot + time * 0.02 * (d.sp - 0.9), Math.cos(time * d.sp + d.ph) * 0.05);
+        o.updateMatrix();
+        bb.mesh.setMatrixAt(i, o.matrix);
+      });
+      bb.mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+}
+
+// ================================================================ the fallen hall
+
+function fallen(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q: Quality) {
+  const r = rng(seed + 37);
+  const rock = k.mat(rockMaterial(biome.rock));
+  // a rubble bed a little under the floor
+  k.inst('rubble-bed', k.geo(new THREE.BoxGeometry(1, 0.3, 1)), rock, list.length, (o, i) => {
+    o.position.set(list[i].x, -0.13, list[i].z);
+  });
+  const marble = k.mat(stoneMaterial('#b0aa9e'));
+  const seg = q === 'low' ? 8 : 14;
+  const drums: Array<{ x: number; z: number; rx: number; ry: number; s: number }> = [];
+  const stumps: Array<{ x: number; z: number; h: number; s: number }> = [];
+  const blocks: Array<{ x: number; z: number; s: number }> = [];
+  for (const s of list) {
+    const p = r();
+    if (s.near) {
+      if (p < 0.35) blocks.push({ x: s.x + (r() - 0.5) * 0.5, z: s.z + (r() - 0.5) * 0.5, s: 0.18 + r() * 0.18 });
+      else if (p < 0.5) drums.push({ x: s.x, z: s.z, rx: 0, ry: r() * Math.PI, s: 0.9 });
+    } else if (p < 0.12) {
+      // a toppled column: its drums in a broken line
+      const a = r() * Math.PI * 2;
+      const n = 3 + Math.floor(r() * 3);
+      for (let i = 0; i < n; i++) drums.push({ x: s.x + Math.cos(a) * i * 0.5 + (r() - 0.5) * 0.08, z: s.z + Math.sin(a) * i * 0.5 + (r() - 0.5) * 0.08, rx: (r() - 0.5) * 0.2, ry: -a + (r() - 0.5) * 0.25, s: 1 });
+    } else if (p < 0.22) stumps.push({ x: s.x, z: s.z, h: 0.3 + r() * 1.6, s: 0.9 + r() * 0.3 });
+    else if (p < 0.5) blocks.push({ x: s.x + (r() - 0.5) * 0.4, z: s.z + (r() - 0.5) * 0.4, s: 0.25 + r() * 0.4 });
+  }
+  k.inst(
+    'column-drums',
+    k.geo(new THREE.CylinderGeometry(0.17, 0.17, 0.46, seg, 1).rotateZ(Math.PI / 2)),
+    marble,
+    drums.length,
+    (o, i) => {
+      const d = drums[i];
+      o.position.set(d.x, 0.17 * d.s, d.z);
+      o.rotation.set(d.rx, d.ry, 0);
+      o.scale.setScalar(d.s);
+      return 0.6 + r() * 0.35;
+    },
+    true,
+  );
+  k.inst(
+    'stumps',
+    k.geo(new THREE.CylinderGeometry(0.18, 0.21, 1, seg, 1).translate(0, 0.5, 0)),
+    marble,
+    stumps.length,
+    (o, i) => {
+      const s = stumps[i];
+      o.position.set(s.x, 0, s.z);
+      o.rotation.set((r() - 0.5) * 0.08, r() * 3, (r() - 0.5) * 0.08);
+      o.scale.set(s.s, s.h, s.s);
+      return 0.55 + r() * 0.35;
+    },
+    true,
+  );
+  k.inst('blocks', k.geo(lumpy(new THREE.BoxGeometry(1, 0.7, 0.8), 0.18, seed)), marble, blocks.length, (o, i) => {
+    const bl = blocks[i];
+    o.position.set(bl.x, bl.s * 0.3, bl.z);
+    o.rotation.set((r() - 0.5) * 0.5, r() * Math.PI, (r() - 0.5) * 0.5);
+    o.scale.setScalar(bl.s);
+    return 0.5 + r() * 0.4;
+  });
+  // the hall went on far beyond what still stands: a colonnade of giant columns all round
+  const H = WALL_HEIGHT * 3.4;
+  const col = k.geo(
+    merge([
+      new THREE.BoxGeometry(0.75, 0.3, 0.75).translate(0, 0.15, 0),
+      new THREE.CylinderGeometry(0.27, 0.3, H, seg + 2, 1).translate(0, 0.3 + H / 2, 0),
+      new THREE.CylinderGeometry(0.4, 0.28, 0.22, seg + 2, 1).translate(0, 0.3 + H + 0.11, 0),
+      new THREE.BoxGeometry(0.85, 0.16, 0.85).translate(0, 0.3 + H + 0.3, 0),
+    ]),
+  );
+  const giant: Array<{ x: number; z: number; snap: number }> = [];
+  const hx = b.w / 2 + 2.5;
+  const hz = b.h / 2 + 2.5;
+  for (let x = -hx; x <= hx + 0.01; x += 3) for (const z of [-hz, hz]) giant.push({ x, z, snap: r() });
+  for (let z = -hz + 3; z < hz - 0.01; z += 3) for (const x of [-hx, hx]) giant.push({ x, z, snap: r() });
+  k.inst(
+    'giant-columns',
+    col,
+    marble,
+    giant.length,
+    (o, i) => {
+      const g = giant[i];
+      o.position.set(g.x, 0, g.z);
+      // some broken off part way up
+      o.scale.set(1, g.snap < 0.35 ? 0.35 + g.snap : 1, 1);
+      return 0.5 + r() * 0.3;
+    },
+    true,
+  );
+}
+
+// ================================================================ the cave's glowing pockets
+
+/** Crystals and pale fungus glowing in the rock next to the galleries (they pulse slowly). */
+export function caveDressing(b: Board, rockTiles: number[], seed: number, fog: FogOfWar): OutsideDressing {
+  const k = new Kit(fog, false);
+  k.group.name = 'cave-glow';
+  const r = rng(seed + 59);
+  const pockets = spots(b, rockTiles, 0).filter((s) => s.near && r() < 0.22);
+  const crystalGeo = k.geo(new THREE.OctahedronGeometry(0.06, 0).scale(1, 3.4, 1).translate(0, 0.16, 0));
+  const capGeo = k.geo(new THREE.SphereGeometry(0.06, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.55, 1));
+  const stemGeo = k.geo(new THREE.CylinderGeometry(0.012, 0.018, 0.08, 5, 1).translate(0, -0.04, 0));
+  const mats = [
+    k.mat(new THREE.MeshStandardMaterial({ color: '#0a2a30', emissive: new THREE.Color('#38d0e8'), emissiveIntensity: 1.6, roughness: 0.2, metalness: 0.1 })),
+    k.mat(new THREE.MeshStandardMaterial({ color: '#1a1030', emissive: new THREE.Color('#9a6aff'), emissiveIntensity: 1.4, roughness: 0.25 })),
+    k.mat(new THREE.MeshStandardMaterial({ color: '#203020', emissive: new THREE.Color('#7ae08a'), emissiveIntensity: 1.1, roughness: 0.7 })),
+  ];
+  const crystals: Array<{ x: number; z: number; rx: number; rz: number; s: number; m: number }> = [];
+  const caps: Array<{ x: number; z: number; y: number; s: number }> = [];
+  for (const p of pockets) {
+    if (r() < 0.65) {
+      const m = r() < 0.7 ? 0 : 1;
+      for (let i = 0; i < 4 + Math.floor(r() * 4); i++) crystals.push({ x: p.x + (r() - 0.5) * 0.5, z: p.z + (r() - 0.5) * 0.5, rx: (r() - 0.5) * 0.9, rz: (r() - 0.5) * 0.9, s: 0.6 + r() * 0.9, m });
+    } else for (let i = 0; i < 5 + Math.floor(r() * 5); i++) caps.push({ x: p.x + (r() - 0.5) * 0.6, z: p.z + (r() - 0.5) * 0.6, y: 0.22 + r() * 0.1, s: 0.6 + r() * 1.1 });
+  }
+  for (const m of [0, 1]) {
+    const mine = crystals.filter((c) => c.m === m);
+    k.inst(`crystals${m}`, crystalGeo, mats[m], mine.length, (o, i) => {
+      const c = mine[i];
+      o.position.set(c.x, 0.15, c.z);
+      o.rotation.set(c.rx, r() * 3, c.rz);
+      o.scale.setScalar(c.s);
+    });
+  }
+  for (const [geo, name] of [
+    [capGeo, 'fungus-caps'],
+    [stemGeo, 'fungus-stems'],
+  ] as const)
+    k.inst(name, geo, mats[2], caps.length, (o, i) => {
+      const c = caps[i];
+      o.position.set(c.x, c.y, c.z);
+      o.scale.setScalar(c.s);
+    });
+  for (const o of k.group.children) o.userData.noAO = true;
+  return {
+    group: k.group,
+    update(time) {
+      mats[0].emissiveIntensity = 1.4 + 0.35 * Math.sin(time * 0.7);
+      mats[1].emissiveIntensity = 1.2 + 0.3 * Math.sin(time * 0.53 + 2);
+      mats[2].emissiveIntensity = 0.9 + 0.25 * Math.sin(time * 0.9 + 4);
+    },
+    dispose: () => k.dispose(),
+  };
+}
+
+/** Dresses the ground beyond the map of an open-air or drowned setting. */
+export function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, bed: THREE.Material | null): OutsideDressing {
+  const k = new Kit(fog, q === 'high');
+  k.group.name = `outside:${kind}`;
+  const list = spots(b, rockTiles, q === 'low' ? 4 : MARGIN);
+  let update: (time: number) => void = () => {};
+  if (kind === 'yard') yard(k, b, list, seed, bed, q);
+  else if (kind === 'drowned') update = drowned(k, b, list, biome, seed, q);
+  else fallen(k, b, list, biome, seed, q);
+  return { group: k.group, update, dispose: () => k.dispose() };
+}

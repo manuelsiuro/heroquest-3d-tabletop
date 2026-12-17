@@ -476,8 +476,70 @@ const buildChasm: Builder = (ts, tiles, q) => {
   }
   const parts = k.build();
   meshesFromParts(parts, group, layerMats());
-  return { group, dispose: disposer(group) };
+  // faint mist hanging down in the dark, so the pit reads as deep (two veils, drifting)
+  const mists: THREE.MeshBasicMaterial[] = [];
+  if (q !== 'low') {
+    for (const [y, op, col] of [
+      [-0.55, 0.16, '#8a98a8'],
+      [-1.05, 0.22, '#5a6674'],
+    ] as const) {
+      const geos = tiles.map(([tx, ty]) => {
+        const g = new THREE.PlaneGeometry(1.0, 1.0).rotateX(-Math.PI / 2).translate(tx, y, ty);
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, (tx + uv.getX(i)) * 0.5, (ty - uv.getY(i)) * 0.5);
+        return g;
+      });
+      const g = mergeGeometries(geos, false);
+      geos.forEach((x) => x.dispose());
+      const m = new THREE.MeshBasicMaterial({ color: col, map: chasmMistTex(), transparent: true, opacity: op, depthWrite: false });
+      const mesh = new THREE.Mesh(g, m);
+      mesh.renderOrder = INTERIOR_ORDER + 1;
+      mesh.userData.noAO = true;
+      mesh.name = 'chasm-mist';
+      group.add(mesh);
+      mists.push(m);
+    }
+  }
+  return {
+    group,
+    update(_dt, t) {
+      // the wisps texture is shared: one slow drift for all of it
+      if (mists.length && !setpiecesReducedMotion()) mists[0].map?.offset.set(t * 0.01, t * 0.007);
+    },
+    dispose: disposer(group),
+  };
 };
+
+/** Soft cloudy wisps (white, alpha), wrapping. */
+function chasmMistTex(): THREE.Texture {
+  return ownTex(
+    'sp:chasm_mist',
+    128,
+    (c, s) => {
+      const r = rng(3131);
+      for (let i = 0; i < 40; i++) {
+        const x = r() * s;
+        const y = r() * s;
+        const rad = 10 + r() * 30;
+        for (const [ox, oy] of [
+          [0, 0],
+          [s, 0],
+          [-s, 0],
+          [0, s],
+          [0, -s],
+        ]) {
+          const g = c.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+          g.addColorStop(0, `rgba(255,255,255,${0.25 + r() * 0.3})`);
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          c.fillStyle = g;
+          c.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2);
+        }
+      }
+    },
+    true,
+    true,
+  );
+}
 
 function flipTris(g: THREE.BufferGeometry) {
   const idx = g.index!;

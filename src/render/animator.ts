@@ -56,6 +56,10 @@ export async function animate(
   const fallen = new Set<string>();
   /** A room's ambush was announced: the monster that follows drops in from above. */
   let ambushRoom = false;
+  /** Tiles cracked by the collapse, this batch or before (their fall plays as slabs dropping away). */
+  const prevCracks = new Set<number>(prev.cracks ?? []);
+  /** Stones just fell: the rubble they leave settles quietly (the crash was the sound). */
+  let masonryFell = false;
   /** The hero the last monster blow landed on (a vampiric elite drinks from them). */
   let lastWounded: FigureKey | null = null;
   /** The active hero turns to a piece and works it (a pull, a push, a cut, a shot). */
@@ -681,10 +685,17 @@ export async function animate(
         // a cut bridge leaves the chasm it spanned: the cut itself was the show
         const bridged = e.terrain === 'chasm' && was.size === 1 && was.has(terrainCode('bridge'));
         const seen = bridged ? [] : e.tiles.filter((i) => explored[i]);
+        // cracked ground giving way (the collapse): the slabs drop with their own crash
+        const cracked = e.terrain === 'chasm' && e.tiles.some((i) => prevCracks.has(i));
         if (seen.length) {
           world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
-          if (e.terrain === 'rubble') hooks.sound('rumble');
-          else if (e.terrain === 'water') hooks.sound('splash');
+          if (cracked) hooks.sound('slabFall');
+          else if (e.terrain === 'rubble') hooks.sound(masonryFell ? 'settle' : 'rumble');
+          else if (e.terrain === 'water') {
+            // the water spreads: a swell over the stones
+            hooks.sound('splash');
+            hooks.sound('lap');
+          }
           else if (e.terrain === 'embers') hooks.sound('kindle');
           else if (e.terrain === 'dark') hooks.sound('gloom');
           else if (e.terrain === 'chasm') hooks.sound('rumble');
@@ -695,6 +706,57 @@ export async function animate(
         if (seen.length && !(e.terrain === null && was.has(terrainCode('dark')))) await Promise.race([settle, world.wait(1.1 * speed)]);
         else if (seen.length) await pause(0.5);
         refreshVision();
+        break;
+      }
+
+      case 'collapse':
+        // the lord has fallen and the hall comes down: the UI shows the warning; this is the sound and the dust
+        sh.collapse = { from: sh.round };
+        hooks.sound('collapse');
+        world.collapseBegin();
+        await pause(o.reducedMotion ? 0.6 : 1.5);
+        break;
+
+      case 'cracks': {
+        sh.cracks.forEach((i) => prevCracks.add(i));
+        sh.cracks = e.tiles.slice();
+        e.tiles.forEach((i) => prevCracks.add(i));
+        const seen = e.tiles.filter((i) => explored[i]);
+        if (seen.length) world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        hooks.sound('crack');
+        world.addCracks(e.tiles);
+        await pause(seen.length ? 0.9 : 0.3);
+        break;
+      }
+
+      case 'tumble': {
+        const key = `hero:${e.hero}`;
+        setPos({ kind: 'hero', id: e.hero }, e.x, e.y);
+        hooks.sound('tumble');
+        await world.tumble(key, e.x, e.y);
+        refreshVision();
+        break;
+      }
+
+      case 'masonry': {
+        sh.masonry = e.tiles.slice();
+        const seen = e.tiles.filter((i) => explored[i]);
+        if (seen.length) world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        hooks.sound('masonryWarn');
+        world.markMasonry(e.tiles);
+        await pause(0.9);
+        break;
+      }
+
+      case 'masonryFall': {
+        sh.masonry = [];
+        masonryFell = true;
+        const seen = e.tiles.filter((i) => explored[i]);
+        if (seen.length) world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        hooks.sound('masonry');
+        const done = world.masonryFall(e.tiles);
+        // the blow lands before the damage that follows
+        await Promise.race([done, world.wait(1.1 * speed)]);
         break;
       }
 

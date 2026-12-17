@@ -8,9 +8,9 @@
 import type { Biome } from '../engine/types';
 
 export type Ambience = 'title' | Biome;
-export const AMBIENCES: Ambience[] = ['title', 'gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne'];
+export const AMBIENCES: Ambience[] = ['title', 'gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'];
 
-type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust';
+type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust' | 'toll' | 'echo' | 'lap' | 'creak' | 'drowned' | 'settle';
 
 interface Preset {
   /** MIDI note of the drone's fundamental (26 = D1, 36.7 Hz). */
@@ -36,11 +36,14 @@ const PRESETS: Record<Ambience, Preset> = {
   forge: { root: 25, wind: 0.25, windFreq: 200, rumble: 1.0, unease: 0.3, drip: null, groan: [16, 30], metal: [18, 36], motif: [34, 60], extras: ['fire'] },
   flooded: { root: 28, wind: 0.3, windFreq: 280, rumble: 0.6, unease: 0.2, drip: [1.4, 3.8], groan: [20, 38], metal: [36, 64], motif: [30, 55], extras: ['water'] },
   throne: { root: 23, wind: 0.4, windFreq: 260, rumble: 0.9, unease: 0.6, drip: null, groan: [18, 32], metal: [20, 40], motif: [26, 46], extras: ['choir'] },
-  // stand-ins for the 0.9 places until they get a sound of their own
-  get graveyard() { return PRESETS.catacomb; },
-  get cavern() { return PRESETS.mine; },
-  get sunken() { return PRESETS.flooded; },
-  get ruin() { return PRESETS.throne; },
+  // the open churchyard at night: wind over the stones, a far bell now and then, a cold drone
+  graveyard: { root: 25, wind: 1.15, windFreq: 300, rumble: 0.35, unease: 0.4, drip: null, groan: [28, 50], metal: null, motif: [30, 55], extras: ['gust', 'toll'] },
+  // the caves: a deep low rumble, drops falling a long way in a great space, knocks echoing back
+  cavern: { root: 22, wind: 0.3, windFreq: 170, rumble: 1.25, unease: 0.2, drip: [1.6, 4.2], groan: [14, 26], metal: null, motif: [36, 64], extras: ['echo'] },
+  // the drowned quarter: water lapping at walls, timbers creaking, bells rung under water
+  sunken: { root: 27, wind: 0.35, windFreq: 250, rumble: 0.5, unease: 0.25, drip: [3, 7], groan: [24, 42], metal: null, motif: [32, 58], extras: ['lap', 'creak', 'drowned'] },
+  // the vast ruined hall: a wide cold wind, stone settling, dust trickling down from far above
+  ruin: { root: 22, wind: 0.65, windFreq: 210, rumble: 0.85, unease: 0.45, drip: null, groan: [11, 22], metal: [40, 72], motif: [28, 50], extras: ['settle', 'gust'] },
 };
 
 /** Slow phrases in the Phrygian mode, in semitones above the motif's base note. */
@@ -206,6 +209,7 @@ export class Soundscape {
 
   stop() {
     if (!this.amb) return;
+    this.setCollapse(false);
     this.fadeBeds(this.ctx.currentTime);
     this.amb = null;
     this.events = [];
@@ -230,6 +234,87 @@ export class Soundscape {
   }
 
   private tide: { gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode; nodes: AudioScheduledSourceNode[] } | null = null;
+  private quake: { gain: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
+
+  /**
+   * The collapse (a hall coming down): a tense layer rises over the background, beating saws a
+   * dark interval apart, a grinding rumble that surges, a high rasp of grit. Off: it dies away.
+   */
+  setCollapse(on: boolean) {
+    const t = this.ctx.currentTime;
+    if (on && this.amb && !this.quake) {
+      const c = this.ctx;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.setTargetAtTime(1, t, 2.2);
+      gain.connect(this.bus);
+      const nodes: AudioScheduledSourceNode[] = [];
+      const f0 = midi(this.preset.root + 12);
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 260;
+      const saws = c.createGain();
+      saws.gain.value = 0.07;
+      lp.connect(saws).connect(gain);
+      for (const [f, d] of [
+        [f0, -8],
+        [f0, 7],
+        [f0 * 1.0595, 0],
+        [f0 * 1.5, 4],
+      ] as const) {
+        const o = c.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.value = f;
+        o.detune.value = d;
+        o.connect(lp);
+        nodes.push(o);
+      }
+      // the saws pulse like a hurried heart
+      const pulse = c.createOscillator();
+      pulse.frequency.value = 1.6;
+      const depth = c.createGain();
+      depth.gain.value = 0.035;
+      pulse.connect(depth).connect(saws.gain);
+      nodes.push(pulse);
+      // grinding rumble that surges slowly
+      const src = c.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const rlp = c.createBiquadFilter();
+      rlp.type = 'lowpass';
+      rlp.frequency.value = 110;
+      const rumble = c.createGain();
+      rumble.gain.value = 0.22;
+      src.connect(rlp).connect(rumble).connect(gain);
+      const surge = c.createOscillator();
+      surge.frequency.value = 0.21;
+      const sd = c.createGain();
+      sd.gain.value = 0.12;
+      surge.connect(sd).connect(rumble.gain);
+      nodes.push(src, surge);
+      // grit: a faint high rasp
+      const g2 = c.createBufferSource();
+      g2.buffer = this.noise;
+      g2.loop = true;
+      const bp = c.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1800;
+      bp.Q.value = 0.8;
+      const grit = c.createGain();
+      grit.gain.value = 0.012;
+      g2.connect(bp).connect(grit).connect(gain);
+      grit.connect(this.send);
+      nodes.push(g2);
+      nodes.forEach((n) => (n instanceof AudioBufferSourceNode ? n.start(t, this.rand() * 3) : n.start(t)));
+      this.quake = { gain, nodes };
+    } else if (!on && this.quake) {
+      const q = this.quake;
+      this.quake = null;
+      q.gain.gain.cancelScheduledValues(t);
+      q.gain.gain.setTargetAtTime(0, t, 0.8);
+      q.nodes.forEach((n) => n.stop(t + 4));
+    }
+  }
 
   private buildTide(t: number) {
     const c = this.ctx;
@@ -502,6 +587,22 @@ export class Soundscape {
         noise().connect(filter('lowpass', 170, 0.8)).connect(roar);
         lfo(5.3, 0.045, roar.gain);
         lfo(0.21, 0.06, roar.gain);
+      } else if (x === 'lap') {
+        // the drowned quarter: water slapping against walls all round, slow and uneven
+        const water = level(0.05);
+        const bp = filter('bandpass', 360, 0.9);
+        noise().connect(bp).connect(water);
+        lfo(0.31, 0.025, water.gain);
+        lfo(0.17, 0.02, water.gain);
+        lfo(0.11, 140, bp.frequency);
+        water.connect(level(0.45, this.send));
+      } else if (x === 'settle') {
+        // a vast space: a hollow, very low air tone that breathes
+        const hall = level(0.05);
+        const bp = filter('bandpass', 95, 3);
+        noise().connect(bp).connect(hall);
+        lfo(0.023, 0.03, hall.gain);
+        hall.connect(level(1.2, this.send));
       } else if (x === 'water') {
         // the flooded vaults: water moving somewhere below
         const water = level(0.04);
@@ -609,6 +710,62 @@ export class Soundscape {
           const f = 150 + r() * 60;
           this.voice(t, f, 0.34, { vol: 0.05, slideTo: f * 0.6, rev: 1 });
           this.voice(t + 0.12, f * 1.3, 0.3, { vol: 0.03, slideTo: f * 0.7, rev: 1 });
+        });
+      else if (x === 'toll')
+        add(this.between([10, 20]), [26, 52], (t) => {
+          // a bell tolling far off across the fields, two or three slow strokes
+          const strokes = 2 + Math.floor(r() * 2);
+          const f = 98 + r() * 18;
+          for (let k = 0; k < strokes; k++) {
+            const at = t + k * (3.2 + r() * 0.6);
+            [1, 2.0, 2.4, 3.0, 4.2, 5.4].forEach((m, i) =>
+              this.voice(at + i * 0.003, f * m, 7 - i * 0.9, { vol: [0.04, 0.024, 0.018, 0.012, 0.008, 0.005][i], attack: 0.01, rev: 1.6, filter: 1600 }),
+            );
+            this.voice(at, f * 0.5, 6, { vol: 0.03, attack: 0.03, rev: 1.2 });
+          }
+        });
+      else if (x === 'echo')
+        add(this.between([4, 8]), [7, 16], (t) => {
+          // a drop falling a long way into a pool, and the cave answering twice
+          const f = 520 + r() * 400;
+          for (let k = 0; k < 3; k++) {
+            const at = t + k * (0.42 + r() * 0.1);
+            this.voice(at, f * (1 - k * 0.04), 0.3, { vol: 0.045 / (1 + k * 1.6), slideTo: f * 0.62, rev: 2 });
+          }
+          // now and then a stone knocked loose, far down a gallery
+          if (r() < 0.35) {
+            this.hit(t + 1.4, 0.1, { type: 'lowpass', freq: 300, vol: 0.06, rev: 2 });
+            this.hit(t + 1.9, 0.1, { type: 'lowpass', freq: 260, vol: 0.025, rev: 2 });
+          }
+        });
+      else if (x === 'lap')
+        add(this.between([2, 5]), [3, 7], (t) => {
+          // a wave slapping on stone, then running back
+          const f = 340 + r() * 220;
+          this.hit(t, 0.35, { freq: f, freqTo: f * 0.55, q: 1.4, vol: 0.05, attack: 0.08, rev: 0.6 });
+          this.hit(t + 0.3, 0.7, { freq: f * 1.6, freqTo: f * 0.8, q: 2, vol: 0.02, attack: 0.2, release: 0.4, rev: 0.6 });
+        });
+      else if (x === 'creak')
+        add(this.between([6, 12]), [12, 26], (t) => {
+          // old timbers creaking as the water pushes at them
+          const f = 140 + r() * 120;
+          const dur = 0.8 + r() * 1.2;
+          this.voice(t, f, dur, { type: 'sawtooth', vol: 0.022, attack: dur * 0.3, release: dur * 0.3, slideTo: f * (1.15 + r() * 0.3), filter: 900, rev: 0.8 });
+          this.voice(t, f * 2.03, dur, { type: 'square', vol: 0.007, attack: dur * 0.4, release: dur * 0.3, slideTo: f * 2.5, filter: 1300, rev: 0.8 });
+        });
+      else if (x === 'drowned')
+        add(this.between([14, 26]), [30, 60], (t) => {
+          // a bell rung under the water: dull, wavering, swallowed
+          const f = 150 + r() * 30;
+          [1, 2.1, 2.7, 3.6].forEach((m, i) => this.voice(t + i * 0.005, f * m, 5 - i, { vol: 0.03 / (1 + i), attack: 0.02, rev: 1.4, filter: 420, filterTo: 220, slideTo: f * m * 0.985 }));
+        });
+      else if (x === 'settle')
+        add(this.between([5, 10]), [8, 18], (t) => {
+          // stone settling high up, then dust trickling down a long way
+          this.hit(t, 0.12, { type: 'lowpass', freq: 240, vol: 0.06, rev: 2 });
+          const n = 6 + Math.floor(r() * 8);
+          for (let k = 0; k < n; k++) this.hit(t + 0.2 + k * (0.08 + r() * 0.12), 0.03, { freq: 2200 + r() * 1800, q: 2, vol: 0.006 + r() * 0.008, rev: 1.6 });
+          this.hit(t + 0.3, 2.2, { freq: 1400, freqTo: 700, q: 0.8, vol: 0.012, attack: 0.6, release: 1.2, rev: 1.6 });
         });
       else if (x === 'gust')
         add(this.between([4, 9]), [10, 22], (t) => {

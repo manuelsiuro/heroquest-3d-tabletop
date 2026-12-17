@@ -5,7 +5,8 @@
 // sit outside the title's framing, so the title view is unchanged.
 
 import * as THREE from 'three';
-import { HERO_ORDER, HeroClass } from '../engine/types';
+import { Biome, HERO_ORDER, HeroClass } from '../engine/types';
+import { QUESTS } from '../content/quests';
 import { clothMaterial, glowMaterial, metalMaterial, paintMaterial, rng, stoneMaterial, woodMaterial } from './materials';
 import { createHeroRig, loadFigures } from './models';
 import type { Quality, Rig, RigAnim } from './types';
@@ -23,15 +24,24 @@ const TABLE_H = 1.5;
 const MAP_W = 4.2;
 const MAP_D = 2.6;
 
-/** Map spots of the quests, in campaign order (u right, v down the sheet). */
+/**
+ * Map spots of the quests, in campaign order (u right, v down the sheet): a road winding down
+ * the sheet, right along the top, back left through the middle, right again along the foot.
+ */
 const SITES: Array<[number, number]> = [
-  [0.17, 0.2],
-  [0.43, 0.3],
-  [0.73, 0.22],
-  [0.8, 0.56],
-  [0.5, 0.7],
-  [0.2, 0.78],
+  [0.13, 0.24],
+  [0.31, 0.31],
+  [0.5, 0.22],
+  [0.69, 0.3],
+  [0.76, 0.56],
+  [0.56, 0.48],
+  [0.37, 0.58],
+  [0.16, 0.62],
+  [0.33, 0.84],
+  [0.6, 0.8],
 ];
+/** The setting of each site (its glyph on the map). */
+const SITE_BIOMES: Biome[] = QUESTS.map((q) => q.biome);
 
 export interface StageCtx {
   scene: THREE.Scene;
@@ -403,7 +413,7 @@ function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return out;
 }
 
-/** The descent, drawn in ink on old parchment: six sites joined by a dotted road. No words. */
+/** The descent, drawn in ink on old parchment: ten sites joined by a dotted road. No words. */
 function drawMap(): HTMLCanvasElement {
   const W = 1024;
   const H = Math.round((W * MAP_D) / MAP_W);
@@ -470,15 +480,17 @@ function drawMap(): HTMLCanvasElement {
     if (i === 0) g.moveTo(x, y);
     else {
       const [pu, pv] = SITES[i - 1];
-      const mx = ((pu + u) / 2) * W + (r() - 0.5) * 80;
-      const my = ((pv + v) / 2) * H + (r() - 0.5) * 60;
+      const mx = ((pu + u) / 2) * W + (r() - 0.5) * 50;
+      const my = ((pv + v) / 2) * H + (r() - 0.5) * 40;
       g.quadraticCurveTo(mx, my, x, y);
     }
   });
   g.stroke();
   g.setLineDash([]);
 
-  // the sites: gatehouse, catacomb, mine, forge, archive, throne
+  // the sites, by setting: gatehouse, catacomb, mine, forge, flooded archive, throne, and the
+  // churchyard, the caves, the drowned quarter, the fallen hall
+  const paper = 'rgba(211,186,138,1)';
   const glyphs: Array<(x: number, y: number) => void> = [
     (x, y) => {
       g.fillRect(x - 18, y - 30, 36, 44);
@@ -553,11 +565,120 @@ function drawMap(): HTMLCanvasElement {
       g.fill();
     },
   ];
+  const more: Partial<Record<Biome, (x: number, y: number) => void>> = {
+    graveyard: (x, y) => {
+      // a little bell gable and two grave slabs
+      g.beginPath();
+      g.moveTo(x - 14, y + 16);
+      g.lineTo(x - 14, y - 12);
+      g.lineTo(x, y - 30);
+      g.lineTo(x + 14, y - 12);
+      g.lineTo(x + 14, y + 16);
+      g.closePath();
+      g.fill();
+      g.fillStyle = paper;
+      g.beginPath();
+      g.arc(x, y - 4, 7, Math.PI, 0);
+      g.lineTo(x + 7, y + 6);
+      g.lineTo(x - 7, y + 6);
+      g.fill();
+      g.fillStyle = ink;
+      for (const ox of [-26, 22]) {
+        g.beginPath();
+        g.arc(x + ox, y + 6, 6, Math.PI, 0);
+        g.lineTo(x + ox + 6, y + 16);
+        g.lineTo(x + ox - 6, y + 16);
+        g.fill();
+      }
+    },
+    cavern: (x, y) => {
+      // a cave mouth with teeth of rock, a rope hanging into it
+      g.beginPath();
+      g.moveTo(x - 32, y + 16);
+      g.quadraticCurveTo(x - 30, y - 30, x, y - 28);
+      g.quadraticCurveTo(x + 30, y - 30, x + 32, y + 16);
+      g.closePath();
+      g.fill();
+      g.fillStyle = paper;
+      g.beginPath();
+      g.moveTo(x - 18, y + 16);
+      g.quadraticCurveTo(x - 16, y - 14, x, y - 14);
+      g.quadraticCurveTo(x + 16, y - 14, x + 18, y + 16);
+      g.closePath();
+      g.fill();
+      g.fillStyle = ink;
+      for (const ox of [-10, -2, 7]) {
+        g.beginPath();
+        g.moveTo(x + ox - 3, y - 14);
+        g.lineTo(x + ox + 3, y - 14);
+        g.lineTo(x + ox, y - 4 + (ox % 2) * 2);
+        g.fill();
+      }
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x + 12, y - 14);
+      g.lineTo(x + 12, y + 12);
+      g.stroke();
+    },
+    sunken: (x, y) => {
+      // roofs half under the waves
+      for (const [ox, w, h] of [
+        [-14, 14, 22],
+        [12, 12, 16],
+      ]) {
+        g.beginPath();
+        g.moveTo(x + ox - w, y + 6);
+        g.lineTo(x + ox - w, y - h + 10);
+        g.lineTo(x + ox, y - h - 4);
+        g.lineTo(x + ox + w, y - h + 10);
+        g.lineTo(x + ox + w, y + 6);
+        g.closePath();
+        g.fill();
+      }
+      g.lineWidth = 3;
+      for (let k = 0; k < 2; k++) {
+        g.beginPath();
+        for (let sx = -32; sx <= 32; sx += 2) {
+          const yy = y + 6 + k * 9 + Math.sin(sx * 0.3) * 3;
+          if (sx === -32) g.moveTo(x + sx, yy);
+          else g.lineTo(x + sx, yy);
+        }
+        g.stroke();
+      }
+    },
+    ruin: (x, y) => {
+      // a broken colonnade: three columns, one snapped, a fallen drum
+      g.fillRect(x - 32, y + 12, 64, 5);
+      for (const [ox, h] of [
+        [-22, 36],
+        [0, 20],
+        [22, 36],
+      ]) {
+        g.fillRect(x + ox - 4, y + 12 - h, 8, h);
+        if (h > 30) g.fillRect(x + ox - 7, y + 12 - h - 4, 14, 4);
+      }
+      g.fillRect(x - 28, y - 28, 56, 5);
+      g.beginPath();
+      g.ellipse(x + 9, y + 9, 6, 3, 0.3, 0, Math.PI * 2);
+      g.fill();
+    },
+  };
+  const byBiome: Partial<Record<Biome, (x: number, y: number) => void>> = {
+    gate: glyphs[0],
+    catacomb: glyphs[1],
+    mine: glyphs[2],
+    forge: glyphs[3],
+    flooded: glyphs[4],
+    throne: glyphs[5],
+    ...more,
+  };
   SITES.forEach(([u, v], i) => {
     const x = u * W;
     const y = v * H - 34;
     g.lineWidth = 2;
-    glyphs[i](x, y);
+    g.fillStyle = ink;
+    g.strokeStyle = ink;
+    (byBiome[SITE_BIOMES[i]] ?? glyphs[0])(x, y);
   });
 
   // a compass rose in the lower right

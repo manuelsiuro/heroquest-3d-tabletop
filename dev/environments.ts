@@ -42,4 +42,56 @@ for (const v of ['table', 'iso', 'top'] as CameraView[]) {
   b.onclick = () => world?.setView(v);
   ui.appendChild(b);
 }
+// 0.9 hazards, to look at without playing: cracks and their fall, falling masonry, rising water
+const tiles = () => {
+  const s = (window as unknown as { __state: () => import('../src/engine/types').GameState }).__state();
+  const q = QUESTS.find((x) => x.id === s.questId)!;
+  const w = q.map[0].length;
+  const out: number[] = [];
+  q.map.forEach((row, y) => [...row].forEach((c, x) => c !== '#' && out.push(y * w + x)));
+  return { s, w, out };
+};
+let cracked: number[] = [];
+const hz: Array<[string, () => void]> = [
+  ['collapse', () => world?.collapseBegin()],
+  [
+    'cracks',
+    () => {
+      const { out } = tiles();
+      cracked = out.filter((_, i) => i % 5 === 0).slice(0, 24);
+      world?.addCracks(cracked);
+    },
+  ],
+  ['fall', () => void world?.terrainChange(cracked, 'chasm')],
+  [
+    'masonry',
+    () => {
+      const { out } = tiles();
+      cracked = out.slice(40, 43);
+      world?.markMasonry(cracked);
+    },
+  ],
+  [
+    'stones',
+    () => {
+      void world?.masonryFall(cracked).then(() => world?.terrainChange(cracked, 'rubble'));
+    },
+  ],
+  [
+    'flood',
+    () => {
+      const { s, out, w } = tiles();
+      const wet = new Set(out.filter((i) => s.terrain[i] === 1));
+      const next = out.filter((i) => !wet.has(i) && [i - 1, i + 1, i - w, i + w].some((j) => wet.has(j))).slice(0, 6);
+      next.forEach((i) => (s.terrain[i] = 1));
+      void world?.terrainChange(next, 'water');
+    },
+  ],
+];
+for (const [name, fn] of hz) {
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = fn;
+  ui.appendChild(b);
+}
 void show(Number(params.get('quest') ?? 0));

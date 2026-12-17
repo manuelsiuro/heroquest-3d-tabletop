@@ -587,6 +587,80 @@ class AudioEngine {
         this.tone(73, 0.25, { type: 'sine', vol: 0.22, delay: 0.35 });
         this.tone(73, 0.25, { type: 'sine', vol: 0.16, delay: 0.62 });
         break;
+      case 'collapse':
+        // the hall gives way: a vast boom, a roar of falling stone that goes on, blocks crashing down
+        this.duckFor(3);
+        this.scape?.setCollapse(true);
+        this.tone(40, 2.6, { type: 'sine', vol: 0.45, slide: 0.6, attack: 0.02 });
+        this.tone(62, 2.0, { type: 'sawtooth', vol: 0.12, slide: 0.7, filter: 200, rev: 0.8 });
+        this.hiss(3.2, { freq: 170, type: 'lowpass', vol: 0.36, attack: 0.05, rev: 0.7 });
+        this.hiss(2.4, { freq: 700, sweep: 0.4, q: 0.8, vol: 0.08, attack: 0.3, rev: 0.8 });
+        for (let i = 0; i < 9; i++) {
+          const at = 0.35 + i * 0.22 + r() * 0.12;
+          this.tone(70 + r() * 50, 0.35, { type: 'sine', vol: 0.18 * (1 - i / 12), slide: 0.5, delay: at, rev: 0.6 });
+          this.hiss(0.1, { freq: 500 + r() * 700, q: 1, vol: 0.12 * (1 - i / 12), delay: at });
+        }
+        for (let i = 0; i < 14; i++) this.hiss(0.03, { freq: 2000 + r() * 2500, q: 2, vol: 0.04, delay: 0.5 + r() * 2.4 });
+        break;
+      case 'crack':
+        // stone splitting under the feet: a sharp report, a groan, grit falling into the dark
+        this.scape?.setCollapse(true);
+        this.hiss(0.05, { freq: 2600, q: 0.8, vol: 0.32 });
+        this.tone(1300 + r() * 300, 0.06, { type: 'square', vol: 0.03, filter: 3000 });
+        this.hiss(0.7, { freq: 420, sweep: 0.5, type: 'lowpass', vol: 0.16, delay: 0.03, rev: 0.6 });
+        this.tone(52, 1.0, { type: 'sine', vol: 0.26, slide: 0.7, delay: 0.02 });
+        this.tone(46, 1.5, { type: 'sawtooth', vol: 0.06, filter: 170, attack: 0.3, delay: 0.15, rev: 0.6 });
+        for (let i = 0; i < 8; i++) this.hiss(0.025, { freq: 2200 + r() * 2000, q: 2, vol: 0.04, delay: 0.3 + r() * 1.2, rev: 0.8 });
+        break;
+      case 'slabFall':
+        // slabs breaking away: a grinding lurch, the rush of their fall, a dull thud far below
+        this.hiss(0.5, { freq: 260, q: 1.5, vol: 0.24, sweep: 0.6 });
+        this.tone(58, 0.5, { type: 'sawtooth', vol: 0.1, filter: 220, slide: 0.8 });
+        this.hiss(1.1, { freq: 900, sweep: 0.3, q: 0.9, vol: 0.08, delay: 0.25, attack: 0.1, rev: 0.8 });
+        this.tone(38, 1.0, { type: 'sine', vol: 0.3, slide: 0.7, delay: 1.1, rev: 1.2 });
+        this.hiss(0.4, { freq: 150, type: 'lowpass', vol: 0.18, delay: 1.1, rev: 1.2 });
+        break;
+      case 'tumble':
+        // a hero scrambling clear: boots on gravel, a stumble and a thud
+        this.hiss(0.35, { freq: 800, q: 1, vol: 0.15, sweep: 0.6 });
+        for (let i = 0; i < 5; i++) this.hiss(0.04, { freq: 1500 + r() * 1500, q: 1.5, vol: 0.06, delay: 0.05 + i * 0.06 });
+        this.tone(105, 0.22, { type: 'sine', vol: 0.24, slide: 0.5, delay: 0.42 });
+        this.hiss(0.25, { freq: 300, type: 'lowpass', vol: 0.15, delay: 0.42 });
+        break;
+      case 'masonryWarn':
+        // loose stones above: a creak in the dark and grit pattering down
+        this.tone(170, 0.9, { type: 'sawtooth', vol: 0.04, slide: 1.35, filter: 700, attack: 0.3, rev: 0.6 });
+        this.tone(64, 0.8, { type: 'sine', vol: 0.12, slide: 0.85, attack: 0.2 });
+        for (let i = 0; i < 12; i++) this.hiss(0.02, { freq: 2600 + r() * 2200, q: 2, vol: 0.05, delay: 0.2 + r() * 1.0, rev: 0.5 });
+        break;
+      case 'masonry':
+        // the stones crash down: heavy blows one after another, dust rolling out
+        this.duckFor(1.2);
+        for (let i = 0; i < 4; i++) {
+          const at = 0.28 + i * 0.09 + r() * 0.05;
+          this.tone(62 + r() * 30, 0.5, { type: 'sine', vol: 0.32, slide: 0.5, delay: at });
+          this.hiss(0.22, { freq: 800 + r() * 600, q: 0.8, vol: 0.22, delay: at });
+        }
+        this.hiss(0.3, { freq: 2000, sweep: 0.3, q: 1, vol: 0.06 });
+        this.hiss(1.4, { freq: 380, type: 'lowpass', vol: 0.12, delay: 0.35, attack: 0.05, rev: 0.6 });
+        break;
+      case 'settle':
+        // rubble settling after the fall
+        this.hiss(0.6, { freq: 300, type: 'lowpass', vol: 0.1, attack: 0.03 });
+        for (let i = 0; i < 5; i++) this.hiss(0.03, { freq: 1800 + r() * 1500, q: 2, vol: 0.04, delay: 0.1 + r() * 0.5 });
+        break;
+      case 'lap':
+        // the water rising over the stones: slow slaps and its draw back
+        for (let i = 0; i < 3; i++) {
+          const f = 380 + r() * 180;
+          this.hiss(0.45, { freq: f, sweep: 0.55, q: 1.3, vol: 0.09, attack: 0.12, delay: i * 0.42 + r() * 0.1, rev: 0.4 });
+        }
+        this.tone(150, 0.3, { type: 'sine', vol: 0.06, slide: 0.6, delay: 0.5 });
+        break;
+      case 'bell':
+        // a far bell tolling once
+        [1, 2, 2.4, 3, 4.2].forEach((m, i) => this.tone(104 * m, 4 - i * 0.6, { type: 'sine', vol: [0.1, 0.06, 0.045, 0.03, 0.02][i], attack: 0.01, rev: 1 }));
+        break;
       case 'offer':
         // a trinket offered: a soft rising shimmer of bells
         [659, 880, 1109, 1319].forEach((f, i) => this.tone(f, 1.0, { type: 'sine', vol: 0.045, attack: 0.05, delay: i * 0.12, rev: 0.8 }));
@@ -603,6 +677,8 @@ class AudioEngine {
   startMusic(amb: Ambience) {
     this.wanted = amb;
     if (!this.ctx || !this.scape || this.silent) return;
+    // a new quest (or the menus) starts calm; a collapse under way comes back with its next cracks
+    this.scape.setCollapse(false);
     this.scape.start(amb);
     this.scape.setIntensity(this.intensity);
     this.scape.setDread(this.dread);
@@ -630,6 +706,11 @@ class AudioEngine {
   setIntensity(v: number) {
     this.intensity = v;
     this.scape?.setIntensity(v);
+  }
+
+  /** A collapse under way (a hall coming down): a tense layer over the background. */
+  setCollapse(on: boolean) {
+    this.scape?.setCollapse(on);
   }
 
   /** The Ash Tide's level (0–3): a darker drone under the background as it rises. */

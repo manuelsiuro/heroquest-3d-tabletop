@@ -8,11 +8,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Board, EDGE_OPEN } from '../../engine/board';
 import { Biome, DX, DY } from '../../engine/types';
-import { BIOME_DEFS, RoomTheme, WallStyle, wallStyleOf } from '../biomes';
-import { rng, stoneMaterial } from '../materials';
+import { BIOME_DEFS, BUILDINGS, FloorKind, floorKindOf, RoomTheme, WallStyle, wallScaleOf, wallStyleOf } from '../biomes';
+import { metalMaterial, rng, stoneMaterial } from '../materials';
 import { BOARD_RENDER_ORDER } from '../models/props';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
-import { atlas, floorSet, Mark, MARKS, marksMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
+import { atlas, earthMaterial, floorSet, Mark, MARKS, marksMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
+import { buildOutside, caveDressing, type OutsideDressing } from './dressing';
 import { FogOfWar } from './fog';
 
 export interface TorchSpot {
@@ -50,7 +51,7 @@ const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;
 const WATER_ORDER = BOARD_RENDER_ORDER + 2;
 
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome = 'gate'): BoardMeshes {
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome = 'gate', questId = ''): BoardMeshes {
   const group = new THREE.Group();
   group.name = 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
@@ -58,6 +59,10 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const biome = BIOME_DEFS[biomeId];
   const texSize = quality === 'low' ? 128 : 256;
   const themeAt = (i: number) => b.themes[b.region[i]] as RoomTheme;
+  // rooms that are buildings in an open-air setting keep their own look and stand full height
+  const buildings = BUILDINGS[questId] ?? '';
+  const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
+  const floorAt = (i: number) => floorKindOf(themeAt(i), biomeId, building(i));
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
@@ -79,10 +84,10 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     if (!l) slots.set(i, (l = []));
     l.push({ mesh, k, m: m.clone() });
   };
-  const byTheme = new Map<RoomTheme, number[]>();
+  const byTheme = new Map<FloorKind, number[]>();
   for (let i = 0; i < b.w * b.h; i++) {
     if (b.region[i] < 0) continue;
-    const theme = themeAt(i);
+    const theme = floorAt(i);
     if (!byTheme.has(theme)) byTheme.set(theme, []);
     byTheme.get(theme)!.push(i);
   }
@@ -132,11 +137,17 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       cell: { straw: 5, stain: 2 },
       throne: { crack: 1.5, straw: 0, moss: 0, puddle: 0, soot: 1 },
     };
+    // open ground grows moss and gathers leaves and stones, never cracks
+    const groundMarks: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = {
+      grass: { crack: 0, moss: 3, stain: 1, puddle: 1, rubble: 1, soot: 0, straw: 0 },
+      gravel: { crack: 0, moss: 1.5, stain: 0.5, puddle: 1.5, rubble: 0.5, soot: 0, straw: 0 },
+      cave: { crack: 1, moss: 0.5, puddle: 2.5, rubble: 4, soot: 0, straw: 0, stain: 0.5 },
+    };
     const kinds = Object.keys(MARKS) as Mark[];
     const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number; tile: number }> = [];
     for (let i = 0; i < b.w * b.h; i++) {
       if (b.region[i] < 0 || b.furnitureAt[i] >= 0 || r() > density) continue;
-      const w = kinds.map((k) => themeMarks[themeAt(i)]?.[k] ?? biome.marks[k]);
+      const w = kinds.map((k) => groundMarks[floorAt(i)]?.[k] ?? themeMarks[themeAt(i)]?.[k] ?? biome.marks[k]);
       let pick = r() * w.reduce((a, c) => a + c, 0);
       let kind = kinds[0];
       for (let k = 0; k < kinds.length; k++) {
@@ -210,7 +221,14 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   // ---- rock where there is no floor: a low bed, boulders on it, a stalagmite here and there
   const rockTiles: number[] = [];
   for (let i = 0; i < b.w * b.h; i++) if (b.region[i] < 0) rockTiles.push(i);
-  if (rockTiles.length) {
+  const outside = biome.outside ?? 'rock';
+  let dressing: OutsideDressing | null = null;
+  if (rockTiles.length && (outside === 'yard' || outside === 'drowned' || outside === 'ruin')) {
+    // the open-air and drowned settings dress the ground beyond the map their own way
+    dressing = buildOutside(outside, b, rockTiles, biome, quality, seed, fog, outside === 'yard' ? earthMaterial(biome.rock) : null);
+    group.add(dressing.group);
+  } else if (rockTiles.length) {
+    const cave = outside === 'cave';
     const r = rng(seed + 202);
     const rs = rng(seed + 303);
     const rockMat = fog.apply(rockMaterial(biome.rock, quality === 'low' ? undefined : biome.rockGlow).clone());
@@ -237,7 +255,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     const spikeGeo = new THREE.ConeGeometry(0.12, 0.6, 6, 2);
     spikeGeo.translate(0, 0.3, 0);
     owned.push(spikeGeo);
-    const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => rs() < 0.16);
+    const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => rs() < (cave ? 0.5 : 0.16));
     const spikes = new THREE.InstancedMesh(spikeGeo, rockMat, Math.max(1, spikeTiles.length));
     spikes.count = spikeTiles.length;
     const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
@@ -270,7 +288,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
       dummy.position.set(p.x + (rs() - 0.5) * 0.5, 0.2, p.z + (rs() - 0.5) * 0.5);
       dummy.rotation.set((rs() - 0.5) * 0.2, rs() * 6, (rs() - 0.5) * 0.2);
-      dummy.scale.set(0.7 + rs() * 0.8, 0.6 + rs() * 1.1, 0.7 + rs() * 0.8);
+      if (cave) dummy.scale.set(0.9 + rs() * 1.3, 0.9 + rs() * 2.6, 0.9 + rs() * 1.3);
+      else dummy.scale.set(0.7 + rs() * 0.8, 0.6 + rs() * 1.1, 0.7 + rs() * 0.8);
       dummy.updateMatrix();
       spikes.setMatrixAt(k, dummy.matrix);
     });
@@ -284,6 +303,11 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       m.name = name;
       group.add(m);
     }
+    // crystal and fungus pockets glowing in the rock
+    if (cave && quality !== 'low') {
+      dressing = caveDressing(b, rockTiles, seed, fog);
+      group.add(dressing.group);
+    }
   }
 
   // ---- walls: on every edge between a floor tile and something else (not an open edge, not a door).
@@ -291,14 +315,18 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const rw = rng(seed + 404);
   const wallGeos = new Map<WallStyle, THREE.BufferGeometry[]>();
   const trimGeos: THREE.BufferGeometry[] = [];
-  /** How many wall sections meet at a point, by direction. */
-  const joints = new Map<string, { x: number; z: number; ax: number; az: number }>();
+  /** Iron railings on low walls. */
+  const ironGeos: THREE.BufferGeometry[] = [];
+  /** Raw rock walls (caves): rough, uneven, no masonry trim. */
+  const raw = Boolean(biome.raw);
+  /** How many wall sections meet at a point, by direction, and the tallest of them. */
+  const joints = new Map<string, { x: number; z: number; ax: number; az: number; h: number }>();
   /** Where a doorway's sides meet the wall: the door's own stone frame stands there. */
   const doorEnds = new Set<string>();
   const torchSpots: TorchSpot[] = [];
   const half = WALL_THICKNESS / 2;
   const slab = (style: WallStyle, cx: number, cz: number, alongX: boolean, thick: number, off: number, height: number) => {
-    const g = new THREE.BoxGeometry(alongX ? 1.0 : thick, height, alongX ? thick : 1.0);
+    const g = new THREE.BoxGeometry(alongX ? 1.0 : thick, height, alongX ? thick : 1.0, raw && alongX ? 5 : 1, 1, raw && !alongX ? 5 : 1);
     g.translate(cx + (alongX ? 0 : off), height / 2, cz + (alongX ? off : 0));
     // 2 tiles to one texture sideways, one wall height upwards; the top takes the
     // texture across its width (it shows on broken and lowered walls)
@@ -310,7 +338,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const across = (alongX ? pos.getZ(i) : pos.getX(i)) * 0.5;
       uv.setXY(i, along, Math.abs(nrm.getY(i)) > 0.5 ? across + pos.getY(i) / WALL_HEIGHT : pos.getY(i) / WALL_HEIGHT);
     }
-    tagCenter(g, cx, cz, height - CUT_HEIGHT);
+    if (raw) roughen(g, height);
+    tagCenter(g, cx, cz, Math.max(0, height - CUT_HEIGHT));
     if (!wallGeos.has(style)) wallGeos.set(style, []);
     wallGeos.get(style)!.push(g);
   };
@@ -319,11 +348,35 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     tagCenter(g, cx, cz, drop);
     trimGeos.push(g);
   };
-  const joint = (x: number, z: number, alongX: boolean) => {
+  /** Iron bars and a top rail along a low wall section, on its cap. */
+  const railing = (cx: number, cz: number, alongX: boolean, height: number) => {
+    const n = 7;
+    const top = 0.34;
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n - 0.5;
+      const g = new THREE.BoxGeometry(0.016, top, 0.016);
+      g.translate(cx + (alongX ? t : 0), height + 0.05 + top / 2, cz + (alongX ? 0 : t));
+      // a spike on each bar
+      const sp = new THREE.ConeGeometry(0.018, 0.06, 4, 1);
+      sp.translate(cx + (alongX ? t : 0), height + 0.05 + top + 0.03, cz + (alongX ? 0 : t));
+      for (const x of [g, sp]) {
+        tagCenter(x, cx, cz, Math.max(0, height - CUT_HEIGHT));
+        ironGeos.push(x);
+      }
+    }
+    for (const y of [height + 0.1, height + 0.05 + top - 0.04]) {
+      const r = new THREE.BoxGeometry(alongX ? 1.0 : 0.02, 0.02, alongX ? 0.02 : 1.0);
+      r.translate(cx, y, cz);
+      tagCenter(r, cx, cz, Math.max(0, height - CUT_HEIGHT));
+      ironGeos.push(r);
+    }
+  };
+  const joint = (x: number, z: number, alongX: boolean, h: number) => {
     const key = `${x.toFixed(2)},${z.toFixed(2)}`;
-    const j = joints.get(key) ?? { x, z, ax: 0, az: 0 };
+    const j = joints.get(key) ?? { x, z, ax: 0, az: 0, h: 0 };
     if (alongX) j.ax++;
     else j.az++;
+    j.h = Math.max(j.h, h);
     joints.set(key, j);
   };
   for (let y = 0; y < b.h; y++) {
@@ -353,17 +406,22 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const alongX = d === 0 || d === 2;
         // d points from this tile to the wall: +1 or -1 across the wall
         const side = alongX ? DY[d] : DX[d];
-        const mine = wallStyleOf(themeAt(i), biomeId);
-        const theirs = neighbourFloor ? wallStyleOf(themeAt(nIdx), biomeId) : mine;
-        // a broken top, in ruined places
-        const broken = rw() < biome.ruin;
-        const height = broken ? WALL_HEIGHT * (0.8 + rw() * 0.12) : WALL_HEIGHT;
+        const mine = wallStyleOf(themeAt(i), biomeId, building(i));
+        const theirs = neighbourFloor ? wallStyleOf(themeAt(nIdx), biomeId, building(nIdx)) : mine;
+        // the taller side's height (a building's wall in an open yard stands full height)
+        const full = WALL_HEIGHT * Math.max(wallScaleOf(biomeId, building(i)), neighbourFloor ? wallScaleOf(biomeId, building(nIdx)) : 0);
+        const low = full < WALL_HEIGHT * 0.8;
+        // a broken top, in ruined places (low churchyard walls crumble further)
+        const broken = rw() < (raw ? 0 : biome.ruin);
+        const height = raw ? full * (0.86 + vn(cx * 1.7, cz * 1.7, 4.2) * 0.3) : broken ? full * (low ? 0.62 + rw() * 0.2 : 0.8 + rw() * 0.12) : full;
         if (mine === theirs) slab(mine, cx, cz, alongX, WALL_THICKNESS, 0, height);
         else {
           slab(mine, cx, cz, alongX, half, -side * half * 0.5, height);
           slab(theirs, cx, cz, alongX, half, side * half * 0.5, height);
         }
-        if (broken) {
+        if (raw) {
+          // rock has no trim
+        } else if (broken) {
           // loose blocks left on the break
           for (let k = 0; k < 3; k++) {
             const s = 0.07 + rw() * 0.07;
@@ -372,23 +430,27 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
             g.rotateY((rw() - 0.5) * 0.3);
             const t = (k - 1) * 0.3 + (rw() - 0.5) * 0.1;
             g.translate(cx + (alongX ? t : 0), height + s / 2 - 0.01, cz + (alongX ? 0 : t));
-            trim(g, cx, cz, height - CUT_HEIGHT);
+            trim(g, cx, cz, Math.max(0, height - CUT_HEIGHT));
           }
         } else {
           const cap = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.05, 0.05, alongX ? WALL_THICKNESS + 0.05 : 1.0);
-          cap.translate(cx, WALL_HEIGHT + 0.025, cz);
-          trim(cap, cx, cz);
+          cap.translate(cx, height + 0.025, cz);
+          trim(cap, cx, cz, Math.max(0, height - CUT_HEIGHT));
+          // iron railings along some stretches of a low churchyard wall
+          if (low && biome.railings && vn(cx * 0.31 + 3, cz * 0.31, 7.7) < biome.railings) railing(cx, cz, alongX, height);
         }
-        // a base course at the foot
-        const base = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.045, 0.1, alongX ? WALL_THICKNESS + 0.045 : 1.0);
-        base.translate(cx, 0.05, cz);
-        trim(base, cx, cz, 0);
+        if (!raw) {
+          // a base course at the foot
+          const base = new THREE.BoxGeometry(alongX ? 1.0 : WALL_THICKNESS + 0.045, 0.1, alongX ? WALL_THICKNESS + 0.045 : 1.0);
+          base.translate(cx, 0.05, cz);
+          trim(base, cx, cz, 0);
+        }
         if (alongX) {
-          joint(cx - 0.5, cz, true);
-          joint(cx + 0.5, cz, true);
+          joint(cx - 0.5, cz, true, height);
+          joint(cx + 0.5, cz, true, height);
         } else {
-          joint(cx, cz - 0.5, false);
-          joint(cx, cz + 0.5, false);
+          joint(cx, cz - 0.5, false, height);
+          joint(cx, cz + 0.5, false, height);
         }
         // torch spots face into floor tiles of rooms and corridors (both sides of an inner wall)
         torchSpots.push({
@@ -411,24 +473,104 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
   // posts at corners, ends and junctions; slimmer pilasters every third tile of a straight run
+  // (rock columns in a cave, monumental pillars in a ruined hall, stone piers on a low wall)
+  const rp = rng(seed + 606);
   for (const [key, j] of joints) {
     const straight = (j.ax === 2 && j.az === 0) || (j.az === 2 && j.ax === 0);
     // at a doorway's sides the door's stone frame is the post (and covers a corridor wall's
     // junction there): a post would poke up through the frame's head
     if (doorEnds.has(key)) continue;
+    const along = Math.round((j.ax ? j.x : j.z) - 0.5);
+    const third = ((along % 3) + 3) % 3 === 0;
+    if (raw) {
+      // a rough column of rock over the joint, and a slimmer one now and then along a run
+      if (straight && rp() < 0.55) continue;
+      const rad = straight ? 0.1 + rp() * 0.05 : 0.13 + rp() * 0.05;
+      const h = j.h * (0.9 + rp() * 0.25);
+      const g = new THREE.CylinderGeometry(rad * (0.55 + rp() * 0.3), rad * (1.1 + rp() * 0.3), h, 7, 1);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const k = 0.75 + vn(pos.getX(i) * 9 + j.x * 3, pos.getY(i) * 5, pos.getZ(i) * 9 + j.z * 3) * 0.5;
+        pos.setXYZ(i, pos.getX(i) * k, pos.getY(i), pos.getZ(i) * k);
+      }
+      g.computeVertexNormals();
+      g.rotateY(rp() * Math.PI);
+      g.translate(j.x, h / 2, j.z);
+      // keep the wall's own look on the column: planar mapping like a slab
+      const uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + pos.getZ(i)) * 0.5, pos.getY(i) / WALL_HEIGHT);
+      tagCenter(g, j.x, j.z, Math.max(0, h - CUT_HEIGHT));
+      const style = biome.wall;
+      if (!wallGeos.has(style)) wallGeos.set(style, []);
+      wallGeos.get(style)!.push(g);
+      continue;
+    }
+    if (biome.pillars && (!straight || third)) {
+      // a monumental pillar: plinth, a shaft taller than the walls, a capital; some snapped off
+      const snapped = rp() < biome.ruin * 0.6;
+      const h = snapped ? j.h * (0.75 + rp() * 0.35) : j.h * 1.45;
+      const rad = straight ? 0.12 : 0.15;
+      const plinth = new THREE.BoxGeometry(rad * 2.6, 0.16, rad * 2.6);
+      plinth.translate(j.x, 0.08, j.z);
+      trim(plinth, j.x, j.z, 0);
+      const shaft = new THREE.CylinderGeometry(rad * 0.92, rad, h - 0.16, 14, 1);
+      shaft.translate(j.x, 0.16 + (h - 0.16) / 2, j.z);
+      trim(shaft, j.x, j.z, Math.max(0, h - CUT_HEIGHT));
+      if (snapped) {
+        // a jagged break: a tilted chunk left on the stump
+        const c = new THREE.CylinderGeometry(rad * 0.7, rad * 0.9, 0.12, 9, 1);
+        c.rotateZ((rp() - 0.5) * 0.6);
+        c.rotateX((rp() - 0.5) * 0.6);
+        c.translate(j.x + (rp() - 0.5) * 0.05, h + 0.03, j.z + (rp() - 0.5) * 0.05);
+        trim(c, j.x, j.z, Math.max(0, h - CUT_HEIGHT));
+      } else {
+        const cap = new THREE.BoxGeometry(rad * 2.7, 0.1, rad * 2.7);
+        cap.translate(j.x, h + 0.05, j.z);
+        trim(cap, j.x, j.z, Math.max(0, h - CUT_HEIGHT));
+        const neck = new THREE.CylinderGeometry(rad * 1.25, rad * 0.95, 0.1, 14, 1);
+        neck.translate(j.x, h - 0.05, j.z);
+        trim(neck, j.x, j.z, Math.max(0, h - CUT_HEIGHT));
+      }
+      continue;
+    }
     if (straight) {
-      const along = Math.round((j.ax ? j.x : j.z) - 0.5);
-      if (((along % 3) + 3) % 3 !== 0) continue;
-      const g = new RoundedBoxGeometry(j.ax ? 0.16 : WALL_THICKNESS + 0.06, WALL_HEIGHT * 0.94, j.ax ? WALL_THICKNESS + 0.06 : 0.16, 1, 0.015);
-      g.translate(j.x, (WALL_HEIGHT * 0.94) / 2, j.z);
-      trim(g, j.x, j.z);
+      if (!third) continue;
+      const h = j.h < WALL_HEIGHT * 0.8 ? j.h + 0.06 : j.h * 0.94;
+      const g = new RoundedBoxGeometry(j.ax ? 0.16 : WALL_THICKNESS + 0.06, h, j.ax ? WALL_THICKNESS + 0.06 : 0.16, 1, 0.015);
+      g.translate(j.x, h / 2, j.z);
+      trim(g, j.x, j.z, Math.max(0, h - CUT_HEIGHT));
     } else {
-      const g = new RoundedBoxGeometry(WALL_THICKNESS + 0.08, WALL_HEIGHT + 0.09, WALL_THICKNESS + 0.08, 1, 0.02);
-      g.translate(j.x, (WALL_HEIGHT + 0.09) / 2, j.z);
-      trim(g, j.x, j.z);
+      const g = new RoundedBoxGeometry(WALL_THICKNESS + 0.08, j.h + 0.09, WALL_THICKNESS + 0.08, 1, 0.02);
+      g.translate(j.x, (j.h + 0.09) / 2, j.z);
+      trim(g, j.x, j.z, Math.max(0, j.h - CUT_HEIGHT));
       const top = new THREE.BoxGeometry(WALL_THICKNESS + 0.14, 0.04, WALL_THICKNESS + 0.14);
-      top.translate(j.x, WALL_HEIGHT + 0.1, j.z);
-      trim(top, j.x, j.z);
+      top.translate(j.x, j.h + 0.1, j.z);
+      trim(top, j.x, j.z, Math.max(0, j.h - CUT_HEIGHT));
+    }
+  }
+
+  // the drowned quarter: the strips between streets are houses, roofed at wall height
+  const roofGeos: THREE.BufferGeometry[] = [];
+  if (outside === 'drowned') {
+    const isFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
+    for (const i of rockTiles) {
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      const ns = isFloor(x, y - 1) || isFloor(x, y + 1);
+      const ew = isFloor(x - 1, y) || isFloor(x + 1, y);
+      if (!ns && !ew) continue;
+      const p = tileToWorld(b, x, y);
+      // the ridge runs along the strip (across the side that faces a street)
+      const g = new THREE.CylinderGeometry(0.62, 0.62, 1.0, 3, 1);
+      g.rotateZ(Math.PI / 2);
+      g.rotateX(Math.PI / 6);
+      g.scale(1, 0.45, 0.95);
+      if (ns && !ew) {
+        /* ridge along x */
+      } else g.rotateY(Math.PI / 2);
+      g.translate(p.x, WALL_HEIGHT + 0.12, p.z);
+      tagCenter(g, p.x, p.z, WALL_HEIGHT + 0.2 - CUT_HEIGHT);
+      roofGeos.push(g);
     }
   }
 
@@ -460,6 +602,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   };
   wallGeos.forEach((geos, style) => addWalls(geos, cut(wallSet(style, biome.stone, texSize).clone()), `walls:${style}`));
   addWalls(trimGeos, trimMat, 'wallcaps');
+  if (ironGeos.length) addWalls(ironGeos, cut(metalMaterial('blackiron').clone()), 'railings');
+  if (roofGeos.length) addWalls(roofGeos, cut(stoneMaterial('#3a4142').clone()), 'roofs');
 
   const tmpCam = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
@@ -486,6 +630,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     },
     update(time) {
       if (water?.normalMap) water.normalMap.offset.set(time * 0.012, time * 0.02);
+      dressing?.update(time);
     },
     setQuality(q) {
       for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = q !== 'low';
@@ -511,6 +656,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       for (const o of group.children) if (o instanceof THREE.InstancedMesh) o.dispose();
       owned.forEach((o) => o.dispose());
       water?.normalMap?.dispose();
+      dressing?.dispose();
     },
   };
 }
@@ -615,4 +761,48 @@ transformed.y -= cutDrop;`
   // so one program per base material type is enough
   m.customProgramCacheKey = () => 'cutaway2';
   return m;
+}
+
+// ---------------------------------------------------------------- rough rock
+
+function hash3(x: number, y: number, z: number): number {
+  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+
+/** Smooth 3D value noise, 0..1. */
+function vn(x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const fx = x - xi;
+  const fy = y - yi;
+  const fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx);
+  const w = fy * fy * (3 - 2 * fy);
+  const s = fz * fz * (3 - 2 * fz);
+  const l = (a: number, b: number, t: number) => a + (b - a) * t;
+  const c = (dx: number, dy: number, dz: number) => hash3(xi + dx, yi + dy, zi + dz);
+  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), w), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), w), s);
+}
+
+/**
+ * A wall slab made raw rock: every corner pushed by a noise field of its world position (so
+ * neighbouring slabs, which share corners, stay joined), the top broken into a jagged line.
+ * Only two rows of corners (foot and top): the cutaway lowers the top row as for any wall.
+ */
+function roughen(g: THREE.BufferGeometry, height: number) {
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const top = y > height * 0.5;
+    const k = top ? 1 : 0.6;
+    const dx = (vn(x * 2.6 + 11, y * 1.3, z * 2.6) - 0.5) * 0.11 * k;
+    const dz = (vn(x * 2.6, y * 1.3 + 5, z * 2.6 + 7) - 0.5) * 0.11 * k;
+    const dy = top ? (vn(x * 3.3, 2.5, z * 3.3) - 0.5) * 0.34 : 0;
+    pos.setXYZ(i, x + dx, y + dy, z + dz);
+  }
+  g.computeVertexNormals();
 }

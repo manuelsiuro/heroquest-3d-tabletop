@@ -35,7 +35,8 @@ import {
   type ShrineProp,
 } from '../models/setpieces';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
-import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
+import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy, woodMaterial } from '../materials';
+import { HazardLayer } from '../models/hazards';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { buildBoardMeshes, BoardMeshes, CUT_HEIGHT, tileToWorld } from './board';
@@ -45,6 +46,7 @@ import { TerrainScene, type TerrainHost } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
 import { BIOME_DEFS, BiomeDef } from '../biomes';
 import { FogOfWar } from './fog';
+import { LightShaft, NightSky } from './sky';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer, type PieceHost } from './pieces';
@@ -190,6 +192,12 @@ export class World {
   private lightPool: THREE.PointLight[] = [];
   private lightAnchors: AnchorEntry[] = [];
   private terrain: TerrainScene | null = null;
+  /** Cracks, falling masonry, the collapse's dust and exit beacon (0.9). */
+  private hazards: HazardLayer | null = null;
+  /** The open sky of a churchyard at night. */
+  private sky: NightSky | null = null;
+  /** Shafts of pale light falling into a ruined hall. */
+  private shafts: LightShaft[] = [];
   private mood: TideMood;
   private ash: TideAsh | null = null;
   private shrines = new Map<string, ShrineProp>();
@@ -333,7 +341,7 @@ export class World {
     this.lantern.color.setHex(biome.lantern);
     this.lightPool.forEach((l) => l.color.setHex(biome.torch));
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
-    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome);
+    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome, this.q.id);
     this.level.add(this.boardMeshes.group);
     const motes = this.quality === 'low' ? 0 : Math.round(b.w * b.h * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
@@ -354,6 +362,30 @@ export class World {
     this.terrain.setVents(s.vents ?? []);
     this.pieces = new PieceLayer(b, this.quality, this.pieceHost());
     this.level.add(this.pieces.root);
+    this.hazards = new HazardLayer(
+      {
+        at: (i) => this.world(i % b.w, Math.floor(i / b.w)),
+        explored: (i) => this.reveal || this.fog.explored(i),
+        fog: (m) => this.fog.apply(m),
+        shake: (n) => this.shake(n),
+        burst: (kind, at) => this.fx.burst(kind, at),
+        reduced: () => this.opts.reducedMotion,
+      },
+      this.quality,
+      new THREE.Vector2(b.w / 2, b.h / 2),
+      this.q.exit ? this.world(this.q.exit[0], this.q.exit[1]) : null,
+      '#a49e92',
+    );
+    this.level.add(this.hazards.root);
+    this.hazards.setCracks(s.cracks ?? []);
+    this.hazards.setMasonry(s.masonry ?? []);
+    this.hazards.setCollapse(Boolean(s.collapse));
+    // the open sky over a churchyard; pale shafts of light into a ruined hall
+    if (biome.night) {
+      this.sky = new NightSky(0x020309, 0x101a2c, 0xdde6ff);
+      this.scene.add(this.sky.mesh);
+    }
+    if (biome.shafts) this.buildShafts(biome.shafts);
 
     // dark ground beyond the map
     const groundGeo = new THREE.PlaneGeometry(b.w + 60, b.h + 60);
@@ -436,6 +468,12 @@ export class World {
     this.omen = null;
     this.terrain?.dispose();
     this.terrain = null;
+    this.hazards?.dispose();
+    this.hazards = null;
+    this.sky?.dispose();
+    this.sky = null;
+    this.shafts.forEach((sh) => sh.dispose());
+    this.shafts = [];
     this.ash?.dispose();
     this.ash = null;
     this.mood.setAsh(null);
@@ -628,6 +666,7 @@ export class World {
     }
     const taken = new Set<number>();
     const blocked = new Set<number>();
+    let postGeo: THREE.BufferGeometry | null = null;
     for (const d of s.doors) blocked.add(d.y * b.w + d.x);
     byRegion.forEach((list, region) => {
       const count = region === 0 ? Math.max(1, Math.round(list.length / 14)) : Math.min(3, 1 + Math.floor(list.length / 10));
@@ -654,6 +693,13 @@ export class World {
         const t = createTorch();
         // the setting tints its torchlight
         t.light.color = this.biome.torch;
+        // a low churchyard wall: the torch stands on a post set into it
+        if (sp.height < WALL_HEIGHT * 0.8) {
+          postGeo ??= this.ownGeo(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 6, 1).translate(0, -0.33, -0.02));
+          const post = new THREE.Mesh(postGeo, woodMaterial('dark'));
+          post.castShadow = this.quality !== 'low';
+          t.root.add(post);
+        }
         t.root.position.copy(sp.pos);
         t.root.rotation.y = sp.rotY;
         this.level.add(t.root);
@@ -999,6 +1045,9 @@ export class World {
     this.terrain?.setAll(s.terrain ?? []);
     this.terrain?.refresh();
     this.terrain?.setVents(s.vents ?? []);
+    this.hazards?.setCracks(s.cracks ?? []);
+    this.hazards?.setMasonry(s.masonry ?? []);
+    this.hazards?.setCollapse(Boolean(s.collapse));
     this.mood.set(s.dread ?? 0);
     this.setKindled(s.kindled ?? []);
     // loot first, so the gates below see the heaps
@@ -1153,7 +1202,100 @@ export class World {
 
   /** Some tiles' ground changes (an event card, a kindled brazier, vents gone to embers); resolves when it has settled. */
   terrainChange(tiles: number[], terrain: Terrain | null): Promise<void> {
-    return this.terrain ? this.terrain.change(tiles, terrain) : Promise.resolve();
+    const waits = [this.terrain ? this.terrain.change(tiles, terrain) : Promise.resolve()];
+    // cracked ground giving way: the slabs drop into the dark as the chasm opens
+    const h = this.hazards;
+    if (h && terrain === 'chasm') {
+      const cracked = new Set(h.crackTiles);
+      const falling = tiles.filter((i) => cracked.has(i));
+      if (falling.length) {
+        h.setCracks(h.crackTiles.filter((i) => !falling.includes(i)));
+        waits.push(h.dropSlabs(falling));
+      }
+    }
+    return Promise.all(waits).then(() => undefined);
+  }
+
+  // ---------------------------------------------------------------- the collapse, falling masonry (0.9)
+
+  /** The hall begins to fall: a heavy rain of grit, a jolt, the light darkens, the exit lights up. */
+  collapseBegin() {
+    this.hazards?.setCollapse(true, true);
+    this.mood.pulse(true);
+  }
+
+  /** Tiles crack: they fall at the next round. */
+  addCracks(tiles: number[]) {
+    const h = this.hazards;
+    if (!h) return;
+    h.setCracks([...new Set([...h.crackTiles, ...tiles])], true);
+  }
+
+  /** Tiles marked by falling masonry: a shadow from above, a warning ring, grit trickling down. */
+  markMasonry(tiles: number[]) {
+    this.hazards?.setMasonry(tiles, true);
+  }
+
+  /** The stones crash down on the marked tiles; resolves when the last has landed. */
+  masonryFall(tiles: number[]): Promise<void> {
+    return this.hazards ? this.hazards.dropStones(tiles) : Promise.resolve();
+  }
+
+  /** The ground fell under a hero, who scrambles to (x, y): a stumbling hop and dust. */
+  async tumble(key: FigureKey, x: number, y: number) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    const rm = this.opts.reducedMotion;
+    const r = f.rig.root;
+    const from = r.position.clone();
+    const to = this.world(x, y);
+    this.face(key, x, y);
+    f.x = x;
+    f.y = y;
+    this.fx.burst('dust', from.clone().setY(0.1));
+    const hop = Math.min(1, 0.35 + from.distanceTo(to) * 0.2);
+    await this.tween(rm ? 0.2 : 0.5, (k) => {
+      r.position.lerpVectors(from, to, 1 - (1 - k) * (1 - k));
+      if (!rm) {
+        r.position.y = from.y + Math.sin(k * Math.PI) * 0.45 * hop;
+        r.rotation.z = Math.sin(k * Math.PI) * 0.25;
+      }
+    });
+    r.position.copy(to);
+    r.rotation.z = 0;
+    this.fx.burst('dust', to.clone().setY(0.1));
+    this.anim(key, 'hit');
+    this.shake(0.12);
+    this.keepInView(to);
+  }
+
+  private ownGeo<G extends THREE.BufferGeometry>(g: G): G {
+    this.ownedGeo.push(g);
+    return g;
+  }
+
+  /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
+  private buildShafts(per100: number) {
+    const b = this.b;
+    const r = rng(b.w * 29 + b.h * 7);
+    const floor: number[] = [];
+    for (let i = 0; i < b.w * b.h; i++) if (b.region[i] > 0 && !b.solid[i]) floor.push(i);
+    const want = Math.max(1, Math.round((floor.length * per100) / 100));
+    const chosen: number[] = [];
+    for (let tries = 0; tries < want * 30 && chosen.length < want; tries++) {
+      const i = floor[Math.floor(r() * floor.length)];
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      if (chosen.some((j) => Math.hypot((j % b.w) - x, Math.floor(j / b.w) - y) < 4.5)) continue;
+      chosen.push(i);
+    }
+    for (const i of chosen) {
+      const sh = new LightShaft(0xfff2dc, this.quality === 'low' ? 0.09 : 0.13, i);
+      sh.root.position.copy(this.world(i % b.w, Math.floor(i / b.w)));
+      this.level.add(sh.root);
+      this.shafts.push(sh);
+      this.gate(sh.root, [i]);
+    }
   }
 
   /** A vent rumble: the marked tiles crack open and glow until they erupt. */
@@ -2065,6 +2207,8 @@ export class World {
     for (const g of this.gates.values()) g.update(dt, this.time);
     this.pieces?.update(dt, this.time);
     this.terrain?.update(dt, this.time);
+    this.hazards?.update(dt, this.time);
+    for (const sh of this.shafts) sh.update(this.time, reduced);
     this.mood.update(dt, this.time, reduced);
     this.updateFlames(dt);
     for (const r of this.relics.values()) if (!reduced) r.rotation.y += dt * 1.2;
@@ -2110,6 +2254,7 @@ export class World {
     this.appliedPush.copy(this.pushOffset);
     this.camera.position.add(this.appliedPush);
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
+    this.sky?.update(this.camera, this.time);
     this.updateWallHung();
     if (!this.opts.reducedMotion) {
       this.boardMeshes?.update(this.time);

@@ -1,0 +1,176 @@
+// Overhead in the 0.9 places: a night sky for the open churchyard (a deep blue-black dome, a
+// pale moon with its halo, a scatter of stars and thin drifting cloud; it follows the camera, so
+// it is always at the horizon) and pale shafts of light falling into the ruined hall from far
+// above, with dust turning in them.
+
+import * as THREE from 'three';
+
+const SKY_VERT = /* glsl */ `
+varying vec3 vDir;
+void main() {
+  vDir = normalize(position);
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * p;
+  gl_Position.z = gl_Position.w; // at the far plane
+}
+`;
+
+const SKY_FRAG = /* glsl */ `
+uniform vec3 uZenith;
+uniform vec3 uHorizon;
+uniform vec3 uMoonDir;
+uniform vec3 uMoonCol;
+uniform float uTime;
+varying vec3 vDir;
+float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float noise(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+  vec3 d = normalize(vDir);
+  float h = clamp(d.y, -0.2, 1.0);
+  vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, h));
+  // stars: sparse cells, twinkling a little
+  vec3 sp = d * 220.0;
+  vec3 cell = floor(sp);
+  float s = hash(cell);
+  float star = step(0.985, s) * smoothstep(0.42, 0.0, length(fract(sp) - 0.5)) * smoothstep(0.02, 0.3, h);
+  star *= 0.55 + 0.45 * sin(uTime * (1.0 + s * 3.0) + s * 40.0);
+  c += vec3(0.75, 0.8, 1.0) * star * 0.9;
+  // the moon, its halo and a wide glow
+  float m = max(dot(d, uMoonDir), 0.0);
+  c += uMoonCol * (smoothstep(0.99955, 0.9997, m) * 1.6 + pow(m, 900.0) * 0.5 + pow(m, 40.0) * 0.12 + pow(m, 6.0) * 0.05);
+  // thin cloud drifting across, lit on its moon side
+  vec3 q = d / max(0.12, d.y + 0.15) * 1.4 + vec3(uTime * 0.01, 0.0, uTime * 0.004);
+  float cl = smoothstep(0.55, 0.85, noise(q) * 0.65 + noise(q * 2.3) * 0.35) * smoothstep(0.0, 0.25, h);
+  c = mix(c, uHorizon * 1.4 + uMoonCol * pow(m, 8.0) * 0.25, cl * 0.6);
+  gl_FragColor = vec4(c, 1.0);
+  #include <colorspace_fragment>
+}
+`;
+
+export class NightSky {
+  readonly mesh: THREE.Mesh;
+  private mat: THREE.ShaderMaterial;
+
+  constructor(zenith: number, horizon: number, moon: number) {
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uZenith: { value: new THREE.Color(zenith) },
+        uHorizon: { value: new THREE.Color(horizon) },
+        uMoonDir: { value: new THREE.Vector3(-0.35, 0.32, -0.88).normalize() },
+        uMoonCol: { value: new THREE.Color(moon) },
+        uTime: { value: 0 },
+      },
+      vertexShader: SKY_VERT,
+      fragmentShader: SKY_FRAG,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+    });
+    this.mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), this.mat);
+    this.mesh.name = 'night-sky';
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -20;
+    this.mesh.userData.noAO = true;
+  }
+
+  update(camera: THREE.Camera, time: number) {
+    this.mesh.position.copy(camera.position);
+    this.mat.uniforms.uTime.value = time;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mat.dispose();
+  }
+}
+
+const SHAFT_VERT = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vWorld;
+void main() {
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vWorld = w.xyz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}
+`;
+
+const SHAFT_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform float uAlpha;
+uniform float uTime;
+varying vec2 vUv;
+varying vec3 vWorld;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void main() {
+  // soft at both edges, fading to nothing at the top and at the floor
+  float side = smoothstep(0.0, 0.35, vUv.x) * smoothstep(1.0, 0.65, vUv.x);
+  float along = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.55, vUv.y);
+  float a = uAlpha * side * along;
+  // dust turning in the light: sparse bright motes drifting down
+  vec2 g = vec2(vUv.x * 14.0, vUv.y * 40.0 + uTime * 0.6);
+  vec2 cell = floor(g);
+  float h = hash(cell);
+  float mote = step(0.93, h) * smoothstep(0.3, 0.0, length(fract(g) - vec2(0.5 + 0.3 * sin(uTime + h * 30.0), 0.5)));
+  a += mote * side * along * 0.35;
+  if (a < 0.002) discard;
+  gl_FragColor = vec4(uColor * a, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
+/** A shaft of pale light falling from far above onto a tile: two crossed, slanted cards. */
+export class LightShaft {
+  readonly root = new THREE.Group();
+  private mat: THREE.ShaderMaterial;
+  private base: number;
+  private seed: number;
+
+  constructor(color: number, strength: number, seed: number) {
+    this.base = strength;
+    this.seed = seed;
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(color) }, uAlpha: { value: strength }, uTime: { value: 0 } },
+      vertexShader: SHAFT_VERT,
+      fragmentShader: SHAFT_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    const H = 7;
+    const geo = new THREE.PlaneGeometry(0.9, H);
+    geo.translate(0, H / 2, 0);
+    for (let k = 0; k < 2; k++) {
+      const m = new THREE.Mesh(geo, this.mat);
+      m.rotation.y = k * (Math.PI / 2) + 0.4;
+      m.renderOrder = 4;
+      m.userData.noAO = true;
+      this.root.add(m);
+    }
+    // the light comes in at a slant, from the same side as the key light
+    this.root.rotation.set(0.28, 0, -0.22);
+    this.root.name = 'light-shaft';
+  }
+
+  update(time: number, reduced: boolean) {
+    this.mat.uniforms.uTime.value = reduced ? 0 : time;
+    // the light breathes as cloud passes far above
+    this.mat.uniforms.uAlpha.value = this.base * (reduced ? 1 : 0.8 + 0.2 * Math.sin(time * 0.25 + this.seed));
+  }
+
+  dispose() {
+    (this.root.children[0] as THREE.Mesh).geometry.dispose();
+    this.mat.dispose();
+    this.root.removeFromParent();
+  }
+}

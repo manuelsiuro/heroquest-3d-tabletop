@@ -51,6 +51,8 @@ interface Anim {
   out: boolean;
   /** Rubble: the stones have landed (dust raised once). */
   landed: boolean;
+  /** Called once when the patch starts playing (after its delay). */
+  onStart?: () => void;
   done: () => void;
 }
 
@@ -220,6 +222,10 @@ export class TerrainScene {
       if (kind === 'rubble') {
         // stones tumble down one tile after another
         seen.forEach((i, k) => waits.push(this.play(kind, [i], false, reduced ? 0 : k * 0.12, reduced ? 0.3 : 0.75)));
+      } else if (kind === 'water' && !reduced && seen.length > 1) {
+        // the water spreads: tile after tile outward from where it stood, each welling up with a splash
+        const ring = this.spreadOrder(seen, code);
+        ring.forEach(([i, step]) => waits.push(this.play(kind, [i], false, step * 0.22 + (i % 3) * 0.03, 0.9, () => this.host.fx.burst('splash', this.at(i)))));
       } else {
         const dur = reduced ? 0.4 : kind === 'dark' ? 1.4 : kind === 'water' ? 1.2 : 0.9;
         waits.push(this.play(kind, seen, false, 0, dur));
@@ -231,13 +237,40 @@ export class TerrainScene {
     return Promise.all(waits).then(() => undefined);
   }
 
-  private play(kind: TerrainKind, tiles: number[], out: boolean, delay: number, dur: number): Promise<void> {
+  private play(kind: TerrainKind, tiles: number[], out: boolean, delay: number, dur: number, onStart?: () => void): Promise<void> {
     return new Promise((done) => {
       const layer = this.newLayer(kind, tiles);
       layer.root.visible = delay <= 0;
       if (!out) this.pose({ layer, kind, tiles, t: 0, dur, out, landed: false, done }, 0);
-      this.anims.push({ layer, kind, tiles, t: -delay, dur, out, landed: false, done });
+      this.anims.push({ layer, kind, tiles, t: -delay, dur, out, landed: false, onStart, done });
     });
+  }
+
+  /** New tiles of a kind, with their steps from the ground that already had it (the order a spread plays in). */
+  private spreadOrder(tiles: number[], code: number): Array<[number, number]> {
+    const set = new Set(tiles);
+    const step = new Map<number, number>();
+    let front: number[] = [];
+    const w = this.b.w;
+    const near = (i: number) => {
+      const x = i % w;
+      const y = (i - x) / w;
+      return [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < this.b.h - 1 ? i + w : -1].filter((j) => j >= 0);
+    };
+    for (const i of tiles) if (near(i).some((j) => !set.has(j) && this.codes[j] === code)) front.push(i);
+    if (!front.length) front = [tiles[0]];
+    front.forEach((i) => step.set(i, 0));
+    for (let d = 1; front.length; d++) {
+      const next: number[] = [];
+      for (const i of front)
+        for (const j of near(i)) {
+          if (!set.has(j) || step.has(j)) continue;
+          step.set(j, d);
+          next.push(j);
+        }
+      front = next;
+    }
+    return tiles.map((i) => [i, step.get(i) ?? 0]);
   }
 
   /** Places a transient patch for progress k (0..1). */
@@ -363,6 +396,10 @@ export class TerrainScene {
         continue;
       }
       a.layer.root.visible = true;
+      if (a.onStart) {
+        a.onStart();
+        a.onStart = undefined;
+      }
       const k = Math.min(1, a.t / a.dur);
       this.pose(a, k);
       a.layer.update(dt, time);
