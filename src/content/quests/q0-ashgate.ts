@@ -51,6 +51,8 @@ export const ASHGATE: QuestDef = {
     { type: 'rubble', x: 14, y: 3 },
     { type: 'rubble', x: 11, y: 9 },
   ],
+  // a powder barrel beside the cell's guard: a lesson in striking from afar
+  pieces: [{ type: 'barrel', x: 13, y: 4 }],
   objective: { kind: 'escape' },
   wanderer: 'goblin',
   reward: 100,

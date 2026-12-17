@@ -42,7 +42,7 @@ export const LANTERNS: QuestDef = {
     { type: 'orc', x: 15, y: 6 },
     { type: 'skeleton', x: 4, y: 9 },
     { type: 'skeleton', x: 6, y: 10 },
-    { type: 'ghoul', x: 10, y: 10 },
+    { type: 'ghoul', x: 6, y: 9 },
     { type: 'hound', x: 11, y: 8 },
     { type: 'cultist', x: 17, y: 9 },
     { type: 'orc', x: 16, y: 10 },
@@ -77,6 +77,8 @@ export const LANTERNS: QuestDef = {
     { type: 'dark', x: 3, y: 9, w: 2, h: 2 },
     { type: 'dark', x: 15, y: 3, w: 3, h: 2 },
   ],
+  // a crown of candles over the matron's crypt
+  pieces: [{ type: 'chandelier', x: 17, y: 4 }],
   objective: { kind: 'slay', target: 'matron' },
   wanderer: 'skeleton',
   reward: 200,

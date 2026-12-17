@@ -2,14 +2,15 @@
 // time a hero steps in. Called by the reducer and the enemy phase; pure like them.
 
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
+import { ELITE } from '../content/elites';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS, deckFor } from '../content/events';
 import { DROP_ITEMS } from '../content/loot';
 import { countBlocks, rollRunes } from './dice';
 import { passable } from './los';
 import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainCode, terrainOf, visibleOf } from './queries';
-import { Ctx, addMonster, damageHero, damageMonster, heal } from './reducer';
-import { int, shuffle } from './rng';
-import { ConsumableId, DX, DY, DreadCause, GameState, HeroState, MonsterType, QuestDef, RoomKind, SpawnCause, Terrain } from './types';
+import { Ctx, addMonster, damageHero, damageMonster, heal, makeOffer } from './reducer';
+import { int, next, shuffle } from './rng';
+import { ConsumableId, DX, DY, DreadCause, ELITE_TRAITS, EliteTrait, GameState, HeroState, MonsterType, QuestDef, RoomKind, SpawnCause, Terrain } from './types';
 
 // ---------------------------------------------------------------- dread
 
@@ -41,18 +42,18 @@ export function setTerrainTiles(ctx: Ctx, tiles: number[], terrain: Terrain | nu
   ctx.ev.push({ t: 'terrain', tiles: tiles.slice(), terrain });
 }
 
-/** The quest's starting terrain, one code per tile. */
+/** The quest's starting terrain, one code per tile (a bridge piece's tiles are bridge). */
 export function questTerrain(q: QuestDef, w: number, h: number): number[] {
   const out = new Array<number>(w * h).fill(0);
+  const put = (x: number, y: number, t: Terrain) => {
+    if (x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = terrainCode(t);
+  };
   for (const t of q.terrain ?? []) {
     for (let dy = 0; dy < (t.h ?? 1); dy++) {
-      for (let dx = 0; dx < (t.w ?? 1); dx++) {
-        const x = t.x + dx;
-        const y = t.y + dy;
-        if (x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = terrainCode(t.type);
-      }
+      for (let dx = 0; dx < (t.w ?? 1); dx++) put(t.x + dx, t.y + dy, t.type);
     }
   }
+  for (const p of q.pieces ?? []) if (p.type === 'bridge') for (const [x, y] of p.tiles ?? [[p.x, p.y]]) put(x, y, 'bridge');
   return out;
 }
 
@@ -78,7 +79,8 @@ export function stepsFrom(ctx: Ctx, from?: Array<{ x: number; y: number }>, door
     const y = (cur - x) / b.w;
     for (let d = 0; d < 4; d++) {
       const e = b.edge[cur * 4 + d];
-      const open = passable(b, s.doors, x, y, d) || (doorsToo && e >= 0 && !(s.doors[e].secret && !s.doors[e].found));
+      const door = e >= 0 ? s.doors[e] : undefined;
+      const open = passable(b, s.doors, x, y, d) || (doorsToo && door !== undefined && !door.portcullis && !(door.secret && !door.found));
       if (!open) continue;
       const ni = (y + DY[d]) * b.w + x + DX[d];
       if (dist[ni] !== -1 || !standable(s, b, ni)) continue;
@@ -133,7 +135,12 @@ export function spawnOutOfSight(ctx: Ctx, type: MonsterType, cause: SpawnCause) 
       if (best < 0 || dist[i] < dist[best]) best = i;
     }
     if (best >= 0) {
-      const m = addMonster(ctx, type, best % b.w, Math.floor(best / b.w), cause);
+      // at the tide's last level its wanderers may come as elites
+      let elite: EliteTrait | undefined;
+      if (cause === 'tide' && dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.attack && next(s) < ELITE.tideChance) {
+        elite = ELITE_TRAITS[int(s, ELITE_TRAITS.length)];
+      }
+      const m = addMonster(ctx, type, best % b.w, Math.floor(best / b.w), cause, elite);
       // the tide's wanderers hunt at once; those an event brings lurk until the party sees them
       if (cause === 'event') m.aware = EVENTS.spawnAware;
       return m;
@@ -453,6 +460,11 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
     const i = spots[int(s, spots.length)];
     event('cache');
     placeLoot(ctx, i, ROOM.cacheMin + ROOM.cacheStep * int(s, ROOM.cacheSteps + 1), [], 'room');
+    return false;
+  }
+  if (kind === 'reliquary') {
+    event('reliquary');
+    makeOffer(ctx, h.id, 'reliquary');
     return false;
   }
   return false;

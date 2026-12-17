@@ -101,11 +101,12 @@ export const EVENTS = {
 
 /** The first time a hero steps into a room (not in the tutorial, not a boss's room): weights of what happens. */
 export const ROOM_WEIGHTS: Array<[RoomKind | 'quiet', number]> = [
-  ['quiet', 50],
+  ['quiet', 45],
   ['ambush', 15],
   ['omen', 15],
   ['shrine', 10],
   ['cache', 10],
+  ['reliquary', 5],
 ];
 
 export const ROOM = {

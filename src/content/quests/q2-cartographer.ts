@@ -41,7 +41,7 @@ export const CARTOGRAPHER: QuestDef = {
     { x: 12, y: 11, d: 'S' },
     { x: 22, y: 9, d: 'E' },
     { x: 4, y: 13, d: 'N' },
-    { x: 11, y: 13, d: 'N' },
+    { x: 11, y: 13, d: 'N', portcullis: true },
     { x: 18, y: 13, d: 'N' },
   ],
   monsters: [
@@ -56,7 +56,7 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'orc', x: 14, y: 10 },
     { type: 'goblin', x: 19, y: 10 },
     { type: 'goblin', x: 21, y: 8 },
-    { type: 'ghoul', x: 4, y: 15 },
+    { type: 'ghoul', x: 4, y: 8 },
     { type: 'revenant', x: 9, y: 14 },
     { type: 'revenant', x: 14, y: 14 },
     { type: 'hound', x: 20, y: 12 },
@@ -87,12 +87,20 @@ export const CARTOGRAPHER: QuestDef = {
     { x: 12, y: 12, type: 'glyph' },
   ],
   companion: { x: 13, y: 15 },
-  // a shaft splits the old forge (one stone bridge at y 2), a pit in the cells, a rockfall
+  // a shaft splits the old forge (a plank bridge at y 2), a pit in the cells, a rockfall
   terrain: [
     { type: 'chasm', x: 20, y: 1 },
     { type: 'chasm', x: 20, y: 3, h: 2 },
     { type: 'chasm', x: 15, y: 13, h: 2 },
     { type: 'rubble', x: 12, y: 3, w: 2 },
+  ],
+  // a powder keg among the guards, the prison's grille and its winch in the guardroom,
+  // the plank bridge over the shaft and a statue that could fill it
+  pieces: [
+    { type: 'barrel', x: 11, y: 5 },
+    { type: 'lever', x: 11, y: 11, door: 'd8' },
+    { type: 'bridge', x: 20, y: 2, tiles: [[20, 2]] },
+    { type: 'statue', x: 19, y: 3 },
   ],
   objective: { kind: 'rescue' },
   wanderer: 'orc',

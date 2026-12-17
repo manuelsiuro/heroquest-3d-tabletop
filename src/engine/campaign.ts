@@ -1,7 +1,7 @@
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import { freshParty } from './state';
-import { BeltItem, GameState, HeroClass, ItemId, PartyHero, School } from './types';
+import { BeltItem, GameState, HeroClass, ItemId, PartyHero, School, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 1;
@@ -28,13 +28,24 @@ export function unlockedQuests(c: Campaign): string[] {
 }
 
 /**
+ * A trinket offer still waiting at the end of a won quest (a boss's often ends the quest at
+ * once): the results screen asks for the choice and passes it to finishQuest. Null otherwise.
+ */
+export function pendingOffer(end: GameState): TrinketOffer | null {
+  return end.phase === 'won' && end.offer ? end.offer : null;
+}
+
+/**
  * Folds a finished quest back into the campaign. A win keeps what the heroes
  * found plus the quest's reward (split between the heroes who survived);
  * a fallen hero returns for the next quest but loses the gold they carried.
- * A loss changes nothing: the party tries again as it set out.
+ * Trinkets go with their heroes; `pick` answers an offer still pending (null
+ * or absent: declined). A loss changes nothing: the party tries again as it set out.
  */
-export function finishQuest(c: Campaign, end: GameState, reward: number): Campaign {
+export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: TrinketId | null): Campaign {
   if (end.phase !== 'won') return c;
+  const offer = pendingOffer(end);
+  const chosen = offer && pick && offer.options.includes(pick) ? pick : null;
   const survivors = end.heroes.filter((h) => h.alive);
   const share = survivors.length ? Math.floor(reward / survivors.length) : 0;
   const party: PartyHero[] = end.heroes.map((h) => ({
@@ -46,6 +57,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number): Campai
     trapKits: h.trapKits,
     belt: { ...h.belt },
     schools: h.schools.slice(),
+    ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
   }));
   const completed = c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
   return { ...c, party, completed };

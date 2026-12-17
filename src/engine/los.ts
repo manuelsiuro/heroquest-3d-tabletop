@@ -1,18 +1,23 @@
 import { Board, EDGE_OPEN, EDGE_WALL, inside } from './board';
 import { DoorState, GameState } from './types';
 
-/** Can something pass (or see) from (x,y) towards direction d, given the doors? */
-export function passable(b: Board, doors: DoorState[], x: number, y: number, d: number): boolean {
+/**
+ * Can something pass from (x,y) towards direction d, given the doors? With `sight`, can it be
+ * seen through (a closed portcullis is a grille: sight, arrows and spells pass it, figures do not).
+ */
+export function passable(b: Board, doors: DoorState[], x: number, y: number, d: number, sight = false): boolean {
   if (!inside(b, x, y)) return false;
   const e = b.edge[(y * b.w + x) * 4 + d];
   if (e === EDGE_OPEN) return true;
   if (e === EDGE_WALL) return false;
-  return doors[e]?.open ?? false;
+  const door = doors[e];
+  if (!door) return false;
+  return door.open || (sight && Boolean(door.portcullis));
 }
 
 /**
  * Line of sight between tile centres, walking the grid (Amanatides–Woo).
- * Walls and closed doors block. Passing exactly through a corner is allowed
+ * Walls and closed doors block (a portcullis does not). Passing exactly through a corner is allowed
  * when either way round the corner is open. Figures do not block sight.
  */
 export function lineOfSight(
@@ -39,19 +44,19 @@ export function lineOfSight(
   let guard = 0;
   while ((x !== x1 || y !== y1) && guard++ < 256) {
     if (Math.abs(tmx - tmy) < 1e-9) {
-      const viaX = passable(b, doors, x, y, dirX) && passable(b, doors, x + sx, y, dirY);
-      const viaY = passable(b, doors, x, y, dirY) && passable(b, doors, x, y + sy, dirX);
+      const viaX = passable(b, doors, x, y, dirX, true) && passable(b, doors, x + sx, y, dirY, true);
+      const viaY = passable(b, doors, x, y, dirY, true) && passable(b, doors, x, y + sy, dirX, true);
       if (!viaX && !viaY) return false;
       x += sx;
       y += sy;
       tmx += tdx;
       tmy += tdy;
     } else if (tmx < tmy) {
-      if (!passable(b, doors, x, y, dirX)) return false;
+      if (!passable(b, doors, x, y, dirX, true)) return false;
       x += sx;
       tmx += tdx;
     } else {
-      if (!passable(b, doors, x, y, dirY)) return false;
+      if (!passable(b, doors, x, y, dirY, true)) return false;
       y += sy;
       tmy += tdy;
     }

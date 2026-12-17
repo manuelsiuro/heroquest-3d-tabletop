@@ -3,15 +3,23 @@
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
 // Water and rubble cost 2 to enter, monsters never walk over embers or into a chasm,
 // and the Ash Tide makes them walk further and strike harder (content/dread.ts).
+// Some kinds have their ways (content/pieces.ts, BEHAVIOUR): a skeleton's bones rise once at
+// the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
+// such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
+// unless wounded; a swift elite walks further.
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
 
+import { ELITE } from '../content/elites';
 import { MONSTERS } from '../content/monsters';
+import { BEHAVIOUR } from '../content/pieces';
 import { lineOfSight } from './los';
 import { costed } from './path';
 import {
   companionAt,
   heroAt,
+  monsterById,
+  monsterVisible,
   inSmoke,
   monsterAt,
   monsterAttackBonus,
@@ -21,16 +29,18 @@ import {
   standable,
   terrainOf,
   touching,
+  visibleOf,
 } from './queries';
-import { Ctx, checkLoss, resolveAttack } from './reducer';
-import { d6 } from './rng';
-import { eruptVents } from './tide';
+import { Ctx, checkLoss, finalDeath, gatherAt, resolveAttack, spawnNear } from './reducer';
+import { d6, next } from './rng';
+import { changeDread, eruptVents } from './tide';
 import { HeroState, MonsterState } from './types';
 
 export function runEnemyPhase(ctx: Ctx) {
   const { s } = ctx;
   s.phase = 'enemies';
   ctx.ev.push({ t: 'phase', phase: 'enemies', round: s.round });
+  riseBones(ctx);
   eruptVents(ctx);
   checkLoss(ctx);
   if (s.phase !== 'enemies') return;
@@ -53,6 +63,42 @@ export function runEnemyPhase(ctx: Ctx) {
     monsterTurn(ctx, m, field);
   }
   checkLoss(ctx);
+}
+
+/**
+ * Skeleton bones stir: with nobody on them the skeleton rises (once, with little Body) and acts
+ * this phase; a hero standing on them crushes them for good (the loot drops then); another
+ * figure there keeps them down another round. A crushing hero gathers the skeleton's loot at once.
+ */
+function riseBones(ctx: Ctx) {
+  const { s } = ctx;
+  if (!s.bones?.length) return;
+  const keep: typeof s.bones = [];
+  for (const bn of s.bones) {
+    const m = monsterById(s, bn.id);
+    if (!m) continue;
+    const h = heroAt(s, bn.x, bn.y);
+    if (h) {
+      ctx.ev.push({ t: 'crush', id: m.id, hero: h.id });
+      finalDeath(ctx, m, true);
+      // the hero standing there takes what the skeleton leaves
+      gatherAt(ctx, h, bn.x, bn.y);
+      continue;
+    }
+    if (monsterAt(s, bn.x, bn.y) || companionAt(s, bn.x, bn.y)) {
+      keep.push(bn);
+      continue;
+    }
+    m.alive = true;
+    m.risen = true;
+    m.aware = true;
+    m.frozen = false;
+    m.x = bn.x;
+    m.y = bn.y;
+    m.body = Math.min(m.maxBody, BEHAVIOUR.riseBody);
+    ctx.ev.push({ t: 'rise', id: m.id, x: m.x, y: m.y });
+  }
+  s.bones = keep;
 }
 
 /** A hero the foes can see to hunt or shoot: on the board and not hidden in smoke. */
@@ -107,12 +153,42 @@ function touchingHeroes(ctx: Ctx, m: MonsterState, hiddenToo: boolean): HeroStat
 const weakest = (list: HeroState[]) =>
   list.slice().sort((a, c) => a.body - c.body || a.maxBody - c.maxBody)[0];
 
+/** Another living monster touches hero h (a hound's packmate). */
+function packmate(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
+  const { s, b } = ctx;
+  return s.monsters.some((o) => o !== m && o.alive && touching(s, b, o.x, o.y, h.x, h.y));
+}
+
 function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean): boolean {
   const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
   const target = weakest(near);
-  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s));
+  const pack = m.type === 'hound' && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0;
+  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s) + pack);
   return true;
+}
+
+/** A cultist with no hero next to it: completes a ritual under way, or may begin one. True when it did either. */
+function ritual(ctx: Ctx, m: MonsterState): boolean {
+  const { s } = ctx;
+  if (m.type !== 'cultist') return false;
+  if (m.ritual !== undefined && m.ritual < s.round) {
+    m.ritual = undefined;
+    m.rites = (m.rites ?? 0) + 1;
+    ctx.ev.push({ t: 'ritual', id: m.id, stage: 'done' });
+    spawnNear(ctx, 'skeleton', m.x, m.y, 'ritual');
+    changeDread(ctx, BEHAVIOUR.ritualTide, 'event');
+    return true;
+  }
+  if (m.ritual !== undefined) return true;
+  // only in the party's sight (they can break it), and only so many times
+  if ((m.rites ?? 0) >= BEHAVIOUR.ritualsMax || !monsterVisible(s, visibleOf(s), m)) return false;
+  if (next(s) < BEHAVIOUR.ritualChance) {
+    m.ritual = s.round;
+    ctx.ev.push({ t: 'ritual', id: m.id, stage: 'begin' });
+    return true;
+  }
+  return false;
 }
 
 function shootTargets(ctx: Ctx, m: MonsterState, x = m.x, y = m.y): HeroState[] {
@@ -139,13 +215,14 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
   if (strike(ctx, m, true)) return;
+  if (ritual(ctx, m)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
   if (ranged && shoot(ctx, m)) return;
   // every hero hidden in smoke: nobody to hunt
   if (!s.heroes.some((h) => exposed(ctx, h))) return;
 
   const die = d6(s);
-  const steps = MONSTERS[m.type].speed + die + monsterWalkBonus(s);
+  const steps = MONSTERS[m.type].speed + die + monsterWalkBonus(s) + (m.elite === 'swift' ? ELITE.swiftMove : 0);
   ctx.ev.push({ t: 'monsterRoll', id: m.id, die, total: steps });
 
   const walk = costed(
@@ -183,6 +260,8 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     const d = field[i] < 0 ? 9999 : field[i];
     // a caster prefers a tile it can shoot from, out of reach of blades
     if (ranged && d > 1 && shootTargets(ctx, m, x, y).length) return -100 + (walk.dist[i] > 0 ? 0 : -1);
+    // a hound would rather bite where a packmate already holds the prey
+    if (m.type === 'hound' && d === 1 && s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y) && packmate(ctx, m, h))) return 0.5;
     return d;
   }
 

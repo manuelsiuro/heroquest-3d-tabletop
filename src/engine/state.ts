@@ -1,12 +1,13 @@
+import { eliteChance } from '../content/elites';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
-import { boardOf, DIR_OF } from './board';
-import { updateVision } from './reducer';
-import { hash, shuffle } from './rng';
+import { Board, boardOf, DIR_OF } from './board';
+import { applyElite, updateVision } from './reducer';
+import { hash, int, next, shuffle } from './rng';
 import { questTerrain, shuffledEvents, startRooms } from './tide';
-import { GameState, HERO_ORDER, HeroState, PartyHero, QuestDef } from './types';
+import { DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
 
 export function freshParty(): PartyHero[] {
   return HERO_ORDER.map((cls) => ({
@@ -44,6 +45,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
       veil: false,
       alive: true,
       escaped: false,
+      sigilUsed: false,
     };
   });
 
@@ -76,17 +78,10 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
         phase: 1,
         phase2At: mp.phase2At,
         phase2Summon: mp.phase2Summon,
+        ...(lurks(quest, b, mp) ? { lurking: true } : {}),
       };
     }),
-    doors: quest.doors.map((d, i) => ({
-      id: `d${i + 1}`,
-      x: d.x,
-      y: d.y,
-      d: DIR_OF[d.d],
-      secret: Boolean(d.secret),
-      found: false,
-      open: false,
-    })),
+    doors: quest.doors.map(doorState),
     traps: quest.traps.map((t, i) => ({ id: `t${i + 1}`, ...t, found: false, spent: false })),
     chests: quest.chests.map((c, i) => ({
       id: c.id ?? `c${i + 1}`,
@@ -118,11 +113,56 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     vents: [],
     empowered: 0,
     entered: startRooms(quest, b.region, b.w),
+    offer: null,
+    pieces: questPieces(quest, b),
+    bones: [],
   };
   s.deck = shuffle(s, CARDS.map((_, i) => i));
   s.events = shuffledEvents(s, quest);
+  // some of the quest's monsters are elites (never in the tutorial, never a boss)
+  const chance = eliteChance(quest.order);
+  if (chance > 0) {
+    for (const m of s.monsters) if (!m.boss && next(s) < chance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
+  }
   updateVision({ s, b, q: quest, ev: [] });
   return s;
+}
+
+const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
+  id: `d${i + 1}`,
+  x: d.x,
+  y: d.y,
+  d: DIR_OF[d.d],
+  secret: Boolean(d.secret),
+  found: false,
+  open: false,
+  portcullis: Boolean(d.portcullis),
+});
+
+/** The quest's pieces as they start (ids `s1`, `s2`, ... in the quest's order). */
+export function questPieces(q: QuestDef, b: Board): PieceState[] {
+  return (q.pieces ?? []).map((p, i) => {
+    const out: PieceState = { id: `s${i + 1}`, type: p.type, x: p.x, y: p.y };
+    if (p.type === 'bridge') out.tiles = (p.tiles ?? [[p.x, p.y]]).map(([x, y]) => y * b.w + x);
+    if (p.type === 'lever') {
+      out.door = p.door;
+      out.on = false;
+    }
+    return out;
+  });
+}
+
+/** A ghoul placed next to a sarcophagus lurks in it. */
+function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
+  if (mp.type !== 'ghoul' || mp.boss) return false;
+  for (let d = 0; d < 4; d++) {
+    const x = mp.x + DX[d];
+    const y = mp.y + DY[d];
+    if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.edge[(mp.y * b.w + mp.x) * 4 + d] !== -2) continue;
+    const f = b.furnitureAt[y * b.w + x];
+    if (f >= 0 && q.furniture[f].type === 'sarcophagus') return true;
+  }
+  return false;
 }
 
 /**
@@ -151,6 +191,28 @@ export function upgradeState(s: GameState): GameState {
   for (const h of s.heroes) {
     h.belt ??= {};
     if (h.turn) h.turn.kills ??= 0;
+    h.sigilUsed ??= false;
+  }
+  // 0.8: trinket offers, pieces, bones, portcullises
+  s.offer ??= null;
+  s.bones ??= [];
+  q.doors.forEach((d, i) => {
+    s.doors[i] ??= doorState(d, i);
+    s.doors[i].portcullis ??= Boolean(d.portcullis);
+  });
+  if (!s.pieces) {
+    s.pieces = questPieces(q, b);
+    const taken = (x: number, y: number) =>
+      s.heroes.some((h) => h.alive && !h.escaped && h.x === x && h.y === y) ||
+      s.monsters.some((m) => m.alive && m.x === x && m.y === y) ||
+      Boolean(s.companion && !s.companion.escaped && s.companion.x === x && s.companion.y === y) ||
+      s.loot.some((l) => l.x === x && l.y === y);
+    for (const p of s.pieces) {
+      // a piece that would land under a figure (or a pile) in this game is left out
+      if (p.type !== 'chandelier' && p.type !== 'bridge' && taken(p.x, p.y)) p.gone = true;
+      if (p.type === 'lever') p.on = s.doors.find((d) => d.id === p.door)?.open ?? false;
+      if (p.type === 'bridge') for (const i of p.tiles ?? []) if (!s.terrain[i]) s.terrain[i] = TERRAINS.indexOf('bridge') + 1;
+    }
   }
   return s;
 }

@@ -8,7 +8,10 @@ import { BIOMES, DX, DY, QuestDef, TERRAINS } from './types';
  * tile, and every objective reachable from the start with all ordinary
  * doors open (secret doors may only be shortcuts). Terrain lies on open floor
  * (never on a start, furniture, a chest, a prop or the exit), and chasms never
- * cut anything the quest needs off from the start.
+ * cut anything the quest needs off from the start. Pieces lie on the floor without
+ * overlapping anything solid; a lever works a portcullis; the objective stays within
+ * reach with every bridge cut and the portcullises down, but for those whose lever the
+ * company can reach from its side.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -75,6 +78,43 @@ export function validateQuest(q: QuestDef): string[] {
   q.furniture.forEach((f, i) => furnitureTiles(f).forEach(([x, y]) => claim(x, y, `furniture ${i + 1} ${f.type}`)));
   q.chests.forEach((c, i) => claim(c.x, c.y, `chest ${c.id ?? i + 1}`));
   (q.props ?? []).forEach((p) => claim(p.x, p.y, `prop ${p.id}`));
+  // pieces: barrels, levers and statues fill their tile; a chandelier hangs over one; a bridge spans tiles
+  const solidPiece = new Uint8Array(b.w * b.h);
+  const bridge = new Uint8Array(b.w * b.h);
+  const pieceAt = new Map<string, string>();
+  const pieces = q.pieces ?? [];
+  pieces.forEach((p, i) => {
+    const what = `piece s${i + 1} ${p.type}`;
+    const tiles = p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]];
+    if (p.type === 'bridge' && !tiles.some(([x, y]) => x === p.x && y === p.y)) errs.push(`${what} does not span its own tile`);
+    for (const [x, y] of tiles) {
+      if (!floor(x, y)) {
+        errs.push(`${what} at (${x},${y}) is not on a floor tile`);
+        continue;
+      }
+      const k = `${x},${y}`;
+      if (pieceAt.has(k)) errs.push(`${what} at (${x},${y}) overlaps ${pieceAt.get(k)}`);
+      pieceAt.set(k, what);
+      if (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue') {
+        claim(x, y, what);
+        solidPiece[y * b.w + x] = 1;
+      } else if (p.type === 'bridge') {
+        bridge[y * b.w + x] = 1;
+        if (b.solid[y * b.w + x]) errs.push(`${what} at (${x},${y}) is under furniture or an object`);
+      }
+    }
+    if (p.type === 'statue' && floor(p.x, p.y) && b.region[p.y * b.w + p.x] <= 0) errs.push(`${what} is not in a room`);
+    if (p.type === 'lever') {
+      const di = /^d\d+$/.test(p.door ?? '') ? Number(p.door!.slice(1)) - 1 : -1;
+      if (!q.doors[di]?.portcullis) errs.push(`${what} works no portcullis (${p.door ?? 'none'})`);
+    }
+  });
+  q.doors.forEach((d, i) => {
+    if (!d.portcullis) return;
+    const n = pieces.filter((p) => p.type === 'lever' && p.door === `d${i + 1}`).length;
+    if (n !== 1) errs.push(`portcullis d${i + 1} has ${n} levers`);
+    if (d.secret) errs.push(`portcullis d${i + 1} is secret`);
+  });
   q.start.forEach(([x, y], i) => claim(x, y, `start ${i + 1}`));
   q.monsters.forEach((m, i) => claim(m.x, m.y, `monster ${m.id ?? i + 1} ${m.type}`));
   q.traps.forEach((t, i) => claim(t.x, t.y, `trap ${i + 1}`));
@@ -90,9 +130,11 @@ export function validateQuest(q: QuestDef): string[] {
   q.chests.forEach((c) => blocked.add(`${c.x},${c.y}`));
   (q.props ?? []).forEach((p) => blocked.add(`${p.x},${p.y}`));
   q.start.forEach(([x, y]) => blocked.add(`${x},${y}`));
+  for (let i = 0; i < b.w * b.h; i++) if (solidPiece[i] || bridge[i]) blocked.add(`${i % b.w},${Math.floor(i / b.w)}`);
   if (q.exit) blocked.add(`${q.exit[0]},${q.exit[1]}`);
   for (const t of q.terrain ?? []) {
     if (!TERRAINS.includes(t.type)) errs.push(`unknown terrain ${String(t.type)}`);
+    if (t.type === 'bridge') errs.push('bridge terrain comes from a bridge piece only');
     for (const [x, y] of furnitureTiles(t)) {
       const what = `terrain ${t.type} at (${x},${y})`;
       if (!floor(x, y)) errs.push(`${what} is not on a floor tile`);
@@ -109,35 +151,47 @@ export function validateQuest(q: QuestDef): string[] {
   }
   for (const tr of q.triggers ?? []) for (const sp of tr.spawn) if (!floor(sp.x, sp.y)) errs.push(`trigger ${tr.id} spawns off the floor`);
 
-  // objective reachability with ordinary doors open, nothing in the way but furniture & objects
-  const flood = (allowSecret: boolean) => {
-    const out = new Uint8Array(b.w * b.h);
-    const [sx, sy] = q.start[0];
-    const queue = [sy * b.w + sx];
-    out[queue[0]] = 1;
-    while (queue.length) {
-      const cur = queue.pop()!;
-      const x = cur % b.w;
-      const y = (cur - x) / b.w;
-      for (let d = 0; d < 4; d++) {
-        const e = b.edge[cur * 4 + d];
-        if (e === -1 || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
-        const ni = (y + DY[d]) * b.w + x + DX[d];
-        if (out[ni] || b.solid[ni] || chasm[ni]) continue;
-        out[ni] = 1;
-        queue.push(ni);
-      }
-    }
-    return out;
-  };
-  const reach = flood(false);
-  const reachAll = flood(true);
-  const touchable = (x: number, y: number, area = reach) =>
+  // objective reachability with ordinary doors open, nothing in the way but furniture & objects.
+  // `strict`: every bridge cut, and a portcullis open only once its lever can be reached.
+  const touchable = (x: number, y: number, area: Uint8Array) =>
     [0, 1, 2, 3].some((d) => {
       const nx = x + DX[d];
       const ny = y + DY[d];
       return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === -2;
     });
+  const flood = (allowSecret: boolean, strict: boolean) => {
+    const raised = new Set<number>();
+    for (;;) {
+      const out = new Uint8Array(b.w * b.h);
+      const [sx, sy] = q.start[0];
+      const queue = [sy * b.w + sx];
+      out[queue[0]] = 1;
+      while (queue.length) {
+        const cur = queue.pop()!;
+        const x = cur % b.w;
+        const y = (cur - x) / b.w;
+        for (let d = 0; d < 4; d++) {
+          const e = b.edge[cur * 4 + d];
+          if (e === -1 || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
+          if (e >= 0 && strict && q.doors[e].portcullis && !raised.has(e)) continue;
+          const ni = (y + DY[d]) * b.w + x + DX[d];
+          if (out[ni] || b.solid[ni] || solidPiece[ni] || chasm[ni] || (strict && bridge[ni])) continue;
+          out[ni] = 1;
+          queue.push(ni);
+        }
+      }
+      let more = false;
+      for (const p of pieces) {
+        const di = p.type === 'lever' && p.door ? Number(p.door.slice(1)) - 1 : -1;
+        if (di < 0 || raised.has(di) || !touchable(p.x, p.y, out)) continue;
+        raised.add(di);
+        more = true;
+      }
+      if (!more) return out;
+    }
+  };
+  const reach = flood(false, true);
+  const reachAll = flood(true, false);
   const o = q.objective;
   if (o.kind === 'escape' || o.kind === 'retrieve' || o.kind === 'rescue') {
     if (!q.exit) errs.push('objective needs an exit');
@@ -151,7 +205,7 @@ export function validateQuest(q: QuestDef): string[] {
   if (o.kind === 'retrieve') {
     const c = q.chests.find((cc) => cc.relic === o.relic);
     if (!c) errs.push('relic chest missing');
-    else if (!touchable(c.x, c.y)) errs.push('relic chest is unreachable');
+    else if (!touchable(c.x, c.y, reach)) errs.push('relic chest is unreachable');
   }
   if (o.kind === 'rescue') {
     if (!q.companion) errs.push('rescue needs a companion');
@@ -159,7 +213,7 @@ export function validateQuest(q: QuestDef): string[] {
   }
   if (o.kind === 'seal') {
     if (!q.props?.length) errs.push('seal needs altars');
-    for (const p of q.props ?? []) if (!touchable(p.x, p.y)) errs.push(`altar ${p.id} is unreachable`);
+    for (const p of q.props ?? []) if (!touchable(p.x, p.y, reach)) errs.push(`altar ${p.id} is unreachable`);
   }
   for (const c of q.chests) if (!touchable(c.x, c.y, reachAll)) errs.push(`chest at (${c.x},${c.y}) cannot be reached`);
   // nothing the quest needs is cut off (chasms are the only terrain that blocks)
@@ -172,6 +226,9 @@ export function validateQuest(q: QuestDef): string[] {
   for (const p of q.props ?? []) if (!touchable(p.x, p.y, reachAll)) errs.push(`prop ${p.id} cannot be reached`);
   q.furniture.forEach((f, i) => {
     if (f.type === 'brazier' && !touchable(f.x, f.y, reachAll)) errs.push(`brazier f${i} cannot be reached`);
+  });
+  pieces.forEach((p, i) => {
+    if ((p.type === 'lever' || p.type === 'statue') && !touchable(p.x, p.y, reachAll)) errs.push(`piece s${i + 1} ${p.type} cannot be reached`);
   });
   return errs;
 }
