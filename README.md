@@ -126,6 +126,19 @@ belt, spells, relic and active effects. The hero
 whose turn it is can drink a draught or throw holy water from there; gear is changed only in
 the Armory.
 
+## Loot and the belt
+
+Slain monsters drop loot on their tile (`src/content/loot.ts`: a chance per monster, gold
+by its Body, sometimes a consumable; after a few empty kills the next one always drops).
+A hero gathers a pile by walking over it; whatever is still on the floor at victory goes to
+the nearest hero. The treasure deck (`src/content/treasure.ts`) has few blank cards and
+holds gear caches (a free upgrade the hero may wear) and belt items. Belt items
+(`BELT_NUMBERS` in `src/content/items.ts`) are any hero's action: the fire flask burns every
+foe in a 3×3 square, the smoke bomb hides the heroes near it until the next round, the ember
+scroll fires a cinder bolt. An attack whose every die hits is a critical (one more damage),
+and a hero who fells two foes in one turn starts a streak. In the 3D scene, `scene/loot.ts`
+draws the piles and `scene/smoke.ts` the clouds.
+
 ## Sound
 
 `src/game/soundscape.ts` builds the background from oscillators and noise: a low drone, an
@@ -144,7 +157,8 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 
 All storage goes through `src/game/storage.ts`, which never throws. When a saved shape
 changes, bump `SAVE_VERSION` and add a step to its migration (with a test in
-`tests/storage.test.ts`). Settings only store the fields the player changed, so the rest
+`tests/storage.test.ts`). A quest saved by an older version is completed by `upgradeState` (`src/engine/state.ts`) as it
+loads. Settings only store the fields the player changed, so the rest
 (reduced motion, language) keep following the system.
 
 ## Developer tool
