@@ -737,11 +737,13 @@ const raw: Record<Key, string> = {
   'help.rooms.omen': 'Un mauvais présage : la marée monte de {n}.',
   'help.rooms.shrine': 'Un sanctuaire apparaît : prie-y une fois pour soigner {heal} points de Corps, et la marée baisse de {n}.',
   'help.rooms.cache': 'Une bourse cachée de {min} à {max} or.',
+  'help.rooms.reliquary': 'Un reliquaire : le héros choisit une breloque parmi trois (ou aucune).',
   'help.room.quiet': 'Calme',
   'help.room.ambush': 'Embuscade',
   'help.room.omen': 'Présage',
   'help.room.shrine': 'Sanctuaire',
   'help.room.cache': 'Cachette',
+  'help.room.reliquary': 'Reliquaire',
   'help.light.title': 'Braseros et sanctuaires',
   'help.light.body': 'Place-toi à côté d’un brasero éteint et allume-le (ton action : touche-le, ou appuie sur Allumer) : la marée baisse de {kindle} et les ténèbres s’éclairent dans un rayon de {r} cases. Prie à un sanctuaire de la même façon : {heal} points de Corps rendus, et la marée baisse de {shrine}. Chacun ne sert qu’une fois.',
 

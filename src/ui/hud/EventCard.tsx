@@ -7,9 +7,9 @@ import { Icon, type IconName } from '../forge/icons';
 /** A dungeon event card drawn, or what a room held: shown a few seconds under the top bar. */
 export type EventCardState = { id: number } & ({ kind: 'event'; card: EventCardId } | { kind: 'room'; room: RoomKind; hero: HeroClass });
 
-const GOOD_ROOM: RoomKind[] = ['shrine', 'cache'];
+const GOOD_ROOM: RoomKind[] = ['shrine', 'cache', 'reliquary'];
 
-const ROOM_ICON: Record<RoomKind, IconName> = { ambush: 'skull', omen: 'flame', shrine: 'candle', cache: 'coin' };
+const ROOM_ICON: Record<RoomKind, IconName> = { ambush: 'skull', omen: 'flame', shrine: 'candle', cache: 'coin', reliquary: 'crown' };
 
 export function EventCard({ card }: { card: EventCardState }) {
   useLang();

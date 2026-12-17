@@ -753,11 +753,13 @@ export const en = {
   'help.rooms.omen': 'A bad omen: the tide rises by {n}.',
   'help.rooms.shrine': 'A shrine appears: pray there once to heal {heal} Body, and the tide falls by {n}.',
   'help.rooms.cache': 'A hidden purse of {min} to {max} gold.',
+  'help.rooms.reliquary': 'A reliquary: the hero chooses one of three trinkets (or none).',
   'help.room.quiet': 'Quiet',
   'help.room.ambush': 'Ambush',
   'help.room.omen': 'Omen',
   'help.room.shrine': 'Shrine',
   'help.room.cache': 'Cache',
+  'help.room.reliquary': 'Reliquary',
   'help.light.title': 'Braziers and shrines',
   'help.light.body': 'Stand next to an unlit brazier and kindle it (your action: tap it, or press Kindle): the tide falls by {kindle} and the dark within {r} tiles is lit. Pray at a shrine the same way: {heal} Body back, and the tide falls by {shrine}. Each works once.',
 
