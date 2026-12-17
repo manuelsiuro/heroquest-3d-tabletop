@@ -38,8 +38,15 @@ class AudioEngine {
         return;
       }
       this.build();
+      // nothing plays while the page is hidden; it comes back with the page
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) void this.ctx.suspend();
+        else void this.ctx.resume().catch(() => {});
+      });
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // 'suspended', or 'interrupted' after a phone call on iOS
+    if (this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume().catch(() => {});
     if (this.wanted) this.startMusic(this.wanted);
   }
 
@@ -71,6 +78,13 @@ class AudioEngine {
   setVolumes(music: number, sfx: number, muted: boolean) {
     this.vol = { music, sfx, muted };
     this.applyVolumes();
+    // a silent background is not worth synthesising
+    if (this.silent) this.haltMusic();
+    else if (this.wanted) this.startMusic(this.wanted);
+  }
+
+  private get silent() {
+    return this.vol.muted || this.vol.music <= 0;
   }
 
   private applyVolumes() {
@@ -350,7 +364,7 @@ class AudioEngine {
   /** Starts the background of a setting, or cross-fades to it. */
   startMusic(amb: Ambience) {
     this.wanted = amb;
-    if (!this.ctx || !this.scape) return;
+    if (!this.ctx || !this.scape || this.silent) return;
     this.scape.start(amb);
     this.scape.setIntensity(this.intensity);
     if (this.timer == null) {
@@ -364,6 +378,10 @@ class AudioEngine {
 
   stopMusic() {
     this.wanted = null;
+    this.haltMusic();
+  }
+
+  private haltMusic() {
     if (this.timer != null) clearInterval(this.timer);
     this.timer = null;
     this.scape?.stop();

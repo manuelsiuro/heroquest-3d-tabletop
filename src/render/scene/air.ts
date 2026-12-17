@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { Air } from '../biomes';
 import { radialTexture, rng } from '../materials';
+import type { FogOfWar } from './fog';
 
 export class AirMotes {
   points: THREE.Points;
@@ -11,7 +12,7 @@ export class AirMotes {
   private geo = new THREE.BufferGeometry();
   private mat: THREE.PointsMaterial;
 
-  constructor(private kind: Air, color: number, private w: number, private d: number, count: number, seed: number) {
+  constructor(private kind: Air, color: number, private w: number, private d: number, count: number, seed: number, fog: FogOfWar) {
     const r = rng(seed);
     const pos = new Float32Array(count * 3);
     this.vel = new Float32Array(count * 3);
@@ -35,6 +36,8 @@ export class AirMotes {
       toneMapped: kind !== 'embers',
     });
     if (kind === 'embers') this.mat.color.multiplyScalar(2.2);
+    // nothing drifts over what the heroes have not seen
+    fog.apply(this.mat);
     this.points = new THREE.Points(this.geo, this.mat);
     this.points.name = 'air';
     this.points.frustumCulled = false;

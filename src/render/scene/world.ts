@@ -26,6 +26,7 @@ import { disposeFlameMaterials, setFlameMotion } from '../models/flame';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
+import { WALL_HEIGHT } from '../types';
 import { buildBoardMeshes, BoardMeshes, tileToWorld } from './board';
 import { AirMotes } from './air';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
@@ -231,7 +232,7 @@ export class World {
     this.level.add(this.boardMeshes.group);
     const motes = this.quality === 'low' ? 0 : Math.round(b.w * b.h * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
-      this.air = new AirMotes(biome.air, biome.airColor, b.w, b.h, motes, b.w * 13 + b.h);
+      this.air = new AirMotes(biome.air, biome.airColor, b.w, b.h, motes, b.w * 13 + b.h, this.fog);
       this.level.add(this.air.points);
     }
     setDecorQuality(this.quality);
@@ -453,6 +454,8 @@ export class World {
       }
       for (const sp of chosen) {
         const t = createTorch();
+        // the setting tints its torchlight
+        t.light.color = this.biome.torch;
         t.root.position.copy(sp.pos);
         t.root.rotation.y = sp.rotY;
         this.level.add(t.root);
@@ -467,7 +470,10 @@ export class World {
       if (taken.has(sp.tile) || r() > 0.09 || wallDecor > 18) continue;
       taken.add(sp.tile);
       const kind = DECOR_WALL[Math.floor(r() * DECOR_WALL.length)];
-      const d = createDecor(kind, Math.floor(r() * 1e6));
+      const seed = Math.floor(r() * 1e6);
+      // nothing hangs above a broken wall top
+      if (sp.height < WALL_HEIGHT) continue;
+      const d = createDecor(kind, seed);
       d.root.position.copy(sp.pos);
       d.root.position.y = WALL_DECOR_MOUNT_Y[kind] ?? 0.9;
       d.root.rotation.y = sp.rotY;
@@ -887,7 +893,7 @@ export class World {
       const x = i % this.b.w;
       const y = (i - x) / this.b.w;
       const p = this.world(x, y);
-      m.makeTranslation(p.x, 0.012, p.z);
+      m.makeTranslation(p.x, 0.02, p.z);
       this.overlay.setMatrixAt(k, m);
       this.overlay.setColorAt(k, c);
       k++;
@@ -1171,6 +1177,9 @@ export class World {
     }
     this.post.setQuality(q);
     this.fx.setQuality(q);
+    // the governor can drop a tier mid-quest: what the low tier leaves out goes with it
+    this.boardMeshes?.setQuality(q);
+    if (this.air) this.air.points.visible = q !== 'low';
     this.resize();
     this.opts.onQuality?.(q);
   }
@@ -1280,7 +1289,7 @@ export class World {
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
     if (!this.opts.reducedMotion) {
       this.boardMeshes?.update(this.time);
-      this.air?.update(dt, this.time);
+      if (this.air?.points.visible) this.air.update(dt, this.time);
     }
 
     this.post.render(dt);

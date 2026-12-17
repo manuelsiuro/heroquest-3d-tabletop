@@ -22,6 +22,8 @@ export interface TorchSpot {
   rotY: number;
   region: number;
   tile: number;
+  /** How high the wall stands here (lower where its top is broken). */
+  height: number;
 }
 
 export interface BoardMeshes {
@@ -31,6 +33,8 @@ export interface BoardMeshes {
   updateCutaway(camera: THREE.Camera, target: THREE.Vector3, enabled: boolean): void;
   /** Per-frame: moving water. */
   update(time: number): void;
+  /** Marks and water are left out on the low tier. */
+  setQuality(q: Quality): void;
   dispose(): void;
 }
 
@@ -83,8 +87,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const x = i % b.w;
       const y = (i - x) / b.w;
       const p = tileToWorld(b, x, y);
-      dummy.position.set(p.x, (r() - 0.5) * 0.012 * (0.3 + set.rough), p.z);
-      dummy.rotation.set((r() - 0.5) * 0.012 * set.rough, set.turn ? Math.floor(r() * 4) * (Math.PI / 2) : 0, (r() - 0.5) * 0.012 * set.rough);
+      dummy.position.set(p.x, (r() - 0.5) * 0.008 * (0.3 + set.rough), p.z);
+      dummy.rotation.set((r() - 0.5) * 0.008 * set.rough, set.turn ? Math.floor(r() * 4) * (Math.PI / 2) : 0, (r() - 0.5) * 0.008 * set.rough);
       dummy.updateMatrix();
       mesh.setMatrixAt(k, dummy.matrix);
       const v = set.checker ? ((x + y) & 1) * 2 + (r() < 0.5 ? 0 : 1) : Math.floor(r() * 4);
@@ -101,8 +105,11 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   });
 
   // ---- marks on the floor: cracks, moss, soot, stains, puddles, straw, rubble
+  // every part below draws from its own random stream, so what one tier leaves out
+  // never changes how the rest is laid
   const density = quality === 'low' ? 0 : quality === 'medium' ? 0.3 : 0.55;
   if (density > 0) {
+    const r = rng(seed + 101);
     const themeMarks: Partial<Record<RoomTheme, Partial<Record<Mark, number>>>> = {
       crypt: { crack: 3, rubble: 2 },
       hall: { stain: 2 },
@@ -140,7 +147,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const mesh = new THREE.InstancedMesh(geo, mat, placed.length);
       const cells = new Float32Array(placed.length * 2);
       placed.forEach((m, k) => {
-        dummy.position.set(m.x, 0.011 + (k % 7) * 0.0004, m.z);
+        dummy.position.set(m.x, 0.013 + (k % 7) * 0.0004, m.z);
         dummy.rotation.set(0, m.rot, 0);
         dummy.scale.setScalar(m.s);
         dummy.updateMatrix();
@@ -191,6 +198,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const rockTiles: number[] = [];
   for (let i = 0; i < b.w * b.h; i++) if (b.region[i] < 0) rockTiles.push(i);
   if (rockTiles.length) {
+    const r = rng(seed + 202);
+    const rs = rng(seed + 303);
     const rockMat = fog.apply(rockMaterial(biome.rock, quality === 'low' ? undefined : biome.rockGlow).clone());
     owned.push(rockMat);
     const bedGeo = new THREE.BoxGeometry(1, 0.3, 1);
@@ -215,7 +224,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     const spikeGeo = new THREE.ConeGeometry(0.12, 0.6, 6, 2);
     spikeGeo.translate(0, 0.3, 0);
     owned.push(spikeGeo);
-    const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => r() < 0.16);
+    const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => rs() < 0.16);
     const spikes = new THREE.InstancedMesh(spikeGeo, rockMat, Math.max(1, spikeTiles.length));
     spikes.count = spikeTiles.length;
     const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
@@ -246,9 +255,9 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     });
     spikeTiles.forEach((i, k) => {
       const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
-      dummy.position.set(p.x + (r() - 0.5) * 0.5, 0.2, p.z + (r() - 0.5) * 0.5);
-      dummy.rotation.set((r() - 0.5) * 0.2, r() * 6, (r() - 0.5) * 0.2);
-      dummy.scale.set(0.7 + r() * 0.8, 0.6 + r() * 1.1, 0.7 + r() * 0.8);
+      dummy.position.set(p.x + (rs() - 0.5) * 0.5, 0.2, p.z + (rs() - 0.5) * 0.5);
+      dummy.rotation.set((rs() - 0.5) * 0.2, rs() * 6, (rs() - 0.5) * 0.2);
+      dummy.scale.set(0.7 + rs() * 0.8, 0.6 + rs() * 1.1, 0.7 + rs() * 0.8);
       dummy.updateMatrix();
       spikes.setMatrixAt(k, dummy.matrix);
     });
@@ -266,6 +275,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
 
   // ---- walls: on every edge between a floor tile and something else (not an open edge, not a door).
   // Each side shows the style of the room it faces.
+  const rw = rng(seed + 404);
   const wallGeos = new Map<WallStyle, THREE.BufferGeometry[]>();
   const trimGeos: THREE.BufferGeometry[] = [];
   /** How many wall sections meet at a point, by direction. */
@@ -316,8 +326,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const mine = wallStyleOf(themeAt(i), biomeId);
         const theirs = neighbourFloor ? wallStyleOf(themeAt(nIdx), biomeId) : mine;
         // a broken top, in ruined places
-        const broken = r() < biome.ruin;
-        const height = broken ? WALL_HEIGHT * (0.8 + r() * 0.12) : WALL_HEIGHT;
+        const broken = rw() < biome.ruin;
+        const height = broken ? WALL_HEIGHT * (0.8 + rw() * 0.12) : WALL_HEIGHT;
         if (mine === theirs) slab(mine, cx, cz, alongX, WALL_THICKNESS, 0, height);
         else {
           slab(mine, cx, cz, alongX, half, -side * half * 0.5, height);
@@ -326,11 +336,11 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         if (broken) {
           // loose blocks left on the break
           for (let k = 0; k < 3; k++) {
-            const s = 0.07 + r() * 0.07;
+            const s = 0.07 + rw() * 0.07;
             const g = new THREE.BoxGeometry(s * 1.6, s, WALL_THICKNESS * 0.9);
             if (!alongX) g.rotateY(Math.PI / 2);
-            g.rotateY((r() - 0.5) * 0.3);
-            const t = (k - 1) * 0.3 + (r() - 0.5) * 0.1;
+            g.rotateY((rw() - 0.5) * 0.3);
+            const t = (k - 1) * 0.3 + (rw() - 0.5) * 0.1;
             g.translate(cx + (alongX ? t : 0), height + s / 2 - 0.01, cz + (alongX ? 0 : t));
             trim(g, cx, cz);
           }
@@ -356,6 +366,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
           rotY: Math.atan2(-DX[d], -DY[d]),
           region: b.region[i],
           tile: i,
+          height,
         });
         if (neighbourFloor) {
           torchSpots.push({
@@ -363,6 +374,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
             rotY: Math.atan2(DX[d], DY[d]),
             region: b.region[nIdx],
             tile: nIdx,
+            height,
           });
         }
       }
@@ -435,7 +447,12 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     update(time) {
       if (water?.normalMap) water.normalMap.offset.set(time * 0.012, time * 0.02);
     },
+    setQuality(q) {
+      for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = q !== 'low';
+    },
     dispose() {
+      // instanced meshes own their matrix and colour buffers
+      for (const o of group.children) if (o instanceof THREE.InstancedMesh) o.dispose();
       owned.forEach((o) => o.dispose());
       water?.normalMap?.dispose();
     },

@@ -74,10 +74,8 @@ export default function App() {
   useEffect(() => {
     const events = ["pointerup", "touchend", "click", "keydown"] as const;
     const unlock = () => {
-      if (audio.running) {
-        for (const ev of events) window.removeEventListener(ev, unlock);
-        return;
-      }
+      // stays on for the whole visit: the context can stop again later (a call, a hidden tab)
+      if (audio.running) return;
       audio.unlock();
       audio.setVolumes(settings.music, settings.sfx, settings.muted);
     };

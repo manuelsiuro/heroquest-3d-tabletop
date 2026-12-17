@@ -116,6 +116,10 @@ export class Soundscape {
   private combat: GainNode;
   private noise: AudioBuffer;
   private beds: { gain: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
+  /** Where one-shot voices of the current setting go, dry and to the reverb; faded with its beds. */
+  private shots: GainNode;
+  private shotSend: GainNode;
+  private lastRiser = -100;
   private events: Timed[] = [];
   private amb: Ambience | null = null;
   private preset: Preset = PRESETS.title;
@@ -167,6 +171,15 @@ export class Soundscape {
     this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = rand() * 2 - 1;
+    [this.shots, this.shotSend] = this.newShots();
+  }
+
+  private newShots(): [GainNode, GainNode] {
+    const dry = this.ctx.createGain();
+    dry.connect(this.explore);
+    const wet = this.ctx.createGain();
+    wet.connect(this.send);
+    return [dry, wet];
   }
 
   get ambience() {
@@ -196,7 +209,11 @@ export class Soundscape {
   /** 0 = exploring, 1 = foes in sight. A rise plays a short swell. */
   setIntensity(v: number) {
     const t = this.ctx.currentTime;
-    if (v > 0.5 && this.intensity <= 0.5 && this.amb) this.riser(t);
+    // foes stepping in and out of sight must not stack swells
+    if (v > 0.5 && this.intensity <= 0.5 && this.amb && t - this.lastRiser > 8) {
+      this.lastRiser = t;
+      this.riser(t);
+    }
     if (v <= 0.5 && this.intensity > 0.5) this.combatUntil = t + 5;
     this.intensity = v;
     this.combat.gain.setTargetAtTime(v, t, 0.9);
@@ -256,11 +273,11 @@ export class Soundscape {
       node = f;
     }
     node.connect(g);
-    g.connect(o.dest ?? this.explore);
+    g.connect(o.dest ?? this.shots);
     if (o.rev) {
       const s = c.createGain();
       s.gain.value = o.rev;
-      g.connect(s).connect(this.send);
+      g.connect(s).connect(this.shotSend);
     }
     osc.start(t);
     osc.stop(t + dur + 0.05);
@@ -287,11 +304,11 @@ export class Soundscape {
       g.gain.exponentialRampToValueAtTime(o.vol, t + attack);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     }
-    src.connect(f).connect(g).connect(o.dest ?? this.explore);
+    src.connect(f).connect(g).connect(o.dest ?? this.shots);
     if (o.rev) {
       const s = c.createGain();
       s.gain.value = o.rev;
-      g.connect(s).connect(this.send);
+      g.connect(s).connect(this.shotSend);
     }
     src.start(t, this.rand() * 3);
     src.stop(t + dur + 0.05);
@@ -303,8 +320,14 @@ export class Soundscape {
     const b = this.beds;
     if (!b) return;
     this.beds = null;
+    // hold the level reached so far: cancelling a fade-in on its own snaps the gain to 0 (a click)
+    const level = b.gain.gain.value;
     b.gain.gain.cancelScheduledValues(t);
+    b.gain.gain.setValueAtTime(level, t);
     b.gain.gain.setTargetAtTime(0, t, 0.5);
+    // notes already scheduled for this setting fade with it; the next setting gets fresh outputs
+    for (const g of [this.shots, this.shotSend]) g.gain.setTargetAtTime(0, t, 0.5);
+    [this.shots, this.shotSend] = this.newShots();
     for (const n of b.nodes) {
       try {
         n.stop(t + 3);

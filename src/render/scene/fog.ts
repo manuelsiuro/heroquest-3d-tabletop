@@ -82,7 +82,7 @@ export class FogOfWar {
   }
 
   /** Adds fog sampling to a (cloned) standard material. Chains earlier hooks. */
-  apply<M extends THREE.MeshStandardMaterial>(m: M): M {
+  apply<M extends THREE.Material>(m: M): M {
     const u = this.uniforms;
     const prev = m.onBeforeCompile;
     const prevKey = m.customProgramCacheKey?.bind(m);
