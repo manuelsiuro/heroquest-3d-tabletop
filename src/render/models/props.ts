@@ -1913,7 +1913,9 @@ export function createDoor(secret: boolean, quality: Quality): DoorProp {
       moving.position.y = -e * (WALL_HEIGHT + 0.02);
       moving.visible = state < 0.999;
     } else {
-      moving.children[0].rotation.y = -e * ((100 * Math.PI) / 180);
+      // 65°, not flat open: a side wall often starts at the jamb (a corridor, a room corner),
+      // and a leaf opened further swings into it
+      moving.children[0].rotation.y = -e * ((65 * Math.PI) / 180);
     }
   };
   apply();
