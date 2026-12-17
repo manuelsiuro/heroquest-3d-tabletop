@@ -15,6 +15,7 @@
   .f-sheet,
   .f-btn,
   .f-socket,
+  .f-choice,
   .f-portrait {
     --fw: 16px; /* frame width */
     --cut: calc(var(--fw) * 0.3); /* chamfer of the plate under the frame */
@@ -27,6 +28,7 @@
   .f-sheet::before,
   .f-btn::before,
   .f-socket::before,
+  .f-choice::before,
   .f-portrait::before {
     content: "";
     position: absolute;
@@ -52,6 +54,7 @@
   .f-sheet::after,
   .f-btn::after,
   .f-socket::after,
+  .f-choice::after,
   .f-portrait::after {
     content: "";
     position: absolute;
@@ -413,7 +416,8 @@
     transition: opacity 0.2s, transform 0.2s;
   }
   .f-menu-item:hover,
-  .f-menu-item:focus-visible {
+  .f-menu-item:focus-visible,
+  .f-menu-item[aria-current="true"] {
     color: #ffeccc;
     padding-left: 2.1rem;
     outline: none;
@@ -421,13 +425,16 @@
   }
   .f-menu-item:hover::before,
   .f-menu-item:focus-visible::before,
+  .f-menu-item[aria-current="true"]::before,
   .f-menu-item:hover::after,
-  .f-menu-item:focus-visible::after {
+  .f-menu-item:focus-visible::after,
+  .f-menu-item[aria-current="true"]::after {
     opacity: 1;
     transform: rotate(45deg) scale(1);
   }
   .f-menu-item:hover::before,
-  .f-menu-item:focus-visible::before {
+  .f-menu-item:focus-visible::before,
+  .f-menu-item[aria-current="true"]::before {
     transform: none;
   }
   .f-menu-item small {
@@ -507,6 +514,21 @@
   }
 }
 
+/* screens fade in over the persistent backdrop */
+@keyframes f-screen {
+  from {
+    opacity: 0;
+    transform: scale(1.012);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.anim-screen {
+  animation: f-screen 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
 @keyframes f-heat {
   0%,
   100% {
@@ -542,5 +564,170 @@
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* ---------------------------------------------------------------- menu screens */
+@layer components {
+  /* a choice sunk into the plate; lit in its own colour (--c) when chosen */
+  .f-choice {
+    --fw: 12px;
+    --frame: var(--frame-socket);
+    color: #c4b08c;
+    text-align: left;
+    transition: transform 0.1s, filter 0.15s, color 0.15s;
+  }
+  .f-choice::before {
+    background:
+      radial-gradient(80% 80% at 50% 40%, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.5)),
+      var(--tex-iron, none) 0 0 / 256px #141110;
+  }
+  .f-choice:hover:not(:disabled),
+  .f-choice:focus-visible {
+    color: #f0dcb4;
+    filter: brightness(1.18);
+    outline: none;
+  }
+  .f-choice:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .f-choice:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .f-choice[aria-pressed="true"],
+  .f-choice.is-on {
+    --frame: var(--frame-buttonHot);
+    color: #fbe9c8;
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--c, #ff7a2a) 50%, transparent));
+  }
+  .f-choice[aria-pressed="true"]::before,
+  .f-choice.is-on::before {
+    background:
+      radial-gradient(110% 100% at 0% 0%, color-mix(in srgb, var(--c, #ff7a2a) 26%, transparent), transparent 70%),
+      var(--tex-iron, none) 0 0 / 256px #221b16;
+  }
+
+  /* a portrait tab under a staged scene */
+  .f-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: #a8977a;
+    text-shadow: 0 1px 3px #000;
+    transition: color 0.15s, transform 0.2s;
+  }
+  .f-tab:hover,
+  .f-tab:focus-visible {
+    color: #f0dcb4;
+    outline: none;
+  }
+  .f-tab[aria-selected="true"] {
+    color: #ffd9a0;
+    transform: translateY(-3px);
+  }
+  /* a dark wash behind panels laid over the 3D scene, so text keeps its contrast */
+  .f-wash-r {
+    background: linear-gradient(270deg, rgba(8, 6, 5, 0.78), rgba(8, 6, 5, 0.45) 55%, transparent);
+  }
+  .f-wash-l {
+    background: linear-gradient(90deg, rgba(8, 6, 5, 0.78), rgba(8, 6, 5, 0.45) 55%, transparent);
+  }
+  .f-wash-b {
+    background: linear-gradient(0deg, rgba(8, 6, 5, 0.85), rgba(8, 6, 5, 0.5) 60%, transparent);
+  }
+
+  /* an iron lever in a groove; the groove fills with ember when on */
+  .f-switch {
+    position: relative;
+    width: 52px;
+    height: 28px;
+    border-radius: 4px;
+    background:
+      linear-gradient(180deg, rgba(0, 0, 0, 0.6), rgba(255, 220, 170, 0.06)),
+      var(--tex-iron, none) 0 0 / 256px #100d0b;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 220, 170, 0.12);
+    transition: background-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+  }
+  .f-switch[aria-checked="true"] {
+    background:
+      radial-gradient(70% 90% at 30% 50%, rgba(255, 150, 60, 0.75), rgba(150, 40, 8, 0.6) 70%),
+      var(--tex-iron, none) 0 0 / 256px #3a1406;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6), 0 0 12px rgba(255, 110, 30, 0.35);
+  }
+  .f-switch > span {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #8d8376, #4d453d 55%, #2c2621);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 220, 0.4), 0 2px 4px rgba(0, 0, 0, 0.8);
+    transition: left 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .f-switch[aria-checked="true"] > span {
+    left: 27px;
+  }
+  .f-switch:focus-visible {
+    outline: 2px solid #ffb05a;
+    outline-offset: 2px;
+  }
+  .f-switch:disabled {
+    opacity: 0.4;
+  }
+
+  /* a slider: a groove with an ember fill and an iron knob */
+  .f-range {
+    appearance: none;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .f-range::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 3px;
+    background:
+      linear-gradient(90deg, #8a2c08, #ff8a3a) 0 0 / var(--v, 0%) 100% no-repeat,
+      linear-gradient(180deg, #0a0807, #2a221c);
+    box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 220, 170, 0.12);
+  }
+  .f-range::-moz-range-track {
+    height: 8px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #0a0807, #2a221c);
+    box-shadow: inset 0 1px 3px #000, 0 1px 0 rgba(255, 220, 170, 0.12);
+  }
+  .f-range::-moz-range-progress {
+    height: 8px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #8a2c08, #ff8a3a);
+  }
+  .f-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 24px;
+    margin-top: -8px;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #9a8f80, #4d453d 55%, #2c2621);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 220, 0.45), 0 2px 5px rgba(0, 0, 0, 0.9), 0 0 8px rgba(255, 120, 40, 0.3);
+  }
+  .f-range::-moz-range-thumb {
+    width: 18px;
+    height: 24px;
+    border: 0;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #9a8f80, #4d453d 55%, #2c2621);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 220, 0.45), 0 2px 5px rgba(0, 0, 0, 0.9);
+  }
+  .f-range:focus-visible {
+    outline: 2px solid #ffb05a;
+    outline-offset: 2px;
   }
 }

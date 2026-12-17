@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { ArrowLeft, Check } from 'lucide-react';
+import { CSSProperties, useEffect, useState } from 'react';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { Campaign, newCampaign } from '../../engine/campaign';
@@ -7,17 +6,23 @@ import { HERO_ORDER, HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { HeroPortrait } from '../components/HeroPortrait';
 import { heroAbility, spellDesc } from '../contentText';
+import { Icon } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
+import { ScreenHeader, StatSocket } from '../forge/screen';
+import { useMenuStage } from '../stage/menuStage';
 
+/** The company stands on plinths in the vault; one hero at a time is in the light. */
 export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Campaign): void }) {
   useLang();
+  const [focus, setFocus] = useState<HeroClass>('sellsword');
   const [schools, setSchools] = useState<Record<HeroClass, School[]>>(() => ({
     sellsword: [],
     runesmith: [],
     ranger: HEROES.ranger.defaultSchools.slice(),
     arcanist: HEROES.arcanist.defaultSchools.slice(),
   }));
+  const tall = useMenuStage('company', { hero: focus, wide: [-0.2, 0], tall: [0, -0.24] });
 
   const toggle = (cls: HeroClass, s: School) => {
     audio.play('click');
@@ -31,99 +36,144 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
       return { ...prev, [cls]: next };
     });
   };
-  const ready = HERO_ORDER.every((c) => schools[c].length === HEROES[c].schools);
+  const missing = (c: HeroClass) => schools[c].length !== HEROES[c].schools;
+  const ready = HERO_ORDER.every((c) => !missing(c));
+  const pick = (c: HeroClass) => {
+    if (c === focus) return;
+    audio.play('click');
+    setFocus(c);
+  };
+  const step = (d: number) => pick(HERO_ORDER[(HERO_ORDER.indexOf(focus) + d + HERO_ORDER.length) % HERO_ORDER.length]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,[role=dialog]')) return;
+      if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const h = HEROES[focus];
+  const tabs = (
+    <nav className="pointer-events-auto flex justify-center gap-2 sm:gap-4" role="tablist" aria-label={t('party.title')}>
+      {HERO_ORDER.map((c) => (
+        <button key={c} role="tab" aria-selected={c === focus} className="f-tab relative" onClick={() => pick(c)}>
+          <FramedPortrait cls={c} size={tall ? 54 : 62} hot={c === focus} dim={c !== focus} />
+          <span className="max-w-[78px] truncate">{t(`hero.${c}.name`)}</span>
+          {missing(c) && <span className="absolute top-0 right-0 h-2.5 w-2.5 rotate-45 bg-[#ffb05a] shadow-[0_0_8px_#ff7a2a]" aria-label={t('party.schools')} />}
+        </button>
+      ))}
+    </nav>
+  );
+
+  const begin = (
+    <button
+      className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]"
+      disabled={!ready}
+      onClick={() => {
+        audio.play('select');
+        onBegin(newCampaign(schools));
+      }}
+    >
+      {t('party.begin')}
+    </button>
+  );
+
+  const sheet = (
+    <section key={focus} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]" aria-live="polite">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="f-kicker">{t(`hero.${focus}.class`)}</p>
+            <h2 className="f-title text-[1.7rem] leading-tight" style={{ color: `color-mix(in srgb, ${h.color} 45%, #f6e4c0)` }}>
+              {t(`hero.${focus}.name`)}
+            </h2>
+          </div>
+          <div className="flex gap-1.5 pt-1">
+            <button className="f-ghost h-10 w-10" onClick={() => step(-1)} aria-label={t('party.prev')}>
+              <Icon name="back" size={18} />
+            </button>
+            <button className="f-ghost h-10 w-10" onClick={() => step(1)} aria-label={t('party.next')}>
+              <Icon name="forward" size={18} />
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-5 gap-1.5">
+          {(
+            [
+              ['stat.body', h.body],
+              ['stat.mind', h.mind],
+              ['stat.attack', h.atk],
+              ['stat.defence', h.def],
+              ['stat.speed', `${h.speed}+`],
+            ] as const
+          ).map(([k, v]) => (
+            <StatSocket key={k} label={t(k.replace('stat.', 'stat.abbr.'))} value={v} title={t(k)} />
+          ))}
+        </div>
+        <p className="text-[0.98rem] leading-snug text-[#e3d3b4]">{heroAbility(focus)}</p>
+        {h.schools > 0 && (
+          <fieldset>
+            <legend className="f-kicker mb-2">{t(h.schools === 1 ? 'party.pickOne' : 'party.pickTwo')}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {SCHOOLS.map((s) => {
+                const on = schools[focus].includes(s);
+                return (
+                  <button
+                    key={s}
+                    className="f-choice flex min-h-[64px] flex-col items-start gap-0.5 px-3 py-2"
+                    style={{ '--c': schoolColor(s) } as CSSProperties}
+                    aria-pressed={on}
+                    onClick={() => toggle(focus, s)}
+                    title={spellsOfSchool(s)
+                      .map((sp) => `${t(`spell.${sp.id}.name`)}: ${spellDesc(sp.id)}`)
+                      .join('\n')}
+                  >
+                    <span className="flex items-center gap-1.5 font-display text-[0.92rem] font-bold tracking-wide">
+                      <SchoolIcon school={s} size={16} /> {t(`school.${s}`)}
+                      {on && <Icon name="check" size={14} className="text-[#ffcf8a]" />}
+                    </span>
+                    <span className="text-[0.8rem] leading-tight opacity-80">{t(`school.${s}.desc`)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+      </div>
+      <div className="px-5 pt-1 pb-4">{begin}</div>
+    </section>
+  );
+
+  if (tall)
+    return (
+      <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
+        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[62%]" />
+        <div className="relative px-4">
+          <ScreenHeader kicker={t('menu.newCampaign')} title={t('party.title')} onBack={onBack} />
+        </div>
+        <div className="flex-1" />
+        <div className="relative flex max-h-[60%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
+          {tabs}
+          {sheet}
+        </div>
+      </div>
+    );
 
   return (
-    <div className="scroll-y h-full w-full bg-[radial-gradient(ellipse_at_top,#2a1a10_0%,#0b0a09_60%)]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:px-8" style={{ paddingTop: 'calc(var(--safe-top) + 20px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}>
-        <header className="flex items-center gap-3">
-          <button className="btn btn-ghost btn-icon" onClick={onBack} aria-label={t('menu.back')}>
-            <ArrowLeft size={20} />
-          </button>
-          <div>
-            <h1 className="font-display text-3xl text-brass-hi">{t('party.title')}</h1>
-            <p className="max-w-2xl text-sm text-ash">{t('party.intro')}</p>
-          </div>
-        </header>
-
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {HERO_ORDER.map((cls, i) => {
-            const h = HEROES[cls];
-            return (
-              <article key={cls} className="panel panel-inlay anim-rise flex flex-col gap-3 p-4" style={{ animationDelay: `${i * 0.06}s` }}>
-                <div className="flex items-center gap-3">
-                  <HeroPortrait cls={cls} size={72} />
-                  <div className="min-w-0">
-                    <h2 className="font-display text-xl" style={{ color: `color-mix(in srgb, ${h.color} 60%, #fff4e0)` }}>
-                      {t(`hero.${cls}.name`)}
-                    </h2>
-                    <p className="text-sm text-ash">{t(`hero.${cls}.class`)}</p>
-                  </div>
-                </div>
-                <dl className="grid grid-cols-5 gap-1 text-center text-[11px]">
-                  {(
-                    [
-                      ['stat.body', h.body],
-                      ['stat.mind', h.mind],
-                      ['stat.attack', h.atk],
-                      ['stat.defence', h.def],
-                      ['stat.speed', `${h.speed}+`],
-                    ] as const
-                  ).map(([k, v]) => (
-                    <div key={k} className="rounded-lg border border-[var(--line)] bg-black/25 px-1 py-1.5">
-                      <dt className="truncate text-ash" title={t(k)}>
-                        {t(k.replace('stat.', 'stat.abbr.'))}
-                      </dt>
-                      <dd className="nums text-base text-bone">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="text-sm leading-snug text-bone/90">{heroAbility(cls)}</p>
-                {h.schools > 0 && (
-                  <fieldset className="mt-auto">
-                    <legend className="mb-1.5 text-xs font-semibold tracking-wide text-brass uppercase">
-                      {t(h.schools === 1 ? 'party.pickOne' : 'party.pickTwo')}
-                    </legend>
-                    <div className="grid grid-cols-2 gap-2">
-                      {SCHOOLS.map((s) => {
-                        const on = schools[cls].includes(s);
-                        return (
-                          <button
-                            key={s}
-                            className="btn h-auto min-h-11 flex-col items-start gap-0.5 px-2.5 py-2 text-left"
-                            style={on ? { borderColor: schoolColor(s), boxShadow: `0 0 14px ${schoolColor(s)}55, inset 0 0 0 1px ${schoolColor(s)}` } : undefined}
-                            aria-pressed={on}
-                            onClick={() => toggle(cls, s)}
-                            title={spellsOfSchool(s).map((sp) => `${t(`spell.${sp.id}.name`)}: ${spellDesc(sp.id)}`).join('\n')}
-                          >
-                            <span className="flex items-center gap-1.5 text-sm">
-                              <SchoolIcon school={s} size={16} /> {t(`school.${s}`)}
-                              {on && <Check size={14} className="text-moss" aria-hidden="true" />}
-                            </span>
-                            <span className="text-[11px] font-normal whitespace-normal text-ash">{t(`school.${s}.desc`)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                )}
-              </article>
-            );
-          })}
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            className="btn btn-primary font-display h-14 px-8 text-lg"
-            disabled={!ready}
-            onClick={() => {
-              audio.play('select');
-              onBegin(newCampaign(schools));
-            }}
-          >
-            {t('party.begin')}
-          </button>
-        </div>
+    <div className="forge-ui pointer-events-none relative h-full w-full">
+      <div className="f-wash-r absolute inset-y-0 right-0 w-[48%]" />
+      <div className="absolute top-0 left-0 px-6">
+        <ScreenHeader kicker={t('menu.newCampaign')} title={t('party.title')} onBack={onBack} />
+        <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t('party.intro')}</p>
+      </div>
+      <div className="absolute bottom-0 left-0 w-[58%] px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+        {tabs}
+      </div>
+      <div className="absolute top-0 right-0 bottom-0 flex w-[min(440px,40%)] flex-col justify-center py-5 pr-5" style={{ paddingTop: 'calc(var(--safe-top) + 18px)', paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+        {sheet}
       </div>
     </div>
   );

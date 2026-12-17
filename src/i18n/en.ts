@@ -40,6 +40,8 @@ export const en = {
   'party.pickOne': 'Choose 1 school',
   'party.pickTwo': 'Choose 2 schools',
   'party.begin': 'Begin the campaign',
+  'party.prev': 'Previous hero',
+  'party.next': 'Next hero',
 
   // ---------------------------------------------------------------- campaign
   'campaign.title': 'The descent',

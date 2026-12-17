@@ -7,7 +7,7 @@ import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { RuneFace, SchoolIcon } from '../components/art';
-import { HeroPortrait } from '../components/HeroPortrait';
+import { FramedPortrait } from '../forge/parts';
 import { heroAbility, spellDesc } from '../contentText';
 
 const TABS = ['basics', 'combat', 'heroes', 'magic', 'foes', 'controls'] as const;
@@ -16,8 +16,8 @@ type Tab = (typeof TABS)[number];
 function Section({ title, body }: { title: string; body: string }) {
   return (
     <section className="mb-4">
-      <h3 className="font-display mb-1 text-base text-brass-hi">{title}</h3>
-      <p className="text-sm leading-relaxed text-bone/90">{body}</p>
+      <h3 className="f-title mb-1 text-[1.02rem]">{title}</h3>
+      <p className="text-[0.95rem] leading-relaxed text-[#e3d3b4]">{body}</p>
     </section>
   );
 }
@@ -30,7 +30,7 @@ export function Help({ onClose }: { onClose(): void }) {
   const [tab, setTab] = useState<Tab>('basics');
   return (
     <Modal title={t('help.title')} onClose={onClose} wide>
-      <div role="tablist" aria-label={t('help.title')} className="mb-4 flex flex-wrap gap-1">
+      <div role="tablist" aria-label={t('help.title')} className="mb-4 flex flex-wrap gap-1.5">
         {TABS.map((k) => (
           <button
             key={k}
@@ -38,7 +38,7 @@ export function Help({ onClose }: { onClose(): void }) {
             id={`tab-${k}`}
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
-            className={`btn h-10 min-h-10 px-3 text-sm ${tab === k ? 'btn-primary' : ''}`}
+            className={`f-choice min-h-10 px-3 font-display text-[0.8rem] font-bold tracking-wide ${tab === k ? 'is-on' : ''}`}
             onClick={() => setTab(k)}
           >
             {t(`help.tab.${k}`)}
@@ -60,11 +60,11 @@ export function Help({ onClose }: { onClose(): void }) {
             <Section title={t('help.dice.title')} body={t('help.dice.body')} />
             <div className="mb-4 flex flex-wrap gap-3">
               {(['blade', 'sun', 'moon', 'star'] as const).map((f) => (
-                <figure key={f} className="flex items-center gap-2 rounded-lg border border-[var(--line)] bg-black/25 px-2.5 py-1.5">
+                <figure key={f} className="f-socket flex items-center gap-2 px-3 py-2">
                   <RuneFace face={f} size={30} shapes={shapes} />
-                  <figcaption className="text-sm">
+                  <figcaption className="text-[0.92rem] text-[#e3d3b4]">
                     {t(`face.${f}`)}
-                    <span className="block text-[11px] text-ash">
+                    <span className="block text-[0.75rem] text-[#a8977a]">
                       {f === 'blade' ? '×3 · ' + t('dice.attack') : f === 'sun' ? t('help.face.hero') : f === 'moon' ? t('help.face.foe') : t('help.face.both')}
                     </span>
                   </figcaption>
@@ -80,17 +80,17 @@ export function Help({ onClose }: { onClose(): void }) {
             {HERO_ORDER.map((cls) => {
               const h = HEROES[cls];
               return (
-                <li key={cls} className="flex gap-3 rounded-xl border border-[var(--line)] bg-black/20 p-3">
-                  <HeroPortrait cls={cls} size={56} />
+                <li key={cls} className="f-socket flex gap-3 p-3">
+                  <FramedPortrait cls={cls} size={56} />
                   <div className="min-w-0">
-                    <p className="font-display">
-                      {t(`hero.${cls}.name`)} <span className="text-sm text-ash">· {t(`hero.${cls}.class`)}</span>
+                    <p className="f-title text-[1rem]">
+                      {t(`hero.${cls}.name`)} <span className="font-book text-[0.85rem] font-normal tracking-normal text-[#a8977a]">· {t(`hero.${cls}.class`)}</span>
                     </p>
-                    <p className="nums text-[11px] text-ash">
+                    <p className="f-num text-[0.72rem] font-normal text-[#a8977a]">
                       {t('stat.body')} {h.body} · {t('stat.mind')} {h.mind} · {t('stat.attack')} {h.atk} · {t('stat.defence')} {h.def} ·{' '}
                       {t('stat.speed')} {t('stat.speedValue', { n: h.speed })}
                     </p>
-                    <p className="mt-1 text-sm">{heroAbility(cls)}</p>
+                    <p className="mt-1 text-[0.92rem] text-[#e3d3b4]">{heroAbility(cls)}</p>
                   </div>
                 </li>
               );
@@ -99,17 +99,17 @@ export function Help({ onClose }: { onClose(): void }) {
         )}
         {tab === 'magic' && (
           <>
-            <p className="mb-3 text-sm leading-relaxed">{t('help.magic.body')}</p>
+            <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.magic.body')}</p>
             <div className="grid gap-3 sm:grid-cols-2">
               {SCHOOLS.map((sc) => (
-                <section key={sc} className="rounded-xl border border-[var(--line)] bg-black/20 p-3">
-                  <h3 className="font-display mb-1 flex items-center gap-2">
+                <section key={sc} className="f-socket p-3">
+                  <h3 className="f-title mb-1 flex items-center gap-2 text-[1rem]">
                     <SchoolIcon school={sc} /> {t(`school.${sc}`)}
                   </h3>
                   <ul className="flex flex-col gap-1.5">
                     {spellsOfSchool(sc).map((sp) => (
-                      <li key={sp.id} className="text-sm">
-                        <span className="font-semibold">{t(`spell.${sp.id}.name`)}</span> <span className="text-bone/80">{spellDesc(sp.id)}</span>
+                      <li key={sp.id} className="text-[0.9rem]">
+                        <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
                       </li>
                     ))}
                   </ul>
@@ -120,32 +120,32 @@ export function Help({ onClose }: { onClose(): void }) {
         )}
         {tab === 'foes' && (
           <>
-            <p className="mb-3 text-sm">{t('help.foes.body')}</p>
-            <table className="w-full text-left text-sm">
-              <thead className="text-[11px] text-ash">
+            <p className="mb-3 text-[0.95rem] text-[#e3d3b4]">{t('help.foes.body')}</p>
+            <table className="w-full text-left text-[0.9rem] text-[#e3d3b4]">
+              <thead className="f-kicker !text-[0.58rem]">
                 <tr>
                   <th className="py-1 font-normal">{t('help.foe')}</th>
-                  <th className="nums py-1 text-center font-normal">{t('stat.body')}</th>
-                  <th className="nums py-1 text-center font-normal">{t('stat.attack')}</th>
-                  <th className="nums py-1 text-center font-normal">{t('stat.defence')}</th>
-                  <th className="nums py-1 text-center font-normal">{t('stat.mind')}</th>
-                  <th className="nums py-1 text-center font-normal">{t('stat.speed')}</th>
+                  <th className="py-1 text-center font-normal">{t('stat.body')}</th>
+                  <th className="py-1 text-center font-normal">{t('stat.attack')}</th>
+                  <th className="py-1 text-center font-normal">{t('stat.defence')}</th>
+                  <th className="py-1 text-center font-normal">{t('stat.mind')}</th>
+                  <th className="py-1 text-center font-normal">{t('stat.speed')}</th>
                 </tr>
               </thead>
               <tbody>
                 {FOES.map((m) => {
                   const d = MONSTERS[m];
                   return (
-                    <tr key={m} className="border-t border-[var(--line)]">
+                    <tr key={m} className="border-t border-[rgba(200,160,110,0.14)]">
                       <td className="py-1.5">
-                        <span className="font-semibold">{t(`monster.${m}`)}</span>
-                        <span className="block text-[11px] text-ash">{t(`monster.${m}.lore`)}</span>
+                        <span className="font-bold text-[#f0dcb4]">{t(`monster.${m}`)}</span>
+                        <span className="block text-[0.75rem] text-[#a8977a]">{t(`monster.${m}.lore`)}</span>
                       </td>
-                      <td className="nums text-center">{d.body}</td>
-                      <td className="nums text-center">{d.atk}</td>
-                      <td className="nums text-center">{d.def}</td>
-                      <td className="nums text-center">{d.mind}</td>
-                      <td className="nums text-center">{d.speed}+</td>
+                      <td className="f-num text-center">{d.body}</td>
+                      <td className="f-num text-center">{d.atk}</td>
+                      <td className="f-num text-center">{d.def}</td>
+                      <td className="f-num text-center">{d.mind}</td>
+                      <td className="f-num text-center">{d.speed}+</td>
                     </tr>
                   );
                 })}
@@ -155,9 +155,9 @@ export function Help({ onClose }: { onClose(): void }) {
         )}
         {tab === 'controls' && (
           <>
-            <p className="mb-3 text-sm leading-relaxed">{t('help.controls.mouse')}</p>
-            <h3 className="font-display mb-2 text-base text-brass-hi">{t('help.controls.keys')}</h3>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+            <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.controls.mouse')}</p>
+            <h3 className="f-title mb-2 text-[1.02rem]">{t('help.controls.keys')}</h3>
+            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-[0.92rem] text-[#e3d3b4]">
               {(
                 [
                   [['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'help.key.heroes'],
@@ -180,7 +180,7 @@ export function Help({ onClose }: { onClose(): void }) {
                 <div key={k} className="contents">
                   <dt className="flex gap-1">
                     {codes.map((c) => (
-                      <span key={c} className="kbd">
+                      <span key={c} className="f-key !h-[1.9em] !min-w-[1.9em] !px-[0.45em] !text-[0.78rem]">
                         {arrow(c) ?? keyLabel(c)}
                       </span>
                     ))}

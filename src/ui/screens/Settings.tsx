@@ -7,8 +7,8 @@ import { audio } from '../../game/audio';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
   return (
-    <div className="flex min-h-12 items-center gap-3 border-b border-[var(--line)] py-2 last:border-0">
-      <label htmlFor={id} id={`${id}-label`} className="flex-1 text-sm">
+    <div className="flex min-h-12 items-center gap-3 border-b border-[rgba(200,160,110,0.14)] py-2 last:border-0">
+      <label htmlFor={id} id={`${id}-label`} className="flex-1 text-[0.98rem] text-[#e3d3b4]">
         {label}
       </label>
       {children}
@@ -24,9 +24,9 @@ function Toggle({ id, on, set, disabled }: { id: string; on: boolean; set(v: boo
       role="switch"
       aria-checked={on}
       onClick={() => set(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full border transition disabled:opacity-40 ${on ? 'border-ember-hi bg-[#8a3712]' : 'border-[var(--line)] bg-black/40'}`}
+      className="f-switch shrink-0"
     >
-      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-bone shadow transition-all ${on ? 'left-6' : 'left-0.5'}`} />
+      <span />
     </button>
   );
 }
@@ -35,7 +35,13 @@ function Segmented<T extends string>({ id, value, options, set }: { id: string; 
   return (
     <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} className="flex flex-wrap justify-end gap-1">
       {options.map(([v, label]) => (
-        <button key={v} role="radio" aria-checked={value === v} className={`btn h-9 min-h-9 px-2.5 text-xs ${value === v ? 'btn-primary' : ''}`} onClick={() => set(v)}>
+        <button
+          key={v}
+          role="radio"
+          aria-checked={value === v}
+          className={`f-choice min-h-10 px-3 text-center font-display text-[0.78rem] font-bold tracking-wide ${value === v ? 'is-on' : ''}`}
+          onClick={() => set(v)}
+        >
           {label}
         </button>
       ))}
@@ -60,11 +66,11 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         onClose={() => setConfirm(false)}
         footer={
           <>
-            <button className="btn" onClick={() => setConfirm(false)} data-autofocus>
+            <button className="f-btn" onClick={() => setConfirm(false)} data-autofocus>
               {t('menu.cancel')}
             </button>
             <button
-              className="btn btn-danger"
+              className="f-btn f-btn-danger"
               onClick={() => {
                 resetProgress();
                 setConfirm(false);
@@ -108,7 +114,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         />
       </Row>
       <Row label={t('settings.music')} id="set-music">
-        <input id="set-music" type="range" min={0} max={1} step={0.05} value={s.music} onChange={(e) => updateSettings({ music: Number(e.target.value) })} className="w-36 accent-[#ff7a2a]" />
+        <input id="set-music" type="range" min={0} max={1} step={0.05} value={s.music} onChange={(e) => updateSettings({ music: Number(e.target.value) })} className="f-range w-36" style={{ '--v': `${s.music * 100}%` } as React.CSSProperties} />
       </Row>
       <Row label={t('settings.sfx')} id="set-sfx">
         <input
@@ -120,7 +126,8 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
           value={s.sfx}
           onChange={(e) => updateSettings({ sfx: Number(e.target.value) })}
           onPointerUp={() => audio.play('hit')}
-          className="w-36 accent-[#ff7a2a]"
+          className="f-range w-36"
+          style={{ '--v': `${s.sfx * 100}%` } as React.CSSProperties}
         />
       </Row>
       <Row label={t('settings.mute')} id="set-mute">
@@ -150,13 +157,13 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Toggle id="set-coach" on={s.coach} set={(v) => set({ coach: v })} />
       </Row>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <button className="btn btn-danger" onClick={() => setConfirm(true)}>
+        <button className="f-btn f-btn-danger" onClick={() => setConfirm(true)}>
           {t('settings.reset')}
         </button>
-        <button className="btn btn-ghost" onClick={resetSettings}>
+        <button className="f-ghost min-h-11 px-3 font-display text-[0.85rem] font-bold tracking-wide whitespace-nowrap" onClick={resetSettings}>
           {t('settings.defaults')}
         </button>
-        {done && <span className="text-sm text-moss">{t('settings.resetDone')}</span>}
+        {done && <span className="text-[0.92rem] text-[#9fd08a]">{t('settings.resetDone')}</span>}
       </div>
     </Modal>
   );

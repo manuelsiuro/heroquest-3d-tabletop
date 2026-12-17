@@ -1,7 +1,7 @@
 {
   "name": "ashen-vaults",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5291 --strictPort --host",
@@ -17,9 +17,6 @@
   "dependencies": {
     "@fontsource/alegreya": "^5.3.1",
     "@fontsource/cinzel": "^5.2.5",
-    "@fontsource/jetbrains-mono": "^5.2.5",
-    "@fontsource/plus-jakarta-sans": "^5.2.5",
-    "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "three": "^0.187.0"

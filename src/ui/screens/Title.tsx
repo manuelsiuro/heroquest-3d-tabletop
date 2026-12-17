@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
-import { useSettings } from '../../game/settings';
 import { loadQuest } from '../../game/storage';
 import { t, useLang } from '../../i18n';
-import { createTitleScene } from '../../render/title';
 import { installWay, promptInstall, useInstall } from '../install';
 import { Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
+import { useMenuStage } from '../stage/menuStage';
 
 /** Up and down arrows move between the menu items, like a game menu. */
 function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
@@ -29,37 +28,11 @@ export function Title(props: {
   onSettings(): void;
 }) {
   useLang();
-  const settings = useSettings();
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<ReturnType<typeof createTitleScene> | null>(null);
-  const [failed, setFailed] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [installHelp, setInstallHelp] = useState<string | null>(null);
   const install = useInstall();
   const save = loadQuest();
-
-  useEffect(() => {
-    if (!canvas.current) return;
-    try {
-      const q = settings.quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high') : settings.quality;
-      scene.current = createTitleScene(canvas.current, { reducedMotion: settings.reducedMotion, quality: q });
-    } catch {
-      setFailed(true);
-    }
-    const ro = new ResizeObserver(() => scene.current?.resize());
-    ro.observe(canvas.current);
-    return () => {
-      ro.disconnect();
-      scene.current?.dispose();
-      scene.current = null;
-    };
-    // the scene is rebuilt only on quality change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.quality]);
-
-  useEffect(() => {
-    scene.current?.setReducedMotion(settings.reducedMotion);
-  }, [settings.reducedMotion]);
+  useMenuStage('gate');
 
   const click = (fn: () => void) => () => {
     audio.unlock();
@@ -74,10 +47,7 @@ export function Title(props: {
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-ink">
-      {/* a fresh canvas per quality, because the old scene releases its WebGL context */}
-      <canvas key={settings.quality} ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
-      {failed && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_60%_40%,#3a1c0c_0%,#0b0a09_70%)]" />}
+    <div className="relative h-full w-full overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(8,6,5,0.88)_0%,rgba(8,6,5,0.55)_38%,rgba(8,6,5,0)_70%)]" />
 
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.55)_0%,transparent_18%,transparent_78%,rgba(0,0,0,0.7)_100%)]" />

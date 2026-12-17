@@ -1,61 +1,85 @@
 import { useEffect } from 'react';
-import { Coins, Skull, Swords, Hourglass } from 'lucide-react';
 import { QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
-import { HeroPortrait } from '../components/HeroPortrait';
+import { Icon, IconName } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
+import { StatSocket } from '../forge/screen';
+import { menuStage, useMenuStage } from '../stage/menuStage';
 import type { QuestEnd } from './Game';
 
+/** Back in the vault with the company: they cheer a victory; a defeat is met in silence. */
 export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; campaign: Campaign; onCamp(): void; onRetry(): void }) {
   useLang();
   const q = QUESTS.find((qq) => qq.id === end.state.questId)!;
   const finale = end.won && q.order === QUESTS.length - 1;
+  const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   useEffect(() => {
     audio.setIntensity(0);
-  }, []);
-  const stats = [
-    { icon: Hourglass, label: t('result.rounds'), value: end.stats.rounds },
-    { icon: Coins, label: t('result.gold'), value: end.stats.gold },
-    { icon: Swords, label: t('result.slain'), value: end.stats.slain },
-    { icon: Skull, label: t('result.fallen'), value: end.stats.fallen },
+    if (!end.won) return;
+    // the survivors cheer, one after another
+    const alive = campaign.party.filter((p) => end.state.heroes.find((h) => h.id === p.cls)?.alive);
+    const timers = alive.map((p, i) => window.setTimeout(() => menuStage.play(p.cls, 'cheer'), 700 + i * 260));
+    return () => timers.forEach(clearTimeout);
+  }, [end, campaign.party]);
+
+  const stats: Array<{ icon: IconName; label: string; value: number }> = [
+    { icon: 'hourglass', label: t('result.rounds'), value: end.stats.rounds },
+    { icon: 'coin', label: t('result.gold'), value: end.stats.gold },
+    { icon: 'swords', label: t('result.slain'), value: end.stats.slain },
+    { icon: 'skull', label: t('result.fallen'), value: end.stats.fallen },
   ];
   return (
-    <div
-      className={`flex h-full w-full items-center justify-center p-4 ${end.won ? 'bg-[radial-gradient(ellipse_at_50%_30%,#4a2a10_0%,#0b0a09_65%)]' : 'bg-[radial-gradient(ellipse_at_50%_30%,#2a0f0c_0%,#0b0a09_65%)]'}`}
-    >
-      <section className="panel panel-inlay anim-rise flex w-full max-w-xl flex-col items-center gap-4 p-6 text-center" aria-live="polite">
-        <p className="text-xs tracking-[0.35em] text-brass uppercase">{t(`quest.${q.id}.title`)}</p>
-        <h1 className={`font-display text-5xl font-black ${end.won ? 'title-glow' : 'text-[#ff9c86]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
-        <p className="max-w-md text-bone/90">{finale ? t('result.finale') : end.won ? t('result.wonText', { n: q.reward }) : t('result.lostText')}</p>
-        <dl className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
-          {stats.map(({ icon: Icon, label, value }) => (
-            <div key={label} className="rounded-xl border border-[var(--line)] bg-black/25 p-2">
-              <dt className="flex items-center justify-center gap-1 text-[11px] text-ash">
-                <Icon size={12} aria-hidden="true" /> {label}
-              </dt>
-              <dd className="nums text-2xl text-bone">{value}</dd>
-            </div>
+    <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col items-center justify-end">
+      <div className={`absolute inset-0 ${end.won ? 'bg-[radial-gradient(ellipse_at_50%_30%,transparent_30%,rgba(8,6,5,0.7)_85%)]' : 'bg-[radial-gradient(ellipse_at_50%_30%,rgba(40,8,6,0.35)_20%,rgba(8,6,5,0.85)_85%)]'}`} />
+      <div className="f-wash-b absolute inset-x-0 bottom-0 h-[60%]" />
+      <section
+        className="anim-rise relative flex w-full max-w-xl flex-col items-center gap-3 px-4 text-center"
+        style={{ paddingBottom: `calc(var(--safe-bottom) + ${tall ? 14 : 28}px)` }}
+        aria-live="polite"
+      >
+        <p className="f-kicker">{t(`quest.${q.id}.title`)}</p>
+        <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
+        <div className="f-rule w-64" aria-hidden="true" />
+        <p className="max-w-md text-[1.02rem] text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000]">
+          {finale ? t('result.finale') : end.won ? t('result.wonText', { n: q.reward }) : t('result.lostText')}
+        </p>
+        <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
+          {stats.map((s) => (
+            <StatSocket
+              key={s.label}
+              label={s.label}
+              value={
+                <span className="flex items-center gap-1">
+                  <Icon name={s.icon} size={14} className="text-[#d9a35a]" />
+                  {s.value}
+                </span>
+              }
+            />
           ))}
         </dl>
         <ul className="flex gap-2">
           {campaign.party.map((p) => {
             const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
             return (
-              <li key={p.cls} className="flex flex-col items-center gap-1">
-                <HeroPortrait cls={p.cls} size={52} dim={!h.alive} />
-                <span className="nums text-xs text-brass-hi">{p.gold}</span>
+              <li key={p.cls} className="flex flex-col items-center gap-0.5">
+                <FramedPortrait cls={p.cls} size={tall ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
+                <span className="f-num flex items-center gap-1 text-[0.8rem] text-[#e8c27a]">
+                  <Icon name="coin" size={11} />
+                  {p.gold}
+                </span>
               </li>
             );
           })}
         </ul>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap justify-center gap-2 pt-1">
           {!end.won && (
-            <button className="btn h-12 px-6" onClick={onRetry}>
+            <button className="f-btn" onClick={onRetry}>
               {t('result.retry')}
             </button>
           )}
-          <button className="btn btn-primary font-display h-12 px-8 text-lg" onClick={onCamp} data-autofocus>
+          <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
             {t('result.toCampaign')}
           </button>
         </div>

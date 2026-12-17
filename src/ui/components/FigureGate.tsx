@@ -31,24 +31,24 @@ export function FigureGate({ ids, onBack, children }: { ids: readonly string[]; 
 
   if (state === 'ready') return <>{children}</>;
   return (
-    <div className="flex h-full items-center justify-center p-6 text-center">
+    <div className="forge-ui flex h-full items-center justify-center bg-ink p-6 text-center">
       {state === 'loading' ? (
         <div>
-          <p className="mb-5 font-display text-lg tracking-wide text-bone/80" role="status">
+          <p className="f-kicker mb-5 !text-[0.8rem] motion-safe:animate-[f-flicker_1.6s_ease-in-out_infinite]" role="status">
             {t('misc.loadingFigures')}
           </p>
-          <button className="btn" onClick={onBack}>
+          <button className="f-btn" onClick={onBack}>
             {t('menu.back')}
           </button>
         </div>
       ) : (
-        <div className="panel max-w-md p-6" role="alert">
-          <p className="mb-4">{t('misc.figuresFailed')}</p>
+        <div className="f-panel max-w-md px-8 py-7 [--fw:20px]" role="alert">
+          <p className="mb-5 text-[#e3d3b4]">{t('misc.figuresFailed')}</p>
           <div className="flex justify-center gap-3">
-            <button className="btn" onClick={onBack}>
+            <button className="f-btn" onClick={onBack}>
               {t('menu.back')}
             </button>
-            <button className="btn btn-primary" onClick={() => setAttempt((n) => n + 1)} data-autofocus>
+            <button className="f-btn f-btn-ember" onClick={() => setAttempt((n) => n + 1)} data-autofocus>
               {t('misc.retry')}
             </button>
           </div>

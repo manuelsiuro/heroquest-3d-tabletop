@@ -1,4 +1,4 @@
-// Small inline SVG art: hero crests, rune faces, stat icons. Original designs.
+// Small inline SVG art: hero crests, rune faces, school icons. Original designs.
 import type { Face, HeroClass, School } from '../../engine/types';
 import { HEROES } from '../../content/heroes';
 
@@ -68,27 +68,5 @@ export function SchoolIcon({ school, size = 20 }: { school: School; size?: numbe
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <path d={paths[school]} fill={c} />
     </svg>
-  );
-}
-
-/** Body pips: filled for current, hollow for lost. */
-export function Pips({ n, max, color = '#e0533d', size = 9 }: { n: number; max: number; color?: string; size?: number }) {
-  return (
-    <span className="inline-flex flex-wrap gap-[3px]" aria-hidden="true">
-      {Array.from({ length: max }, (_, i) => (
-        <span
-          key={i}
-          style={{
-            width: size,
-            height: size,
-            borderRadius: 2,
-            transform: 'rotate(45deg)',
-            background: i < n ? color : 'transparent',
-            border: `1px solid ${i < n ? color : 'rgba(201,166,107,0.35)'}`,
-            boxShadow: i < n ? `0 0 6px ${color}88` : 'none',
-          }}
-        />
-      ))}
-    </span>
   );
 }

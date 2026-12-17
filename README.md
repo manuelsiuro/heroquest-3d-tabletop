@@ -32,7 +32,7 @@ npm run models     # rebuild the figures with Blender, then pack them (see Figur
 | `src/render` | The 3D table: `scene/` (world, board, environment textures, air, fog of war), `biomes.ts` (the six quest settings), `models/` (figure loader, props, decor), `fx/` (particles, spells), `post.ts` (quality tiers), `dice3d.ts`, `title.ts`, `animator.ts` (plays engine events). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
-| `src/ui` | React screens and HUD; the chronicle stores translatable references, not strings. |
+| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`). |
 | `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`. Not part of the build. |
@@ -74,6 +74,22 @@ Each room theme has its own paving and wall style (`src/render/scene/environ.ts`
 between two rooms shows each room its own side. Paving has four variants per pattern, and
 floor marks (cracks, moss, soot, straw…) are scattered by the quest's seed, so a quest
 always looks the same. The low quality tier leaves out marks, water and air.
+
+## Interface
+
+The interface is forged iron and embers, drawn without image files.
+`src/ui/forge/textures.ts` paints the iron, parchment and ember-crack tiles on canvases at
+start-up, and `frames.ts` draws the riveted frames as nine-slice SVGs; both are handed to
+CSS as custom properties. `forge.css` holds the classes (`f-panel`, `f-btn`, `f-socket`,
+`f-choice`, `f-sheet` for parchment, `f-menu-item`…) and `icons.tsx` the icons. Headings are
+in Cinzel and text in Alegreya (both OFL, bundled).
+
+The menus are staged in one 3D scene (`src/render/title.ts` with `menuStages.ts`), kept
+alive between the title, company, campaign, armory and results screens so the camera glides
+from stage to stage: the gate for the title, the four heroes on plinths for the company and
+the armory (the chosen hero steps into the light; they cheer a victory), and a candlelit war
+table with a map of the descent for the campaign. Screens ask for a stage through
+`src/ui/stage/menuStage.ts`; on phones held upright the scene sits above the panels.
 
 ## Sound
 

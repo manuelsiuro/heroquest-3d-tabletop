@@ -39,6 +39,8 @@ const raw: Record<Key, string> = {
   'party.pickOne': 'Choisis 1 école',
   'party.pickTwo': 'Choisis 2 écoles',
   'party.begin': 'Commencer la campagne',
+  'party.prev': 'Héros précédent',
+  'party.next': 'Héros suivant',
 
   'campaign.title': 'La descente',
   'campaign.gold': '{n} or',

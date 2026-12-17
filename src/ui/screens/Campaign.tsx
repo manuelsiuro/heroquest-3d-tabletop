@@ -1,15 +1,18 @@
-import { useState } from 'react';
-import { ArrowLeft, BookOpen, Coins, Lock, Settings as Cog, Shield, Swords, Check } from 'lucide-react';
-import { QUESTS } from '../../content/quests';
+import { useEffect, useState } from 'react';
+import { ITEMS } from '../../content/items';
 import { HEROES } from '../../content/heroes';
+import { QUESTS } from '../../content/quests';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { heroSpeed } from '../../engine/queries';
-import { ITEMS } from '../../content/items';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
-import { HeroPortrait } from '../components/HeroPortrait';
-import { SchoolIcon } from '../components/art';
+import type { QuestMark } from '../../render/title';
+import { Icon } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
+import { ScreenHeader } from '../forge/screen';
+import { useMenuStage, useShort } from '../stage/menuStage';
 
+/** The war table: the descent drawn on a map, one marker per quest. */
 export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
@@ -23,125 +26,194 @@ export function CampaignScreen(props: {
   const unlocked = unlockedQuests(c);
   const firstOpen = QUESTS.find((q) => !c.completed.includes(q.id))?.id ?? QUESTS[QUESTS.length - 1].id;
   const [sel, setSel] = useState(firstOpen);
-  const q = QUESTS.find((qq) => qq.id === sel)!;
+  const idx = QUESTS.findIndex((qq) => qq.id === sel);
+  const q = QUESTS[idx];
   const open = unlocked.includes(sel);
   const done = c.completed.includes(sel);
   const allDone = QUESTS.every((qq) => c.completed.includes(qq.id));
+  const mark = (id: string): QuestMark => (c.completed.includes(id) ? 'done' : unlocked.includes(id) ? 'open' : 'locked');
+  const tall = useMenuStage('map', { quest: idx, marks: QUESTS.map((qq) => mark(qq.id)), wide: [-0.04, 0.03], tall: [0, -0.3] });
+
+  const short = useShort();
+  const choose = (id: string) => {
+    if (id === sel) return;
+    audio.play('page');
+    setSel(id);
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,[role=dialog]')) return;
+      const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      choose(QUESTS[Math.min(QUESTS.length - 1, Math.max(0, idx + d))].id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const chapter = (order: number) => (order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: order }));
+  const status = (id: string) => {
+    const m = mark(id);
+    return m === 'done' ? (
+      <Icon name="check" size={15} className="text-[#d9a35a]" label={t('campaign.done')} />
+    ) : m === 'open' ? (
+      <Icon name="flame" size={15} className="text-[#ff9a4a]" label={t('campaign.next')} />
+    ) : (
+      <Icon name="lock" size={14} className="text-[#7d6f5d]" label={t('campaign.locked')} />
+    );
+  };
+
+  const tools = (
+    <div className="pointer-events-auto flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
+      {short && !tall && (
+        <button className="f-btn" onClick={props.onArmory}>
+          <Icon name="shield" size={18} />
+          {t('campaign.armory')}
+        </button>
+      )}
+      <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
+        <Icon name="book" size={20} />
+      </button>
+      <button className="f-btn f-btn-icon" onClick={props.onSettings} aria-label={t('menu.settings')}>
+        <Icon name="cog" size={20} />
+      </button>
+    </div>
+  );
+
+  const company = (
+    <div className="pointer-events-auto flex items-end gap-2">
+      <ul className="flex gap-1.5" aria-label={t('campaign.party')}>
+        {c.party.map((p) => {
+          const def = HEROES[p.cls].def + (p.equipment.helm ? 1 : 0) + (p.equipment.shield ? 1 : 0) + (p.equipment.body ? ITEMS[p.equipment.body].def! : 0);
+          const gear = [p.equipment.weapon && t(`item.${p.equipment.weapon}.name`), p.equipment.body && t(`item.${p.equipment.body}.name`)].filter(Boolean).join(' · ');
+          return (
+            <li
+              key={p.cls}
+              className="flex flex-col items-center gap-0.5"
+              title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+`}
+            >
+              <FramedPortrait cls={p.cls} size={tall ? 44 : 52} />
+              <span className="f-num flex items-center gap-1 text-[0.78rem] text-[#e8c27a] [text-shadow:0_1px_3px_#000]">
+                <Icon name="coin" size={11} />
+                {p.gold}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <button className="f-btn mb-5 ml-1" onClick={props.onArmory}>
+        <Icon name="shield" size={18} />
+        {t('campaign.armory')}
+      </button>
+    </div>
+  );
+
+  const list = (
+    <ol className="pointer-events-auto flex flex-col" aria-label={t('campaign.title')}>
+      {QUESTS.map((qq) => (
+        <li key={qq.id}>
+          <button
+            className={`f-menu-item !min-h-[52px] !py-1 !text-[0.95rem] ${mark(qq.id) === 'locked' ? 'opacity-60' : ''}`}
+            aria-current={qq.id === sel ? 'true' : undefined}
+            onClick={() => choose(qq.id)}
+          >
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="f-kicker !text-[0.58rem] !tracking-[0.22em]">{chapter(qq.order)}</span>
+              <span>{t(`quest.${qq.id}.title`)}</span>
+            </span>
+            {status(qq.id)}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+
+  const chips = (
+    <div className="pointer-events-auto flex justify-center gap-1.5" role="tablist" aria-label={t('campaign.title')}>
+      {QUESTS.map((qq) => (
+        <button
+          key={qq.id}
+          role="tab"
+          aria-selected={qq.id === sel}
+          aria-label={t(`quest.${qq.id}.title`)}
+          className={`f-choice flex h-11 w-11 items-center justify-center ${qq.id === sel ? 'is-on' : ''}`}
+          onClick={() => choose(qq.id)}
+        >
+          {mark(qq.id) === 'locked' ? status(qq.id) : qq.order === 0 ? <Icon name="door" size={16} /> : <span className="f-num text-[1rem]">{qq.order}</span>}
+        </button>
+      ))}
+    </div>
+  );
+
+  const detail = (
+    <article key={sel} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-2">
+        {allDone && <p className="text-[0.92rem] text-[#e8c27a]">{t('campaign.allDone')}</p>}
+        <div>
+          <p className="f-kicker flex items-center gap-2">
+            {chapter(q.order)} {status(q.id)}
+          </p>
+          <h2 className="f-title text-[1.6rem] leading-tight">{t(`quest.${q.id}.title`)}</h2>
+        </div>
+        <div className="f-sheet px-4 py-3">
+          <p className="text-[0.98rem] leading-relaxed first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
+            {t(`quest.${q.id}.brief`)}
+          </p>
+        </div>
+        <p className="text-[0.95rem] leading-snug text-[#e3d3b4]">
+          <span className="f-kicker mr-2 !text-[0.62rem] !text-[#ff9a4a]">{t('objective.label')}</span>
+          {t(`quest.${q.id}.goal`)}
+        </p>
+        <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
+          <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: q.reward })}</span>
+        </p>
+      </div>
+      <div className="px-5 pt-1 pb-4">
+        <button className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]" disabled={!open} onClick={() => props.onStart(q.id)}>
+          {!open && <Icon name="lock" size={16} />}
+          {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
+        </button>
+      </div>
+    </article>
+  );
+
+  if (tall)
+    return (
+      <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
+        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[66%]" />
+        <div className="relative flex items-start justify-between gap-2 px-4">
+          <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+          {tools}
+        </div>
+        <div className="flex-1" />
+        <div className="relative flex max-h-[66%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
+          {chips}
+          {detail}
+          <div className="flex justify-center">{company}</div>
+        </div>
+      </div>
+    );
 
   return (
-    <div className="scroll-y h-full w-full bg-[radial-gradient(ellipse_at_30%_0%,#2b1a0f_0%,#0b0a09_65%)]">
+    <div className="forge-ui pointer-events-none relative h-full w-full">
+      <div className="f-wash-l absolute inset-y-0 left-0 w-[34%]" />
+      <div className="f-wash-r absolute inset-y-0 right-0 w-[40%]" />
       <div
-        className="mx-auto grid max-w-6xl gap-5 px-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_340px]"
-        style={{ paddingTop: 'calc(var(--safe-top) + 18px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
+        className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(330px,34%)] gap-1' : 'w-[min(330px,28%)] gap-4'}`}
+        style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
       >
-        <header className="flex items-center gap-2 lg:col-span-2">
-          <button className="btn btn-ghost btn-icon" onClick={props.onBack} aria-label={t('menu.back')}>
-            <ArrowLeft size={20} />
-          </button>
-          <h1 className="font-display flex-1 text-3xl text-brass-hi">{t('campaign.title')}</h1>
-          <button className="btn btn-ghost btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
-            <BookOpen size={20} />
-          </button>
-          <button className="btn btn-ghost btn-icon" onClick={props.onSettings} aria-label={t('menu.settings')}>
-            <Cog size={20} />
-          </button>
-        </header>
-
-        <section className="flex flex-col gap-4">
-          {allDone && <p className="panel px-4 py-3 text-sm text-brass-hi">{t('campaign.allDone')}</p>}
-          {/* the descent: quests as a winding path */}
-          <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" aria-label={t('campaign.title')}>
-            {QUESTS.map((qq, i) => {
-              const isOpen = unlocked.includes(qq.id);
-              const isDone = c.completed.includes(qq.id);
-              const active = qq.id === sel;
-              return (
-                <li key={qq.id}>
-                  <button
-                    className={`panel relative flex h-full w-full flex-col items-start gap-1 p-3 text-left transition ${active ? 'ring-2 ring-ember-hi' : ''} ${isOpen ? '' : 'opacity-55'}`}
-                    onClick={() => {
-                      audio.play('page');
-                      setSel(qq.id);
-                    }}
-                    aria-pressed={active}
-                  >
-                    <span className="text-[11px] tracking-widest text-brass uppercase">{(i === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: i }))}</span>
-                    <span className="font-display text-base leading-tight">{t(`quest.${qq.id}.title`)}</span>
-                    <span className="mt-auto flex items-center gap-1 pt-1 text-[11px] text-ash">
-                      {isDone ? (
-                        <>
-                          <Check size={13} className="text-moss" aria-hidden="true" /> {t('campaign.done')}
-                        </>
-                      ) : isOpen ? (
-                        <>
-                          <Swords size={13} className="text-ember-hi" aria-hidden="true" /> {t('campaign.next')}
-                        </>
-                      ) : (
-                        <>
-                          <Lock size={13} aria-hidden="true" /> {t('campaign.locked')}
-                        </>
-                      )}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-
-          <article className="panel panel-inlay anim-fade flex flex-col gap-3 p-5" key={sel}>
-            <p className="text-xs tracking-widest text-brass uppercase">{(q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order }))}</p>
-            <h2 className="font-display text-2xl text-brass-hi">{t(`quest.${q.id}.title`)}</h2>
-            <p className="leading-relaxed text-bone/90">{t(`quest.${q.id}.brief`)}</p>
-            <p className="flex items-start gap-2 rounded-lg border border-[var(--line)] bg-black/25 px-3 py-2 text-sm">
-              <span className="font-semibold text-ember-hi">{t('objective.label')}</span>
-              <span>{t(`quest.${q.id}.goal`)}</span>
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="chip">
-                <Coins size={14} className="text-brass" aria-hidden="true" /> {t('campaign.reward', { n: q.reward })}
-              </span>
-              <span className="flex-1" />
-              <button className="btn btn-primary font-display h-12 px-7 text-lg" disabled={!open} onClick={() => props.onStart(q.id)}>
-                {done ? t('campaign.replay') : t('campaign.start')}
-              </button>
-            </div>
-          </article>
-        </section>
-
-        <aside className="panel panel-inlay flex flex-col gap-3 self-start p-4">
-          <h2 className="font-display text-lg text-brass-hi">{t('campaign.party')}</h2>
-          <ul className="flex flex-col gap-2">
-            {c.party.map((p) => (
-              <li key={p.cls} className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-black/20 p-2">
-                <HeroPortrait cls={p.cls} size={48} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-display leading-tight">{t(`hero.${p.cls}.name`)}</p>
-                  <p className="truncate text-[11px] text-ash">
-                    {[p.equipment.weapon && t(`item.${p.equipment.weapon}.name`), p.equipment.body && t(`item.${p.equipment.body}.name`)]
-                      .filter(Boolean)
-                      .join(' · ') || t(`hero.${p.cls}.class`)}
-                  </p>
-                  <p className="mt-0.5 flex items-center gap-2 text-[11px] text-ash">
-                    <span className="nums" aria-label={t('stat.defence')}>
-                      <Shield size={11} className="mr-0.5 inline" aria-hidden="true" />
-                      {HEROES[p.cls].def + (p.equipment.helm ? 1 : 0) + (p.equipment.shield ? 1 : 0) + (p.equipment.body ? ITEMS[p.equipment.body].def! : 0)}
-                    </span>
-                    <span className="nums" aria-label={t('stat.speed')}>⇢ {heroSpeed(p)}+</span>
-                    {p.schools.map((s) => (
-                      <SchoolIcon key={s} school={s} size={12} />
-                    ))}
-                  </p>
-                </div>
-                <span className="nums chip text-brass-hi">
-                  <Coins size={12} aria-hidden="true" /> {p.gold}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <button className="btn h-12" onClick={props.onArmory}>
-            {t('campaign.armory')}
-          </button>
-        </aside>
+        <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+        <div className="scroll-y min-h-0 flex-1">{list}</div>
+      </div>
+      {!short && (
+        <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+          <div className="mr-[min(440px,36%)] ml-[min(330px,28%)]">{company}</div>
+        </div>
+      )}
+      <div className="absolute top-0 right-0 bottom-0 flex w-[min(440px,36%)] flex-col gap-3 pr-5" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+        <div className="flex justify-end">{tools}</div>
+        <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>
       </div>
     </div>
   );

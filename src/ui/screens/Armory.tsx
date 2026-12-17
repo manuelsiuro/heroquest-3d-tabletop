@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { ArrowLeft, Coins } from 'lucide-react';
 import { ITEMS, SHOP_ORDER } from '../../content/items';
 import { Campaign, buy, canBuy } from '../../engine/campaign';
 import { HERO_ORDER, HeroClass, ItemId, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
-import { HeroPortrait } from '../components/HeroPortrait';
 import { itemDesc } from '../contentText';
+import { Icon, IconName } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
+import { ScreenHeader } from '../forge/screen';
+import { menuStage, useMenuStage } from '../stage/menuStage';
 
-const GROUPS: Array<{ key: string; items: ItemId[] }> = [
-  { key: 'shop.weapons', items: SHOP_ORDER.filter((i) => ITEMS[i].slot === 'weapon') },
-  { key: 'shop.armor', items: SHOP_ORDER.filter((i) => ['helm', 'shield', 'body'].includes(ITEMS[i].slot)) },
-  { key: 'shop.supplies', items: SHOP_ORDER.filter((i) => ITEMS[i].slot === 'consumable') },
+const GROUPS: Array<{ key: string; icon: IconName; items: ItemId[] }> = [
+  { key: 'shop.weapons', icon: 'swords', items: SHOP_ORDER.filter((i) => ITEMS[i].slot === 'weapon') },
+  { key: 'shop.armor', icon: 'shield', items: SHOP_ORDER.filter((i) => ['helm', 'shield', 'body'].includes(ITEMS[i].slot)) },
+  { key: 'shop.supplies', icon: 'flask', items: SHOP_ORDER.filter((i) => ITEMS[i].slot === 'consumable') },
 ];
 
 function carried(p: PartyHero, id: ItemId): number | null {
@@ -21,93 +23,147 @@ function carried(p: PartyHero, id: ItemId): number | null {
   return null;
 }
 
+/** The company in the vault, the hero being outfitted in the light; the stock on an iron board. */
 export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onChange(c: Campaign): void; onDone(): void }) {
   useLang();
   const [who, setWho] = useState<HeroClass>('sellsword');
+  const [group, setGroup] = useState(0);
   const p = campaign.party.find((x) => x.cls === who)!;
+  const tall = useMenuStage('company', { hero: who, wide: [-0.22, 0], tall: [0, -0.3] });
 
   const purchase = (id: ItemId) => {
     if (canBuy(p, id)) return;
     audio.play('buy');
+    menuStage.play(who, 'cheer');
     onChange({ ...campaign, party: campaign.party.map((x) => (x.cls === who ? buy(x, id) : x)) });
   };
+  const pick = (c: HeroClass) => {
+    if (c === who) return;
+    audio.play('click');
+    setWho(c);
+  };
+
+  const tabs = (
+    <nav className="pointer-events-auto flex justify-center gap-2 sm:gap-4" role="tablist" aria-label={t('campaign.party')}>
+      {HERO_ORDER.map((c) => {
+        const h = campaign.party.find((x) => x.cls === c)!;
+        return (
+          <button key={c} role="tab" aria-selected={c === who} className="f-tab" onClick={() => pick(c)}>
+            <FramedPortrait cls={c} size={tall ? 50 : 60} hot={c === who} dim={c !== who} />
+            <span className="max-w-[78px] truncate">{t(`hero.${c}.name`)}</span>
+            <span className="f-num flex items-center gap-1 text-[0.8rem] tracking-normal text-[#e8c27a]">
+              <Icon name="coin" size={11} />
+              {h.gold}
+            </span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
+  const board = (
+    <section className="f-panel pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
+      <div className="flex items-center gap-2 px-5 pt-7 pb-2">
+        <div className="min-w-0 flex-1">
+          <p className="f-kicker">{t(`hero.${who}.class`)}</p>
+          <h2 className="f-title truncate text-[1.45rem] leading-tight">{t(`hero.${who}.name`)}</h2>
+        </div>
+        <span className="f-plate f-num flex items-center gap-1.5 px-3 py-1.5 text-[1.05rem] text-[#f2cf87]" aria-label={t('stat.gold')}>
+          <Icon name="coin" size={15} />
+          {p.gold}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5 px-5 pb-2" role="tablist" aria-label={t('shop.title')}>
+        {GROUPS.map((g, i) => (
+          <button
+            key={g.key}
+            role="tab"
+            aria-selected={i === group}
+            className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.8rem] font-bold tracking-wide ${i === group ? 'is-on' : ''}`}
+            onClick={() => {
+              audio.play('click');
+              setGroup(i);
+            }}
+          >
+            <Icon name={g.icon} size={15} />
+            <span className="truncate">{t(g.key)}</span>
+          </button>
+        ))}
+      </div>
+      <ul key={`${who}-${group}`} className="anim-fade scroll-y flex min-h-0 flex-1 flex-col gap-2 px-5 pt-1 pb-3">
+        {GROUPS[group].items.map((id) => {
+          const why = canBuy(p, id);
+          const n = carried(p, id);
+          const owned = why === 'shop.owned';
+          const slot = (ITEMS[id] as { slot?: string }).slot;
+          return (
+            <li key={id} className={`f-socket flex items-center gap-3 px-3 py-2 ${owned ? 'is-owned' : ''}`}>
+              <div className="min-w-0 flex-1">
+                <h3 className="flex items-baseline gap-2 font-display text-[0.98rem] font-bold text-[#f0dcb4]">
+                  {t(`item.${id}.name`)}
+                  {(slot === 'helm' || slot === 'shield' || slot === 'body') && <span className="f-kicker !text-[0.55rem]">{t(`shop.slot.${slot}`)}</span>}
+                </h3>
+                <p className="text-[0.86rem] leading-snug text-[#cdbb98]">{itemDesc(id)}</p>
+                {n != null && <p className="f-num text-[0.78rem] text-[#a8977a]">{t('shop.carried', { n })}</p>}
+              </div>
+              {owned ? (
+                <span className="flex items-center gap-1 font-display text-[0.8rem] font-bold text-[#d9a35a]">
+                  <Icon name="check" size={14} />
+                  {t('shop.owned')}
+                </span>
+              ) : (
+                <button
+                  className={`f-btn shrink-0 !min-h-10 !px-3 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`}
+                  disabled={Boolean(why)}
+                  title={why ? t(why) : undefined}
+                  onClick={() => purchase(id)}
+                >
+                  <Icon name="coin" size={13} />
+                  <span className="f-num">{ITEMS[id].price}</span>
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="px-5 pt-1 pb-4">
+        <button className="f-btn w-full" onClick={onDone}>
+          {t('shop.done')}
+        </button>
+      </div>
+    </section>
+  );
+
+  if (tall)
+    return (
+      <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
+        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[68%]" />
+        <div className="relative px-4">
+          <ScreenHeader kicker={t('campaign.party')} title={t('campaign.armory')} onBack={onDone} />
+        </div>
+        <div className="flex-1" />
+        <div className="relative flex max-h-[66%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
+          {tabs}
+          {board}
+        </div>
+      </div>
+    );
 
   return (
-    <div className="scroll-y h-full w-full bg-[radial-gradient(ellipse_at_70%_0%,#2b1a0f_0%,#0b0a09_65%)]">
-      <div className="mx-auto flex max-w-5xl flex-col gap-4 px-4 sm:px-8" style={{ paddingTop: 'calc(var(--safe-top) + 18px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}>
-        <header className="flex items-center gap-2">
-          <button className="btn btn-ghost btn-icon" onClick={onDone} aria-label={t('menu.back')}>
-            <ArrowLeft size={20} />
-          </button>
-          <div className="flex-1">
-            <h1 className="font-display text-3xl text-brass-hi">{t('shop.title')}</h1>
-            <p className="text-sm text-ash">{t('shop.intro')}</p>
-          </div>
-        </header>
-
-        <div role="tablist" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {HERO_ORDER.map((cls) => {
-            const h = campaign.party.find((x) => x.cls === cls)!;
-            const on = cls === who;
-            return (
-              <button
-                key={cls}
-                role="tab"
-                aria-selected={on}
-                className={`btn h-auto justify-start gap-2 p-2 ${on ? 'ring-2 ring-ember-hi' : ''}`}
-                onClick={() => setWho(cls)}
-              >
-                <HeroPortrait cls={cls} size={40} />
-                <span className="min-w-0 text-left">
-                  <span className="font-display block truncate">{t(`hero.${cls}.name`)}</span>
-                  <span className="nums flex items-center gap-1 text-xs text-brass-hi">
-                    <Coins size={12} aria-hidden="true" /> {h.gold}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {GROUPS.map((g) => (
-          <section key={g.key} className="flex flex-col gap-2">
-            <h2 className="font-display text-lg text-brass">{t(g.key)}</h2>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {g.items.map((id) => {
-                const why = canBuy(p, id);
-                const n = carried(p, id);
-                const owned = why === 'shop.owned';
-                return (
-                  <li key={id} className={`panel flex flex-col gap-1.5 p-3 ${owned ? 'ring-1 ring-moss/60' : ''}`}>
-                    <div className="flex items-baseline gap-2">
-                      <h3 className="font-display flex-1 text-base">{t(`item.${id}.name`)}</h3>
-                      <span className="nums flex items-center gap-1 text-sm text-brass-hi">
-                        <Coins size={13} aria-hidden="true" /> {ITEMS[id].price}
-                      </span>
-                    </div>
-                    {(() => {
-                      const slot = (ITEMS[id] as { slot?: string }).slot;
-                      return slot === 'helm' || slot === 'shield' || slot === 'body' ? (
-                        <p className="text-[11px] tracking-wider text-ash uppercase">{t(`shop.slot.${slot}`)}</p>
-                      ) : null;
-                    })()}
-                    <p className="text-sm text-bone/85">{itemDesc(id)}</p>
-                    {n != null && <p className="text-xs text-ash">{t('shop.carried', { n })}</p>}
-                    <button className={`btn mt-auto h-10 ${why ? '' : 'btn-primary'}`} disabled={Boolean(why)} onClick={() => purchase(id)}>
-                      {why ? t(why) : t('shop.buy', { n: ITEMS[id].price })}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-
-        <div className="flex justify-end">
-          <button className="btn btn-primary font-display h-12 px-8 text-lg" onClick={onDone}>
-            {t('shop.done')}
-          </button>
-        </div>
+    <div className="forge-ui pointer-events-none relative h-full w-full">
+      <div className="f-wash-r absolute inset-y-0 right-0 w-[50%]" />
+      <div className="absolute top-0 left-0 px-6">
+        <ScreenHeader kicker={t('campaign.armory')} title={t('shop.title')} onBack={onDone} />
+        <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t('shop.intro')}</p>
+      </div>
+      <div className="absolute bottom-0 left-0 w-[56%] px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+        {tabs}
+      </div>
+      <div
+        className="absolute top-0 right-0 bottom-0 flex w-[min(460px,42%)] flex-col justify-center pr-5"
+        style={{ paddingTop: 'calc(var(--safe-top) + 18px)', paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
+      >
+        {board}
       </div>
     </div>
   );

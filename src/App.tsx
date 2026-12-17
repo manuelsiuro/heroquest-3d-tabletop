@@ -23,6 +23,7 @@ import { Results } from "./ui/screens/Results";
 import { FigureGate } from "./ui/components/FigureGate";
 import { questFigures } from "./render/models";
 import { questById } from "./content/quests";
+import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
 
 export type Screen =
   | { id: "title" }
@@ -41,6 +42,27 @@ export default function App() {
   );
   const [overlay, setOverlay] = useState<null | "help" | "settings">(null);
   const [update, setUpdate] = useState<null | (() => void)>(null);
+
+  // a faint scrape when a mouse passes onto a forged control (not on touch: there is no hover)
+  useEffect(() => {
+    let last = 0;
+    let current: Element | null = null;
+    const on = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      const el = (e.target as Element | null)?.closest?.(
+        ".f-btn, .f-menu-item, .f-choice, .f-tab, .f-slot",
+      );
+      if (el === current) return;
+      current = el ?? null;
+      if (!el || (el as HTMLButtonElement).disabled) return;
+      const now = performance.now();
+      if (now - last < 70) return;
+      last = now;
+      audio.play("hover");
+    };
+    window.addEventListener("pointerover", on);
+    return () => window.removeEventListener("pointerover", on);
+  }, []);
 
   useEffect(() => {
     const on = (e: Event) =>
@@ -192,9 +214,13 @@ export default function App() {
   }
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full bg-ink">
+      {/* the 3D menu scene stays up between menu screens; the game has its own */}
+      {screen.id !== "game" && <MenuBackdrop />}
       <ErrorBoundary onReset={() => setScreen({ id: "title" })}>
-        {body}
+        <div key={screen.id} className="anim-screen absolute inset-0">
+          {body}
+        </div>
       </ErrorBoundary>
       {overlay === "help" && <Help onClose={() => setOverlay(null)} />}
       {overlay === "settings" && (
@@ -208,11 +234,11 @@ export default function App() {
       )}
       {update && screen.id !== "game" && (
         <div
-          className="panel anim-rise fixed top-3 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-sm"
+          className="forge-ui f-plate anim-rise fixed top-3 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-[0.95rem] text-[#eadbbf]"
           role="status"
         >
           {t("misc.updateReady")}
-          <button className="btn btn-primary h-9 min-h-9" onClick={update}>
+          <button className="f-btn f-btn-ember !min-h-10 !px-4" onClick={update}>
             {t("misc.reload")}
           </button>
         </div>

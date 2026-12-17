@@ -42,7 +42,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
                   {t(`hero.${h.id}.name`)}
                 </span>
                 {h.turn.done && h.alive && !h.escaped && <Icon name="check" size={13} className="text-moss" />}
-                <span className="ml-auto flex items-center gap-0.5 text-brass-hi">
+                <span className="ml-auto flex items-center gap-0.5 text-[#e8c27a]">
                   {h.kindled && <Icon name="flame" size={13} className="text-ember" label={t('hud.kindled')} />}
                   {h.ward > 0 && <Icon name="shield" size={13} className="text-frost" label={t('hud.warded')} />}
                   {h.veil && <Icon name="rune" size={13} className="text-moss" label={t('hud.veiled')} />}

@@ -182,11 +182,20 @@ class AudioEngine {
     const r = Math.random;
     switch (name) {
       case 'click':
-        this.tone(880, 0.05, { type: 'triangle', vol: 0.08 });
+        // a small iron catch: a tick of noise and two inharmonic partials that die at once
+        this.hiss(0.025, { freq: 4200, q: 3, vol: 0.07 });
+        this.tone(1840 + r() * 60, 0.06, { type: 'sine', vol: 0.035 });
+        this.tone(2710 + r() * 80, 0.045, { type: 'sine', vol: 0.02 });
+        break;
+      case 'hover':
+        // the faintest scrape, for the pointer passing over a forged control
+        this.hiss(0.03, { freq: 5200 + r() * 800, q: 5, vol: 0.018 });
         break;
       case 'select':
-        this.tone(523, 0.12, { type: 'triangle', vol: 0.12 });
-        this.tone(784, 0.16, { type: 'triangle', vol: 0.09, delay: 0.05 });
+        // a heavy latch: a low knock and a short ring of struck iron
+        this.tone(118, 0.09, { type: 'sine', vol: 0.16 });
+        this.hiss(0.05, { freq: 1800, q: 1.5, vol: 0.08 });
+        [1180, 1730, 2590].forEach((f, i) => this.tone(f, 0.35 - i * 0.08, { type: 'sine', vol: 0.03 - i * 0.007, delay: 0.01, rev: 0.25 }));
         break;
       case 'buy':
         this.tone(1318, 0.12, { type: 'square', vol: 0.05, filter: 3000 });
