@@ -120,9 +120,13 @@ export type FurnitureType =
 
 export type Theme = 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine' | 'cell' | 'throne';
 
-/** The setting of a whole quest: its stone, light, air and background sound. No effect on the rules. */
-export type Biome = 'gate' | 'catacomb' | 'mine' | 'forge' | 'flooded' | 'throne';
-export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne'];
+/**
+ * The setting of a whole quest: its stone, light, air and background sound. No effect on the rules
+ * (but for its dungeon event cards). From 0.9: a churchyard at night (no ceiling, low broken walls),
+ * raw caves with chasms and ledges, a drowned town quarter, a vast collapsing hall.
+ */
+export type Biome = 'gate' | 'catacomb' | 'mine' | 'forge' | 'flooded' | 'throne' | 'graveyard' | 'cavern' | 'sunken' | 'ruin';
+export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'];
 
 /**
  * Ground with rules. Water and rubble cost 2 movement to enter; a chasm cannot be stood on or
@@ -222,19 +226,36 @@ export interface PieceDef {
   door?: string;
 }
 
+/**
+ * `slayEscape`: slaying the target does not win; it starts the collapse (see GameState.collapse)
+ * and every living hero must then leave by the exit. Won once no living hero is left on the board
+ * and at least one escaped.
+ */
 export type Objective =
   | { kind: 'escape' }
   | { kind: 'slay'; target: string }
   | { kind: 'rescue' }
   | { kind: 'retrieve'; relic: string }
-  | { kind: 'seal' };
+  | { kind: 'seal' }
+  | { kind: 'slayEscape'; target: string };
 
-export type TriggerWhen = { kind: 'round'; n: number } | { kind: 'sealed'; count: number };
+/**
+ * When a trigger fires: at the start of round n; when `count` altars are sealed; or (`every`) at the
+ * start of each round r ≥ from with (r - from) % n === 0 (`from` defaults to n). Only an `every`
+ * trigger fires more than once.
+ */
+export type TriggerWhen = { kind: 'round'; n: number } | { kind: 'sealed'; count: number } | { kind: 'every'; n: number; from?: number };
 
 export interface TriggerDef {
   id: string;
   when: TriggerWhen;
   spawn: Array<{ type: MonsterType; x: number; y: number }>;
+  /**
+   * The water rises: up to `spread` plain floor tiles next to water flood (never a start tile, the
+   * exit, or a tile with furniture, a piece, a chest or an altar on it); then every hero standing in
+   * water takes `chill` damage (cause 'hazard').
+   */
+  flood?: { spread: number; chill?: number };
   /** i18n key of a chronicle line. */
   message?: string;
 }
@@ -386,6 +407,12 @@ export interface BonesState {
   y: number;
 }
 
+/** A collapse under way (see GameState.collapse). */
+export interface CollapseState {
+  /** The round in which the target fell. */
+  from: number;
+}
+
 /** Trinkets offered to one hero (a fallen boss, a reliquary). */
 export interface TrinketOffer {
   hero: HeroClass;
@@ -487,6 +514,8 @@ export interface GameState {
   events: number[];
   /** Tiles marked by a vent rumble: they erupt at the start of this round's enemy phase. */
   vents: number[];
+  /** Tiles marked by falling masonry: stones crash down on them at the start of this round's enemy phase. */
+  masonry: number[];
   /** The round in which monsters roll one more attack die (a king's voice), or 0. */
   empowered: number;
   /** Room regions a hero has stepped into. */
@@ -497,6 +526,10 @@ export interface GameState {
   pieces: PieceState[];
   /** Skeleton bones waiting to rise. */
   bones: BonesState[];
+  /** The collapse (a `slayEscape` quest once its target fell): the round it began, or null. */
+  collapse: CollapseState | null;
+  /** Tiles (y * w + x) marked to fall into the chasm at the start of the next round. */
+  cracks: number[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean };
 }
@@ -595,6 +628,10 @@ export type GameEvent =
   | { t: 'cart'; tiles: number[] }
   | { t: 'vents'; tiles: number[] }
   | { t: 'erupt'; tiles: number[] }
+  /** Tiles where loose stones will fall when the monsters act (falling masonry). */
+  | { t: 'masonry'; tiles: number[] }
+  /** The stones fall on the marked tiles (damage follows; the tiles turn to rubble). */
+  | { t: 'masonryFall'; tiles: number[] }
   | { t: 'room'; hero: HeroClass; room: number; kind: RoomKind }
   | { t: 'pray'; hero: HeroClass; id: string; heal: number }
   /** Trinkets offered to a hero; a `pick` event follows the choice. */
@@ -622,6 +659,12 @@ export type GameEvent =
   /** A lurking ghoul bursts out next to a hero (its attack follows). */
   | { t: 'lurk'; id: string; hero: HeroClass }
   | { t: 'ritual'; id: string; stage: 'begin' | 'done' | 'broken' }
+  /** The target of a `slayEscape` quest fell: the place begins to collapse; every hero must reach the exit. */
+  | { t: 'collapse' }
+  /** Tiles (y*w+x) that crack: they fall into the chasm at the start of the next round. */
+  | { t: 'cracks'; tiles: number[] }
+  /** The ground fell under a hero, who scrambled to (x, y), nearer the exit (a `damage` follows). */
+  | { t: 'tumble'; hero: HeroClass; x: number; y: number }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };

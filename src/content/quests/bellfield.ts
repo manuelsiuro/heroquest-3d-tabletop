@@ -1,0 +1,107 @@
+import { QuestDef } from '../../engine/types';
+
+/** A ruined churchyard at night: take the bell's silver clapper from the mausoleum and slip out by the sexton's gate. */
+export const BELLFIELD: QuestDef = {
+  id: 'bellfield',
+  order: 2,
+  map: [
+    '########################',
+    '#BBBBB#.CCCCCCCCC#DDDDD#',
+    '#BBBBB#.CCCCCCCCC#DDDDD#',
+    '#BBBBB..CCCCCCCCC#DDDDD#',
+    '#BBBBB#.CCCCCCCCC#DDDDD#',
+    '#######.CCCCCCCCC###.###',
+    '#.......CCCCCCCCC#.....#',
+    '#.AAAAA#FFFFFFFFFEEEEE.#',
+    '#.AAAAA#FFFFFFFFFEEEEE.#',
+    '#.AAAAA#FFFFFFFFFEEEEE.#',
+    '#.AAAAA#FFFFFFFFFEEEEE.#',
+    '#.AAAAA#FFFFFFFFFEEEEE.#',
+    '#.AAAAA.FFFFFFFFFEEEEE.#',
+    '#.......FFFFFFFFF......#',
+    '########################',
+  ],
+  // the lychgate yard, the chapel, the north and south grave yards, the east yard, the mausoleum
+  themes: { A: 'hall', B: 'shrine', C: 'crypt', D: 'crypt', E: 'crypt', F: 'hall' },
+  biome: 'graveyard',
+  start: [
+    [2, 11],
+    [3, 11],
+    [2, 12],
+    [3, 12],
+  ],
+  exit: [22, 13],
+  doors: [
+    { x: 4, y: 7, d: 'N' },
+    { x: 6, y: 12, d: 'E' },
+    { x: 7, y: 12, d: 'E' },
+    { x: 5, y: 3, d: 'E' },
+    { x: 7, y: 3, d: 'E' },
+    { x: 12, y: 6, d: 'S' },
+    { x: 16, y: 10, d: 'E' },
+    { x: 21, y: 8, d: 'E' },
+    { x: 19, y: 7, d: 'N' },
+    { x: 20, y: 5, d: 'N' },
+    { x: 16, y: 13, d: 'E' },
+  ],
+  monsters: [
+    { type: 'ghoul', x: 10, y: 3 },
+    { type: 'skeleton', x: 13, y: 2 },
+    { type: 'ghoul', x: 11, y: 10 },
+    { type: 'skeleton', x: 14, y: 12 },
+    { type: 'hound', x: 22, y: 11 },
+    { type: 'hound', x: 22, y: 12 },
+    { type: 'cultist', x: 20, y: 11 },
+    { type: 'skeleton', x: 18, y: 8 },
+    { type: 'ghoul', x: 19, y: 2 },
+    { type: 'skeleton', x: 21, y: 4 },
+  ],
+  chests: [
+    { id: 'clapper_chest', x: 22, y: 2, gold: 60, relic: 'silver_clapper' },
+    { x: 4, y: 4, gold: 50, items: ['draught'] },
+    { x: 15, y: 8, gold: 70, items: ['holy_water'] },
+  ],
+  furniture: [
+    { type: 'altar', x: 3, y: 1 },
+    { type: 'brazier', x: 1, y: 1 },
+    { type: 'brazier', x: 5, y: 1 },
+    { type: 'sarcophagus', x: 10, y: 2, w: 2 },
+    { type: 'sarcophagus', x: 14, y: 3, h: 2, rot: 1 },
+    { type: 'sarcophagus', x: 10, y: 9, w: 2 },
+    { type: 'sarcophagus', x: 19, y: 9, h: 2, rot: 1 },
+    { type: 'sarcophagus', x: 19, y: 1, w: 2 },
+  ],
+  traps: [
+    { x: 7, y: 5, type: 'pit' },
+    { x: 13, y: 9, type: 'spear' },
+  ],
+  // grave mist pooling in the yards, headstones toppled across the paths
+  terrain: [
+    { type: 'dark', x: 8, y: 1, w: 2, h: 2 },
+    { type: 'dark', x: 15, y: 11, w: 2, h: 2 },
+    { type: 'dark', x: 20, y: 7, w: 2 },
+    { type: 'rubble', x: 5, y: 9 },
+    { type: 'rubble', x: 12, y: 5 },
+    { type: 'rubble', x: 9, y: 12 },
+    { type: 'rubble', x: 18, y: 11 },
+  ],
+  // weeping statues over the graves
+  pieces: [
+    { type: 'statue', x: 12, y: 3 },
+    { type: 'statue', x: 9, y: 8 },
+  ],
+  objective: { kind: 'retrieve', relic: 'silver_clapper' },
+  wanderer: 'skeleton',
+  triggers: [
+    {
+      id: 'bell',
+      when: { kind: 'round', n: 7 },
+      spawn: [
+        { type: 'skeleton', x: 1, y: 6 },
+        { type: 'skeleton', x: 1, y: 7 },
+      ],
+      message: 'msg.bellfield.bell',
+    },
+  ],
+  reward: 225,
+};

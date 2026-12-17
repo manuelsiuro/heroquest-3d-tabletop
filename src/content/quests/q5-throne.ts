@@ -3,7 +3,7 @@ import { QuestDef } from '../../engine/types';
 /** Face the Hollow King on his ash throne. */
 export const THRONE: QuestDef = {
   id: 'throne',
-  order: 5,
+  order: 9,
   map: [
     '############################',
     '####TTTTTTTTTTTTTTTTTTTT####',

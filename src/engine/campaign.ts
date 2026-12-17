@@ -17,14 +17,13 @@ export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>): Cam
   return { v: 1, party, completed: [], started: Date.now() };
 }
 
-/** Quest ids the player may start: every completed quest and the next one. */
+/**
+ * Quest ids the player may start, in campaign order: every completed quest and the first one not
+ * completed yet. (A save from before new quests were woven in keeps every quest it won playable.)
+ */
 export function unlockedQuests(c: Campaign): string[] {
-  const out: string[] = [];
-  for (const q of QUESTS) {
-    out.push(q.id);
-    if (!c.completed.includes(q.id)) break;
-  }
-  return out;
+  const next = QUESTS.find((q) => !c.completed.includes(q.id));
+  return QUESTS.filter((q) => q === next || c.completed.includes(q.id)).map((q) => q.id);
 }
 
 /**

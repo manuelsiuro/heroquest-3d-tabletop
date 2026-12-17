@@ -170,9 +170,9 @@ export function moveCost(s: GameState, i: number): number {
   return t === 'water' || t === 'rubble' ? TERRAIN.roughCost : 1;
 }
 
-/** Tiles that hurt whoever enters: embers, and vents about to erupt. */
+/** Tiles that hurt whoever enters or stays: embers, vents about to erupt, masonry about to fall. */
 export function hazardous(s: GameState, i: number): boolean {
-  return terrainOf(s, i) === 'embers' || s.vents?.includes(i);
+  return terrainOf(s, i) === 'embers' || Boolean(s.vents?.includes(i)) || Boolean(s.masonry?.includes(i));
 }
 
 /**

@@ -37,6 +37,7 @@ import {
   reachable,
   standable,
   spellTargets,
+  terrainAt,
   visibleOf,
 } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
@@ -57,8 +58,12 @@ function act(run: BotRun, a: Action): boolean {
   return true;
 }
 
-/** What stepping on a hazard (embers, a vent about to erupt) weighs when planning. */
+/** What stepping on a hazard (embers, a vent about to erupt, masonry about to fall) weighs when planning. */
 const HAZARD_COST = 6;
+/** What a cracked tile (it falls at the next round start) weighs when planning. */
+const CRACK_COST = 3;
+/** What wading weighs on top of its movement where rising water chills (a flood trigger with `chill`). */
+const WADE_COST = 1;
 
 /**
  * Planning path over the map: doors count as passable (they can be opened), figures ignored;
@@ -73,6 +78,8 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false)
   const start = h.y * b.w + h.x;
   const goal = gy * b.w + gx;
   const found = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
+  // where the water rises and chills, wading costs a little more
+  const chill = (questOf(s).triggers ?? []).some((tr) => tr.flood?.chill) ? WADE_COST : 0;
   prev[start] = -1;
   cost[start] = 0;
   const buckets: number[][] = [[start]];
@@ -91,7 +98,8 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false)
         }
         const ni = (y + DY[d]) * b.w + x + DX[d];
         if (ni !== goal && (!standable(s, b, ni) || found.has(ni))) continue;
-        const c = k + moveCost(s, ni) + (hazardous(s, ni) ? HAZARD_COST : 0);
+        const c =
+          k + moveCost(s, ni) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0);
         if (cost[ni] !== -1 && cost[ni] <= c) continue;
         cost[ni] = c;
         prev[ni] = cur;
@@ -111,6 +119,8 @@ function goalFor(s: GameState, h: HeroState): [number, number] | null {
   const vis = visibleOf(s);
   const q = questOf(s);
   const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
+  // the place is collapsing: everyone runs for the exit
+  if (s.collapse) return q.exit!;
   if (foes.length) {
     let best: [number, number] | null = null;
     let bestLen = 9999;
@@ -128,7 +138,8 @@ function goalFor(s: GameState, h: HeroState): [number, number] | null {
   switch (o.kind) {
     case 'escape':
       return q.exit!;
-    case 'slay': {
+    case 'slay':
+    case 'slayEscape': {
       const m = s.monsters.find((mm) => mm.id === o.target)!;
       return [m.x, m.y];
     }
@@ -367,11 +378,12 @@ function heroTurn(run: BotRun) {
     const s = run.state;
     h = activeHero(s);
     if (!onBoard(h) || h.turn.moveLeft <= 0) break;
-    if (meleeTargets(s, h).length && !h.turn.acted) break;
+    // fleeing a collapse, the hero does not stop to fight
+    if (meleeTargets(s, h).length && !h.turn.acted && !s.collapse) break;
     const b0 = boardOfState(s);
     // done fighting: end the turn on a skeleton's bones, so they are crushed when they stir
-    if (h.turn.acted && toBones(run)) break;
-    const loot = lootStep(s, h);
+    if (h.turn.acted && !s.collapse && toBones(run)) break;
+    const loot = s.collapse ? -1 : lootStep(s, h);
     if (loot >= 0 && act(run, { a: 'move', x: loot % b0.w, y: Math.floor(loot / b0.w) })) continue;
     const goal = goalFor(s, h);
     if (!goal) break;
@@ -405,8 +417,12 @@ function heroTurn(run: BotRun) {
       const walk = reach.get(p[i]);
       // never over more embers or vents than the plan itself crosses
       if (walk && hazardsOn(s, walk) <= hazardsOn(s, p.slice(0, i + 1))) {
-        target = p[i];
-        break;
+        // rather not end the walk on ground about to fall
+        if (target < 0) target = p[i];
+        if (!s.cracks.includes(p[i])) {
+          target = p[i];
+          break;
+        }
       }
     }
     if (target < 0) break;
@@ -422,7 +438,7 @@ function heroTurn(run: BotRun) {
     const m = meleeTargets(run.state, after)[0];
     if (m) act(run, { a: 'attack', target: m.id });
   }
-  if (run.state.phase === 'heroes') toBones(run);
+  if (run.state.phase === 'heroes' && !run.state.collapse) toBones(run);
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
@@ -433,6 +449,9 @@ export function playQuest(questId: string, party: PartyHero[], seed: number, max
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;
 }
+
+/** Gold spent on gear on reaching the quest of each order. */
+const KIT_BUDGET = [0, 300, 500, 700, 900, 1150, 1400, 1650, 1900, 2200];
 
 /** The kit a sensible player would own when reaching quest `order`. */
 export function kitFor(order: number): PartyHero[] {
@@ -450,9 +469,9 @@ export function kitFor(order: number): PartyHero[] {
     ['sellsword', 'buckler'],
     ['runesmith', 'chain_mail'],
   ];
-  const earned = QUESTS.slice(0, order).reduce((t, q) => t + q.reward, 0);
-  // the heroes also find about this much gold per quest in chests and cards
-  let budget = earned + order * 200;
+  // what the company has spent on gear by then: rewards and finds, less the gold of the fallen
+  // and what went on draughts (the quests before the 0.9 places kept the kits they were tuned with)
+  let budget = KIT_BUDGET[Math.max(0, Math.min(KIT_BUDGET.length - 1, order))];
   let party = freshParty();
   for (const [cls, item] of plan) {
     const i = party.findIndex((p) => p.cls === cls);
@@ -463,10 +482,10 @@ export function kitFor(order: number): PartyHero[] {
     budget -= cost;
     party = party.map((pp, j) => (j === i ? { ...after, gold: 0 } : pp));
   }
-  // a trinket from each boss felled on the way (the matron's from quest 2, the warden's from quest 4)
+  // a trinket from each boss felled on the way (the matron's in quest 1, the warden's in quest 5)
   const trinkets: Array<[number, HeroState['cls'], TrinketId]> = [
     [2, 'sellsword', 'bloodstone'],
-    [4, 'ranger', 'quickdraw_glove'],
+    [6, 'ranger', 'quickdraw_glove'],
   ];
   for (const [from, cls, t] of trinkets) if (order >= from) party = party.map((p) => (p.cls === cls ? { ...p, trinket: t } : p));
   return party;

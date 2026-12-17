@@ -3,7 +3,7 @@ import { QuestDef } from '../../engine/types';
 /** Free the chained cartographer and lead them back to the stairs. */
 export const CARTOGRAPHER: QuestDef = {
   id: 'cartographer',
-  order: 2,
+  order: 3,
   map: [
     '##########################',
     '#AAAA#.........#CCCCCCC###',

@@ -99,7 +99,7 @@ function quietGround(ctx: Ctx, i: number, needFree: boolean): boolean {
   const x = i % b.w;
   const y = (i - x) / b.w;
   if (!standable(s, b, i) || terrainOf(s, i) !== null || s.explored[i] !== 1) return false;
-  if (i === exitTile(ctx) || s.vents.includes(i)) return false;
+  if (i === exitTile(ctx) || s.vents.includes(i) || s.masonry?.includes(i)) return false;
   // never a doorway: the way through stays as it was
   for (let d = 0; d < 4; d++) if (b.edge[i * 4 + d] >= 0) return false;
   if (s.loot.some((l) => l.x === x && l.y === y) || s.traps.some((t) => !t.spent && t.x === x && t.y === y)) return false;
@@ -284,23 +284,38 @@ export function playEvent(ctx: Ctx, id: EventCardId) {
         pickNear(ctx, EVENTS.bellows, EVENTS.near, (i) => b.region[i] > 0 && quietGround(ctx, i, true)),
         'embers',
       );
-    case 'rising_water': {
-      const dist = stepsFrom(ctx, undefined, true);
-      const wet = (i: number) => terrainOf(s, i) === 'water';
-      const cand: number[] = [];
-      for (let i = 0; i < b.w * b.h; i++) {
-        if (!standable(s, b, i) || terrainOf(s, i) !== null || i === exitTile(ctx)) continue;
-        const x = i % b.w;
-        const y = (i - x) / b.w;
-        if ([0, 1, 2, 3].some((d) => passable(b, s.doors, x, y, d) && wet((y + DY[d]) * b.w + x + DX[d]))) cand.push(i);
-      }
-      const far = (i: number) => (dist[i] < 0 ? 9999 : dist[i]);
-      // the rooms the party stands in flood first
-      const picked = shuffle(s, cand)
-        .sort((a, c) => far(a) - far(c))
-        .slice(0, EVENTS.risingWater)
-        .sort((a, c) => a - c);
-      return setTerrainTiles(ctx, picked, 'water');
+    case 'rising_water':
+      return floodNearParty(ctx, EVENTS.risingWater);
+    case 'swell':
+      return floodNearParty(ctx, EVENTS.swell);
+    case 'undertow':
+      // heroes caught in the water move less this round (the roll comes later)
+      for (const h of onBoardHeroes()) if (terrainOf(s, h.y * b.w + h.x) === 'water' && h.turn.rolled === null) h.turn.moveBonus -= EVENTS.undertow;
+      return;
+    case 'grave_mist':
+      return setTerrainTiles(
+        ctx,
+        pickNear(ctx, EVENTS.graveMist, EVENTS.near, (i) => quietGround(ctx, i, false)),
+        'dark',
+      );
+    case 'restless_graves':
+      for (let k = 0; k < EVENTS.restlessGraves; k++) spawnOutOfSight(ctx, 'skeleton', 'event');
+      return;
+    case 'rockfall':
+    case 'quake':
+      return setTerrainTiles(
+        ctx,
+        pickNear(ctx, id === 'rockfall' ? EVENTS.rockfall : EVENTS.quake, EVENTS.near, (i) => quietGround(ctx, i, true)),
+        'rubble',
+      );
+    case 'echoes':
+      return changeDread(ctx, EVENTS.echoes, 'event');
+    case 'falling_masonry': {
+      const tiles = pickNear(ctx, EVENTS.masonry, EVENTS.ventNear, (i) => quietGround(ctx, i, true));
+      if (!tiles.length) return;
+      s.masonry = tiles;
+      ctx.ev.push({ t: 'masonry', tiles: tiles.slice() });
+      return;
     }
     case 'cold_water':
       for (const h of onBoardHeroes()) if (terrainOf(s, h.y * b.w + h.x) === 'water') damageHero(ctx, h, EVENTS.coldWater, 'hazard');
@@ -309,6 +324,27 @@ export function playEvent(ctx: Ctx, id: EventCardId) {
       s.empowered = s.round;
       return;
   }
+}
+
+/** Up to n plain tiles next to water flood, those nearest the party first (rising water, swell). */
+function floodNearParty(ctx: Ctx, n: number) {
+  const { s, b } = ctx;
+  const dist = stepsFrom(ctx, undefined, true);
+  const wet = (i: number) => terrainOf(s, i) === 'water';
+  const cand: number[] = [];
+  for (let i = 0; i < b.w * b.h; i++) {
+    if (!standable(s, b, i) || terrainOf(s, i) !== null || i === exitTile(ctx)) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    if ([0, 1, 2, 3].some((d) => passable(b, s.doors, x, y, d) && wet((y + DY[d]) * b.w + x + DX[d]))) cand.push(i);
+  }
+  const far = (i: number) => (dist[i] < 0 ? 9999 : dist[i]);
+  // the rooms the party stands in flood first
+  const picked = shuffle(s, cand)
+    .sort((a, c) => far(a) - far(c))
+    .slice(0, n)
+    .sort((a, c) => a - c);
+  setTerrainTiles(ctx, picked, 'water');
 }
 
 /** The longest straight run of explored corridor with a figure on it: everyone on it is struck. */
@@ -373,6 +409,24 @@ export function eruptVents(ctx: Ctx) {
     if (m) damageMonster(ctx, m, EVENTS.ventDamage, 'hazard');
   }
   setTerrainTiles(ctx, tiles, 'embers');
+}
+
+/** Marked masonry falls at the start of the enemy phase: whoever stands there is struck, then the stones lie as rubble. */
+export function fallMasonry(ctx: Ctx) {
+  const { s, b } = ctx;
+  if (!s.masonry?.length) return;
+  const tiles = s.masonry;
+  s.masonry = [];
+  ctx.ev.push({ t: 'masonryFall', tiles: tiles.slice() });
+  for (const i of tiles) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    const h = heroAt(s, x, y);
+    if (h) damageHero(ctx, h, EVENTS.masonryDamage, 'hazard');
+    const m = monsterAt(s, x, y);
+    if (m) damageMonster(ctx, m, EVENTS.masonryDamage, 'hazard');
+  }
+  setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i) && terrainOf(s, i) !== 'chasm'), 'rubble');
 }
 
 // ---------------------------------------------------------------- the start of a round

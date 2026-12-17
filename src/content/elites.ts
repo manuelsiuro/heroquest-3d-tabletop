@@ -9,7 +9,7 @@ export type { EliteTrait };
  */
 export const ELITE = {
   /** Chance each placed non-boss monster is an elite, by quest order (0: the tutorial). */
-  chance: [0, 0.08, 0.1, 0.12, 0.14, 0.16],
+  chance: [0, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15, 0.16],
   /** Chance a wanderer the tide brings at level 3 is an elite. */
   tideChance: 0.25,
   /** Extra Body (and maximum Body). */
