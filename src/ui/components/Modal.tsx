@@ -78,7 +78,8 @@ export function Modal({
           )}
         </header>
         <div className="f-rule mx-5 sm:mx-8" aria-hidden="true" />
-        <div className="scroll-y flex-1 px-5 py-4 text-[#e6d6b8] sm:px-8">{children}</div>
+        {/* without a footer the frame's bottom border covers the last line: keep the same clearance a footer has */}
+        <div className={`scroll-y flex-1 px-5 pt-4 text-[#e6d6b8] sm:px-8 ${footer ? 'pb-4' : 'pb-7'}`}>{children}</div>
         {footer && <footer className="flex flex-wrap justify-end gap-2 px-5 pt-1 pb-7 sm:px-8">{footer}</footer>}
       </div>
     </div>
