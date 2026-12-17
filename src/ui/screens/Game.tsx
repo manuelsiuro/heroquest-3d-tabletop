@@ -162,6 +162,7 @@ export function Game(props: {
     renderPortraits();
     audio.startMusic(quest.biome);
     audio.setDread(dreadLevel(sRef.current));
+    if (sRef.current.collapse) audio.setCollapse(true);
     return () => {
       trayObs?.disconnect();
       tray.current?.dispose();
