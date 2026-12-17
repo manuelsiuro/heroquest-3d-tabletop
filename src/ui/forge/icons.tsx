@@ -189,6 +189,17 @@ const ICONS = {
       d="M9 3.2 H15 L14 6 C17.6 7.2 20.4 10.6 20.4 14.6 C20.4 18.6 17.4 21 12 21 C6.6 21 3.6 18.6 3.6 14.6 C3.6 10.6 6.4 7.2 10 6 Z M8.2 7.6 C9.4 8.3 10.7 8.6 12 8.6 C13.3 8.6 14.6 8.3 15.8 7.6 L16.4 8.6 C15 9.5 13.5 9.9 12 9.9 C10.5 9.9 9 9.5 7.6 8.6 Z M10.6 13 H13.4 V15.8 H10.6 Z"
     />
   ),
+  // a strap with its buckle and a pouch hanging from it
+  belt: (
+    <>
+      <path d="M1.6 6.2 H4 V9.2 H1.6 Z M9.4 6.2 H22.4 V9.2 H9.4 Z M6.2 7.2 H9.4 V8.2 H6.2 Z" />
+      <path fillRule="evenodd" d="M4 4.2 H9.4 V11.2 H4 Z M5.4 5.6 H8 V9.8 H5.4 Z" />
+      <path
+        fillRule="evenodd"
+        d="M12.2 10.2 H20.6 V16.6 C20.6 19.1 18.8 20.9 16.4 20.9 C14 20.9 12.2 19.1 12.2 16.6 Z M13.4 11.6 L16.4 14.4 L19.4 11.6 V12.9 L16.4 15.7 L13.4 12.9 Z"
+      />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;

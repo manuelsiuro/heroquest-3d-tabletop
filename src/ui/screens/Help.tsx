@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { HEROES } from '../../content/heroes';
+import { CRIT_BONUS, DROP_CHANCE, LOOT } from '../../content/loot';
 import { MONSTERS } from '../../content/monsters';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
-import { HERO_ORDER, MonsterType } from '../../engine/types';
+import { CACHE_GOLD, CARDS } from '../../content/treasure';
+import { BELT_ITEMS, HERO_ORDER, MonsterType } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { RuneFace, SchoolIcon } from '../components/art';
 import { StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
-import { heroAbility, spellDesc } from '../contentText';
+import { ItemArt } from '../forge/itemArt';
+import { beltRule, heroAbility, spellDesc } from '../contentText';
 
-const TABS = ['basics', 'combat', 'heroes', 'magic', 'foes', 'controls'] as const;
+const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'controls'] as const;
 type Tab = (typeof TABS)[number];
 
 function Section({ title, body }: { title: string; body: string }) {
@@ -26,7 +29,9 @@ function Section({ title, body }: { title: string; body: string }) {
 const FOES: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
 
 export function Help({ onClose }: { onClose(): void }) {
-  useLang();
+  const lang = useLang();
+  // French sets a narrow no-break space before %
+  const pct = (p: number) => `${Math.round(p * 100)}${lang === 'fr' ? '\u202f' : ''}%`;
   const { shapes } = useSettings();
   const [tab, setTab] = useState<Tab>('basics');
   return (
@@ -74,6 +79,7 @@ export function Help({ onClose }: { onClose(): void }) {
             </div>
             <Section title={t('help.melee.title')} body={t('help.melee.body')} />
             <Section title={t('help.body.title')} body={t('help.body.body')} />
+            <Section title={t('help.crit.title')} body={t('help.crit.body', { n: CRIT_BONUS })} />
           </>
         )}
         {tab === 'heroes' && (
@@ -129,6 +135,41 @@ export function Help({ onClose }: { onClose(): void }) {
                 </section>
               ))}
             </div>
+          </>
+        )}
+        {tab === 'loot' && (
+          <>
+            <Section
+              title={t('help.drops.title')}
+              body={t('help.drops.body', {
+                item: Math.round(LOOT.itemChance * 100),
+                per: LOOT.goldPerBody,
+                extra: LOOT.goldStep * LOOT.goldSteps,
+                pity: LOOT.pity,
+                boss: LOOT.bossGold,
+              })}
+            />
+            <h4 className="f-kicker mb-1.5">{t('help.drops.chance')}</h4>
+            <ul className="mb-5 flex flex-wrap gap-1.5">
+              {FOES.map((m) => (
+                <li key={m} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
+                  {t(`monster.${m}`)} <span className="f-num text-[#e8c27a]">{pct(DROP_CHANCE[m])}</span>
+                </li>
+              ))}
+            </ul>
+            <Section title={t('help.belt.title')} body={t('help.belt.body')} />
+            <ul className="mb-5 grid gap-2.5 sm:grid-cols-3">
+              {BELT_ITEMS.map((id) => (
+                <li key={id} className="flex items-start gap-2.5">
+                  <ItemArt id={id} size={48} />
+                  <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
+                    <span className="block font-bold text-[#f0dcb4]">{t(`item.${id}.name`)}</span>
+                    {beltRule(id)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <Section title={t('help.deck.title')} body={t('help.deck.body', { cards: CARDS.length, gold: CACHE_GOLD })} />
           </>
         )}
         {tab === 'foes' && (
@@ -192,6 +233,7 @@ export function Help({ onClose }: { onClose(): void }) {
                   [['KeyE'], 'help.key.use'],
                   [['KeyO'], 'help.key.door'],
                   [['KeyD'], 'help.key.drink'],
+                  [['KeyB'], 'help.key.belt'],
                   [['KeyI'], 'help.key.inventory'],
                   [['Space'], 'help.key.end'],
                   [['KeyV'], 'help.key.camera'],

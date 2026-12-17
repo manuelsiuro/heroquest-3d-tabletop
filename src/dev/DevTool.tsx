@@ -8,19 +8,41 @@ import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
-import { boardOfState, heroById, onBoard } from '../engine/queries';
+import { passable } from '../engine/los';
+import { beltCount, boardOfState, heroById, isFree, onBoard } from '../engine/queries';
 import type { Ctx } from '../engine/reducer';
-import { ConsumableId, GameState, HERO_ORDER, HeroClass, ItemId } from '../engine/types';
+import { BELT_ITEMS, BeltItem, ConsumableId, DX, DY, GameState, HERO_ORDER, HeroClass, ItemId, PartyHero } from '../engine/types';
 import { inSandbox, setSandbox } from '../game/storage';
 import { t } from '../i18n';
 import { useDevBridge } from './bridge';
 import { frameWholeMap, XRay, XRAY_COLORS } from './xray';
 
-const BELT: Array<[ConsumableId, 'draughts' | 'holyWater' | 'trapKits', string]> = [
-  ['draught', 'draughts', 'Draughts'],
-  ['holy_water', 'holyWater', 'Holy water'],
-  ['trap_kit', 'trapKits', 'Trap kits'],
+const BELT: Array<[ConsumableId, string]> = [
+  ['draught', 'Draughts'],
+  ['holy_water', 'Holy water'],
+  ['trap_kit', 'Trap kits'],
+  ['fire_flask', 'Fire flasks'],
+  ['smoke_bomb', 'Smoke bombs'],
+  ['ember_scroll', 'Ember scrolls'],
 ];
+const carried = (p: PartyHero, id: ConsumableId) =>
+  id === 'draught' ? p.draughts : id === 'holy_water' ? p.holyWater : id === 'trap_kit' ? p.trapKits : beltCount(p, id as BeltItem);
+
+/** Drops a loot pile (gold and one of each belt item) on a free tile next to the hero, as a slain foe would. */
+const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
+  const h = heroById(ctx.s, who);
+  if (!onBoard(h)) return 'the hero is not on the board';
+  for (let d = 0; d < 4; d++) {
+    const x = h.x + DX[d];
+    const y = h.y + DY[d];
+    if (!passable(ctx.b, ctx.s.doors, h.x, h.y, d) || !isFree(ctx.s, ctx.b, x, y) || ctx.s.loot.some((l) => l.x === x && l.y === y)) continue;
+    const pile = { id: `l${ctx.s.nextId++}`, x, y, gold: 25, items: BELT_ITEMS.slice() };
+    ctx.s.loot.push(pile);
+    ctx.ev.push({ t: 'loot', ...pile, items: pile.items.slice(), from: '' });
+    return;
+  }
+  return 'no free tile next to the hero';
+};
 const SLOTS: Array<[dev.GearSlot, string]> = [
   ['weapon', 'Weapon'],
   ['helm', 'Helm'],
@@ -273,8 +295,17 @@ export default function DevTool() {
                     </li>
                   ))}
                 </ul>
-                <p className="f-kicker !text-[0.62rem]">Chests and hidden things</p>
+                <p className="f-kicker !text-[0.62rem]">Chests, loot and hidden things</p>
                 <ul className="flex flex-col gap-1 text-[0.78rem]">
+                  {s.loot.map((l) => (
+                    <li key={l.id} className="flex items-center gap-1.5">
+                      <span className="min-w-0 flex-1">
+                        Loot ({l.x},{l.y}) · {l.gold} gold
+                        {l.items.length > 0 && ` · ${l.items.map((i) => itemName(i)).join(', ')}`}
+                      </span>
+                      <Btn onClick={() => look(l.x, l.y)}>Look</Btn>
+                    </li>
+                  ))}
                   {s.chests.map((c) => (
                     <li key={c.id} className={`flex items-center gap-1.5 ${c.opened ? 'opacity-40' : ''}`}>
                       <span className="min-w-0 flex-1">
@@ -326,8 +357,8 @@ export default function DevTool() {
                     <Btn onClick={() => void cheat(dev.healFull(sel))}>{onBoard(h) ? 'Full' : 'Revive'}</Btn>
                     <Btn onClick={() => void cheat(dev.healFull('all'))}>All full</Btn>
                   </Row>
-                  {BELT.map(([id, key, label]) => (
-                    <Row key={id} label={`${label} ${h[key]}`}>
+                  {BELT.map(([id, label]) => (
+                    <Row key={id} label={`${label} ${carried(h, id)}`}>
                       <Btn onClick={() => void cheat(dev.giveConsumable(sel, id, -1))}>−1</Btn>
                       <Btn onClick={() => void cheat(dev.giveConsumable(sel, id, 1))}>+1</Btn>
                     </Row>
@@ -339,6 +370,11 @@ export default function DevTool() {
                     </Btn>
                     <Btn on={Boolean(s.dev?.invulnerable)} onClick={() => void cheat(dev.setInvulnerable(!s.dev?.invulnerable))}>
                       Invulnerable (all)
+                    </Btn>
+                  </Row>
+                  <Row>
+                    <Btn disabled={busy} onClick={() => void cheat(dropLoot(sel))} title="25 gold and one of each belt item, on a free tile next to the hero">
+                      Drop loot next to {heroName(sel)}
                     </Btn>
                   </Row>
                 </Section>
@@ -404,7 +440,7 @@ export default function DevTool() {
                     <Btn onClick={() => camp((c) => dev.campaignGold(c, 1000))}>+1000 each</Btn>
                   </Row>
                   <Row label="Belt, all">
-                    {BELT.map(([id, , label]) => (
+                    {BELT.map(([id, label]) => (
                       <Btn key={id} onClick={() => camp((c) => dev.campaignConsumable(c, 'all', id, 1))}>
                         +1 {label.toLowerCase()}
                       </Btn>

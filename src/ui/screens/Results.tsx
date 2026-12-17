@@ -60,6 +60,12 @@ export function Results({ end, campaign, onCamp, onRetry }: { end: QuestEnd; cam
             />
           ))}
         </dl>
+        {end.stats.loot > 0 && (
+          <p className="-mt-1 flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
+            <Icon name="coin" size={12} className="text-[#d9a35a]" />
+            {t('result.lootGold', { n: end.stats.loot })}
+          </p>
+        )}
         <ul className="flex gap-2">
           {campaign.party.map((p) => {
             const h = end.state.heroes.find((hh) => hh.id === p.cls)!;

@@ -1,7 +1,7 @@
 // Engine events → chronicle lines (translated on display).
 
 import { SPELL_NUMBERS } from '../content/spells';
-import type { GameEvent, GameState } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState } from '../engine/types';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 
 export type Tone = 'info' | 'combat' | 'danger' | 'treasure' | 'magic' | 'victory';
@@ -15,6 +15,22 @@ export interface LogLine {
 
 // unique across reloads (saved logs keep their ids)
 let nextId = Date.now() * 1000;
+
+/** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held. */
+function lootList(gold: number, items: ConsumableId[], relic?: string): TextRef {
+  const parts: TextRef[] = [];
+  if (gold) parts.push(ref('log.gold', { n: gold }));
+  for (const it of items) parts.push(ref(`item.${it}.name`));
+  if (relic) parts.push(ref('log.relic', { relic: ref(`relic.${relic}`) }));
+  return parts.length ? parts.reduce((acc, p, i) => (i === 0 ? p : ref('{a}{sep}{b}', { a: acc, sep: ', ', b: p }))) : ref('misc.none');
+}
+
+/** Gold gathered from the fallen, read back from a saved chronicle (gather lines keep it as a parameter). */
+export function lootGoldOf(lines: LogLine[]): number {
+  let n = 0;
+  for (const l of lines) if (l.text.k === 'log.gather' || l.text.k === 'log.gatherEnd') n += Number(l.text.p?.gold) || 0;
+  return n;
+}
 
 /** `round` is the round the events belong to (the state may already be in the next one). */
 export function linesFor(events: GameEvent[], s: GameState, round = s.round): LogLine[] {
@@ -48,24 +64,28 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
         const from = actorName(s, e.from);
         const to = actorName(s, e.to);
         const tone: Tone = e.to.kind === 'hero' ? (e.damage ? 'danger' : 'info') : e.damage ? 'combat' : 'info';
+        // a critical blow: every die a hit, it cannot be blocked away
+        const line = (r: TextRef, tn: Tone) => (e.crit ? push(ref('log.crit', { line: r }), 'combat') : push(r, tn));
         if (e.spell) {
           const spell = ref(`spell.${e.spell}.name`);
-          push(ref(e.damage ? 'log.spellHit' : 'log.spellMiss', { spell, to, damage: e.damage }), e.damage ? 'magic' : 'info');
-        } else if (e.ranged) push(ref(e.damage ? 'log.shoot' : 'log.shootMiss', { from, to, damage: e.damage }), tone);
-        else push(ref(e.damage ? 'log.hit' : 'log.miss', { from, to, damage: e.damage }), tone);
+          line(ref(e.damage ? 'log.spellHit' : 'log.spellMiss', { spell, to, damage: e.damage }), e.damage ? 'magic' : 'info');
+        } else if (e.ranged) line(ref(e.damage ? 'log.shoot' : 'log.shootMiss', { from, to, damage: e.damage }), tone);
+        else line(ref(e.damage ? 'log.hit' : 'log.miss', { from, to, damage: e.damage }), tone);
         break;
       }
       case 'damage':
         if (e.cause === 'chest' && e.to.kind === 'hero') push(ref('log.chestTrap', { hero: heroName(e.to.id), n: e.amount }), 'danger');
         // card damage is already in the card's own line
-        else if (e.cause === 'fire') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'danger');
+        else if (e.cause === 'fire') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         else if (e.cause === 'spell' && e.to.kind === 'monster') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'combat');
         break;
       case 'heal':
         push(ref('log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
         break;
       case 'death':
-        push(ref(e.who.kind === 'hero' ? 'log.heroDeath' : 'log.death', { who: actorName(s, e.who) }), e.who.kind === 'hero' ? 'danger' : 'combat');
+        if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
+        else push(ref(e.who.kind === 'hero' ? 'log.heroDeath' : 'log.death', { who: actorName(s, e.who) }), e.who.kind === 'hero' ? 'danger' : 'combat');
+        if (e.by && e.streak) push(ref('log.streak', { hero: heroName(e.by), n: e.streak }), 'combat');
         break;
       case 'cast':
         push(ref('log.cast', { hero: heroName(e.hero), spell: ref(`spell.${e.spell}.name`) }), 'magic');
@@ -101,22 +121,40 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
       case 'disarm':
         push(ref('log.disarm', { hero: heroName(e.hero) }), 'treasure');
         break;
-      case 'chest': {
-        const parts: TextRef[] = [];
-        if (e.gold) parts.push(ref('log.gold', { n: e.gold }));
-        for (const it of e.items) parts.push(ref(`item.${it}.name`));
-        if (e.relic) parts.push(ref('log.relic', { relic: ref(`relic.${e.relic}`) }));
-        const loot = parts.length
-          ? parts.reduce((acc, p, i) => (i === 0 ? p : ref('{a}{sep}{b}', { a: acc, sep: ', ', b: p })))
-          : ref('misc.none');
-        push(ref('log.chest', { hero: heroName(e.hero), loot }), 'treasure');
+      case 'chest':
+        push(ref('log.chest', { hero: heroName(e.hero), loot: lootList(e.gold, e.items, e.relic) }), 'treasure');
+        break;
+      case 'card': {
+        const hero = heroName(e.hero);
+        const card = ref(`card.${e.card}`, { n: e.gold ?? e.damage ?? 0 });
+        // a cache of gear: what the hero now wears, or its gold when nothing in it was better
+        if (e.gear) push(ref('log.cardGear', { hero, card, item: ref(`item.${e.gear}.name`) }), 'treasure');
+        else if (e.card === 'cache') push(ref('log.cardCacheGold', { hero, card, n: e.gold ?? 0 }), 'treasure');
+        else if (BELT_ITEMS.includes(e.card as BeltItem)) push(ref('log.cardItem', { hero, card, item: ref(`item.${e.card}.name`) }), 'treasure');
+        else push(ref('log.card', { hero, card }), e.damage || e.card === 'wanderer' ? 'danger' : 'treasure');
         break;
       }
-      case 'card':
+      case 'use':
         push(
-          ref('log.card', { hero: heroName(e.hero), card: ref(`card.${e.card}`, { n: e.gold ?? e.damage ?? 0 }) }),
-          e.damage || e.card === 'wanderer' ? 'danger' : 'treasure'
+          ref(`log.use.${e.item}`, { hero: heroName(e.hero), monster: e.target ? mon(e.target) : ref('misc.none') }),
+          e.item === 'ember_scroll' ? 'magic' : e.item === 'fire_flask' ? 'combat' : 'info'
         );
+        break;
+      case 'smoke':
+        push(ref('log.smoke', { n: e.r }), 'magic');
+        break;
+      case 'smokeFade':
+        push(ref('log.smokeFade'));
+        break;
+      case 'loot': {
+        // `from` is the slain monster (a developer cheat drops loot from nobody)
+        const m = s.monsters.find((mm) => mm.id === e.from);
+        const loot = lootList(e.gold, e.items);
+        push(m ? ref('log.loot', { monster: monsterName(m), loot }) : ref('log.lootFound', { loot }), 'treasure');
+        break;
+      }
+      case 'gather':
+        push(ref(e.end ? 'log.gatherEnd' : 'log.gather', { hero: heroName(e.hero), loot: lootList(e.gold, e.items), gold: e.gold }), 'treasure');
         break;
       case 'empty':
         push(ref('log.empty', { hero: heroName(e.hero) }));

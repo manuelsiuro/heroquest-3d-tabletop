@@ -4,18 +4,18 @@
 // or the I key. Gear itself is changed only in the Armory, between quests.
 import type { ReactNode } from 'react';
 import { spellsOfSchool } from '../../content/spells';
-import { canAct, canDrink, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
-import { HERO_ORDER, type ConsumableId, type GameState, type HeroClass, type ItemId } from '../../engine/types';
+import { beltCount, canAct, canDrink, canUse, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
+import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameState, type HeroClass, type ItemId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { heroAbility, itemDesc, spellDesc } from '../contentText';
+import { beltRule, heroAbility, itemDesc, spellDesc } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
 
-export type InventoryUse = 'drink' | 'holy';
+export type InventoryUse = 'drink' | 'holy' | BeltItem;
 
 function partLabel(p: StatPart): string {
   switch (p.from) {
@@ -112,9 +112,18 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
       can: mine && canAct(s, h) && holyWaterTargets(s, h).length > 0,
       verb: t('inv.throw'),
     },
+    // fire flasks, smoke bombs, ember scrolls: any hero's action, with the engine's own checks
+    ...BELT_ITEMS.map((id) => ({
+      id,
+      n: beltCount(h, id),
+      use: id,
+      can: mine && canUse(s, h, id) == null,
+      verb: t(id === 'ember_scroll' ? 'inv.read' : 'inv.throw'),
+    })),
     { id: 'trap_kit', n: h.trapKits, can: false },
   ];
-  const whyNot = (use: InventoryUse) => t(use === 'drink' ? 'err.fullBody' : !canAct(s, h) ? 'err.acted' : 'inv.noUndead');
+  const whyNot = (use: InventoryUse) =>
+    use === 'drink' || use === 'holy' ? t(use === 'drink' ? 'err.fullBody' : !canAct(s, h) ? 'err.acted' : 'inv.noUndead') : t(canUse(s, h, use) ?? 'err.acted');
   const status = !h.alive ? t('hud.fallen') : h.escaped ? t('hud.escaped') : '';
   const effects = [
     h.kindled && {
@@ -262,7 +271,7 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
                     <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">
                       {t(`item.${b.id}.name`)} <span className="f-num text-[#e8c27a]">×{b.n}</span>
                     </p>
-                    <p className="text-[0.74rem] leading-snug text-[#a8977a]">{b.id === 'trap_kit' ? t('inv.trapKit') : itemDesc(b.id)}</p>
+                    <p className="text-[0.74rem] leading-snug text-[#a8977a]">{b.id === 'trap_kit' ? t('inv.trapKit') : BELT_ITEMS.includes(b.id as BeltItem) ? beltRule(b.id as BeltItem) : itemDesc(b.id)}</p>
                     {b.use && b.n > 0 && mine && !b.can && <p className="text-[0.72rem] leading-snug text-[#d98a5a] italic">{whyNot(b.use)}</p>}
                   </div>
                   {b.use && b.n > 0 && (

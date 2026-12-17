@@ -4,24 +4,30 @@ import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  beltCount,
   canAct,
   canCast,
   canDrink,
   canSearchTraps,
   canSearchTreasure,
+  canUse,
   disarmable,
   heroSpells,
   holyWaterTargets,
   interactables,
   spellTargets,
 } from '../../engine/queries';
-import type { GameState, SpellId } from '../../engine/types';
+import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { spellDesc } from '../contentText';
+import { beltRule, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
+import { ItemArt } from '../forge/itemArt';
 
-export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' };
+export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' } | { kind: 'belt'; item: BeltItem };
+
+/** The list open above the action row: the spellbook or the belt. */
+export type Menu = null | 'spells' | 'belt';
 
 interface Btn {
   id: string;
@@ -35,6 +41,8 @@ interface Btn {
   reason?: string | null;
   show: boolean;
   primary?: boolean;
+  /** A count in the corner (belt items carried). */
+  badge?: number;
 }
 
 export function ActionBar(props: {
@@ -43,11 +51,14 @@ export function ActionBar(props: {
   mode: Mode;
   onAct(name: string): void;
   onCast(spell: SpellId): void;
+  onBelt(item: BeltItem): void;
   onCancel(): void;
-  bindSpells(f: (fn: (v: boolean) => boolean) => void): void;
+  bindMenus(f: (fn: (v: Menu) => Menu) => void): void;
 }) {
   useLang();
-  const [spellsOpen, setSpellsOpen] = useState(false);
+  const [menu, setMenu] = useState<Menu>(null);
+  const spellsOpen = menu === 'spells';
+  const beltOpen = menu === 'belt';
   const bar = useRef<HTMLDivElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const s = props.state;
@@ -55,12 +66,12 @@ export function ActionBar(props: {
   const h = heroesTurn ? activeHero(s) : null;
   const live = Boolean(h && h.alive && !h.escaped && !props.busy);
 
-  const { bindSpells } = props;
+  const { bindMenus } = props;
   useEffect(() => {
-    bindSpells((fn) => setSpellsOpen(fn));
-  }, [bindSpells]);
+    bindMenus((fn) => setMenu(fn));
+  }, [bindMenus]);
   useEffect(() => {
-    if (props.busy) setSpellsOpen(false);
+    if (props.busy) setMenu(null);
   }, [props.busy]);
 
   // publish the bar height so the dice tray, toasts and chronicle sit above it
@@ -81,6 +92,10 @@ export function ActionBar(props: {
 
   const spells = h ? heroSpells(h) : [];
   const acting = h ? canAct(s, h) : false;
+  // belt items carried, and whether the hero may still use one this turn (the rows say why not)
+  const belt = h ? BELT_ITEMS.filter((it) => beltCount(h, it) > 0) : [];
+  const beltTotal = h ? belt.reduce((a, it) => a + beltCount(h, it), 0) : 0;
+  const beltErr = h && belt.length ? (belt.map((it) => canUse(s, h, it)).find((e) => e === 'err.acted') ?? null) : null;
   const btns: Btn[] = h
     ? [
         {
@@ -179,6 +194,17 @@ export function ActionBar(props: {
           show: h.holyWater > 0 && holyWaterTargets(s, h).length > 0,
         },
         {
+          id: 'belt',
+          icon: 'belt',
+          label: t('act.belt'),
+          tip: t('tip.belt'),
+          code: 'KeyB',
+          enabled: beltErr == null,
+          reason: beltErr,
+          show: beltTotal > 0,
+          badge: beltTotal,
+        },
+        {
           id: 'end',
           icon: 'hourglass',
           label: t('act.end'),
@@ -201,7 +227,9 @@ export function ActionBar(props: {
     >
       {props.mode && (
         <div className="f-plate pointer-events-auto anim-rise flex items-center gap-3 py-1.5 pr-1.5 pl-4">
-          <span className="text-[#e6d6b8] italic">{props.mode.kind === 'spell' && SPELLS[props.mode.spell].target === 'tile' ? t('hud.pickTile') : t('hud.pick')}</span>
+          <span className="text-[#e6d6b8] italic">
+            {(props.mode.kind === 'spell' && SPELLS[props.mode.spell].target === 'tile') || (props.mode.kind === 'belt' && props.mode.item === 'fire_flask') ? t('hud.pickTile') : t('hud.pick')}
+          </span>
           <button className="f-btn !min-h-10 !px-3 !text-[0.8rem]" onClick={props.onCancel}>
             <Icon name="close" size={14} /> {t('hud.cancel')} <span className="f-key">Esc</span>
           </button>
@@ -230,7 +258,7 @@ export function ActionBar(props: {
                 className="f-socket f-slot !flex-row !items-start !justify-start !gap-2.5 px-3 py-2.5 text-left"
                 disabled={!ok}
                 onClick={() => {
-                  setSpellsOpen(false);
+                  setMenu(null);
                   props.onCast(sp.id);
                 }}
                 title={err ? t(err) : !ok ? t('err.noSpellTarget') : undefined}
@@ -250,6 +278,44 @@ export function ActionBar(props: {
         </div>
       )}
 
+      {beltOpen && h && belt.length > 0 && (
+        // the belt: what the hero carries, one row per item, a disabled row says why
+        <div
+          className="f-panel pointer-events-auto anim-rise flex w-full max-w-2xl flex-col px-3 pt-3 pb-4"
+          style={{ maxHeight: 'calc(100dvh - var(--topbar-h, 80px) - var(--toolbar-h, 80px) - var(--safe-bottom, 0px) - 24px)' }}
+          role="menu"
+          aria-label={t('act.belt')}
+        >
+          <div className="scroll-y flex min-h-0 flex-col gap-1.5 sm:flex-row">
+            {belt.map((it) => {
+              const err = live ? canUse(s, h, it) : 'err.acted';
+              return (
+                <button
+                  key={it}
+                  role="menuitem"
+                  className="f-socket f-slot !flex-row !items-center !justify-start !gap-2.5 px-2.5 py-2 text-left sm:flex-1"
+                  disabled={Boolean(err)}
+                  onClick={() => {
+                    setMenu(null);
+                    props.onBelt(it);
+                  }}
+                  title={err ? t(err) : undefined}
+                >
+                  <ItemArt id={it} size={44} className={err ? '[&>img]:opacity-50 [&>img]:grayscale' : ''} />
+                  <span className="min-w-0">
+                    <span className="block text-[0.85rem]">
+                      {t(`item.${it}.name`)} <span className="f-num text-[#e8c27a]">×{beltCount(h, it)}</span>
+                    </span>
+                    <span className="block font-[family-name:var(--font-book)] text-[0.8rem] leading-snug font-normal tracking-normal text-[#a9987a] normal-case">{beltRule(it)}</span>
+                    {err && <span className="block font-[family-name:var(--font-book)] text-[0.78rem] leading-snug font-normal tracking-normal text-[#ff9c86] italic normal-case">{t(err)}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* phones: a balanced grid, one row up to six actions and two rows past that, so every
           label keeps room for its longest word (French "Attaquer", English "Treasure") */}
       <div
@@ -263,20 +329,37 @@ export function ActionBar(props: {
         {shown.map((b) => {
             const on = live && b.enabled;
             const reason = !on && b.reason ? t(b.reason) : '';
-            const pressed = (b.id === 'attack' && props.mode?.kind === 'attack') || (b.id === 'spells' && spellsOpen);
+            const pressed =
+              (b.id === 'attack' && props.mode?.kind === 'attack') || (b.id === 'spells' && spellsOpen) || (b.id === 'belt' && (beltOpen || props.mode?.kind === 'belt'));
             return (
               <button
                 key={b.id}
                 className={`f-socket f-slot group relative h-auto min-h-[60px] min-w-0 px-0.5 py-2 text-[0.64rem] tracking-[0.01em] ${shown.length === 6 ? 'max-[400px]:text-[0.6rem]' : ''} sm:min-w-[84px] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
                 disabled={!on}
-                aria-pressed={b.id === 'attack' || b.id === 'spells' ? pressed : undefined}
-                aria-label={`${b.label}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
+                aria-pressed={b.id === 'attack' || b.id === 'spells' || b.id === 'belt' ? pressed : undefined}
+                aria-label={`${b.label}${b.badge != null ? ` ×${b.badge}` : ''}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
                 onClick={() => {
-                  if (b.id === 'spells') setSpellsOpen((v) => !v);
-                  else props.onAct(b.id);
+                  if (b.id === 'spells' || b.id === 'belt') {
+                    const id = b.id;
+                    if (props.mode) props.onCancel();
+                    setMenu((v) => (v === id ? null : id));
+                  } else props.onAct(b.id);
                 }}
               >
-                <Icon name={b.icon} size={24} />
+                {b.badge != null ? (
+                  // the count sits on the icon's shoulder, clear of the key hint in the corner
+                  <span className="relative">
+                    <Icon name={b.icon} size={24} />
+                    <span
+                      className="f-num absolute -top-1.5 -right-2.5 min-w-[1.05rem] rounded-full bg-[#7a2e10] px-1 text-center text-[0.62rem] leading-[1.05rem] tracking-normal text-[#ffe2b0] shadow-[0_0_0_1px_#2a1208,0_0_6px_rgba(255,120,40,0.45)] group-disabled:opacity-50"
+                      aria-hidden="true"
+                    >
+                      {b.badge}
+                    </span>
+                  </span>
+                ) : (
+                  <Icon name={b.icon} size={24} />
+                )}
                 <span className="line-clamp-2 max-w-[86px] text-center leading-[1.15] text-balance whitespace-normal">
                   <span className="sm:hidden">{b.short ?? b.label}</span>
                   <span className="hidden sm:inline">{b.label}</span>

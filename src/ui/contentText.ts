@@ -1,8 +1,8 @@
 // Text for content entries whose numbers come from the data (never hard-coded in a translation).
-import { DRAUGHT_HEAL } from '../content/items';
+import { BELT_NUMBERS, DRAUGHT_HEAL } from '../content/items';
 import { HEROES } from '../content/heroes';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
-import type { HeroClass, ItemId, Objective, SpellId } from '../engine/types';
+import type { BeltItem, HeroClass, ItemId, Objective, SpellId } from '../engine/types';
 import { t } from '../i18n';
 
 export function spellDesc(id: SpellId): string {
@@ -24,6 +24,14 @@ export function spellDesc(id: SpellId): string {
 
 export function itemDesc(id: ItemId): string {
   return t(`item.${id}.desc`, { n: DRAUGHT_HEAL });
+}
+
+/** A belt item's rule in one line, its numbers from BELT_NUMBERS. */
+export function beltRule(id: BeltItem): string {
+  const N = BELT_NUMBERS;
+  if (id === 'fire_flask') return t('tip.belt.fire_flask', { range: N.flaskRange, n: N.flaskDamage, size: N.flaskRadius * 2 + 1 });
+  if (id === 'smoke_bomb') return t('tip.belt.smoke_bomb', { n: N.smokeRadius });
+  return t('tip.belt.ember_scroll', { n: N.scrollDice });
 }
 
 export function heroAbility(cls: HeroClass): string {

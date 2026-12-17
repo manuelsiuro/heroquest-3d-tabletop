@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ITEMS, SHOP_ORDER } from '../../content/items';
 import { Campaign, buy, canBuy } from '../../engine/campaign';
-import { HERO_ORDER, HeroClass, ItemId, PartyHero } from '../../engine/types';
+import { beltCount } from '../../engine/queries';
+import { BELT_ITEMS, BeltItem, HERO_ORDER, HeroClass, ItemId, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { itemDesc } from '../contentText';
@@ -22,6 +23,7 @@ function carried(p: PartyHero, id: ItemId): number | null {
   if (id === 'draught') return p.draughts;
   if (id === 'holy_water') return p.holyWater;
   if (id === 'trap_kit') return p.trapKits;
+  if (BELT_ITEMS.includes(id as BeltItem)) return beltCount(p, id as BeltItem);
   return null;
 }
 

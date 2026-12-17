@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BELT_NUMBERS } from '../../content/items';
 import { questById } from '../../content/quests';
+import { inside } from '../../engine/board';
+import { lineOfSight } from '../../engine/los';
 import { Campaign, finishQuest } from '../../engine/campaign';
 import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  beltTargets,
   boardOfState,
   canAct,
+  canUse,
   disarmable,
+  flaskVictims,
   heroSpells,
   holyWaterTargets,
   interactables,
@@ -17,7 +23,7 @@ import {
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
 import { createGame } from '../../engine/state';
-import { Action, GameEvent, GameState, HERO_ORDER, HeroClass, SpellId, StepResult } from '../../engine/types';
+import { Action, BeltItem, GameEvent, GameState, HERO_ORDER, HeroClass, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
@@ -28,9 +34,9 @@ import { animate, DiceRequest } from '../../render/animator';
 import { DiceTray } from '../../render/dice3d';
 import { renderPortraits } from '../../render/portraits';
 import { CameraView, PickResult, World } from '../../render/scene/world';
-import { linesFor, LogLine } from '../chronicle';
+import { lootGoldOf, linesFor, LogLine } from '../chronicle';
 import { ref } from '../text';
-import { ActionBar, Mode } from '../hud/ActionBar';
+import { ActionBar, Menu, Mode } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
@@ -43,7 +49,8 @@ import { Inventory, type InventoryUse } from '../hud/Inventory';
 export interface QuestEnd {
   state: GameState;
   won: boolean;
-  stats: { rounds: number; gold: number; slain: number; fallen: number };
+  /** `loot`: gold the fallen foes dropped and the heroes gathered. */
+  stats: { rounds: number; gold: number; slain: number; fallen: number; loot: number };
 }
 
 const VIEWS: CameraView[] = ['table', 'iso', 'top', 'hero'];
@@ -93,9 +100,10 @@ export function Game(props: {
   const world = useRef<World | null>(null);
   const tray = useRef<DiceTray | null>(null);
   const pickRef = useRef<(p: PickResult, kind: 'hover' | 'click') => void>(() => {});
-  const setSpellsOpenRef = useRef<(f: (v: boolean) => boolean) => void>(() => {});
-  const bindSpells = useCallback((f: (fn: (v: boolean) => boolean) => void) => {
-    setSpellsOpenRef.current = f;
+  // opens and closes the action bar's lists (spellbook, belt) from the keyboard
+  const setMenuRef = useRef<(f: (v: Menu) => Menu) => void>(() => {});
+  const bindMenus = useCallback((f: (fn: (v: Menu) => Menu) => void) => {
+    setMenuRef.current = f;
   }, []);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -159,6 +167,7 @@ export function Game(props: {
     if (mode.kind === 'attack') return attackTargets(s, h).map((m) => m.id);
     if (mode.kind === 'spell') return spellTargets(s, h, mode.spell);
     if (mode.kind === 'holy') return holyWaterTargets(s, h);
+    if (mode.kind === 'belt') return beltTargets(s, h, mode.item);
     return [];
   }, [s, h, mode]);
 
@@ -181,7 +190,16 @@ export function Game(props: {
     };
     if (mode) {
       const tt = targets.map(tileOfTarget).filter((x): x is number => x != null);
-      const tileTargets = mode.kind === 'spell' && targets.every((x) => /^\d+$/.test(x));
+      const tileTargets = (mode.kind === 'spell' || mode.kind === 'belt') && targets.every((x) => /^\d+$/.test(x));
+      // a fire flask over a tile it can reach: the square it would burn, and the foes in it
+      if (mode.kind === 'belt' && mode.item === 'fire_flask' && hover != null && targets.includes(String(hover))) {
+        const x = hover % b.w;
+        const y = Math.floor(hover / b.w);
+        const burnt = flaskVictims(s, x, y);
+        w.setHighlights({ tiles: tt, path: flaskArea(s, x, y), targets: burnt.map((m) => m.y * b.w + m.x), hover });
+        w.setTargets(burnt.map((m) => `monster:${m.id}`));
+        return;
+      }
       w.setHighlights(tileTargets ? { tiles: tt, hover } : { targets: tt, hover });
       w.setTargets(targets.filter((x) => !/^\d+$/.test(x)).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
       return;
@@ -245,6 +263,8 @@ export function Game(props: {
   );
 
   // ---------------------------------------------------------------- dispatch
+  // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
+  const lootGold = useRef(props.resume ? lootGoldOf(log) : 0);
   const finish = useCallback(
     (end: GameState) => {
       const won = end.phase === 'won';
@@ -257,6 +277,7 @@ export function Game(props: {
           gold: Math.max(0, gold),
           slain: end.monsters.filter((m) => !m.alive).length,
           fallen: end.heroes.filter((hh) => !hh.alive).length,
+          loot: lootGold.current,
         },
       };
       clearQuest();
@@ -285,6 +306,7 @@ export function Game(props: {
           tray.current?.fadeOut(st.reducedMotion ? 0 : 450);
           setDiceCaption(null);
         }
+        if (e.t === 'gather') lootGold.current += e.gold;
         const lines = linesFor([e], res.state, round);
         if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
         setCoach((c) => advanceCoach(c, e));
@@ -380,10 +402,14 @@ export function Game(props: {
       let target: string | null = null;
       if (p.figure?.startsWith('monster:')) target = p.figure.slice(8);
       else if (p.figure?.startsWith('hero:')) target = p.figure.slice(5);
-      if (mode.kind === 'spell' && targets.every((x) => /^\d+$/.test(x)) && tileId != null) target = String(tileId);
+      if ((mode.kind === 'spell' || mode.kind === 'belt') && targets.every((x) => /^\d+$/.test(x)) && tileId != null) target = String(tileId);
       if (target && targets.includes(target)) {
         if (mode.kind === 'attack') void dispatch({ a: 'attack', target });
         else if (mode.kind === 'holy') void dispatch({ a: 'holyWater', target });
+        else if (mode.kind === 'belt') {
+          if (/^\d+$/.test(target)) void dispatch({ a: 'use', item: mode.item, x: Number(target) % b.w, y: Math.floor(Number(target) / b.w) });
+          else void dispatch({ a: 'use', item: mode.item, target });
+        }
         else if (/^\d+$/.test(target)) void dispatch({ a: 'cast', spell: mode.spell, x: Number(target) % b.w, y: Math.floor(Number(target) / b.w) });
         else void dispatch({ a: 'cast', spell: mode.spell, target });
       } else {
@@ -506,6 +532,35 @@ export function Game(props: {
     [dispatch]
   );
 
+  /** A belt item: the smoke bomb goes off at once, the others ask for a target (a lone foe is taken at once). */
+  const applyBelt = useCallback(
+    (item: BeltItem) => {
+      const cur = sRef.current;
+      if (busyRef.current || cur.phase !== 'heroes') return;
+      const hh = activeHero(cur);
+      audio.play('click');
+      const err = canUse(cur, hh, item);
+      if (err) {
+        showToast(t(err));
+        audio.play('error');
+        return;
+      }
+      if (item === 'smoke_bomb') {
+        void dispatch({ a: 'use', item });
+        return;
+      }
+      if (item === 'ember_scroll') {
+        const tg = beltTargets(cur, hh, item);
+        if (tg.length === 1) {
+          void dispatch({ a: 'use', item, target: tg[0] });
+          return;
+        }
+      }
+      setMode({ kind: 'belt', item });
+    },
+    [dispatch, showToast]
+  );
+
   const selectHero = useCallback(
     (id: HeroClass) => {
       if (busyRef.current) return;
@@ -551,11 +606,18 @@ export function Game(props: {
         KeyI: () => setInventory(sRef.current.active),
         Space: () => act('end'),
         KeyC: () => {
-          if (!busyRef.current) setSpellsOpenRef.current((v) => !v);
+          if (busyRef.current) return;
+          setMode(null);
+          setMenuRef.current((v) => (v === 'spells' ? null : 'spells'));
+        },
+        KeyB: () => {
+          if (busyRef.current) return;
+          setMode(null);
+          setMenuRef.current((v) => (v === 'belt' ? null : 'belt'));
         },
         KeyV: () => nextView(),
         Escape: () => {
-          if (document.querySelector('[role="menu"]')) setSpellsOpenRef.current(() => false);
+          if (document.querySelector('[role="menu"]')) setMenuRef.current(() => null);
           else if (mode) setMode(null);
           else setMenu(true);
         },
@@ -641,8 +703,9 @@ export function Game(props: {
         mode={mode}
         onAct={act}
         onCast={cast}
+        onBelt={applyBelt}
         onCancel={() => setMode(null)}
-        bindSpells={bindSpells}
+        bindMenus={bindMenus}
       />
 
       {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
@@ -678,7 +741,8 @@ export function Game(props: {
           onClose={() => setInventory(null)}
           onUse={(what: InventoryUse) => {
             setInventory(null);
-            act(what);
+            if (what === 'drink' || what === 'holy') act(what);
+            else applyBelt(what);
           }}
         />
       )}
@@ -702,6 +766,20 @@ export function Game(props: {
       )}
     </div>
   );
+}
+
+/** The tiles a fire flask landing on (x, y) would burn: its square, not through walls. */
+function flaskArea(s: GameState, x: number, y: number): number[] {
+  const b = boardOfState(s);
+  const r = BELT_NUMBERS.flaskRadius;
+  const out: number[] = [];
+  for (let dy = -r; dy <= r; dy++)
+    for (let dx = -r; dx <= r; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (inside(b, nx, ny) && b.region[ny * b.w + nx] >= 0 && lineOfSight(b, s.doors, x, y, nx, ny)) out.push(ny * b.w + nx);
+    }
+  return out;
 }
 
 function advanceCoach(c: CoachState, e: GameEvent): CoachState {
