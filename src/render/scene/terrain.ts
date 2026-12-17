@@ -1,5 +1,6 @@
 // Ground with rules on the board: one overlay per terrain kind (water, rubble, chasm, embers,
-// darkness) built from GameState.terrain, the vents a rumble marks and the mine cart's run.
+// darkness; a bridge's tiles show the chasm it spans) built from GameState.terrain, the vents
+// a rumble marks and the mine cart's run.
 // Only explored tiles are built (the rest lie under the fog of war) and the overlays' materials
 // sample the fog like the floor, so they dim out of sight. Changes animate: a new patch is
 // built apart, played in (rubble tumbles down, water wells up, coals rise, darkness creeps
@@ -49,7 +50,14 @@ interface Anim {
   done: () => void;
 }
 
-const KINDS = TERRAINS as TerrainKind[];
+/** The overlays drawn. A bridge is drawn as the chasm under it (its planks are a piece over the pit). */
+const KINDS: TerrainKind[] = ['water', 'rubble', 'chasm', 'embers', 'dark'];
+/** The overlay a terrain code shows (0: none). */
+const kindOf = (code: number): TerrainKind | null => {
+  if (!code) return null;
+  const t = TERRAINS[code - 1];
+  return t === 'bridge' ? 'chasm' : ((t as TerrainKind | undefined) ?? null);
+};
 const easeIn = (k: number) => k * k;
 const smooth = (k: number) => k * k * (3 - 2 * k);
 
@@ -126,9 +134,8 @@ export class TerrainScene {
     const want = new Map<TerrainKind, number[]>();
     const chasm: number[] = [];
     for (let i = 0; i < n; i++) {
-      const c = this.codes[i];
-      if (!c) continue;
-      const kind = KINDS[c - 1];
+      const kind = kindOf(this.codes[i]);
+      if (!kind) continue;
       if (kind === 'chasm') chasm.push(i);
       if (!this.fog.explored(i) || this.pending.get(kind)?.has(i)) continue;
       let l = want.get(kind);
@@ -178,13 +185,16 @@ export class TerrainScene {
     const code = terrain ? TERRAINS.indexOf(terrain) + 1 : 0;
     const gone = new Map<TerrainKind, number[]>();
     const seen: number[] = [];
+    const kindNew = kindOf(code);
     for (const i of tiles) {
       const old = this.codes[i];
       if (old === code) continue;
       this.codes[i] = code;
+      // a cut bridge leaves the chasm that was drawn under it: nothing to play
+      if (kindOf(old) === kindNew) continue;
       if (!this.fog.explored(i)) continue;
-      if (old) {
-        const k = KINDS[old - 1];
+      const k = kindOf(old);
+      if (k) {
         let l = gone.get(k);
         if (!l) gone.set(k, (l = []));
         l.push(i);
@@ -198,8 +208,8 @@ export class TerrainScene {
       waits.push(this.play(kind, list, true, 0, reduced ? 0.3 : kind === 'dark' ? 1.3 : 0.7));
       if (kind === 'dark') for (const i of list) this.host.fx.burst('dispel', this.at(i));
     });
-    if (terrain && seen.length) {
-      const kind = terrain as TerrainKind;
+    if (kindNew && seen.length) {
+      const kind = kindNew;
       const set = this.pending.get(kind) ?? new Set<number>();
       this.pending.set(kind, set);
       seen.forEach((i) => set.add(i));

@@ -25,6 +25,10 @@ export interface Rig {
   setMoving(moving: boolean): void;
   /** Highlight for selection / targeting (0 = none, 1 = selected hero, 2 = valid target). */
   setHighlight(mode: 0 | 1 | 2): void;
+  /** A steady rim of colour over the figure's own (an elite's trait, a chant); null clears it. */
+  setTint?(color: THREE.ColorRepresentation | null, amount?: number): void;
+  /** A brief flash of colour over the figure (like a hit's red flash). */
+  pulse?(color: THREE.ColorRepresentation, strength?: number): void;
   /** Called every frame. `time` is seconds since start; idle animation must be subtle. */
   update(dt: number, time: number): void;
   dispose(): void;
@@ -125,7 +129,25 @@ export type BurstKind =
   /** A soft green-gold glow on a figure (a dungeon event's healing). */
   | 'mend'
   /** A cold breath around a figure (a room's ill omen). */
-  | 'omen';
+  | 'omen'
+  /** A powder barrel blowing up: a fire ball, a shock ring on the floor, sparks and smoke (`at` = the barrel). */
+  | 'blast'
+  /** Something heavy crashing onto a tile (a chandelier): dust rolling out and grit. */
+  | 'crash'
+  /** A ward sigil turning a killing blow: a bright rune ring and a dome flash round the figure. */
+  | 'ward'
+  /** A soft golden shaft of light falling on a figure (a trinket offered). */
+  | 'shaft'
+  /** A small blood-red glint on a figure (the bloodstone drinking a kill). */
+  | 'bloodglint'
+  /** Bones shattering on a tile (crushed underfoot). */
+  | 'bonebreak'
+  /** Stone chips and grave dust thrown out of a sarcophagus (`at` = the sarcophagus). */
+  | 'lidburst'
+  /** A ritual completing: a column of red fire out of the circle. */
+  | 'ritual'
+  /** Bones knitting back into a figure: pale motes spiralling up. */
+  | 'rise';
 
 /** Particle and effect system owned by the scene. All methods return the effect's length in seconds. */
 export interface FxSystem {
@@ -139,6 +161,10 @@ export interface FxSystem {
   trap(kind: 'pit' | 'spear' | 'glyph', at: THREE.Vector3): number;
   /** Generic bursts. */
   burst(kind: BurstKind, at: THREE.Vector3): number;
+  /** A red mist drawn out of `from` into `to` (a vampiric elite drinking); returns its length. */
+  drain(from: THREE.Vector3, to: THREE.Vector3): number;
+  /** A short ring of an elite's colour at its feet as it acts. */
+  eliteFlare(at: THREE.Vector3, color: THREE.ColorRepresentation): number;
   update(dt: number, time: number): void;
   setQuality(q: Quality): void;
   /** Steady flashes instead of flickering ones. */
