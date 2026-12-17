@@ -1,7 +1,7 @@
 {
   "name": "ashen-vaults",
   "private": true,
-  "version": "0.3.3",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5291 --strictPort --host",
@@ -11,6 +11,7 @@
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
     "models": "tsx scripts/models.ts",
+    "items": "tsx scripts/items.ts",
     "models:pack": "tsx scripts/pack-models.ts",
     "icons": "rsvg-convert -w 512 public/icon.svg -o public/icon-512.png && rsvg-convert -w 192 public/icon.svg -o public/icon-192.png && rsvg-convert -w 512 public/icon-maskable.svg -o public/icon-maskable-512.png && rsvg-convert -w 180 public/icon-maskable.svg -o public/apple-touch-icon.png"
   },

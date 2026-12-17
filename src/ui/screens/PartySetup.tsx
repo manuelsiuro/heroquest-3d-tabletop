@@ -103,14 +103,14 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
         <div className="grid grid-cols-5 gap-1.5">
           {(
             [
-              ['stat.body', h.body],
-              ['stat.mind', h.mind],
-              ['stat.attack', h.atk],
-              ['stat.defence', h.def],
-              ['stat.speed', `${h.speed}+`],
+              ['body', h.body],
+              ['mind', h.mind],
+              ['attack', h.atk],
+              ['defence', h.def],
+              ['speed', `${h.speed}+`],
             ] as const
           ).map(([k, v]) => (
-            <StatSocket key={k} label={t(k.replace('stat.', 'stat.abbr.'))} value={v} title={t(k)} />
+            <StatSocket key={k} stat={k} label={t(`stat.abbr.${k}`)} value={v} title={t(`stat.${k}`)} />
           ))}
         </div>
         <p className="text-[0.98rem] leading-snug text-[#e3d3b4]">{heroAbility(focus)}</p>

@@ -7,6 +7,7 @@ import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { RuneFace, SchoolIcon } from '../components/art';
+import { StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { heroAbility, spellDesc } from '../contentText';
 
@@ -86,9 +87,21 @@ export function Help({ onClose }: { onClose(): void }) {
                     <p className="f-title text-[1rem]">
                       {t(`hero.${cls}.name`)} <span className="font-book text-[0.85rem] font-normal tracking-normal text-[#a8977a]">· {t(`hero.${cls}.class`)}</span>
                     </p>
-                    <p className="f-num text-[0.72rem] font-normal text-[#a8977a]">
-                      {t('stat.body')} {h.body} · {t('stat.mind')} {h.mind} · {t('stat.attack')} {h.atk} · {t('stat.defence')} {h.def} ·{' '}
-                      {t('stat.speed')} {t('stat.speedValue', { n: h.speed })}
+                    <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.8rem] text-[#cdbb98]">
+                      {(
+                        [
+                          ['body', h.body],
+                          ['mind', h.mind],
+                          ['attack', h.atk],
+                          ['defence', h.def],
+                          ['speed', t('stat.speedValue', { n: h.speed })],
+                        ] as const
+                      ).map(([k, v]) => (
+                        <span key={k} className="inline-flex items-center gap-1" title={t(`stat.${k}`)}>
+                          <StatIcon stat={k} size={14} label={t(`stat.${k}`)} />
+                          <span className="f-num">{v}</span>
+                        </span>
+                      ))}
                     </p>
                     <p className="mt-1 text-[0.92rem] text-[#e3d3b4]">{heroAbility(cls)}</p>
                   </div>
@@ -125,11 +138,21 @@ export function Help({ onClose }: { onClose(): void }) {
               <thead className="f-kicker !text-[0.58rem] !tracking-[0.08em]">
                 <tr>
                   <th className="py-1 font-normal">{t('help.foe')}</th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.body')}>{t('stat.abbr.body')}</th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.attack')}>{t('stat.abbr.attack')}</th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.defence')}>{t('stat.abbr.defence')}</th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.mind')}>{t('stat.abbr.mind')}</th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.speed')}>{t('stat.abbr.speed')}</th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.body')}>
+                    <StatIcon stat="body" size={15} label={t('stat.body')} className="justify-center" />
+                  </th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.attack')}>
+                    <StatIcon stat="attack" size={15} label={t('stat.attack')} className="justify-center" />
+                  </th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.defence')}>
+                    <StatIcon stat="defence" size={15} label={t('stat.defence')} className="justify-center" />
+                  </th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.mind')}>
+                    <StatIcon stat="mind" size={15} label={t('stat.mind')} className="justify-center" />
+                  </th>
+                  <th className="px-1 py-1 text-center font-normal" title={t('stat.speed')}>
+                    <StatIcon stat="speed" size={15} label={t('stat.speed')} className="justify-center" />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -169,6 +192,7 @@ export function Help({ onClose }: { onClose(): void }) {
                   [['KeyE'], 'help.key.use'],
                   [['KeyO'], 'help.key.door'],
                   [['KeyD'], 'help.key.drink'],
+                  [['KeyI'], 'help.key.inventory'],
                   [['Space'], 'help.key.end'],
                   [['KeyV'], 'help.key.camera'],
                   [['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], 'help.key.pan'],

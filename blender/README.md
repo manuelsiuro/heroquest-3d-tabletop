@@ -116,3 +116,11 @@ Things the fourteen figures taught us:
    `dev/characters.ts` and open `/dev/characters.html?only=<id>` (`npm run dev`) to see the clips
    play (the companion is `only=odo`).
 4. Commit the script, the `.blend`, the preview and the packed `.glb` together.
+
+## Item pictures
+
+`items.py` models the twelve Armory items with the same kit (`lib/kit.py` shapes, `lib/mats.py`
+paint) and renders each alone: Cycles, 96 samples with denoising, a warm key light, a cool fill
+and an ember rim, transparent background, 384 px, saved as WebP to `public/items/<id>.webp`.
+`SHOW` sets each item's turn and how much of the frame it fills. Run it with `npm run items`
+(or `npm run items -- <id> …`); it also saves `src/items.blend` with every item side by side.

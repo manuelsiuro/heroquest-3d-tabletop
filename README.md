@@ -19,6 +19,7 @@ npm run build      # type-check + production build (with the offline service wor
 npm run preview    # serve the production build at http://localhost:5292
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
 npm run models     # rebuild the figures with Blender, then pack them (see Figures)
+npm run items      # re-render the Armory item pictures with Blender (see Figures)
 ```
 
 ## Layout
@@ -66,6 +67,13 @@ exactly one model for each.
 - Each rebuild rewrites `blender/src/<id>.blend` (about 3 MB), so rebuild only the figures
   you changed before committing.
 
+The twelve Armory items have pictures too, rendered by `blender/items.py`: each item is
+modelled with the figure kit, painted with the same materials, and rendered with Cycles to a
+384 px WebP with a transparent background (`public/items/<id>.webp`, about 130 KB for all).
+`npm run items` renders all of them in a few seconds, `npm run items -- helm buckler` some;
+`blender/src/items.blend` keeps every item side by side for hand edits. A test checks that
+each Armory item has its picture.
+
 ## Settings and rooms
 
 Each quest has a `biome` (`src/engine/types.ts`), described in `src/render/biomes.ts`: its
@@ -98,6 +106,16 @@ actions alone). The hero cards, chronicle and tutorial tip sit below `--topbar-h
 tray and messages sit above `--actionbar-h`; the spell list and the tip measure against
 `--toolbar-h`, since measuring against a height that includes themselves would loop.
 Buttons wrap a label that does not fit rather than letting it spill out of the frame.
+
+Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,
+Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a
+coin), used on the company screen, in the Armory, in How to play and in the inventory.
+Tapping the selected hero's card again (or the bag in the top bar, or the I key) opens that
+hero's inventory (`src/ui/hud/Inventory.tsx`): Body and Mind, each fighting stat with where
+its dice come from (`heroStatParts` in `src/engine/queries.ts`, tested to add up to the
+rules' own numbers), the gear worn, the belt, spells, relic and active effects. The hero
+whose turn it is can drink a draught or throw holy water from there; gear is changed only in
+the Armory.
 
 ## Sound
 

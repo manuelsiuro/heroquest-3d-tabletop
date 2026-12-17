@@ -128,7 +128,16 @@ export async function uiSweep(): Promise<Record<string, Finding[] | string>> {
     for (let i = 0; i < cards.length; i++) {
       cards[i].click();
       await wait(600);
+      if (dialog()) await closeDialog(); // the card was already selected: that tap opened the inventory
       audit(`hud: hero ${i}`);
+      // a second tap opens the hero's inventory
+      cards[i].click();
+      await wait(600);
+      if (!dialog()) out[`inventory: hero ${i}`] = 'did not open';
+      else {
+        audit(`inventory: hero ${i}`);
+        await closeDialog();
+      }
       const spells = [...document.querySelectorAll<HTMLElement>('[role=toolbar] .f-slot')].find((b) => norm(b.getAttribute('aria-label')).startsWith(norm(t('act.spells'))));
       if (spells && !(spells as HTMLButtonElement).disabled) {
         spells.click();

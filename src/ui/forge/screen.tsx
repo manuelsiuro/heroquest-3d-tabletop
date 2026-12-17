@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { Icon } from './icons';
+import { StatIcon, type Stat } from './stats';
 
 /** Back button, kicker and title, top left, clear of the notch. */
 export function ScreenHeader({ kicker, title, onBack, children }: { kicker?: string; title: string; onBack?(): void; children?: ReactNode }) {
@@ -30,11 +31,14 @@ export function ScreenHeader({ kicker, title, onBack, children }: { kicker?: str
 }
 
 /** A labelled number in a socket (hero stats). */
-export function StatSocket({ label, value, title }: { label: string; value: ReactNode; title?: string }) {
+export function StatSocket({ label, value, title, stat }: { label: string; value: ReactNode; title?: string; stat?: Stat }) {
   return (
     <div className="f-socket flex flex-col items-center justify-center px-1 py-1.5" title={title}>
       <span className="f-kicker !text-[0.58rem] !tracking-[0.16em]">{label}</span>
-      <span className="f-num text-[1.15rem] leading-none text-[#f0dcb4]">{value}</span>
+      <span className="flex items-center gap-1">
+        {stat && <StatIcon stat={stat} size={15} />}
+        <span className="f-num text-[1.15rem] leading-none text-[#f0dcb4]">{value}</span>
+      </span>
     </div>
   );
 }

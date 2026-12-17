@@ -1,0 +1,310 @@
+// A hero's inventory: vitals, fighting stats with where each point comes from, the gear worn
+// (with its Armory picture), the belt of consumables (usable on the hero's own turn), relic,
+// spells and active effects. Opened by tapping the selected hero's card again, the bag button
+// or the I key. Gear itself is changed only in the Armory, between quests.
+import type { ReactNode } from 'react';
+import { spellsOfSchool } from '../../content/spells';
+import { canAct, canDrink, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
+import { HERO_ORDER, type ConsumableId, type GameState, type HeroClass, type ItemId } from '../../engine/types';
+import { t, useLang } from '../../i18n';
+import { Modal } from '../components/Modal';
+import { SchoolIcon, schoolColor } from '../components/art';
+import { heroAbility, itemDesc, spellDesc } from '../contentText';
+import { Icon, type IconName } from '../forge/icons';
+import { ItemArt } from '../forge/itemArt';
+import { FramedPortrait, Gems } from '../forge/parts';
+import { StatIcon, type Stat } from '../forge/stats';
+
+export type InventoryUse = 'drink' | 'holy';
+
+function partLabel(p: StatPart): string {
+  switch (p.from) {
+    case 'base':
+      return t('inv.base');
+    case 'bow':
+      return t('inv.bow');
+    case 'kindled':
+      return t('hud.kindled');
+    case 'ward':
+      return t('hud.warded');
+    case 'floor':
+      return t('inv.floor');
+    default:
+      return t(`item.${p.from}.name`);
+  }
+}
+
+const dice = (n: number) => t(n === 1 ? 'inv.die' : 'inv.dice', { n });
+const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`);
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-4 first:mt-0">
+      <h3 className="f-kicker mb-2">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function StatRow({ stat, label, value, parts }: { stat: Stat; label: string; value: ReactNode; parts: StatPart[] }) {
+  return (
+    <div className="f-socket flex items-center gap-2.5 px-2.5 py-2">
+      <StatIcon stat={stat} size={22} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="font-display text-[0.86rem] font-bold text-[#e8d6b2]">{label}</span>
+          <span className="f-num text-[1.15rem] leading-none text-[#f6e2bb]">{value}</span>
+        </div>
+        <p className="text-[0.76rem] leading-snug text-[#a8977a]">
+          {parts.map((p, i) => (
+            <span key={i} className="whitespace-nowrap">
+              {i > 0 && ' · '}
+              {partLabel(p)} {i === 0 ? p.n : signed(p.n)}
+            </span>
+          ))}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** A gear slot: the item worn, or a faint ghost of what could go there. */
+function Slot({ id, slot, ghost }: { id?: ItemId; slot: string; ghost: ItemId }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {id ? <ItemArt id={id} size={54} /> : <ItemArt id={ghost} size={54} className="[&>img]:opacity-20 [&>img]:grayscale" />}
+      <div className="min-w-0">
+        <p className="f-kicker !text-[0.56rem]">{slot}</p>
+        <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#7d705e]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
+        {id && <p className="text-[0.76rem] leading-snug text-[#a8977a]">{itemDesc(id)}</p>}
+      </div>
+    </div>
+  );
+}
+
+export function Inventory(props: { state: GameState; hero: HeroClass; busy: boolean; onSwitch(id: HeroClass): void; onUse(what: InventoryUse): void; onClose(): void }) {
+  useLang();
+  const s = props.state;
+  const h = heroById(s, props.hero);
+  const parts = heroStatParts(h);
+  const eq = h.equipment;
+  // items are used by the hero whose turn it is, through the same rules as the action bar
+  const mine = s.phase === 'heroes' && s.active === h.id && onBoard(h) && !props.busy;
+  const notYet = !onBoard(h) ? '' : t('inv.onTurn', { hero: t(`hero.${h.id}.name`) });
+  const belt: {
+    id: ConsumableId;
+    n: number;
+    use?: InventoryUse;
+    can: boolean;
+    verb?: string;
+  }[] = [
+    {
+      id: 'draught',
+      n: h.draughts,
+      use: 'drink',
+      can: mine && canDrink(s, h),
+      verb: t('inv.drink'),
+    },
+    {
+      id: 'holy_water',
+      n: h.holyWater,
+      use: 'holy',
+      can: mine && canAct(s, h) && holyWaterTargets(s, h).length > 0,
+      verb: t('inv.throw'),
+    },
+    { id: 'trap_kit', n: h.trapKits, can: false },
+  ];
+  const whyNot = (use: InventoryUse) => t(use === 'drink' ? 'err.fullBody' : !canAct(s, h) ? 'err.acted' : 'inv.noUndead');
+  const status = !h.alive ? t('hud.fallen') : h.escaped ? t('hud.escaped') : '';
+  const effects = [
+    h.kindled && {
+      icon: 'flame' as const,
+      cls: 'text-ember',
+      label: t('hud.kindled'),
+      text: t('inv.kindled'),
+    },
+    h.ward > 0 && {
+      icon: 'shield' as const,
+      cls: 'text-frost',
+      label: t('hud.warded'),
+      text: t('inv.ward', { n: h.ward }),
+    },
+    h.veil && {
+      icon: 'rune' as const,
+      cls: 'text-moss',
+      label: t('hud.veiled'),
+      text: t('inv.veil'),
+    },
+  ].filter(Boolean) as {
+    icon: IconName;
+    cls: string;
+    label: string;
+    text: string;
+  }[];
+
+  return (
+    <Modal title={t(`hero.${h.id}.name`)} kicker={t('inv.title')} onClose={props.onClose} wide>
+      {/* the company: look at another hero's pack without changing whose turn it is */}
+      <div className="mb-4 flex justify-center gap-2" role="tablist" aria-label={t('campaign.party')}>
+        {HERO_ORDER.filter((c) => s.heroes.some((x) => x.id === c)).map((c) => (
+          <button
+            key={c}
+            role="tab"
+            aria-selected={c === h.id}
+            aria-label={t(`hero.${c}.name`)}
+            className={`rounded-sm transition ${c === h.id ? '' : 'opacity-60 hover:opacity-100'}`}
+            onClick={() => props.onSwitch(c)}
+            data-autofocus={c === h.id ? true : undefined}
+          >
+            <FramedPortrait cls={c} size={48} hot={c === h.id} dim={!onBoard(heroById(s, c))} />
+          </button>
+        ))}
+      </div>
+
+      <p className="mb-3 text-[0.86rem] leading-snug text-[#cdbb98] italic">
+        <span className="mr-1 font-display font-bold text-[#e8c27a] not-italic">{t(`hero.${h.id}.class`)} ·</span>
+        {status && <span className="mr-1 font-bold text-[#e8574a] not-italic">{status} ·</span>}
+        {heroAbility(h.cls)}
+      </p>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <Section title={t('inv.vitals')}>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="f-socket flex flex-col gap-1 px-2.5 py-2">
+                <span className="flex items-center gap-2">
+                  <StatIcon stat="body" size={20} />
+                  <span className="font-display text-[0.86rem] font-bold text-[#e8d6b2]">{t('stat.body')}</span>
+                  <span className="f-num ml-auto text-[1.1rem] leading-none text-[#f6e2bb]">
+                    {Math.max(0, h.body)}/{h.maxBody}
+                  </span>
+                </span>
+                <Gems n={Math.max(0, h.body)} max={h.maxBody} size={8} />
+              </div>
+              <div className="f-socket flex items-center gap-2 px-2.5 py-2">
+                <StatIcon stat="mind" size={20} />
+                <span className="font-display text-[0.86rem] font-bold text-[#e8d6b2]">{t('stat.mind')}</span>
+                <span className="f-num ml-auto text-[1.1rem] leading-none text-[#f6e2bb]">{h.mind}</span>
+              </div>
+            </div>
+          </Section>
+
+          <Section title={t('inv.stats')}>
+            <div className="grid gap-2">
+              <StatRow stat="attack" label={t('stat.attack')} value={dice(parts.attack.reduce((a, p) => a + p.n, 0))} parts={parts.attack} />
+              <StatRow stat="defence" label={t('stat.defence')} value={dice(parts.defence.reduce((a, p) => a + p.n, 0))} parts={parts.defence} />
+              <StatRow
+                stat="speed"
+                label={t('stat.speed')}
+                value={t('stat.speedValue', {
+                  n: parts.speed.reduce((a, p) => a + p.n, 0),
+                })}
+                parts={parts.speed}
+              />
+              {parts.ranged.length > 0 && <StatRow stat="ranged" label={t('stat.ranged')} value={dice(parts.ranged.reduce((a, p) => a + p.n, 0))} parts={parts.ranged} />}
+            </div>
+          </Section>
+          {h.schools.length > 0 && (
+            <Section title={t('inv.spells')}>
+              <div className="grid gap-2">
+                {h.schools.map((sc) => (
+                  <div key={sc}>
+                    <p className="mb-1 flex items-center gap-1.5 font-display text-[0.8rem] font-bold" style={{ color: schoolColor(sc) }}>
+                      <SchoolIcon school={sc} size={14} />
+                      {t(`school.${sc}`)}
+                    </p>
+                    <ul className="flex flex-wrap gap-1.5">
+                      {spellsOfSchool(sc).map((sp) => {
+                        const used = h.usedSpells.includes(sp.id);
+                        return (
+                          <li
+                            key={sp.id}
+                            className={`rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${used ? 'text-[#7d705e] line-through' : 'text-[#e8d6b2]'}`}
+                            title={spellDesc(sp.id)}
+                          >
+                            {t(`spell.${sp.id}.name`)}
+                            {used && <span className="sr-only"> ({t('inv.used')})</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+                <p className="text-[0.74rem] text-[#8f8068] italic">{t('spell.once')}</p>
+              </div>
+            </Section>
+          )}
+        </div>
+
+        <div>
+          <Section title={t('inv.equipment')}>
+            <div className="grid gap-2.5">
+              <Slot id={eq.weapon} slot={t('inv.slot.weapon')} ghost="short_sword" />
+              <Slot id={eq.helm ? 'helm' : undefined} slot={t('shop.slot.helm')} ghost="helm" />
+              <Slot id={eq.shield ? 'buckler' : undefined} slot={t('shop.slot.shield')} ghost="buckler" />
+              <Slot id={eq.body} slot={t('shop.slot.body')} ghost="chain_mail" />
+            </div>
+          </Section>
+
+          <Section title={t('inv.belt')}>
+            <ul className="grid gap-2">
+              {belt.map((b) => (
+                <li key={b.id} className={`flex items-center gap-2.5 ${b.n ? '' : 'opacity-50'}`}>
+                  <ItemArt id={b.id} size={44} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">
+                      {t(`item.${b.id}.name`)} <span className="f-num text-[#e8c27a]">×{b.n}</span>
+                    </p>
+                    <p className="text-[0.74rem] leading-snug text-[#a8977a]">{b.id === 'trap_kit' ? t('inv.trapKit') : itemDesc(b.id)}</p>
+                    {b.use && b.n > 0 && mine && !b.can && <p className="text-[0.72rem] leading-snug text-[#d98a5a] italic">{whyNot(b.use)}</p>}
+                  </div>
+                  {b.use && b.n > 0 && (
+                    <button
+                      className={`f-btn shrink-0 !min-h-10 !px-3 !text-[0.8rem] ${b.can ? 'f-btn-ember' : ''}`}
+                      disabled={!b.can}
+                      title={b.can ? undefined : mine ? whyNot(b.use) : notYet}
+                      onClick={() => props.onUse(b.use!)}
+                    >
+                      {b.verb}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
+          </Section>
+          {(h.relic || effects.length > 0) && (
+            <Section title={t('inv.effects')}>
+              <ul className="grid gap-1.5">
+                {h.relic && (
+                  <li className="flex items-center gap-2 text-[0.84rem] text-[#e8d6b2]">
+                    <Icon name="crown" size={16} className="text-ember-hi" />
+                    <span>
+                      <b className="font-display">{t(`relic.${h.relic}`)}</b> · {t('hud.relic')}
+                    </span>
+                  </li>
+                )}
+                {effects.map((e) => (
+                  <li key={e.label} className="flex items-center gap-2 text-[0.84rem] text-[#e8d6b2]">
+                    <Icon name={e.icon} size={16} className={e.cls} />
+                    <span>
+                      <b className="font-display">{e.label}</b> · {e.text}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </div>
+      </div>
+
+      <p className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#3a3029] pt-3 text-[0.86rem] text-[#cdbb98]">
+        <span className="flex items-center gap-1.5">
+          <StatIcon stat="gold" size={16} />
+          {t('stat.gold')} <span className="f-num text-[#f0c46a]">{h.gold}</span>
+        </span>
+        <span className="text-[0.74rem] text-[#8f8068] italic">{t('inv.armoryNote')}</span>
+      </p>
+    </Modal>
+  );
+}

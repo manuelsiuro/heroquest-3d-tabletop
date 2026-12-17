@@ -29,12 +29,18 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
             className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${active ? 'is-active' : ''} ${h.turn.done && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
-            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}`}
+            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
             aria-current={active}
           >
             <span className="relative">
               <FramedPortrait cls={h.id} size={54} hot={active} dim={gone} />
               <span className="hero-kbd f-key absolute -right-1 -bottom-0.5 hidden sm:inline-flex">{i + 1}</span>
+              {/* the selected hero: a second tap opens the inventory */}
+              {active && (
+                <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[22px] w-[22px] items-center justify-center text-[#ffd28a]" aria-hidden="true">
+                  <Icon name="bag" size={13} />
+                </span>
+              )}
             </span>
             <span className="hero-detail hidden min-w-0 flex-1 sm:block">
               <span className="flex items-center gap-1">

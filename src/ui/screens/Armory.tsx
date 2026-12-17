@@ -7,7 +7,9 @@ import { t, useLang } from '../../i18n';
 import { itemDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
+import { ItemArt } from '../forge/itemArt';
 import { ScreenHeader } from '../forge/screen';
+import { ItemStats } from '../forge/stats';
 import { menuStage, useMenuStage } from '../stage/menuStage';
 
 const GROUPS: Array<{ key: string; icon: IconName; items: ItemId[] }> = [
@@ -100,11 +102,13 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
           const owned = why === 'shop.owned';
           const slot = (ITEMS[id] as { slot?: string }).slot;
           return (
-            <li key={id} className={`f-socket flex items-center gap-3 px-3 py-2 ${owned ? 'is-owned' : ''}`}>
+            <li key={id} className={`f-socket flex items-center gap-3 py-2 pr-3 pl-2 ${owned ? 'is-owned' : ''}`}>
+              <ItemArt id={id} size={58} />
               <div className="min-w-0 flex-1">
-                <h3 className="flex items-baseline gap-2 font-display text-[0.98rem] font-bold text-[#f0dcb4]">
+                <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-display text-[0.98rem] font-bold text-[#f0dcb4]">
                   {t(`item.${id}.name`)}
                   {(slot === 'helm' || slot === 'shield' || slot === 'body') && <span className="f-kicker !text-[0.55rem]">{t(`shop.slot.${slot}`)}</span>}
+                  <ItemStats id={id} />
                 </h3>
                 <p className="text-[0.86rem] leading-snug text-[#cdbb98]">{itemDesc(id)}</p>
                 {n != null && <p className="f-num text-[0.78rem] text-[#a8977a]">{t('shop.carried', { n })}</p>}

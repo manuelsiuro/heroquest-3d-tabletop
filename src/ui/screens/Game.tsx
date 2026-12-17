@@ -36,6 +36,7 @@ import { Coach, coachTip, CoachState } from '../hud/Coach';
 import { Banner, BannerState } from '../hud/Banner';
 import { QuestIntro } from '../hud/QuestIntro';
 import { GameMenu } from '../hud/GameMenu';
+import { Inventory, type InventoryUse } from '../hud/Inventory';
 
 export interface QuestEnd {
   state: GameState;
@@ -76,6 +77,8 @@ export function Game(props: {
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
+  /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
+  const [inventory, setInventory] = useState<HeroClass | null>(null);
   const [diceCaption, setDiceCaption] = useState<string | null>(null);
   const [view, setView] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -465,8 +468,10 @@ export function Game(props: {
       if (busyRef.current) return;
       const cur = sRef.current;
       if (cur.active === id) {
+        // a second tap on the selected hero opens their inventory
         const hh = activeHero(cur);
         world.current?.focus(hh.x, hh.y);
+        setInventory(id);
         return;
       }
       void dispatch({ a: 'select', hero: id });
@@ -500,6 +505,7 @@ export function Game(props: {
         KeyE: () => act('use'),
         KeyO: () => act('door'),
         KeyD: () => act('drink'),
+        KeyI: () => setInventory(sRef.current.active),
         Space: () => act('end'),
         KeyC: () => {
           if (!busyRef.current) setSpellsOpenRef.current((v) => !v);
@@ -563,6 +569,7 @@ export function Game(props: {
       <TopBar
         state={s}
         onMenu={() => setMenu(true)}
+        onInventory={() => setInventory(sRef.current.active)}
         onChronicle={() => setChronicleOpen((v) => !v)}
         chronicleOpen={chronicleOpen}
         onView={nextView}
@@ -619,6 +626,20 @@ export function Game(props: {
           }}
         />
       )}
+      {inventory && !intro && !menu && (
+        <Inventory
+          state={s}
+          hero={inventory}
+          busy={busy}
+          onSwitch={setInventory}
+          onClose={() => setInventory(null)}
+          onUse={(what: InventoryUse) => {
+            setInventory(null);
+            act(what);
+          }}
+        />
+      )}
+
       {menu && (
         <GameMenu
           onResume={() => setMenu(false)}

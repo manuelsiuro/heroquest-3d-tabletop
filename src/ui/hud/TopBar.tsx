@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { questById } from '../../content/quests';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
-import { t, useLang } from '../../i18n';
+import { keyLabel, t, useLang } from '../../i18n';
 import type { CameraView } from '../../render/scene/world';
 import { cap, tr } from '../text';
 import { ref } from '../text';
@@ -27,6 +27,7 @@ export function objectiveProgress(s: GameState): string | null {
 export function TopBar(props: {
   state: GameState;
   onMenu(): void;
+  onInventory(): void;
   onChronicle(): void;
   chronicleOpen: boolean;
   onView(): void;
@@ -74,6 +75,10 @@ export function TopBar(props: {
         </span>
       </div>
       <div className="pointer-events-auto ml-auto flex items-center gap-1">
+        {/* phones open the inventory by tapping the selected hero again: the title keeps the room */}
+        <button className="f-btn f-btn-icon hidden min-[420px]:inline-flex" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel('KeyI')})`}>
+          <Icon name="bag" size={20} />
+        </button>
         <button className="f-btn f-btn-icon" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>
           <Icon name="eye" size={21} />
         </button>

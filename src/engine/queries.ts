@@ -15,6 +15,7 @@ import {
   GameState,
   HeroClass,
   HeroState,
+  ItemId,
   MonsterState,
   QuestDef,
   SpellDef,
@@ -76,6 +77,41 @@ export function heroRanged(h: HeroState): number {
 }
 
 export const heroReach = (h: HeroState) => h.equipment.weapon === 'staff';
+
+/** Where a stat comes from: the class base, gear, spells. Sums to the stat (see heroStatParts). */
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | ItemId; n: number };
+
+/**
+ * Each fighting stat split into its sources, for the inventory panel. The parts of each stat add
+ * up to heroAtk / heroDef / heroSpeed / heroRanged ('floor' covers the minimum movement of 1).
+ */
+export function heroStatParts(h: HeroState): Record<'attack' | 'defence' | 'speed' | 'ranged', StatPart[]> {
+  const base = HEROES[h.cls];
+  const w = h.equipment.weapon;
+  const attack: StatPart[] = [{ from: 'base', n: base.atk }];
+  if (w && ITEMS[w].atk) attack.push({ from: w, n: ITEMS[w].atk! });
+  if (h.kindled) attack.push({ from: 'kindled', n: 2 });
+
+  const defence: StatPart[] = [{ from: 'base', n: base.def }];
+  if (h.equipment.helm) defence.push({ from: 'helm', n: ITEMS.helm.def! });
+  if (h.equipment.shield) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
+  if (h.equipment.body) defence.push({ from: h.equipment.body, n: ITEMS[h.equipment.body].def! });
+  if (h.ward) defence.push({ from: 'ward', n: h.ward });
+
+  const speed: StatPart[] = [{ from: 'base', n: base.speed }];
+  if (h.equipment.body === 'plate') speed.push({ from: 'plate', n: ITEMS.plate.move! });
+  const sum = speed.reduce((a, p) => a + p.n, 0);
+  if (sum < heroSpeed(h)) speed.push({ from: 'floor', n: heroSpeed(h) - sum });
+
+  const ranged: StatPart[] = [];
+  const bow = base.bow ?? 0;
+  const xbow = w === 'crossbow' ? ITEMS.crossbow.ranged! : 0;
+  if (bow || xbow) {
+    ranged.push(xbow > bow ? { from: 'crossbow', n: xbow } : { from: 'bow', n: bow });
+    if (h.kindled) ranged.push({ from: 'kindled', n: 2 });
+  }
+  return { attack, defence, speed, ranged };
+}
 
 export function heroSpells(h: HeroState): SpellDef[] {
   return h.schools.flatMap((sc) => spellsOfSchool(sc));

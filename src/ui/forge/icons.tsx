@@ -161,6 +161,34 @@ const ICONS = {
     />
   ),
   forward: <path d="M13.8 4 L11.6 6.2 L16.1 10.6 H3 V13.6 H16.1 L11.6 18 L13.8 20.2 L22 12.1 Z" />,
+  // stats
+  heart: (
+    <path
+      fillRule="evenodd"
+      d="M12 21.2 C8.6 18.7 2.4 14.2 2.4 8.7 C2.4 5.6 4.7 3.3 7.6 3.3 C9.5 3.3 11 4.3 12 5.8 C13 4.3 14.5 3.3 16.4 3.3 C19.3 3.3 21.6 5.6 21.6 8.7 C21.6 14.2 15.4 18.7 12 21.2 Z M7.4 6.2 C5.9 6.4 5 7.6 5 9 C5 9.6 5.7 9.7 5.9 9.1 C6.2 8.1 6.8 7.4 7.7 7.1 C8.3 6.9 8.1 6.1 7.4 6.2 Z"
+    />
+  ),
+  mind: (
+    <path
+      fillRule="evenodd"
+      d={`M12 1.4 L22.6 12 L12 22.6 L1.4 12 Z M12 4.5 L19.5 12 L12 19.5 L4.5 12 Z M6.6 12 C9 8.4 15 8.4 17.4 12 C15 15.6 9 15.6 6.6 12 Z ${circle(12, 12, 2.1)}`}
+    />
+  ),
+  bow: (
+    <>
+      <path d="M7 2.4 C14.2 5.8 14.2 18.2 7 21.6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M7 2.4 V21.6" fill="none" stroke="currentColor" strokeWidth="0.9" />
+      <path d="M2.2 12 H18.4" fill="none" stroke="currentColor" strokeWidth="1.7" />
+      <path d="M22.4 12 L17.6 9.2 V14.8 Z" />
+      <path d="M2 12 L4.6 9 H6.6 L4.4 12 L6.6 15 H4.6 Z" />
+    </>
+  ),
+  bag: (
+    <path
+      fillRule="evenodd"
+      d="M9 3.2 H15 L14 6 C17.6 7.2 20.4 10.6 20.4 14.6 C20.4 18.6 17.4 21 12 21 C6.6 21 3.6 18.6 3.6 14.6 C3.6 10.6 6.4 7.2 10 6 Z M8.2 7.6 C9.4 8.3 10.7 8.6 12 8.6 C13.3 8.6 14.6 8.3 15.8 7.6 L16.4 8.6 C15 9.5 13.5 9.9 12 9.9 C10.5 9.9 9 9.5 7.6 8.6 Z M10.6 13 H13.4 V15.8 H10.6 Z"
+    />
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof ICONS;
