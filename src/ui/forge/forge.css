@@ -1,0 +1,546 @@
+/* The forged-iron interface. Materials come from textures.ts as custom properties:
+   --tex-iron, --tex-parchment, --tex-cracks (tiles) and --frame-* (nine-slice SVG frames).
+   A framed element keeps its layout box: the plate is drawn by ::before (clipped to the
+   chamfer) and the frame by ::after, laid over the edges. */
+
+@layer components {
+  .forge-ui {
+    font-family: var(--font-book);
+    font-size: 1.02rem;
+  }
+
+  /* ---------------------------------------------------------------- framed plates */
+  .f-panel,
+  .f-plate,
+  .f-sheet,
+  .f-btn,
+  .f-socket,
+  .f-portrait {
+    --fw: 16px; /* frame width */
+    --cut: calc(var(--fw) * 0.3); /* chamfer of the plate under the frame */
+    --frame: var(--frame-panel);
+    position: relative;
+    isolation: isolate;
+  }
+  .f-panel::before,
+  .f-plate::before,
+  .f-sheet::before,
+  .f-btn::before,
+  .f-socket::before,
+  .f-portrait::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    clip-path: polygon(
+      var(--cut) 0,
+      calc(100% - var(--cut)) 0,
+      100% var(--cut),
+      100% calc(100% - var(--cut)),
+      calc(100% - var(--cut)) 100%,
+      var(--cut) 100%,
+      0 calc(100% - var(--cut)),
+      0 var(--cut)
+    );
+    background:
+      radial-gradient(130% 90% at 50% 0%, rgba(255, 196, 130, 0.07), transparent 62%),
+      linear-gradient(180deg, rgba(58, 50, 43, 0.55), rgba(0, 0, 0, 0.4)),
+      var(--tex-iron, none) 0 0 / 256px #1a1714;
+  }
+  .f-panel::after,
+  .f-plate::after,
+  .f-sheet::after,
+  .f-btn::after,
+  .f-socket::after,
+  .f-portrait::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: var(--fw) solid transparent;
+    border-image: var(--frame) 32 / var(--fw) / 0 stretch;
+  }
+
+  /* panels float over the board: a soft shadow that follows the chamfer */
+  .f-panel {
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+  }
+  /* a lighter plate without brackets, for small HUD pieces */
+  .f-plate {
+    --fw: 12px;
+    --frame: var(--frame-button);
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  }
+
+  /* parchment inset for long text, inked dark */
+  .f-sheet {
+    --fw: 14px;
+    --frame: var(--frame-sheet);
+    color: #3a2614;
+  }
+  .f-sheet::before {
+    background:
+      radial-gradient(120% 120% at 50% 45%, transparent 60%, rgba(110, 64, 24, 0.45) 100%),
+      var(--tex-parchment, none) 0 0 / 256px #c8b089;
+  }
+
+  /* ---------------------------------------------------------------- buttons */
+  .f-btn {
+    --fw: 12px;
+    --frame: var(--frame-button);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.5rem 1.15rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.92rem;
+    letter-spacing: 0.08em;
+    color: #e6d6b8;
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 225, 180, 0.12);
+    user-select: none;
+    white-space: nowrap;
+    transition: transform 0.1s, color 0.15s, filter 0.15s;
+  }
+  .f-btn::before {
+    background:
+      linear-gradient(180deg, rgba(255, 220, 170, 0.1), transparent 45%, rgba(0, 0, 0, 0.35)),
+      var(--tex-iron, none) 0 0 / 256px #221d19;
+    transition: background 0.2s;
+  }
+  .f-btn:hover:not(:disabled),
+  .f-btn:focus-visible,
+  .f-btn[aria-pressed="true"] {
+    --frame: var(--frame-buttonHot);
+    color: #ffe9c6;
+  }
+  .f-btn:hover:not(:disabled)::before,
+  .f-btn:focus-visible::before,
+  .f-btn[aria-pressed="true"]::before {
+    background:
+      radial-gradient(90% 70% at 50% 110%, rgba(255, 120, 40, 0.32), transparent 70%),
+      linear-gradient(180deg, rgba(255, 220, 170, 0.12), transparent 45%, rgba(0, 0, 0, 0.3)),
+      var(--tex-iron, none) 0 0 / 256px #2a221c;
+  }
+  .f-btn:focus-visible {
+    outline: none;
+  }
+  .f-btn:active:not(:disabled) {
+    transform: translateY(1px);
+    filter: brightness(0.92);
+  }
+  .f-btn:disabled {
+    color: #6d6152;
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9);
+    filter: saturate(0.4) brightness(0.72);
+  }
+  .f-btn-icon {
+    padding: 0;
+    width: 46px;
+    min-width: 46px;
+  }
+  /* a bare icon button (close), no plate */
+  .f-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    color: #bfa985;
+    transition: color 0.15s, filter 0.15s, transform 0.1s;
+  }
+  .f-ghost:hover,
+  .f-ghost:focus-visible {
+    color: #ffd59a;
+    filter: drop-shadow(0 0 6px rgba(255, 140, 50, 0.7));
+    outline: none;
+  }
+  .f-ghost:active {
+    transform: scale(0.92);
+  }
+  .f-sheet .f-ghost {
+    color: #6b4a2a;
+  }
+  .f-sheet .f-ghost:hover,
+  .f-sheet .f-ghost:focus-visible {
+    color: #8a2a0c;
+    filter: none;
+  }
+
+  /* the main call to action: iron glowing from within */
+  .f-btn-ember {
+    --frame: var(--frame-ember);
+    color: #fff3dc;
+    text-shadow: 0 1px 2px rgba(60, 14, 0, 0.9), 0 0 12px rgba(255, 170, 80, 0.5);
+  }
+  .f-btn-ember::before,
+  .f-btn-ember:hover:not(:disabled)::before,
+  .f-btn-ember:focus-visible::before {
+    background:
+      radial-gradient(80% 100% at 50% 100%, rgba(255, 170, 70, 0.5), transparent 70%),
+      linear-gradient(rgba(70, 20, 4, 0.55), rgba(70, 20, 4, 0.55)),
+      var(--tex-cracks, none) 0 0 / 300px,
+      linear-gradient(180deg, #8a3312, #4a1608 60%, #2a0c04);
+    background-blend-mode: normal, normal, screen, normal;
+  }
+  .f-btn-ember:hover:not(:disabled),
+  .f-btn-ember:focus-visible {
+    --frame: var(--frame-ember);
+    color: #fff;
+    filter: brightness(1.12) drop-shadow(0 0 14px rgba(255, 120, 40, 0.55));
+  }
+  .f-btn-ember:not(:disabled) {
+    animation: f-heat 3.2s ease-in-out infinite;
+  }
+  .f-btn-danger {
+    color: #ffc4b4;
+  }
+  .f-btn-danger::before {
+    background:
+      radial-gradient(90% 70% at 50% 110%, rgba(220, 40, 20, 0.3), transparent 70%),
+      var(--tex-iron, none) 0 0 / 256px #2a1512;
+  }
+
+  /* sockets: slots sunk into a plate (action bar) */
+  .f-socket {
+    --fw: 12px;
+    --frame: var(--frame-socket);
+  }
+  .f-socket::before {
+    background:
+      radial-gradient(80% 80% at 50% 40%, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.55)),
+      var(--tex-iron, none) 0 0 / 256px #121010;
+  }
+
+  /* portrait frames */
+  .f-portrait {
+    --fw: 14px;
+    --cut: calc(var(--fw) * 0.42);
+    --frame: var(--frame-portrait);
+  }
+  .f-portrait::before {
+    background: var(--portrait-bg, #120d0a);
+  }
+
+
+  /* ---------------------------------------------------------------- HUD parts */
+  .f-plate.is-active {
+    --frame: var(--frame-buttonHot);
+    filter: drop-shadow(0 0 12px rgba(255, 120, 40, 0.45)) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.6));
+  }
+  .f-plate.is-active::before {
+    background:
+      radial-gradient(90% 80% at 0% 50%, rgba(255, 120, 40, 0.22), transparent 70%),
+      linear-gradient(180deg, rgba(58, 50, 43, 0.55), rgba(0, 0, 0, 0.4)),
+      var(--tex-iron, none) 0 0 / 256px #1f1a16;
+  }
+  .f-portrait.is-hot {
+    --frame: var(--frame-portraitHot);
+  }
+
+  /* action slots: sockets in the action bar */
+  .f-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #cbb690;
+    text-shadow: 0 -1px 0 #000;
+    transition: color 0.15s, transform 0.1s;
+  }
+  .f-slot svg {
+    color: #dcc59c;
+    transition: color 0.15s, filter 0.15s;
+  }
+  .f-slot:hover:not(:disabled),
+  .f-slot:focus-visible,
+  .f-slot[aria-pressed="true"] {
+    --frame: var(--frame-buttonHot);
+    color: #ffe6bf;
+    outline: none;
+  }
+  .f-slot:hover:not(:disabled) svg,
+  .f-slot:focus-visible svg,
+  .f-slot[aria-pressed="true"] svg {
+    color: #ffd59a;
+    filter: drop-shadow(0 0 6px rgba(255, 140, 50, 0.6));
+  }
+  .f-slot:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .f-slot:disabled {
+    color: #5f5446;
+  }
+  .f-slot:disabled svg {
+    color: #4a4137;
+  }
+  .f-slot.is-primary:not(:disabled) {
+    --frame: var(--frame-ember);
+    color: #fff1d8;
+    text-shadow: 0 1px 2px rgba(60, 14, 0, 0.9);
+    animation: f-heat 3.2s ease-in-out infinite;
+  }
+  .f-slot.is-primary:not(:disabled)::before {
+    background:
+      radial-gradient(90% 90% at 50% 100%, rgba(255, 160, 60, 0.45), transparent 75%),
+      linear-gradient(rgba(60, 16, 3, 0.55), rgba(60, 16, 3, 0.55)),
+      var(--tex-cracks, none) 0 0 / 260px,
+      linear-gradient(180deg, #7a2c10, #3e1206 65%, #220a03);
+    background-blend-mode: normal, normal, screen, normal;
+  }
+  .f-slot.is-primary:not(:disabled) svg {
+    color: #fff0d2;
+    filter: drop-shadow(0 0 6px rgba(255, 170, 70, 0.9));
+  }
+
+  /* the medallion for round counters and seals */
+  .f-medal {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 40% 30%, rgba(255, 220, 170, 0.18), transparent 55%),
+      var(--tex-iron, none) 0 0 / 256px #1d1916;
+    box-shadow:
+      inset 0 0 0 2px #4d443b,
+      inset 0 0 0 3px #0b0908,
+      inset 0 0 0 4px rgba(255, 140, 60, 0.35),
+      inset 0 -6px 10px rgba(0, 0, 0, 0.55),
+      0 3px 8px rgba(0, 0, 0, 0.7);
+  }
+
+  /* ink on parchment, by tone */
+  .f-ink-info { color: #2e1d0e; }
+  .f-ink-combat { color: #7d2c0c; }
+  .f-ink-danger { color: #8f160c; }
+  .f-ink-treasure { color: #6a4606; }
+  .f-ink-magic { color: #4a2a7e; }
+  .f-ink-victory { color: #2c5a1a; }
+  .f-sheet .scroll-y {
+    scrollbar-color: rgba(90, 56, 24, 0.55) transparent;
+  }
+
+  /* ---------------------------------------------------------------- type */
+  .f-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #f0dcb4;
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9), 0 0 18px rgba(255, 140, 60, 0.18);
+  }
+  .f-kicker {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.68rem;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: #b8975f;
+  }
+  .f-num {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  /* forged lettering: a hot-metal gradient cut into the text */
+  .f-logo {
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 0.92;
+    letter-spacing: 0.02em;
+    background: linear-gradient(180deg, #fff4d8 0%, #ffd38a 30%, #d9792c 58%, #7a2c0c 82%, #3a1206 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 22px rgba(255, 110, 30, 0.35)) drop-shadow(0 3px 0 #1a0a03) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.9));
+  }
+
+  /* ---------------------------------------------------------------- main menu items */
+  .f-menu-item {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.35rem 0.5rem 0.35rem 1.75rem;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.15rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+    color: #b9a888;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9);
+    transition: color 0.18s, letter-spacing 0.25s, padding 0.25s;
+  }
+  .f-menu-item::before {
+    /* the ember streak behind the chosen item */
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, rgba(255, 110, 30, 0.32), rgba(255, 110, 30, 0.08) 55%, transparent);
+    border-left: 2px solid rgba(255, 190, 110, 0.9);
+    opacity: 0;
+    transform: scaleX(0.6);
+    transform-origin: left;
+    transition: opacity 0.2s, transform 0.25s;
+  }
+  .f-menu-item::after {
+    /* the diamond marker */
+    content: "";
+    position: absolute;
+    left: 0.55rem;
+    top: calc(50% - 3.5px);
+    width: 7px;
+    height: 7px;
+    transform: rotate(45deg) scale(0.4);
+    background: #ffcf8a;
+    box-shadow: 0 0 10px #ff8a3a;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .f-menu-item:hover,
+  .f-menu-item:focus-visible {
+    color: #ffeccc;
+    padding-left: 2.1rem;
+    outline: none;
+    text-shadow: 0 0 16px rgba(255, 140, 50, 0.6), 0 2px 4px rgba(0, 0, 0, 0.9);
+  }
+  .f-menu-item:hover::before,
+  .f-menu-item:focus-visible::before,
+  .f-menu-item:hover::after,
+  .f-menu-item:focus-visible::after {
+    opacity: 1;
+    transform: rotate(45deg) scale(1);
+  }
+  .f-menu-item:hover::before,
+  .f-menu-item:focus-visible::before {
+    transform: none;
+  }
+  .f-menu-item small {
+    font-family: var(--font-book);
+    font-weight: 400;
+    font-size: 0.8rem;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #a8977a;
+  }
+  .f-menu-item.is-main {
+    font-size: 1.45rem;
+    color: #ffd9a0;
+  }
+
+  /* ---------------------------------------------------------------- small parts */
+  /* a keyboard key engraved on a tiny iron tab */
+  .f-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.3em;
+    height: 1.3em;
+    padding: 0 0.25em;
+    clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
+    background: linear-gradient(180deg, #4b423a, #1d1915);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.62rem;
+    line-height: 1;
+    color: #d9c39b;
+    text-shadow: 0 -1px 0 #000;
+  }
+
+  /* body gems: faceted rubies set in iron */
+  .f-gems {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px 4px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.55), rgba(40, 34, 29, 0.4));
+    clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 50%, calc(100% - 4px) 100%, 4px 100%, 0 50%);
+  }
+  .f-gem {
+    width: var(--gem, 9px);
+    height: var(--gem, 9px);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background:
+      linear-gradient(135deg, rgba(255, 230, 220, 0.85) 0 18%, transparent 19%),
+      linear-gradient(180deg, #ff6a50, #b3170f 55%, #4a0603);
+  }
+  .f-gem.is-lost {
+    background: linear-gradient(180deg, #2b2420, #0d0a09);
+  }
+
+  /* an ornamental rule with a centre diamond */
+  .f-rule {
+    position: relative;
+    height: 9px;
+    background: linear-gradient(90deg, transparent, rgba(220, 180, 120, 0.55) 30%, rgba(220, 180, 120, 0.55) 70%, transparent) center / 100% 1px no-repeat;
+  }
+  .f-rule::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: #ffb35c;
+    box-shadow: 0 0 8px #ff7a2a;
+  }
+
+  /* icons: filled glyphs with a struck-metal edge */
+  .f-icon {
+    filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, 0.85)) drop-shadow(0 1px 0 rgba(255, 220, 170, 0.12));
+  }
+}
+
+@keyframes f-heat {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.14) drop-shadow(0 0 10px rgba(255, 110, 30, 0.35));
+  }
+}
+@keyframes f-flicker {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  40% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.7;
+  }
+}
+@keyframes f-banner {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

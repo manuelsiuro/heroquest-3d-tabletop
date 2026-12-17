@@ -4,16 +4,28 @@ export interface BannerState {
   id: number;
 }
 
+const GRADIENT: Record<BannerState['tone'], string> = {
+  info: 'linear-gradient(180deg, #fff4d8 0%, #ffd38a 35%, #d9792c 70%, #7a2c0c 100%)',
+  danger: 'linear-gradient(180deg, #ffe0d4 0%, #ff8a6a 35%, #c42a12 70%, #5a0c04 100%)',
+  victory: 'linear-gradient(180deg, #f4ffe8 0%, #cdf2a4 35%, #7fb24a 70%, #2e4a12 100%)',
+};
+
 export function Banner({ banner }: { banner: BannerState }) {
-  const color = banner.tone === 'danger' ? '#ffb39a' : banner.tone === 'victory' ? '#bff2c4' : '#ffe2b0';
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[30%] z-30 flex justify-center px-4" role="status">
+    <div className="pointer-events-none absolute inset-x-0 top-[28%] z-30 flex justify-center px-4" role="status">
       <div
         key={banner.id}
-        className="font-display max-w-3xl rounded-2xl bg-[linear-gradient(90deg,transparent,rgba(10,7,5,0.85)_20%,rgba(10,7,5,0.85)_80%,transparent)] px-16 py-4 text-center text-2xl sm:text-4xl"
-        style={{ color, textShadow: '0 0 24px rgba(255,120,40,0.45), 0 2px 8px #000', animation: 'banner 1.4s ease both' }}
+        className="flex flex-col items-center gap-2 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.5)_45%,transparent_72%)] px-20 py-6"
+        style={{ animation: 'banner 1.4s ease both' }}
       >
-        {banner.text}
+        <div className="f-rule w-[min(460px,70vw)]" aria-hidden="true" />
+        <div
+          className="f-logo max-w-3xl text-center text-[2rem] sm:text-[3.2rem]"
+          style={{ backgroundImage: GRADIENT[banner.tone] }}
+        >
+          {banner.text}
+        </div>
+        <div className="f-rule w-[min(460px,70vw)]" aria-hidden="true" />
       </div>
     </div>
   );

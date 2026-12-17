@@ -12,10 +12,10 @@ export function GameMenu(props: { onResume(): void; onHelp(): void; onSettings()
         onClose={() => setConfirm(false)}
         footer={
           <>
-            <button className="btn" onClick={() => setConfirm(false)} data-autofocus>
+            <button className="f-btn" onClick={() => setConfirm(false)} data-autofocus>
               {t('menu.cancel')}
             </button>
-            <button className="btn btn-danger" onClick={props.onLeave}>
+            <button className="f-btn f-btn-danger" onClick={props.onLeave}>
               {t('hud.abandon')}
             </button>
           </>
@@ -27,16 +27,16 @@ export function GameMenu(props: { onResume(): void; onHelp(): void; onSettings()
   return (
     <Modal title={t('hud.menu')} onClose={props.onResume}>
       <div className="flex flex-col gap-2">
-        <button className="btn btn-primary h-12" onClick={props.onResume} data-autofocus>
+        <button className="f-btn f-btn-ember h-13" onClick={props.onResume} data-autofocus>
           {t('hud.resume')}
         </button>
-        <button className="btn h-12" onClick={props.onHelp}>
+        <button className="f-btn h-12" onClick={props.onHelp}>
           {t('menu.help')}
         </button>
-        <button className="btn h-12" onClick={props.onSettings}>
+        <button className="f-btn h-12" onClick={props.onSettings}>
           {t('menu.settings')}
         </button>
-        <button className="btn h-12" onClick={() => setConfirm(true)}>
+        <button className="f-btn h-12" onClick={() => setConfirm(true)}>
           {t('hud.abandon')}
         </button>
       </div>

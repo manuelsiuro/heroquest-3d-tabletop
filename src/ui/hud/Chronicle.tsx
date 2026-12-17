@@ -1,16 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
 import { t, useLang } from '../../i18n';
 import type { LogLine, Tone } from '../chronicle';
 import { cap, tr } from '../text';
+import { Icon } from '../forge/icons';
 
 const TONE: Record<Tone, string> = {
-  info: 'text-bone/80',
-  combat: 'text-[#ffc59a]',
-  danger: 'text-[#ff8a74]',
-  treasure: 'text-brass-hi',
-  magic: 'text-[#c9b6ff]',
-  victory: 'text-moss',
+  info: 'f-ink-info',
+  combat: 'f-ink-combat',
+  danger: 'f-ink-danger font-medium',
+  treasure: 'f-ink-treasure font-medium',
+  magic: 'f-ink-magic',
+  victory: 'f-ink-victory font-medium',
 };
 
 export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): void }) {
@@ -21,21 +21,24 @@ export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): voi
   }, [lines.length]);
   return (
     <aside
-      className="panel anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col sm:right-4"
-      style={{ top: 'calc(var(--safe-top) + 64px)', bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 150px)' }}
+      className="forge-ui f-sheet anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)] sm:right-4"
+      style={{ top: 'calc(var(--safe-top) + 70px)', bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 150px)' }}
       aria-label={t('hud.chronicle')}
     >
-      <header className="flex items-center px-3 pt-2 pb-1">
-        <h2 className="font-display flex-1 text-sm text-brass-hi">{t('hud.chronicle')}</h2>
-        <button className="btn btn-ghost btn-icon h-9 min-h-9 w-9 min-w-9" onClick={onClose} aria-label={t('menu.close')}>
-          <X size={16} />
+      <header className="flex items-center px-4 pt-3 pb-1">
+        <h2 className="flex-1 font-[family-name:var(--font-display)] text-[0.95rem] font-bold tracking-[0.08em] text-[#4a2c12]">{t('hud.chronicle')}</h2>
+        <button className="f-ghost" onClick={onClose} aria-label={t('menu.close')}>
+          <Icon name="close" size={15} />
         </button>
       </header>
-      <ol className="scroll-y flex-1 px-3 pb-3 text-[13px] leading-snug" aria-live="polite">
+      <div className="mx-4 h-px bg-[linear-gradient(90deg,transparent,rgba(74,44,18,0.55),transparent)]" />
+      <ol className="scroll-y flex-1 px-4 pt-1 pb-4 text-[0.92rem] leading-snug" aria-live="polite">
         {lines.map((l, i) => (
           <li key={l.id} className={`py-0.5 ${TONE[l.tone]}`}>
             {(i === 0 || lines[i - 1].round !== l.round) && (
-              <span className="mt-1 mb-0.5 block text-[10px] tracking-widest text-ash/70 uppercase">{t('hud.round', { n: l.round })}</span>
+              <span className="mt-2 mb-0.5 block font-[family-name:var(--font-display)] text-[0.62rem] font-bold tracking-[0.25em] text-[#6b3c14] uppercase">
+                {t('hud.round', { n: l.round })}
+              </span>
             )}
             {cap(tr(l.text))}
           </li>

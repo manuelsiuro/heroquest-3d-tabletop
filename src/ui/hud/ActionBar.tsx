@@ -1,18 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  Dices,
-  Swords,
-  Sparkles,
-  Gem,
-  ScanSearch,
-  Hand,
-  DoorOpen,
-  FlaskConical,
-  Droplet,
-  Hourglass,
-  X,
-  LucideIcon,
-} from 'lucide-react';
 import { SPELLS } from '../../content/spells';
 import {
   activeHero,
@@ -33,12 +19,13 @@ import type { GameState, SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
 import { spellDesc } from '../contentText';
+import { Icon, IconName } from '../forge/icons';
 
 export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' };
 
 interface Btn {
   id: string;
-  icon: LucideIcon;
+  icon: IconName;
   label: string;
   /** Shorter label for phones. */
   short?: string;
@@ -90,7 +77,7 @@ export function ActionBar(props: {
     ? [
         {
           id: 'roll',
-          icon: Dices,
+          icon: 'dice',
           label: t('act.roll'),
           tip: t('tip.roll'),
           code: 'KeyR',
@@ -100,7 +87,7 @@ export function ActionBar(props: {
         },
         {
           id: 'attack',
-          icon: Swords,
+          icon: 'swords',
           label: t('act.attack'),
           tip: t('tip.attack'),
           code: 'KeyF',
@@ -111,7 +98,7 @@ export function ActionBar(props: {
         },
         {
           id: 'spells',
-          icon: Sparkles,
+          icon: 'rune',
           label: t('act.spells'),
           tip: t('tip.spells'),
           code: 'KeyC',
@@ -121,7 +108,7 @@ export function ActionBar(props: {
         },
         {
           id: 'door',
-          icon: DoorOpen,
+          icon: 'door',
           label: t('act.door'),
           short: t('act.short.door'),
           tip: t('tip.door'),
@@ -132,7 +119,7 @@ export function ActionBar(props: {
         },
         {
           id: 'use',
-          icon: Hand,
+          icon: 'hand',
           label: interactables(s, h).length ? t('act.interact') : t('act.disarm'),
           tip: interactables(s, h).length ? t('tip.interact') : t('tip.disarm'),
           code: 'KeyE',
@@ -142,7 +129,7 @@ export function ActionBar(props: {
         },
         {
           id: 'treasure',
-          icon: Gem,
+          icon: 'chest',
           label: t('act.treasure'),
           short: t('act.short.treasure'),
           tip: t('tip.treasure'),
@@ -153,7 +140,7 @@ export function ActionBar(props: {
         },
         {
           id: 'traps',
-          icon: ScanSearch,
+          icon: 'search',
           label: t('act.traps'),
           short: t('act.short.traps'),
           tip: t('tip.traps'),
@@ -164,7 +151,7 @@ export function ActionBar(props: {
         },
         {
           id: 'drink',
-          icon: FlaskConical,
+          icon: 'flask',
           label: `${t('act.drink')} ×${h.draughts}`,
           tip: t('tip.drink'),
           code: 'KeyD',
@@ -174,7 +161,7 @@ export function ActionBar(props: {
         },
         {
           id: 'holy',
-          icon: Droplet,
+          icon: 'droplet',
           label: `${t('act.holyWater')} ×${h.holyWater}`,
           short: `${t('act.short.holy')} ×${h.holyWater}`,
           tip: t('tip.holyWater'),
@@ -184,7 +171,7 @@ export function ActionBar(props: {
         },
         {
           id: 'end',
-          icon: Hourglass,
+          icon: 'hourglass',
           label: t('act.end'),
           short: t('act.short.end'),
           tip: t('tip.end'),
@@ -199,20 +186,20 @@ export function ActionBar(props: {
   return (
     <div
       ref={bar}
-      className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2"
+      className="forge-ui pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-2 px-2"
       style={{ paddingBottom: 'calc(var(--safe-bottom) + 8px)' }}
     >
       {props.mode && (
-        <div className="panel pointer-events-auto anim-rise flex items-center gap-3 py-1.5 pr-1.5 pl-4 text-sm">
-          <span>{props.mode.kind === 'spell' && SPELLS[props.mode.spell].target === 'tile' ? t('hud.pickTile') : t('hud.pick')}</span>
-          <button className="btn h-9 min-h-9" onClick={props.onCancel}>
-            <X size={16} aria-hidden="true" /> {t('hud.cancel')} <span className="kbd">Esc</span>
+        <div className="f-plate pointer-events-auto anim-rise flex items-center gap-3 py-1.5 pr-1.5 pl-4">
+          <span className="text-[#e6d6b8] italic">{props.mode.kind === 'spell' && SPELLS[props.mode.spell].target === 'tile' ? t('hud.pickTile') : t('hud.pick')}</span>
+          <button className="f-btn !min-h-10 !px-3 !text-[0.8rem]" onClick={props.onCancel}>
+            <Icon name="close" size={14} /> {t('hud.cancel')} <span className="f-key">Esc</span>
           </button>
         </div>
       )}
 
       {spellsOpen && h && (
-        <div className="panel pointer-events-auto anim-rise grid w-full max-w-2xl gap-1.5 p-2 sm:grid-cols-2" role="menu" aria-label={t('act.spells')}>
+        <div className="f-panel pointer-events-auto anim-rise grid w-full max-w-2xl gap-1.5 p-3 sm:grid-cols-2" role="menu" aria-label={t('act.spells')}>
           {spells.map((sp) => {
             const err = canCast(s, h, sp.id);
             const tg = err ? [] : spellTargets(s, h, sp.id);
@@ -222,40 +209,40 @@ export function ActionBar(props: {
               <button
                 key={sp.id}
                 role="menuitem"
-                className="btn h-auto min-h-12 items-start justify-start gap-2 px-2.5 py-2 text-left whitespace-normal"
+                className="f-socket f-slot !flex-row !items-start !justify-start !gap-2.5 px-3 py-2.5 text-left"
                 disabled={!ok}
-                style={ok ? { borderColor: `${schoolColor(sp.school)}88` } : undefined}
                 onClick={() => {
                   setSpellsOpen(false);
                   props.onCast(sp.id);
                 }}
                 title={err ? t(err) : !ok ? t('err.noSpellTarget') : undefined}
               >
-                <SchoolIcon school={sp.school} size={18} />
+                <span style={{ filter: ok ? `drop-shadow(0 0 6px ${schoolColor(sp.school)})` : 'grayscale(1)' }}>
+                  <SchoolIcon school={sp.school} size={20} />
+                </span>
                 <span className="min-w-0">
-                  <span className={`block text-sm ${used ? 'line-through opacity-60' : ''}`}>{t(`spell.${sp.id}.name`)}</span>
-                  <span className="block text-[11px] leading-snug font-normal text-ash">{spellDesc(sp.id)}</span>
+                  <span className={`block text-[0.85rem] ${used ? 'line-through opacity-60' : ''}`}>{t(`spell.${sp.id}.name`)}</span>
+                  <span className="block font-[family-name:var(--font-book)] text-[0.8rem] leading-snug font-normal tracking-normal text-[#a9987a]">{spellDesc(sp.id)}</span>
                 </span>
               </button>
             );
           })}
-          <p className="text-[11px] text-ash sm:col-span-2">{t('spell.once')}</p>
+          <p className="text-[0.8rem] text-[#a9987a] italic sm:col-span-2">{t('spell.once')}</p>
         </div>
       )}
 
-      <div className="panel pointer-events-auto flex w-full max-w-full flex-nowrap items-stretch justify-center gap-1 p-1.5 sm:w-auto sm:flex-wrap" role="toolbar" aria-label={t('hud.yourTurn')}>
-        {!heroesTurn && <p className="font-display px-4 py-2.5 text-brass-hi">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
+      <div className="f-panel pointer-events-auto flex w-full max-w-full flex-nowrap items-stretch justify-center gap-1 px-3 py-2.5 [--fw:20px] sm:w-auto sm:flex-wrap" role="toolbar" aria-label={t('hud.yourTurn')}>
+        {!heroesTurn && <p className="f-title px-6 py-3 text-[#ffcf8a]">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
         {btns
           .filter((b) => b.show)
           .map((b) => {
-            const Icon = b.icon;
             const on = live && b.enabled;
             const reason = !on && b.reason ? t(b.reason) : '';
             const pressed = (b.id === 'attack' && props.mode?.kind === 'attack') || (b.id === 'spells' && spellsOpen);
             return (
               <button
                 key={b.id}
-                className={`btn group relative h-auto min-h-[52px] min-w-0 flex-1 basis-0 flex-col gap-0.5 px-1 py-1.5 text-[10.5px] sm:min-w-[74px] sm:flex-none sm:basis-auto sm:px-2 sm:text-[11px] ${on && b.primary ? 'btn-primary' : ''} ${pressed ? 'ring-2 ring-ember-hi' : ''}`}
+                className={`f-socket f-slot group relative h-auto min-h-[60px] min-w-0 flex-1 basis-0 px-1 py-2 text-[0.64rem] sm:min-w-[84px] sm:flex-none sm:basis-auto sm:px-2 sm:text-[0.72rem] ${on && b.primary ? 'is-primary' : ''}`}
                 disabled={!on}
                 aria-pressed={b.id === 'attack' || b.id === 'spells' ? pressed : undefined}
                 aria-label={`${b.label}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
@@ -264,18 +251,19 @@ export function ActionBar(props: {
                   else props.onAct(b.id);
                 }}
               >
-                <Icon size={20} aria-hidden="true" />
-                <span className="line-clamp-2 max-w-[84px] text-center leading-[1.15] whitespace-normal">
+                <Icon name={b.icon} size={24} />
+                <span className="line-clamp-2 max-w-[86px] text-center leading-[1.15] whitespace-normal">
                   <span className="sm:hidden">{b.short ?? b.label}</span>
                   <span className="hidden sm:inline">{b.label}</span>
                 </span>
-                {b.code && <span className="kbd absolute top-0.5 right-0.5 hidden scale-90 opacity-70 lg:inline-flex">{b.code === 'Space' ? '␣' : keyLabel(b.code)}</span>}
+                {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === 'Space' ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"
-                  className="panel pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-56 -translate-x-1/2 px-3 py-2 text-left text-xs font-normal whitespace-normal text-bone group-hover:block group-focus-visible:block"
+                  className="f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case group-hover:block group-focus-visible:block"
                 >
+                  <span className="f-title mb-0.5 block text-[0.8rem]">{b.label}</span>
                   {b.tip}
-                  {reason && <span className="mt-1 block text-[#ff9c86]">{reason}</span>}
+                  {reason && <span className="mt-1 block text-[#ff9c86] italic">{reason}</span>}
                 </span>
               </button>
             );

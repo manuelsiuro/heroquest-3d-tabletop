@@ -8,18 +8,26 @@ export function QuestIntro({ questId, onBegin }: { questId: string; onBegin(): v
   return (
     <Modal
       title={t(`quest.${questId}.title`)}
+      kicker={q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order })}
       footer={
-        <button className="btn btn-primary font-display h-12 px-8 text-lg" onClick={onBegin} data-autofocus>
+        <button className="f-btn f-btn-ember h-14 px-10 text-[1.05rem]" onClick={onBegin} data-autofocus>
           {t('menu.pressStart')}
         </button>
       }
     >
-      <p className="mb-1 text-xs tracking-widest text-brass uppercase">{(q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order }))}</p>
-      <p className="mb-4 leading-relaxed text-bone/90">{t(`quest.${questId}.brief`)}</p>
-      <p className="rounded-lg border border-[var(--line)] bg-black/25 px-3 py-2 text-sm">
-        <span className="font-semibold text-ember-hi">{t('objective.label')} · </span>
-        {t(`quest.${questId}.goal`)}
-      </p>
+      <div className="f-sheet px-5 py-4">
+        <p className="text-[1.05rem] leading-relaxed first-letter:float-left first-letter:mr-1.5 first-letter:font-[family-name:var(--font-display)] first-letter:text-[2.6rem] first-letter:leading-[0.9] first-letter:font-black first-letter:text-[#7a2a0c]">
+          {t(`quest.${questId}.brief`)}
+        </p>
+        <div className="my-3 h-px bg-[linear-gradient(90deg,transparent,rgba(74,44,18,0.5),transparent)]" />
+        <p className="flex items-start gap-2 text-[0.95rem]">
+          <span className="mt-1 inline-block h-2 w-2 shrink-0 rotate-45 bg-[#8a2a0c]" aria-hidden="true" />
+          <span>
+            <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('objective.label')} · </span>
+            {t(`quest.${questId}.goal`)}
+          </span>
+        </p>
+      </div>
     </Modal>
   );
 }

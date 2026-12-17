@@ -537,9 +537,9 @@ export function Game(props: {
   if (failed) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center">
-        <div className="panel max-w-md p-6">
+        <div className="forge-ui f-panel max-w-md p-6">
           <p className="mb-4">{t('misc.noWebgl')}</p>
-          <button className="btn" onClick={props.onExit}>
+          <button className="f-btn" onClick={props.onExit}>
             {t('menu.back')}
           </button>
         </div>
@@ -573,7 +573,7 @@ export function Game(props: {
       >
         <canvas ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
         {diceCaption && (
-          <p className="panel nums px-3 py-1 text-xs text-brass-hi" role="status">
+          <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}
           </p>
         )}
@@ -594,7 +594,7 @@ export function Game(props: {
       {toast && (
         <div
           key={toast.id}
-          className="panel anim-rise pointer-events-none absolute left-1/2 -translate-x-1/2 px-4 py-2 text-sm text-bone"
+          className="forge-ui f-plate anim-rise pointer-events-none absolute left-1/2 -translate-x-1/2 px-5 py-2.5 text-[0.95rem] text-[#eadbbf]"
           style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
           role="alert"
         >

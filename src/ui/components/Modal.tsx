@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef } from 'react';
-import { X } from 'lucide-react';
 import { useLang, t } from '../../i18n';
+import { Icon } from '../forge/icons';
 
 /** Accessible dialog: traps focus, closes on Escape, returns focus to the opener. */
 export function Modal({
@@ -9,8 +9,11 @@ export function Modal({
   children,
   wide,
   footer,
+  kicker,
 }: {
   title: string;
+  /** A small line above the title (chapter, section). */
+  kicker?: string;
   onClose?: () => void;
   children: ReactNode;
   wide?: boolean;
@@ -52,25 +55,31 @@ export function Modal({
     };
   }, []);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 anim-fade" onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div
+      className="forge-ui fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.55),rgba(0,0,0,0.85))] p-3 anim-fade"
+      onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}
+    >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`panel panel-inlay anim-rise flex max-h-[calc(100dvh-24px)] w-full flex-col ${wide ? 'max-w-4xl' : 'max-w-lg'}`}
+        className={`f-panel anim-rise flex max-h-[calc(100dvh-24px)] w-full flex-col [--fw:20px] ${wide ? 'max-w-4xl' : 'max-w-lg'}`}
       >
-        <header className="flex items-center gap-3 px-5 pt-4 pb-3">
-          <h2 className="font-display flex-1 text-xl text-brass-hi">{title}</h2>
+        <header className="flex items-start gap-3 px-8 pt-6 pb-2">
+          <div className="min-w-0 flex-1">
+            {kicker && <p className="f-kicker mb-1">{kicker}</p>}
+            <h2 className="f-title text-[1.35rem] leading-tight">{title}</h2>
+          </div>
           {onClose && (
-            <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t('menu.close')}>
-              <X size={20} />
+            <button className="f-ghost" onClick={onClose} aria-label={t('menu.close')}>
+              <Icon name="close" size={17} />
             </button>
           )}
         </header>
-        <div className="rule mx-5" />
-        <div className="scroll-y flex-1 px-5 py-4">{children}</div>
-        {footer && <footer className="flex flex-wrap justify-end gap-2 px-5 pb-4">{footer}</footer>}
+        <div className="f-rule mx-8" aria-hidden="true" />
+        <div className="scroll-y flex-1 px-8 py-4 text-[#e6d6b8]">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2 px-8 pt-1 pb-7">{footer}</footer>}
       </div>
     </div>
   );
@@ -83,16 +92,16 @@ export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text
       onClose={onNo}
       footer={
         <>
-          <button className="btn" onClick={onNo} data-autofocus>
+          <button className="f-btn" onClick={onNo} data-autofocus>
             {t('menu.cancel')}
           </button>
-          <button className="btn btn-danger" onClick={onYes}>
+          <button className="f-btn f-btn-danger" onClick={onYes}>
             {yes}
           </button>
         </>
       }
     >
-      <p className="text-bone/90">{text}</p>
+      <p>{text}</p>
     </Modal>
   );
 }
