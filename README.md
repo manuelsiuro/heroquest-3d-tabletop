@@ -139,6 +139,20 @@ scroll fires a cinder bolt. An attack whose every die hits is a critical (one mo
 and a hero who fells two foes in one turn starts a streak. In the 3D scene, `scene/loot.ts`
 draws the piles and `scene/smoke.ts` the clouds.
 
+## Terrain, the Ash Tide and dungeon events
+
+Tiles can carry terrain (`src/content/terrain.ts`, set per quest): water and rubble cost two
+steps, a chasm can't be crossed but doesn't block sight, embers burn whoever walks in, and a
+monster on a dark tile is seen only from next to it. The Ash Tide (`src/content/dread.ts`)
+rises every round and with searches and traps; kindling a brazier, sealing an altar, a shrine
+or lantern oil push it back. Each level makes monsters faster, then brings wanderers, then
+stronger blows. From round 3 a dungeon event card is drawn each round (`src/content/events.ts`:
+shared cards plus two per setting), and the first step into a room may bring an ambush, an
+omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D side is
+`scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
+light and ash follow the tide) and `models/setpieces.ts` (shrines, the mine cart, vents and
+the pieces of later releases, previewed in `/dev/setpieces.html`).
+
 ## Sound
 
 `src/game/soundscape.ts` builds the background from oscillators and noise: a low drone, an
