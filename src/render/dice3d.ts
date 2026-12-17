@@ -388,6 +388,7 @@ export class DiceTray {
   private pending: (() => void) | null = null;
   private disposed = false;
   private count = 0;
+  private fadeTimer = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -449,6 +450,7 @@ export class DiceTray {
 
   roll(dice: DieSpec[], opts: RollOptions = {}): Promise<void> {
     if (this.disposed) return Promise.resolve();
+    this.cancelFade();
     this.settleNow();
     this.removeDice();
     const list = dice.slice(0, MAX_DICE);
@@ -584,10 +586,36 @@ export class DiceTray {
   }
 
   clear() {
+    this.cancelFade();
     this.settleNow();
     this.removeDice();
     this.count = 0;
     if (!this.disposed) this.render();
+  }
+
+  /**
+   * Fade the dice out, then empty the tray: the end of a turn. A roll that starts meanwhile
+   * cancels the fade and shows normally. `ms` 0 empties it at once (reduced motion).
+   */
+  fadeOut(ms = 450) {
+    if (this.disposed || !this.dice.length || this.fadeTimer) return;
+    if (ms <= 0) {
+      this.clear();
+      return;
+    }
+    this.canvas.style.transition = `opacity ${ms}ms ease-out`;
+    this.canvas.style.opacity = '0';
+    this.fadeTimer = window.setTimeout(() => {
+      this.fadeTimer = 0;
+      this.clear();
+    }, ms);
+  }
+
+  private cancelFade() {
+    if (this.fadeTimer) clearTimeout(this.fadeTimer);
+    this.fadeTimer = 0;
+    this.canvas.style.transition = '';
+    this.canvas.style.opacity = '';
   }
 
   dispose() {

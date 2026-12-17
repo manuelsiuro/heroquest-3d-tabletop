@@ -279,6 +279,12 @@ export function Game(props: {
       let round = prev.round;
       const onEvent = (e: GameEvent) => {
         if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
+        // a turn is over (the next hero is up, or the enemies' or heroes' phase begins):
+        // the dice of the last roll leave the tray
+        if (e.t === 'select' || e.t === 'phase') {
+          tray.current?.fadeOut(st.reducedMotion ? 0 : 450);
+          setDiceCaption(null);
+        }
         const lines = linesFor([e], res.state, round);
         if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
         setCoach((c) => advanceCoach(c, e));
