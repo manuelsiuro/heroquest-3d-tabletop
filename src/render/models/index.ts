@@ -1,20 +1,11 @@
-// Character miniatures: heroes, monsters and the companion.
-// Figures listed in MODELLED come from Blender (public/models/<id>.glb); the
-// rest are still built in code until their model is made.
+// Character miniatures: heroes, monsters and the companion. Every figure is a Blender
+// model (public/models/<id>.glb, built by the scripts in blender/).
 import type { HeroClass, MonsterType, QuestDef } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
-import { createHeroRig as codeHero, createCompanionRig as codeCompanion } from './heroes';
-import { createMonsterRig as codeMonster } from './monsters';
-import { disposeCharacterCache as disposeCodeCache } from './rigkit';
-import { createGltfRig, disposeFigureCache, hasFigure, preloadFigures } from './gltfRig';
+import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
 
-import { MODELLED } from './figureList';
-
-export { heroColor, HERO_COLORS } from './heroes';
-export { MODELLED };
-
-/** Loads the Blender models a quest needs. Rejects if one cannot be fetched. */
-export const loadFigures = (ids: readonly string[]) => preloadFigures(ids.filter((id) => MODELLED.includes(id)));
+/** Loads the models a quest needs. Rejects if one cannot be fetched. */
+export const loadFigures = (ids: readonly string[]) => preloadFigures(ids);
 
 /** Every figure that can appear in a quest: the party, the monsters placed, summoned, triggered or wandering, the companion. */
 export function questFigures(quest: QuestDef, party: readonly HeroClass[]): string[] {
@@ -29,11 +20,9 @@ export function questFigures(quest: QuestDef, party: readonly HeroClass[]): stri
   return [...ids];
 }
 
-export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => (hasFigure(cls) ? createGltfRig(cls, opts, 'hero') : codeHero(cls, opts));
-export const createCompanionRig = (opts: RigOptions): Rig => (hasFigure('companion') ? createGltfRig('companion', opts, 'companion') : codeCompanion(opts));
-export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => (hasFigure(type) ? createGltfRig(type, opts, 'monster') : codeMonster(type, opts));
+// The figures of a quest are loaded before its world is built (FigureGate): these throw if one is not.
+export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => createGltfRig(cls, opts, 'hero');
+export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('companion', opts, 'companion');
+export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(type, opts, 'monster');
 
-export function disposeCharacterCache() {
-  disposeCodeCache();
-  disposeFigureCache();
-}
+export const disposeCharacterCache = disposeFigureCache;

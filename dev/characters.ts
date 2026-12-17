@@ -7,7 +7,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { floorMaterial } from '../src/render/materials';
-import { createCompanionRig, createHeroRig, createMonsterRig, loadFigures, MODELLED } from '../src/render/models';
+import { createCompanionRig, createHeroRig, createMonsterRig, loadFigures } from '../src/render/models';
+import { FIGURE_IDS } from '../src/render/models/figureList';
 import type { Quality, Rig, RigAnim } from '../src/render/types';
 import type { HeroClass, MonsterType } from '../src/engine/types';
 
@@ -66,7 +67,7 @@ composer.addPass(new RenderPass(scene, camera));
 composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.85));
 composer.addPass(new OutputPass());
 
-if (params.get('code') !== '1') await loadFigures(MODELLED);
+await loadFigures(FIGURE_IDS);
 type Entry = { name: string; make: () => Rig };
 const heroes: HeroClass[] = ['sellsword', 'runesmith', 'ranger', 'arcanist'];
 const monsters: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { BONES, BUDGET, CLIPS, FIGURE_IDS, MODELLED } from '../src/render/models/figureList';
+import { BONES, BUDGET, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
 import { QUESTS } from '../src/content/quests';
 import { BIOMES } from '../src/engine/types';
@@ -13,17 +13,13 @@ const dir = join(__dirname, '../public/models');
 const file = (id: string) => join(dir, `${id}.glb`);
 
 describe('figure models', () => {
-  it('lists only known figures', () => {
-    for (const id of MODELLED) expect(FIGURE_IDS as readonly string[]).toContain(id);
-  });
-
-  it('ships no model the game does not list', () => {
+  it('ships one model for each figure, and nothing else', () => {
     // every file in the folder is downloaded for offline play
     const files = readdirSync(dir).filter((f) => f.endsWith('.glb'));
-    expect(files.sort()).toEqual(MODELLED.map((id) => `${id}.glb`).sort());
+    expect(files.sort()).toEqual(FIGURE_IDS.map((id) => `${id}.glb`).sort());
   });
 
-  for (const id of MODELLED) {
+  for (const id of FIGURE_IDS) {
     it(`${id}.glb keeps the contract`, async () => {
       expect(existsSync(file(id)), `${id}.glb is missing: run "npm run models -- ${id}"`).toBe(true);
       const buf = readFileSync(file(id));
@@ -71,7 +67,7 @@ describe('figure models', () => {
   }
 
   it('all models together fit the download budget', () => {
-    const total = MODELLED.filter((id) => existsSync(file(id))).reduce((n, id) => n + statSync(file(id)).size, 0);
+    const total = FIGURE_IDS.filter((id) => existsSync(file(id))).reduce((n, id) => n + statSync(file(id)).size, 0);
     expect(total).toBeLessThanOrEqual(BUDGET.totalBytes);
   });
 });

@@ -3,7 +3,7 @@
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
 Four heroes, rune dice, twelve spells in four schools, an armory and a six-quest campaign,
 in English and French. Nothing is downloaded from an asset store: the figures are built by
-Blender scripts kept in this repo (eleven of the fourteen so far), and the dungeon, its
+Blender scripts kept in this repo, and the dungeon, its
 textures, the effects, the music and the sound are made by code at run time.
 
 Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs as an app
@@ -39,10 +39,10 @@ npm run models     # rebuild the figures with Blender, then pack them (see Figur
 
 ## Figures
 
-The heroes and the monsters are built in Blender 5.2 by Python scripts, so they can be
-rebuilt from nothing or refined by hand. `MODELLED` in `src/render/models/figureList.ts`
-lists the figures that have a model; the others (the companion, the orc and the ghoul for
-now) still use the older rigs built in code (`heroes.ts`, `monsters.ts`, `rigkit.ts`).
+The fourteen figures (four heroes, the companion, nine monsters) are built in Blender 5.2
+by Python scripts, so they can be rebuilt from nothing or refined by hand.
+`src/render/models/figureList.ts` lists them, and a test checks that `public/models` holds
+exactly one model for each.
 
 - `npm run models` rebuilds all of them; `npm run models -- goblin orc` rebuilds some. It
   runs Blender without its window (`$BLENDER`, or the macOS app path by default), then packs
