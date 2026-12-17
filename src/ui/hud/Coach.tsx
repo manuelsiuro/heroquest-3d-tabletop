@@ -25,11 +25,15 @@ export function coachTip(s: GameState, c: CoachState): string | null {
     (k === 'move' && opened) ||
     (k === 'attack' && fought) ||
     (k === 'end' && s.round > 1) ||
-    (k === 'treasure' && s.searchedRooms.length > 0);
+    (k === 'treasure' && s.searchedRooms.length > 0) ||
+    // the tide tip has its moment in rounds 3 and 4, or until the meter is opened
+    (k === 'tide' && s.round > 4);
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';
   if (!done('move') && h.turn.rolled != null) return 'move';
+  // after round 2 the tide has begun to rise: one word about the meter, while nothing presses
+  if (s.round >= 3 && !foes && !done('tide') && h.turn.rolled == null) return 'tide';
   if (done('attack') && !foes && !done('treasure') && canSearchTreasure(s, h) == null) return 'treasure';
   if ((h.turn.acted || (h.turn.rolled != null && h.turn.moveLeft === 0)) && !done('end')) return 'end';
   if (done('treasure') && !done('traps') && canSearchTraps(s, h) == null && b.region[h.y * b.w + h.x] === 0) return 'traps';

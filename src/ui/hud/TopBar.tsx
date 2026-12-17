@@ -7,6 +7,7 @@ import type { CameraView } from '../../render/scene/world';
 import { cap, tr } from '../text';
 import { ref } from '../text';
 import { Icon } from '../forge/icons';
+import { TideGauge } from './TideGauge';
 
 export function objectiveProgress(s: GameState): string | null {
   const q = questById(s.questId);
@@ -26,6 +27,9 @@ export function objectiveProgress(s: GameState): string | null {
 
 export function TopBar(props: {
   state: GameState;
+  /** The Ash Tide as the animation has it (it moves while a step plays). */
+  dread: number;
+  onTide?(): void;
   onMenu(): void;
   onInventory(): void;
   onChronicle(): void;
@@ -61,7 +65,7 @@ export function TopBar(props: {
           <Icon name="menu" size={20} />
         </button>
       </div>
-      <div className="f-plate pointer-events-auto flex min-w-0 flex-1 items-center gap-3 py-1.5 pr-2 pl-4 sm:max-w-xl sm:flex-none sm:pr-2.5">
+      <div className="f-plate pointer-events-auto flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 pl-4 sm:max-w-xl sm:flex-initial sm:gap-3 sm:pr-2.5">
         <div className="min-w-0 flex-1">
           <h1 className="f-title line-clamp-2 text-[0.9rem] leading-tight text-balance max-[400px]:text-[0.8rem] max-[400px]:tracking-[0.02em] sm:text-base">{t(`quest.${s.questId}.title`)}</h1>
           <p className="flex items-start gap-1.5 text-[0.82rem] leading-tight text-[#d6c4a1] max-[400px]:text-[0.76rem]" title={t(`quest.${s.questId}.goal`)}>
@@ -69,10 +73,12 @@ export function TopBar(props: {
             <span className="line-clamp-2">{progress ?? t(`quest.${s.questId}.goal`)}</span>
           </p>
         </div>
-        <span className="f-medal hidden shrink-0 min-[420px]:inline-flex" title={t('hud.round', { n: s.round })}>
+        {/* phones keep the room for the title and the tide: the round shows in its banner and the chronicle */}
+        <span className="f-medal hidden shrink-0 sm:inline-flex" title={t('hud.round', { n: s.round })}>
           <span className="f-num text-lg leading-none text-[#ffd9a0]">{s.round}</span>
           <span className="sr-only">{t('hud.round', { n: s.round })}</span>
         </span>
+        <TideGauge value={props.dread} onOpen={props.onTide} />
       </div>
       <div className="pointer-events-auto ml-auto flex items-center gap-1">
         {/* phones open the inventory by tapping the selected hero again: the title keeps the room */}

@@ -579,6 +579,36 @@
   }
 }
 
+/* the Ash Tide meter: a pulse when the tide moves, a red flare when it reaches a new level */
+@keyframes f-tide-pulse {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes f-tide-flare {
+  0% {
+    filter: brightness(1) drop-shadow(0 0 0 rgba(255, 50, 20, 0));
+  }
+  20% {
+    filter: brightness(1.35) drop-shadow(0 0 14px rgba(255, 50, 20, 0.95));
+  }
+  100% {
+    filter: brightness(1) drop-shadow(0 0 0 rgba(255, 50, 20, 0));
+  }
+}
+.f-tide-pulse {
+  animation: f-tide-pulse 0.6s ease-out;
+}
+.f-tide-flare {
+  animation: f-tide-pulse 0.6s ease-out, f-tide-flare 1.6s ease-out;
+}
+
 /* ---------------------------------------------------------------- menu screens */
 @layer components {
   /* a choice sunk into the plate; lit in its own colour (--c) when chosen */

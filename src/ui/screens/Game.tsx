@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { EVENTS, type EventCardId } from '../../content/events';
 import { BELT_NUMBERS } from '../../content/items';
 import { questById } from '../../content/quests';
 import { inside } from '../../engine/board';
@@ -19,6 +20,7 @@ import {
   interactables,
   reachable,
   spellTargets,
+  terrainOf,
   visibleOf,
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
@@ -34,7 +36,8 @@ import { animate, DiceRequest } from '../../render/animator';
 import { DiceTray } from '../../render/dice3d';
 import { renderPortraits } from '../../render/portraits';
 import { CameraView, PickResult, World } from '../../render/scene/world';
-import { lootGoldOf, linesFor, LogLine } from '../chronicle';
+import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
+import { beltError } from '../contentText';
 import { ref } from '../text';
 import { ActionBar, Menu, Mode } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
@@ -45,6 +48,7 @@ import { Banner, BannerState } from '../hud/Banner';
 import { QuestIntro } from '../hud/QuestIntro';
 import { GameMenu } from '../hud/GameMenu';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
+import { EventCard, type EventCardState } from '../hud/EventCard';
 
 export interface QuestEnd {
   state: GameState;
@@ -85,6 +89,14 @@ export function Game(props: {
     ]
   );
   const [banner, setBanner] = useState<BannerState | null>(null);
+  /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
+  const [eventCard, setEventCard] = useState<EventCardState | null>(null);
+  /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
+  const [liveDread, setLiveDread] = useState<number | null>(null);
+  /** Desktop: the ground under the mouse when it has a rule (terrain, a rumbling vent), and where to show it. */
+  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number } | null>(null);
+  const pointer = useRef({ x: 0, y: 0 });
+  const rootRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
@@ -228,6 +240,11 @@ export function Game(props: {
     const id = setTimeout(() => setToast(null), 2600);
     return () => clearTimeout(id);
   }, [toast]);
+  useEffect(() => {
+    if (!eventCard) return;
+    const id = setTimeout(() => setEventCard(null), settingsRef.current.fast ? 2600 : 3800);
+    return () => clearTimeout(id);
+  }, [eventCard]);
 
   const hooks = useMemo(
     () => ({
@@ -299,6 +316,8 @@ export function Game(props: {
       setMode(null);
       const st = settingsRef.current;
       let round = prev.round;
+      // the chronicle's memory of this step (an event card and the lines it leads to)
+      const nar = newNarration();
       const onEvent = (e: GameEvent) => {
         if (e.t === 'phase' && e.phase === 'heroes') round = e.round;
         // a turn is over (the next hero is up, or the enemies' or heroes' phase begins):
@@ -308,7 +327,11 @@ export function Game(props: {
           setDiceCaption(null);
         }
         if (e.t === 'gather') lootGold.current += e.gold;
-        const lines = linesFor([e], res.state, round);
+        if (e.t === 'dread') setLiveDread(e.value);
+        // an event card (a quiet one only makes a chronicle line) and a room's surprise
+        if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });
+        if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
+        const lines = linesFor([e], res.state, round, nar);
         if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
         setCoach((c) => advanceCoach(c, e));
       };
@@ -323,6 +346,7 @@ export function Game(props: {
       if (w && !w.alive) return;
       sRef.current = res.state;
       setS(res.state);
+      setLiveDread(null);
       busyRef.current = false;
       setBusy(false);
       // music follows danger
@@ -392,6 +416,10 @@ export function Game(props: {
     const b = boardOfState(cur);
     if (kind === 'hover') {
       setHover(p.tile);
+      // ground with a rule of its own, on a tile the party has seen: its name and rule by the pointer
+      const tile = p.tile;
+      const ruled = tile != null && cur.explored[tile] === 1 && (terrainOf(cur, tile) != null || cur.vents?.includes(tile));
+      setGroundTip((g) => (!ruled ? null : g && g.tile === tile ? g : { tile: tile!, ...pointer.current }));
       return;
     }
     if (import.meta.env.DEV && devBridge.pick?.(p)) return;
@@ -441,13 +469,15 @@ export function Game(props: {
     if (tileId != null) {
       const x = tileId % b.w;
       const y = Math.floor(tileId / b.w);
-      // chests, altars, the prisoner
+      // chests, altars and shrines, braziers (any tile of their footprint), the prisoner
       const inter = interactables(cur, hh);
       const chest = cur.chests.find((c) => c.x === x && c.y === y && inter.includes(c.id));
       const prop = cur.props.find((pp) => pp.x === x && pp.y === y && inter.includes(pp.id));
+      const fi = b.furnitureAt[tileId];
+      const brazier = fi >= 0 && inter.includes(`f${fi}`) ? `f${fi}` : null;
       const comp = cur.companion && cur.companion.x === x && cur.companion.y === y && inter.includes('companion');
-      if (chest || prop || comp) {
-        void dispatch({ a: 'interact', id: chest?.id ?? prop?.id ?? 'companion' });
+      if (chest || prop || brazier || comp) {
+        void dispatch({ a: 'interact', id: chest?.id ?? prop?.id ?? brazier ?? 'companion' });
         return;
       }
       const r = reachable(cur, hh.id);
@@ -533,7 +563,7 @@ export function Game(props: {
     [dispatch]
   );
 
-  /** A belt item: the smoke bomb goes off at once, the others ask for a target (a lone foe is taken at once). */
+  /** A belt item: the smoke bomb and lantern oil act at once, the others ask for a target (a lone foe is taken at once). */
   const applyBelt = useCallback(
     (item: BeltItem) => {
       const cur = sRef.current;
@@ -542,11 +572,11 @@ export function Game(props: {
       audio.play('click');
       const err = canUse(cur, hh, item);
       if (err) {
-        showToast(t(err));
+        showToast(t(beltError(item, err)));
         audio.play('error');
         return;
       }
-      if (item === 'smoke_bomb') {
+      if (item === 'smoke_bomb' || item === 'lantern_oil') {
         void dispatch({ a: 'use', item });
         return;
       }
@@ -666,7 +696,16 @@ export function Game(props: {
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-ink select-none">
+    <div
+      ref={rootRef}
+      className="relative h-full w-full overflow-hidden bg-ink select-none"
+      onPointerMoveCapture={(e) => {
+        // before the board's own listener, so a hover knows where the pointer is
+        if (e.pointerType !== 'mouse') return;
+        const r = rootRef.current!.getBoundingClientRect();
+        pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+      }}
+    >
       <div className="absolute inset-0">
         <canvas ref={canvasRef} className="block h-full w-full touch-none" aria-label={t(`quest.${quest.id}.title`)} />
       </div>
@@ -674,6 +713,8 @@ export function Game(props: {
 
       <TopBar
         state={s}
+        dread={liveDread ?? s.dread ?? 0}
+        onTide={() => setCoach((c) => (c.done.includes('tide') ? c : { ...c, done: [...c.done, 'tide'] }))}
         onMenu={() => setMenu(true)}
         onInventory={() => setInventory(sRef.current.active)}
         onChronicle={() => setChronicleOpen((v) => !v)}
@@ -723,6 +764,8 @@ export function Game(props: {
       )}
 
       {banner && <Banner banner={banner} />}
+      {eventCard && <EventCard card={eventCard} />}
+      {groundTip && !busy && <GroundTip state={s} tip={groundTip} />}
 
       {intro && (
         <QuestIntro
@@ -764,6 +807,36 @@ export function Game(props: {
             props.onExit();
           }}
         />
+      )}
+    </div>
+  );
+}
+
+/** Desktop hover: the name and rule of the ground under the mouse (terrain, or a vent about to erupt). */
+function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: number; x: number; y: number } }) {
+  const terrain = terrainOf(s, tip.tile);
+  const vent = s.vents?.includes(tip.tile);
+  if (!terrain && !vent) return null;
+  const W = 256;
+  const left = Math.max(8, Math.min(tip.x + 18, window.innerWidth - W - 8));
+  const top = Math.max(8, Math.min(tip.y + 20, window.innerHeight - 140));
+  return (
+    <div
+      className="forge-ui f-plate anim-fade pointer-events-none absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8]"
+      style={{ left, top, width: W }}
+      role="tooltip"
+    >
+      {vent && (
+        <>
+          <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('hud.vent')}</span>
+          <span className="block">{t('hud.vent.desc', { n: EVENTS.ventDamage })}</span>
+        </>
+      )}
+      {terrain && (
+        <>
+          <span className={`f-title block text-[0.82rem] ${vent ? 'mt-1' : ''}`}>{t(`terrain.${terrain}`)}</span>
+          <span className="block">{t(`terrain.${terrain}.desc`)}</span>
+        </>
       )}
     </div>
   );

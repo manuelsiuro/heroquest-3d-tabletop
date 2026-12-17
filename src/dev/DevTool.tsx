@@ -4,14 +4,16 @@
 // English only: players never see it.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DREAD } from '../content/dread';
+import { EVENT_CARDS } from '../content/events';
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { passable } from '../engine/los';
-import { beltCount, boardOfState, heroById, isFree, onBoard } from '../engine/queries';
+import { beltCount, boardOfState, dreadLevel, heroById, isFree, onBoard, terrainAt } from '../engine/queries';
 import type { Ctx } from '../engine/reducer';
-import { BELT_ITEMS, BeltItem, ConsumableId, DX, DY, GameState, HERO_ORDER, HeroClass, ItemId, PartyHero } from '../engine/types';
+import { BELT_ITEMS, BeltItem, ConsumableId, DX, DY, GameState, HERO_ORDER, HeroClass, ItemId, PartyHero, Terrain, TERRAINS } from '../engine/types';
 import { inSandbox, setSandbox } from '../game/storage';
 import { t } from '../i18n';
 import { useDevBridge } from './bridge';
@@ -24,6 +26,7 @@ const BELT: Array<[ConsumableId, string]> = [
   ['fire_flask', 'Fire flasks'],
   ['smoke_bomb', 'Smoke bombs'],
   ['ember_scroll', 'Ember scrolls'],
+  ['lantern_oil', 'Lantern oil'],
 ];
 const carried = (p: PartyHero, id: ConsumableId) =>
   id === 'draught' ? p.draughts : id === 'holy_water' ? p.holyWater : id === 'trap_kit' ? p.trapKits : beltCount(p, id as BeltItem);
@@ -91,7 +94,11 @@ export default function DevTool() {
   const [sel, setSel] = useState<HeroClass>('sellsword');
   const [reveal, setReveal] = useState(false);
   const [xray, setXray] = useState(false);
-  const [teleporting, setTeleporting] = useState(false);
+  // the next tap on the board: moves the selected hero there, or changes that tile's terrain
+  const [picking, setPicking] = useState<null | 'teleport' | 'terrain'>(null);
+  const teleporting = picking === 'teleport';
+  const [eventId, setEventId] = useState<string>(EVENT_CARDS[0].id);
+  const [ground, setGround] = useState<Terrain | ''>('rubble');
   const [seed, setSeed] = useState('1');
   const xrayRef = useRef<XRay | null>(null);
 
@@ -118,7 +125,7 @@ export default function DevTool() {
     if (!world) {
       setReveal(false);
       setXray(false);
-      setTeleporting(false);
+      setPicking(null);
     }
   }, [world]);
   useEffect(() => {
@@ -142,9 +149,9 @@ export default function DevTool() {
     if (s && !s.heroes.some((h) => h.id === sel)) setSel(s.active);
   }, [s, sel]);
 
-  // teleport: the next tap on the board moves the selected hero there
+  // teleport or terrain: the next tap on the board picks the tile
   useEffect(() => {
-    if (!teleporting || !game) {
+    if (!picking || !game) {
       b.pick = null;
       return;
     }
@@ -152,15 +159,17 @@ export default function DevTool() {
       if (p.tile == null) return true;
       const cur = game.state();
       const w = boardOfState(cur).w;
-      setTeleporting(false);
-      void cheat(dev.teleport(sel, p.tile % w, Math.floor(p.tile / w)));
+      setPicking(null);
+      const x = p.tile % w;
+      const y = Math.floor(p.tile / w);
+      void cheat(picking === 'teleport' ? dev.teleport(sel, x, y) : dev.setTerrain(x, y, ground || null));
       return true;
     };
     return () => {
       b.pick = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teleporting, game, sel]);
+  }, [picking, game, sel, ground]);
 
   const enterSandbox = () => {
     if (!inSandbox()) setSandbox(true);
@@ -201,10 +210,10 @@ export default function DevTool() {
     return (
       <>
         {tab}
-        {teleporting && (
+        {picking && (
           <div className="forge-ui f-plate fixed bottom-24 left-1/2 z-[80] -translate-x-1/2 px-4 py-2 text-[0.85rem] text-[#eadbbf]" role="status">
-            Tap a floor tile to move {heroName(sel)} ·{' '}
-            <button className="underline" onClick={() => setTeleporting(false)}>
+            {picking === 'teleport' ? `Tap a floor tile to move ${heroName(sel)}` : `Tap a floor tile to make it ${ground || 'plain'}`} ·{' '}
+            <button className="underline" onClick={() => setPicking(null)}>
               cancel
             </button>
           </div>
@@ -392,7 +401,7 @@ export default function DevTool() {
                     on={teleporting}
                     disabled={busy}
                     onClick={() => {
-                      setTeleporting((v) => !v);
+                      setPicking((v) => (v === 'teleport' ? null : 'teleport'));
                       if (narrow()) setOpen(false);
                     }}
                   >
@@ -427,6 +436,72 @@ export default function DevTool() {
                   </Btn>
                 </Row>
                 <p className="text-[0.74rem] text-[#8f8068]">The seed sets the dice and the treasure deck; the map itself is fixed per quest.</p>
+              </Section>
+
+              <Section title="Tide, events and terrain">
+                <Row label={`Tide ${s.dread}/${DREAD.max} · L${dreadLevel(s)}`}>
+                  <Btn disabled={busy} onClick={() => void cheat(dev.setDread(s.dread - 3))}>
+                    −3
+                  </Btn>
+                  <Btn disabled={busy} onClick={() => void cheat(dev.setDread(s.dread + 3))}>
+                    +3
+                  </Btn>
+                  <Btn disabled={busy} onClick={() => void cheat(dev.setDread(0))}>
+                    0
+                  </Btn>
+                  <Btn disabled={busy} onClick={() => void cheat(dev.setDread(DREAD.max))}>
+                    Max
+                  </Btn>
+                </Row>
+                <Row label="Event">
+                  <select
+                    className="f-socket min-w-0 flex-1 bg-[#15110e] px-2 py-1 text-[0.82rem] text-[#f6e2bb]"
+                    value={eventId}
+                    onChange={(e) => setEventId(e.target.value)}
+                    aria-label="Event card"
+                  >
+                    {EVENT_CARDS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {t(`event.${c.id}`)} ({c.biome ?? 'shared'})
+                      </option>
+                    ))}
+                  </select>
+                  <Btn disabled={busy || s.phase !== 'heroes'} onClick={() => void cheat(dev.drawEvent(eventId))}>
+                    Draw
+                  </Btn>
+                </Row>
+                <Row label="Terrain">
+                  <select
+                    className="f-socket min-w-0 flex-1 bg-[#15110e] px-2 py-1 text-[0.82rem] text-[#f6e2bb]"
+                    value={ground}
+                    onChange={(e) => setGround(e.target.value as Terrain | '')}
+                    aria-label="Terrain"
+                  >
+                    <option value="">plain</option>
+                    {TERRAINS.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                </Row>
+                <Row>
+                  {h && (
+                    <Btn disabled={busy || !onBoard(h)} onClick={() => void cheat(dev.setTerrain(h.x, h.y, ground || null))} title={`Now: ${terrainAt(s, h.x, h.y) ?? 'plain'}`}>
+                      At {heroName(sel)}
+                    </Btn>
+                  )}
+                  <Btn
+                    on={picking === 'terrain'}
+                    disabled={busy}
+                    onClick={() => {
+                      setPicking((v) => (v === 'terrain' ? null : 'terrain'));
+                      if (narrow()) setOpen(false);
+                    }}
+                  >
+                    Tap a tile
+                  </Btn>
+                </Row>
               </Section>
             </>
           )}

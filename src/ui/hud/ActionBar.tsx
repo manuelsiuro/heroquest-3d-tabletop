@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { DREAD } from '../../content/dread';
+import { ROOM } from '../../content/events';
 import { SPELLS } from '../../content/spells';
 import {
   activeHero,
   adjacentDoors,
   attackTargets,
   beltCount,
+  brazierIndex,
   canAct,
   canCast,
   canDrink,
@@ -20,7 +23,7 @@ import {
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { beltRule, spellDesc } from '../contentText';
+import { beltError, beltRule, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 
@@ -43,6 +46,14 @@ interface Btn {
   primary?: boolean;
   /** A count in the corner (belt items carried). */
   badge?: number;
+}
+
+/** What the Use action does with the first thing the hero can use: kindle a brazier, pray at a shrine, or the rest. */
+export function interactKind(s: GameState, id: string | undefined): 'kindle' | 'pray' | 'interact' {
+  if (!id) return 'interact';
+  if (brazierIndex(s, id) >= 0) return 'kindle';
+  if (s.props.some((p) => p.id === id && p.type === 'shrine')) return 'pray';
+  return 'interact';
 }
 
 export function ActionBar(props: {
@@ -96,6 +107,9 @@ export function ActionBar(props: {
   const belt = h ? BELT_ITEMS.filter((it) => beltCount(h, it) > 0) : [];
   const beltTotal = h ? belt.reduce((a, it) => a + beltCount(h, it), 0) : 0;
   const beltErr = h && belt.length ? (belt.map((it) => canUse(s, h, it)).find((e) => e === 'err.acted') ?? null) : null;
+  // the Use action names what it does to the first thing within reach
+  const inter = h ? interactables(s, h) : [];
+  const use = interactKind(s, inter[0]);
   const btns: Btn[] = h
     ? [
         {
@@ -142,13 +156,19 @@ export function ActionBar(props: {
         },
         {
           id: 'use',
-          icon: 'hand',
-          label: interactables(s, h).length ? t('act.interact') : t('act.disarm'),
-          short: interactables(s, h).length ? undefined : t('act.short.disarm'),
-          tip: interactables(s, h).length ? t('tip.interact') : t('tip.disarm'),
+          icon: !inter.length ? 'hand' : use === 'kindle' ? 'flame' : use === 'pray' ? 'candle' : 'hand',
+          label: !inter.length ? t('act.disarm') : t(`act.${use}`),
+          short: inter.length ? undefined : t('act.short.disarm'),
+          tip: !inter.length
+            ? t('tip.disarm')
+            : use === 'kindle'
+              ? t('tip.kindle', { n: -DREAD.kindle, r: DREAD.kindleLight })
+              : use === 'pray'
+                ? t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine })
+                : t('tip.interact'),
           code: 'KeyE',
-          enabled: acting && (interactables(s, h).length > 0 || disarmable(s, h).length > 0),
-          show: interactables(s, h).length > 0 || disarmable(s, h).length > 0,
+          enabled: acting && (inter.length > 0 || disarmable(s, h).length > 0),
+          show: inter.length > 0 || disarmable(s, h).length > 0,
           primary: true,
         },
         {
@@ -288,7 +308,8 @@ export function ActionBar(props: {
         >
           <div className="scroll-y flex min-h-0 flex-col gap-1.5 sm:flex-row">
             {belt.map((it) => {
-              const err = live ? canUse(s, h, it) : 'err.acted';
+              const why = live ? canUse(s, h, it) : 'err.acted';
+              const err = why && beltError(it, why);
               return (
                 <button
                   key={it}

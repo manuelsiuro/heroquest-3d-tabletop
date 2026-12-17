@@ -1,14 +1,18 @@
-// 0.6 chronicle lines: belt items, loot, smoke, critical hits, kill streaks and the new treasure cards
-// give known keys, and read without a missing key or placeholder in both languages.
+// 0.6 chronicle lines (belt items, loot, smoke, critical hits, kill streaks, the new treasure cards) and
+// 0.7 ones (the Ash Tide, event cards, terrain, rooms, braziers, shrines) give known keys, and read without a missing key or placeholder in both languages.
 import { describe, expect, it } from 'vitest';
 import { ASHGATE } from '../src/content/quests/q0-ashgate';
 import { createGame, freshParty } from '../src/engine/state';
-import { BELT_ITEMS, GameEvent } from '../src/engine/types';
+import { BELT_ITEMS, GameEvent, TERRAINS } from '../src/engine/types';
 import { BELT_NUMBERS } from '../src/content/items';
+import { DREAD } from '../src/content/dread';
+import { EVENT_CARDS, ROOM_WEIGHTS } from '../src/content/events';
+import { monsterVisible, visibleOf } from '../src/engine/queries';
 import { hasKey, setLang, t, type Lang } from '../src/i18n';
-import { beltRule } from '../src/ui/contentText';
-import { linesFor, lootGoldOf } from '../src/ui/chronicle';
+import { beltError, beltRule } from '../src/ui/contentText';
+import { linesFor, lootGoldOf, newNarration } from '../src/ui/chronicle';
 import { TextRef } from '../src/ui/text';
+import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../src/ui/tide';
 
 const s = createGame(ASHGATE, freshParty(), 1);
 const goblin = s.monsters[0];
@@ -98,5 +102,124 @@ describe('chronicle 0.6', () => {
       expect(beltRule('ember_scroll')).toContain(`${BELT_NUMBERS.scrollDice}`);
     }
     setLang('en');
+  });
+});
+
+// 0.7 chronicle lines: the Ash Tide, dungeon event cards, terrain, rooms, braziers and shrines.
+describe('chronicle 0.7', () => {
+  it('tells the tide only when it matters', () => {
+    expect(check({ t: 'dread', value: 4, delta: -3, level: 0, cause: 'kindle' }, ['log.tideFalls'])[0].tone).toBe('magic');
+    check({ t: 'dread', value: 2, delta: -2, level: 0, cause: 'shrine' }, ['log.tideFalls']);
+    check({ t: 'dread', value: 0, delta: -4, level: 0, cause: 'oil' }, ['log.tideFalls']);
+    check({ t: 'dread', value: 3, delta: -3, level: 0, cause: 'seal' }, ['log.tideFalls']);
+    // the round's slow rise, searches and traps, and small event moves stay quiet
+    check({ t: 'dread', value: 5, delta: 1, level: 0, cause: 'round' }, []);
+    check({ t: 'dread', value: 5, delta: 1, level: 0, cause: 'search' }, []);
+    check({ t: 'dread', value: 5, delta: 1, level: 0, cause: 'trap' }, []);
+    check({ t: 'dread', value: 5, delta: 1, level: 0, cause: 'event' }, []);
+    expect(render(check({ t: 'dread', value: 7, delta: 2, level: 1, cause: 'event' }, ['log.tideRises'])[0].text, 'en')).toContain(`7/${DREAD.max}`);
+  });
+
+  it('says what a new tide level brings', () => {
+    for (let level = 1; level <= DREAD.levels.length; level++) {
+      const up = check({ t: 'dreadLevel', level, rising: true }, ['log.tideUp']);
+      expect(up[0].tone).toBe('danger');
+      expect(render(up[0].text, 'en')).toContain(t(`dread.level${level}`, {}, 'en'));
+    }
+    expect(render(check({ t: 'dreadLevel', level: 1, rising: true }, ['log.tideUp'])[0].text, 'en')).toContain(`${DREAD.walkBonus}`);
+    expect(render(check({ t: 'dreadLevel', level: 2, rising: true }, ['log.tideUp'])[0].text, 'fr')).toContain(`${DREAD.tideEvery}`);
+    expect(check({ t: 'dreadLevel', level: 0, rising: false }, ['log.tideDown'])[0].tone).toBe('magic');
+  });
+
+  it('names every event card', () => {
+    for (const c of EVENT_CARDS) {
+      const told = ['quiet', 'kings_voice', 'whispers', 'cold_water'].includes(c.id);
+      check({ t: 'dungeon', card: c.id }, [told ? 'log.eventDesc' : 'log.event']);
+    }
+    expect(check({ t: 'dungeon', card: 'omen_of_light' }, ['log.event'])[0].tone).toBe('treasure');
+    expect(check({ t: 'dungeon', card: 'collapse' }, ['log.event'])[0].tone).toBe('danger');
+    expect(check({ t: 'dungeon', card: 'quiet' }, ['log.eventDesc'])[0].tone).toBe('info');
+  });
+
+  it('tells ground an event changes, not the rest', () => {
+    for (const terrain of TERRAINS) {
+      const nar = newNarration();
+      const lines = linesFor([{ t: 'dungeon', card: 'tremor' }, { t: 'terrain', tiles: [1, 2, 3], terrain }], s, s.round, nar);
+      expect(lines.map((l) => l.text.k)).toEqual(['log.event', `log.terrain.${terrain}`]);
+      for (const l of lines) for (const lang of ['en', 'fr'] as const) expect(render(l.text, lang)).not.toMatch(/\{\w+\}/);
+    }
+    // a brazier's light, the developer tool, a turn after the card: no line
+    check({ t: 'terrain', tiles: [4], terrain: null }, []);
+    check({ t: 'terrain', tiles: [4], terrain: 'rubble' }, []);
+    const nar = newNarration();
+    const after = linesFor([{ t: 'dungeon', card: 'tremor' }, { t: 'select', hero: 'ranger' }, { t: 'terrain', tiles: [4], terrain: 'rubble' }], s, s.round, nar);
+    expect(after.map((l) => l.text.k)).toEqual(['log.event']);
+    // the context lasts across one-at-a-time calls, as the game screen makes them
+    const one = newNarration();
+    linesFor([{ t: 'dungeon', card: 'lights_out' }], s, s.round, one);
+    expect(linesFor([{ t: 'terrain', tiles: [5, 6], terrain: 'dark' }], s, s.round, one).map((l) => l.text.k)).toEqual(['log.terrain.dark']);
+  });
+
+  it('narrates carts, vents, rooms, shrines, braziers and falls', () => {
+    check({ t: 'cart', tiles: [1, 2, 3, 4] }, ['log.cart']);
+    expect(render(check({ t: 'vents', tiles: [1, 2] }, ['log.vents'])[0].text, 'en')).toContain('2 tiles');
+    check({ t: 'erupt', tiles: [1, 2] }, ['log.erupt']);
+    for (const kind of ['ambush', 'omen', 'shrine', 'cache'] as const) check({ t: 'room', hero: 'sellsword', room: 1, kind }, [`room.${kind}`]);
+    expect(render(check({ t: 'pray', hero: 'runesmith', id: 'p9', heal: 2 }, ['log.pray'])[0].text, 'en')).toContain('2');
+    check({ t: 'pray', hero: 'runesmith', id: 'p9', heal: 0 }, ['log.prayNoHeal']);
+    check({ t: 'kindle', hero: 'arcanist', id: 'f0' }, ['log.kindleBrazier']);
+    check({ t: 'fall', id: goblin.id }, ['log.fall']);
+    check({ t: 'use', hero: 'ranger', item: 'lantern_oil', target: 'ranger' }, ['log.use.lantern_oil']);
+    expect(check({ t: 'damage', to: { kind: 'hero', id: 'ranger' }, amount: 1, cause: 'hazard' }, ['log.damage'])[0].tone).toBe('danger');
+    expect(check({ t: 'damage', to: { kind: 'monster', id: goblin.id }, amount: 2, cause: 'hazard' }, ['log.damage'])[0].tone).toBe('combat');
+    check({ t: 'heal', to: 'ranger', amount: 1, cause: 'event' }, ['log.heal']);
+  });
+
+  it('keeps an unseen arrival a mystery, once per step', () => {
+    const hidden = s.monsters.find((m) => !monsterVisible(s, visibleOf(s), m))!;
+    expect(hidden).toBeDefined();
+    check({ t: 'spawn', id: hidden.id, type: hidden.type, cause: 'tide' }, ['log.spawnTide']);
+    check({ t: 'spawn', id: hidden.id, type: hidden.type, cause: 'event' }, ['log.spawnHidden']);
+    check({ t: 'spawn', id: hidden.id, type: hidden.type, cause: 'room' }, ['log.spawn']);
+    const two = linesFor(
+      [
+        { t: 'spawn', id: hidden.id, type: hidden.type, cause: 'event' },
+        { t: 'spawn', id: hidden.id, type: hidden.type, cause: 'event' },
+      ],
+      s
+    );
+    expect(two.map((l) => l.text.k)).toEqual(['log.spawnHidden']);
+    // one the party sees is named
+    const near = structuredClone(s);
+    const h = near.heroes[0];
+    const m = near.monsters[0];
+    m.x = h.x + 1;
+    m.y = h.y;
+    if (monsterVisible(near, visibleOf(near), m)) {
+      expect(linesFor([{ t: 'spawn', id: m.id, type: m.type, cause: 'event' }], near).map((l) => l.text.k)).toEqual(['log.spawn']);
+    }
+  });
+
+  it('has every text the tide, events, terrain and rooms show', () => {
+    const keys = [
+      ...EVENT_CARDS.flatMap((c) => [`event.${c.id}`, `event.${c.id}.desc`]),
+      ...TERRAINS.flatMap((k) => [`terrain.${k}`, `terrain.${k}.desc`]),
+      ...ROOM_WEIGHTS.flatMap(([k]) => [`help.room.${k}`, `help.rooms.${k}`, ...(k === 'quiet' ? [] : [`room.${k}`])]),
+      ...[0, 1, 2, 3].map((n) => `dread.level${n}`),
+      ...TIDE_FALLS.map((f) => f.key),
+      'act.kindle',
+      'act.pray',
+      'err.noTide',
+    ];
+    for (const k of keys) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
+    for (const lang of ['en', 'fr'] as const) {
+      setLang(lang);
+      expect(beltRule('lantern_oil')).toContain(`${-DREAD.oil}`);
+      for (const e of TIDE_EFFECTS) expect(render(e.text, lang)).not.toMatch(/\{\w+\}/);
+      expect(render(tideRises(), lang)).toContain(`${DREAD.roundFrom}`);
+    }
+    setLang('en');
+    expect(beltError('lantern_oil', 'err.noTarget')).toBe('err.noTide');
+    expect(beltError('ember_scroll', 'err.noTarget')).toBe('err.noTarget');
   });
 });

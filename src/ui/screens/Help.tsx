@@ -4,7 +4,10 @@ import { CRIT_BONUS, DROP_CHANCE, LOOT } from '../../content/loot';
 import { MONSTERS } from '../../content/monsters';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
-import { BELT_ITEMS, HERO_ORDER, MonsterType } from '../../engine/types';
+import { DREAD } from '../../content/dread';
+import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
+import { TERRAIN } from '../../content/terrain';
+import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Terrain } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -12,9 +15,12 @@ import { RuneFace, SchoolIcon } from '../components/art';
 import { StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
-import { beltRule, heroAbility, spellDesc } from '../contentText';
+import { beltRule, eventIsGood, heroAbility, spellDesc } from '../contentText';
+import { tr } from '../text';
+import { TIDE_COLORS } from '../hud/TideGauge';
+import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
-const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'controls'] as const;
+const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'dungeon', 'controls'] as const;
 type Tab = (typeof TABS)[number];
 
 function Section({ title, body }: { title: string; body: string }) {
@@ -24,6 +30,22 @@ function Section({ title, body }: { title: string; body: string }) {
       <p className="text-[0.95rem] leading-relaxed text-[#e3d3b4]">{body}</p>
     </section>
   );
+}
+
+/** A terrain's rule, its numbers from content/terrain.ts and content/dread.ts. */
+function terrainRule(k: Terrain): string {
+  if (k === 'water' || k === 'rubble') return t('help.terrain.rough', { n: TERRAIN.roughCost });
+  if (k === 'embers') return t('help.terrain.embers', { n: TERRAIN.embersDamage });
+  if (k === 'dark') return t('help.terrain.dark', { n: TERRAIN.darkSight, r: DREAD.kindleLight });
+  return t('help.terrain.chasm');
+}
+
+/** A room surprise's outcome, its numbers from content/events.ts and content/dread.ts. */
+function roomRule(k: (typeof ROOM_WEIGHTS)[number][0]): string {
+  if (k === 'omen') return t('help.rooms.omen', { n: ROOM.omen });
+  if (k === 'shrine') return t('help.rooms.shrine', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
+  if (k === 'cache') return t('help.rooms.cache', { min: ROOM.cacheMin, max: ROOM.cacheMin + ROOM.cacheStep * ROOM.cacheSteps });
+  return t(`help.rooms.${k}`);
 }
 
 const FOES: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
@@ -158,7 +180,7 @@ export function Help({ onClose }: { onClose(): void }) {
               ))}
             </ul>
             <Section title={t('help.belt.title')} body={t('help.belt.body')} />
-            <ul className="mb-5 grid gap-2.5 sm:grid-cols-3">
+            <ul className="mb-5 grid gap-2.5 sm:grid-cols-2">
               {BELT_ITEMS.map((id) => (
                 <li key={id} className="flex items-start gap-2.5">
                   <ItemArt id={id} size={48} />
@@ -215,6 +237,73 @@ export function Help({ onClose }: { onClose(): void }) {
                 })}
               </tbody>
             </table>
+          </>
+        )}
+        {tab === 'dungeon' && (
+          <>
+            <Section title={t('help.terrain.title')} body={t('help.terrain.body')} />
+            <dl className="mb-5 grid gap-x-3 gap-y-1.5 text-[0.9rem] sm:grid-cols-[auto_1fr]">
+              {TERRAINS.map((k) => (
+                <div key={k} className="contents">
+                  <dt className="font-bold text-[#f0dcb4]">{t(`terrain.${k}`)}</dt>
+                  <dd className="mb-1 text-[#cdbb98] sm:mb-0">{terrainRule(k)}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <Section title={t('help.tide.title')} body={t('help.tide.body', { max: DREAD.max })} />
+            <p className="mb-3 -mt-2 text-[0.92rem] text-[#cdbb98]">{tr(tideRises())}</p>
+            <h4 className="f-kicker mb-1.5">{t('help.tide.levels')}</h4>
+            <ul className="mb-3 flex flex-col gap-1 text-[0.9rem]">
+              {[0, ...DREAD.levels].map((from, level) => {
+                const effect = TIDE_EFFECTS.find((e) => e.level === level);
+                return (
+                  <li key={level} className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="f-num w-5 text-right" style={{ color: TIDE_COLORS[level] }}>
+                      {level}
+                    </span>
+                    <span className="font-bold" style={{ color: TIDE_COLORS[level] }}>
+                      {t(`dread.level${level}`)}
+                    </span>
+                    <span className="text-[0.8rem] text-[#a8977a]">{t('help.tide.from', { n: from })}</span>
+                    <span className="basis-full pl-7 text-[#cdbb98] sm:basis-auto sm:pl-0">{effect ? tr(effect.text) : t('help.tide.none')}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            <h4 className="f-kicker mb-1.5">{t('hud.tide.falls')}</h4>
+            <ul className="mb-5 flex flex-wrap gap-1.5">
+              {TIDE_FALLS.map((f) => (
+                <li key={f.key} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
+                  {t(f.key)} <span className="f-num text-[#9fd0ff]">−{f.n}</span>
+                </li>
+              ))}
+            </ul>
+
+            <Section title={t('help.light.title')} body={t('help.light.body', { kindle: -DREAD.kindle, r: DREAD.kindleLight, heal: ROOM.shrineHeal, shrine: -DREAD.shrine })} />
+
+            <Section title={t('help.events.title')} body={t('help.events.body', { from: EVENTS.fromRound, n: EVENT_CARDS.filter((c) => !c.biome).length })} />
+            <ul className="mb-5 grid gap-1.5 sm:grid-cols-2">
+              {EVENT_CARDS.filter((c) => !c.biome).map((c) => (
+                <li key={c.id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
+                  <span className={`block font-bold ${eventIsGood(c.id) ? 'text-[#ffd59a]' : 'text-[#f0dcb4]'}`}>
+                    {t(`event.${c.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{c.copies}</span>
+                  </span>
+                  <span className="text-[#cdbb98]">{t(`event.${c.id}.desc`)}</span>
+                </li>
+              ))}
+            </ul>
+
+            <Section title={t('help.rooms.title')} body={t('help.rooms.body')} />
+            <ul className="mb-2 flex flex-col gap-1 text-[0.9rem]">
+              {ROOM_WEIGHTS.map(([k, w]) => (
+                <li key={k}>
+                  <span className="font-bold text-[#f0dcb4]">{t(`help.room.${k}`)}</span>{' '}
+                  <span className="f-num text-[#e8c27a]">{pct(w / ROOM_WEIGHTS.reduce((a, [, x]) => a + x, 0))}</span>{' '}
+                  <span className="text-[#cdbb98]">{roomRule(k)}</span>
+                </li>
+              ))}
+            </ul>
           </>
         )}
         {tab === 'controls' && (

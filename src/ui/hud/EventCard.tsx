@@ -1,0 +1,48 @@
+import type { EventCardId } from '../../content/events';
+import type { HeroClass, RoomKind } from '../../engine/types';
+import { t, useLang } from '../../i18n';
+import { eventIsGood } from '../contentText';
+import { Icon, type IconName } from '../forge/icons';
+
+/** A dungeon event card drawn, or what a room held: shown a few seconds under the top bar. */
+export type EventCardState = { id: number } & ({ kind: 'event'; card: EventCardId } | { kind: 'room'; room: RoomKind; hero: HeroClass });
+
+const GOOD_ROOM: RoomKind[] = ['shrine', 'cache'];
+
+const ROOM_ICON: Record<RoomKind, IconName> = { ambush: 'skull', omen: 'flame', shrine: 'candle', cache: 'coin' };
+
+export function EventCard({ card }: { card: EventCardState }) {
+  useLang();
+  const good = card.kind === 'event' ? eventIsGood(card.card) : GOOD_ROOM.includes(card.room);
+  const icon: IconName = card.kind === 'room' ? ROOM_ICON[card.room] : good ? 'candle' : 'skull';
+  const kicker = card.kind === 'event' ? t('hud.event') : t('hud.roomKicker', { hero: t(`hero.${card.hero}.name`) });
+  const glow = good ? 'rgba(255,190,90,0.9)' : 'rgba(255,70,30,0.9)';
+  // phones: under the hero row (74px tall), where the tutorial tip goes (no events in the tutorial)
+  return (
+    <div
+      className="pointer-events-none absolute inset-x-0 top-[var(--topbar-h,calc(var(--safe-top)+70px))] z-[25] flex justify-center px-3 max-sm:top-[calc(var(--topbar-h,calc(var(--safe-top)+70px))+82px)]"
+      role="status"
+    >
+      <div key={card.id} className="forge-ui f-panel anim-rise flex w-[min(340px,100%)] items-start gap-3 py-3 pr-4 pl-3 [--fw:14px]">
+        <span className={`f-medal !h-10 !w-10 shrink-0 ${good ? 'text-[#ffcf8a]' : 'text-[#ff8a6a]'}`} aria-hidden="true">
+          <Icon name={icon} size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="f-kicker block !text-[0.6rem] !tracking-[0.22em]">{kicker}</span>
+          {card.kind === 'event' ? (
+            <>
+              <span className="f-title block text-[1rem] leading-tight" style={{ textShadow: `0 0 14px ${glow}` }}>
+                {t(`event.${card.card}`)}
+              </span>
+              <span className="mt-0.5 block text-[0.86rem] leading-snug text-pretty text-[#d6c4a1]">{t(`event.${card.card}.desc`)}</span>
+            </>
+          ) : (
+            <span className="f-title mt-0.5 block text-[0.92rem] leading-snug text-pretty" style={{ textShadow: `0 0 14px ${glow}` }}>
+              {t(`room.${card.room}`)}
+            </span>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}

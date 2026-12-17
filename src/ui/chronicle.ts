@@ -1,8 +1,12 @@
 // Engine events → chronicle lines (translated on display).
 
+import { DREAD } from '../content/dread';
 import { SPELL_NUMBERS } from '../content/spells';
+import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState } from '../engine/types';
+import { eventIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
+import { TIDE_EFFECTS } from './tide';
 
 export type Tone = 'info' | 'combat' | 'danger' | 'treasure' | 'magic' | 'victory';
 
@@ -32,8 +36,25 @@ export function lootGoldOf(lines: LogLine[]): number {
   return n;
 }
 
-/** `round` is the round the events belong to (the state may already be in the next one). */
-export function linesFor(events: GameEvent[], s: GameState, round = s.round): LogLine[] {
+/**
+ * What the chronicle remembers between the events of one step (the game screen narrates them one
+ * at a time): the dungeon event card being played, and whether an unseen arrival was told already.
+ */
+export interface Narration {
+  card: string | null;
+  erupted: boolean;
+  hiddenSpawn: boolean;
+}
+export const newNarration = (): Narration => ({ card: null, erupted: false, hiddenSpawn: false });
+
+/** Cards whose effect no other line tells. */
+const TOLD_BY_DESC = ['quiet', 'kings_voice', 'whispers', 'cold_water'];
+
+/**
+ * `round` is the round the events belong to (the state may already be in the next one); `nar`
+ * carries the context of the step when the events come one by one.
+ */
+export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar: Narration = newNarration()): LogLine[] {
   const out: LogLine[] = [];
   const push = (text: TextRef, tone: Tone = 'info') => out.push({ id: nextId++, round, text, tone });
   const mon = (id: string) => {
@@ -41,6 +62,11 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
     return m ? monsterName(m) : ref('misc.none');
   };
   for (const e of events) {
+    // an event card's effects follow it until a turn or a phase begins
+    if (e.t === 'select' || e.t === 'phase') {
+      nar.card = null;
+      nar.erupted = false;
+    }
     switch (e.t) {
       case 'roll':
         push(ref('log.roll', { hero: heroName(e.hero), die: e.die, total: e.total }));
@@ -78,6 +104,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
         // card damage is already in the card's own line
         else if (e.cause === 'fire') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         else if (e.cause === 'spell' && e.to.kind === 'monster') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'combat');
+        // a runaway cart, an erupting vent, the whispers, the cold water
+        else if (e.cause === 'hazard') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         break;
       case 'heal':
         push(ref('log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
@@ -137,7 +165,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
       case 'use':
         push(
           ref(`log.use.${e.item}`, { hero: heroName(e.hero), monster: e.target ? mon(e.target) : ref('misc.none') }),
-          e.item === 'ember_scroll' ? 'magic' : e.item === 'fire_flask' ? 'combat' : 'info'
+          e.item === 'ember_scroll' || e.item === 'lantern_oil' ? 'magic' : e.item === 'fire_flask' ? 'combat' : 'info'
         );
         break;
       case 'smoke':
@@ -159,9 +187,17 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
       case 'empty':
         push(ref('log.empty', { hero: heroName(e.hero) }));
         break;
-      case 'spawn':
-        push(ref('log.spawn', { monster: mon(e.id) }), 'danger');
+      case 'spawn': {
+        // the tide's wanderers and an event's arrivals come out of sight: say only that something stirs
+        const m = s.monsters.find((mm) => mm.id === e.id);
+        const unseen = (e.cause === 'tide' || e.cause === 'event') && !(m && monsterVisible(s, visibleOf(s), m));
+        if (!unseen) push(ref('log.spawn', { monster: mon(e.id) }), 'danger');
+        else if (!nar.hiddenSpawn) {
+          nar.hiddenSpawn = true;
+          push(ref(e.cause === 'tide' ? 'log.spawnTide' : 'log.spawnHidden'), 'danger');
+        }
         break;
+      }
       case 'message':
         push(ref(e.key), 'danger');
         break;
@@ -191,6 +227,55 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round): Lo
         break;
       case 'drop':
         push(ref('log.drop', { hero: heroName(e.hero), relic: ref(`relic.${e.relic}`) }), 'danger');
+        break;
+      case 'dread':
+        // the round's slow rise, searches and traps stay quiet; light pushing it back is told,
+        // and an event's big move
+        if (['kindle', 'shrine', 'oil', 'seal'].includes(e.cause) || (e.cause === 'event' && Math.abs(e.delta) >= 2)) {
+          push(ref(e.delta < 0 ? 'log.tideFalls' : 'log.tideRises', { n: Math.abs(e.delta), value: e.value, max: DREAD.max }), e.delta < 0 ? 'magic' : 'danger');
+        }
+        break;
+      case 'dreadLevel': {
+        const level = ref(`dread.level${e.level}`);
+        const effect = TIDE_EFFECTS.find((x) => x.level === e.level);
+        if (e.rising) push(effect ? ref('log.tideUp', { level, effect: effect.text }) : ref('log.tideUpPlain', { level }), 'danger');
+        else push(ref('log.tideDown', { level }), 'magic');
+        break;
+      }
+      case 'dungeon':
+        nar.card = e.card;
+        push(
+          TOLD_BY_DESC.includes(e.card)
+            ? ref('log.eventDesc', { card: ref(`event.${e.card}`), desc: ref(`event.${e.card}.desc`) })
+            : ref('log.event', { card: ref(`event.${e.card}`) }),
+          e.card === 'quiet' ? 'info' : eventIsGood(e.card) ? 'treasure' : 'danger'
+        );
+        break;
+      case 'terrain':
+        // ground an event changes (a kindled brazier's light and vents turning to embers have their own lines)
+        if (nar.card && !nar.erupted && e.terrain) push(ref(`log.terrain.${e.terrain}`, { n: e.tiles.length }), e.terrain === 'dark' || e.terrain === 'embers' ? 'danger' : 'info');
+        break;
+      case 'cart':
+        push(ref('log.cart'), 'danger');
+        break;
+      case 'vents':
+        push(ref('log.vents', { n: e.tiles.length }), 'danger');
+        break;
+      case 'erupt':
+        nar.erupted = true;
+        push(ref('log.erupt'), 'danger');
+        break;
+      case 'room':
+        push(ref(`room.${e.kind}`), e.kind === 'ambush' || e.kind === 'omen' ? 'danger' : 'treasure');
+        break;
+      case 'pray':
+        push(e.heal ? ref('log.pray', { hero: heroName(e.hero), n: e.heal }) : ref('log.prayNoHeal', { hero: heroName(e.hero) }), 'magic');
+        break;
+      case 'kindle':
+        push(ref('log.kindleBrazier', { hero: heroName(e.hero) }), 'magic');
+        break;
+      case 'fall':
+        push(ref('log.fall', { monster: mon(e.id) }), 'combat');
         break;
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line

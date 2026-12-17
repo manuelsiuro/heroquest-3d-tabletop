@@ -9,7 +9,7 @@ import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameStat
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { beltRule, heroAbility, itemDesc, spellDesc } from '../contentText';
+import { beltError, beltRule, heroAbility, itemDesc, spellDesc } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 import { FramedPortrait, Gems } from '../forge/parts';
@@ -112,18 +112,18 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
       can: mine && canAct(s, h) && holyWaterTargets(s, h).length > 0,
       verb: t('inv.throw'),
     },
-    // fire flasks, smoke bombs, ember scrolls: any hero's action, with the engine's own checks
+    // fire flasks, smoke bombs, ember scrolls, lantern oil: any hero's action, with the engine's own checks
     ...BELT_ITEMS.map((id) => ({
       id,
       n: beltCount(h, id),
       use: id,
       can: mine && canUse(s, h, id) == null,
-      verb: t(id === 'ember_scroll' ? 'inv.read' : 'inv.throw'),
+      verb: t(id === 'ember_scroll' ? 'inv.read' : id === 'lantern_oil' ? 'inv.burn' : 'inv.throw'),
     })),
     { id: 'trap_kit', n: h.trapKits, can: false },
   ];
   const whyNot = (use: InventoryUse) =>
-    use === 'drink' || use === 'holy' ? t(use === 'drink' ? 'err.fullBody' : !canAct(s, h) ? 'err.acted' : 'inv.noUndead') : t(canUse(s, h, use) ?? 'err.acted');
+    use === 'drink' || use === 'holy' ? t(use === 'drink' ? 'err.fullBody' : !canAct(s, h) ? 'err.acted' : 'inv.noUndead') : t(beltError(use, canUse(s, h, use) ?? 'err.acted'));
   const status = !h.alive ? t('hud.fallen') : h.escaped ? t('hud.escaped') : '';
   const effects = [
     h.kindled && {
