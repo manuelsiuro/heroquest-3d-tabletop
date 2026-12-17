@@ -108,6 +108,22 @@ btn('walk', () => {
   rigs.forEach((r) => r.setMoving(walking));
 });
 for (const m of [0, 1, 2] as const) btn('hl ' + m, () => rigs.forEach((r) => r.setHighlight(m)));
+let turning = params.get('turn') === '1';
+btn('turn', () => (turning = !turning));
+// one figure alone, close up: ?only=<id>
+const pick = document.createElement('select');
+for (const name of ['all', ...new Set(entries.map((e) => e.name.split(' ')[0]))]) pick.add(new Option(name, name, false, name === (only ?? 'all')));
+pick.onchange = () => {
+  const q = new URLSearchParams(location.search);
+  if (pick.value === 'all') q.delete('only');
+  else q.set('only', pick.value);
+  location.search = q.toString();
+};
+ui.appendChild(pick);
+if (list.length <= 2) {
+  camera.position.set(0, 1.5, 3.4);
+  controls.target.set(0, 0.42, 0);
+}
 btn('reload', () => location.reload());
 
 let paused = false;
@@ -135,6 +151,7 @@ function loop() {
   if (!paused) {
     simT = t;
     rigs.forEach((r) => r.update(dt, t));
+    if (turning) rigs.forEach((r) => (r.root.rotation.y += dt * 0.8));
   }
   controls.update();
   composer.render();

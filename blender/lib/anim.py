@@ -170,7 +170,8 @@ def biped_clips(m, H):
         (1, {}),
     ]
 
-    up = {'armR': (-2.9, 0, -0.25), 'foreR': (-0.2, 0, 0), 'itemR': (0.3, 0, 0), 'armL': (-0.4, 0, 0.5), 'head': (-0.25, 0, 0), 'torso': (-0.1, 0, 0)}
+    # the wrist turns with the arm, so a held weapon is raised point-up instead of hanging behind the hand
+    up = {'armR': (-2.9, 0, -0.25), 'foreR': (-0.2, 0, 0), 'itemR': (2.5, 0, 0), 'armL': (-0.4, 0, 0.5), 'head': (-0.25, 0, 0), 'torso': (-0.1, 0, 0)}
     cheer = [
         (0, {}),
         (0.22, {**up, '$pos': P(0, 0.07, 0)}, 'out'),

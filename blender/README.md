@@ -32,7 +32,8 @@ the armature and the mesh selected, animations as NLA tracks.
    (cloth, leather, skin, fur, metal, mail, bone, stone, wood, scale).
 3. **Game mesh.** Every part is reduced to its share of the triangle budget and joined.
 4. **Bake.** Colour, normal, occlusion, roughness, metal and glow are baked from the high-detail
-   model into one texture set.
+   model into one texture set. The figure is lifted off its base while baking, so feet and hems
+   do not print themselves onto the flagstones.
 5. **Rig and clips.** A skeleton with the game's bone names; eight clips (`idle`, `walk`, `attack`,
    `shoot`, `cast`, `hit`, `death`, `cheer`) made from the figure's `motion` settings.
 6. **Export and pack.** glTF, then WebP textures and mesh compression.
@@ -59,11 +60,32 @@ fig.finish()
 ```
 
 - `lib/kit.py`: shapes (`ball`, `limb`, `tube`, `lathe`, `box`, `plate`, `blade`, `sheet`, `ring`)
-  and tools (`subdiv`, `solidify`, `cut`, `deform`, `noise_displace`, `inflate`, `crease`, `fuse`).
+  and tools (`subdiv`, `solidify`, `cut`, `deform`, `noise_displace`, `inflate`, `crease`, `fuse`,
+  `aim` to point a shape built along +y in a direction).
 - `lib/anatomy.py`: `biped`, `mannequin`, `head`, hands, `boot`, cloth weights, `plinth`.
 - `lib/mats.py`: `paint`. `lib/anim.py`: the clips. `lib/bake.py`: baking, export, previews.
 
 `detail=` gives a part a bigger share of triangles; `uv=` a bigger share of the texture.
+
+Things the fourteen figures taught us:
+
+- **Glow is geometry.** The glow bake reads a part's one emission colour, so runes, veins and eye
+  slits are separate thin parts laid on (or sunk into) the surface. Only the colour reaches the
+  game, not the strength: choose bright colours.
+- **Two skins for two colours.** `mannequin(skin, J, parts=('torso',))` and `parts=('arms',)` on
+  two skins dress the trunk and the arms differently.
+- **Keep 12 mm of air** between a moving part and its neighbour (a sleeve and a coat): closer than
+  that, the neighbour's dark underside is baked onto it and shows when the part moves.
+- **Tiny separate parts vanish** when the mesh is reduced. Join rivets and studs into the plate
+  they sit on, or raise their `detail`.
+- **Held items.** The stock `cast`, `cheer` and `thrust` clips turn the arm, not the wrist, so an
+  upright staff or hammer ends up head-down. Override the clip in `motion['clips']` (see
+  `runesmith.py`, `arcanist.py`) or counter-turn `itemR`.
+- **A bow** needs its own `shoot` clip and bones for the limbs and string (`ranger.py`); a
+  four-legged figure builds its own bones and uses `plan='quad'` (`hound.py`).
+- Parts cannot be hidden or animated on their own (a nocked arrow, a flickering flame).
+- The preview frames an upright figure of the given `height`: long weapons and four-legged heads
+  can fall outside it.
 
 ## Limits the game checks
 

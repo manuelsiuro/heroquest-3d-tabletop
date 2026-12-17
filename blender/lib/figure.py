@@ -138,7 +138,8 @@ class Figure:
         self._unwrap(low)
         from . import bake
 
-        images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name)
+        ground = [p['obj'] for p in self.parts if p['bone'] == 'base' and not p['weights']]
+        images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name, ground)
         bake.final_material(low, images, self.name)
         log(f'baked ({time.time() - t0:.1f}s)')
 

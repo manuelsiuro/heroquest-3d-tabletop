@@ -503,6 +503,9 @@ def cut(o, cutter, keep_cutter=False):
     apply_mod(o, m)
     if not keep_cutter:
         delete(cutter)
+    # a cutter face exactly tangent to the target can leave nothing, without an error
+    if len(o.data.polygons) == 0:
+        raise RuntimeError(f'cut() left nothing of {o.name}: move the cutter a little')
     return o
 
 
@@ -607,6 +610,17 @@ def deform(o, fn):
     return o
 
 
+def aim(o, direction, at=(0, 0, 0), roll=0.0):
+    """Points a shape built along +y (a spike, a tube, a blade) along `direction`, turned by
+    `roll` about that direction, and moves it to `at`. Figure coordinates."""
+    d = Vector(F(direction)).normalized()
+    q = Vector(F((0, 1, 0))).rotation_difference(d)
+    m = Matrix.Translation(Vector(F(at))) @ (Matrix.Rotation(roll, 4, d) @ q.to_matrix().to_4x4())
+    o.data.transform(m)
+    o.data.update()
+    return o
+
+
 def curvature(o):
     """Stores two float attributes on the mesh for the painted materials: 'curv' (fine: edges and
     creases) and 'form' (broad: swells and hollows). 0.5 is flat, above is convex, below concave."""
@@ -635,18 +649,19 @@ def curvature(o):
 
     def relax(v, passes):
         for _ in range(passes):
-            a = np.zeros(n)
-            np.add.at(a, e[:, 0], v[e[:, 1]])
-            np.add.at(a, e[:, 1], v[e[:, 0]])
+            a = np.bincount(e[:, 0], weights=v[e[:, 1]], minlength=n) + np.bincount(e[:, 1], weights=v[e[:, 0]], minlength=n)
             v = 0.5 * v + 0.5 * a / deg
         return v
 
     fine = relax(d, 3)
     # form: how much a spot bulges or sinks compared with its surroundings (curvature in
-    # world units, a narrow blur minus a wide one), so a thin limb does not count as a bulge
+    # world units, a narrow blur minus a wide one), so a thin limb does not count as a bulge.
+    # The blur is counted in edges, so a finer mesh (a head) needs more passes to cover the
+    # same distance; without that, remesh ripple on a smooth dome is painted as a rash of dots.
     k = d * 0.02 / L
-    near = relax(k, 5)
-    far = relax(near, 36)
+    fine_mesh = float(np.clip(0.0055 / max(np.median(L), 1e-6), 1.0, 3.0))
+    near = relax(k, int(round(5 * fine_mesh ** 2)))
+    far = relax(near, int(round(36 * fine_mesh ** 2)))
     for name, v in (('curv', 0.5 + fine * 0.5), ('form', 0.5 + (near - far) * 1.6)):
         at = me.attributes.get(name) or me.attributes.new(name, 'FLOAT', 'POINT')
         at.data.foreach_set('value', np.clip(v, 0, 1).astype(np.float32))

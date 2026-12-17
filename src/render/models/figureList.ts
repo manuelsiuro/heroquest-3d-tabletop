@@ -19,7 +19,7 @@ export const FIGURE_IDS = [
 export type FigureId = (typeof FIGURE_IDS)[number];
 
 /** Figures that have a Blender model in public/models. */
-export const MODELLED: readonly string[] = ['sellsword', 'goblin'];
+export const MODELLED: readonly string[] = ['sellsword', 'runesmith', 'ranger', 'arcanist', 'goblin', 'skeleton', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
 
 export const CLIPS = ['idle', 'walk', 'attack', 'shoot', 'cast', 'hit', 'death', 'cheer'] as const;
 

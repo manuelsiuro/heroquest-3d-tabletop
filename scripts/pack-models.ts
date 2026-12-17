@@ -16,6 +16,9 @@ await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
+/** WebP quality per map. Fourteen figures must fit the total in figureList.ts (BUDGET.totalBytes). */
+const Q = { color: 72, glow: 64, normal: 78, orm: 62 };
+
 const ids = process.argv.slice(2);
 const files = readdirSync(src)
   .filter((f) => f.endsWith('.glb'))
@@ -29,9 +32,10 @@ for (const f of files) {
     resample(),
     prune({ keepLeaves: true, keepExtras: true }),
     // one lossy encode per map: colour can take the most, the normal map the least
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(baseColor|emissive)/, quality: 80, effort: 100 }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^normal/, quality: 84, effort: 100 }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(occlusion|metallicRoughness)/, quality: 70, effort: 100 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^baseColor/, quality: Q.color, effort: 100 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^emissive/, quality: Q.glow, effort: 100 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^normal/, quality: Q.normal, effort: 100 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(occlusion|metallicRoughness)/, quality: Q.orm, effort: 100 }),
     meshopt({ encoder: MeshoptEncoder, level: 'medium' })
   );
   await io.write(join(out, f), doc);

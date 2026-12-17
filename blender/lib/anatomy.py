@@ -174,7 +174,6 @@ def boot(J, side, length=0.06, w=0.034, h=0.03, cuff=0.0):
         limb((an[0], y, an[2]), (an[0], an[1] + 0.02 + cuff, an[2]), w * 0.85, w * 0.9, name='ankle'),
     ]
     o = kit.fuse(parts, voxel=0.004, relax=2, name='boot' + side)
-    kit.flatten(o, (an[0], 0, an[2]), 0.2, (0, 1, 0), 1.0) if False else None
     # keep the sole on the ground
     a = kit.coords(o)
     a[:, 2] = a[:, 2].clip(min=0.0)

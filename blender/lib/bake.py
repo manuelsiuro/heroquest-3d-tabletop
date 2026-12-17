@@ -69,7 +69,40 @@ def _emit_swap(materials, socket):
     return restore
 
 
-def bake_all(high, low, size, name):
+LIFT = 0.25
+
+
+def _lift(high, low, ground, dz):
+    """Moves everything that is not the base up (or back down), in the sculpt and in the game mesh."""
+    for o in high:
+        if o in ground:
+            continue
+        a = kit.coords(o)
+        a[:, 2] += dz
+        kit.set_coords(o, a)
+    vg = low.vertex_groups.get('base')
+    gi = vg.index if vg else -1
+    a = kit.coords(low)
+    for v in low.data.vertices:
+        if not any(g.group == gi and g.weight > 0.5 for g in v.groups):
+            a[v.index, 2] += dz
+    kit.set_coords(low, a)
+
+
+def bake_all(high, low, size, name, ground=()):
+    """Bakes the sculpt into the game mesh's textures. `ground` lists the sculpt parts of the
+    base: the figure is lifted off it while baking, so feet, hems and staff ends do not print
+    themselves (or their shadow) onto the flagstones they stand on."""
+    if ground:
+        _lift(high, low, ground, LIFT)
+    try:
+        return _bake_all(high, low, size, name)
+    finally:
+        if ground:
+            _lift(high, low, ground, -LIFT)
+
+
+def _bake_all(high, low, size, name):
     scene = _cycles(48)
     bake = scene.render.bake
     bake.use_selected_to_active = True
