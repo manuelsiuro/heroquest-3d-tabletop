@@ -1,6 +1,6 @@
 import { SOLID_PIECE } from '../content/pieces';
 import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
-import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './types';
+import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -14,6 +14,7 @@ import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './type
  * reach with every bridge cut and the portcullises down, but for those whose lever the
  * company can reach from its side. Triggers: unique ids; a repeating one (`every`) first fires in
  * round 2 or later; rising water floods a whole number of tiles, in a quest that has water.
+ * Room shapes (delve floors): one known shape for each room on the map, and no other.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -45,7 +46,9 @@ export function validateQuest(q: QuestDef): string[] {
     }
     if (seen.size !== tiles.size) errs.push(`room ${b.letters[r]} is split in pieces`);
     if (!q.themes[b.letters[r]]) errs.push(`room ${b.letters[r]} has no theme`);
+    if (q.roomShapes && !ROOM_SHAPES.includes(q.roomShapes[b.letters[r]])) errs.push(`room ${b.letters[r]} has no known shape (${q.roomShapes[b.letters[r]]})`);
   }
+  for (const ch of Object.keys(q.roomShapes ?? {})) if (!b.letters.includes(ch)) errs.push(`room shape for ${ch}, a room not on the map`);
 
   q.doors.forEach((d, i) => {
     const dir = DIR_OF[d.d];

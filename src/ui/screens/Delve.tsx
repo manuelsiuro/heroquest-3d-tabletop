@@ -7,8 +7,8 @@ import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { useMenuStage } from '../stage/menuStage';
 
-/** The sizes a player may choose (the stress maps only on the developer's server). */
-const SIZES: DelveSize[] = DELVE_SIZE_IDS.filter((s) => (s !== 'stress' && s !== 'colossal') || import.meta.env.DEV);
+/** The sizes a player may choose (the stress maps and the shape gallery only on the developer's server). */
+const SIZES: DelveSize[] = DELVE_SIZE_IDS.filter((s) => (s !== 'stress' && s !== 'colossal' && s !== 'shapes') || import.meta.env.DEV);
 const FLOORS = [1, 2, 3];
 const newSeed = () => 1 + Math.floor(Math.random() * 999_999);
 

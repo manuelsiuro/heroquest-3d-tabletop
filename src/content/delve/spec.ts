@@ -1,7 +1,7 @@
 // What names a delve floor: its size, how many floors the delve has, which floor, the seed.
 // The quest id spells all of it out, so a saved game regenerates the same floor.
 
-export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal'] as const;
+export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
 
 export interface DelveSpec {
@@ -26,6 +26,8 @@ export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: numbe
   // the developer's stress maps: about twelve, then fifty times the floor of the biggest written quest
   stress: { w: 128, h: 128, rooms: 150, depthBonus: 1, exitWalk: 110 },
   colossal: { w: 256, h: 256, rooms: 600, depthBonus: 1, exitWalk: 110 },
+  // the developer's shape gallery: every room shape in turn (roomShapes.ts)
+  shapes: { w: 60, h: 44, rooms: 24, depthBonus: 0 },
 };
 
 const DELVE_PREFIX = 'delve-';

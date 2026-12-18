@@ -1,6 +1,7 @@
 // Prints quest maps with their contents overlaid, and any validation problems.
-// Usage: npx tsx scripts/showquest.ts [questId]
-import { QUESTS } from '../src/content/quests';
+// Usage: npx tsx scripts/showquest.ts [questId] (a delve floor's id too, e.g. delve-shapes-1-0-1)
+import { isDelve } from '../src/content/delve/spec';
+import { QUESTS, questById } from '../src/content/quests';
 import { buildBoard, DIR_OF, furnitureTiles } from '../src/engine/board';
 import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
@@ -11,7 +12,7 @@ const MON: Record<MonsterType, string> = {
 const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
 const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=' };
 
-for (const q of QUESTS) {
+for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process.argv[2])] : QUESTS) {
   if (process.argv[2] && q.id !== process.argv[2]) continue;
   const b = buildBoard(q);
   const grid = q.map.map((r) => r.split('').map((c) => (c === '#' ? '█' : c === '.' ? '·' : c.toLowerCase() === c ? c : ' ')));
@@ -47,6 +48,7 @@ for (const q of QUESTS) {
       .join('; ');
     console.log(`trigger ${tr.id}: ${when}: ${what}`);
   }
+  if (q.roomShapes) console.log('shapes ' + Object.entries(q.roomShapes).map(([ch, sh]) => `${ch} ${sh}`).join(', '));
   console.log(`${q.monsters.length} monsters, ${q.chests.length} chests, wanderer ${q.wanderer}`);
   console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion  ~ water  : rubble  _ chasm  * embers  ░ dark  = bridge  b barrel  ¤ chandelier  / lever  & statue');
   const errs = validateQuest(q);
