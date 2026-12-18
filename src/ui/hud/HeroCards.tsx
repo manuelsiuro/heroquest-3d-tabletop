@@ -10,13 +10,14 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
   useLang();
   return (
     <nav
-      className="forge-ui pointer-events-none absolute left-2 z-10 flex gap-1.5 sm:left-4 sm:flex-col sm:gap-2"
+      className="hero-cards forge-ui pointer-events-none absolute left-2 z-10 flex gap-1.5 sm:left-4 sm:flex-col sm:gap-2"
       style={{ top: 'var(--topbar-h, calc(var(--safe-top) + 70px))' }}
       aria-label={t('campaign.party')}
     >
       {s.heroes.map((h, i) => {
         const active = s.phase === 'heroes' && s.active === h.id;
         const gone = !h.alive || h.escaped;
+        const effects = heroEffects(h);
         const status = !h.alive
           ? t('hud.fallen')
           : h.escaped
@@ -29,7 +30,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
         return (
           <button
             key={h.id}
-            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${active ? 'is-active' : ''} ${h.turn.done && !active ? 'opacity-65 saturate-50' : ''}`}
+            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${h.turn.done && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
             aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
@@ -54,7 +55,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
                 </span>
                 {h.turn.done && h.alive && !h.escaped && <Icon name="check" size={13} className="text-moss" />}
                 <span className="ml-auto flex items-center gap-0.5 text-[#e8c27a]">
-                  {heroEffects(h).map((e) => (
+                  {effects.map((e) => (
                     <Icon key={e.id} name={e.icon} size={13} className={e.cls} label={e.label} />
                   ))}
                 </span>
@@ -68,8 +69,16 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
                 <span className="truncate">{status}</span>
               </span>
             </span>
+            {/* short landscape screens: what is on the hero (a boon, a relic, a key) over the portrait's foot */}
+            {effects.length > 0 && (
+              <span className="hero-fx pointer-events-none absolute left-1.5 z-[1] hidden items-center gap-px bg-black/75 px-px text-[#e8c27a]" aria-hidden="true">
+                {effects.map((e) => (
+                  <Icon key={e.id} name={e.icon} size={10} className={e.cls} />
+                ))}
+              </span>
+            )}
             {/* phones: a compact body bar under the portrait (and a delve hero's experience above it) */}
-            {h.growth && <XpBar g={h.growth} className="hero-bar absolute inset-x-2 bottom-[9px] h-1 sm:hidden" />}
+            {h.growth && <XpBar g={h.growth} className="hero-bar hero-xp absolute inset-x-2 bottom-[9px] h-1 sm:hidden" />}
             <span className="hero-bar absolute inset-x-2 bottom-1 h-1.5 overflow-hidden bg-black/70 shadow-[inset_0_1px_2px_#000] sm:hidden" aria-hidden="true">
               <span className="block h-full bg-[linear-gradient(180deg,#ff6a50,#a3150d)]" style={{ width: `${(Math.max(0, h.body) / h.maxBody) * 100}%` }} />
             </span>
