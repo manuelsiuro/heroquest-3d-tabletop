@@ -28,8 +28,9 @@ import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
 import { box, chipBlock, flatQuad, Kit, mat, rbox, rock, sphere, T, type PartDef } from './props';
-import { emit, fxEmber, makePool, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
+import { emit, fxEmber, makePool, spMat, type SetPiece, type Tile } from './setpieces';
 import { cachedGeo, ownTex } from './kitCache';
+import { modelsReducedMotion } from './motion';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain } from '../geometry';
 
@@ -233,7 +234,7 @@ vec2 spG;
   return {
     group,
     update(_dt, t) {
-      uTime.value = t * (setpiecesReducedMotion() ? 0.3 : 1);
+      uTime.value = t * (modelsReducedMotion() ? 0.3 : 1);
     },
     dispose: disposer(group),
   };
@@ -498,7 +499,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
     group,
     update(_dt, t) {
       // the wisps texture is shared: one slow drift for all of it
-      if (mists.length && !setpiecesReducedMotion()) mists[0].map?.offset.set(t * 0.01, t * 0.007);
+      if (mists.length && !modelsReducedMotion()) mists[0].map?.offset.set(t * 0.01, t * 0.007);
     },
     dispose: disposer(group),
   };
@@ -672,7 +673,7 @@ totalEmissiveRadiance += mix(vec3(0.5, 0.04, 0.0), vec3(3.0, 0.85, 0.14), vHeat 
   return {
     group,
     update(dt, t) {
-      const rm = setpiecesReducedMotion();
+      const rm = modelsReducedMotion();
       uTime.value = rm ? t * 0.3 : t;
       const p = rm ? 0.85 : 0.8 + 0.2 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1);
       uGlow.value = p;
@@ -780,7 +781,7 @@ const buildDark: Builder = (ts, tiles, q) => {
   return {
     group,
     update(dt, t) {
-      const rm = setpiecesReducedMotion();
+      const rm = modelsReducedMotion();
       uTime.value = rm ? t * 0.3 : t;
       for (let n = rate.tick(dt, tiles.length * (rm ? 0.4 : 1.2) * (q === 'low' ? 0.5 : 1)); n > 0; n--) {
         const [tx, ty] = tiles[Math.floor(Math.random() * tiles.length)];

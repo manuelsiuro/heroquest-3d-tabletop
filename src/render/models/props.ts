@@ -24,6 +24,7 @@ import type { AltarProp, ChestProp, DoorProp, LightAnchor, Prop, Quality, TorchP
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSpec, type FlameStyle, type FlameSet } from './flame';
 import { rng, smooth01, vnoise } from '../../lib/math';
+import { modelsReducedMotion, setModelsReducedMotion } from './motion';
 import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, KeyedCache, ownTex } from './kitCache';
 
 /** renderOrder the scene must give the board mesh(es) so holes can be punched after it. */
@@ -2114,9 +2115,9 @@ export function createTrap(type: TrapType): Prop {
       return {
         root,
         update(_dt: number, t: number) {
-          const p = motionReduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.1);
+          const p = modelsReducedMotion() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.1);
           glyphMat.color.copy(base).lerp(hot, p * 0.5).multiplyScalar(1.6 + p * 1.4);
-          glyph.rotation.y = motionReduced ? 0 : t * 0.08;
+          glyph.rotation.y = modelsReducedMotion() ? 0 : t * 0.08;
         },
         dispose() {
           glyphMat.dispose();
@@ -2133,14 +2134,8 @@ export function flatQuad(size: number, w = size): THREE.BufferGeometry {
   return g;
 }
 
-let motionReduced = false;
-/** Reduced motion for props: no glyph spin/pulse, slower crystals, still banners, calmer flames. */
-export function setPropsReducedMotion(reduced: boolean) {
-  motionReduced = reduced;
-}
-export function propsReducedMotion() {
-  return motionReduced;
-}
+/** @deprecated scene/world.ts still calls this: use setModelsReducedMotion (models/index.ts). */
+export const setPropsReducedMotion = setModelsReducedMotion;
 
 // ================================================================ ward altar
 
@@ -2261,7 +2256,7 @@ export function createAltar(): AltarProp & { light: LightAnchor } {
   const apply = (t: number) => {
     const m = smooth01(mix);
     tmp.copy(violet).lerp(blue, m);
-    const calm = motionReduced ? 0.3 : 1;
+    const calm = modelsReducedMotion() ? 0.3 : 1;
     const unstable = (1 - m) * calm;
     const fl = 1 - unstable * (0.35 * (0.5 + 0.5 * Math.sin(t * 13.1)) * (0.5 + 0.5 * Math.sin(t * 5.3 + 1)) + 0.2 * Math.max(0, Math.sin(t * 29)));
     runeMat.emissive.copy(tmp);
@@ -2273,9 +2268,9 @@ export function createAltar(): AltarProp & { light: LightAnchor } {
     light.color = tmp.getHex();
     light.intensity = (1.4 + m * 0.6) * fl;
     light.flicker = 0.6 * (1 - m) + 0.05;
-    const spin = motionReduced ? 0.15 : 1;
+    const spin = modelsReducedMotion() ? 0.15 : 1;
     crystal.rotation.y = t * (0.6 - m * 0.4) * spin;
-    float.position.y = 1.02 + (motionReduced ? 0 : Math.sin(t * 1.4) * 0.025 * (1 - m * 0.5));
+    float.position.y = 1.02 + (modelsReducedMotion() ? 0 : Math.sin(t * 1.4) * 0.025 * (1 - m * 0.5));
     crystal.position.x = unstable * 0.006 * Math.sin(t * 37);
     shards.forEach((s, i) => {
       const a = t * (1.6 - m * 1.2) * spin + (i * Math.PI * 2) / 3;
@@ -2423,7 +2418,7 @@ export function createStairs(): TorchProp {
   b.owned.push(shaftMat, glowMat);
   const light: LightAnchor = { position: new THREE.Vector3(0, 0.05, 0.15), color: 0x7fb8ff, intensity: 1.4, flicker: 0.08 };
   const prop = finish(b, (_dt, t) => {
-    const p = motionReduced ? 0.85 : 0.8 + 0.2 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+    const p = modelsReducedMotion() ? 0.85 : 0.8 + 0.2 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
     shaftMat.opacity = 0.5 * p;
     glowMat.opacity = 0.55 * p;
     light.intensity = 1.4 * p;

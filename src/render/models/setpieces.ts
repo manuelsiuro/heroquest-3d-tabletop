@@ -69,6 +69,7 @@ import {
 } from './props';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
 import { Tasks } from '../tasks';
+import { modelsReducedMotion, setModelsReducedMotion } from './motion';
 import { canvasTexture, makeCanvas } from '../canvas';
 import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
 
@@ -84,14 +85,8 @@ export interface SetPiece {
   dispose(): void;
 }
 
-let reduced = false;
-/** Calmer set pieces: no shakes or sways, fewer particles, slower spins. */
-export function setSetpiecesReducedMotion(v: boolean) {
-  reduced = v;
-}
-export function setpiecesReducedMotion(): boolean {
-  return reduced;
-}
+/** @deprecated scene/world.ts and dev/setpieces.ts still call this: use setModelsReducedMotion (models/index.ts). */
+export const setSetpiecesReducedMotion = setModelsReducedMotion;
 
 // ---------------------------------------------------------------- own materials & textures
 
@@ -201,7 +196,7 @@ export function emit(pool: ParticlePool, o: Partial<ParticleDef>) {
 
 /** Particle budget factor for the quality tier and reduced motion. */
 function budget(q: Quality): number {
-  return (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * (reduced ? 0.5 : 1);
+  return (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * (modelsReducedMotion() ? 0.5 : 1);
 }
 
 /** Emit `n` (fractional, stochastic) particles. */
@@ -980,8 +975,8 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
         while (dh < -Math.PI) dh += Math.PI * 2;
         heading += dh * Math.min(1, dt * 14);
         cart.rotation.y = heading;
-        cart.position.y = reduced ? 0 : Math.abs(Math.sin(s * 23)) * 0.008;
-        cart.rotation.x = reduced ? 0 : Math.sin(s * 17) * 0.012;
+        cart.position.y = modelsReducedMotion() ? 0 : Math.abs(Math.sin(s * 23)) * 0.008;
+        cart.rotation.x = modelsReducedMotion() ? 0 : Math.sin(s * 17) * 0.012;
         spinWheels(s);
         const gone = clamp01((s - leave) / runOut);
         cart.scale.setScalar(1 - smooth01(gone) * 0.999);
@@ -1080,7 +1075,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
           jets.object.visible = on;
           if (t < 0.28) {
             level = 1 + t * 9;
-            if (!reduced) chips.position.set(rand(-1, 1) * 0.008, Math.abs(rand(-1, 1)) * 0.01, rand(-1, 1) * 0.008);
+            if (!modelsReducedMotion()) chips.position.set(rand(-1, 1) * 0.008, Math.abs(rand(-1, 1)) * 0.01, rand(-1, 1) * 0.008);
             if (Math.random() < dt * 20 * q) fxDust(norm, rand(-0.3, 0.3), 0.02, rand(-0.3, 0.3), 0, 0, 0.6);
           } else chips.position.set(0, 0, 0);
           flash.material.opacity = t >= 0.28 ? 0.6 * Math.max(0, 1 - (t - 0.28) / 0.35) : 0;
@@ -1107,7 +1102,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
     },
     update(dt, t) {
       tickBase(b, dt, t);
-      const p = reduced ? 0.55 : 0.5 + 0.5 * Math.sin(t * 2.6) * (0.75 + 0.25 * Math.sin(t * 7.1));
+      const p = modelsReducedMotion() ? 0.55 : 0.5 + 0.5 * Math.sin(t * 2.6) * (0.75 + 0.25 * Math.sin(t * 7.1));
       const a = active ? 1 : 0.06;
       crackMat.color
         .copy(cold)
@@ -1428,7 +1423,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
           fuseGlow.position.copy(fusePos);
           fuseGlow.material.opacity = 0.9;
           for (let n = sputter.tick(dt, 60 * q); n > 0; n--) fxSpark(add, fusePos.x, fusePos.y, fusePos.z, rand(-0.8, 0.8), rand(0.3, 1.4), rand(-0.8, 0.8), 0.3);
-          if (!reduced) whole.position.set(rand(-1, 1) * 0.004 * (t / FUSE), 0, rand(-1, 1) * 0.004 * (t / FUSE));
+          if (!modelsReducedMotion()) whole.position.set(rand(-1, 1) * 0.004 * (t / FUSE), 0, rand(-1, 1) * 0.004 * (t / FUSE));
           light.intensity = 0.6;
           return;
         }
@@ -1695,7 +1690,7 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
         }
         const tb = t - tHit;
         // the ring bounces once and settles tilted on its finial
-        const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.28) * Math.PI)) * 0.05 * (reduced ? 0.4 : 1);
+        const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.28) * Math.PI)) * 0.05 * (modelsReducedMotion() ? 0.4 : 1);
         hang.position.y = -1.8 - drop + bounce + 0.06 * smooth01(span(tb, 0, 0.2));
         hang.rotation.z = 0.15 * tHit + (0.14 - 0.15 * tHit) * smooth01(span(tb, 0, 0.3));
         hang.rotation.x = -0.12 * smooth01(span(tb, 0, 0.35));
@@ -1731,7 +1726,7 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
     },
     update(dt, t) {
       tickBase(b, dt, t);
-      if (!fallen && !reduced) {
+      if (!fallen && !modelsReducedMotion()) {
         pivot.rotation.z = Math.sin(t * 0.7) * 0.012;
         pivot.rotation.x = Math.sin(t * 0.53 + 1) * 0.008;
       }
@@ -1871,7 +1866,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
                 const x = k / 0.75;
                 return 1 + (s + 1) * (x - 1) ** 3 + s * (x - 1) ** 2;
               })()
-            : 1 + Math.sin((k - 0.75) * 40) * 0.03 * (1 - k) * 4 * (reduced ? 0 : 1);
+            : 1 + Math.sin((k - 0.75) * 40) * 0.03 * (1 - k) * 4 * (modelsReducedMotion() ? 0 : 1);
         arm.rotation.z = from + (to - from) * e;
         glow = v ? smooth01(span(k, 0.6, 1)) : 1 - smooth01(span(k, 0, 0.3));
         if (!clunk && k >= 0.75) {
@@ -1883,7 +1878,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
     },
     update(dt, t) {
       tickBase(b, dt, t);
-      runeMat.emissiveIntensity = 0.05 + glow * (1.6 + (reduced ? 0 : 0.3 * Math.sin(t * 3)));
+      runeMat.emissiveIntensity = 0.05 + glow * (1.6 + (modelsReducedMotion() ? 0 : 0.3 * Math.sin(t * 3)));
     },
     dispose() {
       disposeBase(b);
@@ -2004,7 +1999,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
       return b.tasks.play(1.3 * (1 - from / UP) + 0.05, (k) => {
         // ratchet: eased rise with a tooth every few cm
         const e = smooth01(k);
-        const tooth = reduced ? 0 : Math.max(0, Math.sin(k * 40)) * 0.008 * (1 - k);
+        const tooth = modelsReducedMotion() ? 0 : Math.max(0, Math.sin(k * 40)) * 0.008 * (1 - k);
         u.uLift.value = from + (UP - from) * e - tooth;
       });
     },
@@ -2026,7 +2021,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
           for (let i = 0; i < 16 * q + 3; i++) fxDust(norm, rand(-0.42, 0.42), 0.03, rand(-0.06, 0.06), rand(-0.2, 0.2), rand(-1, 1) * 0.6, 0.7);
         }
         const tb = t - tFall;
-        u.uLift.value = reduced ? 0 : Math.abs(Math.sin(tb * 30)) * 0.02 * Math.max(0, 1 - tb / 0.3);
+        u.uLift.value = modelsReducedMotion() ? 0 : Math.abs(Math.sin(tb * 30)) * 0.02 * Math.max(0, 1 - tb / 0.3);
       });
     },
     update(dt, t) {
@@ -2149,9 +2144,9 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
           const t = k * 1.9;
           const m = span(t, 0, MOVE);
           // grinding: progress in uneven shoves
-          const jerk = reduced ? smooth01(m) : smooth01(m) * 0.85 + 0.15 * (m - Math.sin(m * Math.PI * 6) / (Math.PI * 6));
+          const jerk = modelsReducedMotion() ? smooth01(m) : smooth01(m) * 0.85 + 0.15 * (m - Math.sin(m * Math.PI * 6) / (Math.PI * 6));
           body.position.set(dx * jerk, 0, dy * jerk);
-          const shake = reduced || m >= 1 ? 0 : 0.012 * Math.sin(t * 47);
+          const shake = modelsReducedMotion() || m >= 1 ? 0 : 0.012 * Math.sin(t * 47);
           body.rotation.set(uz * shake, 0, -ux * shake);
           scrape.position.set((dx * jerk) / 2, 0.005, (dy * jerk) / 2);
           scrape.scale.set(1, 1, Math.max(0.001, jerk * len));
@@ -2386,13 +2381,13 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
         // rope ends whip down and swing against the rim
         tails.forEach((tl, i) => {
           const a = smooth01(span(t, 0, 0.45));
-          const swing = reduced ? 0 : Math.sin(t * 9 + i) * 0.15 * (1 - span(t, 0.4, 1.6));
+          const swing = modelsReducedMotion() ? 0 : Math.sin(t * 9 + i) * 0.15 * (1 - span(t, 0.4, 1.6));
           // starts stretched along the span, falls back against the rim
           tl.g.rotation.z = (1 - a) * 1.35 + swing * a;
         });
         pl.forEach((q) => {
           if (t < q.delay) {
-            q.p.y = q.p.y + (reduced ? 0 : Math.sin(t * 50) * 0.0008);
+            q.p.y = q.p.y + (modelsReducedMotion() ? 0 : Math.sin(t * 50) * 0.0008);
             return;
           }
           q.v.y -= 9.8 * dt;
@@ -2531,7 +2526,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
       // rise in an arc and swirl about the centre
       const lift = Math.sin(e * Math.PI) * 0.12;
       dummy.position.y += lift;
-      if (!reduced && e > 0 && e < 1) {
+      if (!modelsReducedMotion() && e > 0 && e < 1) {
         const ang = (1 - e) * pc.spin * 1.4;
         const x = dummy.position.x;
         const z = dummy.position.z;
@@ -2540,7 +2535,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
       }
       q.slerpQuaternions(pc.fromQ, pc.toQ, e);
       dummy.quaternion.copy(q);
-      const jitter = e > 0 && e < 1 && !reduced ? 1 + 0.03 * Math.sin(t * 30 + i) : 1;
+      const jitter = e > 0 && e < 1 && !modelsReducedMotion() ? 1 + 0.03 * Math.sin(t * 30 + i) : 1;
       dummy.scale.copy(pc.scale).multiplyScalar(jitter);
       dummy.updateMatrix();
       if (i < NL) bones.setMatrixAt(i, dummy.matrix);
@@ -2592,7 +2587,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
             vy: rand(0.2, 0.6),
             ox: 0,
             oz: 0,
-            spin: reduced ? 0.5 : 3,
+            spin: modelsReducedMotion() ? 0.5 : 3,
             radial: -0.2,
             life: rand(0.5, 0.9),
             size0: 0.03,
@@ -2762,7 +2757,7 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
       for (let i = 0; i < 14 * q + 3; i++) fxSmoke(norm, rand(-0.35, 0.35), 0.05, rand(-0.35, 0.35), 0.8, 0.06, 0.6);
       return b.tasks.play(1.25, (k) => {
         crackMat.opacity = k < 0.15 ? k / 0.15 : 1 - span(k, 0.4, 1);
-        flick = reduced ? 0 : (1 - k) * (Math.random() < 0.5 ? 1 : 0);
+        flick = modelsReducedMotion() ? 0 : (1 - k) * (Math.random() < 0.5 ? 1 : 0);
         fade = 1 - smooth01(span(k, 0.15, 0.9));
         ashMat.opacity = 0.55 + 0.25 * span(k, 0, 0.3);
       });
@@ -2770,14 +2765,14 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
     update(dt, t) {
       tickBase(b, dt, t);
       p += (target - p) * Math.min(1, dt * 3);
-      const pulse = reduced ? 1 : 0.85 + 0.15 * Math.sin(t * (2 + p * 4));
+      const pulse = modelsReducedMotion() ? 1 : 0.85 + 0.15 * Math.sin(t * (2 + p * 4));
       const f = fade * (1 - flick * 0.7);
       runeMat.color
         .copy(base0)
         .lerp(hot, p * 0.6)
         .multiplyScalar((0.45 + 2.4 * p) * pulse * f);
       glowMat.opacity = (0.15 + 0.5 * p) * pulse * f;
-      if (!reduced) runes.rotation.y = t * 0.05 * (0.3 + p);
+      if (!modelsReducedMotion()) runes.rotation.y = t * 0.05 * (0.3 + p);
       glow.scale.setScalar(1 + p * 0.1);
       light.intensity = (0.2 + 1.6 * p) * pulse * f;
       if (fade > 0.05) {
@@ -2836,7 +2831,7 @@ export function createEliteAura(trait: EliteTrait, quality: Quality = 'medium', 
     tick = (dt, t) => {
       f.object.visible = strength > 0.05;
       f.object.scale.setScalar(Math.max(0.001, strength));
-      ringMat.opacity = 0.45 * strength * (reduced ? 1 : 0.8 + 0.2 * Math.sin(t * 9));
+      ringMat.opacity = 0.45 * strength * (modelsReducedMotion() ? 1 : 0.8 + 0.2 * Math.sin(t * 9));
       L.intensity = 0.5 * strength * flameFlicker(t, 0.7);
       for (let k = rate.tick(dt, 7 * q * strength); k > 0; k--) {
         const a = rand(0, Math.PI * 2);
@@ -2873,9 +2868,9 @@ void main(){
     excludeFromOverride(band);
     b.root.add(band);
     tick = (_dt, t) => {
-      mat2.uniforms.uTime.value = reduced ? t * 0.3 : t;
+      mat2.uniforms.uTime.value = modelsReducedMotion() ? t * 0.3 : t;
       mat2.uniforms.uAlpha.value = 0.9 * strength;
-      ringMat.opacity = (0.35 + (reduced ? 0 : 0.1 * Math.sin(t * 1.3))) * strength;
+      ringMat.opacity = (0.35 + (modelsReducedMotion() ? 0 : 0.1 * Math.sin(t * 1.3))) * strength;
     };
   } else if (trait === 'swift') {
     const mat2 = new THREE.ShaderMaterial({
@@ -2947,9 +2942,9 @@ void main(){
       meshes.forEach((m, i) => {
         const s = streaks[i];
         // spin counter-clockwise seen from above (the head of each arc leads)
-        m.rotation.y = -(t * s.speed * (reduced ? 0.25 : 1) + s.ph);
+        m.rotation.y = -(t * s.speed * (modelsReducedMotion() ? 0.25 : 1) + s.ph);
       });
-      if (!reduced && Math.random() < dt * 3 * q * strength) {
+      if (!modelsReducedMotion() && Math.random() < dt * 3 * q * strength) {
         const a = rand(0, Math.PI * 2);
         fxDust(norm, Math.cos(a) * R, 0.02, Math.sin(a) * R, -Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.5);
       }
@@ -2967,7 +2962,7 @@ void main(){
     tick = (dt, t) => {
       under.opacity = 0.55 * strength;
       // a slow double heartbeat on the rim
-      const beat = reduced ? 0.5 : Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6;
+      const beat = modelsReducedMotion() ? 0.5 : Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6;
       ringMat.opacity = strength * (0.28 + 0.35 * beat);
       for (let k = mist.tick(dt, 8 * q * strength); k > 0; k--) {
         const a = rand(0, Math.PI * 2);
@@ -3007,7 +3002,7 @@ void main(){
           vy: rand(0.12, 0.3),
           ox: 0,
           oz: 0,
-          spin: reduced ? 0.3 : 1.2,
+          spin: modelsReducedMotion() ? 0.3 : 1.2,
           life: rand(1.2, 1.8),
           size0: 0.035,
           size1: 0.02,

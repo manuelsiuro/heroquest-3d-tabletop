@@ -24,7 +24,6 @@ import {
   lathe,
   mat,
   mtx,
-  propsReducedMotion,
   rbox,
   rock,
   sphere,
@@ -35,6 +34,7 @@ import {
 } from './props';
 import { rng } from '../../lib/math';
 import { drawTexture } from '../canvas';
+import { modelsReducedMotion } from './motion';
 import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
 
 export type DecorKind =
@@ -659,7 +659,7 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
       inner.add(cloth);
       excludeFromOverride(cloth);
       tick = (t) => {
-        if (!propsReducedMotion()) bannerTime.value = t;
+        if (!modelsReducedMotion()) bannerTime.value = t;
       };
       break;
     }

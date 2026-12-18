@@ -1,8 +1,20 @@
-// Character miniatures: heroes, monsters and the companion. Every figure is a Blender
-// model (public/models/<id>.glb, built by the scripts in blender/).
+// The models' entry point. Character miniatures: heroes, monsters and the companion; every
+// figure is a Blender model (public/models/<id>.glb, built by the scripts in blender/). Also the
+// switches shared by every model module: reduced motion and the teardown of their caches.
 import type { HeroClass, MonsterType, QuestDef } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
+import { disposeFlameMaterials } from './flame';
 import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
+import { disposeKitCaches } from './kitCache';
+
+export { setModelsReducedMotion } from './motion';
+
+/** Free what every model module holds on the graphics card: cached parts, materials, textures, flames, figure extras (renderer teardown). */
+export function disposeModelCaches() {
+  disposeKitCaches();
+  disposeFlameMaterials();
+  disposeFigureCache();
+}
 
 /** Loads the models a quest needs. Rejects if one cannot be fetched. */
 export const loadFigures = (ids: readonly string[]) => preloadFigures(ids);
@@ -25,4 +37,5 @@ export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => createGl
 export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('companion', opts, 'companion');
 export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(type, opts, 'monster');
 
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches. */
 export const disposeCharacterCache = disposeFigureCache;
