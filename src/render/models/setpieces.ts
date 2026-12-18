@@ -23,7 +23,8 @@
 // - Additive cards, sprites and particles are kept out of the GTAO pass (transparent or
 //   `userData.noAO`), like the rest of the props.
 //
-// API SUMMARY (see each factory's doc comment)
+// API SUMMARY (see each factory's doc comment; reset() and setLit() serve the preview page,
+// dev/setpieces.ts: the game builds a piece again instead)
 //   createShrine(q)            pray(): Promise; setUsed(b); used
 //   createMineCart(q)          run(path: Tile[]): Promise; reset()      (path = tile offsets from the cart's tile)
 //   createRails(tiles, q)      static rail strip (grid frame)
@@ -504,7 +505,7 @@ export interface MineCartProp extends SetPiece {
    * the last tile it runs on into the dark and is gone. Resolves when it has left (~0.25 s per tile).
    */
   run(path: Tile[]): Promise<void>;
-  /** Back on its own tile, at rest. */
+  /** Back on its own tile, at rest (previews). */
   reset(): void;
 }
 
@@ -798,7 +799,7 @@ export interface BarrelProp extends SetPiece {
    * convenient). Ignored once exploded.
    */
   explode(onBlast?: () => void): Promise<void>;
-  /** A sputtering lit fuse (the "about to blow" warning). */
+  /** A sputtering lit fuse (the "about to blow" warning; only the preview page lights it so far). */
   setLit(lit: boolean): void;
   /** Whole again (previews). */
   reset(): void;
@@ -1809,6 +1810,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
 export interface BridgeProp extends SetPiece {
   /** ~1.6 s: the ropes snap at the posts, the planks fall away into the pit (middle first); the posts and rope ends remain. */
   cut(): Promise<void>;
+  /** Whole again (previews). */
   reset(): void;
   readonly intact: boolean;
 }
