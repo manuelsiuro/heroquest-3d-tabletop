@@ -18,6 +18,7 @@ import { rng, vnoise } from '../../lib/math';
 import { CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
 import { tileToWorld } from './tiles';
 import { BOARD_RENDER_ORDER } from '../models/kit';
+import { carvedColumnParts, COLUMN_VARIANTS, columnDrop } from '../models/column';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -90,22 +91,44 @@ export function warmBoardMaterials(b: Board, quality: Quality, biomeId: Biome, b
 }
 
 /**
+ * The room a pillar tile stands in, or -1: a rock tile whose eight neighbours are all floor of one
+ * room (a pillared hall's 1-tile columns; a ring's core is bigger, and rock at a room's edge
+ * touches the rock outside). A delve floor draws a carved column there instead of a wall block.
+ */
+export function columnRoom(b: Board, i: number): number {
+  if (b.region[i] >= 0) return -1;
+  const x = i % b.w;
+  const y = (i - x) / b.w;
+  if (x < 1 || y < 1 || x > b.w - 2 || y > b.h - 2) return -1;
+  const room = b.region[i - 1];
+  if (room <= 0) return -1;
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && b.region[i + dy * b.w + dx] !== room) return -1;
+  return room;
+}
+
+/**
  * `buildings`: the letters of the rooms that are buildings in an open-air setting (see BUILDINGS).
  * `area`: build only this part of the board (one chunk of a big board, see boardChunks.ts). The
  * pieces on its edges come out as the neighbouring chunk expects them: each wall belongs to the
  * tile that builds it, each corner post to the tile at its north-west, and a wall's or a post's
  * random look comes from its own place, not from the order the chunk was built in.
+ * `columns`: pillar tiles (see columnRoom) stand as carved columns, not wall blocks (delve floors
+ * only: a written quest's board stays as it was).
  */
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area): BoardMeshes {
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area, columns = false): BoardMeshes {
   const group = new THREE.Group();
   group.name = area ? `board@${area.x0},${area.y0}` : 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
   const r = rng(area ? seed + (area.y0 * b.w + area.x0) * 7919 : seed);
   const biome = BIOME_DEFS[biomeId];
   const texSize = quality === 'low' ? 128 : 256;
-  const themeAt = (i: number) => b.themes[b.region[i]] as RoomTheme;
+  /** The pillar tiles of the area and their rooms (a column stands on each, on paving of its room). */
+  const pillars = new Map<number, number>();
+  /** A tile's region; a pillar tile counts as its room's floor (for its paving). */
+  const regionOf = (i: number) => pillars.get(i) ?? b.region[i];
+  const themeAt = (i: number) => b.themes[regionOf(i)] as RoomTheme;
   // rooms that are buildings in an open-air setting keep their own look and stand full height
-  const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
+  const building = (i: number) => regionOf(i) > 0 && buildings.includes(b.letters[regionOf(i)]);
   const floorAt = (i: number) => floorKindOf(themeAt(i), biomeId, building(i));
   // the tiles this build covers (a whole board, or one chunk), and one tile around for the walls' corners
   const ax0 = area?.x0 ?? 0;
@@ -115,6 +138,13 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   /** The tiles of the area, in index order. */
   const areaTiles: number[] = [];
   for (let y = ay0; y < ay1; y++) for (let x = ax0; x < ax1; x++) areaTiles.push(y * b.w + x);
+  if (columns)
+    for (const i of areaTiles) {
+      const room = columnRoom(b, i);
+      if (room > 0) pillars.set(i, room);
+    }
+  /** Whether a column stands on tile i (any tile: the walls look one tile beyond the area). */
+  const isColumn = (x: number, y: number) => columns && x >= 0 && y >= 0 && x < b.w && y < b.h && columnRoom(b, y * b.w + x) > 0;
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
@@ -138,7 +168,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   };
   const byTheme = new Map<FloorKind, number[]>();
   for (const i of areaTiles) {
-    if (b.region[i] < 0) continue;
+    if (regionOf(i) < 0) continue;
     const theme = floorAt(i);
     if (!byTheme.has(theme)) byTheme.set(theme, []);
     byTheme.get(theme)!.push(i);
@@ -236,7 +266,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   {
     const quads: THREE.BufferGeometry[] = [];
     for (const i of areaTiles) {
-      if (b.region[i] < 0 || !ROOM_THEMES[themeAt(i)].water) continue;
+      if (regionOf(i) < 0 || !ROOM_THEMES[themeAt(i)].water) continue;
       const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
       const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       g.translate(p.x, 0.03, p.z);
@@ -262,7 +292,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
 
   // ---- beyond the floor: rock, a cave, a churchyard, a drowned quarter or a ruin (see OUTSIDES)
   const rockTiles: number[] = [];
-  for (const i of areaTiles) if (b.region[i] < 0) rockTiles.push(i);
+  for (const i of areaTiles) if (b.region[i] < 0 && !pillars.has(i)) rockTiles.push(i);
   const outside = biome.outside ?? 'rock';
   let dressing: OutsideDressing | null = null;
   if (rockTiles.length) {
@@ -370,6 +400,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const neighbourFloor = nx >= 0 && ny >= 0 && nx < b.w && ny < b.h && b.region[nIdx] >= 0;
         // a wall between two floor tiles is built once (from the lower index)
         if (neighbourFloor && nIdx < i) continue;
+        // a carved column stands there: no wall round it
+        if (!neighbourFloor && isColumn(nx, ny)) continue;
         const cx = p.x + DX[d] * 0.5;
         const cz = p.z + DY[d] * 0.5;
         const alongX = d === 0 || d === 2;
@@ -531,6 +563,27 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
 
+  // carved columns on the pillar tiles, a quarter turn and a variant from where each stands; the
+  // cutaway lowers them like the walls (see columnDrop)
+  const columnGeos = new Map<string, THREE.BufferGeometry[]>();
+  for (const [i] of pillars) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    const p = tileToWorld(b, x, y);
+    const h = rng(seed + 808 + i * 2654435761);
+    const v = Math.floor(h() * COLUMN_VARIANTS);
+    const turn = Math.floor(h() * 4) * (Math.PI / 2);
+    for (const part of carvedColumnParts(quality, v)) {
+      const g = part.geo.clone().rotateY(turn).translate(p.x, 0, p.z);
+      tagCenter(g, p.x, p.z, 0);
+      const pos = g.attributes.position;
+      const centre = g.attributes.aCenter as THREE.BufferAttribute;
+      for (let k = 0; k < pos.count; k++) centre.setZ(k, columnDrop(pos.getY(k), CUT_HEIGHT));
+      if (!columnGeos.has(part.mat)) columnGeos.set(part.mat, []);
+      columnGeos.get(part.mat)!.push(g);
+    }
+  }
+
   // the drowned quarter: the strips between streets are houses, roofed at wall height (only rock tiles of the area)
   const roofGeos: THREE.BufferGeometry[] = [];
   if (outside === 'drowned') {
@@ -586,11 +639,22 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   addWalls(trimGeos, trimMat, 'wallcaps');
   if (ironGeos.length) addWalls(ironGeos, cut(metalMaterial('blackiron').clone()), 'railings');
   if (roofGeos.length) addWalls(roofGeos, cut(stoneMaterial('#3a4142').clone()), 'roofs');
+  // a column's shaft in the setting's stone, its base, bands and capital in the trim's
+  // (dressed smooth, so the flutes read)
+  columnGeos.forEach((geos, key) => {
+    if (key !== 'stonePale') return addWalls(geos, trimMat, `columns:${key}`);
+    const shaft = stoneMaterial(biome.stone).clone();
+    shaft.normalScale.setScalar(0.35);
+    shaft.color.multiplyScalar(1.25);
+    addWalls(geos, cut(shaft), `columns:${key}`);
+  });
   // the closures returned below keep this function's scope alive: let the merged pieces go
   wallGeos.clear();
   trimGeos.length = 0;
   ironGeos.length = 0;
   roofGeos.length = 0;
+  columnGeos.clear();
+  pillars.clear();
   joints.clear();
   doorEnds.clear();
   rockTiles.length = 0;

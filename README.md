@@ -278,7 +278,11 @@ the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals
 Rooms come in shapes (`content/delve/roomShapes.ts`): rectangles, circles, ovals, hexagons, triangles,
 crosses, L-shapes, octagons, diamonds, rings around a rock core, and pillared halls. A shape is a mask
 of whole tiles in the room's box; the rest stays rock, so walls step along tile edges and a pillar is
-a 1-tile rock column that blocks the way and sight. Doors, furniture, the start, the stair, chests,
+a 1-tile rock column that blocks the way and sight. On a floor such a pillar (a rock tile with
+its room all round it; a ring's core stays walls) is drawn as a carved stone column instead of a
+wall block (`models/column.ts`: plinth, fluted shaft with two bands, capital; `columnRoom` and
+`buildBoardMeshes` in `scene/board.ts`): it stands on its room's paving, belongs to the chunk of its
+tile, casts a shadow and sinks with the wall cutaway; the tile is still rock to the rules. Doors, furniture, the start, the stair, chests,
 monsters and terrain keep to the mask. Shapes are weighted by setting and theme, the first room stays
 plain or round with room for four, and `QuestDef.roomShapes` names each room's shape (written quests
 have none). Generated rooms are also dressed with their own furniture (fountain, broken statue,
@@ -286,7 +290,7 @@ candelabrum, crate stack) and decor (rugs, mushrooms, bone heaps, fallen columns
 shields, sconces, skull shelves and roots on the walls), by theme (`scene/delveDecor.ts`); the written
 quests keep their old mix. The dev-only size **shapes** (`delve-shapes-1-0-1`) shows every shape in turn:
 `npx tsx scripts/showquest.ts delve-shapes-1-0-1` prints it, the Environments page lists it (its
-*Room shape* menu looks at a room of a shape), and the drawer's *Room shapes* section shows the shape
+*Room shape* menu looks at a room of a shape, *Next column* past a pillared hall's column), and the drawer's *Room shapes* section shows the shape
 of the selected hero's room, tints every room by its shape, and starts the gallery.
 
 A floor's doors (`content/delve/doors.ts`, rules in `engine/doors.ts`, numbers in
@@ -510,7 +514,8 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   delve belt items); set pieces show the locked, stuck, rune-sealed and illusory doors, the keys,
   rune stone, sconce and secret-door signs with buttons for each state; characters list the weaver,
   wraith and hulk and every variant (`?only=weaver,wraith,hulk`); environments list the delve
-  floors and the shape gallery with its *Room shape* menu.
+  floors and the shape gallery with its *Room shape* menu and *Next column* (looks past the next
+  carved column, so the cutaway lowers it).
 - **Audio**: the soundscape and the music loops pages.
 - **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
   with its details and output, and the sidebar counts the failures.
