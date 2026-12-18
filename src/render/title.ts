@@ -9,16 +9,23 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
 import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
 import type { HeroClass } from '../engine/types';
 import type { Quality, RigAnim } from './types';
 import { clamp01, rng } from '../lib/math';
 import { byTier } from './fx/tiers';
+import { createPost, type PostProfile } from './post';
+
+/** Bloom only (no grade or antialiasing pass), with its own pixel-ratio caps. */
+const POST: PostProfile = {
+  dpr: { low: 1, medium: 1.5, high: 2 },
+  pipeline: {
+    low: null,
+    medium: { bloom: { strength: 0.6, radius: 0.55, threshold: 0.82 } },
+    high: { bloom: { strength: 0.75, radius: 0.55, threshold: 0.82 } },
+  },
+};
 
 export { INITIAL_MENU_STATE };
 export type { MenuStage, MenuState, QuestMark };
@@ -1180,17 +1187,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   }
 
   // ------------------------------------------------------------ post-processing
-  let composer: EffectComposer | null = null;
-  let bloom: UnrealBloomPass | null = null;
-  let output: OutputPass | null = null;
-  if (!lo) {
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), hi ? 0.75 : 0.6, 0.55, 0.82);
-    composer.addPass(bloom);
-    output = new OutputPass();
-    composer.addPass(output);
-  }
+  const post = createPost(renderer, scene, camera, q, POST);
 
   // ------------------------------------------------------------ camera
   // The gate shot drifts on a slow dolly; the company and the war table have fixed shots.
@@ -1271,10 +1268,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   let disposed = false;
   const t0 = performance.now();
 
-  const draw = () => {
-    if (composer) composer.render();
-    else renderer.render(scene, camera);
-  };
+  const draw = () => post.render(0);
 
   const renderStill = () => {
     timeU.value = STILL_TIME;
@@ -1304,11 +1298,8 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     if (disposed) return;
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
-    const pr = Math.min(window.devicePixelRatio || 1, byTier(q, { low: 1, medium: 1.5, high: 2 }));
-    renderer.setPixelRatio(pr);
-    renderer.setSize(w, h, false);
-    composer?.setPixelRatio(pr);
-    composer?.setSize(w, h);
+    post.setSize(w, h);
+    const pr = renderer.getPixelRatio();
     camera.aspect = w / h;
     viewW = w;
     viewH = h;
@@ -1364,9 +1355,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       });
       geos.forEach((g) => g.dispose());
       owned.forEach((x) => x.dispose());
-      bloom?.dispose();
-      output?.dispose();
-      composer?.dispose();
+      post.dispose();
       scene.clear();
       // leave the context clean in case a new renderer reuses this canvas
       const gl = renderer.getContext();
