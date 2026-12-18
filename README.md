@@ -116,6 +116,14 @@ between two rooms shows each room its own side. Paving has four variants per pat
 floor marks (cracks, moss, soot, straw…) are scattered by the quest's seed, so a quest
 always looks the same. The low quality tier leaves out marks, water and air.
 
+On Automatic quality, a frame-rate governor (`FpsGovernor`, `src/render/post.ts`) steps the
+tier down when the game runs slow and back up when it has room. A change mid-quest reaches
+every part that has a tier: board, terrain, room pieces, effects, smoke and the belt items
+lying on the board (`setQuality` on each). Reduce motion stills the air and the ash, makes
+camera moves instant without shake or slow motion, and halves every particle effect: one
+density in `src/render/fx/fx.ts` (the tier's share, halved) counts every burst, stream and
+trail.
+
 Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
 `src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU). What stands in or on
 a wall follows it in `World.updateWallHung()`: torches and wall decor shrink away, and doors
@@ -177,7 +185,10 @@ holds gear caches (a free upgrade the hero may wear) and belt items. Belt items
 foe in a 3×3 square, the smoke bomb hides the heroes near it until the next round, the ember
 scroll fires a cinder bolt. An attack whose every die hits is a critical (one more damage),
 and a hero who fells two foes in one turn starts a streak. In the 3D scene, `scene/loot.ts`
-draws the piles and `scene/smoke.ts` the clouds.
+draws the piles and `scene/smoke.ts` the clouds. Each belt item has its own small model there
+(`ITEM_MODELS`; lantern oil is the tin oil can of its Armory picture). An opened chest glows
+from inside: its light joins the scene's pool of point lights, which goes to the lit sources
+nearest the view (`src/render/scene/lights.ts`).
 
 ## Terrain, the Ash Tide and dungeon events
 
@@ -294,8 +305,9 @@ like an action, through the same animation, chronicle and end-of-quest path as p
   older `ashen-` caches are deleted when a new version activates. A boot guard
   (`window.__ashenBooted`) reloads from the network if a cached copy fails to start.
 - The cache holds every file of the build, the fourteen figure models included (about
-  6 MB), so a quest starts offline. A new version is downloaded in the background and
-  takes over the next time the game is opened.
+  6 MB), so a quest starts offline. A new version is downloaded in the background: if it is
+  ready when the game starts, it takes over at once; if it arrives while the game is open, a
+  banner offers to reload when the player chooses (`src/ui/pwa.ts`).
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
   other apps on `manuelsiuro.github.io` must not share it, or Chrome treats them as one app.
 - Icons are drawn from `public/icon.svg` and `public/icon-maskable.svg` (`npm run icons`).
@@ -325,8 +337,8 @@ like an action, through the same animation, chronicle and end-of-quest path as p
 
 ## Deploy
 
-`.github/workflows/ci.yml` builds, tests and publishes `dist/` to GitHub Pages on every push
-to `main`. In the repository settings, Pages must use **GitHub Actions** as its source.
+`.github/workflows/ci.yml` builds, runs the tests and the import-cycle check, and publishes
+`dist/` to GitHub Pages on every push to `main`. In the repository settings, Pages must use **GitHub Actions** as its source.
 Commits in this repo are authored as `msiuro`.
 
 The title screen shows the version from `package.json`. To release, set it with
