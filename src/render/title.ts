@@ -53,10 +53,10 @@ const ARCH_R = 2.6;
 const ARCH_SPRING = 6;
 const WALL_DEPTH = 2.4;
 const LOOP = 40; // seconds for one dolly ping-pong
-const STILL_TIME = 9;
+const STILL_TIME = 9; // shader time used for the reduced-motion still
 const CEILING = 15.5;
 /** The ash throne sits off-axis, on the camera's line of sight through the gate. */
-const THRONE_X = GX + 9.5; // shader time used for the reduced-motion still
+const THRONE_X = GX + 9.5;
 
 const NOISE = /* glsl */ `
 float hash12(vec2 p) {

@@ -129,20 +129,16 @@ export function createPost(
       ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 0.8, scale: 1.0, samples: 12, distanceFallOff: 1 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
       ao.blendIntensity = 0.85;
-      // Keep transparent effects (fx root, etc.) out of the AO depth/normal pass:
-      // any direct child of the scene with userData.noAO = true is hidden while it renders.
+      // Keep transparent effects out of the AO depth/normal pass: while it renders, anything
+      // flagged userData.noAO (at any depth, like the fx root) and every transparent
+      // mesh, sprite or points is hidden.
       const aoRender = ao.render.bind(ao);
       const hidden: THREE.Object3D[] = [];
       ao.render = (r, wb, rb, dt, mask) => {
-        // anything flagged noAO, at any depth, plus every transparent mesh/sprite/points
         hidden.length = 0;
         scene.traverseVisible((o) => {
-          if (o.userData.noAO) {
-            hidden.push(o);
-            return;
-          }
           const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-          if (m && (Array.isArray(m) ? m.some((x) => x.transparent) : m.transparent)) hidden.push(o);
+          if (o.userData.noAO || (m && (Array.isArray(m) ? m.some((x) => x.transparent) : m.transparent))) hidden.push(o);
         });
         for (const o of hidden) o.visible = false;
         try {

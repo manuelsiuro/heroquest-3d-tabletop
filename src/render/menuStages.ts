@@ -1,6 +1,6 @@
 // The two stages the menu camera turns to, beside the gate of the title scene:
-// the company (the four heroes as large miniatures on stone plinths, between two
-// braziers and two banners) off to the left, and the war table (a drawn map of
+// the company (the four heroes as large miniatures on stone plinths, before two
+// banners) off to the left, and the war table (a drawn map of
 // the descent with a marker per quest, lit by candles) off to the right. Both
 // sit outside the title's framing, so the title view is unchanged.
 
@@ -149,7 +149,6 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
     }
   }
 
-  // braziers in front, at the edges of the shot: they light the figures from the front
   // a low warm glow behind the company rims the figures (its source stays out of sight;
   // visible fires this close to the camera blinded the shots)
   {
