@@ -77,7 +77,8 @@ runs them all, with the fingerprints that prove a clean-up changed nothing.
 
 ## Figures
 
-The fourteen figures (four heroes, the companion, nine monsters) are built in Blender 5.2
+The seventeen figures (four heroes, the companion, twelve monsters, three of them met only in
+the Deep Vaults) are built in Blender 5.2
 by Python scripts, so they can be rebuilt from nothing or refined by hand.
 `src/render/models/figureList.ts` lists them, and a test checks that `public/models` holds
 exactly one model for each.
@@ -266,6 +267,17 @@ the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals
 `questText` (`ui/text.ts`), which builds a floor's texts from its id. The level map (map button,
 `M`, `ui/hud/LevelMap.tsx`) shows the explored plan; a tap moves the camera there.
 
+The depths have monsters of their own (`content/delve/enemies.ts`, with dice of its own, so the
+rest of a floor comes out the same): a gloom weaver webs a hero in sight (no movement on their
+next turn), a murk wraith drifts through closed doors and its touch takes Mind, a stonehide hulk
+throws a wounded hero back (or slams them into what is behind). Some ordinary monsters come as
+variants: a goblin hexer and a bone archer shoot, an orc crusher's blow lands heavier, a bone
+knight wears more iron, a cinder alpha makes the hounds near it bite harder. A variant wears its
+kind's figure with a look of its own (tint, size, gear on its bones: `render/models/variants.ts`);
+the rules are in `engine/delveFoes.ts`, and `validateQuest` refuses these kinds in a written
+quest. The chance grows with depth, and is halved on the floor with the Deep Warden. The dev
+drawer's **Spawn a monster** puts any monster type next to the selected hero.
+
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):
 
@@ -380,8 +392,8 @@ also listens on the network for phones, and those requests are refused.
 - `vite-sw.ts` writes `sw.js` at build time. Its cache is named `ashen-<build hash>`, and
   older `ashen-` caches are deleted when a new version activates. A boot guard
   (`window.__ashenBooted`) reloads from the network if a cached copy fails to start.
-- The cache holds every file of the build, the fourteen figure models included (about
-  6 MB), so a quest starts offline. A new version is downloaded in the background: if it is
+- The cache holds every file of the build, the seventeen figure models included (about
+  7.3 MB), so a quest starts offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
   banner offers to reload when the player chooses (`src/ui/pwa.ts`).
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
