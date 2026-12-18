@@ -22,7 +22,6 @@ import {
   cyl,
   instance,
   lathe,
-  mat,
   mtx,
   rbox,
   rock,
@@ -31,7 +30,8 @@ import {
   torus,
   tube,
   type Kit,
-} from './props';
+} from './kit';
+import { mat } from './kitMaterials';
 import { rng } from '../../lib/math';
 import { drawTexture } from '../canvas';
 import { modelsReducedMotion } from './motion';

@@ -54,10 +54,8 @@ import {
   cyl,
   extrude,
   flatQuad,
-  glowTex,
   Kit,
   lathe,
-  mat,
   mtx,
   rbox,
   rock,
@@ -66,7 +64,8 @@ import {
   torus,
   tube,
   type PartDef,
-} from './props';
+} from './kit';
+import { glowTex, mat } from './kitMaterials';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { modelsReducedMotion, setModelsReducedMotion } from './motion';
