@@ -22,7 +22,7 @@ function Choice<T extends string | number>({ label, value, options, set }: { lab
             key={String(v)}
             role="radio"
             aria-checked={value === v}
-            className={`f-choice min-h-11 min-w-16 px-4 text-center font-display text-[0.85rem] font-bold tracking-wide ${value === v ? 'is-on' : ''}`}
+            className={`f-choice min-h-11 min-w-11 px-4 text-center font-display text-[0.85rem] font-bold tracking-wide ${value === v ? 'is-on' : ''}`}
             onClick={() => {
               audio.play('click');
               set(v);
@@ -51,13 +51,17 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
       </div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full w-full max-w-lg min-h-0 flex-col [--fw:20px]">
-          <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-5 pt-7 pb-2">
-            <div className="f-sheet px-4 py-3">
+          <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-5 pt-7 pb-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:pt-5">
+            <div className="f-sheet px-4 py-3 [@media(max-height:520px)]:hidden">
               <p className="text-[0.98rem] leading-relaxed">{t('delve.intro')}</p>
             </div>
-            <Choice<DelveSize> label={t('delve.size')} value={size} options={SIZES.map((s) => [s, t(`delve.size.${s}`)])} set={setSize} />
-            <p className="-mt-2 text-[0.88rem] text-[#cdbb98] italic">{t(`delve.size.${size}.desc`)}</p>
-            <Choice<number> label={t('delve.floors')} value={floors} options={FLOORS.map((n) => [n, String(n)])} set={setFloors} />
+            <div className="flex flex-wrap items-start gap-x-6 gap-y-4 [@media(max-height:520px)]:gap-y-2.5">
+              <div className="flex flex-col gap-1">
+                <Choice<DelveSize> label={t('delve.size')} value={size} options={SIZES.map((s) => [s, t(`delve.size.${s}`)])} set={setSize} />
+                <p className="mt-1 text-[0.88rem] text-[#cdbb98] italic [@media(max-height:520px)]:hidden">{t(`delve.size.${size}.desc`)}</p>
+              </div>
+              <Choice<number> label={t('delve.floors')} value={floors} options={FLOORS.map((n) => [n, String(n)])} set={setFloors} />
+            </div>
             <div className="flex flex-col gap-1.5">
               <label className="f-kicker !text-[0.62rem]" htmlFor="delve-seed">
                 {t('delve.seed')}
@@ -75,7 +79,7 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
                   {t('delve.reroll')}
                 </button>
               </div>
-              <p className="text-[0.82rem] text-[#a8977a] italic">{t('delve.seedHint')}</p>
+              <p className="text-[0.82rem] text-[#a8977a] italic [@media(max-height:520px)]:hidden">{t('delve.seedHint')}</p>
             </div>
           </div>
           <div className="px-5 pt-1 pb-4">
