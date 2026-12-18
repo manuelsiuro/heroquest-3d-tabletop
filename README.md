@@ -361,6 +361,15 @@ progress (`ui/hud/Sidequests.tsx`), the level map marks them once seen, the brie
 and Results tell them, and the developer drawer's *Side quests* section completes or fails one, moves
 a hero next to it, or starts a new floor carrying the kinds asked for.
 
+The bot (`tests/bot.ts`, `sideGoal`) goes after them before the stair while the company is fit: it
+frees the captive and leads them to a tile next to the stair (the others stay with the leader, so
+nobody leaves the floor first), searches by the relic room's secret door, fetches the relic, lights
+every brazier and loots the vault, and hunts the champion when the company has three quarters of its
+Body. With the company under half its Body (the fallen's counted as lost) or the Ash Tide at level 3
+(until it falls back below level 2), the main goal comes first, but for a side quest a few steps
+away (a brazier, which pushes the tide back, a little farther). While a side quest is open it never
+steps on the stair down on its way elsewhere.
+
 A floor is made in this order (`build()` in `content/delve/generate.ts`), each step from its
 own random stream so the steps before it come out the same: rooms and their shapes, corridors,
 furniture, chests, terrain, monsters (the depths' kinds and variants mixed in by
@@ -390,7 +399,9 @@ The engine scales too: sight casts rays only to the tiles a hero's patch of open
 
 `npx tsx scripts/dev/delveBench.ts [size] [seed] [rounds]` times line of sight and the bot's
 turns on a floor; `npx tsx scripts/dev/delveWins.ts [size] [floors] [seeds] [rounds]` gives the
-bot's win rate per floor. The Environments page lists delve floors (the stress maps among them), and its
+bot's win rate per floor (floors lost and run out of rounds apart) and the side quests the floors
+offered, the bot did and failed, in all and by kind (`npm run delve:wins` and the Checks page: long
+floors, 10 seeds). The Environments page lists delve floors (the stress maps among them), and its
 readout gives draw calls, triangles, CPU time per frame, fps and the chunks built.
 
 ### Experience and levels (Deep Vaults only)
@@ -515,7 +526,8 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
 - **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
   with its details and output, and the sidebar counts the failures.
   - On the dev server: unit tests, type check, dead code, import cycles, the rules
-    fingerprint and the production build: the npm scripts, run as from a terminal.
+    fingerprint, the delve bot's floors and side quests (`delve:wins`, a table per floor) and the
+    production build: the npm scripts, run as from a terminal.
   - In the browser: each 3D preview draws (its picture fills its frame and is not black),
     the scene fingerprint (every quest's world and the title scene, hashed),
     the music loop points, the effects screenshots (330 shots compared pixel by pixel, with

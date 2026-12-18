@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../src/content/delve/generate';
+import { forceSidequests } from '../src/content/delve/sidequests';
 import { DELVE_SIZES, delveId, isDelve, parseDelveId, type DelveSpec } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
@@ -7,7 +8,7 @@ import { validateQuest } from '../src/engine/validate';
 import { boardOf, EDGE_WALL, type Board } from '../src/engine/board';
 import { computeVisible, lineOfSight } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
-import { DX, DY } from '../src/engine/types';
+import { DX, DY, SIDEQUEST_KINDS } from '../src/engine/types';
 import { kitFor, playQuest } from './bot';
 
 /** Steps from a tile to every tile, through open edges and doors (secret ones too). */
@@ -117,5 +118,22 @@ describe('delve floors (the Deep Vaults)', () => {
       if (playQuest(id, kitFor(questById(id).order), seed, 80).state.phase === 'won') wins++;
     }
     expect(wins).toBeGreaterThanOrEqual(4);
+  });
+
+  it('the bot goes after side quests: frees and leads the prisoner, fetches the relic, slays the champion, lights the braziers', () => {
+    for (const kind of SIDEQUEST_KINDS) {
+      let done = 0;
+      let wins = 0;
+      for (let seed = 901; seed <= 906; seed++) {
+        const id = delveId({ size: 'long', floors: 3, floor: 0, seed });
+        forceSidequests(id, [kind]);
+        const run = playQuest(id, kitFor(questById(id).order), seed, 80);
+        if (run.state.sidequests?.[0]?.status === 'done') done++;
+        if (run.state.phase === 'won') wins++;
+      }
+      // the bot of old did one of each in six (when it happened to pass by)
+      expect(done, kind).toBeGreaterThanOrEqual(4);
+      expect(wins, kind).toBeGreaterThanOrEqual(4);
+    }
   });
 });

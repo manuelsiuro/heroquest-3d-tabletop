@@ -13,6 +13,7 @@
     "deadcode": "npx --yes knip@6 --no-progress",
     "cycles": "tsx scripts/dev/cycles.ts",
     "rules:hash": "tsx scripts/dev/rulesHash.ts",
+    "delve:wins": "tsx scripts/dev/delveWins.ts long 3 10",
     "models": "tsx scripts/models.ts",
     "items": "tsx scripts/items.ts",
     "models:pack": "tsx scripts/pack-models.ts",

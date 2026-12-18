@@ -127,7 +127,7 @@ export const TOOLS: Tool[] = [
     path: '/dev/checks.html',
     doc: true,
     icon: 'checks',
-    summary: 'Tests, types, dead code, import cycles, rules and scene fingerprints, effects screenshots, music seams and the UI layout sweep, run from one page.',
+    summary: 'Tests, types, dead code, import cycles, rules and scene fingerprints, the delve bot floors and side quests, effects screenshots, music seams and the UI layout sweep, run from one page.',
   },
 ];
 

@@ -27,6 +27,7 @@ const SERVER_CHECKS: Record<string, string> = {
   deadcode: 'deadcode',
   cycles: 'cycles',
   rules: 'rules:hash',
+  delve: 'delve:wins',
   build: 'build',
 };
 const BASELINES = new Set(['rules.txt', 'scene.json']);
