@@ -209,6 +209,24 @@ let simT = 0;
     cp.dispose();
     return T;
   },
+  /** Every effect at 0.2, 0.6 and 1 s, at high and low quality, posted to a local sink as `set`. */
+  async captureAll(set: string, sinkPort = 5393) {
+    const spellIds = ['cinder_bolt', 'ember_burst', 'kindle', 'rime_lance', 'frostbind', 'glacial_ward', 'chain_lightning', 'gale', 'tailwind', 'mending_bloom', 'verdant_veil', 'renewal'];
+    const burstIds = ['gold', 'heal', 'dust', 'ash', 'spawn', 'seal', 'door', 'confetti', 'sparkle', 'coins', 'crit', 'flask', 'scroll', 'glint', 'ember', 'smoke', 'flare', 'splash', 'embers', 'mist', 'dispel', 'mend', 'omen', 'blast', 'crash', 'ward', 'shaft', 'bloodglint', 'bonebreak', 'lidburst', 'ritual', 'rise'];
+    const list: Array<[string, string]> = [
+      ...spellIds.map((s): [string, string] => ['spell', s]),
+      ...['arrow', 'bolt', 'ash', 'lightning'].map((k): [string, string] => ['bolt', k]),
+      ['impact', 'hit'],
+      ['impact', 'block'],
+      ...['pit', 'spear', 'glyph'].map((k): [string, string] => ['trap', k]),
+      ...burstIds.map((b): [string, string] => ['burst', b]),
+      ['drain', 'x'],
+      ['elite', 'x'],
+    ];
+    const self = (window as unknown as { fxDebug: { capture: (...a: unknown[]) => Promise<number> } }).fxDebug;
+    for (const q of ['high', 'low'] as const) await self.capture(`http://localhost:${sinkPort}/?set=${set}`, q, list, [0.2, 0.6, 1.0]);
+    return list.length * 6;
+  },
 };
 renderer.setAnimationLoop(() => {
   timer.update();
