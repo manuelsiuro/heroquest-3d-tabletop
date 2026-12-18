@@ -31,6 +31,24 @@ function Toggle({ id, on, set, disabled }: { id: string; on: boolean; set(v: boo
   );
 }
 
+/** A volume from 0 to 1; `onRelease` plays a sample when the thumb is let go. */
+function Slider({ id, value, set, onRelease }: { id: string; value: number; set(v: number): void; onRelease?(): void }) {
+  return (
+    <input
+      id={id}
+      type="range"
+      min={0}
+      max={1}
+      step={0.05}
+      value={value}
+      onChange={(e) => set(Number(e.target.value))}
+      onPointerUp={onRelease}
+      className="f-range w-36"
+      style={{ '--v': `${value * 100}%` } as React.CSSProperties}
+    />
+  );
+}
+
 function Segmented<T extends string>({ id, value, options, set }: { id: string; value: T; options: Array<[T, string]>; set(v: T): void }) {
   return (
     <div id={id} role="radiogroup" aria-labelledby={`${id}-label`} className="flex flex-wrap justify-end gap-1">
@@ -92,21 +110,10 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         />
       </Row>
       <Row label={t('settings.music')} id="set-music">
-        <input id="set-music" type="range" min={0} max={1} step={0.05} value={s.music} onChange={(e) => updateSettings({ music: Number(e.target.value) })} className="f-range w-36" style={{ '--v': `${s.music * 100}%` } as React.CSSProperties} />
+        <Slider id="set-music" value={s.music} set={(v) => updateSettings({ music: v })} />
       </Row>
       <Row label={t('settings.sfx')} id="set-sfx">
-        <input
-          id="set-sfx"
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={s.sfx}
-          onChange={(e) => updateSettings({ sfx: Number(e.target.value) })}
-          onPointerUp={() => audio.play('hit')}
-          className="f-range w-36"
-          style={{ '--v': `${s.sfx * 100}%` } as React.CSSProperties}
-        />
+        <Slider id="set-sfx" value={s.sfx} set={(v) => updateSettings({ sfx: v })} onRelease={() => audio.play('hit')} />
       </Row>
       <Row label={t('settings.mute')} id="set-mute">
         <Toggle id="set-mute" on={s.muted} set={(v) => set({ muted: v })} />
