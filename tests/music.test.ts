@@ -130,6 +130,18 @@ describe('generated music tracks', () => {
     expect(sources.find((s) => s.loopEnd > 20)!.stopped).toBeGreaterThan(10);
   });
 
+  it('going back to the playing setting cancels a switch still loading', async () => {
+    const { ctx, sources } = fakeContext();
+    const { fetcher } = fakeFetch();
+    const m = new MusicTracks(ctx, {} as AudioNode, './', fetcher);
+    await m.play('gate');
+    const toForge = m.play('forge'); // still loading...
+    expect(await m.play('gate')).toBe(true); // ...when the player is back in the gatehouse
+    expect(await toForge).toBe(false);
+    expect(m.playing).toBe('gate');
+    expect(sources.filter((s) => s.loopEnd > 20)).toHaveLength(0); // the forge track never started
+  });
+
   it('does not restart a track already playing, and fetches each file once', async () => {
     const { ctx, sources } = fakeContext();
     const { fetcher, asked } = fakeFetch();

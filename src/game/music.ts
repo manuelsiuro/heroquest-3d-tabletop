@@ -106,8 +106,10 @@ export class MusicTracks {
    * no track, its file cannot be loaded or decoded, or another call came in meanwhile.
    */
   async play(id: string): Promise<boolean> {
-    if (this.voice?.id === id) return true;
+    // take the ticket first: asking for the track already playing must still cancel a switch
+    // that is loading (gate -> forge -> back to gate before the forge track arrived)
     const ticket = ++this.ticket;
+    if (this.voice?.id === id) return true;
     const loops = await this.loops();
     const info = loops[id];
     if (!info) {
