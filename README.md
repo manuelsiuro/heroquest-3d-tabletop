@@ -166,6 +166,10 @@ stay clear of them: `--topbar-h` (the top bar, whose title and objective may tak
 actions alone). The hero cards, chronicle and tutorial tip sit below `--topbar-h`; the dice
 tray and messages sit above `--actionbar-h`; the spell list and the tip measure against
 `--toolbar-h`, since measuring against a height that includes themselves would loop.
+On a phone held sideways (a short screen, 520px or less) the hero cards shrink to the portrait,
+a Body bar (and a delve hero's XP bar), the level and the keys or boons the hero carries; in
+their column the portrait size comes from the height left under `--topbar-h`, so the four
+cards always fit (780×360 and 740×360, with a two-line title or side quest marks).
 Buttons wrap a label that does not fit rather than letting it spill out of the frame.
 
 Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,

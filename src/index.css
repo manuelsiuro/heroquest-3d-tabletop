@@ -110,7 +110,6 @@
 @media (max-height: 520px) {
   .hero-card {
     width: auto !important;
-    padding: 4px !important;
   }
   .hero-detail,
   .hero-kbd {
@@ -119,9 +118,51 @@
   .hero-bar {
     display: block !important;
   }
+  /* the card: the portrait (--hp wide), then the Body bar under it (and a delve hero's
+     experience bar between them, --pb the room the bars take) */
+  .hero-card {
+    --hp: 54px;
+    --pb: 12px;
+    padding: 4px 4px var(--pb) !important;
+  }
+  .hero-card.has-xp {
+    --pb: 16px;
+  }
+  .hero-card .f-portrait {
+    display: block;
+    width: var(--hp) !important;
+    height: var(--hp) !important;
+    --fw: calc(var(--hp) * 0.26) !important;
+  }
+  .hero-card .f-portrait > span {
+    inset: calc(var(--hp) * 0.12) !important;
+  }
+  .hero-card .f-portrait > span > span {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .hero-card .hero-xp {
+    bottom: 11px !important;
+    height: 3px !important;
+  }
+  .hero-fx {
+    display: flex !important;
+    bottom: calc(var(--pb) + 2px);
+  }
   .coach {
     left: 72px !important;
     max-width: min(330px, calc(100vw - 80px)) !important;
+  }
+}
+
+/* Phones in landscape (the cards in a column): the four cards share the height under the top bar
+   (taller with a long title or a delve floor's side quests), the portrait no bigger than on desktop */
+@media (max-height: 520px) and (min-width: 640px) {
+  .hero-cards {
+    gap: 4px !important;
+  }
+  .hero-card {
+    --hp: clamp(28px, calc((100dvh - var(--topbar-h, calc(var(--safe-top) + 70px)) - var(--safe-bottom) - 8px - 12px) / 4 - 4px - var(--pb)), 54px);
   }
 }
 
