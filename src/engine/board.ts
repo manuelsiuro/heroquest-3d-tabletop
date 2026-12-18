@@ -12,6 +12,9 @@ import { DX, DY, Dir, QuestDef, Theme } from './types';
 export const EDGE_WALL = -1;
 export const EDGE_OPEN = -2;
 
+/** Chebyshev distance: the king's-move steps between two tiles. */
+export const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+
 export interface Board {
   w: number;
   h: number;

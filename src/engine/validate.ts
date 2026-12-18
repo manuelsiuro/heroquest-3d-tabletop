@@ -1,4 +1,4 @@
-import { buildBoard, DIR_OF, furnitureTiles, inside } from './board';
+import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
 import { BIOMES, DX, DY, QuestDef, TERRAINS } from './types';
 
 /**
@@ -175,7 +175,7 @@ export function validateQuest(q: QuestDef): string[] {
     [0, 1, 2, 3].some((d) => {
       const nx = x + DX[d];
       const ny = y + DY[d];
-      return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === -2;
+      return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === EDGE_OPEN;
     });
   const flood = (allowSecret: boolean, strict: boolean) => {
     const raised = new Set<number>();
@@ -190,7 +190,7 @@ export function validateQuest(q: QuestDef): string[] {
         const y = (cur - x) / b.w;
         for (let d = 0; d < 4; d++) {
           const e = b.edge[cur * 4 + d];
-          if (e === -1 || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
+          if (e === EDGE_WALL || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
           if (e >= 0 && strict && q.doors[e].portcullis && !raised.has(e)) continue;
           const ni = (y + DY[d]) * b.w + x + DX[d];
           if (out[ni] || b.solid[ni] || solidPiece[ni] || chasm[ni] || (strict && bridge[ni])) continue;

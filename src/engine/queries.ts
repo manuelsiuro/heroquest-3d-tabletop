@@ -10,7 +10,7 @@ import { PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { SPELLS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
-import { Board, boardOf, dirBetween } from './board';
+import { Board, boardOf, cheb, dirBetween, EDGE_OPEN } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
 import { costed, stepsTo } from './path';
 import {
@@ -185,7 +185,7 @@ export function monsterVisible(s: GameState, vis: Uint8Array, m: MonsterState): 
   const i = m.y * b.w + m.x;
   if (!vis[i]) return false;
   if (terrainOf(s, i) !== 'dark') return true;
-  return s.heroes.some((h) => onBoard(h) && Math.max(Math.abs(h.x - m.x), Math.abs(h.y - m.y)) <= TERRAIN.darkSight);
+  return s.heroes.some((h) => onBoard(h) && cheb(h.x, h.y, m.x, m.y) <= TERRAIN.darkSight);
 }
 
 // ---------------------------------------------------------------- the Ash Tide
@@ -290,9 +290,13 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
 
 // ---------------------------------------------------------------- targets
 
+/** The hero may act now: a full action, or the extra melee blow a Sellsword's kill earned (`cleave` 1). */
 export function canAct(s: GameState, h: HeroState): boolean {
   return s.phase === 'heroes' && onBoard(h) && !h.turn.done && (!h.turn.acted || h.turn.cleave === 1);
 }
+
+/** The hero may take a full action now (spell, search, item, interaction, a shot), not only the cleave's blow. */
+export const canTakeAction = (s: GameState, h: HeroState) => canAct(s, h) && h.turn.cleave !== 1;
 
 export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
   if (!canAct(s, h)) return [];
@@ -309,7 +313,7 @@ export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
 }
 
 export function rangedTargets(s: GameState, h: HeroState): MonsterState[] {
-  if (!canAct(s, h) || heroRanged(h) === 0 || h.turn.cleave === 1) return [];
+  if (!canTakeAction(s, h) || heroRanged(h) === 0) return [];
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters.filter(
@@ -325,7 +329,7 @@ export function attackTargets(s: GameState, h: HeroState): MonsterState[] {
 }
 
 export function canCast(s: GameState, h: HeroState, spell: SpellId): string | null {
-  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (!canTakeAction(s, h)) return 'err.acted';
   if (!heroSpells(h).some((sp) => sp.id === spell)) return 'err.unknownSpell';
   if (h.usedSpells.includes(spell)) return 'err.spellUsed';
   return null;
@@ -386,7 +390,7 @@ function foesInSight(s: GameState): boolean {
 }
 
 export function canSearchTreasure(s: GameState, h: HeroState): string | null {
-  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (!canTakeAction(s, h)) return 'err.acted';
   const b = boardOfState(s);
   const room = b.region[h.y * b.w + h.x];
   if (room <= 0) return 'err.notInRoom';
@@ -399,13 +403,13 @@ export function canSearchTreasure(s: GameState, h: HeroState): string | null {
 }
 
 export function canSearchTraps(s: GameState, h: HeroState): string | null {
-  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (!canTakeAction(s, h)) return 'err.acted';
   if (foesInSight(s)) return 'err.foesInSight';
   return null;
 }
 
 export function disarmable(s: GameState, h: HeroState): string[] {
-  if (!canAct(s, h) || h.turn.cleave === 1) return [];
+  if (!canTakeAction(s, h)) return [];
   if (!HEROES[h.cls].runecraft && h.trapKits <= 0) return [];
   const b = boardOfState(s);
   return s.traps
@@ -419,7 +423,7 @@ export function disarmable(s: GameState, h: HeroState): string[] {
  * hero can use right now. Barrels are attacked, not used (see pieceTargets).
  */
 export function interactables(s: GameState, h: HeroState): string[] {
-  if (!canAct(s, h) || h.turn.cleave === 1) return [];
+  if (!canTakeAction(s, h)) return [];
   const b = boardOfState(s);
   const out: string[] = [];
   for (const c of s.chests) if (!c.opened && touching(s, b, h.x, h.y, c.x, c.y)) out.push(c.id);
@@ -445,8 +449,6 @@ export function interactables(s: GameState, h: HeroState): string[] {
 
 // ---------------------------------------------------------------- pieces
 
-const cheb = (ax: number, ay: number, bx: number, by: number) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
-
 function chandelierInReach(s: GameState, b: Board, h: HeroState, p: PieceState): boolean {
   return cheb(h.x, h.y, p.x, p.y) <= PIECE.chandelierRange && lineOfSight(b, s.doors, h.x, h.y, p.x, p.y);
 }
@@ -462,7 +464,7 @@ export function statueDestination(s: GameState, p: PieceState, h: { x: number; y
   if (d < 0) return null;
   const x = p.x + DX[d];
   const y = p.y + DY[d];
-  if (b.edge[(p.y * b.w + p.x) * 4 + d] !== -2 || x < 0 || y < 0 || x >= b.w || y >= b.h) return null;
+  if (b.edge[(p.y * b.w + p.x) * 4 + d] !== EDGE_OPEN || x < 0 || y < 0 || x >= b.w || y >= b.h) return null;
   const i = y * b.w + x;
   for (let k = 0; k < 4; k++) if (b.edge[i * 4 + k] >= 0) return null;
   const q = questOf(s);
@@ -480,7 +482,7 @@ export function statueDestination(s: GameState, p: PieceState, h: { x: number; y
  * staff, diagonally next to it), or one in line of sight when the hero can shoot.
  */
 export function pieceTargets(s: GameState, h: HeroState): string[] {
-  if (!canAct(s, h) || h.turn.cleave === 1) return [];
+  if (!canTakeAction(s, h)) return [];
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.pieces
@@ -539,7 +541,7 @@ export function chandelierVictims(s: GameState, id: string): { monsters: Monster
 export const leverOf = (s: GameState, doorId: string) => s.pieces?.find((p) => p.type === 'lever' && p.door === doorId);
 
 export function holyWaterTargets(s: GameState, h: HeroState): string[] {
-  if (!canAct(s, h) || h.turn.cleave === 1 || h.holyWater <= 0) return [];
+  if (!canTakeAction(s, h) || h.holyWater <= 0) return [];
   return meleeTargets(s, h)
     .filter((m) => isUndead(m))
     .map((m) => m.id);
@@ -575,7 +577,7 @@ export function beltTargets(s: GameState, h: HeroState, item: BeltItem): string[
 
 /** Why the hero cannot use a belt item now (an i18n key), or null. */
 export function canUse(s: GameState, h: HeroState, item: BeltItem): string | null {
-  if (!canAct(s, h) || h.turn.cleave === 1) return 'err.acted';
+  if (!canTakeAction(s, h)) return 'err.acted';
   if (beltCount(h, item) <= 0) return 'err.noItem';
   if (!beltTargets(s, h, item).length) return 'err.noTarget';
   return null;
@@ -592,5 +594,5 @@ export function flaskVictims(s: GameState, x: number, y: number): MonsterState[]
 
 /** A hero inside a smoke cloud: ranged foes cannot shoot them, and only foes already next to them hunt them. */
 export function inSmoke(s: GameState, h: { x: number; y: number }): boolean {
-  return s.smoke.some((c) => Math.max(Math.abs(h.x - c.x), Math.abs(h.y - c.y)) <= c.r);
+  return s.smoke.some((c) => cheb(h.x, h.y, c.x, c.y) <= c.r);
 }

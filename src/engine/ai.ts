@@ -38,7 +38,7 @@ import { checkLoss } from './outcome';
 import { d6, next } from './rng';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
-import { HeroState, MonsterState } from './types';
+import { DX, DY, HeroState, MonsterState } from './types';
 import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -136,8 +136,8 @@ function heroDistance(ctx: Ctx): Int16Array {
       // the cost is paid entering a tile: walking towards the hero leaves `ni` into `cur`
       const c = k + (k === 0 ? 1 : moveCost(s, cur));
       for (let d = 0; d < 4; d++) {
-        const nx = x + [0, 1, 0, -1][d];
-        const ny = y + [-1, 0, 1, 0][d];
+        const nx = x + DX[d];
+        const ny = y + DY[d];
         const ni = ny * b.w + nx;
         if (!touching(s, b, x, y, nx, ny)) continue;
         if (dist[ni] !== -1 && dist[ni] <= c) continue;

@@ -2,10 +2,11 @@
 // tide, its events and its wanderers measure from the party.
 
 import { DREAD, dreadLevelOf } from '../content/dread';
+import type { Board } from './board';
 import type { Ctx } from './ctx';
 import { computeVisible, passable } from './los';
 import { monsterVisible, onBoard, standable, terrainCode } from './queries';
-import { DX, DY, DreadCause, QuestDef, Terrain } from './types';
+import { DX, DY, DreadCause, GameState, QuestDef, Terrain } from './types';
 
 // ---------------------------------------------------------------- vision
 
@@ -78,10 +79,23 @@ export function questTerrain(q: QuestDef, w: number, h: number): number[] {
  */
 export function stepsFrom(ctx: Ctx, from?: Array<{ x: number; y: number }>, doorsToo = false): Int16Array {
   const { s, b } = ctx;
+  const sources = (from ?? s.heroes.filter(onBoard)).map((h) => h.y * b.w + h.x);
+  return stepsOver(s, b, sources, (x, y, d) => {
+    if (passable(b, s.doors, x, y, d)) return true;
+    const e = b.edge[(y * b.w + x) * 4 + d];
+    const door = e >= 0 ? s.doors[e] : undefined;
+    return doorsToo && door !== undefined && !door.portcullis && !(door.secret && !door.found);
+  });
+}
+
+/**
+ * Steps from the nearest of the `sources` tiles to each tile, walking standable tiles (figures
+ * ignored) across the edges `through` allows, breadth first (north, east, south, west). -1: not reached.
+ */
+export function stepsOver(s: GameState, b: Board, sources: number[], through: (x: number, y: number, d: number) => boolean): Int16Array {
   const dist = new Int16Array(b.w * b.h).fill(-1);
   const queue: number[] = [];
-  for (const h of from ?? s.heroes.filter(onBoard)) {
-    const i = h.y * b.w + h.x;
+  for (const i of sources) {
     if (dist[i] === 0) continue;
     dist[i] = 0;
     queue.push(i);
@@ -91,10 +105,7 @@ export function stepsFrom(ctx: Ctx, from?: Array<{ x: number; y: number }>, door
     const x = cur % b.w;
     const y = (cur - x) / b.w;
     for (let d = 0; d < 4; d++) {
-      const e = b.edge[cur * 4 + d];
-      const door = e >= 0 ? s.doors[e] : undefined;
-      const open = passable(b, s.doors, x, y, d) || (doorsToo && door !== undefined && !door.portcullis && !(door.secret && !door.found));
-      if (!open) continue;
+      if (!through(x, y, d)) continue;
       const ni = (y + DY[d]) * b.w + x + DX[d];
       if (dist[ni] !== -1 || !standable(s, b, ni)) continue;
       dist[ni] = dist[cur] + 1;

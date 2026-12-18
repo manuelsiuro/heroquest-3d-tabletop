@@ -25,6 +25,16 @@ export function d6(h: RngHolder): number {
   return 1 + int(h, 6);
 }
 
+/** One entry of a `[value, weight]` table, drawn with one `int` call. */
+export function weighted<T>(h: RngHolder, table: ReadonlyArray<readonly [T, number]>): T {
+  let roll = int(h, table.reduce((t, [, w]) => t + w, 0));
+  for (const [value, w] of table) {
+    if (roll < w) return value;
+    roll -= w;
+  }
+  return table[0][0];
+}
+
 export function shuffle<T>(h: RngHolder, list: T[]): T[] {
   const out = list.slice();
   for (let i = out.length - 1; i > 0; i--) {

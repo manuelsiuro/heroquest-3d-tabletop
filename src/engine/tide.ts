@@ -4,16 +4,16 @@
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
 import { DROP_ITEMS } from '../content/loot';
-import { damageHero, damageMonster, heal, makeOffer } from './combat';
+import { damageHero, heal, makeOffer, strikeTiles } from './combat';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
 import { placeLoot } from './loot';
 import { passable } from './los';
 import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainOf } from './queries';
-import { int, shuffle } from './rng';
+import { int, shuffle, weighted } from './rng';
 import { addMonster, spawnOutOfSight } from './spawn';
 import { shuffledEvents } from './state';
-import { ConsumableId, DX, DY, GameState, HeroState, RoomKind } from './types';
+import { ConsumableId, DX, DY, HeroState, RoomKind } from './types';
 import { changeDread, exitTile, setTerrainTiles, stepsFrom } from './world';
 
 // ---------------------------------------------------------------- places near the party
@@ -40,17 +40,6 @@ function pickNear(ctx: Ctx, n: number, radius: number, ok: (i: number) => boolea
   return shuffle(ctx.s, cand)
     .slice(0, n)
     .sort((a, c) => a - c);
-}
-
-/** A consumable drawn with the monster drop weights. */
-function randomConsumable(s: GameState): ConsumableId {
-  const total = DROP_ITEMS.reduce((t, [, w]) => t + w, 0);
-  let roll = int(s, total);
-  for (const [item, w] of DROP_ITEMS) {
-    if (roll < w) return item;
-    roll -= w;
-  }
-  return DROP_ITEMS[0][0];
 }
 
 /** A gift for a random hero: a loot pile on a free tile close to them. */
@@ -115,7 +104,7 @@ export function playEvent(ctx: Ctx, id: EventCardId) {
       }
       return;
     case 'merchant_gift':
-      return giftNearHero(ctx, [randomConsumable(s)]);
+      return giftNearHero(ctx, [weighted(s, DROP_ITEMS)]);
     case 'lost_lantern':
       return giftNearHero(ctx, ['lantern_oil']);
     case 'restless_dead':
@@ -255,31 +244,17 @@ function mineCart(ctx: Ctx) {
   }
   if (!best.length) return;
   ctx.ev.push({ t: 'cart', tiles: best });
-  for (const i of best) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, EVENTS.cartDamage, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, EVENTS.cartDamage, 'hazard');
-  }
+  strikeTiles(ctx, best, EVENTS.cartDamage);
 }
 
 /** Marked vents erupt at the start of the enemy phase: whoever stands there is burnt, then they smoulder. */
 export function eruptVents(ctx: Ctx) {
-  const { s, b } = ctx;
+  const { s } = ctx;
   if (!s.vents?.length) return;
   const tiles = s.vents;
   s.vents = [];
   ctx.ev.push({ t: 'erupt', tiles: tiles.slice() });
-  for (const i of tiles) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, EVENTS.ventDamage, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, EVENTS.ventDamage, 'hazard');
-  }
+  strikeTiles(ctx, tiles, EVENTS.ventDamage);
   setTerrainTiles(ctx, tiles, 'embers');
 }
 
@@ -290,14 +265,7 @@ export function fallMasonry(ctx: Ctx) {
   const tiles = s.masonry;
   s.masonry = [];
   ctx.ev.push({ t: 'masonryFall', tiles: tiles.slice() });
-  for (const i of tiles) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, EVENTS.masonryDamage, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, EVENTS.masonryDamage, 'hazard');
-  }
+  strikeTiles(ctx, tiles, EVENTS.masonryDamage);
   setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i) && terrainOf(s, i) !== 'chasm'), 'rubble');
 }
 
@@ -326,16 +294,7 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
   s.entered.push(room);
   if (q.tutorial) return false;
   if (s.monsters.some((m) => m.alive && m.boss && b.region[m.y * b.w + m.x] === room)) return false;
-  const total = ROOM_WEIGHTS.reduce((t, [, w]) => t + w, 0);
-  let roll = int(s, total);
-  let kind: RoomKind | 'quiet' = 'quiet';
-  for (const [k, w] of ROOM_WEIGHTS) {
-    if (roll < w) {
-      kind = k;
-      break;
-    }
-    roll -= w;
-  }
+  const kind = weighted(s, ROOM_WEIGHTS);
   const tiles = b.roomTiles[room];
   const free = (i: number) => isFree(s, b, i % b.w, Math.floor(i / b.w)) && !hazardous(s, i);
   const event = (k: RoomKind) => ctx.ev.push({ t: 'room', hero: h.id, room, kind: k });

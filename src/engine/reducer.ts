@@ -13,10 +13,10 @@ import { TERRAIN } from '../content/terrain';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { TRINKET, foundGold } from '../content/trinkets';
 import { runEnemyPhase } from './ai';
-import { inside } from './board';
+import { cheb, inside } from './board';
 import { canBuy, wearFree } from './campaign';
 import { collapseRound, floodRise } from './collapse';
-import { damageHero, damageMonster, explodeBarrel, heal, igniteBarrels, resolveAttack, slay } from './combat';
+import { damageHero, damageMonster, explodeBarrel, heal, igniteBarrels, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
@@ -326,7 +326,7 @@ function owlLens(ctx: Ctx, h: HeroState): boolean {
   if (h.trinket !== 'owl_lens') return false;
   let traps = 0;
   for (const t of s.traps) {
-    if (t.found || t.spent || Math.max(Math.abs(t.x - h.x), Math.abs(t.y - h.y)) > TRINKET.owlRange) continue;
+    if (t.found || t.spent || cheb(t.x, t.y, h.x, h.y) > TRINKET.owlRange) continue;
     if (!lineOfSight(b, s.doors, h.x, h.y, t.x, t.y)) continue;
     t.found = true;
     traps++;
@@ -337,7 +337,7 @@ function owlLens(ctx: Ctx, h: HeroState): boolean {
 
 /** Lurking ghouls next to the hero burst out and strike at once. Returns true when one did. */
 function burstLurkers(ctx: Ctx, h: HeroState): boolean {
-  const lurkers = ctx.s.monsters.filter((m) => m.alive && m.lurking && Math.max(Math.abs(m.x - h.x), Math.abs(m.y - h.y)) <= 1);
+  const lurkers = ctx.s.monsters.filter((m) => m.alive && m.lurking && cheb(m.x, m.y, h.x, h.y) <= 1);
   for (const m of lurkers) {
     m.lurking = false;
     m.aware = true;
@@ -472,7 +472,7 @@ function doCast(
           (m) =>
             m.id !== first.id &&
             monsterVisible(s, vis, m) &&
-            Math.max(Math.abs(m.x - fx), Math.abs(m.y - fy)) <= SPELL_NUMBERS.chainJump &&
+            cheb(m.x, m.y, fx, fy) <= SPELL_NUMBERS.chainJump &&
             lineOfSight(b, s.doors, fx, fy, m.x, m.y)
         )
         .sort((a, c) => dist(a, fx, fy) - dist(c, fx, fy) || a.id.localeCompare(c.id))[0];
@@ -755,12 +755,7 @@ function usePiece(ctx: Ctx, h: HeroState, p: PieceState): string | null {
   } else if (p.type === 'chandelier') {
     p.gone = true;
     ctx.ev.push({ t: 'chandelier', id: p.id, x: p.x, y: p.y });
-    for (const [x, y] of chandelierTiles(s, p)) {
-      const o = s.heroes.find((hh) => onBoard(hh) && hh.x === x && hh.y === y);
-      if (o) damageHero(ctx, o, PIECE.chandelierDamage, 'hazard');
-      const m = monsterAt(s, x, y);
-      if (m) damageMonster(ctx, m, PIECE.chandelierDamage, 'hazard', h.id);
-    }
+    strikeTiles(ctx, chandelierTiles(s, p).map(([x, y]) => y * b.w + x), PIECE.chandelierDamage, h.id);
   }
   return null;
 }

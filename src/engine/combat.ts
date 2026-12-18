@@ -6,12 +6,13 @@ import { ELITE } from '../content/elites';
 import { PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
+import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, pickNextHero, startCollapse, win } from './outcome';
-import { heroById, heroDef, isUndead, monsterById, onBoard } from './queries';
+import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, onBoard } from './queries';
 import { shuffle } from './rng';
 import { spawnNear } from './spawn';
 import { Actor, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, PieceState, SpellId, TRINKETS } from './types';
@@ -204,6 +205,19 @@ export function makeOffer(ctx: Ctx, id: HeroClass, source: 'boss' | 'reliquary')
   ctx.ev.push({ t: 'offer', hero: id, options: options.slice(), source });
 }
 
+/** Something falls or bursts on these tiles: whoever stands on each is hurt, the hero first, then the monster (`by`: the hero who caused it). */
+export function strikeTiles(ctx: Ctx, tiles: number[], amount: number, by?: HeroClass) {
+  const { s, b } = ctx;
+  for (const i of tiles) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    const h = heroAt(s, x, y);
+    if (h) damageHero(ctx, h, amount, 'hazard');
+    const m = monsterAt(s, x, y);
+    if (m) damageMonster(ctx, m, amount, 'hazard', by);
+  }
+}
+
 export function heal(h: HeroState, amount: number): number {
   const before = h.body;
   h.body = Math.min(h.maxBody, h.body + amount);
@@ -226,7 +240,7 @@ export function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
     const p = queue[qi];
     ctx.ev.push({ t: 'explode', id: p.id, x: p.x, y: p.y });
     const near = (o: { x: number; y: number }) =>
-      Math.max(Math.abs(o.x - p.x), Math.abs(o.y - p.y)) <= r && lineOfSight(b, s.doors, p.x, p.y, o.x, o.y);
+      cheb(o.x, o.y, p.x, p.y) <= r && lineOfSight(b, s.doors, p.x, p.y, o.x, o.y);
     for (const h of s.heroes.filter((o) => onBoard(o) && near(o))) damageHero(ctx, h, PIECE.barrelDamage, 'fire');
     for (const m of s.monsters.filter((o) => o.alive && near(o))) damageMonster(ctx, m, PIECE.barrelDamage, 'fire', by);
     for (const o of s.pieces) {
@@ -242,7 +256,7 @@ export function igniteBarrels(ctx: Ctx, x: number, y: number, r: number, by: Her
   const { s, b } = ctx;
   for (const p of s.pieces) {
     if (p.type !== 'barrel' || p.gone) continue;
-    if (Math.max(Math.abs(p.x - x), Math.abs(p.y - y)) > r || !lineOfSight(b, s.doors, x, y, p.x, p.y)) continue;
+    if (cheb(p.x, p.y, x, y) > r || !lineOfSight(b, s.doors, x, y, p.x, p.y)) continue;
     explodeBarrel(ctx, p, by);
   }
 }

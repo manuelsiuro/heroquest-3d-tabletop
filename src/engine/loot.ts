@@ -4,7 +4,7 @@ import { DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
-import { int, next } from './rng';
+import { int, next, weighted } from './rng';
 import { ConsumableId, HeroState, MonsterState } from './types';
 
 /** Leaves a pile of loot on a tile (merged into one already there). */
@@ -35,17 +35,7 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   s.dry = 0;
   const gold = LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0);
   const items: ConsumableId[] = [];
-  if (sure || next(s) < LOOT.itemChance) {
-    const total = DROP_ITEMS.reduce((t, [, w]) => t + w, 0);
-    let roll = int(s, total);
-    for (const [item, w] of DROP_ITEMS) {
-      if (roll < w) {
-        items.push(item);
-        break;
-      }
-      roll -= w;
-    }
-  }
+  if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, DROP_ITEMS));
   placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id);
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);

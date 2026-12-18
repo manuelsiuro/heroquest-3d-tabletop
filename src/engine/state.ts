@@ -4,7 +4,7 @@ import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
-import { Board, boardOf, DIR_OF } from './board';
+import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
 import { hash, int, next, shuffle } from './rng';
 import { applyElite } from './spawn';
 import { DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
@@ -172,7 +172,7 @@ function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
   for (let d = 0; d < 4; d++) {
     const x = mp.x + DX[d];
     const y = mp.y + DY[d];
-    if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.edge[(mp.y * b.w + mp.x) * 4 + d] !== -2) continue;
+    if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.edge[(mp.y * b.w + mp.x) * 4 + d] !== EDGE_OPEN) continue;
     const f = b.furnitureAt[y * b.w + x];
     if (f >= 0 && q.furniture[f].type === 'sarcophagus') return true;
   }

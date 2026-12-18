@@ -11,7 +11,7 @@ import { damageHero, finalDeath, slay } from './combat';
 import type { Ctx } from './ctx';
 import { shuffle } from './rng';
 import { DX, DY, GameState, HeroState } from './types';
-import { setTerrainTiles } from './world';
+import { setTerrainTiles, stepsOver } from './world';
 
 // ---------------------------------------------------------------- rising water
 
@@ -47,27 +47,12 @@ export function floodRise(ctx: Ctx, spread: number, chill = 0) {
  * found secret doors and portcullises count as ways through (-1: not reached, or no exit).
  */
 export function exitSteps(s: GameState, b: Board): Int16Array {
-  const dist = new Int16Array(b.w * b.h).fill(-1);
   const q = questById(s.questId);
-  if (!q.exit) return dist;
-  const start = q.exit[1] * b.w + q.exit[0];
-  dist[start] = 0;
-  const queue = [start];
-  for (let qi = 0; qi < queue.length; qi++) {
-    const cur = queue[qi];
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const e = b.edge[cur * 4 + d];
-      if (e === EDGE_WALL) continue;
-      if (e !== EDGE_OPEN && s.doors[e]?.secret && !s.doors[e].found) continue;
-      const ni = (y + DY[d]) * b.w + x + DX[d];
-      if (dist[ni] !== -1 || !standable(s, b, ni)) continue;
-      dist[ni] = dist[cur] + 1;
-      queue.push(ni);
-    }
-  }
-  return dist;
+  const sources = q.exit ? [q.exit[1] * b.w + q.exit[0]] : [];
+  return stepsOver(s, b, sources, (x, y, d) => {
+    const e = b.edge[(y * b.w + x) * 4 + d];
+    return e !== EDGE_WALL && !(e !== EDGE_OPEN && s.doors[e]?.secret && !s.doors[e].found);
+  });
 }
 
 /**
