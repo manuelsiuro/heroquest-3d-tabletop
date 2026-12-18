@@ -1,0 +1,67 @@
+// The quest's 3D table and dice tray: built once when the game screen mounts, kept in step with
+// the graphics settings, disposed when it leaves.
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { visibleOf } from '../../../engine/queries';
+import type { GameState } from '../../../engine/types';
+import type { Settings } from '../../../game/settings';
+import { DiceTray } from '../../../render/dice3d';
+import { PickResult, World } from '../../../render/scene/world';
+
+export function useWorld(o: {
+  canvas: RefObject<HTMLCanvasElement | null>;
+  tray: RefObject<HTMLCanvasElement | null>;
+  /** The state the table is built from. */
+  state: RefObject<GameState>;
+  settings: Settings;
+  onPick(p: PickResult, kind: 'hover' | 'click'): void;
+}) {
+  const world = useRef<World | null>(null);
+  const tray = useRef<DiceTray | null>(null);
+  const [failed, setFailed] = useState(false);
+  const onPick = useRef(o.onPick);
+  onPick.current = o.onPick;
+  const { settings } = o;
+
+  useEffect(() => {
+    let w: World | undefined;
+    try {
+      w = new World(o.canvas.current!, {
+        quality: settings.quality,
+        reducedMotion: settings.reducedMotion,
+        shake: settings.shake,
+        onPick: (p, k) => onPick.current(p, k),
+      });
+      w.load(o.state.current, visibleOf(o.state.current));
+    } catch (e) {
+      console.error(e);
+      w?.dispose();
+      setFailed(true);
+      return;
+    }
+    world.current = w;
+    let trayObs: ResizeObserver | null = null;
+    if (o.tray.current) {
+      tray.current = new DiceTray(o.tray.current);
+      trayObs = new ResizeObserver(() => tray.current?.resize());
+      trayObs.observe(o.tray.current);
+    }
+    return () => {
+      trayObs?.disconnect();
+      tray.current?.dispose();
+      tray.current = null;
+      w.dispose();
+      world.current = null;
+    };
+    // created once per quest
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    world.current?.setOptions({ reducedMotion: settings.reducedMotion, shake: settings.shake });
+  }, [settings.reducedMotion, settings.shake]);
+  useEffect(() => {
+    world.current?.setQuality(settings.quality);
+  }, [settings.quality]);
+
+  return { world, tray, failed };
+}

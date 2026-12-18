@@ -1,8 +1,9 @@
 import { activeHero, adjacentDoors, boardOfState, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
-import type { GameState } from '../../engine/types';
+import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
 import { Icon } from '../forge/icons';
+import { keyOf } from './keys';
 
 export interface CoachState {
   done: string[];
@@ -10,6 +11,30 @@ export interface CoachState {
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
+/** The tip `k` retires: the player has done the thing. */
+export const coachDone = (c: CoachState, k: string): CoachState => (c.done.includes(k) ? c : { ...c, done: [...c.done, k] });
+
+/** The tips an event retires. */
+export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
+  switch (e.t) {
+    case 'roll':
+      return coachDone(c, 'roll');
+    case 'door':
+      return coachDone(c, 'move');
+    case 'attack':
+      return e.from.kind === 'hero' ? coachDone(c, 'attack') : c;
+    case 'phase':
+      return e.phase === 'enemies' ? coachDone(c, 'end') : c;
+    case 'card':
+    case 'empty':
+      return coachDone(c, 'treasure');
+    case 'found':
+      return coachDone(c, 'traps');
+    default:
+      return c;
+  }
+}
+
 export function coachTip(s: GameState, c: CoachState): string | null {
   if (s.phase !== 'heroes') return null;
   const h = activeHero(s);
@@ -54,7 +79,7 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
       </span>
       <p className="self-center text-[0.95rem] leading-snug text-pretty text-[#eadbbf]" key={tip}>
         {/* the key hint only makes sense with a keyboard */}
-        {t(`coach.${tip}`, { key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel('KeyR')})` : '' })}
+        {t(`coach.${tip}`, { key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel(keyOf('roll'))})` : '' })}
       </p>
       <button
         className="f-ghost"

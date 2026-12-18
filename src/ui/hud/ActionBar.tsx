@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { SPELLS } from '../../content/spells';
+import { useRef, type CSSProperties } from 'react';
 import {
   activeHero,
   adjacentDoors,
@@ -27,20 +26,24 @@ import { useCssVarHeight } from '../components/hooks';
 import { beltError, beltRule, interactTip, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
-
-export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' } | { kind: 'belt'; item: BeltItem };
+import { modePicksTile, type Mode } from '../screens/game/modes';
+import { keyOf } from './keys';
 
 /** The list open above the action row: the spellbook or the belt. */
 export type Menu = null | 'spells' | 'belt';
 
+/** The actions the bar asks the game to do (the spellbook and the belt open its own lists). */
+export type ActId = 'roll' | 'attack' | 'door' | 'use' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
+
 interface Btn {
-  id: string;
+  id: ActId | NonNullable<Menu>;
   icon: IconName;
   label: string;
   /** Shorter label for phones. */
   short?: string;
   tip: string;
-  code: string;
+  /** Its key (none for holy water). */
+  code?: string;
   enabled: boolean;
   reason?: string | null;
   show: boolean;
@@ -71,14 +74,16 @@ export function ActionBar(props: {
   state: GameState;
   busy: boolean;
   mode: Mode;
-  onAct(name: string): void;
+  onAct(id: ActId): void;
   onCast(spell: SpellId): void;
   onBelt(item: BeltItem): void;
   onCancel(): void;
-  bindMenus(f: (fn: (v: Menu) => Menu) => void): void;
+  /** The list open above the row, kept by the game (the keyboard opens and closes it too). */
+  menu: Menu;
+  setMenu(m: Menu | ((v: Menu) => Menu)): void;
 }) {
   useLang();
-  const [menu, setMenu] = useState<Menu>(null);
+  const { menu, setMenu } = props;
   const spellsOpen = menu === 'spells';
   const beltOpen = menu === 'belt';
   const bar = useRef<HTMLDivElement>(null);
@@ -88,13 +93,6 @@ export function ActionBar(props: {
   const h = heroesTurn ? activeHero(s) : null;
   const live = Boolean(h && h.alive && !h.escaped && !props.busy);
 
-  const { bindMenus } = props;
-  useEffect(() => {
-    bindMenus((fn) => setMenu(fn));
-  }, [bindMenus]);
-  useEffect(() => {
-    if (props.busy) setMenu(null);
-  }, [props.busy]);
 
   // publish the bar height so the dice tray, toasts and chronicle sit above it.
   // --actionbar-h: the whole bar, spell list included; --toolbar-h: the row of actions alone,
@@ -120,7 +118,7 @@ export function ActionBar(props: {
           icon: 'dice',
           label: t('act.roll'),
           tip: t('tip.roll'),
-          code: 'KeyR',
+          code: keyOf('roll'),
           enabled: h.turn.rolled == null && !h.turn.done,
           show: true,
           primary: h.turn.rolled == null,
@@ -130,7 +128,7 @@ export function ActionBar(props: {
           icon: 'swords',
           label: t('act.attack'),
           tip: t('tip.attack'),
-          code: 'KeyF',
+          code: keyOf('attack'),
           enabled: acting && strikes > 0,
           reason: !acting ? 'err.acted' : 'err.noTarget',
           show: true,
@@ -141,7 +139,7 @@ export function ActionBar(props: {
           icon: 'rune',
           label: t('act.spells'),
           tip: t('tip.spells'),
-          code: 'KeyC',
+          code: keyOf('spells'),
           enabled: acting && spells.length > 0,
           reason: 'err.acted',
           show: spells.length > 0,
@@ -152,7 +150,7 @@ export function ActionBar(props: {
           label: t('act.door'),
           short: t('act.short.door'),
           tip: t('tip.door'),
-          code: 'KeyO',
+          code: keyOf('door'),
           enabled: adjacentDoors(s, h).length > 0,
           show: adjacentDoors(s, h).length > 0,
           primary: true,
@@ -163,7 +161,7 @@ export function ActionBar(props: {
           label: !inter.length ? t('act.disarm') : t(`act.${use}`),
           short: !inter.length ? t('act.short.disarm') : use === 'lever' || use === 'bridge' ? t(`act.short.${use}`) : undefined,
           tip: !inter.length ? t('tip.disarm') : interactTip(use),
-          code: 'KeyE',
+          code: keyOf('use'),
           enabled: acting && (inter.length > 0 || disarmable(s, h).length > 0),
           show: inter.length > 0 || disarmable(s, h).length > 0,
           primary: true,
@@ -174,7 +172,7 @@ export function ActionBar(props: {
           label: t('act.treasure'),
           short: t('act.short.treasure'),
           tip: t('tip.treasure'),
-          code: 'KeyT',
+          code: keyOf('treasure'),
           enabled: canSearchTreasure(s, h) == null,
           reason: canSearchTreasure(s, h),
           show: true,
@@ -185,7 +183,7 @@ export function ActionBar(props: {
           label: t('act.traps'),
           short: t('act.short.traps'),
           tip: t('tip.traps'),
-          code: 'KeyP',
+          code: keyOf('traps'),
           enabled: canSearchTraps(s, h) == null,
           reason: canSearchTraps(s, h),
           show: true,
@@ -195,7 +193,7 @@ export function ActionBar(props: {
           icon: 'flask',
           label: `${t('act.drink')} ×${h.draughts}`,
           tip: t('tip.drink'),
-          code: 'KeyD',
+          code: keyOf('drink'),
           enabled: canDrink(s, h),
           reason: h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody',
           show: h.draughts > 0,
@@ -206,7 +204,6 @@ export function ActionBar(props: {
           label: `${t('act.holyWater')} ×${h.holyWater}`,
           short: `${t('act.short.holy')} ×${h.holyWater}`,
           tip: t('tip.holyWater'),
-          code: '',
           enabled: acting && holyWaterTargets(s, h).length > 0,
           show: h.holyWater > 0 && holyWaterTargets(s, h).length > 0,
         },
@@ -215,7 +212,7 @@ export function ActionBar(props: {
           icon: 'belt',
           label: t('act.belt'),
           tip: t('tip.belt'),
-          code: 'KeyB',
+          code: keyOf('belt'),
           enabled: beltErr == null,
           reason: beltErr,
           show: beltTotal > 0,
@@ -227,7 +224,7 @@ export function ActionBar(props: {
           label: t('act.end'),
           short: t('act.short.end'),
           tip: t('tip.end'),
-          code: 'Space',
+          code: keyOf('end'),
           enabled: true,
           show: true,
           primary: !acting && (h.turn.rolled != null ? h.turn.moveLeft === 0 : false),
@@ -245,7 +242,7 @@ export function ActionBar(props: {
       {props.mode && (
         <div className="f-plate pointer-events-auto anim-rise flex items-center gap-3 py-1.5 pr-1.5 pl-4">
           <span className="text-[#e6d6b8] italic">
-            {(props.mode.kind === 'spell' && SPELLS[props.mode.spell].target === 'tile') || (props.mode.kind === 'belt' && props.mode.item === 'fire_flask') ? t('hud.pickTile') : t('hud.pick')}
+            {modePicksTile(props.mode) ? t('hud.pickTile') : t('hud.pick')}
           </span>
           <button className="f-btn !min-h-10 !px-3 !text-[0.8rem]" onClick={props.onCancel}>
             <Icon name="close" size={14} /> {t('hud.cancel')} <span className="f-key">Esc</span>
@@ -382,7 +379,7 @@ export function ActionBar(props: {
                   <span className="sm:hidden">{b.short ?? b.label}</span>
                   <span className="hidden sm:inline">{b.label}</span>
                 </span>
-                {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === 'Space' ? '␣' : keyLabel(b.code)}</span>}
+                {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === keyOf('end') ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"
                   className="f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case group-hover:block group-focus-visible:block"

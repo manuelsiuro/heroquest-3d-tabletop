@@ -1,55 +1,16 @@
 import { useRef } from 'react';
-import { questById } from '../../content/quests';
-import { exitSteps } from '../../engine/collapse';
-import { boardOfState, onBoard } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import type { CameraView } from '../../render/scene/world';
-import { cap, monsterName, tr } from '../text';
 import { useCssVarHeight } from '../components/hooks';
+import { exitDistance, objectiveProgress, objectiveUrgent } from '../objective';
 import { Icon } from '../forge/icons';
+import { keyOf } from './keys';
 import { TideGauge } from './TideGauge';
 
-export function objectiveProgress(s: GameState): string | null {
-  const q = questById(s.questId);
-  const o = q.objective;
-  if (o.kind === 'seal') return t('objective.sealed', { n: s.props.filter((p) => p.sealed).length, total: s.props.length });
-  if (o.kind === 'retrieve') {
-    const h = s.heroes.find((hh) => hh.relic === o.relic);
-    if (!h) return null;
-    const hero = t(`hero.${h.id}.name`);
-    return o.relic === 'ember_crown' ? t('objective.crownCarried', { hero }) : t('objective.relicCarried', { hero, relic: t(`relic.${o.relic}`) });
-  }
-  // a warden to slay, then a run for the exit as the place falls
-  if (o.kind === 'slayEscape') {
-    if (s.collapse) return t('objective.escapeNow', { n: s.heroes.filter(onBoard).length });
-    const m = s.monsters.find((mm) => mm.id === o.target || mm.name === o.target);
-    if (!m) return null;
-    if (m.aware && m.alive) return `${cap(tr(monsterName(m)))} · ${t('stat.bodyShort', { n: Math.max(0, m.body), max: m.maxBody })}`;
-    return t('objective.slay', { monster: tr(monsterName(m)) });
-  }
-  if (o.kind === 'rescue' && s.companion?.leader) return t('objective.ledBy', { hero: t(`hero.${s.companion.leader}.name`) });
-  if (o.kind === 'slay') {
-    const m = s.monsters.find((mm) => mm.id === o.target || mm.name === o.target);
-    if (m && m.aware) return `${cap(tr(monsterName(m)))} · ${t('stat.bodyShort', { n: Math.max(0, m.body), max: m.maxBody })}`;
-  }
-  return null;
-}
-
-/** The objective line burns red: the place is falling and heroes are still inside. */
-export const objectiveUrgent = (s: GameState) => questById(s.questId).objective.kind === 'slayEscape' && s.collapse !== null && s.phase !== 'won';
-
-/** Squares from the active hero (else the one nearest the exit) to the exit, or null. */
-export function exitDistance(s: GameState): number | null {
-  const b = boardOfState(s);
-  const dist = exitSteps(s, b);
-  const at = (h: GameState['heroes'][number]) => dist[h.y * b.w + h.x];
-  const active = s.heroes.find((h) => h.id === s.active && onBoard(h));
-  if (active && at(active) >= 0) return at(active);
-  const all = s.heroes.filter(onBoard).map(at).filter((d) => d >= 0);
-  return all.length ? Math.min(...all) : null;
-}
+// tests/chronicle.test.ts imports these from here
+export { exitDistance, objectiveProgress, objectiveUrgent } from '../objective';
 
 /** A thin strip under the bar while the place collapses: it is falling, and how far the exit is. */
 function CollapseStrip({ state: s }: { state: GameState }) {
@@ -126,7 +87,7 @@ export function TopBar(props: {
         </div>
         <div className="pointer-events-auto ml-auto flex items-center gap-1">
           {/* phones open the inventory by tapping the selected hero again: the title keeps the room */}
-          <button className="f-btn f-btn-icon hidden min-[420px]:inline-flex" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel('KeyI')})`}>
+          <button className="f-btn f-btn-icon hidden min-[420px]:inline-flex" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>
             <Icon name="bag" size={20} />
           </button>
           <button className="f-btn f-btn-icon" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>

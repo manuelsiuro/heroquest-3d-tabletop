@@ -19,6 +19,7 @@ import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
 import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr } from '../text';
+import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
 const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'dungeon', 'controls'] as const;
@@ -365,28 +366,8 @@ export function Help({ onClose }: { onClose(): void }) {
             <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.controls.mouse')}</p>
             <h3 className="f-title mb-2 text-[1.02rem]">{t('help.controls.keys')}</h3>
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-[0.92rem] text-[#e3d3b4]">
-              {(
-                [
-                  [['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'help.key.heroes'],
-                  [['KeyR'], 'help.key.roll'],
-                  [['KeyF'], 'help.key.attack'],
-                  [['KeyC'], 'help.key.spells'],
-                  [['KeyT'], 'help.key.treasure'],
-                  [['KeyP'], 'help.key.traps'],
-                  [['KeyE'], 'help.key.use'],
-                  [['KeyO'], 'help.key.door'],
-                  [['KeyD'], 'help.key.drink'],
-                  [['KeyB'], 'help.key.belt'],
-                  [['KeyI'], 'help.key.inventory'],
-                  [['Space'], 'help.key.end'],
-                  [['KeyV'], 'help.key.camera'],
-                  [['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], 'help.key.pan'],
-                  [['Comma', 'Period'], 'help.key.rotate'],
-                  [['Equal', 'Minus'], 'help.key.zoom'],
-                  [['Escape'], 'help.key.cancel'],
-                ] as const
-              ).map(([codes, k]) => (
-                <div key={k} className="contents">
+              {(Object.entries(KEYS) as Array<[KeyId, readonly string[]]>).map(([id, codes]) => (
+                <div key={id} className="contents">
                   <dt className="flex gap-1">
                     {codes.map((c) => (
                       <span key={c} className="f-key !h-[1.9em] !min-w-[1.9em] !px-[0.45em] !text-[0.78rem]">
@@ -394,7 +375,7 @@ export function Help({ onClose }: { onClose(): void }) {
                       </span>
                     ))}
                   </dt>
-                  <dd>{t(k)}</dd>
+                  <dd>{t(`help.key.${id}`)}</dd>
                 </div>
               ))}
             </dl>

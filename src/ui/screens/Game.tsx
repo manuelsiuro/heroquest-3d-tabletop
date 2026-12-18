@@ -1,38 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EVENTS, type EventCardId } from '../../content/events';
-import { COLLAPSE } from '../../content/collapse';
-import { BELT_NUMBERS } from '../../content/items';
+import type { EventCardId } from '../../content/events';
 import { questById } from '../../content/quests';
-import { inside } from '../../engine/board';
-import { lineOfSight } from '../../engine/los';
 import { Campaign, finishQuest } from '../../engine/campaign';
 import {
   activeHero,
   adjacentDoors,
   attackTargets,
-  barrelBlast,
+  beltCount,
   beltTargets,
-  boardOfState,
-  canAct,
   canUse,
   disarmable,
   dreadLevel,
-  flaskVictims,
   heroById,
   heroSpells,
   holyWaterTargets,
   interactables,
-  monsterVisible,
   pieceById,
   pieceTargets,
   reachable,
   spellTargets,
-  terrainOf,
   visibleOf,
+  boardOfState,
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
 import { createGame } from '../../engine/state';
-import { Action, BeltItem, GameEvent, GameState, HERO_ORDER, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
+import { Action, BELT_ITEMS, BeltItem, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
@@ -40,24 +32,28 @@ import { useSettings } from '../../game/settings';
 import { clearQuest, QuestSave, saveQuest } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { animate, DiceRequest } from '../../render/animator';
-import { DiceTray } from '../../render/dice3d';
-import { renderPortraits } from '../../render/portraits';
-import { CameraView, PickResult, World } from '../../render/scene/world';
+import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
-import { BELT_UI, beltError, eliteRule, foeBehaviour, pieceRule } from '../contentText';
-import { cap, monsterName, ref, tr } from '../text';
-import { ActionBar, interactKind, Menu, Mode } from '../hud/ActionBar';
+import { BELT_UI, beltError } from '../contentText';
+import { ref } from '../text';
+import { ActionBar, interactKind, type ActId, type Menu } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
-import { Coach, coachTip, CoachState } from '../hud/Coach';
+import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coach';
 import { Banner, BannerState } from '../hud/Banner';
 import { QuestIntro } from '../hud/QuestIntro';
 import { GameMenu } from '../hud/GameMenu';
+import { GroundTip, groundTipAt } from '../hud/GroundTip';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { useTransient } from '../components/hooks';
+import { modeTargets, type Mode } from './game/modes';
+import { pickOutcome } from './game/pick';
+import { useBoardHighlights } from './game/useBoardHighlights';
+import { useGameKeys } from './game/useGameKeys';
+import { useWorld } from './game/useWorld';
 
 export interface QuestEnd {
   state: GameState;
@@ -67,6 +63,9 @@ export interface QuestEnd {
 }
 
 const VIEWS: CameraView[] = ['table', 'iso', 'top', 'hero'];
+
+/** The chronicle keeps this many lines. */
+const LOG_LINES = 200;
 
 export function Game(props: {
   questId: string;
@@ -91,13 +90,19 @@ export function Game(props: {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [mode, setMode] = useState<Mode>(null);
+  /** The action bar's open list (spellbook, belt). */
+  const [barMenu, setBarMenu] = useState<Menu>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [log, setLog] = useState<LogLine[]>(() =>
     (props.resume?.log as LogLine[] | undefined) ?? [
       { id: 0, round: 1, tone: 'info', text: ref('log.start', { quest: ref(`quest.${quest.id}.title`), goal: ref(`quest.${quest.id}.goal`) }) },
     ]
   );
+  // the chronicle as saved with each step (the state above is what renders)
+  const logRef = useRef(log);
   const [banner, setBanner] = useState<BannerState | null>(null);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
@@ -114,134 +119,26 @@ export function Game(props: {
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
-  const [failed, setFailed] = useState(false);
   const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
   const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trayRef = useRef<HTMLCanvasElement>(null);
-  const world = useRef<World | null>(null);
-  const tray = useRef<DiceTray | null>(null);
   const pickRef = useRef<(p: PickResult, kind: 'hover' | 'click') => void>(() => {});
-  // opens and closes the action bar's lists (spellbook, belt) from the keyboard
-  const setMenuRef = useRef<(f: (v: Menu) => Menu) => void>(() => {});
-  const bindMenus = useCallback((f: (fn: (v: Menu) => Menu) => void) => {
-    setMenuRef.current = f;
-  }, []);
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
 
-  // ---------------------------------------------------------------- world lifecycle
+  const { world, tray, failed } = useWorld({ canvas: canvasRef, tray: trayRef, state: sRef, settings, onPick: (p, k) => pickRef.current(p, k) });
+
+  // the setting's background, with the tide and a collapse already under way (a resumed quest)
   useEffect(() => {
-    const canvas = canvasRef.current!;
-    let w: World | undefined;
-    try {
-      w = new World(canvas, {
-        quality: settings.quality,
-        reducedMotion: settings.reducedMotion,
-        shake: settings.shake,
-        onPick: (p, k) => pickRef.current(p, k),
-      });
-      w.load(sRef.current, visibleOf(sRef.current));
-    } catch (e) {
-      console.error(e);
-      w?.dispose();
-      setFailed(true);
-      return;
-    }
-    world.current = w;
-    if (import.meta.env.DEV)
-      Object.assign(window, {
-        __world: w,
-        __state: () => sRef.current,
-        __win: () => finishRef.current({ ...structuredClone(sRef.current), phase: 'won' }),
-      });
-    let trayObs: ResizeObserver | null = null;
-    if (trayRef.current) {
-      tray.current = new DiceTray(trayRef.current);
-      trayObs = new ResizeObserver(() => tray.current?.resize());
-      trayObs.observe(trayRef.current);
-    }
-    renderPortraits();
-    audio.setScene(quest.biome, { dread: dreadLevel(sRef.current), collapse: Boolean(sRef.current.collapse) });
-    return () => {
-      trayObs?.disconnect();
-      tray.current?.dispose();
-      tray.current = null;
-      w.dispose();
-      world.current = null;
-    };
-    // created once per quest
+    if (world.current) audio.setScene(quest.biome, { dread: dreadLevel(sRef.current), collapse: Boolean(sRef.current.collapse) });
+    // once per quest, after the table is built
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    world.current?.setOptions({ reducedMotion: settings.reducedMotion, shake: settings.shake });
-  }, [settings.reducedMotion, settings.shake]);
-  useEffect(() => {
-    world.current?.setQuality(settings.quality);
-  }, [settings.quality]);
 
   // ---------------------------------------------------------------- derived
   const h = s.phase === 'heroes' ? activeHero(s) : null;
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
-  const targets = useMemo((): string[] => {
-    if (!h || !mode) return [];
-    // foes, and the powder barrels the hero could strike or shoot
-    if (mode.kind === 'attack') return [...attackTargets(s, h).map((m) => m.id), ...pieceTargets(s, h)];
-    if (mode.kind === 'spell') return spellTargets(s, h, mode.spell);
-    if (mode.kind === 'holy') return holyWaterTargets(s, h);
-    if (mode.kind === 'belt') return beltTargets(s, h, mode.item);
-    return [];
-  }, [s, h, mode]);
-
-  // highlights on the board
-  useEffect(() => {
-    const w = world.current;
-    if (!w) return;
-    if (busy || !h) {
-      w.setHighlights({});
-      w.setTargets([]);
-      return;
-    }
-    const b = boardOfState(s);
-    const tileOfTarget = (id: string): number | null => {
-      if (/^\d+$/.test(id)) return Number(id);
-      const m = s.monsters.find((mm) => mm.id === id);
-      if (m) return m.y * b.w + m.x;
-      const piece = s.pieces?.find((pp) => pp.id === id);
-      if (piece) return piece.y * b.w + piece.x;
-      const hh = s.heroes.find((x) => x.id === id);
-      return hh ? hh.y * b.w + hh.x : null;
-    };
-    // barrels are not figures: they show as target tiles only
-    const figure = (id: string) => !/^\d+$/.test(id) && !s.pieces?.some((pp) => pp.id === id);
-    if (mode) {
-      const tt = targets.map(tileOfTarget).filter((x): x is number => x != null);
-      const tileTargets = (mode.kind === 'spell' || mode.kind === 'belt') && targets.every((x) => /^\d+$/.test(x));
-      // a fire flask over a tile it can reach: the square it would burn, and the foes in it
-      if (mode.kind === 'belt' && mode.item === 'fire_flask' && hover != null && targets.includes(String(hover))) {
-        const x = hover % b.w;
-        const y = Math.floor(hover / b.w);
-        const burnt = flaskVictims(s, x, y);
-        w.setHighlights({ tiles: tt, path: flaskArea(s, x, y), targets: burnt.map((m) => m.y * b.w + m.x), hover });
-        w.setTargets(burnt.map((m) => `monster:${m.id}`));
-        return;
-      }
-      w.setHighlights(tileTargets ? { tiles: tt, hover } : { targets: tt, hover });
-      w.setTargets(targets.filter(figure).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
-      return;
-    }
-    w.setTargets(canAct(s, h) ? attackTargets(s, h).map((m) => `monster:${m.id}`) : []);
-    const path = hover != null && reach?.get(hover);
-    const barrels = pieceTargets(s, h).map(tileOfTarget).filter((x): x is number => x != null);
-    w.setHighlights({
-      reach: reach ? reach.keys() : [],
-      path: path ? path : undefined,
-      targets: barrels.length ? barrels : undefined,
-      hover,
-      selected: h.y * b.w + h.x,
-    });
-  }, [s, h, reach, mode, targets, hover, busy]);
+  const targets = useMemo((): string[] => (h && mode ? modeTargets(s, h, mode) : []), [s, h, mode]);
+  useBoardHighlights(world, { s, h, reach, mode, targets, hover, busy });
 
   // ---------------------------------------------------------------- feedback
   const showToast = useCallback(
@@ -282,7 +179,7 @@ export function Game(props: {
           }, dur);
         }),
     }),
-    []
+    [setDiceCaption, tray, world]
   );
 
   // ---------------------------------------------------------------- dispatch
@@ -311,6 +208,9 @@ export function Game(props: {
 
   const finishRef = useRef(finish);
   finishRef.current = finish;
+  // the pause before the results; the player may leave the quest during it
+  const endTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => clearTimeout(endTimer.current), []);
 
   /** Plays a step's events on the board, then makes its state current and saves it. */
   const play = useCallback(
@@ -319,6 +219,7 @@ export function Game(props: {
       busyRef.current = true;
       setBusy(true);
       setMode(null);
+      setBarMenu(null);
       const st = settingsRef.current;
       let round = prev.round;
       // the chronicle's memory of this step (an event card and the lines it leads to)
@@ -339,7 +240,10 @@ export function Game(props: {
         // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
         if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
         const lines = linesFor([e], res.state, round, nar);
-        if (lines.length) setLog((l) => [...l.slice(-199), ...lines]);
+        if (lines.length) {
+          logRef.current = [...logRef.current.slice(1 - LOG_LINES), ...lines];
+          setLog(logRef.current);
+        }
         setCoach((c) => advanceCoach(c, e));
       };
       try {
@@ -362,16 +266,10 @@ export function Game(props: {
       audio.setIntensity(res.state.monsters.some((m) => m.alive && m.aware && vis[m.y * b.w + m.x]) ? 1 : 0);
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
-      if (res.state.phase === 'won' || res.state.phase === 'lost') {
-        setTimeout(() => finish(res.state), 900);
-      } else {
-        setLog((l) => {
-          saveQuest({ state: res.state, log: l, savedAt: Date.now(), startGold: startGold.current });
-          return l;
-        });
-      }
+      if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
+      else saveQuest({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current });
     },
-    [hooks, finish]
+    [hooks, finish, setDiceCaption, setEventCard, tray, world]
   );
 
   const dispatch = useCallback(
@@ -408,13 +306,21 @@ export function Game(props: {
         return null;
       },
     };
+    // and the browser console (README): the table, the state, a won quest
+    const globals = {
+      __world: world.current,
+      __state: () => sRef.current,
+      __win: () => finishRef.current({ ...structuredClone(sRef.current), phase: 'won' }),
+    };
+    Object.assign(window, globals);
     devBridge.changed();
     return () => {
+      for (const k of Object.keys(globals)) delete (window as unknown as Record<string, unknown>)[k];
       devBridge.game = null;
       devBridge.pick = null;
       devBridge.changed();
     };
-  }, []);
+  }, [world]);
   useEffect(() => {
     if (import.meta.env.DEV) devBridge.changed();
   }, [s, busy]);
@@ -439,112 +345,30 @@ export function Game(props: {
 
   pickRef.current = (p, kind) => {
     const cur = sRef.current;
-    const b = boardOfState(cur);
     if (kind === 'hover') {
       setHover(p.tile);
       // ground with a rule of its own, on a tile the party has seen: its name and rule by the pointer
       const tile = p.tile;
-      const ruled = tile != null && cur.explored[tile] === 1 && (terrainOf(cur, tile) != null || cur.vents?.includes(tile) || cur.cracks?.includes(tile) || cur.masonry?.includes(tile) || tipFoe(cur, tile) != null || tipPiece(cur, tile) != null);
+      const ruled = tile != null && cur.explored[tile] === 1 && groundTipAt(cur, tile) != null;
       setGroundTip((g) => (!ruled ? null : g && g.tile === tile ? g : { tile: tile!, ...pointer.current }));
       return;
     }
     if (import.meta.env.DEV && devBridge.pick?.(p)) return;
     if (busyRef.current || cur.phase !== 'heroes' || intro || menu) return;
-    const hh = activeHero(cur);
-    const tileId = p.tile;
-    // target modes
-    if (mode) {
-      let target: string | null = null;
-      if (p.figure?.startsWith('monster:')) target = p.figure.slice(8);
-      else if (p.figure?.startsWith('hero:')) target = p.figure.slice(5);
-      // a powder barrel is struck by tapping its tile
-      if (mode.kind === 'attack' && !target && tileId != null) target = barrelAt(cur, tileId)?.id ?? null;
-      if ((mode.kind === 'spell' || mode.kind === 'belt') && targets.every((x) => /^\d+$/.test(x)) && tileId != null) target = String(tileId);
-      if (target && targets.includes(target)) {
-        if (mode.kind === 'attack') void dispatch({ a: 'attack', target });
-        else if (mode.kind === 'holy') void dispatch({ a: 'holyWater', target });
-        else if (mode.kind === 'belt') {
-          if (/^\d+$/.test(target)) void dispatch({ a: 'use', item: mode.item, x: Number(target) % b.w, y: Math.floor(Number(target) / b.w) });
-          else void dispatch({ a: 'use', item: mode.item, target });
-        }
-        else if (/^\d+$/.test(target)) void dispatch({ a: 'cast', spell: mode.spell, x: Number(target) % b.w, y: Math.floor(Number(target) / b.w) });
-        else void dispatch({ a: 'cast', spell: mode.spell, target });
-      } else {
-        setMode(null);
-      }
-      return;
-    }
-    if (p.figure?.startsWith('hero:')) {
-      const id = p.figure.slice(5) as HeroClass;
-      if (id !== cur.active) {
-        void dispatch({ a: 'select', hero: id });
-        return;
-      }
-    }
-    if (p.figure?.startsWith('monster:')) {
-      const id = p.figure.slice(8);
-      if (canAct(cur, hh) && attackTargets(cur, hh).some((m) => m.id === id)) {
-        void dispatch({ a: 'attack', target: id });
-        return;
-      }
-    }
-    if (tileId != null && !p.figure) {
-      const barrel = barrelAt(cur, tileId);
-      if (barrel && pieceTargets(cur, hh).includes(barrel.id)) {
-        if (barrelBlast(cur, barrel.id).heroes.length) confirmTap(barrel, { a: 'attack', target: barrel.id });
-        else void dispatch({ a: 'attack', target: barrel.id });
-        return;
-      }
-    }
-    if (p.door) {
-      // a portcullis answers only to its lever
-      const door = cur.doors.find((d) => d.id === p.door);
-      if (door?.portcullis && !door.open) {
-        showToast(t('err.gate'));
-        audio.play('error');
-        return;
-      }
-      if (adjacentDoors(cur, hh).includes(p.door)) {
-        void dispatch({ a: 'door', id: p.door });
-        return;
-      }
-    }
-    if (tileId != null) {
-      const x = tileId % b.w;
-      const y = Math.floor(tileId / b.w);
-      // chests, altars and shrines, braziers (any tile of their footprint), the prisoner
-      const inter = interactables(cur, hh);
-      const chest = cur.chests.find((c) => c.x === x && c.y === y && inter.includes(c.id));
-      const prop = cur.props.find((pp) => pp.x === x && pp.y === y && inter.includes(pp.id));
-      const fi = b.furnitureAt[tileId];
-      const brazier = fi >= 0 && inter.includes(`f${fi}`) ? `f${fi}` : null;
-      const comp = cur.companion && cur.companion.x === x && cur.companion.y === y && inter.includes('companion');
-      // a lever or a statue fills its tile: tapping it pulls or shoves
-      const solid = cur.pieces?.find((pp) => (pp.type === 'lever' || pp.type === 'statue') && pp.x === x && pp.y === y && inter.includes(pp.id));
-      if (chest || prop || brazier || comp || solid) {
-        void dispatch({ a: 'interact', id: chest?.id ?? prop?.id ?? brazier ?? solid?.id ?? 'companion' });
-        return;
-      }
-      const r = reachable(cur, hh.id);
-      if (r.has(tileId) && !(x === hh.x && y === hh.y)) {
-        void dispatch({ a: 'move', x, y });
-        return;
-      }
-      // a chandelier overhead or a bridge underfoot, when the tap is not a walk there
-      const overhead = cur.pieces?.find(
-        (pp) => inter.includes(pp.id) && ((pp.type === 'chandelier' && pp.x === x && pp.y === y) || (pp.type === 'bridge' && pp.tiles?.includes(tileId)))
-      );
-      if (overhead && !(x === hh.x && y === hh.y)) {
-        confirmTap(overhead, { a: 'interact', id: overhead.id });
-        return;
-      }
-      if (hh.turn.rolled == null && !(x === hh.x && y === hh.y)) showToast(t('err.rollFirst'));
+    const out = pickOutcome(cur, mode, targets, p);
+    if (!out) return;
+    if ('dispatch' in out) void dispatch(out.dispatch);
+    else if ('confirm' in out) confirmTap(out.confirm, out.action);
+    else if ('cancelMode' in out) setMode(null);
+    else {
+      showToast(t(out.toast));
+      if (out.error) audio.play('error');
     }
   };
 
   // ---------------------------------------------------------------- actions
   const act = useCallback(
-    (name: string) => {
+    (name: ActId) => {
       const cur = sRef.current;
       if (busyRef.current || cur.phase !== 'heroes') return;
       const hh = activeHero(cur);
@@ -566,11 +390,6 @@ export function Game(props: {
         case 'traps':
           void dispatch({ a: 'searchTraps' });
           break;
-        case 'disarm': {
-          const d = disarmable(cur, hh);
-          if (d.length) void dispatch({ a: 'disarm', trap: d[0] });
-          break;
-        }
         case 'use': {
           const i = interactables(cur, hh);
           if (i.length) void dispatch({ a: 'interact', id: i[0] });
@@ -660,7 +479,7 @@ export function Game(props: {
       }
       void dispatch({ a: 'select', hero: id });
     },
-    [dispatch]
+    [dispatch, world]
   );
 
   const nextView = useCallback(() => {
@@ -669,70 +488,29 @@ export function Game(props: {
       world.current?.setView(VIEWS[n]);
       return n;
     });
-  }, []);
+  }, [world]);
 
   // ---------------------------------------------------------------- keyboard
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat && !e.code.startsWith('Arrow')) return;
-      if (intro || menu || document.querySelector('[role="dialog"]')) return;
-      const tgt = e.target as HTMLElement;
-      if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
-      // Space and Enter belong to a focused button, not to "end turn"
-      if ((e.code === 'Space' || e.code === 'Enter') && tgt instanceof Element && tgt.matches(':focus-visible') && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
-      const w = world.current;
-      const map: Record<string, () => void> = {
-        KeyR: () => act('roll'),
-        KeyF: () => act('attack'),
-        KeyT: () => act('treasure'),
-        KeyP: () => act('traps'),
-        KeyE: () => act('use'),
-        KeyO: () => act('door'),
-        KeyD: () => act('drink'),
-        KeyI: () => setInventory(sRef.current.active),
-        Space: () => act('end'),
-        KeyC: () => {
-          if (busyRef.current) return;
-          setMode(null);
-          setMenuRef.current((v) => (v === 'spells' ? null : 'spells'));
-        },
-        KeyB: () => {
-          if (busyRef.current) return;
-          setMode(null);
-          setMenuRef.current((v) => (v === 'belt' ? null : 'belt'));
-        },
-        KeyV: () => nextView(),
-        Escape: () => {
-          if (document.querySelector('[role="menu"]')) setMenuRef.current(() => null);
-          else if (mode) setMode(null);
-          else setMenu(true);
-        },
-        ArrowLeft: () => w?.pan(-1, 0),
-        ArrowRight: () => w?.pan(1, 0),
-        ArrowUp: () => w?.pan(0, 1),
-        ArrowDown: () => w?.pan(0, -1),
-        Comma: () => w?.rotate(Math.PI / 8),
-        Period: () => w?.rotate(-Math.PI / 8),
-        Equal: () => w?.zoom(0.85),
-        Minus: () => w?.zoom(1.18),
-        NumpadAdd: () => w?.zoom(0.85),
-        NumpadSubtract: () => w?.zoom(1.18),
-      };
-      const digit = /^Digit([1-4])$/.exec(e.code);
-      if (digit) {
-        e.preventDefault();
-        selectHero(HERO_ORDER[Number(digit[1]) - 1]);
-        return;
-      }
-      const f = map[e.code];
-      if (f && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        f();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [act, selectHero, nextView, mode, intro, menu]);
+  // the open list as the player sees it (the belt shows only with something in it)
+  const listShown = h != null && (barMenu === 'spells' || (barMenu === 'belt' && BELT_ITEMS.some((it) => beltCount(h, it) > 0)));
+  useGameKeys({
+    blocked: intro || menu,
+    world,
+    act,
+    selectHero,
+    nextView,
+    inventory: () => setInventory(sRef.current.active),
+    toggle: (list) => {
+      if (busyRef.current) return;
+      setMode(null);
+      setBarMenu((v) => (v === list ? null : list));
+    },
+    escape: () => {
+      if (listShown) setBarMenu(null);
+      else if (mode) setMode(null);
+      else setMenu(true);
+    },
+  });
 
   // ---------------------------------------------------------------- coach
   const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach) : null;
@@ -769,7 +547,7 @@ export function Game(props: {
       <TopBar
         state={s}
         dread={liveDread ?? s.dread ?? 0}
-        onTide={() => setCoach((c) => (c.done.includes('tide') ? c : { ...c, done: [...c.done, 'tide'] }))}
+        onTide={() => setCoach((c) => coachDone(c, 'tide'))}
         onMenu={() => setMenu(true)}
         onInventory={() => setInventory(sRef.current.active)}
         onChronicle={() => setChronicleOpen((v) => !v)}
@@ -802,7 +580,8 @@ export function Game(props: {
         onCast={cast}
         onBelt={applyBelt}
         onCancel={() => setMode(null)}
-        bindMenus={bindMenus}
+        menu={barMenu}
+        setMenu={setBarMenu}
       />
 
       {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
@@ -878,133 +657,4 @@ export function Game(props: {
       )}
     </div>
   );
-}
-
-/** A powder barrel still standing on tile `i`. */
-function barrelAt(s: GameState, i: number): PieceState | undefined {
-  const w = boardOfState(s).w;
-  return s.pieces?.find((p) => p.type === 'barrel' && !p.gone && p.y * w + p.x === i);
-}
-
-/** A monster the party sees on tile `i`. */
-function tipFoe(s: GameState, i: number) {
-  const w = boardOfState(s).w;
-  const m = s.monsters.find((mm) => mm.alive && mm.y * w + mm.x === i);
-  return m && monsterVisible(s, visibleOf(s), m) ? m : null;
-}
-
-/** A thing to use on tile `i` (a bridge on any of its tiles). */
-function tipPiece(s: GameState, i: number): PieceState | null {
-  const w = boardOfState(s).w;
-  return s.pieces?.find((p) => !p.gone && (p.y * w + p.x === i || p.tiles?.includes(i))) ?? null;
-}
-
-/**
- * Desktop hover: the name and rule of what is under the mouse: a foe (an elite's trait, a
- * monster's own ways), a thing to use, the ground (terrain, a vent about to erupt, a crack about
- * to give way in a collapse, stones about to fall).
- */
-function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: number; x: number; y: number } }) {
-  const terrain = terrainOf(s, tip.tile);
-  const vent = s.vents?.includes(tip.tile);
-  const cracked = s.cracks?.includes(tip.tile);
-  const masonry = s.masonry?.includes(tip.tile);
-  const foe = tipFoe(s, tip.tile);
-  const piece = tipPiece(s, tip.tile);
-  if (!terrain && !vent && !cracked && !masonry && !foe && !piece) return null;
-  const ways = foe && !foe.boss ? foeBehaviour(foe.type) : null;
-  const W = 256;
-  const left = Math.max(8, Math.min(tip.x + 18, window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(tip.y + 20, window.innerHeight - (foe || piece ? 220 : 140)));
-  return (
-    <div
-      className="forge-ui f-plate anim-fade pointer-events-none absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8]"
-      style={{ left, top, width: W }}
-      role="tooltip"
-    >
-      {foe && (
-        <span className="mb-1 block">
-          <span className="flex items-baseline gap-2">
-            <span className="f-title min-w-0 flex-1 text-[0.82rem]">{cap(tr(monsterName(foe)))}</span>
-            <span className="f-num shrink-0 text-[0.78rem] text-[#e8c27a]">{t('stat.bodyShort', { n: Math.max(0, foe.body), max: foe.maxBody })}</span>
-          </span>
-          {foe.elite && (
-            <span className="mt-0.5 block">
-              <span className="mr-1.5 inline-block rounded-sm bg-[#5a1e0c] px-1.5 py-px font-display text-[0.66rem] font-bold tracking-[0.08em] text-[#ffd29a] uppercase shadow-[0_0_0_1px_#a0522d]">
-                {t('elite.name')} · {t(`elite.${foe.elite}`)}
-              </span>
-              {eliteRule(foe.elite)}
-            </span>
-          )}
-          {ways && <span className="mt-0.5 block text-[#cdbb98] italic">{ways}</span>}
-        </span>
-      )}
-      {piece && !foe && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem]">{t(`piece.${piece.type}`)}</span>
-          <span className="block">{pieceRule(piece.type)}</span>
-          {piece.type === 'lever' && <span className="block text-[#cdbb98] italic">{t(piece.on ? 'hud.lever.on' : 'hud.lever.off')}</span>}
-        </span>
-      )}
-      {vent && (
-        <>
-          <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('hud.vent')}</span>
-          <span className="block">{t('hud.vent.desc', { n: EVENTS.ventDamage })}</span>
-        </>
-      )}
-      {cracked && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem] text-[#ff7a5a]">{t('tip.cracked')}</span>
-          <span className="block">{t('tip.cracked.desc', { n: COLLAPSE.tumbleDamage })}</span>
-        </span>
-      )}
-      {masonry && (
-        <span className="mb-1 block">
-          <span className="f-title block text-[0.82rem] text-[#ff9a6a]">{t('tip.masonry')}</span>
-          <span className="block">{t('tip.masonry.desc', { n: EVENTS.masonryDamage })}</span>
-        </span>
-      )}
-      {terrain && piece?.type !== 'bridge' && (
-        <>
-          <span className={`f-title block text-[0.82rem] ${vent ? 'mt-1' : ''}`}>{t(`terrain.${terrain}`)}</span>
-          <span className="block">{t(`terrain.${terrain}.desc`)}</span>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** The tiles a fire flask landing on (x, y) would burn: its square, not through walls. */
-function flaskArea(s: GameState, x: number, y: number): number[] {
-  const b = boardOfState(s);
-  const r = BELT_NUMBERS.flaskRadius;
-  const out: number[] = [];
-  for (let dy = -r; dy <= r; dy++)
-    for (let dx = -r; dx <= r; dx++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (inside(b, nx, ny) && b.region[ny * b.w + nx] >= 0 && lineOfSight(b, s.doors, x, y, nx, ny)) out.push(ny * b.w + nx);
-    }
-  return out;
-}
-
-function advanceCoach(c: CoachState, e: GameEvent): CoachState {
-  const mark = (k: string) => (c.done.includes(k) ? c : { ...c, done: [...c.done, k] });
-  switch (e.t) {
-    case 'roll':
-      return mark('roll');
-    case 'door':
-      return mark('move');
-    case 'attack':
-      return e.from.kind === 'hero' ? mark('attack') : c;
-    case 'phase':
-      return e.phase === 'enemies' ? mark('end') : c;
-    case 'card':
-    case 'empty':
-      return mark('treasure');
-    case 'found':
-      return mark('traps');
-    default:
-      return c;
-  }
 }
