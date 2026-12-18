@@ -314,7 +314,7 @@ describe('the Ash Tide', () => {
     const s = sandbox();
     s.dread = DREAD.max;
     expect(of(endRound(s).events, 'dread')).toEqual([]);
-    const r = dev.devStep(sandbox(), (ctx) => dev.setDread(ctx, -5));
+    const r = dev.devStep(sandbox(), dev.setDread(-5));
     expect(r.state.dread).toBe(0);
   });
 
@@ -436,7 +436,7 @@ describe('the dungeon event deck', () => {
   });
 
   const play = (s: GameState, card: string) => {
-    const r = dev.devStep(s, (ctx) => dev.drawEvent(ctx, card));
+    const r = dev.devStep(s, dev.drawEvent(card));
     expect(r.error).toBeUndefined();
     expect(r.events[0]).toEqual({ t: 'dungeon', card });
     return r;
@@ -765,7 +765,7 @@ describe('old saves, cheats and determinism', () => {
     let r = dev.devStep(s, dev.setDread(12));
     expect(r.state.dread).toBe(12);
     expect(of(r.events, 'dreadLevel')).toEqual([{ t: 'dreadLevel', level: 2, rising: true }]);
-    r = dev.devStep(r.state, (ctx) => dev.setDread(ctx, 99));
+    r = dev.devStep(r.state, dev.setDread(99));
     expect(r.state.dread).toBe(DREAD.max);
     expect(dev.devStep(s, dev.drawEvent('no_such_card')).error).toBe('no such event card');
     // any biome's card plays anywhere
@@ -774,7 +774,7 @@ describe('old saves, cheats and determinism', () => {
     expect(r.state.events).toEqual(s.events);
     r = dev.devStep(s, dev.setTerrain(1, 2, 'water'));
     expect(r.events).toEqual([{ t: 'terrain', tiles: [tile(s, 1, 2)], terrain: 'water' }]);
-    r = dev.devStep(r.state, (ctx) => dev.setTerrain(ctx, 1, 2, null));
+    r = dev.devStep(r.state, dev.setTerrain(1, 2, null));
     expect(terrainAt(r.state, 1, 2)).toBeNull();
     expect(dev.devStep(s, dev.setTerrain(2, 2, 'chasm')).error).toBe('something stands there');
     expect(dev.devStep(s, dev.setTerrain(0, 0, 'water')).error).toBe('not a floor tile');

@@ -14,15 +14,16 @@ import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { TRINKET, foundGold } from '../content/trinkets';
 import { runEnemyPhase } from './ai';
 import { inside } from './board';
-import { buy, canBuy } from './campaign';
+import { canBuy, wearFree } from './campaign';
 import { collapseRound, floodRise } from './collapse';
 import { damageHero, damageMonster, explodeBarrel, heal, igniteBarrels, resolveAttack, slay } from './combat';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
-import { addConsumable, gatherAt } from './loot';
+import { gatherAt } from './loot';
 import { lineOfSight, passable } from './los';
 import { atExit, pickNextHero, tryEscape, win } from './outcome';
+import { addConsumable } from './party';
 import {
   activeHero,
   adjacentDoors,
@@ -89,10 +90,18 @@ export type { Ctx } from './ctx';
 
 export function step(state: GameState, action: Action): StepResult {
   if (state.phase === 'won' || state.phase === 'lost') return { state, events: [], error: 'err.over' };
+  return runStep(state, (ctx) => dispatch(ctx, action));
+}
+
+/**
+ * Runs `fn` on a copy of the state, the way an action runs (the developer tool's cheats too):
+ * `fn` returns an error to refuse, and the state is left as it was; else the game settles.
+ */
+export function runStep(state: GameState, fn: (ctx: Ctx) => string | null | void): StepResult {
   const s = structuredClone(state);
   const ctx: Ctx = { s, b: boardOfState(s), q: questOf(s), ev: [] };
   setWorking(s, true);
-  const err = dispatch(ctx, action);
+  const err = fn(ctx);
   if (!err) settle(ctx);
   setWorking(s, false);
   if (err) return { state, events: [], error: err };
@@ -579,7 +588,7 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
   if (card.gear) {
     const gear = cacheGear(ctx, h);
     if (gear) {
-      equipFound(h, gear);
+      h.equipment = wearFree(h, gear).equipment;
       ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gear });
     } else {
       const gold = foundGold(h, CACHE_GOLD);
@@ -614,11 +623,6 @@ function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
     return false;
   });
   return fits.length ? fits[int(ctx.s, fits.length)] : null;
-}
-
-/** Wears found gear for free, with the Armory's rules. */
-function equipFound(h: HeroState, item: ItemId) {
-  h.equipment = buy({ ...h, gold: ITEMS[item].price }, item).equipment;
 }
 
 function doSearchTraps(ctx: Ctx, h: HeroState) {

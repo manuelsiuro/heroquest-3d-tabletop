@@ -6,19 +6,24 @@
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
-import { buy, Campaign } from './campaign';
-import { boardOfState, heroAt, heroById, isFree, monsterAt, onBoard, questOf, setWorking, terrainOf } from './queries';
+import { Campaign, GearSlot, unequip, wearFree } from './campaign';
+import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
 import { damageMonster, makeOffer } from './combat';
 import type { Ctx } from './ctx';
+import { placeLoot } from './loot';
+import { passable } from './los';
 import { startCollapse, win } from './outcome';
-import { settle, startRound } from './reducer';
+import { withConsumable } from './party';
+import { runStep, startRound } from './reducer';
 import { applyElite } from './spawn';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
 import { setDreadValue, setTerrainTiles, updateVision } from './world';
 import {
-  BeltItem,
+  BELT_ITEMS,
   ConsumableId,
+  DX,
+  DY,
   ELITE_TRAITS,
   EliteTrait,
   GameState,
@@ -26,24 +31,17 @@ import {
   HeroState,
   ItemId,
   PartyHero,
-  StepResult,
   Terrain,
   TERRAINS,
   TRINKETS,
   TrinketId,
 } from './types';
 
-/** Runs `fn` on a copy of the state, like an action. `fn` returns an i18n-free error string to refuse. */
-export function devStep(state: GameState, fn: (ctx: Ctx) => string | void): StepResult {
-  const s = structuredClone(state);
-  const ctx: Ctx = { s, b: boardOfState(s), q: questOf(s), ev: [] };
-  setWorking(s, true);
-  const err = fn(ctx);
-  if (!err) settle(ctx);
-  setWorking(s, false);
-  if (err) return { state, events: [], error: err };
-  return { state: s, events: ctx.ev };
-}
+/** The drawer's slots and slot clearing (the Armory's rules, in campaign.ts). */
+export { unequip, type GearSlot };
+
+/** Runs a cheat on a copy of the state, like an action. It returns an i18n-free error string to refuse. */
+export const devStep = runStep;
 
 type Who = HeroClass | 'all';
 const heroesOf = (s: GameState, who: Who): HeroState[] => (who === 'all' ? s.heroes : [heroById(s, who)]);
@@ -72,20 +70,6 @@ export const changeBody = (who: Who, n: number) => (ctx: Ctx) => {
   for (const h of heroesOf(ctx.s, who)) if (onBoard(h)) h.body = Math.min(h.maxBody, Math.max(1, h.body + n));
 };
 
-const COUNTER: Partial<Record<ConsumableId, 'draughts' | 'holyWater' | 'trapKits'>> = {
-  draught: 'draughts',
-  holy_water: 'holyWater',
-  trap_kit: 'trapKits',
-};
-
-/** Adds n (may be negative) of a consumable, never below 0. Belt items go to `belt`. Returns a copy. */
-function withConsumable<T extends PartyHero>(p: T, item: ConsumableId, n: number): T {
-  const key = COUNTER[item];
-  if (key) return { ...p, [key]: Math.max(0, p[key] + n) };
-  const belt = item as BeltItem;
-  return { ...p, belt: { ...p.belt, [belt]: Math.max(0, (p.belt?.[belt] ?? 0) + n) } };
-}
-
 export const giveConsumable = (who: Who, item: ConsumableId, n: number) => (ctx: Ctx) => {
   ctx.s.heroes = ctx.s.heroes.map((h) => (who === 'all' || h.id === who ? withConsumable(h, item, n) : h));
 };
@@ -93,30 +77,8 @@ export const giveConsumable = (who: Who, item: ConsumableId, n: number) => (ctx:
 /** Items this class may wear (the Armory's rules, without the price). */
 export const allowedGear = (cls: HeroClass): ItemId[] => (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot !== 'consumable' && !ITEMS[id].forbidden?.includes(cls));
 
-/** Wears an item for free, with the Armory's rules (a two-handed weapon drops the buckler). */
-function equipFree<T extends PartyHero>(h: T, item: ItemId): T {
-  if (!allowedGear(h.cls).includes(item)) return h;
-  const def = ITEMS[item];
-  const clean = structuredClone(h);
-  // buy() refuses what is already worn or a worse body armour: take the slot off first
-  if (def.slot === 'helm') clean.equipment.helm = false;
-  if (def.slot === 'shield') clean.equipment.shield = false;
-  if (def.slot === 'body') clean.equipment.body = undefined;
-  if (def.slot === 'weapon') clean.equipment.weapon = undefined;
-  if (def.slot === 'shield' && clean.equipment.weapon && ITEMS[clean.equipment.weapon].twoHanded) clean.equipment.weapon = undefined;
-  const bought = buy({ ...clean, gold: def.price }, item);
-  return { ...bought, gold: h.gold } as T;
-}
-
-export type GearSlot = 'weapon' | 'helm' | 'shield' | 'body';
-export function unequip<T extends PartyHero>(h: T, slot: GearSlot): T {
-  const n = structuredClone(h);
-  if (slot === 'weapon') n.equipment.weapon = undefined;
-  if (slot === 'helm') n.equipment.helm = false;
-  if (slot === 'shield') n.equipment.shield = false;
-  if (slot === 'body') n.equipment.body = undefined;
-  return n;
-}
+/** Wears an item for free if the class may (a two-handed weapon drops the buckler). */
+const equipFree = <T extends PartyHero>(h: T, item: ItemId): T => (allowedGear(h.cls).includes(item) ? wearFree(h, item) : h);
 
 export const equip = (who: HeroClass, item: ItemId) => (ctx: Ctx) => {
   const i = ctx.s.heroes.findIndex((h) => h.id === who);
@@ -159,6 +121,21 @@ export const teleport = (who: HeroClass, x: number, y: number) => (ctx: Ctx) => 
   h.y = y;
   ctx.ev.push({ t: 'step', who: { kind: 'hero', id: who }, x, y });
   updateVision(ctx);
+};
+
+/** Drops a loot pile (gold and one of each belt item) on a free tile next to the hero, as a slain foe would. */
+export const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
+  const { s, b } = ctx;
+  const h = heroById(s, who);
+  if (!onBoard(h)) return 'the hero is not on the board';
+  for (let d = 0; d < 4; d++) {
+    const x = h.x + DX[d];
+    const y = h.y + DY[d];
+    if (!passable(b, s.doors, h.x, h.y, d) || !isFree(s, b, x, y) || s.loot.some((l) => l.x === x && l.y === y)) continue;
+    placeLoot(ctx, y * b.w + x, 25, BELT_ITEMS.slice(), '');
+    return;
+  }
+  return 'no free tile next to the hero';
 };
 
 export const setInvulnerable = (on: boolean) => (ctx: Ctx) => {
@@ -234,37 +211,22 @@ export const loseQuest = () => (ctx: Ctx) => {
 };
 
 // ---------------------------------------------------------------- the Ash Tide, events, terrain
-// Each works both ways: `devStep(s, (ctx) => setDread(ctx, 9))` or `devStep(s, setDread(9))`.
-
-type Op = (ctx: Ctx) => string | void;
-const isCtx = (a: unknown): a is Ctx => typeof a === 'object' && a !== null && 'ev' in a && 's' in a;
-
-function doSetDread(ctx: Ctx, n: number): string | void {
-  if (!Number.isFinite(n)) return 'not a number';
-  setDreadValue(ctx, n);
-}
 
 /** Sets the Ash Tide to n (clamped to 0..max), with the usual dread events. */
-export function setDread(n: number): Op;
-export function setDread(ctx: Ctx, n: number): string | void;
-export function setDread(a: Ctx | number, n?: number): Op | string | void {
-  return isCtx(a) ? doSetDread(a, n!) : (ctx: Ctx) => doSetDread(ctx, a);
-}
+export const setDread = (n: number) => (ctx: Ctx) => {
+  if (!Number.isFinite(n)) return 'not a number';
+  setDreadValue(ctx, n);
+};
 
-function doDrawEvent(ctx: Ctx, cardId: string): string | void {
+/** Plays a given dungeon event card now (any biome's; the draw pile is left alone). */
+export const drawEvent = (cardId: EventCardId | string) => (ctx: Ctx) => {
   if (!EVENT_CARDS.some((c) => c.id === cardId)) return 'no such event card';
   if (ctx.s.phase !== 'heroes') return 'not the heroes’ phase';
   playEvent(ctx, cardId as EventCardId);
-}
+};
 
-/** Plays a given dungeon event card now (any biome's; the draw pile is left alone). */
-export function drawEvent(cardId: EventCardId | string): Op;
-export function drawEvent(ctx: Ctx, cardId: EventCardId | string): string | void;
-export function drawEvent(a: Ctx | string, cardId?: string): Op | string | void {
-  return isCtx(a) ? doDrawEvent(a, cardId!) : (ctx: Ctx) => doDrawEvent(ctx, a);
-}
-
-function doSetTerrain(ctx: Ctx, x: number, y: number, terrain: Terrain | null): string | void {
+/** Changes one tile's terrain (null: plain ground). A chasm only opens under nobody. */
+export const setTerrain = (x: number, y: number, terrain: Terrain | null) => (ctx: Ctx) => {
   const { s, b } = ctx;
   if (terrain !== null && !TERRAINS.includes(terrain)) return 'no such terrain';
   if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.region[y * b.w + x] < 0) return 'not a floor tile';
@@ -275,15 +237,7 @@ function doSetTerrain(ctx: Ctx, x: number, y: number, terrain: Terrain | null): 
   if (terrainOf(s, i) === terrain) return;
   setTerrainTiles(ctx, [i], terrain);
   updateVision(ctx);
-}
-
-/** Changes one tile's terrain (null: plain ground). A chasm only opens under nobody. */
-export function setTerrain(x: number, y: number, terrain: Terrain | null): Op;
-export function setTerrain(ctx: Ctx, x: number, y: number, terrain: Terrain | null): string | void;
-export function setTerrain(a: Ctx | number, b: number, c: number | Terrain | null, d?: Terrain | null): Op | string | void {
-  if (isCtx(a)) return doSetTerrain(a, b, c as number, d ?? null);
-  return (ctx: Ctx) => doSetTerrain(ctx, a, b, c as Terrain | null);
-}
+};
 
 // ---------------------------------------------------------------- campaign
 
@@ -301,6 +255,11 @@ export const unlockAll = (c: Campaign): Campaign => ({
 export const campaignEquip = (c: Campaign, cls: HeroClass, item: ItemId): Campaign => ({
   ...c,
   party: c.party.map((p) => (p.cls === cls ? equipFree(p, item) : p)),
+});
+
+export const campaignUnequip = (c: Campaign, cls: HeroClass, slot: GearSlot): Campaign => ({
+  ...c,
+  party: c.party.map((p) => (p.cls === cls ? unequip(p, slot) : p)),
 });
 
 /** A campaign hero wears trinket `id` (null: none). */

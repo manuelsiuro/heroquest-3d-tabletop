@@ -3,16 +3,9 @@
 import { DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';
+import { addConsumable } from './party';
 import { int, next } from './rng';
-import { ConsumableId, HeroState, MonsterState, PartyHero } from './types';
-
-/** Puts a consumable in the hero's pack. */
-export function addConsumable(h: PartyHero, item: ConsumableId, n = 1) {
-  if (item === 'draught') h.draughts += n;
-  else if (item === 'holy_water') h.holyWater += n;
-  else if (item === 'trap_kit') h.trapKits += n;
-  else h.belt = { ...h.belt, [item]: (h.belt?.[item] ?? 0) + n };
-}
+import { ConsumableId, HeroState, MonsterState } from './types';
 
 /** Leaves a pile of loot on a tile (merged into one already there). */
 export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string) {
@@ -53,15 +46,7 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
       roll -= w;
     }
   }
-  let pile = s.loot.find((l) => l.x === m.x && l.y === m.y);
-  if (pile) {
-    pile.gold += gold;
-    pile.items.push(...items);
-  } else {
-    pile = { id: `l${s.nextId++}`, x: m.x, y: m.y, gold, items };
-    s.loot.push(pile);
-  }
-  ctx.ev.push({ t: 'loot', id: pile.id, x: pile.x, y: pile.y, gold: pile.gold, items: pile.items.slice(), from: m.id });
+  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id);
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);
 }

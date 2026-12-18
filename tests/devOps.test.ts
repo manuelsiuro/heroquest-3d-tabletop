@@ -74,6 +74,26 @@ describe('developer cheats', () => {
     expect(heroById(s, 'sellsword').equipment.weapon).toBeUndefined();
   });
 
+  it('drop a loot pile next to a hero, one pile per tile', () => {
+    let s = game();
+    const h = heroById(s, 'sellsword');
+    const r = run(s, dev.dropLoot('sellsword'));
+    s = r.state;
+    expect(s.loot).toHaveLength(1);
+    const pile = s.loot[0];
+    expect(Math.abs(pile.x - h.x) + Math.abs(pile.y - h.y)).toBe(1);
+    expect(pile.gold).toBe(25);
+    expect(r.events).toContainEqual({ t: 'loot', id: pile.id, x: pile.x, y: pile.y, gold: 25, items: pile.items, from: '' });
+    s = run(s, dev.dropLoot('sellsword')).state;
+    expect(new Set(s.loot.map((l) => `${l.x},${l.y}`)).size).toBe(s.loot.length);
+  });
+
+  it('take a campaign hero’s gear off', () => {
+    let c = dev.campaignEquip(newCampaign(), 'sellsword', 'helm');
+    c = dev.campaignUnequip(c, 'sellsword', 'helm');
+    expect(c.party.find((p) => p.cls === 'sellsword')!.equipment.helm).toBe(false);
+  });
+
   it('extra movement and a fresh action', () => {
     let s = run(game(), dev.extraMove('sellsword', 6)).state;
     const h = heroById(s, 'sellsword');
