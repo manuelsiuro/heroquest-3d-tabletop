@@ -72,6 +72,7 @@ import { cachedGeo, disposeKitCaches, ownTex } from './kitCache';
 import {
   base,
   budget,
+  type Debris,
   count,
   decal,
   decalMaterial,
@@ -87,6 +88,7 @@ import {
   partsMeshes,
   poolOf,
   scorchTex,
+  stepDebris,
   type SetPiece,
   tickBase,
   type Tile,
@@ -948,14 +950,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   let lit = false;
   let exploded = false;
   const dummy = new THREE.Object3D();
-  interface Bit {
-    p: THREE.Vector3;
-    v: THREE.Vector3;
-    r: THREE.Euler;
-    w: THREE.Vector3;
-    rest: boolean;
-  }
-  let bits: Bit[] = [];
+  let bits: Debris[] = [];
   const sputter = new Rate();
   const fusePos = new THREE.Vector3();
   const reset = () => {
@@ -1031,28 +1026,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   };
   const stepBits = (dt: number, sink: number) => {
     bits.forEach((bt, i) => {
-      if (!bt.rest) {
-        bt.v.y -= 9.8 * dt;
-        bt.p.addScaledVector(bt.v, dt);
-        bt.r.x += bt.w.x * dt;
-        bt.r.y += bt.w.y * dt;
-        bt.r.z += bt.w.z * dt;
-        const floor = i < NS ? 0.012 : 0.01;
-        if (bt.p.y < floor) {
-          bt.p.y = floor;
-          if (Math.abs(bt.v.y) < 1) {
-            bt.rest = true;
-            // settle flat on the floor
-            bt.r.x = Math.PI / 2;
-            bt.r.z = 0;
-          } else {
-            bt.v.y *= -0.3;
-            bt.v.x *= 0.5;
-            bt.v.z *= 0.5;
-            bt.w.multiplyScalar(0.4);
-          }
-        }
-      }
+      stepDebris(bt, dt, i < NS ? 0.012 : 0.01, { settle: 1, bounce: 0.3, spinKeep: 0.4 });
       const y = bt.p.y - sink * 0.06;
       if (i < NS) {
         dummy.position.set(bt.p.x, y, bt.p.z);
@@ -1290,7 +1264,8 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
       flamesOf(b, [{ ...sp, seed: i * 1.3 }], g);
     }
     b.root.add(g);
-    return { g, home: new THREE.Vector3(s.x, 0, s.z), v: new THREE.Vector3(), w: new THREE.Vector3(), rest: false };
+    const piece: Debris & { g: THREE.Group; home: THREE.Vector3 } = { g, p: g.position, r: g.rotation, home: new THREE.Vector3(s.x, 0, s.z), v: new THREE.Vector3(), w: new THREE.Vector3(), rest: false };
+    return piece;
   });
   const norm = poolOf(b, 100, 'normal');
   const add = poolOf(b, 200, 'add');
@@ -1364,25 +1339,7 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
         hang.rotation.x = -0.12 * smooth01(span(tb, 0, 0.35));
         lightK = 1 - smooth01(span(tb, 0, 0.25)) * 0.65;
         light.position.y = 0.2;
-        for (const l of loose) {
-          if (l.rest) continue;
-          l.v.y -= 9.8 * dt;
-          l.g.position.addScaledVector(l.v, dt);
-          l.g.rotation.x += l.w.x * dt;
-          l.g.rotation.y += l.w.y * dt;
-          l.g.rotation.z += l.w.z * dt;
-          if (l.g.position.y < 0.016) {
-            l.g.position.y = 0.016;
-            if (Math.abs(l.v.y) < 0.9) {
-              l.rest = true;
-              l.g.rotation.set(Math.PI / 2, l.g.rotation.y, 0);
-            } else {
-              l.v.y *= -0.35;
-              l.v.x *= 0.5;
-              l.v.z *= 0.5;
-            }
-          }
-        }
+        for (const l of loose) stepDebris(l, dt, 0.016, { settle: 0.9, bounce: 0.35 });
         if (k >= 1) {
           for (const l of loose) {
             l.rest = true;

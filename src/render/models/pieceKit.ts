@@ -8,7 +8,7 @@ import { ParticlePool, Shape, type ParticleDef } from '../fx/particles';
 import type { LightAnchor, Prop, Quality } from '../types';
 import { createFlames, excludeFromOverride, type FlameSet, type FlameSpec, type FlameStyle } from './flame';
 import { cachedGeo, ownTex } from './kitCache';
-import { flatQuad, instance, type PartDef } from './kit';
+import { byQuality, flatQuad, instance, type PartDef } from './kit';
 import { glowTex } from './kitMaterials';
 import { modelsReducedMotion } from './motion';
 import { rand, rng } from '../../lib/math';
@@ -45,7 +45,7 @@ export function emit(pool: ParticlePool, o: Partial<ParticleDef>) {
 
 /** Particle budget factor for the quality tier and reduced motion. */
 export function budget(q: Quality): number {
-  return (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * (modelsReducedMotion() ? 0.5 : 1);
+  return byQuality(q, 0.45, 0.75, 1) * (modelsReducedMotion() ? 0.5 : 1);
 }
 
 /** Emit `n` (fractional, stochastic) particles. */
@@ -289,4 +289,40 @@ export function disposeBase(b: Base) {
     if (s.isSprite) s.material.dispose();
   });
   b.root.removeFromParent();
+}
+
+/** A loose piece thrown by a blast or a fall: position, velocity, rotation, spin, at rest. */
+export interface Debris {
+  p: THREE.Vector3;
+  v: THREE.Vector3;
+  r: THREE.Euler;
+  w: THREE.Vector3;
+  rest: boolean;
+}
+
+/**
+ * One step of a falling, spinning piece of debris over a floor at height `floor`: on landing it
+ * bounces (vertical speed × -bounce, horizontal halved, spin × spinKeep), or lies flat once it
+ * lands slower than `settle`.
+ */
+export function stepDebris(d: Debris, dt: number, floor: number, o: { settle: number; bounce: number; spinKeep?: number }) {
+  if (d.rest) return;
+  d.v.y -= 9.8 * dt;
+  d.p.addScaledVector(d.v, dt);
+  d.r.x += d.w.x * dt;
+  d.r.y += d.w.y * dt;
+  d.r.z += d.w.z * dt;
+  if (d.p.y >= floor) return;
+  d.p.y = floor;
+  if (Math.abs(d.v.y) < o.settle) {
+    d.rest = true;
+    // settle flat on the floor
+    d.r.x = Math.PI / 2;
+    d.r.z = 0;
+  } else {
+    d.v.y *= -o.bounce;
+    d.v.x *= 0.5;
+    d.v.z *= 0.5;
+    if (o.spinKeep !== undefined) d.w.multiplyScalar(o.spinKeep);
+  }
 }
