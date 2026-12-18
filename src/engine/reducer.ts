@@ -639,7 +639,7 @@ function endHeroTurn(ctx: Ctx, h: HeroState) {
  * After any action: if the active hero has left the board (fell or escaped) and
  * nobody else still has a turn, the foes act now instead of the game stalling.
  */
-export function settle(ctx: Ctx) {
+function settle(ctx: Ctx) {
   const { s } = ctx;
   if (s.phase !== 'heroes' || onBoard(activeHero(s))) return;
   if (pickNextHero(ctx)) return;

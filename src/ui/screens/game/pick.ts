@@ -16,7 +16,7 @@ export type PickOutcome =
   | null;
 
 /** A powder barrel still standing on tile `i`. */
-export function barrelAt(s: GameState, i: number): PieceState | undefined {
+function barrelAt(s: GameState, i: number): PieceState | undefined {
   const w = boardOfState(s).w;
   return s.pieces?.find((p) => p.type === 'barrel' && !p.gone && p.y * w + p.x === i);
 }

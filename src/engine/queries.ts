@@ -301,7 +301,7 @@ export function canAct(s: GameState, h: HeroState): boolean {
 }
 
 /** The hero may take a full action now (spell, search, item, interaction, a shot), not only the cleave's blow. */
-export const canTakeAction = (s: GameState, h: HeroState) => canAct(s, h) && h.turn.cleave !== 1;
+const canTakeAction = (s: GameState, h: HeroState) => canAct(s, h) && h.turn.cleave !== 1;
 
 export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
   if (!canAct(s, h)) return [];

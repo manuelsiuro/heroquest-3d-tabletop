@@ -8,7 +8,6 @@
 // Plain rock and caves (a low bed, boulders, stalagmites) are here too: OUTSIDES has every kind.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board } from '../../engine/board';
 import type { BiomeDef, Outside } from '../biomes';
 import { stoneMaterial, woodMaterial } from '../materials';
@@ -18,6 +17,7 @@ import { earthMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
 import { tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
+import { mergePlain, plain } from '../geometry';
 
 export interface OutsideDressing {
   group: THREE.Group;
@@ -130,20 +130,7 @@ function lumpy(g: THREE.BufferGeometry, amount: number, seed: number): THREE.Buf
   return g;
 }
 
-/** Keeps position, normal and uv only, unindexed, so pieces merge. */
-function plain(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  for (const name of Object.keys(out.attributes)) if (!['position', 'normal', 'uv'].includes(name)) out.deleteAttribute(name);
-  if (out !== g) g.dispose();
-  return out;
-}
-
-function merge(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const flat = list.map(plain);
-  const m = mergeGeometries(flat)!;
-  flat.forEach((g) => g.dispose());
-  return m;
-}
+const merge = (list: THREE.BufferGeometry[]) => mergePlain(list.map((g) => plain(g)));
 
 // ================================================================ the churchyard
 

@@ -11,6 +11,7 @@ import { clothMaterial, glowMaterial, metalMaterial, paintMaterial, stoneMateria
 import { createHeroRig, loadFigures } from './models';
 import type { Quality, Rig, RigAnim } from './types';
 import { clamp01, rng } from '../lib/math';
+import { mergePlain, plain } from './geometry';
 
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
@@ -412,26 +413,8 @@ export function buildMap(ctx: StageCtx): Stage {
 
 // ---------------------------------------------------------------- helpers
 
-function mergeAll(list: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  // keep only what every piece has, then merge by hand (no index)
-  const flat = list.map((g) => (g.index ? g.toNonIndexed() : g));
-  const names = ['position', 'normal', 'uv'];
-  const out = new THREE.BufferGeometry();
-  for (const n of names) {
-    const size = flat[0].attributes[n].itemSize;
-    const total = flat.reduce((s, g) => s + g.attributes[n].count * size, 0);
-    const arr = new Float32Array(total);
-    let o = 0;
-    for (const g of flat) {
-      arr.set(g.attributes[n].array as Float32Array, o);
-      o += g.attributes[n].count * size;
-    }
-    out.setAttribute(n, new THREE.BufferAttribute(arr, size));
-  }
-  list.forEach((g) => g.dispose());
-  flat.forEach((g) => g.dispose());
-  return out;
-}
+/** One mesh geometry out of `list` (position, normal and uv kept); the inputs are disposed. */
+const mergeAll = (list: THREE.BufferGeometry[]) => mergePlain(list.map((g) => plain(g)));
 
 /** The descent, drawn in ink on old parchment: ten sites joined by a dotted road. No words. */
 function drawMap(): HTMLCanvasElement {

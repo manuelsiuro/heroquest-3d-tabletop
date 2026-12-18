@@ -15,7 +15,7 @@ type ModeOf<K extends Picking['kind']> = Extract<Picking, { kind: K }>;
 export const isTileTarget = (id: string) => /^\d+$/.test(id);
 
 /** A tile target's square on a board `w` wide. */
-export const tileXY = (id: string, w: number) => ({ x: Number(id) % w, y: Math.floor(Number(id) / w) });
+const tileXY = (id: string, w: number) => ({ x: Number(id) % w, y: Math.floor(Number(id) / w) });
 
 interface ModeRule<M extends Picking> {
   /** What the hero can pick. */

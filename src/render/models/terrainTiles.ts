@@ -814,9 +814,6 @@ const LAYERS: Record<TerrainKind, { build: Builder; light?: { color: number; fli
   dark: { build: buildDark },
 };
 
-/** Every terrain kind with an overlay. */
-export const TERRAIN_KINDS = Object.keys(LAYERS) as TerrainKind[];
-
 /** One object for every tile of a terrain kind (grid frame, see the header). */
 export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium'): TerrainLayer {
   const root = new THREE.Group();

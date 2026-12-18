@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergePlain, plain, scaleUv, xform } from './geometry';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
 import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
 import type { HeroClass } from '../engine/types';
@@ -94,35 +95,6 @@ const OUTPUT = /* glsl */ `
 
 type Geo = THREE.BufferGeometry;
 
-/** Non-indexed, position/normal/uv only, transformed: ready for merging. */
-function prep(g: Geo, m?: THREE.Matrix4): Geo {
-  const n = g.index ? g.toNonIndexed() : g.clone();
-  if (n !== g) g.dispose();
-  for (const name of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(name)) n.deleteAttribute(name);
-  if (!n.getAttribute('uv')) n.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((n.getAttribute('position').count) * 2), 2));
-  if (!n.getAttribute('normal')) n.computeVertexNormals();
-  n.clearGroups();
-  if (m) n.applyMatrix4(m);
-  return n;
-}
-
-function merge(list: Geo[]): Geo {
-  const out = mergeGeometries(list, false)!;
-  list.forEach((g) => g.dispose());
-  return out;
-}
-
-function mat(pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], scale: number | [number, number, number] = 1) {
-  const s = typeof scale === 'number' ? new THREE.Vector3(scale, scale, scale) : new THREE.Vector3(...scale);
-  return new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), s);
-}
-
-function scaleUv(g: Geo, su: number, sv = su) {
-  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
-  uv.needsUpdate = true;
-  return g;
-}
 
 /** A fluted column shaft whose top edge is broken off. */
 function brokenColumn(r: number, h: number, seed: number, segs: number): Geo {
@@ -313,15 +285,15 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     const g = scaleUv(new THREE.PlaneGeometry(90, 70), 12);
     g.rotateX(Math.PI / 2);
     g.translate(GX, CEILING, 0);
-    const parts: Geo[] = [prep(g)];
+    const parts: Geo[] = [plain(g)];
     const rand = rng(91);
     for (let i = 0; i < (lo ? 8 : 18); i++) {
       const h = 1.5 + rand() * 4;
       const c = new THREE.ConeGeometry(0.4 + rand() * 0.9, h, 6);
       c.rotateX(Math.PI);
-      parts.push(prep(c, mat([(rand() > 0.5 ? GX + 9 : GX - 30) + rand() * 21, CEILING - h / 2 + 0.1, -6 + rand() * 22], [rand() * 0.2, rand() * 3, rand() * 0.2])));
+      parts.push(plain(c, xform([(rand() > 0.5 ? GX + 9 : GX - 30) + rand() * 21, CEILING - h / 2 + 0.1, -6 + rand() * 22], [rand() * 0.2, rand() * 3, rand() * 0.2])));
     }
-    scene.add(new THREE.Mesh(merge(parts), stoneDark));
+    scene.add(new THREE.Mesh(mergePlain(parts), stoneDark));
   }
 
   // ------------------------------------------------------------ the gate wall
@@ -382,8 +354,8 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       const radial = key ? 1.5 : 1.0;
       const rc = ARCH_R + radial / 2;
       const g = new RoundedBoxGeometry(tang, radial, WALL_DEPTH + 0.4, 1, 0.05);
-      parts.push(prep(g, mat([GX + Math.cos(a) * rc, ARCH_SPRING + Math.sin(a) * rc, 0], [0, 0, a - Math.PI / 2])));
-      const rm = mat([GX + Math.cos(a) * rc, ARCH_SPRING + Math.sin(a) * rc, front + 0.012], [0, 0, a - Math.PI / 2]);
+      parts.push(plain(g, xform([GX + Math.cos(a) * rc, ARCH_SPRING + Math.sin(a) * rc, 0], [0, 0, a - Math.PI / 2])));
+      const rm = xform([GX + Math.cos(a) * rc, ARCH_SPRING + Math.sin(a) * rc, front + 0.012], [0, 0, a - Math.PI / 2]);
       addRune(key ? 6 : i % 6, key ? 0.9 : 0.5, key ? 0.9 : 0.5, rm, i / N);
     }
     // jambs with alternating quoins
@@ -392,15 +364,15 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
         const w = j % 2 ? 1.0 : 1.35;
         const g = new RoundedBoxGeometry(w, 0.96, WALL_DEPTH + 0.4, 1, 0.05);
         const x = GX + side * (ARCH_R + w / 2);
-        parts.push(prep(g, mat([x, j + 0.5, 0])));
-        if (j % 2 === 1) addRune((j + (side > 0 ? 3 : 0)) % 6, 0.42, 0.42, mat([x, j + 0.5, front + 0.012]), 0.2 + j * 0.1 + side * 0.05);
+        parts.push(plain(g, xform([x, j + 0.5, 0])));
+        if (j % 2 === 1) addRune((j + (side > 0 ? 3 : 0)) % 6, 0.42, 0.42, xform([x, j + 0.5, front + 0.012]), 0.2 + j * 0.1 + side * 0.05);
       }
       // impost blocks where the arch springs
-      parts.push(prep(new RoundedBoxGeometry(1.9, 0.4, WALL_DEPTH + 0.7, 1, 0.06), mat([GX + side * (ARCH_R + 0.75), ARCH_SPRING + 0.05, 0])));
+      parts.push(plain(new RoundedBoxGeometry(1.9, 0.4, WALL_DEPTH + 0.7, 1, 0.06), xform([GX + side * (ARCH_R + 0.75), ARCH_SPRING + 0.05, 0])));
     }
     // threshold slab
-    parts.push(prep(new RoundedBoxGeometry(ARCH_R * 2 + 0.6, 0.16, WALL_DEPTH + 0.6, 1, 0.05), mat([GX, 0.04, 0])));
-    const m = new THREE.Mesh(merge(parts), stoneArch);
+    parts.push(plain(new RoundedBoxGeometry(ARCH_R * 2 + 0.6, 0.16, WALL_DEPTH + 0.6, 1, 0.05), xform([GX, 0.04, 0])));
+    const m = new THREE.Mesh(mergePlain(parts), stoneArch);
     m.castShadow = !lo;
     m.receiveShadow = true;
     scene.add(m);
@@ -411,25 +383,25 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   {
     const leaf = (len: number): Geo[] => {
       const parts: Geo[] = [];
-      parts.push(prep(new THREE.BoxGeometry(2.5, len, 0.3), mat([1.25, len / 2, 0])));
+      parts.push(plain(new THREE.BoxGeometry(2.5, len, 0.3), xform([1.25, len / 2, 0])));
       return parts;
     };
     const bands = (len: number): Geo[] => {
       const parts: Geo[] = [];
-      for (let y = 0.6; y < len; y += 1.5) parts.push(prep(new THREE.BoxGeometry(2.56, 0.16, 0.36), mat([1.25, y, 0])));
-      for (const y of [1.2, len - 1.2]) parts.push(prep(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 8).rotateX(Math.PI / 2), mat([0.15, y, 0])));
+      for (let y = 0.6; y < len; y += 1.5) parts.push(plain(new THREE.BoxGeometry(2.56, 0.16, 0.36), xform([1.25, y, 0])));
+      for (const y of [1.2, len - 1.2]) parts.push(plain(new THREE.CylinderGeometry(0.09, 0.09, 0.4, 8).rotateX(Math.PI / 2), xform([0.15, y, 0])));
       return parts;
     };
     const wood = stoneDark;
-    const hinge = mat([GX - ARCH_R + 0.05, 0.02, -WALL_DEPTH / 2 + 0.1], [0, 1.15, 0]);
-    const g1 = merge(leaf(7.4)).applyMatrix4(hinge);
-    const b1 = merge(bands(7.4)).applyMatrix4(hinge);
-    const fallen = mat([GX + 0.15, -0.28, -2.9], [-1.82, 0.0, 0.1]);
-    const g2 = merge(leaf(5.2)).applyMatrix4(fallen);
-    const b2 = merge(bands(5.2)).applyMatrix4(fallen);
+    const hinge = xform([GX - ARCH_R + 0.05, 0.02, -WALL_DEPTH / 2 + 0.1], [0, 1.15, 0]);
+    const g1 = mergePlain(leaf(7.4)).applyMatrix4(hinge);
+    const b1 = mergePlain(bands(7.4)).applyMatrix4(hinge);
+    const fallen = xform([GX + 0.15, -0.28, -2.9], [-1.82, 0.0, 0.1]);
+    const g2 = mergePlain(leaf(5.2)).applyMatrix4(fallen);
+    const b2 = mergePlain(bands(5.2)).applyMatrix4(fallen);
     for (const [g, mtl] of [
-      [merge([g1, g2]), wood],
-      [merge([b1, b2]), iron],
+      [mergePlain([g1, g2]), wood],
+      [mergePlain([b1, b2]), iron],
     ] as const) {
       const m = new THREE.Mesh(g, mtl);
       m.castShadow = !lo;
@@ -451,9 +423,9 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       const h = top - hallY + 0.6; // solid flight down to the hall floor
       const g = new RoundedBoxGeometry(ARCH_R * 2 + 0.2, h, RUN + 0.04, 1, 0.03);
       scaleUv(g, 3, 0.6);
-      parts.push(prep(g, mat([GX, top - h / 2, -WALL_DEPTH / 2 - (i - 0.5) * RUN])));
+      parts.push(plain(g, xform([GX, top - h / 2, -WALL_DEPTH / 2 - (i - 0.5) * RUN])));
     }
-    const m = new THREE.Mesh(merge(parts), stoneDark);
+    const m = new THREE.Mesh(mergePlain(parts), stoneDark);
     m.receiveShadow = true;
     scene.add(m);
     // the hall floor far below
@@ -471,7 +443,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     const parts: Geo[] = [];
     // dais
     for (let i = 0; i < 3; i++) {
-      parts.push(prep(new THREE.BoxGeometry(7 - i * 1.6, 0.45, 5.5 - i * 1.3), mat([0, 0.225 + i * 0.45, 0])));
+      parts.push(plain(new THREE.BoxGeometry(7 - i * 1.6, 0.45, 5.5 - i * 1.3), xform([0, 0.225 + i * 0.45, 0])));
     }
     const base = 1.35;
     // spired back
@@ -492,19 +464,19 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     for (let i = half.length - 2; i >= 0; i--) s.lineTo(-half[i][0], half[i][1]);
     const back = new THREE.ExtrudeGeometry(s, { depth: 0.6, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 1 });
     scaleUv(back, 0.4);
-    parts.push(prep(back, mat([0, base, -0.9])));
-    parts.push(prep(new THREE.BoxGeometry(2.8, 1.0, 1.9), mat([0, base + 0.5, 0.3])));
+    parts.push(plain(back, xform([0, base, -0.9])));
+    parts.push(plain(new THREE.BoxGeometry(2.8, 1.0, 1.9), xform([0, base + 0.5, 0.3])));
     for (const sx of [-1, 1]) {
-      parts.push(prep(new THREE.BoxGeometry(0.45, 1.9, 1.9), mat([sx * 1.4, base + 0.95, 0.3])));
-      parts.push(prep(new THREE.ConeGeometry(0.22, 1.1, 5), mat([sx * 1.4, base + 2.4, 1.0])));
+      parts.push(plain(new THREE.BoxGeometry(0.45, 1.9, 1.9), xform([sx * 1.4, base + 0.95, 0.3])));
+      parts.push(plain(new THREE.ConeGeometry(0.22, 1.1, 5), xform([sx * 1.4, base + 2.4, 1.0])));
     }
-    const m = new THREE.Mesh(merge(parts), stoneThrone);
+    const m = new THREE.Mesh(mergePlain(parts), stoneThrone);
     m.position.set(THRONE_X, hallY, throneZ);
     m.rotation.y = -0.3;
     scene.add(m);
     // embers smouldering in the throne's cracks
     const cracks = new THREE.Mesh(
-      prep(new THREE.PlaneGeometry(0.08, 5.5), mat([0, base + 3.4, -0.25])),
+      plain(new THREE.PlaneGeometry(0.08, 5.5), xform([0, base + 3.4, -0.25])),
       glowMaterial('#ff5a1e', 2.2)
     );
     cracks.position.copy(m.position);
@@ -524,16 +496,16 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       [-7.5, -15],
       [7.5, -15],
     ]) {
-      parts.push(prep(brokenColumn(0.75, 14, 50 + dx * 3 + dz, lo ? 10 : 16), mat([THRONE_X + dx, hallY, throneZ + 8 + dz])));
+      parts.push(plain(brokenColumn(0.75, 14, 50 + dx * 3 + dz, lo ? 10 : 16), xform([THRONE_X + dx, hallY, throneZ + 8 + dz])));
     }
-    scene.add(new THREE.Mesh(merge(parts), stoneDark));
+    scene.add(new THREE.Mesh(mergePlain(parts), stoneDark));
   }
 
   // ------------------------------------------------------------ faceless kings
   const statueGeo = (() => {
     const parts: Geo[] = [];
-    parts.push(prep(new RoundedBoxGeometry(2.9, 1.5, 2.7, 2, 0.08), mat([0, 0.75, 0])));
-    parts.push(prep(new RoundedBoxGeometry(2.5, 0.3, 2.3, 1, 0.06), mat([0, 1.65, 0])));
+    parts.push(plain(new RoundedBoxGeometry(2.9, 1.5, 2.7, 2, 0.08), xform([0, 0.75, 0])));
+    parts.push(plain(new RoundedBoxGeometry(2.5, 0.3, 2.3, 1, 0.06), xform([0, 1.65, 0])));
     const B = 1.8;
     // robe with heavy folds
     const prof: Array<[number, number]> = [
@@ -562,7 +534,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       rp.setXYZ(i, x * fold * 1.18, y, z * fold * 0.86);
     }
     robe.computeVertexNormals();
-    parts.push(prep(robe, mat([0, B, 0])));
+    parts.push(plain(robe, xform([0, B, 0])));
     /** A tapered cylinder from a to b (radius ra at a, rb at b). */
     const limb = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number) => {
       const d = new THREE.Vector3().subVectors(a, b);
@@ -572,35 +544,35 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
         new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()),
         new THREE.Vector3(1, 1, 1)
       );
-      return prep(g, m);
+      return plain(g, m);
     };
     // layered pauldrons and a high collar
     for (const sx of [-1, 1]) {
       for (let k = 0; k < 3; k++) {
         parts.push(
-          prep(
+          plain(
             new THREE.SphereGeometry(0.66 - k * 0.05, segs, segs / 2),
-            mat([sx * (0.9 + k * 0.13), B + 5.2 - k * 0.27, 0.02], [0, 0, -sx * (0.3 + k * 0.14)], [1.15, 0.42, 1.02])
+            xform([sx * (0.9 + k * 0.13), B + 5.2 - k * 0.27, 0.02], [0, 0, -sx * (0.3 + k * 0.14)], [1.15, 0.42, 1.02])
           )
         );
       }
     }
-    parts.push(prep(new THREE.CylinderGeometry(0.46, 0.62, 0.42, segs), mat([0, B + 5.62, 0])));
+    parts.push(plain(new THREE.CylinderGeometry(0.46, 0.62, 0.42, segs), xform([0, B + 5.62, 0])));
     // the hood, open at the front, and the smooth faceless mask inside it
     parts.push(
-      prep(
+      plain(
         new THREE.SphereGeometry(0.62, segs, segs, Math.PI / 2 + 0.75, Math.PI * 2 - 1.5, 0, Math.PI * 0.78),
-        mat([0, B + 6.32, -0.02], [0, 0, 0], [1, 1.15, 1.05])
+        xform([0, B + 6.32, -0.02], [0, 0, 0], [1, 1.15, 1.05])
       )
     );
-    parts.push(prep(new THREE.SphereGeometry(0.46, segs, segs), mat([0, B + 6.28, 0.06], [0.12, 0, 0], [0.84, 1.08, 0.9])));
+    parts.push(plain(new THREE.SphereGeometry(0.46, segs, segs), xform([0, B + 6.28, 0.06], [0.12, 0, 0], [0.84, 1.08, 0.9])));
     // crown of nine tines resting on the hood
-    parts.push(prep(new THREE.CylinderGeometry(0.56, 0.53, 0.3, segs), mat([0, B + 6.98, -0.02])));
-    parts.push(prep(new THREE.TorusGeometry(0.55, 0.045, 6, segs), mat([0, B + 6.85, -0.02], [Math.PI / 2, 0, 0])));
+    parts.push(plain(new THREE.CylinderGeometry(0.56, 0.53, 0.3, segs), xform([0, B + 6.98, -0.02])));
+    parts.push(plain(new THREE.TorusGeometry(0.55, 0.045, 6, segs), xform([0, B + 6.85, -0.02], [Math.PI / 2, 0, 0])));
     for (let k = 0; k < 9; k++) {
       const a = (k / 9) * Math.PI * 2 + Math.PI / 2;
       const tall = k === 0 ? 0.72 : k % 2 ? 0.36 : 0.5;
-      parts.push(prep(new THREE.ConeGeometry(0.075, tall, 5), mat([Math.cos(a) * 0.53, B + 7.13 + tall / 2, Math.sin(a) * 0.51 - 0.02])));
+      parts.push(plain(new THREE.ConeGeometry(0.075, tall, 5), xform([Math.cos(a) * 0.53, B + 7.13 + tall / 2, Math.sin(a) * 0.51 - 0.02])));
     }
     // the sword, point down, both gauntlets closed on the grip
     const blade = new THREE.Shape();
@@ -611,25 +583,25 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     blade.lineTo(-0.22, 0.55);
     blade.closePath();
     const bg = new THREE.ExtrudeGeometry(blade, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1 });
-    parts.push(prep(bg, mat([0, B, 1.02])));
-    parts.push(prep(new RoundedBoxGeometry(1.55, 0.18, 0.24, 1, 0.05), mat([0, B + 3.12, 1.06])));
-    for (const sx of [-1, 1]) parts.push(prep(new THREE.ConeGeometry(0.1, 0.3, 6), mat([sx * 0.84, B + 3.12, 1.06], [0, 0, -sx * Math.PI / 2])));
-    parts.push(prep(new THREE.CylinderGeometry(0.08, 0.09, 1.0, 8), mat([0, B + 3.7, 1.06])));
-    parts.push(prep(new THREE.SphereGeometry(0.17, 10, 8), mat([0, B + 4.3, 1.06], [0, 0, 0], [1, 1.2, 1])));
+    parts.push(plain(bg, xform([0, B, 1.02])));
+    parts.push(plain(new RoundedBoxGeometry(1.55, 0.18, 0.24, 1, 0.05), xform([0, B + 3.12, 1.06])));
+    for (const sx of [-1, 1]) parts.push(plain(new THREE.ConeGeometry(0.1, 0.3, 6), xform([sx * 0.84, B + 3.12, 1.06], [0, 0, -sx * Math.PI / 2])));
+    parts.push(plain(new THREE.CylinderGeometry(0.08, 0.09, 1.0, 8), xform([0, B + 3.7, 1.06])));
+    parts.push(plain(new THREE.SphereGeometry(0.17, 10, 8), xform([0, B + 4.3, 1.06], [0, 0, 0], [1, 1.2, 1])));
     for (const sx of [-1, 1]) {
       const shoulder = new THREE.Vector3(sx * 0.95, B + 5.0, 0.05);
       const elbow = new THREE.Vector3(sx * 1.22, B + 4.15, 0.38);
       const wrist = new THREE.Vector3(sx * 0.3, B + (sx > 0 ? 3.95 : 3.6), 0.98);
       parts.push(limb(shoulder, elbow, 0.27, 0.3));
-      parts.push(prep(new THREE.SphereGeometry(0.3, segs / 2, segs / 4), mat([elbow.x, elbow.y, elbow.z])));
+      parts.push(plain(new THREE.SphereGeometry(0.3, segs / 2, segs / 4), xform([elbow.x, elbow.y, elbow.z])));
       parts.push(limb(elbow, wrist, 0.3, 0.42)); // a wide hanging sleeve
-      parts.push(prep(new RoundedBoxGeometry(0.46, 0.3, 0.4, 1, 0.08), mat([sx * 0.05, wrist.y, 1.08], [0, 0, sx * 0.1])));
+      parts.push(plain(new RoundedBoxGeometry(0.46, 0.3, 0.4, 1, 0.08), xform([sx * 0.05, wrist.y, 1.08], [0, 0, sx * 0.1])));
     }
     // belt and a long mantle falling from the shoulders
-    parts.push(prep(new THREE.TorusGeometry(0.76, 0.08, 6, segs), mat([0, B + 3.3, 0], [Math.PI / 2, 0, 0], [1.16, 0.86, 1])));
+    parts.push(plain(new THREE.TorusGeometry(0.76, 0.08, 6, segs), xform([0, B + 3.3, 0], [Math.PI / 2, 0, 0], [1.16, 0.86, 1])));
     const mantle = new THREE.CylinderGeometry(0.95, 1.3, 5.3, segs, 1, true, Math.PI * 0.62, Math.PI * 0.76);
-    parts.push(prep(mantle, mat([0, B + 2.65, -0.05], [0, 0, 0], [1.1, 1, 0.82])));
-    return scaleUv(merge(parts), 3.5);
+    parts.push(plain(mantle, xform([0, B + 2.65, -0.05], [0, 0, 0], [1.1, 1, 0.82])));
+    return scaleUv(mergePlain(parts), 3.5);
   })();
   own(statueGeo);
   for (const side of [-1, 1]) {
@@ -642,8 +614,8 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     scene.add(m);
     m.updateMatrix();
     // runes on the plinth and inscription down the blade
-    addRune(side > 0 ? 6 : 2, 0.8, 0.8, m.matrix.clone().multiply(mat([0, 0.8, 1.36])), 0.5 + side * 0.2);
-    addRune(7, 0.12, 2.3, m.matrix.clone().multiply(mat([0, 1.8 + 1.65, 1.02 + 0.12])), 0.6 + side * 0.1);
+    addRune(side > 0 ? 6 : 2, 0.8, 0.8, m.matrix.clone().multiply(xform([0, 0.8, 1.36])), 0.5 + side * 0.2);
+    addRune(7, 0.12, 2.3, m.matrix.clone().multiply(xform([0, 1.8 + 1.65, 1.02 + 0.12])), 0.6 + side * 0.1);
   }
 
   // ------------------------------------------------------------ ruins in the foreground
@@ -658,17 +630,17 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       [16.5, 3.4, 10.5, 0.8],
     ];
     cols.forEach(([x, z, h, r], i) => {
-      parts.push(prep(brokenColumn(r, h, 9 + i * 13, segs), mat([x, 0.35, z])));
-      caps.push(prep(new RoundedBoxGeometry(r * 2.6, 0.35, r * 2.6, 1, 0.05), mat([x, 0.175, z])));
+      parts.push(plain(brokenColumn(r, h, 9 + i * 13, segs), xform([x, 0.35, z])));
+      caps.push(plain(new RoundedBoxGeometry(r * 2.6, 0.35, r * 2.6, 1, 0.05), xform([x, 0.175, z])));
     });
     // a fallen drum section lying across the floor
-    parts.push(prep(brokenColumn(0.62, 4.6, 77, segs), mat([-3.6, 0.6, 9.8], [0, 0.5, Math.PI / 2])));
-    parts.push(prep(new THREE.CylinderGeometry(0.62, 0.62, 1.1, segs), mat([-0.8, 0.6, 11.2], [0.2, 1.1, Math.PI / 2])));
-    const m = new THREE.Mesh(merge(parts), stoneMaterial('#5d5850'));
+    parts.push(plain(brokenColumn(0.62, 4.6, 77, segs), xform([-3.6, 0.6, 9.8], [0, 0.5, Math.PI / 2])));
+    parts.push(plain(new THREE.CylinderGeometry(0.62, 0.62, 1.1, segs), xform([-0.8, 0.6, 11.2], [0.2, 1.1, Math.PI / 2])));
+    const m = new THREE.Mesh(mergePlain(parts), stoneMaterial('#5d5850'));
     m.castShadow = !lo;
     m.receiveShadow = true;
     scene.add(m);
-    const c = new THREE.Mesh(merge(caps), stoneArch);
+    const c = new THREE.Mesh(mergePlain(caps), stoneArch);
     c.receiveShadow = true;
     scene.add(c);
   }
@@ -775,15 +747,15 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       ].map(([x, y]) => new THREE.Vector2(x, y)),
       segs
     );
-    const parts: Geo[] = [prep(bowl, mat([0, 1.35, 0]))];
+    const parts: Geo[] = [plain(bowl, xform([0, 1.35, 0]))];
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI * 2;
-      parts.push(prep(new THREE.CylinderGeometry(0.045, 0.06, 1.55, 6), mat([Math.cos(a) * 0.34, 0.72, Math.sin(a) * 0.34], [Math.sin(a) * 0.28, 0, -Math.cos(a) * 0.28])));
-      parts.push(prep(new THREE.SphereGeometry(0.09, 6, 4), mat([Math.cos(a) * 0.55, 0.05, Math.sin(a) * 0.55])));
+      parts.push(plain(new THREE.CylinderGeometry(0.045, 0.06, 1.55, 6), xform([Math.cos(a) * 0.34, 0.72, Math.sin(a) * 0.34], [Math.sin(a) * 0.28, 0, -Math.cos(a) * 0.28])));
+      parts.push(plain(new THREE.SphereGeometry(0.09, 6, 4), xform([Math.cos(a) * 0.55, 0.05, Math.sin(a) * 0.55])));
     }
-    parts.push(prep(new THREE.TorusGeometry(0.38, 0.035, 6, segs), mat([0, 0.75, 0], [Math.PI / 2, 0, 0])));
-    const standGeo = own(merge(parts));
-    const coalGeo = own(prep(new THREE.CylinderGeometry(0.6, 0.6, 0.06, segs), mat([0, 1.74, 0])));
+    parts.push(plain(new THREE.TorusGeometry(0.38, 0.035, 6, segs), xform([0, 0.75, 0], [Math.PI / 2, 0, 0])));
+    const standGeo = own(mergePlain(parts));
+    const coalGeo = own(plain(new THREE.CylinderGeometry(0.6, 0.6, 0.06, segs), xform([0, 1.74, 0])));
     const flameGeo = own(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0));
     const seeds = new Float32Array(4);
 
