@@ -151,7 +151,7 @@ export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
 
 /** The terrain of tile i, or null for plain ground. */
 export function terrainOf(s: GameState, i: number): Terrain | null {
-  const c = s.terrain?.[i] ?? 0;
+  const c = s.terrain[i] ?? 0;
   return c > 0 ? TERRAINS[c - 1] : null;
 }
 
@@ -172,7 +172,7 @@ export function moveCost(s: GameState, i: number): number {
 
 /** Tiles that hurt whoever enters or stays: embers, vents about to erupt, masonry about to fall. */
 export function hazardous(s: GameState, i: number): boolean {
-  return terrainOf(s, i) === 'embers' || Boolean(s.vents?.includes(i)) || Boolean(s.masonry?.includes(i));
+  return terrainOf(s, i) === 'embers' || s.vents.includes(i) || s.masonry.includes(i);
 }
 
 /**
@@ -191,7 +191,7 @@ export function monsterVisible(s: GameState, vis: Uint8Array, m: MonsterState): 
 // ---------------------------------------------------------------- the Ash Tide
 
 /** The tide's level, 0–3 (see content/dread.ts). */
-export const dreadLevel = (s: GameState) => dreadLevelOf(s.dread ?? 0);
+export const dreadLevel = (s: GameState) => dreadLevelOf(s.dread);
 
 /** Extra squares every monster walks (tide level 1 and up). */
 export const monsterWalkBonus = (s: GameState) => (dreadLevel(s) >= DREAD_EFFECT_LEVEL.walk ? DREAD.walkBonus : 0);
@@ -199,6 +199,12 @@ export const monsterWalkBonus = (s: GameState) => (dreadLevel(s) >= DREAD_EFFECT
 /** Extra attack dice every monster rolls: tide level 3, and a king's voice this round. */
 export const monsterAttackBonus = (s: GameState) =>
   (dreadLevel(s) >= DREAD_EFFECT_LEVEL.attack ? DREAD.attackBonus : 0) + (s.empowered && s.empowered === s.round ? 1 : 0);
+
+/** The seal objective's progress: ward altars sealed, of how many (a prayed shrine is a prop too, and does not count). */
+export function sealProgress(s: GameState): { sealed: number; total: number } {
+  const altars = s.props.filter((p) => p.type === 'ward_altar');
+  return { sealed: altars.filter((p) => p.sealed).length, total: altars.length };
+}
 
 /** Furniture index of a brazier id (`f<index>`), or -1. */
 export function brazierIndex(s: GameState, id: string): number {
@@ -223,14 +229,14 @@ export function companionAt(s: GameState, x: number, y: number) {
 /** Barrels, levers and statues fill their tile (chandeliers hang overhead, bridges are ground). */
 const solidPiece = (p: PieceState) => !p.gone && (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue');
 
-export const pieceById = (s: GameState, id: string) => s.pieces?.find((p) => p.id === id);
+export const pieceById = (s: GameState, id: string) => s.pieces.find((p) => p.id === id);
 
 /** A tile any figure could stand on, ignoring figures: floor, no furniture or object, no chasm. */
 export function standable(s: GameState, b: Board, i: number): boolean {
   if (b.region[i] < 0 || b.solid[i]) return false;
   if (terrainOf(s, i) === 'chasm') return false;
   // shrines appear and pieces move or blow up during play, so the board does not know them
-  if (s.pieces?.some((p) => solidPiece(p) && p.y * b.w + p.x === i)) return false;
+  if (s.pieces.some((p) => solidPiece(p) && p.y * b.w + p.x === i)) return false;
   return !s.props.some((p) => p.type === 'shrine' && p.y * b.w + p.x === i);
 }
 
@@ -429,7 +435,7 @@ export function interactables(s: GameState, h: HeroState): string[] {
   for (const c of s.chests) if (!c.opened && touching(s, b, h.x, h.y, c.x, c.y)) out.push(c.id);
   for (const p of s.props) if (!p.sealed && touching(s, b, h.x, h.y, p.x, p.y)) out.push(p.id);
   questOf(s).furniture.forEach((f, i) => {
-    if (f.type !== 'brazier' || s.kindled?.includes(`f${i}`)) return;
+    if (f.type !== 'brazier' || s.kindled.includes(`f${i}`)) return;
     if (touching(s, b, h.x, h.y, f.x, f.y)) out.push(`f${i}`);
   });
   const comp = s.companion;
@@ -538,7 +544,7 @@ export function chandelierVictims(s: GameState, id: string): { monsters: Monster
 }
 
 /** The lever that works portcullis door `doorId`, if any. */
-export const leverOf = (s: GameState, doorId: string) => s.pieces?.find((p) => p.type === 'lever' && p.door === doorId);
+export const leverOf = (s: GameState, doorId: string) => s.pieces.find((p) => p.type === 'lever' && p.door === doorId);
 
 export function holyWaterTargets(s: GameState, h: HeroState): string[] {
   if (!canTakeAction(s, h) || h.holyWater <= 0) return [];
@@ -559,7 +565,7 @@ export const beltCount = (h: { belt?: Partial<Record<BeltItem, number>> }, item:
 export function beltTargets(s: GameState, h: HeroState, item: BeltItem): string[] {
   if (item === 'smoke_bomb') return [h.id];
   // lantern oil only helps while the tide is up
-  if (item === 'lantern_oil') return (s.dread ?? 0) > 0 ? [h.id] : [];
+  if (item === 'lantern_oil') return s.dread > 0 ? [h.id] : [];
   if (item === 'ember_scroll') return spellTargets(s, h, 'cinder_bolt');
   // fire flask: any explored tile in sight within throwing range
   const b = boardOfState(s);

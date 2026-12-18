@@ -41,6 +41,11 @@ export interface EventCardDef {
   biome?: Biome;
 }
 
+/**
+ * The dungeon event cards. Saves store the draw pile as indices into this list (GameState.events):
+ * add new cards at the end, never reorder or remove one, or games saved mid-quest draw other cards.
+ * (A new card also changes every shuffle of the biomes it is in, so the bot's baselines move.)
+ */
 export const EVENT_CARDS: EventCardDef[] = [
   { id: 'quiet', copies: 4 },
   { id: 'gust', copies: 2 },

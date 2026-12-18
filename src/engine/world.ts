@@ -31,7 +31,7 @@ export function updateVision(ctx: Ctx): string[] {
 /** Raises (delta > 0) or lowers the tide, between 0 and the maximum, with its events. */
 export function changeDread(ctx: Ctx, delta: number, cause: DreadCause) {
   const { s } = ctx;
-  const before = s.dread ?? 0;
+  const before = s.dread;
   const value = Math.max(0, Math.min(DREAD.max, before + delta));
   if (value === before) return;
   s.dread = value;
@@ -43,7 +43,7 @@ export function changeDread(ctx: Ctx, delta: number, cause: DreadCause) {
 
 /** Sets the tide to n (developer tool), with the same events as a change. */
 export function setDreadValue(ctx: Ctx, n: number) {
-  changeDread(ctx, Math.round(n) - (ctx.s.dread ?? 0), 'event');
+  changeDread(ctx, Math.round(n) - ctx.s.dread, 'event');
 }
 
 // ---------------------------------------------------------------- terrain

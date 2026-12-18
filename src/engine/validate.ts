@@ -1,5 +1,5 @@
 import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
-import { BIOMES, DX, DY, QuestDef, TERRAINS } from './types';
+import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -211,7 +211,7 @@ export function validateQuest(q: QuestDef): string[] {
   const reach = flood(false, true);
   const reachAll = flood(true, false);
   const o = q.objective;
-  if (o.kind === 'escape' || o.kind === 'retrieve' || o.kind === 'rescue' || o.kind === 'slayEscape') {
+  if (OBJECTIVE_NEEDS_EXIT[o.kind]) {
     if (!q.exit) errs.push('objective needs an exit');
     else if (!reach[q.exit[1] * b.w + q.exit[0]]) errs.push('exit is unreachable');
   }

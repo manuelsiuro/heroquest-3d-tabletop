@@ -58,14 +58,16 @@ import {
   questOf,
   rangedTargets,
   reachable,
+  sealProgress,
   setWorking,
   spellTargets,
   statueDestination,
   terrainOf,
   visibleOf,
 } from './queries';
-import { d6, int, shuffle } from './rng';
+import { d6, int } from './rng';
 import { spawnNear } from './spawn';
+import { treasureDeck } from './state';
 import { enterRoom, kindleBrazier, tideRound } from './tide';
 import {
   Action,
@@ -579,7 +581,7 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
   s.searchedRooms.push(room);
   h.turn.acted = true;
   changeDread(ctx, DREAD.search, 'search');
-  if (s.deck.length === 0) s.deck = shuffle(s, CARDS.map((_, i) => i));
+  if (s.deck.length === 0) s.deck = treasureDeck(s);
   const card = CARDS[s.deck.shift()!];
   if (card.empty) {
     ctx.ev.push({ t: 'empty', hero: h.id });
@@ -694,13 +696,11 @@ function doInteract(ctx: Ctx, h: HeroState, id: string): string | null {
   }
   if (prop) {
     prop.sealed = true;
-    // only ward altars count towards the seal objective (shrines are props too)
-    const altars = s.props.filter((p) => p.type === 'ward_altar');
-    const sealed = altars.filter((p) => p.sealed).length;
-    ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total: altars.length });
+    const { sealed, total } = sealProgress(s);
+    ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total });
     changeDread(ctx, DREAD.seal, 'seal');
     fireTriggers(ctx, (w) => w.kind === 'sealed' && w.count === sealed);
-    if (ctx.q.objective.kind === 'seal' && sealed === altars.length) win(ctx);
+    if (ctx.q.objective.kind === 'seal' && sealed === total) win(ctx);
     return null;
   }
   if (/^f\d+$/.test(id)) kindleBrazier(ctx, h, id);

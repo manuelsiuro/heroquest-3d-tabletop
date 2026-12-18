@@ -78,7 +78,7 @@ export function runEnemyPhase(ctx: Ctx) {
  */
 function riseBones(ctx: Ctx) {
   const { s } = ctx;
-  if (!s.bones?.length) return;
+  if (!s.bones.length) return;
   const keep: typeof s.bones = [];
   for (const bn of s.bones) {
     const m = monsterById(s, bn.id);

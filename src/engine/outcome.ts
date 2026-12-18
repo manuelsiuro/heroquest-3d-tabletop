@@ -5,7 +5,7 @@ import { heroActor } from './ctx';
 import type { Ctx } from './ctx';
 import { gatherAll } from './loot';
 import { onBoard } from './queries';
-import { HeroState } from './types';
+import { GameState, HeroState, MonsterState, Objective } from './types';
 
 export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
@@ -45,17 +45,30 @@ export function atExit(ctx: Ctx, h: HeroState): boolean {
   return Boolean(ex && ex[0] === h.x && ex[1] === h.y);
 }
 
+/** Whether hero h, on the exit, may leave now: it completes the quest (or, in a collapse, saves them). */
+function canLeave(s: GameState, o: Objective, h: HeroState): boolean {
+  const comp = s.companion;
+  switch (o.kind) {
+    case 'escape':
+      return true;
+    case 'retrieve':
+      return h.relic === o.relic;
+    case 'rescue':
+      return comp !== null && comp.freed && comp.leader === h.id;
+    case 'slayEscape':
+      return s.collapse !== null;
+    case 'slay':
+    case 'seal':
+      return false;
+  }
+}
+
 /** A hero on the exit leaves if that completes the quest (or, in a collapse, to save themselves). */
 export function tryEscape(ctx: Ctx, h: HeroState): boolean {
   const { s, q } = ctx;
   const o = q.objective;
   const comp = s.companion;
-  const ok =
-    o.kind === 'escape' ||
-    (o.kind === 'retrieve' && h.relic === o.relic) ||
-    (o.kind === 'rescue' && comp !== null && comp.freed && comp.leader === h.id) ||
-    (o.kind === 'slayEscape' && s.collapse !== null);
-  if (!ok) return false;
+  if (!canLeave(s, o, h)) return false;
   h.escaped = true;
   ctx.ev.push({ t: 'escape', who: heroActor(h.id) });
   // fleeing the collapse: won once nobody is left on the board
@@ -69,6 +82,13 @@ export function tryEscape(ctx: Ctx, h: HeroState): boolean {
   }
   win(ctx);
   return true;
+}
+
+/** Monster m is gone for good: a slay objective's target wins the quest, a slayEscape one starts the collapse. */
+export function onSlain(ctx: Ctx, m: MonsterState) {
+  const o = ctx.q.objective;
+  if (o.kind === 'slay' && o.target === m.id) win(ctx);
+  if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
 }
 
 /** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */

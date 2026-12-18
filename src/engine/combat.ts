@@ -11,7 +11,7 @@ import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
-import { checkLoss, pickNextHero, startCollapse, win } from './outcome';
+import { checkLoss, onSlain, pickNextHero } from './outcome';
 import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, onBoard } from './queries';
 import { shuffle } from './rng';
 import { spawnNear } from './spawn';
@@ -162,7 +162,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   m.frozen = false;
   const killer = by ? heroById(s, by) : undefined;
   if (killer) {
-    killer.turn.kills = (killer.turn.kills ?? 0) + 1;
+    killer.turn.kills += 1;
     const streak = killer.turn.kills;
     ctx.ev.push({ t: 'death', who: monsterActor(m.id), by: killer.id, ...(streak >= 2 ? { streak } : {}) });
     if (killer.trinket === 'bloodstone' && onBoard(killer)) {
@@ -185,9 +185,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
     const to = killer?.alive ? killer : living.length ? living.reduce((a, c) => (d(c) < d(a) ? c : a)) : undefined;
     if (to) makeOffer(ctx, to.id, 'boss');
   }
-  const o = ctx.q.objective;
-  if (o.kind === 'slay' && o.target === m.id) win(ctx);
-  if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
+  onSlain(ctx, m);
 }
 
 /** What a monster leaves when it is gone for good: an elite lowers the tide; its loot. */

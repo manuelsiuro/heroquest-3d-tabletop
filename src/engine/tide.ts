@@ -24,7 +24,7 @@ function quietGround(ctx: Ctx, i: number, needFree: boolean): boolean {
   const x = i % b.w;
   const y = (i - x) / b.w;
   if (!standable(s, b, i) || terrainOf(s, i) !== null || s.explored[i] !== 1) return false;
-  if (i === exitTile(ctx) || s.vents.includes(i) || s.masonry?.includes(i)) return false;
+  if (i === exitTile(ctx) || s.vents.includes(i) || s.masonry.includes(i)) return false;
   // never a doorway: the way through stays as it was
   for (let d = 0; d < 4; d++) if (b.edge[i * 4 + d] >= 0) return false;
   if (s.loot.some((l) => l.x === x && l.y === y) || s.traps.some((t) => !t.spent && t.x === x && t.y === y)) return false;
@@ -250,7 +250,7 @@ function mineCart(ctx: Ctx) {
 /** Marked vents erupt at the start of the enemy phase: whoever stands there is burnt, then they smoulder. */
 export function eruptVents(ctx: Ctx) {
   const { s } = ctx;
-  if (!s.vents?.length) return;
+  if (!s.vents.length) return;
   const tiles = s.vents;
   s.vents = [];
   ctx.ev.push({ t: 'erupt', tiles: tiles.slice() });
@@ -261,7 +261,7 @@ export function eruptVents(ctx: Ctx) {
 /** Marked masonry falls at the start of the enemy phase: whoever stands there is struck, then the stones lie as rubble. */
 export function fallMasonry(ctx: Ctx) {
   const { s, b } = ctx;
-  if (!s.masonry?.length) return;
+  if (!s.masonry.length) return;
   const tiles = s.masonry;
   s.masonry = [];
   ctx.ev.push({ t: 'masonryFall', tiles: tiles.slice() });

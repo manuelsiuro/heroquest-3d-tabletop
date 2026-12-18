@@ -121,7 +121,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     collapse: null,
     cracks: [],
   };
-  s.deck = shuffle(s, CARDS.map((_, i) => i));
+  s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
   // some of the quest's monsters are elites (never in the tutorial, never a boss)
   const chance = eliteChance(quest.order);
@@ -131,6 +131,9 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
   updateVision({ s, b, q: quest, ev: [] });
   return s;
 }
+
+/** The treasure deck, shuffled (indices into CARDS). */
+export const treasureDeck = (s: GameState): number[] => shuffle(s, CARDS.map((_, i) => i));
 
 /** The quest's dungeon event pile, shuffled (empty in the tutorial). */
 export function shuffledEvents(s: GameState, q: QuestDef): number[] {

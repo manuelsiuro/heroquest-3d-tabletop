@@ -239,6 +239,16 @@ export type Objective =
   | { kind: 'seal' }
   | { kind: 'slayEscape'; target: string };
 
+/** Objectives the party completes (or ends, fleeing the collapse) by reaching the quest's exit. */
+export const OBJECTIVE_NEEDS_EXIT = {
+  escape: true,
+  slay: false,
+  rescue: true,
+  retrieve: true,
+  seal: false,
+  slayEscape: true,
+} as const satisfies Record<Objective['kind'], boolean>;
+
 /**
  * When a trigger fires: at the start of round n; when `count` altars are sealed; or (`every`) at the
  * start of each round r ≥ from with (r - from) % n === 0 (`from` defaults to n). Only an `every`
@@ -260,6 +270,12 @@ export interface TriggerDef {
   message?: string;
 }
 
+/**
+ * A quest. A game saved mid-quest refers to its doors (`d<n>`, and by index), traps (`t<n>`),
+ * chests and monsters without an id (`c<n>`, `m<n>`), furniture (`f<index>`: kindled braziers) and
+ * pieces (`s<n>`) by their place in these lists: once a quest has shipped, add to the end of a list,
+ * never reorder or remove an entry.
+ */
 export interface QuestDef {
   id: string;
   order: number;
@@ -493,7 +509,7 @@ export interface GameState {
   /** 1 where a tile has ever been seen. */
   explored: number[];
   searchedRooms: number[];
-  /** Treasure card indices still to draw. */
+  /** Treasure card indices still to draw (into CARDS). */
   deck: number[];
   /** Relics dropped by a fallen hero, picked up by stepping on the tile. */
   dropped: Array<{ x: number; y: number; relic: string }>;
