@@ -153,6 +153,10 @@ interface FloorDef {
   turn: boolean;
   checker?: boolean;
   uneven: number;
+  /** Glowing joints (an emissive map: the forge's embers). */
+  glow?: boolean;
+  /** Relief of the fine speckle over the paving (default 0.6; polished stone less). */
+  relief?: number;
   draw: (p: Pen, def: FloorDef, variant: number) => void;
 }
 
@@ -726,25 +730,25 @@ const FLOORS: Record<FloorKind, FloorDef> = {
   crypt: { base: '#62656a', alt: '#51545a', grout: '#17181a', turn: true, uneven: 0.6, draw: slab },
   hall: { base: '#86694a', alt: '#74583e', grout: '#1f1711', turn: false, uneven: 0.3, draw: herring },
   library: { base: '#6f5238', alt: '#5e442e', grout: '#17100b', turn: false, uneven: 0.25, draw: planks },
-  forge: { base: '#5a4234', alt: '#49352a', grout: '#120c0a', turn: false, uneven: 0.5, draw: forgeFloor },
+  forge: { base: '#5a4234', alt: '#49352a', grout: '#120c0a', turn: false, uneven: 0.5, glow: true, draw: forgeFloor },
   flooded: { base: '#4c5e60', alt: '#3f4f52', grout: '#10191a', turn: true, uneven: 0.7, draw: wetFloor },
-  shrine: { base: '#8a7f78', alt: '#4f6a72', grout: '#1a1416', turn: false, uneven: 0.15, draw: mosaic },
+  shrine: { base: '#8a7f78', alt: '#4f6a72', grout: '#1a1416', turn: false, uneven: 0.15, relief: 0.1, draw: mosaic },
   cell: { base: '#625c54', alt: '#514b45', grout: '#2a2119', turn: true, uneven: 1, draw: cobbles },
-  throne: { base: '#2f2a36', alt: '#a39c92', grout: '#0c0a0e', turn: false, checker: true, uneven: 0.05, draw: marble },
+  throne: { base: '#2f2a36', alt: '#a39c92', grout: '#0c0a0e', turn: false, checker: true, uneven: 0.05, relief: 0.1, draw: marble },
   grass: { base: '#2c2c20', alt: '#3a3426', grout: '#141410', turn: true, uneven: 0.9, draw: grass },
   gravel: { base: '#6e6a62', alt: '#7a6e5a', grout: '#22201c', turn: true, uneven: 0.6, draw: gravel },
   cave: { base: '#4e4a44', alt: '#5e5850', grout: '#141210', turn: true, uneven: 1, draw: caveFloor },
   street: { base: '#565e5a', alt: '#4a524e', grout: '#121a18', turn: true, uneven: 0.9, draw: street },
-  ruined: { base: '#a8a296', alt: '#948e82', grout: '#1c1814', turn: true, uneven: 0.45, draw: ruinedMarble },
+  ruined: { base: '#a8a296', alt: '#948e82', grout: '#1c1814', turn: true, uneven: 0.45, relief: 0.1, draw: ruinedMarble },
 };
 
 /** A paving (a room theme's or a setting's): one material holding four variants (2×2 atlas). */
 export function floorSet(theme: FloorKind, size = 256): FloorSet {
-  const def = FLOORS[theme] ?? FLOORS.corridor;
+  const def = FLOORS[theme];
   const key = `floor:${theme}:${size}`;
   let m = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
-    const glow = theme === 'forge';
+    const glow = Boolean(def.glow);
     const [col, c] = canvas(size * 2);
     const [hgt, h] = canvas(size * 2);
     const [rmc, mc] = canvas(size * 2);
@@ -773,7 +777,7 @@ export function floorSet(theme: FloorKind, size = 256): FloorSet {
         ctx.scale(size / 256, size / 256);
       }
       def.draw(p, def, v);
-      speckle(p, 0.07, 0.16, theme === 'throne' || theme === 'shrine' || theme === 'ruined' ? 0.1 : 0.6);
+      speckle(p, 0.07, 0.16, def.relief ?? 0.6);
       for (const ctx of [c, h, mc, ec]) ctx?.restore();
     }
     const rmt = tex(rmc, false, false);
@@ -894,6 +898,9 @@ function rivet(p: Pen, x: number, y: number, rad = 3) {
     ctx.fill();
   }
 }
+
+/** Wall styles left without the soot under the ceiling and damp at the foot (sooty already, panelled, open-air, house fronts). */
+const CLEAN_WALLS: ReadonlySet<WallStyle> = new Set<WallStyle>(['soot', 'panel', 'yard', 'house']);
 
 const WALLS: Record<WallStyle, (p: Pen, stoneCol: string) => void> = {
   ashlar(p, col) {
@@ -1347,7 +1354,7 @@ export function wallSet(style: WallStyle, stoneCol: string, size = 256): THREE.M
   const p: Pen = { c, h, m: mc, e: null, S: 256, r: rng(style.length * 613 + style.charCodeAt(1) * 17 + stoneCol.charCodeAt(2)) };
   WALLS[style](p, stoneCol);
   speckle(p, 0.08, 0.2, 0.7);
-  if (style !== 'soot' && style !== 'panel' && style !== 'yard' && style !== 'house') {
+  if (!CLEAN_WALLS.has(style)) {
     // soot under the ceiling, damp at the foot
     const g = c.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, 'rgba(8,6,5,0.4)');

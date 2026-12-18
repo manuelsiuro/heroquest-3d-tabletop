@@ -98,7 +98,7 @@ export class TideMood {
     scene.add(this.overlay);
   }
 
-  /** The setting's own fog and light (call after load sets them). */
+  /** The setting's own fog, background and light: kept as the base the tide works from, and applied now. */
   setBase(biome: BiomeDef, ash: TideAsh | null) {
     const b = this.base;
     b.fog.setHex(biome.fog);
@@ -108,6 +108,15 @@ export class TideMood {
     b.hemi = biome.hemi;
     b.key.setHex(biome.key);
     b.keyI = biome.keyIntensity;
+    (this.scene.background as THREE.Color).copy(b.bg);
+    const fog = this.scene.fog as THREE.FogExp2;
+    fog.color.copy(b.fog);
+    fog.density = b.density;
+    this.hemi.color.copy(b.sky);
+    this.hemi.groundColor.setHex(biome.ground);
+    this.hemi.intensity = b.hemi;
+    this.key.color.copy(b.key);
+    this.key.intensity = b.keyI;
     this.ash = ash;
     this.pulseT = -1;
   }

@@ -5,15 +5,17 @@
 // fronts and roofs rising out of it, piles, lantern posts, drifting wreckage) or a fallen hall
 // (marble rubble, toppled column drums, stumps, a colonnade of giant columns all round).
 // Everything is instanced and samples the fog of war (the margin borrows the board's edge).
+// Plain rock and caves (a low bed, boulders, stalagmites) are here too: OUTSIDES has every kind.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board } from '../../engine/board';
-import type { BiomeDef } from '../biomes';
+import type { BiomeDef, Outside } from '../biomes';
 import { stoneMaterial, woodMaterial } from '../materials';
 import type { Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
-import { rockMaterial, wallSet, waterMaterial } from './environ';
+import { earthMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
+import { tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 
@@ -603,7 +605,7 @@ function fallen(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q
 // ================================================================ the cave's glowing pockets
 
 /** Crystals and pale fungus glowing in the rock next to the galleries (they pulse slowly). */
-export function caveDressing(b: Board, rockTiles: number[], seed: number, fog: FogOfWar): OutsideDressing {
+function caveDressing(b: Board, rockTiles: number[], seed: number, fog: FogOfWar): OutsideDressing {
   const k = new Kit(fog, false);
   k.group.name = 'cave-glow';
   const r = rng(seed + 59);
@@ -655,7 +657,7 @@ export function caveDressing(b: Board, rockTiles: number[], seed: number, fog: F
 }
 
 /** Dresses the ground beyond the map of an open-air or drowned setting. */
-export function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, bed: THREE.Material | null): OutsideDressing {
+function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, bed: THREE.Material | null): OutsideDressing {
   const k = new Kit(fog, q === 'high');
   k.group.name = `outside:${kind}`;
   const list = spots(b, rockTiles, q === 'low' ? 4 : MARGIN);
@@ -665,3 +667,111 @@ export function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTi
   else fallen(k, b, list, biome, seed, q);
   return { group: k.group, update, dispose: () => k.dispose() };
 }
+
+/** What the board hands the dressing of the ground beyond its floor. */
+export interface OutsideCtx {
+  b: Board;
+  /** Tiles with no floor. */
+  rockTiles: number[];
+  biome: BiomeDef;
+  quality: Quality;
+  seed: number;
+  fog: FogOfWar;
+  /** The board's group (the rock's meshes go straight into it) and its list of things to dispose. */
+  group: THREE.Group;
+  owned: Array<THREE.BufferGeometry | THREE.Material>;
+  /** The board's scratch object and colour, shared so the rock makes no objects of its own. */
+  dummy: THREE.Object3D;
+  tint: THREE.Color;
+}
+
+/** Rock beyond the floor: a low bed, boulders on it, a stalagmite here and there (a cave: many more, and glowing pockets). */
+function rockOutside(ctx: OutsideCtx, cave: boolean): OutsideDressing | null {
+  const { b, rockTiles, biome, quality, seed, fog, group, owned, dummy, tint } = ctx;
+  const r = rng(seed + 202);
+  const rs = rng(seed + 303);
+  const rockMat = fog.apply(rockMaterial(biome.rock, quality === 'low' ? undefined : biome.rockGlow).clone());
+  owned.push(rockMat);
+  const bedGeo = new THREE.BoxGeometry(1, 0.3, 1);
+  owned.push(bedGeo);
+  const bed = new THREE.InstancedMesh(bedGeo, rockMat, rockTiles.length);
+  const boulderGeo = new THREE.IcosahedronGeometry(0.5, quality === 'low' ? 0 : 1);
+  {
+    const pos = boulderGeo.attributes.position;
+    const br = rng(seed + 17);
+    const bump = new Map<string, number>();
+    for (let i = 0; i < pos.count; i++) {
+      // the same push for every copy of a corner, so the facets stay closed
+      const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+      if (!bump.has(key)) bump.set(key, 0.72 + br() * 0.4);
+      const k = bump.get(key)!;
+      pos.setXYZ(i, pos.getX(i) * k, Math.max(-0.1, pos.getY(i) * k * 0.7), pos.getZ(i) * k);
+    }
+    boulderGeo.computeVertexNormals();
+  }
+  owned.push(boulderGeo);
+  const boulders = new THREE.InstancedMesh(boulderGeo, rockMat, rockTiles.length);
+  const spikeGeo = new THREE.ConeGeometry(0.12, 0.6, 6, 2);
+  spikeGeo.translate(0, 0.3, 0);
+  owned.push(spikeGeo);
+  const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => rs() < (cave ? 0.5 : 0.16));
+  const spikes = new THREE.InstancedMesh(spikeGeo, rockMat, Math.max(1, spikeTiles.length));
+  spikes.count = spikeTiles.length;
+  const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
+  rockTiles.forEach((i, k) => {
+    const x = i % b.w;
+    const y = Math.floor(i / b.w);
+    const p = tileToWorld(b, x, y);
+    // one level bed, so no seams show between tiles
+    dummy.position.set(p.x, 0.03, p.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    bed.setMatrixAt(k, dummy.matrix);
+    // boulders: small beside a wall (they must not poke through it), big and loose further out
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (floorAt(x + dx, y + dy)) near = true;
+    const kind = r();
+    const s = near ? 0.7 + r() * 0.3 : kind < 0.3 ? 0.45 + r() * 0.3 : kind < 0.8 ? 0.9 + r() * 0.5 : 1.5 + r() * 0.5;
+    const off = near ? 0.04 : 0.5;
+    dummy.position.set(p.x + (r() - 0.5) * off, 0.15 + (near ? 0 : (r() - 0.5) * 0.1), p.z + (r() - 0.5) * off);
+    dummy.rotation.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5);
+    dummy.scale.set(s * (0.8 + r() * 0.4), s * (0.4 + r() * 0.8), s * (0.8 + r() * 0.4));
+    if (near) dummy.scale.set(Math.min(dummy.scale.x, 1), dummy.scale.y, Math.min(dummy.scale.z, 1));
+    dummy.updateMatrix();
+    boulders.setMatrixAt(k, dummy.matrix);
+    const tone = 0.75 + r() * 0.45;
+    boulders.setColorAt(k, tint.setRGB(tone, tone, tone * (0.96 + r() * 0.06)));
+  });
+  spikeTiles.forEach((i, k) => {
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    dummy.position.set(p.x + (rs() - 0.5) * 0.5, 0.2, p.z + (rs() - 0.5) * 0.5);
+    dummy.rotation.set((rs() - 0.5) * 0.2, rs() * 6, (rs() - 0.5) * 0.2);
+    if (cave) dummy.scale.set(0.9 + rs() * 1.3, 0.9 + rs() * 2.6, 0.9 + rs() * 1.3);
+    else dummy.scale.set(0.7 + rs() * 0.8, 0.6 + rs() * 1.1, 0.7 + rs() * 0.8);
+    dummy.updateMatrix();
+    spikes.setMatrixAt(k, dummy.matrix);
+  });
+  dummy.scale.set(1, 1, 1);
+  for (const [m, name] of [
+    [bed, 'rock'],
+    [boulders, 'boulders'],
+    [spikes, 'stalagmites'],
+  ] as const) {
+    m.receiveShadow = true;
+    m.name = name;
+    group.add(m);
+  }
+  // crystal and fungus pockets glowing in the rock
+  if (cave && quality !== 'low') return caveDressing(b, rockTiles, seed, fog);
+  return null;
+}
+
+/** How each setting dresses the ground beyond its floor: a new kind of outside fails to compile until it is here. */
+export const OUTSIDES: Record<Outside, (ctx: OutsideCtx) => OutsideDressing | null> = {
+  rock: (c) => rockOutside(c, false),
+  cave: (c) => rockOutside(c, true),
+  yard: (c) => buildOutside('yard', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, earthMaterial(c.biome.rock)),
+  drowned: (c) => buildOutside('drowned', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null),
+  ruin: (c) => buildOutside('ruin', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null),
+};

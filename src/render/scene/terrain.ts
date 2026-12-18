@@ -11,36 +11,14 @@ import type { Board } from '../../engine/board';
 import { TERRAINS, type Biome, type Terrain } from '../../engine/types';
 import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
 import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type Tile, type VentProp } from '../models/setpieces';
-import type { FxSystem, LightAnchor, Quality } from '../types';
-import { tileToWorld } from './board';
+import type { BurstKind, Quality, SceneHost } from '../types';
+import { BIOME_DEFS } from '../biomes';
+import { tileToWorld, tileYaw } from './tiles';
 import type { FogOfWar } from './fog';
 import { easeInQuad, smooth01 } from '../../lib/math';
 
 /** What the terrain needs from the scene that owns it. */
-export interface TerrainHost {
-  fx: FxSystem;
-  /** Lets the scene's light pool light `anchor` (in `obj`'s space) while `handle.tile` is explored; the tile may change later. */
-  addLight(anchor: LightAnchor, tile: number, obj: THREE.Object3D): { tile: number };
-  removeLight(anchor: LightAnchor): void;
-  /** The floor paving to leave out (chasm tiles). */
-  hideFloor(tiles: Set<number>): void;
-  shake(amount: number): void;
-  reduced(): boolean;
-}
-
-/** Shallow water takes on a little of each setting's colour. */
-const WATER_TINT: Record<Biome, number> = {
-  gate: 0x172429,
-  catacomb: 0x142029,
-  mine: 0x1b231f,
-  forge: 0x261b16,
-  flooded: 0x0f2a2b,
-  throne: 0x1b1726,
-  graveyard: 0x141c22,
-  cavern: 0x18201f,
-  sunken: 0x10282a,
-  ruin: 0x1c1a20,
-};
+type TerrainHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'hideFloor' | 'shake' | 'reduced'>;
 
 interface Anim {
   layer: TerrainLayer;
@@ -57,8 +35,43 @@ interface Anim {
   done: () => void;
 }
 
-/** The overlays drawn. A bridge is drawn as the chasm under it (its planks are a piece over the pit). */
-const KINDS: TerrainKind[] = ['water', 'rubble', 'chasm', 'embers', 'dark'];
+interface Look {
+  /** Seconds a patch takes to play in and out (reduced motion: shorter, see `change`). */
+  in: number;
+  out: number;
+  /** The burst on each tile as a patch comes, and as it goes. */
+  burst: BurstKind;
+  gone?: BurstKind;
+  /** Plays out by shrinking flat instead of sinking. */
+  shrink?: boolean;
+  /** Places a coming patch's root (already at the origin) for progress k. */
+  poseIn?(r: THREE.Object3D, k: number, reduced: boolean): void;
+}
+
+/**
+ * How each overlay comes and goes, in drawing order. A bridge is drawn as the chasm under it
+ * (its planks are a piece over the pit). Rubble tumbles in tile after tile and water spreads
+ * outward from where it stood (see `change`).
+ */
+const LOOKS: Record<TerrainKind, Look> = {
+  water: { in: 1.2, out: 0.7, burst: 'splash', poseIn: (r, k) => void (r.position.y -= 0.07 * (1 - smooth01(k))) },
+  rubble: {
+    in: 0.75,
+    out: 0.7,
+    burst: 'dust',
+    poseIn: (r, k, reduced) => {
+      if (reduced) r.position.y += 0.12 * (1 - smooth01(k));
+      else if (k < 0.7) r.position.y += 1.5 * (1 - easeInQuad(k / 0.7));
+      // a little bounce as the stones settle
+      else r.position.y += 0.05 * Math.sin(((k - 0.7) / 0.3) * Math.PI);
+    },
+  },
+  chasm: { in: 0.9, out: 0.7, burst: 'dust' },
+  embers: { in: 0.9, out: 0.7, burst: 'embers', poseIn: (r, k) => void (r.position.y -= 0.09 * (1 - smooth01(k))) },
+  dark: { in: 1.4, out: 1.3, burst: 'mist', gone: 'dispel', shrink: true, poseIn: (r, k) => void (r.scale.y = Math.max(0.02, smooth01(k))) },
+};
+/** The overlays drawn. */
+const KINDS = Object.keys(LOOKS) as TerrainKind[];
 /** The overlay a terrain code shows (0: none). */
 const kindOf = (code: number): TerrainKind | null => {
   if (!code) return null;
@@ -115,7 +128,7 @@ export class TerrainScene {
       for (const m of list) {
         if (this.patched.has(m) || m.userData.shared) continue;
         this.patched.add(m);
-        if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(WATER_TINT[this.biome]);
+        if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(BIOME_DEFS[this.biome].waterTint);
         if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) this.fog.apply(m);
       }
     });
@@ -210,8 +223,9 @@ export class TerrainScene {
     const waits: Promise<void>[] = [];
     // what leaves: the overlay drops those tiles now; a copy plays out
     gone.forEach((list, kind) => {
-      waits.push(this.play(kind, list, true, 0, reduced ? 0.3 : kind === 'dark' ? 1.3 : 0.7));
-      if (kind === 'dark') for (const i of list) this.host.fx.burst('dispel', this.at(i));
+      const look = LOOKS[kind];
+      waits.push(this.play(kind, list, true, 0, reduced ? 0.3 : look.out));
+      if (look.gone) for (const i of list) this.host.fx.burst(look.gone, this.at(i));
     });
     if (kindNew && seen.length) {
       const kind = kindNew;
@@ -220,16 +234,15 @@ export class TerrainScene {
       seen.forEach((i) => set.add(i));
       if (kind === 'rubble') {
         // stones tumble down one tile after another
-        seen.forEach((i, k) => waits.push(this.play(kind, [i], false, reduced ? 0 : k * 0.12, reduced ? 0.3 : 0.75)));
+        seen.forEach((i, k) => waits.push(this.play(kind, [i], false, reduced ? 0 : k * 0.12, reduced ? 0.3 : LOOKS.rubble.in)));
       } else if (kind === 'water' && !reduced && seen.length > 1) {
         // the water spreads: tile after tile outward from where it stood, each welling up with a splash
         const ring = this.spreadOrder(seen, code);
         ring.forEach(([i, step]) => waits.push(this.play(kind, [i], false, step * 0.22 + (i % 3) * 0.03, 0.9, () => this.host.fx.burst('splash', this.at(i)))));
       } else {
-        const dur = reduced ? 0.4 : kind === 'dark' ? 1.4 : kind === 'water' ? 1.2 : 0.9;
-        waits.push(this.play(kind, seen, false, 0, dur));
-        const burst = kind === 'water' ? 'splash' : kind === 'embers' ? 'embers' : kind === 'dark' ? 'mist' : 'dust';
-        for (const i of seen) this.host.fx.burst(burst, this.at(i));
+        const look = LOOKS[kind];
+        waits.push(this.play(kind, seen, false, 0, reduced ? 0.4 : look.in));
+        for (const i of seen) this.host.fx.burst(look.burst, this.at(i));
       }
     }
     this.refresh();
@@ -278,30 +291,13 @@ export class TerrainScene {
     const reduced = this.host.reduced();
     r.position.copy(this.origin);
     r.scale.set(1, 1, 1);
+    const look = LOOKS[a.kind];
     if (a.out) {
-      if (a.kind === 'dark') r.scale.y = Math.max(0.01, 1 - smooth01(k));
+      if (look.shrink) r.scale.y = Math.max(0.01, 1 - smooth01(k));
       else r.position.y -= 0.1 * smooth01(k);
       return;
     }
-    switch (a.kind) {
-      case 'rubble':
-        if (reduced) r.position.y += 0.12 * (1 - smooth01(k));
-        else if (k < 0.7) r.position.y += 1.5 * (1 - easeInQuad(k / 0.7));
-        // a little bounce as the stones settle
-        else r.position.y += 0.05 * Math.sin(((k - 0.7) / 0.3) * Math.PI);
-        break;
-      case 'water':
-        r.position.y -= 0.07 * (1 - smooth01(k));
-        break;
-      case 'embers':
-        r.position.y -= 0.09 * (1 - smooth01(k));
-        break;
-      case 'dark':
-        r.scale.y = Math.max(0.02, smooth01(k));
-        break;
-      default:
-        break;
-    }
+    look.poseIn?.(r, k, reduced);
   }
 
   // ---------------------------------------------------------------- vents
@@ -319,7 +315,7 @@ export class TerrainScene {
       if (this.vents.has(i)) continue;
       const v = createVentMark(this.quality);
       v.root.position.copy(this.at(i, 0));
-      v.root.rotation.y = ((i * 2654435761) % 628) / 100;
+      v.root.rotation.y = tileYaw(i);
       this.root.add(v.root);
       v.setActive(true);
       this.vents.set(i, v);

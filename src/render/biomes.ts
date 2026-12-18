@@ -2,6 +2,8 @@
 // paving and the wall style inside it (see scene/environ.ts). No effect on the rules.
 
 import type { Biome, Theme } from '../engine/types';
+import type { DecorKind } from './models/decor';
+import type { Mark } from './scene/environ';
 
 export type WallStyle = 'ashlar' | 'rubble' | 'brick' | 'ossuary' | 'carved' | 'panel' | 'soot' | 'mossy' | 'timber' | 'marble' | 'yard' | 'cave' | 'house' | 'colossal';
 export type Air = 'dust' | 'embers' | 'mist' | 'ash';
@@ -14,7 +16,7 @@ export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ru
  * quarter (black water, house fronts and roofs, posts, drifting wreckage) or a ruin (fallen
  * columns, stumps, blocks).
  */
-type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin';
+export type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin';
 
 export interface BiomeDef {
   /** Wall stone colour. */
@@ -43,19 +45,21 @@ export interface BiomeDef {
   torch: number;
   air: Air;
   airColor: number;
+  /** Shallow water (terrain) takes on a little of this colour. */
+  waterTint: number;
   /** Weights of the floor marks scattered in this setting. */
   marks: { crack: number; moss: number; soot: number; stain: number; puddle: number; straw: number; rubble: number };
   /** How tall the walls stand (1: a dungeon wall); buildings in an open-air setting stand full height. */
   wallScale?: number;
-  /** Wall styles by room theme, over the usual ones (see wallStyleOf). */
+  /** Wall styles by room theme, over the theme's own (ROOM_THEMES); buildings keep the theme's own. */
   wallOf?: Partial<Record<RoomTheme, WallStyle>>;
   /** Pavings by room theme, over the theme's own. */
   floorOf?: Partial<Record<RoomTheme, FloorKind>>;
   outside?: Outside;
-  /** Open sky overhead: a night sky with a moon, stars and thin cloud. */
-  night?: boolean;
-  /** Pale shafts of light falling from far above (how many per 100 floor tiles). */
-  shafts?: number;
+  /** Open sky overhead: a night sky with a moon, stars and thin cloud (its colours). */
+  night?: { zenith: number; horizon: number; moon: number };
+  /** Pale shafts of light falling from far above: how many per 100 floor tiles, and their colour. */
+  shafts?: { per100: number; color: number };
   /** Raw rock walls: rough, uneven, no masonry caps or posts. */
   raw?: boolean;
   /** Monumental pillars where walls meet, taller than the walls. */
@@ -84,6 +88,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xff9a4a,
     air: 'dust',
     airColor: 0xb8b0a0,
+    waterTint: 0x172429,
     marks: { crack: 3, moss: 2, soot: 0.5, stain: 1, puddle: 0.5, straw: 0.5, rubble: 3 },
   },
   catacomb: {
@@ -105,6 +110,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xffb060,
     air: 'dust',
     airColor: 0x9aa4ae,
+    waterTint: 0x142029,
     marks: { crack: 3, moss: 0.5, soot: 0.5, stain: 2, puddle: 0.5, straw: 0, rubble: 2.5 },
   },
   mine: {
@@ -126,7 +132,9 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xff8c3a,
     air: 'dust',
     airColor: 0xc8a880,
+    waterTint: 0x1b231f,
     marks: { crack: 1.5, moss: 0, soot: 1, stain: 2, puddle: 0.5, straw: 3, rubble: 3 },
+    wallOf: { cell: 'timber' },
   },
   forge: {
     stone: '#5a4a44',
@@ -148,6 +156,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xff7a2a,
     air: 'embers',
     airColor: 0xff7a2a,
+    waterTint: 0x261b16,
     marks: { crack: 2, moss: 0, soot: 4, stain: 1.5, puddle: 0, straw: 0, rubble: 1.5 },
   },
   flooded: {
@@ -169,6 +178,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xd8e8a0,
     air: 'mist',
     airColor: 0x9ac8c0,
+    waterTint: 0x0f2a2b,
     marks: { crack: 1.5, moss: 4, soot: 0, stain: 1.5, puddle: 4, straw: 0, rubble: 1 },
   },
   throne: {
@@ -191,6 +201,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xff8a5a,
     air: 'ash',
     airColor: 0x8a8090,
+    waterTint: 0x1b1726,
     marks: { crack: 2.5, moss: 0, soot: 2, stain: 1.5, puddle: 0, straw: 0, rubble: 2 },
   },
   graveyard: {
@@ -212,11 +223,13 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xffa868,
     air: 'mist',
     airColor: 0xb4c4dc,
+    waterTint: 0x141c22,
     marks: { crack: 0.5, moss: 3, soot: 0, stain: 1, puddle: 1, straw: 0, rubble: 1.5 },
     wallScale: 0.42,
     floorOf: { corridor: 'gravel', hall: 'grass', crypt: 'grass', cell: 'grass', shrine: 'corridor' },
+    wallOf: { crypt: 'yard', hall: 'yard' },
     outside: 'yard',
-    night: true,
+    night: { zenith: 0x020309, horizon: 0x101a2c, moon: 0xdde6ff },
     railings: 0.3,
   },
   cavern: {
@@ -239,6 +252,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xffa050,
     air: 'dust',
     airColor: 0x8a9aa0,
+    waterTint: 0x18201f,
     marks: { crack: 2, moss: 1, soot: 0, stain: 1, puddle: 2.5, straw: 0, rubble: 3.5 },
     wallOf: { corridor: 'cave', hall: 'cave', cell: 'cave', crypt: 'cave', library: 'cave', forge: 'cave', flooded: 'cave' },
     floorOf: { corridor: 'cave', hall: 'cave', cell: 'cave', crypt: 'cave' },
@@ -264,6 +278,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xffc070,
     air: 'mist',
     airColor: 0x8ab8b0,
+    waterTint: 0x10282a,
     marks: { crack: 1, moss: 3.5, soot: 0, stain: 1.5, puddle: 3.5, straw: 0.3, rubble: 1 },
     wallOf: { hall: 'house' },
     floorOf: { corridor: 'street', hall: 'street', cell: 'library' },
@@ -288,14 +303,39 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     torch: 0xff9a5a,
     air: 'dust',
     airColor: 0xd8d0c0,
+    waterTint: 0x1c1a20,
     marks: { crack: 4, moss: 0.5, soot: 0.5, stain: 1, puddle: 0, straw: 0, rubble: 3 },
     wallScale: 1.12,
     wallOf: { hall: 'colossal' },
     floorOf: { corridor: 'ruined', hall: 'ruined' },
     outside: 'ruin',
-    shafts: 2.2,
+    shafts: { per100: 2.2, color: 0xfff2dc },
     pillars: true,
   },
+};
+
+/** What a room theme brings to any setting (its paving is FLOORS in scene/environ.ts). */
+export interface RoomThemeDef {
+  /** Its wall style (none: the setting's own). A setting may override it (BiomeDef.wallOf). */
+  wall?: WallStyle;
+  /** Weights of the floor marks in its rooms, over the setting's own. */
+  marks?: Partial<Record<Mark, number>>;
+  /** The decor scattered on its floor (none: the usual mix, DECOR_FLOOR). */
+  decor?: DecorKind[];
+  /** Standing water over its floor. */
+  water?: boolean;
+}
+
+export const ROOM_THEMES: Record<RoomTheme, RoomThemeDef> = {
+  corridor: {},
+  crypt: { wall: 'ossuary', marks: { crack: 3, rubble: 2 }, decor: ['bones', 'skull_pile', 'urn', 'candles', 'cobweb'] },
+  hall: { wall: 'ashlar', marks: { stain: 2 }, decor: ['barrel', 'crates', 'candles'] },
+  library: { wall: 'panel', marks: { stain: 1, crack: 0, moss: 0, puddle: 0, rubble: 0.3 }, decor: ['candles', 'crates', 'cobweb'] },
+  forge: { wall: 'soot', marks: { soot: 5, moss: 0, puddle: 0 }, decor: ['ash_pile', 'barrel', 'crates', 'rubble_small'] },
+  flooded: { wall: 'mossy', marks: { puddle: 0, moss: 4, crack: 2, straw: 0, soot: 0 }, decor: ['puddle', 'moss', 'rubble_small'], water: true },
+  shrine: { wall: 'carved', marks: { stain: 1, straw: 0, rubble: 0.5 }, decor: ['candles', 'urn', 'ash_pile'] },
+  cell: { wall: 'brick', marks: { straw: 5, stain: 2 }, decor: ['bones', 'puddle', 'rubble_small'] },
+  throne: { wall: 'marble', marks: { crack: 1.5, straw: 0, moss: 0, puddle: 0, soot: 1 }, decor: ['ash_pile', 'bones', 'candles', 'urn'] },
 };
 
 /**
@@ -303,33 +343,12 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
  * room theme's own paving and walls and stand full height (the chapel and the mausoleum of the
  * Bellfield).
  */
-export const BUILDINGS: Partial<Record<string, string>> = { bellfield: 'BD' };
+export const BUILDINGS: Readonly<Record<string, string>> = { bellfield: 'BD' };
 
 /** The wall style a room shows on its own side of a wall (`building`: see BUILDINGS). */
 export function wallStyleOf(theme: RoomTheme, biome: Biome, building = false): WallStyle {
-  const own = building ? undefined : BIOME_DEFS[biome].wallOf?.[theme];
-  if (own) return own;
-  switch (theme) {
-    case 'crypt':
-      return biome === 'graveyard' && !building ? 'yard' : 'ossuary';
-    case 'library':
-      return 'panel';
-    case 'forge':
-      return 'soot';
-    case 'flooded':
-      return 'mossy';
-    case 'shrine':
-      return 'carved';
-    case 'throne':
-      return 'marble';
-    case 'cell':
-      return biome === 'mine' ? 'timber' : 'brick';
-    case 'hall':
-      if (biome === 'graveyard') return building ? 'ashlar' : 'yard';
-      return biome === 'gate' || biome === 'catacomb' ? 'ashlar' : BIOME_DEFS[biome].wall === 'ashlar' ? 'brick' : 'ashlar';
-    default:
-      return BIOME_DEFS[biome].wall;
-  }
+  const def = BIOME_DEFS[biome];
+  return (building ? undefined : def.wallOf?.[theme]) ?? ROOM_THEMES[theme].wall ?? def.wall;
 }
 
 /** The paving a room shows (`building`: see BUILDINGS). */

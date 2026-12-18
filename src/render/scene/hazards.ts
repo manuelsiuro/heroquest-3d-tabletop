@@ -12,20 +12,15 @@
 
 import * as THREE from 'three';
 import { Shape } from '../fx/particles';
-import type { Quality } from '../types';
-import { decalMaterial, emit, fxDust, glowSprite, makePool, ownTex } from './setpieces';
+import type { Quality, SceneHost } from '../types';
+import { decalMaterial, emit, fxDust, glowSprite, makePool, ownTex } from '../models/setpieces';
 import { rng, rand } from '../../lib/math';
 
-export interface HazardHost {
-  /** World position of a tile's centre on the floor. */
-  at(i: number): THREE.Vector3;
-  explored(i: number): boolean;
-  /** Fog of war on a material (the overlay dims like the floor). */
-  fog<M extends THREE.Material>(m: M): M;
-  shake(n: number): void;
-  burst(kind: 'dust' | 'crash', at: THREE.Vector3): void;
-  reduced(): boolean;
-}
+/** What the hazards need from the scene that owns them. */
+type HazardHost = Pick<SceneHost, 'fx' | 'at' | 'explored' | 'fog' | 'shake' | 'reduced'>;
+
+/** The stone of a slab that drops into the dark. */
+const SLAB_COLOR = '#a49e92';
 
 /** Fissures running right across a tile, edge to edge, with branches (white on clear). */
 function fissureTex(glow: boolean): THREE.Texture {
@@ -165,7 +160,6 @@ export class HazardLayer {
     /** Half the board's size (x, z) for the dust over the hall. */
     private half: THREE.Vector2,
     exit: THREE.Vector3 | null,
-    slabColor: string,
   ) {
     this.root.name = 'hazards';
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -198,7 +192,7 @@ export class HazardLayer {
     this.root.add(this.chips);
     this.stoneGeo = new THREE.DodecahedronGeometry(0.11, 0);
     this.slabGeo = new THREE.BoxGeometry(0.96, 0.14, 0.96);
-    this.slabMat = host.fog(new THREE.MeshStandardMaterial({ color: slabColor, roughness: 0.8 }));
+    this.slabMat = host.fog(new THREE.MeshStandardMaterial({ color: SLAB_COLOR, roughness: 0.8 }));
     this.owned.push(this.stoneGeo, this.slabGeo, this.slabMat);
     this.pool = makePool(this.root, quality === 'low' ? 200 : 600, 'normal');
     this.falling = makePool(this.root, quality === 'low' ? 150 : 500, 'normal');
@@ -451,7 +445,7 @@ void main(){
         s.y = 0.08;
         s.landed = true;
         const at = new THREE.Vector3(s.x, 0.1, s.z);
-        this.host.burst('crash', at);
+        this.host.fx.burst('crash', at);
         for (let n = 0; n < 3; n++) fxDust(this.pool, s.x, 0.05, s.z, rand(-0.8, 0.8), rand(-0.8, 0.8), 1.3);
         this.host.shake(0.16);
       }

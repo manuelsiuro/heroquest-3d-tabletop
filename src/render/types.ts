@@ -3,6 +3,7 @@
 // its tile centre, facing +Z when rotation.y = 0. Walls are 1.15 tall.
 
 import type * as THREE from 'three';
+import type { TrapType } from '../engine/types';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -48,11 +49,13 @@ export interface Prop {
   root: THREE.Group;
   /** Optional per-frame animation (flames, glows). */
   update?(dt: number, time: number): void;
+  /** A light the scene's pool may give a point light to (a torch, a brazier, an altar). */
+  light?: LightAnchor;
   dispose(): void;
 }
 
 export interface DoorProp extends Prop {
-  /** 0 closed … 1 open; the prop animates towards it. */
+  /** Opens or closes the door; the prop animates towards it. */
   setOpen(open: boolean): void;
 }
 
@@ -149,6 +152,29 @@ export type BurstKind =
   /** Bones knitting back into a figure: pale motes spiralling up. */
   | 'rise';
 
+/**
+ * What a board layer (terrain, room pieces, hazards) may ask of the scene that owns it. The World
+ * builds one; each layer takes the `Pick` of it that it needs.
+ */
+export interface SceneHost {
+  fx: FxSystem;
+  /** World position of a tile's centre on the floor. */
+  at(i: number): THREE.Vector3;
+  /** Whether a tile has been explored (or the developer's reveal is on). */
+  explored(i: number): boolean;
+  /** Fog of war on a material (it dims out of sight like the floor). */
+  fog<M extends THREE.Material>(m: M): M;
+  shake(amount: number): void;
+  reduced(): boolean;
+  /** Rotation that turns a prop's front away from the nearest wall. */
+  facing(x: number, y: number): number;
+  /** Lets the scene's light pool light `anchor` (in `obj`'s space) while `handle.tile` is explored; the tile may change later. */
+  addLight(anchor: LightAnchor, tile: number, obj: THREE.Object3D): { tile: number };
+  removeLight(anchor: LightAnchor): void;
+  /** The floor paving to leave out (chasm tiles). */
+  hideFloor(tiles: Set<number>): void;
+}
+
 /** Particle and effect system owned by the scene. All methods return the effect's length in seconds. */
 export interface FxSystem {
   /** A spell travelling from the caster to the target (or centred on `to` for areas/buffs). */
@@ -158,7 +184,7 @@ export interface FxSystem {
   /** Impact on a figure: sparks/blood-dust when damaged, a ring of sparks when blocked. */
   impact(at: THREE.Vector3, damaged: boolean): number;
   /** Trap visuals. */
-  trap(kind: 'pit' | 'spear' | 'glyph', at: THREE.Vector3): number;
+  trap(kind: TrapType, at: THREE.Vector3): number;
   /** Generic bursts. */
   burst(kind: BurstKind, at: THREE.Vector3): number;
   /** A red mist drawn out of `from` into `to` (a vampiric elite drinking); returns its length. */
