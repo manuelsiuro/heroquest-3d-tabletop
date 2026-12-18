@@ -492,30 +492,29 @@ function drawMap(): HTMLCanvasElement {
   // the sites, by setting: gatehouse, catacomb, mine, forge, flooded archive, throne, and the
   // churchyard, the caves, the drowned quarter, the fallen hall
   const paper = 'rgba(211,186,138,1)';
-  const glyphs: Array<(x: number, y: number) => void> = [
-    (x, y) => {
+  const glyphs: Record<Biome, (x: number, y: number) => void> = {
+    gate: (x, y) => {
       g.fillRect(x - 18, y - 30, 36, 44);
       for (let k = -18; k < 18; k += 12) g.fillRect(x + k, y - 40, 7, 12);
-      g.clearRect(x - 6, y - 4, 12, 18);
-      g.fillStyle = 'rgba(211,186,138,1)';
+      g.fillStyle = paper;
       g.fillRect(x - 6, y - 4, 12, 18);
       g.fillStyle = ink;
     },
-    (x, y) => {
+    catacomb: (x, y) => {
       g.beginPath();
       g.arc(x, y - 8, 20, Math.PI, 0);
       g.lineTo(x + 14, y + 16);
       g.lineTo(x - 14, y + 16);
       g.closePath();
       g.fill();
-      g.fillStyle = 'rgba(211,186,138,1)';
+      g.fillStyle = paper;
       g.beginPath();
       g.arc(x - 8, y - 6, 5.5, 0, Math.PI * 2);
       g.arc(x + 8, y - 6, 5.5, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = ink;
     },
-    (x, y) => {
+    mine: (x, y) => {
       g.lineWidth = 5;
       g.beginPath();
       g.moveTo(x - 20, y + 22);
@@ -526,7 +525,7 @@ function drawMap(): HTMLCanvasElement {
       g.quadraticCurveTo(x + 18, y - 26, x + 30, y - 6);
       g.stroke();
     },
-    (x, y) => {
+    forge: (x, y) => {
       g.beginPath();
       g.moveTo(x - 30, y - 14);
       g.lineTo(x + 24, y - 14);
@@ -541,7 +540,7 @@ function drawMap(): HTMLCanvasElement {
       g.closePath();
       g.fill();
     },
-    (x, y) => {
+    flooded: (x, y) => {
       g.lineWidth = 3;
       for (let k = 0; k < 3; k++) {
         g.beginPath();
@@ -553,7 +552,7 @@ function drawMap(): HTMLCanvasElement {
         g.stroke();
       }
     },
-    (x, y) => {
+    throne: (x, y) => {
       g.beginPath();
       g.moveTo(x - 28, y + 16);
       g.lineTo(x - 30, y - 16);
@@ -565,8 +564,6 @@ function drawMap(): HTMLCanvasElement {
       g.closePath();
       g.fill();
     },
-  ];
-  const more: Partial<Record<Biome, (x: number, y: number) => void>> = {
     graveyard: (x, y) => {
       // a little bell gable and two grave slabs
       g.beginPath();
@@ -664,22 +661,14 @@ function drawMap(): HTMLCanvasElement {
       g.fill();
     },
   };
-  const byBiome: Partial<Record<Biome, (x: number, y: number) => void>> = {
-    gate: glyphs[0],
-    catacomb: glyphs[1],
-    mine: glyphs[2],
-    forge: glyphs[3],
-    flooded: glyphs[4],
-    throne: glyphs[5],
-    ...more,
-  };
+
   SITES.forEach(([u, v], i) => {
     const x = u * W;
     const y = v * H - 34;
     g.lineWidth = 2;
     g.fillStyle = ink;
     g.strokeStyle = ink;
-    (byBiome[SITE_BIOMES[i]] ?? glyphs[0])(x, y);
+    glyphs[SITE_BIOMES[i]](x, y);
   });
 
   // a compass rose in the lower right
