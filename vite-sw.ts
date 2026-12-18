@@ -12,8 +12,9 @@ function walk(dir: string): string[] {
  * Writes `sw.js` after the build: a service worker that stores the whole
  * game on the device (so the installed app plays offline). Its cache is
  * named after a hash of the build, so a new deploy replaces it.
+ * `appVersion` (package.json's) is what the "new version" banner shows.
  */
-export function serviceWorker(): Plugin {
+export function serviceWorker(appVersion: string): Plugin {
   let config: ResolvedConfig;
   return {
     name: 'service-worker',
@@ -31,8 +32,7 @@ export function serviceWorker(): Plugin {
       for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
       const version = hash.digest('hex').slice(0, 12);
       const assets = ['./', ...files.map((f) => `./${f}`)];
-      const app = JSON.parse(readFileSync(join(config.root, 'package.json'), 'utf8')).version as string;
-      writeFileSync(join(out, 'sw.js'), SW.replace('__VERSION__', version).replace('__APP__', app).replace('__ASSETS__', JSON.stringify(assets)));
+      writeFileSync(join(out, 'sw.js'), SW.replace('__VERSION__', version).replace('__APP__', appVersion).replace('__ASSETS__', JSON.stringify(assets)));
     },
   };
 }
@@ -41,7 +41,6 @@ const SW = `// Generated at build time (vite-sw.ts).
 const CACHE = 'ashen-__VERSION__';
 /** The game version this worker serves (shown in the "new version" banner). */
 const APP = '__APP__';
-const FONTS = 'ashen-fonts';
 const ASSETS = __ASSETS__;
 
 /** The files a stored index.html loads (./assets/…), which must be stored with it. */
@@ -71,7 +70,7 @@ self.addEventListener('install', (e) => {
       if (!(await whole(cache))) throw new Error('the stored build is not whole');
       // The copy players run now is broken (a blank page): take over at once instead of waiting.
       for (const key of await caches.keys()) {
-        if (key.startsWith('ashen-') && key !== CACHE && key !== FONTS && !(await whole(await caches.open(key)))) {
+        if (key.startsWith('ashen-') && key !== CACHE && !(await whole(await caches.open(key)))) {
           self.healing = true;
           await self.skipWaiting();
         }
@@ -84,7 +83,7 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ashen-') && k !== CACHE && k !== FONTS).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ashen-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(async () => {
         // Pages left blank by a broken copy load again from this one.
@@ -110,23 +109,6 @@ self.addEventListener('fetch', (e) => {
     // ignoreVary: module scripts send an Origin header the stored copies were fetched without.
     const key = req.mode === 'navigate' ? './index.html' : req;
     e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: req.mode === 'navigate', ignoreVary: true })).then((hit) => hit || fetch(req)));
-    return;
-  }
-  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    // Fonts: the stored copy right away, refreshed in the background.
-    e.respondWith(
-      caches.open(FONTS).then((c) =>
-        c.match(req, { ignoreVary: true }).then((hit) => {
-          const fresh = fetch(req)
-            .then((res) => {
-              if (res.ok || res.type === 'opaque') c.put(req, res.clone());
-              return res;
-            })
-            .catch(() => hit);
-          return hit || fresh;
-        }),
-      ),
-    );
   }
 });
 `;
