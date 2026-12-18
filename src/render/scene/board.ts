@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Board, EDGE_OPEN } from '../../engine/board';
 import { Biome, DX, DY } from '../../engine/types';
-import { BIOME_DEFS, BUILDINGS, FloorKind, floorKindOf, RoomTheme, WallStyle, wallScaleOf, wallStyleOf } from '../biomes';
+import { BIOME_DEFS, FloorKind, floorKindOf, ROOM_THEMES, RoomTheme, WallStyle, wallScaleOf, wallStyleOf } from '../biomes';
 import { metalMaterial, stoneMaterial } from '../materials';
 import { BOARD_RENDER_ORDER } from '../models/props';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
@@ -52,7 +52,8 @@ const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;
 const WATER_ORDER = BOARD_RENDER_ORDER + 2;
 
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, questId: string): BoardMeshes {
+/** `buildings`: the letters of the rooms that are buildings in an open-air setting (see BUILDINGS). */
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string): BoardMeshes {
   const group = new THREE.Group();
   group.name = 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
@@ -61,7 +62,6 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const texSize = quality === 'low' ? 128 : 256;
   const themeAt = (i: number) => b.themes[b.region[i]] as RoomTheme;
   // rooms that are buildings in an open-air setting keep their own look and stand full height
-  const buildings = BUILDINGS[questId] ?? '';
   const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
   const floorAt = (i: number) => floorKindOf(themeAt(i), biomeId, building(i));
   const dummy = new THREE.Object3D();
@@ -128,16 +128,6 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const density = quality === 'low' ? 0 : quality === 'medium' ? 0.3 : 0.55;
   if (density > 0) {
     const r = rng(seed + 101);
-    const themeMarks: Partial<Record<RoomTheme, Partial<Record<Mark, number>>>> = {
-      crypt: { crack: 3, rubble: 2 },
-      hall: { stain: 2 },
-      library: { stain: 1, crack: 0, moss: 0, puddle: 0, rubble: 0.3 },
-      forge: { soot: 5, moss: 0, puddle: 0 },
-      flooded: { puddle: 0, moss: 4, crack: 2, straw: 0, soot: 0 },
-      shrine: { stain: 1, straw: 0, rubble: 0.5 },
-      cell: { straw: 5, stain: 2 },
-      throne: { crack: 1.5, straw: 0, moss: 0, puddle: 0, soot: 1 },
-    };
     // open ground grows moss and gathers leaves and stones, never cracks
     const groundMarks: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = {
       grass: { crack: 0, moss: 3, stain: 1, puddle: 1, rubble: 1, soot: 0, straw: 0 },
@@ -148,7 +138,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number; tile: number }> = [];
     for (let i = 0; i < b.w * b.h; i++) {
       if (b.region[i] < 0 || b.furnitureAt[i] >= 0 || r() > density) continue;
-      const w = kinds.map((k) => groundMarks[floorAt(i)]?.[k] ?? themeMarks[themeAt(i)]?.[k] ?? biome.marks[k]);
+      const w = kinds.map((k) => groundMarks[floorAt(i)]?.[k] ?? ROOM_THEMES[themeAt(i)].marks?.[k] ?? biome.marks[k]);
       let pick = r() * w.reduce((a, c) => a + c, 0);
       let kind = kinds[0];
       for (let k = 0; k < kinds.length; k++) {
@@ -190,12 +180,12 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
 
-  // ---- standing water in flooded rooms
+  // ---- standing water in flooded rooms (ROOM_THEMES water)
   let water: THREE.MeshStandardMaterial | null = null;
   {
     const quads: THREE.BufferGeometry[] = [];
     for (let i = 0; i < b.w * b.h; i++) {
-      if (b.region[i] < 0 || themeAt(i) !== 'flooded') continue;
+      if (b.region[i] < 0 || !ROOM_THEMES[themeAt(i)].water) continue;
       const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
       const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
       g.translate(p.x, 0.03, p.z);

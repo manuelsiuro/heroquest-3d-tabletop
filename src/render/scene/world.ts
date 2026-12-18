@@ -34,7 +34,7 @@ import {
   type PortcullisProp,
   type ShrineProp,
 } from '../models/setpieces';
-import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
+import { createDecor, DECOR_FLOOR, DECOR_WALL, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { disposeMaterials, glowMaterial, radialTexture, setAnisotropy, woodMaterial } from '../materials';
 import { HazardLayer } from './hazards';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, SceneHost, TorchProp } from '../types';
@@ -44,7 +44,7 @@ import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
 import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
-import { BIOME_DEFS, BiomeDef } from '../biomes';
+import { BIOME_DEFS, BiomeDef, BUILDINGS, ROOM_THEMES } from '../biomes';
 import { FogOfWar } from './fog';
 import { LightShaft, NightSky } from './sky';
 import { LootLayer } from './loot';
@@ -330,7 +330,7 @@ export class World {
     this.lantern.color.setHex(biome.lantern);
     this.lightPool.forEach((l) => l.color.setHex(biome.torch));
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
-    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome, this.q.id);
+    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome, BUILDINGS[this.q.id] ?? '');
     this.level.add(this.boardMeshes.group);
     const motes = this.quality === 'low' ? 0 : Math.round(b.w * b.h * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
@@ -363,7 +363,7 @@ export class World {
     this.hazards.setCollapse(Boolean(s.collapse));
     // the open sky over a churchyard; pale shafts of light into a ruined hall
     if (biome.night) {
-      this.sky = new NightSky(0x020309, 0x101a2c, 0xdde6ff);
+      this.sky = new NightSky(biome.night.zenith, biome.night.horizon, biome.night.moon);
       this.scene.add(this.sky.mesh);
     }
     if (biome.shafts) this.buildShafts(biome.shafts);
@@ -728,22 +728,12 @@ export class World {
     if (q.exit) mark(q.exit[0], q.exit[1]);
     if (s.companion) mark(s.companion.x, s.companion.y);
     for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain?.[i]) busy.add(i);
-    const themed: Partial<Record<string, DecorKind[]>> = {
-      crypt: ['bones', 'skull_pile', 'urn', 'candles', 'cobweb'],
-      flooded: ['puddle', 'moss', 'rubble_small'],
-      forge: ['ash_pile', 'barrel', 'crates', 'rubble_small'],
-      library: ['candles', 'crates', 'cobweb'],
-      throne: ['ash_pile', 'bones', 'candles', 'urn'],
-      shrine: ['candles', 'urn', 'ash_pile'],
-      cell: ['bones', 'puddle', 'rubble_small'],
-      hall: ['barrel', 'crates', 'candles'],
-    };
     for (let i = 0; i < b.w * b.h; i++) {
       const reg = b.region[i];
       if (reg < 0 || busy.has(i)) continue;
       const chance = reg === 0 ? 0.06 : 0.11;
       if (r() > chance) continue;
-      const pool = (reg > 0 && themed[b.themes[reg]]) || DECOR_FLOOR;
+      const pool = ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR;
       const kind = pool[Math.floor(r() * pool.length)];
       const x = i % b.w;
       const y = (i - x) / b.w;
@@ -1259,7 +1249,7 @@ export class World {
   }
 
   /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
-  private buildShafts(per100: number) {
+  private buildShafts({ per100, color }: NonNullable<BiomeDef['shafts']>) {
     const b = this.b;
     const r = rng(b.w * 29 + b.h * 7);
     const floor: number[] = [];
@@ -1274,7 +1264,7 @@ export class World {
       chosen.push(i);
     }
     for (const i of chosen) {
-      const sh = new LightShaft(0xfff2dc, this.quality === 'low' ? 0.09 : 0.13, i);
+      const sh = new LightShaft(color, this.quality === 'low' ? 0.09 : 0.13, i);
       sh.root.position.copy(this.world(i % b.w, Math.floor(i / b.w)));
       this.level.add(sh.root);
       this.shafts.push(sh);

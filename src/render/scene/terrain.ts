@@ -12,26 +12,13 @@ import { TERRAINS, type Biome, type Terrain } from '../../engine/types';
 import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
 import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type Tile, type VentProp } from '../models/setpieces';
 import type { Quality, SceneHost } from '../types';
+import { BIOME_DEFS } from '../biomes';
 import { tileToWorld } from './board';
 import type { FogOfWar } from './fog';
 import { easeInQuad, smooth01 } from '../../lib/math';
 
 /** What the terrain needs from the scene that owns it. */
 type TerrainHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'hideFloor' | 'shake' | 'reduced'>;
-
-/** Shallow water takes on a little of each setting's colour. */
-const WATER_TINT: Record<Biome, number> = {
-  gate: 0x172429,
-  catacomb: 0x142029,
-  mine: 0x1b231f,
-  forge: 0x261b16,
-  flooded: 0x0f2a2b,
-  throne: 0x1b1726,
-  graveyard: 0x141c22,
-  cavern: 0x18201f,
-  sunken: 0x10282a,
-  ruin: 0x1c1a20,
-};
 
 interface Anim {
   layer: TerrainLayer;
@@ -106,7 +93,7 @@ export class TerrainScene {
       for (const m of list) {
         if (this.patched.has(m) || m.userData.shared) continue;
         this.patched.add(m);
-        if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(WATER_TINT[this.biome]);
+        if (mesh.name === 'water') (m as THREE.MeshStandardMaterial).color.setHex(BIOME_DEFS[this.biome].waterTint);
         if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshBasicMaterial).isMeshBasicMaterial) this.fog.apply(m);
       }
     });
