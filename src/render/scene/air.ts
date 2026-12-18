@@ -7,36 +7,82 @@ import { radialTexture } from '../materials';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 
+/** Each air's motes: how high they drift, their rise (one draw of the seeded random), size, opacity, and whether they glow. */
+const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: number; opacity: number; glow?: boolean }> = {
+  dust: { top: 2.4, rise: (r) => (r() - 0.5) * 0.03, size: 0.035, opacity: 0.3 },
+  embers: { top: 2.4, rise: (r) => 0.12 + r() * 0.3, size: 0.045, opacity: 0.9, glow: true },
+  mist: { top: 0.35, rise: (r) => (r() - 0.5) * 0.03, size: 1.5, opacity: 0.022 },
+  ash: { top: 2.4, rise: (r) => -0.05 - r() * 0.1, size: 0.035, opacity: 0.3 },
+};
+
+/** A slow shared sway, so the air seems to move as one: amplitude, x and z frequencies, phase step per point. */
+interface Sway {
+  amp: number;
+  fx: number;
+  fz: number;
+  phase: number;
+}
+
+/**
+ * Moves the first `n` points by their velocities (`rise` scales the vertical one) plus the
+ * shared sway, wrapping round the board's box (w × d, from 0.02 up to `top`).
+ */
+function drift(pos: THREE.BufferAttribute, vel: Float32Array, n: number, dt: number, time: number, w: number, d: number, top: number, sway: Sway, rise = 1) {
+  const a = pos.array as Float32Array;
+  const hw = w / 2;
+  const hd = d / 2;
+  for (let i = 0; i < n; i++) {
+    const k = i * 3;
+    a[k] += (vel[k] + Math.sin(time * sway.fx + i) * sway.amp) * dt;
+    a[k + 1] += vel[k + 1] * rise * dt;
+    a[k + 2] += (vel[k + 2] + Math.cos(time * sway.fz + i * sway.phase) * sway.amp) * dt;
+    if (a[k + 1] > top) a[k + 1] = 0.02;
+    else if (a[k + 1] < 0.02) a[k + 1] = top;
+    if (a[k] > hw) a[k] = -hw;
+    else if (a[k] < -hw) a[k] = hw;
+    if (a[k + 2] > hd) a[k + 2] = -hd;
+    else if (a[k + 2] < -hd) a[k + 2] = hd;
+  }
+  pos.needsUpdate = true;
+}
+
+const AIR_SWAY: Sway = { amp: 0.02, fx: 0.2, fz: 0.17, phase: 1.7 };
+const ASH_SWAY: Sway = { amp: 0.03, fx: 0.3, fz: 0.23, phase: 1.3 };
+
 export class AirMotes {
   points: THREE.Points;
   private vel: Float32Array;
   private geo = new THREE.BufferGeometry();
   private mat: THREE.PointsMaterial;
 
-  constructor(private kind: Air, color: number, private w: number, private d: number, count: number, seed: number, fog: FogOfWar) {
+  private top: number;
+
+  constructor(kind: Air, color: number, private w: number, private d: number, count: number, seed: number, fog: FogOfWar) {
+    const def = AIR[kind];
+    this.top = def.top;
     const r = rng(seed);
     const pos = new Float32Array(count * 3);
     this.vel = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = (r() - 0.5) * w;
-      pos[i * 3 + 1] = this.top() * r();
+      pos[i * 3 + 1] = this.top * r();
       pos[i * 3 + 2] = (r() - 0.5) * d;
       this.vel[i * 3] = (r() - 0.5) * 0.08;
-      this.vel[i * 3 + 1] = kind === 'embers' ? 0.12 + r() * 0.3 : kind === 'ash' ? -0.05 - r() * 0.1 : (r() - 0.5) * 0.03;
+      this.vel[i * 3 + 1] = def.rise(r);
       this.vel[i * 3 + 2] = (r() - 0.5) * 0.08;
     }
     this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
       map: radialTexture(),
       color,
-      size: kind === 'mist' ? 1.5 : kind === 'embers' ? 0.045 : 0.035,
+      size: def.size,
       transparent: true,
-      opacity: kind === 'mist' ? 0.022 : kind === 'embers' ? 0.9 : 0.3,
+      opacity: def.opacity,
       depthWrite: false,
-      blending: kind === 'embers' ? THREE.AdditiveBlending : THREE.NormalBlending,
-      toneMapped: kind !== 'embers',
+      blending: def.glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+      toneMapped: !def.glow,
     });
-    if (kind === 'embers') this.mat.color.multiplyScalar(2.2);
+    if (def.glow) this.mat.color.multiplyScalar(2.2);
     // nothing drifts over what the heroes have not seen
     fog.apply(this.mat);
     this.points = new THREE.Points(this.geo, this.mat);
@@ -46,30 +92,9 @@ export class AirMotes {
     this.points.renderOrder = 3;
   }
 
-  private top() {
-    return this.kind === 'mist' ? 0.35 : 2.4;
-  }
-
   update(dt: number, time: number) {
     const pos = this.geo.getAttribute('position') as THREE.BufferAttribute;
-    const a = pos.array as Float32Array;
-    const top = this.top();
-    const hw = this.w / 2;
-    const hd = this.d / 2;
-    for (let i = 0; i < pos.count; i++) {
-      const k = i * 3;
-      // a slow shared drift, so the air seems to move as one
-      a[k] += (this.vel[k] + Math.sin(time * 0.2 + i) * 0.02) * dt;
-      a[k + 1] += this.vel[k + 1] * dt;
-      a[k + 2] += (this.vel[k + 2] + Math.cos(time * 0.17 + i * 1.7) * 0.02) * dt;
-      if (a[k + 1] > top) a[k + 1] = 0.02;
-      else if (a[k + 1] < 0.02) a[k + 1] = top;
-      if (a[k] > hw) a[k] = -hw;
-      else if (a[k] < -hw) a[k] = hw;
-      if (a[k + 2] > hd) a[k + 2] = -hd;
-      else if (a[k + 2] < -hd) a[k + 2] = hd;
-    }
-    pos.needsUpdate = true;
+    drift(pos, this.vel, pos.count, dt, time, this.w, this.d, this.top, AIR_SWAY);
   }
 
   dispose() {
@@ -140,25 +165,8 @@ export class TideAsh {
 
   update(dt: number, time: number, heat: number) {
     if (!this.shown) return;
-    const pos = this.geo.getAttribute('position') as THREE.BufferAttribute;
-    const a = pos.array as Float32Array;
-    const hw = this.w / 2;
-    const hd = this.d / 2;
     // hot ash rises on the heat; cold ash settles
-    const rise = heat > 0.5 ? -1 : 1;
-    for (let i = 0; i < this.shown; i++) {
-      const k = i * 3;
-      a[k] += (this.vel[k] + Math.sin(time * 0.3 + i) * 0.03) * dt;
-      a[k + 1] += this.vel[k + 1] * rise * dt;
-      a[k + 2] += (this.vel[k + 2] + Math.cos(time * 0.23 + i * 1.3) * 0.03) * dt;
-      if (a[k + 1] > 2.6) a[k + 1] = 0.02;
-      else if (a[k + 1] < 0.02) a[k + 1] = 2.6;
-      if (a[k] > hw) a[k] = -hw;
-      else if (a[k] < -hw) a[k] = hw;
-      if (a[k + 2] > hd) a[k + 2] = -hd;
-      else if (a[k + 2] < -hd) a[k + 2] = hd;
-    }
-    pos.needsUpdate = true;
+    drift(this.geo.getAttribute('position') as THREE.BufferAttribute, this.vel, this.shown, dt, time, this.w, this.d, 2.6, ASH_SWAY, heat > 0.5 ? -1 : 1);
   }
 
   dispose() {
