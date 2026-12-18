@@ -37,6 +37,7 @@ import { hashStr } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { isBig } from './chunks';
 import { SceneStream } from './stream';
+import { BATCHED_LAYER, PropBatcher } from './batch';
 
 export type { FigureKey } from './figures';
 
@@ -62,11 +63,20 @@ export type { FloatStyle } from './overlay';
 const TMP = new THREE.Vector3();
 /** Where the key light stands from the point it lights (the board's centre, or on a big board the view's target). */
 const KEY_OFFSET = new THREE.Vector3(-6, 14, 8);
-/** Half the side of a big board's shadow box, in tiles: the farthest view sees about this far. */
+/** The most a big board's shadow box reaches from the view's target, in tiles (it fits the view, see followView). */
 const SHADOW_HALF = 22;
+/** The screen's corners in normalised device coordinates (the shadow box fits their rays). */
+const CORNERS: Array<[number, number]> = [
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+];
 /** The side of the window a big board's air drifts in, in tiles. */
 const AIR_WINDOW = 36;
 const RAY = new THREE.Raycaster();
+// a big board's props draw as batches; their own meshes (still what a pick hits) sit on this layer
+RAY.layers.enable(BATCHED_LAYER);
 const NDC = new THREE.Vector2();
 
 export class World {
@@ -129,6 +139,8 @@ export class World {
   private bigShadow = false;
   /** A big board: only what stands near the view stays in the scene graph (null on a small board). */
   private stream: SceneStream | null = null;
+  /** A big board: props drawn as instances of their shared parts (null on a small board). */
+  private batcher: PropBatcher | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -294,6 +306,14 @@ export class World {
     this.overlay = new TileOverlay(b);
     this.scene.add(this.overlay.mesh);
     this.furnish.build(s);
+    if (this.bigShadow) {
+      dropSmallCasters(this.level);
+      const batcher = (this.batcher = new PropBatcher(this.level));
+      this.level.add(batcher.root);
+      batcher.scan();
+      // after three.js has updated the world matrices, before anything is drawn (once a frame)
+      this.scene.onBeforeRender = () => batcher.update();
+    }
 
     for (const h of s.heroes) {
       const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
@@ -316,6 +336,9 @@ export class World {
   private clearLevel() {
     this.stream?.clear();
     this.stream = null;
+    this.batcher?.dispose();
+    this.batcher = null;
+    this.scene.onBeforeRender = () => {};
     this.overlay?.dispose();
     this.overlay = null;
     this.figs.clear();
@@ -1128,6 +1151,7 @@ export class World {
     this.cam.update(realDt);
     if (this.bigShadow) this.followView();
     this.stream?.update(this.controls.target);
+    this.batcher?.tick();
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
     this.sky?.update(this.camera, this.time);
     this.furnish?.updateWallHung();
@@ -1157,7 +1181,45 @@ export class World {
     const t = this.controls.target;
     this.air?.follow(t.x, t.z);
     this.ash?.follow(t.x, t.z);
-    const texel = (SHADOW_HALF * 2) / this.key.shadow.mapSize.x;
+    // the box fits the ground the camera sees (its corners' rays on the floor), in steps of
+    // two tiles so a zoom does not resize it every frame
+    let reach = 0;
+    let x0 = t.x;
+    let x1 = t.x;
+    let z0 = t.z;
+    let z1 = t.z;
+    for (const [nx, ny] of CORNERS) {
+      RAY.setFromCamera(NDC.set(nx, ny), this.camera);
+      const dy = RAY.ray.direction.y;
+      const d = dy < -0.05 ? -RAY.ray.origin.y / dy : SHADOW_HALF * 3;
+      const p = RAY.ray.at(Math.min(d, SHADOW_HALF * 3), TMP);
+      reach = Math.max(reach, Math.abs(p.x - t.x), Math.abs(p.z - t.z));
+      x0 = Math.min(x0, p.x);
+      x1 = Math.max(x1, p.x);
+      z0 = Math.min(z0, p.z);
+      z1 = Math.max(z1, p.z);
+    }
+    // batched props: what the view sees (corners' rays on the floor, plus tall things and the
+    // camera's own side) and what casts into it (the shadow box, below)
+    const pad = 3;
+    const cam = this.camera.position;
+    // far ground (towards the horizon) is small on screen and deep in the haze: the box stops
+    // about one view distance past the target, and shadows beyond it fade into the dark
+    const near = this.camera.position.distanceTo(t);
+    const half = Math.min(SHADOW_HALF, Math.max(8, Math.ceil((Math.min(reach, near) + 2) / 2) * 2));
+    const sc = this.key.shadow.camera;
+    if (sc.right !== half) {
+      sc.left = sc.bottom = -half;
+      sc.right = sc.top = half;
+      sc.updateProjectionMatrix();
+    }
+    this.batcher?.setRect(
+      Math.min(x0, cam.x, t.x - half) - pad,
+      Math.max(x1, cam.x, t.x + half) + pad,
+      Math.min(z0, cam.z, t.z - half) - pad,
+      Math.max(z1, cam.z, t.z + half) + pad,
+    );
+    const texel = (half * 2) / this.key.shadow.mapSize.x;
     const x = Math.round(t.x / texel) * texel;
     const z = Math.round(t.z / texel) * texel;
     this.key.target.position.set(x, 0, z);
@@ -1199,3 +1261,26 @@ export class World {
 }
 
 // ---------------------------------------------------------------- helpers
+
+/** Parts smaller than this (bounding radius, world units) cast no shadow on a big board. */
+const SMALL_CASTER = 0.22;
+
+/**
+ * A big board draws its shadow map with many more props in it: rivets, hinges, sconces, cups and
+ * other small parts stop casting (their shadows are a few pixels), the bodies of things keep
+ * theirs. Figures are added later and are not touched.
+ */
+function dropSmallCasters(level: THREE.Object3D) {
+  const sphere = new THREE.Sphere();
+  const scale = new THREE.Vector3();
+  level.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !m.castShadow || (m as THREE.InstancedMesh).isInstancedMesh || m.name.startsWith('walls') || m.name.startsWith('wallcaps')) return;
+    const g = m.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    sphere.copy(g.boundingSphere!);
+    m.updateWorldMatrix(true, false);
+    scale.setFromMatrixScale(m.matrixWorld);
+    if (sphere.radius * Math.max(scale.x, scale.y, scale.z) < SMALL_CASTER) m.castShadow = false;
+  });
+}
