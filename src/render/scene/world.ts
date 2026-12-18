@@ -5,20 +5,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { ConsumableId, DX, DY, EliteTrait, GameState, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
+import { ConsumableId, DX, DY, GameState, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
 import { brazierIndex, interactables, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
-import { createCompanionRig, createHeroRig, createMonsterRig, disposeCharacterCache } from '../models';
+import { createCompanionRig, createHeroRig, disposeCharacterCache } from '../models';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { disposePropCaches, setPropsReducedMotion } from '../models/props';
 import { disposeFlameMaterials, setFlameMotion } from '../models/flame';
-import { createEliteAura, disposeSetpieceCaches, setSetpiecesReducedMotion, type AuraProp } from '../models/setpieces';
+import { disposeSetpieceCaches, setSetpiecesReducedMotion } from '../models/setpieces';
 import { disposeDecorMaterials, setDecorQuality } from '../models/decor';
 import { disposeMaterials, setAnisotropy } from '../materials';
 import { HazardLayer } from './hazards';
-import type { FxSystem, Quality, Rig, RigAnim, SceneHost } from '../types';
+import type { FxSystem, Quality, RigAnim, SceneHost } from '../types';
 import { buildBoardMeshes, BoardMeshes, tileToWorld } from './board';
 import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
@@ -32,12 +32,13 @@ import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
 import { LightRig } from './lights';
 import { CameraRig, type CameraView } from './camera';
+import { disposeFigureCaches, FigureLayer, type FigureKey } from './figures';
 import { disposeFurnishCaches, facingIntoRoom, Furnishings } from './furnish';
 import { Floaters, TileOverlay, type FloatStyle, type Highlights } from './overlay';
 import { hashStr } from '../../lib/math';
 import { Tasks } from '../tasks';
 
-export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
+export type { FigureKey } from './figures';
 
 export interface PickResult {
   tile: number | null;
@@ -55,27 +56,6 @@ export interface WorldOptions {
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
   onQuality?(q: Quality): void;
 }
-
-interface Figure {
-  rig: Rig;
-  x: number;
-  y: number;
-  shown: boolean;
-  fade: number;
-  ice?: THREE.Mesh;
-  ward?: THREE.Mesh;
-  /** An elite's trait: its aura at the base and a faint rim of its colour. */
-  elite?: EliteTrait;
-  aura?: AuraProp;
-  /** A flare of the aura as the elite acts, decaying from 1. */
-  flare?: number;
-  /** A cultist chanting a ritual: a pulsing red rim. */
-  chant?: boolean;
-}
-
-/** Each elite trait's colour (its rim on the figure and its flare). */
-const ELITE_COLOR: Record<EliteTrait, string> = { burning: '#ff5a1a', armoured: '#7fa8ff', swift: '#bfffe8', vampiric: '#d01430' };
-const AURA_BASE = 0.8;
 
 export type { FloatStyle } from './overlay';
 
@@ -98,12 +78,10 @@ export class World {
   private fog!: FogOfWar;
   private boardMeshes!: BoardMeshes;
   private biome: BiomeDef = BIOME_DEFS.gate;
-  /** The tier the quest's figures are made for: fixed at load, so a figure that joins after a
-   *  mid-quest tier change needs no new shader. */
-  private rigQuality: Quality = 'high';
   private air: AirMotes | null = null;
   private level = new THREE.Group();
-  private figures = new Map<FigureKey, Figure>();
+  /** Heroes, monsters and the companion. */
+  private figs: FigureLayer;
   /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
   private pieces: PieceLayer | null = null;
   /** Furniture, doors, chests, altars, shrines, torches, decor, traps, relics, light shafts (built per quest). */
@@ -128,7 +106,6 @@ export class World {
   private raf = 0;
   private last = 0;
   private time = 0;
-  private activeKey: FigureKey | null = null;
   private resizeObs: ResizeObserver;
   private down: { x: number; y: number } | null = null;
   private ownedGeo: THREE.BufferGeometry[] = [];
@@ -195,6 +172,16 @@ export class World {
     this.fx = createFx(this.scene, this.quality);
     this.fx.setReducedMotion(this.opts.reducedMotion);
     this.host = this.makeHost();
+    this.figs = new FigureLayer(this.level, {
+      fx: this.fx,
+      world: (x, y) => this.world(x, y),
+      facing: (x, y) => facingIntoRoom(this.b, x, y),
+      tween: (dur, fn) => this.tween(dur, fn),
+      shake: (n) => this.shake(n),
+      reduced: () => this.opts.reducedMotion,
+      focus: (x, y) => this.focus(x, y),
+      keepInView: (p) => this.cam.keepInView(p),
+    });
     const toWorld = (x: number, y: number) => this.world(x, y);
     this.loot = new LootLayer(toWorld, (kind, at) => this.fx.burst(kind, at));
     this.smoke = new SmokeLayer(toWorld);
@@ -225,7 +212,7 @@ export class World {
     const b = this.b;
     this.fog = new FogOfWar(b);
     this.fog.set(visible, s.explored, true);
-    this.rigQuality = this.quality;
+    this.figs.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
     // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light)
     const biome = (this.biome = BIOME_DEFS[this.q.biome]);
@@ -296,14 +283,14 @@ export class World {
     this.furnish.build(s);
 
     for (const h of s.heroes) {
-      const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.rigQuality, reducedMotion: this.opts.reducedMotion });
-      this.addFigure(`hero:${h.id}`, rig, h.x, h.y, h.alive && !h.escaped);
+      const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
+      this.figs.add(`hero:${h.id}`, rig, h.x, h.y, h.alive && !h.escaped);
     }
-    for (const m of s.monsters) this.addMonster(m, this.sees(s, visible, m));
+    for (const m of s.monsters) this.figs.addMonster(m, this.sees(s, visible, m));
     if (s.companion) {
       const c = s.companion;
-      const rig = createCompanionRig({ seed: 77, quality: this.rigQuality, reducedMotion: this.opts.reducedMotion });
-      this.addFigure('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
+      const rig = createCompanionRig({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
+      this.figs.add('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
     }
     this.sync(s, visible);
 
@@ -316,13 +303,7 @@ export class World {
   private clearLevel() {
     this.overlay?.dispose();
     this.overlay = null;
-    for (const f of this.figures.values()) {
-      f.aura?.dispose();
-      f.rig.dispose();
-      f.ice?.geometry.dispose();
-      f.ward?.geometry.dispose();
-    }
-    this.figures.clear();
+    this.figs.clear();
     this.pieces?.dispose();
     this.pieces = null;
     this.furnish?.dispose();
@@ -364,232 +345,91 @@ export class World {
 
   // ---------------------------------------------------------------- figures
 
-  private addFigure(key: FigureKey, rig: Rig, x: number, y: number, shown: boolean) {
-    rig.root.position.copy(this.world(x, y));
-    rig.root.visible = shown;
-    rig.root.traverse((o) => (o.userData.figure = key));
-    this.level.add(rig.root);
-    this.figures.set(key, { rig, x, y, shown, fade: shown ? 1 : 0 });
-    // face the nearest open direction
-    rig.root.rotation.y = facingIntoRoom(this.b, x, y);
-  }
-
   addMonster(m: MonsterState, shown: boolean) {
-    if (this.figures.has(`monster:${m.id}`)) return;
-    const rig = createMonsterRig(m.type, {
-      seed: hashStr(m.id),
-      quality: this.rigQuality,
-      boss: m.boss,
-      reducedMotion: this.opts.reducedMotion,
-    });
-    this.addFigure(`monster:${m.id}`, rig, m.x, m.y, shown);
-    this.setElite(`monster:${m.id}`, m.elite);
+    this.figs.addMonster(m, shown);
   }
-
-  /** An elite's aura at its base and a faint rim of its trait's colour (undefined: none). */
-  setElite(key: FigureKey, trait: EliteTrait | undefined) {
-    const f = this.figures.get(key);
-    if (!f || f.elite === trait) return;
-    if (f.aura) {
-      f.aura.dispose();
-      f.aura = undefined;
-    }
-    f.elite = trait;
-    if (trait) {
-      f.aura = createEliteAura(trait, this.rigQuality, 0.34);
-      f.aura.setStrength(AURA_BASE);
-      f.rig.root.add(f.aura.root);
-    }
-    if (!f.chant) f.rig.setTint?.(trait ? ELITE_COLOR[trait] : null, 0.22);
-  }
-
   /** An elite acts: its aura flares and a ring of its colour runs out at its feet. */
   eliteFlare(key: FigureKey) {
-    const f = this.figures.get(key);
-    if (!f?.elite || !f.shown) return;
-    f.flare = 1;
-    f.rig.pulse?.(ELITE_COLOR[f.elite], 0.6);
-    this.fx.eliteFlare(f.rig.root.position, ELITE_COLOR[f.elite]);
+    this.figs.eliteFlare(key);
   }
-
   isElite(key: FigureKey) {
-    return Boolean(this.figures.get(key)?.elite);
+    return this.figs.isElite(key);
   }
-
-  /** A cultist's chant: a pulsing red rim while its ritual runs. */
-  setChant(key: FigureKey, on: boolean) {
-    const f = this.figures.get(key);
-    if (!f || Boolean(f.chant) === on) return;
-    f.chant = on;
-    if (!on) f.rig.setTint?.(f.elite ? ELITE_COLOR[f.elite] : null, 0.22);
-  }
-
   has(key: FigureKey) {
-    return this.figures.has(key);
+    return this.figs.has(key);
   }
-
   tileOf(key: FigureKey): [number, number] | null {
-    const f = this.figures.get(key);
-    return f ? [f.x, f.y] : null;
+    return this.figs.tileOf(key);
   }
-
   /** Chest-height world point of a figure (or a tile). */
   chest(keyOrTile: FigureKey | [number, number]): THREE.Vector3 {
-    if (Array.isArray(keyOrTile)) return this.world(keyOrTile[0], keyOrTile[1]).setY(0.5);
-    const f = this.figures.get(keyOrTile);
-    if (!f) return new THREE.Vector3();
-    return f.rig.root.position.clone().setY(Math.max(0.35, f.rig.height * 0.6));
+    return this.figs.chest(keyOrTile);
   }
-
   head(key: FigureKey): THREE.Vector3 {
-    const f = this.figures.get(key);
-    if (!f) return new THREE.Vector3();
-    return f.rig.root.position.clone().setY(f.rig.height + 0.15);
+    return this.figs.head(key);
   }
-
   setShown(key: FigureKey, shown: boolean) {
-    const f = this.figures.get(key);
-    if (!f || f.shown === shown) return;
-    f.shown = shown;
-    if (shown) f.rig.root.visible = true;
+    this.figs.setShown(key, shown);
   }
-
   face(key: FigureKey, x: number, y: number) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    const p = this.world(x, y);
-    const dx = p.x - f.rig.root.position.x;
-    const dz = p.z - f.rig.root.position.z;
-    if (Math.abs(dx) + Math.abs(dz) < 0.01) return;
-    const target = Math.atan2(dx, dz);
-    const from = f.rig.root.rotation.y;
-    const diff = Math.atan2(Math.sin(target - from), Math.cos(target - from));
-    void this.tween(this.opts.reducedMotion ? 0.01 : 0.16, (k) => (f.rig.root.rotation.y = from + diff * k));
+    this.figs.face(key, x, y);
   }
-
   /** Walks one tile (with turn and bob). */
-  async stepTo(key: FigureKey, x: number, y: number, dur: number) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    this.face(key, x, y);
-    const from = f.rig.root.position.clone();
-    const to = this.world(x, y);
-    f.x = x;
-    f.y = y;
-    f.rig.setMoving(true);
-    await this.tween(dur, (k) => f.rig.root.position.lerpVectors(from, to, k));
-    if (key === this.activeKey || key.startsWith('hero:')) this.keepInView(to);
+  stepTo(key: FigureKey, x: number, y: number, dur: number) {
+    return this.figs.stepTo(key, x, y, dur);
   }
-
   stopMoving(key: FigureKey) {
-    this.figures.get(key)?.rig.setMoving(false);
+    this.figs.stopMoving(key);
   }
-
   /** Sliding push (gale) without a walk cycle. */
-  async slide(key: FigureKey, x: number, y: number, dur: number) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    const from = f.rig.root.position.clone();
-    const to = this.world(x, y);
-    f.x = x;
-    f.y = y;
-    await this.tween(dur, (k) => f.rig.root.position.lerpVectors(from, to, 1 - (1 - k) * (1 - k)));
+  slide(key: FigureKey, x: number, y: number, dur: number) {
+    return this.figs.slide(key, x, y, dur);
   }
-
   anim(key: FigureKey, a: RigAnim): number {
-    const f = this.figures.get(key);
-    if (!f) return 0;
-    if (a === 'death') {
-      // the aura and the chant die with the figure
-      f.aura?.setStrength(0);
-      f.chant = false;
-      f.flare = 0;
-    }
-    return f.rig.play(a);
+    return this.figs.anim(key, a);
   }
-
   /** Removes a figure after its death animation finished. */
   remove(key: FigureKey) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    this.level.remove(f.rig.root);
-    f.aura?.dispose();
-    f.rig.dispose();
-    f.ice?.geometry.dispose();
-    f.ward?.geometry.dispose();
-    this.figures.delete(key);
+    this.figs.remove(key);
   }
-
   /** Sinks a figure into the stairs. */
-  async descend(key: FigureKey) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    const y0 = f.rig.root.position.y;
-    await this.tween(0.6, (k) => {
-      f.rig.root.position.y = y0 - k * 0.9;
-      f.rig.root.scale.setScalar(1 - k * 0.3);
-    });
-    f.shown = false;
-    f.rig.root.visible = false;
-    f.rig.root.position.y = y0;
-    f.rig.root.scale.setScalar(1);
+  descend(key: FigureKey) {
+    return this.figs.descend(key);
   }
-
-  async appear(key: FigureKey) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    f.shown = true;
-    f.rig.root.visible = true;
-    const y0 = f.rig.root.position.y;
-    await this.tween(this.opts.reducedMotion ? 0.01 : 0.45, (k) => {
-      const e = 1 - Math.pow(1 - k, 3);
-      f.rig.root.scale.setScalar(0.2 + 0.8 * e);
-      f.rig.root.position.y = y0 + (1 - e) * 0.6;
-    });
+  appear(key: FigureKey) {
+    return this.figs.appear(key);
   }
-
   setFrozen(key: FigureKey, on: boolean) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    if (on && !f.ice) {
-      const g = new THREE.IcosahedronGeometry(0.42, 0);
-      g.scale(1, (f.rig.height + 0.1) / 0.84, 1);
-      g.translate(0, (f.rig.height + 0.1) / 2, 0);
-      f.ice = new THREE.Mesh(g, iceMaterial());
-      f.rig.root.add(f.ice);
-    } else if (!on && f.ice) {
-      f.rig.root.remove(f.ice);
-      f.ice.geometry.dispose();
-      f.ice = undefined;
-    }
+    this.figs.setFrozen(key, on);
   }
-
   setWard(key: FigureKey, on: boolean) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    if (on && !f.ward) {
-      const g = new THREE.SphereGeometry(0.55, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-      f.ward = new THREE.Mesh(g, wardMaterial());
-      f.rig.root.add(f.ward);
-    } else if (!on && f.ward) {
-      f.rig.root.remove(f.ward);
-      f.ward.geometry.dispose();
-      f.ward = undefined;
-    }
+    this.figs.setWard(key, on);
   }
-
   setActive(key: FigureKey | null, focus = true) {
-    if (this.activeKey && this.figures.has(this.activeKey)) this.figures.get(this.activeKey)!.rig.setHighlight(0);
-    this.activeKey = key;
-    const f = key ? this.figures.get(key) : null;
-    if (f) {
-      f.rig.setHighlight(1);
-      if (focus) this.focus(f.x, f.y);
-    }
+    this.figs.setActive(key, focus);
   }
-
   setTargets(keys: FigureKey[]) {
-    for (const [k, f] of this.figures) if (k !== this.activeKey) f.rig.setHighlight(keys.includes(k) ? 2 : 0);
+    this.figs.setTargets(keys);
+  }
+  /** The ground fell under a hero, who scrambles to (x, y): a stumbling hop and dust. */
+  tumble(key: FigureKey, x: number, y: number) {
+    return this.figs.tumble(key, x, y);
+  }
+  /** A monster pushed into a chasm drops out of sight (the death that follows plays no second animation). */
+  fall(key: FigureKey) {
+    return this.figs.fall(key);
+  }
+  /** A monster drops from above into a room (an ambush): a fall, a thud, dust. */
+  dropIn(key: FigureKey) {
+    return this.figs.dropIn(key);
+  }
+  /** A figure stands up out of the floor (a skeleton the ritual summoned, or one risen from its bones). */
+  riseFromGround(key: FigureKey, depth = 0.9) {
+    return this.figs.riseFromGround(key, depth);
+  }
+  /** A red mist drawn out of `from` into the vampire `to`. Returns its length. */
+  drain(from: FigureKey, to: FigureKey): number {
+    return this.figs.drain(from, to);
   }
 
   // ---------------------------------------------------------------- state sync
@@ -625,36 +465,8 @@ export class World {
     this.applyGates();
     this.pieces?.sync(s);
     this.furnish?.sync(s);
-    // figures
-    for (const h of s.heroes) {
-      const key = `hero:${h.id}`;
-      const f = this.figures.get(key);
-      if (!f) continue;
-      this.place(f, h.x, h.y);
-      this.setShown(key, h.alive && !h.escaped);
-      this.setWard(key, h.ward > 0 || h.veil);
-    }
-    for (const m of s.monsters) {
-      const key = `monster:${m.id}`;
-      if (!m.alive) {
-        if (this.figures.has(key) && !this.figures.get(key)!.shown) this.remove(key);
-        continue;
-      }
-      if (!this.figures.has(key)) this.addMonster(m, false);
-      const f = this.figures.get(key)!;
-      this.place(f, m.x, m.y);
-      this.setShown(key, this.sees(s, visible, m));
-      this.setFrozen(key, m.frozen);
-      this.setElite(key, m.elite);
-      this.setChant(key, m.ritual !== undefined);
-    }
-    if (s.companion && this.figures.has('companion')) {
-      const c = s.companion;
-      const f = this.figures.get('companion')!;
-      this.place(f, c.x, c.y);
-      this.setShown('companion', !c.escaped && Boolean(visible[c.y * b.w + c.x] || c.freed));
-    }
-    this.setActive(s.phase === 'heroes' ? `hero:${s.active}` : null, false);
+    const c = s.companion;
+    this.figs.sync(s, (m) => this.sees(s, visible, m), Boolean(c && (visible[c.y * b.w + c.x] || c.freed)));
     // braziers and shrines the active hero can use: a soft ring under them
     this.usable = [];
     const h = s.phase === 'heroes' ? s.heroes.find((hh) => hh.id === s.active) : undefined;
@@ -680,13 +492,6 @@ export class World {
     this.fog.set(visible, explored);
     this.applyGates();
     this.terrain?.refresh();
-  }
-
-  private place(f: Figure, x: number, y: number) {
-    if (f.x === x && f.y === y) return;
-    f.x = x;
-    f.y = y;
-    f.rig.root.position.copy(this.world(x, y));
   }
 
   openDoor(id: string) {
@@ -761,34 +566,6 @@ export class World {
   /** The stones crash down on the marked tiles; resolves when the last has landed. */
   masonryFall(tiles: number[]): Promise<void> {
     return this.hazards ? this.hazards.dropStones(tiles) : Promise.resolve();
-  }
-
-  /** The ground fell under a hero, who scrambles to (x, y): a stumbling hop and dust. */
-  async tumble(key: FigureKey, x: number, y: number) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    const rm = this.opts.reducedMotion;
-    const r = f.rig.root;
-    const from = r.position.clone();
-    const to = this.world(x, y);
-    this.face(key, x, y);
-    f.x = x;
-    f.y = y;
-    this.fx.burst('dust', from.clone().setY(0.1));
-    const hop = Math.min(1, 0.35 + from.distanceTo(to) * 0.2);
-    await this.tween(rm ? 0.2 : 0.5, (k) => {
-      r.position.lerpVectors(from, to, 1 - (1 - k) * (1 - k));
-      if (!rm) {
-        r.position.y = from.y + Math.sin(k * Math.PI) * 0.45 * hop;
-        r.rotation.z = Math.sin(k * Math.PI) * 0.25;
-      }
-    });
-    r.position.copy(to);
-    r.rotation.z = 0;
-    this.fx.burst('dust', to.clone().setY(0.1));
-    this.anim(key, 'hit');
-    this.shake(0.12);
-    this.keepInView(to);
   }
 
   /** A vent rumble: the marked tiles crack open and glow until they erupt. */
@@ -875,51 +652,6 @@ export class World {
     this.lights.setOmen(room, this.opts.reducedMotion ? 1.2 : 1.6);
   }
 
-  /** A monster pushed into a chasm drops out of sight (the death that follows plays no second animation). */
-  async fall(key: FigureKey) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    const r = f.rig.root;
-    const y0 = r.position.y;
-    const rm = this.opts.reducedMotion;
-    const tilt = hashStr(key) % 2 ? 0.7 : -0.7;
-    this.fx.burst('dust', this.chest([f.x, f.y]));
-    await this.tween(rm ? 0.35 : 0.9, (k) => {
-      const e = k * k;
-      r.position.y = y0 - e * 1.9;
-      if (!rm) r.rotation.z = tilt * e;
-      r.scale.setScalar(1 - 0.35 * k);
-    });
-    f.shown = false;
-    f.fade = 0;
-    r.visible = false;
-  }
-
-  /** A monster drops from above into a room (an ambush): a fall, a thud, dust. */
-  async dropIn(key: FigureKey) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    if (this.opts.reducedMotion) {
-      await this.appear(key);
-      return;
-    }
-    f.shown = true;
-    f.fade = 1;
-    const r = f.rig.root;
-    r.visible = true;
-    const y0 = r.position.y;
-    await this.tween(0.42, (k) => (r.position.y = y0 + 2.6 * (1 - k * k)));
-    r.position.y = y0;
-    this.fx.burst('dust', this.chest([f.x, f.y]));
-    this.fx.burst('door', this.chest([f.x, f.y]));
-    this.shake(0.16);
-    await this.tween(0.2, (k) => {
-      const q = Math.sin(k * Math.PI);
-      r.scale.set(1 + 0.12 * q, 1 - 0.16 * q, 1 + 0.12 * q);
-    });
-    r.scale.setScalar(1);
-  }
-
   // ---------------------------------------------------------------- room pieces, bones, rituals (0.8)
 
   /** Where a piece stands (a bridge: its middle tile). */
@@ -977,7 +709,7 @@ export class World {
    * rise). The figure fades out and is removed.
    */
   async collapseToBones(key: FigureKey, id: string, x: number, y: number) {
-    const f = this.figures.get(key);
+    const f = this.figs.get(key);
     const rm = this.opts.reducedMotion;
     if (f) {
       const dur = f.rig.play('death');
@@ -1011,35 +743,12 @@ export class World {
     return this.pieces?.crush(id) ?? Promise.resolve();
   }
 
-  /** A figure stands up out of the floor (a skeleton the ritual summoned, or one risen from its bones). */
-  async riseFromGround(key: FigureKey, depth = 0.9) {
-    const f = this.figures.get(key);
-    if (!f) return;
-    f.shown = true;
-    f.fade = 1;
-    const r = f.rig.root;
-    r.visible = true;
-    const y0 = 0;
-    this.fx.burst('dust', this.chest([f.x, f.y]));
-    if (this.opts.reducedMotion) {
-      await this.appear(key);
-      return;
-    }
-    await this.tween(0.75, (k) => {
-      const e = 1 - Math.pow(1 - k, 3);
-      r.position.y = y0 - depth * (1 - e);
-      r.rotation.z = Math.sin(k * Math.PI * 3) * 0.06 * (1 - k);
-    });
-    r.position.y = y0;
-    r.rotation.z = 0;
-  }
-
   /**
    * A lurking ghoul bursts out of the sarcophagus next to its tile: the lid shudders, grave dust
    * and chips fly, and the ghoul leaps out onto its tile.
    */
   async burstOut(key: FigureKey) {
-    const f = this.figures.get(key);
+    const f = this.figs.get(key);
     if (!f) return;
     const b = this.b;
     let lid: THREE.Object3D | null = null;
@@ -1097,10 +806,10 @@ export class World {
 
   /** A cultist begins a ritual: a circle kindles under it and it starts to chant. */
   ritualBegin(key: FigureKey, id: string) {
-    const f = this.figures.get(key);
+    const f = this.figs.get(key);
     if (!f) return;
     this.pieces?.ritualBegin(id, f.x, f.y);
-    this.setChant(key, true);
+    this.figs.setChant(key, true);
   }
 
   ritualProgress(id: string, p: number) {
@@ -1109,20 +818,14 @@ export class World {
 
   /** The ritual completes: the circle blazes; resolves at the flare. */
   async ritualDone(key: FigureKey, id: string) {
-    this.setChant(key, false);
-    this.figures.get(key)?.rig.pulse?.('#ff3a1a', 1.2);
+    this.figs.setChant(key, false);
+    this.figs.get(key)?.rig.pulse?.('#ff3a1a', 1.2);
     await this.pieces?.ritualDone(id);
   }
 
   ritualBroken(key: FigureKey, id: string): Promise<void> {
-    this.setChant(key, false);
+    this.figs.setChant(key, false);
     return this.pieces?.ritualBroken(id) ?? Promise.resolve();
-  }
-
-  /** A red mist drawn out of `from` into the vampire `to`. Returns its length. */
-  drain(from: FigureKey, to: FigureKey): number {
-    this.figures.get(to)?.rig.pulse?.('#ff2030', 0.9);
-    return this.fx.drain(this.chest(from), this.chest(to));
   }
 
   // ---------------------------------------------------------------- overlays
@@ -1172,7 +875,7 @@ export class World {
 
   /** An ember scroll held up in front of a hero flares and burns to ash. Returns its length. */
   burnScroll(hero: FigureKey): number {
-    const f = this.figures.get(hero);
+    const f = this.figs.get(hero);
     if (!f) return 0;
     const yaw = f.rig.root.rotation.y;
     const at = f.rig.root.position.clone().add(TMP.set(Math.sin(yaw) * 0.42, Math.max(0.5, f.rig.height * 0.62), Math.cos(yaw) * 0.42));
@@ -1199,15 +902,9 @@ export class World {
     this.cam.frame(tiles.map(([x, y]) => this.world(x, y)));
   }
 
-  private keepInView(p: THREE.Vector3) {
-    this.cam.keepInView(p);
-  }
-
   setView(v: CameraView) {
-    if (v === 'hero' && this.activeKey) {
-      const f = this.figures.get(this.activeKey);
-      if (f) this.focus(f.x, f.y);
-    }
+    const f = v === 'hero' ? this.figs.active() : null;
+    if (f) this.focus(f.x, f.y);
     this.cam.setView(v);
   }
 
@@ -1249,21 +946,10 @@ export class World {
     const rect = this.canvas.getBoundingClientRect();
     NDC.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
     RAY.setFromCamera(NDC, this.camera);
-    // figures first (approximate each as a sphere at chest height)
-    let best = Infinity;
-    for (const [k, f] of this.figures) {
-      if (!f.shown || !f.rig.root.visible) continue;
-      const c = TMP.copy(f.rig.root.position).setY(f.rig.height * 0.5);
-      const r = Math.max(0.32, f.rig.height * 0.42);
-      const d = RAY.ray.distanceSqToPoint(c);
-      if (d < r * r) {
-        const along = RAY.ray.origin.distanceTo(c);
-        if (along < best) {
-          best = along;
-          out.figure = k;
-        }
-      }
-    }
+    // figures first
+    const fig = this.figs.pick(RAY.ray);
+    const best = fig?.along ?? Infinity;
+    out.figure = fig?.key ?? null;
     // doors
     const doorRoots = [...(this.furnish?.doors.values() ?? [])].map((d) => d.root).filter((r) => r.visible);
     const hit = RAY.intersectObjects(doorRoots, true)[0];
@@ -1280,10 +966,7 @@ export class World {
       const y = Math.round(p.z + (this.b.h - 1) / 2);
       if (x >= 0 && y >= 0 && x < this.b.w && y < this.b.h) out.tile = y * this.b.w + x;
     }
-    if (out.figure) {
-      const f = this.figures.get(out.figure)!;
-      out.tile = f.y * this.b.w + f.x;
-    }
+    if (fig) out.tile = fig.f.y * this.b.w + fig.f.x;
     return out;
   }
 
@@ -1325,7 +1008,7 @@ export class World {
     setPropsReducedMotion(this.opts.reducedMotion);
     setFlameMotion(this.opts.reducedMotion);
     setSetpiecesReducedMotion(this.opts.reducedMotion);
-    for (const f of this.figures.values()) f.rig.setReducedMotion(this.opts.reducedMotion);
+    this.figs.setReducedMotion(this.opts.reducedMotion);
     this.fx.setReducedMotion(this.opts.reducedMotion);
     this.loot.setReducedMotion(this.opts.reducedMotion);
     this.smoke.setReducedMotion(this.opts.reducedMotion);
@@ -1399,25 +1082,7 @@ export class World {
 
     this.tasks.tick(dt);
 
-    for (const f of this.figures.values()) {
-      if (f.shown) {
-        f.fade = Math.min(1, f.fade + dt * 4);
-        f.rig.root.visible = true;
-      } else {
-        f.fade = Math.max(0, f.fade - dt * 4);
-        if (f.fade === 0) f.rig.root.visible = false;
-      }
-      if (f.rig.root.visible) f.rig.update(dt, this.time);
-      if (f.aura && f.rig.root.visible) {
-        if (f.flare) {
-          f.flare = Math.max(0, f.flare - dt * 1.6);
-          f.aura.setStrength(AURA_BASE + (1 - AURA_BASE) * f.flare + 0.4 * f.flare);
-        }
-        f.aura.update(dt, this.time);
-      }
-      // a chanting cultist's rim breathes red
-      if (f.chant && f.rig.root.visible) f.rig.setTint?.('#ff3a1a', reduced ? 0.45 : 0.4 + 0.3 * Math.sin(this.time * 5.5));
-    }
+    this.figs.update(dt, this.time, reduced);
     this.furnish?.update(dt, this.time, reduced);
     this.pieces?.update(dt, this.time);
     this.terrain?.update(dt, this.time);
@@ -1432,7 +1097,7 @@ export class World {
     this.floaters.update(dt, reduced);
 
     // lights
-    const hero = this.activeKey ? this.figures.get(this.activeKey) : null;
+    const hero = this.figs.active();
     this.lights.update(dt, {
       time: this.time,
       target: this.controls.target,
@@ -1485,7 +1150,7 @@ export class World {
     this.lights.dispose();
     this.key.dispose();
     this.dprQuery?.removeEventListener('change', this.onDpr);
-    disposeWorldCaches();
+    disposeFigureCaches();
     disposeFurnishCaches();
     disposeCharacterCache();
     this.envMap.dispose();
@@ -1503,42 +1168,3 @@ export class World {
 }
 
 // ---------------------------------------------------------------- helpers
-
-
-
-/** The module caches below outlive one World; free them with it. */
-function disposeWorldCaches() {
-  ice?.dispose();
-  ward?.dispose();
-  ice = null;
-  ward = null;
-}
-
-let ice: THREE.MeshPhysicalMaterial | null = null;
-function iceMaterial() {
-  ice ??= new THREE.MeshPhysicalMaterial({
-    color: 0xbfe6ff,
-    roughness: 0.15,
-    transmission: 0.6,
-    thickness: 0.3,
-    transparent: true,
-    opacity: 0.55,
-    emissive: new THREE.Color(0x3a7bd5),
-    emissiveIntensity: 0.4,
-    flatShading: true,
-  });
-  return ice;
-}
-
-let ward: THREE.MeshBasicMaterial | null = null;
-function wardMaterial() {
-  ward ??= new THREE.MeshBasicMaterial({
-    color: 0x7fb8ff,
-    transparent: true,
-    opacity: 0.12,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  return ward;
-}
