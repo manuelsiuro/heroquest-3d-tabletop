@@ -514,6 +514,8 @@ function drawMap(): HTMLCanvasElement {
     gate: (x, y) => {
       g.fillRect(x - 18, y - 30, 36, 44);
       for (let k = -18; k < 18; k += 12) g.fillRect(x + k, y - 40, 7, 12);
+      // cleared first: at fractional positions the paper alone would leave ink at the door's edges
+      g.clearRect(x - 6, y - 4, 12, 18);
       g.fillStyle = paper;
       g.fillRect(x - 6, y - 4, 12, 18);
       g.fillStyle = ink;
