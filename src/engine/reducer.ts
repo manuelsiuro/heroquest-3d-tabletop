@@ -12,6 +12,7 @@ import { SPELLS } from '../content/spells';
 import { TRAPS } from '../content/traps';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { TRINKET, foundGold } from '../content/trinkets';
+import { XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
 import { canBuy, wearFree } from './campaign';
@@ -21,6 +22,7 @@ import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { aim, castSpell, useBeltItem } from './effects';
+import { echoes, fleetfoot, gainXp, grow, roundWard, talentDice } from './growth';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
 import { lineOfSight } from './los';
@@ -122,6 +124,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       ctx.ev.push({ t: 'pick', hero: t.id, trinket: act.trinket });
       return null;
     }
+    case 'grow':
+      return grow(ctx, act.hero, act.gain);
     case 'select': {
       const t = heroById(s, act.hero);
       if (!t || !onBoard(t) || t.turn.done) return 'err.cannotSelect';
@@ -132,7 +136,9 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     case 'roll': {
       if (!onBoard(h) || h.turn.done) return 'err.cannotSelect';
       if (h.turn.rolled !== null) return 'err.rolled';
-      const die = d6(s);
+      let die = d6(s);
+      // a delve ranger's Fleetfoot: the better of two
+      if (fleetfoot(h)) die = Math.max(die, d6(s));
       const base = heroSpeed(h);
       // never below 1 (an undertow takes squares away)
       const total = Math.max(1, base + die + h.turn.moveBonus);
@@ -171,6 +177,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       if (usingCleave && !melee) return 'err.badTarget';
       let dice = ranged ? heroRanged(h, m) : heroAtk(h, m);
       if (isConstruct(m)) dice += HEROES[h.cls].constructDice ?? 0;
+      dice += talentDice(h, m);
       // a kindled blow is fire (a skeleton it fells stays down)
       const fire = h.kindled;
       h.kindled = false;
@@ -392,7 +399,8 @@ function doCast(ctx: Ctx, h: HeroState, spellId: SpellId, target?: string, tx?: 
   const spell = SPELLS[spellId];
   const aimed = aim(spell.target, spellTargets(ctx.s, h, spellId), h, ctx.b.w, { target, x: tx, y: ty });
   if ('err' in aimed) return aimed.err;
-  h.usedSpells.push(spellId);
+  // a delve arcanist's Echo keeps the first spell of the floor
+  if (!echoes(h)) h.usedSpells.push(spellId);
   h.turn.acted = true;
   ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target: aimed.target, x: tx, y: ty });
   castSpell(ctx, h, spell, aimed.target, tx, ty);
@@ -479,6 +487,7 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
     }
   }
   ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
+  gainXp(ctx, h.id, secrets * XP.secret, 'secret');
 }
 
 
@@ -501,6 +510,7 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
       relic: chest.relic,
       trap: chest.trap,
     });
+    gainXp(ctx, h.id, XP.chest, 'chest');
     if (chest.trap) damageHero(ctx, h, chest.trap, 'chest');
     return null;
   },
@@ -655,7 +665,7 @@ export function startRound(ctx: Ctx) {
   s.phase = 'heroes';
   for (const h of s.heroes) {
     h.turn = { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 };
-    h.ward = 0;
+    h.ward = roundWard(h);
     h.veil = false;
   }
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });

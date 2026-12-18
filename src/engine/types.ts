@@ -77,6 +77,34 @@ export type TrinketId = (typeof TRINKETS)[number];
 export const ELITE_TRAITS = ['burning', 'armoured', 'swift', 'vampiric'] as const;
 export type EliteTrait = (typeof ELITE_TRAITS)[number];
 
+/**
+ * What a hero may gain on reaching a new level in the Deep Vaults (see content/growth.ts): one more
+ * attack die, defence die, Mind or square of movement, or (at some levels) a talent of their class.
+ */
+export const GROWTH_STATS = ['atk', 'def', 'mind', 'move'] as const;
+export type GrowthStat = (typeof GROWTH_STATS)[number];
+/** Class talents, two a class (see content/growth.ts). */
+export const TALENTS = ['blood_rush', 'iron_hide', 'rune_breaker', 'stoneward', 'keen_eye', 'fleetfoot', 'deep_well', 'echo'] as const;
+export type TalentId = (typeof TALENTS)[number];
+export type Gain = GrowthStat | TalentId;
+
+/** Why a hero gained experience (other features add their own reasons here). */
+export type XpReason = 'kill' | 'assist' | 'secret' | 'chest' | 'dev';
+
+/**
+ * A hero's experience in one delve run (the Deep Vaults only; absent everywhere else). It carries from
+ * floor to floor of the run and starts again with a new delve.
+ */
+export interface HeroGrowth {
+  /** The run it belongs to (see delveRun in engine/growth.ts). */
+  run: string;
+  xp: number;
+  /** 1 to MAX_LEVEL. */
+  level: number;
+  /** The gain chosen at each level from 2 up; fewer than level - 1 while choices wait. */
+  picks: Gain[];
+}
+
 export interface ItemDef {
   id: ItemId;
   slot: 'weapon' | 'helm' | 'shield' | 'body' | 'consumable';
@@ -314,6 +342,8 @@ export interface PartyHero {
   schools: School[];
   /** The one trinket the hero wears (from 0.8). */
   trinket?: TrinketId;
+  /** Experience, level and gains in a delve run (Deep Vaults only). */
+  growth?: HeroGrowth;
 }
 
 export interface HeroTurn {
@@ -345,6 +375,8 @@ export interface HeroState extends PartyHero {
   relic?: string;
   /** The ward sigil already saved this hero in this quest. */
   sigilUsed?: boolean;
+  /** The echo talent kept a spell already on this floor. */
+  echoed?: boolean;
 }
 
 export interface MonsterState {
@@ -557,6 +589,8 @@ export type Action =
   | { a: 'use'; item: BeltItem; target?: string; x?: number; y?: number }
   /** Wear an offered trinket (null: decline). Costs no action. */
   | { a: 'pick'; trinket: TrinketId | null }
+  /** A delve hero spends a level's choice (costs no action). */
+  | { a: 'grow'; hero: HeroClass; gain: Gain }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
@@ -584,7 +618,7 @@ export type GameEvent =
       crit?: boolean;
     }
   | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
-  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' }
+  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' | 'talent' }
   /** `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
@@ -670,6 +704,12 @@ export type GameEvent =
   | { t: 'cracks'; tiles: number[] }
   /** The ground fell under a hero, who scrambled to (x, y), nearer the exit (a `damage` follows). */
   | { t: 'tumble'; hero: HeroClass; x: number; y: number }
+  /** A delve hero gained experience (`xp`: their total now). */
+  | { t: 'xp'; hero: HeroClass; amount: number; reason: XpReason; xp: number }
+  /** A delve hero reached a new level: one more Body, and a choice waits (the `grow` action). */
+  | { t: 'levelUp'; hero: HeroClass; level: number }
+  /** A delve hero chose a level's gain. */
+  | { t: 'grow'; hero: HeroClass; gain: Gain; level: number }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };

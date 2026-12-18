@@ -14,10 +14,11 @@ import { pieces } from './anim/pieces';
 import { monsters } from './anim/monsters';
 import { loot } from './anim/loot';
 import { flow } from './anim/flow';
+import { growth } from './anim/growth';
 
 export type { AnimHooks, AnimOptions, DiceHighlight, DiceRequest } from './anim/context';
 
-const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow };
+const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...growth };
 
 export async function animate(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions) {
   const cx = createCtx(world, prev, next, events, hooks, o);

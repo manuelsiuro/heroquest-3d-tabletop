@@ -6,6 +6,7 @@ import { SOLID_PIECE } from '../content/pieces';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
 import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
+import { startGrowth } from './growth';
 import { hash, int, next, shuffle } from './rng';
 import { applyElite } from './spawn';
 import { DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
@@ -50,6 +51,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
       sigilUsed: false,
     };
   });
+  // a delve floor: the run's experience, levels and gains (any other quest: none)
+  startGrowth(heroes, quest.id);
 
   const s: GameState = {
     v: 1,
