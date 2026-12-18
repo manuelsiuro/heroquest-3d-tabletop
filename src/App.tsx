@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { finishQuest, newCampaign, type Campaign } from "./engine/campaign";
 import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
-import { useSettings } from "./game/settings";
+import { getSettings, useSettings } from "./game/settings";
 import { renderPortraits } from "./render/portraits";
 import {
   clearQuest,
@@ -77,20 +77,21 @@ export default function App() {
     return () => window.removeEventListener("ashen-update", on);
   }, []);
 
+  // each setting's global effect runs only when that setting changes
+  useEffect(() => setLang(settings.lang), [settings.lang]);
   useEffect(() => {
-    setLang(settings.lang);
     audio.setVolumes(settings.music, settings.sfx, settings.muted);
+  }, [settings.music, settings.sfx, settings.muted]);
+  useEffect(() => {
     document.documentElement.dataset.reducedMotion = String(
       settings.reducedMotion,
     );
-  }, [settings]);
+  }, [settings.reducedMotion]);
 
   // outside a quest the title's background plays (it starts once a tap or key lets audio run)
   const inQuest = screen.id === "game" || screen.id === "results";
   useEffect(() => {
-    if (inQuest) return;
-    audio.setIntensity(0);
-    audio.startMusic("title");
+    if (!inQuest) audio.setScene("title");
   }, [inQuest]);
 
   // hero portraits are rendered from the 3D models once, in the background
@@ -103,7 +104,8 @@ export default function App() {
       // stays on for the whole visit: the context can stop again later (a call, a hidden tab)
       if (audio.running) return;
       audio.unlock();
-      audio.setVolumes(settings.music, settings.sfx, settings.muted);
+      const { music, sfx, muted } = getSettings();
+      audio.setVolumes(music, sfx, muted);
     };
     // pointerup/touchend/click are user activations on touch screens (pointerdown is not),
     // so keep listening until the audio context is actually running
@@ -111,7 +113,7 @@ export default function App() {
     return () => {
       for (const ev of events) window.removeEventListener(ev, unlock);
     };
-  }, [settings.music, settings.sfx, settings.muted]);
+  }, []);
 
   const updateCampaign = useCallback((c: Campaign) => {
     setCampaign(c);
