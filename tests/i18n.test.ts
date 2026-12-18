@@ -5,10 +5,9 @@ import { t } from '../src/i18n';
 import { QUESTS } from '../src/content/quests';
 import { SPELLS } from '../src/content/spells';
 import { ITEMS } from '../src/content/items';
-import { MONSTERS } from '../src/content/monsters';
 import { CARDS } from '../src/content/treasure';
 import { EVENT_CARDS } from '../src/content/events';
-import { HERO_ORDER } from '../src/engine/types';
+import { ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, TERRAINS, TRINKETS } from '../src/engine/types';
 
 const placeholders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(",");
 
@@ -28,18 +27,25 @@ describe('i18n', () => {
     }
   });
   it('content has names in every language', () => {
-    const keys = [
-      ...QUESTS.flatMap((q) => [`quest.${q.id}.title`, `quest.${q.id}.brief`, `quest.${q.id}.goal`]),
-      ...Object.keys(SPELLS).flatMap((s) => [`spell.${s}.name`, `spell.${s}.desc`]),
-      ...Object.keys(ITEMS).flatMap((i) => [`item.${i}.name`, `item.${i}.desc`]),
-      ...Object.keys(MONSTERS).flatMap((m) => [`monster.${m}`, `monster.${m}.lore`]),
-      ...CARDS.filter((c) => !c.empty).map((c) => `card.${c.id}`),
-      ...HERO_ORDER.flatMap((h) => [`hero.${h}.name`, `hero.${h}.class`, `hero.${h}.ability`]),
-      ...QUESTS.flatMap((q) => [...(q.triggers ?? []).map((tr) => tr.message!), ...q.monsters.filter((m) => m.name).map((m) => m.name!)]),
-      ...QUESTS.flatMap((q) => (q.objective.kind === 'retrieve' ? [`relic.${q.objective.relic}`] : [])),
-      ...EVENT_CARDS.flatMap((c) => [`event.${c.id}`, `event.${c.id}.desc`]),
+    // each family of content ids, and the keys every id of it needs (a new id needs its texts)
+    const FAMILIES: Array<[readonly string[], (id: string) => string[]]> = [
+      [QUESTS.map((q) => q.id), (id) => [`quest.${id}.title`, `quest.${id}.brief`, `quest.${id}.goal`]],
+      [Object.keys(SPELLS), (id) => [`spell.${id}.name`, `spell.${id}.desc`]],
+      [[...Object.keys(ITEMS), ...TRINKETS], (id) => [`item.${id}.name`, `item.${id}.desc`]],
+      [MONSTER_TYPES, (id) => [`monster.${id}`, `monster.${id}.lore`]],
+      [CARDS.filter((c) => !c.empty).map((c) => c.id), (id) => [`card.${id}`]],
+      [HERO_ORDER, (id) => [`hero.${id}.name`, `hero.${id}.class`, `hero.${id}.ability`]],
+      [EVENT_CARDS.map((c) => c.id), (id) => [`event.${id}`, `event.${id}.desc`]],
+      [TERRAINS, (id) => [`terrain.${id}`, `terrain.${id}.desc`]],
+      [ELITE_TRAITS, (id) => [`elite.${id}`]],
+      [PIECE_TYPES, (id) => [`piece.${id}`]],
+      // the places of 0.9 (Help's list)
+      [['graveyard', 'cavern', 'sunken', 'ruin'], (id) => [`help.place.${id}`, `help.place.${id}.body`]],
+      // what the quests name: trigger messages, named monsters, relics
+      [QUESTS.flatMap((q) => [...(q.triggers ?? []).map((tr) => tr.message!), ...q.monsters.filter((m) => m.name).map((m) => m.name!)]), (k) => [k]],
+      [QUESTS.flatMap((q) => (q.objective.kind === 'retrieve' ? [q.objective.relic] : [])), (id) => [`relic.${id}`]],
     ];
-    for (const k of keys) expect(`${k} ${k in en}`).toBe(`${k} true`);
+    for (const [ids, keysOf] of FAMILIES) for (const k of ids.flatMap(keysOf)) expect(`${k} ${k in en}`).toBe(`${k} true`);
   });
   it('button labels stay short', () => {
     for (const [k, v] of Object.entries(fr)) if (k.startsWith('act.')) expect(v.length).toBeLessThanOrEqual(20);

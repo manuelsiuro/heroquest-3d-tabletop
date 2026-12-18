@@ -18,6 +18,10 @@ export interface CardDef {
   item?: BeltItem;
 }
 
+/**
+ * The treasure deck. Saves store the draw pile as indices into this list (GameState.deck): add new
+ * cards at the end, never reorder or remove one, or games saved mid-quest draw other cards.
+ */
 export const CARDS: CardDef[] = [
   { id: 'coins_small', gold: 15 },
   { id: 'coins_small', gold: 15 },

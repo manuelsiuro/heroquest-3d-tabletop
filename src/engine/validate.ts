@@ -1,5 +1,6 @@
-import { buildBoard, DIR_OF, furnitureTiles, inside } from './board';
-import { BIOMES, DX, DY, QuestDef, TERRAINS } from './types';
+import { SOLID_PIECE } from '../content/pieces';
+import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
+import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -96,7 +97,7 @@ export function validateQuest(q: QuestDef): string[] {
       const k = `${x},${y}`;
       if (pieceAt.has(k)) errs.push(`${what} at (${x},${y}) overlaps ${pieceAt.get(k)}`);
       pieceAt.set(k, what);
-      if (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue') {
+      if (SOLID_PIECE[p.type]) {
         claim(x, y, what);
         solidPiece[y * b.w + x] = 1;
       } else if (p.type === 'bridge') {
@@ -175,7 +176,7 @@ export function validateQuest(q: QuestDef): string[] {
     [0, 1, 2, 3].some((d) => {
       const nx = x + DX[d];
       const ny = y + DY[d];
-      return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === -2;
+      return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === EDGE_OPEN;
     });
   const flood = (allowSecret: boolean, strict: boolean) => {
     const raised = new Set<number>();
@@ -190,7 +191,7 @@ export function validateQuest(q: QuestDef): string[] {
         const y = (cur - x) / b.w;
         for (let d = 0; d < 4; d++) {
           const e = b.edge[cur * 4 + d];
-          if (e === -1 || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
+          if (e === EDGE_WALL || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
           if (e >= 0 && strict && q.doors[e].portcullis && !raised.has(e)) continue;
           const ni = (y + DY[d]) * b.w + x + DX[d];
           if (out[ni] || b.solid[ni] || solidPiece[ni] || chasm[ni] || (strict && bridge[ni])) continue;
@@ -211,7 +212,7 @@ export function validateQuest(q: QuestDef): string[] {
   const reach = flood(false, true);
   const reachAll = flood(true, false);
   const o = q.objective;
-  if (o.kind === 'escape' || o.kind === 'retrieve' || o.kind === 'rescue' || o.kind === 'slayEscape') {
+  if (OBJECTIVE_NEEDS_EXIT[o.kind]) {
     if (!q.exit) errs.push('objective needs an exit');
     else if (!reach[q.exit[1] * b.w + q.exit[0]]) errs.push('exit is unreachable');
   }

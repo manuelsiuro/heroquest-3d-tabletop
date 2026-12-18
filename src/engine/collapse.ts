@@ -1,15 +1,17 @@
 // New kinds of place (0.9): the water that rises in a drowned quarter, and the collapse that
-// follows the fall of a `slayEscape` quest's target. Called by the reducer; pure like it.
+// follows the fall of a `slayEscape` quest's target (it starts in outcome.ts). Called by the
+// reducer; pure like it.
 
 import { COLLAPSE } from '../content/collapse';
 import { questById } from '../content/quests';
 import { Board, EDGE_OPEN, EDGE_WALL } from './board';
 import { passable } from './los';
 import { isFree, onBoard, standable, terrainOf } from './queries';
-import { Ctx, damageHero, finalDeath, slay, win } from './reducer';
+import { damageHero, finalDeath, slay } from './combat';
+import type { Ctx } from './ctx';
 import { shuffle } from './rng';
-import { setTerrainTiles } from './tide';
 import { DX, DY, GameState, HeroState } from './types';
+import { setTerrainTiles, stepsOver } from './world';
 
 // ---------------------------------------------------------------- rising water
 
@@ -45,42 +47,12 @@ export function floodRise(ctx: Ctx, spread: number, chill = 0) {
  * found secret doors and portcullises count as ways through (-1: not reached, or no exit).
  */
 export function exitSteps(s: GameState, b: Board): Int16Array {
-  const dist = new Int16Array(b.w * b.h).fill(-1);
   const q = questById(s.questId);
-  if (!q.exit) return dist;
-  const start = q.exit[1] * b.w + q.exit[0];
-  dist[start] = 0;
-  const queue = [start];
-  for (let qi = 0; qi < queue.length; qi++) {
-    const cur = queue[qi];
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const e = b.edge[cur * 4 + d];
-      if (e === EDGE_WALL) continue;
-      if (e !== EDGE_OPEN && s.doors[e]?.secret && !s.doors[e].found) continue;
-      const ni = (y + DY[d]) * b.w + x + DX[d];
-      if (dist[ni] !== -1 || !standable(s, b, ni)) continue;
-      dist[ni] = dist[cur] + 1;
-      queue.push(ni);
-    }
-  }
-  return dist;
-}
-
-/** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */
-export function startCollapse(ctx: Ctx) {
-  const { s, q } = ctx;
-  if (s.collapse) return;
-  s.collapse = { from: s.round };
-  s.cracks = [];
-  ctx.ev.push({ t: 'collapse' });
-  for (const h of s.heroes) {
-    if (!onBoard(h) || !q.exit || h.x !== q.exit[0] || h.y !== q.exit[1]) continue;
-    h.escaped = true;
-    ctx.ev.push({ t: 'escape', who: { kind: 'hero', id: h.id } });
-  }
-  if (!s.heroes.some(onBoard) && s.heroes.some((h) => h.alive)) win(ctx);
+  const sources = q.exit ? [q.exit[1] * b.w + q.exit[0]] : [];
+  return stepsOver(s, b, sources, (x, y, d) => {
+    const e = b.edge[(y * b.w + x) * 4 + d];
+    return e !== EDGE_WALL && !(e !== EDGE_OPEN && s.doors[e]?.secret && !s.doors[e].found);
+  });
 }
 
 /**

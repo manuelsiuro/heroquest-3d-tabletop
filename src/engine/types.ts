@@ -5,19 +5,11 @@ export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
 export const DY = [-1, 0, 1, 0] as const;
 
-export type HeroClass = 'sellsword' | 'runesmith' | 'ranger' | 'arcanist';
-export const HERO_ORDER: HeroClass[] = ['sellsword', 'runesmith', 'ranger', 'arcanist'];
+export const HERO_ORDER = ['sellsword', 'runesmith', 'ranger', 'arcanist'] as const;
+export type HeroClass = (typeof HERO_ORDER)[number];
 
-export type MonsterType =
-  | 'goblin'
-  | 'orc'
-  | 'skeleton'
-  | 'ghoul'
-  | 'hound'
-  | 'cultist'
-  | 'revenant'
-  | 'sentinel'
-  | 'hollow_king';
+export const MONSTER_TYPES = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'] as const;
+export type MonsterType = (typeof MONSTER_TYPES)[number];
 
 export type School = 'ember' | 'frost' | 'storm' | 'grove';
 
@@ -48,6 +40,12 @@ export interface SpellDef {
   heal?: number;
   /** Foe rolls its Mind in dice; any block resists. */
   mindSave?: boolean;
+  /** Burns: a skeleton it fells does not rise, and a tile spell's blast sets off the barrels it reaches. */
+  fire?: boolean;
+  /** Ignores this many of the target's blocks. */
+  pierce?: number;
+  /** Only an ally who still has a turn may be its target (haste). */
+  needsTurn?: boolean;
 }
 
 export type Face = 'blade' | 'sun' | 'moon' | 'star';
@@ -55,24 +53,13 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
 /** Consumables any hero may carry on the belt and use as their action. */
-export type BeltItem = 'fire_flask' | 'smoke_bomb' | 'ember_scroll' | 'lantern_oil';
-export const BELT_ITEMS: BeltItem[] = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'];
+export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'] as const;
+export type BeltItem = (typeof BELT_ITEMS)[number];
 export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
 export type ItemId = WeaponId | ArmorId | ConsumableId;
 
 /** A hero wears one trinket (see content/trinkets.ts); its picture is public/items/<id>.webp. */
-export type TrinketId =
-  | 'wayfarer_buckle'
-  | 'bloodstone'
-  | 'owl_lens'
-  | 'iron_knot'
-  | 'cinder_ring'
-  | 'gamblers_coin'
-  | 'ward_sigil'
-  | 'hunters_fang'
-  | 'lantern_shard'
-  | 'quickdraw_glove';
-export const TRINKETS: TrinketId[] = [
+export const TRINKETS = [
   'wayfarer_buckle',
   'bloodstone',
   'owl_lens',
@@ -83,11 +70,12 @@ export const TRINKETS: TrinketId[] = [
   'hunters_fang',
   'lantern_shard',
   'quickdraw_glove',
-];
+] as const;
+export type TrinketId = (typeof TRINKETS)[number];
 
 /** What makes an elite monster stand out (see content/elites.ts). */
-export type EliteTrait = 'burning' | 'armoured' | 'swift' | 'vampiric';
-export const ELITE_TRAITS: EliteTrait[] = ['burning', 'armoured', 'swift', 'vampiric'];
+export const ELITE_TRAITS = ['burning', 'armoured', 'swift', 'vampiric'] as const;
+export type EliteTrait = (typeof ELITE_TRAITS)[number];
 
 export interface ItemDef {
   id: ItemId;
@@ -125,8 +113,8 @@ export type Theme = 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine
  * (but for its dungeon event cards). From 0.9: a churchyard at night (no ceiling, low broken walls),
  * raw caves with chasms and ledges, a drowned town quarter, a vast collapsing hall.
  */
-export type Biome = 'gate' | 'catacomb' | 'mine' | 'forge' | 'flooded' | 'throne' | 'graveyard' | 'cavern' | 'sunken' | 'ruin';
-export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'];
+export const BIOMES = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'] as const;
+export type Biome = (typeof BIOMES)[number];
 
 /**
  * Ground with rules. Water and rubble cost 2 movement to enter; a chasm cannot be stood on or
@@ -135,8 +123,8 @@ export const BIOMES: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 
  * piece's tiles; cut, they turn to chasm). Stored per tile in GameState.terrain as 0 (plain) or
  * 1 + the index in TERRAINS (new terrains go at the end so the codes never change).
  */
-export type Terrain = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark' | 'bridge';
-export const TERRAINS: Terrain[] = ['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge'];
+export const TERRAINS = ['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge'] as const;
+export type Terrain = (typeof TERRAINS)[number];
 
 /** What a room shows the first time a hero steps in (nothing for 'quiet'). */
 export type RoomKind = 'ambush' | 'omen' | 'shrine' | 'cache' | 'reliquary';
@@ -150,7 +138,8 @@ export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room'
  * Things to use in a room. Barrel, lever and statue stand on their tile (nobody else can); a
  * chandelier hangs over its tile; a bridge is a line of tiles over a chasm.
  */
-export type PieceType = 'barrel' | 'chandelier' | 'lever' | 'statue' | 'bridge';
+export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'] as const;
+export type PieceType = (typeof PIECE_TYPES)[number];
 
 // ---------------------------------------------------------------- content
 
@@ -239,6 +228,16 @@ export type Objective =
   | { kind: 'seal' }
   | { kind: 'slayEscape'; target: string };
 
+/** Objectives the party completes (or ends, fleeing the collapse) by reaching the quest's exit. */
+export const OBJECTIVE_NEEDS_EXIT = {
+  escape: true,
+  slay: false,
+  rescue: true,
+  retrieve: true,
+  seal: false,
+  slayEscape: true,
+} as const satisfies Record<Objective['kind'], boolean>;
+
 /**
  * When a trigger fires: at the start of round n; when `count` altars are sealed; or (`every`) at the
  * start of each round r ≥ from with (r - from) % n === 0 (`from` defaults to n). Only an `every`
@@ -260,6 +259,12 @@ export interface TriggerDef {
   message?: string;
 }
 
+/**
+ * A quest. A game saved mid-quest refers to its doors (`d<n>`, and by index), traps (`t<n>`),
+ * chests and monsters without an id (`c<n>`, `m<n>`), furniture (`f<index>`: kindled braziers) and
+ * pieces (`s<n>`) by their place in these lists: once a quest has shipped, add to the end of a list,
+ * never reorder or remove an entry.
+ */
 export interface QuestDef {
   id: string;
   order: number;
@@ -493,7 +498,7 @@ export interface GameState {
   /** 1 where a tile has ever been seen. */
   explored: number[];
   searchedRooms: number[];
-  /** Treasure card indices still to draw. */
+  /** Treasure card indices still to draw (into CARDS). */
   deck: number[];
   /** Relics dropped by a fallen hero, picked up by stepping on the tile. */
   dropped: Array<{ x: number; y: number; relic: string }>;

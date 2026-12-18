@@ -1,97 +1,22 @@
-// The Ash Tide (dread), terrain changes, the dungeon event deck and what a room holds the first
+// The Ash Tide's round, terrain changes, the dungeon event deck and what a room holds the first
 // time a hero steps in. Called by the reducer and the enemy phase; pure like them.
 
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
-import { ELITE } from '../content/elites';
-import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS, deckFor } from '../content/events';
+import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
 import { DROP_ITEMS } from '../content/loot';
+import { damageHero, heal, makeOffer, strikeTiles } from './combat';
+import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
+import { placeLoot } from './loot';
 import { passable } from './los';
-import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainCode, terrainOf, visibleOf } from './queries';
-import { Ctx, addMonster, damageHero, damageMonster, heal, makeOffer } from './reducer';
-import { int, next, shuffle } from './rng';
-import { ConsumableId, DX, DY, DreadCause, ELITE_TRAITS, EliteTrait, GameState, HeroState, MonsterType, QuestDef, RoomKind, SpawnCause, Terrain } from './types';
-
-// ---------------------------------------------------------------- dread
-
-/** Raises (delta > 0) or lowers the tide, between 0 and the maximum, with its events. */
-export function changeDread(ctx: Ctx, delta: number, cause: DreadCause) {
-  const { s } = ctx;
-  const before = s.dread ?? 0;
-  const value = Math.max(0, Math.min(DREAD.max, before + delta));
-  if (value === before) return;
-  s.dread = value;
-  const level = dreadLevelOf(value);
-  const was = dreadLevelOf(before);
-  ctx.ev.push({ t: 'dread', value, delta: value - before, level, cause });
-  if (level !== was) ctx.ev.push({ t: 'dreadLevel', level, rising: level > was });
-}
-
-/** Sets the tide to n (developer tool), with the same events as a change. */
-export function setDreadValue(ctx: Ctx, n: number) {
-  changeDread(ctx, Math.round(n) - (ctx.s.dread ?? 0), 'event');
-}
-
-// ---------------------------------------------------------------- terrain
-
-/** Changes the terrain of some tiles (one `terrain` event). */
-export function setTerrainTiles(ctx: Ctx, tiles: number[], terrain: Terrain | null) {
-  if (!tiles.length) return;
-  const code = terrainCode(terrain);
-  for (const i of tiles) ctx.s.terrain[i] = code;
-  ctx.ev.push({ t: 'terrain', tiles: tiles.slice(), terrain });
-}
-
-/** The quest's starting terrain, one code per tile (a bridge piece's tiles are bridge). */
-export function questTerrain(q: QuestDef, w: number, h: number): number[] {
-  const out = new Array<number>(w * h).fill(0);
-  const put = (x: number, y: number, t: Terrain) => {
-    if (x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = terrainCode(t);
-  };
-  for (const t of q.terrain ?? []) {
-    for (let dy = 0; dy < (t.h ?? 1); dy++) {
-      for (let dx = 0; dx < (t.w ?? 1); dx++) put(t.x + dx, t.y + dy, t.type);
-    }
-  }
-  for (const p of q.pieces ?? []) if (p.type === 'bridge') for (const [x, y] of p.tiles ?? [[p.x, p.y]]) put(x, y, 'bridge');
-  return out;
-}
+import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainOf } from './queries';
+import { int, shuffle, weighted } from './rng';
+import { addMonster, spawnOutOfSight } from './spawn';
+import { shuffledEvents } from './state';
+import { ConsumableId, DX, DY, HeroState, MonsterType, RoomKind } from './types';
+import { changeDread, exitTile, setTerrainTiles, stepsFrom } from './world';
 
 // ---------------------------------------------------------------- places near the party
-
-/**
- * Steps from the nearest of `from` (default: every hero on the board) to each tile, walking
- * standable tiles through open edges (`doorsToo`: ordinary closed doors as well). -1: not reached.
- */
-export function stepsFrom(ctx: Ctx, from?: Array<{ x: number; y: number }>, doorsToo = false): Int16Array {
-  const { s, b } = ctx;
-  const dist = new Int16Array(b.w * b.h).fill(-1);
-  const queue: number[] = [];
-  for (const h of from ?? s.heroes.filter(onBoard)) {
-    const i = h.y * b.w + h.x;
-    if (dist[i] === 0) continue;
-    dist[i] = 0;
-    queue.push(i);
-  }
-  for (let qi = 0; qi < queue.length; qi++) {
-    const cur = queue[qi];
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const e = b.edge[cur * 4 + d];
-      const door = e >= 0 ? s.doors[e] : undefined;
-      const open = passable(b, s.doors, x, y, d) || (doorsToo && door !== undefined && !door.portcullis && !(door.secret && !door.found));
-      if (!open) continue;
-      const ni = (y + DY[d]) * b.w + x + DX[d];
-      if (dist[ni] !== -1 || !standable(s, b, ni)) continue;
-      dist[ni] = dist[cur] + 1;
-      queue.push(ni);
-    }
-  }
-  return dist;
-}
-
-const exitTile = (ctx: Ctx) => (ctx.q.exit ? ctx.q.exit[1] * ctx.b.w + ctx.q.exit[0] : -1);
 
 /** A plain, explored tile with nothing on it a change of ground would hide or trap. */
 function quietGround(ctx: Ctx, i: number, needFree: boolean): boolean {
@@ -99,7 +24,7 @@ function quietGround(ctx: Ctx, i: number, needFree: boolean): boolean {
   const x = i % b.w;
   const y = (i - x) / b.w;
   if (!standable(s, b, i) || terrainOf(s, i) !== null || s.explored[i] !== 1) return false;
-  if (i === exitTile(ctx) || s.vents.includes(i) || s.masonry?.includes(i)) return false;
+  if (i === exitTile(ctx) || s.vents.includes(i) || s.masonry.includes(i)) return false;
   // never a doorway: the way through stays as it was
   for (let d = 0; d < 4; d++) if (b.edge[i * 4 + d] >= 0) return false;
   if (s.loot.some((l) => l.x === x && l.y === y) || s.traps.some((t) => !t.spent && t.x === x && t.y === y)) return false;
@@ -115,65 +40,6 @@ function pickNear(ctx: Ctx, n: number, radius: number, ok: (i: number) => boolea
   return shuffle(ctx.s, cand)
     .slice(0, n)
     .sort((a, c) => a - c);
-}
-
-/**
- * A new monster on a free tile no hero sees, at least DREAD.tideMinSteps from every hero,
- * as near the party as possible (behind closed doors only if nothing nearer qualifies).
- */
-export function spawnOutOfSight(ctx: Ctx, type: MonsterType, cause: SpawnCause) {
-  const { s, b } = ctx;
-  if (!s.heroes.some(onBoard)) return null;
-  const vis = visibleOf(s);
-  for (const doorsToo of [false, true]) {
-    const dist = stepsFrom(ctx, undefined, doorsToo);
-    let best = -1;
-    for (let i = 0; i < dist.length; i++) {
-      if (dist[i] < DREAD.tideMinSteps || vis[i] || hazardous(s, i) || i === exitTile(ctx)) continue;
-      const x = i % b.w;
-      if (!isFree(s, b, x, (i - x) / b.w)) continue;
-      if (best < 0 || dist[i] < dist[best]) best = i;
-    }
-    if (best >= 0) {
-      // at the tide's last level its wanderers may come as elites
-      let elite: EliteTrait | undefined;
-      if (cause === 'tide' && dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.attack && next(s) < ELITE.tideChance) {
-        elite = ELITE_TRAITS[int(s, ELITE_TRAITS.length)];
-      }
-      const m = addMonster(ctx, type, best % b.w, Math.floor(best / b.w), cause, elite);
-      // the tide's wanderers hunt at once; those an event brings lurk until the party sees them
-      if (cause === 'event') m.aware = EVENTS.spawnAware;
-      return m;
-    }
-  }
-  return null;
-}
-
-/** Leaves a pile of loot on a tile (merged into one already there). */
-function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string) {
-  const { s, b } = ctx;
-  const x = i % b.w;
-  const y = (i - x) / b.w;
-  let pile = s.loot.find((l) => l.x === x && l.y === y);
-  if (pile) {
-    pile.gold += gold;
-    pile.items.push(...items);
-  } else {
-    pile = { id: `l${s.nextId++}`, x, y, gold, items: items.slice() };
-    s.loot.push(pile);
-  }
-  ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from });
-}
-
-/** A consumable drawn with the monster drop weights. */
-function randomConsumable(s: GameState): ConsumableId {
-  const total = DROP_ITEMS.reduce((t, [, w]) => t + w, 0);
-  let roll = int(s, total);
-  for (const [item, w] of DROP_ITEMS) {
-    if (roll < w) return item;
-    roll -= w;
-  }
-  return DROP_ITEMS[0][0];
 }
 
 /** A gift for a random hero: a loot pile on a free tile close to them. */
@@ -200,11 +66,6 @@ function giftNearHero(ctx: Ctx, items: ConsumableId[]) {
 
 // ---------------------------------------------------------------- the event deck
 
-/** The quest's dungeon event pile, shuffled (empty in the tutorial). */
-export function shuffledEvents(s: GameState, q: QuestDef): number[] {
-  return q.tutorial ? [] : shuffle(s, deckFor(q.biome));
-}
-
 /** Draws the next card (reshuffling an empty pile) and plays it. */
 function drawDungeonEvent(ctx: Ctx) {
   const { s, q } = ctx;
@@ -217,114 +78,88 @@ function drawDungeonEvent(ctx: Ctx) {
 
 /** Plays one event card now: a `dungeon` event, then the card's own. */
 export function playEvent(ctx: Ctx, id: EventCardId) {
-  const { s, b } = ctx;
   ctx.ev.push({ t: 'dungeon', card: id });
-  const onBoardHeroes = () => s.heroes.filter(onBoard);
-  switch (id) {
-    case 'quiet':
-      return;
-    case 'gust':
-      return changeDread(ctx, EVENTS.gust, 'event');
-    case 'omen_of_light':
-      return changeDread(ctx, EVENTS.omen, 'event');
-    case 'tremor':
-    case 'collapse': {
-      const n = id === 'tremor' ? EVENTS.tremor : EVENTS.collapse;
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, n, EVENTS.near, (i) => quietGround(ctx, i, true)),
-        'rubble',
-      );
-    }
-    case 'second_wind':
-      for (const h of onBoardHeroes()) {
-        const amount = heal(h, EVENTS.secondWind);
-        if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'event' });
-      }
-      return;
-    case 'merchant_gift':
-      return giftNearHero(ctx, [randomConsumable(s)]);
-    case 'lost_lantern':
-      return giftNearHero(ctx, ['lantern_oil']);
-    case 'restless_dead':
-      spawnOutOfSight(ctx, ctx.q.wanderer, 'event');
-      return;
-    case 'sentries':
-      for (let k = 0; k < EVENTS.sentries; k++) spawnOutOfSight(ctx, 'goblin', 'event');
-      return;
-    case 'hollow_procession':
-      for (let k = 0; k < EVENTS.procession; k++) spawnOutOfSight(ctx, 'skeleton', 'event');
-      return;
-    case 'whispers':
-      for (const h of onBoardHeroes()) {
-        const dice = rollRunes(s, h.mind);
-        if (countBlocks(dice, 'hero') === 0) damageHero(ctx, h, EVENTS.whispers, 'hazard');
-      }
-      return;
-    case 'lights_out':
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, EVENTS.lightsOut, EVENTS.near, (i) => quietGround(ctx, i, false)),
-        'dark',
-      );
-    case 'mine_cart':
-      return mineCart(ctx);
-    case 'vent_rumble': {
-      // in rooms only: embers in a corridor would close it to the monsters
-      const tiles = pickNear(ctx, EVENTS.vents, EVENTS.ventNear, (i) => b.region[i] > 0 && quietGround(ctx, i, true));
-      if (!tiles.length) return;
-      s.vents = tiles;
-      ctx.ev.push({ t: 'vents', tiles: tiles.slice() });
-      return;
-    }
-    case 'bellows':
-      changeDread(ctx, EVENTS.bellowsDread, 'event');
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, EVENTS.bellows, EVENTS.near, (i) => b.region[i] > 0 && quietGround(ctx, i, true)),
-        'embers',
-      );
-    case 'rising_water':
-      return floodNearParty(ctx, EVENTS.risingWater);
-    case 'swell':
-      return floodNearParty(ctx, EVENTS.swell);
-    case 'undertow':
-      // heroes caught in the water move less this round (the roll comes later)
-      for (const h of onBoardHeroes()) if (terrainOf(s, h.y * b.w + h.x) === 'water' && h.turn.rolled === null) h.turn.moveBonus -= EVENTS.undertow;
-      return;
-    case 'grave_mist':
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, EVENTS.graveMist, EVENTS.near, (i) => quietGround(ctx, i, false)),
-        'dark',
-      );
-    case 'restless_graves':
-      for (let k = 0; k < EVENTS.restlessGraves; k++) spawnOutOfSight(ctx, 'skeleton', 'event');
-      return;
-    case 'rockfall':
-    case 'quake':
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, id === 'rockfall' ? EVENTS.rockfall : EVENTS.quake, EVENTS.near, (i) => quietGround(ctx, i, true)),
-        'rubble',
-      );
-    case 'echoes':
-      return changeDread(ctx, EVENTS.echoes, 'event');
-    case 'falling_masonry': {
-      const tiles = pickNear(ctx, EVENTS.masonry, EVENTS.ventNear, (i) => quietGround(ctx, i, true));
-      if (!tiles.length) return;
-      s.masonry = tiles;
-      ctx.ev.push({ t: 'masonry', tiles: tiles.slice() });
-      return;
-    }
-    case 'cold_water':
-      for (const h of onBoardHeroes()) if (terrainOf(s, h.y * b.w + h.x) === 'water') damageHero(ctx, h, EVENTS.coldWater, 'hazard');
-      return;
-    case 'kings_voice':
-      s.empowered = s.round;
-      return;
-  }
+  PLAY[id](ctx);
 }
+
+const onBoardHeroes = (ctx: Ctx) => ctx.s.heroes.filter(onBoard);
+const inRoom = (ctx: Ctx, i: number) => ctx.b.region[i] > 0;
+
+/**
+ * Up to n quiet tiles within `radius` steps of the party (`needFree`: with nobody on them;
+ * `roomsOnly`: never a corridor, which embers would close to the monsters), picked at random.
+ */
+const groundNear = (ctx: Ctx, n: number, needFree: boolean, roomsOnly = false, radius = EVENTS.near) =>
+  pickNear(ctx, n, radius, (i) => (!roomsOnly || inRoom(ctx, i)) && quietGround(ctx, i, needFree));
+
+/** n monsters of `type` out of the party's sight (they lurk until seen). */
+const spawnAway = (ctx: Ctx, type: MonsterType, n: number) => {
+  for (let k = 0; k < n; k++) spawnOutOfSight(ctx, type, 'event');
+};
+
+/** What each card does (numbers in content/events.ts EVENTS). */
+const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
+  quiet: () => {},
+  gust: (ctx) => changeDread(ctx, EVENTS.gust, 'event'),
+  omen_of_light: (ctx) => changeDread(ctx, EVENTS.omen, 'event'),
+  echoes: (ctx) => changeDread(ctx, EVENTS.echoes, 'event'),
+  tremor: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.tremor, true), 'rubble'),
+  collapse: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.collapse, true), 'rubble'),
+  rockfall: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.rockfall, true), 'rubble'),
+  quake: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.quake, true), 'rubble'),
+  lights_out: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.lightsOut, false), 'dark'),
+  grave_mist: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.graveMist, false), 'dark'),
+  bellows: (ctx) => {
+    changeDread(ctx, EVENTS.bellowsDread, 'event');
+    setTerrainTiles(ctx, groundNear(ctx, EVENTS.bellows, true, true), 'embers');
+  },
+  second_wind: (ctx) => {
+    for (const h of onBoardHeroes(ctx)) {
+      const amount = heal(h, EVENTS.secondWind);
+      if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'event' });
+    }
+  },
+  merchant_gift: (ctx) => giftNearHero(ctx, [weighted(ctx.s, DROP_ITEMS)]),
+  lost_lantern: (ctx) => giftNearHero(ctx, ['lantern_oil']),
+  restless_dead: (ctx) => spawnAway(ctx, ctx.q.wanderer, 1),
+  sentries: (ctx) => spawnAway(ctx, 'goblin', EVENTS.sentries),
+  hollow_procession: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.procession),
+  restless_graves: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.restlessGraves),
+  whispers: (ctx) => {
+    for (const h of onBoardHeroes(ctx)) {
+      const dice = rollRunes(ctx.s, h.mind);
+      if (countBlocks(dice, 'hero') === 0) damageHero(ctx, h, EVENTS.whispers, 'hazard');
+    }
+  },
+  mine_cart: (ctx) => mineCart(ctx),
+  // marked tiles burst or fall at the start of the enemy phase (eruptVents, fallMasonry)
+  vent_rumble: (ctx) => {
+    const tiles = groundNear(ctx, EVENTS.vents, true, true, EVENTS.ventNear);
+    if (!tiles.length) return;
+    ctx.s.vents = tiles;
+    ctx.ev.push({ t: 'vents', tiles: tiles.slice() });
+  },
+  falling_masonry: (ctx) => {
+    const tiles = groundNear(ctx, EVENTS.masonry, true, false, EVENTS.ventNear);
+    if (!tiles.length) return;
+    ctx.s.masonry = tiles;
+    ctx.ev.push({ t: 'masonry', tiles: tiles.slice() });
+  },
+  rising_water: (ctx) => floodNearParty(ctx, EVENTS.risingWater),
+  swell: (ctx) => floodNearParty(ctx, EVENTS.swell),
+  // heroes caught in the water move less this round (the roll comes later)
+  undertow: (ctx) => {
+    const { s, b } = ctx;
+    for (const h of onBoardHeroes(ctx)) if (terrainOf(s, h.y * b.w + h.x) === 'water' && h.turn.rolled === null) h.turn.moveBonus -= EVENTS.undertow;
+  },
+  cold_water: (ctx) => {
+    const { s, b } = ctx;
+    for (const h of onBoardHeroes(ctx)) if (terrainOf(s, h.y * b.w + h.x) === 'water') damageHero(ctx, h, EVENTS.coldWater, 'hazard');
+  },
+  kings_voice: (ctx) => {
+    ctx.s.empowered = ctx.s.round;
+  },
+};
 
 /** Up to n plain tiles next to water flood, those nearest the party first (rising water, swell). */
 function floodNearParty(ctx: Ctx, n: number) {
@@ -383,50 +218,29 @@ function mineCart(ctx: Ctx) {
   }
   if (!best.length) return;
   ctx.ev.push({ t: 'cart', tiles: best });
-  for (const i of best) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, EVENTS.cartDamage, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, EVENTS.cartDamage, 'hazard');
-  }
+  strikeTiles(ctx, best, EVENTS.cartDamage);
 }
 
 /** Marked vents erupt at the start of the enemy phase: whoever stands there is burnt, then they smoulder. */
 export function eruptVents(ctx: Ctx) {
-  const { s, b } = ctx;
-  if (!s.vents?.length) return;
+  const { s } = ctx;
+  if (!s.vents.length) return;
   const tiles = s.vents;
   s.vents = [];
   ctx.ev.push({ t: 'erupt', tiles: tiles.slice() });
-  for (const i of tiles) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, EVENTS.ventDamage, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, EVENTS.ventDamage, 'hazard');
-  }
+  strikeTiles(ctx, tiles, EVENTS.ventDamage);
   setTerrainTiles(ctx, tiles, 'embers');
 }
 
 /** Marked masonry falls at the start of the enemy phase: whoever stands there is struck, then the stones lie as rubble. */
 export function fallMasonry(ctx: Ctx) {
   const { s, b } = ctx;
-  if (!s.masonry?.length) return;
+  if (!s.masonry.length) return;
   const tiles = s.masonry;
   s.masonry = [];
   ctx.ev.push({ t: 'masonryFall', tiles: tiles.slice() });
-  for (const i of tiles) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, EVENTS.masonryDamage, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, EVENTS.masonryDamage, 'hazard');
-  }
-  setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i) && terrainOf(s, i) !== 'chasm'), 'rubble');
+  strikeTiles(ctx, tiles, EVENTS.masonryDamage);
+  setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i)), 'rubble');
 }
 
 // ---------------------------------------------------------------- the start of a round
@@ -454,16 +268,7 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
   s.entered.push(room);
   if (q.tutorial) return false;
   if (s.monsters.some((m) => m.alive && m.boss && b.region[m.y * b.w + m.x] === room)) return false;
-  const total = ROOM_WEIGHTS.reduce((t, [, w]) => t + w, 0);
-  let roll = int(s, total);
-  let kind: RoomKind | 'quiet' = 'quiet';
-  for (const [k, w] of ROOM_WEIGHTS) {
-    if (roll < w) {
-      kind = k;
-      break;
-    }
-    roll -= w;
-  }
+  const kind = weighted(s, ROOM_WEIGHTS);
   const tiles = b.roomTiles[room];
   const free = (i: number) => isFree(s, b, i % b.w, Math.floor(i / b.w)) && !hazardous(s, i);
   const event = (k: RoomKind) => ctx.ev.push({ t: 'room', hero: h.id, room, kind: k });
@@ -522,11 +327,6 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
     return false;
   }
   return false;
-}
-
-/** Rooms the party starts in. */
-export function startRooms(q: QuestDef, region: Int16Array, w: number): number[] {
-  return [...new Set(q.start.map(([x, y]) => region[y * w + x]).filter((r) => r > 0))];
 }
 
 // ---------------------------------------------------------------- braziers & shrines

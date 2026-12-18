@@ -39,22 +39,29 @@ export interface EventCardDef {
   copies: number;
   /** Only in quests of this biome (absent: in every quest). */
   biome?: Biome;
+  /** A card in the party's favour (the chronicle shows it so). */
+  good?: boolean;
 }
 
+/**
+ * The dungeon event cards. Saves store the draw pile as indices into this list (GameState.events):
+ * add new cards at the end, never reorder or remove one, or games saved mid-quest draw other cards.
+ * (A new card also changes every shuffle of the biomes it is in, so the bot's baselines move.)
+ */
 export const EVENT_CARDS: EventCardDef[] = [
   { id: 'quiet', copies: 4 },
   { id: 'gust', copies: 2 },
   { id: 'tremor', copies: 2 },
-  { id: 'second_wind', copies: 1 },
-  { id: 'merchant_gift', copies: 1 },
-  { id: 'omen_of_light', copies: 1 },
+  { id: 'second_wind', copies: 1, good: true },
+  { id: 'merchant_gift', copies: 1, good: true },
+  { id: 'omen_of_light', copies: 1, good: true },
   { id: 'restless_dead', copies: 2 },
   { id: 'collapse', copies: 2, biome: 'gate' },
   { id: 'sentries', copies: 2, biome: 'gate' },
   { id: 'whispers', copies: 2, biome: 'catacomb' },
   { id: 'lights_out', copies: 2, biome: 'catacomb' },
   { id: 'mine_cart', copies: 2, biome: 'mine' },
-  { id: 'lost_lantern', copies: 2, biome: 'mine' },
+  { id: 'lost_lantern', copies: 2, biome: 'mine', good: true },
   { id: 'vent_rumble', copies: 2, biome: 'forge' },
   { id: 'bellows', copies: 2, biome: 'forge' },
   { id: 'rising_water', copies: 2, biome: 'flooded' },
@@ -125,6 +132,8 @@ export const EVENTS = {
   undertow: 2,
   /** quake: this many tiles near the company turn to rubble. */
   quake: 3,
+  /** kings_voice: extra attack dice every monster rolls this round. */
+  kingsVoice: 1,
   /** falling_masonry: up to this many tiles within `ventNear` steps of a hero are marked; when the monsters act stones fall there (damage), leaving rubble. */
   masonry: 3,
   masonryDamage: 2,

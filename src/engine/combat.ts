@@ -1,0 +1,260 @@
+// Blows and wounds: an attack roll, damage to a hero or a monster, a monster's death (bones, its
+// drop, a boss's trinket offer, a slay objective), healing, and barrels blowing up.
+
+import { CRIT_BONUS } from '../content/loot';
+import { ELITE } from '../content/elites';
+import { MONSTERS } from '../content/monsters';
+import { BEHAVIOUR, PIECE } from '../content/pieces';
+import { SPELLS } from '../content/spells';
+import { TRINKET } from '../content/trinkets';
+import { heroActor, monsterActor } from './ctx';
+import { cheb } from './board';
+import type { Ctx } from './ctx';
+import { countBlocks, countHits, rollRunes } from './dice';
+import { rollDrop } from './loot';
+import { lineOfSight } from './los';
+import { checkLoss, onSlain, pickNextHero } from './outcome';
+import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, onBoard } from './queries';
+import { shuffle } from './rng';
+import { spawnNear } from './spawn';
+import { Actor, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, PieceState, SpellId, TRINKETS } from './types';
+import { changeDread } from './world';
+
+interface AttackOpts {
+  ranged?: boolean;
+  spell?: SpellId;
+  /** Ignore this many of the defender's blocks. */
+  pierce?: number;
+  /** A fiery blow (a kindled hero's): a skeleton it fells does not rise. */
+  fire?: boolean;
+}
+
+/** Rolls an attack and applies damage. Returns true when the target died. */
+export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, opts: AttackOpts = {}): boolean {
+  const { s } = ctx;
+  const atk = rollRunes(s, dice);
+  const hits = countHits(atk);
+  let def: ReturnType<typeof rollRunes>;
+  let blocks: number;
+  if (to.kind === 'hero') {
+    const h = heroById(s, to.id);
+    def = rollRunes(s, heroDef(h, Boolean(opts.ranged)));
+    blocks = countBlocks(def, 'hero');
+  } else if (to.kind === 'monster') {
+    const m = monsterById(s, to.id)!;
+    def = rollRunes(s, m.def);
+    blocks = countBlocks(def, 'foe');
+  } else {
+    return false;
+  }
+  const attacker = from.kind === 'hero' ? heroById(s, from.id) : undefined;
+  const beast = from.kind === 'monster' ? monsterById(s, from.id) : undefined;
+  // the cinder ring bites through the guard of the dead
+  const ring = attacker?.trinket === 'cinder_ring' && to.kind === 'monster' && isUndead(monsterById(s, to.id)!) ? TRINKET.ringPierce : 0;
+  const effective = Math.max(0, blocks - (opts.pierce ?? 0) - ring);
+  // a hero's critical: two dice or more, every one a hit — the blow lands whatever the blocks, and harder
+  const crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 2 && hits === atk.length;
+  let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
+  if (damage > 0 && beast?.elite === 'burning') damage += ELITE.burningDamage;
+  // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
+  if (to.kind === 'hero' && s.dev?.invulnerable) damage = 0;
+  ctx.ev.push({
+    t: 'attack',
+    from,
+    to,
+    ranged: Boolean(opts.ranged),
+    spell: opts.spell,
+    atk,
+    def,
+    hits,
+    blocks,
+    damage,
+    ...(crit ? { crit: true } : {}),
+  });
+  if (to.kind === 'hero') {
+    const h = heroById(s, to.id);
+    if (damage > 0) damageHero(ctx, h, damage, null);
+    // a vampiric elite drinks from the wound
+    if (damage > 0 && beast?.elite === 'vampiric' && beast.alive) {
+      const amount = Math.min(ELITE.vampiricHeal, beast.maxBody - beast.body);
+      if (amount > 0) {
+        beast.body += amount;
+        ctx.ev.push({ t: 'drain', id: beast.id, amount });
+      }
+    }
+    return !h.alive;
+  }
+  const m = monsterById(s, to.id)!;
+  // a fire spell (and the ember scroll's bolt, a cinder bolt) burns too
+  const fire = Boolean(opts.fire) || (opts.spell !== undefined && Boolean(SPELLS[opts.spell].fire));
+  if (damage > 0) damageMonster(ctx, m, damage, null, from.kind === 'hero' ? from.id : undefined, fire);
+  return !m.alive;
+}
+
+export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDamageCause | null) {
+  if (!onBoard(h) || amount <= 0 || ctx.s.dev?.invulnerable) return;
+  h.body = Math.max(0, h.body - amount);
+  if (cause) ctx.ev.push({ t: 'damage', to: heroActor(h.id), amount, cause });
+  if (h.body > 0) return;
+  // the ward sigil turns the killing blow, once per quest
+  if (h.trinket === 'ward_sigil' && !h.sigilUsed) {
+    h.sigilUsed = true;
+    h.body = TRINKET.sigilBody;
+    ctx.ev.push({ t: 'sigil', hero: h.id });
+    return;
+  }
+  h.alive = false;
+  ctx.ev.push({ t: 'death', who: heroActor(h.id) });
+  if (h.relic) {
+    ctx.s.dropped.push({ x: h.x, y: h.y, relic: h.relic });
+    ctx.ev.push({ t: 'drop', hero: h.id, relic: h.relic });
+    h.relic = undefined;
+  }
+  const comp = ctx.s.companion;
+  if (comp && comp.leader === h.id) comp.leader = null;
+  checkLoss(ctx);
+  if (ctx.s.phase === 'heroes' && ctx.s.active === h.id) pickNextHero(ctx);
+}
+
+/**
+ * Damages a monster; `by` is the hero whose blow, spell or item it was (for kill streaks).
+ * `final`: a death from it is for good (holy water; fire always is): a skeleton leaves no bones.
+ */
+export function damageMonster(
+  ctx: Ctx,
+  m: MonsterState,
+  amount: number,
+  cause: MonsterDamageCause | null,
+  by?: HeroClass,
+  final = false
+) {
+  if (!m.alive || amount <= 0) return;
+  m.aware = true;
+  m.lurking = false;
+  m.body = Math.max(0, m.body - amount);
+  if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
+  if (m.body <= 0) {
+    slay(ctx, m, by, true, final || cause === 'fire');
+    return;
+  }
+  // any wound breaks a ritual
+  if (m.ritual !== undefined) {
+    m.ritual = undefined;
+    ctx.ev.push({ t: 'ritual', id: m.id, stage: 'broken' });
+  }
+  if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
+    m.phase = 2;
+    m.atk += BEHAVIOUR.bossPhaseAtk;
+    ctx.ev.push({ t: 'bossPhase', id: m.id });
+    for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
+  }
+}
+
+/**
+ * A monster dies: the death event (with the killer's streak), the killer's trinket, its drop, a
+ * boss's trinket offer, a slay objective. A skeleton that has not risen yet, felled by anything
+ * but fire or holy water (`final`), leaves its bones instead: it rises next enemy phase.
+ */
+export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop: boolean, final = true) {
+  const { s } = ctx;
+  m.alive = false;
+  m.ritual = undefined;
+  m.frozen = false;
+  const killer = by ? heroById(s, by) : undefined;
+  if (killer) {
+    killer.turn.kills += 1;
+    const streak = killer.turn.kills;
+    ctx.ev.push({ t: 'death', who: monsterActor(m.id), by: killer.id, ...(streak >= 2 ? { streak } : {}) });
+    if (killer.trinket === 'bloodstone' && onBoard(killer)) {
+      const amount = heal(killer, TRINKET.bloodstoneHeal);
+      if (amount > 0) ctx.ev.push({ t: 'heal', to: killer.id, amount, cause: 'trinket' });
+    }
+    if (killer.trinket === 'lantern_shard') changeDread(ctx, TRINKET.shardTide, 'kill');
+  } else {
+    ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
+  }
+  if (!final && MONSTERS[m.type].rises && !m.risen && !m.boss) {
+    s.bones.push({ id: m.id, x: m.x, y: m.y });
+    ctx.ev.push({ t: 'bones', id: m.id, x: m.x, y: m.y });
+    return;
+  }
+  finalDeath(ctx, m, drop);
+  if (m.boss) {
+    const living = s.heroes.filter((h) => h.alive);
+    const d = (h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
+    const to = killer?.alive ? killer : living.length ? living.reduce((a, c) => (d(c) < d(a) ? c : a)) : undefined;
+    if (to) makeOffer(ctx, to.id, 'boss');
+  }
+  onSlain(ctx, m);
+}
+
+/** What a monster leaves when it is gone for good: an elite lowers the tide; its loot. */
+export function finalDeath(ctx: Ctx, m: MonsterState, drop: boolean) {
+  if (m.elite) changeDread(ctx, ELITE.tide, 'kill');
+  if (drop) rollDrop(ctx, m);
+}
+
+/** Offers hero `id` a choice of trinkets they do not wear (replacing an offer still pending). */
+export function makeOffer(ctx: Ctx, id: HeroClass, source: 'boss' | 'reliquary') {
+  const { s } = ctx;
+  const h = heroById(s, id);
+  const options = shuffle(s, TRINKETS.filter((t) => t !== h.trinket)).slice(0, TRINKET.offer);
+  s.offer = { hero: id, options, source };
+  ctx.ev.push({ t: 'offer', hero: id, options: options.slice(), source });
+}
+
+/** Something falls or bursts on these tiles: whoever stands on each is hurt, the hero first, then the monster (`by`: the hero who caused it). */
+export function strikeTiles(ctx: Ctx, tiles: number[], amount: number, by?: HeroClass) {
+  const { s, b } = ctx;
+  for (const i of tiles) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    const h = heroAt(s, x, y);
+    if (h) damageHero(ctx, h, amount, 'hazard');
+    const m = monsterAt(s, x, y);
+    if (m) damageMonster(ctx, m, amount, 'hazard', by);
+  }
+}
+
+export function heal(h: HeroState, amount: number): number {
+  const before = h.body;
+  h.body = Math.min(h.maxBody, h.body + amount);
+  return h.body - before;
+}
+
+// ---------------------------------------------------------------- barrels
+
+/**
+ * A barrel blows up: every figure within the blast (not through walls) takes the barrel damage
+ * (fire), and other barrels it reaches blow up in turn. `by`: the hero who set it off.
+ */
+export function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
+  const { s, b } = ctx;
+  if (first.type !== 'barrel' || first.gone) return;
+  const r = PIECE.barrelRadius;
+  first.gone = true;
+  const queue = [first];
+  for (let qi = 0; qi < queue.length; qi++) {
+    const p = queue[qi];
+    ctx.ev.push({ t: 'explode', id: p.id, x: p.x, y: p.y });
+    const near = (o: { x: number; y: number }) =>
+      cheb(o.x, o.y, p.x, p.y) <= r && lineOfSight(b, s.doors, p.x, p.y, o.x, o.y);
+    for (const h of s.heroes.filter((o) => onBoard(o) && near(o))) damageHero(ctx, h, PIECE.barrelDamage, 'fire');
+    for (const m of s.monsters.filter((o) => o.alive && near(o))) damageMonster(ctx, m, PIECE.barrelDamage, 'fire', by);
+    for (const o of s.pieces) {
+      if (o.type !== 'barrel' || o.gone || !near(o)) continue;
+      o.gone = true;
+      queue.push(o);
+    }
+  }
+}
+
+/** Fire landing on (x, y) sets off every barrel within `r` (not through walls). */
+export function igniteBarrels(ctx: Ctx, x: number, y: number, r: number, by: HeroClass) {
+  const { s, b } = ctx;
+  for (const p of s.pieces) {
+    if (p.type !== 'barrel' || p.gone) continue;
+    if (cheb(p.x, p.y, x, y) > r || !lineOfSight(b, s.doors, x, y, p.x, p.y)) continue;
+    explodeBarrel(ctx, p, by);
+  }
+}

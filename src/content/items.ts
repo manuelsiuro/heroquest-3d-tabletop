@@ -1,4 +1,4 @@
-import { ItemDef, ItemId } from '../engine/types';
+import { BeltItem, ItemDef, ItemId, SpellTarget } from '../engine/types';
 
 export const ITEMS: Record<ItemId, ItemDef> = {
   short_sword: { id: 'short_sword', slot: 'weapon', price: 150, atk: 1 },
@@ -39,6 +39,17 @@ export const SHOP_ORDER: ItemId[] = [
 ];
 
 export const DRAUGHT_HEAL = 4;
+
+/** Holy water: the damage it does to a boss (any other undead foe is destroyed). */
+export const HOLY_WATER_BOSS_DAMAGE = 3;
+
+/** What each belt item is aimed at, as a spell is (a tile, the hero themselves, a foe). */
+export const BELT_TARGET: Record<BeltItem, SpellTarget> = {
+  fire_flask: 'tile',
+  smoke_bomb: 'self',
+  ember_scroll: 'foe',
+  lantern_oil: 'self',
+};
 
 /** Numbers quoted by the belt items' texts. */
 export const BELT_NUMBERS = {

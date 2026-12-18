@@ -1,0 +1,107 @@
+// How a quest ends: victory, defeat, heroes leaving by the exit, the collapse that follows a
+// `slayEscape` target's fall, and who acts next when the active hero is gone.
+
+import { heroActor } from './ctx';
+import type { Ctx } from './ctx';
+import { gatherAll } from './loot';
+import { onBoard } from './queries';
+import { GameState, HeroState, MonsterState, Objective } from './types';
+
+export function win(ctx: Ctx) {
+  if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
+  ctx.s.phase = 'won';
+  gatherAll(ctx);
+  ctx.ev.push({ t: 'won' });
+}
+
+export function checkLoss(ctx: Ctx) {
+  const { s } = ctx;
+  if (s.phase === 'won' || s.phase === 'lost') return;
+  if (!s.heroes.some(onBoard)) {
+    // the last hero on the board fell in the collapse, but others got out: the quest is won
+    if (s.collapse && s.heroes.some((h) => h.alive && h.escaped)) {
+      win(ctx);
+      return;
+    }
+    s.phase = 'lost';
+    ctx.ev.push({ t: 'lost' });
+  }
+}
+
+/** Selects the next hero who still has a turn. Returns false when none is left. */
+export function pickNextHero(ctx: Ctx): boolean {
+  const { s } = ctx;
+  const next = s.heroes.find((o) => onBoard(o) && !o.turn.done);
+  if (!next) return false;
+  if (next.id !== s.active) {
+    s.active = next.id;
+    ctx.ev.push({ t: 'select', hero: next.id });
+  }
+  return true;
+}
+
+export function atExit(ctx: Ctx, h: HeroState): boolean {
+  const ex = ctx.q.exit;
+  return Boolean(ex && ex[0] === h.x && ex[1] === h.y);
+}
+
+/** Whether hero h, on the exit, may leave now: it completes the quest (or, in a collapse, saves them). */
+function canLeave(s: GameState, o: Objective, h: HeroState): boolean {
+  const comp = s.companion;
+  switch (o.kind) {
+    case 'escape':
+      return true;
+    case 'retrieve':
+      return h.relic === o.relic;
+    case 'rescue':
+      return comp !== null && comp.freed && comp.leader === h.id;
+    case 'slayEscape':
+      return s.collapse !== null;
+    case 'slay':
+    case 'seal':
+      return false;
+  }
+}
+
+/** A hero on the exit leaves if that completes the quest (or, in a collapse, to save themselves). */
+export function tryEscape(ctx: Ctx, h: HeroState): boolean {
+  const { s, q } = ctx;
+  const o = q.objective;
+  const comp = s.companion;
+  if (!canLeave(s, o, h)) return false;
+  h.escaped = true;
+  ctx.ev.push({ t: 'escape', who: heroActor(h.id) });
+  // fleeing the collapse: won once nobody is left on the board
+  if (o.kind === 'slayEscape') {
+    if (!s.heroes.some(onBoard)) win(ctx);
+    return true;
+  }
+  if (o.kind === 'rescue' && comp) {
+    comp.escaped = true;
+    ctx.ev.push({ t: 'escape', who: { kind: 'companion' } });
+  }
+  win(ctx);
+  return true;
+}
+
+/** Monster m is gone for good: a slay objective's target wins the quest, a slayEscape one starts the collapse. */
+export function onSlain(ctx: Ctx, m: MonsterState) {
+  const o = ctx.q.objective;
+  if (o.kind === 'slay' && o.target === m.id) win(ctx);
+  if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
+}
+
+/** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */
+export function startCollapse(ctx: Ctx) {
+  const { s, q } = ctx;
+  if (s.collapse) return;
+  s.collapse = { from: s.round };
+  s.cracks = [];
+  ctx.ev.push({ t: 'collapse' });
+  for (const h of s.heroes) {
+    if (!onBoard(h) || !q.exit || h.x !== q.exit[0] || h.y !== q.exit[1]) continue;
+    h.escaped = true;
+    ctx.ev.push({ t: 'escape', who: { kind: 'hero', id: h.id } });
+  }
+  if (!s.heroes.some(onBoard) && s.heroes.some((h) => h.alive)) win(ctx);
+}

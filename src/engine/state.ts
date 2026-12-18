@@ -1,20 +1,22 @@
 import { eliteChance } from '../content/elites';
+import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
+import { SOLID_PIECE } from '../content/pieces';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
-import { Board, boardOf, DIR_OF } from './board';
-import { applyElite, updateVision } from './reducer';
+import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
 import { hash, int, next, shuffle } from './rng';
-import { questTerrain, shuffledEvents, startRooms } from './tide';
+import { applyElite } from './spawn';
 import { DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
+import { questTerrain, updateVision } from './world';
 
 export function freshParty(): PartyHero[] {
   return HERO_ORDER.map((cls) => ({
     cls,
     gold: 0,
     equipment: {},
-    draughts: cls === 'arcanist' ? 1 : 0,
+    draughts: HEROES[cls].startDraughts ?? 0,
     holyWater: 0,
     trapKits: 0,
     belt: {},
@@ -120,7 +122,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     collapse: null,
     cracks: [],
   };
-  s.deck = shuffle(s, CARDS.map((_, i) => i));
+  s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
   // some of the quest's monsters are elites (never in the tutorial, never a boss)
   const chance = eliteChance(quest.order);
@@ -129,6 +131,19 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
   }
   updateVision({ s, b, q: quest, ev: [] });
   return s;
+}
+
+/** The treasure deck, shuffled (indices into CARDS). */
+export const treasureDeck = (s: GameState): number[] => shuffle(s, CARDS.map((_, i) => i));
+
+/** The quest's dungeon event pile, shuffled (empty in the tutorial). */
+export function shuffledEvents(s: GameState, q: QuestDef): number[] {
+  return q.tutorial ? [] : shuffle(s, deckFor(q.biome));
+}
+
+/** Rooms the party starts in. */
+function startRooms(q: QuestDef, region: Int16Array, w: number): number[] {
+  return [...new Set(q.start.map(([x, y]) => region[y * w + x]).filter((r) => r > 0))];
 }
 
 const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
@@ -155,13 +170,13 @@ function questPieces(q: QuestDef, b: Board): PieceState[] {
   });
 }
 
-/** A ghoul placed next to a sarcophagus lurks in it. */
+/** A lurker (a ghoul) placed next to a sarcophagus lurks in it. */
 function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
-  if (mp.type !== 'ghoul' || mp.boss) return false;
+  if (!MONSTERS[mp.type].lurks || mp.boss) return false;
   for (let d = 0; d < 4; d++) {
     const x = mp.x + DX[d];
     const y = mp.y + DY[d];
-    if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.edge[(mp.y * b.w + mp.x) * 4 + d] !== -2) continue;
+    if (x < 0 || y < 0 || x >= b.w || y >= b.h || b.edge[(mp.y * b.w + mp.x) * 4 + d] !== EDGE_OPEN) continue;
     const f = b.furnitureAt[y * b.w + x];
     if (f >= 0 && q.furniture[f].type === 'sarcophagus') return true;
   }
@@ -216,7 +231,7 @@ export function upgradeState(s: GameState): GameState {
       s.loot.some((l) => l.x === x && l.y === y);
     for (const p of s.pieces) {
       // a piece that would land under a figure (or a pile) in this game is left out
-      if (p.type !== 'chandelier' && p.type !== 'bridge' && taken(p.x, p.y)) p.gone = true;
+      if (SOLID_PIECE[p.type] && taken(p.x, p.y)) p.gone = true;
       if (p.type === 'lever') p.on = s.doors.find((d) => d.id === p.door)?.open ?? false;
       if (p.type === 'bridge') for (const i of p.tiles ?? []) if (!s.terrain[i]) s.terrain[i] = TERRAINS.indexOf('bridge') + 1;
     }

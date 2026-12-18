@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { BEHAVIOUR, PIECE } from '../src/content/pieces';
 import { ELITE } from '../src/content/elites';
 import { TRINKET } from '../src/content/trinkets';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
+import { ASHGATE } from '../src/content/quests/ashgate';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
-import { ELITE_TRAITS, TRINKETS, type HeroState, type PieceType } from '../src/engine/types';
+import { ELITE_TRAITS, PIECE_TYPES, TRINKETS, type HeroState } from '../src/engine/types';
 import { hasKey, LANGS, setLang } from '../src/i18n';
 import { eliteRule, foeBehaviour, percent, pieceRule, trinketRule } from '../src/ui/contentText';
 import { interactKind } from '../src/ui/hud/ActionBar';
@@ -42,14 +42,13 @@ describe('0.8 rules in the interface', () => {
 
   it('quote elites, things in a room and monsters’ ways from the data', () => {
     const traitN = { burning: ELITE.burningDamage, armoured: ELITE.armouredDef, swift: ELITE.swiftMove, vampiric: ELITE.vampiricHeal };
-    const pieces: PieceType[] = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'];
     for (const lang of LANGS) {
       setLang(lang);
       for (const k of ELITE_TRAITS) {
         expect(eliteRule(k)).toContain(`${traitN[k]}`);
         expect(hasKey(`elite.${k}`)).toBe(true);
       }
-      for (const k of pieces) {
+      for (const k of PIECE_TYPES) {
         expect(pieceRule(k)).not.toMatch(/\{\w+\}/);
         expect(hasKey(`piece.${k}`)).toBe(true);
       }

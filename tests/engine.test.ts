@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
+import { ASHGATE } from '../src/content/quests/ashgate';
 import { buildBoard, EDGE_OPEN, EDGE_WALL } from '../src/engine/board';
 import { countBlocks, countHits, rollRunes } from '../src/engine/dice';
 import { lineOfSight } from '../src/engine/los';
@@ -7,14 +7,11 @@ import { heroById, reachable, visibleOf } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { d6 } from '../src/engine/rng';
 import { createGame, freshParty } from '../src/engine/state';
-import { GameState, QuestDef } from '../src/engine/types';
+import { QuestDef } from '../src/engine/types';
+
+import { ok } from './helpers';
 
 const game = (seed = 1, q: QuestDef = ASHGATE) => createGame(q, freshParty(), seed);
-const ok = (s: GameState, a: Parameters<typeof step>[1]) => {
-  const r = step(s, a);
-  expect(r.error).toBeUndefined();
-  return r;
-};
 
 describe('board', () => {
   const b = buildBoard(ASHGATE);

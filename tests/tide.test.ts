@@ -6,16 +6,15 @@ import { ITEMS, SHOP_ORDER } from '../src/content/items';
 import { DROP_ITEMS } from '../src/content/loot';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
-import { LANTERNS } from '../src/content/quests/q1-lanterns';
-import { ARCHIVE } from '../src/content/quests/q4-archive';
+import { ASHGATE } from '../src/content/quests/ashgate';
+import { LANTERNS } from '../src/content/quests/lanterns';
+import { ARCHIVE } from '../src/content/quests/archive';
 import * as dev from '../src/engine/devOps';
 import { costed } from '../src/engine/path';
 import {
   boardOfState,
   canUse,
   dreadLevel,
-  heroById,
   interactables,
   isFree,
   monsterAttackBonus,
@@ -24,64 +23,21 @@ import {
   reachable,
   standable,
   terrainAt,
+  terrainCode,
   visibleOf,
 } from '../src/engine/queries';
-import { Ctx, step } from '../src/engine/reducer';
+import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { stepsFrom } from '../src/engine/tide';
-import { Action, GameEvent, GameState, HeroClass, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
+import { stepsFrom } from '../src/engine/world';
+import { GameEvent, GameState, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
-const hero = heroById;
-const W = (s: GameState) => boardOfState(s).w;
-const tile = (s: GameState, x: number, y: number) => y * W(s) + x;
-const code = (t: Terrain) => TERRAINS.indexOf(t) + 1;
-const setT = (s: GameState, x: number, y: number, t: Terrain | null) => (s.terrain[tile(s, x, y)] = t ? code(t) : 0);
-const ok = (s: GameState, a: Action) => {
-  const r = step(s, a);
-  expect(r.error).toBeUndefined();
-  return r;
-};
-const of = <T extends GameEvent['t']>(ev: GameEvent[], t: T) => ev.filter((e): e is Extract<GameEvent, { t: T }> => e.t === t);
+import { sandbox as board, ctxOf, endRound, hero, of, ok, place, revive, tile } from './helpers';
 
-/** Everything explored, ordinary doors open, every monster gone (revive the ones a test needs). */
-function sandbox(q: QuestDef = ASHGATE, seed = 1): GameState {
-  const s = createGame(q, freshParty(), seed);
-  s.explored.fill(1);
-  for (const d of s.doors) if (!d.secret) d.open = true;
-  for (const m of s.monsters) m.alive = false;
-  return s;
-}
-const revive = (s: GameState, id: string, x?: number, y?: number) => {
-  const m = s.monsters.find((mm) => mm.id === id)!;
-  m.alive = true;
-  m.aware = true;
-  if (x !== undefined) [m.x, m.y] = [x, y!];
-  return m;
-};
-const place = (s: GameState, id: HeroClass, x: number, y: number, steps?: number) => {
-  const h = hero(s, id);
-  [h.x, h.y] = [x, y];
-  s.active = id;
-  if (steps !== undefined) {
-    h.turn.rolled = steps;
-    h.turn.moveLeft = steps;
-  }
-  return h;
-};
-/** Ends every hero's turn: the foes act and the next round starts. */
-function endRound(s: GameState) {
-  const ev: GameEvent[] = [];
-  const round = s.round;
-  while (s.round === round && s.phase === 'heroes') {
-    const r = ok(s, { a: 'end' });
-    s = r.state;
-    ev.push(...r.events);
-  }
-  return { state: s, events: ev };
-}
-const ctxOf = (s: GameState): Ctx => ({ s, b: boardOfState(s), q: QUESTS.find((q) => q.id === s.questId)!, ev: [] });
+const setT = (s: GameState, x: number, y: number, t: Terrain | null) => (s.terrain[tile(s, x, y)] = terrainCode(t));
+/** Everything explored, every door open (portcullises too), every monster gone (revive the ones a test needs). */
+const sandbox = (q: QuestDef = ASHGATE, seed = 1) => board(q, seed, { openPortcullis: true, keepTraits: true });
 
 // ---------------------------------------------------------------- terrain
 
@@ -91,7 +47,8 @@ describe('terrain', () => {
     expect(s.terrain.length).toBe(boardOfState(s).w * boardOfState(s).h);
     expect(terrainAt(s, 13, 2)).toBe('rubble');
     expect(terrainAt(s, 2, 2)).toBeNull();
-    expect(TERRAINS).toEqual(['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge']);
+    // saves store 1 + the index in TERRAINS: the codes never move (a new terrain goes at the end)
+    expect(TERRAINS.slice(0, 6)).toEqual(['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge']);
   });
 
   it.each(['water', 'rubble'] as const)('%s costs 2 movement to enter', (t) => {
@@ -313,7 +270,7 @@ describe('the Ash Tide', () => {
     const s = sandbox();
     s.dread = DREAD.max;
     expect(of(endRound(s).events, 'dread')).toEqual([]);
-    const r = dev.devStep(sandbox(), (ctx) => dev.setDread(ctx, -5));
+    const r = dev.devStep(sandbox(), dev.setDread(-5));
     expect(r.state.dread).toBe(0);
   });
 
@@ -435,7 +392,7 @@ describe('the dungeon event deck', () => {
   });
 
   const play = (s: GameState, card: string) => {
-    const r = dev.devStep(s, (ctx) => dev.drawEvent(ctx, card));
+    const r = dev.devStep(s, dev.drawEvent(card));
     expect(r.error).toBeUndefined();
     expect(r.events[0]).toEqual({ t: 'dungeon', card });
     return r;
@@ -470,7 +427,7 @@ describe('the dungeon event deck', () => {
     nearParty(s, ev.tiles, EVENTS.near);
     for (const i of ev.tiles) {
       expect(s.terrain[i]).toBe(0);
-      expect(r.state.terrain[i]).toBe(code(terrain));
+      expect(r.state.terrain[i]).toBe(terrainCode(terrain));
     }
   });
 
@@ -764,7 +721,7 @@ describe('old saves, cheats and determinism', () => {
     let r = dev.devStep(s, dev.setDread(12));
     expect(r.state.dread).toBe(12);
     expect(of(r.events, 'dreadLevel')).toEqual([{ t: 'dreadLevel', level: 2, rising: true }]);
-    r = dev.devStep(r.state, (ctx) => dev.setDread(ctx, 99));
+    r = dev.devStep(r.state, dev.setDread(99));
     expect(r.state.dread).toBe(DREAD.max);
     expect(dev.devStep(s, dev.drawEvent('no_such_card')).error).toBe('no such event card');
     // any biome's card plays anywhere
@@ -773,12 +730,12 @@ describe('old saves, cheats and determinism', () => {
     expect(r.state.events).toEqual(s.events);
     r = dev.devStep(s, dev.setTerrain(1, 2, 'water'));
     expect(r.events).toEqual([{ t: 'terrain', tiles: [tile(s, 1, 2)], terrain: 'water' }]);
-    r = dev.devStep(r.state, (ctx) => dev.setTerrain(ctx, 1, 2, null));
+    r = dev.devStep(r.state, dev.setTerrain(1, 2, null));
     expect(terrainAt(r.state, 1, 2)).toBeNull();
     expect(dev.devStep(s, dev.setTerrain(2, 2, 'chasm')).error).toBe('something stands there');
     expect(dev.devStep(s, dev.setTerrain(0, 0, 'water')).error).toBe('not a floor tile');
     s = r.state;
-    expect(s.terrain.every((c) => c === 0 || c === code('dark'))).toBe(true);
+    expect(s.terrain.every((c) => c === 0 || c === terrainCode('dark'))).toBe(true);
   });
 
   it('the same seed and actions give the same game, tide and events included', () => {

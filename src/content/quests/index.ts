@@ -1,10 +1,10 @@
 import { QuestDef } from '../../engine/types';
-import { ASHGATE } from './q0-ashgate';
-import { LANTERNS } from './q1-lanterns';
-import { CARTOGRAPHER } from './q2-cartographer';
-import { CINDERS } from './q3-cinders';
-import { ARCHIVE } from './q4-archive';
-import { THRONE } from './q5-throne';
+import { ASHGATE } from './ashgate';
+import { LANTERNS } from './lanterns';
+import { CARTOGRAPHER } from './cartographer';
+import { CINDERS } from './cinders';
+import { ARCHIVE } from './archive';
+import { THRONE } from './throne';
 import { BELLFIELD } from './bellfield';
 import { GALLERIES } from './galleries';
 import { SUNKEN } from './sunken';

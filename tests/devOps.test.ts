@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
+import { ASHGATE } from '../src/content/quests/ashgate';
 import { newCampaign, unlockedQuests } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, heroById, isFree, visibleOf } from '../src/engine/queries';
-import { damageHero, Ctx, resolveAttack } from '../src/engine/reducer';
+import { damageHero, resolveAttack } from '../src/engine/combat';
+import type { Ctx } from '../src/engine/ctx';
 import { createGame, freshParty } from '../src/engine/state';
-import { GameState } from '../src/engine/types';
+import { ITEMS } from '../src/content/items';
+import { GameState, HERO_ORDER } from '../src/engine/types';
 
 const game = (q = ASHGATE) => createGame(q, freshParty(), 1);
 const run = (s: GameState, fn: (ctx: Ctx) => string | void) => {
@@ -68,9 +70,34 @@ describe('developer cheats', () => {
     expect(heroById(s, 'sellsword').equipment.body).toBe('chain_mail');
     s = run(s, dev.equip('arcanist', 'plate')).state; // forbidden: ignored
     expect(heroById(s, 'arcanist').equipment.body).toBeUndefined();
-    expect(dev.allowedGear('arcanist')).toEqual(['short_sword', 'staff', 'helm']);
+    for (const cls of HERO_ORDER) {
+      const gear = dev.allowedGear(cls);
+      expect(gear.length).toBeGreaterThan(0);
+      for (const id of gear) expect(ITEMS[id].slot !== 'consumable' && !ITEMS[id].forbidden?.includes(cls), `${cls} ${id}`).toBe(true);
+    }
+    expect(dev.allowedGear('arcanist')).not.toContain('plate');
     s = run(s, dev.unequipSlot('sellsword', 'weapon')).state;
     expect(heroById(s, 'sellsword').equipment.weapon).toBeUndefined();
+  });
+
+  it('drop a loot pile next to a hero, one pile per tile', () => {
+    let s = game();
+    const h = heroById(s, 'sellsword');
+    const r = run(s, dev.dropLoot('sellsword'));
+    s = r.state;
+    expect(s.loot).toHaveLength(1);
+    const pile = s.loot[0];
+    expect(Math.abs(pile.x - h.x) + Math.abs(pile.y - h.y)).toBe(1);
+    expect(pile.gold).toBe(25);
+    expect(r.events).toContainEqual({ t: 'loot', id: pile.id, x: pile.x, y: pile.y, gold: 25, items: pile.items, from: '' });
+    s = run(s, dev.dropLoot('sellsword')).state;
+    expect(new Set(s.loot.map((l) => `${l.x},${l.y}`)).size).toBe(s.loot.length);
+  });
+
+  it('take a campaign hero’s gear off', () => {
+    let c = dev.campaignEquip(newCampaign(), 'sellsword', 'helm');
+    c = dev.campaignUnequip(c, 'sellsword', 'helm');
+    expect(c.party.find((p) => p.cls === 'sellsword')!.equipment.helm).toBe(false);
   });
 
   it('extra movement and a fresh action', () => {

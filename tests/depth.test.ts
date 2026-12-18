@@ -6,13 +6,13 @@ import { LOOT } from '../src/content/loot';
 import { MONSTERS } from '../src/content/monsters';
 import { BEHAVIOUR, PIECE } from '../src/content/pieces';
 import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
-import { LANTERNS } from '../src/content/quests/q1-lanterns';
-import { CARTOGRAPHER } from '../src/content/quests/q2-cartographer';
-import { CINDERS } from '../src/content/quests/q3-cinders';
-import { ARCHIVE } from '../src/content/quests/q4-archive';
-import { THRONE } from '../src/content/quests/q5-throne';
-import { TRINKET, TRINKETS, foundGold } from '../src/content/trinkets';
+import { ASHGATE } from '../src/content/quests/ashgate';
+import { LANTERNS } from '../src/content/quests/lanterns';
+import { CARTOGRAPHER } from '../src/content/quests/cartographer';
+import { CINDERS } from '../src/content/quests/cinders';
+import { ARCHIVE } from '../src/content/quests/archive';
+import { THRONE } from '../src/content/quests/throne';
+import { TRINKET, foundGold } from '../src/content/trinkets';
 import { finishQuest, newCampaign, pendingOffer } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
 import { lineOfSight } from '../src/engine/los';
@@ -22,12 +22,12 @@ import {
   boardOfState,
   chandelierVictims,
   heroAtk,
-  heroById,
   heroDef,
   heroRanged,
   heroSpeed,
   heroStatParts,
   interactables,
+  interactTargets,
   monsterVisible,
   pieceTargets,
   rangedTargets,
@@ -36,36 +36,16 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
-import { Ctx, damageHero, damageMonster, resolveAttack, step } from '../src/engine/reducer';
+import { damageHero, damageMonster, resolveAttack } from '../src/engine/combat';
+import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { spawnOutOfSight } from '../src/engine/tide';
-import { Action, ELITE_TRAITS, EliteTrait, GameEvent, GameState, HeroClass, QuestDef, TERRAINS, TrinketId } from '../src/engine/types';
+import { spawnOutOfSight } from '../src/engine/spawn';
+import { ELITE_TRAITS, EliteTrait, GameState, HeroClass, QuestDef, TRINKETS, TrinketId } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
-const hero = heroById;
-const W = (s: GameState) => boardOfState(s).w;
-const tile = (s: GameState, x: number, y: number) => y * W(s) + x;
-const ok = (s: GameState, a: Action) => {
-  const r = step(s, a);
-  expect(r.error).toBeUndefined();
-  return r;
-};
-const of = <T extends GameEvent['t']>(ev: GameEvent[], t: T) => ev.filter((e): e is Extract<GameEvent, { t: T }> => e.t === t);
-const kinds = (ev: GameEvent[]) => ev.map((e) => e.t);
+import { endRound, hero, kinds, of, ok, place, run, sandbox, tile } from './helpers';
 
-/** Everything explored, ordinary doors open (portcullises down), every monster gone (revive the ones a test needs). */
-function sandbox(q: QuestDef = ASHGATE, seed = 1): GameState {
-  const s = createGame(q, freshParty(), seed);
-  s.explored.fill(1);
-  for (const d of s.doors) if (!d.secret && !d.portcullis) d.open = true;
-  for (const m of s.monsters) {
-    m.alive = false;
-    delete m.elite;
-    delete m.lurking;
-  }
-  return s;
-}
 const mon = (s: GameState, id: string) => s.monsters.find((m) => m.id === id)!;
 const revive = (s: GameState, id: string, x?: number, y?: number) => {
   const m = mon(s, id);
@@ -74,35 +54,7 @@ const revive = (s: GameState, id: string, x?: number, y?: number) => {
   if (x !== undefined) [m.x, m.y] = [x, y!];
   return m;
 };
-const place = (s: GameState, id: HeroClass, x: number, y: number, steps?: number) => {
-  const h = hero(s, id);
-  [h.x, h.y] = [x, y];
-  s.active = id;
-  if (steps !== undefined) {
-    h.turn.rolled = steps;
-    h.turn.moveLeft = steps;
-  }
-  return h;
-};
 const wear = (s: GameState, id: HeroClass, t: TrinketId) => (hero(s, id).trinket = t);
-function endRound(s: GameState) {
-  const ev: GameEvent[] = [];
-  const round = s.round;
-  while (s.round === round && s.phase === 'heroes') {
-    const r = ok(s, { a: 'end' });
-    s = r.state;
-    ev.push(...r.events);
-  }
-  return { state: s, events: ev };
-}
-/** Runs `fn` on a working copy like an action (the developer tool's runner). */
-function run(s: GameState, fn: (ctx: Ctx) => unknown) {
-  const r = dev.devStep(s, (ctx) => {
-    fn(ctx);
-  });
-  expect(r.error).toBeUndefined();
-  return r;
-}
 /** Temporarily changes content numbers. */
 function withContent<T extends object>(obj: T, patch: Partial<T>, fn: () => void) {
   const old = { ...obj };
@@ -117,17 +69,6 @@ function withContent<T extends object>(obj: T, patch: Partial<T>, fn: () => void
 // ---------------------------------------------------------------- trinkets
 
 describe('trinkets', () => {
-  it('ten of them, each with a picture and a name', async () => {
-    const { existsSync } = await import('fs');
-    const { join } = await import('path');
-    const { en } = await import('../src/i18n/en');
-    expect(TRINKETS.length).toBe(10);
-    for (const id of TRINKETS) {
-      expect(existsSync(join(__dirname, '..', 'public', 'items', `${id}.webp`)), id).toBe(true);
-      expect(`item.${id}.name` in en && `item.${id}.desc` in en, id).toBe(true);
-    }
-  });
-
   it('wayfarer buckle: one more square of movement, on the roll too', () => {
     const s = sandbox();
     const base = heroSpeed(hero(s, 'sellsword'));
@@ -703,8 +644,7 @@ describe('statues', () => {
 });
 
 describe('bridges', () => {
-  it('stand over the chasm as bridge terrain, after the older terrains', () => {
-    expect(TERRAINS.indexOf('bridge')).toBe(TERRAINS.length - 1);
+  it('stand over the chasm as bridge terrain', () => {
     const s = sandbox(CARTOGRAPHER);
     expect(terrainAt(s, 20, 2)).toBe('bridge');
     expect(s.pieces[2]).toEqual({ id: 's3', type: 'bridge', x: 20, y: 2, tiles: [tile(s, 20, 2)] });
@@ -715,7 +655,7 @@ describe('bridges', () => {
     const s = sandbox(CARTOGRAPHER);
     revive(s, 'm5', 20, 2);
     place(s, 'sellsword', 19, 2);
-    expect(interactables(s, hero(s, 'sellsword'))).toContain('s3');
+    expect(interactTargets(s, hero(s, 'sellsword'))).toContainEqual({ id: 's3', kind: 'bridge', tiles: [tile(s, 20, 2)] });
     const r = ok(s, { a: 'interact', id: 's3' });
     expect(r.events.slice(0, 4)).toEqual([
       { t: 'cut', id: 's3', tiles: [tile(s, 20, 2)] },

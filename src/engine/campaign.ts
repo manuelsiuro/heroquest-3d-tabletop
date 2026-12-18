@@ -1,7 +1,8 @@
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
+import { addConsumable } from './party';
 import { freshParty } from './state';
-import { BeltItem, GameState, HeroClass, ItemId, PartyHero, School, TrinketId, TrinketOffer } from './types';
+import { ConsumableId, GameState, HeroClass, ItemId, PartyHero, School, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 1;
@@ -88,12 +89,31 @@ export function buy(p: PartyHero, item: ItemId): PartyHero {
   } else if (def.slot === 'helm') n.equipment.helm = true;
   else if (def.slot === 'shield') n.equipment.shield = true;
   else if (def.slot === 'body') n.equipment.body = item as 'chain_mail' | 'plate';
-  else if (item === 'draught') n.draughts++;
-  else if (item === 'holy_water') n.holyWater++;
-  else if (item === 'trap_kit') n.trapKits++;
-  else if (def.slot === 'consumable') {
-    const b = item as BeltItem;
-    n.belt = { ...n.belt, [b]: (n.belt?.[b] ?? 0) + 1 };
-  }
+  else if (def.slot === 'consumable') addConsumable(n, item as ConsumableId);
   return n;
+}
+
+export type GearSlot = 'weapon' | 'helm' | 'shield' | 'body';
+
+/** A copy of the hero with nothing in `slot`. */
+export function unequip<T extends PartyHero>(h: T, slot: GearSlot): T {
+  const n = structuredClone(h);
+  if (slot === 'weapon') n.equipment.weapon = undefined;
+  if (slot === 'helm') n.equipment.helm = false;
+  if (slot === 'shield') n.equipment.shield = false;
+  if (slot === 'body') n.equipment.body = undefined;
+  return n;
+}
+
+/**
+ * A copy of the hero wearing `item` for free (found gear, the developer tool), with the Armory's
+ * rules: it replaces what the slot held (even a better body armour); a two-handed weapon drops
+ * the buckler, a buckler drops a two-handed weapon. The caller checks the class may wear it.
+ */
+export function wearFree<T extends PartyHero>(h: T, item: ItemId): T {
+  const def = ITEMS[item];
+  const clean = def.slot === 'consumable' ? h : unequip(h, def.slot);
+  if (def.slot === 'shield' && clean.equipment.weapon && ITEMS[clean.equipment.weapon].twoHanded) clean.equipment.weapon = undefined;
+  const bought = buy({ ...clean, gold: def.price }, item);
+  return { ...bought, gold: h.gold } as T;
 }
