@@ -1,7 +1,9 @@
 // Dev preview for props, furniture and decor (dashboard: /dev/#/props, or /dev/props.html?q=low).
 import { panel, readout } from './kit/page';
 import * as THREE from 'three';
-import type { FurnitureType } from '../src/engine/types';
+import { CHEST_KINDS, VALUABLES, type FurnitureType } from '../src/engine/types';
+import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
+import { DELVE_ITEM_MODELS, createChestKind, createDelveItem, createValuable } from '../src/render/models/delveLoot';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
 import {
   createAltar,
@@ -19,11 +21,11 @@ import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySel
 let quality = startQuality('high');
 
 const { renderer, scene, camera, controls } = createStage(40);
-camera.position.set(0, 9, 11);
-controls.target.set(0, 0.3, 0);
+camera.position.set(0, 10, 12.5);
+controls.target.set(0, 0.3, 0.8);
 controls.update();
 
-addBoardSlab(scene, 18, 12);
+addBoardSlab(scene, 18, 14);
 // Back wall at z = -4.5 with two door gaps (x = -6 and x = -4).
 const WZ = -4.5;
 addWallSegment(scene, -9, -6.5, WZ);
@@ -38,7 +40,7 @@ interface Placed {
 }
 let placed: Placed[] = [];
 const doors: Array<ReturnType<typeof createDoor>> = [];
-const chests: Array<ReturnType<typeof createChest>> = [];
+const chests: Array<ReturnType<typeof createChest> | ReturnType<typeof createChestKind>> = [];
 let altar: ReturnType<typeof createAltar> | null = null;
 
 function place(prop: Prop, x: number, z: number, ry = 0, y = 0) {
@@ -111,6 +113,17 @@ function build() {
     place(createDecor(k, 29), x, 3.9);
     x += 1.2;
   }
+  // the Deep Vaults' treasure: a chest of each kind (a trapped one looks plain), then the
+  // valuables and the belt items found down there, shown twice their size as on a loot heap
+  CHEST_KINDS.forEach((kind, i) => chests.push(place(createChestKind(kind, q), -7.5 + i * 1.3, 5.3) as ReturnType<typeof createChestKind>));
+  const small = (o: THREE.Object3D, px: number, pz: number) => {
+    o.scale.setScalar(2);
+    const g = new THREE.Group();
+    g.add(o);
+    place({ root: g, dispose: () => g.removeFromParent() }, px, pz);
+  };
+  VALUABLES.forEach((v, i) => small(createValuable(v, q), 0.6 + i * 0.5, 4.9));
+  DELVE_BELT_ITEMS.forEach((id, i) => small(createDelveItem(id as keyof typeof DELVE_ITEM_MODELS, q), 0.6 + i * 0.5, 5.8));
 }
 build();
 

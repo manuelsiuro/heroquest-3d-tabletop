@@ -9,7 +9,8 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import { DX, DY, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
+import { DX, DY, type ChestState, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
+import { createChestKind } from '../models/delveLoot';
 import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap, warmFurniture, type SecretDoorWalls } from '../models/props';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/setpieces';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
@@ -220,18 +221,7 @@ export class Furnishings {
       this.live.push(prop);
       this.gate(prop.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
     }
-    for (const c of s.chests) {
-      const prop = createChest(Boolean(c.relic), this.quality);
-      prop.root.position.copy(this.world(c.x, c.y));
-      prop.root.rotation.y = this.facing(c.x, c.y);
-      prop.setOpen(c.opened);
-      this.level.add(prop.root);
-      this.chests.set(c.id, prop);
-      this.live.push(prop);
-      this.gate(prop.root, [c.y * b.w + c.x]);
-      // an opened chest glows from within
-      this.lights.add(prop.light, c.y * b.w + c.x, prop.root);
-    }
+    for (const c of s.chests) this.chest(c);
     for (const p of s.props) {
       if (p.type === 'shrine') {
         this.shrine(p);
@@ -460,6 +450,24 @@ export class Furnishings {
     }
   }
 
+  /** A chest (built once; a developer's spawned chest appears at the next sync). A Deep Vaults chest is drawn by its kind. */
+  private chest(c: ChestState): ChestProp {
+    const have = this.chests.get(c.id);
+    if (have) return have;
+    const b = this.b;
+    const prop = c.kind ? createChestKind(c.kind, this.quality) : createChest(Boolean(c.relic), this.quality);
+    prop.root.position.copy(this.world(c.x, c.y));
+    prop.root.rotation.y = this.facing(c.x, c.y);
+    prop.setOpen(c.opened);
+    this.level.add(prop.root);
+    this.chests.set(c.id, prop);
+    this.live.push(prop);
+    this.gate(prop.root, [c.y * b.w + c.x]);
+    // an opened chest glows from within
+    this.lights.add(prop.light, c.y * b.w + c.x, prop.root);
+    return prop;
+  }
+
   /** A shrine (built once; `sealed` = used). */
   shrine(p: Pick<PropState, 'id' | 'x' | 'y' | 'sealed'>): ShrineProp {
     const have = this.shrines.get(p.id);
@@ -486,7 +494,7 @@ export class Furnishings {
       p.setOpen(d.open);
       p.root.userData.door = d.id;
     }
-    for (const c of s.chests) this.chests.get(c.id)?.setOpen(c.opened);
+    for (const c of s.chests) this.chest(c).setOpen(c.opened);
     for (const a of s.props) {
       if (a.type === 'shrine') {
         const sp = this.shrine(a);

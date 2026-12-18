@@ -15,6 +15,7 @@ import { useDevBridge } from './bridge';
 import { Btn, heroName, narrow } from './controls';
 import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawer, TideSection, TurnSection } from './sections';
 import { XRay } from './xray';
+import { LootSection } from './lootSection';
 
 export default function DevTool() {
   const b = useDevBridge();
@@ -209,6 +210,7 @@ export default function DevTool() {
                 spread={[spread, setSpread]}
                 chill={[chill, setChill]}
               />
+              <LootSection d={d} />
             </>
           )}
 
