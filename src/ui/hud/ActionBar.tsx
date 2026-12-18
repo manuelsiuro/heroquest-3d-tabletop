@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { DREAD } from '../../content/dread';
 import { ROOM } from '../../content/events';
 import { PIECE } from '../../content/pieces';
@@ -26,6 +26,7 @@ import {
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
+import { useCssVarHeight } from '../components/hooks';
 import { beltError, beltRule, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
@@ -107,21 +108,11 @@ export function ActionBar(props: {
     if (props.busy) setMenu(null);
   }, [props.busy]);
 
-  // publish the bar height so the dice tray, toasts and chronicle sit above it
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement.style;
-    // --actionbar-h: the whole bar, spell list included; --toolbar-h: the row of actions alone,
-    // which is what the spell list measures its own room against (no feedback loop)
-    const ro = new ResizeObserver(() => {
-      root.setProperty('--actionbar-h', `${el.offsetHeight + 12}px`);
-      if (tools.current) root.setProperty('--toolbar-h', `${tools.current.offsetHeight}px`);
-    });
-    ro.observe(el);
-    if (tools.current) ro.observe(tools.current);
-    return () => ro.disconnect();
-  }, []);
+  // publish the bar height so the dice tray, toasts and chronicle sit above it.
+  // --actionbar-h: the whole bar, spell list included; --toolbar-h: the row of actions alone,
+  // which is what the spell list measures its own room against (no feedback loop)
+  useCssVarHeight(bar, '--actionbar-h', 12);
+  useCssVarHeight(tools, '--toolbar-h');
 
   const spells = h ? heroSpells(h) : [];
   const acting = h ? canAct(s, h) : false;

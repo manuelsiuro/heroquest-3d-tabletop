@@ -57,6 +57,7 @@ import { GameMenu } from '../hud/GameMenu';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
+import { useTransient } from '../components/hooks';
 
 export interface QuestEnd {
   state: GameState;
@@ -98,19 +99,20 @@ export function Game(props: {
   );
   const [banner, setBanner] = useState<BannerState | null>(null);
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
-  const [eventCard, setEventCard] = useState<EventCardState | null>(null);
+  const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
   /** Desktop: the ground under the mouse when it has a rule (terrain, a rumbling vent), and where to show it. */
   const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
-  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const [toast, setToast] = useTransient<{ text: string; id: number }>(2600);
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
   const [inventory, setInventory] = useState<HeroClass | null>(null);
-  const [diceCaption, setDiceCaption] = useState<string | null>(null);
+  /** The last roll in words, kept until a while after the step has played. */
+  const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
   const [failed, setFailed] = useState(false);
   const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
@@ -242,24 +244,12 @@ export function Game(props: {
   }, [s, h, reach, mode, targets, hover, busy]);
 
   // ---------------------------------------------------------------- feedback
-  const showToast = useCallback((text: string) => {
-    setToast({ text, id: Date.now() });
-  }, []);
-  useEffect(() => {
-    if (!diceCaption || busy) return;
-    const id = setTimeout(() => setDiceCaption(null), 3500);
-    return () => clearTimeout(id);
-  }, [diceCaption, busy]);
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 2600);
-    return () => clearTimeout(id);
-  }, [toast]);
-  useEffect(() => {
-    if (!eventCard) return;
-    const id = setTimeout(() => setEventCard(null), settingsRef.current.fast ? 2600 : 3800);
-    return () => clearTimeout(id);
-  }, [eventCard]);
+  const showToast = useCallback(
+    (text: string) => {
+      setToast({ text, id: Date.now() });
+    },
+    [setToast]
+  );
 
   const hooks = useMemo(
     () => ({

@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from 'react';
+import { CSSProperties, useState } from 'react';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { Campaign, newCampaign } from '../../engine/campaign';
@@ -6,6 +6,7 @@ import { HERO_ORDER, HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
+import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { heroAbility, spellDesc } from '../contentText';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
@@ -45,14 +46,10 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
   };
   const step = (d: number) => pick(HERO_ORDER[(HERO_ORDER.indexOf(focus) + d + HERO_ORDER.length) % HERO_ORDER.length]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,[role=dialog]')) return;
-      if (e.key === 'ArrowLeft') step(-1);
-      else if (e.key === 'ArrowRight') step(1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  useWindowKeys((e) => {
+    if (inFieldOrDialog(e)) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    else if (e.key === 'ArrowRight') step(1);
   });
 
   const h = HEROES[focus];

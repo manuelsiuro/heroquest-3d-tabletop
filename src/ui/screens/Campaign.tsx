@@ -7,6 +7,7 @@ import { heroSpeed } from '../../engine/queries';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';
+import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
@@ -46,16 +47,12 @@ export function CampaignScreen(props: {
     audio.play('page');
     setSel(id);
   };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLElement && e.target.closest('input,textarea,[role=dialog]')) return;
-      const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-      if (!d) return;
-      e.preventDefault();
-      choose(QUESTS[Math.min(QUESTS.length - 1, Math.max(0, idx + d))].id);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+  useWindowKeys((e) => {
+    if (inFieldOrDialog(e)) return;
+    const d = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    choose(QUESTS[Math.min(QUESTS.length - 1, Math.max(0, idx + d))].id);
   });
 
   const chapter = (order: number) => (order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: order }));

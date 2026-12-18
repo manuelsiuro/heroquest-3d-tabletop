@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { questById } from '../../content/quests';
 import { exitSteps } from '../../engine/collapse';
 import { boardOfState, onBoard } from '../../engine/queries';
@@ -7,6 +7,7 @@ import { updateSettings, useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import type { CameraView } from '../../render/scene/world';
 import { cap, monsterName, tr } from '../text';
+import { useCssVarHeight } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { TideGauge } from './TideGauge';
 
@@ -89,16 +90,7 @@ export function TopBar(props: {
   // publish where the bar ends, so the hero cards and the chronicle sit below it even when
   // a long quest title or objective takes two lines
   const bar = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight + 8}px`));
-    ro.observe(el);
-    return () => {
-      ro.disconnect();
-      document.documentElement.style.removeProperty('--topbar-h');
-    };
-  }, []);
+  useCssVarHeight(bar, '--topbar-h', 8);
   return (
     <header
       ref={bar}

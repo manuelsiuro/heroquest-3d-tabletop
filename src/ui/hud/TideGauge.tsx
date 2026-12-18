@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { DREAD, dreadLevelOf } from '../../content/dread';
 import { t, useLang } from '../../i18n';
 import { tr } from '../text';
+import { useTransient } from '../components/hooks';
 import { TIDE_EFFECTS, TIDE_FALLS, tideBands, tideChange, tideRises } from '../tide';
 
 /** Colour of each level's band, from cold ash to a red blaze. */
@@ -58,7 +59,7 @@ export function TideGauge({ value, onOpen }: { value: number; onOpen?(): void })
   useLang();
   const level = dreadLevelOf(value);
   const [open, setOpen] = useState<null | 'hover' | 'pinned'>(null);
-  const [anim, setAnim] = useState<{ kind: 'pulse' | 'flare'; id: number } | null>(null);
+  const [anim, setAnim] = useTransient<{ kind: 'pulse' | 'flare'; id: number }>((a) => (a.kind === 'flare' ? 1700 : 700));
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -69,12 +70,7 @@ export function TideGauge({ value, onOpen }: { value: number; onOpen?(): void })
     const kind = tideChange(prev.current, value);
     prev.current = value;
     if (kind !== 'none') setAnim({ kind, id: Date.now() });
-  }, [value]);
-  useEffect(() => {
-    if (!anim) return;
-    const id = setTimeout(() => setAnim(null), anim.kind === 'flare' ? 1700 : 700);
-    return () => clearTimeout(id);
-  }, [anim]);
+  }, [value, setAnim]);
 
   // the popover hangs under the ring, kept on screen
   useLayoutEffect(() => {
