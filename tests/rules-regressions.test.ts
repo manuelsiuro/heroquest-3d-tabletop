@@ -5,10 +5,9 @@ import { LANTERNS } from '../src/content/quests/lanterns';
 import { CARTOGRAPHER } from '../src/content/quests/cartographer';
 import { createGame, freshParty } from '../src/engine/state';
 import { step } from '../src/engine/reducer';
-import { activeHero, boardOfState, reachable, spellTargets, visibleOf } from '../src/engine/queries';
-import { GameState } from '../src/engine/types';
+import { activeHero, boardOfState, heroById, reachable, spellTargets, visibleOf } from '../src/engine/queries';
 
-const hero = (s: GameState, id: string) => s.heroes.find((h) => h.id === id)!;
+const hero = heroById;
 
 describe('rules regressions', () => {
   it('the foes act when the last hero to act falls on their own turn', () => {

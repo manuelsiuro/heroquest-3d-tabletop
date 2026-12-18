@@ -7,11 +7,11 @@ import { ASHGATE } from '../src/content/quests/ashgate';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
 import { buy, canBuy, finishQuest, newCampaign } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
-import { beltTargets, boardOfState, canUse, heroById, inSmoke, spellTargets } from '../src/engine/queries';
+import { beltTargets, boardOfState, canUse, inSmoke, spellTargets } from '../src/engine/queries';
 import { damageMonster, resolveAttack } from '../src/engine/combat';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { BeltItem, GameEvent, GameState, HeroClass, HeroTurn, ItemId, MonsterType } from '../src/engine/types';
+import { BeltItem, GameState, HeroClass, HeroTurn, ItemId, MonsterType } from '../src/engine/types';
 
 /** The tutorial with everything explored, the first door open, and only the first goblin left standing. */
 function sandbox(): GameState {
@@ -23,25 +23,9 @@ function sandbox(): GameState {
   return s;
 }
 
-const hero = heroById;
+import { endRound, hero, kinds, ok } from './helpers';
+
 const give = (s: GameState, id: HeroClass, item: BeltItem, n = 1) => (hero(s, id).belt = { ...hero(s, id).belt, [item]: n });
-const ok = (s: GameState, a: Parameters<typeof step>[1]) => {
-  const r = step(s, a);
-  expect(r.error).toBeUndefined();
-  return r;
-};
-const kinds = (ev: GameEvent[]) => ev.map((e) => e.t);
-/** Ends every hero's turn: the foes act and the next round starts. */
-function endRound(s: GameState) {
-  const ev: GameEvent[] = [];
-  const round = s.round;
-  while (s.round === round && s.phase === 'heroes') {
-    const r = ok(s, { a: 'end' });
-    s = r.state;
-    ev.push(...r.events);
-  }
-  return { state: s, events: ev };
-}
 /** Kills a monster outside any action (no hero gets the kill), like the developer tool. */
 function kill(s: GameState, id: string, prep?: (s: GameState) => void) {
   const r = dev.devStep(s, (ctx) => {

@@ -2,7 +2,7 @@
 // quest's target falls, the new biomes' event cards, the campaign of ten.
 import { describe, expect, it } from 'vitest';
 import { COLLAPSE } from '../src/content/collapse';
-import { EVENT_CARDS, EVENTS, deckFor, eventCardIndex } from '../src/content/events';
+import { EVENT_CARDS, EVENTS, deckFor } from '../src/content/events';
 import { QUESTS } from '../src/content/quests';
 import { BELLFIELD } from '../src/content/quests/bellfield';
 import { FALLINGHALL } from '../src/content/quests/fallinghall';
@@ -13,71 +13,16 @@ import { exitSteps, floodRise } from '../src/engine/collapse';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, heroById, standable, terrainAt, terrainOf } from '../src/engine/queries';
 import { damageHero } from '../src/engine/combat';
-import type { Ctx } from '../src/engine/ctx';
 import { firesAtRound, step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { Action, BIOMES, GameEvent, GameState, HeroClass, QuestDef } from '../src/engine/types';
+import { BIOMES, GameState, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
-const hero = heroById;
-const W = (s: GameState) => boardOfState(s).w;
-const tile = (s: GameState, x: number, y: number) => y * W(s) + x;
-const ok = (s: GameState, a: Action) => {
-  const r = step(s, a);
-  expect(r.error).toBeUndefined();
-  return r;
-};
-const of = <T extends GameEvent['t']>(ev: GameEvent[], t: T) => ev.filter((e): e is Extract<GameEvent, { t: T }> => e.t === t);
+import { sandbox as board, endRound, hero, of, ok, place, revive, run, tile } from './helpers';
 
 /** Everything explored, ordinary doors open, every monster gone, a quiet event pile. */
-function sandbox(q: QuestDef, seed = 1): GameState {
-  const s = createGame(q, freshParty(), seed);
-  s.explored.fill(1);
-  for (const d of s.doors) if (!d.secret && !d.portcullis) d.open = true;
-  for (const m of s.monsters) {
-    m.alive = false;
-    delete m.elite;
-    delete m.lurking;
-  }
-  s.events = new Array(20).fill(eventCardIndex('quiet'));
-  return s;
-}
-const revive = (s: GameState, id: string, x?: number, y?: number) => {
-  const m = s.monsters.find((mm) => mm.id === id)!;
-  m.alive = true;
-  m.aware = true;
-  if (x !== undefined) [m.x, m.y] = [x, y!];
-  return m;
-};
-const place = (s: GameState, id: HeroClass, x: number, y: number, steps?: number) => {
-  const h = hero(s, id);
-  [h.x, h.y] = [x, y];
-  s.active = id;
-  if (steps !== undefined) {
-    h.turn.rolled = steps;
-    h.turn.moveLeft = steps;
-  }
-  return h;
-};
-/** Ends every hero's turn: the foes act and the next round starts. */
-function endRound(s: GameState) {
-  const ev: GameEvent[] = [];
-  const round = s.round;
-  while (s.round === round && s.phase === 'heroes') {
-    const r = ok(s, { a: 'end' });
-    s = r.state;
-    ev.push(...r.events);
-  }
-  return { state: s, events: ev };
-}
-function run(s: GameState, fn: (ctx: Ctx) => unknown) {
-  const r = dev.devStep(s, (ctx) => {
-    fn(ctx);
-  });
-  expect(r.error).toBeUndefined();
-  return r;
-}
+const sandbox = (q: QuestDef, seed = 1) => board(q, seed, { quietEvents: true });
 const wet = (s: GameState) => s.terrain.map((_, i) => i).filter((i) => terrainOf(s, i) === 'water');
 
 // ---------------------------------------------------------------- the campaign of ten

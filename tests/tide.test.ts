@@ -15,7 +15,6 @@ import {
   boardOfState,
   canUse,
   dreadLevel,
-  heroById,
   interactables,
   isFree,
   monsterAttackBonus,
@@ -24,65 +23,21 @@ import {
   reachable,
   standable,
   terrainAt,
+  terrainCode,
   visibleOf,
 } from '../src/engine/queries';
-import type { Ctx } from '../src/engine/ctx';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
 import { stepsFrom } from '../src/engine/world';
-import { Action, GameEvent, GameState, HeroClass, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
+import { GameEvent, GameState, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
-const hero = heroById;
-const W = (s: GameState) => boardOfState(s).w;
-const tile = (s: GameState, x: number, y: number) => y * W(s) + x;
-const code = (t: Terrain) => TERRAINS.indexOf(t) + 1;
-const setT = (s: GameState, x: number, y: number, t: Terrain | null) => (s.terrain[tile(s, x, y)] = t ? code(t) : 0);
-const ok = (s: GameState, a: Action) => {
-  const r = step(s, a);
-  expect(r.error).toBeUndefined();
-  return r;
-};
-const of = <T extends GameEvent['t']>(ev: GameEvent[], t: T) => ev.filter((e): e is Extract<GameEvent, { t: T }> => e.t === t);
+import { sandbox as board, ctxOf, endRound, hero, of, ok, place, revive, tile } from './helpers';
 
-/** Everything explored, ordinary doors open, every monster gone (revive the ones a test needs). */
-function sandbox(q: QuestDef = ASHGATE, seed = 1): GameState {
-  const s = createGame(q, freshParty(), seed);
-  s.explored.fill(1);
-  for (const d of s.doors) if (!d.secret) d.open = true;
-  for (const m of s.monsters) m.alive = false;
-  return s;
-}
-const revive = (s: GameState, id: string, x?: number, y?: number) => {
-  const m = s.monsters.find((mm) => mm.id === id)!;
-  m.alive = true;
-  m.aware = true;
-  if (x !== undefined) [m.x, m.y] = [x, y!];
-  return m;
-};
-const place = (s: GameState, id: HeroClass, x: number, y: number, steps?: number) => {
-  const h = hero(s, id);
-  [h.x, h.y] = [x, y];
-  s.active = id;
-  if (steps !== undefined) {
-    h.turn.rolled = steps;
-    h.turn.moveLeft = steps;
-  }
-  return h;
-};
-/** Ends every hero's turn: the foes act and the next round starts. */
-function endRound(s: GameState) {
-  const ev: GameEvent[] = [];
-  const round = s.round;
-  while (s.round === round && s.phase === 'heroes') {
-    const r = ok(s, { a: 'end' });
-    s = r.state;
-    ev.push(...r.events);
-  }
-  return { state: s, events: ev };
-}
-const ctxOf = (s: GameState): Ctx => ({ s, b: boardOfState(s), q: QUESTS.find((q) => q.id === s.questId)!, ev: [] });
+const setT = (s: GameState, x: number, y: number, t: Terrain | null) => (s.terrain[tile(s, x, y)] = terrainCode(t));
+/** Everything explored, every door open (portcullises too), every monster gone (revive the ones a test needs). */
+const sandbox = (q: QuestDef = ASHGATE, seed = 1) => board(q, seed, { openPortcullis: true, keepTraits: true });
 
 // ---------------------------------------------------------------- terrain
 
@@ -472,7 +427,7 @@ describe('the dungeon event deck', () => {
     nearParty(s, ev.tiles, EVENTS.near);
     for (const i of ev.tiles) {
       expect(s.terrain[i]).toBe(0);
-      expect(r.state.terrain[i]).toBe(code(terrain));
+      expect(r.state.terrain[i]).toBe(terrainCode(terrain));
     }
   });
 
@@ -780,7 +735,7 @@ describe('old saves, cheats and determinism', () => {
     expect(dev.devStep(s, dev.setTerrain(2, 2, 'chasm')).error).toBe('something stands there');
     expect(dev.devStep(s, dev.setTerrain(0, 0, 'water')).error).toBe('not a floor tile');
     s = r.state;
-    expect(s.terrain.every((c) => c === 0 || c === code('dark'))).toBe(true);
+    expect(s.terrain.every((c) => c === 0 || c === terrainCode('dark'))).toBe(true);
   });
 
   it('the same seed and actions give the same game, tide and events included', () => {
