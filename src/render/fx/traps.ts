@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { metalMaterial } from '../materials';
 import { Shape } from './particles';
 import { easeInQuad, easeOutBack, rand } from '../../lib/math';
+import { byTier } from './tiers';
 import { type FxKit, type V3, lift } from './kit';
 import { FIRE, EMBER, FIRE_DEEP, FLAME_HOT, FLAME, FLAME_DEEP, SMOKE, SMOKE_END, DUST, DUST_END, STONE, PARRY } from './palette';
 import type { TrapType } from '../../engine/types';
@@ -66,7 +67,7 @@ function spear(k: FxKit, gy: number, c: V3): number {
     [0.02, 0.3],
     [0.3, -0.02],
   ];
-  const spears = offs.slice(0, k.quality === 'low' ? 5 : 7).map(([x, z]) => {
+  const spears = offs.slice(0, byTier(k.quality, { low: 5, medium: 7, high: 7 })).map(([x, z]) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(c.x + x + rand(-0.03, 0.03), gy - 0.4, c.z + z + rand(-0.03, 0.03));
     m.rotation.set(rand(-0.12, 0.12), Math.random() * 6, rand(-0.12, 0.12));

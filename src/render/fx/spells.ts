@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Rate, Shape } from './particles';
 import { easeInQuad, easeOutBack, easeOutCubic, pick, rand } from '../../lib/math';
+import { byTier } from './tiers';
 import { type FxKit, type V3, UP, _d, envelope, ground, lift, randomDir } from './kit';
 import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FROST_CORE, FROST, FROST_DEEP, MIST, MIST_GLOW, STORM_CORE, STORM, STORM_VIOLET, BOLT_TINT, WIND, GROVE, GROVE_GOLD, GROVE_DEEP, PETAL, PETAL_GOLD, LEAF, LEAF2, DUST, DUST_END } from './palette';
 import { fireTrail, explode, shards, lightning, streak, fireBloom } from './shared';
@@ -162,7 +163,7 @@ function rimeLance(k: FxKit, from: V3, to: V3) {
 
 function frostbind(k: FxKit, to: V3) {
   const gy = ground(to);
-  const count = k.quality === 'low' ? 6 : 9;
+  const count = byTier(k.quality, { low: 6, medium: 9, high: 9 });
   const mesh = new THREE.InstancedMesh(k.crystal, k.iceMat, count);
   mesh.frustumCulled = false;
   k.root.add(mesh);
@@ -270,7 +271,7 @@ function glacialWard(k: FxKit, to: V3) {
 function chainLightning(k: FxKit, from: V3, to: V3) {
   const dur = 0.5;
   to = k.front(to, from, 0.15);
-  lightning(k, from, to, dur, 0.26, k.quality === 'low' ? 1 : 3, BOLT_TINT);
+  lightning(k, from, to, dur, 0.26, byTier(k.quality, { low: 1, medium: 3, high: 3 }), BOLT_TINT);
   k.burstP({
     pool: 'add', count: 34, at: to, speed: [2, 5], life: [0.25, 0.5], size: [0.04, 0.05], c0: [STORM_CORE, STORM, STORM_VIOLET],
     c1: STORM, gravity: -4, drag: 2.5, shape: Shape.Spark, stretch: 0.04,
@@ -296,7 +297,7 @@ function gale(k: FxKit, from: V3, to: V3) {
   if (p1.lengthSq() < 1e-6) p1.set(1, 0, 0);
   p1.normalize();
   const p2 = new THREE.Vector3().crossVectors(p1, axis).normalize();
-  const streaks = k.quality === 'low' ? 4 : 7;
+  const streaks = byTier(k.quality, { low: 4, medium: 7, high: 7 });
   for (let i = 0; i < streaks; i++) {
     const th0 = (i / streaks) * Math.PI * 2 + rand(-0.3, 0.3);
     const turns = rand(1.2, 2.0) * Math.PI * 2;
@@ -369,7 +370,7 @@ function gale(k: FxKit, from: V3, to: V3) {
 
 function tailwind(k: FxKit, to: V3) {
   const gy = ground(to);
-  const streaks = k.quality === 'low' ? 3 : 5;
+  const streaks = byTier(k.quality, { low: 3, medium: 5, high: 5 });
   for (let i = 0; i < streaks; i++) {
     const th0 = (i / streaks) * Math.PI * 2;
     const turns = rand(1.3, 1.7) * Math.PI * 2;

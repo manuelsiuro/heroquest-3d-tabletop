@@ -27,6 +27,13 @@ import { BOLTS, drain, eliteFlare, impact } from './strikes';
 import { TRAPS } from './traps';
 import { BURSTS } from './bursts';
 
+/** Per quality tier: the particle multiplier, and whether flashes light the scene. */
+const TIER: Record<Quality, { particles: number; flashes: boolean }> = {
+  low: { particles: 0.4, flashes: false },
+  medium: { particles: 0.7, flashes: true },
+  high: { particles: 1, flashes: true },
+};
+
 const LIGHT_SCALE = 0.55;
 /** Rings cover many pixels: keep their energy well below the sparks'. */
 const RING_GAIN = 0.5;
@@ -671,7 +678,7 @@ class Fx implements FxSystem, FxKit {
   }
 
   flash(at: V3, color: number, peak: number, dur: number, opts?: FlashOpts) {
-    if (this.quality === 'low') return;
+    if (!TIER[this.quality].flashes) return;
     // Lift the light a little so a figure standing at `at` is lit, not blown out.
     const p = _flashPos.copy(at);
     p.y += 0.35;
@@ -768,10 +775,10 @@ class Fx implements FxSystem, FxKit {
    */
   setQuality(q: Quality, keepLights = false): void {
     this.quality = q;
-    this.mul = q === 'low' ? 0.4 : q === 'medium' ? 0.7 : 1;
+    this.mul = TIER[q].particles;
     if (keepLights) return;
     for (const l of this.lights.lights) {
-      if (q === 'low') l.removeFromParent();
+      if (!TIER[q].flashes) l.removeFromParent();
       else if (!l.parent) this.root.add(l);
     }
   }

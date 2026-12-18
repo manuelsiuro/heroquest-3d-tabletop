@@ -26,6 +26,13 @@ const ORDER: Quality[] = ['low', 'medium', 'high'];
 /** Device-pixel-ratio cap per tier (phones report 3; rendering that many pixels is wasted). */
 const DPR_CAP: Record<Quality, number> = { low: 1.25, medium: 1.6, high: 2 };
 
+/** The post pipeline per tier (null: render straight to the screen): ambient occlusion, bloom, film grain, antialiasing. */
+const PIPELINE: Record<Quality, { ao: boolean; bloom: { strength: number; radius: number }; grain?: number; aa: 'smaa' | 'fxaa' } | null> = {
+  low: null,
+  medium: { ao: false, bloom: { strength: 0.5, radius: 0.4 }, grain: 0.025, aa: 'fxaa' },
+  high: { ao: true, bloom: { strength: 0.62, radius: 0.5 }, aa: 'smaa' },
+};
+
 const GradeShader = {
   name: 'GradeShader',
   uniforms: {
@@ -117,14 +124,15 @@ export function createPost(
     teardown();
     applyPixelRatio();
     renderer.setSize(w, h, false);
-    if (q === 'low') return;
+    const pipe = PIPELINE[q];
+    if (!pipe) return;
     const c = new EffectComposer(renderer);
     c.setPixelRatio(renderer.getPixelRatio());
     c.setSize(w, h);
     c.addPass(new RenderPass(scene, camera));
     const pw = w * renderer.getPixelRatio();
     const ph = h * renderer.getPixelRatio();
-    if (q === 'high') {
+    if (pipe.ao) {
       const ao = new GTAOPass(scene, camera, pw, ph);
       ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 0.8, scale: 1.0, samples: 12, distanceFallOff: 1 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
@@ -149,15 +157,15 @@ export function createPost(
       };
       c.addPass(ao);
     }
-    const bloom = new UnrealBloomPass(new THREE.Vector2(pw, ph), q === 'high' ? 0.62 : 0.5, q === 'high' ? 0.5 : 0.4, 0.92);
+    const bloom = new UnrealBloomPass(new THREE.Vector2(pw, ph), pipe.bloom.strength, pipe.bloom.radius, 0.92);
     (bloom.highPassUniforms as Record<string, THREE.IUniform<number>>).smoothWidth.value = 0.2;
     c.addPass(bloom);
     c.addPass(new OutputPass());
     grade = new ShaderPass(GradeShader);
     grade.uniforms.uRes.value.set(pw, ph);
-    if (q === 'medium') grade.uniforms.uGrain.value = 0.025;
+    if (pipe.grain !== undefined) grade.uniforms.uGrain.value = pipe.grain;
     c.addPass(grade);
-    c.addPass(q === 'high' ? new SMAAPass() : new FXAAPass());
+    c.addPass(pipe.aa === 'smaa' ? new SMAAPass() : new FXAAPass());
     composer = c;
   }
 

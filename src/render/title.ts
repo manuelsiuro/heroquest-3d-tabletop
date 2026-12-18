@@ -18,6 +18,7 @@ import { buildCompany, buildMap, MenuStage, QuestMark } from './menuStages';
 import type { HeroClass } from '../engine/types';
 import type { RigAnim } from './types';
 import { rng } from '../lib/math';
+import { byTier } from './fx/tiers';
 
 export type { MenuStage, QuestMark };
 
@@ -262,7 +263,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   const q = opts.quality;
   const hi = q === 'high';
   const lo = q === 'low';
-  const segs = lo ? 12 : hi ? 28 : 20;
+  const segs = byTier(q, { low: 12, medium: 20, high: 28 });
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !hi, powerPreference: lo ? 'low-power' : 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -680,7 +681,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   // rubble: three rock shapes, instanced
   {
     const rand = rng(2024);
-    const count = lo ? 26 : hi ? 70 : 48;
+    const count = byTier(q, { low: 26, medium: 48, high: 70 });
     const spots: Array<[number, number, number]> = [];
     const heap = (cx: number, cz: number, spread: number, n: number, size: number) => {
       for (let i = 0; i < n; i++) spots.push([cx + (rand() - 0.5) * spread, cz + (rand() - 0.5) * spread * 0.7, size * (0.4 + rand())]);
@@ -1004,7 +1005,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       [GX + 3.2, 6.6, 1.4, 0.2],
       [GX - 5.9, 3.0, 1.2, 0.9], // a thin one on the left king
     ];
-    const n = lo ? 2 : hi ? 5 : 3;
+    const n = byTier(q, { low: 2, medium: 3, high: 5 });
     const up = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i < n; i++) {
@@ -1118,7 +1119,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     p.renderOrder = ash ? 4 : 7;
     scene.add(p);
   };
-  const pk = lo ? 0.35 : hi ? 1.6 : 1;
+  const pk = byTier(q, { low: 0.35, medium: 1, high: 1.6 });
   addParticles(Math.round(260 * pk), false, new THREE.Vector3(GX - 9, 0, -2), new THREE.Vector3(20, 13, 13), 0.55, 0.09, 11);
   for (const side of [-1, 1]) {
     addParticles(Math.round(70 * pk), false, new THREE.Vector3(GX + side * 3.75 - 0.5, 1.8, 2.8), new THREE.Vector3(1.0, 6, 1.0), 1.1, 0.07, 20 + side);
@@ -1178,7 +1179,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
           depthWrite: false,
         })
       );
-    const layers = lo ? 2 : hi ? 5 : 3;
+    const layers = byTier(q, { low: 2, medium: 3, high: 5 });
     const fogGeo = own(new THREE.PlaneGeometry(44, 22).rotateX(-Math.PI / 2));
     for (let i = 0; i < layers; i++) {
       const m = new THREE.Mesh(fogGeo, fogMat(i * 0.37, (lo ? 0.22 : 0.15) * (1 - i * 0.12), new THREE.Vector2(i % 2 ? -1 : 1, i % 3 ? 0.4 : -0.3)));
@@ -1315,7 +1316,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     if (disposed) return;
     const w = Math.max(1, canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, canvas.clientHeight || window.innerHeight);
-    const pr = Math.min(window.devicePixelRatio || 1, lo ? 1 : hi ? 2 : 1.5);
+    const pr = Math.min(window.devicePixelRatio || 1, byTier(q, { low: 1, medium: 1.5, high: 2 }));
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
     composer?.setPixelRatio(pr);
