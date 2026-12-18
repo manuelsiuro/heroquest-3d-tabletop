@@ -39,7 +39,7 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
               <FramedPortrait cls={h.id} size={54} hot={active} dim={gone} />
               <span className="hero-kbd f-key absolute -right-1 -bottom-0.5 hidden sm:inline-flex">{i + 1}</span>
               {/* a delve hero's level (a + while a level's choice waits) */}
-              {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-1.5 -left-1.5" />}
+              {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
               {/* the selected hero: a second tap opens the inventory */}
               {active && (
                 <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[22px] w-[22px] items-center justify-center text-[#ffd28a]" aria-hidden="true">
