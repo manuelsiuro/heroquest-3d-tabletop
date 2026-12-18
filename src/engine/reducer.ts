@@ -9,7 +9,6 @@ import { HEROES } from '../content/heroes';
 import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE, ITEMS } from '../content/items';
 import { PIECE } from '../content/pieces';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
-import { TERRAIN } from '../content/terrain';
 import { TRAPS } from '../content/traps';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { TRINKET, foundGold } from '../content/trinkets';
@@ -63,7 +62,7 @@ import {
   setWorking,
   spellTargets,
   statueDestination,
-  terrainOf,
+  terrainRule,
   visibleOf,
 } from './queries';
 import { d6, int } from './rng';
@@ -292,8 +291,9 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
     gatherAt(ctx, h, nx, ny);
     if (!shared(nx, ny)) lastFree = { x: nx, y: ny };
     // embers burn whoever walks onto them
-    if (terrainOf(s, i) === 'embers') {
-      damageHero(ctx, h, TERRAIN.embersDamage, 'fire');
+    const burn = terrainRule(s, i).burns;
+    if (burn) {
+      damageHero(ctx, h, burn, 'fire');
       if (!onBoard(h)) break;
     }
     if (atExit(ctx, h) && tryEscape(ctx, h)) return null;
@@ -545,13 +545,13 @@ function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
   const d = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 1 : 3) : dy >= 0 ? 2 : 0;
   let moved = false;
   let falls = false;
-  let burns = 0;
+  let burn = 0;
   for (let i = 0; i < n; i++) {
     const nx = m.x + DX[d];
     const ny = m.y + DY[d];
     if (!passable(b, s.doors, m.x, m.y, d)) break;
     const into = ny * b.w + nx;
-    const chasm = terrainOf(s, into) === 'chasm' && b.region[into] >= 0 && !b.solid[into];
+    const chasm = Boolean(terrainRule(s, into).pit) && b.region[into] >= 0 && !b.solid[into];
     if (!chasm && !isFree(s, b, nx, ny)) break;
     m.x = nx;
     m.y = ny;
@@ -560,7 +560,7 @@ function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
       falls = true;
       break;
     }
-    if (terrainOf(s, into) === 'embers') burns++;
+    burn += terrainRule(s, into).burns ?? 0;
   }
   if (moved) ctx.ev.push({ t: 'pushed', id: m.id, x: m.x, y: m.y });
   if (falls) {
@@ -568,7 +568,7 @@ function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
     slay(ctx, m, by.id, false);
     return;
   }
-  if (burns) damageMonster(ctx, m, burns * TERRAIN.embersDamage, 'fire', by.id);
+  if (burn) damageMonster(ctx, m, burn, 'fire', by.id);
 }
 
 // ---------------------------------------------------------------- search & interact

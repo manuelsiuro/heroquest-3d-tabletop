@@ -266,7 +266,7 @@ export function fallMasonry(ctx: Ctx) {
   s.masonry = [];
   ctx.ev.push({ t: 'masonryFall', tiles: tiles.slice() });
   strikeTiles(ctx, tiles, EVENTS.masonryDamage);
-  setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i) && terrainOf(s, i) !== 'chasm'), 'rubble');
+  setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i)), 'rubble');
 }
 
 // ---------------------------------------------------------------- the start of a round

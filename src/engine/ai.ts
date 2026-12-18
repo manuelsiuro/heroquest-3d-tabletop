@@ -27,7 +27,7 @@ import {
   moveCost,
   onBoard,
   standable,
-  terrainOf,
+  terrainRule,
   touching,
   visibleOf,
 } from './queries';
@@ -111,7 +111,7 @@ function riseBones(ctx: Ctx) {
 const exposed = (ctx: Ctx, h: HeroState) => onBoard(h) && !inSmoke(ctx.s, h);
 
 /** Tiles a monster may walk over: no embers, no chasm, no furniture (figures aside). */
-const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && terrainOf(ctx.s, i) !== 'embers';
+const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && !terrainRule(ctx.s, i).burns;
 
 /**
  * Movement from every tile to the nearest exposed hero, over tiles monsters can walk (monsters

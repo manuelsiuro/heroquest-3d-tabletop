@@ -6,7 +6,7 @@ import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
 import { BELT_NUMBERS, ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
-import { TERRAIN } from '../content/terrain';
+import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
 import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
@@ -155,15 +155,22 @@ export function terrainAt(s: GameState, x: number, y: number): Terrain | null {
 /** The code GameState.terrain stores for a terrain (0: plain). */
 export const terrainCode = (t: Terrain | null) => (t ? TERRAINS.indexOf(t) + 1 : 0);
 
+const PLAIN: TerrainRule = {};
+
+/** The rule of tile i's terrain (content/terrain.ts; plain ground: none). */
+export function terrainRule(s: GameState, i: number): TerrainRule {
+  const t = terrainOf(s, i);
+  return t ? TERRAIN_RULES[t] : PLAIN;
+}
+
 /** Movement it costs to enter tile i: 2 for water and rubble, else 1. */
 export function moveCost(s: GameState, i: number): number {
-  const t = terrainOf(s, i);
-  return t === 'water' || t === 'rubble' ? TERRAIN.roughCost : 1;
+  return terrainRule(s, i).cost ?? 1;
 }
 
 /** Tiles that hurt whoever enters or stays: embers, vents about to erupt, masonry about to fall. */
 export function hazardous(s: GameState, i: number): boolean {
-  return terrainOf(s, i) === 'embers' || s.vents.includes(i) || s.masonry.includes(i);
+  return Boolean(terrainRule(s, i).burns) || s.vents.includes(i) || s.masonry.includes(i);
 }
 
 /**
@@ -175,7 +182,7 @@ export function monsterVisible(s: GameState, vis: Uint8Array, m: MonsterState): 
   const b = boardOfState(s);
   const i = m.y * b.w + m.x;
   if (!vis[i]) return false;
-  if (terrainOf(s, i) !== 'dark') return true;
+  if (!terrainRule(s, i).hides) return true;
   return s.heroes.some((h) => onBoard(h) && cheb(h.x, h.y, m.x, m.y) <= TERRAIN.darkSight);
 }
 
@@ -225,7 +232,7 @@ export const pieceById = (s: GameState, id: string) => s.pieces.find((p) => p.id
 /** A tile any figure could stand on, ignoring figures: floor, no furniture or object, no chasm. */
 export function standable(s: GameState, b: Board, i: number): boolean {
   if (b.region[i] < 0 || b.solid[i]) return false;
-  if (terrainOf(s, i) === 'chasm') return false;
+  if (terrainRule(s, i).pit) return false;
   // shrines appear and pieces move or blow up during play, so the board does not know them
   if (s.pieces.some((p) => solidPiece(p) && p.y * b.w + p.x === i)) return false;
   return !s.props.some((p) => p.type === 'shrine' && p.y * b.w + p.x === i);
@@ -470,7 +477,7 @@ export function statueDestination(s: GameState, p: PieceState, h: { x: number; y
   if (lies(s.loot) || lies(s.dropped) || lies(s.bones) || s.traps.some((t) => !t.spent && t.x === x && t.y === y)) return null;
   if (s.pieces.some((o) => !o.gone && o !== p && (o.x === x && o.y === y || o.tiles?.includes(i)))) return null;
   if (heroAt(s, x, y) || monsterAt(s, x, y) || companionAt(s, x, y)) return null;
-  if (terrainOf(s, i) === 'chasm' && b.region[i] >= 0 && !b.solid[i]) return { x, y, filled: true };
+  if (terrainRule(s, i).pit && b.region[i] >= 0 && !b.solid[i]) return { x, y, filled: true };
   return standable(s, b, i) ? { x, y, filled: false } : null;
 }
 

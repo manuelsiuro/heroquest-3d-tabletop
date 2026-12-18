@@ -6,7 +6,7 @@ import { EVENTS } from '../content/events';
 import { MONSTERS } from '../content/monsters';
 import type { Ctx } from './ctx';
 import { passable } from './los';
-import { hazardous, isFree, onBoard, terrainOf, visibleOf } from './queries';
+import { hazardous, isFree, onBoard, terrainRule, visibleOf } from './queries';
 import { int, next } from './rng';
 import { DX, DY, ELITE_TRAITS, EliteTrait, MonsterState, MonsterType, SpawnCause } from './types';
 import { exitTile, stepsFrom } from './world';
@@ -56,7 +56,7 @@ export function spawnNear(ctx: Ctx, type: MonsterType, x: number, y: number, cau
   const queue: Array<[number, number]> = [[x, y]];
   for (let qi = 0; qi < queue.length; qi++) {
     const [cx, cy] = queue[qi];
-    if (!(cx === x && cy === y && cause !== 'trigger') && isFree(s, b, cx, cy) && terrainOf(s, cy * b.w + cx) !== 'embers') {
+    if (!(cx === x && cy === y && cause !== 'trigger') && isFree(s, b, cx, cy) && !terrainRule(s, cy * b.w + cx).burns) {
       return addMonster(ctx, type, cx, cy, cause);
     }
     for (let d = 0; d < 4; d++) {
