@@ -118,7 +118,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
   // two banners on iron poles behind the company
   {
     const iron = metalMaterial('blackiron');
-    const cloth = clothMaterial('#5a1410');
+    // a copy: library materials are cached and shared, and the banner shows both faces
+    const cloth = own(clothMaterial('#5a1410').clone());
+    cloth.side = THREE.DoubleSide;
     const r = rng(17);
     for (const side of [-1, 1]) {
       const x = COMPANY.x + side * 6.8;
@@ -137,7 +139,6 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       g.computeVertexNormals();
       g.translate(x, 5.85 - 1.7, z + 0.1);
       const banner = new THREE.Mesh(own(g), cloth);
-      banner.material.side = THREE.DoubleSide;
       // an ember sigil sewn on the cloth
       const sigil = new THREE.Mesh(own(new THREE.RingGeometry(0.2, 0.3, 6).translate(x, 4.6, z + 0.2)), glowMaterial('#c8561c', 0.5));
       for (const m of [pole, bar, banner]) {
