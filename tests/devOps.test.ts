@@ -7,7 +7,8 @@ import { boardOfState, heroById, isFree, visibleOf } from '../src/engine/queries
 import { damageHero, resolveAttack } from '../src/engine/combat';
 import type { Ctx } from '../src/engine/ctx';
 import { createGame, freshParty } from '../src/engine/state';
-import { GameState } from '../src/engine/types';
+import { ITEMS } from '../src/content/items';
+import { GameState, HERO_ORDER } from '../src/engine/types';
 
 const game = (q = ASHGATE) => createGame(q, freshParty(), 1);
 const run = (s: GameState, fn: (ctx: Ctx) => string | void) => {
@@ -69,7 +70,12 @@ describe('developer cheats', () => {
     expect(heroById(s, 'sellsword').equipment.body).toBe('chain_mail');
     s = run(s, dev.equip('arcanist', 'plate')).state; // forbidden: ignored
     expect(heroById(s, 'arcanist').equipment.body).toBeUndefined();
-    expect(dev.allowedGear('arcanist')).toEqual(['short_sword', 'staff', 'helm']);
+    for (const cls of HERO_ORDER) {
+      const gear = dev.allowedGear(cls);
+      expect(gear.length).toBeGreaterThan(0);
+      for (const id of gear) expect(ITEMS[id].slot !== 'consumable' && !ITEMS[id].forbidden?.includes(cls), `${cls} ${id}`).toBe(true);
+    }
+    expect(dev.allowedGear('arcanist')).not.toContain('plate');
     s = run(s, dev.unequipSlot('sellsword', 'weapon')).state;
     expect(heroById(s, 'sellsword').equipment.weapon).toBeUndefined();
   });

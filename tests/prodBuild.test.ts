@@ -12,6 +12,8 @@ describe('production build', () => {
       .filter((f) => f.endsWith('.js'))
       .map((f) => readFileSync(join(assets, f), 'utf8'))
       .join('\n');
-    for (const marker of ['Developer tool', 'dev-xray', 'Reload the real save', 'takeSeed', 'devStep']) expect(js.includes(marker), marker).toBe(false);
+    // strings and property names only: minification renames functions and variables
+    const markers = ['Developer tool', 'dev-xray', 'Reload the real save', 'takeSeed', 'nextSeed', 'no collapse in this quest', 'tile is not free floor'];
+    for (const marker of markers) expect(js.includes(marker), marker).toBe(false);
   });
 });

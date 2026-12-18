@@ -6,8 +6,6 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { BONES, BUDGET, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
-import { QUESTS } from '../src/content/quests';
-import { BIOMES } from '../src/engine/types';
 
 const dir = join(__dirname, '../public/models');
 const file = (id: string) => join(dir, `${id}.glb`);
@@ -69,11 +67,5 @@ describe('figure models', () => {
   it('all models together fit the download budget', () => {
     const total = FIGURE_IDS.filter((id) => existsSync(file(id))).reduce((n, id) => n + statSync(file(id)).size, 0);
     expect(total).toBeLessThanOrEqual(BUDGET.totalBytes);
-  });
-});
-
-describe('quest settings', () => {
-  it('every quest names a known setting', () => {
-    for (const q of QUESTS) expect(BIOMES).toContain(q.biome);
   });
 });

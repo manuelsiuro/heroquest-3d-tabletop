@@ -4,6 +4,7 @@ import { ITEMS, SHOP_ORDER } from '../src/content/items';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS } from '../src/content/quests';
 import { SPELLS } from '../src/content/spells';
+import { BIOMES } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 
 describe('quest content', () => {
@@ -14,6 +15,10 @@ describe('quest content', () => {
   it('quests are in order with unique ids', () => {
     expect(QUESTS.map((q) => q.order)).toEqual(QUESTS.map((_, i) => i));
     expect(new Set(QUESTS.map((q) => q.id)).size).toBe(QUESTS.length);
+  });
+
+  it('every quest names a known setting', () => {
+    for (const q of QUESTS) expect(BIOMES).toContain(q.biome);
   });
 
   it('rewards grow with the campaign', () => {
