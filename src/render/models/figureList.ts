@@ -19,6 +19,9 @@ export const FIGURE_IDS = [
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
+/** The figures held to the boss budget (BUDGET.bossBytes, bossTris). */
+export const BOSS_FIGURES: readonly FigureId[] = ['hollow_king'];
+
 export const CLIPS = ['idle', 'walk', 'attack', 'shoot', 'cast', 'hit', 'death', 'cheer'] as const;
 
 /** Bones every figure has, whatever its shape. */

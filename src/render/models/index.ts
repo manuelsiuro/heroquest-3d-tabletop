@@ -4,6 +4,7 @@
 import type { HeroClass, MonsterType, QuestDef } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
 import { disposeFlameMaterials } from './flame';
+import type { FigureId } from './figureList';
 import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
 import { disposeKitCaches } from './kitCache';
 
@@ -19,9 +20,13 @@ export function disposeModelCaches() {
 /** Loads the models a quest needs. Rejects if one cannot be fetched. */
 export const loadFigures = (ids: readonly string[]) => preloadFigures(ids);
 
-/** Every figure that can appear in a quest: the party, the monsters placed, summoned, triggered or wandering, the companion. */
-export function questFigures(quest: QuestDef, party: readonly HeroClass[]): string[] {
-  const ids = new Set<string>(party);
+/**
+ * Every figure that can appear in a quest: the party, the monsters placed, summoned, triggered or
+ * wandering, the companion. Typed as FigureId, so a hero class or monster type without a figure
+ * fails to compile.
+ */
+export function questFigures(quest: QuestDef, party: readonly HeroClass[]): FigureId[] {
+  const ids = new Set<FigureId>(party);
   for (const m of quest.monsters) {
     ids.add(m.type);
     m.phase2Summon?.forEach((x) => ids.add(x));

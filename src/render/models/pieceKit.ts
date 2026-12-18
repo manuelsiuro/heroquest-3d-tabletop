@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { ParticlePool, Shape, type ParticleDef } from '../fx/particles';
-import type { LightAnchor, Quality } from '../types';
+import type { LightAnchor, Prop, Quality } from '../types';
 import { createFlames, excludeFromOverride, type FlameSet, type FlameSpec, type FlameStyle } from './flame';
 import { cachedGeo, ownTex } from './kitCache';
 import { flatQuad, instance, type PartDef } from './kit';
@@ -16,12 +16,11 @@ import { Tasks } from '../tasks';
 
 export type Tile = [number, number];
 
-export interface SetPiece {
-  root: THREE.Group;
+/** A prop that always moves: `update` is required, and it may give off a light. */
+export interface SetPiece extends Prop {
   light?: LightAnchor;
   /** Call every frame: idle motion, particles and running animations. */
   update(dt: number, time: number): void;
-  dispose(): void;
 }
 
 /** Meshes for parts built by a one-off Kit (owned by the caller: dispose the geometries). */

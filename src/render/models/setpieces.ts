@@ -40,6 +40,7 @@
 
 import * as THREE from 'three';
 import { Rate, Shape } from '../fx/particles';
+import type { EliteTrait } from '../../engine/types';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { excludeFromOverride, flameFlicker, type FlameSpec } from './flame';
@@ -2451,7 +2452,11 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
 
 // ================================================================ elite auras
 
-export type EliteTrait = 'burning' | 'armoured' | 'swift' | 'vampiric';
+// dev/setpieces.ts still imports EliteTrait from here
+export type { EliteTrait };
+
+/** The aura colour of each trait (the scene tints figures with its own, warmer ELITE_COLOR). */
+const AURA_COLOR: Record<EliteTrait, string> = { burning: '#ff6a24', armoured: '#8fb6ff', swift: '#c8fff0', vampiric: '#c4142a' };
 
 export interface AuraProp extends SetPiece {
   readonly trait: EliteTrait;
@@ -2467,8 +2472,7 @@ export interface AuraProp extends SetPiece {
 export function createEliteAura(trait: EliteTrait, quality: Quality = 'medium', radius = 0.34): AuraProp {
   const b = base(`aura:${trait}`);
   const R = radius;
-  const colors: Record<EliteTrait, string> = { burning: '#ff6a24', armoured: '#8fb6ff', swift: '#c8fff0', vampiric: '#c4142a' };
-  const ringMat = decalMaterial(ringTex(), colors[trait], true, 0.5);
+  const ringMat = decalMaterial(ringTex(), AURA_COLOR[trait], true, 0.5);
   b.owned.push(ringMat);
   const ring = decal(R * 2.6, ringMat, 0.008, 2);
   b.root.add(ring);
@@ -2500,7 +2504,7 @@ export function createEliteAura(trait: EliteTrait, quality: Quality = 'medium', 
     };
   } else if (trait === 'armoured') {
     const mat2 = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uColor: { value: new THREE.Color(colors.armoured).multiplyScalar(1.2) } },
+      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uColor: { value: new THREE.Color(AURA_COLOR.armoured).multiplyScalar(1.2) } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform float uTime; uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv;
 void main(){
@@ -2534,7 +2538,7 @@ void main(){
     };
   } else if (trait === 'swift') {
     const mat2 = new THREE.ShaderMaterial({
-      uniforms: { uAlpha: { value: 1 }, uColor: { value: new THREE.Color(colors.swift).multiplyScalar(1.1) } },
+      uniforms: { uAlpha: { value: 1 }, uColor: { value: new THREE.Color(AURA_COLOR.swift).multiplyScalar(1.1) } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv;
 void main(){
@@ -2609,8 +2613,7 @@ void main(){
         fxDust(norm, Math.cos(a) * R, 0.02, Math.sin(a) * R, -Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.5);
       }
     };
-  } else {
-    // vampiric
+  } else if (trait === 'vampiric') {
     const norm = poolOf(b, 90, 'normal');
     const add = poolOf(b, 60, 'add');
     const mist = new Rate();
@@ -2679,6 +2682,9 @@ void main(){
         });
       }
     };
+  } else {
+    const unknown: never = trait;
+    throw new Error(`no aura for ${String(unknown)}`);
   }
   return {
     root: b.root,
