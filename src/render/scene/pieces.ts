@@ -261,13 +261,6 @@ export class PieceLayer {
     for (const c of this.circles.values()) c.prop.root.visible = c.busy || ex(c.tile);
   }
 
-  /** Tiles pieces stand on (scattered floor decor keeps off them). */
-  tiles(): number[] {
-    const out: number[] = [];
-    for (const e of this.entries.values()) out.push(...e.tiles);
-    return out;
-  }
-
   // ---------------------------------------------------------------- events
 
   /** A barrel's fuse and blast; resolves at the blast (the fire and smoke play on). */
@@ -302,12 +295,6 @@ export class PieceLayer {
     void (e.prop as ChandelierProp).fall().then(() => (e.busy = false));
     // the fall from the hanging height to the floor (see createChandelier)
     return this.tween(Math.sqrt((2 * 0.92) / 14), () => {});
-  }
-
-  /** Where a chandelier hangs. */
-  chandelierAt(id: string): [number, number] | null {
-    const e = this.entries.get(id);
-    return e && e.type === 'chandelier' ? [e.x, e.y] : null;
   }
 
   /** Where a piece stands (a bridge: its middle tile). */
@@ -453,10 +440,6 @@ export class PieceLayer {
     c.prop.root.removeFromParent();
   }
 
-  hasCircle(id: string) {
-    return this.circles.has(id);
-  }
-
   /** A cultist begins a ritual on (x, y): the circle kindles under it. */
   ritualBegin(id: string, x: number, y: number) {
     const c = this.circles.get(id) ?? this.addCircle(id, x, y);
@@ -542,7 +525,7 @@ export class PieceLayer {
 }
 
 /** A ritual glows brighter the nearer it is to completing (it completes on the cultist's next turn). */
-function ritualProgress(round: number, began: number): number {
+export function ritualProgress(round: number, began: number): number {
   return round > began ? 0.8 : 0.4;
 }
 

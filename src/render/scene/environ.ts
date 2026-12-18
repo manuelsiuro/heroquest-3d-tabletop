@@ -740,7 +740,7 @@ const FLOORS: Record<FloorKind, FloorDef> = {
 
 /** A paving (a room theme's or a setting's): one material holding four variants (2×2 atlas). */
 export function floorSet(theme: FloorKind, size = 256): FloorSet {
-  const def = FLOORS[theme] ?? FLOORS.corridor;
+  const def = FLOORS[theme];
   const key = `floor:${theme}:${size}`;
   let m = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {

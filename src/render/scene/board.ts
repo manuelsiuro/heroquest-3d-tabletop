@@ -52,7 +52,7 @@ const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;
 const WATER_ORDER = BOARD_RENDER_ORDER + 2;
 
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome = 'gate', questId = ''): BoardMeshes {
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, questId: string): BoardMeshes {
   const group = new THREE.Group();
   group.name = 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
