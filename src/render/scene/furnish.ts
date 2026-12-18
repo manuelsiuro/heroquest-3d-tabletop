@@ -153,6 +153,8 @@ export class Furnishings {
       this.chests.set(c.id, prop);
       this.live.push(prop);
       this.gate(prop.root, [c.y * b.w + c.x]);
+      // an opened chest glows from within
+      this.lights.add(prop.light, c.y * b.w + c.x, prop.root);
     }
     for (const p of s.props) {
       if (p.type === 'shrine') {

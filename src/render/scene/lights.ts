@@ -172,14 +172,14 @@ export class LightRig {
     if (f) {
       this.lantern.position.copy(f.position).add(TMP.set(0.15, 1.25, 0.1));
     }
-    // torches/braziers/altars: give pooled lights to the explored anchors nearest the view centre
+    // torches/braziers/altars/open chests: give pooled lights to the lit, explored anchors nearest the view centre
     this.timer -= dt;
     const explored = v.explored;
     if (this.timer <= 0 && explored) {
       this.timer = 0.3;
       const c = v.target;
       const ranked = this.anchors
-        .filter((a) => explored(a.tile))
+        .filter((a) => a.anchor.intensity > 0 && explored(a.tile))
         .map((a) => {
           a.obj.updateWorldMatrix(true, false);
           const wp = a.anchor.position.clone().applyMatrix4(a.obj.matrixWorld);
