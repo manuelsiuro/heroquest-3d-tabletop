@@ -5,6 +5,7 @@ import type { Actor, GameEvent, MonsterType, WeaponId } from '../../engine/types
 import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
 import type { SpellVisual } from '../types';
+import { SPELL_FX } from '../fx/spells';
 import { t } from '../../i18n';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
 
@@ -12,9 +13,6 @@ import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } 
 const WEAPON_SHOT: Partial<Record<WeaponId, 'arrow' | 'bolt'>> = { crossbow: 'bolt' };
 /** What a ranged monster shoots, by kind (ash darts unless listed). */
 const MONSTER_SHOT: Partial<Record<MonsterType, 'arrow' | 'bolt' | 'ash'>> = {};
-
-/** Spells that jolt the camera as they land, and how hard. */
-const SPELL_SHAKE: Partial<Record<SpellVisual, number>> = { ember_burst: 0.08, cinder_bolt: 0.08, chain_lightning: 0.08 };
 
 const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');
 
@@ -196,7 +194,7 @@ export const combat = {
     hooks.sound(`spell_${SPELLS[e.spell].school}`);
     await pause(dur * 0.5);
     const fxDur = world.fx.spell(e.spell as SpellVisual, world.chest(caster), to);
-    const shake = SPELL_SHAKE[e.spell];
+    const shake = SPELL_FX[e.spell].shake;
     if (shake) world.shake(shake);
     await pause(Math.min(1.1, fxDur * 0.75));
   },
