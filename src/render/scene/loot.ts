@@ -598,8 +598,44 @@ const ITEM_MODELS: Record<ConsumableId, (k: Kit, s: number) => void> = {
     k.add('glow|#ff5a2a|0.8', T(cyl(0.007, 0.007, 0.003, 6), 0.025, 0.058, 0.005, 0.25));
   },
   trap_kit: toolPouch,
-  // no model of its own yet: shown as the tool pouch
-  lantern_oil: toolPouch,
+  lantern_oil: (k, s) => {
+    // a small tin oil can, as in the Armory picture: an amber sight window, a brass cap and spout, a loop handle
+    k.add('iron', lathe([[0, 0.002], [0.046, 0.002], [0.05, 0.006], [0.05, 0.075], [0.046, 0.08], [0.023, 0.097], [0.014, 0.1], [0, 0.1]], s));
+    for (const y of [0.006, 0.076]) k.add('bronze', T(torus(0.05, 0.003, 4, s), 0, y, 0, Math.PI / 2));
+    k.add('bronze', lathe([[0, 0.116], [0.011, 0.114], [0.014, 0.107], [0.014, 0.095], [0, 0.095]], s));
+    k.add(
+      'bronze',
+      tube(
+        [
+          [0.027, 0.085, 0.008],
+          [0.054, 0.109, 0.014],
+          [0.088, 0.146, 0.019],
+          [0.105, 0.167, 0.02],
+        ],
+        0.0055,
+        10,
+        6,
+      ),
+    );
+    k.add('glow|#f0a030|1.2', T(sphere(0.0045, 6, 4), 0.107, 0.158, 0.02, 0, 0, 0, 0.9, 1.3, 0.9));
+    k.add(
+      'iron',
+      tube(
+        [
+          [-0.037, 0.08, 0],
+          [-0.075, 0.092, 0],
+          [-0.082, 0.054, 0],
+          [-0.052, 0.024, 0],
+        ],
+        0.0045,
+        10,
+        5,
+      ),
+    );
+    // the sight window: a disc of lit amber oil in a brass ring
+    k.add('glow|#f0a030|1.3', T(cyl(0.018, 0.018, 0.004, s), 0, 0.041, 0.049, Math.PI / 2));
+    k.add('bronze', T(torus(0.019, 0.003, 4, s), 0, 0.041, 0.051));
+  },
 };
 
 function buildItem(k: Kit, item: ConsumableId) {
