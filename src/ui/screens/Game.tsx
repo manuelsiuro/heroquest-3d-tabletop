@@ -626,6 +626,7 @@ export function Game(props: {
       {intro && (
         <QuestIntro
           questId={quest.id}
+          state={s}
           onBegin={() => {
             setIntro(false);
             audio.play('select');

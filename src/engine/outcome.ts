@@ -6,10 +6,13 @@ import type { Ctx } from './ctx';
 import { gatherAll } from './loot';
 import { onBoard } from './queries';
 import { sellValuables } from './valuables';
+import { championSlain, closeSidequests } from './sidequest';
 import { GameState, HeroState, MonsterState, Objective } from './types';
 
 export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
+  // a delve floor's side quests are settled as it is left (engine/sidequest.ts)
+  if (ctx.s.sidequests) closeSidequests(ctx);
   ctx.s.phase = 'won';
   gatherAll(ctx);
   sellValuables(ctx);
@@ -91,6 +94,7 @@ export function onSlain(ctx: Ctx, m: MonsterState) {
   const o = ctx.q.objective;
   if (o.kind === 'slay' && o.target === m.id) win(ctx);
   if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
+  if (ctx.s.sidequests) championSlain(ctx, m);
 }
 
 /** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */

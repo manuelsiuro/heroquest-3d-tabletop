@@ -16,6 +16,7 @@ import { Btn, heroName, narrow } from './controls';
 import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawer, TideSection, TurnSection } from './sections';
 import { DoorsSection } from './doorsSection';
 import { EnemiesSection } from './enemiesSection';
+import { SidequestSection } from './sidequestSection';
 import { XRay } from './xray';
 import { RoomsSection } from './roomsSection';
 import { LootSection } from './lootSection';
@@ -222,6 +223,8 @@ export default function DevTool() {
           )}
 
           <RoomsSection d={d} start={startQuest} />
+          <SidequestSection d={d} start={(id) => (startQuest(id), setOpen(false))} />
+
           {!s && (
             <CampaignSection
               campaign={campaign}

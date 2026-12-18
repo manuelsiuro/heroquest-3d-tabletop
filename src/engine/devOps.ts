@@ -14,6 +14,7 @@ import type { Ctx } from './ctx';
 import { placeLoot } from './loot';
 import { passable } from './los';
 import { startCollapse, win } from './outcome';
+import { devSettleSidequest, sidequestSpot } from './sidequest';
 import { withConsumable } from './party';
 import { openChestAs, runStep, startRound } from './reducer';
 import { delveDepth } from '../content/delveLoot';
@@ -431,4 +432,42 @@ export const openAllChests = (who: HeroClass) => (ctx: Ctx) => {
     if (!h.alive || ctx.s.phase !== 'heroes') break;
   }
   h.turn.acted = acted;
+}
+
+// ---------------------------------------------------------------- side quests (delve floors)
+
+/** Ends side quest `id` at once: done does what it asks (a champion is slain for good), failed loses it (the prisoner is slain). */
+export const settleSidequest = (id: string, status: 'done' | 'failed') => (ctx: Ctx) => {
+  const def = ctx.q.sidequests?.find((d) => d.id === id);
+  const champ = def?.kind === 'champion' && status === 'done' ? ctx.s.monsters.find((m) => m.id === def.target && m.alive) : undefined;
+  if (champ) {
+    if (ctx.s.sidequests?.find((x) => x.id === id)?.status !== 'open') return 'no open side quest';
+    damageMonster(ctx, champ, champ.body, null, undefined, true);
+    return;
+  }
+  return devSettleSidequest(ctx, id, status) ?? undefined;
+};
+
+/** Moves a hero to the free tile nearest side quest `id` (its prisoner, relic, champion or vault). */
+export const toSidequest = (who: HeroClass, id: string) => (ctx: Ctx) => {
+  const { s, b, q } = ctx;
+  const def = q.sidequests?.find((d) => d.id === id);
+  if (!def) return 'no such side quest';
+  const [sx, sy] = sidequestSpot(s, q, def);
+  // breadth first from the spot, through open edges, to the first free tile
+  const seen = new Set([sy * b.w + sx]);
+  const queue = [sy * b.w + sx];
+  for (let k = 0; k < queue.length && k < 400; k++) {
+    const x = queue[k] % b.w;
+    const y = (queue[k] - x) / b.w;
+    for (let d = 0; d < 4; d++) {
+      if (!passable(b, s.doors, x, y, d)) continue;
+      const i = (y + DY[d]) * b.w + x + DX[d];
+      if (seen.has(i)) continue;
+      seen.add(i);
+      if (isFree(s, b, i % b.w, Math.floor(i / b.w))) return teleport(who, i % b.w, Math.floor(i / b.w))(ctx);
+      queue.push(i);
+    }
+  }
+  return 'no free tile near it';
 };

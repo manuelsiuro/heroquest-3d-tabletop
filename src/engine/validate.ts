@@ -3,7 +3,7 @@ import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
 import { Board, buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
 import { ITEMS } from '../content/items';
-import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS, VALUABLES } from './types';
+import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, SIDEQUEST_KINDS, TERRAINS, VALUABLES } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -123,10 +123,12 @@ export function validateQuest(q: QuestDef): string[] {
       if (!q.doors[di]?.portcullis) errs.push(`${what} works no portcullis (${p.door ?? 'none'})`);
     }
   });
+  // a side quest's vault is a portcullis with no lever: the quest raises it
+  const vaults = new Set((q.sidequests ?? []).map((sq) => sq.vault).filter(Boolean));
   q.doors.forEach((d, i) => {
     if (!d.portcullis) return;
     const n = pieces.filter((p) => p.type === 'lever' && p.door === `d${i + 1}`).length;
-    if (n !== 1) errs.push(`portcullis d${i + 1} has ${n} levers`);
+    if (n !== (vaults.has(`d${i + 1}`) ? 0 : 1)) errs.push(`portcullis d${i + 1} has ${n} levers`);
     if (d.secret) errs.push(`portcullis d${i + 1} is secret`);
   });
   q.start.forEach(([x, y], i) => claim(x, y, `start ${i + 1}`));
@@ -239,6 +241,7 @@ export function validateQuest(q: QuestDef): string[] {
     if ((p.type === 'lever' || p.type === 'statue') && !touchable(p.x, p.y, reachAll)) errs.push(`piece s${i + 1} ${p.type} cannot be reached`);
   });
   checkDoorWorks(q, b, blocked, progress, reachAll, errs);
+  errs.push(...sidequestErrors(q, b, reach, reachAll, touchable));
   return errs;
 }
 
@@ -413,5 +416,61 @@ function chestErrors(c: ChestDef, what: string): string[] {
   if (Boolean(c.locked) !== (c.kind === 'strongbox')) errs.push(`${what}: only a strongbox is locked, and it always is`);
   if (c.gear && c.kind !== 'rack') errs.push(`${what}: only a weapon rack holds gear`);
   if (c.relic) errs.push(`${what}: a relic chest has no kind`);
+  return errs;
+}
+
+/**
+ * A delve floor's side quests: unique ids, each kind's things where it says, within reach (the
+ * prisoner, the braziers and the stair with every portcullis down; the relic, the champion and the
+ * vault's chest at least through secret doors and the vault), and a vault that is a portcullis.
+ */
+function sidequestErrors(
+  q: QuestDef,
+  b: ReturnType<typeof buildBoard>,
+  reach: Uint8Array,
+  reachAll: Uint8Array,
+  touchable: (x: number, y: number, area: Uint8Array) => boolean
+): string[] {
+  const errs: string[] = [];
+  const ids = new Set<string>();
+  for (const sq of q.sidequests ?? []) {
+    const what = `side quest ${sq.id} (${sq.kind})`;
+    if (ids.has(sq.id)) errs.push(`two side quests named ${sq.id}`);
+    ids.add(sq.id);
+    if (!SIDEQUEST_KINDS.includes(sq.kind)) errs.push(`${what}: unknown kind`);
+    if (!Number.isInteger(sq.gold) || sq.gold < 0) errs.push(`${what}: gold ${sq.gold}`);
+    if (sq.kind === 'rescue') {
+      if (!q.companion || q.companion.x !== sq.x || q.companion.y !== sq.y) errs.push(`${what}: no prisoner at (${sq.x},${sq.y})`);
+      else if (!touchable(sq.x, sq.y, reach)) errs.push(`${what}: the prisoner cannot be reached`);
+      const [sx, sy] = q.exit ?? q.start[0];
+      if (!reach[sy * b.w + sx]) errs.push(`${what}: the stair cannot be reached`);
+    }
+    if (sq.kind === 'relic') {
+      const c = q.chests.find((cc) => cc.x === sq.x && cc.y === sq.y);
+      if (!c || !sq.relic || c.relic !== sq.relic) errs.push(`${what}: no relic chest at (${sq.x},${sq.y})`);
+      else if (!touchable(c.x, c.y, reachAll)) errs.push(`${what}: the relic cannot be reached`);
+    }
+    if (sq.kind === 'champion') {
+      const m = q.monsters.find((mm) => mm.id === sq.target);
+      if (!m) errs.push(`${what}: no champion ${sq.target}`);
+      else if (m.boss) errs.push(`${what}: the champion is a boss`);
+      else if (!reachAll[m.y * b.w + m.x]) errs.push(`${what}: the champion cannot be reached`);
+      if (!sq.trait) errs.push(`${what}: no elite trait`);
+    }
+    if (sq.kind === 'braziers') {
+      const list = sq.braziers ?? [];
+      if (list.length < 2) errs.push(`${what}: ${list.length} braziers`);
+      for (const id of list) {
+        const f = /^f\d+$/.test(id) ? q.furniture[Number(id.slice(1))] : undefined;
+        if (f?.type !== 'brazier') errs.push(`${what}: ${id} is no brazier`);
+        else if (!touchable(f.x, f.y, reach)) errs.push(`${what}: brazier ${id} cannot be reached`);
+      }
+      const di = /^d\d+$/.test(sq.vault ?? '') ? Number(sq.vault!.slice(1)) - 1 : -1;
+      if (!q.doors[di]?.portcullis) errs.push(`${what}: the vault ${sq.vault ?? 'none'} is no portcullis`);
+      const c = q.chests.find((cc) => cc.x === sq.x && cc.y === sq.y);
+      if (!c) errs.push(`${what}: no vault chest at (${sq.x},${sq.y})`);
+      else if (touchable(c.x, c.y, reach)) errs.push(`${what}: the vault's chest is not behind its portcullis`);
+    }
+  }
   return errs;
 }

@@ -8,6 +8,7 @@ import { useCssVarHeight } from '../components/hooks';
 import { exitDistance, objectiveProgress, objectiveUrgent } from '../objective';
 import { Icon } from '../forge/icons';
 import { keyOf } from './keys';
+import { SidequestChips } from './Sidequests';
 import { TideGauge } from './TideGauge';
 
 // tests/chronicle.test.ts imports these from here
@@ -78,6 +79,7 @@ export function TopBar(props: {
               />
               <span className="line-clamp-2">{progress ?? questT(s.questId, 'goal')}</span>
             </p>
+            <SidequestChips state={s} />
           </div>
           {/* phones keep the room for the title and the tide: the round shows in its banner and the chronicle */}
           <span className="f-medal hidden shrink-0 sm:inline-flex" title={t('hud.round', { n: s.round })}>

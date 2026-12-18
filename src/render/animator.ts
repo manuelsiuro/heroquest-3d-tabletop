@@ -18,10 +18,11 @@ import { doors } from './anim/doors';
 import { delveLoot } from './anim/delveLoot';
 import { delve } from './anim/delve';
 import { growth } from './anim/growth';
+import { sidequest } from './anim/sidequest';
 
 export type { AnimHooks, AnimOptions, DiceHighlight, DiceRequest } from './anim/context';
 
-const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...doors, ...delveLoot, ...delve, ...growth };
+const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...doors, ...delveLoot, ...delve, ...growth, ...sidequest };
 
 export async function animate(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions) {
   const cx = createCtx(world, prev, next, events, hooks, o);

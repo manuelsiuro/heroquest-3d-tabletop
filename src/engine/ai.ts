@@ -39,6 +39,7 @@ import { passable } from './los';
 import { gatherAt } from './loot';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
+import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
 import { DX, DY, DoorState, HeroState, MonsterState } from './types';
@@ -75,6 +76,8 @@ export function runEnemyPhase(ctx: Ctx) {
     if (MONSTERS[m.type].phases) monsterTurn(ctx, m, (ghost ??= heroDistance(ctx, ghostDoors(s))));
     else monsterTurn(ctx, m, field);
   }
+  // a delve floor's freed prisoner: foes left next to them strike them (engine/sidequest.ts)
+  if (s.sidequests && s.phase === 'enemies') prisonerPeril(ctx);
   checkLoss(ctx);
 }
 

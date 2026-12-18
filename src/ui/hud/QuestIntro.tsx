@@ -3,8 +3,10 @@ import { questT } from '../text';
 import { questById } from '../../content/quests';
 import { isDelve } from '../../content/delve/spec';
 import { Modal } from '../components/Modal';
+import type { GameState } from '../../engine/types';
+import { SidequestList } from './Sidequests';
 
-export function QuestIntro({ questId, onBegin }: { questId: string; onBegin(): void }) {
+export function QuestIntro({ questId, state, onBegin }: { questId: string; state: GameState; onBegin(): void }) {
   useLang();
   const q = questById(questId);
   return (
@@ -29,6 +31,13 @@ export function QuestIntro({ questId, onBegin }: { questId: string; onBegin(): v
             {questT(questId, 'goal')}
           </span>
         </p>
+        {/* a delve floor's side quests */}
+        {state.sidequests?.length ? (
+          <div className="mt-3">
+            <p className="mb-1 text-[0.9rem] italic">{t('side.intro')}</p>
+            <SidequestList state={state} />
+          </div>
+        ) : null}
       </div>
     </Modal>
   );

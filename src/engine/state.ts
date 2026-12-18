@@ -9,6 +9,7 @@ import { DOORS } from '../content/doors';
 import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
 import { startGrowth } from './growth';
 import { hash, int, next, shuffle } from './rng';
+import { initSidequests } from './sidequest';
 import { applyElite } from './spawn';
 import { ChestDef, ChestState, DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
 import { questTerrain, updateVision } from './world';
@@ -139,6 +140,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
   if (chance > 0) {
     for (const m of s.monsters) if (!m.boss && next(s) < chance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
   }
+  // a delve floor's side quests (engine/sidequest.ts; nothing on a written quest)
+  initSidequests(s, quest);
   updateVision({ s, b, q: quest, ev: [] });
   return s;
 }

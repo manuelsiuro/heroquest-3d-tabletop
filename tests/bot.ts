@@ -403,6 +403,10 @@ function tryAction(run: BotRun): void {
     }
   }
 
+  // a delve floor's vault braziers (a side quest): light one within reach
+  const vaultBrazier = inter.find((id) => questOf(s).sidequests?.some((sq) => sq.braziers?.includes(id)));
+  if (vaultBrazier && act(run, { a: 'interact', id: vaultBrazier })) return;
+
   // push the Ash Tide back: kindle a brazier within reach, burn lantern oil when it runs high
   const brazier = inter.find((id) => brazierIndex(s, id) >= 0);
   if (brazier && s.dread >= KINDLE_AT && act(run, { a: 'interact', id: brazier })) return;

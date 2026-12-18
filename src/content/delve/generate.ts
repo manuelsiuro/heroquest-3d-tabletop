@@ -10,6 +10,7 @@ import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
+import { addSidequests } from './sidequests';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
@@ -596,6 +597,9 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     reward: last ? 150 + 60 * spec.floors : 60 + 30 * depth,
     roomShapes,
   };
+  // ---- side quests (content/delve/sidequests.ts): placed on the floor first, from their own random stream;
+  // the treasure and the doors below only append chests, doors and pieces, so its references hold
+  addSidequests(quest, spec, attempt);
   // ---- treasure: chest kinds and their loot by depth, heaps, weapon racks, vaults (./loot.ts, its own random stream)
   const vaults = dressLoot(quest, spec, attempt, depth);
   // ---- the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts;

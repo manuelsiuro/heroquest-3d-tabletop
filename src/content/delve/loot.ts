@@ -157,7 +157,11 @@ export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: 
   };
 
   // the generator's chests take the kind their room favours, and their loot from the depth
-  q.chests = q.chests.map((c) => (c.relic ? c : fillChest(chestKindFor(q.themes[roomOf(c.y * W + c.x)] ?? 'hall', depth, r), c.x, c.y, depth, r)));
+  // (a relic stays as it is; a side quest's vault chest keeps its reward, as an ornate chest)
+  const sideVault = new Set((q.sidequests ?? []).filter((sq) => sq.kind === 'braziers').map((sq) => `${sq.x},${sq.y}`));
+  q.chests = q.chests.map((c) =>
+    c.relic ? c : sideVault.has(`${c.x},${c.y}`) ? { ...c, kind: 'ornate' } : fillChest(chestKindFor(q.themes[roomOf(c.y * W + c.x)] ?? 'hall', depth, r), c.x, c.y, depth, r),
+  );
 
   // the company's room and the stair's (or the master's) room hold no extra treasure
   const startRoom = roomOf(q.start[0][1] * W + q.start[0][0]);
