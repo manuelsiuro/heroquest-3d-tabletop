@@ -1,3 +1,4 @@
+import { SOLID_PIECE } from '../content/pieces';
 import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
 import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './types';
 
@@ -96,7 +97,7 @@ export function validateQuest(q: QuestDef): string[] {
       const k = `${x},${y}`;
       if (pieceAt.has(k)) errs.push(`${what} at (${x},${y}) overlaps ${pieceAt.get(k)}`);
       pieceAt.set(k, what);
-      if (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue') {
+      if (SOLID_PIECE[p.type]) {
         claim(x, y, what);
         solidPiece[y * b.w + x] = 1;
       } else if (p.type === 'bridge') {

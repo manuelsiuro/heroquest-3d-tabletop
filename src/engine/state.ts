@@ -2,6 +2,7 @@ import { eliteChance } from '../content/elites';
 import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
+import { SOLID_PIECE } from '../content/pieces';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
 import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
@@ -230,7 +231,7 @@ export function upgradeState(s: GameState): GameState {
       s.loot.some((l) => l.x === x && l.y === y);
     for (const p of s.pieces) {
       // a piece that would land under a figure (or a pile) in this game is left out
-      if (p.type !== 'chandelier' && p.type !== 'bridge' && taken(p.x, p.y)) p.gone = true;
+      if (SOLID_PIECE[p.type] && taken(p.x, p.y)) p.gone = true;
       if (p.type === 'lever') p.on = s.doors.find((d) => d.id === p.door)?.open ?? false;
       if (p.type === 'bridge') for (const i of p.tiles ?? []) if (!s.terrain[i]) s.terrain[i] = TERRAINS.indexOf('bridge') + 1;
     }

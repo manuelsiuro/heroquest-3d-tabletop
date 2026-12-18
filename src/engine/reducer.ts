@@ -10,6 +10,7 @@ import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE, ITEMS } from '../co
 import { PIECE } from '../content/pieces';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TERRAIN } from '../content/terrain';
+import { TRAPS } from '../content/traps';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { TRINKET, foundGold } from '../content/trinkets';
 import { runEnemyPhase } from './ai';
@@ -356,22 +357,19 @@ function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
   trap.spent = true;
   h.turn.moveLeft = 0;
   changeDread(ctx, DREAD.trap, 'trap');
-  if (trap.type === 'pit') {
-    ctx.ev.push({ t: 'trap', hero: h.id, trap: 'pit', damage: 1 });
-    damageHero(ctx, h, 1, 'trap');
-  } else if (trap.type === 'spear') {
-    const dice = rollRunes(s, 2);
+  const def = TRAPS[trap.type];
+  if (def.dice) {
+    const dice = rollRunes(s, def.dice);
     const dmg = countHits(dice);
-    ctx.ev.push({ t: 'trap', hero: h.id, trap: 'spear', damage: dmg, dice });
-    if (dmg) damageHero(ctx, h, dmg, 'trap');
-  } else {
-    ctx.ev.push({ t: 'trap', hero: h.id, trap: 'glyph', damage: 1 });
-    // the glyph burns the hero and every hero next to them
-    const near = s.heroes.filter(
-      (o) => onBoard(o) && Math.abs(o.x - h.x) <= 1 && Math.abs(o.y - h.y) <= 1
-    );
-    for (const o of near) damageHero(ctx, o, 1, 'fire');
+    ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg, dice });
+    if (dmg) damageHero(ctx, h, dmg, def.cause);
+    return;
   }
+  const dmg = def.damage ?? 0;
+  ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg });
+  // a splashing trap (the glyph) strikes the hero and every hero next to them
+  const struck = def.splash ? s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1) : [h];
+  for (const o of struck) damageHero(ctx, o, dmg, def.cause);
 }
 
 // ---------------------------------------------------------------- belt items

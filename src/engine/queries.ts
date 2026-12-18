@@ -7,7 +7,7 @@ import { EVENTS } from '../content/events';
 import { BELT_NUMBERS, ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
 import { TERRAIN } from '../content/terrain';
-import { PIECE } from '../content/pieces';
+import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
@@ -217,8 +217,8 @@ export function companionAt(s: GameState, x: number, y: number) {
   return Boolean(c && !c.escaped && c.x === x && c.y === y);
 }
 
-/** Barrels, levers and statues fill their tile (chandeliers hang overhead, bridges are ground). */
-const solidPiece = (p: PieceState) => !p.gone && (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue');
+/** A piece that fills its tile (SOLID_PIECE: barrels, levers, statues), while it stands. */
+const solidPiece = (p: PieceState) => !p.gone && SOLID_PIECE[p.type];
 
 export const pieceById = (s: GameState, id: string) => s.pieces.find((p) => p.id === id);
 

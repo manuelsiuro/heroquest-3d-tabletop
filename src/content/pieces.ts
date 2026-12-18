@@ -1,7 +1,18 @@
+import { PieceType } from '../engine/types';
+
 /**
  * Things to use in a room, and how monsters of some kinds behave. Every number the rules and the
  * help texts quote is here.
  */
+/** Pieces that fill their tile (barrels, levers, statues); a chandelier hangs overhead, a bridge is ground. */
+export const SOLID_PIECE: Record<PieceType, boolean> = {
+  barrel: true,
+  chandelier: false,
+  lever: true,
+  statue: true,
+  bridge: false,
+};
+
 export const PIECE = {
   /** Barrel: damage (cause 'fire') to every figure within `barrelRadius` (Chebyshev) when it blows. */
   barrelDamage: 2,
