@@ -6,7 +6,7 @@ import { ELITE } from '../content/elites';
 import { MONSTERS } from '../content/monsters';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
-import { TRINKET } from '../content/trinkets';
+import { TRINKET, offerPool } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
 import { cheb } from './board';
 import type { Ctx } from './ctx';
@@ -17,7 +17,7 @@ import { checkLoss, onSlain, pickNextHero } from './outcome';
 import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, onBoard } from './queries';
 import { shuffle } from './rng';
 import { spawnNear } from './spawn';
-import { Actor, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, PieceState, SpellId, TRINKETS } from './types';
+import { Actor, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, PieceState, SpellId } from './types';
 import { changeDread } from './world';
 
 interface AttackOpts {
@@ -82,6 +82,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
         ctx.ev.push({ t: 'drain', id: beast.id, amount });
       }
     }
+    // the thorn band bites back at a foe whose blow wounds its wearer
+    if (damage > 0 && beast?.alive && !opts.ranged && h.trinket === 'thorn_band') damageMonster(ctx, beast, TRINKET.thornDamage, 'hazard', h.id);
     return !h.alive;
   }
   const m = monsterById(s, to.id)!;
@@ -198,7 +200,7 @@ export function finalDeath(ctx: Ctx, m: MonsterState, drop: boolean) {
 export function makeOffer(ctx: Ctx, id: HeroClass, source: 'boss' | 'reliquary') {
   const { s } = ctx;
   const h = heroById(s, id);
-  const options = shuffle(s, TRINKETS.filter((t) => t !== h.trinket)).slice(0, TRINKET.offer);
+  const options = shuffle(s, offerPool(s.questId).filter((t) => t !== h.trinket)).slice(0, TRINKET.offer);
   s.offer = { hero: id, options, source };
   ctx.ev.push({ t: 'offer', hero: id, options: options.slice(), source });
 }

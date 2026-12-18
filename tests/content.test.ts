@@ -1,3 +1,4 @@
+import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
 import { describe, expect, it } from 'vitest';
 import { HEROES } from '../src/content/heroes';
 import { ITEMS, SHOP_ORDER } from '../src/content/items';
@@ -30,6 +31,7 @@ describe('quest content', () => {
     for (const [k, d] of Object.entries(SPELLS)) expect(d.id).toBe(k);
     for (const [k, d] of Object.entries(MONSTERS)) expect(d.type).toBe(k);
     for (const [k, d] of Object.entries(HEROES)) expect(d.cls).toBe(k);
-    expect([...SHOP_ORDER].sort()).toEqual(Object.keys(ITEMS).sort());
+    // the Armory sells every item but the Deep Vaults' own belt items (found only down there)
+    expect([...SHOP_ORDER, ...DELVE_BELT_ITEMS].sort()).toEqual(Object.keys(ITEMS).sort());
   });
 });

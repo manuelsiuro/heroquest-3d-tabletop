@@ -2,7 +2,9 @@
 // what). One handler per id: a new spell or belt item does not compile until it has one.
 
 import { DREAD } from '../content/dread';
+import { DELVE_BELT } from '../content/delveLoot';
 import { BELT_NUMBERS } from '../content/items';
+import { herbHeal } from '../content/trinkets';
 import { SPELL_NUMBERS } from '../content/spells';
 import { cheb } from './board';
 import { damageMonster, heal, igniteBarrels, resolveAttack, slay } from './combat';
@@ -10,7 +12,7 @@ import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
 import { lineOfSight, passable } from './los';
-import { flaskVictims, heroById, isFree, monsterById, monsterVisible, onBoard, terrainRule, visibleOf } from './queries';
+import { boardOfState, flaskVictims, glareVictims, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainRule, visibleOf } from './queries';
 import { BeltItem, DX, DY, HeroClass, HeroState, MonsterState, SpellDef, SpellId, SpellTarget } from './types';
 import { changeDread } from './world';
 
@@ -193,7 +195,62 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
   ember_scroll: (ctx, h, target) => {
     resolveAttack(ctx, heroActor(h.id), monsterActor(target!), BELT_NUMBERS.scrollDice, { spell: 'cinder_bolt' });
   },
+  // ---- the Deep Vaults' items
+  poultice: (ctx, h) => {
+    for (const a of poulticeAllies(ctx.s, h)) {
+      const amount = heal(a, herbHeal(a, DELVE_BELT.poulticeHeal));
+      if (amount > 0) ctx.ev.push({ t: 'heal', to: a.id, amount, cause: 'item' });
+    }
+  },
+  glare_powder: (ctx, h) => {
+    for (const m of glareVictims(ctx.s, h)) freeze(ctx, m);
+  },
+  warding_salt: (ctx, h) => {
+    for (const a of poulticeAllies(ctx.s, h, DELVE_BELT.saltReach)) {
+      a.ward = Math.max(a.ward, DELVE_BELT.saltWard);
+      ctx.ev.push({ t: 'buff', to: a.id, buff: 'ward', amount: DELVE_BELT.saltWard });
+    }
+  },
+  cave_flare: (ctx, h) => flare(ctx, h),
+  snare_net: (ctx, _h, target) => freeze(ctx, monsterById(ctx.s, target!)!),
+  bull_tonic: (ctx, h) => {
+    h.might = DELVE_BELT.tonicDice;
+    ctx.ev.push({ t: 'buff', to: h.id, buff: 'might', amount: DELVE_BELT.tonicDice });
+  },
 };
+
+/**
+ * A cave flare lights the ground within its reach that the hero can see (in a room, that room's
+ * tiles only): it is explored, and hidden traps and secret doors there are found.
+ */
+function flare(ctx: Ctx, h: HeroState) {
+  const { s } = ctx;
+  const b = boardOfState(s);
+  const r = DELVE_BELT.flareReach;
+  const room = b.region[h.y * b.w + h.x];
+  const lit = new Set<number>();
+  for (let y = Math.max(0, h.y - r); y <= Math.min(b.h - 1, h.y + r); y++)
+    for (let x = Math.max(0, h.x - r); x <= Math.min(b.w - 1, h.x + r); x++) {
+      const i = y * b.w + x;
+      if (b.region[i] < 0 || (room > 0 && b.region[i] !== room) || !lineOfSight(b, s.doors, h.x, h.y, x, y)) continue;
+      lit.add(i);
+      s.explored[i] = 1;
+    }
+  ctx.ev.push({ t: 'flare', hero: h.id, x: h.x, y: h.y, r });
+  let traps = 0;
+  for (const t of s.traps) {
+    if (t.found || t.spent || !lit.has(t.y * b.w + t.x)) continue;
+    t.found = true;
+    traps++;
+  }
+  let secrets = 0;
+  for (const d of s.doors) {
+    if (!d.secret || d.found || !(lit.has(d.y * b.w + d.x) || lit.has((d.y + DY[d.d]) * b.w + d.x + DX[d.d]))) continue;
+    d.found = true;
+    secrets++;
+  }
+  if (traps || secrets) ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
+}
 
 /** The belt item takes effect. */
 export function useBeltItem(ctx: Ctx, h: HeroState, item: BeltItem, target: string | undefined, x?: number, y?: number) {

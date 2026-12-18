@@ -1,5 +1,6 @@
 // Loot piles on the board: what a slain monster leaves, and heroes gathering it.
 
+import { consumableTable, delveDepth } from '../content/delveLoot';
 import { DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';
@@ -35,7 +36,9 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   s.dry = 0;
   const gold = LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0);
   const items: ConsumableId[] = [];
-  if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, DROP_ITEMS));
+  // on a Deep Vaults floor the foes carry what its depth holds (content/delveLoot.ts)
+  const depth = delveDepth(s.questId);
+  if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, depth === null ? DROP_ITEMS : consumableTable(depth)));
   placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id);
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);

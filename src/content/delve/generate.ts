@@ -6,6 +6,7 @@
 
 import type { Biome, ChestDef, ConsumableId, DoorDef, FurnitureDef, FurnitureType, MonsterPlacement, MonsterType, PieceDef, QuestDef, Terrain, Theme, TrapDef } from '../../engine/types';
 import { rng } from '../../lib/math';
+import { dressLoot } from './loot';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 interface Room {
@@ -541,7 +542,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     if (live[k]) themes[m.ch] = m.theme;
   });
   const reached = (x: number, y: number) => reach[y * W + x] === 1;
-  return {
+  const quest: QuestDef = {
     id: delveId(spec),
     order: Math.min(8, 1 + depth * 2),
     map,
@@ -560,6 +561,9 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     wanderer: depth >= 2 ? 'orc' : 'goblin',
     reward: last ? 150 + 60 * spec.floors : 60 + 30 * depth,
   };
+  // ---- treasure: chest kinds and their loot by depth, heaps, weapon racks, vaults (./loot.ts, its own random stream)
+  dressLoot(quest, spec, attempt, depth);
+  return quest;
 }
 
 /** A binary heap of tile indices by priority (the corridor search on big maps). */

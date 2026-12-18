@@ -1,4 +1,6 @@
-import { TrinketId } from '../engine/types';
+import { TRINKETS, TrinketId } from '../engine/types';
+import { DELVE_TRINKETS } from './delveLoot';
+import { isDelve } from './delve/spec';
 
 /**
  * Trinkets: one per hero, carried from quest to quest. A fallen boss or a reliquary offers a
@@ -28,7 +30,20 @@ export const TRINKET = {
   shardTide: -1,
   /** quickdraw_glove: ranged dice (only with a bow or crossbow). */
   gloveDice: 1,
+  // the Deep Vaults' trinkets (the picklock ring's lock bonus is LOCK.ringBonus, content/delveLoot.ts)
+  /** magpie_charm: extra gold when the wearer's valuables are sold, as a share of their worth. */
+  magpieShare: 0.5,
+  /** herb_pouch: Body added to each draught and poultice the wearer takes. */
+  herbHeal: 1,
+  /** thorn_band: damage to a foe whose melee blow wounds the wearer. */
+  thornDamage: 1,
 };
+
+/** The trinkets a quest may offer: the Deep Vaults' own only on a delve floor. */
+export const offerPool = (questId: string): readonly TrinketId[] => (isDelve(questId) ? TRINKETS : TRINKETS.filter((t) => !DELVE_TRINKETS.includes(t)));
+
+/** Body a draught or a poultice heals the hero: the herb pouch adds to it. */
+export const herbHeal = (h: { trinket?: TrinketId }, n: number) => (h.trinket === 'herb_pouch' ? n + TRINKET.herbHeal : n);
 
 /** Gold a hero receives from `n` found: the gambler's coin adds its share. */
 export function foundGold(h: { trinket?: TrinketId }, n: number): number {

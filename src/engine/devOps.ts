@@ -14,13 +14,18 @@ import { placeLoot } from './loot';
 import { passable } from './los';
 import { startCollapse, win } from './outcome';
 import { withConsumable } from './party';
-import { runStep, startRound } from './reducer';
+import { openChestAs, runStep, startRound } from './reducer';
+import { delveDepth } from '../content/delveLoot';
+import { fillChest } from '../content/delve/loot';
+import { rng as rngOf } from '../lib/math';
 import { applyElite } from './spawn';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
-import { setDreadValue, setTerrainTiles, updateVision } from './world';
+import { setDreadValue, setTerrainTiles, stepsFrom, updateVision } from './world';
 import {
   BELT_ITEMS,
+  CHEST_KINDS,
+  ChestKind,
   ConsumableId,
   DX,
   DY,
@@ -35,6 +40,8 @@ import {
   TERRAINS,
   TRINKETS,
   TrinketId,
+  VALUABLES,
+  ValuableId,
 } from './types';
 
 /** Runs a cheat on a copy of the state, like an action. It returns an i18n-free error string to refuse. */
@@ -273,3 +280,67 @@ export const campaignConsumable = (c: Campaign, cls: HeroClass | 'all', item: Co
   ...c,
   party: c.party.map((p) => (cls === 'all' || p.cls === cls ? withConsumable(p, item, n) : p)),
 });
+
+// ---------------------------------------------------------------- the Deep Vaults' treasure
+
+/** Puts a valuable in the hero's pack (sold at the end of a floor; in a written quest too, for testing). */
+export const giveValuable = (who: HeroClass, id: ValuableId) => (ctx: Ctx) => {
+  if (!VALUABLES.includes(id)) return 'no such valuable';
+  const h = heroById(ctx.s, who);
+  h.valuables = [...(h.valuables ?? []), id];
+};
+
+/**
+ * A chest of each kind on the free tiles nearest the hero (within 3 steps), filled as a floor of
+ * this depth would fill it (a written quest counts as depth 1). The board then treats them as solid.
+ */
+export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_KINDS, seed = 1) => (ctx: Ctx) => {
+  const { s, b } = ctx;
+  const h = heroById(s, who);
+  if (!onBoard(h)) return 'the hero is not on the board';
+  const dist = stepsFrom(ctx, [h]);
+  const spots: number[] = [];
+  for (let i = 0; i < dist.length; i++) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    if (dist[i] < 1 || dist[i] > 3 || !isFree(s, b, x, y) || s.chests.some((c) => c.x === x && c.y === y) || s.loot.some((l) => l.x === x && l.y === y)) continue;
+    spots.push(i);
+  }
+  spots.sort((a, c) => dist[a] - dist[c] || a - c);
+  if (spots.length < kinds.length) return 'not enough free tiles near the hero';
+  const r = rngOf(seed * 7919 + s.nextId);
+  const depth = delveDepth(s.questId) ?? 1;
+  kinds.forEach((kind, k) => {
+    const i = spots[k];
+    const def = fillChest(kind, i % b.w, Math.floor(i / b.w), depth, r);
+    s.chests.push({
+      id: `dc${s.nextId++}`,
+      x: def.x,
+      y: def.y,
+      gold: def.gold,
+      items: def.items ?? [],
+      trap: def.trap ?? 0,
+      opened: false,
+      kind,
+      ...(def.valuables ? { valuables: def.valuables } : {}),
+      ...(def.locked ? { locked: true } : {}),
+      ...(def.gear ? { gear: true } : {}),
+      ...(def.trinket ? { trinket: true } : {}),
+    });
+  });
+  s.dev = { ...s.dev, chests: true };
+};
+
+/** The hero opens every closed chest on the board at once (locks give way), as if walking to each. */
+export const openAllChests = (who: HeroClass) => (ctx: Ctx) => {
+  const h = heroById(ctx.s, who);
+  if (!h.alive) return 'the hero has fallen';
+  const acted = h.turn.acted;
+  for (const c of ctx.s.chests) {
+    if (c.opened) continue;
+    if (c.locked) c.locked = false;
+    openChestAs(ctx, h, c.id);
+    if (!h.alive || ctx.s.phase !== 'heroes') break;
+  }
+  h.turn.acted = acted;
+};

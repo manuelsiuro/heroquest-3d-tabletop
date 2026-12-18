@@ -17,6 +17,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   smoke_bomb: { id: 'smoke_bomb', slot: 'consumable', price: 90 },
   ember_scroll: { id: 'ember_scroll', slot: 'consumable', price: 160 },
   lantern_oil: { id: 'lantern_oil', slot: 'consumable', price: 80 },
+  // found only in the Deep Vaults (not in SHOP_ORDER): the price is what the dev tools and texts show
+  poultice: { id: 'poultice', slot: 'consumable', price: 90 },
+  glare_powder: { id: 'glare_powder', slot: 'consumable', price: 110 },
+  warding_salt: { id: 'warding_salt', slot: 'consumable', price: 110 },
+  cave_flare: { id: 'cave_flare', slot: 'consumable', price: 70 },
+  snare_net: { id: 'snare_net', slot: 'consumable', price: 100 },
+  bull_tonic: { id: 'bull_tonic', slot: 'consumable', price: 120 },
 };
 
 export const SHOP_ORDER: ItemId[] = [
@@ -49,6 +56,12 @@ export const BELT_TARGET: Record<BeltItem, SpellTarget> = {
   smoke_bomb: 'self',
   ember_scroll: 'foe',
   lantern_oil: 'self',
+  poultice: 'self',
+  glare_powder: 'self',
+  warding_salt: 'self',
+  cave_flare: 'self',
+  snare_net: 'foe',
+  bull_tonic: 'self',
 };
 
 /** Numbers quoted by the belt items' texts. */
