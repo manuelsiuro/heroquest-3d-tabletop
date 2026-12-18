@@ -28,7 +28,7 @@ import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
 import type { Terrain } from '../../engine/types';
-import { box, chipBlock, flatQuad, instance, INTERIOR_ORDER, Kit, PUNCH_ORDER, rbox, rock, sphere, T } from './kit';
+import { box, byQuality, chipBlock, flatQuad, instance, INTERIOR_ORDER, Kit, PUNCH_ORDER, rbox, rock, sphere, T } from './kit';
 import { mat } from './kitMaterials';
 import { emit, fxEmber, makePool, type SetPiece, type Tile } from './pieceKit';
 import { cachedGeo, ownTex } from './kitCache';
@@ -141,7 +141,7 @@ function layerMats() {
 
 const buildWater: Builder = (ts, tiles, q) => {
   const group = new THREE.Group();
-  const seg = q === 'low' ? 2 : q === 'medium' ? 4 : 6;
+  const seg = byQuality(q, 2, 4, 6);
   const geo = fadedTiles(ts, tiles, seg, 0.22, 0.035, (g, fade) => {
     const col = new Float32Array(fade.length * 4);
     for (let i = 0; i < fade.length; i++) {
@@ -303,7 +303,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
   const mids: Inst[] = [];
   const pebbles: Inst[] = [];
   const dust: Inst[] = [];
-  const nPeb = q === 'low' ? 5 : q === 'medium' ? 10 : 15;
+  const nPeb = byQuality(q, 5, 10, 15);
   for (const [tx, ty] of tiles) {
     const r = rng(tileSeed(tx, ty));
     // a heap off-centre, stones tumbling away from it
@@ -393,8 +393,8 @@ const buildChasm: Builder = (ts, tiles, q) => {
     return [v, v * 0.95, v * 0.92];
   };
   const io = { order: INTERIOR_ORDER, shade, shadow: false };
-  const nx = q === 'low' ? 3 : q === 'medium' ? 5 : 7;
-  const ny = q === 'low' ? 3 : q === 'medium' ? 5 : 7;
+  const nx = byQuality(q, 3, 5, 7);
+  const ny = byQuality(q, 3, 5, 7);
   const sides: Array<[number, number]> = [
     [1, 0],
     [-1, 0],
@@ -436,7 +436,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
   }
   // ragged rim: rocks along every open edge, half over the hole
   const r = rng(tiles.length * 17 + (tiles[0]?.[0] ?? 0) * 31 + (tiles[0]?.[1] ?? 0));
-  const per = q === 'low' ? 2 : q === 'medium' ? 4 : 5;
+  const per = byQuality(q, 2, 4, 5);
   for (const [tx, ty] of tiles) {
     for (const [dx, dy] of sides) {
       if (ts.has(tx + dx, ty + dy)) continue;
@@ -581,7 +581,7 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
   instance(k.build(), group, layerMats());
   // coals: lumps with a per-vertex heat (hot in the gaps, low down) and a pulse phase per lump
   const lumps: THREE.BufferGeometry[] = [];
-  const per = q === 'low' ? 14 : q === 'medium' ? 24 : 32;
+  const per = byQuality(q, 14, 24, 32);
   for (const [tx, ty] of tiles) {
     const r = rng(tileSeed(tx, ty) + 5);
     for (let i = 0; i < per; i++) {
@@ -735,7 +735,7 @@ void main() {
 
 const buildDark: Builder = (ts, tiles, q) => {
   const group = new THREE.Group();
-  const seg = q === 'low' ? 2 : q === 'medium' ? 3 : 4;
+  const seg = byQuality(q, 2, 3, 4);
   const heights = q === 'low' ? [0.03, 0.36, 0.72] : [0.03, 0.24, 0.46, 0.68, 0.88];
   const geos: THREE.BufferGeometry[] = [];
   heights.forEach((h, li) => {

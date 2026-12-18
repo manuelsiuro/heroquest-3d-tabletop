@@ -31,6 +31,9 @@ export const INTERIOR_ORDER = -5;
 
 // ================================================================ geometry kit
 
+/** The value for a quality tier (segment counts, particle and detail budgets). */
+export const byQuality = <T>(q: Quality, low: T, medium: T, high: T): T => (q === 'low' ? low : q === 'medium' ? medium : high);
+
 export type Shade = (x: number, y: number, z: number) => [number, number, number];
 
 export interface AddOpts {
@@ -149,7 +152,7 @@ export class Kit {
 
   /** Pick a segment count by quality. */
   seg(low: number, med: number, high: number): number {
-    return this.q === 'low' ? low : this.q === 'medium' ? med : high;
+    return byQuality(this.q, low, med, high);
   }
 
   /** Push a parent transform for the next adds (nest with pop). */
