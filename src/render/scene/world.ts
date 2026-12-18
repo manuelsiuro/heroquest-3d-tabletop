@@ -52,6 +52,7 @@ import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
 import { LightRig } from './lights';
 import { CameraRig, type CameraView } from './camera';
+import { Floaters, TileOverlay, type FloatStyle, type Highlights } from './overlay';
 import { hashStr, rng } from '../../lib/math';
 import { Tasks } from '../tasks';
 
@@ -63,15 +64,7 @@ export interface PickResult {
   door: string | null;
 }
 
-export interface Highlights {
-  reach?: Iterable<number>;
-  path?: number[];
-  targets?: number[];
-  tiles?: number[];
-  hover?: number | null;
-  selected?: number | null;
-}
-
+export type { Highlights } from './overlay';
 export type { CameraView } from './camera';
 
 export interface WorldOptions {
@@ -103,23 +96,7 @@ interface Figure {
 const ELITE_COLOR: Record<EliteTrait, string> = { burning: '#ff5a1a', armoured: '#7fa8ff', swift: '#bfffe8', vampiric: '#d01430' };
 const AURA_BASE = 0.8;
 
-interface Floater {
-  sprite: THREE.Sprite;
-  t: number;
-  dur: number;
-  y0: number;
-  rise: number;
-}
-
-/** Optional look of a floating text. */
-export interface FloatStyle {
-  /** Outline colour (default near-black). */
-  stroke?: string;
-  /** Size multiplier over the normal/big size. */
-  scale?: number;
-  /** Seconds on screen (default 1.2, big 1.6). */
-  dur?: number;
-}
+export type { FloatStyle } from './overlay';
 
 const TMP = new THREE.Vector3();
 const RAY = new THREE.Raycaster();
@@ -175,10 +152,10 @@ export class World {
   private lights = new LightRig(this.scene, this.biome);
   private key = new THREE.DirectionalLight(0xffd8b0, 0.55);
   private hemi = new THREE.HemisphereLight(0x8a7560, 0x120e14, 0.5);
-  private overlay!: THREE.InstancedMesh;
-  private overlayMat!: THREE.ShaderMaterial;
+  /** Tile highlights (built per quest). */
+  private overlay: TileOverlay | null = null;
   private tasks = new Tasks();
-  private floaters: Floater[] = [];
+  private floaters = new Floaters(this.scene);
   private raf = 0;
   private last = 0;
   private time = 0;
@@ -348,7 +325,8 @@ export class World {
     sc.far = 60;
     sc.updateProjectionMatrix();
 
-    this.buildOverlay();
+    this.overlay = new TileOverlay(b);
+    this.scene.add(this.overlay.mesh);
     this.buildProps(s);
     this.buildTorches(s);
     this.scatterDecor(s);
@@ -372,10 +350,8 @@ export class World {
   }
 
   private clearLevel() {
-    if (this.overlay) {
-      this.scene.remove(this.overlay);
-      this.overlay.dispose();
-    }
+    this.overlay?.dispose();
+    this.overlay = null;
     for (const f of this.figures.values()) {
       f.aura?.dispose();
       f.rig.dispose();
@@ -425,8 +401,7 @@ export class World {
     this.ownedGeo = [];
     this.ownedMat = [];
     this.level.clear();
-    this.floaters.forEach((f) => this.disposeSprite(f.sprite));
-    this.floaters = [];
+    this.floaters.clear();
     this.loot.clear();
     this.smoke.clear();
   }
@@ -1556,121 +1531,14 @@ export class World {
 
   // ---------------------------------------------------------------- overlays
 
-  private buildOverlay() {
-    const n = this.b.w * this.b.h;
-    const geo = new THREE.PlaneGeometry(0.94, 0.94);
-    geo.rotateX(-Math.PI / 2);
-    this.overlayMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        varying vec3 vCol;
-        void main() {
-          vUv = uv;
-          vCol = vec3(1.0);
-          #ifdef USE_INSTANCING_COLOR
-          vCol = instanceColor;
-          #endif
-          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vCol;
-        void main() {
-          vec2 q = abs(vUv - 0.5) * 2.0;
-          float box = max(q.x, q.y);
-          float edge = smoothstep(0.62, 0.93, box) * (1.0 - smoothstep(0.93, 1.0, box));
-          float fill = 0.16 * (1.0 - smoothstep(0.0, 0.95, box));
-          float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
-          gl_FragColor = vec4(vCol * (edge * 0.9 + fill) * pulse, 1.0);
-        }`,
-    });
-    this.overlay = new THREE.InstancedMesh(geo, this.overlayMat, n);
-    this.overlay.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
-    this.overlay.count = 0;
-    this.overlay.frustumCulled = false;
-    this.overlay.renderOrder = 2;
-    this.ownedGeo.push(geo);
-    this.ownedMat.push(this.overlayMat);
-    this.overlay.userData.noAO = true;
-    this.scene.add(this.overlay);
-  }
-
   setHighlights(h: Highlights) {
-    if (!this.overlay) return;
-    const colors = new Map<number, THREE.Color>();
-    const set = (i: number, c: number, mul = 1) => colors.set(i, new THREE.Color(c).multiplyScalar(mul));
-    for (const i of h.reach ?? []) set(i, 0xd9a54a, 0.45);
-    for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8);
-    for (const i of h.path ?? []) set(i, 0xffd27a, 1.1);
-    for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1);
-    // braziers and shrines within reach of the active hero, when nothing else is asked
-    if (h.selected != null) for (const i of this.usable) if (!colors.has(i)) set(i, 0xff9a3a, 0.5);
-    if (h.selected != null) set(h.selected, 0xffe2a0, 0.9);
-    if (h.hover != null && !colors.has(h.hover)) set(h.hover, 0xffffff, 0.35);
-    const m = new THREE.Matrix4();
-    let k = 0;
-    colors.forEach((c, i) => {
-      const x = i % this.b.w;
-      const y = (i - x) / this.b.w;
-      const p = this.world(x, y);
-      m.makeTranslation(p.x, 0.02, p.z);
-      this.overlay.setMatrixAt(k, m);
-      this.overlay.setColorAt(k, c);
-      k++;
-    });
-    this.overlay.count = k;
-    this.overlay.instanceMatrix.needsUpdate = true;
-    if (this.overlay.instanceColor) this.overlay.instanceColor.needsUpdate = true;
+    this.overlay?.set(h, this.usable);
   }
 
   // ---------------------------------------------------------------- floating text
 
   floatText(at: THREE.Vector3, text: string, color: string, big = false, style: FloatStyle = {}) {
-    const c = document.createElement('canvas');
-    const font = `700 ${big ? 58 : 46}px Cinzel, Georgia, serif`;
-    // long lines (a whole sentence) get a wider canvas rather than a squeezed one
-    let ctx = c.getContext('2d')!;
-    ctx.font = font;
-    const wide = Math.min(1024, Math.max(256, Math.ceil(ctx.measureText(text).width / 64) * 64 + 32));
-    c.width = wide;
-    c.height = 96;
-    ctx = c.getContext('2d')!;
-    ctx.font = font;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = style.stroke ?? 'rgba(10,6,4,0.92)';
-    ctx.strokeText(text, wide / 2, 50, wide - 10);
-    if (style.stroke) {
-      // a dark inner outline keeps a coloured outline readable on light floors
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(10,6,4,0.85)';
-      ctx.strokeText(text, wide / 2, 50, wide - 10);
-    }
-    ctx.fillStyle = color;
-    ctx.fillText(text, wide / 2, 50, wide - 10);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
-    const s = new THREE.Sprite(mat);
-    const k = style.scale ?? 1;
-    s.scale.set((big ? 1.9 : 1.5) * k * (wide / 256), (big ? 0.71 : 0.56) * k, 1);
-    s.position.copy(at);
-    s.renderOrder = 10;
-    s.userData.noAO = true;
-    this.scene.add(s);
-    this.floaters.push({ sprite: s, t: 0, dur: style.dur ?? (big ? 1.6 : 1.2), y0: at.y, rise: 0.9 });
-  }
-
-  private disposeSprite(s: THREE.Sprite) {
-    this.scene.remove(s);
-    s.material.map?.dispose();
-    s.material.dispose();
+    this.floaters.add(at, text, color, big, style);
   }
 
   shake(amount: number) {
@@ -1973,20 +1841,8 @@ export class World {
     this.loot.update(dt);
     this.smoke.update(dt);
     this.fog?.update(dt, reduced);
-    this.overlayMat && (this.overlayMat.uniforms.uTime.value = reduced ? 0 : this.time);
-
-    // floating texts
-    for (let i = this.floaters.length - 1; i >= 0; i--) {
-      const f = this.floaters[i];
-      f.t += dt;
-      const k = f.t / f.dur;
-      f.sprite.position.y = f.y0 + (reduced ? 0.2 : k * f.rise);
-      f.sprite.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-      if (k >= 1) {
-        this.disposeSprite(f.sprite);
-        this.floaters.splice(i, 1);
-      }
-    }
+    this.overlay?.update(this.time, reduced);
+    this.floaters.update(dt, reduced);
 
     // lights
     const hero = this.activeKey ? this.figures.get(this.activeKey) : null;
