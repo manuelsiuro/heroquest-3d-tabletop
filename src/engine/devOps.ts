@@ -20,6 +20,8 @@ import { delveDepth } from '../content/delveLoot';
 import { fillChest } from '../content/delve/loot';
 import { rng as rngOf } from '../lib/math';
 import { applyElite, spawnNear } from './spawn';
+import { gainXp } from './growth';
+import { LEVEL_BODY, MAX_LEVEL, XP_FOR_LEVEL } from '../content/growth';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
 import { setDreadValue, setTerrainTiles, stepsFrom, updateVision } from './world';
@@ -100,6 +102,37 @@ export const unequipSlot = (who: HeroClass, slot: GearSlot) => (ctx: Ctx) => {
 
 export const restoreSpells = (who: Who) => (ctx: Ctx) => {
   for (const h of heroesOf(ctx.s, who)) h.usedSpells = [];
+};
+
+// a delve hero's experience (a floor of the Deep Vaults only: nobody else has any)
+
+/** n experience, as if earned (levels reached play their moment). */
+export const giveXp = (who: Who, n: number) => (ctx: Ctx) => {
+  const heroes = heroesOf(ctx.s, who).filter((h) => h.growth && h.alive);
+  if (!heroes.length) return 'no hero here gains experience (Deep Vaults only)';
+  for (const h of heroes) gainXp(ctx, h.id, n, 'dev');
+};
+
+/**
+ * Sets the level: up, with the experience it takes (each level's Body and choice); down, to the
+ * level's first point, dropping the Body and the gains chosen above it.
+ */
+export const setLevel = (who: Who, level: number) => (ctx: Ctx) => {
+  const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(level)));
+  const heroes = heroesOf(ctx.s, who).filter((h) => h.growth && h.alive);
+  if (!heroes.length) return 'no hero here gains experience (Deep Vaults only)';
+  for (const h of heroes) {
+    const g = h.growth!;
+    if (lv > g.level) gainXp(ctx, h.id, XP_FOR_LEVEL[lv - 1] - g.xp, 'dev');
+    if (lv >= g.level) continue;
+    const dropped = g.picks.splice(lv - 1);
+    h.mind -= dropped.filter((p) => p === 'mind').length;
+    if (dropped.includes('stoneward')) h.ward = 0;
+    h.maxBody -= (g.level - lv) * LEVEL_BODY;
+    h.body = Math.max(1, Math.min(h.body, h.maxBody));
+    g.level = lv;
+    g.xp = XP_FOR_LEVEL[lv - 1];
+  }
 };
 
 /** n more squares of movement this turn (counts as having rolled). */

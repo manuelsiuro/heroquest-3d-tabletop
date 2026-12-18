@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Campaign } from '../engine/campaign';
 import type { Ctx } from '../engine/ctx';
-import type { GameState } from '../engine/types';
+import type { GameState, HeroClass } from '../engine/types';
 import type { PickResult, World } from '../render/scene/world';
 
 export interface GameLink {
@@ -14,6 +14,8 @@ export interface GameLink {
   busy(): boolean;
   /** Runs a cheat like an action (animation, chronicle, end of quest). Resolves to an error or null. */
   run(fn: (ctx: Ctx) => string | void): Promise<string | null>;
+  /** Opens a delve hero's level-up choice (when one waits). */
+  openLevelUp?(id: HeroClass): void;
 }
 
 export interface AppLink {

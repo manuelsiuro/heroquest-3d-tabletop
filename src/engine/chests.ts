@@ -12,6 +12,8 @@ import type { Ctx } from './ctx';
 import { addConsumable } from './party';
 import { d6, int } from './rng';
 import { takeChestKey } from './doors';
+import { gainXp } from './growth';
+import { XP } from '../content/growth';
 import { ChestState, HeroState, ItemId, KeyColor } from './types';
 
 /** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
@@ -84,6 +86,7 @@ export function openDelveChest(ctx: Ctx, h: HeroState, c: ChestState): string | 
   });
   // a door's key inside (content/delve/doors.ts) is taken before the trap goes off
   takeChestKey(ctx, h, c);
+  gainXp(ctx, h.id, XP.chest, 'chest');
   if (trap) damageHero(ctx, h, trap, 'chest');
   if (c.trinket && h.alive) makeOffer(ctx, h.id, 'reliquary');
   return null;

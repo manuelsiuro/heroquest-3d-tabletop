@@ -4,12 +4,14 @@
 // quest has none of these, so none of this runs there.
 
 import { DOORS } from '../content/doors';
+import { XP } from '../content/growth';
 import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { heroAtk, standable } from './queries';
 import { DoorState, HeroState, KeyColor, MonsterState, PieceState } from './types';
 import { changeDread, updateVision } from './world';
+import { gainXp } from './growth';
 
 /** Keys lying on (x, y) go to the hero who steps there. */
 export function pickUpKeys(ctx: Ctx, h: HeroState, x: number, y: number) {
@@ -97,6 +99,7 @@ export function bashDoor(ctx: Ctx, h: HeroState, d: DoorState) {
   d.open = true;
   d.broken = true;
   ctx.ev.push({ t: 'break', hero: h.id, id: d.id });
+  gainXp(ctx, h.id, XP.door, 'door');
   updateVision(ctx);
 }
 
@@ -111,6 +114,7 @@ export function workSwitch(ctx: Ctx, h: HeroState, p: PieceState) {
   d.open = true;
   d.found = true;
   ctx.ev.push({ t: 'unseal', id: d.id });
+  gainXp(ctx, h.id, XP.seal, 'seal');
   // the seal's ward goes up as light, and pushes the tide back
   if (!d.secret) changeDread(ctx, DOORS.runeTide, 'rune');
   updateVision(ctx);

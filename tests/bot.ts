@@ -48,8 +48,9 @@ import {
   visibleOf,
 } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
+import { gainOptions, pendingPicks, statPicks } from '../src/engine/growth';
 import type { Board } from '../src/engine/board';
-import { Action, DoorState, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero, QuestDef, TrinketId } from '../src/engine/types';
+import { Action, DoorState, DX, DY, Gain, GameEvent, GameState, GROWTH_STATS, GrowthStat, HeroClass, HeroState, ItemId, PartyHero, QuestDef, TrinketId } from '../src/engine/types';
 
 /** The direction (0-3) from tile `from` to the neighbouring tile `to`. */
 const dirTo = (b: Board, from: number, to: number) => [0, 1, 2, 3].find((d) => from + DY[d] * b.w + DX[d] === to)!;
@@ -208,6 +209,33 @@ function fireSafe(s: GameState, x: number, y: number, r: number): boolean {
 function takeOffer(run: BotRun) {
   const o = run.state.offer;
   if (o && run.state.phase === 'heroes') act(run, { a: 'pick', trinket: o.options[0] });
+}
+
+/** The stats each class grows in a delve, by preference (it spreads its picks over them). */
+const GROWTH_PLAN: Record<HeroClass, GrowthStat[]> = {
+  sellsword: ['atk', 'def'],
+  runesmith: ['def', 'atk'],
+  ranger: ['atk', 'move'],
+  arcanist: ['def', 'move'],
+};
+
+/** The bot's choice at a level: a talent whenever one is offered, else its least-picked favourite stat, else anything left. */
+export function botGain(h: Pick<PartyHero, 'cls' | 'growth'>): Gain | null {
+  const options = gainOptions(h);
+  const talent = options.find((o) => !(GROWTH_STATS as readonly string[]).includes(o));
+  if (talent) return talent;
+  const liked = GROWTH_PLAN[h.cls].filter((st) => options.includes(st)).sort((a, c) => statPicks(h.growth, a) - statPicks(h.growth, c));
+  return liked[0] ?? options[0] ?? null;
+}
+
+/** A delve hero's level choices waiting: the bot makes them all. */
+function takeGrowth(run: BotRun) {
+  for (const h of run.state.heroes) {
+    for (let k = pendingPicks(h); k > 0 && h.alive && run.state.phase === 'heroes'; k--) {
+      const gain = botGain(run.state.heroes.find((x) => x.id === h.id)!);
+      if (!gain || !act(run, { a: 'grow', hero: h.id, gain })) break;
+    }
+  }
 }
 
 /** The first closed portcullis (or barred door) a path crosses (from the hero's tile), or undefined. */
@@ -467,6 +495,7 @@ function toBones(run: BotRun): boolean {
 
 function heroTurn(run: BotRun) {
   takeOffer(run);
+  takeGrowth(run);
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
   if (meleeTargets(run.state, h).length) tryAction(run);

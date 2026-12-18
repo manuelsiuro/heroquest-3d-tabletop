@@ -362,6 +362,29 @@ turns on a floor; `npx tsx scripts/dev/delveWins.ts [size] [floors] [seeds] [rou
 bot's win rate per floor. The Environments page lists delve floors (the stress maps among them), and its
 readout gives draw calls, triangles, CPU time per frame, fps and the chunks built.
 
+### Experience and levels (Deep Vaults only)
+
+In a delve the heroes gain experience (`engine/growth.ts`, every number in `content/growth.ts`):
+a foe felled is worth `2 × Body + attack + defence` (its own numbers, so a new monster or a
+variant is worth its due; a boss three times that) to its slayer and half to each other living
+hero; a secret door found 4, a chest opened 3. Any rule may call `gainXp(ctx, hero | 'party',
+amount, reason)`: it does nothing to a hero without growth, so outside the Deep Vaults it is
+always safe. Levels 1 to 10 (40, 100, 180, 290 … 1140 XP): each gives +1 Body at once and a
+choice (the `grow` action, no action spent): +1 attack die (melee and ranged), +1 defence die,
++1 Mind or +1 movement (each up to a cap), and at levels 3, 6 and 9 the class's talents (Blood
+Rush and Iron Hide, Rune Breaker and Stoneward, Keen Eye and Fleetfoot, Deep Well and Echo).
+The choice opens at a calm moment in the quest (after the step, with no trinket offer waiting);
+*Later* puts it off for the round, and the inventory opens it again. Hero cards show the level
+(a + while a choice waits) and an XP bar.
+
+The growth (`PartyHero.growth`: run, xp, level, picks) belongs to the run: `finishQuest` carries
+it down the stair, `createGame` applies it on the next floor of the same delve and starts every
+hero at level 1 on a first floor; the last floor, a written quest or the campaign drop it, so the
+written quests never see it (the rules fingerprint is unchanged). The bot takes a talent when one
+is offered, else its class's stats in turn (`botGain`, `tests/bot.ts`).
+`npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds]` plays whole runs with the company
+carried from floor to floor and prints the levels reached (vast, three floors: about level 5).
+
 ## Content checks
 
 `npx tsx scripts/showquest.ts [questId]` prints a quest map with its pieces, terrain (`~` water,
@@ -406,6 +429,9 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
 - **Trinkets and elites**: give a hero any trinket, offer three to choose from, and make any
   monster an elite of a chosen trait (the Map's monster list also shows lurking ghouls,
   rituals and risen skeletons, and *Things to use* lists the room pieces with Look).
+- **Experience** (a Deep Vaults floor): the selected hero's level, XP and gains; give XP
+  (+10, +50, to the next level, all +50), set a level (up or down, one hero or all), open the
+  level-up choice (a level first when none waits), and the thresholds and what each foe is worth.
 - **Campaign** (outside a quest): party gold, belt items, gear and trinkets, unlock every
   quest, start any of the ten with a seed, a new campaign.
 

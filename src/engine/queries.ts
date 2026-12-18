@@ -10,6 +10,8 @@ import { MONSTERS } from '../content/monsters';
 import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
 import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
+import { TALENT } from '../content/growth';
+import { hasTalent, statPicks } from './growth';
 import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
 import { Board, boardOf, cheb, dirBetween, EDGE_OPEN, furnitureTiles, inside } from './board';
@@ -30,6 +32,7 @@ import {
   QuestDef,
   SpellDef,
   SpellId,
+  TalentId,
   Terrain,
   TERRAINS,
   TrinketId,
@@ -64,13 +67,13 @@ export const onBoard = (h: HeroState) => h.alive && !h.escaped;
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
-export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | ItemId | TrinketId; n: number; when?: 'fullBody' | 'ranged' };
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | ItemId | TrinketId | TalentId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
@@ -86,6 +89,10 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (h.kindled) attack.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
   if (h.trinket === 'hunters_fang') attack.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
   if (h.might) attack.push({ from: 'bull_tonic', n: h.might });
+  // a delve hero's levels (none elsewhere)
+  const g = h.growth;
+  const atkUp = statPicks(g, 'atk');
+  if (atkUp) attack.push({ from: 'level', n: atkUp });
 
   // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
   const defence: StatPart[] = [{ from: 'base', n: base.def }];
@@ -94,9 +101,14 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (body) defence.push({ from: body, n: ITEMS[body].def! });
   if (h.ward) defence.push({ from: 'ward', n: h.ward });
   if (h.trinket === 'iron_knot') defence.push({ from: 'iron_knot', n: TRINKET.knotDice, when: 'ranged' });
+  const defUp = statPicks(g, 'def');
+  if (defUp) defence.push({ from: 'level', n: defUp });
+  if (g && hasTalent(h, 'iron_hide')) defence.push({ from: 'iron_hide', n: TALENT.hideDice, when: 'wounded' });
 
   const speed: StatPart[] = [{ from: 'base', n: base.speed }];
   if (body && ITEMS[body].move) speed.push({ from: body, n: ITEMS[body].move! });
+  const moveUp = statPicks(g, 'move');
+  if (moveUp) speed.push({ from: 'level', n: moveUp });
   const sum = speed.reduce((a, p) => a + p.n, 0);
   if (sum < 1) speed.push({ from: 'floor', n: 1 - sum });
   if (h.trinket === 'wayfarer_buckle') speed.push({ from: 'wayfarer_buckle', n: TRINKET.buckleMove });
@@ -111,6 +123,8 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
     if (h.might) ranged.push({ from: 'bull_tonic', n: h.might });
+    if (atkUp) ranged.push({ from: 'level', n: atkUp });
+    if (g && hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
   }
   return { attack, defence, speed, ranged };
 }
@@ -125,8 +139,12 @@ const against = (foe?: MonsterState) => (when: NonNullable<StatPart['when']>) =>
 /** Melee attack dice; with `foe`, against that foe (the hunter's fang counts). */
 export const heroAtk = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).attack, against(foe));
 
-/** Defence dice; `ranged`: against an arrow or a bolt (the iron knot counts). */
-export const heroDef = (h: StatHero, ranged = false): number => sumParts(heroStatParts(h).defence, (when) => ranged && when === 'ranged');
+/** Defence dice; `ranged`: against an arrow or a bolt (the iron knot counts); a wounded delve hero's Iron Hide counts. */
+export const heroDef = (h: StatHero, ranged = false): number =>
+  sumParts(heroStatParts(h).defence, (when) => (ranged && when === 'ranged') || (when === 'wounded' && wounded(h)));
+
+/** At half Body or less. */
+const wounded = (h: StatHero) => h.body !== undefined && h.maxBody !== undefined && h.body * 2 <= h.maxBody;
 
 export const heroSpeed = (h: StatHero): number => sumParts(heroStatParts(h).speed, () => false);
 

@@ -12,6 +12,7 @@ import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { dropHeroKeys, dropMonsterKey } from './doors';
+import { awardKill, rushHeal } from './growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, onSlain, pickNextHero } from './outcome';
@@ -176,10 +177,18 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
       if (amount > 0) ctx.ev.push({ t: 'heal', to: killer.id, amount, cause: 'trinket' });
     }
     if (killer.trinket === 'lantern_shard') changeDread(ctx, TRINKET.shardTide, 'kill');
+    // a delve sellsword's Blood Rush
+    const rush = onBoard(killer) ? rushHeal(killer) : 0;
+    if (rush) {
+      const amount = heal(killer, rush);
+      if (amount > 0) ctx.ev.push({ t: 'heal', to: killer.id, amount, cause: 'talent' });
+    }
   } else {
     ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
   }
   if (m.key) dropMonsterKey(ctx, m);
+  // experience, in the Deep Vaults only (nobody else has any)
+  awardKill(ctx, m, killer?.id);
   if (!final && MONSTERS[m.type].rises && !m.risen && !m.boss) {
     s.bones.push({ id: m.id, x: m.x, y: m.y });
     ctx.ev.push({ t: 'bones', id: m.id, x: m.x, y: m.y });

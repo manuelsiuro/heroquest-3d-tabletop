@@ -18,6 +18,7 @@ import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
 import { heroEffects } from './effects';
 import { valuablesWorth } from '../../engine/valuables';
+import { GrowthSocket } from './Growth';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
 
@@ -83,7 +84,16 @@ function Slot({ id, slot, ghost }: { id?: ItemId; slot: string; ghost: ItemId })
   );
 }
 
-export function Inventory(props: { state: GameState; hero: HeroClass; busy: boolean; onSwitch(id: HeroClass): void; onUse(what: InventoryUse): void; onClose(): void }) {
+export function Inventory(props: {
+  state: GameState;
+  hero: HeroClass;
+  busy: boolean;
+  onSwitch(id: HeroClass): void;
+  onUse(what: InventoryUse): void;
+  onClose(): void;
+  /** A delve hero's level choice waits: open it. */
+  onGrow?(id: HeroClass): void;
+}) {
   useLang();
   const s = props.state;
   const h = heroById(s, props.hero);
@@ -163,6 +173,9 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
         <span className="font-display text-[0.95rem] font-bold text-[#e8d6b2]">{t('stat.gold')}</span>
         <span className="f-num ml-auto text-[1.35rem] leading-none text-[#f0c46a]">{h.gold}</span>
       </div>
+
+      {/* a delve hero's level and experience */}
+      {h.growth && <GrowthSocket h={h} onChoose={props.onGrow && s.phase === 'heroes' && !props.busy ? () => props.onGrow!(h.id) : undefined} />}
 
       <div className="grid gap-4 md:grid-cols-2">
         <div>

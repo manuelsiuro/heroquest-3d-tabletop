@@ -114,6 +114,7 @@ export const TEXT = {
   sigil: '#cfe4ff',
   web: '#e8e4dc',
   chill: '#9fe6ff',
+  xp: '#e9d27a',
 } as const;
 
 export function createCtx(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions): AnimCtx {

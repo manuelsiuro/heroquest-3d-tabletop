@@ -8,6 +8,8 @@ import { herbHeal } from '../content/trinkets';
 import { SPELL_NUMBERS } from '../content/spells';
 import { cheb } from './board';
 import { damageMonster, heal, igniteBarrels, resolveAttack, slay } from './combat';
+import { gainXp, spellDice } from './growth';
+import { XP } from '../content/growth';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
@@ -43,7 +45,7 @@ type SpellEffect = (ctx: Ctx, h: HeroState, spell: SpellDef, target: string | un
 
 /** A bolt at a foe (its dice; a piercing one ignores some blocks). */
 const bolt: SpellEffect = (ctx, h, spell, target) => {
-  resolveAttack(ctx, heroActor(h.id), monsterActor(target!), spell.dice!, { spell: spell.id, pierce: spell.pierce });
+  resolveAttack(ctx, heroActor(h.id), monsterActor(target!), spellDice(h, spell), { spell: spell.id, pierce: spell.pierce });
 };
 
 /** The foe is frozen: it skips its next turn. */
@@ -62,7 +64,7 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
     const hit = s.monsters.filter(
       (m) => monsterVisible(s, vis, m) && Math.abs(m.x - tx) <= r && Math.abs(m.y - ty) <= r && lineOfSight(b, s.doors, tx, ty, m.x, m.y)
     );
-    for (const m of hit) resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), spell.dice!, { spell: spell.id });
+    for (const m of hit) resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), spellDice(h, spell), { spell: spell.id });
     igniteBarrels(ctx, tx, ty, r, h.id);
   },
   chain_lightning: (ctx, h, spell, target) => {
@@ -70,7 +72,7 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
     const first = monsterById(s, target!)!;
     const fx = first.x;
     const fy = first.y;
-    resolveAttack(ctx, heroActor(h.id), monsterActor(first.id), spell.dice!, { spell: spell.id });
+    resolveAttack(ctx, heroActor(h.id), monsterActor(first.id), spellDice(h, spell), { spell: spell.id });
     if (s.phase !== 'heroes') return;
     const vis = visibleOf(s);
     const jump = s.monsters
@@ -82,7 +84,7 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
           lineOfSight(b, s.doors, fx, fy, m.x, m.y)
       )
       .sort((a, c) => dist(a, fx, fy) - dist(c, fx, fy) || a.id.localeCompare(c.id))[0];
-    if (jump) resolveAttack(ctx, heroActor(h.id), monsterActor(jump.id), spell.dice!, { spell: spell.id });
+    if (jump) resolveAttack(ctx, heroActor(h.id), monsterActor(jump.id), spellDice(h, spell), { spell: spell.id });
   },
   frostbind: (ctx, _h, _spell, target) => freeze(ctx, monsterById(ctx.s, target!)!),
   gale: (ctx, h, _spell, target) => {
@@ -250,6 +252,7 @@ function flare(ctx: Ctx, h: HeroState) {
     secrets++;
   }
   if (traps || secrets) ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
+  gainXp(ctx, h.id, secrets * XP.secret, 'secret');
 }
 
 /** The belt item takes effect. */

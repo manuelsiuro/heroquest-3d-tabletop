@@ -19,6 +19,7 @@ import { EnemiesSection } from './enemiesSection';
 import { XRay } from './xray';
 import { RoomsSection } from './roomsSection';
 import { LootSection } from './lootSection';
+import { XpSection } from './xpSection';
 
 export default function DevTool() {
   const b = useDevBridge();
@@ -203,6 +204,7 @@ export default function DevTool() {
             <>
               <MapSection d={d} reveal={[reveal, setReveal]} xray={[xray, setXray]} />
               {h && <HeroSection d={d} h={h} />}
+              {h && <XpSection d={d} h={h} />}
               <TurnSection d={d} picking={[picking, setPicking]} seed={[seed, setSeed]} restart={() => startQuest(d.s.questId)} />
               <EnemiesSection d={d} />
               <TideSection
