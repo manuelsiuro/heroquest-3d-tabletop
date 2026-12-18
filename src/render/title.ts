@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeCanvas } from './canvas';
 import { mergePlain, plain, scaleUv, xform } from './geometry';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
 import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
@@ -144,13 +145,6 @@ function rock(seed: number): Geo {
 }
 
 // ---------------------------------------------------------------- canvases
-
-function makeCanvas(w: number, h = w): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')!];
-}
 
 /** 4×2 atlas of original angular runes (white on black), last cell = a vertical inscription band. */
 function runeAtlas(): HTMLCanvasElement {

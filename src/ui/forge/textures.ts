@@ -4,13 +4,8 @@
 
 import { FRAMES } from './frames';
 import { rng } from '../../lib/math';
+import { makeCanvas } from '../../render/canvas';
 
-
-function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  return [c, c.getContext('2d')!];
-}
 
 /** Blotchy value noise, drawn tileable by wrapping each blob at the edges. */
 function blobs(ctx: CanvasRenderingContext2D, size: number, r: () => number, n: number, rad: [number, number], col: (r: () => number) => string) {
@@ -45,7 +40,7 @@ function grain(ctx: CanvasRenderingContext2D, size: number, r: () => number, amo
 /** Dark hammered iron: mottled plate, hammer dimples, fine scratches, a little rust. */
 function iron(): HTMLCanvasElement {
   const S = 256;
-  const [c, ctx] = canvas(S);
+  const [c, ctx] = makeCanvas(S);
   const r = rng(71);
   ctx.fillStyle = '#1a1714';
   ctx.fillRect(0, 0, S, S);
@@ -89,7 +84,7 @@ function iron(): HTMLCanvasElement {
 /** Aged parchment: warm mottling, fibres, darker stains. */
 function parchment(): HTMLCanvasElement {
   const S = 256;
-  const [c, ctx] = canvas(S);
+  const [c, ctx] = makeCanvas(S);
   const r = rng(19);
   ctx.fillStyle = '#d2b986';
   ctx.fillRect(0, 0, S, S);
@@ -115,7 +110,7 @@ function parchment(): HTMLCanvasElement {
 /** Glowing cracks on black, for heated iron (drawn with `screen` blending over the plate). */
 function cracks(): HTMLCanvasElement {
   const S = 256;
-  const [c, ctx] = canvas(S);
+  const [c, ctx] = makeCanvas(S);
   const r = rng(5);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, S, S);

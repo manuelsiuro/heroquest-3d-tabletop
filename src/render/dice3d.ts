@@ -11,6 +11,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Face } from '../engine/types';
 import { normalFromHeight } from './materials';
 import { clamp01, rng } from '../lib/math';
+import { makeCanvas } from './canvas';
 
 export type DieSpec = { kind: 'rune'; face: Face; side: 'hero' | 'foe' } | { kind: 'd6'; value: number };
 
@@ -57,16 +58,9 @@ const INK_FOE: Record<Face, string> = { blade: '#f0b8b0', sun: '#f2d891', moon: 
 
 // ---------------------------------------------------------------- canvas helpers
 
-function makeCanvas(size = TEX): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  return [c, c.getContext('2d')!];
-}
-
-
 /** White glyph on a transparent canvas (unit coordinates 0..1). */
 function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
-  const [c, g] = makeCanvas();
+  const [c, g] = makeCanvas(TEX);
   const s = TEX;
   g.fillStyle = '#fff';
   g.strokeStyle = '#fff';
@@ -186,7 +180,7 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
 }
 
 function pipMask(value: number): HTMLCanvasElement {
-  const [c, g] = makeCanvas();
+  const [c, g] = makeCanvas(TEX);
   const s = TEX;
   const L = 0.27;
   const M = 0.5;
@@ -259,7 +253,7 @@ const STYLES: Record<'hero' | 'foe' | 'd6', FaceStyle> = {
 function paintFace(style: FaceStyle, mask: HTMLCanvasElement, ink: string, seed: number) {
   const s = TEX;
   const r = rng(seed);
-  const [col, c] = makeCanvas();
+  const [col, c] = makeCanvas(TEX);
   const grad = c.createRadialGradient(s * 0.42, s * 0.4, s * 0.05, s / 2, s / 2, s * 0.75);
   grad.addColorStop(0, style.base[0]);
   grad.addColorStop(1, style.base[1]);
@@ -279,7 +273,7 @@ function paintFace(style: FaceStyle, mask: HTMLCanvasElement, ink: string, seed:
   c.drawImage(edge, -2, -2);
   c.drawImage(tint(mask, ink), 0, 0);
 
-  const [hgt, h] = makeCanvas();
+  const [hgt, h] = makeCanvas(TEX);
   h.fillStyle = '#c8c8c8';
   h.fillRect(0, 0, s, s);
   for (let i = 0; i < 500; i++) {
@@ -291,7 +285,7 @@ function paintFace(style: FaceStyle, mask: HTMLCanvasElement, ink: string, seed:
   h.drawImage(tint(mask, '#202020'), 0, 0);
   h.globalAlpha = 1;
 
-  const [emi, e] = makeCanvas();
+  const [emi, e] = makeCanvas(TEX);
   e.fillStyle = '#000';
   e.fillRect(0, 0, s, s);
   e.drawImage(mask, 0, 0);

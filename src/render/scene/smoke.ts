@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { SmokeState } from '../../engine/types';
 import type { Quality } from '../types';
 import { easeOutCubic } from '../../lib/math';
+import { makeCanvas } from '../canvas';
 
 interface Puff {
   sprite: THREE.Sprite;
@@ -169,9 +170,7 @@ export class SmokeLayer {
   private texture() {
     if (this.tex) return this.tex;
     const size = 128;
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = size;
-    const ctx = cv.getContext('2d')!;
+    const [cv, ctx] = makeCanvas(size);
     let seed = 7;
     const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0; i < 16; i++) {

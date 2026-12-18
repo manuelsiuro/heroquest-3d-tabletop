@@ -18,6 +18,7 @@ import { tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
+import { makeCanvas } from '../canvas';
 
 export interface OutsideDressing {
   group: THREE.Group;
@@ -202,10 +203,7 @@ function bush(seed: number): THREE.BufferGeometry {
 function skylineTexture(seed: number): THREE.CanvasTexture {
   const W = 2048;
   const H = 256;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
+  const [c, g] = makeCanvas(W, H);
   const r = rng(seed);
   g.fillStyle = '#fff';
   g.strokeStyle = '#fff';

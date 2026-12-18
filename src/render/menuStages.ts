@@ -12,6 +12,7 @@ import { createHeroRig, loadFigures } from './models';
 import type { Quality, Rig, RigAnim } from './types';
 import { clamp01, rng } from '../lib/math';
 import { mergePlain, plain } from './geometry';
+import { makeCanvas } from './canvas';
 
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
@@ -420,10 +421,7 @@ const mergeAll = (list: THREE.BufferGeometry[]) => mergePlain(list.map((g) => pl
 function drawMap(): HTMLCanvasElement {
   const W = 1024;
   const H = Math.round((W * MAP_D) / MAP_W);
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
+  const [c, g] = makeCanvas(W, H);
   const r = rng(404);
   g.fillStyle = '#d3ba8a';
   g.fillRect(0, 0, W, H);

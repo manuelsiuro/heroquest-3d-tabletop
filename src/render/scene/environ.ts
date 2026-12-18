@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { normalFromHeight } from '../materials';
 import type { FloorKind, WallStyle } from '../biomes';
 import { rng } from '../../lib/math';
+import { makeCanvas } from '../canvas';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -15,13 +16,6 @@ const cache = new Map<string, THREE.Material>();
 let anisotropy = 4;
 export function setEnvironAnisotropy(n: number) {
   anisotropy = n;
-}
-
-function canvas(w: number, h = w): [HTMLCanvasElement, Ctx] {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return [c, c.getContext('2d')!];
 }
 
 function tex(c: HTMLCanvasElement, srgb: boolean, wrap = true): THREE.CanvasTexture {
@@ -749,10 +743,10 @@ export function floorSet(theme: FloorKind, size = 256): FloorSet {
   let m = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (!m) {
     const glow = Boolean(def.glow);
-    const [col, c] = canvas(size * 2);
-    const [hgt, h] = canvas(size * 2);
-    const [rmc, mc] = canvas(size * 2);
-    const [emc, ec] = glow ? canvas(size * 2) : [null, null];
+    const [col, c] = makeCanvas(size * 2);
+    const [hgt, h] = makeCanvas(size * 2);
+    const [rmc, mc] = makeCanvas(size * 2);
+    const [emc, ec] = glow ? makeCanvas(size * 2) : [null, null];
     c.fillStyle = def.grout;
     c.fillRect(0, 0, size * 2, size * 2);
     h.fillStyle = '#000';
@@ -1341,9 +1335,9 @@ export function wallSet(style: WallStyle, stoneCol: string, size = 256): THREE.M
   const key = `wall:${style}:${stoneCol}:${size}`;
   let m = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (m) return m;
-  const [col, c] = canvas(size);
-  const [hgt, h] = canvas(size);
-  const [rmc, mc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, h] = makeCanvas(size);
+  const [rmc, mc] = makeCanvas(size);
   c.fillStyle = shade(stoneCol, 0.28);
   c.fillRect(0, 0, size, size);
   h.fillStyle = '#1c1c1c';
@@ -1386,7 +1380,7 @@ export function marksMaterial(): THREE.MeshStandardMaterial {
   const hit = cache.get('marks') as THREE.MeshStandardMaterial | undefined;
   if (hit) return hit;
   const S = 128;
-  const [cv, c] = canvas(S * 4);
+  const [cv, c] = makeCanvas(S * 4);
   const r = rng(90210);
   const cell = (i: number, draw: () => void) => {
     c.save();
@@ -1524,9 +1518,9 @@ export function rockMaterial(color: string, glow?: string): THREE.MeshStandardMa
   const hit = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (hit) return hit;
   const S = 128;
-  const [col, c] = canvas(S);
-  const [hgt, h] = canvas(S);
-  const [, mc] = canvas(S);
+  const [col, c] = makeCanvas(S);
+  const [hgt, h] = makeCanvas(S);
+  const [, mc] = makeCanvas(S);
   c.fillStyle = shade(color, 1);
   c.fillRect(0, 0, S, S);
   h.fillStyle = grey(140);
@@ -1544,7 +1538,7 @@ export function rockMaterial(color: string, glow?: string): THREE.MeshStandardMa
     flatShading: true,
   });
   if (glow) {
-    const [emc, e] = canvas(S);
+    const [emc, e] = makeCanvas(S);
     e.fillStyle = '#000';
     e.fillRect(0, 0, S, S);
     e.lineCap = 'round';
@@ -1581,9 +1575,9 @@ export function earthMaterial(color: string): THREE.MeshStandardMaterial {
   const hit = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (hit) return hit;
   const S = 256;
-  const [col, c] = canvas(S);
-  const [hgt, h] = canvas(S);
-  const [, mc] = canvas(S);
+  const [col, c] = makeCanvas(S);
+  const [hgt, h] = makeCanvas(S);
+  const [, mc] = makeCanvas(S);
   const p: Pen = { c, h, m: mc, e: null, S, r: rng(color.charCodeAt(2) * 91 + 3) };
   grass(p, { ...FLOORS.grass, base: color, alt: shade(color, 1.25) }, 2);
   speckle(p, 0.06, 0.2, 0.8);
@@ -1602,7 +1596,7 @@ export function waterMaterial(): THREE.MeshStandardMaterial {
   const hit = cache.get('water') as THREE.MeshStandardMaterial | undefined;
   if (hit) return hit;
   const S = 128;
-  const [hgt, h] = canvas(S);
+  const [hgt, h] = makeCanvas(S);
   h.fillStyle = grey(128);
   h.fillRect(0, 0, S, S);
   const r = rng(4711);
