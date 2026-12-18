@@ -8,6 +8,7 @@ import type { ConsumableId, LootState } from '../../engine/types';
 import type { BurstKind, Quality } from '../types';
 import { cached, cyl, glowTex, instance, lathe, sphere, T, torus, tube, type Kit } from '../models/props';
 import { clamp01, easeInQuad, easeOutCubic, hashStr, rng } from '../../lib/math';
+import { Tasks } from '../tasks';
 
 /** Coins a heap can show; more gold just makes the heap fuller up to this. */
 const MAX_COINS = 24;
@@ -51,11 +52,6 @@ interface Pile {
   sparkleIn: number;
 }
 
-interface Job {
-  t: number;
-  tick(t: number, dt: number): boolean;
-}
-
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
@@ -65,7 +61,7 @@ const _p = new THREE.Vector3();
 export class LootLayer {
   readonly root = new THREE.Group();
   private piles = new Map<string, Pile>();
-  private jobs: Job[] = [];
+  private tasks = new Tasks();
   private coinGeo: THREE.BufferGeometry;
   private coinMat: THREE.MeshStandardMaterial;
   private glowGeo = new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2);
@@ -444,19 +440,16 @@ export class LootLayer {
     return dur;
   }
 
+  /** Runs `tick(seconds, dt)` every frame while it returns true. */
   private run(tick: (t: number, dt: number) => boolean) {
-    this.jobs.push({ t: 0, tick });
+    void this.tasks.play(Infinity, (_k, dt, t) => !tick(t, dt));
   }
 
   // ---------------------------------------------------------------- frame
 
   update(dt: number) {
     this.time += dt;
-    for (let i = this.jobs.length - 1; i >= 0; i--) {
-      const j = this.jobs[i];
-      j.t += dt;
-      if (!j.tick(j.t, dt)) this.jobs.splice(i, 1);
-    }
+    this.tasks.tick(dt);
     // a slow warm glint over the gold, and now and then one coin catches the light
     this.coinMat.emissiveIntensity = this.reduced ? 0.32 : 0.26 + 0.12 * (0.5 + 0.5 * Math.sin(this.time * 1.3));
     for (const p of this.piles.values()) {
@@ -473,7 +466,7 @@ export class LootLayer {
   /** Drops every heap and animation (a new quest). */
   clear() {
     for (const p of [...this.piles.values()]) this.removePile(p);
-    this.jobs = [];
+    this.tasks.cancel();
     this.root.clear();
   }
 

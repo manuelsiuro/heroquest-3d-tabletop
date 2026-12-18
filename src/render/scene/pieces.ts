@@ -29,6 +29,7 @@ import {
   type Tile,
 } from '../models/setpieces';
 import type { FxSystem, LightAnchor, Quality } from '../types';
+import { Tasks } from '../tasks';
 import { tileToWorld } from './board';
 
 /** What the pieces need from the scene that owns them. */
@@ -63,13 +64,6 @@ interface Circle {
   busy: boolean;
 }
 
-interface Tween {
-  t: number;
-  dur: number;
-  fn(k: number): void;
-  done(): void;
-}
-
 /** The scorch a blown barrel leaves (built when a quest loads with the barrel already gone). */
 function scorchMark(): SetPiece {
   const root = new THREE.Group();
@@ -91,7 +85,7 @@ export class PieceLayer {
   private circles = new Map<string, Circle>();
   /** Circles breaking or flaring out: played to the end, then dropped. */
   private dying: Circle[] = [];
-  private tweens: Tween[] = [];
+  private tasks = new Tasks();
 
   constructor(
     private b: Board,
@@ -109,15 +103,13 @@ export class PieceLayer {
     return y * this.b.w + x;
   }
 
+  /** Like World.tween: a near-zero length runs `fn(1)` at once. */
   private tween(dur: number, fn: (k: number) => void): Promise<void> {
-    return new Promise((done) => {
-      if (dur <= 0.011) {
-        fn(1);
-        done();
-        return;
-      }
-      this.tweens.push({ t: 0, dur, fn, done });
-    });
+    if (dur <= 0.011) {
+      fn(1);
+      return Promise.resolve();
+    }
+    return this.tasks.play(dur, (k) => void fn(k));
   }
 
   // ---------------------------------------------------------------- building
@@ -491,16 +483,7 @@ export class PieceLayer {
   // ---------------------------------------------------------------- frame
 
   update(dt: number, time: number) {
-    for (let i = this.tweens.length - 1; i >= 0; i--) {
-      const tw = this.tweens[i];
-      tw.t += dt;
-      const k = Math.min(1, tw.t / tw.dur);
-      tw.fn(k);
-      if (k >= 1) {
-        this.tweens.splice(i, 1);
-        tw.done();
-      }
-    }
+    this.tasks.tick(dt);
     for (const e of this.entries.values()) if (e.prop.root.visible || e.busy) e.prop.update(dt, time);
     for (const bp of this.bones.values()) if (bp.prop.root.visible || bp.busy) bp.prop.update(dt, time);
     for (const c of this.circles.values()) c.prop.update(dt, time);
@@ -513,8 +496,7 @@ export class PieceLayer {
   }
 
   dispose() {
-    for (const tw of this.tweens) tw.done();
-    this.tweens = [];
+    this.tasks.cancel();
     for (const id of [...this.entries.keys()]) this.drop(id);
     for (const id of [...this.bones.keys()]) this.dropBones(id);
     for (const id of [...this.circles.keys()]) this.dropCircle(id);

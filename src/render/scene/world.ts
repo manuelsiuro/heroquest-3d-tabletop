@@ -51,6 +51,7 @@ import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer, type PieceHost } from './pieces';
 import { hashStr, rng } from '../../lib/math';
+import { Tasks } from '../tasks';
 
 export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
 
@@ -99,13 +100,6 @@ interface Figure {
 /** Each elite trait's colour (its rim on the figure and its flare). */
 const ELITE_COLOR: Record<EliteTrait, string> = { burning: '#ff5a1a', armoured: '#7fa8ff', swift: '#bfffe8', vampiric: '#d01430' };
 const AURA_BASE = 0.8;
-
-interface Tween {
-  t: number;
-  dur: number;
-  fn(k: number): void;
-  done(): void;
-}
 
 interface Floater {
   sprite: THREE.Sprite;
@@ -214,7 +208,7 @@ export class World {
   private hemi = new THREE.HemisphereLight(0x8a7560, 0x120e14, 0.5);
   private overlay!: THREE.InstancedMesh;
   private overlayMat!: THREE.ShaderMaterial;
-  private tweens: Tween[] = [];
+  private tasks = new Tasks();
   private floaters: Floater[] = [];
   private raf = 0;
   private last = 0;
@@ -2049,15 +2043,14 @@ export class World {
     return !this.disposed;
   }
 
+  /** Runs `fn(k)` for k from 0 to 1 over `dur` scaled seconds; a near-zero length (or a disposed
+   *  World) runs `fn(1)` at once, so reduced motion never waits a frame. */
   tween(dur: number, fn: (k: number) => void): Promise<void> {
-    return new Promise((done) => {
-      if (dur <= 0.011 || this.disposed) {
-        fn(1);
-        done();
-        return;
-      }
-      this.tweens.push({ t: 0, dur, fn, done });
-    });
+    if (dur <= 0.011 || this.disposed) {
+      fn(1);
+      return Promise.resolve();
+    }
+    return this.tasks.play(dur, (k) => void fn(k));
   }
 
   wait(sec: number) {
@@ -2167,17 +2160,7 @@ export class World {
     this.time += dt;
     const reduced = this.opts.reducedMotion;
 
-    // tweens
-    for (let i = this.tweens.length - 1; i >= 0; i--) {
-      const tw = this.tweens[i];
-      tw.t += dt;
-      const k = Math.min(1, tw.t / tw.dur);
-      tw.fn(k);
-      if (k >= 1) {
-        this.tweens.splice(i, 1);
-        tw.done();
-      }
-    }
+    this.tasks.tick(dt);
 
     for (const f of this.figures.values()) {
       if (f.shown) {
@@ -2378,8 +2361,7 @@ export class World {
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerleave', this.onLeave);
     this.canvas.removeEventListener('contextmenu', this.onContext);
-    this.tweens.forEach((t) => t.done());
-    this.tweens = [];
+    this.tasks.cancel();
     this.clearLevel();
     this.loot.dispose();
     this.smoke.dispose();
