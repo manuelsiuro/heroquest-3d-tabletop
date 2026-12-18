@@ -1,7 +1,7 @@
 /**
  * Import cycles in src/ at run time (type-only imports don't count): each group of modules
  * that import each other round in a circle, biggest first. Run before and after moving code
- * between modules: a cleanup should leave fewer, never more. `npm run cycles`.
+ * between modules: a cleanup should leave fewer, never more. `npm run cycles` (exits 1 while any cycle is left).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
@@ -65,3 +65,4 @@ for (const v of graph.keys()) if (!index.has(v)) visit(v);
 groups.sort((a, b) => b.length - a.length);
 for (const g of groups) console.log(`${g.length}: ${g.map((f) => relative(root, f)).sort().join(', ')}`);
 console.log(groups.length ? `${groups.length} cycle group(s)` : 'no import cycles');
+if (groups.length) process.exitCode = 1;
