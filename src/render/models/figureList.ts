@@ -16,6 +16,10 @@ export const FIGURE_IDS = [
   'revenant',
   'sentinel',
   'hollow_king',
+  // the Deep Vaults' own
+  'weaver',
+  'wraith',
+  'hulk',
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
@@ -27,5 +31,5 @@ export const CLIPS = ['idle', 'walk', 'attack', 'shoot', 'cast', 'hit', 'death',
 /** Bones every figure has, whatever its shape. */
 export const BONES = ['root', 'base', 'hips', 'torso', 'head'] as const;
 
-/** Limits for one packed .glb. */
-export const BUDGET = { bytes: 600 * 1024, bossBytes: 800 * 1024, tris: 12000, bossTris: 15000, totalBytes: 7 * 1024 * 1024 };
+/** Limits for one packed .glb (seventeen figures take about 7.3 MB). */
+export const BUDGET = { bytes: 600 * 1024, bossBytes: 800 * 1024, tris: 12000, bossTris: 15000, totalBytes: 9 * 1024 * 1024 };

@@ -226,6 +226,53 @@ def quad_clips(H):
     return dict(attack=bite, cast=howl, shoot=howl, hit=hit, cheer=cheer, death=death)
 
 
+# the eight legs of a spider: legs 1 and 3 of one side step with legs 2 and 4 of the other
+SPIDER_LEGS = [(i, side) for i in (1, 2, 3, 4) for side in ('L', 'R')]
+
+
+def _spider_group(i, side):
+    return (i % 2 == 1) == (side == 'L')
+
+
+def _spider_leg(pose, i, side, fwd=0.0, lift=0.0, curl=0.0):
+    """Adds a leg's swing: `fwd` > 0 moves its tip forward, `lift` > 0 raises it, `curl` > 0 folds the shin under."""
+    k = 1 if side == 'L' else -1
+    pose['leg%d%s' % (i, side)] = (0, -k * fwd, k * lift)
+    if curl:
+        pose['shin%d%s' % (i, side)] = (0, 0, -k * curl)
+    return pose
+
+
+def spider_clips(H):
+    k = H / 0.45
+
+    def P(x, y, z):
+        return (x * k, y * k, z * k)
+
+    def legs(**by):
+        """by: leg number -> (fwd, lift, curl), both sides alike."""
+        pose = {}
+        for i, side in SPIDER_LEGS:
+            f, l, c = by.get('l%d' % i, (0, 0, 0))
+            _spider_leg(pose, i, side, f, l, c)
+        return pose
+
+    rear = {**legs(l1=(0.5, 0.9, -0.3), l2=(0.2, 0.25, 0), l4=(-0.1, -0.1, 0)), 'hips': (-0.3, 0, 0), 'head': (-0.1, 0, 0), 'abdomen': (0.25, 0, 0), '$pos': P(0, 0.02, -0.04)}
+    strike = {**legs(l1=(0.7, 0.1, 0.4), l2=(0.1, 0, 0), l4=(-0.2, 0.05, 0)), 'hips': (0.18, 0, 0), 'head': (0.35, 0, 0), 'abdomen': (-0.1, 0, 0), '$pos': P(0, -0.02, 0.1)}
+    attack = [(0, {}), (0.42, rear, 'out'), (0.6, strike, 'in'), (0.75, strike), (1, {})]
+    spit = {**legs(l1=(0.3, 0.5, 0), l2=(0.1, 0.15, 0)), 'hips': (-0.22, 0, 0), 'head': (0.3, 0, 0), 'abdomen': (0.45, 0, 0), '$pos': P(0, 0.015, 0.02)}
+    shoot = [(0, {}), (0.35, {**spit, 'head': (-0.15, 0, 0)}, 'out'), (0.55, spit, 'in'), (0.7, spit), (1, {})]
+    raise_ = {**legs(l1=(0.4, 1.1, -0.5), l2=(0.3, 0.6, -0.2)), 'hips': (-0.4, 0, 0), 'head': (-0.2, 0, 0), 'abdomen': (0.3, 0, 0), '$pos': P(0, 0.03, -0.02)}
+    cast = [(0, {}), (0.4, raise_, 'out'), (0.7, {**raise_, **legs(l1=(0.55, 1.2, -0.6), l2=(0.35, 0.7, -0.25))}), (1, {})]
+    hit = [(0, {}), (0.28, {**legs(l1=(-0.2, 0.3, 0.3), l2=(-0.1, 0.15, 0.2), l3=(0, 0.1, 0.1), l4=(0.1, 0.1, 0.1)), 'hips': (-0.15, 0.1, 0.08), 'head': (-0.2, 0, 0), '$pos': P(0, 0.01, -0.06)}, 'out'), (1, {})]
+    wave = {**legs(l1=(0.5, 1.0, -0.4), l2=(0.2, 0.4, 0)), 'hips': (-0.35, 0, 0), 'abdomen': (0.3, 0, 0), '$pos': P(0, 0.03, 0)}
+    cheer = [(0, {}), (0.25, wave, 'out'), (0.5, {**wave, **legs(l1=(0.7, 0.7, -0.2), l2=(0.3, 0.5, 0))}), (0.75, wave), (1, {})]
+    # it dies on its back, legs curled in over its body
+    curled = {**legs(l1=(0.1, 0.9, 1.4), l2=(0.05, 1.0, 1.5), l3=(-0.05, 1.0, 1.5), l4=(-0.1, 0.9, 1.4)), 'abdomen': (-0.2, 0, 0), 'head': (0.3, 0, 0), '$pos': P(0, -0.08, 0), '$rot': (0, 0, 0.25)}
+    death = [(0, {}), (0.2, {**legs(l1=(0.2, 0.6, 0), l2=(0.1, 0.4, 0)), 'hips': (-0.3, 0, 0), '$pos': P(0, 0.03, 0)}, 'out'), (1, curled, 'io')]
+    return dict(attack=attack, cast=cast, shoot=shoot, hit=hit, cheer=cheer, death=death)
+
+
 def _acc():
     pose = {}
 
@@ -252,6 +299,16 @@ def idle_pose(m, H, u):
         A('cape1', 0.04 + math.sin(w) * 0.035, 0, math.sin(w + 2) * 0.03)
         A('cape2', math.sin(2 * w + 1) * 0.05)
         A('braid', math.sin(w) * 0.06, 0, math.sin(2 * w) * 0.05)
+    elif m['plan'] == 'spider':
+        A('hips', br * 0.025)
+        A('abdomen', br * 0.05)
+        A('head', math.sin(w) * 0.04, look * 0.12)
+        A('$pos', 0, (br * 0.5 + 0.5) * 0.004 * H)
+        # a leg now and then tests the ground
+        for i, side in SPIDER_LEGS:
+            ph = w * 2 + i * 1.3 + (0.7 if side == 'L' else 0)
+            k = 1 if side == 'L' else -1
+            A('leg%d%s' % (i, side), 0, 0, k * max(0.0, math.sin(ph)) ** 8 * 0.18)
     else:
         A('torso', br * 0.03)
         A('hips', -br * 0.02)
@@ -290,6 +347,17 @@ def walk_pose(m, H, u):
         A('cape1', 0.3)
         A('cape2', 0.2 + math.sin(ph * 2) * 0.1)
         A('braid', 0.35 + math.sin(ph * 2) * 0.1)
+    elif m['plan'] == 'spider':
+        for i, side in SPIDER_LEGS:
+            a = _spider_group(i, side)
+            f = (s if a else -s) * st
+            lift = max(0.0, c if a else -c) * 0.35
+            k = 1 if side == 'L' else -1
+            A('leg%d%s' % (i, side), 0, -k * f, k * lift)
+            A('shin%d%s' % (i, side), 0, 0, -k * lift * 0.4)
+        A('hips', 0, math.sin(ph * 2) * 0.03)
+        A('abdomen', math.sin(ph * 2 + 1) * 0.04, math.sin(ph) * 0.05)
+        A('$pos', 0, (abs(math.sin(ph * 2)) - 0.5) * 0.012 * H)
     else:
         A('legFL', -s * st)
         A('legBR', -s * st)
@@ -313,7 +381,7 @@ def build_actions(rig, motion, H):
     arm = rig.obj
     scene = bpy.context.scene
     scene.render.fps = FPS
-    clips = quad_clips(H) if m['plan'] == 'quad' else biped_clips(m, H)
+    clips = quad_clips(H) if m['plan'] == 'quad' else spider_clips(H) if m['plan'] == 'spider' else biped_clips(m, H)
     clips.update(m.get('clips') or {})
     sp = 1 - m['heavy'] * 0.45
     plan = [('idle', 2 * (2 * math.pi) / (1.7 * sp), lambda u: idle_pose(m, H, u)), ('walk', 1 / m['cadence'], lambda u: walk_pose(m, H, u))]
