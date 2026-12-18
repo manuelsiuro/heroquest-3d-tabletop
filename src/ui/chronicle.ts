@@ -396,6 +396,19 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'ritual':
         push(ref(`log.ritual.${e.stage}`, { monster: mon(e.id) }), e.stage === 'broken' ? 'combat' : 'danger');
         break;
+      // the Deep Vaults' own monsters
+      case 'web':
+        push(ref('log.web', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
+        break;
+      case 'stuck':
+        push(ref('log.stuck', { hero: heroName(e.hero) }), 'danger');
+        break;
+      case 'knock':
+        push(ref(e.slam ? 'log.slam' : 'log.knock', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
+        break;
+      case 'chill':
+        push(ref('log.chill', { monster: mon(e.id), hero: heroName(e.hero), n: e.amount }), 'danger');
+        break;
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line
         if (e.phase === 'enemies') push(ref('log.enemies'), 'danger');

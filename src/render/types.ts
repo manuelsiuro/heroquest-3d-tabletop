@@ -42,6 +42,28 @@ export interface RigOptions {
   boss?: boolean;
   /** Reduced motion: keep poses but no looping idle sway. */
   reducedMotion?: boolean;
+  /** A variant's look on its kind's figure (the Deep Vaults' variants, render/models/variants.ts). */
+  look?: FigureLook;
+}
+
+/** How a variant differs from the figure it borrows: colour, size and gear on its bones. */
+export interface FigureLook {
+  /** Multiplies the figure's colours. */
+  tint: THREE.ColorRepresentation;
+  /** Size relative to the figure. */
+  scale: number;
+  /** A faint steady rim of this colour. */
+  rim?: THREE.ColorRepresentation;
+  /** Extra pieces of gear, made for a quality. */
+  gear?: (q: Quality) => GearPiece[];
+}
+
+/** A piece of gear held by a bone: placed at the bone's joint plus `at` (figure space, rest pose), turned by `rot`. */
+export interface GearPiece {
+  bone: string;
+  object: THREE.Object3D;
+  at: [number, number, number];
+  rot?: [number, number, number];
 }
 
 /** A static or lightly animated prop. */
@@ -168,8 +190,8 @@ export interface SceneHost {
 export interface FxSystem {
   /** A spell travelling from the caster to the target (or centred on `to` for areas/buffs). */
   spell(id: SpellVisual, from: THREE.Vector3, to: THREE.Vector3): number;
-  /** Second hop of chain lightning, ranged shots, monster ash darts. */
-  bolt(kind: 'arrow' | 'bolt' | 'ash' | 'lightning', from: THREE.Vector3, to: THREE.Vector3): number;
+  /** Second hop of chain lightning, ranged shots, monster ash darts (a weaver's web, a hexer's curse). */
+  bolt(kind: 'arrow' | 'bolt' | 'ash' | 'lightning' | 'web' | 'hex', from: THREE.Vector3, to: THREE.Vector3): number;
   /** Impact on a figure: sparks/blood-dust when damaged, a ring of sparks when blocked. */
   impact(at: THREE.Vector3, damaged: boolean): number;
   /** Trap visuals. */

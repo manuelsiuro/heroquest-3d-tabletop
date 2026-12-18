@@ -8,7 +8,30 @@ export const DY = [-1, 0, 1, 0] as const;
 export const HERO_ORDER = ['sellsword', 'runesmith', 'ranger', 'arcanist'] as const;
 export type HeroClass = (typeof HERO_ORDER)[number];
 
-export const MONSTER_TYPES = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'] as const;
+/**
+ * The monster kinds. After the Hollow King come the Deep Vaults' own (content/delve/enemies.ts places
+ * them on generated floors only): three figures of their own, then variants drawn with another
+ * kind's figure (`base` in content/monsters.ts). New kinds go at the end.
+ */
+export const MONSTER_TYPES = [
+  'goblin',
+  'orc',
+  'skeleton',
+  'ghoul',
+  'hound',
+  'cultist',
+  'revenant',
+  'sentinel',
+  'hollow_king',
+  'weaver',
+  'wraith',
+  'hulk',
+  'goblin_hexer',
+  'orc_crusher',
+  'bone_archer',
+  'bone_knight',
+  'hound_alpha',
+] as const;
 export type MonsterType = (typeof MONSTER_TYPES)[number];
 
 export type School = 'ember' | 'frost' | 'storm' | 'grove';
@@ -433,6 +456,8 @@ export interface HeroState extends PartyHero {
   valuables?: ValuableId[];
   /** A bull tonic drunk: attack dice added to the hero's next attack. */
   might?: number;
+  /** Caught in a gloom weaver's web: the round in which this hero cannot move (Deep Vaults only). */
+  webbed?: number;
 }
 
 export interface MonsterState {
@@ -465,6 +490,8 @@ export interface MonsterState {
   rites?: number;
   /** A key it carries, dropped where it falls. */
   key?: KeyColor;
+  /** A gloom weaver: the round it last cast its web. */
+  webAt?: number;
 }
 
 export interface DoorState {
@@ -797,6 +824,14 @@ export type GameEvent =
   /** A lurking ghoul bursts out next to a hero (its attack follows). */
   | { t: 'lurk'; id: string; hero: HeroClass }
   | { t: 'ritual'; id: string; stage: 'begin' | 'done' | 'broken' }
+  /** A gloom weaver (monster id) casts its web over a hero, who cannot move next turn. */
+  | { t: 'web'; id: string; hero: HeroClass }
+  /** A webbed hero tries to move: the web holds (their roll gives no movement). */
+  | { t: 'stuck'; hero: HeroClass }
+  /** A hulk's blow throws a hero back to (x, y); `slam`: something was in the way (same tile, a `damage` follows). */
+  | { t: 'knock'; id: string; hero: HeroClass; x: number; y: number; slam?: boolean }
+  /** A wraith's touch chills a hero: `amount` Mind lost for this quest. */
+  | { t: 'chill'; id: string; hero: HeroClass; amount: number }
   /** The target of a `slayEscape` quest fell: the place begins to collapse; every hero must reach the exit. */
   | { t: 'collapse' }
   /** Tiles (y*w+x) that crack: they fall into the chasm at the start of the next round. */

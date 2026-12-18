@@ -9,6 +9,7 @@ import { rng } from '../../lib/math';
 import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
+import { deepenFoes } from './enemies';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
@@ -545,6 +546,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       taken[i] = 1;
     }
   }
+  // the depths' own monsters and variants (content/delve/enemies.ts, with dice of its own)
+  deepenFoes(monsters, spec, attempt, depth);
 
   // traps in the corridors and a few rooms
   const trapTypes: TrapDef['type'][] = ['pit', 'spear', 'glyph'];

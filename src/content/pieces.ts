@@ -39,4 +39,18 @@ export const BEHAVIOUR = {
   ritualsMax: 1,
   /** Cultist: Ash Tide rise when a ritual completes. */
   ritualTide: 2,
+  // the Deep Vaults' own kinds
+  /** Gloom weaver: how far (tiles, in sight) it casts its web, and how many rounds it needs between two webs. */
+  webRange: 4,
+  webEvery: 3,
+  /** Murk wraith: Mind its touch takes when it wounds, never below `chillFloor`. */
+  chillMind: 1,
+  chillFloor: 1,
+  /** Stonehide hulk: damage to a hero thrown back into a wall, a figure or a hazard. */
+  slamDamage: 1,
+  /** Orc crusher: extra damage when its blow lands. */
+  heavyDamage: 1,
+  /** Pack leader: extra attack dice for pack hunters within `alphaRange` tiles (Chebyshev) of it. */
+  alphaDice: 1,
+  alphaRange: 3,
 };

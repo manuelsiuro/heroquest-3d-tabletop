@@ -21,6 +21,7 @@ import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, st
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
+import { stuckInWeb } from './delveFoes';
 import { aim, castSpell, useBeltItem } from './effects';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
@@ -136,6 +137,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     case 'roll': {
       if (!onBoard(h) || h.turn.done) return 'err.cannotSelect';
       if (h.turn.rolled !== null) return 'err.rolled';
+      // caught in a gloom weaver's web (the Deep Vaults): no movement this turn
+      if (h.webbed === s.round) return stuckInWeb(ctx, h);
       const die = d6(s);
       const base = heroSpeed(h);
       // never below 1 (an undertow takes squares away)

@@ -15,6 +15,7 @@ import { useDevBridge } from './bridge';
 import { Btn, heroName, narrow } from './controls';
 import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawer, TideSection, TurnSection } from './sections';
 import { DoorsSection } from './doorsSection';
+import { EnemiesSection } from './enemiesSection';
 import { XRay } from './xray';
 import { RoomsSection } from './roomsSection';
 import { LootSection } from './lootSection';
@@ -203,6 +204,7 @@ export default function DevTool() {
               <MapSection d={d} reveal={[reveal, setReveal]} xray={[xray, setXray]} />
               {h && <HeroSection d={d} h={h} />}
               <TurnSection d={d} picking={[picking, setPicking]} seed={[seed, setSeed]} restart={() => startQuest(d.s.questId)} />
+              <EnemiesSection d={d} />
               <TideSection
                 d={d}
                 h={h}

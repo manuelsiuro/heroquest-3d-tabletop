@@ -16,6 +16,14 @@ export const DROP_CHANCE: Record<MonsterType, number> = {
   revenant: 0.6,
   sentinel: 0.7,
   hollow_king: 1,
+  weaver: 0.45,
+  wraith: 0.5,
+  hulk: 0.65,
+  goblin_hexer: 0.4,
+  orc_crusher: 0.45,
+  bone_archer: 0.35,
+  bone_knight: 0.5,
+  hound_alpha: 0.45,
 };
 
 /** Consumables a drop may hold, with their weights. */
