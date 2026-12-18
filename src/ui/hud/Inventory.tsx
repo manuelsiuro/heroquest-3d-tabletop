@@ -9,7 +9,7 @@ import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameStat
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { SchoolIcon, schoolColor } from '../components/art';
-import { beltError, beltRule, heroAbility, itemDesc, spellDesc, trinketRule } from '../contentText';
+import { BELT_UI, beltError, beltRule, heroAbility, itemDesc, spellDesc, trinketRule } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 import { FramedPortrait, Gems } from '../forge/parts';
@@ -116,7 +116,7 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
       n: beltCount(h, id),
       use: id,
       can: mine && canUse(s, h, id) == null,
-      verb: t(id === 'ember_scroll' ? 'inv.read' : id === 'lantern_oil' ? 'inv.burn' : 'inv.throw'),
+      verb: t(BELT_UI[id].verb),
     })),
     { id: 'trap_kit', n: h.trapKits, can: false },
   ];

@@ -6,8 +6,10 @@ import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
-import type { BeltItem, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, SpellId, TrinketId } from '../engine/types';
+import type { EventCardId } from '../content/events';
+import type { BeltItem, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, RoomKind, SpellId, TrinketId } from '../engine/types';
 import { getLang, t, type Lang } from '../i18n';
+import type { Tone } from './chronicle';
 
 export function spellDesc(id: SpellId): string {
   const s = SPELLS[id];
@@ -30,23 +32,79 @@ export function itemDesc(id: ItemId): string {
   return t(`item.${id}.desc`, { n: DRAUGHT_HEAL });
 }
 
-/** A belt item's rule in one line, its numbers from BELT_NUMBERS. */
-export function beltRule(id: BeltItem): string {
-  const N = BELT_NUMBERS;
-  if (id === 'fire_flask') return t('tip.belt.fire_flask', { range: N.flaskRange, n: N.flaskDamage, size: N.flaskRadius * 2 + 1 });
-  if (id === 'smoke_bomb') return t('tip.belt.smoke_bomb', { n: N.smokeRadius });
-  if (id === 'lantern_oil') return t('tip.belt.lantern_oil', { n: -DREAD.oil });
-  return t('tip.belt.ember_scroll', { n: N.scrollDice });
+interface BeltUi {
+  /** The inventory button's verb. */
+  verb: 'inv.throw' | 'inv.read' | 'inv.burn';
+  /** What it is used on: the hero (at once), a foe (a lone one is taken at once) or a tile picked on the board. */
+  aim: 'self' | 'foe' | 'tile';
+  /** The chronicle's colour for its use. */
+  tone: Tone;
+  /** Its rule in one line, its numbers from BELT_NUMBERS. */
+  rule(): string;
+  /** The words for "nothing to use it on", when the item has its own. */
+  noTarget?: string;
 }
 
-/** Why a belt item cannot be used, worded for the item (lantern oil has no foe to miss: the tide is low). */
+/** How the interface shows and aims each belt item (a new item must say). */
+export const BELT_UI: Record<BeltItem, BeltUi> = {
+  fire_flask: {
+    verb: 'inv.throw',
+    aim: 'tile',
+    tone: 'combat',
+    rule: () => t('tip.belt.fire_flask', { range: BELT_NUMBERS.flaskRange, n: BELT_NUMBERS.flaskDamage, size: BELT_NUMBERS.flaskRadius * 2 + 1 }),
+  },
+  smoke_bomb: { verb: 'inv.throw', aim: 'self', tone: 'info', rule: () => t('tip.belt.smoke_bomb', { n: BELT_NUMBERS.smokeRadius }) },
+  // lantern oil has no foe to miss: the tide is low
+  lantern_oil: { verb: 'inv.burn', aim: 'self', tone: 'magic', rule: () => t('tip.belt.lantern_oil', { n: -DREAD.oil }), noTarget: 'err.noTide' },
+  ember_scroll: { verb: 'inv.read', aim: 'foe', tone: 'magic', rule: () => t('tip.belt.ember_scroll', { n: BELT_NUMBERS.scrollDice }) },
+};
+
+export const beltRule = (id: BeltItem) => BELT_UI[id].rule();
+
+/** Why a belt item cannot be used, worded for the item. */
 export function beltError(id: BeltItem, err: string): string {
-  return id === 'lantern_oil' && err === 'err.noTarget' ? 'err.noTide' : err;
+  return err === 'err.noTarget' ? (BELT_UI[id].noTarget ?? err) : err;
 }
 
-/** Dungeon event cards that help the company (the others hinder it, or do nothing). */
-const GOOD_EVENTS: string[] = ['second_wind', 'merchant_gift', 'omen_of_light', 'lost_lantern'];
-export const eventIsGood = (card: string) => GOOD_EVENTS.includes(card);
+/** Whether each dungeon event card helps the company, hinders it, or does nothing (a new card must say). */
+const EVENT_TONE: Record<EventCardId, 'good' | 'bad' | 'quiet'> = {
+  quiet: 'quiet',
+  gust: 'bad',
+  tremor: 'bad',
+  second_wind: 'good',
+  merchant_gift: 'good',
+  omen_of_light: 'good',
+  restless_dead: 'bad',
+  collapse: 'bad',
+  sentries: 'bad',
+  whispers: 'bad',
+  lights_out: 'bad',
+  mine_cart: 'bad',
+  lost_lantern: 'good',
+  vent_rumble: 'bad',
+  bellows: 'bad',
+  rising_water: 'bad',
+  cold_water: 'bad',
+  kings_voice: 'bad',
+  hollow_procession: 'bad',
+  grave_mist: 'bad',
+  restless_graves: 'bad',
+  rockfall: 'bad',
+  echoes: 'bad',
+  swell: 'bad',
+  undertow: 'bad',
+  quake: 'bad',
+  falling_masonry: 'bad',
+};
+export const eventIsGood = (card: EventCardId) => EVENT_TONE[card] === 'good';
+export const eventIsQuiet = (card: EventCardId) => EVENT_TONE[card] === 'quiet';
+
+/** Event cards the chronicle tells with their description: no other line tells their effect. */
+export const EVENT_TOLD_BY_DESC: ReadonlySet<EventCardId> = new Set<EventCardId>(['quiet', 'kings_voice', 'whispers', 'cold_water', 'undertow']);
+
+/** Whether each kind of room surprise helps the company (a new kind must say). */
+const ROOM_GOOD: Record<RoomKind, boolean> = { ambush: false, omen: false, shrine: true, cache: true, reliquary: true };
+export const roomIsGood = (kind: RoomKind) => ROOM_GOOD[kind];
 
 export function heroAbility(cls: HeroClass): string {
   return t(`hero.${cls}.ability`, { n: HEROES[cls].bow ?? 0 });

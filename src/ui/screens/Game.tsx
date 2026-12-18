@@ -44,7 +44,7 @@ import { DiceTray } from '../../render/dice3d';
 import { renderPortraits } from '../../render/portraits';
 import { CameraView, PickResult, World } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
-import { beltError, eliteRule, foeBehaviour, pieceRule } from '../contentText';
+import { BELT_UI, beltError, eliteRule, foeBehaviour, pieceRule } from '../contentText';
 import { cap, monsterName, ref, tr } from '../text';
 import { ActionBar, interactKind, Menu, Mode } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
@@ -617,7 +617,7 @@ export function Game(props: {
     [dispatch]
   );
 
-  /** A belt item: the smoke bomb and lantern oil act at once, the others ask for a target (a lone foe is taken at once). */
+  /** A belt item: one used on the hero acts at once, the others ask for a target (a lone foe is taken at once). */
   const applyBelt = useCallback(
     (item: BeltItem) => {
       const cur = sRef.current;
@@ -630,11 +630,12 @@ export function Game(props: {
         audio.play('error');
         return;
       }
-      if (item === 'smoke_bomb' || item === 'lantern_oil') {
+      const { aim } = BELT_UI[item];
+      if (aim === 'self') {
         void dispatch({ a: 'use', item });
         return;
       }
-      if (item === 'ember_scroll') {
+      if (aim === 'foe') {
         const tg = beltTargets(cur, hh, item);
         if (tg.length === 1) {
           void dispatch({ a: 'use', item, target: tg[0] });

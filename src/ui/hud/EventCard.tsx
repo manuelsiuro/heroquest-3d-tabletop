@@ -1,19 +1,17 @@
 import type { EventCardId } from '../../content/events';
 import type { HeroClass, RoomKind } from '../../engine/types';
 import { t, useLang } from '../../i18n';
-import { eventIsGood } from '../contentText';
+import { eventIsGood, roomIsGood } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 
 /** A dungeon event card drawn, or what a room held: shown a few seconds under the top bar. */
 export type EventCardState = { id: number } & ({ kind: 'event'; card: EventCardId } | { kind: 'room'; room: RoomKind; hero: HeroClass });
 
-const GOOD_ROOM: RoomKind[] = ['shrine', 'cache', 'reliquary'];
-
 const ROOM_ICON: Record<RoomKind, IconName> = { ambush: 'skull', omen: 'flame', shrine: 'candle', cache: 'coin', reliquary: 'crown' };
 
 export function EventCard({ card }: { card: EventCardState }) {
   useLang();
-  const good = card.kind === 'event' ? eventIsGood(card.card) : GOOD_ROOM.includes(card.room);
+  const good = card.kind === 'event' ? eventIsGood(card.card) : roomIsGood(card.room);
   const icon: IconName = card.kind === 'room' ? ROOM_ICON[card.room] : good ? 'candle' : 'skull';
   const kicker = card.kind === 'event' ? t('hud.event') : t('hud.roomKicker', { hero: t(`hero.${card.hero}.name`) });
   const glow = good ? 'rgba(255,190,90,0.9)' : 'rgba(255,70,30,0.9)';
