@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { loadQuest } from '../../game/storage';
@@ -31,7 +31,8 @@ export function Title(props: {
   const [confirmNew, setConfirmNew] = useState(false);
   const [installHelp, setInstallHelp] = useState<string | null>(null);
   const install = useInstall();
-  const save = loadQuest();
+  // read again only when the campaign changes (a reset wipes the save), not on every render
+  const save = useMemo(loadQuest, [props.campaign]);
   useMenuStage('gate');
 
   const click = (fn: () => void) => () => {

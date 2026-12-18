@@ -145,6 +145,12 @@ export default function App() {
     devBridge.changed();
   });
 
+  // the campaign screen without a campaign (none yet, or progress just reset): a new company first
+  const campless = screen.id === "camp" && !campaign;
+  useEffect(() => {
+    if (campless) setScreen({ id: "party" });
+  }, [campless]);
+
   const openHelp = () => setOverlay("help");
   const openSettings = () => setOverlay("settings");
 
@@ -189,7 +195,6 @@ export default function App() {
           onSettings={openSettings}
         />
       ) : null;
-      if (!campaign) queueMicrotask(() => setScreen({ id: "party" }));
       break;
     case "armory":
       body = campaign ? (
