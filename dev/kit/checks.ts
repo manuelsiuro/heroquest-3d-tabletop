@@ -3,6 +3,7 @@
 // it to CHECKS (and, for an npm script, to SERVER_CHECKS in devServer.ts).
 import { PREFIX } from '../../src/game/storage';
 import { h } from './dom';
+import { TOOLS } from './tools';
 
 export type Status = 'pass' | 'fail' | 'warn';
 
@@ -349,6 +350,76 @@ const music: Check = {
   },
 };
 
+/** Share of a canvas's pixels that show something (not black, not see-through), read right after the page draws. */
+function litShare(win: Window, canvas: HTMLCanvasElement): Promise<number> {
+  return new Promise((ok) =>
+    win.requestAnimationFrame(() => {
+      const c = new OffscreenCanvas(80, 50);
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(canvas, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let lit = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0 && d[i] + d[i + 1] + d[i + 2] > 36) lit++;
+      ok(lit / (c.width * c.height));
+    }),
+  );
+}
+
+const previews: Check = {
+  id: 'previews',
+  title: '3D previews draw',
+  about:
+    'Opens each 3D preview of the dashboard in a frame and checks that its picture fills the frame and shows something, with no error on the way: a page that loads but draws nothing (a canvas sized to zero, a black screen) fails here.',
+  where: 'browser',
+  async run(ctx) {
+    const list = TOOLS.filter((t) => t.group === '3D previews');
+    const rows: string[][] = [];
+    let bad = 0;
+    for (const [i, tool] of list.entries()) {
+      ctx.progress(`${tool.title}…`, i / list.length);
+      const f = frame(ctx, tool.path, 800, 500);
+      const errors: string[] = [];
+      const onMsg = (e: MessageEvent) => {
+        const d = e.data as { source?: string; type?: string; message?: string };
+        if (e.source === f.win() && d?.source === 'ashen-dev' && d.type === 'error') errors.push(d.message ?? '');
+      };
+      addEventListener('message', onMsg);
+      try {
+        const biggest = () => {
+          const cs = [...(f.doc()?.querySelectorAll('canvas') ?? [])];
+          return cs.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+        };
+        let size = '';
+        let share = 0;
+        const t0 = performance.now();
+        // the scene may still be loading: look again until it shows, for up to 20 s
+        while (performance.now() - t0 < 20_000) {
+          await wait(800, ctx.signal);
+          const c = biggest();
+          if (!c) continue;
+          size = `${c.width}×${c.height}`;
+          share = await litShare(f.win(), c);
+          if (share > 0.05 && c.height > 1) break;
+        }
+        const c = biggest();
+        const small = !c || c.width < 100 || c.height < 100;
+        const ok = !small && share > 0.05 && !errors.length;
+        if (!ok) bad++;
+        rows.push([tool.title, size || 'no canvas', `${Math.round(share * 100)} %`, errors[0] ?? '', ok ? 'ok' : 'check']);
+        ctx.log(`${tool.title}: ${size || 'no canvas'}, ${Math.round(share * 100)} % lit${errors.length ? `, ${errors.length} error(s)` : ''}`);
+      } finally {
+        removeEventListener('message', onMsg);
+        f.dispose();
+      }
+    }
+    return {
+      status: bad ? 'fail' : 'pass',
+      summary: bad ? `${bad} of ${plural(list.length, 'preview')} draw nothing or report an error` : `${plural(list.length, 'preview')}, each draws`,
+      details: { kind: 'table', head: ['preview', 'picture', 'lit', 'error', ''], rows },
+    };
+  },
+};
+
 /** Pixels of a PNG (the browser decodes both sides the same way). */
 async function pixels(png: Blob): Promise<ImageData> {
   const bmp = await createImageBitmap(png, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -523,4 +594,4 @@ const uiSweep: Check = {
   },
 };
 
-export const CHECKS: Check[] = [...SERVER, scene, music, fxShots, uiSweep];
+export const CHECKS: Check[] = [...SERVER, previews, scene, music, fxShots, uiSweep];

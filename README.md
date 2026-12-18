@@ -320,7 +320,8 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   with its details and output, and the sidebar counts the failures.
   - On the dev server: unit tests, type check, dead code, import cycles, the rules
     fingerprint and the production build: the npm scripts, run as from a terminal.
-  - In the browser: the scene fingerprint (every quest's world and the title scene, hashed),
+  - In the browser: each 3D preview draws (its picture fills its frame and is not black),
+    the scene fingerprint (every quest's world and the title scene, hashed),
     the music loop points, the effects screenshots (330 shots compared pixel by pixel, with
     baseline, now and a difference map for each that differs) and the UI layout sweep, at the
     sizes and languages ticked on its row. The sweep plays the campaign forward: it copies the
@@ -369,7 +370,9 @@ also listens on the network for phones, and those requests are refused.
   versions) fall back to the synth background at full level; check on an iPhone before relying
   on it there.
 - Room pieces, terrain and the settings can be previewed alone in the dev dashboard's Set
-  pieces and Environments (with buttons for the collapse, cracks, falling stones and floods).
+  pieces and Environments (with buttons for the collapse, cracks, falling stones and floods;
+  Environments also frames the whole map, adds an even work light, and moves with the game's
+  camera keys).
 
 ## Deploy
 

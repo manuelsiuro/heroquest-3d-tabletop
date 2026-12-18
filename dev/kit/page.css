@@ -1,6 +1,8 @@
 /* Tool pages: the floating control panel and readout over a full-window canvas, and the
    document layout of the audio pages and the checks. */
 
+/* a full-window canvas page: the body fills the window (the game's World sizes itself to the canvas's parent) */
+html:has(> body > canvas),
 body:has(> canvas) {
   height: 100%;
   overflow: hidden;
