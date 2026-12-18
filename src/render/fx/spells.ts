@@ -115,7 +115,7 @@ function rimeLance(k: FxKit, from: V3, to: V3) {
       spear.rotateY(dt * 9);
       glow.mesh.position.copy(p).addScaledVector(dir, -0.15);
       lightPos.copy(p);
-      k.trail(k.add, mist.tick(dt, 140 * k.mul), prev, p, (d) => {
+      k.trail(k.add, mist.tick(dt, 140 * k.density), prev, p, (d) => {
         randomDir(_d);
         d.vx = _d.x * 0.25;
         d.vy = _d.y * 0.25;
@@ -128,7 +128,7 @@ function rimeLance(k: FxKit, from: V3, to: V3) {
         d.alpha = 0.3;
         d.fadeOut = 0.7;
       });
-      k.trail(k.add, snow.tick(dt, 40 * k.mul), prev, p, (d) => {
+      k.trail(k.add, snow.tick(dt, 40 * k.density), prev, p, (d) => {
         randomDir(_d);
         d.vx = _d.x * 0.4;
         d.vy = _d.y * 0.4;

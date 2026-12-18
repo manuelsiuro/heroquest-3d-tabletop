@@ -312,7 +312,8 @@ class Fx implements FxSystem, FxKit {
   private lights: FlashLights;
   private running: Running[] = [];
   quality: Quality;
-  mul = 1;
+  /** The quality tier's share of particles (density adds reduced motion). */
+  private mul = 1;
   reduced = false;
   readonly cam = new THREE.Vector3(0, 14, 12);
   readonly uTime = { value: 0 };
@@ -438,13 +439,13 @@ class Fx implements FxSystem, FxKit {
 
   // ---------------------------------------------------------------- plumbing
 
-  n(k: number) {
-    return Math.max(1, Math.round(k * this.mul));
+  /** Particles per particle asked for: the tier's share, halved with reduced motion. */
+  get density() {
+    return this.mul * (this.reduced ? 0.5 : 1);
   }
 
-  /** Reduced motion: the newer effects (loot, crits, belt items) emit about half as many particles. */
-  lite(k: number) {
-    return this.reduced ? Math.max(1, Math.round(k * 0.5)) : k;
+  n(k: number) {
+    return Math.max(1, Math.round(k * this.density));
   }
 
   run(tick: Tick, end?: () => void) {
@@ -480,7 +481,7 @@ class Fx implements FxSystem, FxKit {
   stream(pool: ParticlePool, dur: number, perSec: number, fill: (d: ParticleDef, t: number, i: number) => void) {
     const rate = new Rate();
     this.run((t, dt) => {
-      const n = rate.tick(dt, perSec * this.mul);
+      const n = rate.tick(dt, perSec * this.density);
       for (let i = 0; i < n; i++) {
         const d = pool.def();
         fill(d, t, i);

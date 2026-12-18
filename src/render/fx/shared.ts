@@ -9,7 +9,7 @@ import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FLAME_HOT, FLAME, FLAME_DEEP, SMOK
 import { jagged, type Ribbon } from './ribbon';
 
 export function fireTrail(k: FxKit, prev: V3, p: V3, dir: V3, dt: number, rates: { fire: Rate; smoke: Rate; ember: Rate }, scale = 1) {
-  k.trail(k.add, rates.fire.tick(dt, 110 * k.mul * scale), prev, p, (d) => {
+  k.trail(k.add, rates.fire.tick(dt, 110 * k.density * scale), prev, p, (d) => {
     randomDir(_d);
     d.x += _d.x * 0.05 * scale;
     d.y += _d.y * 0.05 * scale;
@@ -24,7 +24,7 @@ export function fireTrail(k: FxKit, prev: V3, p: V3, dir: V3, dt: number, rates:
     k.col(d, Math.random() < 0.4 ? FLAME_HOT : FLAME, FLAME_DEEP);
     d.fadeOut = 0.6;
   });
-  k.trail(k.norm, rates.smoke.tick(dt, 34 * k.mul * scale), prev, p, (d) => {
+  k.trail(k.norm, rates.smoke.tick(dt, 34 * k.density * scale), prev, p, (d) => {
     d.vx = rand(-0.1, 0.1);
     d.vy = rand(0.2, 0.45);
     d.vz = rand(-0.1, 0.1);
@@ -40,7 +40,7 @@ export function fireTrail(k: FxKit, prev: V3, p: V3, dir: V3, dt: number, rates:
     d.rot = Math.random() * 6.28;
     d.rotVel = rand(-1, 1);
   });
-  k.trail(k.add, rates.ember.tick(dt, 30 * k.mul * scale), prev, p, (d) => {
+  k.trail(k.add, rates.ember.tick(dt, 30 * k.density * scale), prev, p, (d) => {
     randomDir(_d);
     d.vx = _d.x * 0.7 - dir.x * 0.4;
     d.vy = _d.y * 0.7 + 0.3;

@@ -80,8 +80,8 @@ export interface FxKit {
   /** Everything an effect adds to the scene goes under this group. */
   readonly root: THREE.Group;
   readonly quality: Quality;
-  /** The quality tier's particle multiplier. */
-  readonly mul: number;
+  /** Particles per particle asked for: the quality tier's share, halved with reduced motion (rates of trails use it). */
+  readonly density: number;
   readonly reduced: boolean;
   /** The camera's position (billboards and ribbons face it). */
   readonly cam: V3;
@@ -95,10 +95,8 @@ export interface FxKit {
   readonly domeMat: THREE.ShaderMaterial;
   readonly veilMat: THREE.ShaderMaterial;
 
-  /** A particle count scaled by the quality tier (at least 1). */
+  /** A particle count scaled by the quality tier and halved with reduced motion (at least 1). */
   n(k: number): number;
-  /** Reduced motion: the newer effects (loot, crits, belt items) emit about half as many particles. */
-  lite(k: number): number;
   /** Calls `tick` every frame until it returns false, then `end` (also on dispose). Runs added during a frame start on the next. */
   run(tick: Tick, end?: () => void): void;
   /** Calls `fn` once after `delay` seconds. */

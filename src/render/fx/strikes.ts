@@ -51,7 +51,7 @@ function shot(k: FxKit, kind: 'arrow' | 'bolt', from: V3, to: V3): number {
     (p, prev, dir, dt) => {
       group.position.copy(p);
       group.quaternion.setFromUnitVectors(AXIS_Z, dir);
-      k.trail(k.add, trail.tick(dt, 70 * k.mul), prev, p, (d) => {
+      k.trail(k.add, trail.tick(dt, 70 * k.density), prev, p, (d) => {
         d.life = rand(0.12, 0.2);
         d.size0 = 0.05;
         d.size1 = 0.01;
@@ -78,7 +78,7 @@ function ashDart(k: FxKit, from: V3, to: V3) {
     (p, prev, dir, dt) => {
       core.mesh.position.copy(p);
       lightPos.copy(p);
-      k.trail(k.norm, smoke.tick(dt, 45 * k.mul), prev, p, (d) => {
+      k.trail(k.norm, smoke.tick(dt, 45 * k.density), prev, p, (d) => {
         d.vx = rand(-0.1, 0.1);
         d.vy = rand(0.05, 0.25);
         d.vz = rand(-0.1, 0.1);
@@ -93,7 +93,7 @@ function ashDart(k: FxKit, from: V3, to: V3) {
         d.rotVel = rand(-1, 1);
         d.fadeIn = 0.15;
       });
-      k.trail(k.add, embers.tick(dt, 40 * k.mul), prev, p, (d) => {
+      k.trail(k.add, embers.tick(dt, 40 * k.density), prev, p, (d) => {
         randomDir(_d);
         d.vx = _d.x * 0.5 - dir.x * 0.3;
         d.vy = _d.y * 0.5;
@@ -143,7 +143,7 @@ export function drain(k: FxKit, from: V3, to: V3): number {
     const u = Math.min(1, t / T);
     prev.copy(p.lengthSq() ? p : a);
     at(u, p);
-    k.trail(k.norm, mist.tick(dt, 90 * k.mul), prev, p, (d) => {
+    k.trail(k.norm, mist.tick(dt, 90 * k.density), prev, p, (d) => {
       d.vx = rand(-0.08, 0.08);
       d.vy = rand(0, 0.12);
       d.vz = rand(-0.08, 0.08);
@@ -158,7 +158,7 @@ export function drain(k: FxKit, from: V3, to: V3): number {
       d.rotVel = rand(-1, 1);
       d.fadeIn = 0.15;
     });
-    k.trail(k.add, drops.tick(dt, 120 * k.mul), prev, p, (d) => {
+    k.trail(k.add, drops.tick(dt, 120 * k.density), prev, p, (d) => {
       randomDir(_d);
       d.vx = _d.x * 0.2;
       d.vy = _d.y * 0.2;
@@ -171,7 +171,7 @@ export function drain(k: FxKit, from: V3, to: V3): number {
     });
     if (u >= 1) {
       k.burstP({
-        pool: 'add', count: k.lite(14), at: b, spread: 0.2, speed: [0.2, 0.6], life: [0.4, 0.7], size: [0.04, 0.06], c0: L('#ff2a3a', 3),
+        pool: 'add', count: 14, at: b, spread: 0.2, speed: [0.2, 0.6], life: [0.4, 0.7], size: [0.04, 0.06], c0: L('#ff2a3a', 3),
         c1: L('#5a0008', 1), spin: 2, radial: -0.3, fadeIn: 0.1,
       });
       k.flash(b, 0xff2030, 4, 0.5);
@@ -188,7 +188,7 @@ export function eliteFlare(k: FxKit, at: V3, color: THREE.ColorRepresentation): 
   const c = lift(at, ground(at));
   k.ring(c, { style: 'soft', color: rgb, r0: 0.25, r1: 0.7, dur: 0.45, width: 0.06, fadeOut: 0.7 });
   k.burstP({
-    pool: 'add', count: k.lite(10), at: lift(at, c.y + 0.05), spread: 0.35, disc: true, speed: [0, 0.05], vy: 0.8,
+    pool: 'add', count: 10, at: lift(at, c.y + 0.05), spread: 0.35, disc: true, speed: [0, 0.05], vy: 0.8,
     life: [0.35, 0.6], size: [0.03, 0.05], c0: rgb, spin: 2, fadeIn: 0.1,
   });
   return 0.5;
