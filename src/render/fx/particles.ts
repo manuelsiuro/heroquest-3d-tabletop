@@ -11,6 +11,7 @@
 // Colours are linear and may exceed 1.0 (HDR) so additive particles feed bloom.
 
 import * as THREE from 'three';
+import { OUTPUT_GLSL, VNOISE_GLSL } from './glsl';
 
 export const Shape = {
   Soft: 0,
@@ -142,14 +143,7 @@ varying float vSeed;
 varying vec2 vDir;
 varying float vStretch;
 varying float vRot;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float vnoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
-}
-mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+${VNOISE_GLSL}mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 
 void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
@@ -197,10 +191,7 @@ void main() {
   }
   a *= vColor.a;
   if (a < 0.003) discard;
-  gl_FragColor = vec4(col, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}
+  gl_FragColor = vec4(col, a);${OUTPUT_GLSL}}
 `;
 
 const viewport = new THREE.Vector2();
