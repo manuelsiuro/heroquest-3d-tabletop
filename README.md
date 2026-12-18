@@ -63,6 +63,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/reducer.ts`) and `interactTargets` (`engine/queries.ts`) | `PIECES` (`render/scene/pieces.ts`), texts |
 | Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/props.ts`), `DECOR` (`render/models/decor.ts`) |
 | A quest setting | `BIOMES` (`engine/types.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `AIR` (`render/scene/air.ts`), a music loop |
+| A delve floor size or theme | `DELVE_SIZES` (`content/delve/spec.ts`), the biome, theme, furniture and monster tables in `content/delve/generate.ts`; `npx tsx scripts/dev/delve.ts <size> [floors] [seeds] --map` checks it, `scripts/dev/delveWins.ts` gives the bot's win rate | `delve.size.<id>` and `.desc` texts |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`) |
 | A key or a target mode | | `ui/hud/keys.ts`, `MODES` (`ui/screens/game/modes.ts`) |
@@ -248,6 +249,34 @@ of the Ash Tide (`audio.setDread`), and a tense layer holds while a hall collaps
 (`audio.setCollapse`), with or without the music. The dev dashboard's Soundscape page
 (`/dev/audio.html`) plays each synth ambience at both intensities and measures it (spectral
 centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html`) the loops.
+
+## The Deep Vaults (generated floors) and big boards
+
+The title menu's **The Deep Vaults** opens generated floors beside the campaign, played by the
+campaign's company: a size (long, about 16 rooms; vast, about 40; the 128×128 stress map on the
+dev server only), one to three floors and a seed. A floor's id says all of it
+(`delve-<size>-<floors>-<floor>-<seed>`, `content/delve/spec.ts`), and `questById` makes the
+floor from it (`content/delve/generate.ts`, checked by `validateQuest`, kept once made), so a
+saved game resumes without storing the map. Each floor but the last ends at a stair down; a
+win shows Results with **Descend**, a short stair screen, then the next floor with the company
+as it is. The last floor holds the Deep Warden. A floor pays its reward like a quest but leaves
+the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals go through
+`questText` (`ui/text.ts`), which builds a floor's texts from its id. The level map (map button,
+`M`, `ui/hud/LevelMap.tsx`) shows the explored plan; a tap moves the camera there.
+
+A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
+so the written quests are untouched (their scene fingerprints are the same):
+
+- walls, floors and rock are cut into 32×32-tile chunks, shown once a tile near them is explored;
+- objects far from the view leave the scene graph (`stream.ts`) and figures far away stop animating;
+- props are drawn as instances of their shared kit parts (`batch.ts`): the camera's copy is culled
+  part by part to the view's frustum, a shadow-only copy to the shadow box;
+- the key light's shadow box follows and fits the visible ground, small parts cast no shadow,
+  and the air's motes follow the view.
+
+`npx tsx scripts/dev/delveBench.ts [size] [seed] [rounds]` times line of sight and the bot's
+turns on a floor. The Environments page lists delve floors (the stress map among them), and its
+readout gives draw calls, triangles, CPU time per frame and fps.
 
 ## Content checks
 
