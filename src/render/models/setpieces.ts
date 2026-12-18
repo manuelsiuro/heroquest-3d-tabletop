@@ -94,6 +94,7 @@ import {
   tickBase,
   type Tile,
 } from './pieceKit';
+import { OUTPUT_GLSL } from '../glsl';
 
 // ================================================================ shared textures and shaders
 
@@ -172,8 +173,7 @@ void main(){
   float a = uAlpha * pow(1.0 - y, 1.4) * smoothstep(0.0, 0.12, y) * mix(0.35, 1.0, s);
   if (a < 0.003) discard;
   gl_FragColor = vec4(uColor * a, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${OUTPUT_GLSL}
 }`,
     transparent: true,
     depthWrite: false,
@@ -2456,8 +2456,7 @@ void main(){
   float a = uAlpha * pow(1.0 - y, 2.0) * smoothstep(0.0, 0.05, y) * (0.18 + 0.82 * sweep) * (0.7 + 0.3 * min(cells, 1.0));
   if (a < 0.003) discard;
   gl_FragColor = vec4(uColor * a, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${OUTPUT_GLSL}
 }`,
       transparent: true,
       depthWrite: false,
@@ -2488,8 +2487,7 @@ void main(){
   float a = uAlpha * head * smoothstep(0.0, 0.6, across) * smoothstep(1.0, 0.92, vUv.x);
   if (a < 0.003) discard;
   gl_FragColor = vec4(uColor * a, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${OUTPUT_GLSL}
 }`,
       transparent: true,
       depthWrite: false,

@@ -16,6 +16,7 @@ import type { Quality, SceneHost } from '../types';
 import { rng, rand } from '../../lib/math';
 import { decalMaterial, emit, fxDust, glowSprite, makePool } from '../models/pieceKit';
 import { ownTex } from '../models/kitCache';
+import { OUTPUT_GLSL } from '../glsl';
 
 /** What the hazards need from the scene that owns them. */
 type HazardHost = Pick<SceneHost, 'fx' | 'at' | 'explored' | 'fog' | 'shake' | 'reduced'>;
@@ -211,8 +212,7 @@ void main(){
   float a = uAlpha * pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.06, vUv.y) * s;
   if (a < 0.003) discard;
   gl_FragColor = vec4(uColor * a, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${OUTPUT_GLSL}
 }`,
       transparent: true,
       depthWrite: false,

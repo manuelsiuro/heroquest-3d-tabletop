@@ -35,6 +35,7 @@ import { cachedGeo, ownTex } from './kitCache';
 import { modelsReducedMotion } from './motion';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain } from '../geometry';
+import { VNOISE_GLSL } from '../glsl';
 
 /** The terrains with an overlay of their own (a bridge spans a chasm). */
 export type TerrainKind = Exclude<Terrain, 'bridge'>;
@@ -705,17 +706,11 @@ uniform vec3 uColor;
 varying float vFade;
 varying float vLayer;
 varying vec2 vP;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${VNOISE_GLSL}
 float fbm(vec2 p) {
   float s = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.07 + 1.3; a *= 0.5; }
+  for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.07 + 1.3; a *= 0.5; }
   return s;
 }
 void main() {

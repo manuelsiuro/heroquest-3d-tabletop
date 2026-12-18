@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeCanvas } from './canvas';
+import { OUTPUT_GLSL } from './glsl';
 import { mergePlain, plain, scaleUv, xform } from './geometry';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
 import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
@@ -85,11 +86,6 @@ float fbm(vec2 p, float period) {
   }
   return v;
 }
-`;
-
-const OUTPUT = /* glsl */ `
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
 `;
 
 // ---------------------------------------------------------------- geometry helpers
@@ -708,7 +704,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
           vec3 col = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.62, 0.22), smoothstep(0.1, 0.7, a));
           col = mix(col, vec3(1.0, 0.92, 0.7), core);
           gl_FragColor = vec4(col * 2.2, a);
-          ${OUTPUT}
+          ${OUTPUT_GLSL}
         }`,
       transparent: true,
       depthWrite: false,
@@ -900,7 +896,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
             float k = (0.45 + 0.75 * wave) * flick;
             vec3 col = mix(uColor, vec3(1.0, 0.85, 0.55), m * m * 0.6);
             gl_FragColor = vec4(col * k * 2.4, m);
-            ${OUTPUT}
+            ${OUTPUT_GLSL}
           }`,
         transparent: true,
         depthWrite: false,
@@ -951,7 +947,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
           float fade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
           float a = uIntensity * edge * streak * fade;
           gl_FragColor = vec4(uColor, a);
-          ${OUTPUT}
+          ${OUTPUT_GLSL}
         }`,
       transparent: true,
       depthWrite: false,
@@ -1056,7 +1052,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
                    vec3 col = mix(vec3(1.0, 0.32, 0.06), vec3(1.0, 0.78, 0.4), vHeat * smoothstep(0.35, 0.0, r));
                    gl_FragColor = vec4(col * 2.6, a);`
             }
-            ${OUTPUT}
+            ${OUTPUT_GLSL}
           }`,
         transparent: true,
         depthWrite: false,
@@ -1136,7 +1132,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
                          + 0.6 * exp(-dot(vW.xz - uGate.xz, vW.xz - uGate.xz) / 10.0);
               vec3 col = mix(vec3(0.09, 0.09, 0.12), vec3(0.6, 0.27, 0.11), clamp(warm, 0.0, 1.0));
               gl_FragColor = vec4(col, d * edge * uAlpha);
-              ${OUTPUT}
+              ${OUTPUT_GLSL}
             }`,
           transparent: true,
           depthWrite: false,

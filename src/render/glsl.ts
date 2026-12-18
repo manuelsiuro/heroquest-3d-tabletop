@@ -1,4 +1,4 @@
-// GLSL chunks shared by the effect shaders (pasted into their sources).
+// GLSL chunks shared by the game's shaders (pasted into their sources).
 
 /** `hash(vec2)` and smooth 2D value noise `vnoise(vec2)` in 0..1. */
 export const VNOISE_GLSL = /* glsl */ `

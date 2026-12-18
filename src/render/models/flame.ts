@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { mergePlain } from '../geometry';
 import { glowMaterial } from '../materials';
 import { modelsReducedMotion } from './motion';
+import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
 
 export type FlameStyle = 'ember' | 'blue' | 'violet' | 'green';
 
@@ -104,17 +105,11 @@ uniform float uIntensity;
 varying vec2 vUv;
 varying float vSeed;
 varying float vFlick;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
+${VNOISE_GLSL}
 float fbm(vec2 p) {
   float s = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 4; i++) { s += a * noise(p); p = p * 2.03 + 1.7; a *= 0.5; }
+  for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 1.7; a *= 0.5; }
   return s;
 }
 void main() {
@@ -140,8 +135,7 @@ void main() {
   // a faint cold root at the very base, like a real wick flame
   col = mix(col, uTip * 0.6 + vec3(0.05, 0.08, 0.25), (1.0 - smoothstep(0.0, 0.12, y)) * 0.5);
   gl_FragColor = vec4(col * uIntensity * vFlick, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${OUTPUT_GLSL}
 }
 `;
 

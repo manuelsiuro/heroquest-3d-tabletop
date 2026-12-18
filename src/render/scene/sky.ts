@@ -4,6 +4,7 @@
 // above, with dust turning in them.
 
 import * as THREE from 'three';
+import { OUTPUT_GLSL } from '../glsl';
 
 const SKY_VERT = /* glsl */ `
 varying vec3 vDir;
@@ -122,8 +123,7 @@ void main() {
   a += mote * side * along * 0.35;
   if (a < 0.002) discard;
   gl_FragColor = vec4(uColor * a, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${OUTPUT_GLSL}
 }
 `;
 

@@ -19,7 +19,7 @@ import type { TrapType } from '../../engine/types';
 import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
 import { clamp01, easeOutCubic, pick, rand } from '../../lib/math';
 import { L } from './palette';
-import { OUTPUT_GLSL, VNOISE_GLSL } from './glsl';
+import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
 import { Ribbon } from './ribbon';
 import { AXIS_Z, UP, _d, envelope, ground, lift, randomDir, type BurstOpts, type FlashOpts, type FxKit, type RGB, type RingOpts, type RingStyle, type Tick, type V3 } from './kit';
 import { SPELL_FX } from './spells';

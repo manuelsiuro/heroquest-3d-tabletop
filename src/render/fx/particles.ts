@@ -11,7 +11,7 @@
 // Colours are linear and may exceed 1.0 (HDR) so additive particles feed bloom.
 
 import * as THREE from 'three';
-import { OUTPUT_GLSL, VNOISE_GLSL } from './glsl';
+import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
 
 export const Shape = {
   Soft: 0,
