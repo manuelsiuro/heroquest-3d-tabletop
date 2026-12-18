@@ -65,8 +65,8 @@ exactly one model for each.
 - `src/render/models/gltfRig.ts` turns a loaded model into a figure on the board: it plays
   the clips and adds the hit flash, the highlight ring, the contact shadow, the boss aura
   and the ash dissolve. Figures off screen are not drawn.
-- A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`) and in
-  `FIGURES` (`blender/build.py`), a script in `blender/figures/`, and its place in the
+- A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`, which
+  `npm run models` passes to Blender), a script in `blender/figures/`, and its place in the
   rules (`HeroClass` or `MonsterType` in `src/engine/types.ts`, then `src/content`).
 - Each rebuild rewrites `blender/src/<id>.blend` (about 3 MB), so rebuild only the figures
   you changed before committing.
