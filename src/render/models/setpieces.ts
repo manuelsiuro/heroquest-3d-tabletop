@@ -1,7 +1,7 @@
-// Set pieces: the interactive dungeon furniture of the dynamic-board releases
-// (shrines, mine carts, vents, powder barrels, chandeliers, levers, portcullises,
-// sliding statues, rope bridges, bone piles, ritual circles and elite auras).
-// Terrain overlays (water, rubble, chasm, embers, darkness) live in terrainTiles.ts.
+// Set pieces: the interactive dungeon furniture (shrines, mine carts, vents, powder barrels,
+// chandeliers, levers, portcullises, sliding statues, rope bridges, bone piles, ritual circles
+// and elite auras). What they share with terrain and hazards (lifecycle, particles, decals) is
+// in pieceKit.ts. Terrain overlays (water, rubble, chasm, embers, darkness) live in terrainTiles.ts.
 //
 // CONVENTIONS
 // - Units: one tile = 1×1, floor at y = 0, a piece's origin is its tile centre on the floor.
@@ -15,11 +15,11 @@
 // - Animations are methods that return a Promise resolved when the animation has finished
 //   (they advance inside `update`, so they never resolve while update is not called).
 //   Calling one again while it runs restarts or is ignored, as documented per method.
-// - Static geometry is built once per (piece, quality) through the props Kit (merged per
-//   material, shared canvas materials); instances only make meshes. `quality` trims
+// - Static geometry is built once per (piece, quality) through the geometry kit (kit.ts:
+//   merged per material, shared canvas materials); instances only make meshes. `quality` trims
 //   segments, rivets, links and particle counts on 'low'.
-// - `setSetpiecesReducedMotion(true)` calms everything that moves a lot (shakes, spins,
-//   particle storms, sways); states and key moments still read.
+// - `setModelsReducedMotion(true)` (models/index.ts) calms everything that moves a lot
+//   (shakes, spins, particle storms, sways); states and key moments still read.
 // - Additive cards, sprites and particles are kept out of the GTAO pass (transparent or
 //   `userData.noAO`), like the rest of the props.
 //
@@ -39,10 +39,10 @@
 //   createEliteAura(trait, q)  parent `root` to a figure's base
 
 import * as THREE from 'three';
-import { ParticlePool, Rate, Shape, type ParticleDef } from '../fx/particles';
+import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
-import { createFlames, excludeFromOverride, flameFlicker, type FlameSet, type FlameSpec } from './flame';
+import { excludeFromOverride, flameFlicker, type FlameSpec } from './flame';
 import {
   addBone,
   addCandle,
@@ -52,7 +52,6 @@ import {
   chipBlock,
   cyl,
   extrude,
-  flatQuad,
   instance,
   Kit,
   lathe,
@@ -63,25 +62,35 @@ import {
   T,
   torus,
   tube,
-  type PartDef,
 } from './kit';
-import { glowTex, mat, NO_SHADOW } from './kitMaterials';
+import { mat, NO_SHADOW } from './kitMaterials';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
-import { Tasks } from '../tasks';
 import { modelsReducedMotion, setModelsReducedMotion } from './motion';
 import { cachedGeo, disposeKitCaches, ownTex } from './kitCache';
+import {
+  base,
+  budget,
+  count,
+  decal,
+  decalMaterial,
+  disposeBase,
+  emit,
+  flamesOf,
+  fxDust,
+  fxEmber,
+  fxFire,
+  fxSmoke,
+  fxSpark,
+  glowSprite,
+  partsMeshes,
+  poolOf,
+  scorchTex,
+  type SetPiece,
+  tickBase,
+  type Tile,
+} from './pieceKit';
 
 // ================================================================ shared
-
-export type Tile = [number, number];
-
-export interface SetPiece {
-  root: THREE.Group;
-  light?: LightAnchor;
-  /** Call every frame: idle motion, particles and running animations. */
-  update(dt: number, time: number): void;
-  dispose(): void;
-}
 
 /** @deprecated scene/world.ts and dev/setpieces.ts still call this: use setModelsReducedMotion (models/index.ts). */
 export const setSetpiecesReducedMotion = setModelsReducedMotion;
@@ -94,228 +103,10 @@ export { ownTex };
 /** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
 export const disposeSetpieceCaches = disposeKitCaches;
 
-/** Meshes for parts built by a one-off Kit (owned by the caller: dispose the geometries). */
-function partsMeshes(parts: PartDef[], into: THREE.Object3D, owned: Array<{ dispose(): void }>) {
-  instance(parts, into);
-  parts.forEach((p) => owned.push(p.geo));
-}
+// Set-piece kit API still imported from here by hazards.ts, scene/pieces.ts, scene/terrain.ts and dev/setpieces.ts.
+export { decal, decalMaterial, emit, fxDust, glowSprite, makePool, scorchTex, type SetPiece, type Tile } from './pieceKit';
 
-// ---------------------------------------------------------------- fx helpers
-
-/** A particle pool living in `parent`'s space (emit in parent-local coordinates). */
-export function makePool(parent: THREE.Object3D, cap: number, blend: 'add' | 'normal'): ParticlePool {
-  const p = new ParticlePool(cap, blend);
-  p.points.userData.noAO = true;
-  parent.add(p.points);
-  return p;
-}
-
-export function emit(pool: ParticlePool, o: Partial<ParticleDef>) {
-  pool.emit(Object.assign(pool.def(), o));
-}
-
-/** Particle budget factor for the quality tier and reduced motion. */
-function budget(q: Quality): number {
-  return (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * (modelsReducedMotion() ? 0.5 : 1);
-}
-
-/** Emit `n` (fractional, stochastic) particles. */
-function count(n: number): number {
-  const f = Math.floor(n);
-  return f + (Math.random() < n - f ? 1 : 0);
-}
-
-export const fxFire = (p: ParticlePool, x: number, y: number, z: number, s = 1, vy = 1.4) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx: rand(-0.3, 0.3) * s,
-    vy: vy * rand(0.7, 1.2),
-    vz: rand(-0.3, 0.3) * s,
-    drag: 1.6,
-    gravity: 0.6,
-    life: rand(0.45, 0.8),
-    size0: 0.16 * s,
-    size1: 0.36 * s,
-    r0: 2.0,
-    g0: 0.75,
-    b0: 0.15,
-    r1: 0.5,
-    g1: 0.06,
-    b1: 0.01,
-    alpha: 0.35,
-    fadeIn: 0.06,
-    fadeOut: 0.6,
-    flicker: 0.25,
-    shape: Shape.Soft,
-  });
-
-export const fxSpark = (p: ParticlePool, x: number, y: number, z: number, vx: number, vy: number, vz: number, life = 0.45) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx,
-    vy,
-    vz,
-    gravity: -6,
-    drag: 0.6,
-    life: life * rand(0.6, 1.2),
-    size0: 0.035,
-    size1: 0.015,
-    r0: 6,
-    g0: 3.2,
-    b0: 0.9,
-    r1: 2,
-    g1: 0.4,
-    b1: 0.05,
-    alpha: 1,
-    fadeIn: 0.02,
-    fadeOut: 0.5,
-    shape: Shape.Spark,
-    stretch: 0.05,
-  });
-
-export const fxSmoke = (p: ParticlePool, x: number, y: number, z: number, s = 1, grey = 0.09, vy = 0.5) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx: rand(-0.2, 0.2),
-    vy: vy * rand(0.6, 1.3),
-    vz: rand(-0.2, 0.2),
-    drag: 1.2,
-    life: rand(1.2, 2),
-    size0: 0.25 * s,
-    size1: 0.7 * s,
-    r0: grey,
-    g0: grey * 0.95,
-    b0: grey * 0.9,
-    r1: grey * 0.6,
-    g1: grey * 0.58,
-    b1: grey * 0.56,
-    alpha: 0.6,
-    fadeIn: 0.15,
-    fadeOut: 0.6,
-    rot: rand(0, 6),
-    rotVel: rand(-0.6, 0.6),
-    shape: Shape.Smoke,
-  });
-
-export const fxDust = (p: ParticlePool, x: number, y: number, z: number, vx: number, vz: number, s = 1) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx,
-    vy: rand(0.15, 0.45),
-    vz,
-    drag: 2.6,
-    life: rand(0.8, 1.4),
-    size0: 0.12 * s,
-    size1: 0.38 * s,
-    r0: 0.13,
-    g0: 0.115,
-    b0: 0.095,
-    r1: 0.08,
-    g1: 0.072,
-    b1: 0.06,
-    alpha: 0.5,
-    fadeIn: 0.1,
-    fadeOut: 0.7,
-    rot: rand(0, 6),
-    rotVel: rand(-1, 1),
-    shape: Shape.Smoke,
-  });
-
-export const fxEmber = (p: ParticlePool, x: number, y: number, z: number, vy = 0.5, hot = 1) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx: rand(-0.08, 0.08),
-    vy: vy * rand(0.6, 1.4),
-    vz: rand(-0.08, 0.08),
-    drag: 0.4,
-    life: rand(0.9, 1.6),
-    size0: 0.03,
-    size1: 0.012,
-    r0: 4 * hot,
-    g0: 1.4 * hot,
-    b0: 0.3 * hot,
-    r1: 1.4,
-    g1: 0.2,
-    b1: 0.04,
-    alpha: 1,
-    fadeIn: 0.1,
-    fadeOut: 0.5,
-    flicker: 0.5,
-    shape: Shape.Soft,
-  });
-
-/** An additive soft glow sprite (own material, caller disposes `material`). */
-export function glowSprite(color: THREE.ColorRepresentation, size: number, opacity = 1): THREE.Sprite {
-  const m = new THREE.SpriteMaterial({
-    map: glowTex('rgba(255,255,255,1)'),
-    color,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    opacity,
-  });
-  const s = new THREE.Sprite(m);
-  s.scale.setScalar(size);
-  s.renderOrder = 10;
-  excludeFromOverride(s);
-  return s;
-}
-
-/** A flat decal on the floor. */
-export function decal(size: number, material: THREE.Material, y = 0.004, order = 1): THREE.Mesh {
-  const m = new THREE.Mesh(
-    cachedGeo(`decal:${size}`, () => flatQuad(size)),
-    material,
-  );
-  m.position.y = y;
-  m.renderOrder = order;
-  m.userData.noAO = true;
-  if (material.transparent) excludeFromOverride(m);
-  return m;
-}
-
-export function decalMaterial(map: THREE.Texture, color: THREE.ColorRepresentation, additive: boolean, opacity = 1): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    map,
-    color,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: additive ? -3 : -2,
-    polygonOffsetUnits: additive ? -3 : -2,
-  });
-}
-
-/** Dark soft scorch blotch. */
-export function scorchTex(): THREE.Texture {
-  return ownTex('sp:scorch', 128, (c, s) => {
-    const r = rng(404);
-    const g = c.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(8,5,3,0.92)');
-    g.addColorStop(0.55, 'rgba(12,8,5,0.6)');
-    g.addColorStop(1, 'rgba(12,8,5,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 400; i++) {
-      const a = r() * Math.PI * 2;
-      const d = Math.sqrt(r()) * s * 0.46;
-      c.fillStyle = `rgba(0,0,0,${r() * 0.3})`;
-      c.fillRect(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, 1 + r() * 3, 1 + r() * 3);
-    }
-  });
-}
+// ---------------------------------------------------------------- shared textures and shaders
 
 /** A soft ring (auras, the ritual glow). */
 function ringTex(): THREE.Texture {
@@ -402,52 +193,7 @@ void main(){
   });
 }
 
-interface Base {
-  root: THREE.Group;
-  tasks: Tasks;
-  owned: Array<{ dispose(): void }>;
-  flames: FlameSet[];
-  pools: ParticlePool[];
-}
-
-function base(name: string): Base {
-  const root = new THREE.Group();
-  root.name = name;
-  return { root, tasks: new Tasks(), owned: [], flames: [], pools: [] };
-}
-
-function flamesOf(b: Base, specs: FlameSpec[], parent: THREE.Object3D, style: 'ember' | 'blue' | 'violet' | 'green' = 'ember'): FlameSet {
-  const f = createFlames(specs, style);
-  parent.add(f.object);
-  b.flames.push(f);
-  return f;
-}
-
-function poolOf(b: Base, cap: number, blend: 'add' | 'normal', parent: THREE.Object3D = b.root): ParticlePool {
-  const p = makePool(parent, cap, blend);
-  b.pools.push(p);
-  return p;
-}
-
-function tickBase(b: Base, dt: number, t: number) {
-  b.tasks.tick(dt);
-  for (const f of b.flames) f.update(t);
-  for (const p of b.pools) p.update(dt);
-}
-
-function disposeBase(b: Base) {
-  b.tasks.cancel();
-  b.flames.forEach((f) => f.dispose());
-  b.pools.forEach((p) => p.dispose());
-  b.owned.forEach((o) => o.dispose());
-  b.root.traverse((o) => {
-    const s = o as THREE.Sprite;
-    if (s.isSprite) s.material.dispose();
-  });
-  b.root.removeFromParent();
-}
-
-// ================================================================ 6. wayside shrine
+// ================================================================ wayside shrine
 
 export interface ShrineProp extends SetPiece {
   light: LightAnchor;
@@ -648,7 +394,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   };
 }
 
-// ================================================================ 7. mine cart & rails
+// ================================================================ mine cart & rails
 
 /** Rail geometry for an ordered list of adjacent tiles (grid frame), into kit `k`. */
 function buildRails(k: Kit, tiles: Tile[]) {
@@ -921,7 +667,7 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
   };
 }
 
-// ================================================================ 8. vent mark
+// ================================================================ vent mark
 
 export interface VentProp extends SetPiece {
   light: LightAnchor;
@@ -1038,7 +784,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
   };
 }
 
-// ================================================================ 9. powder barrel
+// ================================================================ powder barrel
 
 export interface BarrelProp extends SetPiece {
   light: LightAnchor;
@@ -1387,7 +1133,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   };
 }
 
-// ================================================================ 10. chandelier
+// ================================================================ chandelier
 
 export interface ChandelierProp extends SetPiece {
   light: LightAnchor;
@@ -1685,7 +1431,7 @@ function addChain(k: Kit, a: THREE.Vector3, b2: THREE.Vector3, key: string, shad
   }
 }
 
-// ================================================================ 11. lever
+// ================================================================ lever
 
 export interface LeverProp extends SetPiece {
   /** ~0.5 s throw with a clunk; resolves when it has locked. */
@@ -1806,7 +1552,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
   };
 }
 
-// ================================================================ 12. portcullis
+// ================================================================ portcullis
 
 export interface PortcullisProp extends SetPiece {
   /** ~1.3 s: the grille ratchets up into the arch. Resolves when up. */
@@ -1960,7 +1706,7 @@ function archPath(sh: THREE.Path | THREE.Shape, hw: number, spring: number, rise
   sh.absarc(0, cy, R, ccw ? a0 : Math.PI - a0, ccw ? Math.PI - a0 : a0, !ccw);
 }
 
-// ================================================================ 13. warden statue
+// ================================================================ warden statue
 
 export interface StatueProp extends SetPiece {
   /**
@@ -2106,7 +1852,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
   };
 }
 
-// ================================================================ 14. rope bridge
+// ================================================================ rope bridge
 
 export interface BridgeProp extends SetPiece {
   /** ~1.6 s: the ropes snap at the posts, the planks fall away into the pit (middle first); the posts and rope ends remain. */
@@ -2328,7 +2074,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
   };
 }
 
-// ================================================================ 15. bone pile
+// ================================================================ bone pile
 
 export interface BonePileProp extends SetPiece {
   /** ~1.1 s: the bones lift, swirl and gather upward into a standing frame, then vanish in a pale flash (show the skeleton figure when it resolves). */
@@ -2539,7 +2285,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
   };
 }
 
-// ================================================================ 16. ritual circle
+// ================================================================ ritual circle
 
 export interface RitualCircleProp extends SetPiece {
   light: LightAnchor;
@@ -2709,7 +2455,7 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
   };
 }
 
-// ================================================================ 17. elite auras
+// ================================================================ elite auras
 
 export type EliteTrait = 'burning' | 'armoured' | 'swift' | 'vampiric';
 

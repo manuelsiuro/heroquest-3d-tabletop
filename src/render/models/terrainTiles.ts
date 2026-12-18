@@ -29,7 +29,7 @@ import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
 import { box, chipBlock, flatQuad, instance, Kit, rbox, rock, sphere, T } from './kit';
 import { mat } from './kitMaterials';
-import { emit, fxEmber, makePool, type SetPiece, type Tile } from './setpieces';
+import { emit, fxEmber, makePool, type SetPiece, type Tile } from './pieceKit';
 import { cachedGeo, ownTex } from './kitCache';
 import { modelsReducedMotion } from './motion';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
