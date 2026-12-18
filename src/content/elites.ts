@@ -1,7 +1,6 @@
-import { ELITE_TRAITS, EliteTrait } from '../engine/types';
+import { ELITE_TRAITS } from '../engine/types';
 
 export { ELITE_TRAITS };
-export type { EliteTrait };
 
 /**
  * Elite monsters: a placed (non-boss) monster may be an elite, with one more Body and a trait.

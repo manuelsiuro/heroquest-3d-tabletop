@@ -21,7 +21,7 @@ const easeOut = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
 const easeIn = (x: number) => clamp01(x) * clamp01(x);
 
 /** How many coins a heap of this much gold shows. */
-export function coinCount(gold: number) {
+function coinCount(gold: number) {
   return Math.max(6, Math.min(MAX_COINS, Math.round(gold / 3) + 2));
 }
 

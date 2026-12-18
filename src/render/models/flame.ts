@@ -51,7 +51,7 @@ export function setFlameMotion(reduced: boolean) {
 }
 
 /** Advance every flame (idempotent per frame; any prop may call it). */
-export function tickFlames(time: number) {
+function tickFlames(time: number) {
   timeUniform.value = time * motionScale;
 }
 
@@ -148,7 +148,7 @@ void main() {
 `;
 
 /** Shared additive flame material for a style (never dispose it from a prop). */
-export function flameMaterial(style: FlameStyle = 'ember'): THREE.ShaderMaterial {
+function flameMaterial(style: FlameStyle = 'ember'): THREE.ShaderMaterial {
   const hit = materials.get(style);
   if (hit) return hit;
   const [core, mid, outer, tip] = PALETTE[style];
@@ -172,13 +172,8 @@ export function flameMaterial(style: FlameStyle = 'ember'): THREE.ShaderMaterial
   return m;
 }
 
-/** Hex of the flame's mid tone (for light anchors). */
-export function flameColor(style: FlameStyle = 'ember'): number {
-  return new THREE.Color(PALETTE[style][1]).getHex();
-}
-
 /** Geometry with one quad per flame (owned by the caller). */
-export function flameGeometry(specs: FlameSpec[]): THREE.BufferGeometry {
+function flameGeometry(specs: FlameSpec[]): THREE.BufferGeometry {
   const n = specs.length;
   const pos = new Float32Array(n * 4 * 3);
   const center = new Float32Array(n * 4 * 3);

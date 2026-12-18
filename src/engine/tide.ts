@@ -150,7 +150,7 @@ export function spawnOutOfSight(ctx: Ctx, type: MonsterType, cause: SpawnCause) 
 }
 
 /** Leaves a pile of loot on a tile (merged into one already there). */
-export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string) {
+function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string) {
   const { s, b } = ctx;
   const x = i % b.w;
   const y = (i - x) / b.w;
@@ -206,7 +206,7 @@ export function shuffledEvents(s: GameState, q: QuestDef): number[] {
 }
 
 /** Draws the next card (reshuffling an empty pile) and plays it. */
-export function drawDungeonEvent(ctx: Ctx) {
+function drawDungeonEvent(ctx: Ctx) {
   const { s, q } = ctx;
   if (q.tutorial) return;
   if (!s.events.length) s.events = shuffledEvents(s, q);

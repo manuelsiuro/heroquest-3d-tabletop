@@ -402,23 +402,6 @@ export function leatherMaterial(color = '#5a3a22'): THREE.MeshStandardMaterial {
   );
 }
 
-/** Painted-miniature skin with a soft subsurface-like sheen. */
-export function skinMaterial(color: string): THREE.MeshPhysicalMaterial {
-  const key = `skin:${color}`;
-  const hit = cache.get(key);
-  if (hit) return hit as THREE.MeshPhysicalMaterial;
-  const m = new THREE.MeshPhysicalMaterial({
-    color,
-    roughness: 0.55,
-    metalness: 0,
-    sheen: 0.4,
-    sheenColor: new THREE.Color('#ffb59a'),
-    sheenRoughness: 0.6,
-  });
-  cache.set(key, m);
-  return m;
-}
-
 /** Rough natural stone (props, statues, the sentinel). */
 export function stoneMaterial(color = '#77736c'): THREE.MeshStandardMaterial {
   return surface(

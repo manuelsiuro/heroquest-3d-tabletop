@@ -89,7 +89,7 @@ export const giveConsumable = (who: Who, item: ConsumableId, n: number) => (ctx:
 export const allowedGear = (cls: HeroClass): ItemId[] => (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot !== 'consumable' && !ITEMS[id].forbidden?.includes(cls));
 
 /** Wears an item for free, with the Armory's rules (a two-handed weapon drops the buckler). */
-export function equipFree<T extends PartyHero>(h: T, item: ItemId): T {
+function equipFree<T extends PartyHero>(h: T, item: ItemId): T {
   if (!allowedGear(h.cls).includes(item)) return h;
   const def = ITEMS[item];
   const clean = structuredClone(h);

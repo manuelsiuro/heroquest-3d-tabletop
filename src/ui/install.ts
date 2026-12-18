@@ -85,7 +85,7 @@ export async function promptInstall(): Promise<boolean | null> {
 }
 
 /** Called when installing becomes possible, is used up, or is done; returns the unsubscribe. */
-export function onInstallChange(f: () => void): () => void {
+function onInstallChange(f: () => void): () => void {
   listeners.add(f);
   return () => listeners.delete(f);
 }

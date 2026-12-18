@@ -542,7 +542,7 @@ export class PieceLayer {
 }
 
 /** A ritual glows brighter the nearer it is to completing (it completes on the cultist's next turn). */
-export function ritualProgress(round: number, began: number): number {
+function ritualProgress(round: number, began: number): number {
   return round > began ? 0.8 : 0.4;
 }
 

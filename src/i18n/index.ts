@@ -11,7 +11,7 @@ const TABLES: Record<Lang, Record<Key, string>> = { en, fr };
 let lang: Lang = detectLang();
 const listeners = new Set<() => void>();
 
-export function detectLang(): Lang {
+function detectLang(): Lang {
   const nav = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [];
   for (const l of nav) {
     const code = l?.slice(0, 2).toLowerCase();
@@ -32,7 +32,7 @@ export function setLang(next: Lang | 'auto') {
   listeners.forEach((f) => f());
 }
 
-export function subscribeLang(f: () => void) {
+function subscribeLang(f: () => void) {
   listeners.add(f);
   return () => listeners.delete(f);
 }

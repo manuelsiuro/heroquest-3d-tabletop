@@ -30,7 +30,7 @@ export interface AnimOptions {
   reducedMotion: boolean;
 }
 
-export const keyOf = (a: Actor): FigureKey =>
+const keyOf = (a: Actor): FigureKey =>
   a.kind === 'hero' ? `hero:${a.id}` : a.kind === 'monster' ? `monster:${a.id}` : 'companion';
 
 const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');

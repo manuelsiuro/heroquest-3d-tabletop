@@ -16,7 +16,7 @@ import { atlas, earthMaterial, floorSet, Mark, MARKS, marksMaterial, rockMateria
 import { buildOutside, caveDressing, type OutsideDressing } from './dressing';
 import { FogOfWar } from './fog';
 
-export interface TorchSpot {
+interface TorchSpot {
   /** World position on the wall face. */
   pos: THREE.Vector3;
   /** Rotation so the torch points into the room. */

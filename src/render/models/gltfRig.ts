@@ -104,8 +104,6 @@ export function preloadFigures(ids: readonly string[] = FIGURE_IDS): Promise<voi
   ).then(() => undefined);
 }
 
-export const hasFigure = (id: string) => assets.has(id);
-
 // ---------------------------------------------------------------- shared textures
 
 let softTex: THREE.CanvasTexture | null = null;
@@ -642,7 +640,7 @@ class GltfRig implements Rig {
   }
 }
 
-/** A figure from its loaded model. Call preloadFigures() first; check hasFigure(id). */
+/** A figure from its loaded model. Call preloadFigures() first (it throws for a figure not loaded). */
 export function createGltfRig(id: string, opts: RigOptions, style: FigureStyle): Rig {
   const asset = assets.get(id);
   if (!asset) throw new Error(`figure "${id}" is not loaded`);

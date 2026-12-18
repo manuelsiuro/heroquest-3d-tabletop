@@ -9,7 +9,7 @@ import { Icon, type IconName } from './icons';
 
 export type Stat = 'body' | 'mind' | 'attack' | 'defence' | 'speed' | 'ranged' | 'gold';
 
-export const STAT_ICON: Record<Stat, { icon: IconName; color: string }> = {
+const STAT_ICON: Record<Stat, { icon: IconName; color: string }> = {
   body: { icon: 'heart', color: '#e8574a' },
   mind: { icon: 'mind', color: '#8db6ff' },
   attack: { icon: 'swords', color: '#ff9a4d' },

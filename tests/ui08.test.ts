@@ -8,13 +8,12 @@ import { ASHGATE } from '../src/content/quests/q0-ashgate';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import { ELITE_TRAITS, TRINKETS, type HeroState, type PieceType } from '../src/engine/types';
-import { hasKey, setLang } from '../src/i18n';
+import { hasKey, LANGS, setLang } from '../src/i18n';
 import { eliteRule, foeBehaviour, percent, pieceRule, trinketRule } from '../src/ui/contentText';
 import { interactKind } from '../src/ui/hud/ActionBar';
 import { partText, statTotal } from '../src/ui/statParts';
 
 const s = createGame(ASHGATE, freshParty(), 1);
-const LANGS = ['en', 'fr'] as const;
 
 describe('0.8 rules in the interface', () => {
   it('quote every trinket’s number from the data', () => {

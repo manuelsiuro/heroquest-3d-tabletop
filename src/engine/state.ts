@@ -143,7 +143,7 @@ const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
 });
 
 /** The quest's pieces as they start (ids `s1`, `s2`, ... in the quest's order). */
-export function questPieces(q: QuestDef, b: Board): PieceState[] {
+function questPieces(q: QuestDef, b: Board): PieceState[] {
   return (q.pieces ?? []).map((p, i) => {
     const out: PieceState = { id: `s${i + 1}`, type: p.type, x: p.x, y: p.y };
     if (p.type === 'bridge') out.tiles = (p.tiles ?? [[p.x, p.y]]).map(([x, y]) => y * b.w + x);

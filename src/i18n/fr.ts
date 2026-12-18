@@ -947,7 +947,7 @@ const raw: Record<Key, string> = {
 const NNBSP = ' ';
 
 /** French typography: narrow no-break space before ! ? : ; and inside « ». */
-export function frenchTypography(s: string): string {
+function frenchTypography(s: string): string {
   return s
     .replace(/ ([!?:;])/g, `${NNBSP}$1`)
     .replace(/« /g, `«${NNBSP}`)

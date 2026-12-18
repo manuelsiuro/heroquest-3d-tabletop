@@ -14,7 +14,7 @@ import { ELITE } from '../content/elites';
 import { MONSTERS } from '../content/monsters';
 import { BEHAVIOUR } from '../content/pieces';
 import { lineOfSight } from './los';
-import { costed } from './path';
+import { costed, stepsTo } from './path';
 import {
   companionAt,
   heroAt,
@@ -267,14 +267,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   }
 
   if (best !== start) {
-    const path: number[] = [];
-    let cur = best;
-    while (walk.prev[cur] !== -1) {
-      path.push(cur);
-      cur = walk.prev[cur];
-    }
-    path.reverse();
-    for (const i of path) {
+    for (const i of stepsTo(walk, best)) {
       const x = i % b.w;
       const y = (i - x) / b.w;
       ctx.ev.push({ t: 'step', who: { kind: 'monster', id: m.id }, x, y });

@@ -15,8 +15,8 @@ export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
 
 /** Where each stage stands in the title scene's world. */
-export const COMPANY = new THREE.Vector3(-19, 0, 9.5);
-export const TABLE = new THREE.Vector3(20, 0, 9.5);
+const COMPANY = new THREE.Vector3(-19, 0, 9.5);
+const TABLE = new THREE.Vector3(20, 0, 9.5);
 /** The miniatures are shown large, as on a collector's shelf. */
 const FIG_SCALE = 2.7;
 const PLINTH_H = 1.0;
@@ -52,7 +52,7 @@ export interface StageCtx {
   addFlame(pos: THREE.Vector3, scale: number, seed: number): void;
 }
 
-export interface CameraShot {
+interface CameraShot {
   pos: THREE.Vector3;
   look: THREE.Vector3;
 }

@@ -51,4 +51,3 @@ export const CACHE_POOL: ItemId[] = ['short_sword', 'staff', 'helm', 'buckler', 
 /** What a cache gives when nothing in it is an upgrade for the hero. */
 export const CACHE_GOLD = 50;
 
-export const cardByIndex = (i: number) => CARDS[i];

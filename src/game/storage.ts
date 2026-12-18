@@ -12,11 +12,10 @@ export const KEYS = {
   settings: `${PREFIX}settings`,
   campaign: `${PREFIX}campaign`,
   quest: `${PREFIX}quest`,
-  seen: `${PREFIX}seen`,
 } as const;
 
 /** What "Reset progress" wipes; settings survive it. */
-export const PROGRESS_KEYS = [KEYS.campaign, KEYS.quest, KEYS.seen];
+const PROGRESS_KEYS = [KEYS.campaign, KEYS.quest];
 
 /**
  * Developer tool (dev server only): once a cheat is used the session becomes a sandbox and
@@ -77,7 +76,7 @@ export function writeJSON(key: string, value: unknown): boolean {
   }
 }
 
-export function remove(key: string) {
+function remove(key: string) {
   if (held(key)) return;
   try {
     store()?.removeItem(key);
@@ -125,8 +124,6 @@ export const clearQuest = () => remove(KEYS.quest);
 export const loadSettingsRaw = () => readJSON<Partial<Settings>>(KEYS.settings, {});
 export const saveSettingsRaw = (s: Partial<Settings>) => writeJSON(KEYS.settings, s);
 
-export const loadSeen = () => readJSON<string[]>(KEYS.seen, []);
-export const saveSeen = (s: string[]) => writeJSON(KEYS.seen, s);
 
 export function resetProgress() {
   PROGRESS_KEYS.forEach(remove);

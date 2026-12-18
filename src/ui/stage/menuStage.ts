@@ -27,7 +27,7 @@ export const menuStage = {
 };
 
 /** Portrait screens (phones held upright) put panels below the subject, not beside it. */
-export function useTall(): boolean {
+function useTall(): boolean {
   const get = () => typeof window !== 'undefined' && window.innerWidth / Math.max(1, window.innerHeight) < 0.9;
   const [tall, setTall] = useState(get);
   useEffect(() => {

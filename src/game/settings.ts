@@ -74,7 +74,7 @@ if (typeof matchMedia === 'function') {
   });
 }
 
-export function subscribeSettings(f: () => void) {
+function subscribeSettings(f: () => void) {
   listeners.add(f);
   return () => listeners.delete(f);
 }

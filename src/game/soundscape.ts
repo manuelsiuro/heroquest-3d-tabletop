@@ -60,7 +60,7 @@ const PHRASES = [
 /** Output level after the compressor. */
 const TRIM = 0.5;
 /** The synth bed's level while a generated music track plays over it (see music.ts). */
-export const BED_UNDER_MUSIC = 0.3;
+const BED_UNDER_MUSIC = 0.3;
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 

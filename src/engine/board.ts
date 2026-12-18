@@ -31,18 +31,8 @@ export interface Board {
 
 export const DIR_OF: Record<'N' | 'E' | 'S' | 'W', Dir> = { N: 0, E: 1, S: 2, W: 3 };
 
-export const tileIndex = (b: { w: number }, x: number, y: number) => y * b.w + x;
-
 export function inside(b: { w: number; h: number }, x: number, y: number): boolean {
   return x >= 0 && y >= 0 && x < b.w && y < b.h;
-}
-
-export function isFloor(b: Board, x: number, y: number): boolean {
-  return inside(b, x, y) && b.region[y * b.w + x] >= 0;
-}
-
-export function regionAt(b: Board, x: number, y: number): number {
-  return inside(b, x, y) ? b.region[y * b.w + x] : -1;
 }
 
 const cache = new WeakMap<QuestDef, Board>();
@@ -129,12 +119,6 @@ export function furnitureTiles(f: { x: number; y: number; w?: number; h?: number
   const out: Array<[number, number]> = [];
   for (let dy = 0; dy < (f.h ?? 1); dy++) for (let dx = 0; dx < (f.w ?? 1); dx++) out.push([f.x + dx, f.y + dy]);
   return out;
-}
-
-/** Edge value between (x,y) and its neighbour in direction d. */
-export function edgeAt(b: Board, x: number, y: number, d: number): number {
-  if (!inside(b, x, y)) return EDGE_WALL;
-  return b.edge[(y * b.w + x) * 4 + d];
 }
 
 /** Direction from a to an orthogonally adjacent b, or -1. */

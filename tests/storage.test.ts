@@ -39,8 +39,6 @@ describe('storage', () => {
     const st = await import('../src/game/storage');
     localStorage.setItem(st.KEYS.campaign, '{not json');
     expect(st.loadCampaign()).toBeNull();
-    localStorage.setItem(st.KEYS.seen, '{"a":1}');
-    expect(st.loadSeen()).toEqual([]);
   });
 
   it('settings keep only well-typed fields', async () => {

@@ -12,7 +12,7 @@ import { SPELLS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
 import { Board, boardOf, dirBetween } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
-import { costed } from './path';
+import { costed, stepsTo } from './path';
 import {
   BeltItem,
   DX,
@@ -94,7 +94,7 @@ export function heroRanged(h: HeroState, foe?: MonsterState): number {
   return best + (h.kindled ? 2 : 0) + (h.trinket === 'quickdraw_glove' ? TRINKET.gloveDice : 0) + fang(h, foe);
 }
 
-export const heroReach = (h: HeroState) => h.equipment.weapon === 'staff';
+const heroReach = (h: HeroState) => h.equipment.weapon === 'staff';
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
@@ -188,12 +188,6 @@ export function monsterVisible(s: GameState, vis: Uint8Array, m: MonsterState): 
   return s.heroes.some((h) => onBoard(h) && Math.max(Math.abs(h.x - m.x), Math.abs(h.y - m.y)) <= TERRAIN.darkSight);
 }
 
-/** Living monsters the party sees now. */
-export const seenMonsters = (s: GameState): MonsterState[] => {
-  const vis = visibleOf(s);
-  return s.monsters.filter((m) => monsterVisible(s, vis, m));
-};
-
 // ---------------------------------------------------------------- the Ash Tide
 
 /** The tide's level, 0–3 (see content/dread.ts). */
@@ -227,12 +221,7 @@ export function companionAt(s: GameState, x: number, y: number) {
 }
 
 /** Barrels, levers and statues fill their tile (chandeliers hang overhead, bridges are ground). */
-export const solidPiece = (p: PieceState) => !p.gone && (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue');
-
-/** The piece (still there) on tile (x, y) that fills it, if any. */
-export function solidPieceAt(s: GameState, x: number, y: number): PieceState | undefined {
-  return s.pieces?.find((p) => solidPiece(p) && p.x === x && p.y === y);
-}
+const solidPiece = (p: PieceState) => !p.gone && (p.type === 'barrel' || p.type === 'lever' || p.type === 'statue');
 
 export const pieceById = (s: GameState, id: string) => s.pieces?.find((p) => p.id === id);
 
@@ -294,13 +283,7 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
     const x = i % b.w;
     const y = (i - x) / b.w;
     if (heroAt(s, x, y) || companionAt(s, x, y) || seenFoe.has(i)) continue;
-    const path: number[] = [];
-    let cur = i;
-    while (r.prev[cur] !== -1) {
-      path.push(cur);
-      cur = r.prev[cur];
-    }
-    out.set(i, path.reverse());
+    out.set(i, stepsTo(r, i));
   }
   return out;
 }
@@ -397,7 +380,7 @@ export function adjacentDoors(s: GameState, h: HeroState): string[] {
     .map((d) => d.id);
 }
 
-export function foesInSight(s: GameState): boolean {
+function foesInSight(s: GameState): boolean {
   const vis = visibleOf(s);
   return s.monsters.some((m) => monsterVisible(s, vis, m));
 }

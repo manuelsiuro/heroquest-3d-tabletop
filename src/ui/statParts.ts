@@ -5,7 +5,7 @@ import { t } from '../i18n';
 /** A stat's value: the parts that always count (a part with `when` counts only in its case). */
 export const statTotal = (parts: StatPart[]) => parts.reduce((a, p) => a + (p.when ? 0 : p.n), 0);
 
-export function partLabel(p: StatPart): string {
+function partLabel(p: StatPart): string {
   switch (p.from) {
     case 'base':
       return t('inv.base');

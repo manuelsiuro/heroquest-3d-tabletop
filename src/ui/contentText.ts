@@ -6,7 +6,7 @@ import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
-import type { BeltItem, EliteTrait, HeroClass, ItemId, MonsterType, Objective, PieceType, SpellId, TrinketId } from '../engine/types';
+import type { BeltItem, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, SpellId, TrinketId } from '../engine/types';
 import { getLang, t, type Lang } from '../i18n';
 
 export function spellDesc(id: SpellId): string {
@@ -50,10 +50,6 @@ export const eventIsGood = (card: string) => GOOD_EVENTS.includes(card);
 
 export function heroAbility(cls: HeroClass): string {
   return t(`hero.${cls}.ability`, { n: HEROES[cls].bow ?? 0 });
-}
-
-export function objectiveText(questId: string, _o: Objective): string {
-  return t(`quest.${questId}.goal`);
 }
 
 /** A share as a percentage; French sets a narrow no-break space before %. */

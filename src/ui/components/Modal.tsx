@@ -85,24 +85,3 @@ export function Modal({
     </div>
   );
 }
-
-export function Confirm({ title, text, yes, onYes, onNo }: { title: string; text: string; yes: string; onYes: () => void; onNo: () => void }) {
-  return (
-    <Modal
-      title={title}
-      onClose={onNo}
-      footer={
-        <>
-          <button className="f-btn" onClick={onNo} data-autofocus>
-            {t('menu.cancel')}
-          </button>
-          <button className="f-btn f-btn-danger" onClick={onYes}>
-            {yes}
-          </button>
-        </>
-      }
-    >
-      <p>{text}</p>
-    </Modal>
-  );
-}

@@ -624,7 +624,7 @@ export function heal(h: HeroState, amount: number): number {
 // ---------------------------------------------------------------- loot
 
 /** Puts a consumable in the hero's pack. */
-export function addConsumable(h: PartyHero, item: ConsumableId, n = 1) {
+function addConsumable(h: PartyHero, item: ConsumableId, n = 1) {
   if (item === 'draught') h.draughts += n;
   else if (item === 'holy_water') h.holyWater += n;
   else if (item === 'trap_kit') h.trapKits += n;
@@ -632,7 +632,7 @@ export function addConsumable(h: PartyHero, item: ConsumableId, n = 1) {
 }
 
 /** A slain monster may leave gold and a consumable on its tile (see content/loot.ts). A boss or an elite always does. */
-export function rollDrop(ctx: Ctx, m: MonsterState) {
+function rollDrop(ctx: Ctx, m: MonsterState) {
   const { s } = ctx;
   const sure = m.boss || Boolean(m.elite);
   const drops = sure || s.dry >= LOOT.pity || next(s) < DROP_CHANCE[m.type];
@@ -1097,7 +1097,7 @@ function usePiece(ctx: Ctx, h: HeroState, p: PieceState): string | null {
  * A barrel blows up: every figure within the blast (not through walls) takes the barrel damage
  * (fire), and other barrels it reaches blow up in turn. `by`: the hero who set it off.
  */
-export function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
+function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
   const { s, b } = ctx;
   if (first.type !== 'barrel' || first.gone) return;
   const r = PIECE.barrelRadius;
@@ -1200,7 +1200,7 @@ export function firesAtRound(w: TriggerWhen, round: number): boolean {
 }
 
 /** Fires the quest's triggers that match: a message, rising water, then monsters. Only `every` triggers fire again. */
-export function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
+function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
   for (const tr of ctx.q.triggers ?? []) {
     const again = tr.when.kind === 'every';
     if ((!again && ctx.s.fired.includes(tr.id)) || !match(tr.when)) continue;
