@@ -3,7 +3,7 @@
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
 // Water and rubble cost 2 to enter, monsters never walk over embers or into a chasm,
 // and the Ash Tide makes them walk further and strike harder (content/dread.ts).
-// Some kinds have their ways (content/pieces.ts, BEHAVIOUR): a skeleton's bones rise once at
+// Some kinds have their ways (flags in content/monsters.ts, numbers in content/pieces.ts BEHAVIOUR): a skeleton's bones rise once at
 // the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
 // such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
 // unless wounded; a swift elite walks further.
@@ -159,7 +159,7 @@ function touchingHeroes(ctx: Ctx, m: MonsterState, hiddenToo: boolean): HeroStat
 const weakest = (list: HeroState[]) =>
   list.slice().sort((a, c) => a.body - c.body || a.maxBody - c.maxBody)[0];
 
-/** Another living monster touches hero h (a hound's packmate). */
+/** Another living monster touches hero h (a pack hunter's packmate). */
 function packmate(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
   const { s, b } = ctx;
   return s.monsters.some((o) => o !== m && o.alive && touching(s, b, o.x, o.y, h.x, h.y));
@@ -169,15 +169,15 @@ function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean): boolean {
   const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
   const target = weakest(near);
-  const pack = m.type === 'hound' && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0;
+  const pack = MONSTERS[m.type].pack && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0;
   resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s) + pack);
   return true;
 }
 
-/** A cultist with no hero next to it: completes a ritual under way, or may begin one. True when it did either. */
+/** A ritualist (a cultist) with no hero next to it: completes a ritual under way, or may begin one. True when it did either. */
 function ritual(ctx: Ctx, m: MonsterState): boolean {
   const { s } = ctx;
-  if (m.type !== 'cultist') return false;
+  if (!MONSTERS[m.type].ritual) return false;
   if (m.ritual !== undefined && m.ritual < s.round) {
     m.ritual = undefined;
     m.rites = (m.rites ?? 0) + 1;
@@ -267,7 +267,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     // a caster prefers a tile it can shoot from, out of reach of blades
     if (ranged && d > 1 && shootTargets(ctx, m, x, y).length) return -100 + (walk.dist[i] > 0 ? 0 : -1);
     // a hound would rather bite where a packmate already holds the prey
-    if (m.type === 'hound' && d === 1 && s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y) && packmate(ctx, m, h))) return 0.5;
+    if (MONSTERS[m.type].pack && d === 1 && s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y) && packmate(ctx, m, h))) return 0.5;
     return d;
   }
 

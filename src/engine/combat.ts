@@ -3,6 +3,7 @@
 
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
+import { MONSTERS } from '../content/monsters';
 import { PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
@@ -173,7 +174,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   } else {
     ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
   }
-  if (!final && m.type === 'skeleton' && !m.risen && !m.boss) {
+  if (!final && MONSTERS[m.type].rises && !m.risen && !m.boss) {
     s.bones.push({ id: m.id, x: m.x, y: m.y });
     ctx.ev.push({ t: 'bones', id: m.id, x: m.x, y: m.y });
     return;

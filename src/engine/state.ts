@@ -169,9 +169,9 @@ function questPieces(q: QuestDef, b: Board): PieceState[] {
   });
 }
 
-/** A ghoul placed next to a sarcophagus lurks in it. */
+/** A lurker (a ghoul) placed next to a sarcophagus lurks in it. */
 function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
-  if (mp.type !== 'ghoul' || mp.boss) return false;
+  if (!MONSTERS[mp.type].lurks || mp.boss) return false;
   for (let d = 0; d < 4; d++) {
     const x = mp.x + DX[d];
     const y = mp.y + DY[d];
