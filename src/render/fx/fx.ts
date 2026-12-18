@@ -84,9 +84,6 @@ const SMOKE_GREY = L('#4c4844', 1);
 
 // ------------------------------------------------------------------ small math
 
-/** Reduced motion: flash lights hold steady instead of flickering. */
-let steadyFlashes = false;
-
 /** 0→1 in [a, a+fi], 1 until b-fo, →0 at b. */
 const envelope = (t: number, a: number, fi: number, b: number, fo: number) =>
   clamp01((t - a) / fi) * clamp01((b - t) / fo);
@@ -430,6 +427,8 @@ interface FlashState {
 
 class FlashLights {
   readonly lights: THREE.PointLight[] = [];
+  /** Reduced motion: the lights hold steady instead of flickering. */
+  steady = false;
   private st: FlashState[] = [];
 
   constructor(count: number) {
@@ -474,7 +473,7 @@ class FlashLights {
       if (s.follow) l.position.copy(s.follow);
       const attack = clamp01(s.t / 0.04);
       const decay = s.t < s.hold ? 1 : Math.pow(1 - clamp01((s.t - s.hold) / Math.max(0.01, s.dur - s.hold)), 2);
-      const fl = s.flicker > 0 && !steadyFlashes ? 1 - s.flicker * Math.random() : 1;
+      const fl = s.flicker > 0 && !this.steady ? 1 - s.flicker * Math.random() : 1;
       l.intensity = s.peak * attack * decay * fl;
     }
   }
@@ -578,7 +577,7 @@ class Fx implements FxSystem {
   private boltGeo: THREE.BufferGeometry[] | null = null;
   private spearGeo: THREE.BufferGeometry | null = null;
 
-  constructor(private scene: THREE.Scene, quality: Quality) {
+  constructor(scene: THREE.Scene, quality: Quality) {
     this.root.name = 'fx';
     this.root.userData.noAO = true; // see post.ts: excluded from the GTAO depth/normal pass
     scene.add(this.root);
@@ -858,6 +857,8 @@ class Fx implements FxSystem {
     minT: number,
     onFly: (p: V3, prev: V3, dir: V3, dt: number) => void,
     onHit: () => void,
+    /** Releases the missile: after the hit, or when the system is disposed mid-flight. */
+    cleanup?: () => void,
   ): number {
     const a = from.clone();
     const b = to.clone();
@@ -880,7 +881,7 @@ class Fx implements FxSystem {
         return false;
       }
       return true;
-    });
+    }, cleanup);
     return T;
   }
 
@@ -1131,10 +1132,8 @@ class Fx implements FxSystem {
         lightPos.copy(p);
         this.fireTrail(prev, p, dir, dt, rates);
       },
-      () => {
-        core.dispose();
-        this.explode(hit, 1);
-      },
+      () => this.explode(hit, 1),
+      core.dispose,
     );
     this.flash(from, 0xff8a3a, 5, T + 0.05, { hold: T, follow: lightPos, flicker: 0.25 });
     return T + 0.35;
@@ -1160,10 +1159,10 @@ class Fx implements FxSystem {
         this.fireTrail(prev, p, dir, dt, rates, 1.35);
       },
       () => {
-        core.dispose();
         this.explode(this.front(to, from, 0.2), 1.3);
         this.fireBloom(to, gy);
       },
+      core.dispose,
     );
     this.flash(from, 0xff8a3a, 6, T + 0.05, { hold: T, follow: lightPos, flicker: 0.25 });
     return T + 0.6;
@@ -1293,8 +1292,6 @@ class Fx implements FxSystem {
         });
       },
       () => {
-        spear.removeFromParent();
-        glow.dispose();
         this.shards(to, 28);
         this.ring(to, { style: 'soft', color: FROST, r0: 0.1, r1: 0.6, dur: 0.3, width: 0.05, billboard: true });
         this.burstP({
@@ -1302,6 +1299,10 @@ class Fx implements FxSystem {
           c1: FROST, shape: Shape.Star, rotVel: 3,
         });
         this.flash(to, 0x8cc4ff, 10, 0.4);
+      },
+      () => {
+        spear.removeFromParent();
+        glow.dispose();
       },
     );
     this.flash(from, 0x8cc4ff, 4, T + 0.05, { hold: T, follow: lightPos });
@@ -1753,6 +1754,7 @@ class Fx implements FxSystem {
           d.alpha = 0.35;
         });
       },
+      () => {},
       () => group.removeFromParent(),
     );
   }
@@ -1825,7 +1827,6 @@ class Fx implements FxSystem {
         });
       },
       () => {
-        core.dispose();
         this.burstP({
           pool: 'norm', count: 12, at: to, spread: 0.08, speed: [0.3, 0.9], life: [0.6, 1.0], size: [0.16, 0.22], grow: 2.2, c0: ASH,
           c1: ASH_DARK, alpha: 0.55, drag: 2.5, shape: Shape.Smoke, rotVel: 1, fadeIn: 0.1,
@@ -1836,6 +1837,7 @@ class Fx implements FxSystem {
         });
         this.flash(to, 0xff6a2a, 4, 0.3);
       },
+      core.dispose,
     );
     this.flash(from, 0xff6a2a, 2.5, T + 0.05, { hold: T, follow: lightPos, flicker: 0.4 });
     return T;
@@ -2572,7 +2574,7 @@ class Fx implements FxSystem {
   }
 
   setReducedMotion(v: boolean): void {
-    steadyFlashes = v;
+    this.lights.steady = v;
     this.reduced = v;
   }
 
@@ -2601,7 +2603,6 @@ class Fx implements FxSystem {
     this.spearGeo?.dispose();
     for (const m of [this.ringAdd, this.ringNorm, this.coreMat, this.domeMat, this.veilMat, this.ribbonMat, this.iceMat]) m.dispose();
     this.root.removeFromParent();
-    this.scene.remove(this.root);
   }
 }
 
