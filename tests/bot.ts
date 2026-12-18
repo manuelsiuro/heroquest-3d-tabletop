@@ -11,7 +11,9 @@ import { step } from '../src/engine/reducer';
 import {
   activeHero,
   adjacentDoors,
+  atDoor,
   attackTargets,
+  bashTargets,
   barrelBlast,
   beltTargets,
   boardOfState,
@@ -24,6 +26,7 @@ import {
   dreadLevel,
   flaskVictims,
   hazardous,
+  heroAtk,
   heroSpells,
   holyWaterTargets,
   interactables,
@@ -38,12 +41,13 @@ import {
   reachable,
   standable,
   spellTargets,
+  switchOf,
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import type { Board } from '../src/engine/board';
-import { Action, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero, QuestDef, TrinketId } from '../src/engine/types';
+import { Action, DoorState, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero, QuestDef, TrinketId } from '../src/engine/types';
 
 /** The direction (0-3) from tile `from` to the neighbouring tile `to`. */
 const dirTo = (b: Board, from: number, to: number) => [0, 1, 2, 3].find((d) => from + DY[d] * b.w + DX[d] === to)!;
@@ -73,7 +77,8 @@ const WADE_COST = 1;
 /**
  * Planning path over the map: doors count as passable (they can be opened), figures ignored;
  * water and rubble cost 2, embers and marked vents are walked round when it is not too far.
- * A closed portcullis blocks the way unless `gates` (when looking for a lever to pull).
+ * A closed portcullis blocks the way unless `gates` (when looking for a lever to pull), and so do
+ * the Deep Vaults' barred doors (locked without the hero's key, stuck, sealed: see `barred`).
  */
 function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false): number[] {
   const b = boardOfState(s);
@@ -100,6 +105,7 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false)
           const door = s.doors[e];
           if (door.secret && !door.found) continue;
           if (door.portcullis && !door.open && !gates) continue;
+          if (!gates && barred(door, h)) continue;
         }
         const ni = (y + DY[d]) * b.w + x + DX[d];
         if (ni !== goal && (!standable(s, b, ni) || found.has(ni))) continue;
@@ -202,17 +208,85 @@ function takeOffer(run: BotRun) {
   if (o && run.state.phase === 'heroes') act(run, { a: 'pick', trinket: o.options[0] });
 }
 
-/** The first closed portcullis a path crosses (from the hero's tile), or undefined. */
+/** The first closed portcullis (or barred door) a path crosses (from the hero's tile), or undefined. */
 function gateOn(s: GameState, h: HeroState, p: number[]) {
   const b = boardOfState(s);
   let cur = h.y * b.w + h.x;
   for (const i of p) {
     const d = dirTo(b, cur, i);
     const e = b.edge[cur * 4 + d];
-    if (e >= 0 && s.doors[e].portcullis && !s.doors[e].open) return s.doors[e];
+    if (e >= 0 && ((s.doors[e].portcullis && !s.doors[e].open) || barred(s.doors[e], h))) return s.doors[e];
     cur = i;
   }
   return undefined;
+}
+
+// ---------------------------------------------------------------- the Deep Vaults' doors
+
+/** A closed door the hero cannot open by hand: locked (and not the hero's key), stuck, or rune-sealed. */
+const barred = (d: DoorState, h: HeroState) => !d.open && (d.rune || d.stuck || (d.lock !== undefined && !h.keys?.includes(d.lock)));
+
+/** A key the party has not got is worth this many steps' walk before the door is broken down instead. */
+const KEY_WALK = 30;
+
+/**
+ * The way past a barred door on the way somewhere: a path to walk (to the key, the switch, or
+ * the door itself), or 'acted' when the hero just did something about it (turned the key, worked
+ * the switch, opened the chest with the key, struck the door), or null (nothing to do this turn).
+ */
+function unbar(run: BotRun, h: HeroState, door: DoorState, depth = 0): number[] | 'acted' | null {
+  const s = run.state;
+  // the door's near side: the hero walks up to it there (`short`: to the tile before it, leaving it free)
+  const toDoor = (short = false): number[] | null => {
+    if (atDoor(door, h)) return null;
+    const sides = [
+      [door.x, door.y],
+      [door.x + DX[door.d], door.y + DY[door.d]],
+    ].map(([x, y]) => plan(s, h, x, y));
+    const p = sides.filter((pp) => pp.length).sort((a, c) => a.length - c.length)[0];
+    if (!p) return null;
+    return short ? (p.length > 1 ? p.slice(0, -1) : null) : p;
+  };
+  // off the door's tile, for the ally who carries its key
+  const aside = (): number[] | null => {
+    const b = boardOfState(s);
+    let best: number[] | null = null;
+    for (const [i, p] of reachable(s, h.id)) if (!atDoor(door, { x: i % b.w, y: Math.floor(i / b.w) }) && (!best || p.length < best.length)) best = p;
+    return best;
+  };
+  const bash = (): 'acted' | null => (bashTargets(s, h).includes(door.id) && act(run, { a: 'bash', id: door.id }) ? 'acted' : null);
+  // a weak arm leaves the door to a stronger one nearby (each blow raises the tide)
+  const weak = s.heroes.some((o) => onBoard(o) && o !== h && heroAtk(o) > heroAtk(h) && Math.abs(o.x - door.x) + Math.abs(o.y - door.y) <= 8);
+  const towards = (x: number, y: number): number[] | 'acted' | null => {
+    const p = plan(s, h, x, y);
+    if (p.length) return p;
+    // that way is barred too: the next barrier first (a few deep)
+    const next = depth < 3 ? gateOn(s, h, plan(s, h, x, y, true)) : undefined;
+    return next && next !== door && !next.portcullis ? unbar(run, h, next, depth + 1) : null;
+  };
+  if (door.rune) {
+    const sw = switchOf(s, door.id);
+    if (!sw || sw.hidden) return null;
+    if (interactables(s, h).includes(sw.id)) return act(run, { a: 'interact', id: sw.id }) ? 'acted' : null;
+    return towards(sw.x, sw.y);
+  }
+  if (door.lock !== undefined) {
+    const color = door.lock;
+    // somebody else carries its key: they open it, the others gather near the door, off its tiles
+    if (s.heroes.some((o) => onBoard(o) && o.keys?.includes(color))) return atDoor(door, h) ? aside() : toDoor(true);
+    const lying = s.keys?.find((k) => k.key === color);
+    const chest = s.chests.find((c) => c.key === color && !c.opened);
+    const holder = s.monsters.find((m) => m.alive && m.key === color);
+    if (chest && interactables(s, h).includes(chest.id) && act(run, { a: 'interact', id: chest.id })) return 'acted';
+    const at = lying ?? chest ?? holder;
+    if (at) {
+      const way = towards(at.x, at.y);
+      if (way === 'acted' || (way && way.length <= KEY_WALK)) return way;
+    }
+  }
+  // stuck, or a key out of reach: break it down
+  if (weak) return atDoor(door, h) ? aside() : toDoor(true);
+  return bash() ?? toDoor();
 }
 
 function tryAction(run: BotRun): void {
@@ -225,7 +299,8 @@ function tryAction(run: BotRun): void {
     (id) =>
       id === 'companion' ||
       s.props.some((p) => p.id === id && p.type === 'ward_altar') ||
-      (o.kind === 'retrieve' && s.chests.some((c) => c.id === id && c.relic))
+      (o.kind === 'retrieve' && s.chests.some((c) => c.id === id && c.relic)) ||
+      s.chests.some((c) => c.id === id && c.key)
   );
   if (priority && act(run, { a: 'interact', id: priority })) return;
   // pray at a shrine when hurt
@@ -393,7 +468,14 @@ function heroTurn(run: BotRun) {
     const goal = goalFor(s, h);
     if (!goal) break;
     let p = plan(s, h, goal[0], goal[1]);
-    if (!p.length) {
+    const bar = p.length ? undefined : gateOn(s, h, plan(s, h, goal[0], goal[1], true));
+    if (bar && !bar.portcullis) {
+      // a locked, stuck or sealed door: its key, its switch, or a hard shoulder
+      const way = unbar(run, h, bar);
+      if (way === 'acted') continue;
+      if (!way?.length) break;
+      p = way;
+    } else if (!p.length) {
       // the way is barred by a portcullis: pull its lever, or walk to it
       const gate = gateOn(s, h, plan(s, h, goal[0], goal[1], true));
       const lever = gate && leverOf(s, gate.id);

@@ -156,6 +156,13 @@ const ICONS = {
       d="M7 10 V7.6 C7 4.6 9.2 2.4 12 2.4 C14.8 2.4 17 4.6 17 7.6 V10 H19 V21.4 H5 V10 Z M9.6 10 H14.4 V7.6 C14.4 6.1 13.4 5 12 5 C10.6 5 9.6 6.1 9.6 7.6 Z M11 14 H13 V18 H11 Z"
     />
   ),
+  // a key: ring bow, shaft and two teeth
+  key: (
+    <path
+      fillRule="evenodd"
+      d={`${circle(7, 12, 4.6)} ${circle(7, 12, 2.1)} M11.2 10.9 H21.5 V13.1 H20 V16.5 H17.8 V13.1 H16.4 V15.4 H14.2 V13.1 H11.2 Z`}
+    />
+  ),
   coin: (
     <path
       fillRule="evenodd"

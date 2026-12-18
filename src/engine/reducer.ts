@@ -23,13 +23,16 @@ import { countHits, rollRunes } from './dice';
 import { aim, castSpell, useBeltItem } from './effects';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
+import { bashDoor, findSwitches, pickUpKeys, takeChestKey, unlockDoor, workSwitch } from './doors';
 import { lineOfSight } from './los';
 import { atExit, pickNextHero, tryEscape, win } from './outcome';
 import { addConsumable } from './party';
 import {
   activeHero,
   adjacentDoors,
+  atDoor,
   attackTargets,
+  bashTargets,
   beltTargets,
   boardOfState,
   canAct,
@@ -40,6 +43,7 @@ import {
   canSearchTraps,
   canSearchTreasure,
   disarmable,
+  doorBlock,
   heroAtk,
   heroById,
   heroRanged,
@@ -146,11 +150,23 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       return doMove(ctx, h, act.x, act.y);
     case 'door': {
       if (s.doors.some((d) => d.id === act.id && d.portcullis)) return 'err.gate';
+      // the Deep Vaults' doors: locked without its key, stuck, or sealed
+      const at = s.doors.find((d) => d.id === act.id && !d.open && atDoor(d, h) && !(d.secret && !d.found));
+      const blocked = at ? doorBlock(at, h) : null;
+      if (blocked) return blocked;
       if (!adjacentDoors(s, h).includes(act.id)) return 'err.doorFar';
       const door = s.doors.find((d) => d.id === act.id)!;
+      if (door.lock !== undefined) unlockDoor(ctx, h, door);
       door.open = true;
       ctx.ev.push({ t: 'door', hero: h.id, id: door.id });
       updateVision(ctx);
+      return null;
+    }
+    case 'bash': {
+      const door = s.doors.find((d) => d.id === act.id);
+      if (!door || !bashTargets(s, h).includes(door.id)) return !canAct(s, h) ? 'err.acted' : door?.rune ? 'err.sealed' : 'err.noBash';
+      h.kindled = false;
+      bashDoor(ctx, h, door);
       return null;
     }
     case 'attack': {
@@ -287,6 +303,7 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
       ctx.ev.push({ t: 'pickup', hero: h.id, relic: h.relic });
     }
     gatherAt(ctx, h, nx, ny);
+    if (s.keys) pickUpKeys(ctx, h, nx, ny);
     if (!shared(nx, ny)) lastFree = { x: nx, y: ny };
     // embers burn whoever walks onto them
     const burn = terrainRule(s, i).burns;
@@ -472,12 +489,16 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
   }
   let secrets = 0;
   for (const d of s.doors) {
-    if (!d.secret || d.found) continue;
+    // a hidden passage (a secret rune door) is found only through its switch
+    if (!d.secret || d.found || d.rune) continue;
     if (inArea(d.x, d.y) || inArea(d.x + DX[d.d], d.y + DY[d.d])) {
       d.found = true;
+      // an illusory wall, once seen through, is walked through
+      if (d.illusory) d.open = true;
       secrets++;
     }
   }
+  secrets += findSwitches(ctx, inArea);
   ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
 }
 
@@ -501,6 +522,7 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
       relic: chest.relic,
       trap: chest.trap,
     });
+    takeChestKey(ctx, h, chest);
     if (chest.trap) damageHero(ctx, h, chest.trap, 'chest');
     return null;
   },
@@ -575,6 +597,14 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
     p.gone = true;
     ctx.ev.push({ t: 'chandelier', id: p.id, x: p.x, y: p.y });
     strikeTiles(ctx, chandelierTiles(s, p).map(([x, y]) => y * b.w + x), PIECE.chandelierDamage, h.id);
+    return null;
+  },
+  runestone: (ctx, h, id) => {
+    workSwitch(ctx, h, pieceById(ctx.s, id)!);
+    return null;
+  },
+  sconce: (ctx, h, id) => {
+    workSwitch(ctx, h, pieceById(ctx.s, id)!);
     return null;
   },
   bridge: (ctx, h, id) => {

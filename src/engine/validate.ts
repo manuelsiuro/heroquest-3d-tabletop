@@ -1,6 +1,6 @@
 import { SOLID_PIECE } from '../content/pieces';
-import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
-import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS } from './types';
+import { Board, buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
+import { BIOMES, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -15,6 +15,8 @@ import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS }
  * company can reach from its side. Triggers: unique ids; a repeating one (`every`) first fires in
  * round 2 or later; rising water floods a whole number of tiles, in a quest that has water.
  * Room shapes (delve floors): one known shape for each room on the map, and no other.
+ * The Deep Vaults' doors (see checkDoorWorks): a locked door's key, and a rune seal's switch, can
+ * be reached without passing that door.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -181,39 +183,10 @@ export function validateQuest(q: QuestDef): string[] {
       const ny = y + DY[d];
       return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === EDGE_OPEN;
     });
-  const flood = (allowSecret: boolean, strict: boolean) => {
-    const raised = new Set<number>();
-    for (;;) {
-      const out = new Uint8Array(b.w * b.h);
-      const [sx, sy] = q.start[0];
-      const queue = [sy * b.w + sx];
-      out[queue[0]] = 1;
-      while (queue.length) {
-        const cur = queue.pop()!;
-        const x = cur % b.w;
-        const y = (cur - x) / b.w;
-        for (let d = 0; d < 4; d++) {
-          const e = b.edge[cur * 4 + d];
-          if (e === EDGE_WALL || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
-          if (e >= 0 && strict && q.doors[e].portcullis && !raised.has(e)) continue;
-          const ni = (y + DY[d]) * b.w + x + DX[d];
-          if (out[ni] || b.solid[ni] || solidPiece[ni] || chasm[ni] || (strict && bridge[ni])) continue;
-          out[ni] = 1;
-          queue.push(ni);
-        }
-      }
-      let more = false;
-      for (const p of pieces) {
-        const di = p.type === 'lever' && p.door ? Number(p.door.slice(1)) - 1 : -1;
-        if (di < 0 || raised.has(di) || !touchable(p.x, p.y, out)) continue;
-        raised.add(di);
-        more = true;
-      }
-      if (!more) return out;
-    }
-  };
-  const reach = flood(false, true);
-  const reachAll = flood(true, false);
+  const walk = { solidPiece, chasm, bridge };
+  const progress = progressReach(q, b, walk, false, true);
+  const reach = progress.reach;
+  const reachAll = progressReach(q, b, walk, true, false).reach;
   const o = q.objective;
   if (OBJECTIVE_NEEDS_EXIT[o.kind]) {
     if (!q.exit) errs.push('objective needs an exit');
@@ -252,5 +225,162 @@ export function validateQuest(q: QuestDef): string[] {
   pieces.forEach((p, i) => {
     if ((p.type === 'lever' || p.type === 'statue') && !touchable(p.x, p.y, reachAll)) errs.push(`piece s${i + 1} ${p.type} cannot be reached`);
   });
+  checkDoorWorks(q, b, blocked, progress, reachAll, errs);
   return errs;
+}
+
+/** The ground a quest's figures cannot cross: solid pieces and chasms; and the tiles a bridge spans. */
+export interface Ground {
+  solidPiece: Uint8Array;
+  chasm: Uint8Array;
+  bridge: Uint8Array;
+}
+
+/** A quest's ground (what validateQuest works out while it checks the pieces and the terrain). */
+export function questGround(q: QuestDef, b: Board): Ground {
+  const g: Ground = { solidPiece: new Uint8Array(b.w * b.h), chasm: new Uint8Array(b.w * b.h), bridge: new Uint8Array(b.w * b.h) };
+  const floor = (x: number, y: number) => inside(b, x, y) && b.region[y * b.w + x] >= 0;
+  for (const p of q.pieces ?? []) {
+    for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) {
+      if (!floor(x, y)) continue;
+      if (SOLID_PIECE[p.type]) g.solidPiece[y * b.w + x] = 1;
+      else if (p.type === 'bridge') g.bridge[y * b.w + x] = 1;
+    }
+  }
+  for (const t of q.terrain ?? []) if (t.type === 'chasm') for (const [x, y] of furnitureTiles(t)) if (floor(x, y)) g.chasm[y * b.w + x] = 1;
+  return g;
+}
+
+/** What the company reaches from the start, and the keys it found and the doors it got open on the way. */
+export interface Progress {
+  reach: Uint8Array;
+  keys: Set<KeyColor>;
+  /** Door indices opened from afar: portcullises raised by their lever, rune seals by their switch. */
+  opened: Set<number>;
+}
+
+/** The index of a door id (`d<n>`), or -1. */
+const doorIndex = (id: string | undefined) => (id && /^d\d+$/.test(id) ? Number(id.slice(1)) - 1 : -1);
+
+/**
+ * Where the company can walk from the first start tile: through open edges and ordinary doors,
+ * never onto furniture, objects, solid pieces or chasms. `allowSecret`: secret doors count as found.
+ * `strict`: every bridge is cut; a portcullis opens once its lever can be touched, a rune seal once
+ * its switch can be, and a locked door once its key is reached (lying on a reached tile, in a chest
+ * that can be touched, carried by a monster standing on a reached tile). Not strict: every door opens.
+ */
+export function progressReach(q: QuestDef, b: Board, ground: Ground, allowSecret: boolean, strict: boolean): Progress {
+  const { solidPiece, chasm, bridge } = ground;
+  const opened = new Set<number>();
+  const keys = new Set<KeyColor>();
+  const pieces = q.pieces ?? [];
+  const touchable = (x: number, y: number, area: Uint8Array) =>
+    [0, 1, 2, 3].some((d) => {
+      const nx = x + DX[d];
+      const ny = y + DY[d];
+      return inside(b, nx, ny) && area[ny * b.w + nx] && b.edge[(y * b.w + x) * 4 + d] === EDGE_OPEN;
+    });
+  for (;;) {
+    const out = new Uint8Array(b.w * b.h);
+    const [sx, sy] = q.start[0];
+    const queue = [sy * b.w + sx];
+    out[queue[0]] = 1;
+    while (queue.length) {
+      const cur = queue.pop()!;
+      const x = cur % b.w;
+      const y = (cur - x) / b.w;
+      for (let d = 0; d < 4; d++) {
+        const e = b.edge[cur * 4 + d];
+        if (e === EDGE_WALL || (e >= 0 && q.doors[e].secret && !allowSecret)) continue;
+        if (e >= 0 && strict && q.doors[e].portcullis && !opened.has(e)) continue;
+        if (e >= 0 && strict && q.doors[e].rune && !opened.has(e)) continue;
+        if (e >= 0 && strict && q.doors[e].lock && !keys.has(q.doors[e].lock!)) continue;
+        const ni = (y + DY[d]) * b.w + x + DX[d];
+        if (out[ni] || b.solid[ni] || solidPiece[ni] || chasm[ni] || (strict && bridge[ni])) continue;
+        out[ni] = 1;
+        queue.push(ni);
+      }
+    }
+    let more = false;
+    for (const p of pieces) {
+      const di = (p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') && p.door ? doorIndex(p.door) : -1;
+      if (di < 0 || opened.has(di)) continue;
+      // a sconce hangs over floor: standing under it or next to it works it
+      if (!(touchable(p.x, p.y, out) || (p.type === 'sconce' && out[p.y * b.w + p.x]))) continue;
+      opened.add(di);
+      more = true;
+    }
+    const found = (k: KeyColor | undefined, ok: boolean) => {
+      if (!k || keys.has(k) || !ok) return;
+      keys.add(k);
+      more = true;
+    };
+    for (const k of q.keys ?? []) found(k.key, inside(b, k.x, k.y) && out[k.y * b.w + k.x] === 1);
+    for (const c of q.chests) found(c.key, touchable(c.x, c.y, out));
+    for (const m of q.monsters) found(m.key, inside(b, m.x, m.y) && out[m.y * b.w + m.x] === 1);
+    if (!more) return { reach: out, keys, opened };
+  }
+}
+
+/**
+ * The Deep Vaults' doors: a locked door is neither secret nor sealed, and one key of its colour
+ * (one door a colour) lies on open floor, in a chest or on a monster, where the company reaches it
+ * without passing the door; a stuck door is an ordinary one; a rune-sealed door has exactly one
+ * switch (a rune stone; a hidden sconce for a secret passage) the company can reach; an illusory
+ * wall is a secret door; a sconce hangs against a wall.
+ */
+function checkDoorWorks(q: QuestDef, b: Board, blocked: Set<string>, progress: Progress, reachAll: Uint8Array, errs: string[]) {
+  const pieces = q.pieces ?? [];
+  const keyHolders = (k: KeyColor) => (q.keys ?? []).filter((kk) => kk.key === k).length + q.chests.filter((c) => c.key === k).length + q.monsters.filter((m) => m.key === k).length;
+  const seen = new Set<KeyColor>();
+  q.doors.forEach((d, i) => {
+    const id = `d${i + 1}`;
+    if (d.lock !== undefined) {
+      if (!KEY_COLORS.includes(d.lock)) errs.push(`door ${id} has an unknown lock ${String(d.lock)}`);
+      if (d.secret || d.portcullis || d.rune || d.stuck) errs.push(`locked door ${id} is also secret, a portcullis, sealed or stuck`);
+      if (seen.has(d.lock)) errs.push(`two doors take the ${d.lock} key`);
+      seen.add(d.lock);
+      const n = keyHolders(d.lock);
+      if (n !== 1) errs.push(`locked door ${id} has ${n} ${d.lock} keys`);
+      else if (!progress.keys.has(d.lock)) errs.push(`the ${d.lock} key of door ${id} cannot be reached without passing its door`);
+    }
+    if (d.stuck && (d.secret || d.portcullis || d.rune)) errs.push(`stuck door ${id} is also secret, a portcullis or sealed`);
+    if (d.toughness !== undefined && (!Number.isInteger(d.toughness) || d.toughness < 1)) errs.push(`door ${id} has toughness ${d.toughness}`);
+    if (d.illusory && !d.secret) errs.push(`illusory wall ${id} is not secret`);
+    if (d.illusory && d.rune) errs.push(`illusory wall ${id} is sealed`);
+    if (d.rune) {
+      if (d.portcullis) errs.push(`sealed door ${id} is a portcullis`);
+      const sw = pieces.filter((p) => (p.type === 'runestone' || p.type === 'sconce') && p.door === id);
+      if (sw.length !== 1) errs.push(`sealed door ${id} has ${sw.length} switches`);
+      else if (!d.secret && !progress.opened.has(i) && progress.reach[d.y * b.w + d.x] + progress.reach[(d.y + DY[DIR_OF[d.d]]) * b.w + d.x + DX[DIR_OF[d.d]]] > 0)
+        errs.push(`the switch of sealed door ${id} cannot be reached without passing it`);
+    }
+  });
+  const near = (x: number, y: number, area: Uint8Array) =>
+    [0, 1, 2, 3].some((d) => inside(b, x + DX[d], y + DY[d]) && area[(y + DY[d]) * b.w + x + DX[d]] && b.edge[(y * b.w + x) * 4 + d] === EDGE_OPEN);
+  pieces.forEach((p, i) => {
+    if (p.type !== 'runestone' && p.type !== 'sconce') return;
+    const what = `piece s${i + 1} ${p.type}`;
+    const d = q.doors[doorIndex(p.door)];
+    if (!d?.rune) errs.push(`${what} opens no sealed door (${p.door ?? 'none'})`);
+    if (p.type === 'runestone' && p.hidden) errs.push(`${what} is hidden`);
+    if (p.type === 'runestone' && !near(p.x, p.y, reachAll)) errs.push(`${what} cannot be reached`);
+    if (p.type === 'sconce') {
+      if (![0, 1, 2, 3].some((k) => b.edge[(p.y * b.w + p.x) * 4 + k] === EDGE_WALL)) errs.push(`${what} hangs on no wall`);
+      if (!reachAll[p.y * b.w + p.x] && !near(p.x, p.y, reachAll)) errs.push(`${what} cannot be reached`);
+    }
+  });
+  for (const k of q.keys ?? []) {
+    const what = `${k.key} key at (${k.x},${k.y})`;
+    if (!KEY_COLORS.includes(k.key)) errs.push(`unknown key ${String(k.key)}`);
+    if (!inside(b, k.x, k.y) || b.region[k.y * b.w + k.x] < 0) errs.push(`${what} is not on a floor tile`);
+    else if (blocked.has(`${k.x},${k.y}`) || (q.terrain ?? []).some((t) => t.type === 'chasm' && furnitureTiles(t).some(([x, y]) => x === k.x && y === k.y)))
+      errs.push(`${what} lies where nobody stands`);
+    if (!q.doors.some((d) => d.lock === k.key)) errs.push(`${what} opens no door`);
+  }
+  for (const c of q.chests) if (c.key && !q.doors.some((d) => d.lock === c.key)) errs.push(`the ${c.key} key in a chest opens no door`);
+  for (const m of q.monsters) {
+    if (m.key && !q.doors.some((d) => d.lock === m.key)) errs.push(`the ${m.key} key a monster carries opens no door`);
+    if (m.key && m.boss) errs.push('a boss carries a key');
+  }
 }

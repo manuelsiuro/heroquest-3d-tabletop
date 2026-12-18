@@ -10,7 +10,7 @@ const MON: Record<MonsterType, string> = {
   goblin: 'g', orc: 'o', skeleton: 's', ghoul: 'u', hound: 'h', cultist: 'c', revenant: 'R', sentinel: 'S', hollow_king: 'K',
 };
 const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
-const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=' };
+const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
 
 for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process.argv[2])] : QUESTS) {
   if (process.argv[2] && q.id !== process.argv[2]) continue;

@@ -11,6 +11,8 @@ import type { Quality } from '../src/render/types';
 import { WALL_THICKNESS } from '../src/render/types';
 import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySelect, stagePost, startQuality, syncLight } from './stage';
 import { type SetPiece, type Tile } from '../src/render/models/pieceKit';
+import { createKey, createRunestone, createSconce, createSecretSign, createWorkedDoor } from '../src/render/models/doorworks';
+import { KEY_COLORS, type DoorState } from '../src/engine/types';
 
 let quality = startQuality('high');
 
@@ -162,6 +164,18 @@ function build() {
   P.bones = place('bones', createBonePile(q), at(14, 5));
   P.ritual = place('ritual', createRitualCircle(q), at(16, 5));
   P.portcullis = place('portcullis', createPortcullis(q), new THREE.Vector3(gapX, 0, WZ));
+  // the Deep Vaults' doors and secrets: four doors on the front row, keys and a rune stone
+  // before them, a sconce and the two signs of a secret door on the back wall
+  const door = (spec: Parameters<typeof createWorkedDoor>[0]) => createWorkedDoor(spec, q) as unknown as SetPiece;
+  P.locked = place('locked', door({ lock: 'brass', secret: false }), at(10, 11));
+  P.stuck = place('stuck', door({ stuck: true, secret: false }), at(12, 11));
+  P.rune = place('rune', door({ rune: true, secret: false }), at(14, 11));
+  P.illusory = place('illusory', door({ illusory: true, secret: true }), at(16, 11));
+  KEY_COLORS.forEach((k, i) => (P[`key:${k}`] = place(`key:${k}`, createKey(k, q), at(10 + i, 10))));
+  P.runestone = place('runestone', createRunestone(q), at(14, 9.6));
+  P.sconce = place('sconce', createSconce(q), at(3, 0));
+  P.cracks = place('cracks', createSecretSign('cracks', q), new THREE.Vector3(at(4, 0).x, 0, WZ));
+  P.draught = place('draught', createSecretSign('draught', q), new THREE.Vector3(at(8, 0).x, 0, WZ));
   // figures: one standing in the darkness, four wearing the elite auras
   const inDark = dummyFigure('#5a7a9a');
   inDark.position.copy(at(1, 9));
@@ -256,6 +270,27 @@ const ritual = act('Ritual circle', [
       call('ritual', 'reset');
     },
   ],
+]);
+const doorState = (o: Partial<DoorState>) => ({ open: false, found: false, ...o }) as DoorState;
+act('Locked door', [
+  ['Unlock', () => call('locked', 'unlock')],
+  ['Open', () => call('locked', 'setOpen', true)],
+  ['Bash', () => call('locked', 'bash')],
+  ['Break', () => call('locked', 'smash')],
+]);
+act('Stuck door', [
+  ['Bash', () => call('stuck', 'bash')],
+  ['Break', () => call('stuck', 'smash')],
+]);
+act('Rune seal', [
+  ['Paired colour', () => (call('rune', 'sync', doorState({}), '#c88cff'), call('runestone', 'setColor', '#c88cff'))],
+  ['Unseal', () => call('rune', 'unseal')],
+]);
+act('Illusory wall', [['Found', () => call('illusory', 'sync', doorState({ open: true, found: true }))]]);
+act('Rune stone', [['Touch', () => call('runestone', 'work')]]);
+act('Sconce', [
+  ['Found', () => call('sconce', 'setColor', 'found')],
+  ['Pull', () => call('sconce', 'work')],
 ]);
 const slider = ritual.slider('Progress', { min: 0, max: 1, step: 0.01, value: 0 }, (v) => call('ritual', 'progress', v));
 slider.id = 'ritual-progress';

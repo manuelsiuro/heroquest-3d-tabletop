@@ -246,7 +246,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'dread':
         // the round's slow rise, searches and traps stay quiet; light pushing it back is told,
         // and an event's big move
-        if (['kindle', 'shrine', 'oil', 'seal'].includes(e.cause) || (e.cause === 'event' && Math.abs(e.delta) >= 2)) {
+        if (['kindle', 'shrine', 'oil', 'seal', 'rune', 'bash'].includes(e.cause) || (e.cause === 'event' && Math.abs(e.delta) >= 2)) {
           push(ref(e.delta < 0 ? 'log.tideFalls' : 'log.tideRises', { n: Math.abs(e.delta), value: e.value, max: DREAD.max }), e.delta < 0 ? 'magic' : 'danger');
         }
         break;
@@ -339,6 +339,29 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'shove':
         push(ref(e.filled ? 'log.shoveFill' : 'log.shove'), e.filled ? 'treasure' : 'info');
+        break;
+      // the Deep Vaults' doors: keys, locks, blows, rune seals
+      case 'key':
+        push(ref(e.chest ? 'log.keyChest' : 'log.key', { hero: heroName(e.hero), key: ref(`key.${e.key}`) }), 'treasure');
+        break;
+      case 'keyDrop':
+        push(ref('log.keyDrop', { key: ref(`key.${e.key}`) }), 'info');
+        break;
+      case 'unlock':
+        push(ref('log.unlock', { hero: heroName(e.hero), key: ref(`key.${e.key}`) }), 'info');
+        break;
+      case 'bash':
+        push(ref(e.left > 0 ? 'log.bash' : 'log.bashLast', { hero: heroName(e.hero), n: e.hits }), 'combat');
+        if (e.woke.length) push(ref('log.bashWoke'), 'danger');
+        break;
+      case 'break':
+        push(ref('log.break', { hero: heroName(e.hero) }), 'combat');
+        break;
+      case 'switch':
+        push(ref(s.pieces.find((p) => p.id === e.id)?.type === 'sconce' ? 'log.sconce' : 'log.runestone', { hero: heroName(e.hero) }), 'info');
+        break;
+      case 'unseal':
+        push(ref(s.doors.find((d) => d.id === e.id)?.secret ? 'log.passage' : 'log.unseal'), 'treasure');
         break;
       case 'cut':
         push(ref('log.cut'), 'combat');

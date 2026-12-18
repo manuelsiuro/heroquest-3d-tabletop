@@ -16,6 +16,7 @@ import { computeVisible, lineOfSight, passable } from './los';
 import { costed, stepsTo } from './path';
 import {
   BeltItem,
+  DoorState,
   DX,
   DY,
   GameState,
@@ -380,14 +381,36 @@ export function adjacentDoors(s: GameState, h: HeroState): string[] {
   if (s.phase !== 'heroes' || !onBoard(h) || h.turn.done) return [];
   return s.doors
     .filter((d) => {
-      // a portcullis only answers to its lever
-      if (d.open || d.portcullis || (d.secret && !d.found)) return false;
-      const ox = d.x + DX[d.d];
-      const oy = d.y + DY[d.d];
-      return (d.x === h.x && d.y === h.y) || (ox === h.x && oy === h.y);
+      // a portcullis only answers to its lever (a locked, stuck or sealed door: see doorBlock)
+      if (d.open || d.portcullis || (d.secret && !d.found) || doorBlock(d, h)) return false;
+      return atDoor(d, h);
     })
     .map((d) => d.id);
 }
+
+/** The hero stands on one of the door's two tiles. */
+export const atDoor = (d: DoorState, h: { x: number; y: number }) => (d.x === h.x && d.y === h.y) || (d.x + DX[d.d] === h.x && d.y + DY[d.d] === h.y);
+
+/**
+ * Why hero `h` cannot open this closed door by hand (an i18n key), or null: it is locked and the
+ * hero has not its key, sealed by runes, or stuck in its frame (the Deep Vaults' doors).
+ */
+export function doorBlock(d: DoorState, h: { keys?: HeroState['keys'] }): string | null {
+  if (d.open) return null;
+  if (d.rune) return 'err.sealed';
+  if (d.stuck) return 'err.stuck';
+  if (d.lock !== undefined && !h.keys?.includes(d.lock)) return 'err.locked';
+  return null;
+}
+
+/** Locked or stuck doors next to the hero that the hero may try to break down now (never a sealed one). */
+export function bashTargets(s: GameState, h: HeroState): string[] {
+  if (!canTakeAction(s, h)) return [];
+  return s.doors.filter((d) => !d.open && (d.lock !== undefined || d.stuck) && !d.rune && !(d.secret && !d.found) && atDoor(d, h)).map((d) => d.id);
+}
+
+/** The switch (a rune stone or a sconce) that opens sealed door `doorId`, if any. */
+export const switchOf = (s: GameState, doorId: string) => s.pieces.find((p) => (p.type === 'runestone' || p.type === 'sconce') && p.door === doorId);
 
 function foesInSight(s: GameState): boolean {
   const vis = visibleOf(s);
@@ -440,6 +463,9 @@ const PIECE_USE: Record<PieceType, ((s: GameState, b: Board, h: HeroState, p: Pi
   chandelier: (s, b, h, p) => chandelierInReach(s, b, h, p),
   // a bridge is offered while a hero stands on it too: cutting it then explains why not (err.onBridge)
   bridge: (s, b, h, p) => (p.tiles ?? []).some((i) => touching(s, b, h.x, h.y, i % b.w, Math.floor(i / b.w))),
+  // a rune stone is touched; a sconce on the wall is reached from under it or next to it, once found
+  runestone: (s, b, h, p) => !p.on && touching(s, b, h.x, h.y, p.x, p.y),
+  sconce: (s, b, h, p) => !p.on && !p.hidden && ((h.x === p.x && h.y === p.y) || touching(s, b, h.x, h.y, p.x, p.y)),
 };
 
 /**

@@ -142,7 +142,7 @@ export type Terrain = (typeof TERRAINS)[number];
 /** What a room shows the first time a hero steps in (nothing for 'quiet'). */
 export type RoomKind = 'ambush' | 'omen' | 'shrine' | 'cache' | 'reliquary';
 
-export type DreadCause = 'round' | 'search' | 'trap' | 'kindle' | 'seal' | 'oil' | 'shrine' | 'event' | 'kill';
+export type DreadCause = 'round' | 'search' | 'trap' | 'kindle' | 'seal' | 'oil' | 'shrine' | 'event' | 'kill' | 'bash' | 'rune';
 export type HeroDamageCause = 'trap' | 'chest' | 'card' | 'spell' | 'fire' | 'hazard';
 export type MonsterDamageCause = 'spell' | 'fire' | 'hazard';
 export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room' | 'ritual';
@@ -151,8 +151,15 @@ export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room'
  * Things to use in a room. Barrel, lever and statue stand on their tile (nobody else can); a
  * chandelier hangs over its tile; a bridge is a line of tiles over a chasm.
  */
-export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'] as const;
+export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge', 'runestone', 'sconce'] as const;
 export type PieceType = (typeof PIECE_TYPES)[number];
+
+/**
+ * The keys of the Deep Vaults' locked doors, told apart by colour (and by the shape of their bow):
+ * one door per colour on a floor. A key lies on the floor, waits in a chest or is carried by a monster.
+ */
+export const KEY_COLORS = ['iron', 'brass', 'bone'] as const;
+export type KeyColor = (typeof KEY_COLORS)[number];
 
 // ---------------------------------------------------------------- content
 
@@ -163,6 +170,22 @@ export interface DoorDef {
   secret?: boolean;
   /** An iron grille: blocks movement but not sight, opened and closed only by its lever. */
   portcullis?: boolean;
+  // ---- the Deep Vaults' doors (never on a written quest)
+  /** Locked: only the key of this colour opens it (or a hero breaks it down). */
+  lock?: KeyColor;
+  /** Swollen in its frame: it does not open; a hero must break it down. */
+  stuck?: boolean;
+  /** Hits that break a locked or stuck door down (default DOORS.toughness). */
+  toughness?: number;
+  /**
+   * Sealed by runes: only its switch opens it (a rune stone, or a hidden sconce for a secret one),
+   * and it cannot be broken down. A secret rune door is a hidden passage: searching never finds it.
+   */
+  rune?: boolean;
+  /** A secret door that is an illusory wall: once found, figures walk through it (it never opens or shuts). */
+  illusory?: boolean;
+  /** A faint sign of a secret door a careful eye can spot: a draught, or cracks in the wall. */
+  hint?: 'draught' | 'cracks';
 }
 
 export interface MonsterPlacement {
@@ -179,6 +202,8 @@ export interface MonsterPlacement {
   /** When body drops to this value or below the first time, the boss enters phase 2. */
   phase2At?: number;
   phase2Summon?: MonsterType[];
+  /** Carries a key, dropped where it falls (the Deep Vaults). */
+  key?: KeyColor;
 }
 
 export interface ChestDef {
@@ -190,6 +215,8 @@ export interface ChestDef {
   /** Quest objective item carried by whoever opens it. */
   relic?: string;
   trap?: number;
+  /** Holds a key (the Deep Vaults). */
+  key?: KeyColor;
 }
 
 export interface FurnitureDef {
@@ -224,8 +251,10 @@ export interface PieceDef {
   y: number;
   /** Bridge: every tile it spans (x, y included). */
   tiles?: Array<[number, number]>;
-  /** Lever: the id (`d<n>`) of the portcullis door it works. */
+  /** Lever: the id (`d<n>`) of the portcullis door it works; rune stone, sconce: the rune-sealed door it opens. */
   door?: string;
+  /** A sconce that is a hidden switch: unseen as such until a hero searches its room. */
+  hidden?: boolean;
 }
 
 /**
@@ -278,6 +307,13 @@ export interface TriggerDef {
  * pieces (`s<n>`) by their place in these lists: once a quest has shipped, add to the end of a list,
  * never reorder or remove an entry.
  */
+/** A key lying on a tile. */
+export interface KeyDef {
+  key: KeyColor;
+  x: number;
+  y: number;
+}
+
 export interface QuestDef {
   id: string;
   order: number;
@@ -300,6 +336,8 @@ export interface QuestDef {
   triggers?: TriggerDef[];
   /** Barrels, chandeliers, levers, statues and bridges (state ids `s<n>`, in this order from 1). */
   pieces?: PieceDef[];
+  /** Keys lying on the floor (the Deep Vaults). */
+  keys?: KeyDef[];
   /** Coach steps shown in the tutorial. */
   tutorial?: boolean;
   reward: number;
@@ -360,6 +398,8 @@ export interface HeroState extends PartyHero {
   relic?: string;
   /** The ward sigil already saved this hero in this quest. */
   sigilUsed?: boolean;
+  /** Keys carried (the Deep Vaults; they stay on the floor they open). */
+  keys?: KeyColor[];
 }
 
 export interface MonsterState {
@@ -390,6 +430,8 @@ export interface MonsterState {
   ritual?: number;
   /** Rituals this cultist completed. */
   rites?: number;
+  /** A key it carries, dropped where it falls. */
+  key?: KeyColor;
 }
 
 export interface DoorState {
@@ -402,6 +444,15 @@ export interface DoorState {
   open: boolean;
   /** An iron grille (see DoorDef.portcullis). */
   portcullis: boolean;
+  // the Deep Vaults' doors (see DoorDef); absent on a written quest's doors
+  lock?: KeyColor;
+  stuck?: boolean;
+  /** Hits still needed to break it down (a locked or stuck door). */
+  toughness?: number;
+  rune?: boolean;
+  illusory?: boolean;
+  /** Broken down: open for good. */
+  broken?: boolean;
 }
 
 export interface PieceState {
@@ -411,10 +462,12 @@ export interface PieceState {
   y: number;
   /** Bridge: its tiles (y * w + x). */
   tiles?: number[];
-  /** Lever: the portcullis door id. */
+  /** Lever: the portcullis door id; rune stone, sconce: the sealed door id. */
   door?: string;
-  /** Lever: pulled (its portcullis is open). */
+  /** Lever: pulled (its portcullis is open); rune stone, sconce: used (its door is open). */
   on?: boolean;
+  /** A hidden switch not found yet. */
+  hidden?: boolean;
   /** Exploded, fallen, sunk into a chasm or cut: no longer there. */
   gone?: boolean;
 }
@@ -458,6 +511,7 @@ export interface ChestState {
   relic?: string;
   trap: number;
   opened: boolean;
+  key?: KeyColor;
 }
 
 export interface PropState {
@@ -550,6 +604,8 @@ export interface GameState {
   collapse: CollapseState | null;
   /** Tiles (y * w + x) marked to fall into the chasm at the start of the next round. */
   cracks: number[];
+  /** Keys lying on the floor (only on a floor with locked doors). */
+  keys?: KeyDef[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean };
 }
@@ -570,6 +626,8 @@ export type Action =
   | { a: 'drink' }
   | { a: 'holyWater'; target: string }
   | { a: 'use'; item: BeltItem; target?: string; x?: number; y?: number }
+  /** Break down a locked or stuck door next to the hero (the hero's action). */
+  | { a: 'bash'; id: string }
   /** Wear an offered trinket (null: decline). Costs no action. */
   | { a: 'pick'; trinket: TrinketId | null }
   | { a: 'end' };
@@ -685,6 +743,20 @@ export type GameEvent =
   | { t: 'cracks'; tiles: number[] }
   /** The ground fell under a hero, who scrambled to (x, y), nearer the exit (a `damage` follows). */
   | { t: 'tumble'; hero: HeroClass; x: number; y: number }
+  /** A hero turned a key in a locked door (a `door` event follows) and the key is spent. */
+  | { t: 'unlock'; hero: HeroClass; id: string; key: KeyColor }
+  /** A hero threw their weight at a door: `left` hits still to break it; `woke`: monsters the noise woke. */
+  | { t: 'bash'; hero: HeroClass; id: string; dice: Face[]; hits: number; left: number; woke: string[] }
+  /** The door gave way (open for good). */
+  | { t: 'break'; hero: HeroClass; id: string }
+  /** A hero took a key: from the floor at (x, y), or from a chest (`chest`: its id). */
+  | { t: 'key'; hero: HeroClass; key: KeyColor; x: number; y: number; chest?: string }
+  /** A key fell to the floor at (x, y): a monster that carried it fell, or a hero. */
+  | { t: 'keyDrop'; key: KeyColor; x: number; y: number }
+  /** A hero worked a rune stone or a hidden sconce (piece id); an `unseal` follows. */
+  | { t: 'switch'; hero: HeroClass; id: string; door: string }
+  /** A rune-sealed door (or a hidden passage) opens. */
+  | { t: 'unseal'; id: string }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };

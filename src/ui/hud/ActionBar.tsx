@@ -3,6 +3,7 @@ import {
   activeHero,
   adjacentDoors,
   attackTargets,
+  bashTargets,
   beltCount,
   brazierIndex,
   canAct,
@@ -33,7 +34,7 @@ import { keyOf } from './keys';
 export type Menu = null | 'spells' | 'belt';
 
 /** The actions the bar asks the game to do (the spellbook and the belt open its own lists). */
-export type ActId = 'roll' | 'attack' | 'door' | 'use' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
+export type ActId = 'roll' | 'attack' | 'door' | 'bash' | 'use' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
 
 interface Btn {
   id: ActId | NonNullable<Menu>;
@@ -52,7 +53,7 @@ interface Btn {
   badge?: number;
 }
 
-export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge';
+export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce';
 
 /**
  * What the Use action does with the first thing the hero can use: kindle a brazier, pray at a
@@ -68,7 +69,7 @@ export function interactKind(s: GameState, id: string | undefined): UseKind {
   return 'interact';
 }
 
-const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords' };
+const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame' };
 
 export function ActionBar(props: {
   state: GameState;
@@ -111,6 +112,10 @@ export function ActionBar(props: {
   const use = interactKind(s, inter[0]);
   // foes and the powder barrels the hero could strike or shoot
   const strikes = h ? attackTargets(s, h).length + pieceTargets(s, h).length : 0;
+  // a door next to the hero: unlocked with a key carried, or one to break down (the Deep Vaults)
+  const doorsNear = h ? adjacentDoors(s, h) : [];
+  const unlock = doorsNear.length > 0 && s.doors.some((d) => d.id === doorsNear[0] && d.lock !== undefined);
+  const bash = h ? bashTargets(s, h) : [];
   const btns: Btn[] = h
     ? [
         {
@@ -147,13 +152,22 @@ export function ActionBar(props: {
         {
           id: 'door',
           icon: 'door',
-          label: t('act.door'),
-          short: t('act.short.door'),
-          tip: t('tip.door'),
+          label: unlock ? t('act.unlock') : t('act.door'),
+          short: unlock ? undefined : t('act.short.door'),
+          tip: unlock ? t('tip.unlock') : t('tip.door'),
           code: keyOf('door'),
-          enabled: adjacentDoors(s, h).length > 0,
-          show: adjacentDoors(s, h).length > 0,
+          enabled: doorsNear.length > 0,
+          show: doorsNear.length > 0,
           primary: true,
+        },
+        {
+          id: 'bash',
+          icon: 'boots',
+          label: t('act.bash'),
+          tip: t('tip.bash'),
+          code: keyOf('bash'),
+          enabled: bash.length > 0,
+          show: bash.length > 0,
         },
         {
           id: 'use',

@@ -282,6 +282,20 @@ quests keep their old mix. The dev-only size **shapes** (`delve-shapes-1-0-1`) s
 *Room shape* menu looks at a room of a shape), and the drawer's *Room shapes* section shows the shape
 of the selected hero's room, tints every room by its shape, and starts the gallery.
 
+A floor's doors (`content/delve/doors.ts`, rules in `engine/doors.ts`, numbers in
+`content/doors.ts`): **locked doors** of three key colours (iron, brass, bone), their key lying on
+the floor, in a chest or carried by a foe, always on the side the company comes from
+(`validateQuest` walks the floor as the company would, keys found, switches worked, and refuses
+a key behind its own door); **stuck doors** and locked ones can be broken down (`X`, the hero's
+attack dice against the door's toughness; each blow raises the Ash Tide and wakes sleepers
+nearby); **rune-sealed doors** open only from their rune stone elsewhere (both glow in the same
+colour once seen; breaking the seal pushes the tide back); **secret rooms** off a room, behind a
+secret door, an **illusory wall** (found by a search, then walked through) or a hidden passage
+opened by a **sconce** a search finds; some secret doors show cracks or a draught. The bot
+(`tests/bot.ts`) fetches keys, works switches and breaks doors down. Models in
+`render/models/doorworks.ts` (on the Set pieces page); the developer drawer's doors section gives
+keys, opens every door, reveals every secret and lists which switch opens which door.
+
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):
 
