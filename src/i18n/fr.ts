@@ -165,7 +165,7 @@ const raw: Record<Key, string> = {
   'inv.onTurn': 'Les objets s’utilisent au tour de {hero}.',
   'inv.trapKit': 'S’use quand tu désamorces un piège trouvé.',
   'inv.used': 'utilisé',
-  'inv.kindled': '+2 dés à la prochaine attaque.',
+  'inv.kindled': '+{n} dés à la prochaine attaque.',
   'inv.ward': 'Défense +{n} jusqu’à la manche suivante.',
   'inv.noUndead': 'Aucun mort-vivant à côté de toi.',
   'inv.veil': 'Traverse les ennemis ce tour-ci.',

@@ -1,4 +1,5 @@
 // What is on a hero now (a spell's boon, a relic carried), as the hero cards and the inventory show it.
+import { SPELL_NUMBERS } from '../../content/spells';
 import type { HeroState } from '../../engine/types';
 import { t } from '../../i18n';
 import type { IconName } from '../forge/icons';
@@ -15,7 +16,7 @@ export interface HeroEffect {
 
 export function heroEffects(h: HeroState): HeroEffect[] {
   const all: Array<HeroEffect | false | undefined> = [
-    h.kindled && { id: 'kindled', icon: 'flame', cls: 'text-ember', label: t('hud.kindled'), text: t('inv.kindled') },
+    h.kindled && { id: 'kindled', icon: 'flame', cls: 'text-ember', label: t('hud.kindled'), text: t('inv.kindled', { n: SPELL_NUMBERS.kindleDice }) },
     h.ward > 0 && { id: 'ward', icon: 'shield', cls: 'text-frost', label: t('hud.warded'), text: t('inv.ward', { n: h.ward }) },
     h.veil && { id: 'veil', icon: 'rune', cls: 'text-moss', label: t('hud.veiled'), text: t('inv.veil') },
     Boolean(h.relic) && { id: 'relic', icon: 'crown', cls: 'text-ember-hi', label: t('hud.relic'), text: t(`relic.${h.relic}`) },

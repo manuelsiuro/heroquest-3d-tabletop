@@ -170,7 +170,7 @@ export const en = {
   'inv.onTurn': 'Items are used on {hero}’s turn.',
   'inv.trapKit': 'Used up when you disarm a found trap.',
   'inv.used': 'used',
-  'inv.kindled': '+2 dice on the next attack.',
+  'inv.kindled': '+{n} dice on the next attack.',
   'inv.ward': 'Defence +{n} until the next round.',
   'inv.noUndead': 'No undead foe next to you.',
   'inv.veil': 'Walks through foes this turn.',
