@@ -25,7 +25,7 @@ export function getLang(): Lang {
 }
 
 export function setLang(next: Lang | 'auto') {
-  const l = next === 'auto' ? detectLang() : next;
+  const l = LANGS.includes(next as Lang) ? (next as Lang) : detectLang();
   if (l === lang) return;
   lang = l;
   if (typeof document !== 'undefined') document.documentElement.lang = l;

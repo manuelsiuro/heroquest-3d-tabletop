@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
+import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { resetProgress } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -92,11 +92,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Segmented
           id="set-lang"
           value={s.lang}
-          options={[
-            ['auto', t('settings.lang.auto')],
-            ['en', t('settings.lang.en')],
-            ['fr', t('settings.lang.fr')],
-          ]}
+          options={LANG_SETTINGS.map((v) => [v, t(`settings.lang.${v}`)])}
           set={(v) => set({ lang: v })}
         />
       </Row>
@@ -104,12 +100,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Segmented<QualitySetting>
           id="set-q"
           value={s.quality}
-          options={[
-            ['auto', t('settings.quality.auto')],
-            ['low', t('settings.quality.low')],
-            ['medium', t('settings.quality.medium')],
-            ['high', t('settings.quality.high')],
-          ]}
+          options={QUALITY_SETTINGS.map((v) => [v, t(`settings.quality.${v}`)])}
           set={(v) => set({ quality: v })}
         />
       </Row>
