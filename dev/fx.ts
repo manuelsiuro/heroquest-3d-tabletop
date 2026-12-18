@@ -168,22 +168,27 @@ let simT = 0;
     paused = true;
     quality = q;
     fx.setQuality(q);
+    const real = Math.random;
+    const seeded = (seed: string) => {
+      let s = 0;
+      for (const ch of seed) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
+      Math.random = () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    // the post pipeline draws random noise (the AO kernel) when built: seed it too
+    seeded(q);
     const cp = createPost(renderer, scene, camera, q);
     cp.setSize(innerWidth, innerHeight);
     const step = 1 / 60;
     let T = 0;
-    const real = Math.random;
     const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
     for (const [kind, id] of list) {
       for (const at of times) {
-        let s = 0;
-        for (const ch of `${q}:${kind}:${id}:${at}`) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
-        Math.random = () => {
-          s = (s + 0x6d2b79f5) | 0;
-          let t = Math.imul(s ^ (s >>> 15), 1 | s);
-          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
+        seeded(`${q}:${kind}:${id}:${at}`);
         for (let i = 0; i < 600; i++) fx.update(step, (T += step));
         const p = new THREE.Vector3(0, 0.5, kind === 'trap' ? 1.5 : -1);
         if (kind === 'spell') fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
