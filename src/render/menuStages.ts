@@ -15,6 +15,21 @@ import { rng } from '../lib/math';
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
 
+/** What the menu screens ask the scene to show. */
+export interface MenuState {
+  stage: MenuStage;
+  /** The hero the company shot is on (null: the whole company). */
+  hero: HeroClass | null;
+  /** The quest marker the war table shot leans to (index in campaign order). */
+  quest: number | null;
+  /** One mark per quest, in campaign order. */
+  marks: QuestMark[];
+  /** Where the subject sits on screen, as a fraction from the centre (x right, y down). */
+  shift: [number, number];
+}
+
+export const INITIAL_MENU_STATE: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], shift: [0, 0] };
+
 /** Where each stage stands in the title scene's world. */
 const COMPANY = new THREE.Vector3(-19, 0, 9.5);
 const TABLE = new THREE.Vector3(20, 0, 9.5);
@@ -58,14 +73,20 @@ interface CameraShot {
   look: THREE.Vector3;
 }
 
+/** A stage beside the gate: where the camera goes for it, and how it follows the menu state. */
+export interface Stage {
+  shot(s: MenuState): CameraShot;
+  /** The menu state changed (`prev`: the one before). */
+  apply?(s: MenuState, prev: MenuState): void;
+  update(dt: number, t: number): void;
+  setReducedMotion?(v: boolean): void;
+  dispose?(): void;
+}
+
 // ---------------------------------------------------------------- the company
 
-export interface CompanyStage {
-  shot(focus: HeroClass | null): CameraShot;
+export interface CompanyStage extends Stage {
   play(cls: HeroClass, anim: RigAnim): void;
-  setReducedMotion(v: boolean): void;
-  update(dt: number, t: number): void;
-  dispose(): void;
 }
 
 export function buildCompany(ctx: StageCtx): CompanyStage {
@@ -182,8 +203,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       // without the models the plinths stay empty; the menu still works
     });
 
+  const play = (cls: HeroClass, anim: RigAnim) => slots.find((s) => s.cls === cls)?.rig?.play(anim);
   return {
-    shot(focus) {
+    shot({ hero: focus }) {
       focusCls = focus;
       const s = slots.find((x) => x.cls === focus);
       if (!s) return { pos: view.clone(), look: new THREE.Vector3(COMPANY.x, 2.4, COMPANY.z - 0.6) };
@@ -193,9 +215,11 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
         look: s.base.clone().setY(PLINTH_H + 1.25),
       };
     },
-    play(cls, anim) {
-      slots.find((s) => s.cls === cls)?.rig?.play(anim);
+    apply(s, prev) {
+      // a newly chosen hero cheers
+      if (s.stage === 'company' && s.hero && s.hero !== prev.hero && !reduced) play(s.hero, 'cheer');
     },
+    play,
     setReducedMotion(v) {
       reduced = v;
       for (const s of slots) s.rig?.setReducedMotion(v);
@@ -228,13 +252,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
 
 // ---------------------------------------------------------------- the war table
 
-export interface MapStage {
-  shot(focus: number | null): CameraShot;
-  setMarks(marks: QuestMark[], focus: number | null): void;
-  update(dt: number, t: number): void;
-}
-
-export function buildMap(ctx: StageCtx): MapStage {
+export function buildMap(ctx: StageCtx): Stage {
   const { scene, own } = ctx;
   const group = new THREE.Group();
   group.name = 'war-table';
@@ -365,7 +383,7 @@ export function buildMap(ctx: StageCtx): MapStage {
 
   const view = new THREE.Vector3(TABLE.x, 6.6, TABLE.z + 4.9);
   return {
-    shot(focus) {
+    shot({ quest: focus }) {
       const look = new THREE.Vector3(TABLE.x, top, TABLE.z + 0.15);
       const pos = view.clone();
       if (focus != null && siteWorld[focus]) {
@@ -377,7 +395,7 @@ export function buildMap(ctx: StageCtx): MapStage {
       }
       return { pos, look };
     },
-    setMarks,
+    apply: (s) => setMarks(s.marks, s.quest),
     update(_dt, t) {
       markers.forEach((m, i) => {
         if (m.gem.visible) {

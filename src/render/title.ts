@@ -14,30 +14,18 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
-import { buildCompany, buildMap, MenuStage, QuestMark } from './menuStages';
+import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
 import type { HeroClass } from '../engine/types';
-import type { RigAnim } from './types';
+import type { Quality, RigAnim } from './types';
 import { rng } from '../lib/math';
 import { byTier } from './fx/tiers';
 
-export type { MenuStage, QuestMark };
+export { INITIAL_MENU_STATE };
+export type { MenuStage, MenuState, QuestMark };
 
 export interface TitleSceneOptions {
   reducedMotion: boolean;
-  quality: 'low' | 'medium' | 'high';
-}
-
-/** What the menu screens ask the scene to show. */
-export interface MenuState {
-  stage: MenuStage;
-  /** The hero the company shot is on (null: the whole company). */
-  hero: HeroClass | null;
-  /** The quest marker the war table shot leans to (index in campaign order). */
-  quest: number | null;
-  /** One mark per quest, in campaign order. */
-  marks: QuestMark[];
-  /** Where the subject sits on screen, as a fraction from the centre (x right, y down). */
-  shift: [number, number];
+  quality: Quality;
 }
 
 export interface TitleScene {
@@ -906,7 +894,9 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   // ------------------------------------------------------------ the menu stages: company and war table
   const stageCtx = { scene, quality: q, reducedMotion: opts.reducedMotion, own, addFlame };
   const company = buildCompany(stageCtx);
-  const warTable = buildMap(stageCtx);
+  /** The stages beside the gate (the gate's own shot is the dolly below). */
+  const stages: Record<Exclude<MenuStage, 'gate'>, Stage> = { company, map: buildMap(stageCtx) };
+  const eachStage = (f: (s: Stage) => void) => Object.values(stages).forEach(f);
 
   // ------------------------------------------------------------ ember runes (one merged mesh)
   const runeTex = tex(runeAtlas(), false);
@@ -1217,7 +1207,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   const shift = new THREE.Vector2();
   let wantShift = new THREE.Vector2();
   let portraitShift = 0;
-  let state: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], shift: [0, 0] };
+  let state: MenuState = INITIAL_MENU_STATE;
   let viewW = 1;
   let viewH = 1;
   let snapped = false;
@@ -1236,7 +1226,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
   };
   const wanted = (t: number, still: boolean) => {
     if (state.stage === 'gate') return gateShot(t, still);
-    const shot = state.stage === 'company' ? company.shot(state.hero) : warTable.shot(state.quest);
+    const shot = stages[state.stage].shot(state);
     wantPos.copy(shot.pos);
     wantLook.copy(shot.look);
     // narrow screens see less across: step back so the subject still fits
@@ -1290,8 +1280,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     timeU.value = STILL_TIME;
     flicker(STILL_TIME);
     placeCamera(0, 0, true);
-    company.update(0, STILL_TIME);
-    warTable.update(0, STILL_TIME);
+    eachStage((s) => s.update(0, STILL_TIME));
     draw();
   };
 
@@ -1306,8 +1295,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     timeU.value = t;
     flicker(t);
     placeCamera(t, dt, false);
-    company.update(dt, t);
-    warTable.update(dt, t);
+    eachStage((s) => s.update(dt, t));
     draw();
     if (!reduced) raf = requestAnimationFrame(frame);
   };
@@ -1342,11 +1330,10 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     resize,
     apply(next: MenuState) {
       if (disposed) return;
-      const heroChanged = next.stage === 'company' && next.hero && next.hero !== state.hero;
+      const prev = state;
       state = next;
       wantShift = new THREE.Vector2(next.shift[0], next.shift[1]);
-      warTable.setMarks(next.marks, next.quest);
-      if (heroChanged && !reduced) company.play(next.hero!, 'cheer');
+      eachStage((s) => s.apply?.(next, prev));
       if (reduced) renderStill();
     },
     play(cls: HeroClass, anim: RigAnim) {
@@ -1355,7 +1342,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     setReducedMotion(v: boolean) {
       if (disposed || v === reduced) return;
       reduced = v;
-      company.setReducedMotion(v);
+      eachStage((s) => s.setReducedMotion?.(v));
       if (v) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -1367,7 +1354,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       disposed = true;
       cancelAnimationFrame(raf);
       raf = 0;
-      company.dispose();
+      eachStage((s) => s.dispose?.());
       // geometries are all ours; materials only the ones we created (shared library materials stay)
       const geos = new Set<THREE.BufferGeometry>();
       scene.traverse((o) => {
