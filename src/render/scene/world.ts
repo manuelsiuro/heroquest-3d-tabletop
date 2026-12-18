@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { ConsumableId, DX, DY, EliteTrait, GameState, MonsterState, PropState, QuestDef, Terrain } from '../../engine/types';
-import { interactables, monsterVisible } from '../../engine/queries';
+import { ConsumableId, DX, DY, EliteTrait, GameState, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
+import { brazierIndex, interactables, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
@@ -566,9 +566,8 @@ export class World {
       const ft: number[] = [];
       for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
       this.gate(prop.root, ft);
-      const light = (prop as Partial<TorchProp>).light;
-      if (light) {
-        const entry: AnchorEntry = { anchor: light, tile: f.y * b.w + f.x, obj: prop.root };
+      if (prop.light) {
+        const entry: AnchorEntry = { anchor: prop.light, tile: f.y * b.w + f.x, obj: prop.root };
         this.lightAnchors.push(entry);
         if (f.type === 'brazier') {
           const lit = s.kindled?.includes(`f${i}`) ? 1 : 0;
@@ -603,7 +602,7 @@ export class World {
     for (const c of s.chests) {
       const prop = createChest(Boolean(c.relic), this.quality);
       prop.root.position.copy(this.world(c.x, c.y));
-      prop.root.rotation.y = (hashStr(c.id) % 4) * (Math.PI / 2) * 0 + this.facingIntoRoom(c.x, c.y);
+      prop.root.rotation.y = this.facingIntoRoom(c.x, c.y);
       prop.setOpen(c.opened);
       this.level.add(prop.root);
       this.chests.set(c.id, prop);
@@ -620,8 +619,7 @@ export class World {
       this.level.add(prop.root);
       this.altars.set(p.id, prop);
       this.gate(prop.root, [p.y * b.w + p.x]);
-      const light = (prop as Partial<TorchProp>).light;
-      if (light) this.lightAnchors.push({ anchor: light, tile: p.y * b.w + p.x, obj: prop.root });
+      this.lightAnchors.push({ anchor: prop.light, tile: p.y * b.w + p.x, obj: prop.root });
     }
     if (q.exit) {
       const st = createStairs();
@@ -1026,7 +1024,6 @@ export class World {
 
   // ---------------------------------------------------------------- state sync
 
-  /** Makes doors, chests, traps, altars, relics and figure visibility match the state. */
   /** Developer tool: the whole map lit and every figure shown. A view only; the game state is untouched. */
   private reveal = false;
   private synced: { s: GameState; visible: ArrayLike<number> } | null = null;
@@ -1038,6 +1035,7 @@ export class World {
     return new Uint8Array(this.b.w * this.b.h).fill(1);
   }
 
+  /** Makes doors, chests, traps, altars, relics and figure visibility match the state. */
   sync(s: GameState, seen: ArrayLike<number>) {
     const b = this.b;
     this.synced = { s, visible: seen };
@@ -1129,7 +1127,8 @@ export class World {
     const h = s.phase === 'heroes' ? s.heroes.find((hh) => hh.id === s.active) : undefined;
     if (h) {
       for (const id of interactables(s, h)) {
-        const f = /^f\d+$/.test(id) ? this.q.furniture[Number(id.slice(1))] : undefined;
+        const fi = brazierIndex(s, id);
+        const f = fi >= 0 ? this.q.furniture[fi] : undefined;
         const p = f ? undefined : s.props.find((pp) => pp.id === id && pp.type === 'shrine');
         const at = f ?? p;
         if (at) this.usable.push(at.y * b.w + at.x);
@@ -1166,7 +1165,7 @@ export class World {
   sealAltar(id: string) {
     this.altars.get(id)?.setSealed(true);
   }
-  revealTrap(id: string, type: 'pit' | 'spear' | 'glyph', x: number, y: number) {
+  revealTrap(id: string, type: TrapType, x: number, y: number) {
     if (this.traps.has(id)) return;
     const t = createTrap(type);
     t.root.position.copy(this.world(x, y));
@@ -1343,7 +1342,8 @@ export class World {
 
   /** Where a brazier's flame burns (for facing and effects). */
   brazierTile(id: string): [number, number] | null {
-    const f = /^f\d+$/.test(id) ? this.q.furniture[Number(id.slice(1))] : undefined;
+    const i = this.synced ? brazierIndex(this.synced.s, id) : -1;
+    const f = i >= 0 ? this.q.furniture[i] : undefined;
     return f ? [f.x, f.y] : null;
   }
 
@@ -2117,7 +2117,7 @@ export class World {
     }
     this.post.setQuality(q);
     this.fx.setQuality(q);
-    this.smoke?.setQuality(q);
+    this.smoke.setQuality(q);
     // the governor can drop a tier mid-quest: what the low tier leaves out goes with it
     this.boardMeshes?.setQuality(q);
     this.terrain?.setQuality(q);
