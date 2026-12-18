@@ -23,8 +23,29 @@ import type { Quality } from './types';
 
 const ORDER: Quality[] = ['low', 'medium', 'high'];
 
-/** Device-pixel-ratio cap per tier (phones report 3; rendering that many pixels is wasted). */
-const DPR_CAP: Record<Quality, number> = { low: 1.25, medium: 1.6, high: 2 };
+/** One tier's pipeline: ambient occlusion, bloom, the colour grade (with its film grain), antialiasing. */
+interface Pipeline {
+  ao?: boolean;
+  bloom: { strength: number; radius: number; threshold: number; smoothWidth?: number };
+  grade?: { grain?: number };
+  aa?: 'smaa' | 'fxaa';
+}
+
+/** What createPost builds per tier: a device-pixel-ratio cap and a pipeline (null: render straight to the screen). */
+export interface PostProfile {
+  dpr: Record<Quality, number>;
+  pipeline: Record<Quality, Pipeline | null>;
+}
+
+/** The game's pipeline, as in the pass order above (phones report a DPR of 3; rendering that many pixels is wasted). */
+const GAME: PostProfile = {
+  dpr: { low: 1.25, medium: 1.6, high: 2 },
+  pipeline: {
+    low: null,
+    medium: { bloom: { strength: 0.5, radius: 0.4, threshold: 0.92, smoothWidth: 0.2 }, grade: { grain: 0.025 }, aa: 'fxaa' },
+    high: { ao: true, bloom: { strength: 0.62, radius: 0.5, threshold: 0.92, smoothWidth: 0.2 }, grade: {}, aa: 'smaa' },
+  },
+};
 
 const GradeShader = {
   name: 'GradeShader',
@@ -91,6 +112,7 @@ export function createPost(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   quality: Quality,
+  profile: PostProfile = GAME,
 ): Post {
   let q = quality;
   let composer: EffectComposer | null = null;
@@ -102,7 +124,7 @@ export function createPost(
 
   function applyPixelRatio() {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    renderer.setPixelRatio(Math.min(dpr, DPR_CAP[q]));
+    renderer.setPixelRatio(Math.min(dpr, profile.dpr[q]));
   }
 
   function teardown() {
@@ -117,32 +139,29 @@ export function createPost(
     teardown();
     applyPixelRatio();
     renderer.setSize(w, h, false);
-    if (q === 'low') return;
+    const pipe = profile.pipeline[q];
+    if (!pipe) return;
     const c = new EffectComposer(renderer);
     c.setPixelRatio(renderer.getPixelRatio());
     c.setSize(w, h);
     c.addPass(new RenderPass(scene, camera));
     const pw = w * renderer.getPixelRatio();
     const ph = h * renderer.getPixelRatio();
-    if (q === 'high') {
+    if (pipe.ao) {
       const ao = new GTAOPass(scene, camera, pw, ph);
       ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 0.8, scale: 1.0, samples: 12, distanceFallOff: 1 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
       ao.blendIntensity = 0.85;
-      // Keep transparent effects (fx root, etc.) out of the AO depth/normal pass:
-      // any direct child of the scene with userData.noAO = true is hidden while it renders.
+      // Keep transparent effects out of the AO depth/normal pass: while it renders, anything
+      // flagged userData.noAO (at any depth, like the fx root) and every transparent
+      // mesh, sprite or points is hidden.
       const aoRender = ao.render.bind(ao);
       const hidden: THREE.Object3D[] = [];
       ao.render = (r, wb, rb, dt, mask) => {
-        // anything flagged noAO, at any depth, plus every transparent mesh/sprite/points
         hidden.length = 0;
         scene.traverseVisible((o) => {
-          if (o.userData.noAO) {
-            hidden.push(o);
-            return;
-          }
           const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-          if (m && (Array.isArray(m) ? m.some((x) => x.transparent) : m.transparent)) hidden.push(o);
+          if (o.userData.noAO || (m && (Array.isArray(m) ? m.some((x) => x.transparent) : m.transparent))) hidden.push(o);
         });
         for (const o of hidden) o.visible = false;
         try {
@@ -153,15 +172,17 @@ export function createPost(
       };
       c.addPass(ao);
     }
-    const bloom = new UnrealBloomPass(new THREE.Vector2(pw, ph), q === 'high' ? 0.62 : 0.5, q === 'high' ? 0.5 : 0.4, 0.92);
-    (bloom.highPassUniforms as Record<string, THREE.IUniform<number>>).smoothWidth.value = 0.2;
+    const bloom = new UnrealBloomPass(new THREE.Vector2(pw, ph), pipe.bloom.strength, pipe.bloom.radius, pipe.bloom.threshold);
+    if (pipe.bloom.smoothWidth !== undefined) (bloom.highPassUniforms as Record<string, THREE.IUniform<number>>).smoothWidth.value = pipe.bloom.smoothWidth;
     c.addPass(bloom);
     c.addPass(new OutputPass());
-    grade = new ShaderPass(GradeShader);
-    grade.uniforms.uRes.value.set(pw, ph);
-    if (q === 'medium') grade.uniforms.uGrain.value = 0.025;
-    c.addPass(grade);
-    c.addPass(q === 'high' ? new SMAAPass() : new FXAAPass());
+    if (pipe.grade) {
+      grade = new ShaderPass(GradeShader);
+      grade.uniforms.uRes.value.set(pw, ph);
+      if (pipe.grade.grain !== undefined) grade.uniforms.uGrain.value = pipe.grade.grain;
+      c.addPass(grade);
+    }
+    if (pipe.aa) c.addPass(pipe.aa === 'smaa' ? new SMAAPass() : new FXAAPass());
     composer = c;
   }
 
@@ -170,8 +191,8 @@ export function createPost(
   return {
     render(dt: number) {
       time += dt;
-      if (composer && grade) {
-        grade.uniforms.uTime.value = time;
+      if (composer) {
+        if (grade) grade.uniforms.uTime.value = time;
         composer.render(dt);
       } else {
         renderer.render(scene, camera);

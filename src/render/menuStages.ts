@@ -1,6 +1,6 @@
 // The two stages the menu camera turns to, beside the gate of the title scene:
-// the company (the four heroes as large miniatures on stone plinths, between two
-// braziers and two banners) off to the left, and the war table (a drawn map of
+// the company (the four heroes as large miniatures on stone plinths, before two
+// banners) off to the left, and the war table (a drawn map of
 // the descent with a marker per quest, lit by candles) off to the right. Both
 // sit outside the title's framing, so the title view is unchanged.
 
@@ -10,10 +10,25 @@ import { QUESTS } from '../content/quests';
 import { clothMaterial, glowMaterial, metalMaterial, paintMaterial, stoneMaterial, woodMaterial } from './materials';
 import { createHeroRig, loadFigures } from './models';
 import type { Quality, Rig, RigAnim } from './types';
-import { rng } from '../lib/math';
+import { clamp01, rng } from '../lib/math';
 
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
+
+/** What the menu screens ask the scene to show. */
+export interface MenuState {
+  stage: MenuStage;
+  /** The hero the company shot is on (null: the whole company). */
+  hero: HeroClass | null;
+  /** The quest marker the war table shot leans to (index in campaign order). */
+  quest: number | null;
+  /** One mark per quest, in campaign order. */
+  marks: QuestMark[];
+  /** Where the subject sits on screen, as a fraction from the centre (x right, y down). */
+  shift: [number, number];
+}
+
+export const INITIAL_MENU_STATE: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], shift: [0, 0] };
 
 /** Where each stage stands in the title scene's world. */
 const COMPANY = new THREE.Vector3(-19, 0, 9.5);
@@ -58,14 +73,20 @@ interface CameraShot {
   look: THREE.Vector3;
 }
 
+/** A stage beside the gate: where the camera goes for it, and how it follows the menu state. */
+export interface Stage {
+  shot(s: MenuState): CameraShot;
+  /** The menu state changed (`prev`: the one before). */
+  apply?(s: MenuState, prev: MenuState): void;
+  update(dt: number, t: number): void;
+  setReducedMotion?(v: boolean): void;
+  dispose?(): void;
+}
+
 // ---------------------------------------------------------------- the company
 
-export interface CompanyStage {
-  shot(focus: HeroClass | null): CameraShot;
+export interface CompanyStage extends Stage {
   play(cls: HeroClass, anim: RigAnim): void;
-  setReducedMotion(v: boolean): void;
-  update(dt: number, t: number): void;
-  dispose(): void;
 }
 
 export function buildCompany(ctx: StageCtx): CompanyStage {
@@ -118,7 +139,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
   // two banners on iron poles behind the company
   {
     const iron = metalMaterial('blackiron');
-    const cloth = clothMaterial('#5a1410');
+    // a copy: library materials are cached and shared, and the banner shows both faces
+    const cloth = own(clothMaterial('#5a1410').clone());
+    cloth.side = THREE.DoubleSide;
     const r = rng(17);
     for (const side of [-1, 1]) {
       const x = COMPANY.x + side * 6.8;
@@ -137,7 +160,6 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       g.computeVertexNormals();
       g.translate(x, 5.85 - 1.7, z + 0.1);
       const banner = new THREE.Mesh(own(g), cloth);
-      banner.material.side = THREE.DoubleSide;
       // an ember sigil sewn on the cloth
       const sigil = new THREE.Mesh(own(new THREE.RingGeometry(0.2, 0.3, 6).translate(x, 4.6, z + 0.2)), glowMaterial('#c8561c', 0.5));
       for (const m of [pole, bar, banner]) {
@@ -148,7 +170,6 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
     }
   }
 
-  // braziers in front, at the edges of the shot: they light the figures from the front
   // a low warm glow behind the company rims the figures (its source stays out of sight;
   // visible fires this close to the camera blinded the shots)
   {
@@ -182,8 +203,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       // without the models the plinths stay empty; the menu still works
     });
 
+  const play = (cls: HeroClass, anim: RigAnim) => slots.find((s) => s.cls === cls)?.rig?.play(anim);
   return {
-    shot(focus) {
+    shot({ hero: focus }) {
       focusCls = focus;
       const s = slots.find((x) => x.cls === focus);
       if (!s) return { pos: view.clone(), look: new THREE.Vector3(COMPANY.x, 2.4, COMPANY.z - 0.6) };
@@ -193,9 +215,11 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
         look: s.base.clone().setY(PLINTH_H + 1.25),
       };
     },
-    play(cls, anim) {
-      slots.find((s) => s.cls === cls)?.rig?.play(anim);
+    apply(s, prev) {
+      // a newly chosen hero cheers
+      if (s.stage === 'company' && s.hero && s.hero !== prev.hero && !reduced) play(s.hero, 'cheer');
     },
+    play,
     setReducedMotion(v) {
       reduced = v;
       for (const s of slots) s.rig?.setReducedMotion(v);
@@ -216,7 +240,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       key.target.position.lerp(keyAim, k);
       key.position.lerp(keyFrom, k);
       key.angle += (keyAngle - key.angle) * k;
-      key.intensity = 170 + 20 * Math.min(1, Math.max(0, (0.5 - key.angle) / 0.14));
+      key.intensity = 170 + 20 * clamp01((0.5 - key.angle) / 0.14);
       key.target.updateMatrixWorld();
     },
     dispose() {
@@ -228,13 +252,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
 
 // ---------------------------------------------------------------- the war table
 
-export interface MapStage {
-  shot(focus: number | null): CameraShot;
-  setMarks(marks: QuestMark[], focus: number | null): void;
-  update(dt: number, t: number): void;
-}
-
-export function buildMap(ctx: StageCtx): MapStage {
+export function buildMap(ctx: StageCtx): Stage {
   const { scene, own } = ctx;
   const group = new THREE.Group();
   group.name = 'war-table';
@@ -365,7 +383,7 @@ export function buildMap(ctx: StageCtx): MapStage {
 
   const view = new THREE.Vector3(TABLE.x, 6.6, TABLE.z + 4.9);
   return {
-    shot(focus) {
+    shot({ quest: focus }) {
       const look = new THREE.Vector3(TABLE.x, top, TABLE.z + 0.15);
       const pos = view.clone();
       if (focus != null && siteWorld[focus]) {
@@ -377,7 +395,7 @@ export function buildMap(ctx: StageCtx): MapStage {
       }
       return { pos, look };
     },
-    setMarks,
+    apply: (s) => setMarks(s.marks, s.quest),
     update(_dt, t) {
       markers.forEach((m, i) => {
         if (m.gem.visible) {
@@ -492,30 +510,31 @@ function drawMap(): HTMLCanvasElement {
   // the sites, by setting: gatehouse, catacomb, mine, forge, flooded archive, throne, and the
   // churchyard, the caves, the drowned quarter, the fallen hall
   const paper = 'rgba(211,186,138,1)';
-  const glyphs: Array<(x: number, y: number) => void> = [
-    (x, y) => {
+  const glyphs: Record<Biome, (x: number, y: number) => void> = {
+    gate: (x, y) => {
       g.fillRect(x - 18, y - 30, 36, 44);
       for (let k = -18; k < 18; k += 12) g.fillRect(x + k, y - 40, 7, 12);
+      // cleared first: at fractional positions the paper alone would leave ink at the door's edges
       g.clearRect(x - 6, y - 4, 12, 18);
-      g.fillStyle = 'rgba(211,186,138,1)';
+      g.fillStyle = paper;
       g.fillRect(x - 6, y - 4, 12, 18);
       g.fillStyle = ink;
     },
-    (x, y) => {
+    catacomb: (x, y) => {
       g.beginPath();
       g.arc(x, y - 8, 20, Math.PI, 0);
       g.lineTo(x + 14, y + 16);
       g.lineTo(x - 14, y + 16);
       g.closePath();
       g.fill();
-      g.fillStyle = 'rgba(211,186,138,1)';
+      g.fillStyle = paper;
       g.beginPath();
       g.arc(x - 8, y - 6, 5.5, 0, Math.PI * 2);
       g.arc(x + 8, y - 6, 5.5, 0, Math.PI * 2);
       g.fill();
       g.fillStyle = ink;
     },
-    (x, y) => {
+    mine: (x, y) => {
       g.lineWidth = 5;
       g.beginPath();
       g.moveTo(x - 20, y + 22);
@@ -526,7 +545,7 @@ function drawMap(): HTMLCanvasElement {
       g.quadraticCurveTo(x + 18, y - 26, x + 30, y - 6);
       g.stroke();
     },
-    (x, y) => {
+    forge: (x, y) => {
       g.beginPath();
       g.moveTo(x - 30, y - 14);
       g.lineTo(x + 24, y - 14);
@@ -541,7 +560,7 @@ function drawMap(): HTMLCanvasElement {
       g.closePath();
       g.fill();
     },
-    (x, y) => {
+    flooded: (x, y) => {
       g.lineWidth = 3;
       for (let k = 0; k < 3; k++) {
         g.beginPath();
@@ -553,7 +572,7 @@ function drawMap(): HTMLCanvasElement {
         g.stroke();
       }
     },
-    (x, y) => {
+    throne: (x, y) => {
       g.beginPath();
       g.moveTo(x - 28, y + 16);
       g.lineTo(x - 30, y - 16);
@@ -565,8 +584,6 @@ function drawMap(): HTMLCanvasElement {
       g.closePath();
       g.fill();
     },
-  ];
-  const more: Partial<Record<Biome, (x: number, y: number) => void>> = {
     graveyard: (x, y) => {
       // a little bell gable and two grave slabs
       g.beginPath();
@@ -664,22 +681,14 @@ function drawMap(): HTMLCanvasElement {
       g.fill();
     },
   };
-  const byBiome: Partial<Record<Biome, (x: number, y: number) => void>> = {
-    gate: glyphs[0],
-    catacomb: glyphs[1],
-    mine: glyphs[2],
-    forge: glyphs[3],
-    flooded: glyphs[4],
-    throne: glyphs[5],
-    ...more,
-  };
+
   SITES.forEach(([u, v], i) => {
     const x = u * W;
     const y = v * H - 34;
     g.lineWidth = 2;
     g.fillStyle = ink;
     g.strokeStyle = ink;
-    (byBiome[SITE_BIOMES[i]] ?? glyphs[0])(x, y);
+    glyphs[SITE_BIOMES[i]](x, y);
   });
 
   // a compass rose in the lower right

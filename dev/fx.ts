@@ -6,7 +6,11 @@ import type { SpellId } from '../src/engine/types';
 import { createFx } from '../src/render/fx/fx';
 import { floorMaterial, paintMaterial } from '../src/render/materials';
 import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/post';
-import type { Quality } from '../src/render/types';
+import type { BurstKind, Quality, SpellVisual } from '../src/render/types';
+import { SPELL_FX } from '../src/render/fx/spells';
+import { BOLTS } from '../src/render/fx/strikes';
+import { TRAPS } from '../src/render/fx/traps';
+import { BURSTS } from '../src/render/fx/bursts';
 import { qualitySelect } from './stage';
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -92,19 +96,20 @@ function sep() {
   s.className = 'sep';
   ui.appendChild(s);
 }
-const spells = Object.keys(SPELLS) as SpellId[];
-/** Spells cast on the caster's side land on the caster. */
-const self = (s: SpellId) => SPELLS[s].target === 'self' || SPELLS[s].target === 'ally';
-for (const s of spells) btn(s, () => fx.spell(s, caster, self(s) ? caster : target));
+const spells = Object.keys(SPELL_FX) as SpellVisual[];
+// spells on an ally or oneself play on the caster
+const self = new Set<SpellVisual>(spells.filter((s) => SPELLS[s].target === 'ally' || SPELLS[s].target === 'self'));
+for (const s of spells) btn(s, () => fx.spell(s, caster, self.has(s) ? caster : target));
 sep();
-for (const k of ['arrow', 'bolt', 'ash', 'lightning'] as const) btn(`bolt:${k}`, () => fx.bolt(k, caster, target));
+for (const k of Object.keys(BOLTS) as Array<keyof typeof BOLTS>) btn(`bolt:${k}`, () => fx.bolt(k, caster, target));
 btn('impact:hit', () => fx.impact(target, true));
 btn('impact:block', () => fx.impact(target, false));
+btn('drain', () => fx.drain(target, caster));
+btn('eliteFlare', () => fx.eliteFlare(target, '#ff4020'));
 sep();
-for (const k of ['pit', 'spear', 'glyph'] as const) btn(`trap:${k}`, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
+for (const k of Object.keys(TRAPS) as Array<keyof typeof TRAPS>) btn(`trap:${k}`, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
 sep();
-for (const k of ['gold', 'heal', 'dust', 'ash', 'spawn', 'seal', 'door', 'confetti'] as const)
-  btn(`burst:${k}`, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
+for (const k of Object.keys(BURSTS) as BurstKind[]) btn(`burst:${k}`, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
 sep();
 qualitySelect(ui, quality, (q) => {
   quality = q;
@@ -112,7 +117,7 @@ qualitySelect(ui, quality, (q) => {
   post.setQuality(quality);
 });
 btn('all spells', () => {
-  spells.forEach((s, i) => setTimeout(() => fx.spell(s, caster, self(s) ? caster : target), i * 250));
+  spells.forEach((s, i) => setTimeout(() => fx.spell(s, caster, self.has(s) ? caster : target), i * 250));
   return spells.length * 0.25;
 });
 
@@ -141,7 +146,7 @@ let simT = 0;
     paused = true;
     const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
     let d = 0;
-    if (kind === 'spell') d = fx.spell(id as SpellId, caster, self(id as SpellId) ? caster : target);
+    if (kind === 'spell') d = fx.spell(id as SpellId, caster, self.has(id as SpellId) ? caster : target);
     else if (kind === 'trap') d = f.trap.call(fx, id, new THREE.Vector3(0, 0.5, 1.5));
     else if (kind === 'burst') d = f.burst.call(fx, id, new THREE.Vector3(0, 0.5, -1));
     else if (kind === 'bolt') d = f.bolt.call(fx, id, caster, target);
@@ -156,6 +161,74 @@ let simT = 0;
   },
   resume() {
     paused = false;
+  },
+  /**
+   * Deterministic stills for before/after comparisons: pauses the page, seeds Math.random, and for
+   * each effect and moment clears the board, fires the effect, steps 1/60 s frames to the moment and
+   * POSTs the canvas (a data URL) to `sink?name=…`. Same list and quality → same pixels.
+   */
+  async capture(sink: string, q: Quality, list: Array<[string, string]>, times: number[]) {
+    paused = true;
+    quality = q;
+    fx.setQuality(q);
+    const real = Math.random;
+    const seeded = (seed: string) => {
+      let s = 0;
+      for (const ch of seed) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
+      Math.random = () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    };
+    // the post pipeline draws random noise (the AO kernel) when built: seed it too
+    seeded(q);
+    const cp = createPost(renderer, scene, camera, q);
+    cp.setSize(innerWidth, innerHeight);
+    const step = 1 / 60;
+    let T = 0;
+    const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
+    for (const [kind, id] of list) {
+      for (const at of times) {
+        seeded(`${q}:${kind}:${id}:${at}`);
+        for (let i = 0; i < 600; i++) fx.update(step, (T += step));
+        const p = new THREE.Vector3(0, 0.5, kind === 'trap' ? 1.5 : -1);
+        if (kind === 'spell') fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
+        else if (kind === 'trap' || kind === 'burst') f[kind].call(fx, id, p);
+        else if (kind === 'bolt') f.bolt.call(fx, id, caster, target);
+        else if (kind === 'impact') fx.impact(target, id === 'hit');
+        else if (kind === 'drain') fx.drain(target, caster);
+        else if (kind === 'elite') fx.eliteFlare(target, '#ff4020');
+        for (let t = 0; t < at; t += step) {
+          fx.update(step, (T += step));
+          cp.render(step);
+        }
+        const url = renderer.domElement.toDataURL('image/png');
+        await fetch(`${sink}&name=${q}-${kind}-${id}-${at}`, { method: 'POST', body: url });
+      }
+    }
+    Math.random = real;
+    cp.dispose();
+    return T;
+  },
+  /** Every effect at 0.2, 0.6 and 1 s, at high and low quality, posted to a local sink as `set`. */
+  async captureAll(set: string, sinkPort = 5393) {
+    const spellIds = ['cinder_bolt', 'ember_burst', 'kindle', 'rime_lance', 'frostbind', 'glacial_ward', 'chain_lightning', 'gale', 'tailwind', 'mending_bloom', 'verdant_veil', 'renewal'];
+    const burstIds = ['gold', 'heal', 'dust', 'ash', 'spawn', 'seal', 'door', 'confetti', 'sparkle', 'coins', 'crit', 'flask', 'scroll', 'glint', 'ember', 'smoke', 'flare', 'splash', 'embers', 'mist', 'dispel', 'mend', 'omen', 'blast', 'crash', 'ward', 'shaft', 'bloodglint', 'bonebreak', 'lidburst', 'ritual', 'rise'];
+    const list: Array<[string, string]> = [
+      ...spellIds.map((s): [string, string] => ['spell', s]),
+      ...['arrow', 'bolt', 'ash', 'lightning'].map((k): [string, string] => ['bolt', k]),
+      ['impact', 'hit'],
+      ['impact', 'block'],
+      ...['pit', 'spear', 'glyph'].map((k): [string, string] => ['trap', k]),
+      ...burstIds.map((b): [string, string] => ['burst', b]),
+      ['drain', 'x'],
+      ['elite', 'x'],
+    ];
+    const self = (window as unknown as { fxDebug: { capture: (...a: unknown[]) => Promise<number> } }).fxDebug;
+    for (const q of ['high', 'low'] as const) await self.capture(`http://localhost:${sinkPort}/?set=${set}`, q, list, [0.2, 0.6, 1.0]);
+    return list.length * 6;
   },
 };
 renderer.setAnimationLoop(() => {
