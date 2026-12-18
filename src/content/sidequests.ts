@@ -1,8 +1,8 @@
 // Side quests of the Deep Vaults' floors: every number the rules, the generator and the texts
-// use, the relics' and champions' names (texts `relic.<id>` and `champion.<id>`), and what each
+// use, the relics', captives' and champions' names (texts `relic.<id>`, `captive.<id>`, `champion.<id>`), and what each
 // kind pays. A floor carries none, one or two, more on deeper and bigger floors.
 
-import type { ConsumableId, EliteTrait, MonsterType, SidequestKind } from '../engine/types';
+import type { ConsumableId, EliteTrait, MonsterType, QuestDef, SidequestKind } from '../engine/types';
 import type { DelveSize } from './delve/spec';
 
 export const SIDEQUEST = {
@@ -43,6 +43,12 @@ export const SIDEQUEST_XP: Record<SidequestKind, number> = { rescue: 30, relic: 
 
 /** Relics a floor may hide (texts `relic.<id>`; the written quests' relics are not among them). */
 export const SIDE_RELICS = ['ashglass_chalice', 'pale_lodestone', 'oath_censer', 'gloam_mirror', 'tidewright_horn', 'saltbone_reliquary'] as const;
+
+/** The captives a rescue may free, one per floor (texts `captive.<id>`; every one wears the companion's figure, an old man). */
+export const CAPTIVES = ['corwen', 'aldous', 'tobin', 'emeric', 'harl', 'jory', 'osric', 'wendel'] as const;
+
+/** The captive of a floor's rescue (its id), if it has one. */
+export const captiveOf = (q: Pick<QuestDef, 'sidequests'>): string | undefined => q.sidequests?.find((d) => d.kind === 'rescue')?.captive;
 
 /** Named champions (texts `champion.<id>`). */
 export const CHAMPIONS = ['varnok', 'silt_mother', 'cinderjaw', 'hask', 'gorrum', 'pale_tithe', 'sorrel', 'ulm'] as const;

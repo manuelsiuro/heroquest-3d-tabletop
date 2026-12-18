@@ -350,7 +350,9 @@ drawer's **Spawn a monster** puts any monster type next to the selected hero.
 
 A floor may also carry side quests (none to two, more on deeper and bigger floors), never in the
 way of its stair: free a captive (the floor's companion, guarded in a far room; foes left next to the
-freed captive strike them) and lead them next to the stair; carry a named relic off the floor; slay a
+freed captive strike them) and lead them next to the stair (each floor's captive has a name, chosen
+from the floor's id, and the companion's figure in rags: a hood, a torn capelet, iron cuffs with broken
+chains, no lantern or stick; `render/models/captive.ts`, shown on the characters page); carry a named relic off the floor; slay a
 named champion (an elite a little tougher than its kind); or light three or four braziers spread over
 the floor to raise the portcullis of a dead-end vault holding a chest. Each one done pays a pile of loot
 (the vault's chest is its treasure); one still open when the floor is left fails. Placing them is

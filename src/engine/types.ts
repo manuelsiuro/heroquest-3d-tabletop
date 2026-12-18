@@ -253,6 +253,8 @@ export interface SidequestDef {
   /** rescue: the prisoner's cell (the quest's companion); relic: its chest; champion: where it waits; braziers: the vault's chest. */
   x: number;
   y: number;
+  /** rescue: who is held there (text `captive.<id>`). */
+  captive?: string;
   /** relic: its id (text `relic.<id>`), in the chest at (x, y). */
   relic?: string;
   /** champion: the monster's id, and the elite trait it always has. */

@@ -8,7 +8,7 @@ import { LEVEL_BODY } from '../content/growth';
 import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, isTalent, roomIsGood } from './contentText';
-import { TextRef, actorName, heroName, monsterName, ref } from './text';
+import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
 
@@ -231,10 +231,10 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'free':
         // a delve floor's companion is a side quest's prisoner
-        push(ref(s.sidequests ? 'log.side.free' : 'log.free', { hero: heroName(e.hero) }), 'victory');
+        push(ref(s.sidequests ? 'log.side.free' : 'log.free', { hero: heroName(e.hero), ...(s.sidequests ? { name: captiveName(s) } : {}) }), 'victory');
         break;
       case 'lead':
-        push(ref(s.sidequests ? 'log.side.lead' : 'log.lead', { hero: heroName(e.hero) }), 'info');
+        push(ref(s.sidequests ? 'log.side.lead' : 'log.lead', { hero: heroName(e.hero), ...(s.sidequests ? { name: captiveName(s) } : {}) }), 'info');
         break;
       case 'seal':
         push(ref('log.seal', { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory');

@@ -7,7 +7,7 @@ import { delveId, type DelveSpec } from '../src/content/delve/spec';
 import { XP } from '../src/content/growth';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS, questById } from '../src/content/quests';
-import { CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
+import { CAPTIVES, CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
 import { boardOf } from '../src/engine/board';
 import { damageMonster } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
@@ -21,7 +21,7 @@ import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
 import { linesFor } from '../src/ui/chronicle';
 import { sidequestLines } from '../src/ui/sidequests';
-import { tr } from '../src/ui/text';
+import { actorName, tr } from '../src/ui/text';
 import { hero, of, ok, place, revive, run, sandbox } from './helpers';
 
 /** A floor made with exactly these side quests (each test its own seeds: floors are made once). */
@@ -324,8 +324,28 @@ describe('side quests: the rules', () => {
 });
 
 describe('side quests: texts', () => {
-  it('every relic and champion has its name in English and French', () => {
-    for (const k of [...SIDE_RELICS.map((r) => `relic.${r}`), ...CHAMPIONS.map((c) => `champion.${c}`)]) {
+  it('a rescue frees a named captive: the same name on the same floor, told in its title and the chronicle', () => {
+    const id = floorWith(['rescue']);
+    const def = questById(id).sidequests!.find((d) => d.kind === 'rescue')!;
+    expect(CAPTIVES as readonly string[]).toContain(def.captive);
+    let s = sandbox(questById(id));
+    const name = en[`captive.${def.captive}` as keyof typeof en];
+    expect(tr(actorName(s, { kind: 'companion' }))).toBe(name);
+    expect(sidequestLines(s)[0].title).toContain(name);
+    const c = s.companion!;
+    beside(s, 'sellsword', c.x, c.y);
+    const r = ok(s, { a: 'interact', id: 'companion' });
+    s = r.state;
+    const told = linesFor(r.events, s).find((l) => l.text.k === 'log.side.free')!;
+    expect(tr(told.text)).toContain(name);
+    // the floors' captives differ: eight floors have more than one name among them
+    const names = new Set<string | undefined>();
+    for (let k = 0; k < 8; k++) names.add(questById(floorWith(['rescue'])).sidequests!.find((d) => d.kind === 'rescue')!.captive);
+    expect(names.size).toBeGreaterThan(1);
+  });
+
+  it('every relic, captive and champion has its name in English and French', () => {
+    for (const k of [...SIDE_RELICS.map((r) => `relic.${r}`), ...CAPTIVES.map((c) => `captive.${c}`), ...CHAMPIONS.map((c) => `champion.${c}`)]) {
       expect(en[k as keyof typeof en], k).toBeTruthy();
       expect(fr[k as keyof typeof fr], k).toBeTruthy();
     }

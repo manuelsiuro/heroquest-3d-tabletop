@@ -9,9 +9,9 @@
 
 import { buildBoard, EDGE_WALL, furnitureTiles, type Board } from '../../engine/board';
 import { DX, DY, SIDEQUEST_KINDS, type ChestDef, type MonsterPlacement, type QuestDef, type SidequestDef, type SidequestKind } from '../../engine/types';
-import { rng } from '../../lib/math';
+import { hashStr, rng } from '../../lib/math';
 import { MONSTERS } from '../monsters';
-import { CHAMPION_TRAITS, CHAMPIONS, championTypes, guardType, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_SIZE_BONUS, SIDEQUEST_WEIGHT } from '../sidequests';
+import { CAPTIVES, CHAMPION_TRAITS, CHAMPIONS, championTypes, guardType, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_SIZE_BONUS, SIDEQUEST_WEIGHT } from '../sidequests';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 type Rand = () => number;
@@ -259,7 +259,9 @@ const PLACE: Record<SidequestKind, (site: Site, id: string) => SidequestDef | nu
     site.taken[i] = site.solid[i] = 1;
     site.used.add(m.region);
     guard(site, m);
-    return { id, kind: 'rescue', ...xy(site, i), ...reward(site, 'rescue') };
+    // the captive's name comes from the floor's id, not the random stream: the rest of the floor stays as it was
+    const captive = CAPTIVES[hashStr(`${site.q.id}:captive`) % CAPTIVES.length];
+    return { id, kind: 'rescue', ...xy(site, i), captive, ...reward(site, 'rescue') };
   },
   // a relic chest in one of the farthest rooms; a dead end is now and then shut by a secret door
   relic: (site, id) => {
