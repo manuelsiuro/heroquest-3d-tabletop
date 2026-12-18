@@ -4,7 +4,7 @@
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
 import { MONSTERS } from '../content/monsters';
-import { PIECE } from '../content/pieces';
+import { BEHAVIOUR, PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
 import { cheb } from './board';
@@ -145,7 +145,7 @@ export function damageMonster(
   }
   if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
     m.phase = 2;
-    m.atk += 1;
+    m.atk += BEHAVIOUR.bossPhaseAtk;
     ctx.ev.push({ t: 'bossPhase', id: m.id });
     for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
   }

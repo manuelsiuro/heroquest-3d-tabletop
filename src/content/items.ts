@@ -40,6 +40,9 @@ export const SHOP_ORDER: ItemId[] = [
 
 export const DRAUGHT_HEAL = 4;
 
+/** Holy water: the damage it does to a boss (any other undead foe is destroyed). */
+export const HOLY_WATER_BOSS_DAMAGE = 3;
+
 /** Numbers quoted by the belt items' texts. */
 export const BELT_NUMBERS = {
   /** Fire flask: thrown up to `flaskRange` tiles (Chebyshev), burns every foe within `flaskRadius` of where it lands. */

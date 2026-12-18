@@ -28,6 +28,8 @@ export const spellsOfSchool = (s: School): SpellDef[] =>
 export const SPELL_NUMBERS = {
   kindleDice: 2,
   wardDice: 2,
+  /** verdant_veil: the ward dice it also gives (at least). */
+  veilWard: 1,
   tailwindSteps: 5,
   galePush: 3,
   chainJump: 3,

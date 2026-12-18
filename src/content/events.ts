@@ -130,6 +130,8 @@ export const EVENTS = {
   undertow: 2,
   /** quake: this many tiles near the company turn to rubble. */
   quake: 3,
+  /** kings_voice: extra attack dice every monster rolls this round. */
+  kingsVoice: 1,
   /** falling_masonry: up to this many tiles within `ventNear` steps of a hero are marked; when the monsters act stones fall there (damage), leaving rubble. */
   masonry: 3,
   masonryDamage: 2,

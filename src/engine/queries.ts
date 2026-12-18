@@ -3,12 +3,13 @@
 
 import { HEROES } from '../content/heroes';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
+import { EVENTS } from '../content/events';
 import { BELT_NUMBERS, ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
 import { TERRAIN } from '../content/terrain';
 import { PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
-import { SPELLS, spellsOfSchool } from '../content/spells';
+import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
 import { Board, boardOf, cheb, dirBetween, EDGE_OPEN } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
@@ -59,42 +60,8 @@ export const onBoard = (h: HeroState) => h.alive && !h.escaped;
 
 // ---------------------------------------------------------------- hero stats
 
-/** The hunter's fang's die against a foe still at full Body. */
-const fang = (h: HeroState, foe?: MonsterState) =>
-  h.trinket === 'hunters_fang' && foe && foe.body >= foe.maxBody ? TRINKET.fangDice : 0;
-
-/** Melee attack dice; with `foe`, against that foe (the hunter's fang counts). */
-export function heroAtk(h: HeroState, foe?: MonsterState): number {
-  const w = h.equipment.weapon ? ITEMS[h.equipment.weapon] : undefined;
-  return HEROES[h.cls].atk + (w?.atk ?? 0) + (h.kindled ? 2 : 0) + fang(h, foe);
-}
-
-/** Defence dice; `ranged`: against an arrow or a bolt (the iron knot counts). */
-export function heroDef(h: HeroState, ranged = false): number {
-  let d = HEROES[h.cls].def + h.ward;
-  if (h.equipment.helm) d += ITEMS.helm.def!;
-  if (h.equipment.shield) d += ITEMS.buckler.def!;
-  if (h.equipment.body) d += ITEMS[h.equipment.body].def!;
-  if (ranged && h.trinket === 'iron_knot') d += TRINKET.knotDice;
-  return d;
-}
-
-export function heroSpeed(h: HeroState | { cls: HeroClass; equipment: HeroState['equipment']; trinket?: TrinketId }): number {
-  const plate = h.equipment.body === 'plate' ? ITEMS.plate.move! : 0;
-  const buckle = h.trinket === 'wayfarer_buckle' ? TRINKET.buckleMove : 0;
-  return Math.max(1, HEROES[h.cls].speed + plate) + buckle;
-}
-
-/** Ranged dice: the Ranger's bow or a crossbow, whichever is better (0 = none); with `foe`, against it. */
-export function heroRanged(h: HeroState, foe?: MonsterState): number {
-  const bow = HEROES[h.cls].bow ?? 0;
-  const xbow = h.equipment.weapon === 'crossbow' ? ITEMS.crossbow.ranged! : 0;
-  const best = Math.max(bow, xbow);
-  if (best <= 0) return 0;
-  return best + (h.kindled ? 2 : 0) + (h.trinket === 'quickdraw_glove' ? TRINKET.gloveDice : 0) + fang(h, foe);
-}
-
-const heroReach = (h: HeroState) => h.equipment.weapon === 'staff';
+/** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
@@ -103,42 +70,66 @@ const heroReach = (h: HeroState) => h.equipment.weapon === 'staff';
 export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | ItemId | TrinketId; n: number; when?: 'fullBody' | 'ranged' };
 
 /**
- * Each fighting stat split into its sources, for the inventory panel. The parts of each stat
- * without `when` add up to heroAtk / heroDef / heroSpeed / heroRanged ('floor' covers the
- * minimum movement of 1).
+ * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
+ * heroDef, heroSpeed and heroRanged add the parts up; the inventory panel lists them). Gear counts
+ * through its ItemDef ('floor' covers the minimum movement of 1).
  */
-export function heroStatParts(h: HeroState): Record<'attack' | 'defence' | 'speed' | 'ranged', StatPart[]> {
+export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed' | 'ranged', StatPart[]> {
   const base = HEROES[h.cls];
   const w = h.equipment.weapon;
+  const body = h.equipment.body;
   const attack: StatPart[] = [{ from: 'base', n: base.atk }];
   if (w && ITEMS[w].atk) attack.push({ from: w, n: ITEMS[w].atk! });
-  if (h.kindled) attack.push({ from: 'kindled', n: 2 });
+  if (h.kindled) attack.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
   if (h.trinket === 'hunters_fang') attack.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
 
+  // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
   const defence: StatPart[] = [{ from: 'base', n: base.def }];
   if (h.equipment.helm) defence.push({ from: 'helm', n: ITEMS.helm.def! });
   if (h.equipment.shield) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
-  if (h.equipment.body) defence.push({ from: h.equipment.body, n: ITEMS[h.equipment.body].def! });
+  if (body) defence.push({ from: body, n: ITEMS[body].def! });
   if (h.ward) defence.push({ from: 'ward', n: h.ward });
   if (h.trinket === 'iron_knot') defence.push({ from: 'iron_knot', n: TRINKET.knotDice, when: 'ranged' });
 
   const speed: StatPart[] = [{ from: 'base', n: base.speed }];
-  if (h.equipment.body === 'plate') speed.push({ from: 'plate', n: ITEMS.plate.move! });
+  if (body && ITEMS[body].move) speed.push({ from: body, n: ITEMS[body].move! });
   const sum = speed.reduce((a, p) => a + p.n, 0);
   if (sum < 1) speed.push({ from: 'floor', n: 1 - sum });
   if (h.trinket === 'wayfarer_buckle') speed.push({ from: 'wayfarer_buckle', n: TRINKET.buckleMove });
 
+  // the Ranger's bow or a ranged weapon, whichever is better
   const ranged: StatPart[] = [];
   const bow = base.bow ?? 0;
-  const xbow = w === 'crossbow' ? ITEMS.crossbow.ranged! : 0;
-  if (bow || xbow) {
-    ranged.push(xbow > bow ? { from: 'crossbow', n: xbow } : { from: 'bow', n: bow });
-    if (h.kindled) ranged.push({ from: 'kindled', n: 2 });
+  const shot = w ? (ITEMS[w].ranged ?? 0) : 0;
+  if (bow || shot) {
+    ranged.push(shot > bow ? { from: w!, n: shot } : { from: 'bow', n: bow });
+    if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
   }
   return { attack, defence, speed, ranged };
 }
+
+/** Adds up a stat's parts: those without `when`, and those whose case holds. */
+const sumParts = (parts: StatPart[], holds: (when: NonNullable<StatPart['when']>) => boolean) =>
+  parts.reduce((a, p) => a + (!p.when || holds(p.when) ? p.n : 0), 0);
+
+/** The cases a part may count in, against `foe` (the hunter's fang: a foe still at full Body). */
+const against = (foe?: MonsterState) => (when: NonNullable<StatPart['when']>) => when === 'fullBody' && foe !== undefined && foe.body >= foe.maxBody;
+
+/** Melee attack dice; with `foe`, against that foe (the hunter's fang counts). */
+export const heroAtk = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).attack, against(foe));
+
+/** Defence dice; `ranged`: against an arrow or a bolt (the iron knot counts). */
+export const heroDef = (h: StatHero, ranged = false): number => sumParts(heroStatParts(h).defence, (when) => ranged && when === 'ranged');
+
+export const heroSpeed = (h: StatHero): number => sumParts(heroStatParts(h).speed, () => false);
+
+/** Ranged dice: the Ranger's bow or a ranged weapon, whichever is better (0 = none); with `foe`, against it. */
+export const heroRanged = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).ranged, against(foe));
+
+/** Strikes diagonally too (a staff). */
+const heroReach = (h: StatHero) => Boolean(h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
 
 export function heroSpells(h: HeroState): SpellDef[] {
   return h.schools.flatMap((sc) => spellsOfSchool(sc));
@@ -198,7 +189,7 @@ export const monsterWalkBonus = (s: GameState) => (dreadLevel(s) >= DREAD_EFFECT
 
 /** Extra attack dice every monster rolls: tide level 3, and a king's voice this round. */
 export const monsterAttackBonus = (s: GameState) =>
-  (dreadLevel(s) >= DREAD_EFFECT_LEVEL.attack ? DREAD.attackBonus : 0) + (s.empowered && s.empowered === s.round ? 1 : 0);
+  (dreadLevel(s) >= DREAD_EFFECT_LEVEL.attack ? DREAD.attackBonus : 0) + (s.empowered && s.empowered === s.round ? EVENTS.kingsVoice : 0);
 
 /** The seal objective's progress: ward altars sealed, of how many (a prayed shrine is a prop too, and does not count). */
 export function sealProgress(s: GameState): { sealed: number; total: number } {

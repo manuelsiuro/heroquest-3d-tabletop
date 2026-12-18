@@ -6,7 +6,7 @@
 import { DREAD } from '../content/dread';
 import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
-import { BELT_NUMBERS, DRAUGHT_HEAL, ITEMS } from '../content/items';
+import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE, ITEMS } from '../content/items';
 import { PIECE } from '../content/pieces';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TERRAIN } from '../content/terrain';
@@ -174,7 +174,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       const usingCleave = h.turn.acted && h.turn.cleave === 1;
       if (usingCleave && !melee) return 'err.badTarget';
       let dice = ranged ? heroRanged(h, m) : heroAtk(h, m);
-      if (HEROES[h.cls].runecraft && isConstruct(m)) dice += 1;
+      if (isConstruct(m)) dice += HEROES[h.cls].constructDice ?? 0;
       // a kindled blow is fire (a skeleton it fells stays down)
       const fire = h.kindled;
       h.kindled = false;
@@ -228,7 +228,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       h.holyWater -= 1;
       h.turn.acted = true;
       ctx.ev.push({ t: 'holyWater', hero: h.id, target: m.id });
-      damageMonster(ctx, m, m.boss ? 3 : m.body, 'spell', h.id, true);
+      damageMonster(ctx, m, m.boss ? HOLY_WATER_BOSS_DAMAGE : m.body, 'spell', h.id, true);
       return null;
     }
     case 'use':
@@ -521,7 +521,7 @@ function doCast(
     }
     case 'verdant_veil':
       h.veil = true;
-      h.ward = Math.max(h.ward, 1);
+      h.ward = Math.max(h.ward, SPELL_NUMBERS.veilWard);
       ctx.ev.push({ t: 'buff', to: h.id, buff: 'veil' });
       break;
     case 'renewal':

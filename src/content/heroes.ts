@@ -13,8 +13,12 @@ export interface HeroClassDef {
   defaultSchools: School[];
   /** Built-in bow: ranged dice (Ranger). */
   bow?: number;
-  /** Disarms discovered traps without a kit; +1 die against constructs. */
+  /** Disarms discovered traps without a kit. */
   runecraft?: boolean;
+  /** Extra attack dice against constructs (the Runesmith's runecraft). */
+  constructDice?: number;
+  /** Draughts a new party's hero sets out with. */
+  startDraughts?: number;
   /** A free extra strike after a kill, once per turn. */
   cleave?: boolean;
   color: string;
@@ -43,6 +47,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     schools: 0,
     defaultSchools: [],
     runecraft: true,
+    constructDice: 1,
     color: '#d4a017',
   },
   ranger: {
@@ -66,6 +71,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     speed: 3,
     schools: 2,
     defaultSchools: ['ember', 'frost'],
+    startDraughts: 1,
     color: '#3b6fd8',
   },
 };

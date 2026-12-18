@@ -13,6 +13,8 @@ export const PIECE = {
 };
 
 export const BEHAVIOUR = {
+  /** A boss in its second phase (from `phase2At` Body): extra attack dice. */
+  bossPhaseAtk: 1,
   /** Skeleton: Body it rises with from its bones (once). */
   riseBody: 1,
   /** Hound: extra attack dice when another monster also touches its target. */

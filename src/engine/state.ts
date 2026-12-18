@@ -15,7 +15,7 @@ export function freshParty(): PartyHero[] {
     cls,
     gold: 0,
     equipment: {},
-    draughts: cls === 'arcanist' ? 1 : 0,
+    draughts: HEROES[cls].startDraughts ?? 0,
     holyWater: 0,
     trapKits: 0,
     belt: {},
