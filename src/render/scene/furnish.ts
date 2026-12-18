@@ -1,0 +1,508 @@
+// The furnishings of a quest's dungeon: furniture (braziers lit through the light pool), doors
+// and portcullises, chests, altars and shrines, the exit stairs, torches and decor on the walls,
+// decor scattered on the floor, traps once found, relics lying on the floor, and shafts of light.
+// Each shows once one of its tiles has been explored; wall-hung things and doors sink with the
+// wall cutaway. Built at load and kept in step by `sync`; the World plays their animations.
+
+import * as THREE from 'three';
+import type { Board } from '../../engine/board';
+import { DX, DY, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
+import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap } from '../models/props';
+import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/setpieces';
+import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y } from '../models/decor';
+import { glowMaterial, radialTexture, woodMaterial } from '../materials';
+import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
+import { WALL_HEIGHT } from '../types';
+import { ROOM_THEMES, type BiomeDef } from '../biomes';
+import { CUT_HEIGHT, tileToWorld, type BoardMeshes } from './board';
+import type { FogOfWar } from './fog';
+import type { LightRig } from './lights';
+import { LightShaft } from './sky';
+import { rng } from '../../lib/math';
+
+/** What the furnishings are built from. */
+export interface FurnishCtx {
+  b: Board;
+  q: QuestDef;
+  /** The group they are added to. */
+  level: THREE.Group;
+  fog: FogOfWar;
+  quality: Quality;
+  biome: BiomeDef;
+  lights: LightRig;
+  boardMeshes: BoardMeshes;
+}
+
+export class Furnishings {
+  readonly doors = new Map<string, DoorProp>();
+  /** Portcullises, by door id: raised and lowered by their levers, never picked as doors. */
+  readonly gates = new Map<string, PortcullisProp>();
+  /** Furniture props by their index in the quest (a sarcophagus a ghoul bursts out of). */
+  readonly furniture = new Map<number, Prop>();
+  readonly chests = new Map<string, ChestProp>();
+  readonly altars = new Map<string, AltarProp>();
+  readonly shrines = new Map<string, ShrineProp>();
+  private traps = new Map<string, Prop>();
+  /** Relics lying on the floor, by "x,y". */
+  private relics = new Map<string, THREE.Object3D>();
+  /** Every prop of whatever kind (the maps above are for lookups): updated each frame, disposed with the level. */
+  private live: Prop[] = [];
+  /** Props shown only once one of their tiles has been explored. */
+  private gated: Array<{ obj: THREE.Object3D; tiles: number[] }> = [];
+  /** Torches and decor hung on walls: they shrink away when their wall is cut away. */
+  private wallHung: THREE.Object3D[] = [];
+  /** Shafts of pale light falling into a ruined hall. */
+  private shafts: LightShaft[] = [];
+  private owned: THREE.BufferGeometry[] = [];
+  private b: Board;
+  private q: QuestDef;
+  private level: THREE.Group;
+  private fog: FogOfWar;
+  private quality: Quality;
+  private biome: BiomeDef;
+  private lights: LightRig;
+  private boardMeshes: BoardMeshes;
+
+  constructor(ctx: FurnishCtx) {
+    this.b = ctx.b;
+    this.q = ctx.q;
+    this.level = ctx.level;
+    this.fog = ctx.fog;
+    this.quality = ctx.quality;
+    this.biome = ctx.biome;
+    this.lights = ctx.lights;
+    this.boardMeshes = ctx.boardMeshes;
+  }
+
+  /** Furniture, doors, chests, altars, shrines, the stairs, torches and decor (at load). */
+  build(s: GameState) {
+    this.buildProps(s);
+    this.buildTorches(s);
+    this.scatterDecor(s);
+  }
+
+  private world(x: number, y: number) {
+    return tileToWorld(this.b, x, y);
+  }
+
+  private facing(x: number, y: number) {
+    return facingIntoRoom(this.b, x, y);
+  }
+
+  private own<G extends THREE.BufferGeometry>(g: G): G {
+    this.owned.push(g);
+    return g;
+  }
+
+  private buildProps(s: GameState) {
+    const b = this.b;
+    const q = this.q;
+    q.furniture.forEach((f, i) => {
+      const w = f.w ?? 1;
+      const h = f.h ?? 1;
+      const rot = f.rot ?? 0;
+      const odd = rot % 2 === 1;
+      const prop = createFurniture(f.type, odd ? h : w, odd ? w : h, i * 13 + 5, this.quality);
+      const c = this.world(f.x + (w - 1) / 2, f.y + (h - 1) / 2);
+      prop.root.position.copy(c);
+      prop.root.rotation.y = (-rot * Math.PI) / 2;
+      this.level.add(prop.root);
+      this.live.push(prop);
+      this.furniture.set(i, prop);
+      const ft: number[] = [];
+      for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
+      this.gate(prop.root, ft);
+      if (prop.light) {
+        const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
+        if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, Boolean(s.kindled?.includes(`f${i}`)));
+      }
+    });
+    for (const d of s.doors) {
+      if (d.portcullis) {
+        // an iron grille in the doorway, worked from a lever
+        const g = createPortcullis(this.quality);
+        const p = this.world(d.x, d.y);
+        g.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
+        g.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
+        g.setOpen(d.open);
+        this.level.add(g.root);
+        this.gates.set(d.id, g);
+        this.live.push(g);
+        this.gate(g.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
+        continue;
+      }
+      const prop = createDoor(d.secret, this.quality);
+      const p = this.world(d.x, d.y);
+      prop.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
+      prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
+      prop.root.userData.door = d.id;
+      prop.setOpen(d.open);
+      this.level.add(prop.root);
+      this.doors.set(d.id, prop);
+      this.live.push(prop);
+      this.gate(prop.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
+    }
+    for (const c of s.chests) {
+      const prop = createChest(Boolean(c.relic), this.quality);
+      prop.root.position.copy(this.world(c.x, c.y));
+      prop.root.rotation.y = this.facing(c.x, c.y);
+      prop.setOpen(c.opened);
+      this.level.add(prop.root);
+      this.chests.set(c.id, prop);
+      this.live.push(prop);
+      this.gate(prop.root, [c.y * b.w + c.x]);
+    }
+    for (const p of s.props) {
+      if (p.type === 'shrine') {
+        this.shrine(p);
+        continue;
+      }
+      const prop = createAltar();
+      prop.root.position.copy(this.world(p.x, p.y));
+      prop.setSealed(p.sealed);
+      this.level.add(prop.root);
+      this.altars.set(p.id, prop);
+      this.live.push(prop);
+      this.gate(prop.root, [p.y * b.w + p.x]);
+      this.lights.add(prop.light, p.y * b.w + p.x, prop.root);
+    }
+    if (q.exit) {
+      const st = createStairs();
+      st.root.position.copy(this.world(q.exit[0], q.exit[1]));
+      st.root.rotation.y = this.facing(q.exit[0], q.exit[1]);
+      this.level.add(st.root);
+      this.live.push(st);
+      this.gate(st.root, [q.exit[1] * b.w + q.exit[0]]);
+    }
+  }
+
+  private buildTorches(s: GameState) {
+    const b = this.b;
+    const r = rng(b.w * 131 + b.h);
+    const spots = this.boardMeshes.torchSpots;
+    const byRegion = new Map<number, typeof spots>();
+    for (const sp of spots) {
+      if (!byRegion.has(sp.region)) byRegion.set(sp.region, []);
+      byRegion.get(sp.region)!.push(sp);
+    }
+    const taken = new Set<number>();
+    const blocked = new Set<number>();
+    let postGeo: THREE.BufferGeometry | null = null;
+    for (const d of s.doors) blocked.add(d.y * b.w + d.x);
+    byRegion.forEach((list, region) => {
+      const count = region === 0 ? Math.max(1, Math.round(list.length / 14)) : Math.min(3, 1 + Math.floor(list.length / 10));
+      // spread: pick spots far from each other
+      const chosen: typeof list = [];
+      for (let k = 0; k < count; k++) {
+        let best: (typeof list)[number] | null = null;
+        let bestD = -1;
+        for (let tries = 0; tries < 12; tries++) {
+          const c = list[Math.floor(r() * list.length)];
+          if (taken.has(c.tile) || blocked.has(c.tile)) continue;
+          const d = chosen.length ? Math.min(...chosen.map((o) => o.pos.distanceTo(c.pos))) : 1;
+          if (d > bestD) {
+            bestD = d;
+            best = c;
+          }
+        }
+        if (best && (chosen.length === 0 || bestD > 2.5)) {
+          chosen.push(best);
+          taken.add(best.tile);
+        }
+      }
+      for (const sp of chosen) {
+        const t = createTorch();
+        // the setting tints its torchlight
+        t.light.color = this.biome.torch;
+        // a low churchyard wall: the torch stands on a post set into it
+        if (sp.height < WALL_HEIGHT * 0.8) {
+          postGeo ??= this.own(new THREE.CylinderGeometry(0.03, 0.04, 0.9, 6, 1).translate(0, -0.33, -0.02));
+          const post = new THREE.Mesh(postGeo, woodMaterial('dark'));
+          post.castShadow = this.quality !== 'low';
+          t.root.add(post);
+        }
+        t.root.position.copy(sp.pos);
+        t.root.rotation.y = sp.rotY;
+        this.level.add(t.root);
+        this.live.push(t);
+        this.gate(t.root, [sp.tile]);
+        this.wallHung.push(t.root);
+        this.lights.add(t.light, sp.tile, t.root, 1);
+        this.lights.addTorchFlame(t.root);
+      }
+    });
+    // wall decor on some unused spots
+    let wallDecor = 0;
+    for (const sp of spots) {
+      if (taken.has(sp.tile) || r() > 0.09 || wallDecor > 18) continue;
+      taken.add(sp.tile);
+      const kind = DECOR_WALL[Math.floor(r() * DECOR_WALL.length)];
+      const seed = Math.floor(r() * 1e6);
+      // nothing hangs above a broken wall top
+      if (sp.height < WALL_HEIGHT) continue;
+      const d = createDecor(kind, seed);
+      d.root.position.copy(sp.pos);
+      d.root.position.y = WALL_DECOR_MOUNT_Y[kind] ?? 0.9;
+      d.root.rotation.y = sp.rotY;
+      this.level.add(d.root);
+      this.live.push(d);
+      this.gate(d.root, [sp.tile]);
+      this.wallHung.push(d.root);
+      wallDecor++;
+    }
+  }
+
+  private scatterDecor(s: GameState) {
+    const b = this.b;
+    const q = this.q;
+    const r = rng(b.w * 17 + b.h * 3 + 1);
+    const busy = new Set<number>();
+    const mark = (x: number, y: number) => busy.add(y * b.w + x);
+    s.heroes.forEach((h) => mark(h.x, h.y));
+    s.monsters.forEach((m) => mark(m.x, m.y));
+    s.chests.forEach((c) => mark(c.x, c.y));
+    s.traps.forEach((t) => mark(t.x, t.y));
+    s.props.forEach((p) => mark(p.x, p.y));
+    (s.pieces ?? []).forEach((p) => (p.tiles ?? [p.y * b.w + p.x]).forEach((i) => busy.add(i)));
+    s.bones?.forEach((bn) => mark(bn.x, bn.y));
+    q.start.forEach(([x, y]) => mark(x, y));
+    if (q.exit) mark(q.exit[0], q.exit[1]);
+    if (s.companion) mark(s.companion.x, s.companion.y);
+    for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain?.[i]) busy.add(i);
+    for (let i = 0; i < b.w * b.h; i++) {
+      const reg = b.region[i];
+      if (reg < 0 || busy.has(i)) continue;
+      const chance = reg === 0 ? 0.06 : 0.11;
+      if (r() > chance) continue;
+      const pool = ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR;
+      const kind = pool[Math.floor(r() * pool.length)];
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      const d = createDecor(kind, Math.floor(r() * 1e6));
+      const p = this.world(x, y);
+      // push towards the corner nearest a wall so figures stay readable
+      let ox = 0;
+      let oz = 0;
+      for (let dd = 0; dd < 4; dd++) {
+        const nx = x + DX[dd];
+        const ny = y + DY[dd];
+        if (nx < 0 || ny < 0 || nx >= b.w || ny >= b.h || b.region[ny * b.w + nx] !== reg) {
+          ox += DX[dd] * 0.3;
+          oz += DY[dd] * 0.3;
+        }
+      }
+      if (ox === 0 && oz === 0) {
+        ox = (r() - 0.5) * 0.5;
+        oz = (r() - 0.5) * 0.5;
+      }
+      d.root.position.set(p.x + ox, 0, p.z + oz);
+      d.root.rotation.y = r() * Math.PI * 2;
+      this.level.add(d.root);
+      this.live.push(d);
+      this.gate(d.root, [i]);
+    }
+  }
+
+  private gate(obj: THREE.Object3D, tiles: number[]) {
+    this.gated.push({ obj, tiles });
+    obj.visible = obj.userData.explored = tiles.some((i) => this.fog.explored(i));
+  }
+
+  applyGates() {
+    for (const g of this.gated) g.obj.visible = g.obj.userData.explored = g.tiles.some((i) => this.fog.explored(i));
+  }
+
+  /**
+   * Per-frame, after the cutaway: wall-hung things shrink away as their wall sinks.
+   * The parts shrink, not the root, so a torch's light (placed from the root) stays.
+   */
+  updateWallHung() {
+    const bm = this.boardMeshes;
+    for (const o of this.wallHung) {
+      const k = 1 - THREE.MathUtils.smoothstep(bm.cutAt(o.position.x, o.position.z), 0.2, 0.55);
+      if (o.userData.hungScale !== k) {
+        o.userData.hungScale = k;
+        for (const c of o.children) {
+          const base = (c.userData.hungBase ??= c.scale.clone()) as THREE.Vector3;
+          c.scale.copy(base).multiplyScalar(Math.max(k, 0.001));
+          // prop parts are static (matrixAutoUpdate off): refresh by hand
+          c.updateMatrix();
+        }
+      }
+      o.visible = o.userData.explored === true && k > 0.01;
+    }
+    // doors (and their stone frames) sink with the wall they stand in, to the same stub height
+    for (const d of [...this.doors.values(), ...this.gates.values()]) {
+      const sy = 1 - bm.cutAt(d.root.position.x, d.root.position.z) * (1 - CUT_HEIGHT / WALL_HEIGHT);
+      if (d.root.scale.y === sy) continue;
+      d.root.scale.y = sy;
+      d.root.updateMatrix();
+    }
+  }
+
+  /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
+  addShafts({ per100, color }: NonNullable<BiomeDef['shafts']>) {
+    const b = this.b;
+    const r = rng(b.w * 29 + b.h * 7);
+    const floor: number[] = [];
+    for (let i = 0; i < b.w * b.h; i++) if (b.region[i] > 0 && !b.solid[i]) floor.push(i);
+    const want = Math.max(1, Math.round((floor.length * per100) / 100));
+    const chosen: number[] = [];
+    for (let tries = 0; tries < want * 30 && chosen.length < want; tries++) {
+      const i = floor[Math.floor(r() * floor.length)];
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      if (chosen.some((j) => Math.hypot((j % b.w) - x, Math.floor(j / b.w) - y) < 4.5)) continue;
+      chosen.push(i);
+    }
+    for (const i of chosen) {
+      const sh = new LightShaft(color, this.quality === 'low' ? 0.09 : 0.13, i);
+      sh.root.position.copy(this.world(i % b.w, Math.floor(i / b.w)));
+      this.level.add(sh.root);
+      this.shafts.push(sh);
+      this.gate(sh.root, [i]);
+    }
+  }
+
+  /** A shrine (built once; `sealed` = used). */
+  shrine(p: Pick<PropState, 'id' | 'x' | 'y' | 'sealed'>): ShrineProp {
+    const have = this.shrines.get(p.id);
+    if (have) return have;
+    const sp = createShrine(this.quality);
+    sp.root.position.copy(this.world(p.x, p.y));
+    sp.root.rotation.y = this.facing(p.x, p.y);
+    sp.setUsed(p.sealed);
+    this.level.add(sp.root);
+    this.shrines.set(p.id, sp);
+    this.live.push(sp);
+    this.gate(sp.root, [p.y * this.b.w + p.x]);
+    this.lights.add(sp.light, p.y * this.b.w + p.x, sp.root);
+    return sp;
+  }
+
+  /** Makes doors, portcullises, chests, altars, shrines, found traps and relics match the state (no animation). */
+  sync(s: GameState) {
+    for (const d of s.doors) {
+      const g = this.gates.get(d.id);
+      if (g && g.open !== d.open) g.setOpen(d.open);
+      const p = this.doors.get(d.id);
+      if (!p) continue;
+      p.setOpen(d.open);
+      p.root.userData.door = d.id;
+    }
+    for (const c of s.chests) this.chests.get(c.id)?.setOpen(c.opened);
+    for (const a of s.props) {
+      if (a.type === 'shrine') {
+        const sp = this.shrine(a);
+        if (sp.used !== a.sealed) sp.setUsed(a.sealed);
+      } else this.altars.get(a.id)?.setSealed(a.sealed);
+    }
+    for (const t of s.traps) {
+      const want = t.found || t.spent;
+      const have = this.traps.get(t.id);
+      if (want && !have) this.revealTrap(t.id, t.type, t.x, t.y);
+    }
+    // relics lying on the floor
+    const keep = new Set<string>();
+    for (const d of s.dropped) {
+      const k = `${d.x},${d.y}`;
+      keep.add(k);
+      if (!this.relics.has(k)) {
+        const r = relicMarker();
+        r.position.copy(this.world(d.x, d.y)).setY(0.35);
+        this.level.add(r);
+        this.relics.set(k, r);
+      }
+    }
+    for (const [k, o] of this.relics)
+      if (!keep.has(k)) {
+        this.level.remove(o);
+        disposeRelic(o);
+        this.relics.delete(k);
+      }
+  }
+
+  revealTrap(id: string, type: TrapType, x: number, y: number) {
+    if (this.traps.has(id)) return;
+    const t = createTrap(type);
+    t.root.position.copy(this.world(x, y));
+    this.level.add(t.root);
+    this.traps.set(id, t);
+    this.live.push(t);
+  }
+
+  removeTrap(id: string) {
+    const t = this.traps.get(id);
+    if (!t) return;
+    this.level.remove(t.root);
+    t.dispose();
+    this.traps.delete(id);
+    this.live = this.live.filter((p) => p !== t);
+  }
+
+  update(dt: number, time: number, reduced: boolean) {
+    for (const p of this.live) p.update?.(dt, time);
+    for (const sh of this.shafts) sh.update(time, reduced);
+    for (const r of this.relics.values()) if (!reduced) r.rotation.y += dt * 1.2;
+  }
+
+  dispose() {
+    for (const p of this.live) p.dispose();
+    this.live = [];
+    this.relics.forEach(disposeRelic);
+    this.relics.clear();
+    this.shafts.forEach((sh) => sh.dispose());
+    this.shafts = [];
+    this.owned.forEach((g) => g.dispose());
+    this.owned = [];
+  }
+}
+
+/** Rotation that turns a prop's front (+Z) away from the nearest wall. */
+export function facingIntoRoom(b: { w: number; h: number; region: ArrayLike<number> }, x: number, y: number) {
+  let best = 0;
+  let bestOpen = -1;
+  for (let d = 0; d < 4; d++) {
+    let open = 0;
+    let cx = x;
+    let cy = y;
+    for (let k = 0; k < 3; k++) {
+      cx += DX[d];
+      cy += DY[d];
+      if (cx < 0 || cy < 0 || cx >= b.w || cy >= b.h || b.region[cy * b.w + cx] < 0) break;
+      open++;
+    }
+    if (open > bestOpen) {
+      bestOpen = open;
+      best = d;
+    }
+  }
+  return Math.atan2(DX[best], DY[best]);
+}
+
+function disposeRelic(o: THREE.Object3D) {
+  o.traverse((c) => {
+    if (c instanceof THREE.Sprite) c.material.dispose();
+  });
+}
+
+/** The relic marker's module caches outlive one quest; free them with the World. */
+export function disposeFurnishCaches() {
+  relicGeo?.dispose();
+  relicGeo = null;
+  // glowTex belongs to materials.ts (freed by disposeMaterials); just forget it
+  glowTex = null;
+}
+
+let relicGeo: THREE.BufferGeometry | null = null;
+let glowTex: THREE.Texture | null = null;
+function relicMarker(): THREE.Object3D {
+  relicGeo ??= new THREE.OctahedronGeometry(0.14, 0);
+  glowTex ??= radialTexture('rgba(255,160,60,0.9)', 'rgba(255,120,30,0)');
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(relicGeo, glowMaterial('#ff9a3a', 3));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(0.9);
+  g.add(m, s);
+  return g;
+}
