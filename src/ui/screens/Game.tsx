@@ -5,6 +5,7 @@ import { Campaign, finishQuest } from '../../engine/campaign';
 import {
   activeHero,
   adjacentDoors,
+  bashTargets,
   attackTargets,
   beltCount,
   beltTargets,
@@ -404,6 +405,11 @@ export function Game(props: {
         case 'door': {
           const d = adjacentDoors(cur, hh);
           if (d.length) void dispatch({ a: 'door', id: d[0] });
+          break;
+        }
+        case 'bash': {
+          const d = bashTargets(cur, hh);
+          if (d.length) void dispatch({ a: 'bash', id: d[0] });
           break;
         }
         case 'drink':

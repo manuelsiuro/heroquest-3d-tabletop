@@ -1,11 +1,11 @@
-// What is on a hero now (a spell's boon, a relic carried), as the hero cards and the inventory show it.
+// What is on a hero now (a spell's boon, a relic or a key carried), as the hero cards and the inventory show it.
 import { SPELL_NUMBERS } from '../../content/spells';
-import type { HeroState } from '../../engine/types';
+import type { HeroState, KeyColor } from '../../engine/types';
 import { t } from '../../i18n';
 import type { IconName } from '../forge/icons';
 
 export interface HeroEffect {
-  id: 'kindled' | 'ward' | 'veil' | 'relic';
+  id: 'kindled' | 'ward' | 'veil' | 'relic' | `key:${KeyColor}`;
   icon: IconName;
   /** The icon's colour class. */
   cls: string;
@@ -14,12 +14,17 @@ export interface HeroEffect {
   text: string;
 }
 
+/** A key's colour on the icon (literal classes, so the stylesheet has them). */
+const KEY_CLS: Record<KeyColor, string> = { iron: 'text-[#a9c4dc]', brass: 'text-[#e6b65a]', bone: 'text-[#efe4c6]' };
+
 export function heroEffects(h: HeroState): HeroEffect[] {
   const all: Array<HeroEffect | false | undefined> = [
     h.kindled && { id: 'kindled', icon: 'flame', cls: 'text-ember', label: t('hud.kindled'), text: t('inv.kindled', { n: SPELL_NUMBERS.kindleDice }) },
     h.ward > 0 && { id: 'ward', icon: 'shield', cls: 'text-frost', label: t('hud.warded'), text: t('inv.ward', { n: h.ward }) },
     h.veil && { id: 'veil', icon: 'rune', cls: 'text-moss', label: t('hud.veiled'), text: t('inv.veil') },
     Boolean(h.relic) && { id: 'relic', icon: 'crown', cls: 'text-ember-hi', label: t('hud.relic'), text: t(`relic.${h.relic}`) },
+    // the keys of the Deep Vaults' locked doors, each in its colour (one of a colour on a floor)
+    ...[...new Set(h.keys ?? [])].map((k): HeroEffect => ({ id: `key:${k}`, icon: 'key', cls: KEY_CLS[k], label: t(`key.${k}`), text: t('inv.key') })),
   ];
   return all.filter((e): e is HeroEffect => Boolean(e));
 }

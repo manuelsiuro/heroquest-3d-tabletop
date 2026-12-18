@@ -14,6 +14,7 @@ import { inSandbox, setSandbox } from '../game/storage';
 import { useDevBridge } from './bridge';
 import { Btn, heroName, narrow } from './controls';
 import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawer, TideSection, TurnSection } from './sections';
+import { DoorsSection } from './doorsSection';
 import { XRay } from './xray';
 
 export default function DevTool() {
@@ -209,6 +210,7 @@ export default function DevTool() {
                 spread={[spread, setSpread]}
                 chill={[chill, setChill]}
               />
+              <DoorsSection d={d} />
             </>
           )}
 

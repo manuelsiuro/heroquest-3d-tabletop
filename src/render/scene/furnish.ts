@@ -12,6 +12,7 @@ import type { Board } from '../../engine/board';
 import { DX, DY, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
 import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap, warmFurniture, type SecretDoorWalls } from '../models/props';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/setpieces';
+import { createWorkedDoor, runeColor, type WorkedDoor } from '../models/doorworks';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
 import { glowMaterial, radialTexture, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
@@ -48,6 +49,8 @@ interface ChunkProps {
 
 export class Furnishings {
   readonly doors = new Map<string, DoorProp>();
+  /** The Deep Vaults' doors (also in `doors`): locked, stuck, rune-sealed, illusory, signed secret ones. */
+  readonly worked = new Map<string, WorkedDoor>();
   /** Portcullises, by door id: raised and lowered by their levers, never picked as doors. */
   readonly gates = new Map<string, PortcullisProp>();
   /** Furniture props by their index in the quest (a sarcophagus a ghoul bursts out of). */
@@ -209,7 +212,11 @@ export class Furnishings {
         this.gate(g.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
         continue;
       }
-      const prop = createDoor(d.secret, this.quality, d.secret ? this.secretDoorWalls(d.x, d.y, d.d) : undefined);
+      const walls = d.secret ? this.secretDoorWalls(d.x, d.y, d.d) : undefined;
+      // a Deep Vaults door (locked, stuck, rune-sealed, illusory, or a secret one with a sign) has its own model
+      const worked = createWorkedDoor({ ...d, hint: q.doors[s.doors.indexOf(d)]?.hint }, this.quality, walls);
+      if (worked) this.worked.set(d.id, worked);
+      const prop = worked ?? createDoor(d.secret, this.quality, walls);
       const p = this.world(d.x, d.y);
       prop.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
       prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
@@ -485,6 +492,7 @@ export class Furnishings {
       if (!p) continue;
       p.setOpen(d.open);
       p.root.userData.door = d.id;
+      this.worked.get(d.id)?.sync(d, d.rune ? runeColor(s, d.id, (i) => this.fog.explored(i), this.b.w) : undefined);
     }
     for (const c of s.chests) this.chests.get(c.id)?.setOpen(c.opened);
     for (const a of s.props) {

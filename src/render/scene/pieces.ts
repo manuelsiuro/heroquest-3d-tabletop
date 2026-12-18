@@ -12,6 +12,9 @@ import type { Quality, SceneHost } from '../types';
 import { Tasks } from '../tasks';
 import { tileToWorld, tileYaw } from './tiles';
 import { decal, decalMaterial, scorchTex, type SetPiece, type Tile } from '../models/pieceKit';
+import { createRunestone, createSconce, runeColor, type SwitchPiece } from '../models/doorworks';
+import { EDGE_WALL } from '../../engine/board';
+import { DX, DY } from '../../engine/types';
 
 /** What the pieces need from the scene that owns them. */
 type PieceHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'shake' | 'reduced' | 'explored' | 'facing'>;
@@ -99,7 +102,15 @@ const PIECES: { [T in PieceType]: PieceKind } = {
       return { prop: br, spent: Boolean(p.gone), tiles };
     },
   },
+  // the Deep Vaults' switches of rune-sealed doors (a sconce hangs on its tile's wall: see build)
+  runestone: { place: 'room', build: (p, q) => ({ prop: switchOf(createRunestone(q), p), spent: false }) },
+  sconce: { place: 'room', build: (p, q) => ({ prop: switchOf(createSconce(q), p), spent: false }) },
 };
+
+function switchOf(sw: SwitchPiece, p: PieceState): SwitchPiece {
+  sw.setUsed(Boolean(p.on));
+  return sw;
+}
 
 export class PieceLayer {
   readonly root = new THREE.Group();
@@ -145,6 +156,9 @@ export class PieceLayer {
     else {
       prop.root.position.copy(this.at(p.x, p.y));
       prop.root.rotation.y = kind.place === 'room' ? this.host.facing(p.x, p.y) : tileYaw(tile);
+      // a sconce's back (local -Z) to the wall of its tile
+      const wall = p.type === 'sconce' ? [0, 1, 2, 3].find((d) => this.b.edge[tile * 4 + d] === EDGE_WALL) : undefined;
+      if (wall !== undefined) prop.root.rotation.y = Math.atan2(-DX[wall], -DY[wall]);
     }
     this.root.add(prop.root);
     const e: Entry = { type: p.type, prop, tiles, x: p.x, y: p.y, spent, busy: false, lit: false };
@@ -198,6 +212,12 @@ export class PieceLayer {
         const l = e.prop as LeverProp;
         if (l.on !== Boolean(p.on)) l.setOn(Boolean(p.on));
       }
+      if ((p.type === 'runestone' || p.type === 'sconce') && p.door) {
+        // a rune stone glows in its seal's colour once both are seen; a sconce glints once found
+        const sw = e.prop as SwitchPiece;
+        sw.setUsed(Boolean(p.on));
+        sw.setColor(p.type === 'sconce' ? (p.hidden ? '' : 'found') : runeColor(s, p.door, (i) => this.host.explored(i), this.b.w));
+      }
       if (p.type === 'statue' && (e.x !== p.x || e.y !== p.y)) {
         e.x = p.x;
         e.y = p.y;
@@ -240,6 +260,17 @@ export class PieceLayer {
   }
 
   // ---------------------------------------------------------------- events
+
+  /** A rune stone or a sconce is worked (its door opens elsewhere: the furnishings play that). */
+  workSwitch(id: string): Promise<void> {
+    const e = this.entries.get(id);
+    if (!e || (e.type !== 'runestone' && e.type !== 'sconce')) return Promise.resolve();
+    e.busy = true;
+    e.prop.root.visible = true;
+    return (e.prop as SwitchPiece).work().then(() => {
+      e.busy = false;
+    });
+  }
 
   /** A barrel's fuse and blast; resolves at the blast (the fire and smoke play on). */
   explode(id: string): Promise<void> {

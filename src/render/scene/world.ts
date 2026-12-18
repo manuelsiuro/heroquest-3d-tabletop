@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { ConsumableId, DX, DY, GameState, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
+import { ConsumableId, DX, DY, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
 import { brazierIndex, interactables, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
@@ -28,6 +28,8 @@ import { NightSky } from './sky';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
+import { KeyMarks } from './keys';
+import { isDelve } from '../../content/delve/spec';
 import { LightRig } from './lights';
 import { CameraRig, type CameraView } from './camera';
 import { disposeFigureCaches, FigureLayer, type FigureKey } from './figures';
@@ -106,6 +108,8 @@ export class World {
   private figs: FigureLayer;
   /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
   private pieces: PieceLayer | null = null;
+  /** Keys lying on the floor (the Deep Vaults' locked doors). */
+  private keyMarks: KeyMarks | null = null;
   /** Furniture, doors, chests, altars, shrines, torches, decor, traps, relics, light shafts (built per quest). */
   private furnish: Furnishings | null = null;
   private terrain: TerrainScene | null = null;
@@ -272,6 +276,11 @@ export class World {
     this.terrain.setVents(s.vents ?? []);
     this.pieces = new PieceLayer(b, this.quality, this.host);
     this.level.add(this.pieces.root);
+    // keys lie about only in the Deep Vaults (a written quest's scene stays as it was)
+    if (isDelve(this.q.id)) {
+      this.keyMarks = new KeyMarks(b, this.quality, this.host.explored);
+      this.level.add(this.keyMarks.root);
+    }
     this.hazards = new HazardLayer(
       this.host,
       this.quality,
@@ -372,6 +381,8 @@ export class World {
     this.figs.clear();
     this.pieces?.dispose();
     this.pieces = null;
+    this.keyMarks?.dispose();
+    this.keyMarks = null;
     this.furnish?.dispose();
     this.furnish = null;
     this.lights.clear();
@@ -403,6 +414,7 @@ export class World {
     this.furnish?.applyGates();
     this.loot.gate((i) => this.fog.explored(i));
     this.pieces?.gate();
+    this.keyMarks?.gate();
   }
 
   private world(x: number, y: number) {
@@ -531,6 +543,7 @@ export class World {
     this.smoke.sync(s.smoke ?? [], true);
     this.applyGates();
     this.pieces?.sync(s);
+    this.keyMarks?.sync(s);
     this.furnish?.sync(s);
     const c = s.companion;
     this.figs.sync(s, (m) => this.sees(s, visible, m), Boolean(c && (visible[c.y * b.w + c.x] || c.freed)));
@@ -756,6 +769,41 @@ export class World {
       await g.lower();
       this.shake(0.12);
     }
+  }
+
+  // ---------------------------------------------------------------- the Deep Vaults' doors and keys
+
+  /** A key is picked up at (x, y): it rises and fades. */
+  takeKey(key: KeyColor, x: number, y: number): Promise<void> {
+    return this.keyMarks?.take(key, x, y) ?? Promise.resolve();
+  }
+  /** A key falls to (x, y). */
+  dropKey(key: KeyColor, x: number, y: number): Promise<void> {
+    return this.keyMarks?.fall(key, x, y) ?? Promise.resolve();
+  }
+  /** A locked door's padlock drops away. */
+  unlockDoor(id: string): Promise<void> {
+    return this.furnish?.worked.get(id)?.unlock?.() ?? Promise.resolve();
+  }
+  /** A blow on a door: it shudders. */
+  bashDoor(id: string): Promise<void> {
+    return this.furnish?.worked.get(id)?.bash?.() ?? Promise.resolve();
+  }
+  /** A door gives way and crashes down. */
+  async smashDoor(id: string) {
+    await this.furnish?.worked.get(id)?.smash?.();
+    this.shake(0.1);
+  }
+  /** A rune seal's slab sinks into the floor. */
+  async unsealDoor(id: string) {
+    const w = this.furnish?.worked.get(id);
+    // a hidden passage (a secret door) sinks as a secret door does
+    if (w?.unseal) await w.unseal();
+    else this.openDoor(id);
+  }
+  /** A rune stone or a sconce is worked. */
+  workSwitch(id: string): Promise<void> {
+    return this.pieces?.workSwitch(id) ?? Promise.resolve();
   }
 
   /** The tiles either side of a door (to frame it). */
@@ -1152,6 +1200,7 @@ export class World {
     this.figs.update(dt, this.time, reduced);
     this.furnish?.update(dt, this.time, reduced);
     this.pieces?.update(dt, this.time);
+    this.keyMarks?.update(dt, this.time);
     this.terrain?.update(dt, this.time);
     this.hazards?.update(dt, this.time);
     this.mood.update(dt, this.time, reduced);

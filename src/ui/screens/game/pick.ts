@@ -1,6 +1,6 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, attackTargets, barrelBlast, boardOfState, canAct, interactables, pieceTargets, reachable } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, interactables, pieceTargets, reachable } from '../../../engine/queries';
 import type { Action, GameState, HeroClass, PieceState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
 import { modeAction, modePicksTile, type Mode } from './modes';
@@ -56,6 +56,9 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
     const door = s.doors.find((d) => d.id === p.door);
     if (door?.portcullis && !door.open) return { toast: 'err.gate', error: true };
     if (adjacentDoors(s, hh).includes(p.door)) return { dispatch: { a: 'door', id: p.door } };
+    // a locked, stuck or sealed door right there says what it wants
+    const block = door && atDoor(door, hh) ? doorBlock(door, hh) : null;
+    if (block) return { toast: block, error: true };
   }
   if (tileId == null) return null;
   const x = tileId % b.w;
@@ -67,8 +70,8 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   const fi = b.furnitureAt[tileId];
   const brazier = fi >= 0 && inter.includes(`f${fi}`) ? `f${fi}` : null;
   const comp = s.companion && s.companion.x === x && s.companion.y === y && inter.includes('companion');
-  // a lever or a statue fills its tile: tapping it pulls or shoves
-  const solid = s.pieces?.find((pp) => (pp.type === 'lever' || pp.type === 'statue') && pp.x === x && pp.y === y && inter.includes(pp.id));
+  // a lever, a statue or a rune stone fills its tile: tapping it pulls, shoves or touches; a found sconce answers a tap too
+  const solid = s.pieces?.find((pp) => ['lever', 'statue', 'runestone', 'sconce'].includes(pp.type) && pp.x === x && pp.y === y && inter.includes(pp.id));
   if (chest || prop || brazier || comp || solid) return { dispatch: { a: 'interact', id: chest?.id ?? prop?.id ?? brazier ?? solid?.id ?? 'companion' } };
   const here = x === hh.x && y === hh.y;
   if (reachable(s, hh.id).has(tileId) && !here) return { dispatch: { a: 'move', x, y } };
