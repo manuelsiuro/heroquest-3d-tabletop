@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { resetProgress } from '../../game/storage';
 import { t, useLang } from '../../i18n';
-import { Modal } from '../components/Modal';
+import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
@@ -60,31 +60,18 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
   };
   if (confirm)
     return (
-      <Modal
-        key="confirm"
+      <Confirm
         title={t('settings.reset')}
-        onClose={() => setConfirm(false)}
-        footer={
-          <>
-            <button className="f-btn" onClick={() => setConfirm(false)} data-autofocus>
-              {t('menu.cancel')}
-            </button>
-            <button
-              className="f-btn f-btn-danger"
-              onClick={() => {
-                resetProgress();
-                setConfirm(false);
-                setDone(true);
-                onReset();
-              }}
-            >
-              {t('settings.reset')}
-            </button>
-          </>
-        }
-      >
-        <p>{t('settings.resetConfirm')}</p>
-      </Modal>
+        text={t('settings.resetConfirm')}
+        yes={t('settings.reset')}
+        onNo={() => setConfirm(false)}
+        onYes={() => {
+          resetProgress();
+          setConfirm(false);
+          setDone(true);
+          onReset();
+        }}
+      />
     );
   return (
     <Modal title={t('settings.title')} onClose={onClose}>

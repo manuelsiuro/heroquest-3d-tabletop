@@ -1,29 +1,12 @@
 import { useState } from 'react';
 import { t, useLang } from '../../i18n';
-import { Modal } from '../components/Modal';
+import { Confirm, Modal } from '../components/Modal';
 
 export function GameMenu(props: { onResume(): void; onHelp(): void; onSettings(): void; onLeave(): void }) {
   useLang();
   const [confirm, setConfirm] = useState(false);
   if (confirm)
-    return (
-      <Modal
-        title={t('hud.abandon')}
-        onClose={() => setConfirm(false)}
-        footer={
-          <>
-            <button className="f-btn" onClick={() => setConfirm(false)} data-autofocus>
-              {t('menu.cancel')}
-            </button>
-            <button className="f-btn f-btn-danger" onClick={props.onLeave}>
-              {t('hud.abandon')}
-            </button>
-          </>
-        }
-      >
-        <p>{t('hud.abandonConfirm')}</p>
-      </Modal>
-    );
+    return <Confirm title={t('hud.abandon')} text={t('hud.abandonConfirm')} yes={t('hud.abandon')} onNo={() => setConfirm(false)} onYes={props.onLeave} />;
   return (
     <Modal title={t('hud.menu')} onClose={props.onResume}>
       <div className="flex flex-col gap-2">

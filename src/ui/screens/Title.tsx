@@ -4,7 +4,7 @@ import { audio } from '../../game/audio';
 import { loadQuest } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { installWay, promptInstall, useInstall } from '../install';
-import { Modal } from '../components/Modal';
+import { Confirm, Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { useMenuStage } from '../stage/menuStage';
 
@@ -106,22 +106,7 @@ export function Title(props: {
       </p>
 
       {confirmNew && (
-        <Modal
-          title={t('menu.newCampaign')}
-          onClose={() => setConfirmNew(false)}
-          footer={
-            <>
-              <button className="f-btn" onClick={() => setConfirmNew(false)} data-autofocus>
-                {t('menu.cancel')}
-              </button>
-              <button className="f-btn f-btn-danger" onClick={click(props.onNew)}>
-                {t('menu.confirm')}
-              </button>
-            </>
-          }
-        >
-          <p>{t('menu.confirmNew')}</p>
-        </Modal>
+        <Confirm title={t('menu.newCampaign')} text={t('menu.confirmNew')} yes={t('menu.confirm')} onNo={() => setConfirmNew(false)} onYes={click(props.onNew)} />
       )}
       {installHelp && (
         <Modal title={t('menu.install')} onClose={() => setInstallHelp(null)}>
