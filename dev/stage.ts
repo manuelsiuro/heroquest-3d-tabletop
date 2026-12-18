@@ -8,6 +8,7 @@ import type { LightAnchor, Quality } from '../src/render/types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../src/render/types';
 import { BOARD_RENDER_ORDER } from '../src/render/models/kit';
 import { QUALITIES } from '../src/render/post';
+import { query, type Section } from './kit/page';
 
 
 /** Renderer, scene, camera and orbit controls of the props and set-piece pages. */
@@ -84,18 +85,16 @@ export function syncLight(pl: THREE.PointLight, anchor: LightAnchor, root: THREE
   pl.color.setHex(anchor.color);
 }
 
-export function button(ui: HTMLElement, label: string, run: () => void) {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.onclick = run;
-  ui.appendChild(b);
+/** The low / medium / high picker; the choice is kept in the URL (`?q=`). */
+export function qualitySelect(section: Section, current: Quality, onChange: (q: Quality) => void) {
+  return section.select('Quality', QUALITIES, current, (q) => {
+    query.set('q', q);
+    onChange(q);
+  });
 }
 
-/** The low / medium / high picker. */
-export function qualitySelect(ui: HTMLElement, current: Quality, onChange: (q: Quality) => void) {
-  const sel = document.createElement('select');
-  for (const v of QUALITIES) sel.add(new Option(v, v, false, v === current));
-  sel.onchange = () => onChange(sel.value as Quality);
-  ui.appendChild(sel);
-  return sel;
-}
+/** The quality a page opens at: `?q=`, or `fallback`. */
+export const startQuality = (fallback: Quality): Quality => {
+  const q = query.get('q') as Quality | null;
+  return q && QUALITIES.includes(q) ? q : fallback;
+};

@@ -1,0 +1,366 @@
+.ck-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.ck-header .dk-actions {
+  margin: 0 0 12px;
+}
+
+.ck-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 20px;
+  margin-top: 4px;
+}
+
+.ck h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ck h2 .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.ck-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.ck-row + .ck-row {
+  border-top: 1px solid var(--line);
+}
+
+.ck-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 10px 11px 14px;
+}
+
+.ck-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+[data-status='pass'] .ck-dot {
+  background: var(--ok);
+}
+
+[data-status='fail'] .ck-dot {
+  background: var(--fail);
+  box-shadow: 0 0 0 3px var(--fail-soft);
+}
+
+[data-status='warn'] .ck-dot {
+  background: var(--warn);
+}
+
+[data-status='running'] .ck-dot {
+  background: var(--run);
+  box-shadow: 0 0 0 3px var(--run-soft);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.ck-row[data-queued] .ck-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--run);
+}
+
+.ck-text {
+  min-width: 0;
+}
+
+.ck-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.ck-tag {
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.ck-summary {
+  overflow: hidden;
+  margin-top: 1px;
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ck-summary.pass {
+  color: var(--text-2);
+}
+
+.ck-summary.fail {
+  color: var(--fail);
+}
+
+.ck-summary.warn {
+  color: var(--warn);
+}
+
+[data-status='running'] .ck-summary {
+  color: var(--run);
+}
+
+.ck-meta {
+  display: flex;
+  gap: 10px;
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ck-more .icon {
+  transition: transform 0.15s;
+}
+
+.ck-row.open .ck-more .icon {
+  transform: rotate(90deg);
+}
+
+.ck-options {
+  padding: 0 14px 10px 36px;
+}
+
+.ck-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ck-live {
+  padding: 0 14px 12px 36px;
+}
+
+.ck-bar {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+
+.ck-bar i {
+  display: block;
+  width: calc(var(--p, 0) * 100%);
+  height: 100%;
+  background: var(--run);
+  transition: width 0.2s;
+}
+
+.ck-bar.busy i {
+  width: 30%;
+  animation: slide 1.2s ease-in-out infinite;
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.ck-progress {
+  overflow: hidden;
+  margin-top: 6px;
+  color: var(--text-3);
+  font: 11.5px var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ck-stage:not(:empty) {
+  display: flex;
+  margin-top: 10px;
+}
+
+.ck-frame {
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: #000;
+}
+
+.ck-frame iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+.ck-body {
+  padding: 2px 14px 14px 36px;
+}
+
+.ck-body h4 {
+  margin: 10px 0 6px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ck-about {
+  margin: 0 0 8px !important;
+  color: var(--text-2);
+}
+
+.ck-hint {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.ck-output > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ck-log {
+  max-height: 320px;
+  margin: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-2);
+  font: 11.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ck-log:empty::before {
+  color: var(--text-3);
+  content: 'Waiting for output…';
+}
+
+.ck-findings section + section {
+  margin-top: 10px;
+}
+
+.ck-findings h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.ck-findings ul {
+  margin: 0;
+  padding-left: 22px;
+  color: var(--text-2);
+  font: 12px/1.6 var(--mono);
+}
+
+.ck-legend {
+  margin: 4px 0 8px !important;
+  color: var(--text-3) !important;
+  font-size: 12px;
+}
+
+.ck-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(620px, 1fr));
+  gap: 12px;
+}
+
+.ck-shots figure {
+  margin: 0;
+}
+
+.ck-pair {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.ck-pair img,
+.ck-pair canvas,
+.ck-none {
+  display: block;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  border-radius: 4px;
+  background: #000;
+}
+
+.ck-none {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+}
+
+.ck-shots figcaption {
+  margin-top: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.ck-shots figcaption b {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.ck-foot {
+  margin-top: 24px !important;
+  color: var(--text-3) !important;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .dk-doc {
+    padding: 20px 14px 48px;
+  }
+
+  .ck-head {
+    grid-template-columns: auto 1fr auto auto;
+  }
+
+  .ck-meta {
+    display: none;
+  }
+
+  .ck-options,
+  .ck-live,
+  .ck-body {
+    padding-left: 14px;
+  }
+
+  .ck-shots {
+    grid-template-columns: 1fr;
+  }
+}

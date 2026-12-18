@@ -1,4 +1,5 @@
-// Dev preview for the character rigs: `npx vite --port 5301` → /dev/characters.html
+// Dev preview for the character rigs (dashboard: /dev/#characters, or /dev/characters.html?only=goblin).
+import { panel, query, readout } from './kit/page';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -11,12 +12,12 @@ import { createCompanionRig, createHeroRig, createMonsterRig, loadFigures } from
 import { MONSTERS } from '../src/content/monsters';
 import { HERO_ORDER, type MonsterType } from '../src/engine/types';
 import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
-import type { Quality, Rig, RigAnim } from '../src/render/types';
+import type { Rig, RigAnim } from '../src/render/types';
+import { qualitySelect, startQuality } from './stage';
 
-const params = new URLSearchParams(location.search);
-const quality = (params.get('q') as Quality) ?? 'high';
-const only = params.get('only');
-const reducedMotion = params.get('rm') === '1';
+const quality = startQuality('high');
+const only = query.get('only');
+const reducedMotion = query.flag('rm');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -30,7 +31,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0d0b0a');
 scene.fog = new THREE.Fog('#0d0b0a', 14, 30);
-if (params.get('env') !== '0') {
+if (query.get('env') !== '0') {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.25;
 }
@@ -95,38 +96,28 @@ list.forEach((e, i) => {
 (window as unknown as Record<string, unknown>).__camera = camera;
 (window as unknown as Record<string, unknown>).__controls = controls;
 
-const ui = document.getElementById('ui')!;
-const btn = (label: string, fn: () => void) => {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.onclick = fn;
-  ui.appendChild(b);
+// the rigs are built at load: a change of figure, quality or motion reloads the page
+const reload = (key: string, value: string | boolean | null) => {
+  query.set(key, value);
+  location.reload();
 };
+const ui = panel('Characters');
+const figures = ui.section('Figures');
+figures.select('Show', ['all', ...new Set(entries.map((e) => e.name.split(' ')[0]))], only ?? 'all', (v) => reload('only', v === 'all' ? null : v));
+qualitySelect(figures, quality, (q) => reload('q', q));
+figures.switch('Reduced motion', reducedMotion, (on) => reload('rm', on));
+const anim = ui.section('Animation');
 // the clips a rig plays once (idle and walk run on their own)
-for (const a of CLIPS.filter((c): c is RigAnim => c !== 'idle' && c !== 'walk')) btn(a, () => rigs.forEach((r) => r.play(a)));
-let walking = false;
-btn('walk', () => {
-  walking = !walking;
-  rigs.forEach((r) => r.setMoving(walking));
-});
-for (const m of [0, 1, 2] as const) btn('hl ' + m, () => rigs.forEach((r) => r.setHighlight(m)));
-let turning = params.get('turn') === '1';
-btn('turn', () => (turning = !turning));
-// one figure alone, close up: ?only=<id>
-const pick = document.createElement('select');
-for (const name of ['all', ...new Set(entries.map((e) => e.name.split(' ')[0]))]) pick.add(new Option(name, name, false, name === (only ?? 'all')));
-pick.onchange = () => {
-  const q = new URLSearchParams(location.search);
-  if (pick.value === 'all') q.delete('only');
-  else q.set('only', pick.value);
-  location.search = q.toString();
-};
-ui.appendChild(pick);
+for (const a of CLIPS.filter((c): c is RigAnim => c !== 'idle' && c !== 'walk')) anim.button(a, () => rigs.forEach((r) => r.play(a)));
+anim.button('Walk', (on) => rigs.forEach((r) => r.setMoving(on)), { toggle: true });
+let turning = query.flag('turn');
+anim.button('Turn', (on) => (turning = on), { toggle: true, on: turning });
+const hl = ui.section('Highlight');
+for (const [m, label] of [[0, 'None'], [1, 'Selected hero'], [2, 'Valid target']] as const) hl.button(label, () => rigs.forEach((r) => r.setHighlight(m)));
 if (list.length <= 2) {
   camera.position.set(0, 1.5, 3.4);
   controls.target.set(0, 0.42, 0);
 }
-btn('reload', () => location.reload());
 
 let paused = false;
 let simT = 0;
@@ -143,7 +134,7 @@ let simT = 0;
   }
 };
 (window as unknown as Record<string, unknown>).__resume = () => (paused = false);
-const info = document.getElementById('info')!;
+const info = readout();
 const clock = new THREE.Timer();
 let frames = 0;
 function loop() {
@@ -156,11 +147,13 @@ function loop() {
     if (turning) rigs.forEach((r) => (r.root.rotation.y += dt * 0.8));
   }
   controls.update();
+  renderer.info.reset();
   composer.render();
-  if (frames++ % 30 === 0) info.textContent = `quality ${quality} · ${rigs.length} rigs · calls ${renderer.info.render.calls} · tris ${renderer.info.render.triangles}`;
+  if (frames++ % 30 === 0) info(`quality ${quality} · ${rigs.length} figures · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
   requestAnimationFrame(loop);
 }
-renderer.info.autoReset = true;
+// count the whole frame (every pass), not only the last one
+renderer.info.autoReset = false;
 loop();
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;

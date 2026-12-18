@@ -6,7 +6,8 @@ import { upgradeState } from '../engine/state';
 import type { GameState } from '../engine/types';
 import type { Settings } from './settings';
 
-const PREFIX = 'ashenvaults.';
+/** Every key the game keeps in localStorage starts with this. */
+export const PREFIX = 'ashenvaults.';
 export const KEYS = {
   version: `${PREFIX}saveVersion`,
   settings: `${PREFIX}settings`,

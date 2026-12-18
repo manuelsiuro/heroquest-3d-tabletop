@@ -1,17 +1,20 @@
+// Dev preview for the dice tray at its two sizes (dashboard: /dev/#dice).
+import { panel, query, readout } from './kit/page';
 import { countBlocks, countHits, RUNE_FACES } from '../src/engine/dice';
 import { DiceTray, type DieSpec } from '../src/render/dice3d';
 
 const a = new DiceTray(document.getElementById('a') as HTMLCanvasElement);
 const b = new DiceTray(document.getElementById('b') as HTMLCanvasElement);
-const faces = RUNE_FACES;
-const pick = () => faces[Math.floor(Math.random() * 6)];
-const log = document.getElementById('log')!;
+const pick = () => RUNE_FACES[Math.floor(Math.random() * 6)];
+const log = readout();
+let reducedMotion = query.flag('rm');
 
 async function go(dice: DieSpec[], opts: Parameters<DiceTray['roll']>[1] = {}) {
-  log.textContent = dice.map((d) => (d.kind === 'rune' ? `${d.side}:${d.face}` : d.value)).join('  ');
+  const faces = dice.map((d) => (d.kind === 'rune' ? `${d.side}:${d.face}` : d.value)).join('  ');
+  log(faces);
   const t0 = performance.now();
-  await Promise.all([a.roll(dice, opts), b.roll(dice, opts)]);
-  log.textContent += `  (${Math.round(performance.now() - t0)} ms)`;
+  await Promise.all([a.roll(dice, { reducedMotion, ...opts }), b.roll(dice, { reducedMotion, ...opts })]);
+  log(`${faces}\nsettled in ${Math.round(performance.now() - t0)} ms`);
   const hits = dice.map((d, i) => (d.kind === 'rune' && d.side === 'hero' && countHits([d.face]) ? i : -1)).filter((i) => i >= 0);
   const blocks = dice.map((d, i) => (d.kind === 'rune' && d.side === 'foe' && countBlocks([d.face], 'foe') ? i : -1)).filter((i) => i >= 0);
   for (const t of [a, b]) {
@@ -21,12 +24,19 @@ async function go(dice: DieSpec[], opts: Parameters<DiceTray['roll']>[1] = {}) {
 }
 const hero = (n: number): DieSpec[] => Array.from({ length: n }, () => ({ kind: 'rune', face: pick(), side: 'hero' }));
 const foe = (n: number): DieSpec[] => Array.from({ length: n }, () => ({ kind: 'rune', face: pick(), side: 'foe' }));
-document.getElementById('r')!.onclick = () => go(hero(4));
-document.getElementById('f')!.onclick = () => go([...hero(3), ...foe(3)]);
-document.getElementById('d')!.onclick = () => go([{ kind: 'd6', value: 1 + Math.floor(Math.random() * 6) }, { kind: 'd6', value: 1 + Math.floor(Math.random() * 6) }]);
-document.getElementById('e')!.onclick = () => go([...hero(4), ...foe(4)], { shapes: true });
-document.getElementById('fast')!.onclick = () => go(hero(3), { fast: true });
-document.getElementById('rm')!.onclick = () => go(hero(3), { reducedMotion: true });
-(window as unknown as { go: typeof go; hero: typeof hero; foe: typeof foe }).go = go;
-Object.assign(window, { hero, foe, trays: [a, b] });
-go([...hero(4), ...foe(4)]);
+const d6 = (): DieSpec => ({ kind: 'd6', value: 1 + Math.floor(Math.random() * 6) });
+
+const ui = panel('Dice');
+const roll = ui.section('Roll');
+roll.button('Hero, 4 dice', () => go(hero(4)));
+roll.button('Hero 3 + foe 3', () => go([...hero(3), ...foe(3)]));
+roll.button('Two d6', () => go([d6(), d6()]));
+roll.button('All eight shapes', () => go([...hero(4), ...foe(4)], { shapes: true }));
+roll.button('Fast roll', () => go(hero(3), { fast: true }));
+ui.section('Motion').switch('Reduced motion', reducedMotion, (on) => {
+  reducedMotion = on;
+  query.set('rm', on);
+});
+
+Object.assign(window, { go, hero, foe, trays: [a, b] });
+void go([...hero(4), ...foe(4)]);

@@ -1,4 +1,5 @@
-// Audition page for the generated music loops (see music/README.md).
+// Audition page for the generated music loops (see music/README.md); dashboard: /dev/#music.
+import './kit/page';
 import { audio } from '../src/game/audio';
 import { COMBAT, type LoopInfo } from '../src/game/music';
 import { AMBIENCES, type Ambience } from '../src/game/soundscape';
@@ -45,7 +46,7 @@ let startedAt = 0;
 let startOffset = 0;
 
 function play(id: string, offset?: number) {
-  $('synth').classList.remove('on');
+  $('synth').classList.remove('is-on');
   src?.stop();
   const buf = buffers.get(id)!;
   const [a, b] = span(loops[id]);
@@ -70,8 +71,8 @@ function play(id: string, offset?: number) {
   q.className = 'prompt';
   q.textContent = `Prompt: "${l.prompt}"`;
   $('nowPrompt').append(h, q);
-  document.querySelectorAll<HTMLButtonElement>('#tracks button').forEach((x) => x.classList.toggle('on', x.dataset.id === id));
-  document.querySelectorAll<HTMLElement>('.card').forEach((c) => c.classList.toggle('on', c.dataset.setting === l.setting));
+  document.querySelectorAll<HTMLButtonElement>('#tracks button[data-id]').forEach((x) => x.classList.toggle('is-on', x.dataset.id === id));
+  document.querySelectorAll<HTMLElement>('.card').forEach((c) => c.classList.toggle('is-on', c.dataset.setting === l.setting));
 }
 
 // one card per prompt, a button per take
@@ -82,8 +83,8 @@ const groups = new Map<string, string[]>();
 for (const [id, l] of Object.entries(loops).sort(([p], [q]) => rank(p) - rank(q) || p.localeCompare(q)))
   groups.set(l.setting, [...(groups.get(l.setting) ?? []), id]);
 for (const [setting, ids] of groups) {
-  const card = document.createElement('div');
-  card.className = 'card';
+  const card = document.createElement('section');
+  card.className = 'dk-card card';
   card.dataset.setting = setting;
   const h = document.createElement('h3');
   h.textContent = setting;
@@ -95,6 +96,8 @@ for (const [setting, ids] of groups) {
     const row = document.createElement('div');
     row.className = 'take';
     const b = document.createElement('button');
+    b.className = 'btn';
+    b.type = 'button';
     b.dataset.id = id;
     // a file named after its setting alone (gate.ogg) is the one the game plays
     b.textContent = `take ${loops[id].seed} · ${loops[id].seconds.toFixed(0)} s${id === ambienceOf(id) ? ' · in the game' : ''}`;
@@ -104,7 +107,8 @@ for (const [setting, ids] of groups) {
       play(id);
     };
     const use = document.createElement('button');
-    use.className = 'use';
+    use.className = 'btn use';
+    use.type = 'button';
     use.dataset.use = id;
     use.onclick = () => choose(id);
     row.append(b, use);
@@ -166,7 +170,7 @@ $('seam').onclick = () => {
 };
 $('bed').onclick = () => {
   bed = !bed;
-  $('bed').classList.toggle('on', bed);
+  $('bed').classList.toggle('is-on', bed);
   if (src) synth(bed);
 };
 $('synth').onclick = () => {
@@ -174,7 +178,7 @@ $('synth').onclick = () => {
   src?.stop();
   src = null;
   synth(true, 1);
-  $('synth').classList.add('on');
+  $('synth').classList.add('is-on');
 };
 $('stop').onclick = () => {
   src?.stop();
@@ -182,13 +186,13 @@ $('stop').onclick = () => {
   audio.stopMusic();
   current = null;
   $('nowPrompt').textContent = '';
-  document.querySelectorAll('button.on, .card.on').forEach((x) => x.classList.remove('on'));
-  $('bed').classList.toggle('on', bed);
+  document.querySelectorAll('.is-on').forEach((x) => x.classList.remove('is-on'));
+  $('bed').classList.toggle('is-on', bed);
 };
 const setVol = () => {
   const v = vol();
   out.gain.value = v * v;
-  if (audio.running) audio.setVolumes(v * ($('synth').classList.contains('on') ? 1 : 0.3), 0.8, false);
+  if (audio.running) audio.setVolumes(v * ($('synth').classList.contains('is-on') ? 1 : 0.3), 0.8, false);
 };
 $('vol').oninput = setVol;
 setVol();
@@ -248,14 +252,14 @@ export async function checkAll(): Promise<LoopCheck[]> {
 }
 
 $('check').onclick = async () => {
-  $('out').textContent = 'checking...';
+  $('out').innerHTML = '<span class="badge running">Checking…</span>';
   const rows = await checkAll();
   console.table(rows);
   $('out').innerHTML =
-    '<table><tr><th>track</th><th>samples expected</th><th>decoded (48 kHz)</th><th>decode rate</th><th>seam step</th><th>99.9% step</th><th></th></tr>' +
+    '<div class="dk-scroll-x"><table class="table"><tr><th>track</th><th>samples expected</th><th>decoded (48 kHz)</th><th>decode rate</th><th>seam step</th><th>99.9% step</th><th></th></tr>' +
     rows
-      .map((r) => `<tr><td>${r.id}</td><td>${r.expected}</td><td>${r.decoded}</td><td>${r.rate}</td><td>${r.seamStep.toFixed(4)}</td><td>${r.p999.toFixed(4)}</td><td>${r.ok ? 'ok' : 'CHECK'}</td></tr>`)
+      .map((r) => `<tr><td>${r.id}</td><td>${r.expected}</td><td>${r.decoded}</td><td>${r.rate}</td><td>${r.seamStep.toFixed(4)}</td><td>${r.p999.toFixed(4)}</td><td><span class="badge ${r.ok ? 'pass' : 'fail'}">${r.ok ? 'ok' : 'check'}</span></td></tr>`)
       .join('') +
-    '</table>';
+    '</table></div>';
 };
 (window as unknown as { __checkLoops: typeof checkAll }).__checkLoops = checkAll;

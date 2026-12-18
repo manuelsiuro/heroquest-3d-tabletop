@@ -1,26 +1,25 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <title>Dice tray preview</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dice · Ashen Vaults dev</title>
     <style>
-      html, body { margin: 0; min-height: 100%; background: #1a1512; color: #ddd; font: 14px sans-serif; }
-      .hud { position: absolute; left: 20px; top: 20px; display: flex; flex-direction: column; gap: 12px; }
-      canvas { width: 260px; height: 120px; background: rgba(20, 16, 14, 0.75); border: 1px solid #5a4a3a; border-radius: 10px; }
-      .big canvas { width: 520px; height: 240px; }
-      button { margin-right: 6px; }
+      html, body { height: 100%; }
+      .trays { display: grid; place-content: center; gap: 28px; min-height: 100%; padding: 24px 24px 24px 300px; }
+      figure { margin: 0; }
+      figcaption { margin-top: 6px; color: var(--text-3); font-size: 12px; }
+      canvas { display: block; border: 1px solid var(--line-strong); border-radius: 10px; background: rgb(20 16 14 / 0.75); }
+      #a { width: 260px; height: 120px; }
+      #b { width: 520px; height: 240px; }
+      @media (max-width: 860px) { .trays { padding: 24px; place-content: end center; } }
     </style>
   </head>
   <body>
-    <div class="hud">
-      <canvas id="a"></canvas>
-      <div class="big"><canvas id="b"></canvas></div>
-      <div>
-        <button id="r">roll hero 4</button><button id="f">foe 3 + hero 3</button><button id="d">2d6</button
-        ><button id="e">8 dice shapes</button><button id="fast">fast</button><button id="rm">reduced</button>
-      </div>
-      <div id="log"></div>
-    </div>
+    <main class="trays">
+      <figure><canvas id="a"></canvas><figcaption>Small tray</figcaption></figure>
+      <figure><canvas id="b"></canvas><figcaption>Large tray</figcaption></figure>
+    </main>
     <script type="module" src="./dice.ts"></script>
   </body>
 </html>

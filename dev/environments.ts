@@ -1,49 +1,60 @@
-// Dev preview of the settings: every quest with its whole map revealed.
-// `npx vite --port 5291` → /dev/environments.html?quest=2&q=high&view=iso
+// Dev preview of the settings: every quest with its whole map revealed
+// (dashboard: /dev/#environments, or /dev/environments.html?quest=2&q=high&view=iso).
+import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
 import { newCampaign } from '../src/engine/campaign';
 import { terrainCode } from '../src/engine/queries';
 import { createGame } from '../src/engine/state';
 import { loadFigures, questFigures } from '../src/render/models';
 import { CameraView, World } from '../src/render/scene/world';
-import type { Quality } from '../src/render/types';
+import { qualitySelect, startQuality } from './stage';
 
-const params = new URLSearchParams(location.search);
-const quality = (params.get('q') as Quality) ?? 'high';
+let quality = startQuality('high');
+let view = (query.get('view') as CameraView | null) ?? 'iso';
+let current = Math.min(QUESTS.length - 1, Math.max(0, Number(query.get('quest') ?? 0) || 0));
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-const ui = document.getElementById('ui')!;
-const info = document.getElementById('info')!;
+const info = readout();
 const party = newCampaign().party;
 let world: World | null = null;
 
 async function show(index: number) {
+  current = index;
   const quest = QUESTS[index];
   await loadFigures(questFigures(quest, party.map((h) => h.cls)));
   world?.dispose();
-  world = new World(canvas, { quality, reducedMotion: params.get('rm') === '1', shake: false, onPick: () => {} });
+  world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, onPick: () => {} });
   const s = createGame(quest, party, 7);
   const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);
   s.explored = Array.from(all);
   world.load(s, all);
-  world.setView((params.get('view') as CameraView) ?? 'iso');
+  world.setView(view);
   Object.assign(window, { __world: world, __state: () => s });
-  info.textContent = `${quest.id} · setting: ${quest.biome} · quality ${quality}`;
-  history.replaceState(null, '', `?quest=${index}&q=${quality}${params.get('view') ? '&view=' + params.get('view') : ''}`);
+  info(`${quest.id} · setting: ${quest.biome} · quality ${quality}`);
+  query.set('quest', index);
 }
 
-QUESTS.forEach((q, i) => {
-  const b = document.createElement('button');
-  b.textContent = `${i} · ${q.biome}`;
-  b.onclick = () => void show(i);
-  ui.appendChild(b);
+const ui = panel('Environments');
+const scene = ui.section('Scene');
+scene.select(
+  'Quest',
+  QUESTS.map((q, i) => `${i} · ${q.id} (${q.biome})`),
+  `${current} · ${QUESTS[current].id} (${QUESTS[current].biome})`,
+  (v) => void show(Number(v.split(' ')[0])),
+);
+scene.select('Camera', ['table', 'iso', 'top'] as const, view, (v) => {
+  view = v;
+  query.set('view', v);
+  world?.setView(v);
 });
-for (const v of ['table', 'iso', 'top'] as CameraView[]) {
-  const b = document.createElement('button');
-  b.textContent = v;
-  b.onclick = () => world?.setView(v);
-  ui.appendChild(b);
-}
-// 0.9 hazards, to look at without playing: cracks and their fall, falling masonry, rising water
+qualitySelect(scene, quality, (q) => {
+  quality = q;
+  void show(current);
+});
+scene.switch('Reduced motion', query.flag('rm'), (on) => {
+  query.set('rm', on);
+  void show(current);
+});
+// the hazards, to look at without playing: cracks and their fall, falling masonry, rising water
 const tiles = () => {
   const s = (window as unknown as { __state: () => import('../src/engine/types').GameState }).__state();
   const q = questById(s.questId);
@@ -54,18 +65,18 @@ const tiles = () => {
 };
 let cracked: number[] = [];
 const hz: Array<[string, () => void]> = [
-  ['collapse', () => world?.collapseBegin()],
+  ['Collapse', () => world?.collapseBegin()],
   [
-    'cracks',
+    'Cracks',
     () => {
       const { out } = tiles();
       cracked = out.filter((_, i) => i % 5 === 0).slice(0, 24);
       world?.addCracks(cracked);
     },
   ],
-  ['fall', () => void world?.terrainChange(cracked, 'chasm')],
+  ['Fall', () => void world?.terrainChange(cracked, 'chasm')],
   [
-    'masonry',
+    'Masonry',
     () => {
       const { out } = tiles();
       cracked = out.slice(40, 43);
@@ -73,13 +84,13 @@ const hz: Array<[string, () => void]> = [
     },
   ],
   [
-    'stones',
+    'Stones',
     () => {
       void world?.masonryFall(cracked).then(() => world?.terrainChange(cracked, 'rubble'));
     },
   ],
   [
-    'flood',
+    'Flood',
     () => {
       const { s, out, w } = tiles();
       const water = terrainCode('water');
@@ -90,10 +101,7 @@ const hz: Array<[string, () => void]> = [
     },
   ],
 ];
-for (const [name, fn] of hz) {
-  const b = document.createElement('button');
-  b.textContent = name;
-  b.onclick = fn;
-  ui.appendChild(b);
-}
-void show(Number(params.get('quest') ?? 0));
+const hazards = ui.section('Hazards');
+for (const [name, fn] of hz) hazards.button(name, fn);
+hazards.note('Cracks, then Fall: a chasm opens. Masonry, then Stones: rubble falls. Flood: the water spreads.');
+void show(current);

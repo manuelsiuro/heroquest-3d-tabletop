@@ -1,4 +1,5 @@
-// Audition and measurement page for the background (see src/game/soundscape.ts).
+// Audition and measurement page for the background (see src/game/soundscape.ts); dashboard: /dev/#audio.
+import './kit/page';
 import { audio } from '../src/game/audio';
 import { AMBIENCES, Ambience, darkReverb, Soundscape } from '../src/game/soundscape';
 import { rng } from '../src/lib/math';
@@ -11,23 +12,25 @@ const $ = (id: string) => document.getElementById(id)!;
 let combat = false;
 for (const a of AMBIENCES) {
   const b = document.createElement('button');
+  b.className = 'btn';
+  b.type = 'button';
   b.textContent = a;
   b.onclick = () => {
     audio.unlock();
     audio.setVolumes(Number(($('vol') as HTMLInputElement).value), 0.8, false);
     audio.startMusic(a);
-    document.querySelectorAll('#amb button').forEach((x) => x.classList.toggle('on', x === b));
+    document.querySelectorAll('#amb button').forEach((x) => x.classList.toggle('is-on', x === b));
   };
   $('amb').appendChild(b);
 }
 $('combat').onclick = () => {
   combat = !combat;
   audio.setIntensity(combat ? 1 : 0);
-  $('combat').classList.toggle('on', combat);
+  $('combat').classList.toggle('is-on', combat);
 };
 $('stop').onclick = () => {
   audio.stopMusic();
-  document.querySelectorAll('#amb button').forEach((x) => x.classList.remove('on'));
+  document.querySelectorAll('#amb button').forEach((x) => x.classList.remove('is-on'));
 };
 $('vol').oninput = () => audio.setVolumes(Number(($('vol') as HTMLInputElement).value), 0.8, false);
 
@@ -181,18 +184,18 @@ export async function measureAll(seconds = 24) {
 function table(rows: Awaited<ReturnType<typeof measureAll>>) {
   const pct = (v: number) => (v * 100).toFixed(1) + ' %';
   $('out').innerHTML =
-    '<table><tr><th>background</th><th>peak</th><th>level dB</th><th>heard dB(A)</th><th>centre Hz</th><th>heard centre Hz</th><th>&lt; 80 Hz</th><th>80–250</th><th>250–1k</th><th>&gt; 1 kHz</th></tr>' +
+    '<div class="dk-scroll-x"><table class="table"><tr><th>background</th><th>peak</th><th>level dB</th><th>heard dB(A)</th><th>centre Hz</th><th>heard centre Hz</th><th>&lt; 80 Hz</th><th>80–250</th><th>250–1k</th><th>&gt; 1 kHz</th></tr>' +
     rows
       .map(
         (r) =>
           `<tr><td>${r.name}</td><td>${r.peak.toFixed(3)}</td><td>${r.rmsDb.toFixed(1)}</td><td>${r.loudDb.toFixed(1)}</td><td>${r.centroidHz.toFixed(0)}</td><td>${r.heardHz.toFixed(0)}</td><td>${pct(r.sub)}</td><td>${pct(r.low)}</td><td>${pct(r.mid)}</td><td>${pct(r.high)}</td></tr>`
       )
       .join('') +
-    '</table>';
+    '</table></div>';
 }
 
 $('measure').onclick = async () => {
-  $('out').textContent = 'Rendering…';
+  $('out').innerHTML = '<span class="badge running">Rendering…</span>';
   table(await measureAll());
 };
 

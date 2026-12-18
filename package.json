@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "deadcode": "npx --yes knip@6 --no-progress",
     "cycles": "tsx scripts/dev/cycles.ts",
+    "rules:hash": "tsx scripts/dev/rulesHash.ts",
     "models": "tsx scripts/models.ts",
     "items": "tsx scripts/items.ts",
     "models:pack": "tsx scripts/pack-models.ts",

@@ -14,11 +14,12 @@ Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs
 
 ```sh
 npm install        # .npmrc sets legacy-peer-deps
-npm run dev        # http://localhost:5291
+npm run dev        # http://localhost:5291; the dev dashboard is at /dev/
 npm test           # Vitest: engine, content, campaign, balance bot, i18n, storage, figure models
 npm run typecheck  # tsc over src, dev, tests and scripts
 npm run deadcode   # knip: unused files, exports and dependencies (should print nothing)
 npm run cycles     # import cycles between modules (CI fails on any)
+npm run rules:hash # fingerprint of the rules (the bot plays every quest; compare before and after)
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
@@ -43,8 +44,8 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `dev/cycles.ts` (import cycle check). |
-| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `setpieces.html` (room pieces, terrain and their animations), `audio.html` (listen to and measure each ambience), `music.html` (listen to the generated loops with their prompts, check the seams, choose a take per setting), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint), `dev/devServer.ts` (the dev dashboard's back end). |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 ## Where to add things
 
@@ -65,11 +66,13 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`) |
 | A key or a target mode | | `ui/hud/keys.ts`, `MODES` (`ui/screens/game/modes.ts`) |
+| A dev tool page or a check | | a page in `dev/` built with `dev/kit/page.ts`, listed in `TOOLS` (`dev/kit/tools.ts`); a check in `CHECKS` (`dev/kit/checks.ts`), and an npm script one also in `SERVER_CHECKS` (`scripts/dev/devServer.ts`) |
 
 Shared helpers come first: `lib/math.ts` for numbers and noise, `render/canvas.ts`,
 `render/geometry.ts` and `render/glsl.ts` for textures, meshes and shader chunks,
 `render/models/kit*.ts` for model parts. Before merging, `npm run typecheck`, `npm test`,
-`npm run deadcode` and `npm run cycles` should all be clean.
+`npm run deadcode` and `npm run cycles` should all be clean: the dev dashboard's Checks page
+runs them all, with the fingerprints that prove a clean-up changed nothing.
 
 ## Figures
 
@@ -299,6 +302,39 @@ campaign and quest are no longer written (`setSandbox` in `storage.ts`; settings
 Cheats are pure functions in `src/engine/devOps.ts` (tested in `tests/devOps.test.ts`) and run
 like an action, through the same animation, chronicle and end-of-quest path as play.
 
+## Dev dashboard
+
+`npm run dev` prints its address: `http://localhost:5291/dev/`. It gathers every dev tool,
+each in its own frame (one WebGL and audio state at a time), with a search (`/`), Alt+↑/↓ to
+step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`).
+
+- **The game** at 412×915, 915×412, 1280×800 or the whole pane (the frame has that real size,
+  shown scaled down).
+- **3D previews**: characters, props, set pieces, environments, effects, dice and the title
+  scene, each with a control panel (quality, reduced motion, and its own buttons) and a line of
+  figures (draw calls, triangles, frame rate). Errors in a tool show as a red count in the
+  dashboard's bar. Each still opens alone (`/dev/fx.html`), and keeps its console handle
+  (`fxDebug`, `spDebug`…), listed on the overview.
+- **Audio**: the soundscape and the music loops pages.
+- **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
+  with its details and output, and the sidebar counts the failures.
+  - On the dev server: unit tests, type check, dead code, import cycles, the rules
+    fingerprint and the production build: the npm scripts, run as from a terminal.
+  - In the browser: the scene fingerprint (every quest's world and the title scene, hashed),
+    the music loop points, the effects screenshots (330 shots compared pixel by pixel, with
+    baseline, now and a difference map for each that differs) and the UI layout sweep, at the
+    sizes and languages ticked on its row. The sweep plays the campaign forward: it copies the
+    game's save first and puts it back afterwards.
+  - The fingerprints compare with a baseline: the first run offers to keep it, and a later
+    difference offers to accept it when the change was meant. A scene that differs is built
+    a second time: a difference that does not repeat is reported as unstable, not as a change
+    (`/dev/sceneHash.html?detail=high:ashgate` lists that scene's objects one by one).
+    Baselines and shots live in `.devdata/` (not committed).
+
+The dashboard's back end (`scripts/dev/devServer.ts`) exists only in the dev server. It runs
+nothing but the npm scripts in its list, and answers only to this computer: the dev server
+also listens on the network for phones, and those requests are refused.
+
 ## Offline app (PWA)
 
 - `vite-sw.ts` writes `sw.js` at build time. Its cache is named `ashen-<build hash>`, and
@@ -317,9 +353,10 @@ like an action, through the same animation, chronicle and end-of-quest path as p
 - Layouts to check, in English and in French (French runs about a third longer): desktop,
   360×641 (a small phone such as a Galaxy S24), 412×915 portrait, 915×412 landscape, and a
   phone's landscape browser view (about 780×330, where the title screen goes side by side).
-  `dev/uiSweep.ts` walks every screen, dialog and HUD state in the current language and
-  window size and lists text that is cut off, off screen or spilling out of its frame; an
-  empty result means nothing was found. It cannot judge looks: still read screenshots.
+  The UI layout sweep (Checks page of the dev dashboard, or `dev/uiSweep.ts` in the game's
+  console) walks every screen, dialog and HUD state and lists text that is cut off, off
+  screen or spilling out of its frame; an empty result means nothing was found. It cannot
+  judge looks: still read screenshots.
 - Narrow phones (under 640 px) get short action labels in a grid (one row up to six actions,
   two rows past that) and the tutorial tip at the top, under the hero row.
 - On an Android phone over USB (developer options and USB debugging on):
@@ -331,9 +368,8 @@ like an action, through the same animation, chronicle and end-of-quest path as p
 - The music is Ogg Opus, checked in Chrome. Browsers that cannot decode it (some Safari and iOS
   versions) fall back to the synth background at full level; check on an iPhone before relying
   on it there.
-- Room pieces, terrain and the four new settings can be previewed alone at
-  `/dev/setpieces.html` and `/dev/environments.html` (with buttons for the collapse, cracks,
-  falling stones and floods).
+- Room pieces, terrain and the settings can be previewed alone in the dev dashboard's Set
+  pieces and Environments (with buttons for the collapse, cracks, falling stones and floods).
 
 ## Deploy
 

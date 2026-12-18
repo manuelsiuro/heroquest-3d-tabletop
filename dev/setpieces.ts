@@ -1,5 +1,6 @@
-// Dev preview for set pieces and terrain overlays: `npx vite --port 5302 --strictPort`, open /dev/setpieces.html.
+// Dev preview for set pieces and terrain overlays (dashboard: /dev/#setpieces).
 // Debug handle: window.spDebug (view presets, focus on a piece, pause/advance time, trigger animations, draw stats).
+import { panel, readout, query } from './kit/page';
 import * as THREE from 'three';
 import { ELITE_TRAITS } from '../src/engine/types';
 import { createTorch } from '../src/render/models/props';
@@ -8,11 +9,10 @@ import { setModelsReducedMotion } from '../src/render/models';
 import { createTerrainLayer, type TerrainKind } from '../src/render/models/terrainTiles';
 import type { Quality } from '../src/render/types';
 import { WALL_THICKNESS } from '../src/render/types';
-import { addBoardSlab, addPreviewLights, addWallSegment, button as uiButton, createStage, qualitySelect, stagePost, syncLight } from './stage';
+import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySelect, stagePost, startQuality, syncLight } from './stage';
 import { type SetPiece, type Tile } from '../src/render/models/pieceKit';
 
-const params = new URLSearchParams(location.search);
-let quality: Quality = (params.get('q') as Quality) || 'high';
+let quality = startQuality('high');
 
 const { renderer, scene, camera, controls } = createStage(42);
 
@@ -188,70 +188,77 @@ build();
 
 // ---------------------------------------------------------------- UI
 
-const ui = document.getElementById('ui')!;
-const btn = (label: string, run: () => void) => uiButton(ui, label, run);
+const ui = panel('Set pieces');
 type Any = Record<string, (...a: unknown[]) => unknown>;
 const call = (name: string, fn: string, ...args: unknown[]) => (P[name] as unknown as Any)[fn](...args);
 
-const sel = qualitySelect(ui, quality, (q) => {
+const render = ui.section('Render');
+const sel = qualitySelect(render, quality, (q) => {
   quality = q;
   post.setQuality(quality);
   build();
 });
-sel.id = 'quality';
-const rm = document.createElement('label');
-const rmBox = document.createElement('input');
-rmBox.id = 'reduced-motion';
-rmBox.type = 'checkbox';
-rmBox.onchange = () => setModelsReducedMotion(rmBox.checked);
-rm.append(rmBox, 'reduced motion');
-ui.appendChild(rm);
-btn('reset all', () => build());
-btn('shrine: pray', () => call('shrine', 'pray'));
-btn('cart: run', () =>
-  call('cart', 'run', [
-    [0, 0],
-    [1, 0],
-    [2, 0],
-    [3, 0],
-    [4, 0],
-    [4, 1],
-    [4, 2],
-  ]),
-);
-btn('cart: reset', () => call('cart', 'reset'));
-btn('vent: erupt', () => call('vent', 'erupt'));
-let lit = false;
-btn('barrel: fuse', () => call('barrel', 'setLit', (lit = !lit)));
-btn('barrel: explode', () => call('barrel', 'explode'));
-btn('barrel: reset', () => call('barrel', 'reset'));
-btn('chandelier: fall', () => call('chandelier', 'fall'));
-btn('chandelier: reset', () => call('chandelier', 'reset'));
-btn('lever: pull', () => call('lever', 'pull', !(P.lever as unknown as { on: boolean }).on));
-btn('portcullis: raise', () => call('portcullis', 'raise'));
-btn('portcullis: lower', () => call('portcullis', 'lower'));
-let dir = 1;
-btn('statue: slide', () => {
-  call('statue', 'slide', dir, 0);
-  dir = -dir;
+const rmBox = render.switch('Reduced motion', query.flag('rm'), (on) => {
+  query.set('rm', on);
+  setModelsReducedMotion(on);
 });
-btn('bridge: cut', () => call('bridge', 'cut'));
-btn('bridge: reset', () => call('bridge', 'reset'));
-btn('bones: reassemble', () => call('bones', 'reassemble'));
-btn('bones: reset', () => call('bones', 'reset'));
-const ritual = document.createElement('label');
-const slider = document.createElement('input');
+setModelsReducedMotion(rmBox.checked);
+render.button('Reset all', () => build());
+
+const act = (piece: string, actions: Array<[string, () => void]>) => {
+  const sec = ui.section(piece);
+  for (const [label, run] of actions) sec.button(label, run);
+  return sec;
+};
+act('Shrine', [['Pray', () => call('shrine', 'pray')]]);
+act('Mine cart', [
+  ['Run', () => call('cart', 'run', [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2]])],
+  ['Reset', () => call('cart', 'reset')],
+]);
+act('Vent', [['Erupt', () => call('vent', 'erupt')]]);
+act('Barrel', [
+  ['Explode', () => call('barrel', 'explode')],
+  ['Reset', () => call('barrel', 'reset')],
+]).button('Fuse lit', (on) => call('barrel', 'setLit', on), { toggle: true });
+act('Chandelier', [
+  ['Fall', () => call('chandelier', 'fall')],
+  ['Reset', () => call('chandelier', 'reset')],
+]);
+act('Lever', [['Pull', () => call('lever', 'pull', !(P.lever as unknown as { on: boolean }).on)]]);
+act('Portcullis', [
+  ['Raise', () => call('portcullis', 'raise')],
+  ['Lower', () => call('portcullis', 'lower')],
+]);
+let dir = 1;
+act('Statue', [
+  [
+    'Slide',
+    () => {
+      call('statue', 'slide', dir, 0);
+      dir = -dir;
+    },
+  ],
+]);
+act('Bridge', [
+  ['Cut', () => call('bridge', 'cut')],
+  ['Reset', () => call('bridge', 'reset')],
+]);
+act('Bones', [
+  ['Reassemble', () => call('bones', 'reassemble')],
+  ['Reset', () => call('bones', 'reset')],
+]);
+const ritual = act('Ritual circle', [
+  ['Break', () => call('ritual', 'break')],
+  [
+    'Reset',
+    () => {
+      slider.value = '0';
+      call('ritual', 'reset');
+    },
+  ],
+]);
+const slider = ritual.slider('Progress', { min: 0, max: 1, step: 0.01, value: 0 }, (v) => call('ritual', 'progress', v));
 slider.id = 'ritual-progress';
-slider.type = 'range';
-slider.min = '0';
-slider.max = '1';
-slider.step = '0.01';
-slider.value = '0';
-slider.oninput = () => call('ritual', 'progress', Number(slider.value));
-ritual.append('ritual', slider);
-ui.appendChild(ritual);
-btn('ritual: break', () => call('ritual', 'break'));
-btn('ritual: reset', () => call('ritual', 'reset'));
 
 // ---------------------------------------------------------------- camera & debug
 
@@ -349,6 +356,10 @@ function step(dt: number) {
   P,
 };
 
+const info = readout();
+let frames = 0;
+// count the whole frame (every post pass), not only the last one
+renderer.info.autoReset = false;
 const clock = new THREE.Timer();
 function frame() {
   clock.update();
@@ -356,7 +367,9 @@ function frame() {
   if (!paused) step(dt);
   controls.update();
   lamp.position.copy(controls.target).add(new THREE.Vector3(0.6, 1.4, 0.9));
+  renderer.info.reset();
   post.render(paused ? 0 : dt);
+  if (frames++ % 30 === 0) info(`quality ${quality} · ${placed.length} pieces · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
   requestAnimationFrame(frame);
 }
 frame();

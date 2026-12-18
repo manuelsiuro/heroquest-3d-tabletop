@@ -1,4 +1,6 @@
-// Dev preview for the FX system and post pipeline: `npx vite --port 5303 --strictPort`, open /dev/fx.html.
+// Dev preview for the FX system and post pipeline (dashboard: /dev/#fx). The Checks page drives
+// fxDebug.captureAll() for its before/after screenshots.
+import { panel, query, readout } from './kit/page';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { SPELLS } from '../src/content/spells';
@@ -11,7 +13,7 @@ import { SPELL_FX } from '../src/render/fx/spells';
 import { BOLTS } from '../src/render/fx/strikes';
 import { TRAPS } from '../src/render/fx/traps';
 import { BURSTS } from '../src/render/fx/bursts';
-import { qualitySelect } from './stage';
+import { qualitySelect, startQuality } from './stage';
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -21,8 +23,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
-const params = new URLSearchParams(location.search);
-let quality: Quality = (params.get('q') as Quality) || pickQuality(renderer);
+let quality = startQuality(pickQuality(renderer));
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0b0908');
@@ -79,48 +80,48 @@ addEventListener('resize', () => {
   post.setSize(innerWidth, innerHeight);
 });
 
-const ui = document.getElementById('ui')!;
-const info = document.getElementById('info')!;
+const ui = panel('Effects');
+const info = readout();
 let last = '';
-function btn(label: string, run: () => number) {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.onclick = () => {
-    const d = run();
-    last = `${label}: ${d.toFixed(2)} s`;
-  };
-  ui.appendChild(b);
-}
-function sep() {
-  const s = document.createElement('div');
-  s.className = 'sep';
-  ui.appendChild(s);
-}
+/** Fire an effect; its length (s) goes to the readout. */
+const fire = (sec: ReturnType<typeof ui.section>, label: string, run: () => number) =>
+  sec.button(label, () => {
+    last = `${label}: ${run().toFixed(2)} s`;
+  });
 const spells = Object.keys(SPELL_FX) as SpellVisual[];
 // spells on an ally or oneself play on the caster
 const self = new Set<SpellVisual>(spells.filter((s) => SPELLS[s].target === 'ally' || SPELLS[s].target === 'self'));
-for (const s of spells) btn(s, () => fx.spell(s, caster, self.has(s) ? caster : target));
-sep();
-for (const k of Object.keys(BOLTS) as Array<keyof typeof BOLTS>) btn(`bolt:${k}`, () => fx.bolt(k, caster, target));
-btn('impact:hit', () => fx.impact(target, true));
-btn('impact:block', () => fx.impact(target, false));
-btn('drain', () => fx.drain(target, caster));
-btn('eliteFlare', () => fx.eliteFlare(target, '#ff4020'));
-sep();
-for (const k of Object.keys(TRAPS) as Array<keyof typeof TRAPS>) btn(`trap:${k}`, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
-sep();
-for (const k of Object.keys(BURSTS) as BurstKind[]) btn(`burst:${k}`, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
-sep();
-qualitySelect(ui, quality, (q) => {
+
+const render = ui.section('Render');
+qualitySelect(render, quality, (q) => {
   quality = q;
   fx.setQuality(quality);
   post.setQuality(quality);
 });
-btn('all spells', () => {
+fx.setReducedMotion(query.flag('rm'));
+render.switch('Reduced motion', query.flag('rm'), (on) => {
+  query.set('rm', on);
+  fx.setReducedMotion(on);
+});
+fire(render, 'All spells in turn', () => {
   spells.forEach((s, i) => setTimeout(() => fx.spell(s, caster, self.has(s) ? caster : target), i * 250));
   return spells.length * 0.25;
 });
+const spellSec = ui.section('Spells');
+for (const s of spells) fire(spellSec, s, () => fx.spell(s, caster, self.has(s) ? caster : target));
+const strikes = ui.section('Bolts and blows');
+for (const k of Object.keys(BOLTS) as Array<keyof typeof BOLTS>) fire(strikes, `bolt: ${k}`, () => fx.bolt(k, caster, target));
+fire(strikes, 'hit', () => fx.impact(target, true));
+fire(strikes, 'block', () => fx.impact(target, false));
+fire(strikes, 'drain', () => fx.drain(target, caster));
+fire(strikes, 'elite flare', () => fx.eliteFlare(target, '#ff4020'));
+const traps = ui.section('Traps');
+for (const k of Object.keys(TRAPS) as Array<keyof typeof TRAPS>) fire(traps, k, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
+const bursts = ui.section('Bursts');
+for (const k of Object.keys(BURSTS) as BurstKind[]) fire(bursts, k, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
 
+// count the whole frame (every post pass), not only the last one
+renderer.info.autoReset = false;
 const timer = new THREE.Timer();
 let frames = 0;
 let acc = 0;
@@ -128,7 +129,7 @@ let fps = 0;
 let paused = false;
 let simT = 0;
 // Debug hook for screenshots: fxDebug.shoot('spell', 'cinder_bolt', 0.3) freezes the effect 0.3 s in.
-(window as unknown as Record<string, unknown>).fxDebug = {
+const fxDebug = {
   fx,
   caster,
   target,
@@ -165,9 +166,10 @@ let simT = 0;
   /**
    * Deterministic stills for before/after comparisons: pauses the page, seeds Math.random, and for
    * each effect and moment clears the board, fires the effect, steps 1/60 s frames to the moment and
-   * POSTs the canvas (a data URL) to `sink?name=…`. Same list and quality → same pixels.
+   * hands the canvas to `onShot` as a PNG. Same list and quality → same pixels. Shots are taken at a
+   * pixel ratio of 1 (the frame's CSS size), whatever the screen.
    */
-  async capture(sink: string, q: Quality, list: Array<[string, string]>, times: number[]) {
+  async capture(q: Quality, list: Array<[string, string]>, times: number[], onShot: (name: string, png: Blob) => Promise<void>) {
     paused = true;
     quality = q;
     fx.setQuality(q);
@@ -182,6 +184,7 @@ let simT = 0;
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
       };
     };
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => 1 });
     // the post pipeline draws random noise (the AO kernel) when built: seed it too
     seeded(q);
     const cp = createPost(renderer, scene, camera, q);
@@ -189,57 +192,66 @@ let simT = 0;
     const step = 1 / 60;
     let T = 0;
     const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
-    for (const [kind, id] of list) {
-      for (const at of times) {
-        seeded(`${q}:${kind}:${id}:${at}`);
-        for (let i = 0; i < 600; i++) fx.update(step, (T += step));
-        const p = new THREE.Vector3(0, 0.5, kind === 'trap' ? 1.5 : -1);
-        if (kind === 'spell') fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
-        else if (kind === 'trap' || kind === 'burst') f[kind].call(fx, id, p);
-        else if (kind === 'bolt') f.bolt.call(fx, id, caster, target);
-        else if (kind === 'impact') fx.impact(target, id === 'hit');
-        else if (kind === 'drain') fx.drain(target, caster);
-        else if (kind === 'elite') fx.eliteFlare(target, '#ff4020');
-        for (let t = 0; t < at; t += step) {
-          fx.update(step, (T += step));
-          cp.render(step);
+    try {
+      for (const [kind, id] of list) {
+        for (const at of times) {
+          seeded(`${q}:${kind}:${id}:${at}`);
+          for (let i = 0; i < 600; i++) fx.update(step, (T += step));
+          const p = new THREE.Vector3(0, 0.5, kind === 'trap' ? 1.5 : -1);
+          if (kind === 'spell') fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
+          else if (kind === 'trap' || kind === 'burst') f[kind].call(fx, id, p);
+          else if (kind === 'bolt') f.bolt.call(fx, id, caster, target);
+          else if (kind === 'impact') fx.impact(target, id === 'hit');
+          else if (kind === 'drain') fx.drain(target, caster);
+          else if (kind === 'elite') fx.eliteFlare(target, '#ff4020');
+          for (let t = 0; t < at; t += step) {
+            fx.update(step, (T += step));
+            cp.render(step);
+          }
+          // toBlob copies the canvas now, before anything else draws
+          const png = await new Promise<Blob>((ok, fail) => renderer.domElement.toBlob((b) => (b ? ok(b) : fail(new Error('no image'))), 'image/png'));
+          await onShot(`${q}-${kind}-${id}-${at}.png`, png);
         }
-        const url = renderer.domElement.toDataURL('image/png');
-        await fetch(`${sink}&name=${q}-${kind}-${id}-${at}`, { method: 'POST', body: url });
       }
+    } finally {
+      Math.random = real;
+      delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+      cp.dispose();
+      post.setSize(innerWidth, innerHeight);
     }
-    Math.random = real;
-    cp.dispose();
     return T;
   },
-  /** Every effect at 0.2, 0.6 and 1 s, at high and low quality, posted to a local sink as `set`. */
-  async captureAll(set: string, sinkPort = 5393) {
-    const spellIds = ['cinder_bolt', 'ember_burst', 'kindle', 'rime_lance', 'frostbind', 'glacial_ward', 'chain_lightning', 'gale', 'tailwind', 'mending_bloom', 'verdant_veil', 'renewal'];
-    const burstIds = ['gold', 'heal', 'dust', 'ash', 'spawn', 'seal', 'door', 'confetti', 'sparkle', 'coins', 'crit', 'flask', 'scroll', 'glint', 'ember', 'smoke', 'flare', 'splash', 'embers', 'mist', 'dispel', 'mend', 'omen', 'blast', 'crash', 'ward', 'shaft', 'bloodglint', 'bonebreak', 'lidburst', 'ritual', 'rise'];
+  /** Every effect at 0.2, 0.6 and 1 s, at high and low quality; returns the number of shots. */
+  async captureAll(onShot: (name: string, png: Blob, index: number, total: number) => Promise<void>) {
     const list: Array<[string, string]> = [
-      ...spellIds.map((s): [string, string] => ['spell', s]),
-      ...['arrow', 'bolt', 'ash', 'lightning'].map((k): [string, string] => ['bolt', k]),
+      ...spells.map((s): [string, string] => ['spell', s]),
+      ...Object.keys(BOLTS).map((k): [string, string] => ['bolt', k]),
       ['impact', 'hit'],
       ['impact', 'block'],
-      ...['pit', 'spear', 'glyph'].map((k): [string, string] => ['trap', k]),
-      ...burstIds.map((b): [string, string] => ['burst', b]),
+      ...Object.keys(TRAPS).map((k): [string, string] => ['trap', k]),
+      ...Object.keys(BURSTS).map((b): [string, string] => ['burst', b]),
       ['drain', 'x'],
       ['elite', 'x'],
     ];
-    const self = (window as unknown as { fxDebug: { capture: (...a: unknown[]) => Promise<number> } }).fxDebug;
-    for (const q of ['high', 'low'] as const) await self.capture(`http://localhost:${sinkPort}/?set=${set}`, q, list, [0.2, 0.6, 1.0]);
-    return list.length * 6;
+    const times = [0.2, 0.6, 1.0];
+    const total = list.length * times.length * 2;
+    let done = 0;
+    for (const q of ['high', 'low'] as const) await fxDebug.capture(q, list, times, (name, png) => onShot(name, png, done++, total));
+    return total;
   },
 };
+Object.assign(window, { fxDebug });
 renderer.setAnimationLoop(() => {
   timer.update();
   const dt = timer.getDelta();
   if (paused) {
+    renderer.info.reset();
     post.render(0);
     return;
   }
   simT += dt;
   fx.update(dt, simT);
+  renderer.info.reset();
   post.render(dt);
   frames++;
   acc += dt;
@@ -249,5 +261,5 @@ renderer.setAnimationLoop(() => {
     acc = 0;
   }
   const g = gov.sample(dt);
-  info.textContent = `${gpuName(renderer)}\nquality ${quality} (gov ${g ?? gov.quality})  ${fps.toFixed(0)} fps\ncalls ${renderer.info.render.calls}\n${last}`;
+  info(`${gpuName(renderer)}\nquality ${quality} (governor: ${g ?? gov.quality}) · ${fps.toFixed(0)} fps · ${renderer.info.render.calls} draw calls${last ? `\n${last}` : ''}`);
 });

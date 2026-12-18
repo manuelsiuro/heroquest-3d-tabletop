@@ -1,7 +1,11 @@
+// Dev preview of the title screen's 3D scene behind a stand-in menu (dashboard: /dev/#title).
+// Console: window.camOverride = { pos: [x,y,z], target: [x,y,z] } replaces the scripted camera.
+import { panel, query, readout } from './kit/page';
+import '@fontsource/cinzel/700.css';
 import * as THREE from 'three';
 import { createTitleScene } from '../src/render/title';
+import { qualitySelect, startQuality } from './stage';
 
-// debug: window.camOverride = { pos: [x,y,z], target: [x,y,z] } replaces the scripted camera
 const origLookAt = THREE.Object3D.prototype.lookAt;
 THREE.Object3D.prototype.lookAt = function (this: THREE.Object3D, ...args: unknown[]) {
   const o = (window as unknown as { camOverride?: { pos: number[]; target: number[] } }).camOverride;
@@ -12,27 +16,37 @@ THREE.Object3D.prototype.lookAt = function (this: THREE.Object3D, ...args: unkno
   return (origLookAt as (...a: unknown[]) => void).apply(this, args);
 } as typeof origLookAt;
 
-const params = new URLSearchParams(location.search);
-const quality = (params.get('q') as 'low' | 'medium' | 'high') ?? 'high';
+let quality = startQuality('high');
+let reducedMotion = query.flag('rm');
 const canvas = document.getElementById('c') as HTMLCanvasElement;
-let scene = createTitleScene(canvas, { reducedMotion: params.has('rm'), quality });
+let scene = createTitleScene(canvas, { reducedMotion, quality });
 window.addEventListener('resize', () => scene.resize());
-Object.assign(window, {
-  scene,
-  recreate(q: 'low' | 'medium' | 'high', rm = false) {
-    scene.dispose();
-    scene = createTitleScene(canvas, { reducedMotion: rm, quality: q });
-    Object.assign(window, { scene });
-  },
+function recreate(q = quality, rm = reducedMotion) {
+  quality = q;
+  reducedMotion = rm;
+  scene.dispose();
+  scene = createTitleScene(canvas, { reducedMotion: rm, quality: q });
+  Object.assign(window, { scene });
+}
+Object.assign(window, { scene, recreate });
+
+const ui = panel('Title scene');
+const render = ui.section('Render');
+qualitySelect(render, quality, (q) => recreate(q));
+render.switch('Reduced motion', reducedMotion, (on) => {
+  query.set('rm', on);
+  recreate(quality, on);
 });
+render.switch('Stand-in menu', true, (on) => (document.querySelector<HTMLElement>('.menu')!.hidden = !on));
+
+const info = readout();
 let frames = 0;
 let last = performance.now();
-const fps = document.getElementById('fps')!;
 const loop = () => {
   frames++;
   const now = performance.now();
   if (now - last > 1000) {
-    fps.textContent = `${quality} ${Math.round((frames * 1000) / (now - last))} fps`;
+    info(`${quality} · ${Math.round((frames * 1000) / (now - last))} fps`);
     frames = 0;
     last = now;
   }

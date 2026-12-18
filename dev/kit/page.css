@@ -1,0 +1,227 @@
+/* Tool pages: the floating control panel and readout over a full-window canvas, and the
+   document layout of the audio pages and the checks. */
+
+body:has(> canvas) {
+  height: 100%;
+  overflow: hidden;
+}
+
+body > canvas {
+  position: fixed;
+  inset: 0;
+  display: block;
+}
+
+/* ------------------------------------------------------------ control panel */
+
+.dk-panel {
+  position: fixed;
+  z-index: 10;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  width: 264px;
+  max-height: calc(100% - 20px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(22 20 18 / 0.86);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+
+.dk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+}
+
+.dk-title {
+  flex: 1;
+  font-weight: 600;
+}
+
+.dk-filter {
+  margin: 0 10px 4px;
+}
+
+.dk-body {
+  overflow: auto;
+  padding-bottom: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.dk-panel.collapsed {
+  width: auto;
+}
+
+.dk-panel.collapsed .dk-body,
+.dk-panel.collapsed .dk-filter {
+  display: none;
+}
+
+.dk-sec > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 5px;
+  color: var(--text-3);
+  font: 600 10.5px var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.dk-sec > summary::-webkit-details-marker {
+  display: none;
+}
+
+.dk-sec > summary::before {
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: '';
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+
+.dk-sec[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.dk-sec > summary:hover {
+  color: var(--text-2);
+}
+
+.dk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 12px 4px;
+}
+
+.dk-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 28px;
+  color: var(--text-2);
+}
+
+.dk-slider input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dk-value {
+  min-width: 34px;
+  color: var(--text);
+  text-align: right;
+}
+
+.dk-note {
+  margin: 2px 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.dk-readout {
+  position: fixed;
+  z-index: 10;
+  right: 10px;
+  bottom: 10px;
+  max-width: calc(100% - 300px);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(14 13 12 / 0.82);
+  color: var(--text-2);
+  font-size: 11.5px;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.dk-readout:empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------ document pages */
+
+.dk-doc {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 28px 28px 64px;
+}
+
+.dk-doc h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.dk-doc h2 {
+  margin: 32px 0 10px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.dk-doc p {
+  max-width: 72ch;
+  margin: 6px 0 12px;
+  color: var(--text-2);
+}
+
+.dk-lead {
+  margin-top: 6px !important;
+  color: var(--text-3) !important;
+}
+
+.dk-card {
+  margin: 10px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.dk-card h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.dk-sticky {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 -28px;
+  padding: 12px 28px;
+  border-bottom: 1px solid var(--line);
+  background: rgb(14 13 12 / 0.92);
+  backdrop-filter: blur(10px);
+}
+
+.dk-scroll-x {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ashen Vaults dev</title>
+    <link rel="icon" href="/icon.svg" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <a class="brand" href="#">
+          <img src="/icon.svg" alt="" width="28" height="28" />
+          <span><span class="brand-name">Ashen Vaults</span><span class="brand-sub">Dev dashboard · <span id="version"></span></span></span>
+        </a>
+        <label class="search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4" /></svg>
+          <input id="search" type="search" placeholder="Search tools" aria-label="Search tools" autocomplete="off" />
+          <kbd>/</kbd>
+        </label>
+        <nav id="nav" aria-label="Dev tools"></nav>
+      </aside>
+      <main class="main">
+        <header class="bar" id="bar"></header>
+        <section class="stage" id="stage"></section>
+      </main>
+    </div>
+    <script type="module" src="./index.ts"></script>
+  </body>
+</html>

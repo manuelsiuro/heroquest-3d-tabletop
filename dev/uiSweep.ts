@@ -3,7 +3,8 @@
 // screen with `await import('/dev/uiSweep.ts'); await __uiSweep()`. Buttons are found through
 // the game's own translations, so the same sweep drives English and French.
 // It plays the campaign forward (a won quest) and starts a new one at the end: use it in a
-// browser profile whose save does not matter.
+// browser profile whose save does not matter (the Checks page copies the save and puts it back).
+// From a first visit (no campaign yet) it makes one first.
 
 import { t } from '../src/i18n';
 import { uiAudit } from './uiAudit';
@@ -13,12 +14,17 @@ type Finding = ReturnType<typeof uiAudit>[number];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
-function button(label: string, root: ParentNode = document): HTMLButtonElement {
+function find(label: string, root: ParentNode = document): HTMLButtonElement | undefined {
   const want = norm(label);
   const all = [...root.querySelectorAll('button')].filter((b) => b.offsetParent !== null);
   const hit =
     all.find((b) => norm(b.getAttribute('aria-label')) === want || norm(b.textContent) === want) ??
     all.find((b) => norm(b.getAttribute('aria-label')).startsWith(want) || norm(b.textContent).startsWith(want));
+  return hit;
+}
+
+function button(label: string, root: ParentNode = document): HTMLButtonElement {
+  const hit = find(label, root);
   if (!hit) throw new Error(`no button "${label}"`);
   return hit;
 }
@@ -47,6 +53,17 @@ export async function uiSweep(): Promise<Record<string, Finding[] | string>> {
     }
   };
 
+  // a first visit has no campaign: look at that title, then make one, so every screen can be reached
+  await step('first visit', async () => {
+    if (!find(t('menu.pressStart'))) return;
+    audit('title (first visit)');
+    button(t('menu.pressStart')).click();
+    await wait(2500);
+    button(t('party.begin')).click();
+    await wait(2500);
+    button(t('menu.back')).click();
+    await wait(2000);
+  });
   await step('title', async () => audit('title'));
   await step('settings', async () => {
     button(t('menu.settings')).click();

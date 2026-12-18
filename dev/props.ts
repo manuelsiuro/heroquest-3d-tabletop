@@ -1,4 +1,5 @@
-// Dev preview for props, furniture and decor: `npx vite --port 5302 --strictPort`, open /dev/props.html.
+// Dev preview for props, furniture and decor (dashboard: /dev/#props, or /dev/props.html?q=low).
+import { panel, readout } from './kit/page';
 import * as THREE from 'three';
 import type { FurnitureType } from '../src/engine/types';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
@@ -11,12 +12,11 @@ import {
   createTorch,
   createTrap,
 } from '../src/render/models/props';
-import type { LightAnchor, Prop, Quality } from '../src/render/types';
+import type { LightAnchor, Prop } from '../src/render/types';
 import { WALL_THICKNESS } from '../src/render/types';
-import { addBoardSlab, addPreviewLights, addWallSegment, button, createStage, qualitySelect, stagePost, syncLight } from './stage';
+import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySelect, stagePost, startQuality, syncLight } from './stage';
 
-const params = new URLSearchParams(location.search);
-let quality: Quality = (params.get('q') as Quality) || 'high';
+let quality = startQuality('high');
 
 const { renderer, scene, camera, controls } = createStage(40);
 camera.position.set(0, 9, 11);
@@ -114,41 +114,43 @@ function build() {
 }
 build();
 
-const ui = document.getElementById('ui')!;
-let open = false;
-button(ui, 'doors/chests open', () => {
-  open = !open;
-  doors.forEach((d) => d.setOpen(open));
-  chests.forEach((c) => c.setOpen(open));
-});
-let sealed = false;
-button(ui, 'seal altar', () => {
-  sealed = !sealed;
-  altar?.setSealed(sealed);
-});
-qualitySelect(ui, quality, (q) => {
+const ui = panel('Props');
+const states = ui.section('States');
+const openBtn = states.button('Doors and chests open', (on) => propsDebug.setOpen(on), { toggle: true });
+const sealBtn = states.button('Altar sealed', (on) => propsDebug.seal(on), { toggle: true });
+qualitySelect(ui.section('Render'), quality, (q) => {
   quality = q;
   post.setQuality(quality);
   build();
+  // the rebuilt props start closed: put them back as the buttons say
+  propsDebug.setOpen(openBtn.classList.contains('is-on'));
+  propsDebug.seal(sealBtn.classList.contains('is-on'));
 });
 
-(window as unknown as Record<string, unknown>).propsDebug = {
+const propsDebug = {
   view(x: number, y: number, z: number, tx = 0, ty = 0.3, tz = 0) {
     camera.position.set(x, y, z);
     controls.target.set(tx, ty, tz);
     controls.update();
   },
   setOpen(v: boolean) {
+    openBtn.classList.toggle('is-on', v);
     doors.forEach((d) => d.setOpen(v));
     chests.forEach((c) => c.setOpen(v));
   },
   seal(v: boolean) {
+    sealBtn.classList.toggle('is-on', v);
     altar?.setSealed(v);
   },
   stats: () => renderer.info.render,
   scene,
 };
+Object.assign(window, { propsDebug });
 
+const info = readout();
+let frames = 0;
+// count the whole frame (every post pass), not only the last one
+renderer.info.autoReset = false;
 const clock = new THREE.Timer();
 function frame() {
   clock.update();
@@ -159,7 +161,9 @@ function frame() {
     if (p.light) syncLight(p.light.pl, p.light.anchor, p.prop.root);
   }
   controls.update();
+  renderer.info.reset();
   post.render(dt);
+  if (frames++ % 30 === 0) info(`quality ${quality} · ${placed.length} props · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
   requestAnimationFrame(frame);
 }
 frame();

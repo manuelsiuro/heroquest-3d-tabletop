@@ -1,56 +1,49 @@
 <!doctype html>
-<html>
+<html lang="en">
   <head>
-    <meta charset="utf-8" />
+    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Music loops audition</title>
+    <title>Music loops · Ashen Vaults dev</title>
     <style>
-      html, body { margin: 0; min-height: 100%; background: #14110f; color: #ddd; font: 14px/1.5 sans-serif; }
-      main { max-width: 860px; margin: 0 auto; padding: 20px; }
-      h1 { font-size: 18px; } h2 { font-size: 15px; margin-top: 28px; }
-      button { margin: 0 6px 6px 0; padding: 8px 12px; background: #2b241f; color: #eee; border: 1px solid #5a4a3a; border-radius: 6px; font: inherit; }
-      button.on { background: #6b3d1c; border-color: #d08a3c; }
-      table { border-collapse: collapse; margin-top: 10px; font: 12px/1.4 ui-monospace, monospace; }
-      td, th { border: 1px solid #3a302a; padding: 3px 8px; text-align: right; }
-      td:first-child, th:first-child { text-align: left; }
-      p { color: #a99; }
-      #pos { font: 13px ui-monospace, monospace; color: #d08a3c; }
-      .card { border: 1px solid #3a302a; border-radius: 8px; padding: 12px 14px; margin: 12px 0; background: #1b1714; }
-      .card h3 { margin: 0 0 6px; font-size: 14px; color: #e8c79a; }
-      .prompt { color: #cbbfae; font-style: italic; margin: 6px 0 10px; }
-      .card.on { border-color: #d08a3c; }
-      #now { position: sticky; top: 0; z-index: 1; background: #14110f; padding: 10px 0; border-bottom: 1px solid #3a302a; }
-      #nowPrompt { color: #e8dccb; margin: 4px 0 0; }
-      .take { display: inline-flex; margin: 0 14px 6px 0; }
-      .take button { margin: 0; }
-      .take button:first-child { border-radius: 6px 0 0 6px; }
-      button.use { border-left: none; border-radius: 0 6px 6px 0; color: #cbbfae; }
-      button.use.chosen { background: #24401f; border-color: #6fae55; color: #e6f5dc; }
-      #picks { border: 1px solid #6fae55; border-radius: 8px; padding: 12px 14px; margin: 20px 0; background: #18201a; }
-      #picksText { font: 13px/1.5 ui-monospace, monospace; color: #e6f5dc; margin: 6px 0 10px; user-select: all; }
-      #picksCount { color: #a9c79a; }
+      #pos { min-height: 18px; color: var(--accent-strong); font: 12px var(--mono); }
+      #nowPrompt b { font-weight: 600; }
+      .prompt { margin: 4px 0 10px; color: var(--text-2); font-style: italic; }
+      .card.is-on { border-color: var(--accent); }
+      .take { display: inline-flex; margin: 0 10px 6px 0; }
+      .take .btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+      .take .use { border-left: none; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-2); }
+      .take .use.chosen { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+      #picks { border-color: rgb(114 196 131 / 0.45); }
+      #picksText { margin: 6px 0 10px; color: var(--text); font: 12.5px/1.5 var(--mono); user-select: all; }
+      #picksCount { color: var(--ok); font-weight: 500; }
     </style>
   </head>
   <body>
-    <main>
-      <h1>Ashen Vaults: generated music loops</h1>
-      <p>Loops made from Stable Audio 3 takes (music/generate.py, music/loop.py). Each card is one prompt; its buttons are the takes (seeds). A take loops forever; "Use this one" chooses it for the game (see Your choices, below the cards). "Jump to the seam" starts 5 s before the loop point so you can listen for a click, a gap or a jump in level. "Quiet synth bed" adds the game's own background very low underneath, the way it would play in a quest.</p>
-      <div id="now">
-        <button id="seam">Jump to the seam</button><button id="bed">Quiet synth bed</button><button id="synth">Synth only (A/B)</button><button id="stop">Stop</button>
-        <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.6" /></label>
+    <main class="dk-doc">
+      <h1>Music loops</h1>
+      <p class="dk-lead">Loops made from Stable Audio takes (music/generate.py, music/loop.py). Each card is one prompt; its buttons are the takes. A take loops forever; "Use this one" chooses it for the game (see Your choices, below the cards).</p>
+      <p>"Jump to the loop point" starts 5 s before the loop point, to listen for a click, a gap or a jump in level. "Quiet synth bed" adds the game's own background very low underneath, the way it would play in a quest.</p>
+      <div class="dk-sticky" id="now">
+        <div class="dk-actions" style="margin: 0 0 6px">
+          <button class="btn" id="seam" type="button">Jump to the loop point</button>
+          <button class="btn" id="bed" type="button">Quiet synth bed</button>
+          <button class="btn" id="synth" type="button">Synth only (A/B)</button>
+          <button class="btn btn-ghost" id="stop" type="button">Stop</button>
+          <label class="dk-field" style="width: auto">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.6" /></label>
+        </div>
         <div id="pos"></div>
         <div id="nowPrompt"></div>
       </div>
       <div id="tracks"></div>
-      <div id="picks">
-        <h2 style="margin: 0">Your choices <span id="picksCount"></span></h2>
+      <section class="dk-card" id="picks">
+        <h3>Your choices <span id="picksCount"></span></h3>
         <p>Press "Use this one" on the take you want for each setting (press it again to take it back). A setting with no choice keeps the game's synth music. Copy this line and paste it in the chat.</p>
         <div id="picksText"></div>
-        <button id="copyPicks">Copy</button>
-      </div>
+        <button class="btn" id="copyPicks" type="button">Copy</button>
+      </section>
       <h2>Check</h2>
-      <p>Decodes every loop in this browser and renders 2 s across each seam offline: the decoded length must match, and the biggest sample step at the seam must not stand out from the rest of the track.</p>
-      <button id="check">Check all</button>
+      <p>Decodes every loop in this browser and renders 2 s across each loop point offline: the decoded length must match, and the biggest sample step at the loop point must not stand out from the rest of the track. The Checks page runs this too.</p>
+      <div class="dk-actions"><button class="btn btn-primary" id="check" type="button">Check all</button></div>
       <div id="out"></div>
     </main>
     <script type="module" src="./music.ts"></script>
