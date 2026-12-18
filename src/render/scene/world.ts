@@ -37,7 +37,7 @@ import { hashStr } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { isBig } from './chunks';
 import { SceneStream } from './stream';
-import { BATCHED_LAYER, PropBatcher } from './batch';
+import { BATCHED_LAYER, PropBatcher, SHADOW_LAYER } from './batch';
 
 export type { FigureKey } from './figures';
 
@@ -312,7 +312,10 @@ export class World {
       this.level.add(batcher.root);
       batcher.scan();
       // after three.js has updated the world matrices, before anything is drawn (once a frame)
-      this.scene.onBeforeRender = () => batcher.update();
+      // the first pass of a frame draws with the view's camera (shadow maps do not call this)
+      this.scene.onBeforeRender = (_r, _s, cam) => batcher.update(cam);
+      // its shadow-only copies: the key light's shadow camera draws that layer too
+      this.key.shadow.camera.layers.enable(SHADOW_LAYER);
     }
 
     for (const h of s.heroes) {
@@ -338,6 +341,7 @@ export class World {
     this.stream = null;
     this.batcher?.dispose();
     this.batcher = null;
+    this.key.shadow.camera.layers.disable(SHADOW_LAYER);
     this.scene.onBeforeRender = () => {};
     this.overlay?.dispose();
     this.overlay = null;
@@ -1184,25 +1188,15 @@ export class World {
     // the box fits the ground the camera sees (its corners' rays on the floor), in steps of
     // two tiles so a zoom does not resize it every frame
     let reach = 0;
-    let x0 = t.x;
-    let x1 = t.x;
-    let z0 = t.z;
-    let z1 = t.z;
     for (const [nx, ny] of CORNERS) {
       RAY.setFromCamera(NDC.set(nx, ny), this.camera);
       const dy = RAY.ray.direction.y;
       const d = dy < -0.05 ? -RAY.ray.origin.y / dy : SHADOW_HALF * 3;
       const p = RAY.ray.at(Math.min(d, SHADOW_HALF * 3), TMP);
       reach = Math.max(reach, Math.abs(p.x - t.x), Math.abs(p.z - t.z));
-      x0 = Math.min(x0, p.x);
-      x1 = Math.max(x1, p.x);
-      z0 = Math.min(z0, p.z);
-      z1 = Math.max(z1, p.z);
     }
-    // batched props: what the view sees (corners' rays on the floor, plus tall things and the
-    // camera's own side) and what casts into it (the shadow box, below)
+    // batched props: the camera's copies are culled to its frustum, the shadow copies to the shadow box
     const pad = 3;
-    const cam = this.camera.position;
     // far ground (towards the horizon) is small on screen and deep in the haze: the box stops
     // about one view distance past the target, and shadows beyond it fade into the dark
     const near = this.camera.position.distanceTo(t);
@@ -1213,12 +1207,7 @@ export class World {
       sc.right = sc.top = half;
       sc.updateProjectionMatrix();
     }
-    this.batcher?.setRect(
-      Math.min(x0, cam.x, t.x - half) - pad,
-      Math.max(x1, cam.x, t.x + half) + pad,
-      Math.min(z0, cam.z, t.z - half) - pad,
-      Math.max(z1, cam.z, t.z + half) + pad,
-    );
+    this.batcher?.setShadowRect(t.x - half - pad, t.x + half + pad, t.z - half - pad, t.z + half + pad);
     const texel = (half * 2) / this.key.shadow.mapSize.x;
     const x = Math.round(t.x / texel) * texel;
     const z = Math.round(t.z / texel) * texel;
