@@ -120,6 +120,27 @@ export class LootLayer {
     this.reduced = v;
   }
 
+  /** A new quality tier (a setting, or the FPS governor mid-quest): items lying on the board are rebuilt at its detail. */
+  setQuality(q: Quality) {
+    if (q === this.quality) return;
+    this.quality = q;
+    for (const p of this.piles.values()) {
+      // a heap being spilt or gathered keeps its items until the animation ends (it holds them)
+      if (p.busy) continue;
+      p.itemObjs = p.itemObjs.map((old, j) => {
+        const obj = this.itemModel(p.items[j]);
+        obj.position.copy(old.position);
+        obj.quaternion.copy(old.quaternion);
+        obj.scale.copy(old.scale);
+        obj.visible = old.visible;
+        obj.userData.rest = old.userData.rest;
+        old.parent?.add(obj);
+        old.removeFromParent();
+        return obj;
+      });
+    }
+  }
+
   // ---------------------------------------------------------------- state
 
   /** Makes the heaps match the state at once (load, resume, after an animation). */

@@ -1029,6 +1029,7 @@ export class World {
     this.boardMeshes?.setQuality(q);
     this.terrain?.setQuality(q);
     this.pieces?.setQuality(q);
+    this.loot.setQuality(q);
     if (this.air) this.air.points.visible = q !== 'low';
     this.mood.setAsh(q === 'low' ? null : this.ash);
     this.resize();
