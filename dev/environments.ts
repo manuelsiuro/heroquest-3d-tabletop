@@ -1,5 +1,7 @@
 // Dev preview of the settings: every quest with its whole map revealed
-// (dashboard: /dev/#environments, or /dev/environments.html?quest=2&q=high&view=iso).
+// (dashboard: /dev/#/environments, or /dev/environments.html?quest=2&q=high&view=iso&light=1).
+// Whole map frames the board from above, the work light lights it evenly (the game lights only
+// what is near), and the game's camera keys move the view.
 import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
 import { newCampaign } from '../src/engine/campaign';

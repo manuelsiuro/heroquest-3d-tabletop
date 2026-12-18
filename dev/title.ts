@@ -1,4 +1,4 @@
-// Dev preview of the title screen's 3D scene behind a stand-in menu (dashboard: /dev/#title).
+// Dev preview of the title screen's 3D scene behind a stand-in menu (dashboard: /dev/#/title).
 // Console: window.camOverride = { pos: [x,y,z], target: [x,y,z] } replaces the scripted camera.
 import { panel, query, readout } from './kit/page';
 import '@fontsource/cinzel/700.css';

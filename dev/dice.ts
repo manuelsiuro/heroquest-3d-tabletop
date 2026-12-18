@@ -1,4 +1,4 @@
-// Dev preview for the dice tray at its two sizes (dashboard: /dev/#dice).
+// Dev preview for the dice tray at its two sizes (dashboard: /dev/#/dice).
 import { panel, query, readout } from './kit/page';
 import { countBlocks, countHits, RUNE_FACES } from '../src/engine/dice';
 import { DiceTray, type DieSpec } from '../src/render/dice3d';

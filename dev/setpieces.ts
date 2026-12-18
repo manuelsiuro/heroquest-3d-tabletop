@@ -1,4 +1,4 @@
-// Dev preview for set pieces and terrain overlays (dashboard: /dev/#setpieces).
+// Dev preview for set pieces and terrain overlays (dashboard: /dev/#/setpieces).
 // Debug handle: window.spDebug (view presets, focus on a piece, pause/advance time, trigger animations, draw stats).
 import { panel, readout, query } from './kit/page';
 import * as THREE from 'three';

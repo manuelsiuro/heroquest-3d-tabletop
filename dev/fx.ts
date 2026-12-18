@@ -1,4 +1,4 @@
-// Dev preview for the FX system and post pipeline (dashboard: /dev/#fx). The Checks page drives
+// Dev preview for the FX system and post pipeline (dashboard: /dev/#/fx). The Checks page drives
 // fxDebug.captureAll() for its before/after screenshots.
 import { panel, query, readout } from './kit/page';
 import * as THREE from 'three';

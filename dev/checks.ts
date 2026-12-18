@@ -1,4 +1,4 @@
-// The Checks page (dashboard: /dev/#checks; `?run=quick` or `?run=all` starts a run on load).
+// The Checks page (dashboard: /dev/#/checks; `?run=quick` or `?run=all` starts a run on load).
 // The checks themselves are in kit/checks.ts.
 import { query } from './kit/page';
 import './checks.css';

@@ -1,4 +1,4 @@
-// Audition page for the generated music loops (see music/README.md); dashboard: /dev/#music.
+// Audition page for the generated music loops (see music/README.md); dashboard: /dev/#/music.
 import './kit/page';
 import { audio } from '../src/game/audio';
 import { COMBAT, type LoopInfo } from '../src/game/music';

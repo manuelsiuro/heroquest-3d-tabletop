@@ -205,7 +205,7 @@ shared cards plus two per setting), and the first step into a room may bring an 
 omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D side is
 `scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
 light and ash follow the tide) and `models/setpieces.ts` (shrines, the mine cart, vents and
-the room pieces, previewed in `/dev/setpieces.html`).
+the room pieces, previewed in the dev dashboard's Set pieces).
 
 ## Places beyond the dungeon
 
@@ -245,9 +245,9 @@ ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Und
 plays quietly (its motif and drums give way to the loops); if a setting has no loop, or the file
 cannot be loaded or decoded, it plays at full level instead. A second drone swells with each level
 of the Ash Tide (`audio.setDread`), and a tense layer holds while a hall collapses
-(`audio.setCollapse`), with or without the music. Open `/dev/audio.html` to hear each synth
-ambience at both intensities and to measure it (spectral centroid, energy below 250 Hz, peak), and
-`/dev/music.html` for the loops.
+(`audio.setCollapse`), with or without the music. The dev dashboard's Soundscape page
+(`/dev/audio.html`) plays each synth ambience at both intensities and measures it (spectral
+centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html`) the loops.
 
 ## Content checks
 

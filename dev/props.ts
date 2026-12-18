@@ -1,4 +1,4 @@
-// Dev preview for props, furniture and decor (dashboard: /dev/#props, or /dev/props.html?q=low).
+// Dev preview for props, furniture and decor (dashboard: /dev/#/props, or /dev/props.html?q=low).
 import { panel, readout } from './kit/page';
 import * as THREE from 'three';
 import type { FurnitureType } from '../src/engine/types';

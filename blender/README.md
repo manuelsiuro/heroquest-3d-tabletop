@@ -114,8 +114,8 @@ Things the fourteen figures taught us:
 2. Add the id to `FIGURE_IDS` in `src/render/models/figureList.ts` (`npm run models` passes that
    list to `build.py`).
 3. `npm run models -- <id>`, then read `previews/<id>.jpg`. Open
-   `/dev/characters.html?only=<id>` (`npm run dev`) to see the clips play (the page lists every
-   hero and monster; the companion is `only=odo`).
+   `/dev/characters.html?only=<id>` (`npm run dev`; Characters in the dev dashboard at `/dev/`)
+   to see the clips play (the page lists every hero and monster; the companion is `only=odo`).
 4. Commit the script, the `.blend`, the preview and the packed `.glb` together.
 
 ## Item pictures

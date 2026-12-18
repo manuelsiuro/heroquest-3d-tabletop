@@ -1,4 +1,4 @@
-// Dev preview for the character rigs (dashboard: /dev/#characters, or /dev/characters.html?only=goblin).
+// Dev preview for the character rigs (dashboard: /dev/#/characters, or /dev/characters.html?only=goblin).
 import { panel, query, readout } from './kit/page';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

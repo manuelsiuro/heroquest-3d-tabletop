@@ -1,4 +1,4 @@
-// Audition and measurement page for the background (see src/game/soundscape.ts); dashboard: /dev/#audio.
+// Audition and measurement page for the background (see src/game/soundscape.ts); dashboard: /dev/#/audio.
 import './kit/page';
 import { audio } from '../src/game/audio';
 import { AMBIENCES, Ambience, darkReverb, Soundscape } from '../src/game/soundscape';

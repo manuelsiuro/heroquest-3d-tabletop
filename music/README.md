@@ -12,7 +12,7 @@ own synth background, kept very low, and the tide, collapse and combat layers st
 | `generate.py` | sends each prompt to ComfyUI and saves the takes to `takes/<id>-<seed>.flac` (not in git) |
 | `loop.py` | turns a take into a seamless loop: `../public/music/<name>.ogg` and `loops.json` |
 | `analyze.py` | measures takes: length, loudness, darkness, key, tempo, dropouts |
-| `../dev/music.html` | the listening page (served by `npm run dev`): every loop with its prompt, a seam check, and "Use this one" to choose a take per setting |
+| `../dev/music.html` | the listening page (Music loops in the dev dashboard, `/dev/` on `npm run dev`): every loop with its prompt, a seam check, and "Use this one" to choose a take per setting |
 
 ## Making the music
 
@@ -25,7 +25,7 @@ own synth background, kept very low, and the tide, collapse and combat layers st
    those. It talks to `http://127.0.0.1:8188`; set `COMFY=http://host:port` for another address.
 3. `python3 music/loop.py forge-202 music/takes/forge-202.flac` makes a loop to audition;
    `python3 music/loop.py --check forge-202` measures its seam.
-4. Listen on `/dev/music.html`, pick a take per track, then make the shipped loop under the track's
+4. Listen on `/dev/music.html` (or Music loops in the dev dashboard), pick a take per track, then make the shipped loop under the track's
    own name: `python3 music/loop.py forge music/takes/forge-202.flac`, and pin the take in
    `prompts.json` (`"takes": [202]`) so it is clear which seed is in the game. "Use this one" on the
    page collects the choices into one line to copy. To try a track again, change its prompt or remove
