@@ -353,13 +353,13 @@ export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string
   if (def.target === 'ally') {
     // haste only helps a hero who still has a turn to move in
     return s.heroes
-      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y) && (def.id !== 'tailwind' || !o.turn.done))
+      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y) && (!def.needsTurn || !o.turn.done))
       .map((o) => o.id);
   }
   // tile: any visible tile in sight that has at least one foe (or, for fire, a barrel) within the radius
   const out: string[] = [];
   const foes: Array<{ x: number; y: number }> = s.monsters.filter((m) => monsterVisible(s, vis, m));
-  if (def.school === 'ember') foes.push(...s.pieces.filter((p) => p.type === 'barrel' && !p.gone && vis[p.y * b.w + p.x]));
+  if (def.fire) foes.push(...s.pieces.filter((p) => p.type === 'barrel' && !p.gone && vis[p.y * b.w + p.x]));
   for (let i = 0; i < vis.length; i++) {
     if (!vis[i]) continue;
     const x = i % b.w;
@@ -559,13 +559,19 @@ export function canDrink(s: GameState, h: HeroState): boolean {
 
 export const beltCount = (h: { belt?: Partial<Record<BeltItem, number>> }, item: BeltItem) => h.belt?.[item] ?? 0;
 
-/** Monster ids, the hero's own id, or tile indices a belt item may target. */
-export function beltTargets(s: GameState, h: HeroState, item: BeltItem): string[] {
-  if (item === 'smoke_bomb') return [h.id];
+const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> = {
+  fire_flask: flaskTiles,
+  smoke_bomb: (_s, h) => [h.id],
+  ember_scroll: (s, h) => spellTargets(s, h, 'cinder_bolt'),
   // lantern oil only helps while the tide is up
-  if (item === 'lantern_oil') return s.dread > 0 ? [h.id] : [];
-  if (item === 'ember_scroll') return spellTargets(s, h, 'cinder_bolt');
-  // fire flask: any explored tile in sight within throwing range
+  lantern_oil: (s, h) => (s.dread > 0 ? [h.id] : []),
+};
+
+/** Monster ids, the hero's own id, or tile indices a belt item may target. */
+export const beltTargets = (s: GameState, h: HeroState, item: BeltItem): string[] => BELT_TARGETS[item](s, h);
+
+/** Where a fire flask may be thrown: any explored tile in sight within throwing range. */
+function flaskTiles(s: GameState, h: HeroState): string[] {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   const r = BELT_NUMBERS.flaskRange;

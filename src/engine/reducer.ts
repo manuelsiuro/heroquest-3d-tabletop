@@ -6,9 +6,9 @@
 import { DREAD } from '../content/dread';
 import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
-import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE, ITEMS } from '../content/items';
+import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE, ITEMS } from '../content/items';
 import { PIECE } from '../content/pieces';
-import { SPELLS, SPELL_NUMBERS } from '../content/spells';
+import { SPELLS } from '../content/spells';
 import { TRAPS } from '../content/traps';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
 import { TRINKET, foundGold } from '../content/trinkets';
@@ -16,12 +16,13 @@ import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
 import { canBuy, wearFree } from './campaign';
 import { collapseRound, floodRise } from './collapse';
-import { damageHero, damageMonster, explodeBarrel, heal, igniteBarrels, resolveAttack, slay, strikeTiles } from './combat';
+import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
-import { countBlocks, countHits, rollRunes } from './dice';
+import { countHits, rollRunes } from './dice';
+import { aim, castSpell, useBeltItem } from './effects';
 import { gatherAt } from './loot';
-import { lineOfSight, passable } from './los';
+import { lineOfSight } from './los';
 import { atExit, pickNextHero, tryEscape, win } from './outcome';
 import { addConsumable } from './party';
 import {
@@ -38,7 +39,6 @@ import {
   canSearchTraps,
   canSearchTreasure,
   disarmable,
-  flaskVictims,
   heroAtk,
   heroById,
   heroRanged,
@@ -46,11 +46,9 @@ import {
   holyWaterTargets,
   interactables,
   isConstruct,
-  isFree,
   meleeTargets,
   monsterAt,
   monsterById,
-  monsterVisible,
   moveCost,
   onBoard,
   pieceById,
@@ -76,10 +74,8 @@ import {
   DX,
   DY,
   GameState,
-  HeroClass,
   HeroState,
   ItemId,
-  MonsterState,
   PieceState,
   SpellId,
   StepResult,
@@ -375,200 +371,30 @@ function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
 // ---------------------------------------------------------------- belt items
 
 function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: number, ty?: number): string | null {
-  const { s, b } = ctx;
-  const err = canUse(s, h, item);
+  const err = canUse(ctx.s, h, item);
   if (err) return err;
-  const targets = beltTargets(s, h, item);
-  if (item === 'fire_flask') {
-    if (tx === undefined || ty === undefined) return 'err.noTarget';
-    if (!targets.includes(String(ty * b.w + tx))) return 'err.badTarget';
-  } else if (item === 'smoke_bomb' || item === 'lantern_oil') {
-    if (!targets.includes(h.id)) return 'err.noTarget';
-    target = h.id;
-  } else if (!target || !targets.includes(target)) {
-    return 'err.badTarget';
-  }
-
+  const aimed = aim(BELT_TARGET[item], beltTargets(ctx.s, h, item), h, ctx.b.w, { target, x: tx, y: ty });
+  if ('err' in aimed) return aimed.err;
   h.belt = { ...h.belt, [item]: (h.belt?.[item] ?? 0) - 1 };
   h.turn.acted = true;
-  ctx.ev.push({ t: 'use', hero: h.id, item, target, x: tx, y: ty });
-
-  if (item === 'fire_flask') {
-    for (const m of flaskVictims(s, tx!, ty!)) damageMonster(ctx, m, BELT_NUMBERS.flaskDamage, 'fire', h.id);
-    igniteBarrels(ctx, tx!, ty!, BELT_NUMBERS.flaskRadius, h.id);
-  } else if (item === 'smoke_bomb') {
-    const r = BELT_NUMBERS.smokeRadius;
-    s.smoke.push({ x: h.x, y: h.y, r, until: s.round });
-    ctx.ev.push({ t: 'smoke', x: h.x, y: h.y, r });
-  } else if (item === 'lantern_oil') {
-    changeDread(ctx, DREAD.oil, 'oil');
-  } else {
-    resolveAttack(ctx, heroActor(h.id), monsterActor(target!), BELT_NUMBERS.scrollDice, { spell: 'cinder_bolt' });
-  }
+  ctx.ev.push({ t: 'use', hero: h.id, item, target: aimed.target, x: tx, y: ty });
+  useBeltItem(ctx, h, item, aimed.target, tx, ty);
   return null;
 }
 
 // ---------------------------------------------------------------- spells
 
-function doCast(
-  ctx: Ctx,
-  h: HeroState,
-  spellId: SpellId,
-  target?: string,
-  tx?: number,
-  ty?: number
-): string | null {
-  const { s, b } = ctx;
-  const err = canCast(s, h, spellId);
+function doCast(ctx: Ctx, h: HeroState, spellId: SpellId, target?: string, tx?: number, ty?: number): string | null {
+  const err = canCast(ctx.s, h, spellId);
   if (err) return err;
   const spell = SPELLS[spellId];
-  const targets = spellTargets(s, h, spellId);
-  let tileKey: string | undefined;
-  if (spell.target === 'tile') {
-    if (tx === undefined || ty === undefined) return 'err.noTarget';
-    tileKey = String(ty * b.w + tx);
-    if (!targets.includes(tileKey)) return 'err.badTarget';
-  } else if (spell.target === 'self') {
-    target = h.id;
-  } else if (!target || !targets.includes(target)) {
-    return 'err.badTarget';
-  }
-
+  const aimed = aim(spell.target, spellTargets(ctx.s, h, spellId), h, ctx.b.w, { target, x: tx, y: ty });
+  if ('err' in aimed) return aimed.err;
   h.usedSpells.push(spellId);
   h.turn.acted = true;
-  ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target, x: tx, y: ty });
-  const caster = heroActor(h.id);
-
-  switch (spellId) {
-    case 'cinder_bolt':
-      resolveAttack(ctx, caster, monsterActor(target!), spell.dice!, { spell: spellId });
-      break;
-    case 'rime_lance':
-      resolveAttack(ctx, caster, monsterActor(target!), spell.dice!, { spell: spellId, pierce: 1 });
-      break;
-    case 'ember_burst': {
-      const r = spell.radius ?? 1;
-      const vis = visibleOf(s);
-      const hit = s.monsters.filter(
-        (m) =>
-          monsterVisible(s, vis, m) &&
-          Math.abs(m.x - tx!) <= r &&
-          Math.abs(m.y - ty!) <= r &&
-          lineOfSight(b, s.doors, tx!, ty!, m.x, m.y)
-      );
-      for (const m of hit) resolveAttack(ctx, caster, monsterActor(m.id), spell.dice!, { spell: spellId });
-      igniteBarrels(ctx, tx!, ty!, r, h.id);
-      break;
-    }
-    case 'chain_lightning': {
-      const first = monsterById(s, target!)!;
-      const fx = first.x;
-      const fy = first.y;
-      resolveAttack(ctx, caster, monsterActor(first.id), spell.dice!, { spell: spellId });
-      if (s.phase !== 'heroes') break;
-      const vis = visibleOf(s);
-      const jump = s.monsters
-        .filter(
-          (m) =>
-            m.id !== first.id &&
-            monsterVisible(s, vis, m) &&
-            cheb(m.x, m.y, fx, fy) <= SPELL_NUMBERS.chainJump &&
-            lineOfSight(b, s.doors, fx, fy, m.x, m.y)
-        )
-        .sort((a, c) => dist(a, fx, fy) - dist(c, fx, fy) || a.id.localeCompare(c.id))[0];
-      if (jump) resolveAttack(ctx, caster, monsterActor(jump.id), spell.dice!, { spell: spellId });
-      break;
-    }
-    case 'frostbind':
-    case 'gale': {
-      const m = monsterById(s, target!)!;
-      const save = rollRunes(s, m.mind);
-      if (countBlocks(save, 'foe') > 0) {
-        ctx.ev.push({ t: 'resist', id: m.id, spell: spellId, dice: save });
-        break;
-      }
-      if (spellId === 'gale') push(ctx, m, h, SPELL_NUMBERS.galePush);
-      if (!m.alive) break;
-      m.frozen = true;
-      ctx.ev.push({ t: 'frozen', id: m.id });
-      break;
-    }
-    case 'kindle': {
-      const a = heroById(s, target as HeroClass);
-      a.kindled = true;
-      ctx.ev.push({ t: 'buff', to: a.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
-      break;
-    }
-    case 'glacial_ward': {
-      const a = heroById(s, target as HeroClass);
-      a.ward = Math.max(a.ward, SPELL_NUMBERS.wardDice);
-      ctx.ev.push({ t: 'buff', to: a.id, buff: 'ward', amount: SPELL_NUMBERS.wardDice });
-      break;
-    }
-    case 'tailwind': {
-      const a = heroById(s, target as HeroClass);
-      if (a.turn.rolled === null && !a.turn.done) a.turn.moveBonus += SPELL_NUMBERS.tailwindSteps;
-      else a.turn.moveLeft += SPELL_NUMBERS.tailwindSteps;
-      ctx.ev.push({ t: 'buff', to: a.id, buff: 'haste', amount: SPELL_NUMBERS.tailwindSteps });
-      break;
-    }
-    case 'mending_bloom': {
-      const a = heroById(s, target as HeroClass);
-      ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, spell.heal!), cause: 'spell' });
-      break;
-    }
-    case 'verdant_veil':
-      h.veil = true;
-      h.ward = Math.max(h.ward, SPELL_NUMBERS.veilWard);
-      ctx.ev.push({ t: 'buff', to: h.id, buff: 'veil' });
-      break;
-    case 'renewal':
-      for (const a of s.heroes) {
-        if (!onBoard(a) || !lineOfSight(b, s.doors, h.x, h.y, a.x, a.y)) continue;
-        ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, spell.heal!), cause: 'spell' });
-      }
-      break;
-  }
+  ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target: aimed.target, x: tx, y: ty });
+  castSpell(ctx, h, spell, aimed.target, tx, ty);
   return null;
-}
-
-const dist = (m: MonsterState, x: number, y: number) => Math.abs(m.x - x) + Math.abs(m.y - y);
-
-/**
- * Push a monster up to n tiles straight away from the hero along the main axis. Pushed into a
- * chasm it falls to its death (the hero's kill); over embers it burns.
- */
-function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
-  const { s, b } = ctx;
-  const dx = m.x - by.x;
-  const dy = m.y - by.y;
-  const d = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 1 : 3) : dy >= 0 ? 2 : 0;
-  let moved = false;
-  let falls = false;
-  let burn = 0;
-  for (let i = 0; i < n; i++) {
-    const nx = m.x + DX[d];
-    const ny = m.y + DY[d];
-    if (!passable(b, s.doors, m.x, m.y, d)) break;
-    const into = ny * b.w + nx;
-    const chasm = Boolean(terrainRule(s, into).pit) && b.region[into] >= 0 && !b.solid[into];
-    if (!chasm && !isFree(s, b, nx, ny)) break;
-    m.x = nx;
-    m.y = ny;
-    moved = true;
-    if (chasm) {
-      falls = true;
-      break;
-    }
-    burn += terrainRule(s, into).burns ?? 0;
-  }
-  if (moved) ctx.ev.push({ t: 'pushed', id: m.id, x: m.x, y: m.y });
-  if (falls) {
-    ctx.ev.push({ t: 'fall', id: m.id });
-    slay(ctx, m, by.id, false);
-    return;
-  }
-  if (burn) damageMonster(ctx, m, burn, 'fire', by.id);
 }
 
 // ---------------------------------------------------------------- search & interact

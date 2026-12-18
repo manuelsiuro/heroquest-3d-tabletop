@@ -5,6 +5,7 @@ import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
 import { MONSTERS } from '../content/monsters';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
+import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
 import { cheb } from './board';
@@ -27,9 +28,6 @@ interface AttackOpts {
   /** A fiery blow (a kindled hero's): a skeleton it fells does not rise. */
   fire?: boolean;
 }
-
-/** Spells (and the ember scroll's bolt) that burn: a skeleton they fell does not rise. */
-const FIRE_SPELLS: SpellId[] = ['cinder_bolt', 'ember_burst'];
 
 /** Rolls an attack and applies damage. Returns true when the target died. */
 export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, opts: AttackOpts = {}): boolean {
@@ -87,7 +85,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     return !h.alive;
   }
   const m = monsterById(s, to.id)!;
-  const fire = Boolean(opts.fire) || (opts.spell !== undefined && FIRE_SPELLS.includes(opts.spell));
+  // a fire spell (and the ember scroll's bolt, a cinder bolt) burns too
+  const fire = Boolean(opts.fire) || (opts.spell !== undefined && Boolean(SPELLS[opts.spell].fire));
   if (damage > 0) damageMonster(ctx, m, damage, null, from.kind === 'hero' ? from.id : undefined, fire);
   return !m.alive;
 }

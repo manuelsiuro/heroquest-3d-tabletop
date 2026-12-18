@@ -40,6 +40,12 @@ export interface SpellDef {
   heal?: number;
   /** Foe rolls its Mind in dice; any block resists. */
   mindSave?: boolean;
+  /** Burns: a skeleton it fells does not rise, and a tile spell's blast sets off the barrels it reaches. */
+  fire?: boolean;
+  /** Ignores this many of the target's blocks. */
+  pierce?: number;
+  /** Only an ally who still has a turn may be its target (haste). */
+  needsTurn?: boolean;
 }
 
 export type Face = 'blade' | 'sun' | 'moon' | 'star';
