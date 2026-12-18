@@ -4,7 +4,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createFx } from '../src/render/fx/fx';
 import { floorMaterial, paintMaterial } from '../src/render/materials';
 import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/post';
-import type { Quality, SpellVisual } from '../src/render/types';
+import type { BurstKind, Quality, SpellVisual } from '../src/render/types';
+import { SPELLS } from '../src/content/spells';
+import { SPELL_FX } from '../src/render/fx/spells';
+import { BOLTS } from '../src/render/fx/strikes';
+import { TRAPS } from '../src/render/fx/traps';
+import { BURSTS } from '../src/render/fx/bursts';
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -89,21 +94,20 @@ function sep() {
   s.className = 'sep';
   ui.appendChild(s);
 }
-const spells: SpellVisual[] = [
-  'cinder_bolt', 'ember_burst', 'kindle', 'rime_lance', 'frostbind', 'glacial_ward',
-  'chain_lightning', 'gale', 'tailwind', 'mending_bloom', 'verdant_veil', 'renewal',
-];
-const self = new Set<SpellVisual>(['kindle', 'glacial_ward', 'tailwind', 'verdant_veil', 'renewal', 'mending_bloom']);
+const spells = Object.keys(SPELL_FX) as SpellVisual[];
+// spells on an ally or oneself play on the caster
+const self = new Set<SpellVisual>(spells.filter((s) => SPELLS[s].target === 'ally' || SPELLS[s].target === 'self'));
 for (const s of spells) btn(s, () => fx.spell(s, caster, self.has(s) ? caster : target));
 sep();
-for (const k of ['arrow', 'bolt', 'ash', 'lightning'] as const) btn(`bolt:${k}`, () => fx.bolt(k, caster, target));
+for (const k of Object.keys(BOLTS) as Array<keyof typeof BOLTS>) btn(`bolt:${k}`, () => fx.bolt(k, caster, target));
 btn('impact:hit', () => fx.impact(target, true));
 btn('impact:block', () => fx.impact(target, false));
+btn('drain', () => fx.drain(target, caster));
+btn('eliteFlare', () => fx.eliteFlare(target, '#ff4020'));
 sep();
-for (const k of ['pit', 'spear', 'glyph'] as const) btn(`trap:${k}`, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
+for (const k of Object.keys(TRAPS) as Array<keyof typeof TRAPS>) btn(`trap:${k}`, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
 sep();
-for (const k of ['gold', 'heal', 'dust', 'ash', 'spawn', 'seal', 'door', 'confetti'] as const)
-  btn(`burst:${k}`, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
+for (const k of Object.keys(BURSTS) as BurstKind[]) btn(`burst:${k}`, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
 sep();
 const sel = document.createElement('select');
 for (const q of ['low', 'medium', 'high']) sel.add(new Option(q, q, false, q === quality));
