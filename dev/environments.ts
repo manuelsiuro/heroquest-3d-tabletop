@@ -1,5 +1,5 @@
 // Dev preview of the settings: every quest with its whole map revealed, and generated delve
-// floors up to the 128×128 stress map (dashboard: /dev/#/environments, or
+// floors up to the 256×256 colossal map (dashboard: /dev/#/environments, or
 // /dev/environments.html?quest=2&q=high&view=iso&light=1; `quest` may be a delve id).
 // Whole map frames the board from above, the work light lights it evenly (the game lights only
 // what is near), and the game's camera keys move the view. The readout counts what a frame
@@ -17,13 +17,15 @@ import { qualitySelect, startQuality } from './stage';
 
 let quality = startQuality('high');
 let view = (query.get('view') as CameraView | null) ?? 'iso';
-/** The written quests, then a delve floor of each size (the last is the stress map). */
+/** The written quests, then delve floors of each size (the last two are the stress maps). */
 const SCENES = [
   ...QUESTS.map((q) => q.id),
   delveId({ size: 'long', floors: 3, floor: 0, seed: 1 }),
   delveId({ size: 'vast', floors: 3, floor: 1, seed: 1 }),
   delveId({ size: 'vast', floors: 3, floor: 2, seed: 1 }),
+  delveId({ size: 'huge', floors: 3, floor: 1, seed: 1 }),
   delveId({ size: 'stress', floors: 1, floor: 0, seed: 1 }),
+  delveId({ size: 'colossal', floors: 1, floor: 0, seed: 1 }),
 ];
 const asked = query.get('quest') ?? '0';
 let current = SCENES.includes(asked) ? SCENES.indexOf(asked) : Math.min(SCENES.length - 1, Math.max(0, Number(asked) || 0));
@@ -79,6 +81,11 @@ let frames = 0;
 let fps = 60;
 let lastNow = 0;
 const stats = { calls: 0, triangles: 0 };
+/** A big board's chunks built now, of all. */
+const chunks = () => {
+  const c = world?.chunkStats;
+  return c ? ` · chunks ${c.built}/${c.of}` : '';
+};
 function measure(now: number) {
   requestAnimationFrame(measure);
   if (lastNow) fps += (1000 / Math.max(1, now - lastNow) - fps) * 0.05;
@@ -91,7 +98,7 @@ function measure(now: number) {
   world.renderer.info.reset();
   if (frames++ % 20 === 0) {
     info(
-      `${label}\n${stats.calls} draw calls · ${(stats.triangles / 1e6).toFixed(2)} M triangles · CPU ${cpuMs.toFixed(1)} ms/frame · ${fps.toFixed(0)} fps · built in ${loadMs.toFixed(0)} ms`,
+      `${label}\n${stats.calls} draw calls · ${(stats.triangles / 1e6).toFixed(2)} M triangles · CPU ${cpuMs.toFixed(1)} ms/frame · ${fps.toFixed(0)} fps · built in ${loadMs.toFixed(0)} ms${chunks()}`,
     );
   }
   Object.assign(window, { __stats: () => ({ ...stats, cpuMs, fps, loadMs }) });

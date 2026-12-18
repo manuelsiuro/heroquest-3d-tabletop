@@ -1,7 +1,7 @@
 // What names a delve floor: its size, how many floors the delve has, which floor, the seed.
 // The quest id spells all of it out, so a saved game regenerates the same floor.
 
-export const DELVE_SIZE_IDS = ['long', 'vast', 'stress'] as const;
+export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
 
 export interface DelveSpec {
@@ -14,12 +14,18 @@ export interface DelveSpec {
   seed: number;
 }
 
-/** Grid size, how many rooms to try for, and how much deeper than its floor number it plays. */
-export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: number; depthBonus: number }> = {
+/**
+ * Grid size, how many rooms to try for, how much deeper than its floor number it plays, and
+ * (a floor too big to cross before the tide rises too high) how many steps from the start the
+ * stair down is, at most: otherwise it is in the farthest room.
+ */
+export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: number; depthBonus: number; exitWalk?: number }> = {
   long: { w: 44, h: 34, rooms: 16, depthBonus: 0 },
   vast: { w: 72, h: 56, rooms: 40, depthBonus: 0 },
-  // the developer's stress map: about twelve times the floor of the biggest written quest
-  stress: { w: 128, h: 128, rooms: 150, depthBonus: 1 },
+  huge: { w: 112, h: 96, rooms: 90, depthBonus: 0, exitWalk: 110 },
+  // the developer's stress maps: about twelve, then fifty times the floor of the biggest written quest
+  stress: { w: 128, h: 128, rooms: 150, depthBonus: 1, exitWalk: 110 },
+  colossal: { w: 256, h: 256, rooms: 600, depthBonus: 1, exitWalk: 110 },
 };
 
 const DELVE_PREFIX = 'delve-';
@@ -27,7 +33,7 @@ const DELVE_PREFIX = 'delve-';
 export const delveId = (s: DelveSpec) => `${DELVE_PREFIX}${s.size}-${s.floors}-${s.floor}-${s.seed}`;
 
 export function parseDelveId(id: string): DelveSpec | null {
-  const m = /^delve-(long|vast|stress)-(\d+)-(\d+)-(\d+)$/.exec(id);
+  const m = new RegExp(`^${DELVE_PREFIX}(${DELVE_SIZE_IDS.join('|')})-(\\d+)-(\\d+)-(\\d+)$`).exec(id);
   if (!m) return null;
   const spec: DelveSpec = { size: m[1] as DelveSize, floors: Number(m[2]), floor: Number(m[3]), seed: Number(m[4]) };
   return spec.floors >= 1 && spec.floor < spec.floors ? spec : null;

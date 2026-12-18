@@ -302,12 +302,20 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       }
     }
   }
-  let exitRoom = 1;
+  // the farthest room, or on a floor bigger than a company can cross before the tide rises too
+  // high, the room nearest the size's walk (the rest of the floor is there for its treasure)
+  let far = 0;
+  rooms.forEach((m, k) => {
+    if (k > 0 && live[k]) far = Math.max(far, walk[m.y * W + m.x]);
+  });
+  const aim = Math.min(far, size.exitWalk ?? far);
+  let exitRoom = -1;
   rooms.forEach((m, k) => {
     if (k === 0 || !live[k]) return;
-    const here = walk[m.y * W + m.x];
-    if (here > walk[rooms[exitRoom].y * W + rooms[exitRoom].x] || !live[exitRoom]) exitRoom = k;
+    const off = Math.abs(walk[m.y * W + m.x] - aim);
+    if (exitRoom < 0 || off < Math.abs(walk[rooms[exitRoom].y * W + rooms[exitRoom].x] - aim)) exitRoom = k;
   });
+  if (exitRoom < 0) exitRoom = 1;
   if (last) rooms[exitRoom].theme = 'throne';
 
   // ---- what stands on each tile

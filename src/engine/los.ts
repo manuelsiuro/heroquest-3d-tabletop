@@ -74,9 +74,40 @@ export function lineOfSight(
 export function computeVisible(b: Board, s: GameState): Uint8Array {
   const vis = new Uint8Array(b.w * b.h);
   const eyes = s.heroes.filter((h) => h.alive && !h.escaped);
+  // a ray crosses only edges sight passes, so whatever a hero sees joins the hero's tile through
+  // such edges: only the tiles of that patch need a ray, not the whole board. Heroes in the same
+  // patch share it (sight through an edge is the same both ways).
+  const patch = new Int32Array(b.w * b.h);
+  let stamp = 0;
+  const queue: number[] = [];
   for (const h of eyes) {
+    if (!inside(b, h.x, h.y)) continue;
+    const start = h.y * b.w + h.x;
+    if (patch[start] === 0) {
+      stamp++;
+      patch[start] = stamp;
+      queue.length = 0;
+      queue.push(start);
+      for (let k = 0; k < queue.length; k++) {
+        const i = queue[k];
+        for (let d = 0; d < 4; d++) {
+          // passable(…, sight) without its bounds check: the board's outer edges are walls
+          const e = b.edge[i * 4 + d];
+          if (e === EDGE_WALL) continue;
+          if (e !== EDGE_OPEN) {
+            const door = s.doors[e];
+            if (!door || !(door.open || door.portcullis)) continue;
+          }
+          const j = d === 0 ? i - b.w : d === 1 ? i + 1 : d === 2 ? i + b.w : i - 1;
+          if (patch[j] === stamp) continue;
+          patch[j] = stamp;
+          queue.push(j);
+        }
+      }
+    }
+    const mine = patch[start];
     for (let i = 0; i < vis.length; i++) {
-      if (vis[i] || b.region[i] < 0) continue;
+      if (patch[i] !== mine || vis[i] || b.region[i] < 0) continue;
       if (lineOfSight(b, s.doors, h.x, h.y, i % b.w, Math.floor(i / b.w))) vis[i] = 1;
     }
   }

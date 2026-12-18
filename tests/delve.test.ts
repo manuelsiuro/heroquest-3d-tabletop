@@ -4,14 +4,36 @@ import { DELVE_SIZES, delveId, isDelve, parseDelveId, type DelveSpec } from '../
 import { questById } from '../src/content/quests';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { validateQuest } from '../src/engine/validate';
+import { boardOf, EDGE_WALL, type Board } from '../src/engine/board';
+import { computeVisible, lineOfSight } from '../src/engine/los';
+import { createGame } from '../src/engine/state';
+import { DX, DY } from '../src/engine/types';
 import { kitFor, playQuest } from './bot';
+
+/** Steps from a tile to every tile, through open edges and doors (secret ones too). */
+function stepsFrom(b: Board, x: number, y: number): Int32Array {
+  const walk = new Int32Array(b.w * b.h).fill(-1);
+  const queue = [y * b.w + x];
+  walk[queue[0]] = 0;
+  for (let k = 0; k < queue.length; k++) {
+    const i = queue[k];
+    for (let d = 0; d < 4; d++) {
+      if (b.edge[i * 4 + d] === EDGE_WALL) continue;
+      const j = i + DY[d] * b.w + DX[d];
+      if (walk[j] >= 0) continue;
+      walk[j] = walk[i] + 1;
+      queue.push(j);
+    }
+  }
+  return walk;
+}
 
 describe('delve floors (the Deep Vaults)', () => {
   it('reads back the floor an id names, and no written quest reads as one', () => {
     const spec: DelveSpec = { size: 'vast', floors: 3, floor: 2, seed: 4242 };
     expect(parseDelveId(delveId(spec))).toEqual(spec);
     expect(isDelve('ashgate')).toBe(false);
-    expect(parseDelveId('delve-huge-3-0-1')).toBeNull();
+    expect(parseDelveId('delve-giant-3-0-1')).toBeNull();
     expect(parseDelveId('delve-long-3-3-1')).toBeNull();
   });
 
@@ -25,9 +47,48 @@ describe('delve floors (the Deep Vaults)', () => {
           // a written quest's order 9 is the campaign's finale: a floor never claims it
           expect(q.order).toBeLessThanOrEqual(8);
         }
-    const stress = generateFloor({ size: 'stress', floors: 1, floor: 0, seed: 1 });
-    expect(validateQuest(stress)).toEqual([]);
-    expect(stress.map.length).toBe(128);
+    for (const size of ['huge', 'stress', 'colossal'] as const) {
+      const q = generateFloor({ size, floors: 2, floor: 0, seed: 1 });
+      expect(validateQuest(q), q.id).toEqual([]);
+      expect(q.map.length).toBe(DELVE_SIZES[size].h);
+    }
+  });
+
+  it('on the biggest floors the stair down is a walk the tide allows, not the far end', () => {
+    for (const size of ['huge', 'colossal'] as const)
+      for (let seed = 1; seed <= 3; seed++) {
+        const q = generateFloor({ size, floors: 3, floor: 0, seed });
+        const b = boardOf(q);
+        const walk = stepsFrom(b, q.start[0][0], q.start[0][1]);
+        const [ex, ey] = q.exit!;
+        // the stair stands in the room picked for its walk, somewhere inside it
+        expect(walk[ey * b.w + ex], q.id).toBeGreaterThan(0);
+        expect(walk[ey * b.w + ex], q.id).toBeLessThan(DELVE_SIZES[size].exitWalk! + 30);
+      }
+  });
+
+  it('sight is the same as a ray to every tile of the board, doors shut or open', () => {
+    const q = generateFloor({ size: 'vast', floors: 3, floor: 1, seed: 5 });
+    const b = boardOf(q);
+    const s = createGame(q, kitFor(q.order), 1);
+    const everyTile = () => {
+      const vis = new Uint8Array(b.w * b.h);
+      for (const h of s.heroes)
+        for (let i = 0; i < vis.length; i++) if (!vis[i] && b.region[i] >= 0 && lineOfSight(b, s.doors, h.x, h.y, i % b.w, Math.floor(i / b.w))) vis[i] = 1;
+      const lit = new Set<number>();
+      vis.forEach((v, i) => v && b.region[i] > 0 && lit.add(b.region[i]));
+      lit.forEach((r) => b.roomTiles[r].forEach((i) => (vis[i] = 1)));
+      return vis;
+    };
+    expect(computeVisible(b, s)).toEqual(everyTile());
+    for (const d of s.doors) d.open = true;
+    // heroes spread over the floor: with every door open they share one patch of sight
+    const floor = [...b.region.keys()].filter((i) => b.region[i] > 0);
+    s.heroes.forEach((h, k) => {
+      const i = floor[Math.floor(((k + 1) * floor.length) / (s.heroes.length + 2))];
+      [h.x, h.y] = [i % b.w, Math.floor(i / b.w)];
+    });
+    expect(computeVisible(b, s)).toEqual(everyTile());
   });
 
   it('the same id makes the same floor; the last floor holds the warden, the others a stair', () => {

@@ -253,11 +253,13 @@ centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html
 ## The Deep Vaults (generated floors) and big boards
 
 The title menu's **The Deep Vaults** opens generated floors beside the campaign, played by the
-campaign's company: a size (long, about 16 rooms; vast, about 40; the 128×128 stress map on the
-dev server only), one to three floors and a seed. A floor's id says all of it
+campaign's company: a size (long, about 16 rooms; vast, about 40; huge, about 90; the 128×128
+stress map and the 256×256 colossal one on the dev server only), one to three floors and a seed. A floor's id says all of it
 (`delve-<size>-<floors>-<floor>-<seed>`, `content/delve/spec.ts`), and `questById` makes the
 floor from it (`content/delve/generate.ts`, checked by `validateQuest`, kept once made), so a
-saved game resumes without storing the map. Each floor but the last ends at a stair down; a
+saved game resumes without storing the map. Each floor but the last ends at a stair down (in the
+farthest room, or on the biggest floors about 110 steps from the start, `exitWalk`, so the Ash
+Tide leaves time to reach it; the rest of the floor is there for its treasure); a
 win shows Results with **Descend**, a short stair screen, then the next floor with the company
 as it is. The last floor holds the Deep Warden. A floor pays its reward like a quest but leaves
 the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals go through
@@ -267,16 +269,24 @@ the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):
 
-- walls, floors and rock are cut into 32×32-tile chunks, shown once a tile near them is explored;
+- walls, floors and rock are built in 16×16-tile chunks (`boardChunks.ts`), only near the view: a
+  few milliseconds of building a frame, nearest first, and freed again 16 tiles past the view's
+  reach. Furniture, torches and decor come and go with their chunk (`Furnishings.buildChunk`);
+  doors, chests, altars, shrines and stairs are built at load. A chunk is shown once a tile near
+  it is explored;
 - objects far from the view leave the scene graph (`stream.ts`) and figures far away stop animating;
 - props are drawn as instances of their shared kit parts (`batch.ts`): the camera's copy is culled
   part by part to the view's frustum, a shadow-only copy to the shadow box;
 - the key light's shadow box follows and fits the visible ground, small parts cast no shadow,
   and the air's motes follow the view.
 
+The engine scales too: sight casts rays only to the tiles a hero's patch of open edges reaches
+(`computeVisible`), and an action copies the state by hand rather than with `structuredClone`.
+
 `npx tsx scripts/dev/delveBench.ts [size] [seed] [rounds]` times line of sight and the bot's
-turns on a floor. The Environments page lists delve floors (the stress map among them), and its
-readout gives draw calls, triangles, CPU time per frame and fps.
+turns on a floor; `npx tsx scripts/dev/delveWins.ts [size] [floors] [seeds] [rounds]` gives the
+bot's win rate per floor. The Environments page lists delve floors (the stress maps among them), and its
+readout gives draw calls, triangles, CPU time per frame, fps and the chunks built.
 
 ## Content checks
 
