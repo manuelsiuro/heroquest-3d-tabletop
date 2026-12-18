@@ -11,6 +11,7 @@ import { heroAbility, spellDesc } from '../contentText';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { ScreenHeader, StatSocket } from '../forge/screen';
+import { heroBaseStats } from '../forge/stats';
 import { useMenuStage } from '../stage/menuStage';
 
 /** The company stands on plinths in the vault; one hero at a time is in the light. */
@@ -98,16 +99,8 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
           </div>
         </div>
         <div className="grid grid-cols-5 gap-1.5">
-          {(
-            [
-              ['body', h.body],
-              ['mind', h.mind],
-              ['attack', h.atk],
-              ['defence', h.def],
-              ['speed', `${h.speed}+`],
-            ] as const
-          ).map(([k, v]) => (
-            <StatSocket key={k} stat={k} label={t(`stat.abbr.${k}`)} value={v} title={t(`stat.${k}`)} />
+          {heroBaseStats(h).map(([k, v]) => (
+            <StatSocket key={k} stat={k} label={t(`stat.abbr.${k}`)} value={k === 'speed' ? `${v}+` : v} title={t(`stat.${k}`)} />
           ))}
         </div>
         <p className="text-[0.98rem] leading-snug text-[#e3d3b4]">{heroAbility(focus)}</p>

@@ -2,12 +2,23 @@
 // (party setup, help, armory, inventory). Colours are picked to stay apart for colour-blind
 // players too: the glyph shapes differ, the colour only helps.
 import type { CSSProperties } from 'react';
+import type { HeroClassDef } from '../../content/heroes';
 import { ITEMS } from '../../content/items';
 import type { ItemId } from '../../engine/types';
 import { t } from '../../i18n';
 import { Icon, type IconName } from './icons';
 
 export type Stat = 'body' | 'mind' | 'attack' | 'defence' | 'speed' | 'ranged' | 'gold';
+
+/** A hero class's starting stats, in the order the screens show them (speed: the bonus to the movement roll). */
+export const heroBaseStats = (h: HeroClassDef) =>
+  [
+    ['body', h.body],
+    ['mind', h.mind],
+    ['attack', h.atk],
+    ['defence', h.def],
+    ['speed', h.speed],
+  ] as const satisfies ReadonlyArray<readonly [Stat, number]>;
 
 const STAT_ICON: Record<Stat, { icon: IconName; color: string }> = {
   body: { icon: 'heart', color: '#e8574a' },

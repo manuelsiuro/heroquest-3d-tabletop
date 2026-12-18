@@ -14,7 +14,7 @@ import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { RuneFace, SchoolIcon } from '../components/art';
-import { StatIcon } from '../forge/stats';
+import { heroBaseStats, StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
 import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
@@ -107,18 +107,10 @@ export function Help({ onClose }: { onClose(): void }) {
                       {t(`hero.${cls}.name`)} <span className="font-book text-[0.85rem] font-normal tracking-normal text-[#a8977a]">· {t(`hero.${cls}.class`)}</span>
                     </p>
                     <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.8rem] text-[#cdbb98]">
-                      {(
-                        [
-                          ['body', h.body],
-                          ['mind', h.mind],
-                          ['attack', h.atk],
-                          ['defence', h.def],
-                          ['speed', t('stat.speedValue', { n: h.speed })],
-                        ] as const
-                      ).map(([k, v]) => (
+                      {heroBaseStats(h).map(([k, v]) => (
                         <span key={k} className="inline-flex items-center gap-1" title={t(`stat.${k}`)}>
                           <StatIcon stat={k} size={14} label={t(`stat.${k}`)} />
-                          <span className="f-num">{v}</span>
+                          <span className="f-num">{k === 'speed' ? t('stat.speedValue', { n: v }) : v}</span>
                         </span>
                       ))}
                     </p>
