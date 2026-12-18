@@ -16,6 +16,9 @@ Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs
 npm install        # .npmrc sets legacy-peer-deps
 npm run dev        # http://localhost:5291
 npm test           # Vitest: engine, content, campaign, balance bot, i18n, storage, figure models
+npm run typecheck  # tsc over src, dev, tests and scripts
+npm run deadcode   # knip: unused files, exports and dependencies (should print nothing)
+npm run cycles     # import cycles between modules (CI fails on any)
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
@@ -27,20 +30,46 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 
 | Folder | What it holds |
 | --- | --- |
-| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}`, seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters, spells, items, treasure cards and the ten quests (ASCII maps). |
+| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (doors, traps, searching), `loot`, `spawn`, `party`, `outcome`, `tide` (Ash Tide and event cards), `collapse` hold the rules), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
+| `src/content` | Heroes, monsters, spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps). Every rule number lives here, and the texts take their numbers from it. |
+| `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops). |
-| `src/render` | The 3D table: `scene/` (world, board, environment textures, air, fog of war), `biomes.ts` (the ten quest settings), `models/` (figure loader, props, decor), `fx/` (particles, spells), `post.ts` (quality tiers), `dice3d.ts`, `title.ts`, `animator.ts` (plays engine events). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache, `props`, `decor`, `setpieces` the things built from them), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts`. |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
 | `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
-| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. |
+| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`). |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `dev/cycles.ts` (import cycle check). |
 | `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `setpieces.html` (room pieces, terrain and their animations), `audio.html` (listen to and measure each ambience), `music.html` (listen to the generated loops with their prompts, check the seams, choose a take per setting), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
+
+## Where to add things
+
+Most features are a row in a table: TypeScript then lists every other table that needs a row
+too (they are `Record`s keyed by the same id), and the tests check the texts and the quests.
+
+| To add | Rules | 3D and text |
+| --- | --- | --- |
+| A spell | `SPELLS`, `SPELL_NUMBERS` (`content/spells.ts`), its effect in `SPELL_EFFECTS` (`engine/effects.ts`) | `SPELL_FX` (`render/fx/spells.ts`), `spell.<id>.*` in `i18n/en.ts` and `fr.ts`, its number in `spellDesc` (`ui/contentText.ts`) |
+| A belt item | `ITEMS`, `BELT_NUMBERS` (`content/items.ts`), `BELT_EFFECTS` (`engine/effects.ts`) | `BELT_UI` (`ui/contentText.ts`), `ITEM_MODELS` (`render/scene/loot.ts`), texts |
+| A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`) | a figure (see Figures), `monster.<id>.*` texts; Help shows the flags' rules |
+| A dungeon event card | `EVENT_CARDS` (at the end: saves index it), its numbers in `EVENTS`, its play in `PLAY` (`engine/tide.ts`) | `event.<id>` and `.desc` texts with `{n}` placeholders, filled from `EVENT_NUMBERS` (`ui/contentText.ts`; a test fails on a missing one) |
+| A trap | `TRAPS` (`content/traps.ts`) | `TRAPS` (`render/fx/traps.ts`), texts |
+| A terrain | `TERRAINS` (`engine/types.ts`), `TERRAIN_RULES` (`content/terrain.ts`) | `LOOKS` (`render/scene/terrain.ts`) and `LAYERS` (`render/models/terrainTiles.ts`), texts |
+| A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/reducer.ts`) and `interactTargets` (`engine/queries.ts`) | `PIECES` (`render/scene/pieces.ts`), texts |
+| Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/props.ts`), `DECOR` (`render/models/decor.ts`) |
+| A quest setting | `BIOMES` (`engine/types.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `AIR` (`render/scene/air.ts`), a music loop |
+| A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
+| An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`) |
+| A key or a target mode | | `ui/hud/keys.ts`, `MODES` (`ui/screens/game/modes.ts`) |
+
+Shared helpers come first: `lib/math.ts` for numbers and noise, `render/canvas.ts`,
+`render/geometry.ts` and `render/glsl.ts` for textures, meshes and shader chunks,
+`render/models/kit*.ts` for model parts. Before merging, `npm run typecheck`, `npm test`,
+`npm run deadcode` and `npm run cycles` should all be clean.
 
 ## Figures
 
