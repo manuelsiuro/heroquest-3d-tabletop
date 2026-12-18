@@ -58,19 +58,14 @@ function noise(ctx: CanvasRenderingContext2D, size: number, r: () => number, alp
 
 // ---------------------------------------------------------------- floor stones
 
-export type FloorTheme = 'corridor' | 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine' | 'cell' | 'throne';
-
-const FLOOR_TINT: Record<FloorTheme, [string, string]> = {
-  corridor: ['#55504a', '#46423d'],
+// The title screen and the dev pages use these; the game board paves with scene/environ's floorSet.
+const FLOOR_TINT = {
   crypt: ['#5c5f63', '#4b4e53'],
   hall: ['#7d6a52', '#6c5a44'],
-  library: ['#6b5641', '#5a4736'],
-  forge: ['#5e4636', '#4e3a2c'],
-  flooded: ['#46575a', '#3a494c'],
-  shrine: ['#6e5258', '#5c444a'],
-  cell: ['#5a5650', '#4a4742'],
   throne: ['#3f3a44', '#332f38'],
-};
+} satisfies Record<string, [string, string]>;
+
+export type FloorTheme = keyof typeof FLOOR_TINT;
 
 /** One flagstone tile texture (colour + height) per theme; 1 tile = 1 texture repeat. */
 export function floorMaterial(theme: FloorTheme): THREE.MeshStandardMaterial {
@@ -137,23 +132,11 @@ export function floorMaterial(theme: FloorTheme): THREE.MeshStandardMaterial {
     c.stroke();
     hc.stroke();
   }
-  if (theme === 'flooded') {
-    c.fillStyle = 'rgba(40,80,90,0.25)';
-    for (let i = 0; i < 6; i++) {
-      c.beginPath();
-      c.ellipse(r() * size, r() * size, 20 + r() * 40, 12 + r() * 20, r() * 3, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
-  if (theme === 'forge') {
-    c.fillStyle = 'rgba(0,0,0,0.22)';
-    for (let i = 0; i < 10; i++) c.fillRect(r() * size, r() * size, 6 + r() * 20, 3 + r() * 8);
-  }
   const m = new THREE.MeshStandardMaterial({
     map: tex(col, true),
     normalMap: tex(normalFromHeight(hgt, 3), false),
     normalScale: new THREE.Vector2(1.1, 1.1),
-    roughness: theme === 'flooded' ? 0.45 : 0.86,
+    roughness: 0.86,
     metalness: 0.02,
   });
   cache.set(key, m);

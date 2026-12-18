@@ -20,7 +20,6 @@ interface Asset {
   height: number;
   baseR: number;
   flare: string;
-  heavy: number;
 }
 
 const assets = new Map<string, Asset>();
@@ -83,7 +82,6 @@ async function load(id: string): Promise<void> {
     height: (info.height as number) ?? 0.8,
     baseR: (info.baseR as number) ?? 0.36,
     flare: (info.flare as string) ?? '#ffb347',
-    heavy: (info.heavy as number) ?? 0.2,
   });
 }
 

@@ -1780,7 +1780,6 @@ export function createDoor(secret: boolean, quality: Quality): DoorProp {
   root.name = secret ? 'secret_door' : 'door';
   const moving = new THREE.Group();
   root.add(moving);
-  const owned: Array<{ dispose(): void }> = [];
   let state = 0;
   let target = 0;
   if (secret) {
@@ -1895,7 +1894,6 @@ export function createDoor(secret: boolean, quality: Quality): DoorProp {
       apply();
     },
     dispose() {
-      owned.forEach((o) => o.dispose());
       root.removeFromParent();
     },
   };

@@ -621,7 +621,6 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
     inner.rotation.y = r() * Math.PI * 2;
     inner.scale.setScalar(0.9 + r() * 0.2);
   }
-  const owned: Array<{ dispose(): void }> = [];
   let flames: FlameSet | undefined;
   let tick: ((t: number) => void) | undefined;
   const key = `decor:${kind}:v${v}`;
@@ -808,7 +807,6 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
       : undefined,
     dispose() {
       flames?.dispose();
-      owned.forEach((o) => o.dispose());
       root.removeFromParent();
     },
   };
