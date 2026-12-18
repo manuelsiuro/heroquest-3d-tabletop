@@ -2576,9 +2576,14 @@ class Fx implements FxSystem {
     this.reduced = v;
   }
 
-  setQuality(q: Quality): void {
+  /**
+   * `keepLights` (the FPS governor's steps): the flash lights stay as they are, so the scene's light
+   * count and its shaders don't change mid-quest; at 'low' they simply stay dark.
+   */
+  setQuality(q: Quality, keepLights = false): void {
     this.quality = q;
     this.mul = q === 'low' ? 0.4 : q === 'medium' ? 0.7 : 1;
+    if (keepLights) return;
     for (const l of this.lights.lights) {
       if (q === 'low') l.removeFromParent();
       else if (!l.parent) this.root.add(l);
