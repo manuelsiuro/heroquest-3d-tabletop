@@ -524,86 +524,85 @@ function makeSlots(seed: number): Slot[] {
   return out;
 }
 
-/** The small belt items, built in code. Base at y = 0. */
+const toolPouch = (k: Kit, s: number) => {
+  // a small tool pouch tied with cord
+  k.add('leather|#5a3a22', T(sphere(0.055, s, s - 4), 0, 0.045, 0, 0, 0, 0, 1, 0.8, 0.8));
+  k.add('rope', T(torus(0.03, 0.004, 4, s), 0, 0.085, 0, Math.PI / 2));
+};
+
+/** The small belt items, built in code (`s`: the kit's segment count). Base at y = 0. A new
+ * consumable fails to compile until it has a model here. */
+const ITEM_MODELS: Record<ConsumableId, (k: Kit, s: number) => void> = {
+  draught: (k, s) => {
+    // a round-bellied bottle of deep red draught, corked
+    k.add('glow|#b0060f|1.1', lathe(bottle(0.044, 0.1, 0.012), s));
+    k.add('glass', lathe(bottle(0.05, 0.13, 0.016), s));
+    k.add('paint|#8a6a44|0.9', T(cyl(0.017, 0.014, 0.03, s), 0, 0.14, 0));
+    k.add('waxRed', T(cyl(0.02, 0.02, 0.008, s), 0, 0.128, 0));
+  },
+  holy_water: (k, s) => {
+    // a slim vial of pale blue water with a silver cap
+    k.add('glow|#a8dcff|1.2', lathe(vial(0.02, 0.11), s));
+    k.add('glass', lathe(vial(0.025, 0.14), s));
+    k.add('steel', T(cyl(0.018, 0.02, 0.025, s), 0, 0.15, 0));
+    k.add('steel', T(torus(0.022, 0.004, 4, s), 0, 0.137, 0, Math.PI / 2));
+  },
+  fire_flask: (k, s) => {
+    // a squat flask of liquid fire with a rag stuffed in its neck
+    k.add('glow|#ff6a12|1.7', lathe(bottle(0.046, 0.08, 0.012), s));
+    k.add('glass', lathe(bottle(0.052, 0.12, 0.016), s));
+    k.add('cloth|#cdb98e', T(cyl(0.014, 0.016, 0.04, 6), 0, 0.135, 0));
+    k.add(
+      'cloth|#cdb98e',
+      tube(
+        [
+          [0, 0.15, 0],
+          [0.012, 0.17, 0.006],
+          [0.03, 0.172, 0.01],
+          [0.04, 0.162, 0.012],
+        ],
+        0.006,
+        8,
+        5,
+      ),
+    );
+    k.add('ember', T(sphere(0.008, 6, 4), 0.042, 0.16, 0.012));
+  },
+  smoke_bomb: (k, s) => {
+    // a dark fired-clay sphere with a short fuse
+    k.add('paint|#3a322d|0.95', T(sphere(0.055, s, s - 4), 0, 0.055, 0));
+    k.add('paint|#5b4b3d|0.9', T(torus(0.055, 0.006, 4, s), 0, 0.055, 0, Math.PI / 2));
+    k.add('paint|#2a2420|0.9', T(cyl(0.016, 0.02, 0.018, s), 0, 0.113, 0));
+    k.add(
+      'rope',
+      tube(
+        [
+          [0, 0.12, 0],
+          [0.005, 0.14, 0.004],
+          [0.016, 0.152, 0.01],
+        ],
+        0.004,
+        6,
+        4,
+      ),
+    );
+    k.add('ember', T(sphere(0.006, 6, 4), 0.017, 0.154, 0.011));
+  },
+  ember_scroll: (k, s) => {
+    // a rolled parchment lying on its side, a red wax seal and a red cord
+    k.add('parchment', T(cyl(0.026, 0.026, 0.17, s), 0, 0.027, 0, 0, 0, Math.PI / 2));
+    for (const sx of [-1, 1]) k.add('paint|#b89f72|0.9', T(cyl(0.03, 0.03, 0.012, s), sx * 0.08, 0.03, 0, 0, 0, Math.PI / 2));
+    k.add('cloth|#7a1c1c', T(torus(0.027, 0.004, 4, s), 0.025, 0.027, 0, 0, Math.PI / 2, 0));
+    k.add('waxRed', T(cyl(0.017, 0.019, 0.007, s), 0.025, 0.054, 0.004, 0.25));
+    k.add('glow|#ff5a2a|0.8', T(cyl(0.007, 0.007, 0.003, 6), 0.025, 0.058, 0.005, 0.25));
+  },
+  trap_kit: toolPouch,
+  // no model of its own yet: shown as the tool pouch
+  lantern_oil: toolPouch,
+};
+
 function buildItem(k: Kit, item: ConsumableId) {
-  const s = k.seg(8, 12, 16);
-  switch (item) {
-    case 'draught': {
-      // a round-bellied bottle of deep red draught, corked
-      k.add('glow|#b0060f|1.1', lathe(bottle(0.044, 0.1, 0.012), s));
-      k.add('glass', lathe(bottle(0.05, 0.13, 0.016), s));
-      k.add('paint|#8a6a44|0.9', T(cyl(0.017, 0.014, 0.03, s), 0, 0.14, 0));
-      k.add('waxRed', T(cyl(0.02, 0.02, 0.008, s), 0, 0.128, 0));
-      break;
-    }
-    case 'holy_water': {
-      // a slim vial of pale blue water with a silver cap
-      k.add('glow|#a8dcff|1.2', lathe(vial(0.02, 0.11), s));
-      k.add('glass', lathe(vial(0.025, 0.14), s));
-      k.add('steel', T(cyl(0.018, 0.02, 0.025, s), 0, 0.15, 0));
-      k.add('steel', T(torus(0.022, 0.004, 4, s), 0, 0.137, 0, Math.PI / 2));
-      break;
-    }
-    case 'fire_flask': {
-      // a squat flask of liquid fire with a rag stuffed in its neck
-      k.add('glow|#ff6a12|1.7', lathe(bottle(0.046, 0.08, 0.012), s));
-      k.add('glass', lathe(bottle(0.052, 0.12, 0.016), s));
-      k.add('cloth|#cdb98e', T(cyl(0.014, 0.016, 0.04, 6), 0, 0.135, 0));
-      k.add(
-        'cloth|#cdb98e',
-        tube(
-          [
-            [0, 0.15, 0],
-            [0.012, 0.17, 0.006],
-            [0.03, 0.172, 0.01],
-            [0.04, 0.162, 0.012],
-          ],
-          0.006,
-          8,
-          5,
-        ),
-      );
-      k.add('ember', T(sphere(0.008, 6, 4), 0.042, 0.16, 0.012));
-      break;
-    }
-    case 'smoke_bomb': {
-      // a dark fired-clay sphere with a short fuse
-      k.add('paint|#3a322d|0.95', T(sphere(0.055, s, s - 4), 0, 0.055, 0));
-      k.add('paint|#5b4b3d|0.9', T(torus(0.055, 0.006, 4, s), 0, 0.055, 0, Math.PI / 2));
-      k.add('paint|#2a2420|0.9', T(cyl(0.016, 0.02, 0.018, s), 0, 0.113, 0));
-      k.add(
-        'rope',
-        tube(
-          [
-            [0, 0.12, 0],
-            [0.005, 0.14, 0.004],
-            [0.016, 0.152, 0.01],
-          ],
-          0.004,
-          6,
-          4,
-        ),
-      );
-      k.add('ember', T(sphere(0.006, 6, 4), 0.017, 0.154, 0.011));
-      break;
-    }
-    case 'ember_scroll': {
-      // a rolled parchment lying on its side, a red wax seal and a red cord
-      k.add('parchment', T(cyl(0.026, 0.026, 0.17, s), 0, 0.027, 0, 0, 0, Math.PI / 2));
-      for (const sx of [-1, 1]) k.add('paint|#b89f72|0.9', T(cyl(0.03, 0.03, 0.012, s), sx * 0.08, 0.03, 0, 0, 0, Math.PI / 2));
-      k.add('cloth|#7a1c1c', T(torus(0.027, 0.004, 4, s), 0.025, 0.027, 0, 0, Math.PI / 2, 0));
-      k.add('waxRed', T(cyl(0.017, 0.019, 0.007, s), 0.025, 0.054, 0.004, 0.25));
-      k.add('glow|#ff5a2a|0.8', T(cyl(0.007, 0.007, 0.003, 6), 0.025, 0.058, 0.005, 0.25));
-      break;
-    }
-    case 'trap_kit':
-    default: {
-      // a small tool pouch tied with cord
-      k.add('leather|#5a3a22', T(sphere(0.055, s, s - 4), 0, 0.045, 0, 0, 0, 0, 1, 0.8, 0.8));
-      k.add('rope', T(torus(0.03, 0.004, 4, s), 0, 0.085, 0, Math.PI / 2));
-      break;
-    }
-  }
+  ITEM_MODELS[item](k, k.seg(8, 12, 16));
 }
 
 /** Lathe profile of a round-bellied bottle: belly radius r, total height h, neck radius nr. */
