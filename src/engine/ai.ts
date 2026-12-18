@@ -31,10 +31,15 @@ import {
   touching,
   visibleOf,
 } from './queries';
-import { Ctx, checkLoss, finalDeath, gatherAt, resolveAttack, spawnNear } from './reducer';
+import { finalDeath, resolveAttack } from './combat';
+import type { Ctx } from './ctx';
+import { gatherAt } from './loot';
+import { checkLoss } from './outcome';
 import { d6, next } from './rng';
-import { changeDread, eruptVents, fallMasonry } from './tide';
+import { spawnNear } from './spawn';
+import { eruptVents, fallMasonry } from './tide';
 import { HeroState, MonsterState } from './types';
+import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
   const { s } = ctx;

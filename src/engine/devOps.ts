@@ -8,9 +8,14 @@ import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
 import { buy, Campaign } from './campaign';
 import { boardOfState, heroAt, heroById, isFree, monsterAt, onBoard, questOf, setWorking, terrainOf } from './queries';
-import { Ctx, applyElite, damageMonster, makeOffer, settle, startRound, updateVision, win } from './reducer';
-import { playEvent, setDreadValue, setTerrainTiles } from './tide';
-import { floodRise, startCollapse } from './collapse';
+import { damageMonster, makeOffer } from './combat';
+import type { Ctx } from './ctx';
+import { startCollapse, win } from './outcome';
+import { settle, startRound } from './reducer';
+import { applyElite } from './spawn';
+import { playEvent } from './tide';
+import { floodRise } from './collapse';
+import { setDreadValue, setTerrainTiles, updateVision } from './world';
 import {
   BeltItem,
   ConsumableId,

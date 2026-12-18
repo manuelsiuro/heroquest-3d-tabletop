@@ -26,9 +26,10 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
-import { Ctx, step } from '../src/engine/reducer';
+import type { Ctx } from '../src/engine/ctx';
+import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { stepsFrom } from '../src/engine/tide';
+import { stepsFrom } from '../src/engine/world';
 import { Action, GameEvent, GameState, HeroClass, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';

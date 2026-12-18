@@ -8,7 +8,8 @@ import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
 import { buy, canBuy, finishQuest, newCampaign } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
 import { beltTargets, boardOfState, canUse, heroById, inSmoke, spellTargets } from '../src/engine/queries';
-import { damageMonster, resolveAttack, step } from '../src/engine/reducer';
+import { damageMonster, resolveAttack } from '../src/engine/combat';
+import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
 import { BeltItem, GameEvent, GameState, HeroClass, HeroTurn, ItemId, MonsterType } from '../src/engine/types';
 

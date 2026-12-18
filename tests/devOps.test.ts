@@ -4,7 +4,8 @@ import { ASHGATE } from '../src/content/quests/q0-ashgate';
 import { newCampaign, unlockedQuests } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, heroById, isFree, visibleOf } from '../src/engine/queries';
-import { damageHero, Ctx, resolveAttack } from '../src/engine/reducer';
+import { damageHero, resolveAttack } from '../src/engine/combat';
+import type { Ctx } from '../src/engine/ctx';
 import { createGame, freshParty } from '../src/engine/state';
 import { GameState } from '../src/engine/types';
 

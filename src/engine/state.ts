@@ -1,13 +1,14 @@
 import { eliteChance } from '../content/elites';
+import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
 import { Board, boardOf, DIR_OF } from './board';
-import { applyElite, updateVision } from './reducer';
 import { hash, int, next, shuffle } from './rng';
-import { questTerrain, shuffledEvents, startRooms } from './tide';
+import { applyElite } from './spawn';
 import { DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
+import { questTerrain, updateVision } from './world';
 
 export function freshParty(): PartyHero[] {
   return HERO_ORDER.map((cls) => ({
@@ -129,6 +130,16 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
   }
   updateVision({ s, b, q: quest, ev: [] });
   return s;
+}
+
+/** The quest's dungeon event pile, shuffled (empty in the tutorial). */
+export function shuffledEvents(s: GameState, q: QuestDef): number[] {
+  return q.tutorial ? [] : shuffle(s, deckFor(q.biome));
+}
+
+/** Rooms the party starts in. */
+function startRooms(q: QuestDef, region: Int16Array, w: number): number[] {
+  return [...new Set(q.start.map(([x, y]) => region[y * w + x]).filter((r) => r > 0))];
 }
 
 const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({

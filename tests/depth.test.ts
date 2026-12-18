@@ -36,9 +36,11 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
-import { Ctx, damageHero, damageMonster, resolveAttack, step } from '../src/engine/reducer';
+import { damageHero, damageMonster, resolveAttack } from '../src/engine/combat';
+import type { Ctx } from '../src/engine/ctx';
+import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { spawnOutOfSight } from '../src/engine/tide';
+import { spawnOutOfSight } from '../src/engine/spawn';
 import { Action, ELITE_TRAITS, EliteTrait, GameEvent, GameState, HeroClass, QuestDef, TERRAINS, TrinketId } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';

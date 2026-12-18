@@ -1,97 +1,22 @@
-// The Ash Tide (dread), terrain changes, the dungeon event deck and what a room holds the first
+// The Ash Tide's round, terrain changes, the dungeon event deck and what a room holds the first
 // time a hero steps in. Called by the reducer and the enemy phase; pure like them.
 
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
-import { ELITE } from '../content/elites';
-import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS, deckFor } from '../content/events';
+import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
 import { DROP_ITEMS } from '../content/loot';
+import { damageHero, damageMonster, heal, makeOffer } from './combat';
+import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
+import { placeLoot } from './loot';
 import { passable } from './los';
-import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainCode, terrainOf, visibleOf } from './queries';
-import { Ctx, addMonster, damageHero, damageMonster, heal, makeOffer } from './reducer';
-import { int, next, shuffle } from './rng';
-import { ConsumableId, DX, DY, DreadCause, ELITE_TRAITS, EliteTrait, GameState, HeroState, MonsterType, QuestDef, RoomKind, SpawnCause, Terrain } from './types';
-
-// ---------------------------------------------------------------- dread
-
-/** Raises (delta > 0) or lowers the tide, between 0 and the maximum, with its events. */
-export function changeDread(ctx: Ctx, delta: number, cause: DreadCause) {
-  const { s } = ctx;
-  const before = s.dread ?? 0;
-  const value = Math.max(0, Math.min(DREAD.max, before + delta));
-  if (value === before) return;
-  s.dread = value;
-  const level = dreadLevelOf(value);
-  const was = dreadLevelOf(before);
-  ctx.ev.push({ t: 'dread', value, delta: value - before, level, cause });
-  if (level !== was) ctx.ev.push({ t: 'dreadLevel', level, rising: level > was });
-}
-
-/** Sets the tide to n (developer tool), with the same events as a change. */
-export function setDreadValue(ctx: Ctx, n: number) {
-  changeDread(ctx, Math.round(n) - (ctx.s.dread ?? 0), 'event');
-}
-
-// ---------------------------------------------------------------- terrain
-
-/** Changes the terrain of some tiles (one `terrain` event). */
-export function setTerrainTiles(ctx: Ctx, tiles: number[], terrain: Terrain | null) {
-  if (!tiles.length) return;
-  const code = terrainCode(terrain);
-  for (const i of tiles) ctx.s.terrain[i] = code;
-  ctx.ev.push({ t: 'terrain', tiles: tiles.slice(), terrain });
-}
-
-/** The quest's starting terrain, one code per tile (a bridge piece's tiles are bridge). */
-export function questTerrain(q: QuestDef, w: number, h: number): number[] {
-  const out = new Array<number>(w * h).fill(0);
-  const put = (x: number, y: number, t: Terrain) => {
-    if (x >= 0 && y >= 0 && x < w && y < h) out[y * w + x] = terrainCode(t);
-  };
-  for (const t of q.terrain ?? []) {
-    for (let dy = 0; dy < (t.h ?? 1); dy++) {
-      for (let dx = 0; dx < (t.w ?? 1); dx++) put(t.x + dx, t.y + dy, t.type);
-    }
-  }
-  for (const p of q.pieces ?? []) if (p.type === 'bridge') for (const [x, y] of p.tiles ?? [[p.x, p.y]]) put(x, y, 'bridge');
-  return out;
-}
+import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainOf } from './queries';
+import { int, shuffle } from './rng';
+import { addMonster, spawnOutOfSight } from './spawn';
+import { shuffledEvents } from './state';
+import { ConsumableId, DX, DY, GameState, HeroState, RoomKind } from './types';
+import { changeDread, exitTile, setTerrainTiles, stepsFrom } from './world';
 
 // ---------------------------------------------------------------- places near the party
-
-/**
- * Steps from the nearest of `from` (default: every hero on the board) to each tile, walking
- * standable tiles through open edges (`doorsToo`: ordinary closed doors as well). -1: not reached.
- */
-export function stepsFrom(ctx: Ctx, from?: Array<{ x: number; y: number }>, doorsToo = false): Int16Array {
-  const { s, b } = ctx;
-  const dist = new Int16Array(b.w * b.h).fill(-1);
-  const queue: number[] = [];
-  for (const h of from ?? s.heroes.filter(onBoard)) {
-    const i = h.y * b.w + h.x;
-    if (dist[i] === 0) continue;
-    dist[i] = 0;
-    queue.push(i);
-  }
-  for (let qi = 0; qi < queue.length; qi++) {
-    const cur = queue[qi];
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const e = b.edge[cur * 4 + d];
-      const door = e >= 0 ? s.doors[e] : undefined;
-      const open = passable(b, s.doors, x, y, d) || (doorsToo && door !== undefined && !door.portcullis && !(door.secret && !door.found));
-      if (!open) continue;
-      const ni = (y + DY[d]) * b.w + x + DX[d];
-      if (dist[ni] !== -1 || !standable(s, b, ni)) continue;
-      dist[ni] = dist[cur] + 1;
-      queue.push(ni);
-    }
-  }
-  return dist;
-}
-
-const exitTile = (ctx: Ctx) => (ctx.q.exit ? ctx.q.exit[1] * ctx.b.w + ctx.q.exit[0] : -1);
 
 /** A plain, explored tile with nothing on it a change of ground would hide or trap. */
 function quietGround(ctx: Ctx, i: number, needFree: boolean): boolean {
@@ -115,54 +40,6 @@ function pickNear(ctx: Ctx, n: number, radius: number, ok: (i: number) => boolea
   return shuffle(ctx.s, cand)
     .slice(0, n)
     .sort((a, c) => a - c);
-}
-
-/**
- * A new monster on a free tile no hero sees, at least DREAD.tideMinSteps from every hero,
- * as near the party as possible (behind closed doors only if nothing nearer qualifies).
- */
-export function spawnOutOfSight(ctx: Ctx, type: MonsterType, cause: SpawnCause) {
-  const { s, b } = ctx;
-  if (!s.heroes.some(onBoard)) return null;
-  const vis = visibleOf(s);
-  for (const doorsToo of [false, true]) {
-    const dist = stepsFrom(ctx, undefined, doorsToo);
-    let best = -1;
-    for (let i = 0; i < dist.length; i++) {
-      if (dist[i] < DREAD.tideMinSteps || vis[i] || hazardous(s, i) || i === exitTile(ctx)) continue;
-      const x = i % b.w;
-      if (!isFree(s, b, x, (i - x) / b.w)) continue;
-      if (best < 0 || dist[i] < dist[best]) best = i;
-    }
-    if (best >= 0) {
-      // at the tide's last level its wanderers may come as elites
-      let elite: EliteTrait | undefined;
-      if (cause === 'tide' && dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.attack && next(s) < ELITE.tideChance) {
-        elite = ELITE_TRAITS[int(s, ELITE_TRAITS.length)];
-      }
-      const m = addMonster(ctx, type, best % b.w, Math.floor(best / b.w), cause, elite);
-      // the tide's wanderers hunt at once; those an event brings lurk until the party sees them
-      if (cause === 'event') m.aware = EVENTS.spawnAware;
-      return m;
-    }
-  }
-  return null;
-}
-
-/** Leaves a pile of loot on a tile (merged into one already there). */
-function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string) {
-  const { s, b } = ctx;
-  const x = i % b.w;
-  const y = (i - x) / b.w;
-  let pile = s.loot.find((l) => l.x === x && l.y === y);
-  if (pile) {
-    pile.gold += gold;
-    pile.items.push(...items);
-  } else {
-    pile = { id: `l${s.nextId++}`, x, y, gold, items: items.slice() };
-    s.loot.push(pile);
-  }
-  ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from });
 }
 
 /** A consumable drawn with the monster drop weights. */
@@ -199,11 +76,6 @@ function giftNearHero(ctx: Ctx, items: ConsumableId[]) {
 }
 
 // ---------------------------------------------------------------- the event deck
-
-/** The quest's dungeon event pile, shuffled (empty in the tutorial). */
-export function shuffledEvents(s: GameState, q: QuestDef): number[] {
-  return q.tutorial ? [] : shuffle(s, deckFor(q.biome));
-}
 
 /** Draws the next card (reshuffling an empty pile) and plays it. */
 function drawDungeonEvent(ctx: Ctx) {
@@ -522,11 +394,6 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
     return false;
   }
   return false;
-}
-
-/** Rooms the party starts in. */
-export function startRooms(q: QuestDef, region: Int16Array, w: number): number[] {
-  return [...new Set(q.start.map(([x, y]) => region[y * w + x]).filter((r) => r > 0))];
 }
 
 // ---------------------------------------------------------------- braziers & shrines

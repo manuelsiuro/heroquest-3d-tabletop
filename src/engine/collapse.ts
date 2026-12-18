@@ -1,15 +1,17 @@
 // New kinds of place (0.9): the water that rises in a drowned quarter, and the collapse that
-// follows the fall of a `slayEscape` quest's target. Called by the reducer; pure like it.
+// follows the fall of a `slayEscape` quest's target (it starts in outcome.ts). Called by the
+// reducer; pure like it.
 
 import { COLLAPSE } from '../content/collapse';
 import { questById } from '../content/quests';
 import { Board, EDGE_OPEN, EDGE_WALL } from './board';
 import { passable } from './los';
 import { isFree, onBoard, standable, terrainOf } from './queries';
-import { Ctx, damageHero, finalDeath, slay, win } from './reducer';
+import { damageHero, finalDeath, slay } from './combat';
+import type { Ctx } from './ctx';
 import { shuffle } from './rng';
-import { setTerrainTiles } from './tide';
 import { DX, DY, GameState, HeroState } from './types';
+import { setTerrainTiles } from './world';
 
 // ---------------------------------------------------------------- rising water
 
@@ -66,21 +68,6 @@ export function exitSteps(s: GameState, b: Board): Int16Array {
     }
   }
   return dist;
-}
-
-/** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */
-export function startCollapse(ctx: Ctx) {
-  const { s, q } = ctx;
-  if (s.collapse) return;
-  s.collapse = { from: s.round };
-  s.cracks = [];
-  ctx.ev.push({ t: 'collapse' });
-  for (const h of s.heroes) {
-    if (!onBoard(h) || !q.exit || h.x !== q.exit[0] || h.y !== q.exit[1]) continue;
-    h.escaped = true;
-    ctx.ev.push({ t: 'escape', who: { kind: 'hero', id: h.id } });
-  }
-  if (!s.heroes.some(onBoard) && s.heroes.some((h) => h.alive)) win(ctx);
 }
 
 /**
