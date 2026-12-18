@@ -12,9 +12,8 @@ function walk(dir: string): string[] {
  * Writes `sw.js` after the build: a service worker that stores the whole
  * game on the device (so the installed app plays offline). Its cache is
  * named after a hash of the build, so a new deploy replaces it.
- * `appVersion` (package.json's) is what the "new version" banner shows.
  */
-export function serviceWorker(appVersion: string): Plugin {
+export function serviceWorker(): Plugin {
   let config: ResolvedConfig;
   return {
     name: 'service-worker',
@@ -32,15 +31,13 @@ export function serviceWorker(appVersion: string): Plugin {
       for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
       const version = hash.digest('hex').slice(0, 12);
       const assets = ['./', ...files.map((f) => `./${f}`)];
-      writeFileSync(join(out, 'sw.js'), SW.replace('__VERSION__', version).replace('__APP__', appVersion).replace('__ASSETS__', JSON.stringify(assets)));
+      writeFileSync(join(out, 'sw.js'), SW.replace('__VERSION__', version).replace('__ASSETS__', JSON.stringify(assets)));
     },
   };
 }
 
 const SW = `// Generated at build time (vite-sw.ts).
 const CACHE = 'ashen-__VERSION__';
-/** The game version this worker serves (shown in the "new version" banner). */
-const APP = '__APP__';
 const ASSETS = __ASSETS__;
 
 /** The files a stored index.html loads (./assets/…), which must be stored with it. */
@@ -94,10 +91,8 @@ self.addEventListener('activate', (e) => {
 });
 
 // The page asks for a waiting update to take over (right after it loads, or when the player restarts).
-// The page asks a waiting update which version it brings (answered on the given port).
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
-  else if (e.data === 'version' && e.ports[0]) e.ports[0].postMessage(APP);
 });
 
 self.addEventListener('fetch', (e) => {
