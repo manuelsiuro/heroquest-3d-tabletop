@@ -287,8 +287,9 @@ its room all round it; a ring's core stays walls) is drawn as a carved stone col
 wall block (`models/column.ts`: plinth, fluted shaft with two bands, capital; `columnRoom` and
 `buildBoardMeshes` in `scene/board.ts`): it stands on its room's paving, belongs to the chunk of its
 tile, casts a shadow and sinks with the wall cutaway; the tile is still rock to the rules. Doors, furniture, the start, the stair, chests,
-monsters and terrain keep to the mask. Shapes are weighted by setting and theme, the first room stays
-plain or round with room for four, and `QuestDef.roomShapes` names each room's shape (written quests
+monsters and terrain keep to the mask. Shapes are weighted by setting and theme (`SHAPES_OF`,
+`THEME_BIAS`: about two rooms in five are rectangles on a long or vast floor, and a vast floor holds
+eight or nine of the eleven shapes), the first room stays plain or round with room for four, and `QuestDef.roomShapes` names each room's shape (written quests
 have none). Generated rooms are also dressed with their own furniture (fountain, broken statue,
 candelabrum, crate stack) and decor (rugs, mushrooms, bone heaps, fallen columns, sacks, chalk circles;
 shields, sconces, skull shelves and roots on the walls), by theme (`scene/delveDecor.ts`); the written
@@ -363,7 +364,9 @@ from the floor's id, and the companion's figure in rags: a hood, a torn capelet,
 chains, no lantern or stick; `render/models/captive.ts`, shown on the characters page); carry a named relic off the floor; slay a
 named champion (an elite a little tougher than its kind); or light three or four braziers spread over
 the floor to raise the portcullis of a dead-end vault holding a chest. Each one done pays a pile of loot
-(the vault's chest is its treasure); one still open when the floor is left fails. Placing them is
+(the vault's chest is its treasure); one still open when the floor is left fails. On a floor whose
+stair is a set walk away (huge), the side quests and braziers keep within 0.9 of that walk from the
+start (`SIDEQUEST.exitWalkReach`), not in its farthest rooms hundreds of steps off. Placing them is
 `content/delve/sidequests.ts` (its own random stream, so the rest of the floor is unchanged; checked
 by `validateQuest`), numbers and names `content/sidequests.ts`, rules `engine/sidequest.ts` (only when
 the state has `sidequests`, which written quests never have). The top bar lists them with their
@@ -411,7 +414,11 @@ The engine scales too: sight casts rays only to the tiles a hero's patch of open
 turns on a floor; `npx tsx scripts/dev/delveWins.ts [size] [floors] [seeds] [rounds]` gives the
 bot's win rate per floor (floors lost and run out of rounds apart) and the side quests the floors
 offered, the bot did and failed, in all and by kind (`npm run delve:wins` and the Checks page: long
-floors, 10 seeds). The Environments page lists delve floors (the stress maps among them), and its
+floors, 10 seeds). How many foes a room's band holds is `foes` per size in `DELVE_SIZES` (a vast
+floor's stair is a long walk away: 0.95; a huge floor's is near: 1.5, also in its corridors) and
+0.85 of that on the last floor beside the warden (`LAST_FLOOR_BANDS`, `generate.ts`). With the bot
+after side quests, a floor alone is won about 90-95% on long floors and 80-90% on vast and
+huge ones (`delveWins` over 40 to 80 seeds). The Environments page lists delve floors (the stress maps among them), and its
 readout gives draw calls, triangles, CPU time per frame, fps and the chunks built.
 
 ### Experience and levels (Deep Vaults only)

@@ -18,13 +18,13 @@ export interface ShapedRoom {
 
 /** Shape weights by setting: caves and mines are rounder and rougher, halls and thrones squarer. */
 const SHAPES_OF: Record<Biome, Partial<Record<RoomShape, number>>> = {
-  gate: { rect: 5, octagon: 2, pillared: 2, ell: 2, cross: 1, hex: 1, circle: 1, triangle: 1 },
-  catacomb: { rect: 3, cross: 3, octagon: 2, ring: 2, ell: 2, circle: 1, triangle: 1, pillared: 1, diamond: 1 },
-  mine: { rect: 3, ell: 3, triangle: 2, oval: 2, diamond: 1, hex: 1, circle: 1 },
-  forge: { rect: 4, pillared: 2, hex: 2, ell: 2, ring: 1, octagon: 1, triangle: 1 },
-  cavern: { oval: 3, circle: 3, triangle: 2, diamond: 2, ell: 1, rect: 1, hex: 1 },
-  flooded: { rect: 2, circle: 2, oval: 2, ring: 2, cross: 1, octagon: 1, diamond: 1 },
-  throne: { pillared: 2, rect: 3, octagon: 2, cross: 2, hex: 1, ring: 1, circle: 1 },
+  gate: { rect: 4, octagon: 2, pillared: 2, ell: 2, cross: 1.5, hex: 1.5, circle: 1, triangle: 1, diamond: 1, ring: 1.5, oval: 1 },
+  catacomb: { rect: 3, cross: 3, octagon: 2, ring: 3, ell: 2, circle: 1, triangle: 1, pillared: 1, diamond: 1.5, oval: 1 },
+  mine: { rect: 3, ell: 3, triangle: 2.5, oval: 2, diamond: 1.5, hex: 1, circle: 1, cross: 1 },
+  forge: { rect: 3.5, pillared: 2, hex: 2, ell: 2, ring: 2, octagon: 1.5, triangle: 1, cross: 1, diamond: 1 },
+  cavern: { oval: 3, circle: 3, triangle: 2, diamond: 2, ell: 1, rect: 1, hex: 1, ring: 1.5 },
+  flooded: { rect: 2.5, circle: 2, oval: 2, ring: 2.5, cross: 1, octagon: 1, diamond: 1.5, hex: 1, triangle: 1 },
+  throne: { pillared: 2, rect: 3, octagon: 2, cross: 2, hex: 1, ring: 2, circle: 1, diamond: 1, triangle: 1, oval: 1 },
   // settings no delve floor uses (written quests only): the plain mix
   graveyard: { rect: 1 },
   sunken: { rect: 1 },
@@ -33,21 +33,21 @@ const SHAPES_OF: Record<Biome, Partial<Record<RoomShape, number>>> = {
 
 /** What a room theme favours on top of its setting (bookcases want straight walls, shrines round rooms). */
 const THEME_BIAS: Partial<Record<Theme, Partial<Record<RoomShape, number>>>> = {
-  library: { rect: 2, pillared: 2, ell: 1.5 },
-  cell: { rect: 2, ell: 2 },
+  library: { rect: 1.5, pillared: 2, ell: 1.5 },
+  cell: { rect: 1.5, ell: 2 },
   shrine: { circle: 2.5, hex: 2, octagon: 2, diamond: 1.5 },
   crypt: { cross: 2, ring: 1.5, octagon: 1.5 },
-  hall: { pillared: 2, rect: 1.5 },
+  hall: { pillared: 2, rect: 1.2 },
   throne: { pillared: 1.5, octagon: 1.5 },
   flooded: { circle: 1.5, oval: 1.5 },
 };
 
 /** The company's first room: a plain or rounded room with space for four (and a little furniture). */
 const FIRST: Array<[RoomShape, number, number, number]> = [
-  ['rect', 3, 5, 4],
-  ['octagon', 1, 7, 6],
+  ['rect', 2, 5, 4],
+  ['octagon', 1.5, 7, 6],
   ['circle', 1, 7, 7],
-  ['hex', 1, 7, 5],
+  ['hex', 1.5, 7, 5],
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -69,7 +69,7 @@ export function shapeRoom(r: Rand, biome: Biome, theme: Theme, w0: number, h0: n
   else {
     const bias = THEME_BIAS[theme] ?? {};
     // a small room drawn stays a plain one more often (shapes need space)
-    const small = Math.max(w0, h0) < 5 ? 3 : 1;
+    const small = Math.max(w0, h0) < 5 ? 2 : 1;
     const table = ROOM_SHAPES.map((s) => [s, (SHAPES_OF[biome][s] ?? 0) * (bias[s] ?? 1) * (s === 'rect' ? small : 1)] as const);
     let roll = r() * table.reduce((t, row) => t + row[1], 0);
     shape = (table.find((row) => (roll -= row[1]) < 0) ?? table[0])[0];

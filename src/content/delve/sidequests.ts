@@ -50,6 +50,8 @@ interface Site {
   /** Nobody can stand there (furniture, chests, solid pieces, the prisoner). */
   solid: Uint8Array;
   rooms: RoomInfo[];
+  /** How far from the start (steps) a side quest's room may lie. */
+  reach: number;
   /** Rooms a side quest already holds, and rooms closed off (the vault, a secret relic room). */
   used: Set<number>;
   sealed: Set<number>;
@@ -65,7 +67,8 @@ export function addSidequests(q: QuestDef, spec: DelveSpec, attempt: number) {
   if (!count) return;
   // the vault needs a dead-end room: the braziers choose first
   const kinds = (forced ?? drawKinds(r, count)).slice().sort((a, c) => Number(c === 'braziers') - Number(a === 'braziers'));
-  const site = survey(q, r, spec.floor + DELVE_SIZES[spec.size].depthBonus);
+  const exitWalk = DELVE_SIZES[spec.size].exitWalk;
+  const site = survey(q, r, spec.floor + DELVE_SIZES[spec.size].depthBonus, exitWalk ? exitWalk * SIDEQUEST.exitWalkReach : Infinity);
   const out: SidequestDef[] = [];
   for (const kind of kinds) {
     const def = PLACE[kind](site, `q${out.length + 1}`);
@@ -93,7 +96,7 @@ function drawKinds(r: Rand, n: number): SidequestKind[] {
   return out;
 }
 
-function survey(q: QuestDef, r: Rand, depth: number): Site {
+function survey(q: QuestDef, r: Rand, depth: number, reach: number): Site {
   const b = buildBoard(q);
   const n = b.w * b.h;
   const taken = new Uint8Array(n);
@@ -151,13 +154,13 @@ function survey(q: QuestDef, r: Rand, depth: number): Site {
   const avoid = new Set<number>([b.region[start]]);
   if (q.exit) avoid.add(b.region[at(q.exit[0], q.exit[1])]);
   for (const m of q.monsters) if (m.boss) avoid.add(b.region[at(m.x, m.y)]);
-  return { q, b, r, depth, taken, solid, rooms, used: new Set(), sealed: new Set(), avoid };
+  return { q, b, r, depth, taken, solid, rooms, reach, used: new Set(), sealed: new Set(), avoid };
 }
 
 /** Rooms a side quest may take, the farthest from the start first. */
 const freeRooms = (site: Site) =>
   site.rooms
-    .filter((m) => m.dist >= 0 && !site.avoid.has(m.region) && !site.used.has(m.region) && !site.sealed.has(m.region))
+    .filter((m) => m.dist >= 0 && m.dist <= site.reach && !site.avoid.has(m.region) && !site.used.has(m.region) && !site.sealed.has(m.region))
     .sort((a, c) => c.dist - a.dist || a.region - c.region);
 
 /** One of the farthest `share` of the rooms (at least one), at random. */
@@ -319,7 +322,7 @@ const PLACE: Record<SidequestKind, (site: Site, id: string) => SidequestDef | nu
     site.taken[chestAt] = site.solid[chestAt] = 1;
     const want = SIDEQUEST.braziersMin + Math.floor(r() * (SIDEQUEST.braziersMax - SIDEQUEST.braziersMin + 1));
     const open = site.rooms
-      .filter((m) => m.dist >= 0 && m !== vault && !site.sealed.has(m.region) && m.region !== b.region[q.start[0][1] * b.w + q.start[0][0]])
+      .filter((m) => m.dist >= 0 && m.dist <= site.reach && m !== vault && !site.sealed.has(m.region) && m.region !== b.region[q.start[0][1] * b.w + q.start[0][0]])
       .sort((a, c) => a.dist - c.dist || a.region - c.region);
     const spots: number[] = [];
     const taken = new Set<number>();

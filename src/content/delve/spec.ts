@@ -15,19 +15,21 @@ export interface DelveSpec {
 }
 
 /**
- * Grid size, how many rooms to try for, how much deeper than its floor number it plays, and
- * (a floor too big to cross before the tide rises too high) how many steps from the start the
- * stair down is, at most: otherwise it is in the farthest room.
+ * Grid size, how many rooms to try for, how much deeper than its floor number it plays, how big
+ * a room's band of foes is (1: as drawn), and (a floor too big to cross before the tide rises too
+ * high) how many steps from the start the stair down is, at most: otherwise it is in the farthest
+ * room. A vast floor's stair is in its farthest room, a long walk with the tide rising: its bands
+ * are a little smaller. A huge floor's stair is nearer than a vast one's: its bands are bigger.
  */
-export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: number; depthBonus: number; exitWalk?: number }> = {
-  long: { w: 44, h: 34, rooms: 16, depthBonus: 0 },
-  vast: { w: 72, h: 56, rooms: 40, depthBonus: 0 },
-  huge: { w: 112, h: 96, rooms: 90, depthBonus: 0, exitWalk: 110 },
+export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: number; depthBonus: number; foes: number; exitWalk?: number }> = {
+  long: { w: 44, h: 34, rooms: 16, depthBonus: 0, foes: 1 },
+  vast: { w: 72, h: 56, rooms: 40, depthBonus: 0, foes: 0.95 },
+  huge: { w: 112, h: 96, rooms: 90, depthBonus: 0, foes: 1.5, exitWalk: 110 },
   // the developer's stress maps: about twelve, then fifty times the floor of the biggest written quest
-  stress: { w: 128, h: 128, rooms: 150, depthBonus: 1, exitWalk: 110 },
-  colossal: { w: 256, h: 256, rooms: 600, depthBonus: 1, exitWalk: 110 },
+  stress: { w: 128, h: 128, rooms: 150, depthBonus: 1, foes: 1, exitWalk: 110 },
+  colossal: { w: 256, h: 256, rooms: 600, depthBonus: 1, foes: 1, exitWalk: 110 },
   // the developer's shape gallery: every room shape in turn (roomShapes.ts)
-  shapes: { w: 60, h: 44, rooms: 24, depthBonus: 0 },
+  shapes: { w: 60, h: 44, rooms: 24, depthBonus: 0, foes: 1 },
 };
 
 const DELVE_PREFIX = 'delve-';

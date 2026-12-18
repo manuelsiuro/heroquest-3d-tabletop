@@ -61,6 +61,9 @@ const FURNITURE_OF: Record<Theme, Array<[FurnitureType, number, 1 | 2]>> = {
   throne: [['pillar', 3, 1], ['brazier', 2, 1], ['candelabrum', 1, 1], ['broken_statue', 1, 1], ['fountain', 1, 1]],
 };
 
+/** The last floor's bands of foes, beside the Deep Warden and its guards: this share of a floor's own (DELVE_SIZES' foes). */
+const LAST_FLOOR_BANDS = 0.85;
+
 /** Monster weights by depth (0: the first floor, then deeper). */
 function monsterTable(depth: number): Array<[MonsterType, number]> {
   const d = Math.min(depth, 4);
@@ -510,6 +513,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
 
   // monsters: a band in every room but the first, more the deeper; a few in the corridors
   const table = monsterTable(depth);
+  const bands = size.foes * (last ? LAST_FLOOR_BANDS : 1);
   const spot = (m: Room | null, tries = 20): number => {
     for (let t = 0; t < tries; t++) {
       const i = m ? anyTile(m) : Math.floor(r() * W * H);
@@ -523,7 +527,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     if (k === 0 || !live[k]) return;
     // a shaped room holds the band of the plain room it was drawn as, not more
     const area = Math.min(m.tiles.length, m.drawn);
-    const n = Math.max(1, Math.min(5, Math.round((area / 12) * (0.6 + depth * 0.12) + r() * 0.6)));
+    const n = Math.max(1, Math.min(5, Math.round((area / 12) * (0.6 + depth * 0.12) * bands + r() * 0.6)));
     for (let c = 0; c < n; c++) {
       const i = spot(m);
       if (i < 0) break;
@@ -533,7 +537,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   });
   let corridor = 0;
   for (let i = 0; i < W * H; i++) if (grid[i] === -2 && reach[i]) corridor++;
-  for (let c = Math.round(corridor / 60); c > 0; c--) {
+  for (let c = Math.round((corridor / 60) * bands); c > 0; c--) {
     const i = spot(null, 60);
     if (i < 0 || !reach[i]) continue;
     monsters.push({ type: r() < 0.5 ? 'hound' : 'goblin', x: i % W, y: Math.floor(i / W) });

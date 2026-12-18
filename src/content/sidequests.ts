@@ -21,6 +21,13 @@ export const SIDEQUEST = {
   countBase: 0.7,
   countPerDepth: 0.35,
   countMax: 2,
+  /**
+   * On a floor whose stair is no farther than a set walk (DELVE_SIZES' exitWalk: huge floors), the
+   * side quests' rooms (and the braziers) lie within this share of that walk from the start: the
+   * farthest rooms of such a floor are hundreds of steps away, and the tide is too high long
+   * before the company could get there and back.
+   */
+  exitWalkReach: 0.9,
 };
 
 /** More side quests on bigger floors (added to the expected count). */

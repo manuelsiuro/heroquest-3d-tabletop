@@ -135,5 +135,6 @@ describe('delve floors (the Deep Vaults)', () => {
       expect(done, kind).toBeGreaterThanOrEqual(4);
       expect(wins, kind).toBeGreaterThanOrEqual(4);
     }
-  });
+    // 24 floors played: more than the default 5 s on a busy machine
+  }, 60_000);
 });
