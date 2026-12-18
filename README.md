@@ -266,6 +266,38 @@ the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals
 `questText` (`ui/text.ts`), which builds a floor's texts from its id. The level map (map button,
 `M`, `ui/hud/LevelMap.tsx`) shows the explored plan; a tap moves the camera there.
 
+### Treasure of the Deep Vaults
+
+Only a floor carries it (`content/delveLoot.ts` holds every number; `content/delve/loot.ts`
+dresses a floor with its own seeded stream, called once from `build()`); a written quest's
+chests, drops and trinket offers are as they were.
+
+- **Chest kinds** (`ChestDef.kind`): a small chest, an ornate one (gilt, often valuables, now
+  and then a trinket offer from the whole pool), a locked **strongbox** (a d6 against 5: +1 for the
+  ranger, +2 with the picklock ring, +1 for each try already made; `strongboxKey` in
+  `engine/chests.ts` is where a key would open it), a **trapped** chest that looks plain (its trap
+  is found by searching for traps, and the picklock ring opens it safely), a **loot heap** and a
+  **weapon rack** (gear the hero may wear, or gold). The kinds a room gets follow its theme and the
+  depth (`CHEST_KINDS_OF`); a room may get a heap or a rack beside its chest, and a floor may hold a
+  **treasure vault**: a dead-end room of three to five chests.
+- **Loot by depth**: depth is the floor's number plus its size's bonus; chests pay more gold
+  deeper down, and the rarer belt items and valuables only appear there. Slain foes drop from the
+  same consumable table.
+- **Valuables** (garnet, coin purse, moonstone, jade idol, gilt chalice, star sapphire) are
+  carried in the inventory and sold when the floor is won (`engine/valuables.ts`); a hero who fell
+  loses theirs.
+- **Belt items** found only there: healing poultice (heals the hero and allies beside them),
+  glare powder (dazzles the foes next to the hero), warding salt (defence dice for the hero and
+  allies beside them), cave flare (lights the room, finds hidden traps and doors), snare net (pins
+  a foe up to 3 tiles away), bull tonic (+2 dice on the next attack).
+- **Trinkets** found only there: magpie charm (valuables sell for half again), picklock ring,
+  herb pouch (+1 to every healing item), thorn band (a foe whose blow wounds the wearer takes 1).
+
+The developer tool's **Treasure** section gives any item, valuable or trinket, puts a chest of
+each kind by the hero, opens every chest, and rolls a loot table many times at a depth. The props
+page shows each chest kind, the valuables and the new belt items; `npm run items -- delve` renders
+their inventory pictures.
+
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):
 
