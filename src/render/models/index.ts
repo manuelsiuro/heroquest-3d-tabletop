@@ -8,6 +8,7 @@ import { disposeFlameMaterials } from './flame';
 import type { FigureId } from './figureList';
 import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
 import { disposeKitCaches } from './kitCache';
+import { CAPTIVE_LOOK } from './captive';
 import { LOOKS } from './variants';
 
 export { setModelsReducedMotion } from './motion';
@@ -43,6 +44,8 @@ export function questFigures(quest: QuestDef, party: readonly HeroClass[]): Figu
 // The figures of a quest are loaded before its world is built (FigureGate): these throw if one is not.
 export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => createGltfRig(cls, opts, 'hero');
 export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('companion', opts, 'companion');
+/** A Deep Vaults rescue's captive: the companion's figure in rags and broken chains (the written quest's companion is createCompanionRig). */
+export const createCaptiveRig = (opts: RigOptions): Rig => createGltfRig('companion', { ...opts, look: CAPTIVE_LOOK }, 'companion');
 export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(figureKind(type), LOOKS[type] ? { ...opts, look: LOOKS[type] } : opts, 'monster');
 
 /** The kinds that have a figure of their own (not variants): what figureKind gives. */

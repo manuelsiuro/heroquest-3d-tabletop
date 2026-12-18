@@ -42,11 +42,11 @@ export interface RigOptions {
   boss?: boolean;
   /** Reduced motion: keep poses but no looping idle sway. */
   reducedMotion?: boolean;
-  /** A variant's look on its kind's figure (the Deep Vaults' variants, render/models/variants.ts). */
+  /** A variant's look on its kind's figure (the Deep Vaults' variants, render/models/variants.ts; their captive, captive.ts). */
   look?: FigureLook;
 }
 
-/** How a variant differs from the figure it borrows: colour, size and gear on its bones. */
+/** How a variant differs from the figure it borrows: colour, size, gear on its bones, gear of its own folded away. */
 export interface FigureLook {
   /** Multiplies the figure's colours. */
   tint: THREE.ColorRepresentation;
@@ -54,6 +54,8 @@ export interface FigureLook {
   scale: number;
   /** A faint steady rim of this colour. */
   rim?: THREE.ColorRepresentation;
+  /** Bones whose parts are folded away (the borrowed figure's own gear: a lantern, a stick). */
+  hide?: string[];
   /** Extra pieces of gear, made for a quality. */
   gear?: (q: Quality) => GearPiece[];
 }

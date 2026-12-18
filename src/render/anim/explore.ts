@@ -2,7 +2,7 @@
 
 import { t } from '../../i18n';
 import type { GameEvent } from '../../engine/types';
-import { type AnimCtx, type Handlers, keyOf, TEXT } from './context';
+import { type AnimCtx, captiveT, type Handlers, keyOf, TEXT } from './context';
 
 const pickupOrDrop = (e: Extract<GameEvent, { t: 'pickup' | 'drop' }>, cx: AnimCtx) => {
   const { world, hooks } = cx;
@@ -19,6 +19,8 @@ const freeOrLead = async (e: Extract<GameEvent, { t: 'free' | 'lead' }>, cx: Ani
   world.fx.burst(e.t === 'free' ? 'seal' : 'dust', world.chest('companion'));
   hooks.sound(e.t === 'free' ? 'free' : 'select');
   world.anim('companion', 'cheer');
+  // a delve floor's captive says who they are as the chains fall
+  if (e.t === 'free' && sh.sidequests) world.floatText(cx.nameAt('companion', 1), captiveT(sh.questId), TEXT.gold);
   await pause(0.6);
 };
 

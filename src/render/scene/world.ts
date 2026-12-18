@@ -10,7 +10,7 @@ import { brazierIndex, interactables, monsterVisible } from '../../engine/querie
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
-import { createCompanionRig, createHeroRig, disposeModelCaches, setModelsReducedMotion } from '../models';
+import { createCaptiveRig, createCompanionRig, createHeroRig, disposeModelCaches, setModelsReducedMotion } from '../models';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { setDecorQuality } from '../models/decor';
 import { disposeMaterials, setAnisotropy } from '../materials';
@@ -356,7 +356,8 @@ export class World {
     for (const m of s.monsters) this.figs.addMonster(m, this.sees(s, visible, m));
     if (s.companion) {
       const c = s.companion;
-      const rig = createCompanionRig({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
+      // a delve floor's companion is a rescue's captive, dressed as one (the written quest's cartographer is not)
+      const rig = (s.sidequests ? createCaptiveRig : createCompanionRig)({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
       this.figs.add('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
     }
     this.sync(s, visible);

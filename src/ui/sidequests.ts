@@ -6,7 +6,7 @@ import { SIDEQUEST } from '../content/sidequests';
 import type { GameState, SidequestDef, SidequestKind, SidequestState } from '../engine/types';
 import { t } from '../i18n';
 import type { IconName } from './forge/icons';
-import { ref, tr, type TextRef } from './text';
+import { captiveName, ref, tr, type TextRef } from './text';
 
 export interface SidequestLine {
   id: string;
@@ -27,7 +27,7 @@ const SIDEQUEST_ICON: Record<SidequestKind, IconName> = { rescue: 'lock', relic:
 export function sidequestTitle(s: GameState, def: SidequestDef): TextRef {
   switch (def.kind) {
     case 'rescue':
-      return ref(questById(s.questId).exit ? 'side.rescue.title' : 'side.rescue.titleLast');
+      return ref(questById(s.questId).exit ? 'side.rescue.title' : 'side.rescue.titleLast', { name: captiveName(s) });
     case 'relic':
       return ref('side.relic.title', { relic: ref(`relic.${def.relic}`) });
     case 'champion':
