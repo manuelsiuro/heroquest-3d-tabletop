@@ -4,14 +4,12 @@ import { CRIT_BONUS, DROP_CHANCE, LOOT } from '../../content/loot';
 import { MONSTERS } from '../../content/monsters';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
-import { COLLAPSE } from '../../content/collapse';
 import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
-import { TERRAIN } from '../../content/terrain';
 import { TRINKET, TRINKETS } from '../../content/trinkets';
 import { ELITE, ELITE_TRAITS } from '../../content/elites';
-import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Biome, type PieceType, type Terrain } from '../../engine/types';
+import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Biome, type PieceType } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -19,10 +17,9 @@ import { RuneFace, SchoolIcon } from '../components/art';
 import { StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
-import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, spellDesc, trinketRule } from '../contentText';
+import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr } from '../text';
-import { TIDE_COLORS } from '../hud/TideGauge';
-import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
+import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
 const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'dungeon', 'controls'] as const;
 type Tab = (typeof TABS)[number];
@@ -36,47 +33,13 @@ function Section({ title, body }: { title: string; body: string }) {
   );
 }
 
-/** A terrain's rule, its numbers from content/terrain.ts and content/dread.ts. */
-function terrainRule(k: Terrain): string {
-  if (k === 'water' || k === 'rubble') return t('help.terrain.rough', { n: TERRAIN.roughCost });
-  if (k === 'embers') return t('help.terrain.embers', { n: TERRAIN.embersDamage });
-  if (k === 'dark') return t('help.terrain.dark', { n: TERRAIN.darkSight, r: DREAD.kindleLight });
-  return t('help.terrain.chasm');
-}
-
-/** A room surprise's outcome, its numbers from content/events.ts and content/dread.ts. */
-function roomRule(k: (typeof ROOM_WEIGHTS)[number][0]): string {
-  if (k === 'omen') return t('help.rooms.omen', { n: ROOM.omen });
-  if (k === 'shrine') return t('help.rooms.shrine', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
-  if (k === 'cache') return t('help.rooms.cache', { min: ROOM.cacheMin, max: ROOM.cacheMin + ROOM.cacheStep * ROOM.cacheSteps });
-  if (k === 'reliquary') return t('help.rooms.reliquary', { n: TRINKET.offer });
-  return t(`help.rooms.${k}`);
-}
-
 /** The kinds of place beyond the vaults (0.9), each with a rule of its own. */
 const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
 
-/** A place's rule, its numbers from the content (the drowned quarter's rising water, the collapse). */
-function placeRule(k: Biome): string {
-  if (k === 'sunken') {
-    const rise = QUESTS.find((q) => q.biome === 'sunken')?.triggers?.find((x) => x.flood && x.when.kind === 'every');
-    const every = rise?.when.kind === 'every' ? rise.when : null;
-    return t('help.place.sunken.body', {
-      every: every?.n ?? 0,
-      from: every?.from ?? every?.n ?? 0,
-      spread: rise?.flood?.spread ?? 0,
-      n: rise?.flood?.chill ?? 0,
-      cost: TERRAIN.roughCost,
-    });
-  }
-  if (k === 'ruin') return t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage });
-  return t(`help.place.${k}.body`);
-}
+const FOES = Object.keys(MONSTERS) as MonsterType[];
 
-const FOES: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
-
-/** Things to use in a room; a portcullis comes with its lever. */
-const PIECES: PieceType[] = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'];
+/** Things to use in a room (a new kind must be listed); a portcullis comes with its lever. */
+const PIECES = Object.keys({ barrel: 1, chandelier: 1, lever: 1, statue: 1, bridge: 1 } satisfies Record<PieceType, 1>) as PieceType[];
 
 export function Help({ onClose }: { onClose(): void }) {
   const lang = useLang();

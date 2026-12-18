@@ -6,10 +6,14 @@ import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
-import type { EventCardId } from '../content/events';
-import type { BeltItem, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, RoomKind, SpellId, TrinketId } from '../engine/types';
+import { COLLAPSE } from '../content/collapse';
+import { QUESTS } from '../content/quests';
+import { ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
+import { TERRAIN } from '../content/terrain';
+import type { BeltItem, Biome, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, RoomKind, SpellId, Terrain, TrinketId } from '../engine/types';
 import { getLang, t, type Lang } from '../i18n';
 import type { Tone } from './chronicle';
+import type { UseKind } from './hud/ActionBar';
 
 export function spellDesc(id: SpellId): string {
   const s = SPELLS[id];
@@ -151,4 +155,47 @@ export function foeBehaviour(type: MonsterType): string | null {
   if (type === 'hound') return t('help.foe.hound', { n: BEHAVIOUR.packDice });
   if (type === 'cultist') return t('help.foe.cultist', { n: BEHAVIOUR.ritualTide, pct: percent(BEHAVIOUR.ritualChance), max: BEHAVIOUR.ritualsMax });
   return null;
+}
+
+/** The Use button's rule for what it would do. */
+export function interactTip(use: UseKind): string {
+  if (use === 'kindle') return t('tip.kindle', { n: -DREAD.kindle, r: DREAD.kindleLight });
+  if (use === 'pray') return t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
+  if (use === 'chandelier') return t('tip.chandelier', { n: PIECE.chandelierDamage });
+  if (use === 'interact') return t('tip.interact');
+  return t(`tip.${use}`);
+}
+
+/** A terrain's rule, its numbers from content/terrain.ts and content/dread.ts. */
+export function terrainRule(k: Terrain): string {
+  if (k === 'water' || k === 'rubble') return t('help.terrain.rough', { n: TERRAIN.roughCost });
+  if (k === 'embers') return t('help.terrain.embers', { n: TERRAIN.embersDamage });
+  if (k === 'dark') return t('help.terrain.dark', { n: TERRAIN.darkSight, r: DREAD.kindleLight });
+  return t('help.terrain.chasm');
+}
+
+/** A room surprise's outcome, its numbers from content/events.ts and content/dread.ts. */
+export function roomRule(k: (typeof ROOM_WEIGHTS)[number][0]): string {
+  if (k === 'omen') return t('help.rooms.omen', { n: ROOM.omen });
+  if (k === 'shrine') return t('help.rooms.shrine', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
+  if (k === 'cache') return t('help.rooms.cache', { min: ROOM.cacheMin, max: ROOM.cacheMin + ROOM.cacheStep * ROOM.cacheSteps });
+  if (k === 'reliquary') return t('help.rooms.reliquary', { n: TRINKET.offer });
+  return t(`help.rooms.${k}`);
+}
+
+/** A place's rule, its numbers from the content (the drowned quarter's rising water, the collapse). */
+export function placeRule(k: Biome): string {
+  if (k === 'sunken') {
+    const rise = QUESTS.find((q) => q.biome === 'sunken')?.triggers?.find((x) => x.flood && x.when.kind === 'every');
+    const every = rise?.when.kind === 'every' ? rise.when : null;
+    return t('help.place.sunken.body', {
+      every: every?.n ?? 0,
+      from: every?.from ?? every?.n ?? 0,
+      spread: rise?.flood?.spread ?? 0,
+      n: rise?.flood?.chill ?? 0,
+      cost: TERRAIN.roughCost,
+    });
+  }
+  if (k === 'ruin') return t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage });
+  return t(`help.place.${k}.body`);
 }

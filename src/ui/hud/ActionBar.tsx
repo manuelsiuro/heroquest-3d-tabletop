@@ -1,7 +1,4 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { DREAD } from '../../content/dread';
-import { ROOM } from '../../content/events';
-import { PIECE } from '../../content/pieces';
 import { SPELLS } from '../../content/spells';
 import {
   activeHero,
@@ -27,7 +24,7 @@ import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../e
 import { t, keyLabel, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
 import { useCssVarHeight } from '../components/hooks';
-import { beltError, beltRule, spellDesc } from '../contentText';
+import { beltError, beltRule, interactTip, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 
@@ -69,15 +66,6 @@ export function interactKind(s: GameState, id: string | undefined): UseKind {
 }
 
 const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords' };
-
-/** The Use button's rule for what it would do. */
-function useTip(use: UseKind): string {
-  if (use === 'kindle') return t('tip.kindle', { n: -DREAD.kindle, r: DREAD.kindleLight });
-  if (use === 'pray') return t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
-  if (use === 'chandelier') return t('tip.chandelier', { n: PIECE.chandelierDamage });
-  if (use === 'interact') return t('tip.interact');
-  return t(`tip.${use}`);
-}
 
 export function ActionBar(props: {
   state: GameState;
@@ -174,7 +162,7 @@ export function ActionBar(props: {
           icon: !inter.length ? 'hand' : USE_ICON[use],
           label: !inter.length ? t('act.disarm') : t(`act.${use}`),
           short: !inter.length ? t('act.short.disarm') : use === 'lever' || use === 'bridge' ? t(`act.short.${use}`) : undefined,
-          tip: !inter.length ? t('tip.disarm') : useTip(use),
+          tip: !inter.length ? t('tip.disarm') : interactTip(use),
           code: 'KeyE',
           enabled: acting && (inter.length > 0 || disarmable(s, h).length > 0),
           show: inter.length > 0 || disarmable(s, h).length > 0,

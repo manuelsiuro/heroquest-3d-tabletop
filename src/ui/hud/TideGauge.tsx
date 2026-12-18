@@ -4,10 +4,7 @@ import { DREAD, dreadLevelOf } from '../../content/dread';
 import { t, useLang } from '../../i18n';
 import { tr } from '../text';
 import { useTransient } from '../components/hooks';
-import { TIDE_EFFECTS, TIDE_FALLS, tideBands, tideChange, tideRises } from '../tide';
-
-/** Colour of each level's band, from cold ash to a red blaze. */
-export const TIDE_COLORS = ['#c9a36a', '#ff9a3c', '#ff6424', '#ff2e12'];
+import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideBands, tideChange, tideRises } from '../tide';
 
 const SIZE = 40;
 const R = 14;
