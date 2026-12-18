@@ -484,7 +484,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   rooms.forEach((m, k) => {
     if (k === 0 || !live[k]) return;
     const area = m.w * m.h;
-    const n = Math.max(1, Math.min(6, Math.round((area / 11) * (0.75 + depth * 0.15) + r() * 0.8)));
+    const n = Math.max(1, Math.min(5, Math.round((area / 12) * (0.6 + depth * 0.12) + r() * 0.6)));
     for (let c = 0; c < n; c++) {
       const i = spot(m);
       if (i < 0) break;
@@ -494,7 +494,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   });
   let corridor = 0;
   for (let i = 0; i < W * H; i++) if (grid[i] === -2 && reach[i]) corridor++;
-  for (let c = Math.round(corridor / 45); c > 0; c--) {
+  for (let c = Math.round(corridor / 60); c > 0; c--) {
     const i = spot(null, 60);
     if (i < 0 || !reach[i]) continue;
     monsters.push({ type: r() < 0.5 ? 'hound' : 'goblin', x: i % W, y: Math.floor(i / W) });
@@ -504,7 +504,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   if (last) {
     const i = spot(E, 60);
     if (i >= 0) {
-      monsters.push({ id: 'deep_warden', type: 'revenant', x: i % W, y: Math.floor(i / W), name: 'boss.deepWarden', boss: true, body: 6, atk: 4, def: 3, phase2At: 3, phase2Summon: ['skeleton', 'skeleton'] });
+      monsters.push({ id: 'deep_warden', type: 'revenant', x: i % W, y: Math.floor(i / W), name: 'boss.deepWarden', boss: true, body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] });
       taken[i] = 1;
     }
   }

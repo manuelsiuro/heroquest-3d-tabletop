@@ -17,7 +17,7 @@ export interface DelveSpec {
 /** Grid size, how many rooms to try for, and how much deeper than its floor number it plays. */
 export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: number; depthBonus: number }> = {
   long: { w: 44, h: 34, rooms: 16, depthBonus: 0 },
-  vast: { w: 72, h: 56, rooms: 40, depthBonus: 1 },
+  vast: { w: 72, h: 56, rooms: 40, depthBonus: 0 },
   // the developer's stress map: about twelve times the floor of the biggest written quest
   stress: { w: 128, h: 128, rooms: 150, depthBonus: 1 },
 };

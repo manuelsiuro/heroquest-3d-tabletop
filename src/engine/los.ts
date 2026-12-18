@@ -41,8 +41,11 @@ export function lineOfSight(
   let tmy = dy !== 0 ? 0.5 / Math.abs(dy) : Infinity;
   let x = x0;
   let y = y0;
+  // a ray crosses at most |dx| + |dy| tile edges: the guard only stops a numeric runaway
+  // (it used to stop at 256 and answer "seen", which a big map could reach)
+  const limit = Math.abs(dx) + Math.abs(dy) + 2;
   let guard = 0;
-  while ((x !== x1 || y !== y1) && guard++ < 256) {
+  while ((x !== x1 || y !== y1) && guard++ < limit) {
     if (Math.abs(tmx - tmy) < 1e-9) {
       const viaX = passable(b, doors, x, y, dirX, true) && passable(b, doors, x + sx, y, dirY, true);
       const viaY = passable(b, doors, x, y, dirY, true) && passable(b, doors, x, y + sy, dirX, true);
@@ -61,7 +64,7 @@ export function lineOfSight(
       tmy += tdy;
     }
   }
-  return true;
+  return x === x1 && y === y1;
 }
 
 /**
