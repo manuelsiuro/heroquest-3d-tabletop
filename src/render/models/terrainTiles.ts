@@ -27,9 +27,9 @@ import * as THREE from 'three';
 import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
-import { box, chipBlock, flatQuad, Kit, rbox, rock, sphere, T, type PartDef } from './kit';
+import { box, chipBlock, flatQuad, instance, Kit, rbox, rock, sphere, T } from './kit';
 import { mat } from './kitMaterials';
-import { emit, fxEmber, makePool, spMat, type SetPiece, type Tile } from './setpieces';
+import { emit, fxEmber, makePool, type SetPiece, type Tile } from './setpieces';
 import { cachedGeo, ownTex } from './kitCache';
 import { modelsReducedMotion } from './motion';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
@@ -131,22 +131,11 @@ function layerMats() {
     }
     let m = made.get(key);
     if (!m) {
-      m = spMat(key).clone();
+      m = mat(key).clone();
       made.set(key, m);
     }
     return m;
   };
-}
-
-function meshesFromParts(parts: PartDef[], into: THREE.Group, matOf: (k: string) => THREE.Material) {
-  for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, matOf(p.mat));
-    m.castShadow = p.shadow;
-    m.receiveShadow = !/^(punch|void|glow|tglow)/.test(p.mat);
-    m.renderOrder = p.order;
-    m.matrixAutoUpdate = false;
-    into.add(m);
-  }
 }
 
 // ================================================================ water
@@ -472,7 +461,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
     }
   }
   const parts = k.build();
-  meshesFromParts(parts, group, layerMats());
+  instance(parts, group, layerMats());
   // faint mist hanging down in the dark, so the pit reads as deep (two veils, drifting)
   const mists: THREE.MeshBasicMaterial[] = [];
   if (q !== 'low') {
@@ -590,7 +579,7 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
     if (q !== 'low') for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.add('iron', T(sphere(0.014, 6, 4), sx * 0.455, 0.052, sz * 0.455, 0, 0, 0, 1, 0.6, 1));
     k.pop();
   }
-  meshesFromParts(k.build(), group, layerMats());
+  instance(k.build(), group, layerMats());
   // coals: lumps with a per-vertex heat (hot in the gaps, low down) and a pulse phase per lump
   const lumps: THREE.BufferGeometry[] = [];
   const per = q === 'low' ? 14 : q === 'medium' ? 24 : 32;

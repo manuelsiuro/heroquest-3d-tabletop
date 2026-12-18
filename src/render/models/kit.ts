@@ -232,10 +232,10 @@ export function cached<D = undefined>(key: string, q: Quality, build: (k: Kit) =
   }) as CachedParts<D>;
 }
 
-/** Create meshes sharing the cached geometries. */
-export function instance(parts: PartDef[], into: THREE.Object3D = new THREE.Group()): THREE.Object3D {
+/** Create meshes sharing the cached geometries (materials resolved by `matOf`, shared kit materials by default). */
+export function instance(parts: PartDef[], into: THREE.Object3D = new THREE.Group(), matOf: (key: string) => THREE.Material = mat): THREE.Object3D {
   for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, mat(p.mat));
+    const m = new THREE.Mesh(p.geo, matOf(p.mat));
     m.castShadow = p.shadow;
     m.receiveShadow = !NO_SHADOW.test(p.mat);
     m.renderOrder = p.order;

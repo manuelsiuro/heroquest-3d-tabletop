@@ -4,8 +4,10 @@
 // retinted onto a few vertex-coloured materials so they merge into one draw call per family.
 
 import * as THREE from 'three';
+import { normalFromHeight } from '../materials';
 import { boneMaterial, clothMaterial, glowMaterial, leatherMaterial, metalMaterial, paintMaterial, radialTexture, stoneMaterial, wallMaterial, woodMaterial } from '../materials';
 import { rng } from '../../lib/math';
+import { canvasTexture, makeCanvas } from '../canvas';
 import { cachedMat, cachedTex, ownTex } from './kitCache';
 
 /** Soft radial glow sprite texture (cached per colour). */
@@ -17,6 +19,8 @@ export function glowTex(inner: string): THREE.Texture {
 }
 
 const NAMED: Record<string, () => THREE.Material> = {
+  'sp:rust': rustMaterial,
+  'sp:carved': carvedMaterial,
   stone: () => stoneMaterial('#77736c'),
   stoneDark: () => stoneMaterial('#45414a'),
   stoneBlack: () => stoneMaterial('#2d2a30'),
@@ -126,6 +130,62 @@ const NAMED: Record<string, () => THREE.Material> = {
         })
     ),
 };
+
+/** Pitted, flaking rust over dark iron. */
+function rustMaterial(): THREE.MeshStandardMaterial {
+  return cachedMat('sp:rust', () => {
+    const size = 128;
+    const r = rng(7771);
+    const [col, c] = makeCanvas(size);
+    const [hgt, h] = makeCanvas(size);
+    c.fillStyle = '#3b3330';
+    c.fillRect(0, 0, size, size);
+    h.fillStyle = '#808080';
+    h.fillRect(0, 0, size, size);
+    for (let i = 0; i < 80; i++) {
+      const x = r() * size;
+      const y = r() * size;
+      const rad = 4 + r() * 16;
+      const g = c.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, r() > 0.5 ? 'rgba(156,74,30,0.8)' : 'rgba(112,54,26,0.75)');
+      g.addColorStop(1, 'rgba(112,54,26,0)');
+      c.fillStyle = g;
+      c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      const hg = h.createRadialGradient(x, y, 0, x, y, rad);
+      hg.addColorStop(0, 'rgba(190,190,190,0.6)');
+      hg.addColorStop(1, 'rgba(128,128,128,0)');
+      h.fillStyle = hg;
+      h.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 40; i++) {
+      c.fillStyle = `rgba(120,58,24,${0.15 + r() * 0.3})`;
+      c.fillRect(r() * size, r() * size, 1 + r() * 2, 8 + r() * 30);
+    }
+    for (let i = 0; i < 700; i++) {
+      const x = r() * size;
+      const y = r() * size;
+      const s = 1 + r() * 2;
+      c.fillStyle = `rgba(20,12,8,${r() * 0.5})`;
+      c.fillRect(x, y, s, s);
+      h.fillStyle = `rgba(40,40,40,${r() * 0.6})`;
+      h.fillRect(x, y, s, s);
+    }
+    const map = cachedTex('sp:rust:map', () => canvasTexture(col, { wrap: true, anisotropy: 4 }));
+    const nrm = cachedTex('sp:rust:nrm', () => canvasTexture(normalFromHeight(hgt, 2.4), { srgb: false, wrap: true }));
+    return new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: 0.8, metalness: 0.38 });
+  });
+}
+
+/** Pale carved stone for figures: the props stone with its pitting calmed so the shapes read. */
+function carvedMaterial(): THREE.MeshStandardMaterial {
+  return cachedMat('sp:carved', () => {
+    const m = (mat('stonePale') as THREE.MeshStandardMaterial).clone();
+    m.normalScale = new THREE.Vector2(0.18, 0.18);
+    m.color = new THREE.Color('#d8ccb4');
+    m.roughness = 0.82;
+    return m;
+  });
+}
 
 /** Resolve a material key: a NAMED key or `leather|#hex`, `cloth|#hex`, `stone|#hex`, `glow|#hex|intensity`, `paint|#hex|rough|metal`. */
 export function mat(key: string): THREE.Material {

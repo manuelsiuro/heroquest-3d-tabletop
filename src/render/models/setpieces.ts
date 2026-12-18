@@ -40,7 +40,6 @@
 
 import * as THREE from 'three';
 import { ParticlePool, Rate, Shape, type ParticleDef } from '../fx/particles';
-import { normalFromHeight } from '../materials';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSet, type FlameSpec } from './flame';
@@ -54,6 +53,7 @@ import {
   cyl,
   extrude,
   flatQuad,
+  instance,
   Kit,
   lathe,
   mtx,
@@ -65,12 +65,11 @@ import {
   tube,
   type PartDef,
 } from './kit';
-import { glowTex, mat } from './kitMaterials';
+import { glowTex, mat, NO_SHADOW } from './kitMaterials';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { modelsReducedMotion, setModelsReducedMotion } from './motion';
-import { canvasTexture, makeCanvas } from '../canvas';
-import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
+import { cachedGeo, disposeKitCaches, ownTex } from './kitCache';
 
 // ================================================================ shared
 
@@ -95,87 +94,9 @@ export { ownTex };
 /** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
 export const disposeSetpieceCaches = disposeKitCaches;
 
-/** Pitted, flaking rust over dark iron. */
-function rustMaterial(): THREE.MeshStandardMaterial {
-  return cachedMat('sp:rust', () => {
-    const size = 128;
-    const r = rng(7771);
-    const [col, c] = makeCanvas(size);
-    const [hgt, h] = makeCanvas(size);
-    c.fillStyle = '#3b3330';
-    c.fillRect(0, 0, size, size);
-    h.fillStyle = '#808080';
-    h.fillRect(0, 0, size, size);
-    for (let i = 0; i < 80; i++) {
-      const x = r() * size;
-      const y = r() * size;
-      const rad = 4 + r() * 16;
-      const g = c.createRadialGradient(x, y, 0, x, y, rad);
-      g.addColorStop(0, r() > 0.5 ? 'rgba(156,74,30,0.8)' : 'rgba(112,54,26,0.75)');
-      g.addColorStop(1, 'rgba(112,54,26,0)');
-      c.fillStyle = g;
-      c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      const hg = h.createRadialGradient(x, y, 0, x, y, rad);
-      hg.addColorStop(0, 'rgba(190,190,190,0.6)');
-      hg.addColorStop(1, 'rgba(128,128,128,0)');
-      h.fillStyle = hg;
-      h.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    for (let i = 0; i < 40; i++) {
-      c.fillStyle = `rgba(120,58,24,${0.15 + r() * 0.3})`;
-      c.fillRect(r() * size, r() * size, 1 + r() * 2, 8 + r() * 30);
-    }
-    for (let i = 0; i < 700; i++) {
-      const x = r() * size;
-      const y = r() * size;
-      const s = 1 + r() * 2;
-      c.fillStyle = `rgba(20,12,8,${r() * 0.5})`;
-      c.fillRect(x, y, s, s);
-      h.fillStyle = `rgba(40,40,40,${r() * 0.6})`;
-      h.fillRect(x, y, s, s);
-    }
-    const map = cachedTex('sp:rust:map', () => canvasTexture(col, { wrap: true, anisotropy: 4 }));
-    const nrm = cachedTex('sp:rust:nrm', () => canvasTexture(normalFromHeight(hgt, 2.4), { srgb: false, wrap: true }));
-    return new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: 0.8, metalness: 0.38 });
-  });
-}
-
-/** Pale carved stone for figures: the props stone with its pitting calmed so the shapes read. */
-function carvedMaterial(): THREE.MeshStandardMaterial {
-  return cachedMat('sp:carved', () => {
-    const m = (mat('stonePale') as THREE.MeshStandardMaterial).clone();
-    m.normalScale = new THREE.Vector2(0.18, 0.18);
-    m.color = new THREE.Color('#d8ccb4');
-    m.roughness = 0.82;
-    return m;
-  });
-}
-
-/** Resolves a Kit material key: this module's own keys first, then the props keys. */
-export function spMat(key: string): THREE.Material {
-  if (key === 'sp:rust') return rustMaterial();
-  if (key === 'sp:carved') return carvedMaterial();
-  return mat(key);
-}
-
-const NO_SHADOW = /^(glow|ember|emberDim|emberHot|glass|water|punch|mapSheet|coins|void|tglow)/;
-
-/** Meshes sharing cached part geometries (like props' `instance`, with this module's materials). */
-export function spInstance(parts: PartDef[], into: THREE.Object3D = new THREE.Group()): THREE.Object3D {
-  for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, spMat(p.mat));
-    m.castShadow = p.shadow;
-    m.receiveShadow = !NO_SHADOW.test(p.mat);
-    m.renderOrder = p.order;
-    m.matrixAutoUpdate = false;
-    into.add(m);
-  }
-  return into;
-}
-
 /** Meshes for parts built by a one-off Kit (owned by the caller: dispose the geometries). */
 function partsMeshes(parts: PartDef[], into: THREE.Object3D, owned: Array<{ dispose(): void }>) {
-  spInstance(parts, into);
+  instance(parts, into);
   parts.forEach((p) => owned.push(p.geo));
 }
 
@@ -599,7 +520,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
     }
   });
   const b = base('shrine');
-  spInstance(c.parts, b.root);
+  instance(c.parts, b.root);
   const symMat = new THREE.MeshStandardMaterial({ color: '#5e5040', emissive: new THREE.Color('#ffd98a'), emissiveIntensity: 0.3, roughness: 0.7 });
   b.owned.push(symMat);
   for (const p of sym.parts) {
@@ -890,12 +811,12 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
   const b = base('mine_cart');
   const cart = new THREE.Group();
   b.root.add(cart);
-  spInstance(body.parts, cart);
+  instance(body.parts, cart);
   // four wheels as one instanced mesh per wheel part; spun by rewriting the instance matrices
   const wheels: Array<{ at: THREE.Vector3; ry: number; sign: number }> = [];
   for (const x of [-0.17, 0.17]) for (const z of [-0.16, 0.16]) wheels.push({ at: new THREE.Vector3(x, 0.14, z), ry: z < 0 ? Math.PI : 0, sign: z < 0 ? -1 : 1 });
   const wheelMeshes = wheel.parts.map((p) => {
-    const m = new THREE.InstancedMesh(p.geo, spMat(p.mat), wheels.length);
+    const m = new THREE.InstancedMesh(p.geo, mat(p.mat), wheels.length);
     m.castShadow = p.shadow;
     m.receiveShadow = !NO_SHADOW.test(p.mat);
     m.renderOrder = p.order;
@@ -1023,7 +944,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
   });
   const b = base('vent');
   const chips = new THREE.Group();
-  spInstance(c.parts, chips);
+  instance(c.parts, chips);
   b.root.add(chips);
   const scorchMat = decalMaterial(scorchTex(), '#ffffff', false, 0.8);
   const crackMat = decalMaterial(crackTex(5), '#ff6a24', true, 1);
@@ -1231,7 +1152,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   const b = base('powder_barrel');
   const whole = new THREE.Group();
   b.root.add(whole);
-  spInstance(c.parts, whole);
+  instance(c.parts, whole);
   const markMat = new THREE.MeshStandardMaterial({
     map: warningTex(),
     transparent: true,
@@ -1600,21 +1521,21 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
   const hang = new THREE.Group();
   hang.position.y = -1.8;
   pivot.add(hang);
-  spInstance(ringParts.parts, hang);
+  instance(ringParts.parts, hang);
   const candles = new THREE.Group();
-  spInstance(candleParts.parts, candles);
+  instance(candleParts.parts, candles);
   hang.add(candles);
   flamesOf(b, candleParts.data, candles);
   const chain = new THREE.Group();
-  spInstance(chainParts.parts, chain);
+  instance(chainParts.parts, chain);
   hang.add(chain);
   const coil = new THREE.Group();
-  spInstance(coilParts.parts, coil);
+  instance(coilParts.parts, coil);
   coil.visible = false;
   b.root.add(coil);
   const loose = candleParts.data.map((s, i) => {
     const g = new THREE.Group();
-    spInstance(looseParts.parts, g);
+    instance(looseParts.parts, g);
     g.visible = false;
     if (i % 3 === 0) {
       const sp = looseParts.data;
@@ -1813,10 +1734,10 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
   const inner = new THREE.Group();
   inner.scale.setScalar(1.45);
   b.root.add(inner);
-  spInstance(baseParts.parts, inner);
+  instance(baseParts.parts, inner);
   const arm = new THREE.Group();
   arm.position.y = PY;
-  spInstance(armParts.parts, arm);
+  instance(armParts.parts, arm);
   inner.add(arm);
   // state runes on the front face: dim when off, ember when on
   const runeMat = new THREE.MeshStandardMaterial({ color: '#2a1a12', emissive: new THREE.Color('#ff7a2a'), emissiveIntensity: 0.05, roughness: 0.6 });
@@ -1946,7 +1867,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
     }
   });
   const b = base('portcullis');
-  spInstance(frame.parts, b.root);
+  instance(frame.parts, b.root);
   const u = { uLift: { value: 0 }, uClip: { value: WALL_HEIGHT - 0.02 } };
   const patch = <M extends THREE.Material>(m: M): M => {
     m.onBeforeCompile = (sh) => {
@@ -1966,7 +1887,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
   const depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   const dist = patch(new THREE.MeshDistanceMaterial());
   for (const p of grille.parts) {
-    const m = new THREE.Mesh(p.geo, patch(spMat(p.mat).clone()));
+    const m = new THREE.Mesh(p.geo, patch(mat(p.mat).clone()));
     m.castShadow = true;
     m.receiveShadow = true;
     m.customDepthMaterial = depth;
@@ -2102,7 +2023,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
   });
   const b = base('statue');
   const body = new THREE.Group();
-  spInstance(c.parts, body);
+  instance(c.parts, body);
   b.root.add(body);
   const scrapeMat = decalMaterial(
     ownTex('sp:scrape', 64, (cx, s) => {
@@ -2252,13 +2173,13 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
   frame.rotation.y = alongX ? 0 : -Math.PI / 2;
   b.root.add(frame);
   const ropeMesh = new THREE.Group();
-  spInstance(ropes.parts, ropeMesh);
+  instance(ropes.parts, ropeMesh);
   frame.add(ropeMesh);
   for (const end of [0, 1]) {
     const g = new THREE.Group();
     g.position.x = end ? L : 0;
     g.rotation.y = end ? Math.PI : 0;
-    spInstance(posts.parts, g);
+    instance(posts.parts, g);
     frame.add(g);
   }
   const NP = Math.round((L - 0.12) / 0.15);
@@ -2449,10 +2370,10 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
     b.owned.push({ dispose: () => m.dispose() });
   }
   const skullG = new THREE.Group();
-  spInstance(skull.parts, skullG);
+  instance(skull.parts, skullG);
   b.root.add(skullG);
   const pelvisG = new THREE.Group();
-  spInstance(pelvis.parts, pelvisG);
+  instance(pelvis.parts, pelvisG);
   b.root.add(pelvisG);
   interface Piece {
     from: THREE.Vector3;
