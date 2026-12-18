@@ -783,7 +783,7 @@ const raw: Record<Key, string> = {
   'champion.silt_mother': 'Mère Vase',
   'champion.cinderjaw': 'Vieux Mâche-Braise',
   'champion.hask': 'Hask Mange-Lanterne',
-  'champion.brannoch': 'Brannoch Plainte-de-Fer',
+  'champion.gorrum': 'Gorrum Plainte-de-Fer',
   'champion.pale_tithe': 'Dîme la Pâle',
   'champion.sorrel': 'Sorrel Croc-de-Rigole',
   'champion.ulm': 'Ulm de la Basse-Porte',

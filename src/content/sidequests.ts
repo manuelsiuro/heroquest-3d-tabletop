@@ -48,7 +48,7 @@ export const SIDEQUEST_XP: Record<SidequestKind, number> = { rescue: 30, relic: 
 export const SIDE_RELICS = ['ashglass_chalice', 'pale_lodestone', 'oath_censer', 'gloam_mirror', 'tidewright_horn', 'saltbone_reliquary'] as const;
 
 /** Named champions (texts `champion.<id>`). */
-export const CHAMPIONS = ['varnok', 'silt_mother', 'cinderjaw', 'hask', 'brannoch', 'pale_tithe', 'sorrel', 'ulm'] as const;
+export const CHAMPIONS = ['varnok', 'silt_mother', 'cinderjaw', 'hask', 'gorrum', 'pale_tithe', 'sorrel', 'ulm'] as const;
 
 /** The traits a champion may carry. */
 export const CHAMPION_TRAITS: EliteTrait[] = ['burning', 'armoured', 'swift', 'vampiric'];

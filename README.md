@@ -266,6 +266,19 @@ the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals
 `questText` (`ui/text.ts`), which builds a floor's texts from its id. The level map (map button,
 `M`, `ui/hud/LevelMap.tsx`) shows the explored plan; a tap moves the camera there.
 
+A floor may also carry side quests (none to two, more on deeper and bigger floors), never in the
+way of its stair: free a captive (the floor's companion, guarded in a far room; foes left next to the
+freed captive strike them) and lead them next to the stair; carry a named relic off the floor; slay a
+named champion (an elite a little tougher than its kind); or light three or four braziers spread over
+the floor to raise the portcullis of a dead-end vault holding a chest. Each one done pays a pile of loot
+(the vault's chest is its treasure); one still open when the floor is left fails. Placing them is
+`content/delve/sidequests.ts` (its own random stream, so the rest of the floor is unchanged; checked
+by `validateQuest`), numbers and names `content/sidequests.ts`, rules `engine/sidequest.ts` (only when
+the state has `sidequests`, which written quests never have). The top bar lists them with their
+progress (`ui/hud/Sidequests.tsx`), the level map marks them once seen, the briefing, the chronicle
+and Results tell them, and the developer drawer's *Side quests* section completes or fails one, moves
+a hero next to it, or starts a new floor carrying the kinds asked for.
+
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):
 

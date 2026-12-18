@@ -796,7 +796,7 @@ export const en = {
   'champion.silt_mother': 'Mother Silt',
   'champion.cinderjaw': 'Old Cinderjaw',
   'champion.hask': 'Hask Lanterneater',
-  'champion.brannoch': 'Brannoch Ironwail',
+  'champion.gorrum': 'Gorrum Ironwail',
   'champion.pale_tithe': 'Tithe the Pale',
   'champion.sorrel': 'Sorrel Gutterfang',
   'champion.ulm': 'Ulm of the Low Gate',
