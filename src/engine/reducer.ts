@@ -84,7 +84,6 @@ import {
 import { changeDread, setTerrainTiles, updateVision } from './world';
 
 /** The working context's type, for the developer tool (src/dev), which imports it from here. */
-export type { Ctx } from './ctx';
 
 export function step(state: GameState, action: Action): StepResult {
   if (state.phase === 'won' || state.phase === 'lost') return { state, events: [], error: 'err.over' };

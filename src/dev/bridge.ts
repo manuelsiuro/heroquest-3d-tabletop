@@ -4,7 +4,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { Campaign } from '../engine/campaign';
-import type { Ctx } from '../engine/reducer';
+import type { Ctx } from '../engine/ctx';
 import type { GameState } from '../engine/types';
 import type { PickResult, World } from '../render/scene/world';
 

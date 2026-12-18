@@ -7,25 +7,10 @@ import { ITEMS } from '../content/items';
 import { QUESTS, questById } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
-import { passable } from '../engine/los';
-import { beltCount, dreadLevel, heroById, isFree, onBoard, terrainAt } from '../engine/queries';
-import type { Ctx } from '../engine/reducer';
-import {
-  BELT_ITEMS,
-  BeltItem,
-  ConsumableId,
-  DX,
-  DY,
-  ELITE_TRAITS,
-  EliteTrait,
-  GameState,
-  HeroClass,
-  HeroState,
-  ItemId,
-  PartyHero,
-  Terrain,
-  TERRAINS,
-} from '../engine/types';
+import { dreadLevel, onBoard, terrainAt } from '../engine/queries';
+import type { Ctx } from '../engine/ctx';
+import { consumableCount } from '../engine/party';
+import { ConsumableId, ELITE_TRAITS, EliteTrait, GameState, HeroClass, HeroState, ItemId, Terrain, TERRAINS } from '../engine/types';
 import { t } from '../i18n';
 import type { World } from '../render/scene/world';
 import { monsterName, tr } from '../ui/text';
@@ -52,25 +37,6 @@ export interface QuestDrawer {
 
 /** Every consumable (ITEMS order), with how many a hero carries. */
 const BELT = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === 'consumable') as ConsumableId[];
-const carried = (p: PartyHero, id: ConsumableId) =>
-  id === 'draught' ? p.draughts : id === 'holy_water' ? p.holyWater : id === 'trap_kit' ? p.trapKits : beltCount(p, id as BeltItem);
-
-/** Drops a loot pile (gold and one of each belt item) on a free tile next to the hero, as a slain foe would. */
-const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
-  const h = heroById(ctx.s, who);
-  if (!onBoard(h)) return 'the hero is not on the board';
-  for (let d = 0; d < 4; d++) {
-    const x = h.x + DX[d];
-    const y = h.y + DY[d];
-    if (!passable(ctx.b, ctx.s.doors, h.x, h.y, d) || !isFree(ctx.s, ctx.b, x, y) || ctx.s.loot.some((l) => l.x === x && l.y === y)) continue;
-    const pile = { id: `l${ctx.s.nextId++}`, x, y, gold: 25, items: BELT_ITEMS.slice() };
-    ctx.s.loot.push(pile);
-    ctx.ev.push({ t: 'loot', ...pile, items: pile.items.slice(), from: '' });
-    return;
-  }
-  return 'no free tile next to the hero';
-};
-
 export function MapSection({ d, reveal: [reveal, setReveal], xray: [xray, setXray] }: { d: QuestDrawer; reveal: State<boolean>; xray: State<boolean> }) {
   const { s, world, busy, cheat, look, hideOnNarrow } = d;
   return (
@@ -223,7 +189,7 @@ export function HeroSection({ d, h }: { d: QuestDrawer; h: HeroState }) {
             <Btn onClick={() => void cheat(dev.healFull('all'))}>All full</Btn>
           </Row>
           {BELT.map((id) => (
-            <Row key={id} label={`${itemName(id)} ${carried(h, id)}`}>
+            <Row key={id} label={`${itemName(id)} ${consumableCount(h, id)}`}>
               <Btn onClick={() => void cheat(dev.giveConsumable(sel, id, -1))}>−1</Btn>
               <Btn onClick={() => void cheat(dev.giveConsumable(sel, id, 1))}>+1</Btn>
             </Row>
@@ -246,7 +212,7 @@ export function HeroSection({ d, h }: { d: QuestDrawer; h: HeroState }) {
             </Btn>
           </Row>
           <Row>
-            <Btn disabled={busy} onClick={() => void cheat(dropLoot(sel))} title="25 gold and one of each belt item, on a free tile next to the hero">
+            <Btn disabled={busy} onClick={() => void cheat(dev.dropLoot(sel))} title="25 gold and one of each belt item, on a free tile next to the hero">
               Drop loot next to {heroName(sel)}
             </Btn>
           </Row>
@@ -444,7 +410,7 @@ export function CampaignSection(props: {
                   cls={hpart.cls}
                   worn={hpart.equipment}
                   onEquip={(i) => camp((c) => dev.campaignEquip(c, sel, i))}
-                  onRemove={(sl) => camp((c) => ({ ...c, party: c.party.map((p) => (p.cls === sel ? dev.unequip(p, sl) : p)) }))}
+                  onRemove={(sl) => camp((c) => dev.campaignUnequip(c, sel, sl))}
                 />
               )}
               {hpart && (

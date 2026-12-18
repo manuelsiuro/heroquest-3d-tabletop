@@ -8,7 +8,7 @@ import { EVENT_CARDS } from '../content/events';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { boardOfState, heroById } from '../engine/queries';
-import type { Ctx } from '../engine/reducer';
+import type { Ctx } from '../engine/ctx';
 import { HERO_ORDER, HeroClass, Terrain } from '../engine/types';
 import { inSandbox, setSandbox } from '../game/storage';
 import { useDevBridge } from './bridge';

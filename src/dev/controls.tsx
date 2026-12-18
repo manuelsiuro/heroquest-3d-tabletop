@@ -1,11 +1,12 @@
 // The small controls of the developer drawer (English only: players never see it).
 import type { ReactNode } from 'react';
 import { ITEMS } from '../content/items';
+import type { GearSlot } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { GameState, HeroClass, ItemId, TRINKETS, TrinketId } from '../engine/types';
 import { t } from '../i18n';
 
-const SLOTS: Array<[dev.GearSlot, string]> = [
+const SLOTS: Array<[GearSlot, string]> = [
   ['weapon', 'Weapon'],
   ['helm', 'Helm'],
   ['shield', 'Shield'],
@@ -73,9 +74,9 @@ export function SeedInput(props: { value: string; onChange(v: string): void; lab
   );
 }
 
-export function GearRows(props: { cls: HeroClass; worn: GameState['heroes'][number]['equipment']; onEquip(i: ItemId): void; onRemove(s: dev.GearSlot): void }) {
+export function GearRows(props: { cls: HeroClass; worn: GameState['heroes'][number]['equipment']; onEquip(i: ItemId): void; onRemove(s: GearSlot): void }) {
   const allowed = dev.allowedGear(props.cls);
-  const current = (slot: dev.GearSlot): ItemId | '' => {
+  const current = (slot: GearSlot): ItemId | '' => {
     const e = props.worn;
     if (slot === 'weapon') return e.weapon ?? '';
     // helm and shield are worn as flags, each slot has one item: a second shield needs equipment.shield to name it

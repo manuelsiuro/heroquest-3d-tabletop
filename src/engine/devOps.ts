@@ -37,9 +37,6 @@ import {
   TrinketId,
 } from './types';
 
-/** The drawer's slots and slot clearing (the Armory's rules, in campaign.ts). */
-export { unequip, type GearSlot };
-
 /** Runs a cheat on a copy of the state, like an action. It returns an i18n-free error string to refuse. */
 export const devStep = runStep;
 
