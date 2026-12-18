@@ -110,8 +110,9 @@ Things the fourteen figures taught us:
 
 ## Adding a figure
 
-1. Write `figures/<id>.py` with a `build()` function, and add the id to `FIGURES` in `build.py`.
-2. Add the id to `FIGURE_IDS` in `src/render/models/figureList.ts`.
+1. Write `figures/<id>.py` with a `build()` function.
+2. Add the id to `FIGURE_IDS` in `src/render/models/figureList.ts` (`npm run models` passes that
+   list to `build.py`).
 3. `npm run models -- <id>`, then read `previews/<id>.jpg`. Add the figure to the list in
    `dev/characters.ts` and open `/dev/characters.html?only=<id>` (`npm run dev`) to see the clips
    play (the companion is `only=odo`).

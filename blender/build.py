@@ -1,4 +1,7 @@
-"""Builds figures: Blender --background --python blender/build.py -- <id> [<id>…] | all"""
+"""Builds figures: Blender --background --python blender/build.py -- <id> [<id>…]
+
+The figure list lives in src/render/models/figureList.ts (FIGURE_IDS): `npm run models` passes it.
+"""
 
 import importlib
 import os
@@ -7,10 +10,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-FIGURES = ['sellsword', 'runesmith', 'ranger', 'arcanist', 'companion', 'goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king']
-
-args = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
-ids = FIGURES if (not args or args == ['all']) else args
+ids = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
+if not ids:
+    raise SystemExit('[build] which figures? Pass their ids after --, or run `npm run models` for all of them')
 for fid in ids:
     path = os.path.join(HERE, 'figures', fid + '.py')
     if not os.path.exists(path):
