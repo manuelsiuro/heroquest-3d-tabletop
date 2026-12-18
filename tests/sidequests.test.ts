@@ -103,7 +103,8 @@ describe('side quests: the generator', () => {
         const built = (m: string[]) => m.map((row) => row.replace(/[\u3400-\u9fff]/g, '#'));
         expect(built(q.map)).toEqual(built(plain.map));
         expect(q.exit).toEqual(plain.exit);
-        const ordinary = (qq: typeof q) => qq.doors.filter((d) => !/[\u3400-\u9fff]/.test(qq.map[d.y][d.x] + (qq.map[d.y + DY['NESW'.indexOf(d.d)]]?.[d.x + DX['NESW'.indexOf(d.d)]] ?? ''))).length;
+        const ordinary = (qq: typeof q) =>
+          qq.doors.filter((d) => !/[\u3400-\u9fff]/.test(qq.map[d.y][d.x] + (qq.map[d.y + DY['NESW'.indexOf(d.d)]]?.[d.x + DX['NESW'.indexOf(d.d)]] ?? ''))).length;
         expect(ordinary(q)).toBe(ordinary(plain));
       }
       expect(placed, kind).toBeGreaterThanOrEqual(kind === 'braziers' ? 7 : 10);
@@ -266,8 +267,7 @@ describe('side quests: the rules', () => {
     );
     expect(stOf(r.state, 'champion').status).toBe('done');
     // the slayer gains the side quest's worth in full, every other living hero a share
-    const paid = (cls: HeroClass) =>
-      r.events.filter((e) => e.t === 'xp' && e.reason === 'sidequest' && e.hero === cls).reduce((n, e) => n + (e.t === 'xp' ? e.amount : 0), 0);
+    const paid = (cls: HeroClass) => r.events.filter((e) => e.t === 'xp' && e.reason === 'sidequest' && e.hero === cls).reduce((n, e) => n + (e.t === 'xp' ? e.amount : 0), 0);
     expect(paid('sellsword')).toBe(SIDEQUEST_XP.champion);
     for (const h of r.state.heroes) if (h.alive && h.id !== 'sellsword') expect(paid(h.id)).toBe(Math.floor(SIDEQUEST_XP.champion * XP.assist));
     expect(r.events.find((e) => e.t === 'sidequest' && e.status === 'done')).toMatchObject({ hero: 'sellsword' });

@@ -17,11 +17,36 @@ const spike = (r: number, h: number, seg = 6) => T(new THREE.ConeGeometry(r, h, 
 /** A crooked staff, upright, gripped at the origin, a violet light caught in its head. */
 function hexStaff(q: Quality) {
   return part('hexStaff', q, (k) => {
-    k.add('wood', tube([[0, -0.16, 0], [0.006, 0.05, 0.004], [-0.004, 0.2, -0.004], [0.01, 0.28, 0]], 0.009, k.seg(6, 10, 14), k.seg(5, 6, 8)));
+    k.add(
+      'wood',
+      tube(
+        [
+          [0, -0.16, 0],
+          [0.006, 0.05, 0.004],
+          [-0.004, 0.2, -0.004],
+          [0.01, 0.28, 0],
+        ],
+        0.009,
+        k.seg(6, 10, 14),
+        k.seg(5, 6, 8),
+      ),
+    );
     // the head: three bone prongs round the light
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2;
-      k.add('bone', tube([[0.01, 0.27, 0], [0.01 + Math.cos(a) * 0.03, 0.31, Math.sin(a) * 0.03], [0.01 + Math.cos(a) * 0.014, 0.35, Math.sin(a) * 0.014]], 0.004, 8, 4));
+      k.add(
+        'bone',
+        tube(
+          [
+            [0.01, 0.27, 0],
+            [0.01 + Math.cos(a) * 0.03, 0.31, Math.sin(a) * 0.03],
+            [0.01 + Math.cos(a) * 0.014, 0.35, Math.sin(a) * 0.014],
+          ],
+          0.004,
+          8,
+          4,
+        ),
+      );
     }
     k.add('glow|#b07aff|3', T(sphere(0.022, k.seg(8, 10, 12), k.seg(6, 8, 10)), 0.01, 0.315, 0));
     k.add('cloth|#4a2a5a', T(cyl(0.012, 0.014, 0.05, 8), 0.004, 0.0, 0));
@@ -35,7 +60,19 @@ function hornedHelm(q: Quality, r: number) {
     k.add('blackiron', new THREE.SphereGeometry(r, ws, ws / 2, 0, Math.PI * 2, 0, Math.PI * 0.55));
     k.add('iron', T(torus(r * 0.98, r * 0.08, 5, ws), 0, r * Math.cos(Math.PI * 0.55) + 0.004, 0, Math.PI / 2));
     for (const s of [-1, 1]) {
-      k.add('bone', tube([[s * r * 0.8, r * 0.45, 0], [s * r * 1.35, r * 0.75, -r * 0.1], [s * r * 1.5, r * 1.3, -r * 0.3]], r * 0.12, 10, 6));
+      k.add(
+        'bone',
+        tube(
+          [
+            [s * r * 0.8, r * 0.45, 0],
+            [s * r * 1.35, r * 0.75, -r * 0.1],
+            [s * r * 1.5, r * 1.3, -r * 0.3],
+          ],
+          r * 0.12,
+          10,
+          6,
+        ),
+      );
     }
   });
 }
@@ -119,7 +156,11 @@ export const LOOKS: Partial<Record<MonsterType, FigureLook>> = {
     tint: '#a9adb8',
     scale: 1.1,
     rim: '#6a8cff',
-    gear: (q) => [gear('head', crestHelm(q, 0.066), [0, 0.072, -0.004]), gear('armR', pauldron(q, 0.06), [-0.01, 0.025, 0], [0, 0, 0.5]), gear('armL', pauldron(q, 0.06), [0.01, 0.025, 0], [0, 0, -0.5])],
+    gear: (q) => [
+      gear('head', crestHelm(q, 0.066), [0, 0.072, -0.004]),
+      gear('armR', pauldron(q, 0.06), [-0.01, 0.025, 0], [0, 0, 0.5]),
+      gear('armL', pauldron(q, 0.06), [0.01, 0.025, 0], [0, 0, -0.5]),
+    ],
   },
   hound_alpha: {
     tint: '#f0d2c0',

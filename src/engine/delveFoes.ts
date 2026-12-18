@@ -30,7 +30,7 @@ export function castWeb(ctx: Ctx, m: MonsterState): boolean {
   const caught = s.round + 1;
   const dist = (h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
   const targets = s.heroes.filter(
-    (h) => onBoard(h) && !inSmoke(s, h) && h.webbed !== caught && dist(h) > 1 && dist(h) <= BEHAVIOUR.webRange && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y)
+    (h) => onBoard(h) && !inSmoke(s, h) && h.webbed !== caught && dist(h) > 1 && dist(h) <= BEHAVIOUR.webRange && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y),
   );
   if (!targets.length) return false;
   const h = targets.reduce((a, c) => (dist(c) < dist(a) ? c : a));
