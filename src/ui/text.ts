@@ -42,7 +42,8 @@ export function monsterName(m: Pick<MonsterState, 'name' | 'type' | 'elite'>): T
 
 export function actorName(s: GameState, a: Actor): TextRef {
   if (a.kind === 'hero') return heroName(a.id);
-  if (a.kind === 'companion') return ref('companion.name');
+  // a delve floor's companion is the prisoner of a side quest
+  if (a.kind === 'companion') return ref(s.sidequests ? 'side.prisoner.name' : 'companion.name');
   const m = s.monsters.find((mm) => mm.id === a.id);
   return m ? monsterName(m) : ref('misc.none');
 }

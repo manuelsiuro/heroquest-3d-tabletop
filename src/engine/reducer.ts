@@ -66,6 +66,7 @@ import {
   visibleOf,
 } from './queries';
 import { d6, int } from './rng';
+import { brazierLit, prisonerAtStair } from './sidequest';
 import { spawnNear } from './spawn';
 import { treasureDeck } from './state';
 import { enterRoom, kindleBrazier, tideRound } from './tide';
@@ -280,6 +281,8 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
       comp.y = py;
       ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
     }
+    // a delve floor's prisoner who reached the stair is safe (engine/sidequest.ts)
+    if (s.sidequests) prisonerAtStair(ctx);
     const drop = s.dropped.findIndex((d) => d.x === nx && d.y === ny);
     if (drop >= 0 && !h.relic) {
       h.relic = s.dropped[drop].relic;
@@ -527,6 +530,7 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
   brazier: (ctx, h, id) => {
     h.turn.acted = true;
     kindleBrazier(ctx, h, id);
+    if (ctx.s.sidequests) brazierLit(ctx, h, id);
     return null;
   },
   companion: (ctx, h) => {

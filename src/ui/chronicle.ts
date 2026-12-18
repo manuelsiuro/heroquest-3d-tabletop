@@ -9,6 +9,7 @@ import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type Game
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, roomIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
+import { sidequestTitle } from './sidequests';
 
 export type Tone = 'info' | 'combat' | 'danger' | 'treasure' | 'magic' | 'victory';
 
@@ -213,10 +214,11 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref(e.key), 'danger');
         break;
       case 'free':
-        push(ref('log.free', { hero: heroName(e.hero) }), 'victory');
+        // a delve floor's companion is a side quest's prisoner
+        push(ref(s.sidequests ? 'log.side.free' : 'log.free', { hero: heroName(e.hero) }), 'victory');
         break;
       case 'lead':
-        push(ref('log.lead', { hero: heroName(e.hero) }), 'info');
+        push(ref(s.sidequests ? 'log.side.lead' : 'log.lead', { hero: heroName(e.hero) }), 'info');
         break;
       case 'seal':
         push(ref('log.seal', { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory');
@@ -337,6 +339,14 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'gate':
         push(ref(e.open ? 'log.gate.open' : 'log.gate.shut'), 'info');
         break;
+      case 'sidequest': {
+        // a delve floor's side quest: a brazier of the vault lit, done or failed
+        const def = questById(s.questId).sidequests?.find((d) => d.id === e.id);
+        if (!def) break;
+        if (e.status === 'progress') push(ref('log.side.lit', { hero: heroName(e.hero ?? s.active), n: e.n ?? 0, total: e.total ?? 0 }), 'magic');
+        else push(ref(e.status === 'done' ? 'log.side.done' : 'log.side.failed', { quest: sidequestTitle(s, def) }), e.status === 'done' ? 'victory' : 'danger');
+        break;
+      }
       case 'shove':
         push(ref(e.filled ? 'log.shoveFill' : 'log.shove'), e.filled ? 'treasure' : 'info');
         break;

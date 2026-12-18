@@ -7,6 +7,7 @@ import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { questT } from '../text';
+import { sidequestSpot } from '../../engine/sidequest';
 
 const ROOM = '#6e5c45';
 const CORRIDOR = '#4b4034';
@@ -14,6 +15,9 @@ const WALL = '#e2cfa5';
 const DOOR = '#ff9a4a';
 const FOE = '#e0482c';
 const EXIT = '#8fd0ff';
+const SIDE = '#ffd36a';
+const BRAZIER_LIT = '#ff9a3a';
+const BRAZIER_COLD = '#8a7a62';
 
 /** The part of the board the map shows, in tiles. */
 interface Box {
@@ -129,6 +133,31 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
     g.fillStyle = EXIT;
     g.fillRect((ex + 0.18) * cell, (ey + 0.18) * cell, cell * 0.64, cell * 0.64);
   }
+  // a delve floor's side quests, once their place is seen: a gold mark on the prisoner, the relic,
+  // the champion in sight and the vault; a small fire on each of the vault's braziers
+  for (const def of q.sidequests ?? []) {
+    const st = s.sidequests?.find((x) => x.id === def.id);
+    if (!st) continue;
+    for (const id of def.braziers ?? []) {
+      const f = q.furniture[Number(id.slice(1))];
+      if (f && seen(f.y * b.w + f.x)) dot(f.x, f.y, cell * 0.26, s.kindled.includes(id) ? BRAZIER_LIT : BRAZIER_COLD, '#1a120c');
+    }
+    if (st.status !== 'open') continue;
+    const [x, y] = sidequestSpot(s, q, def);
+    if (def.kind === 'champion' ? !vis[y * b.w + x] : !seen(y * b.w + x)) continue;
+    const r = cell * 0.46;
+    g.beginPath();
+    g.moveTo((x + 0.5) * cell, (y + 0.5) * cell - r);
+    g.lineTo((x + 0.5) * cell + r, (y + 0.5) * cell);
+    g.lineTo((x + 0.5) * cell, (y + 0.5) * cell + r);
+    g.lineTo((x + 0.5) * cell - r, (y + 0.5) * cell);
+    g.closePath();
+    g.fillStyle = SIDE;
+    g.fill();
+    g.lineWidth = Math.max(1, cell / 8);
+    g.strokeStyle = '#1a120c';
+    g.stroke();
+  }
   // foes in sight now
   for (const m of s.monsters) if (m.alive && vis[m.y * b.w + m.x]) dot(m.x, m.y, cell * (m.boss ? 0.42 : 0.3), FOE);
   // the company
@@ -179,7 +208,10 @@ export function LevelMap({ state, onFocus, onClose }: { state: GameState; onFocu
             }}
           />
         </div>
-        <p className="text-[0.85rem] text-[#a8977a] italic">{t('map.hint', { n: Math.round((100 * explored) / Math.max(1, ground)) })}</p>
+        <p className="text-[0.85rem] text-[#a8977a] italic">
+          {t('map.hint', { n: Math.round((100 * explored) / Math.max(1, ground)) })}
+          {state.sidequests?.length ? <span className="not-italic" style={{ color: SIDE }}> ◆ {t('side.map')}</span> : null}
+        </p>
       </div>
     </Modal>
   );

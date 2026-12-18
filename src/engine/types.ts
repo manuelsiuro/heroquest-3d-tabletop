@@ -141,7 +141,36 @@ export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room'
 export const PIECE_TYPES = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'] as const;
 export type PieceType = (typeof PIECE_TYPES)[number];
 
+/**
+ * Side quests a delve floor may carry (never a written quest): free a prisoner and lead them to
+ * the stair, carry a relic off the floor, slay a named champion, light braziers to open a vault.
+ * Numbers and names in content/sidequests.ts, rules in engine/sidequest.ts.
+ */
+export const SIDEQUEST_KINDS = ['rescue', 'relic', 'champion', 'braziers'] as const;
+export type SidequestKind = (typeof SIDEQUEST_KINDS)[number];
+
 // ---------------------------------------------------------------- content
+
+/** One side quest of a delve floor. Its marker on the level map is (x, y). */
+export interface SidequestDef {
+  /** `q<n>`, in the floor's order. */
+  id: string;
+  kind: SidequestKind;
+  /** rescue: the prisoner's cell (the quest's companion); relic: its chest; champion: where it waits; braziers: the vault's chest. */
+  x: number;
+  y: number;
+  /** relic: its id (text `relic.<id>`), in the chest at (x, y). */
+  relic?: string;
+  /** champion: the monster's id, and the elite trait it always has. */
+  target?: string;
+  trait?: EliteTrait;
+  /** braziers: the braziers to light (`f<index>` in the furniture list) and the vault's portcullis (`d<n>`). */
+  braziers?: string[];
+  vault?: string;
+  /** Paid when it is done, as a pile of loot (braziers: the vault's chest is the treasure). */
+  gold: number;
+  items?: ConsumableId[];
+}
 
 export interface DoorDef {
   x: number;
@@ -290,6 +319,8 @@ export interface QuestDef {
   /** Coach steps shown in the tutorial. */
   tutorial?: boolean;
   reward: number;
+  /** Delve floors only: their side quests (absent on written quests). */
+  sidequests?: SidequestDef[];
 }
 
 // ---------------------------------------------------------------- state
@@ -470,6 +501,14 @@ export interface LootState {
   items: ConsumableId[];
 }
 
+/** Where a side quest stands (the quest's SidequestDef of the same id). */
+export interface SidequestState {
+  id: string;
+  status: 'open' | 'done' | 'failed';
+  /** rescue: the prisoner's Body. */
+  body?: number;
+}
+
 /** A smoke cloud: heroes within Chebyshev distance r of its centre are hidden. */
 export interface SmokeState {
   x: number;
@@ -535,6 +574,8 @@ export interface GameState {
   collapse: CollapseState | null;
   /** Tiles (y * w + x) marked to fall into the chasm at the start of the next round. */
   cracks: number[];
+  /** A delve floor's side quests (absent on written quests and on floors without any). */
+  sidequests?: SidequestState[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean };
 }
@@ -670,6 +711,11 @@ export type GameEvent =
   | { t: 'cracks'; tiles: number[] }
   /** The ground fell under a hero, who scrambled to (x, y), nearer the exit (a `damage` follows). */
   | { t: 'tumble'; hero: HeroClass; x: number; y: number }
+  /**
+   * A side quest moves on: a brazier lit (`progress`, n of total), done (its reward follows as a
+   * pile of loot and a gather) or failed. `hero`: who did it, when one hero did; `xp`: what a done one is worth.
+   */
+  | { t: 'sidequest'; id: string; kind: SidequestKind; status: 'progress' | 'done' | 'failed'; hero?: HeroClass; n?: number; total?: number; xp?: number }
   | { t: 'phase'; phase: 'heroes' | 'enemies'; round: number }
   | { t: 'won' }
   | { t: 'lost' };
