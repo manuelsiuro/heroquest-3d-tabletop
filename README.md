@@ -66,6 +66,12 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A delve floor size or theme | `DELVE_SIZES` (`content/delve/spec.ts`), the biome, theme, furniture and monster tables in `content/delve/generate.ts`; `npx tsx scripts/dev/delve.ts <size> [floors] [seeds] --map` checks it, `scripts/dev/delveWins.ts` gives the bot's win rate | `delve.size.<id>` and `.desc` texts |
 | A delve room shape | `ROOM_SHAPES` (`engine/types.ts`), its mask, size and weights in `content/delve/roomShapes.ts` (tested in `tests/roomShapes.test.ts`) | its colour in the drawer (`dev/roomsSection.tsx`) |
 | Delve-only furniture or decor | `FurnitureType`, the theme rows of `FURNITURE_OF` (`content/delve/generate.ts`) | `models/furnitureMore.ts` or `models/decorMore.ts`, listed in `FURNITURE` or `DECOR`'s delve part, and `scene/delveDecor.ts` for decor by room theme |
+| Delve doors (locks, seals, secrets) | how many a floor tries for in `DOOR_WORKS` (`content/delve/doors.ts`), rule numbers in `DOORS` (`content/doors.ts`), rules in `engine/doors.ts`; a key colour in `KEY_COLORS` (`engine/types.ts`) | `render/models/doorworks.ts`, `render/anim/doors.ts`, `key.<colour>` texts |
+| A delve chest kind or a loot table | `CHEST_KINDS` (`engine/types.ts`), `CHEST_LOOT`, `CHEST_KINDS_OF` and the depth tables (`content/delveLoot.ts`), its opening in `engine/chests.ts` | `render/models/delveLoot.ts`, `log.open.<kind>` texts |
+| A delve-only belt item, valuable or trinket | `DELVE_BELT` / `VALUABLE_GOLD` / `DELVE_TRINKETS` (`content/delveLoot.ts`), the item rows as for any belt item or trinket | `DELVE_ITEM_MODELS` (`render/models/delveLoot.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
+| A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/delveFoes.ts`, its weight in `content/delve/enemies.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
+| A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts`, its checks in `sidequestErrors` (`engine/validate.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
+| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`) |
 | A key or a target mode | | `ui/hud/keys.ts`, `MODES` (`ui/screens/game/modes.ts`) |
@@ -305,12 +311,14 @@ chests, drops and trinket offers are as they were.
 
 - **Chest kinds** (`ChestDef.kind`): a small chest, an ornate one (gilt, often valuables, now
   and then a trinket offer from the whole pool), a locked **strongbox** (a d6 against 5: +1 for the
-  ranger, +2 with the picklock ring, +1 for each try already made; `strongboxKey` in
-  `engine/chests.ts` is where a key would open it), a **trapped** chest that looks plain (its trap
+  ranger, +2 with the picklock ring, +1 for each try already made; a hero carrying any of the floor's door
+  keys turns its lock without a roll and keeps the key, `strongboxKey` in `engine/chests.ts`), a **trapped** chest that looks plain (its trap
   is found by searching for traps, and the picklock ring opens it safely), a **loot heap** and a
   **weapon rack** (gear the hero may wear, or gold). The kinds a room gets follow its theme and the
   depth (`CHEST_KINDS_OF`); a room may get a heap or a rack beside its chest, and a floor may hold a
-  **treasure vault**: a dead-end room of three to five chests.
+  **treasure vault**: a dead-end room of three to five chests, whose one door is the first the
+  doors try a lock on (its key then lies on the company's side). A key the doors put in a chest
+  is handed over when the chest opens, whatever its kind; a secret room's cache is an ornate chest.
 - **Loot by depth**: depth is the floor's number plus its size's bonus; chests pay more gold
   deeper down, and the rarer belt items and valuables only appear there. Slain foes drop from the
   same consumable table.
@@ -353,6 +361,16 @@ progress (`ui/hud/Sidequests.tsx`), the level map marks them once seen, the brie
 and Results tell them, and the developer drawer's *Side quests* section completes or fails one, moves
 a hero next to it, or starts a new floor carrying the kinds asked for.
 
+A floor is made in this order (`build()` in `content/delve/generate.ts`), each step from its
+own random stream so the steps before it come out the same: rooms and their shapes, corridors,
+furniture, chests, terrain, monsters (the depths' kinds and variants mixed in by
+`deepenFoes`), then on the finished floor the side quests (`addSidequests`), the treasure
+(`dressLoot`, which keeps a relic and a side quest's vault reward) and last the doors and secrets
+(`withDoorWorks`), which see every chest, monster and room the others placed: a lock is never put
+on a portcullis or a secret door, and every key is checked reachable by `validateQuest`. Later
+steps only append to the lists the side quests refer to (`f<index>`, `d<n>`), so their references
+hold. A champion may be any kind that does not rise again, the depths' own among them, by depth.
+
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):
 
@@ -380,7 +398,11 @@ readout gives draw calls, triangles, CPU time per frame, fps and the chunks buil
 In a delve the heroes gain experience (`engine/growth.ts`, every number in `content/growth.ts`):
 a foe felled is worth `2 × Body + attack + defence` (its own numbers, so a new monster or a
 variant is worth its due; a boss three times that) to its slayer and half to each other living
-hero; a secret door found 4, a chest opened 3. Any rule may call `gainXp(ctx, hero | 'party',
+hero; a secret door, an illusory wall or a hidden sconce found (by a search or a cave flare) 4, a
+chest of any kind opened 3, a door broken down 2, a rune seal or hidden passage opened by its switch
+3, and a side quest done its `SIDEQUEST_XP` (rescue 30, relic 25, champion 35, braziers 25: all of
+it to the hero who did it and half to each other living hero; a relic carried off at the win goes
+to every living hero alike). Any rule may call `gainXp(ctx, hero | 'party',
 amount, reason)`: it does nothing to a hero without growth, so outside the Deep Vaults it is
 always safe. Levels 1 to 10 (40, 100, 180, 290 … 1140 XP): each gives +1 Body at once and a
 choice (the `grow` action, no action spent): +1 attack die (melee and ranged), +1 defence die,
@@ -393,10 +415,13 @@ The choice opens at a calm moment in the quest (after the step, with no trinket 
 The growth (`PartyHero.growth`: run, xp, level, picks) belongs to the run: `finishQuest` carries
 it down the stair, `createGame` applies it on the next floor of the same delve and starts every
 hero at level 1 on a first floor; the last floor, a written quest or the campaign drop it, so the
-written quests never see it (the rules fingerprint is unchanged). The bot takes a talent when one
+written quests never see it (the rules fingerprint is unchanged). The depths answer the
+company's strength (`matchFoes`, at the start of every round, `FOE_MATCH`): a foe not met yet
+(unaware, on ground nobody has seen) gains 1 Body for each level of the living heroes' mean level
+above 1, at most 2; a foe already met never changes. The bot takes a talent when one
 is offered, else its class's stats in turn (`botGain`, `tests/bot.ts`).
 `npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds]` plays whole runs with the company
-carried from floor to floor and prints the levels reached (vast, three floors: about level 5).
+carried from floor to floor and prints the levels reached (vast, three floors: about level 5 to 6).
 
 ## Content checks
 
@@ -445,6 +470,19 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
 - **Experience** (a Deep Vaults floor): the selected hero's level, XP and gains; give XP
   (+10, +50, to the next level, all +50), set a level (up or down, one hero or all), open the
   level-up choice (a level first when none waits), and the thresholds and what each foe is worth.
+- **Room shapes**: the shape, theme and size of the selected hero's room, a tint by shape on
+  every room, how many of each shape the floor holds (Look steps through them), and the shape
+  gallery floor (`delve-shapes-1-0-1`).
+- **Doors** (a Deep Vaults floor): give an iron, brass or bone key, open every locked, stuck,
+  sealed or secret door, reveal every secret, and the list of locks with where each key is,
+  seals with their switch, stuck doors and illusory walls (Door, Key and Switch look there).
+- **Treasure** (Deep Vaults loot): give any delve belt item, valuable or trinket, put a chest of
+  each kind by the hero, open every chest at once, list the unopened kinded chests, and roll a
+  chest kind's or a foe's loot table N times at a depth.
+- **Spawn a monster**: any monster type (the depths' kinds and variants marked), elite or not,
+  next to the selected hero; its figure loads first.
+- **Side quests**: the floor's side quests with their state; Look, Go (the hero to it), Complete
+  and Fail; outside a quest, a new delve floor (long, vast or huge) carrying the kinds asked for.
 - **Campaign** (outside a quest): party gold, belt items, gear and trinkets, unlock every
   quest, start any of the ten with a seed, a new campaign.
 
@@ -467,6 +505,12 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   figures (draw calls, triangles, frame rate). Errors in a tool show as a red count in the
   dashboard's bar. Each still opens alone (`/dev/fx.html`), and keeps its console handle
   (`fxDebug`, `spDebug`…), listed on the overview.
+- **The Deep Vaults in the previews**: the props page's front rows hold the delve furniture and
+  decor (its front wall the delve wall decor) and the treasure (each chest kind, the valuables, the
+  delve belt items); set pieces show the locked, stuck, rune-sealed and illusory doors, the keys,
+  rune stone, sconce and secret-door signs with buttons for each state; characters list the weaver,
+  wraith and hulk and every variant (`?only=weaver,wraith,hulk`); environments list the delve
+  floors and the shape gallery with its *Room shape* menu.
 - **Audio**: the soundscape and the music loops pages.
 - **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
   with its details and output, and the sidebar counts the failures.

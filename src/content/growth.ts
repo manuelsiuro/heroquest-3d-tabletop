@@ -35,6 +35,13 @@ export const XP = {
   seal: 3,
 };
 
+/**
+ * The depths answer the company's strength: foes not met yet (on ground nobody has seen, unaware)
+ * gain `body` Body for each `levelsPerTier` levels of the living heroes' mean level above 1, at
+ * most `maxTier` times (engine/growth.ts matchFoes, at the start of every round).
+ */
+export const FOE_MATCH = { levelsPerTier: 1, body: 1, maxTier: 2 };
+
 /** The talents each class may learn, in the order the choice shows them. */
 export const CLASS_TALENTS: Record<HeroClass, readonly TalentId[]> = {
   sellsword: ['blood_rush', 'iron_hide'],

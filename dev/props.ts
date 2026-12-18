@@ -22,8 +22,8 @@ import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySel
 let quality = startQuality('high');
 
 const { renderer, scene, camera, controls } = createStage(40);
-camera.position.set(0, 11, 14);
-controls.target.set(0, 0.3, 1.5);
+camera.position.set(0, 15, 16);
+controls.target.set(0, 0.3, 2.6);
 controls.update();
 
 addBoardSlab(scene, 18, 20);

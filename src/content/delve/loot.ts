@@ -62,8 +62,8 @@ export function fillChest(kind: ChestKind, x: number, y: number, depth: number, 
 }
 
 /**
- * Dresses floor `q` (in place) with its treasure. Returns the room letters of its vaults.
- * TODO(integrate): the doors track may lock a vault's one door (its key elsewhere on the floor).
+ * Dresses floor `q` (in place) with its treasure. Returns the room letters of its vaults: the
+ * doors (./doors.ts, which runs next) try their first lock on a vault's one door.
  */
 export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: number): string[] {
   const r = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 5003);

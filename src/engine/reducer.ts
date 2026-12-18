@@ -24,7 +24,7 @@ import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { stuckInWeb } from './delveFoes';
 import { aim, castSpell, useBeltItem } from './effects';
-import { echoes, fleetfoot, gainXp, grow, roundWard, talentDice } from './growth';
+import { echoes, fleetfoot, gainXp, grow, matchFoes, roundWard, talentDice } from './growth';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
 import { bashDoor, findSwitches, pickUpKeys, takeChestKey, unlockDoor, workSwitch } from './doors';
@@ -713,6 +713,8 @@ export function startRound(ctx: Ctx) {
   if (s.phase !== 'heroes') return;
   tideRound(ctx);
   updateVision(ctx);
+  // the Deep Vaults: foes not met yet grow with the company's levels (engine/growth.ts)
+  matchFoes(ctx);
   const first = s.heroes.find(onBoard);
   if (first) {
     s.active = first.id;

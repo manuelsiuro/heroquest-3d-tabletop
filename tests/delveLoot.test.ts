@@ -167,6 +167,25 @@ describe('chests open and pay', () => {
     expect(fails).toBeGreaterThan(0);
   });
 
+  it('a carried door key opens a strongbox without a roll, and stays with the hero', () => {
+    const { s, c } = withChest('strongbox');
+    hero(s, 'sellsword').keys = ['brass'];
+    const r = ok(s, { a: 'interact', id: c.id });
+    expect(of(r.events, 'lockpick')[0]).toMatchObject({ ok: true, key: 'brass' });
+    expect(of(r.events, 'chest')).toHaveLength(1);
+    expect(hero(r.state, 'sellsword').keys).toEqual(['brass']);
+  });
+
+  it('a kinded chest holding a door key hands it over, and its opener gains experience', () => {
+    const { s, c } = withChest('small');
+    s.chests.find((x) => x.id === c.id)!.key = 'iron';
+    const r = ok(s, { a: 'interact', id: c.id });
+    expect(of(r.events, 'key')[0]).toMatchObject({ hero: 'sellsword', key: 'iron', chest: c.id });
+    expect(hero(r.state, 'sellsword').keys).toEqual(['iron']);
+    expect(r.state.chests.find((x) => x.id === c.id)!.key).toBeUndefined();
+    expect(of(r.events, 'xp')[0]).toMatchObject({ hero: 'sellsword', reason: 'chest' });
+  });
+
   it('the ranger and the picklock ring add to the roll', () => {
     const { s, c } = withChest('strongbox', 'ranger');
     hero(s, 'ranger').trinket = 'picklock_ring';

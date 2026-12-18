@@ -555,6 +555,8 @@ export interface MonsterState {
   key?: KeyColor;
   /** A gloom weaver: the round it last cast its web. */
   webAt?: number;
+  /** Deep Vaults: the tiers of Body it gained, unmet, as the company's levels rose (engine/growth.ts matchFoes). */
+  matched?: number;
 }
 
 export interface DoorState {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { XP } from '../src/content/growth';
 import { DOORS } from '../src/content/doors';
 import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
@@ -136,6 +137,8 @@ describe('locked doors and keys (the Deep Vaults)', () => {
     expect(doorOf(s, d.id).open).toBe(true);
     expect(doorOf(s, d.id).broken).toBe(true);
     expect(s.dread).toBeGreaterThanOrEqual(Math.min(18, dread + DOORS.bashTide));
+    // breaking it is worth a little experience in the Deep Vaults (engine/growth.ts)
+    expect(hero(s).growth!.xp).toBeGreaterThanOrEqual(XP.door);
     // one blow is the hero's action
     expect(step(s, { a: 'bash', id: d.id }).error).toBeDefined();
   });

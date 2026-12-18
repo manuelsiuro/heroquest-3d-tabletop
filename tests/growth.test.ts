@@ -2,7 +2,7 @@
 // choice, the run's growth going down the stair (and never into the campaign or a written quest),
 // the talents, the bot's choices and the developer's cheats.
 import { describe, expect, it } from 'vitest';
-import { CLASS_TALENTS, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../src/content/growth';
+import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../src/content/growth';
 import { HEROES } from '../src/content/heroes';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS, questById } from '../src/content/quests';
@@ -11,7 +11,7 @@ import { delveId } from '../src/content/delve/spec';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { slay } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
-import { gainOptions, gainXp, pendingPicks, spellDice, talentDice } from '../src/engine/growth';
+import { gainOptions, gainXp, matchFoes, pendingPicks, spellDice, talentDice } from '../src/engine/growth';
 import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
@@ -263,5 +263,30 @@ describe('the bot and the developer tool', () => {
     expect(r.growth).toMatchObject({ level: 2, xp: XP_FOR_LEVEL[1], picks: ['mind'] });
     expect(r.maxBody).toBe(HEROES.ranger.body + LEVEL_BODY);
     expect(dev.devStep(createGame(QUESTS[0], freshParty(), 1), dev.giveXp('all', 10)).error).toMatch(/Deep Vaults/);
+  });
+});
+
+describe('the depths answer the company’s levels', () => {
+  it('foes not met yet gain Body as the mean level climbs; met ones, and written quests, never', () => {
+    let s = delve();
+    const w = questById(FLOOR(0)).map[0].length;
+    const unseen = s.monsters.find((m) => m.alive && !m.aware && !s.explored[m.y * w + m.x])!;
+    const seen = s.monsters.find((m) => m.alive && s.explored[m.y * w + m.x]);
+    const body = unseen.maxBody;
+    // level 1: nothing
+    s = run(s, matchFoes).state;
+    expect(s.monsters.find((m) => m.id === unseen.id)!.maxBody).toBe(body);
+    // every hero at level 3: the mean is 2 levels above 1, the most tiers there are
+    s = run(s, dev.setLevel('all', 3)).state;
+    s = run(s, matchFoes).state;
+    const tiers = Math.min(FOE_MATCH.maxTier, Math.floor(2 / FOE_MATCH.levelsPerTier));
+    expect(s.monsters.find((m) => m.id === unseen.id)).toMatchObject({ maxBody: body + tiers * FOE_MATCH.body, body: body + tiers * FOE_MATCH.body, matched: tiers });
+    // matched once is enough: running it again adds nothing
+    s = run(s, matchFoes).state;
+    expect(s.monsters.find((m) => m.id === unseen.id)!.maxBody).toBe(body + tiers * FOE_MATCH.body);
+    if (seen) expect(s.monsters.find((m) => m.id === seen.id)!.matched).toBeUndefined();
+    // a written quest has no growth: nothing changes
+    const written = createGame(QUESTS[0], freshParty(), 1);
+    expect(run(written, matchFoes).state.monsters).toEqual(written.monsters);
   });
 });

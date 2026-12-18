@@ -5,7 +5,7 @@
 // Layering: this module sits beside ctx and party (it imports only content and types), so the
 // queries, combat, the reducer and state may all call it.
 
-import { CLASS_TALENTS, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../content/growth';
+import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../content/growth';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { parseDelveId, type DelveSpec } from '../content/delve/spec';
@@ -103,6 +103,28 @@ export function gainXp(ctx: Ctx, who: HeroClass | 'party', amount: number, reaso
       h.body += LEVEL_BODY;
       ctx.ev.push({ t: 'levelUp', hero: h.id, level: g.level });
     }
+  }
+}
+
+/**
+ * The depths answer the company's strength (FOE_MATCH): every foe not met yet, standing unaware on
+ * ground nobody has seen, gains Body as the living heroes' mean level climbs. Bosses too. Nothing
+ * happens without growth (outside a delve), and nothing is drawn.
+ */
+export function matchFoes(ctx: Ctx) {
+  const { s, b } = ctx;
+  const grown = s.heroes.filter((h) => h.alive && h.growth);
+  if (!grown.length) return;
+  const mean = grown.reduce((t, h) => t + h.growth!.level, 0) / grown.length;
+  const tier = Math.min(FOE_MATCH.maxTier, Math.floor((mean - 1) / FOE_MATCH.levelsPerTier));
+  if (tier <= 0) return;
+  for (const m of s.monsters) {
+    const had = m.matched ?? 0;
+    if (!m.alive || m.aware || had >= tier || s.explored[m.y * b.w + m.x]) continue;
+    const add = (tier - had) * FOE_MATCH.body;
+    m.maxBody += add;
+    m.body += add;
+    m.matched = tier;
   }
 }
 

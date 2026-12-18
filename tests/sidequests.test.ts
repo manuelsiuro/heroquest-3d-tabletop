@@ -6,7 +6,7 @@ import { generateFloor } from '../src/content/delve/generate';
 import { delveId, type DelveSpec } from '../src/content/delve/spec';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS, questById } from '../src/content/quests';
-import { CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD } from '../src/content/sidequests';
+import { CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
 import { boardOf } from '../src/engine/board';
 import { damageMonster } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
@@ -179,6 +179,10 @@ describe('side quests: the rules', () => {
     expect(done.find((e) => e.status === 'done')).toMatchObject({ kind: 'rescue', hero: 'sellsword', xp: expect.any(Number) });
     expect(r.state.companion!.escaped).toBe(true);
     expect(stOf(r.state, 'rescue').status).toBe('done');
+    // its experience: all of it to the leader, a share to the others (engine/growth.ts)
+    const xp = of(r.events, 'xp').filter((e) => e.reason === 'sidequest');
+    expect(xp.find((e) => e.hero === 'sellsword')?.amount).toBe(SIDEQUEST_XP.rescue);
+    expect(xp.filter((e) => e.hero !== 'sellsword').every((e) => e.amount < SIDEQUEST_XP.rescue)).toBe(true);
     expect(hero(r.state, 'sellsword').gold).toBeGreaterThanOrEqual(gold + SIDEQUEST_REWARD.rescue.gold);
     // done before the floor is left
     const kinds = r.events.map((e) => e.t);
