@@ -2,7 +2,7 @@
 // how far the exit is while the place falls.
 import { questById } from '../content/quests';
 import { exitSteps } from '../engine/collapse';
-import { boardOfState, onBoard } from '../engine/queries';
+import { boardOfState, onBoard, sealProgress } from '../engine/queries';
 import type { GameState, MonsterState } from '../engine/types';
 import { t } from '../i18n';
 import { cap, monsterName, tr } from './text';
@@ -13,7 +13,10 @@ const foeBodyLine = (m: MonsterState) => `${cap(tr(monsterName(m)))} · ${t('sta
 export function objectiveProgress(s: GameState): string | null {
   const q = questById(s.questId);
   const o = q.objective;
-  if (o.kind === 'seal') return t('objective.sealed', { n: s.props.filter((p) => p.sealed).length, total: s.props.length });
+  if (o.kind === 'seal') {
+    const { sealed, total } = sealProgress(s);
+    return t('objective.sealed', { n: sealed, total });
+  }
   if (o.kind === 'retrieve') {
     const h = s.heroes.find((hh) => hh.relic === o.relic);
     if (!h) return null;
