@@ -51,6 +51,7 @@ import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
 import { LightRig } from './lights';
+import { CameraRig, type CameraView } from './camera';
 import { hashStr, rng } from '../../lib/math';
 import { Tasks } from '../tasks';
 
@@ -71,7 +72,7 @@ export interface Highlights {
   selected?: number | null;
 }
 
-export type CameraView = 'table' | 'iso' | 'top' | 'hero';
+export type { CameraView } from './camera';
 
 export interface WorldOptions {
   quality: Quality | 'auto';
@@ -181,15 +182,11 @@ export class World {
   private raf = 0;
   private last = 0;
   private time = 0;
-  private shakeAmt = 0;
-  private shakeOffset = new THREE.Vector3();
   private activeKey: FigureKey | null = null;
   private resizeObs: ResizeObserver;
   private down: { x: number; y: number } | null = null;
   private ownedGeo: THREE.BufferGeometry[] = [];
   private ownedMat: THREE.Material[] = [];
-  private follow = new THREE.Vector3();
-  private following = false;
   private disposed = false;
   /** Props shown only once one of their tiles has been explored. */
   private gated: Array<{ obj: THREE.Object3D; tiles: number[] }> = [];
@@ -199,12 +196,8 @@ export class World {
   /** Coin heaps and belt items on the floor. */
   private loot: LootLayer;
   private smoke: SmokeLayer;
-  /** Slow motion (a killing blow): real seconds elapsed, length, lowest time scale, and where to lean the camera. */
-  private slow: { t: number; dur: number; low: number; at: THREE.Vector3; push: number } | null = null;
-  /** Real seconds of hit-stop left (a critical hit). */
-  private freeze = 0;
-  private pushOffset = new THREE.Vector3();
-  private appliedPush = new THREE.Vector3();
+  /** Follow, view presets, shake and the time effects of a big hit. */
+  private cam: CameraRig;
   /** What the board layers (terrain, pieces, hazards) may ask of the World. */
   private host: SceneHost;
 
@@ -248,7 +241,7 @@ export class World {
     // drag turns, right-drag pans; a click without movement picks (see onUp)
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    this.controls.addEventListener('start', () => (this.following = false));
+    this.cam = new CameraRig(this.camera, this.controls, this.opts, (dur, fn) => this.tween(dur, fn));
 
     this.scene.add(this.hemi, this.key, this.key.target, this.lights.lantern, this.level);
     this.key.position.set(-6, 14, 8);
@@ -373,17 +366,8 @@ export class World {
     this.sync(s, visible);
 
     // frame the party (no shake, lean or slow motion left over from the last quest)
-    this.slow = null;
-    this.freeze = 0;
-    this.shakeAmt = 0;
-    this.shakeOffset.set(0, 0, 0);
-    this.pushOffset.set(0, 0, 0);
-    this.appliedPush.set(0, 0, 0);
     const start = s.heroes.find((h) => h.alive) ?? s.heroes[0];
-    const p = tileToWorld(b, start.x, start.y);
-    this.controls.target.copy(p);
-    this.camera.position.set(p.x, 8.6, p.z + 7.4);
-    this.controls.update();
+    this.cam.reset(b, tileToWorld(b, start.x, start.y));
     this.renderer.compile(this.scene, this.camera);
   }
 
@@ -1690,55 +1674,19 @@ export class World {
   }
 
   shake(amount: number) {
-    if (!this.opts.shake || this.opts.reducedMotion) return;
-    this.shakeAmt = Math.max(this.shakeAmt, amount);
+    this.cam.shake(amount);
   }
 
   // ---------------------------------------------------------------- time
 
-  /**
-   * A killing blow's beat: the world's animations slow to about a third for `dur` real
-   * seconds while the camera leans a little towards `at`, then all eases back. Nothing
-   * under reduced motion; the camera is never left displaced.
-   */
+  /** A killing blow's beat: slow motion and a lean towards `at` (see CameraRig.slowMo). */
   slowMo(at: THREE.Vector3, dur = 0.5, low = 0.35) {
-    if (this.opts.reducedMotion) return;
-    const dist = this.camera.position.distanceTo(at);
-    this.slow = { t: 0, dur, low, at: at.clone(), push: THREE.MathUtils.clamp(dist * 0.08, 0.4, 1.3) };
+    this.cam.slowMo(at, dur, low);
   }
 
   /** A short freeze of every animation (hit-stop), in real seconds. */
   hitStop(sec: number) {
-    if (this.opts.reducedMotion) return;
-    this.freeze = Math.max(this.freeze, sec);
-  }
-
-  /** This frame's animation time scale (1 normally); advances slow motion and hit-stop by real time. */
-  private stepTimeScale(dt: number) {
-    let k = 1;
-    let lean = 0;
-    if (this.freeze > 0) {
-      this.freeze -= dt;
-      k = 0.03;
-    }
-    const s = this.slow;
-    if (s) {
-      s.t += dt;
-      const u = s.t / s.dur;
-      if (u >= 1) this.slow = null;
-      else {
-        // drop fast, hold, ease back over the last 40%
-        const e = u < 0.12 ? u / 0.12 : u > 0.6 ? 1 - THREE.MathUtils.smoothstep(u, 0.6, 1) : 1;
-        k = Math.min(k, 1 - (1 - s.low) * e);
-        lean = e;
-      }
-    }
-    if (s && lean > 0) {
-      FOLLOW_D.subVectors(s.at, this.camera.position);
-      const len = FOLLOW_D.length();
-      this.pushOffset.copy(FOLLOW_D).multiplyScalar(len > 1e-4 ? (s.push * lean) / len : 0);
-    } else this.pushOffset.set(0, 0, 0);
-    return k;
+    this.cam.hitStop(sec);
   }
 
   // ---------------------------------------------------------------- loot, belt items, smoke
@@ -1779,106 +1727,37 @@ export class World {
   // ---------------------------------------------------------------- camera
 
   focus(x: number, y: number, instant = false) {
-    const p = this.world(x, y);
-    this.follow.copy(p);
-    this.following = true;
-    if (instant || this.opts.reducedMotion) this.moveTarget(p);
+    this.cam.focus(this.world(x, y), instant);
   }
 
-  /**
-   * If any of these tiles is off screen (or near an edge), glide to their centre, so a
-   * spotted foe is not left outside a narrow phone view.
-   */
+  /** If any of these tiles is off screen (or near an edge), glide to their centre. */
   frameTiles(tiles: Array<[number, number]>) {
-    if (!tiles.length) return;
-    const c = FRAME_C.set(0, 0, 0);
-    let outside = false;
-    for (const [x, y] of tiles) {
-      const p = this.world(x, y);
-      c.add(p);
-      FRAME_P.copy(p).project(this.camera);
-      if (Math.abs(FRAME_P.x) > 0.82 || Math.abs(FRAME_P.y) > 0.75) outside = true;
-    }
-    if (!outside) return;
-    c.divideScalar(tiles.length);
-    this.follow.copy(c);
-    this.following = true;
-    if (this.opts.reducedMotion) this.moveTarget(c);
+    this.cam.frame(tiles.map(([x, y]) => this.world(x, y)));
   }
 
   private keepInView(p: THREE.Vector3) {
-    if (this.controls.target.distanceTo(p) > 3.2) {
-      this.follow.copy(p);
-      this.following = true;
-    }
+    this.cam.keepInView(p);
   }
 
-  private moveTarget(p: THREE.Vector3) {
-    const delta = p.clone().sub(this.controls.target);
-    this.controls.target.add(delta);
-    this.camera.position.add(delta);
-  }
-
-  /** Camera presets: polar angle from vertical, distance, and azimuth (null keeps the current one). */
   setView(v: CameraView) {
-    const presets: Record<CameraView, { polar: number; dist: number; az: number | null }> = {
-      table: { polar: 0.72, dist: 14.5, az: 0 },
-      iso: { polar: 0.85, dist: 16, az: Math.PI / 4 },
-      top: { polar: 0.3, dist: 19, az: null },
-      hero: { polar: 1.02, dist: 7.5, az: null },
-    };
-    const p = presets[v];
     if (v === 'hero' && this.activeKey) {
       const f = this.figures.get(this.activeKey);
       if (f) this.focus(f.x, f.y);
     }
-    const off = this.camera.position.clone().sub(this.controls.target);
-    const sph = new THREE.Spherical().setFromVector3(off);
-    const from = { polar: sph.phi, dist: sph.radius, az: sph.theta };
-    let toAz = p.az ?? from.az;
-    toAz = from.az + Math.atan2(Math.sin(toAz - from.az), Math.cos(toAz - from.az));
-    this.following = v === 'hero';
-    void this.tween(this.opts.reducedMotion ? 0.01 : 0.7, (k) => {
-      const e = k * k * (3 - 2 * k);
-      const s = new THREE.Spherical(from.dist + (p.dist - from.dist) * e, from.polar + (p.polar - from.polar) * e, from.az + (toAz - from.az) * e);
-      this.camera.position.copy(this.controls.target).add(new THREE.Vector3().setFromSpherical(s));
-    });
+    this.cam.setView(v);
   }
 
   /** Keyboard camera: pan in screen-aligned ground axes, rotate, zoom. */
   pan(right: number, forward: number) {
-    this.following = false;
-    const dir = new THREE.Vector3();
-    this.camera.getWorldDirection(dir);
-    dir.y = 0;
-    dir.normalize();
-    const side = new THREE.Vector3(-dir.z, 0, dir.x);
-    const d = side.multiplyScalar(right).add(dir.multiplyScalar(forward));
-    this.moveTarget(this.controls.target.clone().add(d));
-    this.clampTarget();
+    this.cam.pan(right, forward);
   }
 
   rotate(angle: number) {
-    const off = this.camera.position.clone().sub(this.controls.target);
-    off.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
-    this.camera.position.copy(this.controls.target).add(off);
+    this.cam.rotate(angle);
   }
 
   zoom(f: number) {
-    const off = this.camera.position.clone().sub(this.controls.target);
-    const len = THREE.MathUtils.clamp(off.length() * f, this.controls.minDistance, this.controls.maxDistance);
-    off.setLength(len);
-    this.camera.position.copy(this.controls.target).add(off);
-  }
-
-  private clampTarget() {
-    if (!this.b) return;
-    const t = this.controls.target;
-    const hx = this.b.w / 2 + 1;
-    const hz = this.b.h / 2 + 1;
-    const cx = THREE.MathUtils.clamp(t.x, -hx, hx);
-    const cz = THREE.MathUtils.clamp(t.z, -hz, hz);
-    if (cx !== t.x || cz !== t.z) this.moveTarget(new THREE.Vector3(cx, t.y, cz));
+    this.cam.zoom(f);
   }
 
   // ---------------------------------------------------------------- picking
@@ -1986,10 +1865,7 @@ export class World {
     this.fx.setReducedMotion(this.opts.reducedMotion);
     this.loot.setReducedMotion(this.opts.reducedMotion);
     this.smoke.setReducedMotion(this.opts.reducedMotion);
-    if (this.opts.reducedMotion) {
-      this.slow = null;
-      this.freeze = 0;
-    }
+    if (this.opts.reducedMotion) this.cam.stopTimeEffects();
   }
 
   /** `manual` is a settings change; the FPS governor's steps keep the light count, so no shader recompiles. */
@@ -2053,7 +1929,7 @@ export class World {
     this.last = now;
     if (document.hidden) return;
     // slow motion and hit-stop scale every animation; the camera keeps real time
-    const dt = realDt * this.stepTimeScale(realDt);
+    const dt = realDt * this.cam.timeScale(realDt);
     this.time += dt;
     const reduced = this.opts.reducedMotion;
 
@@ -2124,25 +2000,8 @@ export class World {
       reduced: this.opts.reducedMotion,
     });
 
-    // camera follow, controls, shake
-    this.camera.position.sub(this.shakeOffset).sub(this.appliedPush);
-    if (this.following) {
-      const d = FOLLOW_D.copy(this.follow).sub(this.controls.target);
-      if (d.length() < 0.02 || this.opts.reducedMotion) {
-        this.following = false;
-        this.moveTarget(FOLLOW_P.copy(this.follow));
-      } else this.moveTarget(FOLLOW_P.copy(this.controls.target).add(d.multiplyScalar(Math.min(1, realDt * 4))));
-    }
-    this.controls.update();
-    this.clampTarget();
-    if (this.shakeAmt > 0.001) {
-      this.shakeAmt *= Math.pow(0.02, realDt);
-      this.shakeOffset.set((Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt);
-    } else this.shakeOffset.set(0, 0, 0);
-    this.camera.position.add(this.shakeOffset);
-    // the slow-motion lean, measured from the camera's own place, removed again next frame
-    this.appliedPush.copy(this.pushOffset);
-    this.camera.position.add(this.appliedPush);
+    // camera follow, controls, shake (real time)
+    this.cam.update(realDt);
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
     this.sky?.update(this.camera, this.time);
     this.updateWallHung();
@@ -2202,10 +2061,6 @@ export class World {
 // ---------------------------------------------------------------- helpers
 
 
-const FOLLOW_D = new THREE.Vector3();
-const FRAME_C = new THREE.Vector3();
-const FRAME_P = new THREE.Vector3();
-const FOLLOW_P = new THREE.Vector3();
 
 function disposeRelic(o: THREE.Object3D) {
   o.traverse((c) => {
