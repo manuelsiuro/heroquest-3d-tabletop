@@ -10,11 +10,12 @@ import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { SchoolIcon, schoolColor } from '../components/art';
 import { BELT_UI, beltError, beltRule, heroAbility, itemDesc, spellDesc, trinketRule } from '../contentText';
-import { Icon, type IconName } from '../forge/icons';
+import { Icon } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
+import { heroEffects } from './effects';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
 
@@ -123,31 +124,10 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
   const whyNot = (use: InventoryUse) =>
     use === 'drink' || use === 'holy' ? t(use === 'drink' ? 'err.fullBody' : !canAct(s, h) ? 'err.acted' : 'inv.noUndead') : t(beltError(use, canUse(s, h, use) ?? 'err.acted'));
   const status = !h.alive ? t('hud.fallen') : h.escaped ? t('hud.escaped') : '';
-  const effects = [
-    h.kindled && {
-      icon: 'flame' as const,
-      cls: 'text-ember',
-      label: t('hud.kindled'),
-      text: t('inv.kindled'),
-    },
-    h.ward > 0 && {
-      icon: 'shield' as const,
-      cls: 'text-frost',
-      label: t('hud.warded'),
-      text: t('inv.ward', { n: h.ward }),
-    },
-    h.veil && {
-      icon: 'rune' as const,
-      cls: 'text-moss',
-      label: t('hud.veiled'),
-      text: t('inv.veil'),
-    },
-  ].filter(Boolean) as {
-    icon: IconName;
-    cls: string;
-    label: string;
-    text: string;
-  }[];
+  // the relic first, named, then the spells' boons
+  const effects = heroEffects(h);
+  const relic = effects.find((e) => e.id === 'relic');
+  const boons = effects.filter((e) => e.id !== 'relic');
 
   return (
     <Modal title={t(`hero.${h.id}.name`)} kicker={t('inv.title')} onClose={props.onClose} wide>
@@ -291,18 +271,18 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
             </ul>
             {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
           </Section>
-          {(h.relic || effects.length > 0) && (
+          {effects.length > 0 && (
             <Section title={t('inv.effects')}>
               <ul className="grid gap-1.5">
-                {h.relic && (
+                {relic && (
                   <li className="flex items-center gap-2 text-[0.84rem] text-[#e8d6b2]">
-                    <Icon name="crown" size={16} className="text-ember-hi" />
+                    <Icon name={relic.icon} size={16} className={relic.cls} />
                     <span>
-                      <b className="font-display">{t(`relic.${h.relic}`)}</b> · {t('hud.relic')}
+                      <b className="font-display">{relic.text}</b> · {relic.label}
                     </span>
                   </li>
                 )}
-                {effects.map((e) => (
+                {boons.map((e) => (
                   <li key={e.label} className="flex items-center gap-2 text-[0.84rem] text-[#e8d6b2]">
                     <Icon name={e.icon} size={16} className={e.cls} />
                     <span>
