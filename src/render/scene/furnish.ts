@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { DX, DY, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
-import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap } from '../models/props';
+import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/setpieces';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { glowMaterial, radialTexture, woodMaterial } from '../materials';
@@ -133,7 +133,7 @@ export class Furnishings {
         this.gate(g.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
         continue;
       }
-      const prop = createDoor(d.secret, this.quality);
+      const prop = createDoor(d.secret, this.quality, d.secret ? this.secretDoorWalls(d.x, d.y, d.d) : undefined);
       const p = this.world(d.x, d.y);
       prop.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
       prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
@@ -343,6 +343,14 @@ export class Furnishings {
   }
 
   /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
+  /** The walls of the two rooms a secret door stands between: its front faces local +Z (world +X or +Z). */
+  private secretDoorWalls(x: number, y: number, d: number): SecretDoorWalls {
+    const { b } = this;
+    const own = this.boardMeshes.wallMaterialAt(y * b.w + x);
+    const other = this.boardMeshes.wallMaterialAt((y + DY[d]) * b.w + x + DX[d]);
+    return DX[d] + DY[d] > 0 ? { front: other, back: own } : { front: own, back: other };
+  }
+
   addShafts({ per100, color }: NonNullable<BiomeDef['shafts']>) {
     const b = this.b;
     const r = rng(b.w * 29 + b.h * 7);

@@ -2,7 +2,7 @@
 // paving and the wall style inside it (see scene/environ.ts). No effect on the rules.
 
 import type { Biome, Theme } from '../engine/types';
-import type { DecorKind } from './models/decor';
+import type { FloorDecor } from './models/decor';
 import type { Mark } from './scene/environ';
 
 export type WallStyle = 'ashlar' | 'rubble' | 'brick' | 'ossuary' | 'carved' | 'panel' | 'soot' | 'mossy' | 'timber' | 'marble' | 'yard' | 'cave' | 'house' | 'colossal';
@@ -321,16 +321,17 @@ export interface RoomThemeDef {
   /** Weights of the floor marks in its rooms, over the setting's own. */
   marks?: Partial<Record<Mark, number>>;
   /** The decor scattered on its floor (none: the usual mix, DECOR_FLOOR). */
-  decor?: DecorKind[];
+  /** Floor decor scattered in the room (wall decor is hung separately). */
+  decor?: FloorDecor[];
   /** Standing water over its floor. */
   water?: boolean;
 }
 
 export const ROOM_THEMES: Record<RoomTheme, RoomThemeDef> = {
   corridor: {},
-  crypt: { wall: 'ossuary', marks: { crack: 3, rubble: 2 }, decor: ['bones', 'skull_pile', 'urn', 'candles', 'cobweb'] },
+  crypt: { wall: 'ossuary', marks: { crack: 3, rubble: 2 }, decor: ['bones', 'skull_pile', 'urn', 'candles'] },
   hall: { wall: 'ashlar', marks: { stain: 2 }, decor: ['barrel', 'crates', 'candles'] },
-  library: { wall: 'panel', marks: { stain: 1, crack: 0, moss: 0, puddle: 0, rubble: 0.3 }, decor: ['candles', 'crates', 'cobweb'] },
+  library: { wall: 'panel', marks: { stain: 1, crack: 0, moss: 0, puddle: 0, rubble: 0.3 }, decor: ['candles', 'crates'] },
   forge: { wall: 'soot', marks: { soot: 5, moss: 0, puddle: 0 }, decor: ['ash_pile', 'barrel', 'crates', 'rubble_small'] },
   flooded: { wall: 'mossy', marks: { puddle: 0, moss: 4, crack: 2, straw: 0, soot: 0 }, decor: ['puddle', 'moss', 'rubble_small'], water: true },
   shrine: { wall: 'carved', marks: { stain: 1, straw: 0, rubble: 0.5 }, decor: ['candles', 'urn', 'ash_pile'] },
