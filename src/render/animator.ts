@@ -5,21 +5,30 @@
 import * as THREE from 'three';
 import { boardOf } from '../engine/board';
 import { computeVisible } from '../engine/los';
-import { HERO_ORDER, type Actor, type Face, type GameEvent, type GameState, type HeroClass, type SpellId } from '../engine/types';
+import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass, type MonsterType, type WeaponId } from '../engine/types';
 import { chandelierTiles, monsterVisible, terrainCode } from '../engine/queries';
 import { questById } from '../content/quests';
-import { HEROES } from '../content/heroes';
+import { SPELLS } from '../content/spells';
 import { countBlocks, countHits } from '../engine/dice';
 import type { FigureKey, World } from './scene/world';
 import type { SpellVisual } from './types';
+import type { DieSpec } from './dice3d';
 import { t } from '../i18n';
 
-export type DiceRequest = Array<{ kind: 'rune'; face: Face; side: 'hero' | 'foe' } | { kind: 'd6'; value: number }>;
+export type DiceRequest = DieSpec[];
+
+/** The dice that counted in a roll (indices into the request) and what the attack came to. */
+export interface DiceHighlight {
+  hits: number[];
+  blocks: number[];
+  damage?: number;
+  crit?: boolean;
+}
 
 export interface AnimHooks {
   sound(name: string): void;
   /** Rolls the 3D dice; resolves when they settle. `highlight` marks counted dice. */
-  dice(req: DiceRequest, highlight?: { hits: number[]; blocks: number[]; damage?: number; crit?: boolean }): Promise<void>;
+  dice(req: DiceRequest, highlight?: DiceHighlight): Promise<void>;
   banner(text: string, tone: 'info' | 'danger' | 'victory'): Promise<void>;
   /** Called as each event starts playing (chronicle, coach). */
   event?(e: GameEvent): void;
@@ -34,6 +43,34 @@ const keyOf = (a: Actor): FigureKey =>
   a.kind === 'hero' ? `hero:${a.id}` : a.kind === 'monster' ? `monster:${a.id}` : 'companion';
 
 const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');
+
+/** Float-text colours. */
+const TEXT = {
+  damage: '#ff5a4a',
+  heal: '#8fe39a',
+  gold: '#ffd27a',
+  item: '#ffe2a0',
+  nothing: '#c8c0b0',
+  alert: '#ff6a4a',
+  blocked: '#b9d3ff',
+  crit: '#ffd04a',
+  streak: '#ff9a3a',
+  buff: '#cfe3ff',
+  resisted: '#cfc4ff',
+  cleave: '#ffb347',
+  tide: '#ff8a5a',
+  bloodstone: '#ff6a7a',
+  drain: '#ff5a6a',
+  sigil: '#cfe4ff',
+} as const;
+
+/** What a ranged hero shoots, by weapon (the ranger's built-in bow and any other weapon shoot arrows). */
+const WEAPON_SHOT: Partial<Record<WeaponId, 'arrow' | 'bolt'>> = { crossbow: 'bolt' };
+/** What a ranged monster shoots, by kind (ash darts unless listed). */
+const MONSTER_SHOT: Partial<Record<MonsterType, 'arrow' | 'bolt' | 'ash'>> = {};
+
+/** Spells that jolt the camera as they land, and how hard. */
+const SPELL_SHAKE: Partial<Record<SpellVisual, number>> = { ember_burst: 0.08, cinder_bolt: 0.08, chain_lightning: 0.08 };
 
 /** The figure of a cast's target id: heroes are keyed by their class, every other id is a monster's. */
 const figureOf = (id: string): FigureKey => ((HERO_ORDER as readonly string[]).includes(id) ? `hero:${id}` : `monster:${id}`);
@@ -86,6 +123,16 @@ export async function animate(
   };
   /** Float texts stacked over one figure in this batch rise from a little higher each time. */
   const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
+  /** A hero's kill streak: embers swirl round them and the count rises over their head. */
+  const killStreak = (by: HeroClass | undefined, n: number | undefined) => {
+    if (!by || !n) return;
+    const hero = `hero:${by}`;
+    world.fx.burst('ember', world.chest(hero));
+    world.floatText(nameAt(hero, 1), t('fx.streak', { n }), TEXT.streak, true, { stroke: '#5a1404', dur: 1.8 });
+    hooks.sound('cleave');
+  };
+  /** Board tile indices as [x, y]. */
+  const tilesXY = (tiles: number[]) => tiles.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]);
 
   const refreshVision = () => {
     const vis = computeVisible(b, sh);
@@ -120,6 +167,16 @@ export async function animate(
       sh.companion.x = x;
       sh.companion.y = y;
     }
+  };
+
+  /** What a ranged attacker shoots. */
+  const shotOf = (a: Actor) => {
+    if (a.kind === 'hero') {
+      const weapon = sh.heroes.find((h) => h.id === a.id)?.equipment.weapon;
+      return (weapon && WEAPON_SHOT[weapon]) ?? 'arrow';
+    }
+    const type = a.kind === 'monster' ? sh.monsters.find((m) => m.id === a.id)?.type : undefined;
+    return (type && MONSTER_SHOT[type]) ?? 'ash';
   };
 
   const spellTo = (e: Extract<GameEvent, { t: 'cast' }>): THREE.Vector3 => {
@@ -158,7 +215,7 @@ export async function animate(
       case 'roll':
         hooks.sound('dice');
         await hooks.dice([{ kind: 'd6', value: e.die }]);
-        world.floatText(world.head(`hero:${e.hero}`), `${e.total}`, '#ffd27a');
+        world.floatText(world.head(`hero:${e.hero}`), `${e.total}`, TEXT.gold);
         break;
 
       case 'step': {
@@ -211,7 +268,7 @@ export async function animate(
         const hero = sh.heroes.find((h) => h.id === sh.active);
         const seen = sh.monsters.filter((m) => e.ids.includes(m.id)).map((m) => [m.x, m.y] as [number, number]);
         world.frameTiles(hero ? [[hero.x, hero.y], ...seen] : seen);
-        for (const id of e.ids) world.floatText(world.head(`monster:${id}`), '!', '#ff6a4a', true);
+        for (const id of e.ids) world.floatText(world.head(`monster:${id}`), '!', TEXT.alert, true);
         await pause(0.55);
         break;
       }
@@ -223,7 +280,7 @@ export async function animate(
           await world.appear(`monster:${e.id}`);
         }
         hooks.sound('alert');
-        world.floatText(world.head(`monster:${e.id}`), t('misc.ambush'), '#ff6a4a', true);
+        world.floatText(world.head(`monster:${e.id}`), t('misc.ambush'), TEXT.alert, true);
         world.shake(0.12);
         await pause(0.5);
         break;
@@ -261,12 +318,7 @@ export async function animate(
           const dur = world.anim(from, e.ranged ? (isBow ? 'shoot' : 'cast') : 'attack');
           await pause(dur * 0.55);
           if (e.ranged) {
-            const kind =
-              e.from.kind === 'hero'
-                ? HEROES[e.from.id as HeroClass] && sh.heroes.find((h) => h.id === (e.from as { id: HeroClass }).id)?.equipment.weapon === 'crossbow'
-                  ? 'bolt'
-                  : 'arrow'
-                : 'ash';
+            const kind = shotOf(e.from);
             hooks.sound(kind === 'ash' ? 'ash' : 'bow');
             const flight = world.fx.bolt(kind, world.chest(from), world.chest(to));
             await pause(flight * 0.9);
@@ -277,12 +329,12 @@ export async function animate(
         if (e.damage > 0) {
           hooks.sound(e.to.kind === 'hero' ? 'hurt' : 'hit');
           world.anim(to, 'hit');
-          world.floatText(world.head(to), `-${e.damage}`, '#ff5a4a', e.damage > 1);
+          world.floatText(world.head(to), `-${e.damage}`, TEXT.damage, e.damage > 1);
           if (e.crit) {
             // a critical: a bright star and rings on the target, a heavier shake and a real freeze
             hooks.sound('crit');
             world.fx.burst('crit', world.chest(to));
-            world.floatText(nameAt(to, 1), t('fx.crit'), '#ffd04a', true, { stroke: '#8a1a08', scale: 1.25, dur: 1.8 });
+            world.floatText(nameAt(to, 1), t('fx.crit'), TEXT.crit, true, { stroke: '#8a1a08', scale: 1.25, dur: 1.8 });
             world.shake(0.2 + e.damage * 0.04);
             if (!o.reducedMotion) world.hitStop(0.12);
           } else world.shake(0.05 + e.damage * 0.03);
@@ -290,7 +342,7 @@ export async function animate(
           await pause(o.reducedMotion ? 0.05 : 0.12);
         } else {
           hooks.sound('block');
-          world.floatText(world.head(to), e.hits ? t('misc.blocked') : t('misc.miss'), '#b9d3ff');
+          world.floatText(world.head(to), e.hits ? t('misc.blocked') : t('misc.miss'), TEXT.blocked);
         }
         await pause(0.35);
         break;
@@ -300,7 +352,7 @@ export async function animate(
         const to = keyOf(e.to);
         world.fx.impact(world.chest(to), true);
         world.anim(to, 'hit');
-        world.floatText(world.head(to), `-${e.amount}`, '#ff5a4a');
+        world.floatText(world.head(to), `-${e.amount}`, TEXT.damage);
         hooks.sound(e.to.kind === 'hero' ? 'hurt' : 'hit');
         // the dungeon itself struck (a cart, a vent, cold water, whispers): a jolt like a trap's
         if (e.cause === 'hazard') world.shake(0.12);
@@ -312,71 +364,57 @@ export async function animate(
         if (e.cause === 'trinket') {
           // the bloodstone drinks a kill: a small blood-red glint
           world.fx.burst('bloodglint', world.chest(`hero:${e.to}`));
-          world.floatText(nameAt(`hero:${e.to}`, 1), `+${e.amount}`, '#ff6a7a');
+          world.floatText(nameAt(`hero:${e.to}`, 1), `+${e.amount}`, TEXT.bloodstone);
           hooks.sound('drain');
           await pause(0.35);
           break;
         }
         world.fx.burst(e.cause === 'event' ? 'mend' : 'heal', world.chest(`hero:${e.to}`));
-        world.floatText(world.head(`hero:${e.to}`), `+${e.amount}`, '#8fe39a');
+        world.floatText(world.head(`hero:${e.to}`), `+${e.amount}`, TEXT.heal);
         hooks.sound('heal');
         await pause(0.5);
         break;
 
       case 'death': {
-        const key = keyOf(e.who);
-        if (e.who.kind === 'monster' && fallen.has(e.who.id)) {
+        const who = e.who;
+        const key = keyOf(who);
+        if (who.kind === 'monster' && fallen.has(who.id)) {
           // it fell into a chasm: already gone from sight
-          const m = sh.monsters.find((mm) => mm.id === (e.who as { id: string }).id);
+          const m = sh.monsters.find((mm) => mm.id === who.id);
           if (m) m.alive = false;
-          if (e.by && e.streak) {
-            const hero = `hero:${e.by}`;
-            world.fx.burst('ember', world.chest(hero));
-            world.floatText(nameAt(hero, 1), t('fx.streak', { n: e.streak }), '#ff9a3a', true, { stroke: '#5a1404', dur: 1.8 });
-            hooks.sound('cleave');
-          }
+          killStreak(e.by, e.streak);
           world.remove(key);
           refreshVision();
           break;
         }
         // a skeleton that leaves its bones crumples into a pile instead of burning away
-        const mid = e.who.kind === 'monster' ? e.who.id : null;
-        if (mid && events.some((x, k) => k > i && x.t === 'bones' && x.id === mid)) {
+        const mid = who.kind === 'monster' ? who.id : null;
+        const bn = mid ? events.find((x, k): x is Extract<GameEvent, { t: 'bones' }> => k > i && x.t === 'bones' && x.id === mid) : undefined;
+        if (mid && bn) {
           const m = sh.monsters.find((mm) => mm.id === mid);
-          const bn = events.find((x, k) => k > i && x.t === 'bones' && x.id === mid) as Extract<GameEvent, { t: 'bones' }>;
           if (m) m.alive = false;
-          if (e.by && e.streak) {
-            const hero = `hero:${e.by}`;
-            world.fx.burst('ember', world.chest(hero));
-            world.floatText(nameAt(hero, 1), t('fx.streak', { n: e.streak }), '#ff9a3a', true, { stroke: '#5a1404', dur: 1.8 });
-            hooks.sound('cleave');
-          }
+          killStreak(e.by, e.streak);
           hooks.sound('bones');
           await world.collapseToBones(key, mid, bn.x, bn.y);
           refreshVision();
           break;
         }
-        hooks.sound(e.who.kind === 'hero' ? 'heroDeath' : 'death');
+        hooks.sound(who.kind === 'hero' ? 'heroDeath' : 'death');
         const dur = world.anim(key, 'death');
-        if (e.who.kind === 'monster') {
-          const m = sh.monsters.find((mm) => mm.id === (e.who as { id: string }).id);
+        if (who.kind === 'monster') {
+          const m = sh.monsters.find((mm) => mm.id === who.id);
           // a hero's killing blow: a brief slow-motion beat leaning towards the victim (longer for a boss)
           if (e.by && !o.fast && !o.reducedMotion) world.slowMo(world.chest(key), m?.boss ? 1.1 : 0.5);
-          if (e.by && e.streak) {
-            const hero = `hero:${e.by}`;
-            world.fx.burst('ember', world.chest(hero));
-            world.floatText(nameAt(hero, 1), t('fx.streak', { n: e.streak }), '#ff9a3a', true, { stroke: '#5a1404', dur: 1.8 });
-            hooks.sound('cleave');
-          }
+          killStreak(e.by, e.streak);
           if (m) m.alive = false;
           if (m?.boss) world.shake(0.3);
-        } else if (e.who.kind === 'hero') {
-          const h = sh.heroes.find((hh) => hh.id === (e.who as { id: HeroClass }).id);
+        } else if (who.kind === 'hero') {
+          const h = sh.heroes.find((hh) => hh.id === who.id);
           if (h) h.alive = false;
         }
         world.fx.burst('ash', world.chest(key));
         await world.wait(Math.min(dur, 1.8) * (o.fast ? 0.7 : 1));
-        if (e.who.kind === 'monster') world.remove(key);
+        if (who.kind === 'monster') world.remove(key);
         else world.setShown(key, false);
         refreshVision();
         break;
@@ -389,16 +427,17 @@ export async function animate(
         const tp = e.target ? world.tileOf(figureOf(e.target)) : e.x != null ? [e.x, e.y!] : null;
         if (tp && e.target !== e.hero) world.face(caster, tp[0], tp[1]);
         const dur = world.anim(caster, 'cast');
-        hooks.sound(`spell_${schoolSound(e.spell)}`);
+        hooks.sound(`spell_${SPELLS[e.spell].school}`);
         await pause(dur * 0.5);
         const fxDur = world.fx.spell(e.spell as SpellVisual, world.chest(caster), to);
-        if (e.spell === 'ember_burst' || e.spell === 'cinder_bolt' || e.spell === 'chain_lightning') world.shake(0.08);
+        const shake = SPELL_SHAKE[e.spell];
+        if (shake) world.shake(shake);
         await pause(Math.min(1.1, fxDur * 0.75));
         break;
       }
 
       case 'resist':
-        world.floatText(world.head(`monster:${e.id}`), t('misc.resisted'), '#cfc4ff');
+        world.floatText(world.head(`monster:${e.id}`), t('misc.resisted'), TEXT.resisted);
         await pause(0.4);
         break;
 
@@ -424,7 +463,7 @@ export async function animate(
         const key = `hero:${e.to}`;
         if (e.buff === 'ward' || e.buff === 'veil') world.setWard(key, true);
         const label = { kindle: `+${e.amount ?? 0}⚔`, ward: `+${e.amount ?? 0}⛨`, veil: t('misc.veiled'), haste: `+${e.amount ?? 0}` }[e.buff];
-        world.floatText(world.head(key), label, '#cfe3ff');
+        world.floatText(world.head(key), label, TEXT.buff);
         await pause(0.3);
         break;
       }
@@ -439,7 +478,7 @@ export async function animate(
         if (e.dice?.length) await hooks.dice(e.dice.map((f) => ({ kind: 'rune' as const, face: f, side: 'foe' as const })));
         if (e.damage > 0) {
           world.anim(`hero:${e.hero}`, 'hit');
-          world.floatText(world.head(`hero:${e.hero}`), `-${e.damage}`, '#ff5a4a');
+          world.floatText(world.head(`hero:${e.hero}`), `-${e.damage}`, TEXT.damage);
         }
         await pause(0.6);
         break;
@@ -458,7 +497,7 @@ export async function animate(
         world.floatText(
           world.head(`hero:${e.hero}`),
           e.traps || e.secrets ? t('misc.foundSomething') : t('misc.nothing'),
-          e.traps || e.secrets ? '#ffd27a' : '#c8c0b0'
+          e.traps || e.secrets ? TEXT.gold : TEXT.nothing
         );
         for (const d of next.doors) if (d.secret && d.found) world.fx.burst('dust', world.chest([d.x, d.y]));
         await pause(0.6);
@@ -482,7 +521,7 @@ export async function animate(
         await pause(0.35);
         if (e.gold) {
           world.fx.burst('gold', at);
-          world.floatText(at.clone().setY(1), `+${e.gold}`, '#ffd27a');
+          world.floatText(at.clone().setY(1), `+${e.gold}`, TEXT.gold);
           hooks.sound('gold');
         }
         if (e.relic) world.fx.burst('confetti', at);
@@ -496,12 +535,12 @@ export async function animate(
         const finds = [...(e.gear ? [e.gear] : []), ...(e.items ?? [])];
         if (e.gold) {
           world.fx.burst('gold', at);
-          world.floatText(world.head(hero), `+${e.gold}`, '#ffd27a');
+          world.floatText(world.head(hero), `+${e.gold}`, TEXT.gold);
           hooks.sound('gold');
         } else if (!e.damage && e.card !== 'wanderer') hooks.sound('found');
         if (finds.length) {
           world.fx.burst('glint', at);
-          finds.forEach((id, k) => world.floatText(nameAt(hero, k + (e.gold ? 1 : 0)), t(`item.${id}.name`), '#ffe2a0'));
+          finds.forEach((id, k) => world.floatText(nameAt(hero, k + (e.gold ? 1 : 0)), t(`item.${id}.name`), TEXT.item));
           await pause(0.3);
         }
         await pause(0.5);
@@ -509,7 +548,7 @@ export async function animate(
       }
 
       case 'empty':
-        world.floatText(world.head(`hero:${e.hero}`), t('misc.nothing'), '#c8c0b0');
+        world.floatText(world.head(`hero:${e.hero}`), t('misc.nothing'), TEXT.nothing);
         hooks.sound('search');
         await pause(0.4);
         break;
@@ -542,7 +581,7 @@ export async function animate(
           world.frameTiles([[m.x, m.y]]);
           hooks.sound('alert');
           await world.dropIn(key);
-          world.floatText(world.head(key), t('misc.ambush'), '#ff6a4a', true);
+          world.floatText(world.head(key), t('misc.ambush'), TEXT.alert, true);
           await pause(0.45);
         } else if (monsterVisible(sh, vis, sm)) {
           world.fx.burst('spawn', world.chest([m.x, m.y]));
@@ -585,11 +624,12 @@ export async function animate(
       }
 
       case 'escape': {
-        const key = keyOf(e.who);
+        const who = e.who;
+        const key = keyOf(who);
         hooks.sound('escape');
         await world.descend(key);
-        if (e.who.kind === 'hero') {
-          const h = sh.heroes.find((hh) => hh.id === (e.who as { id: HeroClass }).id);
+        if (who.kind === 'hero') {
+          const h = sh.heroes.find((hh) => hh.id === who.id);
           if (h) h.escaped = true;
         } else if (sh.companion) sh.companion.escaped = true;
         refreshVision();
@@ -597,7 +637,7 @@ export async function animate(
       }
 
       case 'cleave':
-        world.floatText(world.head(`hero:${e.hero}`), t('misc.cleave'), '#ffb347', true);
+        world.floatText(world.head(`hero:${e.hero}`), t('misc.cleave'), TEXT.cleave, true);
         hooks.sound('cleave');
         await pause(0.3);
         break;
@@ -633,8 +673,8 @@ export async function animate(
         await pause(dur * 0.65);
         hooks.sound('coins');
         let row = 0;
-        if (e.gold) world.floatText(nameAt(hero, row++), `+${e.gold}`, '#ffd27a', true);
-        for (const it of e.items) world.floatText(nameAt(hero, row++), t(`item.${it}.name`), '#ffe2a0');
+        if (e.gold) world.floatText(nameAt(hero, row++), `+${e.gold}`, TEXT.gold, true);
+        for (const it of e.items) world.floatText(nameAt(hero, row++), t(`item.${it}.name`), TEXT.item);
         if (e.items.length) world.fx.burst('glint', world.chest(hero));
         // at victory the heaps are handed out quickly, one after another
         await pause(quick ? 0.12 : Math.max(0.2, dur * 0.35));
@@ -699,7 +739,7 @@ export async function animate(
         // cracked ground giving way (the collapse): the slabs drop with their own crash
         const cracked = e.terrain === 'chasm' && e.tiles.some((i) => prevCracks.has(i));
         if (seen.length) {
-          world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+          world.frameTiles(tilesXY(seen));
           if (cracked) hooks.sound('slabFall');
           else if (e.terrain === 'rubble') hooks.sound(masonryFell ? 'settle' : 'rumble');
           else if (e.terrain === 'water') {
@@ -733,7 +773,7 @@ export async function animate(
         sh.cracks = e.tiles.slice();
         e.tiles.forEach((i) => prevCracks.add(i));
         const seen = e.tiles.filter((i) => explored[i]);
-        if (seen.length) world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        if (seen.length) world.frameTiles(tilesXY(seen));
         hooks.sound('crack');
         world.addCracks(e.tiles);
         await pause(seen.length ? 0.9 : 0.3);
@@ -752,7 +792,7 @@ export async function animate(
       case 'masonry': {
         sh.masonry = e.tiles.slice();
         const seen = e.tiles.filter((i) => explored[i]);
-        if (seen.length) world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        if (seen.length) world.frameTiles(tilesXY(seen));
         hooks.sound('masonryWarn');
         world.markMasonry(e.tiles);
         await pause(0.9);
@@ -763,7 +803,7 @@ export async function animate(
         sh.masonry = [];
         masonryFell = true;
         const seen = e.tiles.filter((i) => explored[i]);
-        if (seen.length) world.frameTiles(seen.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        if (seen.length) world.frameTiles(tilesXY(seen));
         hooks.sound('masonry');
         const done = world.masonryFall(e.tiles);
         // the blow lands before the damage that follows
@@ -801,7 +841,7 @@ export async function animate(
         if (e.rising) {
           hooks.sound('tide');
           const at = world.head(`hero:${sh.active}`).add(new THREE.Vector3(0, 0.35, 0));
-          world.floatText(at, t('fx.tideRises'), '#ff8a5a', true, { stroke: '#3a0a04', scale: 0.8, dur: 2.2 });
+          world.floatText(at, t('fx.tideRises'), TEXT.tide, true, { stroke: '#3a0a04', scale: 0.8, dur: 2.2 });
           await pause(o.reducedMotion ? 0.6 : 1.0);
         } else {
           hooks.sound('ebb');
@@ -823,7 +863,7 @@ export async function animate(
 
       case 'vents':
         sh.vents = e.tiles.slice();
-        world.frameTiles(e.tiles.map((i) => [i % b.w, Math.floor(i / b.w)] as [number, number]));
+        world.frameTiles(tilesXY(e.tiles));
         hooks.sound('rumble');
         world.addVents(e.tiles);
         await pause(0.9);
@@ -873,7 +913,7 @@ export async function animate(
         await pause(Math.min(1.2, d * 0.7));
         if (e.heal > 0) {
           world.fx.burst('mend', world.chest(hero));
-          world.floatText(world.head(hero), `+${e.heal}`, '#8fe39a');
+          world.floatText(world.head(hero), `+${e.heal}`, TEXT.heal);
           hooks.sound('heal');
           await pause(0.4);
         }
@@ -1014,7 +1054,7 @@ export async function animate(
         if (at) world.frameTiles([at]);
         hooks.sound('burst');
         await world.burstOut(key);
-        world.floatText(world.head(key), t('misc.ambush'), '#ff6a4a', true);
+        world.floatText(world.head(key), t('misc.ambush'), TEXT.alert, true);
         refreshVision();
         await pause(0.15);
         break;
@@ -1053,7 +1093,7 @@ export async function animate(
         hooks.sound('drain');
         const d = world.drain(from, key);
         await pause(d * 0.9);
-        world.floatText(nameAt(key, 1), `+${e.amount}`, '#ff5a6a');
+        world.floatText(nameAt(key, 1), `+${e.amount}`, TEXT.drain);
         await pause(0.25);
         break;
       }
@@ -1064,7 +1104,7 @@ export async function animate(
         const hero = `hero:${e.hero}`;
         hooks.sound('ward');
         world.fx.burst('ward', world.chest(hero));
-        world.floatText(nameAt(hero, 1), t('fx.sigil'), '#cfe4ff', true, { stroke: '#0a1a40', scale: 1.15, dur: 1.8 });
+        world.floatText(nameAt(hero, 1), t('fx.sigil'), TEXT.sigil, true, { stroke: '#0a1a40', scale: 1.15, dur: 1.8 });
         world.shake(0.12);
         if (!o.reducedMotion) world.hitStop(0.1);
         await pause(0.9);
@@ -1116,15 +1156,8 @@ export async function animate(
         break;
 
       default:
-        break;
+        e satisfies never;
     }
   }
   world.sync(next, computeVisible(b, next));
-}
-
-function schoolSound(spell: SpellId): string {
-  if (spell === 'cinder_bolt' || spell === 'ember_burst' || spell === 'kindle') return 'ember';
-  if (spell === 'rime_lance' || spell === 'frostbind' || spell === 'glacial_ward') return 'frost';
-  if (spell === 'chain_lightning' || spell === 'gale' || spell === 'tailwind') return 'storm';
-  return 'grove';
 }
