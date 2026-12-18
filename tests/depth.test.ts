@@ -28,6 +28,7 @@ import {
   heroSpeed,
   heroStatParts,
   interactables,
+  interactTargets,
   monsterVisible,
   pieceTargets,
   rangedTargets,
@@ -717,7 +718,7 @@ describe('bridges', () => {
     const s = sandbox(CARTOGRAPHER);
     revive(s, 'm5', 20, 2);
     place(s, 'sellsword', 19, 2);
-    expect(interactables(s, hero(s, 'sellsword'))).toContain('s3');
+    expect(interactTargets(s, hero(s, 'sellsword'))).toContainEqual({ id: 's3', kind: 'bridge', tiles: [tile(s, 20, 2)] });
     const r = ok(s, { a: 'interact', id: 's3' });
     expect(r.events.slice(0, 4)).toEqual([
       { t: 'cut', id: 's3', tiles: [tile(s, 20, 2)] },

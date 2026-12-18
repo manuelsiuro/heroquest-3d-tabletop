@@ -44,7 +44,8 @@ import {
   heroRanged,
   heroSpeed,
   holyWaterTargets,
-  interactables,
+  interactTargets,
+  InteractKind,
   isConstruct,
   meleeTargets,
   monsterAt,
@@ -76,7 +77,6 @@ import {
   GameState,
   HeroState,
   ItemId,
-  PieceState,
   SpellId,
   StepResult,
   TriggerWhen,
@@ -208,9 +208,11 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       ctx.ev.push({ t: 'disarm', hero: h.id, trap: t.id, kit });
       return null;
     }
-    case 'interact':
-      if (!interactables(s, h).includes(act.id)) return 'err.cannotInteract';
-      return doInteract(ctx, h, act.id);
+    case 'interact': {
+      const target = interactTargets(s, h).find((t) => t.id === act.id);
+      if (!target) return 'err.cannotInteract';
+      return INTERACT[target.kind](ctx, h, target.id);
+    }
     case 'drink': {
       if (!canDrink(s, h)) return h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody';
       h.draughts -= 1;
@@ -479,21 +481,12 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
   ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
 }
 
-function doInteract(ctx: Ctx, h: HeroState, id: string): string | null {
-  const { s } = ctx;
-  const piece = pieceById(s, id);
-  if (piece) return usePiece(ctx, h, piece);
-  h.turn.acted = true;
-  if (id === 'companion') {
-    const c = s.companion!;
-    const wasFree = c.freed;
-    c.freed = true;
-    c.leader = h.id;
-    ctx.ev.push(wasFree ? { t: 'lead', hero: h.id } : { t: 'free', hero: h.id });
-    return null;
-  }
-  const chest = s.chests.find((c) => c.id === id);
-  if (chest) {
+
+/** What using each kind of thing does (`id`: an interactTargets id the hero may use). An error refuses it. */
+const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => string | null> = {
+  chest: (ctx, h, id) => {
+    const chest = ctx.s.chests.find((c) => c.id === id)!;
+    h.turn.acted = true;
     chest.opened = true;
     const gold = foundGold(h, chest.gold);
     h.gold += gold;
@@ -510,36 +503,87 @@ function doInteract(ctx: Ctx, h: HeroState, id: string): string | null {
     });
     if (chest.trap) damageHero(ctx, h, chest.trap, 'chest');
     return null;
-  }
-  const prop = s.props.find((p) => p.id === id);
-  if (prop && prop.type === 'shrine') {
+  },
+  altar: (ctx, h, id) => {
+    const prop = ctx.s.props.find((p) => p.id === id)!;
+    h.turn.acted = true;
     prop.sealed = true;
-    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal) });
-    changeDread(ctx, DREAD.shrine, 'shrine');
-    return null;
-  }
-  if (prop) {
-    prop.sealed = true;
-    const { sealed, total } = sealProgress(s);
+    const { sealed, total } = sealProgress(ctx.s);
     ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total });
     changeDread(ctx, DREAD.seal, 'seal');
     fireTriggers(ctx, (w) => w.kind === 'sealed' && w.count === sealed);
     if (ctx.q.objective.kind === 'seal' && sealed === total) win(ctx);
     return null;
-  }
-  if (/^f\d+$/.test(id)) kindleBrazier(ctx, h, id);
-  return null;
-}
-
-// ---------------------------------------------------------------- pieces
-
-/** A hero works a lever, a statue, a chandelier or a bridge (their action). */
-function usePiece(ctx: Ctx, h: HeroState, p: PieceState): string | null {
-  const { s, b } = ctx;
-  if (p.type === 'bridge') {
+  },
+  shrine: (ctx, h, id) => {
+    // a prayed shrine is marked sealed: it cannot be used again
+    const prop = ctx.s.props.find((p) => p.id === id)!;
+    h.turn.acted = true;
+    prop.sealed = true;
+    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal) });
+    changeDread(ctx, DREAD.shrine, 'shrine');
+    return null;
+  },
+  brazier: (ctx, h, id) => {
+    h.turn.acted = true;
+    kindleBrazier(ctx, h, id);
+    return null;
+  },
+  companion: (ctx, h) => {
+    const c = ctx.s.companion!;
+    h.turn.acted = true;
+    const wasFree = c.freed;
+    c.freed = true;
+    c.leader = h.id;
+    ctx.ev.push(wasFree ? { t: 'lead', hero: h.id } : { t: 'free', hero: h.id });
+    return null;
+  },
+  lever: (ctx, h, id) => {
+    const { s } = ctx;
+    const p = pieceById(s, id)!;
+    h.turn.acted = true;
+    p.on = !p.on;
+    const door = s.doors.find((d) => d.id === p.door);
+    ctx.ev.push({ t: 'lever', id: p.id, on: p.on });
+    if (door) {
+      door.open = p.on;
+      ctx.ev.push({ t: 'gate', id: door.id, open: door.open });
+    }
+    updateVision(ctx);
+    return null;
+  },
+  statue: (ctx, h, id) => {
+    const { s, b } = ctx;
+    const p = pieceById(s, id)!;
+    h.turn.acted = true;
+    const to = statueDestination(s, p, h)!;
+    p.x = to.x;
+    p.y = to.y;
+    if (to.filled) {
+      p.gone = true;
+      ctx.ev.push({ t: 'shove', id: p.id, x: to.x, y: to.y, filled: true });
+      setTerrainTiles(ctx, [to.y * b.w + to.x], 'rubble');
+    } else {
+      ctx.ev.push({ t: 'shove', id: p.id, x: to.x, y: to.y });
+    }
+    return null;
+  },
+  chandelier: (ctx, h, id) => {
+    const { s, b } = ctx;
+    const p = pieceById(s, id)!;
+    h.turn.acted = true;
+    p.gone = true;
+    ctx.ev.push({ t: 'chandelier', id: p.id, x: p.x, y: p.y });
+    strikeTiles(ctx, chandelierTiles(s, p).map(([x, y]) => y * b.w + x), PIECE.chandelierDamage, h.id);
+    return null;
+  },
+  bridge: (ctx, h, id) => {
+    const { s, b } = ctx;
+    const p = pieceById(s, id)!;
     const tiles = p.tiles ?? [];
     const on = (o: { x: number; y: number }) => tiles.includes(o.y * b.w + o.x);
     const comp = s.companion;
+    // never with anyone (or the dropped relic) on it: refused, so the hero may still act
     if (s.heroes.some((o) => onBoard(o) && on(o)) || (comp && !comp.escaped && on(comp)) || s.dropped.some(on)) return 'err.onBridge';
     h.turn.acted = true;
     p.gone = true;
@@ -554,35 +598,8 @@ function usePiece(ctx: Ctx, h: HeroState, p: PieceState): string | null {
     s.loot = s.loot.filter((l) => !on(l));
     updateVision(ctx);
     return null;
-  }
-  h.turn.acted = true;
-  if (p.type === 'lever') {
-    p.on = !p.on;
-    const door = s.doors.find((d) => d.id === p.door);
-    ctx.ev.push({ t: 'lever', id: p.id, on: p.on });
-    if (door) {
-      door.open = p.on;
-      ctx.ev.push({ t: 'gate', id: door.id, open: door.open });
-    }
-    updateVision(ctx);
-  } else if (p.type === 'statue') {
-    const to = statueDestination(s, p, h)!;
-    p.x = to.x;
-    p.y = to.y;
-    if (to.filled) {
-      p.gone = true;
-      ctx.ev.push({ t: 'shove', id: p.id, x: to.x, y: to.y, filled: true });
-      setTerrainTiles(ctx, [to.y * b.w + to.x], 'rubble');
-    } else {
-      ctx.ev.push({ t: 'shove', id: p.id, x: to.x, y: to.y });
-    }
-  } else if (p.type === 'chandelier') {
-    p.gone = true;
-    ctx.ev.push({ t: 'chandelier', id: p.id, x: p.x, y: p.y });
-    strikeTiles(ctx, chandelierTiles(s, p).map(([x, y]) => y * b.w + x), PIECE.chandelierDamage, h.id);
-  }
-  return null;
-}
+  },
+};
 
 // ---------------------------------------------------------------- triggers
 /** Whether a trigger's condition holds at the start of `round` (`every`: r ≥ from, (r - from) % n === 0). */

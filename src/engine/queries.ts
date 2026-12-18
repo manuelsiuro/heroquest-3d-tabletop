@@ -11,7 +11,7 @@ import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
-import { Board, boardOf, cheb, dirBetween, EDGE_OPEN } from './board';
+import { Board, boardOf, cheb, dirBetween, EDGE_OPEN, furnitureTiles } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
 import { costed, stepsTo } from './path';
 import {
@@ -24,6 +24,7 @@ import {
   ItemId,
   MonsterState,
   PieceState,
+  PieceType,
   QuestDef,
   SpellDef,
   SpellId,
@@ -421,35 +422,55 @@ export function disarmable(s: GameState, h: HeroState): string[] {
     .map((t) => t.id);
 }
 
+/** What the `interact` action does with a target: its handler in the reducer, the Use button's icon. */
+export type InteractKind = 'chest' | 'altar' | 'shrine' | 'brazier' | 'companion' | Exclude<PieceType, 'barrel'>;
+
+/** Something the hero can use now: its id (the `interact` action's), what it is, and the tiles it covers. */
+export interface InteractTarget {
+  id: string;
+  kind: InteractKind;
+  tiles: number[];
+}
+
+/** Which pieces a hero uses, and from where (barrels are attacked, not used: see pieceTargets). */
+const PIECE_USE: Record<PieceType, ((s: GameState, b: Board, h: HeroState, p: PieceState) => boolean) | null> = {
+  barrel: null,
+  lever: (s, b, h, p) => touching(s, b, h.x, h.y, p.x, p.y),
+  statue: (s, b, h, p) => touching(s, b, h.x, h.y, p.x, p.y) && statueDestination(s, p, h) !== null,
+  chandelier: (s, b, h, p) => chandelierInReach(s, b, h, p),
+  // a bridge is offered while a hero stands on it too: cutting it then explains why not (err.onBridge)
+  bridge: (s, b, h, p) => (p.tiles ?? []).some((i) => touching(s, b, h.x, h.y, i % b.w, Math.floor(i / b.w))),
+};
+
 /**
  * Chests, altars, shrines, unlit braziers (`f<index>`), the companion, and pieces (`s<n>`: a lever
  * or a statue it can push, touched; a chandelier in sight within range; a bridge it touches) the
- * hero can use right now. Barrels are attacked, not used (see pieceTargets).
+ * hero can use right now, in this order (the test bot takes them in order).
  */
-export function interactables(s: GameState, h: HeroState): string[] {
+export function interactTargets(s: GameState, h: HeroState): InteractTarget[] {
   if (!canTakeAction(s, h)) return [];
   const b = boardOfState(s);
-  const out: string[] = [];
-  for (const c of s.chests) if (!c.opened && touching(s, b, h.x, h.y, c.x, c.y)) out.push(c.id);
-  for (const p of s.props) if (!p.sealed && touching(s, b, h.x, h.y, p.x, p.y)) out.push(p.id);
+  const near = (o: { x: number; y: number }) => touching(s, b, h.x, h.y, o.x, o.y);
+  const tile = (o: { x: number; y: number }) => [o.y * b.w + o.x];
+  const out: InteractTarget[] = [];
+  for (const c of s.chests) if (!c.opened && near(c)) out.push({ id: c.id, kind: 'chest', tiles: tile(c) });
+  for (const p of s.props) if (!p.sealed && near(p)) out.push({ id: p.id, kind: p.type === 'shrine' ? 'shrine' : 'altar', tiles: tile(p) });
   questOf(s).furniture.forEach((f, i) => {
-    if (f.type !== 'brazier' || s.kindled.includes(`f${i}`)) return;
-    if (touching(s, b, h.x, h.y, f.x, f.y)) out.push(`f${i}`);
+    if (f.type !== 'brazier' || s.kindled.includes(`f${i}`) || !near(f)) return;
+    out.push({ id: `f${i}`, kind: 'brazier', tiles: furnitureTiles(f).map(([x, y]) => y * b.w + x) });
   });
   const comp = s.companion;
-  if (comp && !comp.escaped && (!comp.freed || comp.leader === null) && touching(s, b, h.x, h.y, comp.x, comp.y)) {
-    out.push('companion');
-  }
+  if (comp && !comp.escaped && (!comp.freed || comp.leader === null) && near(comp)) out.push({ id: 'companion', kind: 'companion', tiles: tile(comp) });
   for (const p of s.pieces) {
-    if (p.gone) continue;
-    if (p.type === 'lever' && touching(s, b, h.x, h.y, p.x, p.y)) out.push(p.id);
-    else if (p.type === 'statue' && touching(s, b, h.x, h.y, p.x, p.y) && statueDestination(s, p, h)) out.push(p.id);
-    else if (p.type === 'chandelier' && chandelierInReach(s, b, h, p)) out.push(p.id);
-    // a bridge is offered while a hero stands on it too: cutting it then explains why not (err.onBridge)
-    else if (p.type === 'bridge' && (p.tiles ?? []).some((i) => touching(s, b, h.x, h.y, i % b.w, Math.floor(i / b.w)))) out.push(p.id);
+    const usable = PIECE_USE[p.type];
+    if (p.gone || !usable?.(s, b, h, p)) continue;
+    out.push({ id: p.id, kind: p.type as InteractKind, tiles: p.tiles ? p.tiles.slice() : tile(p) });
   }
   return out;
 }
+
+/** The ids of interactTargets. */
+export const interactables = (s: GameState, h: HeroState): string[] => interactTargets(s, h).map((t) => t.id);
 
 // ---------------------------------------------------------------- pieces
 
