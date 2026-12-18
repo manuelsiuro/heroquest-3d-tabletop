@@ -15,6 +15,7 @@ import { useDevBridge } from './bridge';
 import { Btn, heroName, narrow } from './controls';
 import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawer, TideSection, TurnSection } from './sections';
 import { XRay } from './xray';
+import { RoomsSection } from './roomsSection';
 
 export default function DevTool() {
   const b = useDevBridge();
@@ -212,6 +213,7 @@ export default function DevTool() {
             </>
           )}
 
+          <RoomsSection d={d} start={startQuest} />
           {!s && (
             <CampaignSection
               campaign={campaign}

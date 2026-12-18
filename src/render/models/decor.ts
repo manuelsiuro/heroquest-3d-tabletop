@@ -36,6 +36,7 @@ import { rng } from '../../lib/math';
 import { drawTexture } from '../canvas';
 import { modelsReducedMotion } from './motion';
 import { cachedGeo, cachedMat, cachedTex, ownTex } from './kitCache';
+import { buildBoneHeap, buildFallenColumn, buildMushrooms, buildRoots, buildSacks, buildSconce, buildShieldCrest, buildSkullNiche, makeRitualCircle, makeRug } from './decorMore';
 
 let decorQuality: Quality = 'medium';
 /** Geometry detail for decor built from now on. */
@@ -678,7 +679,7 @@ interface DecorDef {
 
 // Floor kinds first, then wall kinds: DECOR_FLOOR and DECOR_WALL keep this order (the scene
 // picks from them with its seeded random numbers).
-const DECOR = {
+const CLASSIC = {
   bones: { variants: 4, build: buildBones },
   skull_pile: { variants: 3, build: buildSkullPile },
   rubble_small: { variants: 4, build: buildRubbleSmall },
@@ -694,6 +695,25 @@ const DECOR = {
   cobweb: { variants: 2, mountY: WALL_HEIGHT - 0.02, make: makeCobweb },
 } satisfies Record<string, DecorDef>;
 
+/**
+ * The Deep Vaults' own kinds (decorMore.ts): generated floors scatter them by room theme
+ * (scene/delveDecor.ts); they are never in DECOR_FLOOR or DECOR_WALL, so written quests look the same.
+ */
+const DELVE = {
+  rug: { variants: 3, make: makeRug },
+  mushrooms: { variants: 3, build: buildMushrooms },
+  bone_heap: { variants: 2, build: buildBoneHeap },
+  fallen_column: { variants: 2, build: buildFallenColumn },
+  sacks: { variants: 3, build: buildSacks },
+  ritual_circle: { variants: 2, make: makeRitualCircle },
+  shield_crest: { variants: 3, mountY: WALL_HEIGHT - 0.3, build: buildShieldCrest },
+  sconce: { variants: 2, mountY: 0.72, build: buildSconce },
+  skull_niche: { variants: 2, mountY: 0.6, build: buildSkullNiche },
+  roots: { variants: 3, mountY: WALL_HEIGHT - 0.02, build: buildRoots },
+} satisfies Record<string, DecorDef>;
+
+const DECOR = { ...CLASSIC, ...DELVE };
+
 export type DecorKind = keyof typeof DECOR;
 /** Decor hung on a wall (it has a mount height). */
 export type WallDecor = { [K in DecorKind]: (typeof DECOR)[K] extends { mountY: number } ? K : never }[DecorKind];
@@ -702,11 +722,16 @@ export type FloorDecor = Exclude<DecorKind, WallDecor>;
 
 const KINDS = Object.keys(DECOR) as DecorKind[];
 const isWall = (k: DecorKind): k is WallDecor => 'mountY' in DECOR[k];
-export const DECOR_FLOOR: FloorDecor[] = KINDS.filter((k): k is FloorDecor => !isWall(k));
-export const DECOR_WALL: WallDecor[] = KINDS.filter(isWall);
+const CLASSIC_KINDS = new Set(Object.keys(CLASSIC));
+/** The written quests' floor and wall decor (the scene's usual mix). */
+export const DECOR_FLOOR: FloorDecor[] = KINDS.filter((k): k is FloorDecor => !isWall(k) && CLASSIC_KINDS.has(k));
+export const DECOR_WALL: WallDecor[] = KINDS.filter((k): k is WallDecor => isWall(k) && CLASSIC_KINDS.has(k));
+/** Every kind, the Deep Vaults' own too (the dev page shows them all). */
+export const DECOR_FLOOR_ALL: FloorDecor[] = KINDS.filter((k): k is FloorDecor => !isWall(k));
+export const DECOR_WALL_ALL: WallDecor[] = KINDS.filter(isWall);
 
 /** Height of the attachment point of each wall decor above the floor. */
-export const WALL_DECOR_MOUNT_Y = Object.fromEntries(DECOR_WALL.map((k) => [k, DECOR[k].mountY])) as Record<WallDecor, number>;
+export const WALL_DECOR_MOUNT_Y = Object.fromEntries(DECOR_WALL_ALL.map((k) => [k, DECOR[k].mountY])) as Record<WallDecor, number>;
 
 // ---------------------------------------------------------------- entry
 

@@ -38,6 +38,7 @@ import {
   wallUV,
 } from './kit';
 import { glowTex, mat } from './kitMaterials';
+import { buildBrokenStatue, buildCandelabrum, buildCrateStack, buildFountain } from './furnitureMore';
 
 // Kit API still imported from here by scene/loot.ts, scene/board.ts and the dev pages.
 
@@ -213,6 +214,11 @@ const FURNITURE: Record<FurnitureType, FurnitureDef> = {
   pillar: { build: buildPillar, bySide: true },
   rubble: { build: buildRubble, freeYaw: true },
   well: { build: buildWell, bySide: true, freeYaw: true },
+  // the Deep Vaults' own (furnitureMore.ts)
+  fountain: { build: buildFountain, bySide: true, freeYaw: true },
+  broken_statue: { build: buildBrokenStatue, bySide: true },
+  candelabrum: { build: buildCandelabrum, bySide: true, freeYaw: true, light: { color: 0xffc27a, intensity: 1.4, flicker: 0.35 } },
+  crate_stack: { build: buildCrateStack },
 };
 
 /** Footprint-normalised build: long axis along X (the instance rotates when h > w). */
