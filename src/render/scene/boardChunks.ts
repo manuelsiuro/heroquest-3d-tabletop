@@ -50,6 +50,8 @@ export class ChunkedBoard implements BoardMeshes {
     private seed: number,
     private biome: Biome,
     private buildings: string,
+    /** Carved columns on pillar tiles (a delve floor, see buildBoardMeshes). */
+    private columns = false,
   ) {
     this.quality = quality;
     this.group.name = 'board';
@@ -79,7 +81,7 @@ export class ChunkedBoard implements BoardMeshes {
   /** Builds chunk `ci` now (nothing if it is built). */
   build(ci: number) {
     if (this.chunks.has(ci)) return;
-    const m = buildBoardMeshes(this.b, this.fog, this.quality, this.seed, this.biome, this.buildings, this.area(ci));
+    const m = buildBoardMeshes(this.b, this.fog, this.quality, this.seed, this.biome, this.buildings, this.area(ci), this.columns);
     this.chunks.set(ci, m);
     m.setQuality(this.quality);
     if (this.hidden.length) m.setFloorHidden(this.hidden);

@@ -8,7 +8,9 @@ import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
 import { newCampaign } from '../src/engine/campaign';
 import { terrainCode, visibleOf } from '../src/engine/queries';
-import { delveId } from '../src/content/delve/spec';
+import { delveId, isDelve } from '../src/content/delve/spec';
+import { boardOf } from '../src/engine/board';
+import { columnRoom } from '../src/render/scene/board';
 import { createGame } from '../src/engine/state';
 import { ROOM_SHAPES } from '../src/engine/types';
 import { loadFigures, questFigures } from '../src/render/models';
@@ -168,6 +170,24 @@ look.select('Room shape', ['—', ...ROOM_SHAPES], '—', (v) => {
   if (y < 0) return;
   world?.focus(q.map[y].indexOf(ch!), y, true);
   world?.setView(view);
+});
+// a generated floor's pillars stand as carved columns: look past the next one, so the cutaway lowers it
+let column = -1;
+look.button('Next column', () => {
+  const q = questById(SCENES[current]);
+  if (!world || !isDelve(q.id)) return;
+  const b = boardOf(q);
+  const list: number[] = [];
+  for (let i = 0; i < b.w * b.h; i++) if (columnRoom(b, i) > 0) list.push(i);
+  if (!list.length) return;
+  column = (column + 1) % list.length;
+  const x = list[column] % b.w;
+  const y = (list[column] - x) / b.w;
+  // the tile behind it as the camera looks (world x is the tile's x, world z its y)
+  const to = world.camera.position.clone().sub(world.controls.target);
+  const [dx, dy] = Math.abs(to.x) > Math.abs(to.z) ? [-Math.sign(to.x), 0] : [0, -Math.sign(to.z)];
+  world.focus(x + dx, y + dy, true);
+  Object.assign(window, { __column: { n: column + 1, of: list.length, x, y } });
 });
 look.switch('Work light', query.flag('light'), (on) => {
   query.set('light', on);

@@ -253,8 +253,10 @@ export class World {
     this.lights.setBiome(biome);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
     const seed = s.questId.length * 31 + b.w * 7;
-    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '') : null;
-    this.boardMeshes = this.chunked ?? buildBoardMeshes(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '');
+    // a delve floor's pillars stand as carved columns (a written quest's board stays as it was)
+    const columns = isDelve(this.q.id);
+    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', columns) : null;
+    this.boardMeshes = this.chunked ?? buildBoardMeshes(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', undefined, columns);
     this.level.add(this.boardMeshes.group);
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     // a big board's air fills a window that follows the view (see followView), not the whole board
