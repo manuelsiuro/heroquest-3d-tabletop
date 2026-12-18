@@ -13,7 +13,7 @@ import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terr
 import { int, shuffle, weighted } from './rng';
 import { addMonster, spawnOutOfSight } from './spawn';
 import { shuffledEvents } from './state';
-import { ConsumableId, DX, DY, HeroState, RoomKind } from './types';
+import { ConsumableId, DX, DY, HeroState, MonsterType, RoomKind } from './types';
 import { changeDread, exitTile, setTerrainTiles, stepsFrom } from './world';
 
 // ---------------------------------------------------------------- places near the party
@@ -78,114 +78,88 @@ function drawDungeonEvent(ctx: Ctx) {
 
 /** Plays one event card now: a `dungeon` event, then the card's own. */
 export function playEvent(ctx: Ctx, id: EventCardId) {
-  const { s, b } = ctx;
   ctx.ev.push({ t: 'dungeon', card: id });
-  const onBoardHeroes = () => s.heroes.filter(onBoard);
-  switch (id) {
-    case 'quiet':
-      return;
-    case 'gust':
-      return changeDread(ctx, EVENTS.gust, 'event');
-    case 'omen_of_light':
-      return changeDread(ctx, EVENTS.omen, 'event');
-    case 'tremor':
-    case 'collapse': {
-      const n = id === 'tremor' ? EVENTS.tremor : EVENTS.collapse;
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, n, EVENTS.near, (i) => quietGround(ctx, i, true)),
-        'rubble',
-      );
-    }
-    case 'second_wind':
-      for (const h of onBoardHeroes()) {
-        const amount = heal(h, EVENTS.secondWind);
-        if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'event' });
-      }
-      return;
-    case 'merchant_gift':
-      return giftNearHero(ctx, [weighted(s, DROP_ITEMS)]);
-    case 'lost_lantern':
-      return giftNearHero(ctx, ['lantern_oil']);
-    case 'restless_dead':
-      spawnOutOfSight(ctx, ctx.q.wanderer, 'event');
-      return;
-    case 'sentries':
-      for (let k = 0; k < EVENTS.sentries; k++) spawnOutOfSight(ctx, 'goblin', 'event');
-      return;
-    case 'hollow_procession':
-      for (let k = 0; k < EVENTS.procession; k++) spawnOutOfSight(ctx, 'skeleton', 'event');
-      return;
-    case 'whispers':
-      for (const h of onBoardHeroes()) {
-        const dice = rollRunes(s, h.mind);
-        if (countBlocks(dice, 'hero') === 0) damageHero(ctx, h, EVENTS.whispers, 'hazard');
-      }
-      return;
-    case 'lights_out':
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, EVENTS.lightsOut, EVENTS.near, (i) => quietGround(ctx, i, false)),
-        'dark',
-      );
-    case 'mine_cart':
-      return mineCart(ctx);
-    case 'vent_rumble': {
-      // in rooms only: embers in a corridor would close it to the monsters
-      const tiles = pickNear(ctx, EVENTS.vents, EVENTS.ventNear, (i) => b.region[i] > 0 && quietGround(ctx, i, true));
-      if (!tiles.length) return;
-      s.vents = tiles;
-      ctx.ev.push({ t: 'vents', tiles: tiles.slice() });
-      return;
-    }
-    case 'bellows':
-      changeDread(ctx, EVENTS.bellowsDread, 'event');
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, EVENTS.bellows, EVENTS.near, (i) => b.region[i] > 0 && quietGround(ctx, i, true)),
-        'embers',
-      );
-    case 'rising_water':
-      return floodNearParty(ctx, EVENTS.risingWater);
-    case 'swell':
-      return floodNearParty(ctx, EVENTS.swell);
-    case 'undertow':
-      // heroes caught in the water move less this round (the roll comes later)
-      for (const h of onBoardHeroes()) if (terrainOf(s, h.y * b.w + h.x) === 'water' && h.turn.rolled === null) h.turn.moveBonus -= EVENTS.undertow;
-      return;
-    case 'grave_mist':
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, EVENTS.graveMist, EVENTS.near, (i) => quietGround(ctx, i, false)),
-        'dark',
-      );
-    case 'restless_graves':
-      for (let k = 0; k < EVENTS.restlessGraves; k++) spawnOutOfSight(ctx, 'skeleton', 'event');
-      return;
-    case 'rockfall':
-    case 'quake':
-      return setTerrainTiles(
-        ctx,
-        pickNear(ctx, id === 'rockfall' ? EVENTS.rockfall : EVENTS.quake, EVENTS.near, (i) => quietGround(ctx, i, true)),
-        'rubble',
-      );
-    case 'echoes':
-      return changeDread(ctx, EVENTS.echoes, 'event');
-    case 'falling_masonry': {
-      const tiles = pickNear(ctx, EVENTS.masonry, EVENTS.ventNear, (i) => quietGround(ctx, i, true));
-      if (!tiles.length) return;
-      s.masonry = tiles;
-      ctx.ev.push({ t: 'masonry', tiles: tiles.slice() });
-      return;
-    }
-    case 'cold_water':
-      for (const h of onBoardHeroes()) if (terrainOf(s, h.y * b.w + h.x) === 'water') damageHero(ctx, h, EVENTS.coldWater, 'hazard');
-      return;
-    case 'kings_voice':
-      s.empowered = s.round;
-      return;
-  }
+  PLAY[id](ctx);
 }
+
+const onBoardHeroes = (ctx: Ctx) => ctx.s.heroes.filter(onBoard);
+const inRoom = (ctx: Ctx, i: number) => ctx.b.region[i] > 0;
+
+/**
+ * Up to n quiet tiles within `radius` steps of the party (`needFree`: with nobody on them;
+ * `roomsOnly`: never a corridor, which embers would close to the monsters), picked at random.
+ */
+const groundNear = (ctx: Ctx, n: number, needFree: boolean, roomsOnly = false, radius = EVENTS.near) =>
+  pickNear(ctx, n, radius, (i) => (!roomsOnly || inRoom(ctx, i)) && quietGround(ctx, i, needFree));
+
+/** n monsters of `type` out of the party's sight (they lurk until seen). */
+const spawnAway = (ctx: Ctx, type: MonsterType, n: number) => {
+  for (let k = 0; k < n; k++) spawnOutOfSight(ctx, type, 'event');
+};
+
+/** What each card does (numbers in content/events.ts EVENTS). */
+const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
+  quiet: () => {},
+  gust: (ctx) => changeDread(ctx, EVENTS.gust, 'event'),
+  omen_of_light: (ctx) => changeDread(ctx, EVENTS.omen, 'event'),
+  echoes: (ctx) => changeDread(ctx, EVENTS.echoes, 'event'),
+  tremor: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.tremor, true), 'rubble'),
+  collapse: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.collapse, true), 'rubble'),
+  rockfall: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.rockfall, true), 'rubble'),
+  quake: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.quake, true), 'rubble'),
+  lights_out: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.lightsOut, false), 'dark'),
+  grave_mist: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.graveMist, false), 'dark'),
+  bellows: (ctx) => {
+    changeDread(ctx, EVENTS.bellowsDread, 'event');
+    setTerrainTiles(ctx, groundNear(ctx, EVENTS.bellows, true, true), 'embers');
+  },
+  second_wind: (ctx) => {
+    for (const h of onBoardHeroes(ctx)) {
+      const amount = heal(h, EVENTS.secondWind);
+      if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'event' });
+    }
+  },
+  merchant_gift: (ctx) => giftNearHero(ctx, [weighted(ctx.s, DROP_ITEMS)]),
+  lost_lantern: (ctx) => giftNearHero(ctx, ['lantern_oil']),
+  restless_dead: (ctx) => spawnAway(ctx, ctx.q.wanderer, 1),
+  sentries: (ctx) => spawnAway(ctx, 'goblin', EVENTS.sentries),
+  hollow_procession: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.procession),
+  restless_graves: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.restlessGraves),
+  whispers: (ctx) => {
+    for (const h of onBoardHeroes(ctx)) {
+      const dice = rollRunes(ctx.s, h.mind);
+      if (countBlocks(dice, 'hero') === 0) damageHero(ctx, h, EVENTS.whispers, 'hazard');
+    }
+  },
+  mine_cart: (ctx) => mineCart(ctx),
+  // marked tiles burst or fall at the start of the enemy phase (eruptVents, fallMasonry)
+  vent_rumble: (ctx) => {
+    const tiles = groundNear(ctx, EVENTS.vents, true, true, EVENTS.ventNear);
+    if (!tiles.length) return;
+    ctx.s.vents = tiles;
+    ctx.ev.push({ t: 'vents', tiles: tiles.slice() });
+  },
+  falling_masonry: (ctx) => {
+    const tiles = groundNear(ctx, EVENTS.masonry, true, false, EVENTS.ventNear);
+    if (!tiles.length) return;
+    ctx.s.masonry = tiles;
+    ctx.ev.push({ t: 'masonry', tiles: tiles.slice() });
+  },
+  rising_water: (ctx) => floodNearParty(ctx, EVENTS.risingWater),
+  swell: (ctx) => floodNearParty(ctx, EVENTS.swell),
+  // heroes caught in the water move less this round (the roll comes later)
+  undertow: (ctx) => {
+    const { s, b } = ctx;
+    for (const h of onBoardHeroes(ctx)) if (terrainOf(s, h.y * b.w + h.x) === 'water' && h.turn.rolled === null) h.turn.moveBonus -= EVENTS.undertow;
+  },
+  cold_water: (ctx) => {
+    const { s, b } = ctx;
+    for (const h of onBoardHeroes(ctx)) if (terrainOf(s, h.y * b.w + h.x) === 'water') damageHero(ctx, h, EVENTS.coldWater, 'hazard');
+  },
+  kings_voice: (ctx) => {
+    ctx.s.empowered = ctx.s.round;
+  },
+};
 
 /** Up to n plain tiles next to water flood, those nearest the party first (rising water, swell). */
 function floodNearParty(ctx: Ctx, n: number) {

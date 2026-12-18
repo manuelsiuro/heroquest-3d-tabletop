@@ -39,6 +39,8 @@ export interface EventCardDef {
   copies: number;
   /** Only in quests of this biome (absent: in every quest). */
   biome?: Biome;
+  /** A card in the party's favour (the chronicle shows it so). */
+  good?: boolean;
 }
 
 /**
@@ -50,16 +52,16 @@ export const EVENT_CARDS: EventCardDef[] = [
   { id: 'quiet', copies: 4 },
   { id: 'gust', copies: 2 },
   { id: 'tremor', copies: 2 },
-  { id: 'second_wind', copies: 1 },
-  { id: 'merchant_gift', copies: 1 },
-  { id: 'omen_of_light', copies: 1 },
+  { id: 'second_wind', copies: 1, good: true },
+  { id: 'merchant_gift', copies: 1, good: true },
+  { id: 'omen_of_light', copies: 1, good: true },
   { id: 'restless_dead', copies: 2 },
   { id: 'collapse', copies: 2, biome: 'gate' },
   { id: 'sentries', copies: 2, biome: 'gate' },
   { id: 'whispers', copies: 2, biome: 'catacomb' },
   { id: 'lights_out', copies: 2, biome: 'catacomb' },
   { id: 'mine_cart', copies: 2, biome: 'mine' },
-  { id: 'lost_lantern', copies: 2, biome: 'mine' },
+  { id: 'lost_lantern', copies: 2, biome: 'mine', good: true },
   { id: 'vent_rumble', copies: 2, biome: 'forge' },
   { id: 'bellows', copies: 2, biome: 'forge' },
   { id: 'rising_water', copies: 2, biome: 'flooded' },
