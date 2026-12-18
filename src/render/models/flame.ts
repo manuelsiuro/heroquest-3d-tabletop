@@ -11,7 +11,7 @@
 // each flame gets its own phase from a per-flame seed.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergePlain } from '../geometry';
 import { glowMaterial } from '../materials';
 
 export type FlameStyle = 'ember' | 'blue' | 'violet' | 'green';
@@ -245,15 +245,12 @@ export function createFlames(specs: FlameSpec[], style: FlameStyle = 'ember', op
       c.translate(s.x, s.y + s.h * 0.16, s.z);
       return c;
     });
-    const merged = mergeGeometries(cores, false);
-    cores.forEach((c) => c.dispose());
-    if (merged) {
-      geos.push(merged);
-      const core = new THREE.Mesh(merged, glowMaterial(PALETTE[style][1], 4));
-      core.castShadow = false;
-      core.receiveShadow = false;
-      object.add(core);
-    }
+    const merged = mergePlain(cores);
+    geos.push(merged);
+    const core = new THREE.Mesh(merged, glowMaterial(PALETTE[style][1], 4));
+    core.castShadow = false;
+    core.receiveShadow = false;
+    object.add(core);
   }
   excludeFromOverride(object);
   return {

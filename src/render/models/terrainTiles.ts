@@ -24,13 +24,13 @@
 // `update(dt, time)` must be called every frame for the moving ones (water, embers, dark).
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
 import { box, chipBlock, flatQuad, Kit, mat, rbox, rock, sphere, T, type PartDef } from './props';
 import { emit, fxEmber, makePool, ownGeo, ownTex, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
+import { mergePlain } from '../geometry';
 
 export type TerrainKind = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark';
 
@@ -90,9 +90,7 @@ function fadedTiles(ts: TileSet, tiles: Tile[], seg: number, width: number, y: n
     geos.push(g);
   }
   if (!geos.length) return null;
-  const m = mergeGeometries(geos, false);
-  geos.forEach((g) => g.dispose());
-  return m;
+  return mergePlain(geos);
 }
 
 interface Built {
@@ -485,8 +483,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
         for (let i = 0; i < uv.count; i++) uv.setXY(i, (tx + uv.getX(i)) * 0.5, (ty - uv.getY(i)) * 0.5);
         return g;
       });
-      const g = mergeGeometries(geos, false);
-      geos.forEach((x) => x.dispose());
+      const g = mergePlain(geos);
       const m = new THREE.MeshBasicMaterial({ color: col, map: chasmMistTex(), transparent: true, opacity: op, depthWrite: false });
       const mesh = new THREE.Mesh(g, m);
       mesh.renderOrder = INTERIOR_ORDER + 1;
@@ -616,8 +613,7 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
   const uTime = { value: 0 };
   const uGlow = { value: 1 };
   if (lumps.length) {
-    const geo = mergeGeometries(lumps, false)!;
-    lumps.forEach((g) => g.dispose());
+    const geo = mergePlain(lumps);
     const coal = new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 0.92, metalness: 0 });
     coal.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uTime;
@@ -653,8 +649,7 @@ totalEmissiveRadiance += mix(vec3(0.5, 0.04, 0.0), vec3(3.0, 0.85, 0.14), vHeat 
   });
   const quads = tiles.map(([tx, ty]) => flatQuad(0.86).translate(tx, 0.009, ty));
   if (quads.length) {
-    const bed = new THREE.Mesh(mergeGeometries(quads, false)!, bedMat);
-    quads.forEach((g) => g.dispose());
+    const bed = new THREE.Mesh(mergePlain(quads), bedMat);
     bed.renderOrder = 1;
     bed.userData.noAO = true;
     excludeFromOverride(bed);
@@ -762,8 +757,7 @@ const buildDark: Builder = (ts, tiles, q) => {
     if (g) geos.push(g);
   });
   if (!geos.length) return { group, dispose: disposer(group) };
-  const geo = mergeGeometries(geos, false)!;
-  geos.forEach((g) => g.dispose());
+  const geo = mergePlain(geos);
   const uTime = { value: 0 };
   const m = new THREE.ShaderMaterial({
     uniforms: { uTime, uColor: { value: new THREE.Color('#07040c') } },

@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { rng } from '../lib/math';
-
+import { canvasTexture, makeCanvas, radialCanvas } from './canvas';
 
 let anisotropy = 4;
 export function setAnisotropy(n: number) {
@@ -15,20 +15,9 @@ export function setAnisotropy(n: number) {
 const textures: THREE.Texture[] = [];
 const cache = new Map<string, THREE.Material>();
 
-function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  return [c, c.getContext('2d')!];
-}
-
-function tex(c: HTMLCanvasElement, srgb: boolean, repeat = 1): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
-  t.anisotropy = anisotropy;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
+/** A tiling texture of a canvas, freed by disposeMaterials. */
+function tex(c: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
+  const t = canvasTexture(c, { srgb, wrap: true, anisotropy });
   textures.push(t);
   return t;
 }
@@ -37,7 +26,7 @@ function tex(c: HTMLCanvasElement, srgb: boolean, repeat = 1): THREE.CanvasTextu
 export function normalFromHeight(h: HTMLCanvasElement, strength = 2.2): HTMLCanvasElement {
   const size = h.width;
   const src = h.getContext('2d')!.getImageData(0, 0, size, size).data;
-  const [out, ctx] = canvas(size);
+  const [out, ctx] = makeCanvas(size);
   const img = ctx.createImageData(size, size);
   const H = (x: number, y: number) => src[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
   for (let y = 0; y < size; y++) {
@@ -90,8 +79,8 @@ export function floorMaterial(theme: FloorTheme): THREE.MeshStandardMaterial {
   if (hit) return hit as THREE.MeshStandardMaterial;
   const size = 256;
   const r = rng(theme.length * 977 + theme.charCodeAt(0));
-  const [col, c] = canvas(size);
-  const [hgt, hc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, hc] = makeCanvas(size);
   const [base, alt] = FLOOR_TINT[theme];
   c.fillStyle = '#1b1714';
   c.fillRect(0, 0, size, size);
@@ -189,8 +178,8 @@ export function wallMaterial(): THREE.MeshStandardMaterial {
   if (hit) return hit as THREE.MeshStandardMaterial;
   const size = 256;
   const r = rng(4242);
-  const [col, c] = canvas(size);
-  const [hgt, hc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, hc] = makeCanvas(size);
   c.fillStyle = '#2a2622';
   c.fillRect(0, 0, size, size);
   hc.fillStyle = '#202020';
@@ -252,8 +241,8 @@ function surface(
   const hit = cache.get(key);
   if (hit) return hit as THREE.MeshStandardMaterial;
   const size = 128;
-  const [col, c] = canvas(size);
-  const [hgt, hc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, hc] = makeCanvas(size);
   draw(c, hc, size, rng(key.length * 131 + key.charCodeAt(1)));
   const m = new THREE.MeshStandardMaterial({
     map: tex(col, true),
@@ -458,14 +447,8 @@ export function paintMaterial(color: string, roughness = 0.6, metalness = 0): TH
 
 /** A soft radial sprite texture (contact shadows, glows, particles). */
 export function radialTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 64): THREE.CanvasTexture {
-  const [c, ctx] = canvas(size);
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, inner);
-  g.addColorStop(1, outer);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  const t = tex(c, true);
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  const t = canvasTexture(radialCanvas([[0, inner], [1, outer]], size), { anisotropy });
+  textures.push(t);
   return t;
 }
 
