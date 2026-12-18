@@ -16,9 +16,11 @@ const TONE: Record<Tone, string> = {
 export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): void }) {
   useLang();
   const end = useRef<HTMLLIElement>(null);
+  // the last line, not the count: a full chronicle keeps its length as new lines push old ones out
+  const last = lines.at(-1)?.id;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [lines.length]);
+  }, [last]);
   return (
     <aside
       className="forge-ui f-sheet anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)] sm:right-4"
