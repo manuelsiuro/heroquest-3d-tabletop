@@ -23,6 +23,6 @@ installForge();
 
 createRoot(document.getElementById('root')!).render(<App />);
 (window as unknown as { __ashenBooted?: boolean }).__ashenBooted = true;
-registerServiceWorker((version, restart) => {
-  window.dispatchEvent(new CustomEvent('ashen-update', { detail: { version, restart } }));
+registerServiceWorker((restart) => {
+  window.dispatchEvent(new CustomEvent('ashen-update', { detail: { restart } }));
 });
