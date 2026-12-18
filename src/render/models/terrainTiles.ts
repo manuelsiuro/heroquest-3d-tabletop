@@ -28,7 +28,8 @@ import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
 import { box, chipBlock, flatQuad, Kit, mat, rbox, rock, sphere, T, type PartDef } from './props';
-import { emit, fxEmber, makePool, ownGeo, ownTex, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
+import { emit, fxEmber, makePool, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
+import { cachedGeo, ownTex } from './kitCache';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain } from '../geometry';
 
@@ -276,7 +277,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
   };
   // broken masonry: a cut block with its corners knocked about (same push for every copy of a corner)
   const big = shared(
-    ownGeo('sp:rubble_block', () => {
+    cachedGeo('sp:rubble_block', () => {
       const src = new THREE.BoxGeometry(1.4, 1, 1, 2, 1, 1);
       const g = src.toNonIndexed();
       src.dispose();
@@ -293,7 +294,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
       return spread(g);
     }),
   );
-  const small = shared(ownGeo('sp:rubble_small', () => spread(rock(9, 1, 0, 0.22))));
+  const small = shared(cachedGeo('sp:rubble_small', () => spread(rock(9, 1, 0, 0.22))));
   const stoneMat = mat('stonePale').clone() as THREE.MeshStandardMaterial;
   const darkMat = mat('stoneWarm').clone() as THREE.MeshStandardMaterial;
   stoneMat.normalScale.setScalar(0.4);
@@ -380,7 +381,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
   };
   inst(big, stoneMat, bigs, true, 'rubble:big');
   inst(small, darkMat, [...mids, ...pebbles], q !== 'low', 'rubble:small');
-  const quad = ownGeo('sp:quad1', () => flatQuad(1));
+  const quad = cachedGeo('sp:quad1', () => flatQuad(1));
   quad.userData.shared = true;
   const d = inst(quad, dustMat, dust, false, 'rubble:dust');
   if (d) {

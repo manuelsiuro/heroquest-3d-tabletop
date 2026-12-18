@@ -24,48 +24,14 @@ import type { AltarProp, ChestProp, DoorProp, LightAnchor, Prop, Quality, TorchP
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSpec, type FlameStyle, type FlameSet } from './flame';
 import { rng, smooth01, vnoise } from '../../lib/math';
+import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, KeyedCache, ownTex } from './kitCache';
 
 /** renderOrder the scene must give the board mesh(es) so holes can be punched after it. */
 export const BOARD_RENDER_ORDER = -10;
 const PUNCH_ORDER = -6;
 const INTERIOR_ORDER = -5;
 
-// ================================================================ noise
-
-
 // ================================================================ materials
-
-const OWN = new Map<string, THREE.Material>();
-const OWN_TEX: THREE.Texture[] = [];
-
-function own<M extends THREE.Material>(key: string, make: () => M): M {
-  const hit = OWN.get(key);
-  if (hit) return hit as M;
-  const m = make();
-  OWN.set(key, m);
-  return m;
-}
-
-function canvasTex(size: number, draw: (c: CanvasRenderingContext2D, s: number) => void, srgb = true): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  draw(cv.getContext('2d')!, size);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 4;
-  OWN_TEX.push(t);
-  return t;
-}
-
-const texCache = new Map<string, THREE.Texture>();
-export function cachedTex(key: string, make: () => THREE.Texture): THREE.Texture {
-  let t = texCache.get(key);
-  if (!t) {
-    t = make();
-    texCache.set(key, t);
-  }
-  return t;
-}
 
 /** Soft radial glow sprite texture (cached per colour). */
 export function glowTex(inner: string): THREE.Texture {
@@ -106,7 +72,7 @@ const NAMED: Record<string, () => THREE.Material> = {
   emberDim: () => glowMaterial('#ff5a1a', 1.2),
   emberHot: () => glowMaterial('#ffb347', 3),
   glass: () =>
-    own(
+    cachedMat(
       'glass',
       () =>
         new THREE.MeshStandardMaterial({
@@ -119,7 +85,7 @@ const NAMED: Record<string, () => THREE.Material> = {
         })
     ),
   water: () =>
-    own(
+    cachedMat(
       'water',
       () =>
         new THREE.MeshStandardMaterial({
@@ -134,7 +100,7 @@ const NAMED: Record<string, () => THREE.Material> = {
         })
     ),
   coins: () =>
-    own(
+    cachedMat(
       'coins',
       () =>
         new THREE.MeshStandardMaterial({
@@ -146,10 +112,10 @@ const NAMED: Record<string, () => THREE.Material> = {
         })
     ),
   mapSheet: () =>
-    own('mapSheet', () => new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.9, side: THREE.DoubleSide })),
+    cachedMat('mapSheet', () => new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.9, side: THREE.DoubleSide })),
   pitStone: () => {
     const base = stoneMaterial('#6a645c');
-    return own(
+    return cachedMat(
       'pitStone',
       () =>
         new THREE.MeshStandardMaterial({
@@ -161,11 +127,11 @@ const NAMED: Record<string, () => THREE.Material> = {
         })
     );
   },
-  tint: () => own('tint', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 })),
-  tintm: () => own('tintm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.85 })),
-  tglow: () => own('tglow', () => new THREE.MeshBasicMaterial({ vertexColors: true })),
+  tint: () => cachedMat('tint', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 })),
+  tintm: () => cachedMat('tintm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.85 })),
+  tglow: () => cachedMat('tglow', () => new THREE.MeshBasicMaterial({ vertexColors: true })),
   punch: () =>
-    own(
+    cachedMat(
       'punch',
       () =>
         new THREE.ShaderMaterial({
@@ -439,19 +405,21 @@ export class Kit {
   }
 }
 
-const GEO = new Map<string, { parts: PartDef[]; data: unknown }>();
+interface CachedParts<D> {
+  parts: PartDef[];
+  data: D;
+  dispose(): void;
+}
+const PARTS = new KeyedCache<CachedParts<unknown>>();
 
 /** Build (once) and cache the merged parts for `key` at quality `q`. */
 export function cached<D = undefined>(key: string, q: Quality, build: (k: Kit) => D): { parts: PartDef[]; data: D } {
-  const full = `${key}@${q}`;
-  let hit = GEO.get(full);
-  if (!hit) {
+  return PARTS.get(`${key}@${q}`, () => {
     const k = new Kit(q);
     const data = build(k);
-    hit = { parts: k.build(), data };
-    GEO.set(full, hit);
-  }
-  return hit as { parts: PartDef[]; data: D };
+    const parts = k.build();
+    return { parts, data, dispose: () => parts.forEach((p) => p.geo.dispose()) };
+  }) as CachedParts<D>;
 }
 
 /** Create meshes sharing the cached geometries. */
@@ -467,19 +435,8 @@ export function instance(parts: PartDef[], into: THREE.Object3D = new THREE.Grou
   return into;
 }
 
-/** Free every cached prop geometry, texture and module-owned material (teardown only). */
-export function disposePropCaches() {
-  GEO.forEach((v) => v.parts.forEach((p) => p.geo.dispose()));
-  GEO.clear();
-  GEO_SINGLE.forEach((g) => g.dispose());
-  GEO_SINGLE.clear();
-  OWN.forEach((m) => m.dispose());
-  OWN.clear();
-  texCache.forEach((t) => t.dispose());
-  texCache.clear();
-  OWN_TEX.forEach((t) => t.dispose());
-  OWN_TEX.length = 0;
-}
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
+export const disposePropCaches = disposeKitCaches;
 
 // ---------------------------------------------------------------- primitives
 
@@ -633,7 +590,7 @@ function addDish(k: Kit, x: number, y: number, z: number, r: number) {
 // ---------------------------------------------------------------- textures
 
 function mapTexture(): THREE.Texture {
-  return canvasTex(256, (c, s) => {
+  return ownTex('mapSheet', 256, (c, s) => {
     const r = rng(777);
     const g = c.createRadialGradient(s / 2, s / 2, s * 0.1, s / 2, s / 2, s * 0.75);
     g.addColorStop(0, '#dcc89a');
@@ -697,98 +654,94 @@ function mapTexture(): THREE.Texture {
 
 /** Procedural runic circle (white on transparent), tinted by the material. */
 function glyphTexture(): THREE.Texture {
-  return cachedTex('glyph', () =>
-    canvasTex(256, (c, s) => {
-      const r = rng(31337);
-      const cx = s / 2;
-      c.clearRect(0, 0, s, s);
-      c.strokeStyle = '#fff';
-      c.lineCap = 'round';
-      const ring = (rad: number, w: number) => {
-        c.lineWidth = w;
-        c.beginPath();
-        c.arc(cx, cx, rad, 0, Math.PI * 2);
-        c.stroke();
-      };
-      c.shadowColor = '#fff';
-      c.shadowBlur = 8;
-      ring(118, 4);
-      ring(104, 2);
-      ring(62, 3);
-      // runes between the outer rings
-      const n = 9;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        c.save();
-        c.translate(cx + Math.cos(a) * 111, cx + Math.sin(a) * 111);
-        c.rotate(a + Math.PI / 2);
-        c.lineWidth = 2.2;
-        c.beginPath();
+  return ownTex('glyph', 256, (c, s) => {
+    const r = rng(31337);
+    const cx = s / 2;
+    c.clearRect(0, 0, s, s);
+    c.strokeStyle = '#fff';
+    c.lineCap = 'round';
+    const ring = (rad: number, w: number) => {
+      c.lineWidth = w;
+      c.beginPath();
+      c.arc(cx, cx, rad, 0, Math.PI * 2);
+      c.stroke();
+    };
+    c.shadowColor = '#fff';
+    c.shadowBlur = 8;
+    ring(118, 4);
+    ring(104, 2);
+    ring(62, 3);
+    // runes between the outer rings
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      c.save();
+      c.translate(cx + Math.cos(a) * 111, cx + Math.sin(a) * 111);
+      c.rotate(a + Math.PI / 2);
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(0, -6);
+      c.lineTo(0, 6);
+      const b = Math.floor(r() * 4);
+      if (b & 1) {
         c.moveTo(0, -6);
-        c.lineTo(0, 6);
-        const b = Math.floor(r() * 4);
-        if (b & 1) {
-          c.moveTo(0, -6);
-          c.lineTo(5, -1);
-        } else {
-          c.moveTo(0, 0);
-          c.lineTo(-5, -5);
-        }
-        if (b & 2) {
-          c.moveTo(0, 6);
-          c.lineTo(-5, 1);
-        } else {
-          c.moveTo(0, 2);
-          c.lineTo(5, 6);
-        }
-        c.stroke();
-        c.restore();
+        c.lineTo(5, -1);
+      } else {
+        c.moveTo(0, 0);
+        c.lineTo(-5, -5);
       }
-      // seven-pointed star
-      c.lineWidth = 2.5;
-      c.beginPath();
-      for (let i = 0; i <= 7; i++) {
-        const a = ((i * 3) / 7) * Math.PI * 2 - Math.PI / 2;
-        const x = cx + Math.cos(a) * 100;
-        const y = cx + Math.sin(a) * 100;
-        if (i === 0) c.moveTo(x, y);
-        else c.lineTo(x, y);
+      if (b & 2) {
+        c.moveTo(0, 6);
+        c.lineTo(-5, 1);
+      } else {
+        c.moveTo(0, 2);
+        c.lineTo(5, 6);
       }
       c.stroke();
-      // central eye-of-ember sigil
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(cx - 30, cx);
-      c.quadraticCurveTo(cx, cx - 24, cx + 30, cx);
-      c.quadraticCurveTo(cx, cx + 24, cx - 30, cx);
-      c.stroke();
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(cx, cx, 8, 0, Math.PI * 2);
-      c.fill();
-    })
-  );
+      c.restore();
+    }
+    // seven-pointed star
+    c.lineWidth = 2.5;
+    c.beginPath();
+    for (let i = 0; i <= 7; i++) {
+      const a = ((i * 3) / 7) * Math.PI * 2 - Math.PI / 2;
+      const x = cx + Math.cos(a) * 100;
+      const y = cx + Math.sin(a) * 100;
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.stroke();
+    // central eye-of-ember sigil
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(cx - 30, cx);
+    c.quadraticCurveTo(cx, cx - 24, cx + 30, cx);
+    c.quadraticCurveTo(cx, cx + 24, cx - 30, cx);
+    c.stroke();
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.arc(cx, cx, 8, 0, Math.PI * 2);
+    c.fill();
+  });
 }
 
 /** Scorch mark (dark, alpha). */
 function scorchTexture(): THREE.Texture {
-  return cachedTex('scorch', () =>
-    canvasTex(128, (c, s) => {
-      const r = rng(99);
-      const g = c.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
-      g.addColorStop(0, 'rgba(10,6,4,0.85)');
-      g.addColorStop(0.6, 'rgba(14,8,5,0.5)');
-      g.addColorStop(1, 'rgba(14,8,5,0)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, s, s);
-      for (let i = 0; i < 300; i++) {
-        c.fillStyle = `rgba(0,0,0,${r() * 0.25})`;
-        const a = r() * Math.PI * 2;
-        const d = r() * s * 0.45;
-        c.fillRect(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, 2, 2);
-      }
-    })
-  );
+  return ownTex('scorch', 128, (c, s) => {
+    const r = rng(99);
+    const g = c.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(10,6,4,0.85)');
+    g.addColorStop(0.6, 'rgba(14,8,5,0.5)');
+    g.addColorStop(1, 'rgba(14,8,5,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, s, s);
+    for (let i = 0; i < 300; i++) {
+      c.fillStyle = `rgba(0,0,0,${r() * 0.25})`;
+      const a = r() * Math.PI * 2;
+      const d = r() * s * 0.45;
+      c.fillRect(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, 2, 2);
+    }
+  });
 }
 
 // ================================================================ prop helpers
@@ -2125,7 +2078,7 @@ export function createTrap(type: TrapType): Prop {
       root.name = 'trap_glyph';
       const scorchGeo = cachedGeo('decal:0.98', () => flatQuad(0.98));
       const glyphGeo = cachedGeo('decal:0.9', () => flatQuad(0.9));
-      const scorchMat = own(
+      const scorchMat = cachedMat(
         'scorchMat',
         () =>
           new THREE.MeshBasicMaterial({
@@ -2172,16 +2125,6 @@ export function createTrap(type: TrapType): Prop {
       };
     }
   }
-}
-
-const GEO_SINGLE = new Map<string, THREE.BufferGeometry>();
-export function cachedGeo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let g = GEO_SINGLE.get(key);
-  if (!g) {
-    g = make();
-    GEO_SINGLE.set(key, g);
-  }
-  return g;
 }
 
 export function flatQuad(size: number, w = size): THREE.BufferGeometry {
@@ -2431,23 +2374,21 @@ export function createStairs(): TorchProp {
   const b = shell(c.parts, 'stairs');
   // cold light rising from below: a glow card at the tunnel mouth and rising shafts
   const shaftMat = new THREE.MeshBasicMaterial({
-    map: cachedTex('shaft', () =>
-      canvasTex(64, (cx, s) => {
-        const g = cx.createLinearGradient(0, s, 0, 0);
-        g.addColorStop(0, 'rgba(255,255,255,0.9)');
-        g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        cx.fillStyle = g;
-        cx.fillRect(0, 0, s, s);
-        const h = cx.createLinearGradient(0, 0, s, 0);
-        h.addColorStop(0, 'rgba(0,0,0,1)');
-        h.addColorStop(0.5, 'rgba(0,0,0,0)');
-        h.addColorStop(1, 'rgba(0,0,0,1)');
-        cx.globalCompositeOperation = 'destination-out';
-        cx.fillStyle = h;
-        cx.fillRect(0, 0, s, s);
-      })
-    ),
+    map: ownTex('shaft', 64, (cx, s) => {
+      const g = cx.createLinearGradient(0, s, 0, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0.9)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, s, s);
+      const h = cx.createLinearGradient(0, 0, s, 0);
+      h.addColorStop(0, 'rgba(0,0,0,1)');
+      h.addColorStop(0.5, 'rgba(0,0,0,0)');
+      h.addColorStop(1, 'rgba(0,0,0,1)');
+      cx.globalCompositeOperation = 'destination-out';
+      cx.fillStyle = h;
+      cx.fillRect(0, 0, s, s);
+    }),
     color: new THREE.Color('#7fb8ff').multiplyScalar(0.45),
     transparent: true,
     depthWrite: false,

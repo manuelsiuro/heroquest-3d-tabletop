@@ -18,8 +18,6 @@ import {
   addSkull,
   box,
   cached,
-  cachedGeo,
-  cachedTex,
   chipBlock,
   cyl,
   instance,
@@ -36,6 +34,8 @@ import {
   type Kit,
 } from './props';
 import { rng } from '../../lib/math';
+import { drawTexture } from '../canvas';
+import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
 
 export type DecorKind =
   | 'bones'
@@ -98,26 +98,6 @@ const VARIANTS: Record<DecorKind, number> = {
 
 // ---------------------------------------------------------------- own materials
 
-const OWN = new Map<string, THREE.Material>();
-function own<M extends THREE.Material>(key: string, make: () => M): M {
-  const hit = OWN.get(key);
-  if (hit) return hit as M;
-  const m = make();
-  OWN.set(key, m);
-  return m;
-}
-
-function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  draw(cv.getContext('2d')!);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
 const bannerTime = { value: 0 };
 
 const BANNER_COLORS: Array<[string, string]> = [
@@ -128,7 +108,7 @@ const BANNER_COLORS: Array<[string, string]> = [
 
 function bannerTexture(v: number): THREE.Texture {
   return cachedTex(`banner:${v}`, () =>
-    canvas(128, 256, (c) => {
+    drawTexture(128, 256, (c) => {
       const [field, trim] = BANNER_COLORS[v];
       const r = rng(300 + v);
       c.clearRect(0, 0, 128, 256);
@@ -194,12 +174,12 @@ function bannerTexture(v: number): THREE.Texture {
         c.fill();
       }
       c.restore();
-    })
+    }, { anisotropy: 4 })
   );
 }
 
 function bannerMaterial(v: number): THREE.MeshStandardMaterial {
-  return own(`banner:${v}`, () => {
+  return cachedMat(`banner:${v}`, () => {
     const m = new THREE.MeshStandardMaterial({
       map: bannerTexture(v),
       roughness: 0.92,
@@ -231,90 +211,86 @@ function bannerMaterial(v: number): THREE.MeshStandardMaterial {
 }
 
 function webTexture(): THREE.Texture {
-  return cachedTex('cobweb', () =>
-    canvas(256, 256, (c) => {
-      const r = rng(1234);
-      c.clearRect(0, 0, 256, 256);
-      c.strokeStyle = 'rgba(235,235,230,0.75)';
-      c.lineWidth = 1.2;
-      // radial threads from the top-left corner and sagging spirals
-      const spokes = 9;
-      const ang: number[] = [];
-      for (let i = 0; i < spokes; i++) ang.push((i / (spokes - 1)) * (Math.PI / 2) + (r() - 0.5) * 0.08);
-      for (const a of ang) {
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.lineTo(Math.cos(a) * 360, Math.sin(a) * 360);
-        c.stroke();
+  return ownTex('cobweb', 256, (c) => {
+    const r = rng(1234);
+    c.clearRect(0, 0, 256, 256);
+    c.strokeStyle = 'rgba(235,235,230,0.75)';
+    c.lineWidth = 1.2;
+    // radial threads from the top-left corner and sagging spirals
+    const spokes = 9;
+    const ang: number[] = [];
+    for (let i = 0; i < spokes; i++) ang.push((i / (spokes - 1)) * (Math.PI / 2) + (r() - 0.5) * 0.08);
+    for (const a of ang) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(Math.cos(a) * 360, Math.sin(a) * 360);
+      c.stroke();
+    }
+    c.lineWidth = 1;
+    for (let ring = 18; ring < 250; ring += 14 + r() * 8) {
+      c.beginPath();
+      for (let i = 0; i < ang.length - 1; i++) {
+        const a0 = ang[i];
+        const a1 = ang[i + 1];
+        const x0 = Math.cos(a0) * ring;
+        const y0 = Math.sin(a0) * ring;
+        const x1 = Math.cos(a1) * ring;
+        const y1 = Math.sin(a1) * ring;
+        const sag = ring * 0.08;
+        const mx = (x0 + x1) / 2 - Math.cos((a0 + a1) / 2) * sag;
+        const my = (y0 + y1) / 2 - Math.sin((a0 + a1) / 2) * sag;
+        if (i === 0) c.moveTo(x0, y0);
+        c.quadraticCurveTo(mx, my, x1, y1);
       }
-      c.lineWidth = 1;
-      for (let ring = 18; ring < 250; ring += 14 + r() * 8) {
-        c.beginPath();
-        for (let i = 0; i < ang.length - 1; i++) {
-          const a0 = ang[i];
-          const a1 = ang[i + 1];
-          const x0 = Math.cos(a0) * ring;
-          const y0 = Math.sin(a0) * ring;
-          const x1 = Math.cos(a1) * ring;
-          const y1 = Math.sin(a1) * ring;
-          const sag = ring * 0.08;
-          const mx = (x0 + x1) / 2 - Math.cos((a0 + a1) / 2) * sag;
-          const my = (y0 + y1) / 2 - Math.sin((a0 + a1) / 2) * sag;
-          if (i === 0) c.moveTo(x0, y0);
-          c.quadraticCurveTo(mx, my, x1, y1);
-        }
-        c.globalAlpha = 0.5 + r() * 0.5;
-        c.stroke();
-        c.globalAlpha = 1;
-      }
-      // a few torn tatters
-      c.fillStyle = 'rgba(220,220,215,0.18)';
-      for (let i = 0; i < 6; i++) {
-        c.beginPath();
-        c.ellipse(r() * 140, r() * 140, 10 + r() * 20, 4 + r() * 8, r() * 3, 0, Math.PI * 2);
-        c.fill();
-      }
-      // fade at the free edge
-      c.globalCompositeOperation = 'destination-out';
-      const g = c.createRadialGradient(0, 0, 150, 0, 0, 256);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(1, 'rgba(0,0,0,1)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, 256, 256);
-    })
-  );
+      c.globalAlpha = 0.5 + r() * 0.5;
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    // a few torn tatters
+    c.fillStyle = 'rgba(220,220,215,0.18)';
+    for (let i = 0; i < 6; i++) {
+      c.beginPath();
+      c.ellipse(r() * 140, r() * 140, 10 + r() * 20, 4 + r() * 8, r() * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+    // fade at the free edge
+    c.globalCompositeOperation = 'destination-out';
+    const g = c.createRadialGradient(0, 0, 150, 0, 0, 256);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+  });
 }
 
 function mossTexture(v: number): THREE.Texture {
-  return cachedTex(`moss:${v}`, () =>
-    canvas(128, 128, (c) => {
-      const r = rng(77 + v * 13);
-      c.clearRect(0, 0, 128, 128);
-      for (let i = 0; i < 70; i++) {
-        const a = r() * Math.PI * 2;
-        const d = Math.pow(r(), 0.7) * 46;
-        const x = 64 + Math.cos(a) * d;
-        const y = 64 + Math.sin(a) * d * 0.8;
-        const rad = 5 + r() * 12 * (1 - d / 60);
-        const g = c.createRadialGradient(x, y, 0, x, y, rad);
-        const gr = 70 + Math.floor(r() * 50);
-        g.addColorStop(0, `rgba(${40 + Math.floor(r() * 30)},${gr},${24 + Math.floor(r() * 16)},0.9)`);
-        g.addColorStop(1, `rgba(30,${gr - 20},20,0)`);
-        c.fillStyle = g;
-        c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      }
-      for (let i = 0; i < 400; i++) {
-        const a = r() * Math.PI * 2;
-        const d = r() * 50;
-        c.fillStyle = `rgba(${120 + r() * 60},${150 + r() * 60},60,${r() * 0.4})`;
-        c.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.8, 1.5, 1.5);
-      }
-    })
-  );
+  return ownTex(`moss:${v}`, 128, (c) => {
+    const r = rng(77 + v * 13);
+    c.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 70; i++) {
+      const a = r() * Math.PI * 2;
+      const d = Math.pow(r(), 0.7) * 46;
+      const x = 64 + Math.cos(a) * d;
+      const y = 64 + Math.sin(a) * d * 0.8;
+      const rad = 5 + r() * 12 * (1 - d / 60);
+      const g = c.createRadialGradient(x, y, 0, x, y, rad);
+      const gr = 70 + Math.floor(r() * 50);
+      g.addColorStop(0, `rgba(${40 + Math.floor(r() * 30)},${gr},${24 + Math.floor(r() * 16)},0.9)`);
+      g.addColorStop(1, `rgba(30,${gr - 20},20,0)`);
+      c.fillStyle = g;
+      c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 400; i++) {
+      const a = r() * Math.PI * 2;
+      const d = r() * 50;
+      c.fillStyle = `rgba(${120 + r() * 60},${150 + r() * 60},60,${r() * 0.4})`;
+      c.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.8, 1.5, 1.5);
+    }
+  });
 }
 
 function decalMat(key: string, map: THREE.Texture, extra: THREE.MeshStandardMaterialParameters = {}) {
-  return own(
+  return cachedMat(
     key,
     () =>
       new THREE.MeshStandardMaterial({
@@ -704,7 +680,7 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
         g.computeVertexNormals();
         return g;
       });
-      const m = own(
+      const m = cachedMat(
         'cobweb',
         () =>
           new THREE.MeshStandardMaterial({
@@ -744,7 +720,7 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
         g.translate(0, 0.002, 0);
         return g;
       });
-      const wetMat = own(
+      const wetMat = cachedMat(
         'wet',
         () =>
           new THREE.MeshStandardMaterial({
@@ -812,8 +788,5 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
   };
 }
 
-/** Free decor-owned materials (shared geometries are freed by disposePropCaches). */
-export function disposeDecorMaterials() {
-  OWN.forEach((m) => m.dispose());
-  OWN.clear();
-}
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
+export const disposeDecorMaterials = disposeKitCaches;

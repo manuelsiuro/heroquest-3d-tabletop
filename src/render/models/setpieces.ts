@@ -50,7 +50,6 @@ import {
   addSkull,
   box,
   cached,
-  cachedGeo,
   chipBlock,
   cyl,
   extrude,
@@ -70,6 +69,8 @@ import {
 } from './props';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
 import { Tasks } from '../tasks';
+import { canvasTexture, makeCanvas } from '../canvas';
+import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
 
 // ================================================================ shared
 
@@ -94,67 +95,19 @@ export function setpiecesReducedMotion(): boolean {
 
 // ---------------------------------------------------------------- own materials & textures
 
-const OWN = new Map<string, THREE.Material>();
-const OWN_TEX = new Map<string, THREE.Texture>();
-const OWN_GEO = new Map<string, THREE.BufferGeometry>();
+// hazards.ts still imports ownTex from here
+export { ownTex };
 
-export function ownMat<M extends THREE.Material>(key: string, make: () => M): M {
-  let m = OWN.get(key) as M | undefined;
-  if (!m) {
-    m = make();
-    OWN.set(key, m);
-  }
-  return m;
-}
-
-/** A cached canvas texture drawn once. */
-export function ownTex(key: string, size: number, draw: (c: CanvasRenderingContext2D, s: number) => void, srgb = true, wrap = false): THREE.Texture {
-  let t = OWN_TEX.get(key);
-  if (!t) {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = size;
-    draw(cv.getContext('2d')!, size);
-    const ct = new THREE.CanvasTexture(cv);
-    ct.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    ct.anisotropy = 4;
-    if (wrap) ct.wrapS = ct.wrapT = THREE.RepeatWrapping;
-    t = ct;
-    OWN_TEX.set(key, t);
-  }
-  return t;
-}
-
-export function ownGeo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let g = OWN_GEO.get(key);
-  if (!g) {
-    g = make();
-    OWN_GEO.set(key, g);
-  }
-  return g;
-}
-
-/** Free this module's cached materials, textures and geometries (teardown only). */
-export function disposeSetpieceCaches() {
-  OWN.forEach((m) => m.dispose());
-  OWN.clear();
-  OWN_TEX.forEach((t) => t.dispose());
-  OWN_TEX.clear();
-  OWN_GEO.forEach((g) => g.dispose());
-  OWN_GEO.clear();
-}
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
+export const disposeSetpieceCaches = disposeKitCaches;
 
 /** Pitted, flaking rust over dark iron. */
 function rustMaterial(): THREE.MeshStandardMaterial {
-  return ownMat('sp:rust', () => {
+  return cachedMat('sp:rust', () => {
     const size = 128;
     const r = rng(7771);
-    const mk = () => {
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      return [c, c.getContext('2d')!] as const;
-    };
-    const [col, c] = mk();
-    const [hgt, h] = mk();
+    const [col, c] = makeCanvas(size);
+    const [hgt, h] = makeCanvas(size);
     c.fillStyle = '#3b3330';
     c.fillRect(0, 0, size, size);
     h.fillStyle = '#808080';
@@ -187,21 +140,15 @@ function rustMaterial(): THREE.MeshStandardMaterial {
       h.fillStyle = `rgba(40,40,40,${r() * 0.6})`;
       h.fillRect(x, y, s, s);
     }
-    const map = new THREE.CanvasTexture(col);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 4;
-    const nrm = new THREE.CanvasTexture(normalFromHeight(hgt, 2.4));
-    nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping;
-    OWN_TEX.set('sp:rust:map', map);
-    OWN_TEX.set('sp:rust:nrm', nrm);
+    const map = cachedTex('sp:rust:map', () => canvasTexture(col, { wrap: true, anisotropy: 4 }));
+    const nrm = cachedTex('sp:rust:nrm', () => canvasTexture(normalFromHeight(hgt, 2.4), { srgb: false, wrap: true }));
     return new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: 0.8, metalness: 0.38 });
   });
 }
 
 /** Pale carved stone for figures: the props stone with its pitting calmed so the shapes read. */
 function carvedMaterial(): THREE.MeshStandardMaterial {
-  return ownMat('sp:carved', () => {
+  return cachedMat('sp:carved', () => {
     const m = (mat('stonePale') as THREE.MeshStandardMaterial).clone();
     m.normalScale = new THREE.Vector2(0.18, 0.18);
     m.color = new THREE.Color('#d8ccb4');
@@ -669,7 +616,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   const oilMat = new THREE.MeshStandardMaterial({ color: '#140d06', emissive: new THREE.Color('#ff7a1a'), emissiveIntensity: 0.7, roughness: 0.15 });
   b.owned.push(oilMat);
   const oil = new THREE.Mesh(
-    ownGeo('sp:oil', () => new THREE.CircleGeometry(0.126, 20).rotateX(-Math.PI / 2)),
+    cachedGeo('sp:oil', () => new THREE.CircleGeometry(0.126, 20).rotateX(-Math.PI / 2)),
     oilMat,
   );
   oil.position.y = TOP + 0.098;
@@ -691,7 +638,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   const colMat = beamMaterial(new THREE.Color('#ffe0a0').multiplyScalar(0.8), 5);
   b.owned.push(colMat);
   const column = new THREE.Mesh(
-    ownGeo('sp:shrine_col', () => new THREE.CylinderGeometry(0.2, 0.3, 1.5, 16, 1, true).translate(0, 0.75, 0)),
+    cachedGeo('sp:shrine_col', () => new THREE.CylinderGeometry(0.2, 0.3, 1.5, 16, 1, true).translate(0, 0.75, 0)),
     colMat,
   );
   column.position.y = TOP + 0.08;
@@ -1268,7 +1215,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
       }
     }
   });
-  const markGeo = ownGeo('sp:barrel_mark', () => {
+  const markGeo = cachedGeo('sp:barrel_mark', () => {
     const pts: THREE.Vector2[] = [];
     for (let i = 0; i <= 6; i++) {
       const y = 0.15 + (i / 6) * 0.22;
@@ -1276,7 +1223,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
     }
     return new THREE.LatheGeometry(pts, 10, -0.62, 1.24);
   });
-  const staveGeo = ownGeo('sp:stave', () => {
+  const staveGeo = cachedGeo('sp:stave', () => {
     const g = new THREE.BoxGeometry(0.075, 0.46, 0.022, 1, 4, 1);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -1286,7 +1233,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
     g.computeVertexNormals();
     return g;
   });
-  const hoopGeo = ownGeo('sp:hoop', () => new THREE.TorusGeometry(0.2, 0.009, 4, 20).rotateX(Math.PI / 2).scale(1, 1.9, 1));
+  const hoopGeo = cachedGeo('sp:hoop', () => new THREE.TorusGeometry(0.2, 0.009, 4, 20).rotateX(Math.PI / 2).scale(1, 1.9, 1));
   const b = base('powder_barrel');
   const whole = new THREE.Group();
   b.root.add(whole);
@@ -1880,7 +1827,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
   // state runes on the front face: dim when off, ember when on
   const runeMat = new THREE.MeshStandardMaterial({ color: '#2a1a12', emissive: new THREE.Color('#ff7a2a'), emissiveIntensity: 0.05, roughness: 0.6 });
   b.owned.push(runeMat);
-  const runeGeo = ownGeo('sp:lever_rune', () => {
+  const runeGeo = cachedGeo('sp:lever_rune', () => {
     const k = new Kit('medium');
     k.add('tint', T(box(0.012, 0.06, 0.004), 0, 0, 0));
     k.add('tint', T(box(0.04, 0.01, 0.004), 0, 0.018, 0, 0, 0, 0.6));
@@ -2178,7 +2125,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
   );
   b.owned.push(scrapeMat);
   const scrape = new THREE.Mesh(
-    ownGeo('sp:scrape_geo', () => new THREE.PlaneGeometry(0.76, 1).rotateX(-Math.PI / 2)),
+    cachedGeo('sp:scrape_geo', () => new THREE.PlaneGeometry(0.76, 1).rotateX(-Math.PI / 2)),
     scrapeMat,
   );
   scrape.position.y = 0.005;
@@ -2298,7 +2245,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
       k.add('stoneDark', T(rock(z > 0 ? 3 : 1, 0.06, 0, 0.3), -0.08, 0.02, zz + 0.04, 0, 0, 0, 1, 0.5, 1));
     }
   });
-  const plankGeo = ownGeo('sp:plank', () => {
+  const plankGeo = cachedGeo('sp:plank', () => {
     const k = new Kit('medium');
     k.add('wood', rbox(k, 0.11, 0.024, 0.6, 0.006), { uv: 1.4, swap: true });
     return k.build()[0].geo;
@@ -2366,7 +2313,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
   // dangling rope ends (after the cut): pivots at the post heads/feet, hanging into the pit
   // from the post to the rim edge, then down the pit wall
   const tailGeo = (hand: boolean) =>
-    ownGeo(`sp:rope_tail:${hand}`, () =>
+    cachedGeo(`sp:rope_tail:${hand}`, () =>
       tube(
         hand
           ? [
@@ -2477,7 +2424,7 @@ export interface BonePileProp extends SetPiece {
 
 export function createBonePile(quality: Quality = 'medium'): BonePileProp {
   const boneGeo = cached('sp:bone_unit', quality, (k) => addBone(k, [0, -0.5, 0], [0, 0.5, 0], 0.16)).parts[0].geo;
-  const ribGeo = ownGeo('sp:rib', () => new THREE.TorusGeometry(0.07, 0.008, 4, 10, Math.PI * 0.9));
+  const ribGeo = cachedGeo('sp:rib', () => new THREE.TorusGeometry(0.07, 0.008, 4, 10, Math.PI * 0.9));
   const skull = cached('sp:skull', quality, (k) => addSkull(k, mtx(0, 0, 0, 0, 0, 0, 1.15)));
   const pelvis = cached('sp:pelvis', quality, (k) => {
     k.add('bone', T(sphere(0.05, 10, 6), 0, 0, 0, 0, 0, 0, 1.4, 0.6, 0.8));
@@ -2919,7 +2866,7 @@ void main(){
     });
     b.owned.push(mat2);
     const band = new THREE.Mesh(
-      ownGeo(`sp:aura_band:${R}`, () => new THREE.CylinderGeometry(R * 1.05, R * 1.12, 0.36, 40, 1, true).translate(0, 0.18, 0)),
+      cachedGeo(`sp:aura_band:${R}`, () => new THREE.CylinderGeometry(R * 1.05, R * 1.12, 0.36, 40, 1, true).translate(0, 0.18, 0)),
       mat2,
     );
     band.renderOrder = 10;
@@ -2952,7 +2899,7 @@ void main(){
     b.owned.push(mat2);
     // a ribbon arc (1.7 rad) around the figure, u along the arc
     const arcGeo = (rr: number) =>
-      ownGeo(`sp:aura_arc:${rr.toFixed(3)}`, () => {
+      cachedGeo(`sp:aura_arc:${rr.toFixed(3)}`, () => {
         const seg = 24;
         const pos: number[] = [];
         const uv: number[] = [];
