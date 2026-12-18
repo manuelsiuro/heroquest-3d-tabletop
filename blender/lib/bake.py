@@ -10,7 +10,7 @@ from mathutils import Vector
 from . import kit, mats
 
 
-def _cycles(samples):
+def cycles_scene(samples):
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     # CPU by default: it gives the same result on every machine, and Cycles' first GPU use
@@ -103,7 +103,7 @@ def bake_all(high, low, size, name, ground=()):
 
 
 def _bake_all(high, low, size, name):
-    scene = _cycles(48)
+    scene = cycles_scene(48)
     bake = scene.render.bake
     bake.use_selected_to_active = True
     bake.cage_extrusion = 0.012
@@ -271,7 +271,7 @@ def export_glb(arm, low, path):
 
 def preview(arm, low, path, height):
     """A sheet of four views of the finished game model: front, three-quarter, back, and mid-attack."""
-    scene = _cycles(48)
+    scene = cycles_scene(48)
     scene.cycles.use_denoising = True
     scene.render.film_transparent = False
     w = scene.world

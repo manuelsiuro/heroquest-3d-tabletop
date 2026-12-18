@@ -114,17 +114,6 @@ def set_weights(o, W, names):
             g.add([int(i) for i in nz[vals == w]], float(w), 'REPLACE')
 
 
-def get_weights(o, names):
-    W = np.zeros((len(o.data.vertices), len(names)))
-    index = {o.vertex_groups[n].index: j for j, n in enumerate(names) if n in o.vertex_groups}
-    for v in o.data.vertices:
-        for g in v.groups:
-            j = index.get(g.group)
-            if j is not None:
-                W[v.index, j] = g.weight
-    return W
-
-
 def rigid(o, bone):
     for g in list(o.vertex_groups):
         o.vertex_groups.remove(g)

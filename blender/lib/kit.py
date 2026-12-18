@@ -147,20 +147,6 @@ def normals(o):
     return a.reshape(-1, 3)
 
 
-def mirror_x(o, name=None):
-    """A copy mirrored to the other side of the figure."""
-    c = copy(o, name)
-    a = coords(c)
-    a[:, 0] *= -1
-    set_coords(c, a)
-    bm = bmesh.new()
-    bm.from_mesh(c.data)
-    bmesh.ops.reverse_faces(bm, faces=bm.faces)
-    bm.to_mesh(c.data)
-    bm.free()
-    return c
-
-
 def transform(o, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0, pivot=(0, 0, 0)):
     """Rotates (figure Euler) and scales about `pivot`, then moves by `at`."""
     s = scale if isinstance(scale, (tuple, list)) else (scale, scale, scale)
@@ -570,19 +556,6 @@ def crease(o, p0, p1, r, depth):
     t = np.clip(((a - A) @ ab) / max(1e-9, ab @ ab), 0, 1)
     d = np.linalg.norm(a - (A + t[:, None] * ab), axis=1)
     a -= n * (_falloff(d, r) * depth)[:, None]
-    set_coords(o, a)
-    return o
-
-
-def flatten(o, c, r, normal, amount=1.0):
-    """Presses the surface around c towards the plane through c with the given normal."""
-    a = coords(o)
-    C = np.array(V(c))
-    N = np.array(V(normal))
-    N = N / np.linalg.norm(N)
-    d = np.linalg.norm(a - C, axis=1)
-    h = (a - C) @ N
-    a -= N * (h * _falloff(d, r) * amount)[:, None]
     set_coords(o, a)
     return o
 

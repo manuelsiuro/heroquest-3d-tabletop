@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 from lib import kit, mats  # noqa: E402
-from lib.bake import _cycles  # noqa: E402
+from lib.bake import cycles_scene  # noqa: E402
 from lib.kit import add, ball, blade, box, lathe, limb, mul, plate, ring, sheet, tube  # noqa: E402
 from lib.mats import paint  # noqa: E402
 
@@ -860,7 +860,7 @@ SHOW = dict(
 # ---------------------------------------------------------------- render
 
 def stage():
-    scene = _cycles(96)
+    scene = cycles_scene(96)
     scene.cycles.use_denoising = True
     scene.render.film_transparent = True
     scene.view_settings.view_transform = 'Standard'
