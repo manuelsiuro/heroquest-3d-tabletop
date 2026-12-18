@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { mergePlain } from '../geometry';
 import { glowMaterial } from '../materials';
-import { modelsReducedMotion, setModelsReducedMotion } from './motion';
+import { modelsReducedMotion } from './motion';
 
 export type FlameStyle = 'ember' | 'blue' | 'violet' | 'green';
 
@@ -47,9 +47,6 @@ const materials = new Map<FlameStyle, THREE.ShaderMaterial>();
 
 /** Reduced motion: flames keep burning but flicker and sway far less. */
 const motionScale = () => (modelsReducedMotion() ? 0.25 : 1);
-
-/** @deprecated scene/world.ts still calls this: use setModelsReducedMotion (models/index.ts). */
-export const setFlameMotion = setModelsReducedMotion;
 
 /** Advance every flame (idempotent per frame; any prop may call it). */
 function tickFlames(time: number) {

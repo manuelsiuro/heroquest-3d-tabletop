@@ -10,7 +10,6 @@ import { Board, EDGE_OPEN } from '../../engine/board';
 import { Biome, DX, DY } from '../../engine/types';
 import { BIOME_DEFS, FloorKind, floorKindOf, ROOM_THEMES, RoomTheme, WallStyle, wallScaleOf, wallStyleOf } from '../biomes';
 import { metalMaterial, stoneMaterial } from '../materials';
-import { BOARD_RENDER_ORDER } from '../models/props';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { atlas, floorSet, Mark, MARKS, marksMaterial, wallSet, waterMaterial } from './environ';
 import { OUTSIDES, type OutsideDressing } from './dressing';
@@ -18,6 +17,7 @@ import { FogOfWar } from './fog';
 import { rng, vnoise } from '../../lib/math';
 import { CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
 import { tileToWorld } from './tiles';
+import { BOARD_RENDER_ORDER } from '../models/kit';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -33,6 +33,8 @@ interface TorchSpot {
 export interface BoardMeshes {
   group: THREE.Group;
   torchSpots: TorchSpot[];
+  /** The wall material (uncut, shared) of the room at tile i: what a secret door in that room's wall looks like. */
+  wallMaterialAt(i: number): THREE.Material;
   /** Per-frame: lower the walls between the camera and the target. */
   updateCutaway(camera: THREE.Camera, target: THREE.Vector3, enabled: boolean): void;
   /** How far the wall at (x, z) is cut away right now: 0 standing, 1 lowered (same as the shader). */
@@ -520,6 +522,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   return {
     group,
     torchSpots,
+    wallMaterialAt: (i) => wallSet(wallStyleOf(themeAt(i), biomeId, building(i)), biome.stone, texSize),
     updateCutaway(camera, target, enabled) {
       tmpCam.copy(camera.position);
       // how steep the view is: top-down views need no cutaway

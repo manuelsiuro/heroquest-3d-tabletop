@@ -13,8 +13,9 @@
 import * as THREE from 'three';
 import { Shape } from '../fx/particles';
 import type { Quality, SceneHost } from '../types';
-import { decalMaterial, emit, fxDust, glowSprite, makePool, ownTex } from '../models/setpieces';
 import { rng, rand } from '../../lib/math';
+import { decalMaterial, emit, fxDust, glowSprite, makePool } from '../models/pieceKit';
+import { ownTex } from '../models/kitCache';
 
 /** What the hazards need from the scene that owns them. */
 type HazardHost = Pick<SceneHost, 'fx' | 'at' | 'explored' | 'fog' | 'shake' | 'reduced'>;

@@ -10,12 +10,9 @@ import { brazierIndex, interactables, monsterVisible } from '../../engine/querie
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
-import { createCompanionRig, createHeroRig, disposeCharacterCache } from '../models';
+import { createCompanionRig, createHeroRig, disposeModelCaches, setModelsReducedMotion } from '../models';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { disposePropCaches, setPropsReducedMotion } from '../models/props';
-import { disposeFlameMaterials, setFlameMotion } from '../models/flame';
-import { disposeSetpieceCaches, setSetpiecesReducedMotion } from '../models/setpieces';
-import { disposeDecorMaterials, setDecorQuality } from '../models/decor';
+import { setDecorQuality } from '../models/decor';
 import { disposeMaterials, setAnisotropy } from '../materials';
 import { HazardLayer } from './hazards';
 import type { FxSystem, Quality, RigAnim, SceneHost } from '../types';
@@ -232,9 +229,7 @@ export class World {
     this.mood.setBase(biome, this.ash);
     this.mood.set(s.dread ?? 0, true);
     setDecorQuality(this.quality);
-    setPropsReducedMotion(this.opts.reducedMotion);
-    setFlameMotion(this.opts.reducedMotion);
-    setSetpiecesReducedMotion(this.opts.reducedMotion);
+    setModelsReducedMotion(this.opts.reducedMotion);
     this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.host, s.terrain ?? []);
     this.level.add(this.terrain.root);
     this.terrain.setVents(s.vents ?? []);
@@ -1006,9 +1001,7 @@ export class World {
 
   setOptions(o: Partial<Pick<WorldOptions, 'reducedMotion' | 'shake'>>) {
     Object.assign(this.opts, o);
-    setPropsReducedMotion(this.opts.reducedMotion);
-    setFlameMotion(this.opts.reducedMotion);
-    setSetpiecesReducedMotion(this.opts.reducedMotion);
+    setModelsReducedMotion(this.opts.reducedMotion);
     this.figs.setReducedMotion(this.opts.reducedMotion);
     this.fx.setReducedMotion(this.opts.reducedMotion);
     this.loot.setReducedMotion(this.opts.reducedMotion);
@@ -1153,12 +1146,8 @@ export class World {
     this.dprQuery?.removeEventListener('change', this.onDpr);
     disposeFigureCaches();
     disposeFurnishCaches();
-    disposeCharacterCache();
     this.envMap.dispose();
-    disposePropCaches();
-    disposeDecorMaterials();
-    disposeSetpieceCaches();
-    disposeFlameMaterials();
+    disposeModelCaches();
     disposeMaterials();
     disposeEnviron();
     this.renderer.dispose();

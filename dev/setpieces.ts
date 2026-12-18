@@ -3,28 +3,13 @@
 import * as THREE from 'three';
 import { ELITE_TRAITS } from '../src/engine/types';
 import { createTorch } from '../src/render/models/props';
-import {
-  createBarrel,
-  createBonePile,
-  createBridge,
-  createChandelier,
-  createEliteAura,
-  createLever,
-  createMineCart,
-  createPortcullis,
-  createRails,
-  createRitualCircle,
-  createShrine,
-  createStatue,
-  createVentMark,
-  setSetpiecesReducedMotion,
-  type SetPiece,
-  type Tile,
-} from '../src/render/models/setpieces';
+import { createBarrel, createBonePile, createBridge, createChandelier, createEliteAura, createLever, createMineCart, createPortcullis, createRails, createRitualCircle, createShrine, createStatue, createVentMark } from '../src/render/models/setpieces';
+import { setModelsReducedMotion } from '../src/render/models';
 import { createTerrainLayer, type TerrainKind } from '../src/render/models/terrainTiles';
 import type { Quality } from '../src/render/types';
 import { WALL_THICKNESS } from '../src/render/types';
 import { addBoardSlab, addPreviewLights, addWallSegment, button as uiButton, createStage, qualitySelect, stagePost, syncLight } from './stage';
+import { type SetPiece, type Tile } from '../src/render/models/pieceKit';
 
 const params = new URLSearchParams(location.search);
 let quality: Quality = (params.get('q') as Quality) || 'high';
@@ -218,7 +203,7 @@ const rm = document.createElement('label');
 const rmBox = document.createElement('input');
 rmBox.id = 'reduced-motion';
 rmBox.type = 'checkbox';
-rmBox.onchange = () => setSetpiecesReducedMotion(rmBox.checked);
+rmBox.onchange = () => setModelsReducedMotion(rmBox.checked);
 rm.append(rmBox, 'reduced motion');
 ui.appendChild(rm);
 btn('reset all', () => build());
@@ -336,7 +321,7 @@ function step(dt: number) {
   },
   reduced(v: boolean) {
     rmBox.checked = v;
-    setSetpiecesReducedMotion(v);
+    setModelsReducedMotion(v);
   },
   /** Draw calls and triangles of one piece rendered alone (from the current camera). */
   /** Static count of one piece: draw calls (visible meshes, points, sprites) and triangles, ignoring shadow passes. */

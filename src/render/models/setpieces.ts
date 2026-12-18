@@ -68,8 +68,8 @@ import {
 } from './kit';
 import { mat, NO_SHADOW } from './kitMaterials';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
-import { modelsReducedMotion, setModelsReducedMotion } from './motion';
-import { cachedGeo, disposeKitCaches, ownTex } from './kitCache';
+import { modelsReducedMotion } from './motion';
+import { cachedGeo, ownTex } from './kitCache';
 import {
   base,
   budget,
@@ -95,23 +95,7 @@ import {
   type Tile,
 } from './pieceKit';
 
-// ================================================================ shared
-
-/** @deprecated scene/world.ts and dev/setpieces.ts still call this: use setModelsReducedMotion (models/index.ts). */
-export const setSetpiecesReducedMotion = setModelsReducedMotion;
-
-// ---------------------------------------------------------------- own materials & textures
-
-// hazards.ts still imports ownTex from here
-export { ownTex };
-
-/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
-export const disposeSetpieceCaches = disposeKitCaches;
-
-// Set-piece kit API still imported from here by hazards.ts, scene/pieces.ts, scene/terrain.ts and dev/setpieces.ts.
-export { decal, decalMaterial, emit, fxDust, glowSprite, makePool, scorchTex, type SetPiece, type Tile } from './pieceKit';
-
-// ---------------------------------------------------------------- shared textures and shaders
+// ================================================================ shared textures and shaders
 
 /** A soft ring (auras, the ritual glow). */
 function ringTex(): THREE.Texture {

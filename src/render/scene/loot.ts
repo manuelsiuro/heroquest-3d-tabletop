@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import type { ConsumableId, LootState } from '../../engine/types';
 import type { BurstKind, Quality } from '../types';
-import { cached, cyl, glowTex, instance, lathe, sphere, T, torus, tube, type Kit } from '../models/props';
 import { clamp01, easeInQuad, easeOutCubic, hashStr, rng } from '../../lib/math';
 import { Tasks } from '../tasks';
+import { cached, cyl, instance, lathe, sphere, T, torus, tube, type Kit } from '../models/kit';
+import { glowTex } from '../models/kitMaterials';
 
 /** Coins a heap can show; more gold just makes the heap fuller up to this. */
 const MAX_COINS = 24;

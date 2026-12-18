@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { floorMaterial, wallMaterial } from '../src/render/materials';
-import { BOARD_RENDER_ORDER } from '../src/render/models/props';
 import { createPost } from '../src/render/post';
 import type { LightAnchor, Quality } from '../src/render/types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../src/render/types';
+import { BOARD_RENDER_ORDER } from '../src/render/models/kit';
 
 const QUALITIES: Quality[] = ['low', 'medium', 'high'];
 

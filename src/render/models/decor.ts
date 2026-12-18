@@ -35,7 +35,7 @@ import { mat } from './kitMaterials';
 import { rng } from '../../lib/math';
 import { drawTexture } from '../canvas';
 import { modelsReducedMotion } from './motion';
-import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
+import { cachedGeo, cachedMat, cachedTex, ownTex } from './kitCache';
 
 let decorQuality: Quality = 'medium';
 /** Geometry detail for decor built from now on. */
@@ -750,5 +750,3 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
   };
 }
 
-/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
-export const disposeDecorMaterials = disposeKitCaches;

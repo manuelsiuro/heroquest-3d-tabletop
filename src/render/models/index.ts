@@ -42,5 +42,3 @@ export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => createGl
 export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('companion', opts, 'companion');
 export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(type, opts, 'monster');
 
-/** @deprecated scene/world.ts still calls this: use disposeModelCaches. */
-export const disposeCharacterCache = disposeFigureCache;

@@ -7,8 +7,8 @@ import type { AltarProp, ChestProp, DoorProp, LightAnchor, Prop, Quality, TorchP
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSpec, type FlameStyle, type FlameSet } from './flame';
 import { rng, smooth01, vnoise } from '../../lib/math';
-import { modelsReducedMotion, setModelsReducedMotion } from './motion';
-import { cachedGeo, cachedMat, disposeKitCaches, ownTex } from './kitCache';
+import { modelsReducedMotion } from './motion';
+import { cachedGeo, cachedMat, ownTex } from './kitCache';
 import {
   addBone,
   addCandle,
@@ -40,11 +40,6 @@ import {
 import { glowTex, mat } from './kitMaterials';
 
 // Kit API still imported from here by scene/loot.ts, scene/board.ts and the dev pages.
-export { BOARD_RENDER_ORDER, cached, cyl, instance, lathe, sphere, T, torus, tube, type Kit } from './kit';
-export { glowTex };
-
-/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
-export const disposePropCaches = disposeKitCaches;
 
 /** Small iron candle dish. */
 function addDish(k: Kit, x: number, y: number, z: number, r: number) {
@@ -1510,9 +1505,6 @@ export function createTrap(type: TrapType): Prop {
   }
 }
 
-
-/** @deprecated scene/world.ts still calls this: use setModelsReducedMotion (models/index.ts). */
-export const setPropsReducedMotion = setModelsReducedMotion;
 
 // ================================================================ ward altar
 

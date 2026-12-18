@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { BONES, BUDGET, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
+import { BONES, BOSS_FIGURES, BUDGET, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
 
 const dir = join(__dirname, '../public/models');
@@ -22,7 +22,7 @@ describe('figure models', () => {
       expect(existsSync(file(id)), `${id}.glb is missing: run "npm run models -- ${id}"`).toBe(true);
       const buf = readFileSync(file(id));
       const { json, bin } = readGlb(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
-      const boss = id === 'hollow_king';
+      const boss = BOSS_FIGURES.includes(id);
 
       // only what the loader is set up to decode
       for (const ext of json.extensionsRequired ?? []) expect(['EXT_meshopt_compression', 'KHR_mesh_quantization', 'EXT_texture_webp']).toContain(ext);

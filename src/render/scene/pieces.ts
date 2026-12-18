@@ -7,30 +7,11 @@
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import type { GameState, PieceState, PieceType } from '../../engine/types';
-import {
-  createBarrel,
-  createBonePile,
-  createBridge,
-  createChandelier,
-  createLever,
-  createRitualCircle,
-  createStatue,
-  decal,
-  decalMaterial,
-  scorchTex,
-  type BarrelProp,
-  type BonePileProp,
-  type BridgeProp,
-  type ChandelierProp,
-  type LeverProp,
-  type RitualCircleProp,
-  type SetPiece,
-  type StatueProp,
-  type Tile,
-} from '../models/setpieces';
+import { createBarrel, createBonePile, createBridge, createChandelier, createLever, createRitualCircle, createStatue, type BarrelProp, type BonePileProp, type BridgeProp, type ChandelierProp, type LeverProp, type RitualCircleProp, type StatueProp } from '../models/setpieces';
 import type { Quality, SceneHost } from '../types';
 import { Tasks } from '../tasks';
 import { tileToWorld, tileYaw } from './tiles';
+import { decal, decalMaterial, scorchTex, type SetPiece, type Tile } from '../models/pieceKit';
 
 /** What the pieces need from the scene that owns them. */
 type PieceHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'shake' | 'reduced' | 'explored' | 'facing'>;

@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { TERRAINS, type Biome, type Terrain } from '../../engine/types';
 import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
-import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type Tile, type VentProp } from '../models/setpieces';
+import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type VentProp } from '../models/setpieces';
 import type { BurstKind, Quality, SceneHost } from '../types';
 import { BIOME_DEFS } from '../biomes';
 import { tileToWorld, tileYaw } from './tiles';
 import type { FogOfWar } from './fog';
 import { easeInQuad, smooth01 } from '../../lib/math';
+import { type Tile } from '../models/pieceKit';
 
 /** What the terrain needs from the scene that owns it. */
 type TerrainHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'hideFloor' | 'shake' | 'reduced'>;
