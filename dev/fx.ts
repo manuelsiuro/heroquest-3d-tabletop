@@ -1,17 +1,20 @@
 // Dev preview for the FX system and post pipeline: `npx vite --port 5303 --strictPort`, open /dev/fx.html.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { SPELLS } from '../src/content/spells';
+import type { SpellId } from '../src/engine/types';
 import { createFx } from '../src/render/fx/fx';
 import { floorMaterial, paintMaterial } from '../src/render/materials';
 import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/post';
-import type { Quality, SpellVisual } from '../src/render/types';
+import type { Quality } from '../src/render/types';
+import { qualitySelect } from './stage';
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 
 const params = new URLSearchParams(location.search);
@@ -89,12 +92,10 @@ function sep() {
   s.className = 'sep';
   ui.appendChild(s);
 }
-const spells: SpellVisual[] = [
-  'cinder_bolt', 'ember_burst', 'kindle', 'rime_lance', 'frostbind', 'glacial_ward',
-  'chain_lightning', 'gale', 'tailwind', 'mending_bloom', 'verdant_veil', 'renewal',
-];
-const self = new Set<SpellVisual>(['kindle', 'glacial_ward', 'tailwind', 'verdant_veil', 'renewal', 'mending_bloom']);
-for (const s of spells) btn(s, () => fx.spell(s, caster, self.has(s) ? caster : target));
+const spells = Object.keys(SPELLS) as SpellId[];
+/** Spells cast on the caster's side land on the caster. */
+const self = (s: SpellId) => SPELLS[s].target === 'self' || SPELLS[s].target === 'ally';
+for (const s of spells) btn(s, () => fx.spell(s, caster, self(s) ? caster : target));
 sep();
 for (const k of ['arrow', 'bolt', 'ash', 'lightning'] as const) btn(`bolt:${k}`, () => fx.bolt(k, caster, target));
 btn('impact:hit', () => fx.impact(target, true));
@@ -105,16 +106,13 @@ sep();
 for (const k of ['gold', 'heal', 'dust', 'ash', 'spawn', 'seal', 'door', 'confetti'] as const)
   btn(`burst:${k}`, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
 sep();
-const sel = document.createElement('select');
-for (const q of ['low', 'medium', 'high']) sel.add(new Option(q, q, false, q === quality));
-sel.onchange = () => {
-  quality = sel.value as Quality;
+qualitySelect(ui, quality, (q) => {
+  quality = q;
   fx.setQuality(quality);
   post.setQuality(quality);
-};
-ui.appendChild(sel);
+});
 btn('all spells', () => {
-  spells.forEach((s, i) => setTimeout(() => fx.spell(s, caster, self.has(s) ? caster : target), i * 250));
+  spells.forEach((s, i) => setTimeout(() => fx.spell(s, caster, self(s) ? caster : target), i * 250));
   return spells.length * 0.25;
 });
 
@@ -143,7 +141,7 @@ let simT = 0;
     paused = true;
     const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
     let d = 0;
-    if (kind === 'spell') d = fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
+    if (kind === 'spell') d = fx.spell(id as SpellId, caster, self(id as SpellId) ? caster : target);
     else if (kind === 'trap') d = f.trap.call(fx, id, new THREE.Vector3(0, 0.5, 1.5));
     else if (kind === 'burst') d = f.burst.call(fx, id, new THREE.Vector3(0, 0.5, -1));
     else if (kind === 'bolt') d = f.bolt.call(fx, id, caster, target);

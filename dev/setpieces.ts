@@ -1,10 +1,8 @@
 // Dev preview for set pieces and terrain overlays: `npx vite --port 5302 --strictPort`, open /dev/setpieces.html.
 // Debug handle: window.spDebug (view presets, focus on a piece, pause/advance time, trigger animations, draw stats).
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { floorMaterial, wallMaterial } from '../src/render/materials';
-import { createPost } from '../src/render/post';
-import { BOARD_RENDER_ORDER, createTorch } from '../src/render/models/props';
+import { ELITE_TRAITS } from '../src/engine/types';
+import { createTorch } from '../src/render/models/props';
 import {
   createBarrel,
   createBonePile,
@@ -20,42 +18,22 @@ import {
   createStatue,
   createVentMark,
   setSetpiecesReducedMotion,
-  type EliteTrait,
   type SetPiece,
   type Tile,
 } from '../src/render/models/setpieces';
 import { createTerrainLayer, type TerrainKind } from '../src/render/models/terrainTiles';
-import type { LightAnchor, Quality } from '../src/render/types';
-import { WALL_HEIGHT, WALL_THICKNESS } from '../src/render/types';
+import type { Quality } from '../src/render/types';
+import { WALL_THICKNESS } from '../src/render/types';
+import { addBoardSlab, addPreviewLights, addWallSegment, button as uiButton, createStage, qualitySelect, stagePost, syncLight } from './stage';
 
 const params = new URLSearchParams(location.search);
 let quality: Quality = (params.get('q') as Quality) || 'high';
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-document.body.appendChild(renderer.domElement);
+const { renderer, scene, camera, controls } = createStage(42);
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0b0908');
-const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
-const controls = new OrbitControls(camera, renderer.domElement);
-
-// Board: an opaque slab whose top is y = 0, drawn first (holes are punched after it).
 const BW = 18;
 const BD = 12;
-const boardGeo = new THREE.BoxGeometry(BW, 0.3, BD);
-boardGeo.translate(0, -0.15, 0);
-const uv = boardGeo.attributes.uv as THREE.BufferAttribute;
-for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * BW, uv.getY(i) * BD);
-const board = new THREE.Mesh(boardGeo, floorMaterial('hall'));
-board.receiveShadow = true;
-board.renderOrder = BOARD_RENDER_ORDER;
-scene.add(board);
+addBoardSlab(scene, BW, BD);
 
 /** Grid frame: tile [x, y] centre in world space. */
 const G0 = new THREE.Vector3(-BW / 2 + 0.5, 0, -BD / 2 + 0.5);
@@ -63,36 +41,11 @@ const at = (x: number, y: number) => new THREE.Vector3(G0.x + x, 0, G0.z + y);
 
 // Back wall along the board's top edge with a gap for the portcullis (grid x = 12).
 const WZ = -BD / 2;
-function wallSeg(x0: number, x1: number) {
-  const g = new THREE.BoxGeometry(x1 - x0, WALL_HEIGHT, WALL_THICKNESS);
-  const u = g.attributes.uv as THREE.BufferAttribute;
-  const p = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < u.count; i++) u.setXY(i, (p.getX(i) + (x0 + x1) / 2) * 0.5, (p.getY(i) + WALL_HEIGHT / 2) * 0.5);
-  const m = new THREE.Mesh(g, wallMaterial());
-  m.position.set((x0 + x1) / 2, WALL_HEIGHT / 2, WZ);
-  m.castShadow = m.receiveShadow = true;
-  scene.add(m);
-}
 const gapX = at(12, 0).x;
-wallSeg(-BW / 2, gapX - 0.5);
-wallSeg(gapX + 0.5, BW / 2);
-
-scene.add(new THREE.HemisphereLight('#8a7a90', '#2a1a10', 0.35));
-const key = new THREE.DirectionalLight('#ffd2a0', 0.6);
-key.position.set(4, 10, 6);
-key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8 });
-scene.add(key);
-
-const post = createPost(renderer, scene, camera, quality);
-post.setSize(innerWidth, innerHeight);
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-  post.setSize(innerWidth, innerHeight);
-});
+addWallSegment(scene, -BW / 2, gapX - 0.5, WZ);
+addWallSegment(scene, gapX + 0.5, BW / 2, WZ);
+addPreviewLights(scene);
+const post = stagePost(renderer, scene, camera, quality);
 
 // ---------------------------------------------------------------- the pieces
 
@@ -188,7 +141,6 @@ function dummyFigure(color: string): THREE.Group {
 
 const P: Record<string, SetPiece> = {};
 const figures: THREE.Object3D[] = [];
-const traits: EliteTrait[] = ['burning', 'armoured', 'swift', 'vampiric'];
 
 function build() {
   for (const p of placed) {
@@ -230,7 +182,7 @@ function build() {
   inDark.position.copy(at(1, 9));
   scene.add(inDark);
   figures.push(inDark);
-  traits.forEach((t, i) => {
+  ELITE_TRAITS.forEach((t, i) => {
     const f = dummyFigure(['#8a3a2a', '#6a7a8a', '#3a7a6a', '#5a2a3a'][i]);
     f.position.copy(at(10 + i * 2, 8));
     scene.add(f);
@@ -252,24 +204,16 @@ build();
 // ---------------------------------------------------------------- UI
 
 const ui = document.getElementById('ui')!;
-function btn(label: string, run: () => void) {
-  const b = document.createElement('button');
-  b.textContent = label;
-  b.onclick = run;
-  ui.appendChild(b);
-}
+const btn = (label: string, run: () => void) => uiButton(ui, label, run);
 type Any = Record<string, (...a: unknown[]) => unknown>;
 const call = (name: string, fn: string, ...args: unknown[]) => (P[name] as unknown as Any)[fn](...args);
 
-const sel = document.createElement('select');
-sel.id = 'quality';
-for (const v of ['low', 'medium', 'high']) sel.add(new Option(v, v, false, v === quality));
-sel.onchange = () => {
-  quality = sel.value as Quality;
+const sel = qualitySelect(ui, quality, (q) => {
+  quality = q;
   post.setQuality(quality);
   build();
-};
-ui.appendChild(sel);
+});
+sel.id = 'quality';
 const rm = document.createElement('label');
 const rmBox = document.createElement('input');
 rmBox.id = 'reduced-motion';
@@ -344,13 +288,7 @@ function step(dt: number) {
   simTime += dt;
   for (const p of placed) {
     p.piece.update(dt, simTime);
-    const a: LightAnchor | undefined = p.piece.light;
-    if (a && p.pl) {
-      p.piece.root.updateMatrixWorld(true);
-      p.pl.position.copy(a.position).applyMatrix4(p.piece.root.matrixWorld);
-      p.pl.intensity = a.intensity * 3;
-      p.pl.color.setHex(a.color);
-    }
+    if (p.piece.light && p.pl) syncLight(p.pl, p.piece.light, p.piece.root);
   }
 }
 
