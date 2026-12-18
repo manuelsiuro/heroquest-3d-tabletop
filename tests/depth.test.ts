@@ -12,7 +12,7 @@ import { CARTOGRAPHER } from '../src/content/quests/q2-cartographer';
 import { CINDERS } from '../src/content/quests/q3-cinders';
 import { ARCHIVE } from '../src/content/quests/q4-archive';
 import { THRONE } from '../src/content/quests/q5-throne';
-import { TRINKET, TRINKETS, foundGold } from '../src/content/trinkets';
+import { TRINKET, foundGold } from '../src/content/trinkets';
 import { finishQuest, newCampaign, pendingOffer } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
 import { lineOfSight } from '../src/engine/los';
@@ -41,7 +41,7 @@ import type { Ctx } from '../src/engine/ctx';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
 import { spawnOutOfSight } from '../src/engine/spawn';
-import { Action, ELITE_TRAITS, EliteTrait, GameEvent, GameState, HeroClass, QuestDef, TERRAINS, TrinketId } from '../src/engine/types';
+import { Action, ELITE_TRAITS, EliteTrait, GameEvent, GameState, HeroClass, QuestDef, TERRAINS, TRINKETS, TrinketId } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
