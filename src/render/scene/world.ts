@@ -37,7 +37,7 @@ import {
 import { createDecor, DECOR_FLOOR, DECOR_WALL, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { disposeMaterials, glowMaterial, radialTexture, setAnisotropy, woodMaterial } from '../materials';
 import { HazardLayer } from './hazards';
-import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, SceneHost, TorchProp } from '../types';
+import type { AltarProp, ChestProp, DoorProp, FxSystem, Prop, Quality, Rig, RigAnim, SceneHost, TorchProp } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { buildBoardMeshes, BoardMeshes, CUT_HEIGHT, tileToWorld } from './board';
 import { AirMotes, TideAsh } from './air';
@@ -50,6 +50,7 @@ import { LightShaft, NightSky } from './sky';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
+import { LightRig } from './lights';
 import { hashStr, rng } from '../../lib/math';
 import { Tasks } from '../tasks';
 
@@ -119,34 +120,7 @@ export interface FloatStyle {
   dur?: number;
 }
 
-/** A light the pool may light: `gain` scales it (a kindled brazier), `gutter` 0..1 is how much the tide makes it sputter. */
-interface AnchorEntry {
-  anchor: LightAnchor;
-  tile: number;
-  obj: THREE.Object3D;
-  gain?: number;
-  gutter?: number;
-}
-
-/** A prop's flame cards, scaled about their base (braziers burn high or low, torches gutter). */
-interface FlameCtl {
-  obj: THREE.Object3D;
-  pivot: THREE.Vector3;
-  s: number;
-}
-
-interface Brazier {
-  entry: AnchorEntry;
-  flame: FlameCtl | null;
-  /** 0 burning low … 1 kindled, eased towards `target`. */
-  level: number;
-  target: number;
-  /** A kindling's flare, decaying from 1. */
-  flare: number;
-}
-
 const TMP = new THREE.Vector3();
-const COLD = new THREE.Color(0x7f9cff);
 const RAY = new THREE.Raycaster();
 const NDC = new THREE.Vector2();
 
@@ -184,8 +158,6 @@ export class World {
   private relics = new Map<string, THREE.Object3D>();
   private props: Prop[] = [];
   private torches: Array<{ prop: TorchProp; tile: number }> = [];
-  private lightPool: THREE.PointLight[] = [];
-  private lightAnchors: AnchorEntry[] = [];
   private terrain: TerrainScene | null = null;
   /** Cracks, falling masonry, the collapse's dust and exit beacon (0.9). */
   private hazards: HazardLayer | null = null;
@@ -196,14 +168,10 @@ export class World {
   private mood: TideMood;
   private ash: TideAsh | null = null;
   private shrines = new Map<string, ShrineProp>();
-  /** Braziers by id (`f<index in the quest's furniture>`). */
-  private braziers = new Map<string, Brazier>();
-  private torchFlames: FlameCtl[] = [];
   /** Tiles of braziers and shrines the active hero can use now (a soft ring). */
   private usable: number[] = [];
-  /** A room's ill omen: its lights flicker cold. */
-  private omen: { t: number; dur: number; room: number } | null = null;
-  private lantern = new THREE.PointLight(0xffb27a, 0, 7.5, 1.6);
+  /** The light pool, the lantern, braziers and flames. */
+  private lights = new LightRig(this.scene, this.biome);
   private key = new THREE.DirectionalLight(0xffd8b0, 0.55);
   private hemi = new THREE.HemisphereLight(0x8a7560, 0x120e14, 0.5);
   private overlay!: THREE.InstancedMesh;
@@ -216,7 +184,6 @@ export class World {
   private shakeAmt = 0;
   private shakeOffset = new THREE.Vector3();
   private activeKey: FigureKey | null = null;
-  private lightTimer = 0;
   private resizeObs: ResizeObserver;
   private down: { x: number; y: number } | null = null;
   private ownedGeo: THREE.BufferGeometry[] = [];
@@ -283,7 +250,7 @@ export class World {
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.addEventListener('start', () => (this.following = false));
 
-    this.scene.add(this.hemi, this.key, this.key.target, this.lantern, this.level);
+    this.scene.add(this.hemi, this.key, this.key.target, this.lights.lantern, this.level);
     this.key.position.set(-6, 14, 8);
     this.key.castShadow = true;
     this.key.shadow.bias = -0.0004;
@@ -327,8 +294,7 @@ export class World {
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
     // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light)
     const biome = (this.biome = BIOME_DEFS[this.q.biome]);
-    this.lantern.color.setHex(biome.lantern);
-    this.lightPool.forEach((l) => l.color.setHex(biome.torch));
+    this.lights.setBiome(biome);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
     this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome, BUILDINGS[this.q.id] ?? '');
     this.level.add(this.boardMeshes.group);
@@ -443,10 +409,8 @@ export class World {
     for (const t of this.torches) t.prop.dispose();
     for (const sp of this.shrines.values()) sp.dispose();
     this.shrines.clear();
-    this.braziers.clear();
-    this.torchFlames = [];
+    this.lights.clear();
     this.usable = [];
-    this.omen = null;
     this.terrain?.dispose();
     this.terrain = null;
     this.hazards?.dispose();
@@ -460,7 +424,6 @@ export class World {
     this.mood.setAsh(null);
     this.props = [];
     this.torches = [];
-    this.lightAnchors = [];
     this.gated = [];
     this.wallHung = [];
     this.doors.clear();
@@ -547,13 +510,8 @@ export class World {
       for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
       this.gate(prop.root, ft);
       if (prop.light) {
-        const entry: AnchorEntry = { anchor: prop.light, tile: f.y * b.w + f.x, obj: prop.root };
-        this.lightAnchors.push(entry);
-        if (f.type === 'brazier') {
-          const lit = s.kindled?.includes(`f${i}`) ? 1 : 0;
-          entry.gutter = 1;
-          this.braziers.set(`f${i}`, { entry, flame: flameCtl(prop.root), level: lit, target: lit, flare: 0 });
-        }
+        const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
+        if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, Boolean(s.kindled?.includes(`f${i}`)));
       }
     });
     for (const d of s.doors) {
@@ -599,7 +557,7 @@ export class World {
       this.level.add(prop.root);
       this.altars.set(p.id, prop);
       this.gate(prop.root, [p.y * b.w + p.x]);
-      this.lightAnchors.push({ anchor: prop.light, tile: p.y * b.w + p.x, obj: prop.root });
+      this.lights.add(prop.light, p.y * b.w + p.x, prop.root);
     }
     if (q.exit) {
       const st = createStairs();
@@ -685,9 +643,8 @@ export class World {
         this.torches.push({ prop: t, tile: sp.tile });
         this.gate(t.root, [sp.tile]);
         this.wallHung.push(t.root);
-        this.lightAnchors.push({ anchor: t.light, tile: sp.tile, obj: t.root, gutter: 1 });
-        const fl = flameCtl(t.root);
-        if (fl) this.torchFlames.push(fl);
+        this.lights.add(t.light, sp.tile, t.root, 1);
+        this.lights.addTorchFlame(t.root);
       }
     });
     // wall decor on some unused spots
@@ -1161,15 +1118,8 @@ export class World {
       shake: (n) => this.shake(n),
       reduced: () => this.opts.reducedMotion,
       facing: (x, y) => this.facingIntoRoom(x, y),
-      addLight: (anchor, tile, obj) => {
-        const e: AnchorEntry = { anchor, tile, obj };
-        this.lightAnchors.push(e);
-        return e;
-      },
-      removeLight: (anchor) => {
-        this.lightAnchors = this.lightAnchors.filter((a) => a.anchor !== anchor);
-        for (const l of this.lightPool) if ((l.userData.anchor as AnchorEntry | null)?.anchor === anchor) l.userData.anchor = null;
-      },
+      addLight: (anchor, tile, obj) => this.lights.add(anchor, tile, obj),
+      removeLight: (anchor) => this.lights.remove(anchor),
       hideFloor: (tiles) => this.boardMeshes?.setFloorHidden(tiles),
     };
   }
@@ -1301,16 +1251,14 @@ export class World {
 
   /** Braziers kindled now burn high; the others low. */
   setKindled(ids: string[]) {
-    for (const [id, br] of this.braziers) br.target = ids.includes(id) ? 1 : 0;
+    this.lights.setKindled(ids);
   }
 
   /** A hero kindles a brazier: a flare rises and it burns high from now on. Returns the flare's length. */
   kindle(id: string): number {
-    const br = this.braziers.get(id);
-    if (!br) return 0;
-    br.target = 1;
-    br.flare = 1;
-    this.fx.burst('flare', this.anchorWorld(br.entry, new THREE.Vector3()));
+    const at = this.lights.kindle(id);
+    if (!at) return 0;
+    this.fx.burst('flare', at);
     return 1.1;
   }
 
@@ -1319,11 +1267,6 @@ export class World {
     const i = this.synced ? brazierIndex(this.synced.s, id) : -1;
     const f = i >= 0 ? this.q.furniture[i] : undefined;
     return f ? [f.x, f.y] : null;
-  }
-
-  private anchorWorld(e: AnchorEntry, out: THREE.Vector3) {
-    e.obj.updateWorldMatrix(true, false);
-    return out.copy(e.anchor.position).applyMatrix4(e.obj.matrixWorld);
   }
 
   /** A shrine (built once; `sealed` = used). */
@@ -1337,7 +1280,7 @@ export class World {
     this.level.add(sp.root);
     this.shrines.set(p.id, sp);
     this.gate(sp.root, [p.y * this.b.w + p.x]);
-    this.lightAnchors.push({ anchor: sp.light, tile: p.y * this.b.w + p.x, obj: sp.root });
+    this.lights.add(sp.light, p.y * this.b.w + p.x, sp.root);
     return sp;
   }
 
@@ -1374,7 +1317,7 @@ export class World {
 
   /** A room's ill omen: every light in it flickers cold for a moment. */
   omenRoom(room: number) {
-    this.omen = { t: 0, dur: this.opts.reducedMotion ? 1.2 : 1.6, room };
+    this.lights.setOmen(room, this.opts.reducedMotion ? 1.2 : 1.6);
   }
 
   /** A monster pushed into a chasm drops out of sight (the death that follows plays no second animation). */
@@ -2061,18 +2004,7 @@ export class World {
       this.key.shadow.map = null;
     }
     this.key.shadow.radius = q === 'high' ? 4 : 2;
-    const pool = manual ? (q === 'high' ? 8 : q === 'medium' ? 5 : 2) : this.lightPool.length;
-    while (this.lightPool.length > pool) {
-      const l = this.lightPool.pop()!;
-      this.scene.remove(l);
-      l.dispose();
-    }
-    while (this.lightPool.length < pool) {
-      const l = new THREE.PointLight(this.biome.torch, 0, 6.5, 1.7);
-      l.userData.anchor = null;
-      this.scene.add(l);
-      this.lightPool.push(l);
-    }
+    this.lights.setQuality(q, manual);
     this.post.setQuality(q);
     this.fx.setQuality(q);
     this.smoke.setQuality(q);
@@ -2159,7 +2091,7 @@ export class World {
     this.hazards?.update(dt, this.time);
     for (const sh of this.shafts) sh.update(this.time, reduced);
     this.mood.update(dt, this.time, reduced);
-    this.updateFlames(dt);
+    this.lights.updateFlames(dt, this.mood.gutter);
     for (const r of this.relics.values()) if (!reduced) r.rotation.y += dt * 1.2;
     this.fx.update(dt, this.time);
     this.loot.update(dt);
@@ -2181,7 +2113,16 @@ export class World {
     }
 
     // lights
-    this.updateLights(dt);
+    const hero = this.activeKey ? this.figures.get(this.activeKey) : null;
+    this.lights.update(dt, {
+      time: this.time,
+      target: this.controls.target,
+      hero: hero ? { position: hero.rig.root.position, shown: hero.shown } : null,
+      explored: this.fog ? (i) => this.fog.explored(i) : null,
+      region: this.b?.region ?? null,
+      gutter: this.mood.gutter,
+      reduced: this.opts.reducedMotion,
+    });
 
     // camera follow, controls, shake
     this.camera.position.sub(this.shakeOffset).sub(this.appliedPush);
@@ -2222,101 +2163,6 @@ export class World {
     }
   };
 
-  private updateLights(dt: number) {
-    // the lantern follows the active hero
-    const f = this.activeKey ? this.figures.get(this.activeKey) : null;
-    const want = f && f.shown ? 1 : 0;
-    // the hero's lantern shrinks a little as the tide rises
-    this.lantern.intensity += ((want ? 5.5 * (1 - 0.25 * this.mood.gutter) : 0) - this.lantern.intensity) * Math.min(1, dt * 5);
-    if (f) {
-      this.lantern.position.copy(f.rig.root.position).add(TMP.set(0.15, 1.25, 0.1));
-    }
-    // torches/braziers/altars: give pooled lights to the explored anchors nearest the view centre
-    this.lightTimer -= dt;
-    if (this.lightTimer <= 0 && this.fog) {
-      this.lightTimer = 0.3;
-      const c = this.controls.target;
-      const ranked = this.lightAnchors
-        .filter((a) => this.fog.explored(a.tile))
-        .map((a) => {
-          a.obj.updateWorldMatrix(true, false);
-          const wp = a.anchor.position.clone().applyMatrix4(a.obj.matrixWorld);
-          return { a, wp, d: wp.distanceToSquared(c) };
-        })
-        .sort((x, y) => x.d - y.d)
-        .slice(0, this.lightPool.length);
-      this.lightPool.forEach((l, i) => {
-        const r = ranked[i];
-        if (!r) {
-          l.userData.anchor = null;
-          return;
-        }
-        if (l.userData.anchor !== r.a) {
-          l.userData.anchor = r.a;
-          l.intensity = 0;
-          l.color.set(r.a.anchor.color);
-        }
-        l.position.copy(r.wp);
-      });
-    }
-    const reduced = this.opts.reducedMotion;
-    const tide = this.mood.gutter;
-    // a room's ill omen: its lights stutter and run cold
-    let omenEnv = 0;
-    const om = this.omen;
-    if (om) {
-      om.t += dt;
-      const u = om.t / om.dur;
-      omenEnv = u < 0.15 ? u / 0.15 : 1 - THREE.MathUtils.smoothstep(u, 0.6, 1);
-      if (u >= 1) {
-        this.omen = null;
-        omenEnv = 0;
-        for (const l of this.lightPool) {
-          const a = l.userData.anchor as AnchorEntry | null;
-          if (a) l.color.set(a.anchor.color);
-        }
-        this.lantern.color.setHex(this.biome.lantern);
-      }
-    }
-    this.lightPool.forEach((l, i) => {
-      const a = l.userData.anchor as AnchorEntry | null;
-      let target = 0;
-      if (a) {
-        // the rising tide makes torches and low braziers sputter and sink
-        const gut = tide * (a.gutter ?? 0);
-        const fl = reduced ? 0 : a.anchor.flicker * (1 + 2.2 * gut);
-        const n = Math.sin(this.time * 11 + i * 3.1) * 0.5 + Math.sin(this.time * 23.7 + i) * 0.3 + Math.sin(this.time * 5.3 + i * 1.7) * 0.2;
-        const dip = reduced ? 0 : gut * 0.3 * Math.max(0, Math.sin(this.time * 1.7 + i * 2.3) * Math.sin(this.time * 0.9 + i));
-        target = a.anchor.intensity * (a.gain ?? 1) * (1 - 0.3 * gut - dip) * (1 + n * 0.18 * fl);
-        if (omenEnv > 0 && this.b.region[a.tile] === om!.room) {
-          const stutter = reduced ? 0.45 : Math.sin(this.time * 41 + i * 7) * Math.sin(this.time * 17.3 + i * 3) > 0.05 ? 1 : 0.1;
-          target *= 1 - omenEnv * (1 - stutter) * 0.9 - omenEnv * 0.15;
-          l.color.set(a.anchor.color).lerp(COLD, omenEnv * 0.75);
-        }
-      }
-      l.intensity += (target - l.intensity) * Math.min(1, dt * (omenEnv > 0 ? 20 : 8));
-    });
-    if (omenEnv > 0) {
-      this.lantern.color.setHex(this.biome.lantern).lerp(COLD, omenEnv * 0.6);
-      const stutter = reduced ? 0.6 : Math.sin(this.time * 37) * Math.sin(this.time * 13.1 + 1) > 0.1 ? 1 : 0.25;
-      this.lantern.intensity *= 1 - omenEnv * (1 - stutter) * 0.8;
-    }
-  }
-
-  /** Braziers burn high once kindled and low before; flames sink as the tide rises. */
-  private updateFlames(dt: number) {
-    const g = this.mood.gutter;
-    for (const br of this.braziers.values()) {
-      br.level += (br.target - br.level) * Math.min(1, dt * 2.5);
-      br.flare = Math.max(0, br.flare - dt * 0.8);
-      br.entry.gain = 0.45 + 0.85 * br.level + 1.6 * br.flare;
-      br.entry.gutter = 1 - br.level;
-      if (br.flame) setFlame(br.flame, (0.6 + 0.6 * br.level + 0.7 * br.flare) * (1 - 0.2 * g * (1 - br.level)));
-    }
-    const ts = 1 - 0.28 * g;
-    for (const f of this.torchFlames) setFlame(f, ts);
-  }
-
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
@@ -2334,7 +2180,7 @@ export class World {
     this.fx.dispose();
     this.post.dispose();
     this.controls.dispose();
-    this.lightPool.forEach((l) => l.dispose());
+    this.lights.dispose();
     this.key.dispose();
     this.dprQuery?.removeEventListener('change', this.onDpr);
     disposeWorldCaches();
@@ -2355,27 +2201,6 @@ export class World {
 
 // ---------------------------------------------------------------- helpers
 
-
-/** The flame cards of a prop (torch, brazier), to scale about their base; null if it has none. */
-function flameCtl(root: THREE.Object3D): FlameCtl | null {
-  const obj = root.getObjectByName('flames');
-  const mesh = obj?.children.find((c) => (c as THREE.Mesh).geometry?.getAttribute('aCenter')) as THREE.Mesh | undefined;
-  if (!obj || !mesh) return null;
-  const a = mesh.geometry.getAttribute('aCenter');
-  const pivot = new THREE.Vector3();
-  for (let i = 0; i < a.count; i++) pivot.add(TMP.set(a.getX(i), a.getY(i), a.getZ(i)));
-  // where the flames stand (scaling about it keeps them in their bowl or on their torch)
-  pivot.divideScalar(Math.max(1, a.count)).applyMatrix4(obj.matrix);
-  return { obj, pivot, s: 1 };
-}
-
-function setFlame(f: FlameCtl, s: number) {
-  if (Math.abs(s - f.s) < 0.004) return;
-  f.s = s;
-  f.obj.scale.setScalar(s);
-  f.obj.position.copy(f.pivot).multiplyScalar(1 - s);
-  f.obj.updateMatrix();
-}
 
 const FOLLOW_D = new THREE.Vector3();
 const FRAME_C = new THREE.Vector3();
