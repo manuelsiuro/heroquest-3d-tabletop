@@ -52,8 +52,11 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
-/** Consumables any hero may carry on the belt and use as their action. */
-export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'] as const;
+/**
+ * Consumables any hero may carry on the belt and use as their action. The last six are found only
+ * in the Deep Vaults (DELVE_BELT_ITEMS; never sold in the Armory).
+ */
+export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil', 'poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const;
 export type BeltItem = (typeof BELT_ITEMS)[number];
 export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
 export type ItemId = WeaponId | ArmorId | ConsumableId;
@@ -70,8 +73,28 @@ export const TRINKETS = [
   'hunters_fang',
   'lantern_shard',
   'quickdraw_glove',
+  // found only in the Deep Vaults (DELVE_TRINKETS): never offered in a written quest
+  'magpie_charm',
+  'picklock_ring',
+  'herb_pouch',
+  'thorn_band',
 ] as const;
 export type TrinketId = (typeof TRINKETS)[number];
+
+/**
+ * Valuables: gems, idols and purses found in the Deep Vaults. A hero carries them through the
+ * floor; they are sold for gold at its end (see content/delveLoot.ts). A hero who falls loses them.
+ */
+export const VALUABLES = ['garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire'] as const;
+export type ValuableId = (typeof VALUABLES)[number];
+
+/**
+ * Kinds of chest on a Deep Vaults floor (a written quest's chests have none): a small chest, an
+ * ornate one (better loot), a locked strongbox (a lock to pick), a trapped chest (looks plain), a
+ * heap of loot and a weapon rack to search.
+ */
+export const CHEST_KINDS = ['small', 'ornate', 'strongbox', 'trapped', 'pile', 'rack'] as const;
+export type ChestKind = (typeof CHEST_KINDS)[number];
 
 /** What makes an elite monster stand out (see content/elites.ts). */
 export const ELITE_TRAITS = ['burning', 'armoured', 'swift', 'vampiric'] as const;
@@ -217,6 +240,12 @@ export interface ChestDef {
   trap?: number;
   /** Holds a key (the Deep Vaults). */
   key?: KeyColor;
+  /** Deep Vaults only: the kind of chest, its valuables, a lock, gear (a rack's cache) or a trinket to choose. */
+  kind?: ChestKind;
+  valuables?: ValuableId[];
+  locked?: boolean;
+  gear?: boolean;
+  trinket?: boolean;
 }
 
 export interface FurnitureDef {
@@ -400,6 +429,10 @@ export interface HeroState extends PartyHero {
   sigilUsed?: boolean;
   /** Keys carried (the Deep Vaults; they stay on the floor they open). */
   keys?: KeyColor[];
+  /** Deep Vaults: valuables carried, sold for gold at the end of the floor. */
+  valuables?: ValuableId[];
+  /** A bull tonic drunk: attack dice added to the hero's next attack. */
+  might?: number;
 }
 
 export interface MonsterState {
@@ -512,6 +545,16 @@ export interface ChestState {
   trap: number;
   opened: boolean;
   key?: KeyColor;
+  /** Deep Vaults only (see ChestDef). */
+  kind?: ChestKind;
+  valuables?: ValuableId[];
+  locked?: boolean;
+  gear?: boolean;
+  trinket?: boolean;
+  /** Failed tries at its lock: each makes the next easier. */
+  picks?: number;
+  /** Its trap was found by a search: opening it is safe. */
+  trapFound?: boolean;
 }
 
 export interface PropState {
@@ -607,7 +650,7 @@ export interface GameState {
   /** Keys lying on the floor (only on a floor with locked doors). */
   keys?: KeyDef[];
   /** Developer-tool switches (dev server only; never set in normal play). */
-  dev?: { invulnerable?: boolean };
+  dev?: { invulnerable?: boolean; /** chests were spawned during play: the board must treat them as solid */ chests?: boolean };
 }
 
 // ---------------------------------------------------------------- actions & events
@@ -657,7 +700,7 @@ export type GameEvent =
       crit?: boolean;
     }
   | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
-  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' }
+  | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' | 'item' }
   /** `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
@@ -665,11 +708,28 @@ export type GameEvent =
   | { t: 'frozen'; id: string }
   | { t: 'thaw'; id: string }
   | { t: 'pushed'; id: string; x: number; y: number }
-  | { t: 'buff'; to: HeroClass; buff: 'kindle' | 'ward' | 'veil' | 'haste'; amount?: number }
+  | { t: 'buff'; to: HeroClass; buff: 'kindle' | 'ward' | 'veil' | 'haste' | 'might'; amount?: number }
   | { t: 'trap'; hero: HeroClass; trap: TrapType; damage: number; dice?: Face[] }
   | { t: 'found'; traps: number; secrets: number; hero: HeroClass }
   | { t: 'disarm'; hero: HeroClass; trap: string; kit: boolean }
-  | { t: 'chest'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; relic?: string; trap: number }
+  | {
+      t: 'chest';
+      hero: HeroClass;
+      id: string;
+      gold: number;
+      items: ConsumableId[];
+      relic?: string;
+      trap: number;
+      /** Deep Vaults: valuables found, gear worn from a rack. */
+      valuables?: ValuableId[];
+      gear?: ItemId;
+    }
+  /** A hero tries a strongbox's lock: d6 + bonus against `need`. */
+  | { t: 'lockpick'; hero: HeroClass; id: string; die: number; bonus: number; need: number; ok: boolean; key?: KeyColor }
+  /** At the end of a Deep Vaults floor a hero's valuables are sold. */
+  | { t: 'appraise'; hero: HeroClass; valuables: ValuableId[]; gold: number }
+  /** A cave flare lights the ground around (x, y) out to r. */
+  | { t: 'flare'; hero: HeroClass; x: number; y: number; r: number }
   | { t: 'card'; hero: HeroClass; card: string; gold?: number; damage?: number; gear?: ItemId; items?: ConsumableId[] }
   | { t: 'pickup'; hero: HeroClass; relic: string }
   | { t: 'drop'; hero: HeroClass; relic: string }

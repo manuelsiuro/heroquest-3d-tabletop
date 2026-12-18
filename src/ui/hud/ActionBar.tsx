@@ -53,7 +53,7 @@ interface Btn {
   badge?: number;
 }
 
-export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce';
+export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock';
 
 /**
  * What the Use action does with the first thing the hero can use: kindle a brazier, pray at a
@@ -64,12 +64,13 @@ export function interactKind(s: GameState, id: string | undefined): UseKind {
   if (!id) return 'interact';
   if (brazierIndex(s, id) >= 0) return 'kindle';
   if (s.props.some((p) => p.id === id && p.type === 'shrine')) return 'pray';
+  if (s.chests.some((c) => c.id === id && c.locked)) return 'picklock';
   const piece = pieceById(s, id);
   if (piece && piece.type !== 'barrel') return piece.type;
   return 'interact';
 }
 
-const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame' };
+const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
 
 export function ActionBar(props: {
   state: GameState;

@@ -228,7 +228,7 @@ export const combat = {
     const { world, pause } = cx;
     const key = `hero:${e.to}`;
     if (e.buff === 'ward' || e.buff === 'veil') world.setWard(key, true);
-    const label = { kindle: `+${e.amount ?? 0}⚔`, ward: `+${e.amount ?? 0}⛨`, veil: t('misc.veiled'), haste: `+${e.amount ?? 0}` }[e.buff];
+    const label = { kindle: `+${e.amount ?? 0}⚔`, ward: `+${e.amount ?? 0}⛨`, veil: t('misc.veiled'), haste: `+${e.amount ?? 0}`, might: `+${e.amount ?? 0}⚔` }[e.buff];
     world.floatText(world.head(key), label, TEXT.buff);
     await pause(0.3);
   },

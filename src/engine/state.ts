@@ -9,7 +9,7 @@ import { DOORS } from '../content/doors';
 import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
 import { hash, int, next, shuffle } from './rng';
 import { applyElite } from './spawn';
-import { DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
+import { ChestDef, ChestState, DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
 import { questTerrain, updateVision } from './world';
 
 export function freshParty(): PartyHero[] {
@@ -97,6 +97,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
       trap: c.trap ?? 0,
       opened: false,
       ...(c.key ? { key: c.key } : {}),
+      // a Deep Vaults chest's kind and what goes with it (a written quest's chests have none)
+      ...(c.kind ? delveChest(c) : {}),
     })),
     props: (quest.props ?? []).map((p) => ({ ...p, sealed: false })),
     companion: quest.companion
@@ -248,4 +250,15 @@ export function upgradeState(s: GameState): GameState {
     }
   }
   return s;
+}
+
+/** The state fields of a Deep Vaults chest (only those it has). */
+function delveChest(c: ChestDef): Partial<ChestState> {
+  return {
+    kind: c.kind,
+    ...(c.valuables?.length ? { valuables: c.valuables.slice() } : {}),
+    ...(c.locked ? { locked: true } : {}),
+    ...(c.gear ? { gear: true } : {}),
+    ...(c.trinket ? { trinket: true } : {}),
+  };
 }

@@ -8,6 +8,7 @@ import type { Biome, ChestDef, ConsumableId, DoorDef, FurnitureDef, FurnitureTyp
 import { rng } from '../../lib/math';
 import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
+import { dressLoot } from './loot';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
@@ -572,8 +573,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     roomShapes[m.ch] = m.shape;
   });
   const reached = (x: number, y: number) => reach[y * W + x] === 1;
-  // the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts
-  return withDoorWorks({
+  const quest: QuestDef = {
     id: delveId(spec),
     order: Math.min(8, 1 + depth * 2),
     map,
@@ -592,7 +592,12 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     wanderer: depth >= 2 ? 'orc' : 'goblin',
     reward: last ? 150 + 60 * spec.floors : 60 + 30 * depth,
     roomShapes,
-  }, spec, attempt);
+  };
+  // ---- treasure: chest kinds and their loot by depth, heaps, weapon racks, vaults (./loot.ts, its own random stream)
+  const vaults = dressLoot(quest, spec, attempt, depth);
+  // ---- the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts;
+  // a treasure vault's one door is the first a lock is tried on
+  return withDoorWorks(quest, spec, attempt, vaults);
 }
 
 /** A binary heap of tile indices by priority (the corridor search on big maps). */

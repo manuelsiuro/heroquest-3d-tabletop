@@ -5,7 +5,7 @@ import type { EventCardId } from '../content/events';
 import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
 import { monsterVisible, visibleOf } from '../engine/queries';
-import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, roomIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
@@ -22,11 +22,13 @@ export interface LogLine {
 // unique across reloads (saved logs keep their ids)
 let nextId = Date.now() * 1000;
 
-/** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held. */
-function lootList(gold: number, items: ConsumableId[], relic?: string): TextRef {
+/** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held (a Deep Vaults chest: valuables, gear). */
+function lootList(gold: number, items: ConsumableId[], relic?: string, valuables: ValuableId[] = [], gear?: string): TextRef {
   const parts: TextRef[] = [];
   if (gold) parts.push(ref('log.gold', { n: gold }));
+  if (gear) parts.push(ref(`item.${gear}.name`));
   for (const it of items) parts.push(ref(`item.${it}.name`));
+  for (const v of valuables) parts.push(ref(`valuable.${v}.name`));
   if (relic) parts.push(ref('log.relic', { relic: ref(`relic.${relic}`) }));
   return parts.length ? parts.reduce((acc, p, i) => (i === 0 ? p : ref('{a}{sep}{b}', { a: acc, sep: ', ', b: p }))) : ref('misc.none');
 }
@@ -114,7 +116,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else if (e.cause === 'hazard') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         break;
       case 'heal':
-        push(ref(e.cause === 'trinket' ? 'log.healTrinket' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
+        push(ref(e.cause === 'trinket' ? 'log.healTrinket' : e.cause === 'item' ? 'log.healPoultice' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
         break;
       case 'death':
         if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
@@ -137,7 +139,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.pushed', { monster: mon(e.id) }), 'magic');
         break;
       case 'buff': {
-        const key = { kindle: 'log.kindle', ward: 'log.ward', veil: 'log.veil', haste: 'log.haste' }[e.buff];
+        const key = { kindle: 'log.kindle', ward: 'log.ward', veil: 'log.veil', haste: 'log.haste', might: 'log.might' }[e.buff];
         push(ref(key, { hero: heroName(e.to), n: e.amount ?? 0 }), 'magic');
         break;
       }
@@ -160,8 +162,21 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'disarm':
         push(ref('log.disarm', { hero: heroName(e.hero) }), 'treasure');
         break;
-      case 'chest':
-        push(ref('log.chest', { hero: heroName(e.hero), loot: lootList(e.gold, e.items, e.relic) }), 'treasure');
+      case 'chest': {
+        // a Deep Vaults chest says what kind it was (a heap is searched, a strongbox opened)
+        const kind = s.chests.find((c) => c.id === e.id)?.kind;
+        push(ref(kind ? `log.open.${kind}` : 'log.chest', { hero: heroName(e.hero), loot: lootList(e.gold, e.items, e.relic, e.valuables, e.gear) }), 'treasure');
+        break;
+      }
+      case 'lockpick':
+        if (e.key) push(ref('log.lockpickKey', { hero: heroName(e.hero), key: ref(`key.${e.key}`) }), 'treasure');
+        else push(ref(e.ok ? 'log.lockpick' : 'log.lockpickFail', { hero: heroName(e.hero), die: e.die, bonus: e.bonus, need: e.need }), e.ok ? 'treasure' : 'info');
+        break;
+      case 'appraise':
+        push(ref('log.appraise', { hero: heroName(e.hero), n: e.valuables.length, gold: e.gold }), 'treasure');
+        break;
+      case 'flare':
+        push(ref('log.flare', { hero: heroName(e.hero) }), 'info');
         break;
       case 'card': {
         const hero = heroName(e.hero);

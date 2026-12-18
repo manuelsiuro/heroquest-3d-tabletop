@@ -5,12 +5,14 @@ import { heroActor } from './ctx';
 import type { Ctx } from './ctx';
 import { gatherAll } from './loot';
 import { onBoard } from './queries';
+import { sellValuables } from './valuables';
 import { GameState, HeroState, MonsterState, Objective } from './types';
 
 export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
   ctx.s.phase = 'won';
   gatherAll(ctx);
+  sellValuables(ctx);
   ctx.ev.push({ t: 'won' });
 }
 

@@ -3,6 +3,7 @@
 // spells and active effects. Opened by tapping the selected hero's card again, the bag button
 // or the I key. Gear itself is changed only in the Armory, between quests.
 import type { ReactNode } from 'react';
+import { DELVE_BELT_ITEMS } from '../../content/delveLoot';
 import { spellsOfSchool } from '../../content/spells';
 import { beltCount, canAct, canDrink, canUse, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
 import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameState, type HeroClass, type ItemId, type TrinketId } from '../../engine/types';
@@ -16,6 +17,7 @@ import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
 import { heroEffects } from './effects';
+import { valuablesWorth } from '../../engine/valuables';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
 
@@ -112,7 +114,8 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
       verb: t('inv.throw'),
     },
     // fire flasks, smoke bombs, ember scrolls, lantern oil: any hero's action, with the engine's own checks
-    ...BELT_ITEMS.map((id) => ({
+    // (the Deep Vaults' own items only once carried)
+    ...BELT_ITEMS.filter((id) => !DELVE_BELT_ITEMS.includes(id) || beltCount(h, id) > 0).map((id) => ({
       id,
       n: beltCount(h, id),
       use: id,
@@ -271,6 +274,19 @@ export function Inventory(props: { state: GameState; hero: HeroClass; busy: bool
             </ul>
             {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
           </Section>
+          {h.valuables && h.valuables.length > 0 && (
+            <Section title={t('inv.valuables')}>
+              <ul className="flex flex-wrap gap-2">
+                {h.valuables.map((v, i) => (
+                  <li key={i} className="flex items-center gap-1.5">
+                    <ItemArt id={v} size={40} />
+                    <span className="font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`valuable.${v}.name`)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-[0.74rem] leading-snug text-[#a8977a]">{t('inv.valuablesWorth', { gold: valuablesWorth(h, h.valuables) })}</p>
+            </Section>
+          )}
           {effects.length > 0 && (
             <Section title={t('inv.effects')}>
               <ul className="grid gap-1.5">

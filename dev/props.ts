@@ -1,8 +1,10 @@
 // Dev preview for props, furniture and decor (dashboard: /dev/#/props, or /dev/props.html?q=low).
-// The front row and the front wall hold the Deep Vaults' own furniture and decor (generated floors only).
+// The front rows and the front wall hold the Deep Vaults' own furniture, decor and treasure (generated floors only).
 import { panel, readout } from './kit/page';
 import * as THREE from 'three';
-import type { FurnitureType } from '../src/engine/types';
+import { CHEST_KINDS, VALUABLES, type FurnitureType } from '../src/engine/types';
+import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
+import { DELVE_ITEM_MODELS, createChestKind, createDelveItem, createValuable } from '../src/render/models/delveLoot';
 import { createDecor, DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
 import {
   createAltar,
@@ -20,18 +22,18 @@ import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySel
 let quality = startQuality('high');
 
 const { renderer, scene, camera, controls } = createStage(40);
-camera.position.set(0, 9, 11);
-controls.target.set(0, 0.3, 0);
+camera.position.set(0, 11, 14);
+controls.target.set(0, 0.3, 1.5);
 controls.update();
 
-addBoardSlab(scene, 18, 16);
+addBoardSlab(scene, 18, 20);
 // Back wall at z = -4.5 with two door gaps (x = -6 and x = -4).
 const WZ = -4.5;
 addWallSegment(scene, -9, -6.5, WZ);
 addWallSegment(scene, -5.5, -4.5, WZ);
 addWallSegment(scene, -3.5, 9, WZ);
 // a front wall for the Deep Vaults' wall decor (its face looks back at the rows)
-const FZ = 7.4;
+const FZ = 9.6;
 addWallSegment(scene, -9, 9, FZ);
 addPreviewLights(scene);
 const post = stagePost(renderer, scene, camera, quality);
@@ -42,7 +44,7 @@ interface Placed {
 }
 let placed: Placed[] = [];
 const doors: Array<ReturnType<typeof createDoor>> = [];
-const chests: Array<ReturnType<typeof createChest>> = [];
+const chests: Array<ReturnType<typeof createChest> | ReturnType<typeof createChestKind>> = [];
 let altar: ReturnType<typeof createAltar> | null = null;
 
 function place(prop: Prop, x: number, z: number, ry = 0, y = 0) {
@@ -138,6 +140,17 @@ function build() {
     place(createDecor(k, 8), x + 1.4, back, Math.PI, WALL_DECOR_MOUNT_Y[k] ?? 0);
     x += 3.2;
   }
+  // the Deep Vaults' treasure: a chest of each kind (a trapped one looks plain), then the
+  // valuables and the belt items found down there, shown twice their size as on a loot heap
+  CHEST_KINDS.forEach((kind, i) => chests.push(place(createChestKind(kind, q), -7.5 + i * 1.3, 7.7) as ReturnType<typeof createChestKind>));
+  const small = (o: THREE.Object3D, px: number, pz: number) => {
+    o.scale.setScalar(2);
+    const g = new THREE.Group();
+    g.add(o);
+    place({ root: g, dispose: () => g.removeFromParent() }, px, pz);
+  };
+  VALUABLES.forEach((v, i) => small(createValuable(v, q), 0.6 + i * 0.5, 7.4));
+  DELVE_BELT_ITEMS.forEach((id, i) => small(createDelveItem(id as keyof typeof DELVE_ITEM_MODELS, q), 0.6 + i * 0.5, 8.3));
 }
 build();
 

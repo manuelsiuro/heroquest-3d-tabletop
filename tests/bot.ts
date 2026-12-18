@@ -25,6 +25,7 @@ import {
   chandelierVictims,
   dreadLevel,
   flaskVictims,
+  glareVictims,
   hazardous,
   heroAtk,
   heroSpells,
@@ -37,6 +38,7 @@ import {
   onBoard,
   pieceById,
   pieceTargets,
+  poulticeAllies,
   questOf,
   reachable,
   standable,
@@ -321,6 +323,12 @@ function tryAction(run: BotRun): void {
     if (t && act(run, { a: 'cast', spell: sp.id, target: sp.target === 'self' ? undefined : t.id })) return;
   }
 
+  // the Deep Vaults' items (a written quest's heroes never carry them): a poultice on badly hurt
+  // friends, glare powder in two faces or more, warding salt when cornered
+  if (!canUse(s, h, 'poultice') && poulticeAllies(s, h).some((x) => x.body <= x.maxBody / 2) && act(run, { a: 'use', item: 'poultice' })) return;
+  if (!canUse(s, h, 'glare_powder') && glareVictims(s, h).length >= 2 && act(run, { a: 'use', item: 'glare_powder' })) return;
+  if (!canUse(s, h, 'warding_salt') && meleeTargets(s, h).length >= 2 && h.body <= h.maxBody / 2 && act(run, { a: 'use', item: 'warding_salt' })) return;
+
   // a barrel that blows up two foes or more and no hero; a chandelier brought down on two foes or more
   for (const id of pieceTargets(s, h)) {
     const blast = barrelBlast(s, id);
@@ -407,8 +415,18 @@ function tryAction(run: BotRun): void {
     if (t && act(run, { a: 'use', item: 'ember_scroll', target: t.id })) return;
   }
 
+  // a snare net on the toughest foe in sight; a bull tonic while the foes are still coming
+  if (!canUse(s, h, 'snare_net')) {
+    const ids = beltTargets(s, h, 'snare_net');
+    const t = s.monsters.filter((m) => ids.includes(m.id)).sort((a, c) => c.body - a.body)[0];
+    if (t && t.body >= 3 && act(run, { a: 'use', item: 'snare_net', target: t.id })) return;
+  }
+  if (!canUse(s, h, 'bull_tonic') && s.monsters.some((m) => monsterVisible(s, visibleOf(s), m)) && act(run, { a: 'use', item: 'bull_tonic' })) return;
+
   const chest = inter.find((id) => s.chests.some((c) => c.id === id));
-  if (chest && h.body > 2 && act(run, { a: 'interact', id: chest })) return;
+  // a Deep Vaults chest may hide a heavier trap: only with Body to spare
+  const kinded = s.chests.some((c) => c.id === chest && c.kind);
+  if (chest && h.body > (kinded ? 3 : 2) && act(run, { a: 'interact', id: chest })) return;
   if (!canSearchTreasure(s, h)) act(run, { a: 'searchTreasure' });
 }
 

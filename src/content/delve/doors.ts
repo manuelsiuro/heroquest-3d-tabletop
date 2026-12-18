@@ -34,8 +34,11 @@ const SIDE = ['N', 'E', 'S', 'W'] as const;
 /** Ordinary doors looked at for locks, seals or swelling. */
 const TRIES = 40;
 
-/** One floor's doors and secrets, laid over the floor `q` (which it leaves alone). */
-export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number): QuestDef {
+/**
+ * One floor's doors and secrets, laid over the floor `q` (which it leaves alone). `vaults`: the
+ * letters of the floor's treasure vaults (loot.ts); a vault's one door is the first a lock is tried on.
+ */
+export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vaults: string[] = []): QuestDef {
   const r = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 6007);
   const want = DOOR_WORKS[spec.size];
   const depth = spec.floor + DELVE_SIZES[spec.size].depthBonus;
@@ -78,16 +81,24 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number): Qu
   const reachNow = () => progressReach({ ...out, keys }, b, questGround(out, b), false, true);
   const startRoom = b.region[out.start[0][1] * W + out.start[0][0]];
 
+  // a treasure vault's door (either of its tiles in a vault room): locked whenever its key can lie outside
+  const vaultDoor = (i: number) => {
+    const d = out.doors[i];
+    const k = SIDE.indexOf(d.d);
+    return vaults.includes(q.map[d.y][d.x]) || vaults.includes(q.map[d.y + DY[k]]?.[d.x + DX[k]] ?? '#');
+  };
+  const vaultFirst = out.doors.map((_, i) => i).filter((i) => isPlain(out.doors[i]) && vaultDoor(i));
+
   // locked doors, one key colour each; the key on the side the company comes from
   let locks = 0;
-  for (const i of plain()) {
+  for (const i of [...vaultFirst, ...plain().filter((j) => !vaultFirst.includes(j))]) {
     if (locks >= Math.min(want.locks, KEY_COLORS.length)) break;
     const d = out.doors[i];
     const color = KEY_COLORS[locks];
     d.lock = color;
     const reach = reachNow().reach;
     const side = sideReached(d, reach, W);
-    if (side !== 1 || !across(reach, 0.3) || !placeKey(out, keys, color, reach, b, occ, r, startRoom, nearSide(d, reach, W))) {
+    if (side !== 1 || !(vaultDoor(i) || across(reach, 0.3)) || !placeKey(out, keys, color, reach, b, occ, r, startRoom, nearSide(d, reach, W))) {
       delete d.lock;
       continue;
     }
@@ -409,7 +420,8 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
           far = y * W + x;
         }
       }
-    const chest: ChestDef = { x: far % W, y: Math.floor(far / W), gold: 50 + depth * 20 + Math.floor(r() * 40) };
+    // an ornate chest (the loot track's kinds, content/delveLoot.ts) holding the cache
+    const chest: ChestDef = { x: far % W, y: Math.floor(far / W), gold: 50 + depth * 20 + Math.floor(r() * 40), kind: 'ornate' };
     if (r() < 0.6) chest.items = [CACHE_ITEMS[Math.floor(r() * CACHE_ITEMS.length)]];
     q.chests.push(chest);
     occ.taken[far] = 1;

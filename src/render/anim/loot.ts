@@ -2,6 +2,7 @@
 
 import { t } from '../../i18n';
 import { type Handlers, TEXT } from './context';
+import { delveUse } from './delveLoot';
 
 export const loot = {
   loot: async (e, cx) => {
@@ -62,7 +63,7 @@ export const loot = {
       const d = world.burnScroll(hero);
       await pause(d * 0.8);
       cx.scrollBolt = true;
-    }
+    } else await delveUse(e, cx);
   },
 
   offer: async (e, cx) => {

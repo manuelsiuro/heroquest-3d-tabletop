@@ -5,6 +5,7 @@ import { HEROES } from '../content/heroes';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
 import { BELT_NUMBERS, ITEMS } from '../content/items';
+import { DELVE_BELT } from '../content/delveLoot';
 import { MONSTERS } from '../content/monsters';
 import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
 import { PIECE, SOLID_PIECE } from '../content/pieces';
@@ -63,7 +64,7 @@ export const onBoard = (h: HeroState) => h.alive && !h.escaped;
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
@@ -84,6 +85,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (w && ITEMS[w].atk) attack.push({ from: w, n: ITEMS[w].atk! });
   if (h.kindled) attack.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
   if (h.trinket === 'hunters_fang') attack.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
+  if (h.might) attack.push({ from: 'bull_tonic', n: h.might });
 
   // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
   const defence: StatPart[] = [{ from: 'base', n: base.def }];
@@ -108,6 +110,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
     if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
+    if (h.might) ranged.push({ from: 'bull_tonic', n: h.might });
   }
   return { attack, defence, speed, ranged };
 }
@@ -237,6 +240,8 @@ export function standable(s: GameState, b: Board, i: number): boolean {
   if (terrainRule(s, i).pit) return false;
   // shrines appear and pieces move or blow up during play, so the board does not know them
   if (s.pieces.some((p) => solidPiece(p) && p.y * b.w + p.x === i)) return false;
+  // chests the developer tool spawned during play (the board knows only the quest's own)
+  if (s.dev?.chests && s.chests.some((c) => c.y * b.w + c.x === i)) return false;
   return !s.props.some((p) => p.type === 'shrine' && p.y * b.w + p.x === i);
 }
 
@@ -612,7 +617,38 @@ const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> =
   ember_scroll: (s, h) => spellTargets(s, h, 'cinder_bolt'),
   // lantern oil only helps while the tide is up
   lantern_oil: (s, h) => (s.dread > 0 ? [h.id] : []),
+  // the Deep Vaults' items: each only when it would do something
+  poultice: (s, h) => (poulticeAllies(s, h).some((o) => o.body < o.maxBody) ? [h.id] : []),
+  glare_powder: (s, h) => (glareVictims(s, h).length ? [h.id] : []),
+  warding_salt: (_s, h) => [h.id],
+  cave_flare: (_s, h) => [h.id],
+  snare_net: netTargets,
+  bull_tonic: (_s, h) => (h.might ? [] : [h.id]),
 };
+
+/** The hero and the allies a poultice reaches (Chebyshev, in sight). */
+export function poulticeAllies(s: GameState, h: HeroState, reach = DELVE_BELT.poulticeReach): HeroState[] {
+  const b = boardOfState(s);
+  return s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= reach && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y));
+}
+
+/** Foes a pinch of glare powder dazzles: awake or not, within reach and in sight, never a boss. */
+export function glareVictims(s: GameState, h: HeroState): MonsterState[] {
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  return s.monsters.filter(
+    (m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= DELVE_BELT.glareReach && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
+  );
+}
+
+/** Foes a snare net may be thrown at: seen, in sight, within range, not a boss, not already held. */
+function netTargets(s: GameState, h: HeroState): string[] {
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  return s.monsters
+    .filter((m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= DELVE_BELT.netRange && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
+    .map((m) => m.id);
+}
 
 /** Monster ids, the hero's own id, or tile indices a belt item may target. */
 export const beltTargets = (s: GameState, h: HeroState, item: BeltItem): string[] => BELT_TARGETS[item](s, h);

@@ -1,9 +1,10 @@
 """Armory item and trinket pictures: Blender --background --python blender/items.py -- [<id> …]
 
-Each Armory item (ITEMS) and each trinket (TRINKETS) is modelled here with the figure kit (the
+Each Armory item (ITEMS), each trinket (TRINKETS) and each find of the Deep Vaults (DELVE: belt items,
+trinkets and valuables) is modelled here with the figure kit (the
 same shapes and painted-miniature materials as the heroes' own gear), then rendered by Cycles on a
 transparent background to public/items/<id>.webp. All are kept side by side in src/items.blend.
-Arguments: item ids, or `items` / `trinkets` for one list; none renders everything.
+Arguments: item ids, or `items` / `trinkets` / `delve` for one list; none renders everything.
 
 Coordinates are the figures': x left, y up, z forward, in board tiles (a hero is about 0.8 tall).
 Items are modelled upright along y; `SHOW` turns each one for its picture.
@@ -32,7 +33,10 @@ ITEMS = ['short_sword', 'staff', 'broadsword', 'war_axe', 'crossbow', 'helm', 'b
          'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil']
 # small magical keepsakes, rendered the same way to the same folder
 TRINKETS = ['wayfarer_buckle', 'bloodstone', 'owl_lens', 'iron_knot', 'cinder_ring', 'gamblers_coin', 'ward_sigil', 'hunters_fang', 'lantern_shard', 'quickdraw_glove']
-ALL = ITEMS + TRINKETS
+# found only in the Deep Vaults: belt items, trinkets and valuables (sold for gold at the end of a floor)
+DELVE = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band',
+         'garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire']
+ALL = ITEMS + TRINKETS + DELVE
 
 
 # ---------------------------------------------------------------- materials
@@ -819,12 +823,221 @@ def quickdraw_glove(m):
     return it
 
 
+# ---------------------------------------------------------------- the Deep Vaults' finds
+
+def poultice(m):
+    it = Item('poultice')
+    # a fat bundle of linen tied with twine, sprigs of green herbs bursting from the top
+    bundle = ball((0, 0.07, 0), 0.075, sq=(1.15, 0.95, 1), sub=4)
+    kit.noise_displace(bundle, 0.004, 0.03, seed=4)
+    it.add(bundle, paint('#d8caa6', 'cloth', grain=0.5))
+    it.add(ring((0, 0.11, 0), 0.05, 0.004, seg=32, rseg=6), m['string'])
+    it.add(ring((0, 0.07, 0), 0.086, 0.0035, rot=(math.pi / 2, 0, 0), sq=0.9, seg=40, rseg=6), m['string'])
+    leaf = paint('#4f6b2e', 'cloth', grain=0.3)
+    for i in range(7):
+        a = i / 7 * math.pi * 2
+        base = (math.cos(a) * 0.012, 0.13, math.sin(a) * 0.012)
+        tip = (math.cos(a) * 0.05, 0.2 + 0.015 * math.sin(a * 3), math.sin(a) * 0.05)
+        it.add(tube([base, kit.lerp(base, tip, 0.5), tip], [0.003, 0.0025, 0.001], seg=6), paint('#3e5222', 'wood'))
+        it.add(ball(tip, 0.016, sq=(1, 0.25, 0.55), rot=(0, -a, 0.6)), leaf)
+    return it
+
+
+def glare_powder(m):
+    it = Item('glare_powder')
+    # a round leather pouch, its neck drawn with a cord, spilling a little heap of bright white powder
+    pouch = lathe([(0.0, 0.0), (0.05, 0.006), (0.075, 0.045), (0.07, 0.09), (0.04, 0.12), (0.03, 0.13), (0.038, 0.15), (0.0, 0.15)], c=(0, 0, 0), seg=36)
+    kit.noise_displace(pouch, 0.003, 0.02, seed=7)
+    it.add(pouch, m['leather'])
+    it.add(ring((0, 0.128, 0), 0.032, 0.004, seg=24, rseg=6), m['string'])
+    it.add(tube([(0.03, 0.128, 0.01), (0.06, 0.1, 0.03), (0.07, 0.06, 0.04)], 0.003, seg=6), m['string'])
+    glow = paint('#f6f2dc', 'glow', emit=1.2)
+    it.add(ball((0, 0.152, 0), 0.03, sq=(1, 0.35, 1)), glow)
+    it.add(ball((0.09, 0.008, 0.02), 0.04, sq=(1, 0.25, 0.8)), glow)
+    return it
+
+
+def warding_salt(m):
+    it = Item('warding_salt')
+    # a squat clay jar of grey salt with a wooden stopper, a ring of salt poured round it
+    jar = lathe([(0.0, 0.0), (0.055, 0.004), (0.07, 0.05), (0.06, 0.1), (0.035, 0.118), (0.036, 0.13), (0.0, 0.13)], c=(0, 0, 0), seg=36)
+    it.add(jar, m['clay'])
+    it.add(lathe([(0.0, 0.16), (0.03, 0.158), (0.033, 0.12), (0.0, 0.12)], c=(0, 0, 0), seg=24), m['cork'])
+    it.add(ring((0, 0.07, 0), 0.068, 0.003, seg=40, rseg=6), paint('#d8d4c8', 'paint'))
+    salt = paint('#c9c6bc', 'stone', edge=0.1)
+    it.add(ring((0, 0.004, 0), 0.13, 0.008, seg=48, rseg=6, flat=0.5), salt)
+    for i in range(8):
+        a = i / 8 * math.pi * 2 + 0.2
+        it.add(ball((math.cos(a) * 0.13, 0.005, math.sin(a) * 0.13), 0.012, sq=(1.4, 0.4, 1)), salt)
+    return it
+
+
+def cave_flare(m):
+    it = Item('cave_flare')
+    # a stick wrapped in pitch-soaked cloth, its head bound in brass and burning white
+    it.add(limb((0, 0.0, 0), (0, 0.24, 0), 0.012, 0.011, seg=12), m['dark_wood'])
+    it.add(limb((0, 0.2, 0), (0, 0.3, 0), 0.024, 0.022, seg=16), paint('#231c16', 'cloth'))
+    for y in (0.2, 0.3):
+        it.add(ring((0, y, 0), 0.025, 0.004, seg=24, rseg=6), m['brass'])
+    it.add(ball((0, 0.33, 0), 0.03, sq=(1, 1.4, 1)), paint('#fff6dc', 'glow', emit=4.0))
+    it.add(ball((0, 0.36, 0), 0.018, sq=(0.8, 1.8, 0.8)), m['flame'])
+    grip(it, m, (0, 0.02, 0), (0, 0.1, 0), 0.0125, 4)
+    return it
+
+
+def snare_net(m):
+    it = Item('snare_net')
+    # a folded net of tarred cord, a lead weight at each corner
+    cord = paint('#4a3a28', 'cloth')
+    def drape(u, v):
+        x = (u - 0.5) * 0.3
+        z = (v - 0.5) * 0.24
+        return (x, 0.04 + 0.05 * math.sin(u * math.pi) * math.sin(v * math.pi) + 0.01 * math.sin(u * 13), z)
+    for i in range(9):
+        u = i / 8
+        it.add(tube([drape(u, v / 10) for v in range(11)], 0.0028, seg=6, samples=2), cord)
+        it.add(tube([drape(v / 10, u) for v in range(11)], 0.0028, seg=6, samples=2), cord)
+    for u, v in ((0, 0), (1, 0), (0, 1), (1, 1)):
+        it.add(ball(add(drape(u, v), (0, -0.012, 0)), 0.016), m['iron'])
+    return it
+
+
+def bull_tonic(m):
+    it = Item('bull_tonic')
+    # a stoneware bottle with a horned bull stamped on it, sealed with red wax
+    body = lathe([(0.0, 0.0), (0.05, 0.004), (0.062, 0.05), (0.06, 0.12), (0.04, 0.16), (0.02, 0.18), (0.022, 0.21), (0.0, 0.21)], c=(0, 0, 0), seg=40)
+    it.add(body, paint('#5b3b29', 'skin', edge=0.5, wash=0.8))
+    it.add(lathe([(0.0, 0.23), (0.026, 0.228), (0.028, 0.2), (0.0, 0.2)], c=(0, 0, 0), seg=24), m['wax'], 1)
+    it.add(ring((0, 0.19, 0), 0.025, 0.004, seg=24, rseg=6), m['string'])
+    it.add(ball((0, 0.08, 0.06), 0.022, sq=(1, 1, 0.3)), m['bone'])
+    for s in (-1, 1):
+        it.add(tube([(s * 0.012, 0.095, 0.064), (s * 0.03, 0.11, 0.062), (s * 0.034, 0.125, 0.06)], [0.005, 0.004, 0.0015], seg=6), m['bone'])
+    return it
+
+
+def magpie_charm(m):
+    it = Item('magpie_charm')
+    # a black-and-white feather and a bright coin bound together on a silver wire loop
+    it.add(ring((0, 0.11, 0), 0.016, 0.0035, rot=(math.pi / 2, 0, 0), seg=18, rseg=6), m['silver'])
+    feather(it, m, (0.0, 0.09, 0.0), 0.2, 0.04, tilt=-0.25)
+    it.add(lathe([(0.0, 0.004), (0.04, 0.004), (0.042, 0.0), (0.04, -0.004), (0.0, -0.004)], c=(0.04, 0.02, 0.01), rot=(math.pi / 2, 0, 0), seg=40), m['gold'])
+    it.add(ring((0.04, 0.02, 0.015), 0.03, 0.0025, rot=(math.pi / 2, 0, 0), seg=32, rseg=6), m['gold'])
+    it.add(tube([(0.0, 0.1, 0.0), (0.02, 0.07, 0.008), (0.04, 0.06, 0.01)], 0.0022, seg=6), m['silver'])
+    return it
+
+
+def picklock_ring(m):
+    it = Item('picklock_ring')
+    # a plain iron ring with a slender hooked pick folded along its band
+    it.add(ring((0, 0, 0), 0.06, 0.009, rot=(0, 0, math.pi / 2), seg=48, rseg=10, flat=1.6), m['iron'])
+    it.add(box((0, 0.064, 0), (0.03, 0.012, 0.03), bevel=0.003), m['dark'])
+    it.add(tube([(0.0, 0.07, 0.0), (0.0, 0.08, 0.04), (0.0, 0.074, 0.09), (0.0, 0.085, 0.1)], [0.004, 0.0035, 0.003, 0.002], seg=8), m['steel'])
+    it.add(ball((0, 0.07, 0), 0.008), m['brass'])
+    return it
+
+
+def herb_pouch(m):
+    it = Item('herb_pouch')
+    # a small green-dyed pouch on a cord, a sprig of herbs tucked in its flap
+    pouch = ball((0, 0.06, 0), 0.06, sq=(1.1, 0.95, 0.55), sub=4)
+    it.add(pouch, paint('#3f5a2e', 'leather', edge=0.5))
+    it.add(plate([(-0.05, 0.0), (0.05, 0.0), (0.035, -0.05), (0.0, -0.06), (-0.035, -0.05)], 0.006, at=(0, 0.1, 0.035), rot=(0.2, 0, 0), bevel=0.002), paint('#2e4422', 'leather'))
+    it.add(ball((0, 0.06, 0.042), 0.008), m['brass'])
+    it.add(tube([(-0.05, 0.08, 0), (-0.07, 0.16, 0), (0.0, 0.2, 0), (0.07, 0.16, 0), (0.05, 0.08, 0)], 0.003, seg=6, samples=4), m['string'])
+    for i in range(3):
+        it.add(ball((0.03 + i * 0.012, 0.13 + i * 0.012, 0.03), 0.014, sq=(1, 0.3, 0.6), rot=(0, 0, 0.6 + i * 0.2)), paint('#6b8a3a', 'cloth'))
+    return it
+
+
+def thorn_band(m):
+    it = Item('thorn_band')
+    # a bracelet of twisted dark briar wood, thorns standing out all round it
+    s = 0.065
+    pts = [(math.cos(a) * s, 0.0, math.sin(a) * s) for a in (i / 48 * math.pi * 2 for i in range(49))]
+    for k in range(2):
+        tw = [(x + math.cos(i * 0.9 + k * math.pi) * 0.006, y + math.sin(i * 0.9 + k * math.pi) * 0.006, z) for i, (x, y, z) in enumerate(pts)]
+        it.add(tube(tw, 0.0065, seg=8, samples=2), paint('#3a2a1c', 'wood'))
+    for i in range(12):
+        a = i / 12 * math.pi * 2
+        base = (math.cos(a) * s, 0.0, math.sin(a) * s)
+        tip = (math.cos(a) * (s + 0.03), 0.012 * (1 if i % 2 else -1), math.sin(a) * (s + 0.03))
+        it.add(tube([base, tip], [0.0055, 0.0], seg=6, samples=1), m['bone'])
+    return it
+
+
+def garnet(m):
+    it = Item('garnet')
+    # a cut red stone: an eight-sided crown over a pointed pavilion
+    g = lathe([(0.0, 0.0), (0.06, 0.05), (0.064, 0.056), (0.042, 0.08), (0.0, 0.08)], c=(0, 0, 0), seg=8)
+    kit.shade_flat(g)
+    it.add(g, gem((0.5, 0.02, 0.06), 0.6))
+    return it
+
+
+def moonstone(m):
+    it = Item('moonstone')
+    # a milky blue cabochon in a silver claw setting
+    it.add(ball((0, 0.035, 0), 0.05, sq=(1, 0.6, 0.8), sub=4), gem((0.78, 0.86, 1.0), 0.4))
+    it.add(ring((0, 0.02, 0), 0.05, 0.005, sq=0.8, seg=32, rseg=6), m['silver'])
+    for a in (0.4, 2.0, 3.6, 5.2):
+        it.add(tube([(math.cos(a) * 0.05, 0.015, math.sin(a) * 0.04), (math.cos(a) * 0.045, 0.05, math.sin(a) * 0.036)], [0.004, 0.002], seg=6, samples=1), m['silver'])
+    return it
+
+
+def coin_purse(m):
+    it = Item('coin_purse')
+    # a fat leather purse tied at the neck, a few coins spilt beside it
+    p = lathe([(0.0, 0.0), (0.06, 0.008), (0.08, 0.05), (0.07, 0.095), (0.03, 0.12), (0.025, 0.13), (0.04, 0.15), (0.0, 0.15)], c=(0, 0, 0), seg=36)
+    kit.noise_displace(p, 0.003, 0.02, seed=9)
+    it.add(p, m['leather'])
+    it.add(ring((0, 0.122, 0), 0.028, 0.004, seg=24, rseg=6), m['string'])
+    for x, z, t in ((0.1, 0.03, 0.0), (0.085, -0.04, 0.3), (0.12, -0.01, 0.15)):
+        it.add(lathe([(0.0, 0.004), (0.022, 0.004), (0.024, 0.0), (0.0, 0.0)], c=(x, 0.002 + t * 0.01, z), seg=24), m['gold'])
+    return it
+
+
+def jade_idol(m):
+    it = Item('jade_idol')
+    # a squat seated figure carved from green stone, hands on its belly, on a round plinth
+    jade = gem((0.22, 0.55, 0.32), 0.15)
+    it.add(lathe([(0.0, 0.0), (0.06, 0.0), (0.062, 0.02), (0.0, 0.02)], c=(0, 0, 0), seg=32), jade)
+    it.add(ball((0, 0.07, 0), 0.055, sq=(1, 1, 0.85), sub=4), jade)
+    it.add(ball((0, 0.145, 0.004), 0.038, sub=4), jade)
+    for s in (-1, 1):
+        it.add(limb((s * 0.045, 0.09, 0.02), (s * 0.012, 0.06, 0.05), 0.014, 0.012, seg=10), jade)
+        it.add(ball((s * 0.014, 0.155, 0.034), 0.006), m['gold'])
+    return it
+
+
+def gilt_chalice(m):
+    it = Item('gilt_chalice')
+    # a gold cup on a knopped stem, a red stone set in its bowl
+    it.add(lathe([(0.0, 0.0), (0.06, 0.004), (0.05, 0.016), (0.014, 0.03), (0.012, 0.09), (0.022, 0.1), (0.012, 0.11), (0.03, 0.13), (0.065, 0.2), (0.06, 0.2), (0.025, 0.14), (0.0, 0.135)], c=(0, 0, 0), seg=40), m['gold'], 1)
+    it.add(ring((0, 0.2, 0), 0.063, 0.004, seg=40, rseg=6), m['gold'])
+    it.add(ball((0, 0.165, 0.052), 0.011, sq=(1, 1, 0.5)), gem((0.6, 0.03, 0.08), 0.5))
+    return it
+
+
+def star_sapphire(m):
+    it = Item('star_sapphire')
+    # a deep blue domed stone with a pale six-rayed star in it, set in a gold ring
+    it.add(ball((0, 0.04, 0), 0.06, sq=(1, 0.65, 1), sub=4), gem((0.08, 0.18, 0.75), 0.5))
+    it.add(ring((0, 0.025, 0), 0.06, 0.007, seg=40, rseg=6), m['gold'])
+    for a in range(3):
+        q = a / 3 * math.pi
+        it.add(tube([(math.cos(q) * -0.045, 0.072, math.sin(q) * -0.045), (0, 0.08, 0), (math.cos(q) * 0.045, 0.072, math.sin(q) * 0.045)], 0.0018, seg=6, samples=2), m['glint'])
+    return it
+
+
 BUILD = dict(short_sword=short_sword, staff=staff, broadsword=broadsword, war_axe=war_axe, crossbow=crossbow, helm=helm, buckler=buckler,
              chain_mail=chain_mail, plate=plate_armour, draught=draught, holy_water=holy_water, trap_kit=trap_kit,
              fire_flask=fire_flask, smoke_bomb=smoke_bomb, ember_scroll=ember_scroll, lantern_oil=lantern_oil,
              wayfarer_buckle=wayfarer_buckle, bloodstone=bloodstone, owl_lens=owl_lens, iron_knot=iron_knot, cinder_ring=cinder_ring,
              gamblers_coin=gamblers_coin, ward_sigil=ward_sigil, hunters_fang=hunters_fang, lantern_shard=lantern_shard,
-             quickdraw_glove=quickdraw_glove)
+             quickdraw_glove=quickdraw_glove,
+             poultice=poultice, glare_powder=glare_powder, warding_salt=warding_salt, cave_flare=cave_flare, snare_net=snare_net, bull_tonic=bull_tonic,
+             magpie_charm=magpie_charm, picklock_ring=picklock_ring, herb_pouch=herb_pouch, thorn_band=thorn_band,
+             garnet=garnet, moonstone=moonstone, coin_purse=coin_purse, jade_idol=jade_idol, gilt_chalice=gilt_chalice, star_sapphire=star_sapphire)
 
 # how each item is turned for its picture (Blender Euler, radians) and how much of the frame it fills
 SHOW = dict(
@@ -854,6 +1067,22 @@ SHOW = dict(
     hunters_fang=((0.0, 0.0, 0.5), 0.88),
     lantern_shard=((0.0, 0.0, 0.35), 0.82),
     quickdraw_glove=((-0.25, -0.2, 0.3), 0.86),
+    poultice=((0.0, 0.0, 0.3), 0.84),
+    glare_powder=((0.0, 0.0, 0.3), 0.84),
+    warding_salt=((0.35, 0.0, 0.3), 0.86),
+    cave_flare=((0.0, -0.6, 0.35), 0.9),
+    snare_net=((0.5, 0.0, 0.3), 0.88),
+    bull_tonic=((0.0, 0.0, 0.3), 0.82),
+    magpie_charm=((0.1, 0.0, 0.3), 0.86),
+    picklock_ring=((0.4, 0.0, 0.5), 0.84),
+    herb_pouch=((0.0, 0.0, 0.3), 0.84),
+    thorn_band=((0.6, 0.0, 0.3), 0.86),
+    garnet=((0.5, 0.0, 0.3), 0.78),
+    moonstone=((0.45, 0.0, 0.3), 0.8),
+    coin_purse=((0.2, 0.0, 0.3), 0.84),
+    jade_idol=((0.0, 0.0, 0.3), 0.84),
+    gilt_chalice=((0.0, 0.0, 0.3), 0.84),
+    star_sapphire=((0.5, 0.0, 0.3), 0.8),
 )
 
 
@@ -915,7 +1144,7 @@ def frame(cam, o, fill):
 
 def main():
     args = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
-    ids = ALL if not args or args == ['all'] else ITEMS if args == ['items'] else TRINKETS if args == ['trinkets'] else args
+    ids = ALL if not args or args == ['all'] else ITEMS if args == ['items'] else TRINKETS if args == ['trinkets'] else DELVE if args == ['delve'] else args
     unknown = [a for a in ids if a not in BUILD]
     if unknown:
         raise SystemExit(f'[items] unknown item: {", ".join(unknown)} (known: {", ".join(ALL)})')
@@ -948,6 +1177,9 @@ def main():
     for i, iid in enumerate(TRINKETS):
         built[iid].hide_render = False
         built[iid].location = ((i % 6) * 0.4, -0.6 - (i // 6) * 0.4, 0)
+    for i, iid in enumerate(DELVE):
+        built[iid].hide_render = False
+        built[iid].location = ((i % 6) * 0.4, -1.6 - (i // 6) * 0.4, 0)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, 'src', 'items.blend'), compress=True)
 
 

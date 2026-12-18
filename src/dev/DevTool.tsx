@@ -17,6 +17,7 @@ import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawe
 import { DoorsSection } from './doorsSection';
 import { XRay } from './xray';
 import { RoomsSection } from './roomsSection';
+import { LootSection } from './lootSection';
 
 export default function DevTool() {
   const b = useDevBridge();
@@ -212,6 +213,7 @@ export default function DevTool() {
                 chill={[chill, setChill]}
               />
               <DoorsSection d={d} />
+              <LootSection d={d} />
             </>
           )}
 

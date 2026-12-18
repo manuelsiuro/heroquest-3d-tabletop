@@ -5,6 +5,7 @@ import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
+import { DELVE_BELT, LOCK } from '../content/delveLoot';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
 import { COLLAPSE } from '../content/collapse';
@@ -41,7 +42,7 @@ export function itemDesc(id: ItemId): string {
 
 interface BeltUi {
   /** The inventory button's verb. */
-  verb: 'inv.throw' | 'inv.read' | 'inv.burn';
+  verb: 'inv.throw' | 'inv.read' | 'inv.burn' | 'inv.apply' | 'inv.drink' | 'inv.scatter' | 'inv.light';
   /** What it is used on: the hero (at once), a foe (a lone one is taken at once) or a tile picked on the board. */
   aim: 'self' | 'foe' | 'tile';
   /** The chronicle's colour for its use. */
@@ -64,6 +65,13 @@ export const BELT_UI: Record<BeltItem, BeltUi> = {
   // lantern oil has no foe to miss: the tide is low
   lantern_oil: { verb: 'inv.burn', aim: 'self', tone: 'magic', rule: () => t('tip.belt.lantern_oil', { n: -DREAD.oil }), noTarget: 'err.noTide' },
   ember_scroll: { verb: 'inv.read', aim: 'foe', tone: 'magic', rule: () => t('tip.belt.ember_scroll', { n: BELT_NUMBERS.scrollDice }) },
+  // the Deep Vaults' items
+  poultice: { verb: 'inv.apply', aim: 'self', tone: 'treasure', rule: () => t('tip.belt.poultice', { n: DELVE_BELT.poulticeHeal }), noTarget: 'err.noWounded' },
+  glare_powder: { verb: 'inv.throw', aim: 'self', tone: 'magic', rule: () => t('tip.belt.glare_powder'), noTarget: 'err.noFoeNear' },
+  warding_salt: { verb: 'inv.scatter', aim: 'self', tone: 'magic', rule: () => t('tip.belt.warding_salt', { n: DELVE_BELT.saltWard }) },
+  cave_flare: { verb: 'inv.light', aim: 'self', tone: 'info', rule: () => t('tip.belt.cave_flare', { n: DELVE_BELT.flareReach }) },
+  snare_net: { verb: 'inv.throw', aim: 'foe', tone: 'combat', rule: () => t('tip.belt.snare_net', { n: DELVE_BELT.netRange }) },
+  bull_tonic: { verb: 'inv.drink', aim: 'self', tone: 'combat', rule: () => t('tip.belt.bull_tonic', { n: DELVE_BELT.tonicDice }), noTarget: 'err.tonicTaken' },
 };
 
 export const beltRule = (id: BeltItem) => BELT_UI[id].rule();
@@ -135,8 +143,12 @@ export function trinketRule(id: TrinketId): string {
     hunters_fang: T.fangDice,
     lantern_shard: -T.shardTide,
     quickdraw_glove: T.gloveDice,
+    magpie_charm: 0,
+    picklock_ring: LOCK.ringBonus,
+    herb_pouch: T.herbHeal,
+    thorn_band: T.thornDamage,
   };
-  return t(`tip.trinket.${id}`, { n: n[id], pct: percent(T.coinShare) });
+  return t(`tip.trinket.${id}`, { n: n[id], pct: percent(id === 'magpie_charm' ? T.magpieShare : T.coinShare) });
 }
 
 /** An elite trait's rule, its number from ELITE. */
@@ -170,6 +182,7 @@ export function interactTip(use: UseKind): string {
   if (use === 'pray') return t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
   if (use === 'chandelier') return t('tip.chandelier', { n: PIECE.chandelierDamage });
   if (use === 'interact') return t('tip.interact');
+  if (use === 'picklock') return t('tip.picklock', { need: LOCK.need });
   return t(`tip.${use}`);
 }
 

@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
 import { describe, expect, it } from 'vitest';
 import { HEROES } from '../src/content/heroes';
 import { ITEMS, SHOP_ORDER } from '../src/content/items';
@@ -7,7 +8,7 @@ import { SPELL_NUMBERS } from '../src/content/spells';
 import { ASHGATE } from '../src/content/quests/ashgate';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
-import { TRINKETS, type Equipment, type HeroState, type ItemDef, type ItemId, type WeaponId } from '../src/engine/types';
+import { TRINKETS, VALUABLES, type Equipment, type HeroState, type ItemDef, type ItemId, type WeaponId } from '../src/engine/types';
 
 const sum = (parts: { n: number }[]) => parts.reduce((a, p) => a + p.n, 0);
 
@@ -51,7 +52,7 @@ describe('inventory stat breakdown', () => {
 
 describe('item pictures', () => {
   it('exist for every Armory item and trinket', () => {
-    for (const id of [...SHOP_ORDER, ...TRINKETS]) {
+    for (const id of [...SHOP_ORDER, ...TRINKETS, ...DELVE_BELT_ITEMS, ...VALUABLES]) {
       expect(existsSync(join(__dirname, '..', 'public', 'items', `${id}.webp`)), id).toBe(true);
     }
   });

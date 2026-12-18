@@ -1,6 +1,7 @@
 import { SOLID_PIECE } from '../content/pieces';
 import { Board, buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
-import { BIOMES, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS } from './types';
+import { ITEMS } from '../content/items';
+import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, TERRAINS, VALUABLES } from './types';
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -17,6 +18,8 @@ import { BIOMES, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, R
  * Room shapes (delve floors): one known shape for each room on the map, and no other.
  * The Deep Vaults' doors (see checkDoorWorks): a locked door's key, and a rune seal's switch, can
  * be reached without passing that door.
+ * Chests hold known consumables; a Deep Vaults chest (one with a kind) known valuables, gold and
+ * traps of whole numbers, a lock only on a strongbox, gear only on a rack.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -84,6 +87,7 @@ export function validateQuest(q: QuestDef): string[] {
   };
   q.furniture.forEach((f, i) => furnitureTiles(f).forEach(([x, y]) => claim(x, y, `furniture ${i + 1} ${f.type}`)));
   q.chests.forEach((c, i) => claim(c.x, c.y, `chest ${c.id ?? i + 1}`));
+  q.chests.forEach((c, i) => errs.push(...chestErrors(c, `chest ${c.id ?? i + 1}`)));
   (q.props ?? []).forEach((p) => claim(p.x, p.y, `prop ${p.id}`));
   // pieces: barrels, levers and statues fill their tile; a chandelier hangs over one; a bridge spans tiles
   const solidPiece = new Uint8Array(b.w * b.h);
@@ -383,4 +387,22 @@ function checkDoorWorks(q: QuestDef, b: Board, blocked: Set<string>, progress: P
     if (m.key && !q.doors.some((d) => d.lock === m.key)) errs.push(`the ${m.key} key a monster carries opens no door`);
     if (m.key && m.boss) errs.push('a boss carries a key');
   }
+}
+
+/** What is wrong with a chest's contents (a Deep Vaults chest's kind, lock, gear and valuables too). */
+function chestErrors(c: ChestDef, what: string): string[] {
+  const errs: string[] = [];
+  for (const it of c.items ?? []) if (ITEMS[it]?.slot !== 'consumable') errs.push(`${what} holds an unknown item ${String(it)}`);
+  if (!Number.isInteger(c.gold) || c.gold < 0) errs.push(`${what} holds ${c.gold} gold`);
+  if (c.trap !== undefined && (!Number.isInteger(c.trap) || c.trap < 0)) errs.push(`${what} has a trap of ${c.trap}`);
+  if (c.kind === undefined) {
+    if (c.valuables || c.locked || c.gear || c.trinket) errs.push(`${what} has Deep Vaults loot but no kind`);
+    return errs;
+  }
+  if (!CHEST_KINDS.includes(c.kind)) errs.push(`${what} is of unknown kind ${String(c.kind)}`);
+  for (const v of c.valuables ?? []) if (!VALUABLES.includes(v)) errs.push(`${what} holds an unknown valuable ${String(v)}`);
+  if (Boolean(c.locked) !== (c.kind === 'strongbox')) errs.push(`${what}: only a strongbox is locked, and it always is`);
+  if (c.gear && c.kind !== 'rack') errs.push(`${what}: only a weapon rack holds gear`);
+  if (c.relic) errs.push(`${what}: a relic chest has no kind`);
+  return errs;
 }

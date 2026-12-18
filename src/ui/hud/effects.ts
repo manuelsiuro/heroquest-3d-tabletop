@@ -5,7 +5,7 @@ import { t } from '../../i18n';
 import type { IconName } from '../forge/icons';
 
 export interface HeroEffect {
-  id: 'kindled' | 'ward' | 'veil' | 'relic' | `key:${KeyColor}`;
+  id: 'kindled' | 'ward' | 'veil' | 'might' | 'relic' | `key:${KeyColor}`;
   icon: IconName;
   /** The icon's colour class. */
   cls: string;
@@ -22,6 +22,7 @@ export function heroEffects(h: HeroState): HeroEffect[] {
     h.kindled && { id: 'kindled', icon: 'flame', cls: 'text-ember', label: t('hud.kindled'), text: t('inv.kindled', { n: SPELL_NUMBERS.kindleDice }) },
     h.ward > 0 && { id: 'ward', icon: 'shield', cls: 'text-frost', label: t('hud.warded'), text: t('inv.ward', { n: h.ward }) },
     h.veil && { id: 'veil', icon: 'rune', cls: 'text-moss', label: t('hud.veiled'), text: t('inv.veil') },
+    Boolean(h.might) && { id: 'might', icon: 'swords', cls: 'text-ember', label: t('hud.might'), text: t('inv.might', { n: h.might ?? 0 }) },
     Boolean(h.relic) && { id: 'relic', icon: 'crown', cls: 'text-ember-hi', label: t('hud.relic'), text: t(`relic.${h.relic}`) },
     // the keys of the Deep Vaults' locked doors, each in its colour (one of a colour on a floor)
     ...[...new Set(h.keys ?? [])].map((k): HeroEffect => ({ id: `key:${k}`, icon: 'key', cls: KEY_CLS[k], label: t(`key.${k}`), text: t('inv.key') })),

@@ -6,15 +6,16 @@
 import { DREAD } from '../content/dread';
 import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
-import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE, ITEMS } from '../content/items';
+import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
 import { TRAPS } from '../content/traps';
-import { CACHE_GOLD, CACHE_POOL, CARDS } from '../content/treasure';
-import { TRINKET, foundGold } from '../content/trinkets';
+import { CACHE_GOLD, CARDS } from '../content/treasure';
+import { TRINKET, foundGold, herbHeal } from '../content/trinkets';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
-import { canBuy, wearFree } from './campaign';
+import { wearFree } from './campaign';
+import { cacheGear, openDelveChest } from './chests';
 import { collapseRound, floodRise } from './collapse';
 import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
@@ -69,7 +70,7 @@ import {
   terrainRule,
   visibleOf,
 } from './queries';
-import { d6, int } from './rng';
+import { d6 } from './rng';
 import { spawnNear } from './spawn';
 import { treasureDeck } from './state';
 import { enterRoom, kindleBrazier, tideRound } from './tide';
@@ -81,7 +82,6 @@ import {
   DY,
   GameState,
   HeroState,
-  ItemId,
   SpellId,
   StepResult,
   TriggerWhen,
@@ -190,6 +190,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       // a kindled blow is fire (a skeleton it fells stays down)
       const fire = h.kindled;
       h.kindled = false;
+      // a bull tonic's strength goes into this one blow
+      if (h.might) delete h.might;
       h.turn.acted = true;
       if (usingCleave) h.turn.cleave = 2;
       const killed = resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
@@ -232,7 +234,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     case 'drink': {
       if (!canDrink(s, h)) return h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody';
       h.draughts -= 1;
-      const amount = heal(h, DRAUGHT_HEAL);
+      const amount = heal(h, herbHeal(h, DRAUGHT_HEAL));
       ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'draught' });
       return null;
     }
@@ -454,22 +456,6 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
   if (card.wanderer) spawnNear(ctx, ctx.q.wanderer, h.x, h.y, 'card');
 }
 
-/** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
-function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
-  const e = h.equipment;
-  const fits = CACHE_POOL.filter((item) => {
-    const def = ITEMS[item];
-    if (canBuy({ ...h, gold: 1e9 }, item)) return false;
-    // a better blade, or a crossbow only for empty hands (it would take a melee weapon's dice away)
-    if (def.slot === 'weapon') return !e.weapon || (!def.ranged && !ITEMS[e.weapon].ranged && ITEMS[e.weapon].price < def.price);
-    if (def.slot === 'body') return !e.body;
-    if (def.slot === 'helm') return !e.helm;
-    if (def.slot === 'shield') return !e.shield;
-    return false;
-  });
-  return fits.length ? fits[int(ctx.s, fits.length)] : null;
-}
-
 function doSearchTraps(ctx: Ctx, h: HeroState) {
   const { s, b } = ctx;
   h.turn.acted = true;
@@ -484,6 +470,13 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
   for (const t of s.traps) {
     if (!t.found && !t.spent && inArea(t.x, t.y)) {
       t.found = true;
+      traps++;
+    }
+  }
+  // a Deep Vaults trapped chest: the search finds its trap (opening it is then safe)
+  for (const c of s.chests) {
+    if (c.kind && c.trap && !c.opened && !c.trapFound && inArea(c.x, c.y)) {
+      c.trapFound = true;
       traps++;
     }
   }
@@ -507,6 +500,8 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
 const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => string | null> = {
   chest: (ctx, h, id) => {
     const chest = ctx.s.chests.find((c) => c.id === id)!;
+    // a Deep Vaults chest has a kind: a lock, valuables, gear (engine/chests.ts)
+    if (chest.kind) return openDelveChest(ctx, h, chest);
     h.turn.acted = true;
     chest.opened = true;
     const gold = foundGold(h, chest.gold);
@@ -630,6 +625,9 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
     return null;
   },
 };
+
+/** Opens chest `id` as hero `h` would (the developer tool's "open all chests"; the hero need not stand next to it). */
+export const openChestAs = (ctx: Ctx, h: HeroState, id: string) => INTERACT.chest(ctx, h, id);
 
 // ---------------------------------------------------------------- triggers
 /** Whether a trigger's condition holds at the start of `round` (`every`: r ≥ from, (r - from) % n === 0). */
