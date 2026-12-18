@@ -18,6 +18,7 @@ import { rng, vnoise } from '../../lib/math';
 import { CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
 import { tileToWorld } from './tiles';
 import { BOARD_RENDER_ORDER } from '../models/kit';
+import { createChunker, isBig } from './chunks';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -45,6 +46,8 @@ export interface BoardMeshes {
   setQuality(q: Quality): void;
   /** Leaves out the paving (and its floor marks) of these tiles: a chasm opens there. */
   setFloorHidden(tiles: Iterable<number>): void;
+  /** A big board shows only the chunks near explored tiles (a written quest's board ignores this). */
+  setExplored(explored: (i: number) => boolean): void;
   dispose(): void;
 }
 
@@ -514,6 +517,48 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   addWalls(trimGeos, trimMat, 'wallcaps');
   if (ironGeos.length) addWalls(ironGeos, cut(metalMaterial('blackiron').clone()), 'railings');
   if (roofGeos.length) addWalls(roofGeos, cut(stoneMaterial('#3a4142').clone()), 'roofs');
+  // the closures returned below keep this function's scope alive: let the merged pieces go
+  wallGeos.clear();
+  trimGeos.length = 0;
+  ironGeos.length = 0;
+  roofGeos.length = 0;
+  joints.clear();
+  doorEnds.clear();
+  rockTiles.length = 0;
+
+  // a big board is cut into chunks (see chunks.ts); the paving's slots follow their instances
+  const chunker = isBig(b) ? createChunker(b) : null;
+  if (chunker) {
+    const moved = chunker.split(group);
+    for (const list of slots.values())
+      for (const sl of list) {
+        const to = moved.get(sl.mesh)?.[sl.k];
+        if (to) {
+          sl.mesh = to.mesh;
+          sl.k = to.k;
+        }
+      }
+    owned.push(...chunker.made);
+    // the whole meshes the chunks were cut from are gone: free their buffers now
+    const used = new Set<THREE.BufferGeometry>();
+    group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) used.add((o as THREE.Mesh).geometry);
+    });
+    for (let k = owned.length - 1; k >= 0; k--) {
+      const g = owned[k] as THREE.BufferGeometry;
+      if (!g.isBufferGeometry || used.has(g)) continue;
+      g.dispose();
+      owned.splice(k, 1);
+    }
+  }
+  let low = quality === 'low';
+  let explored: (i: number) => boolean = () => false;
+  const lowOff = (o: THREE.Object3D) => low && (o.name.startsWith('marks') || o.name.startsWith('water'));
+  const applyShown = () => {
+    if (chunker) chunker.setExplored(explored, lowOff);
+    else for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = !low;
+  };
+  applyShown();
 
   const tmpCam = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
@@ -544,7 +589,13 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       dressing?.update(time);
     },
     setQuality(q) {
-      for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = q !== 'low';
+      low = q === 'low';
+      applyShown();
+    },
+    setExplored(e) {
+      if (!chunker) return;
+      explored = e;
+      applyShown();
     },
     setFloorHidden(tiles) {
       const next = new Set(tiles);
@@ -564,7 +615,9 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     },
     dispose() {
       // instanced meshes own their matrix and colour buffers
-      for (const o of group.children) if (o instanceof THREE.InstancedMesh) o.dispose();
+      group.traverse((o) => {
+        if (o instanceof THREE.InstancedMesh) o.dispose();
+      });
       owned.forEach((o) => o.dispose());
       water?.normalMap?.dispose();
       dressing?.dispose();

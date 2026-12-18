@@ -25,12 +25,14 @@ interface Sway {
 
 /**
  * Moves the first `n` points by their velocities (`rise` scales the vertical one) plus the
- * shared sway, wrapping round the board's box (w × d, from 0.02 up to `top`).
+ * shared sway, wrapping round a box w × d centred on (cx, cz), from 0.02 up to `top`: the board,
+ * or on a big board a window that follows the view (a mote left behind comes round in front).
  */
-function drift(pos: THREE.BufferAttribute, vel: Float32Array, n: number, dt: number, time: number, w: number, d: number, top: number, sway: Sway, rise = 1) {
+function drift(pos: THREE.BufferAttribute, vel: Float32Array, n: number, dt: number, time: number, w: number, d: number, top: number, sway: Sway, rise = 1, cx = 0, cz = 0) {
   const a = pos.array as Float32Array;
   const hw = w / 2;
   const hd = d / 2;
+  const wrap = (v: number, lo: number, span: number) => lo + ((((v - lo) % span) + span) % span);
   for (let i = 0; i < n; i++) {
     const k = i * 3;
     a[k] += (vel[k] + Math.sin(time * sway.fx + i) * sway.amp) * dt;
@@ -38,10 +40,8 @@ function drift(pos: THREE.BufferAttribute, vel: Float32Array, n: number, dt: num
     a[k + 2] += (vel[k + 2] + Math.cos(time * sway.fz + i * sway.phase) * sway.amp) * dt;
     if (a[k + 1] > top) a[k + 1] = 0.02;
     else if (a[k + 1] < 0.02) a[k + 1] = top;
-    if (a[k] > hw) a[k] = -hw;
-    else if (a[k] < -hw) a[k] = hw;
-    if (a[k + 2] > hd) a[k + 2] = -hd;
-    else if (a[k + 2] < -hd) a[k + 2] = hd;
+    if (a[k] > cx + hw || a[k] < cx - hw) a[k] = wrap(a[k], cx - hw, w);
+    if (a[k + 2] > cz + hd || a[k + 2] < cz - hd) a[k + 2] = wrap(a[k + 2], cz - hd, d);
   }
   pos.needsUpdate = true;
 }
@@ -56,6 +56,9 @@ export class AirMotes {
   private mat: THREE.PointsMaterial;
 
   private top: number;
+  /** The centre of the box the motes drift in (see follow). */
+  private cx = 0;
+  private cz = 0;
 
   constructor(kind: Air, color: number, private w: number, private d: number, count: number, seed: number, fog: FogOfWar) {
     const def = AIR[kind];
@@ -94,7 +97,13 @@ export class AirMotes {
 
   update(dt: number, time: number) {
     const pos = this.geo.getAttribute('position') as THREE.BufferAttribute;
-    drift(pos, this.vel, pos.count, dt, time, this.w, this.d, this.top, AIR_SWAY);
+    drift(pos, this.vel, pos.count, dt, time, this.w, this.d, this.top, AIR_SWAY, 1, this.cx, this.cz);
+  }
+
+  /** A big board: the motes fill a window round (x, z) instead of the whole board. */
+  follow(x: number, z: number) {
+    this.cx = x;
+    this.cz = z;
   }
 
   dispose() {
@@ -116,6 +125,8 @@ export class TideAsh {
   private shown = 0;
   private readonly grey = new THREE.Color(0xa49a8e);
   private readonly hot = new THREE.Color(0xff4a14).multiplyScalar(2.4);
+  private cx = 0;
+  private cz = 0;
 
   constructor(private w: number, private d: number, private max: number, seed: number, fog: FogOfWar) {
     const r = rng(seed);
@@ -166,7 +177,13 @@ export class TideAsh {
   update(dt: number, time: number, heat: number) {
     if (!this.shown) return;
     // hot ash rises on the heat; cold ash settles
-    drift(this.geo.getAttribute('position') as THREE.BufferAttribute, this.vel, this.shown, dt, time, this.w, this.d, 2.6, ASH_SWAY, heat > 0.5 ? -1 : 1);
+    drift(this.geo.getAttribute('position') as THREE.BufferAttribute, this.vel, this.shown, dt, time, this.w, this.d, 2.6, ASH_SWAY, heat > 0.5 ? -1 : 1, this.cx, this.cz);
+  }
+
+  /** A big board: the ash fills a window round (x, z) instead of the whole board. */
+  follow(x: number, z: number) {
+    this.cx = x;
+    this.cz = z;
   }
 
   dispose() {

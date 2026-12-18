@@ -428,7 +428,7 @@ export class Furnishings {
     }
     for (const [k, o] of this.relics)
       if (!keep.has(k)) {
-        this.level.remove(o);
+        o.removeFromParent();
         disposeRelic(o);
         this.relics.delete(k);
       }
@@ -446,7 +446,7 @@ export class Furnishings {
   removeTrap(id: string) {
     const t = this.traps.get(id);
     if (!t) return;
-    this.level.remove(t.root);
+    t.root.removeFromParent();
     t.dispose();
     this.traps.delete(id);
     this.live = this.live.filter((p) => p !== t);

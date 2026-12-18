@@ -477,7 +477,11 @@ function drowned(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, 
       o.rotation.y = list[i].rot;
       return 0.5 + r() * 0.5;
     });
-    if (m) bobs.push({ mesh: m, list, y });
+    if (m) {
+      // drifting: its instances move every frame, so a big board never splits it (chunks.ts)
+      m.userData.keepWhole = true;
+      bobs.push({ mesh: m, list, y });
+    }
   });
   const o = new THREE.Object3D();
   return (time) => {

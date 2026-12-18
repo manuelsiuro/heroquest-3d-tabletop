@@ -35,6 +35,8 @@ import { disposeFurnishCaches, facingIntoRoom, Furnishings } from './furnish';
 import { Floaters, TileOverlay, type FloatStyle, type Highlights } from './overlay';
 import { hashStr } from '../../lib/math';
 import { Tasks } from '../tasks';
+import { isBig } from './chunks';
+import { SceneStream } from './stream';
 
 export type { FigureKey } from './figures';
 
@@ -58,6 +60,12 @@ export interface WorldOptions {
 export type { FloatStyle } from './overlay';
 
 const TMP = new THREE.Vector3();
+/** Where the key light stands from the point it lights (the board's centre, or on a big board the view's target). */
+const KEY_OFFSET = new THREE.Vector3(-6, 14, 8);
+/** Half the side of a big board's shadow box, in tiles: the farthest view sees about this far. */
+const SHADOW_HALF = 22;
+/** The side of the window a big board's air drifts in, in tiles. */
+const AIR_WINDOW = 36;
 const RAY = new THREE.Raycaster();
 const NDC = new THREE.Vector2();
 
@@ -117,6 +125,10 @@ export class World {
   private cam: CameraRig;
   /** What the board layers (terrain, pieces, hazards) may ask of the World. */
   private host: SceneHost;
+  /** A big board: the key light, its shadow box and the air follow the view (see followView). */
+  private bigShadow = false;
+  /** A big board: only what stands near the view stays in the scene graph (null on a small board). */
+  private stream: SceneStream | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -161,7 +173,7 @@ export class World {
     this.cam = new CameraRig(this.camera, this.controls, this.opts, (dur, fn) => this.tween(dur, fn));
 
     this.scene.add(this.hemi, this.key, this.key.target, this.lights.lantern, this.level);
-    this.key.position.set(-6, 14, 8);
+    this.key.position.copy(KEY_OFFSET);
     this.key.castShadow = true;
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.02;
@@ -218,12 +230,15 @@ export class World {
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
     this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome, BUILDINGS[this.q.id] ?? '');
     this.level.add(this.boardMeshes.group);
-    const motes = this.quality === 'low' ? 0 : Math.round(b.w * b.h * (this.quality === 'high' ? 0.7 : 0.35));
+    this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
+    // a big board's air fills a window that follows the view (see followView), not the whole board
+    const [aw, ah] = isBig(b) ? [AIR_WINDOW, AIR_WINDOW] : [b.w, b.h];
+    const motes = this.quality === 'low' ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
-      this.air = new AirMotes(biome.air, biome.airColor, b.w, b.h, motes, b.w * 13 + b.h, this.fog);
+      this.air = new AirMotes(biome.air, biome.airColor, aw, ah, motes, b.w * 13 + b.h, this.fog);
       this.level.add(this.air.points);
       // the Ash Tide's ash, shown as the tide rises
-      this.ash = new TideAsh(b.w, b.h, Math.round(motes * 1.1), b.w * 7 + b.h * 5, this.fog);
+      this.ash = new TideAsh(aw, ah, Math.round(motes * 1.1), b.w * 7 + b.h * 5, this.fog);
       this.level.add(this.ash.points);
     }
     this.mood.setBase(biome, this.ash);
@@ -263,8 +278,10 @@ export class World {
     ground.position.y = -0.3;
     this.level.add(ground);
 
-    // shadow camera covers the board
-    const half = Math.max(b.w, b.h) * 0.62;
+    // shadow camera covers the board; a big board's follows the view instead (see followView)
+    this.bigShadow = isBig(b);
+    this.stream = this.bigShadow ? new SceneStream(this.level) : null;
+    const half = this.bigShadow ? SHADOW_HALF : Math.max(b.w, b.h) * 0.62;
     const sc = this.key.shadow.camera;
     sc.left = -half;
     sc.right = half;
@@ -297,6 +314,8 @@ export class World {
   }
 
   private clearLevel() {
+    this.stream?.clear();
+    this.stream = null;
     this.overlay?.dispose();
     this.overlay = null;
     this.figs.clear();
@@ -447,6 +466,7 @@ export class World {
     this.synced = { s, visible: seen };
     const visible = this.reveal ? this.everything() : seen;
     this.fog.set(visible, this.reveal ? visible : s.explored);
+    this.boardMeshes?.setExplored((i) => this.reveal || this.fog.explored(i));
     this.terrain?.setAll(s.terrain ?? []);
     this.terrain?.refresh();
     this.terrain?.setVents(s.vents ?? []);
@@ -486,6 +506,7 @@ export class World {
   setFog(visible: ArrayLike<number>, explored: ArrayLike<number>) {
     if (this.reveal) visible = explored = this.everything();
     this.fog.set(visible, explored);
+    this.boardMeshes?.setExplored((i) => this.reveal || this.fog.explored(i));
     this.applyGates();
     this.terrain?.refresh();
   }
@@ -1105,6 +1126,8 @@ export class World {
 
     // camera follow, controls, shake (real time)
     this.cam.update(realDt);
+    if (this.bigShadow) this.followView();
+    this.stream?.update(this.controls.target);
     this.boardMeshes?.updateCutaway(this.camera, this.controls.target, true);
     this.sky?.update(this.camera, this.time);
     this.furnish?.updateWallHung();
@@ -1124,6 +1147,23 @@ export class World {
       }
     }
   };
+
+  /**
+   * On a big board the key light keeps its angle but moves with the view, and its shadow box
+   * covers only the ground around the camera's target, snapped to whole shadow-map texels so
+   * shadows do not crawl as the view glides. The air's window follows the target too.
+   */
+  private followView() {
+    const t = this.controls.target;
+    this.air?.follow(t.x, t.z);
+    this.ash?.follow(t.x, t.z);
+    const texel = (SHADOW_HALF * 2) / this.key.shadow.mapSize.x;
+    const x = Math.round(t.x / texel) * texel;
+    const z = Math.round(t.z / texel) * texel;
+    this.key.target.position.set(x, 0, z);
+    this.key.position.set(x + KEY_OFFSET.x, KEY_OFFSET.y, z + KEY_OFFSET.z);
+    this.key.target.updateMatrixWorld();
+  }
 
   dispose() {
     this.disposed = true;

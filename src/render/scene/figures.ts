@@ -215,7 +215,7 @@ export class FigureLayer {
   remove(key: FigureKey) {
     const f = this.figures.get(key);
     if (!f) return;
-    this.level.remove(f.rig.root);
+    f.rig.root.removeFromParent();
     f.aura?.dispose();
     f.rig.dispose();
     f.ice?.geometry.dispose();
@@ -468,7 +468,8 @@ export class FigureLayer {
         f.fade = Math.max(0, f.fade - dt * 4);
         if (f.fade === 0) f.rig.root.visible = false;
       }
-      if (f.rig.root.visible) f.rig.update(dt, time);
+      // a figure parked far from the view (a big board, see stream.ts) does not animate
+      if (f.rig.root.visible && !f.rig.root.userData.parked) f.rig.update(dt, time);
       if (f.aura && f.rig.root.visible) {
         if (f.flare) {
           f.flare = Math.max(0, f.flare - dt * 1.6);

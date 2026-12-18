@@ -1,11 +1,14 @@
-// Dev preview of the settings: every quest with its whole map revealed
-// (dashboard: /dev/#/environments, or /dev/environments.html?quest=2&q=high&view=iso&light=1).
+// Dev preview of the settings: every quest with its whole map revealed, and generated delve
+// floors up to the 128×128 stress map (dashboard: /dev/#/environments, or
+// /dev/environments.html?quest=2&q=high&view=iso&light=1; `quest` may be a delve id).
 // Whole map frames the board from above, the work light lights it evenly (the game lights only
-// what is near), and the game's camera keys move the view.
+// what is near), and the game's camera keys move the view. The readout counts what a frame
+// costs: draw calls, triangles, the frame's CPU time and the frame rate.
 import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
 import { newCampaign } from '../src/engine/campaign';
-import { terrainCode } from '../src/engine/queries';
+import { terrainCode, visibleOf } from '../src/engine/queries';
+import { delveId } from '../src/content/delve/spec';
 import { createGame } from '../src/engine/state';
 import { loadFigures, questFigures } from '../src/render/models';
 import * as THREE from 'three';
@@ -14,7 +17,18 @@ import { qualitySelect, startQuality } from './stage';
 
 let quality = startQuality('high');
 let view = (query.get('view') as CameraView | null) ?? 'iso';
-let current = Math.min(QUESTS.length - 1, Math.max(0, Number(query.get('quest') ?? 0) || 0));
+/** The written quests, then a delve floor of each size (the last is the stress map). */
+const SCENES = [
+  ...QUESTS.map((q) => q.id),
+  delveId({ size: 'long', floors: 3, floor: 0, seed: 1 }),
+  delveId({ size: 'vast', floors: 3, floor: 1, seed: 1 }),
+  delveId({ size: 'vast', floors: 3, floor: 2, seed: 1 }),
+  delveId({ size: 'stress', floors: 1, floor: 0, seed: 1 }),
+];
+const asked = query.get('quest') ?? '0';
+let current = SCENES.includes(asked) ? SCENES.indexOf(asked) : Math.min(SCENES.length - 1, Math.max(0, Number(asked) || 0));
+/** Off: the fog of war as a game starts (only what the company sees is drawn and explored). */
+let revealAll = query.get('fog') !== '1';
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const info = readout();
 const party = newCampaign().party;
@@ -22,27 +36,72 @@ let world: World | null = null;
 
 async function show(index: number) {
   current = index;
-  const quest = QUESTS[index];
+  const quest = questById(SCENES[index]);
   await loadFigures(questFigures(quest, party.map((h) => h.cls)));
   world?.dispose();
   world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, onPick: () => {} });
   const s = createGame(quest, party, 7);
-  const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);
-  s.explored = Array.from(all);
-  world.load(s, all);
+  const t0 = performance.now();
+  if (revealAll) {
+    const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);
+    s.explored = Array.from(all);
+    world.load(s, all);
+  } else world.load(s, visibleOf(s));
+  loadMs = performance.now() - t0;
+  hookFrame(world);
   // a preview may look at the whole board from far away
   world.controls.maxDistance = 80;
   world.scene.add(workLight);
   world.setView(view);
   Object.assign(window, { __world: world, __state: () => s });
-  info(`${quest.id} · setting: ${quest.biome} · quality ${quality}`);
-  query.set('quest', index);
+  label = `${quest.id} · ${quest.map[0].length}×${quest.map.length} · setting: ${quest.biome} · quality ${quality}`;
+  info(label);
+  query.set('quest', index < QUESTS.length ? index : SCENES[index]);
 }
+
+// ---------------------------------------------------------------- what a frame costs
+
+let label = '';
+let loadMs = 0;
+/** CPU time of the World's own frame (update and render calls), in ms, smoothed. */
+let cpuMs = 0;
+function hookFrame(w: World) {
+  const host = w as unknown as { frame: (now: number) => void };
+  const own = host.frame;
+  host.frame = (now: number) => {
+    const t = performance.now();
+    own(now);
+    cpuMs += (performance.now() - t - cpuMs) * 0.1;
+  };
+  w.renderer.info.autoReset = false;
+}
+let frames = 0;
+let fps = 60;
+let lastNow = 0;
+const stats = { calls: 0, triangles: 0 };
+function measure(now: number) {
+  requestAnimationFrame(measure);
+  if (lastNow) fps += (1000 / Math.max(1, now - lastNow) - fps) * 0.05;
+  lastNow = now;
+  if (!world) return;
+  const r = world.renderer.info.render;
+  // one frame's worth: the World draws once per animation frame, this runs once per frame too
+  stats.calls = r.calls;
+  stats.triangles = r.triangles;
+  world.renderer.info.reset();
+  if (frames++ % 20 === 0) {
+    info(
+      `${label}\n${stats.calls} draw calls · ${(stats.triangles / 1e6).toFixed(2)} M triangles · CPU ${cpuMs.toFixed(1)} ms/frame · ${fps.toFixed(0)} fps · built in ${loadMs.toFixed(0)} ms`,
+    );
+  }
+  Object.assign(window, { __stats: () => ({ ...stats, cpuMs, fps, loadMs }) });
+}
+requestAnimationFrame(measure);
 
 /** The whole board from above, filling the window. */
 function wholeMap() {
   if (!world) return;
-  const q = QUESTS[current];
+  const q = questById(SCENES[current]);
   const w = q.map[0].length;
   const h = q.map.length;
   world.focus((w - 1) / 2, (h - 1) / 2, true);
@@ -59,12 +118,18 @@ const workLight = new THREE.HemisphereLight('#fff1dc', '#3a3430', 0);
 
 const ui = panel('Environments');
 const scene = ui.section('Scene');
+const sceneName = (id: string, i: number) => `${i} · ${id}${i < QUESTS.length ? ` (${QUESTS[i].biome})` : ''}`;
 scene.select(
   'Quest',
-  QUESTS.map((q, i) => `${i} · ${q.id} (${q.biome})`),
-  `${current} · ${QUESTS[current].id} (${QUESTS[current].biome})`,
+  SCENES.map(sceneName),
+  sceneName(SCENES[current], current),
   (v) => void show(Number(v.split(' ')[0])),
 );
+scene.switch('Fog as in the game', !revealAll, (on) => {
+  revealAll = !on;
+  query.set('fog', on);
+  void show(current);
+});
 scene.select('Camera', ['table', 'iso', 'top'] as const, view, (v) => {
   view = v;
   query.set('view', v);
@@ -81,7 +146,7 @@ scene.switch('Reduced motion', query.flag('rm'), (on) => {
 const look = ui.section('Look');
 look.button('Whole map', wholeMap);
 look.button('Starting room', () => {
-  const q = QUESTS[current];
+  const q = questById(SCENES[current]);
   const [x, y] = q.start[0];
   world?.focus(x, y, true);
   world?.setView(view);
