@@ -1,6 +1,8 @@
 // Seeded mulberry32. The generator's state is a plain number stored in GameState,
 // so a game is a pure function of its seed and its actions.
 
+import { hashStr } from '../lib/math';
+
 export interface RngHolder {
   rng: number;
 }
@@ -32,12 +34,5 @@ export function shuffle<T>(h: RngHolder, list: T[]): T[] {
   return out;
 }
 
-/** Stable 32-bit hash of a string (for seeds from ids). */
-export function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h | 0;
-}
+/** Stable signed 32-bit hash of a string (for seeds from ids). */
+export const hash = (s: string): number => hashStr(s) | 0;

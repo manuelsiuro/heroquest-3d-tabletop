@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import type { ConsumableId, LootState } from '../../engine/types';
 import type { BurstKind, Quality } from '../types';
-import { rng } from '../materials';
 import { cached, cyl, glowTex, instance, lathe, sphere, T, torus, tube, type Kit } from '../models/props';
+import { clamp01, easeInQuad, easeOutCubic, hashStr, rng } from '../../lib/math';
 
 /** Coins a heap can show; more gold just makes the heap fuller up to this. */
 const MAX_COINS = 24;
@@ -16,9 +16,6 @@ const COIN_H = 0.012;
 /** Belt items on a heap are shown a little larger than life, to read from the table view. */
 const ITEM_SCALE = 1.6;
 
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const easeOut = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
-const easeIn = (x: number) => clamp01(x) * clamp01(x);
 
 /** How many coins a heap of this much gold shows. */
 function coinCount(gold: number) {
@@ -159,7 +156,7 @@ export class LootLayer {
   private create(id: string, x: number, y: number): Pile {
     const root = new THREE.Group();
     root.position.copy(this.toWorld(x, y));
-    const seed = hash(id);
+    const seed = hashStr(id);
     root.rotation.y = (seed % 628) / 100;
     const coins = new THREE.InstancedMesh(this.coinGeo, this.coinMat, MAX_COINS);
     coins.count = 0;
@@ -257,7 +254,7 @@ export class LootLayer {
     p.n = n;
     p.coins.count = n;
     const start = p.root.worldToLocal(from.clone());
-    const r = rng(hash(id) + k0 * 7 + 1);
+    const r = rng(hashStr(id) + k0 * 7 + 1);
     const gen = p.gen;
     const fast = this.reduced;
     const coins: Array<{ i: number; delay: number; dur: number; h: number; sx: number; sz: number }> = [];
@@ -301,7 +298,7 @@ export class LootLayer {
         const b = clamp01((t - c.delay - c.dur) / 0.12);
         if (u >= 1 && b < 1) _p.y += Math.sin(b * Math.PI) * 0.03;
         _q.setFromEuler(_e.set(c.sx * (1 - u), 0, c.sz * (1 - u))).premultiply(sl.q);
-        this.setCoin(p, c.i, _p, u >= 1 ? sl.q : _q, 0.4 + 0.6 * easeOut(u * 3));
+        this.setCoin(p, c.i, _p, u >= 1 ? sl.q : _q, 0.4 + 0.6 * easeOutCubic(u * 3));
       }
       p.coins.instanceMatrix.needsUpdate = true;
       for (const o of objs) {
@@ -310,7 +307,7 @@ export class LootLayer {
         const rest = o.o.userData.rest as THREE.Vector3;
         o.o.position.lerpVectors(start, rest, u);
         o.o.position.y += o.h * 4 * u * (1 - u);
-        o.o.scale.setScalar(Math.max(1e-4, easeOut(u * 2) * ITEM_SCALE));
+        o.o.scale.setScalar(Math.max(1e-4, easeOutCubic(u * 2) * ITEM_SCALE));
         o.o.rotation.x = (1 - u) * 5;
       }
       if (!landed && t >= firstLand) {
@@ -340,7 +337,7 @@ export class LootLayer {
     p.busy++;
     p.root.visible = true;
     const target = p.root.worldToLocal(to.clone());
-    const r = rng(hash(id) + 99);
+    const r = rng(hashStr(id) + 99);
     const reduced = this.reduced;
     const hop = reduced ? 0 : quick ? 0.1 : 0.16;
     const fly = reduced ? 0.25 : quick ? 0.32 : 0.4;
@@ -364,10 +361,10 @@ export class LootLayer {
         if (lt < 0) continue;
         let s = 1;
         if (lt < hop) {
-          _p.lerpVectors(c.from, c.up, easeOut(lt / hop));
+          _p.lerpVectors(c.from, c.up, easeOutCubic(lt / hop));
         } else {
           const u = clamp01((lt - hop) / fly);
-          const e = easeIn(u * 0.7 + u * u * 0.3);
+          const e = easeInQuad(u * 0.7 + u * u * 0.3);
           bezier(c.up, c.ctrl, target, e, _p);
           s = 1 - 0.75 * e;
           if (u >= 1) s = 0;
@@ -380,7 +377,7 @@ export class LootLayer {
         const lt = t - o.delay;
         if (lt < 0) continue;
         const u = clamp01(lt / (hop + fly));
-        o.o.position.lerpVectors(o.from, target, easeIn(u));
+        o.o.position.lerpVectors(o.from, target, easeInQuad(u));
         o.o.position.y += Math.sin(u * Math.PI) * 0.4;
         o.o.scale.setScalar(Math.max(1e-4, (1 - u) * ITEM_SCALE));
       }
@@ -432,9 +429,9 @@ export class LootLayer {
     this.run((t) => {
       const k = t / dur;
       let s: number;
-      if (k < 0.18) s = easeOut(k / 0.18) * 2.3;
+      if (k < 0.18) s = easeOutCubic(k / 0.18) * 2.3;
       else if (k < 0.45) s = 2.3;
-      else s = 2.3 * (1 - easeIn((k - 0.45) / 0.55));
+      else s = 2.3 * (1 - easeInQuad((k - 0.45) / 0.55));
       o.scale.setScalar(Math.max(1e-4, s));
       o.position.y = at.y + Math.max(0, k - 0.45) * 0.3;
       if (!this.reduced) o.rotation.z = Math.sin(t * 40) * 0.05 * (k > 0.18 ? 1 : 0);
@@ -492,11 +489,6 @@ export class LootLayer {
 
 // ---------------------------------------------------------------- helpers
 
-function hash(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
 
 function bezier(a: THREE.Vector3, c: THREE.Vector3, b: THREE.Vector3, u: number, out: THREE.Vector3) {
   const v = 1 - u;

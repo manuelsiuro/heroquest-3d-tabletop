@@ -10,11 +10,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Board } from '../../engine/board';
 import type { BiomeDef } from '../biomes';
-import { rng, stoneMaterial, woodMaterial } from '../materials';
+import { stoneMaterial, woodMaterial } from '../materials';
 import type { Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { rockMaterial, wallSet, waterMaterial } from './environ';
 import type { FogOfWar } from './fog';
+import { rng } from '../../lib/math';
 
 export interface OutsideDressing {
   group: THREE.Group;

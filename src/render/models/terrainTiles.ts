@@ -26,11 +26,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rate, Shape } from '../fx/particles';
-import { rng } from '../materials';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
 import { box, chipBlock, flatQuad, Kit, mat, rbox, rock, sphere, T, type PartDef } from './props';
-import { emit, fxEmber, makePool, ownGeo, ownTex, rand, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
+import { emit, fxEmber, makePool, ownGeo, ownTex, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
+import { rand, rng, smoothstep, vnoise } from '../../lib/math';
 
 export type TerrainKind = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark';
 
@@ -69,10 +69,6 @@ function shoreDist(ts: TileSet, tx: number, ty: number, px: number, pz: number):
   return d;
 }
 
-const smooth = (e0: number, e1: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-  return t * t * (3 - 2 * t);
-};
 
 const tileSeed = (x: number, y: number) => (x * 73856093) ^ (y * 19349663);
 
@@ -86,7 +82,7 @@ function fadedTiles(ts: TileSet, tiles: Tile[], seg: number, width: number, y: n
     const uv = g.attributes.uv as THREE.BufferAttribute;
     const fade = new Float32Array(p.count);
     for (let i = 0; i < p.count; i++) {
-      fade[i] = smooth(0, width, shoreDist(ts, tx, ty, p.getX(i), p.getZ(i)));
+      fade[i] = smoothstep(0, width, shoreDist(ts, tx, ty, p.getX(i), p.getZ(i)));
       uv.setXY(i, p.getX(i) * 0.5, -p.getZ(i) * 0.5);
     }
     g.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
@@ -436,9 +432,9 @@ const buildChasm: Builder = (ts, tiles, q) => {
         const wx = tx + dx * 0.5 + v.x;
         const wz = ty + dy * 0.5 + v.z;
         const along = p.getX(i);
-        const taper = smooth(0, 0.22, 0.5 - Math.abs(along)) * smooth(0, 0.12, -p.getY(i));
-        const n = vn(wx * 5.1, p.getY(i) * 4.3, wz * 5.1) - 0.5;
-        const n2 = vn(wx * 13, p.getY(i) * 11, wz * 13) - 0.5;
+        const taper = smoothstep(0, 0.22, 0.5 - Math.abs(along)) * smoothstep(0, 0.12, -p.getY(i));
+        const n = vnoise(wx * 5.1, p.getY(i) * 4.3, wz * 5.1) - 0.5;
+        const n2 = vnoise(wx * 13, p.getY(i) * 11, wz * 13) - 0.5;
         const push = (n * 0.16 + n2 * 0.05) * taper - 0.02 * taper;
         p.setXYZ(i, wx + nrm.x * push, p.getY(i), wz + nrm.z * push);
       }
@@ -553,26 +549,6 @@ function flipTris(g: THREE.BufferGeometry) {
   g.computeVertexNormals();
 }
 
-function hash3(x: number, y: number, z: number): number {
-  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return h - Math.floor(h);
-}
-
-/** Smooth 3D value noise 0..1 (local copy, so the walls of neighbouring tiles join up). */
-function vn(x: number, y: number, z: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const zi = Math.floor(z);
-  const fx = x - xi;
-  const fy = y - yi;
-  const fz = z - zi;
-  const u = fx * fx * (3 - 2 * fx);
-  const w = fy * fy * (3 - 2 * fy);
-  const s = fz * fz * (3 - 2 * fz);
-  const l = (a: number, b: number, t: number) => a + (b - a) * t;
-  const c = (dx: number, dy: number, dz: number) => hash3(xi + dx, yi + dy, zi + dz);
-  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), w), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), w), s);
-}
 
 // ================================================================ embers
 
@@ -630,7 +606,7 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
       const heat = new Float32Array(p.count);
       const phase = new Float32Array(p.count).fill(r() * 6.28);
       const base = 0.35 + r() * 0.65;
-      for (let j = 0; j < p.count; j++) heat[j] = base * (1 - smooth(0.0, 0.045, p.getY(j))) * 0.8 + base * 0.2;
+      for (let j = 0; j < p.count; j++) heat[j] = base * (1 - smoothstep(0.0, 0.045, p.getY(j))) * 0.8 + base * 0.2;
       g.setAttribute('aHeat', new THREE.BufferAttribute(heat, 1));
       g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
       g.deleteAttribute('uv');

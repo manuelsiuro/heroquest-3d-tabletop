@@ -40,7 +40,7 @@
 
 import * as THREE from 'three';
 import { ParticlePool, Rate, Shape, type ParticleDef } from '../fx/particles';
-import { normalFromHeight, rng } from '../materials';
+import { normalFromHeight } from '../materials';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSet, type FlameSpec } from './flame';
@@ -68,6 +68,7 @@ import {
   tube,
   type PartDef,
 } from './props';
+import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
 
 // ================================================================ shared
 
@@ -90,13 +91,6 @@ export function setpiecesReducedMotion(): boolean {
   return reduced;
 }
 
-export const ease = (t: number) => t * t * (3 - 2 * t);
-export const easeIn = (t: number) => t * t;
-export const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
-export const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
-/** 0 → 1 between a and b. */
-export const span = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 
 interface Task {
   t: number;
@@ -1082,7 +1076,7 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
         cart.rotation.x = reduced ? 0 : Math.sin(s * 17) * 0.012;
         spinWheels(s);
         const gone = clamp01((s - leave) / runOut);
-        cart.scale.setScalar(1 - ease(gone) * 0.999);
+        cart.scale.setScalar(1 - smooth01(gone) * 0.999);
         if (gone < 0.6) {
           cart.updateMatrix();
           const fx = Math.cos(heading);
@@ -1794,10 +1788,10 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
         const tb = t - tHit;
         // the ring bounces once and settles tilted on its finial
         const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.28) * Math.PI)) * 0.05 * (reduced ? 0.4 : 1);
-        hang.position.y = -1.8 - drop + bounce + 0.06 * ease(span(tb, 0, 0.2));
-        hang.rotation.z = 0.15 * tHit + (0.14 - 0.15 * tHit) * ease(span(tb, 0, 0.3));
-        hang.rotation.x = -0.12 * ease(span(tb, 0, 0.35));
-        lightK = 1 - ease(span(tb, 0, 0.25)) * 0.65;
+        hang.position.y = -1.8 - drop + bounce + 0.06 * smooth01(span(tb, 0, 0.2));
+        hang.rotation.z = 0.15 * tHit + (0.14 - 0.15 * tHit) * smooth01(span(tb, 0, 0.3));
+        hang.rotation.x = -0.12 * smooth01(span(tb, 0, 0.35));
+        lightK = 1 - smooth01(span(tb, 0, 0.25)) * 0.65;
         light.position.y = 0.2;
         for (const l of loose) {
           if (l.rest) continue;
@@ -1971,7 +1965,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
               })()
             : 1 + Math.sin((k - 0.75) * 40) * 0.03 * (1 - k) * 4 * (reduced ? 0 : 1);
         arm.rotation.z = from + (to - from) * e;
-        glow = v ? ease(span(k, 0.6, 1)) : 1 - ease(span(k, 0, 0.3));
+        glow = v ? smooth01(span(k, 0.6, 1)) : 1 - smooth01(span(k, 0, 0.3));
         if (!clunk && k >= 0.75) {
           clunk = true;
           for (let i = 0; i < 6; i++) fxDust(norm, rand(-0.15, 0.15), 0.12, rand(-0.12, 0.12), rand(-0.2, 0.2), rand(-0.2, 0.2), 0.45);
@@ -2101,7 +2095,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
       for (let i = 0; i < 5 * budget(quality); i++) fxDust(norm, rand(-0.35, 0.35), 0.85, rand(-0.08, 0.08), 0, 0, 0.5);
       return b.tasks.play(1.3 * (1 - from / UP) + 0.05, (k) => {
         // ratchet: eased rise with a tooth every few cm
-        const e = ease(k);
+        const e = smooth01(k);
         const tooth = reduced ? 0 : Math.max(0, Math.sin(k * 40)) * 0.008 * (1 - k);
         u.uLift.value = from + (UP - from) * e - tooth;
       });
@@ -2247,7 +2241,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
           const t = k * 1.9;
           const m = span(t, 0, MOVE);
           // grinding: progress in uneven shoves
-          const jerk = reduced ? ease(m) : ease(m) * 0.85 + 0.15 * (m - Math.sin(m * Math.PI * 6) / (Math.PI * 6));
+          const jerk = reduced ? smooth01(m) : smooth01(m) * 0.85 + 0.15 * (m - Math.sin(m * Math.PI * 6) / (Math.PI * 6));
           body.position.set(dx * jerk, 0, dy * jerk);
           const shake = reduced || m >= 1 ? 0 : 0.012 * Math.sin(t * 47);
           body.rotation.set(uz * shake, 0, -ux * shake);
@@ -2483,7 +2477,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
         const t = k * 1.7;
         // rope ends whip down and swing against the rim
         tails.forEach((tl, i) => {
-          const a = ease(span(t, 0, 0.45));
+          const a = smooth01(span(t, 0, 0.45));
           const swing = reduced ? 0 : Math.sin(t * 9 + i) * 0.15 * (1 - span(t, 0.4, 1.6));
           // starts stretched along the span, falls back against the rim
           tl.g.rotation.z = (1 - a) * 1.35 + swing * a;
@@ -2624,7 +2618,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
   const q = new THREE.Quaternion();
   const place = (k: number, t: number) => {
     pieces.forEach((pc, i) => {
-      const e = ease(span(k, pc.delay / 1.0, Math.min(1, pc.delay + 0.65)));
+      const e = smooth01(span(k, pc.delay / 1.0, Math.min(1, pc.delay + 0.65)));
       dummy.position.lerpVectors(pc.from, pc.to, e);
       // rise in an arc and swirl about the centre
       const lift = Math.sin(e * Math.PI) * 0.12;
@@ -2726,7 +2720,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
 
 export interface RitualCircleProp extends SetPiece {
   light: LightAnchor;
-  /** 0 (faint, dormant) … 1 (blazing, about to complete): brightness, cinder rate and light ease towards it. */
+  /** 0 (faint, dormant) … 1 (blazing, about to complete): brightness, cinder rate and light smooth01 towards it. */
   progress(p: number): void;
   /** ~1.2 s: the circle cracks, flares, sputters and fades to a scorched ring. */
   break(): Promise<void>;
@@ -2861,7 +2855,7 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
       return b.tasks.play(1.25, (k) => {
         crackMat.opacity = k < 0.15 ? k / 0.15 : 1 - span(k, 0.4, 1);
         flick = reduced ? 0 : (1 - k) * (Math.random() < 0.5 ? 1 : 0);
-        fade = 1 - ease(span(k, 0.15, 0.9));
+        fade = 1 - smooth01(span(k, 0.15, 0.9));
         ashMat.opacity = 0.55 + 0.25 * span(k, 0, 0.3);
       });
     },

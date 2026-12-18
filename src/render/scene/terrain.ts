@@ -14,6 +14,7 @@ import { createMineCart, createRails, createVentMark, type MineCartProp, type Ra
 import type { FxSystem, LightAnchor, Quality } from '../types';
 import { tileToWorld } from './board';
 import type { FogOfWar } from './fog';
+import { easeInQuad, smooth01 } from '../../lib/math';
 
 /** What the terrain needs from the scene that owns it. */
 export interface TerrainHost {
@@ -64,8 +65,6 @@ const kindOf = (code: number): TerrainKind | null => {
   const t = TERRAINS[code - 1];
   return t === 'bridge' ? 'chasm' : ((t as TerrainKind | undefined) ?? null);
 };
-const easeIn = (k: number) => k * k;
-const smooth = (k: number) => k * k * (3 - 2 * k);
 
 export class TerrainScene {
   readonly root = new THREE.Group();
@@ -280,25 +279,25 @@ export class TerrainScene {
     r.position.copy(this.origin);
     r.scale.set(1, 1, 1);
     if (a.out) {
-      if (a.kind === 'dark') r.scale.y = Math.max(0.01, 1 - smooth(k));
-      else r.position.y -= 0.1 * smooth(k);
+      if (a.kind === 'dark') r.scale.y = Math.max(0.01, 1 - smooth01(k));
+      else r.position.y -= 0.1 * smooth01(k);
       return;
     }
     switch (a.kind) {
       case 'rubble':
-        if (reduced) r.position.y += 0.12 * (1 - smooth(k));
-        else if (k < 0.7) r.position.y += 1.5 * (1 - easeIn(k / 0.7));
+        if (reduced) r.position.y += 0.12 * (1 - smooth01(k));
+        else if (k < 0.7) r.position.y += 1.5 * (1 - easeInQuad(k / 0.7));
         // a little bounce as the stones settle
         else r.position.y += 0.05 * Math.sin(((k - 0.7) / 0.3) * Math.PI);
         break;
       case 'water':
-        r.position.y -= 0.07 * (1 - smooth(k));
+        r.position.y -= 0.07 * (1 - smooth01(k));
         break;
       case 'embers':
-        r.position.y -= 0.09 * (1 - smooth(k));
+        r.position.y -= 0.09 * (1 - smooth01(k));
         break;
       case 'dark':
-        r.scale.y = Math.max(0.02, smooth(k));
+        r.scale.y = Math.max(0.02, smooth01(k));
         break;
       default:
         break;

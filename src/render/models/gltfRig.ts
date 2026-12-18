@@ -8,9 +8,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { rng } from '../materials';
 import type { Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
+import { clamp01, rng } from '../../lib/math';
 
 interface Asset {
   scene: THREE.Object3D;
@@ -254,7 +254,6 @@ void main() {
 const DISSOLVE = 1.0;
 const TINT = new THREE.Color();
 const ASH_COUNT = 48;
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 export type FigureStyle = 'hero' | 'monster' | 'companion';
 

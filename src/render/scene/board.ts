@@ -9,12 +9,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { Board, EDGE_OPEN } from '../../engine/board';
 import { Biome, DX, DY } from '../../engine/types';
 import { BIOME_DEFS, BUILDINGS, FloorKind, floorKindOf, RoomTheme, WallStyle, wallScaleOf, wallStyleOf } from '../biomes';
-import { metalMaterial, rng, stoneMaterial } from '../materials';
+import { metalMaterial, stoneMaterial } from '../materials';
 import { BOARD_RENDER_ORDER } from '../models/props';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { atlas, earthMaterial, floorSet, Mark, MARKS, marksMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
 import { buildOutside, caveDressing, type OutsideDressing } from './dressing';
 import { FogOfWar } from './fog';
+import { rng, vnoise } from '../../lib/math';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -413,7 +414,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const low = full < WALL_HEIGHT * 0.8;
         // a broken top, in ruined places (low churchyard walls crumble further)
         const broken = rw() < (raw ? 0 : biome.ruin);
-        const height = raw ? full * (0.86 + vn(cx * 1.7, cz * 1.7, 4.2) * 0.3) : broken ? full * (low ? 0.62 + rw() * 0.2 : 0.8 + rw() * 0.12) : full;
+        const height = raw ? full * (0.86 + vnoise(cx * 1.7, cz * 1.7, 4.2) * 0.3) : broken ? full * (low ? 0.62 + rw() * 0.2 : 0.8 + rw() * 0.12) : full;
         if (mine === theirs) slab(mine, cx, cz, alongX, WALL_THICKNESS, 0, height);
         else {
           slab(mine, cx, cz, alongX, half, -side * half * 0.5, height);
@@ -437,7 +438,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
           cap.translate(cx, height + 0.025, cz);
           trim(cap, cx, cz, Math.max(0, height - CUT_HEIGHT));
           // iron railings along some stretches of a low churchyard wall
-          if (low && biome.railings && vn(cx * 0.31 + 3, cz * 0.31, 7.7) < biome.railings) railing(cx, cz, alongX, height);
+          if (low && biome.railings && vnoise(cx * 0.31 + 3, cz * 0.31, 7.7) < biome.railings) railing(cx, cz, alongX, height);
         }
         if (!raw) {
           // a base course at the foot
@@ -490,7 +491,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const g = new THREE.CylinderGeometry(rad * (0.55 + rp() * 0.3), rad * (1.1 + rp() * 0.3), h, 7, 1);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        const k = 0.75 + vn(pos.getX(i) * 9 + j.x * 3, pos.getY(i) * 5, pos.getZ(i) * 9 + j.z * 3) * 0.5;
+        const k = 0.75 + vnoise(pos.getX(i) * 9 + j.x * 3, pos.getY(i) * 5, pos.getZ(i) * 9 + j.z * 3) * 0.5;
         pos.setXYZ(i, pos.getX(i) * k, pos.getY(i), pos.getZ(i) * k);
       }
       g.computeVertexNormals();
@@ -765,26 +766,6 @@ transformed.y -= cutDrop;`
 
 // ---------------------------------------------------------------- rough rock
 
-function hash3(x: number, y: number, z: number): number {
-  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return h - Math.floor(h);
-}
-
-/** Smooth 3D value noise, 0..1. */
-function vn(x: number, y: number, z: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const zi = Math.floor(z);
-  const fx = x - xi;
-  const fy = y - yi;
-  const fz = z - zi;
-  const u = fx * fx * (3 - 2 * fx);
-  const w = fy * fy * (3 - 2 * fy);
-  const s = fz * fz * (3 - 2 * fz);
-  const l = (a: number, b: number, t: number) => a + (b - a) * t;
-  const c = (dx: number, dy: number, dz: number) => hash3(xi + dx, yi + dy, zi + dz);
-  return l(l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), w), l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), w), s);
-}
 
 /**
  * A wall slab made raw rock: every corner pushed by a noise field of its world position (so
@@ -799,9 +780,9 @@ function roughen(g: THREE.BufferGeometry, height: number) {
     const z = pos.getZ(i);
     const top = y > height * 0.5;
     const k = top ? 1 : 0.6;
-    const dx = (vn(x * 2.6 + 11, y * 1.3, z * 2.6) - 0.5) * 0.11 * k;
-    const dz = (vn(x * 2.6, y * 1.3 + 5, z * 2.6 + 7) - 0.5) * 0.11 * k;
-    const dy = top ? (vn(x * 3.3, 2.5, z * 3.3) - 0.5) * 0.34 : 0;
+    const dx = (vnoise(x * 2.6 + 11, y * 1.3, z * 2.6) - 0.5) * 0.11 * k;
+    const dz = (vnoise(x * 2.6, y * 1.3 + 5, z * 2.6 + 7) - 0.5) * 0.11 * k;
+    const dy = top ? (vnoise(x * 3.3, 2.5, z * 3.3) - 0.5) * 0.34 : 0;
     pos.setXYZ(i, x + dx, y + dy, z + dz);
   }
   g.computeVertexNormals();

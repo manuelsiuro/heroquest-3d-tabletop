@@ -19,22 +19,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FurnitureType, TrapType } from '../../engine/types';
-import {
-  boneMaterial,
-  clothMaterial,
-  glowMaterial,
-  leatherMaterial,
-  metalMaterial,
-  paintMaterial,
-  radialTexture,
-  rng,
-  stoneMaterial,
-  wallMaterial,
-  woodMaterial,
-} from '../materials';
+import { boneMaterial, clothMaterial, glowMaterial, leatherMaterial, metalMaterial, paintMaterial, radialTexture, stoneMaterial, wallMaterial, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, LightAnchor, Prop, Quality, TorchProp } from '../types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSpec, type FlameStyle, type FlameSet } from './flame';
+import { rng, smooth01, vnoise } from '../../lib/math';
 
 /** renderOrder the scene must give the board mesh(es) so holes can be punched after it. */
 export const BOARD_RENDER_ORDER = -10;
@@ -43,30 +32,6 @@ const INTERIOR_ORDER = -5;
 
 // ================================================================ noise
 
-function hash3(x: number, y: number, z: number): number {
-  const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
-  return h - Math.floor(h);
-}
-
-/** Smooth 3D value noise in 0..1. */
-export function vnoise(x: number, y: number, z: number): number {
-  const xi = Math.floor(x);
-  const yi = Math.floor(y);
-  const zi = Math.floor(z);
-  const fx = x - xi;
-  const fy = y - yi;
-  const fz = z - zi;
-  const u = fx * fx * (3 - 2 * fx);
-  const v = fy * fy * (3 - 2 * fy);
-  const w = fz * fz * (3 - 2 * fz);
-  const l = (a: number, b: number, t: number) => a + (b - a) * t;
-  const c = (dx: number, dy: number, dz: number) => hash3(xi + dx, yi + dy, zi + dz);
-  return l(
-    l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v),
-    l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v),
-    w
-  );
-}
 
 // ================================================================ materials
 
@@ -870,7 +835,6 @@ function finish(b: Built, extra?: (dt: number, t: number) => void): Prop {
   };
 }
 
-const ease = (t: number) => t * t * (3 - 2 * t);
 
 // ================================================================ furniture
 
@@ -1908,7 +1872,7 @@ export function createDoor(secret: boolean, quality: Quality): DoorProp {
     moving.add(pivot);
   }
   const apply = () => {
-    const e = ease(state);
+    const e = smooth01(state);
     if (secret) {
       moving.position.y = -e * (WALL_HEIGHT + 0.02);
       moving.visible = state < 0.999;
@@ -2042,7 +2006,7 @@ export function createChest(relic: boolean, quality: Quality): ChestProp & { lig
   let state = 0;
   let target = 0;
   const apply = (t: number) => {
-    const e = ease(state);
+    const e = smooth01(state);
     pivot.rotation.x = -e * 1.95;
     const pulse = relic ? 0.85 + 0.15 * Math.sin(t * 2.2) : 1;
     glowMat.opacity = e * (relic ? 0.55 : 0.4) * pulse;
@@ -2354,7 +2318,7 @@ export function createAltar(): AltarProp & { light: LightAnchor } {
   let sealed = false;
   let mix = 0;
   const apply = (t: number) => {
-    const m = ease(mix);
+    const m = smooth01(mix);
     tmp.copy(violet).lerp(blue, m);
     const calm = motionReduced ? 0.3 : 1;
     const unstable = (1 - m) * calm;

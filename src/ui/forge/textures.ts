@@ -3,18 +3,8 @@
 // published as CSS custom properties, which forge.css uses.
 
 import { FRAMES } from './frames';
+import { rng } from '../../lib/math';
 
-/** Small seeded random, so the materials look the same on every visit. */
-function rand(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
@@ -56,7 +46,7 @@ function grain(ctx: CanvasRenderingContext2D, size: number, r: () => number, amo
 function iron(): HTMLCanvasElement {
   const S = 256;
   const [c, ctx] = canvas(S);
-  const r = rand(71);
+  const r = rng(71);
   ctx.fillStyle = '#1a1714';
   ctx.fillRect(0, 0, S, S);
   blobs(ctx, S, r, 40, [30, 80], (q) => (q() < 0.5 ? 'rgba(60,52,44,0.35)' : 'rgba(0,0,0,0.35)'));
@@ -100,7 +90,7 @@ function iron(): HTMLCanvasElement {
 function parchment(): HTMLCanvasElement {
   const S = 256;
   const [c, ctx] = canvas(S);
-  const r = rand(19);
+  const r = rng(19);
   ctx.fillStyle = '#d2b986';
   ctx.fillRect(0, 0, S, S);
   blobs(ctx, S, r, 90, [10, 40], (q) => (q() < 0.55 ? 'rgba(240,222,180,0.28)' : 'rgba(150,104,52,0.10)'));
@@ -126,7 +116,7 @@ function parchment(): HTMLCanvasElement {
 function cracks(): HTMLCanvasElement {
   const S = 256;
   const [c, ctx] = canvas(S);
-  const r = rand(5);
+  const r = rng(5);
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, S, S);
   ctx.lineCap = 'round';

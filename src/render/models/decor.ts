@@ -9,7 +9,6 @@
 // the yaw and a small scale jitter.
 
 import * as THREE from 'three';
-import { rng } from '../materials';
 import type { Prop, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { createFlames, excludeFromOverride, type FlameSet, type FlameSpec } from './flame';
@@ -36,6 +35,7 @@ import {
   tube,
   type Kit,
 } from './props';
+import { rng } from '../../lib/math';
 
 export type DecorKind =
   | 'bones'

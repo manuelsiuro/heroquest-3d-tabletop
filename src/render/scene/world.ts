@@ -35,7 +35,7 @@ import {
   type ShrineProp,
 } from '../models/setpieces';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
-import { disposeMaterials, glowMaterial, radialTexture, rng, setAnisotropy, woodMaterial } from '../materials';
+import { disposeMaterials, glowMaterial, radialTexture, setAnisotropy, woodMaterial } from '../materials';
 import { HazardLayer } from '../models/hazards';
 import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
 import { WALL_HEIGHT } from '../types';
@@ -50,6 +50,7 @@ import { LightShaft, NightSky } from './sky';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer, type PieceHost } from './pieces';
+import { hashStr, rng } from '../../lib/math';
 
 export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
 
@@ -2407,11 +2408,6 @@ export class World {
 
 // ---------------------------------------------------------------- helpers
 
-export function hashStr(s: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
 
 /** The flame cards of a prop (torch, brazier), to scale about their base; null if it has none. */
 function flameCtl(root: THREE.Object3D): FlameCtl | null {

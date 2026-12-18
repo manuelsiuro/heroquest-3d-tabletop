@@ -7,9 +7,10 @@
 import * as THREE from 'three';
 import { Biome, HERO_ORDER, HeroClass } from '../engine/types';
 import { QUESTS } from '../content/quests';
-import { clothMaterial, glowMaterial, metalMaterial, paintMaterial, rng, stoneMaterial, woodMaterial } from './materials';
+import { clothMaterial, glowMaterial, metalMaterial, paintMaterial, stoneMaterial, woodMaterial } from './materials';
 import { createHeroRig, loadFigures } from './models';
 import type { Quality, Rig, RigAnim } from './types';
+import { rng } from '../lib/math';
 
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';

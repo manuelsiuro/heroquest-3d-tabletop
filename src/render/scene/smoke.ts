@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { SmokeState } from '../../engine/types';
 import type { Quality } from '../types';
+import { easeOutCubic } from '../../lib/math';
 
 interface Puff {
   sprite: THREE.Sprite;
@@ -31,8 +32,6 @@ interface Cloud {
 
 const COUNT: Record<Quality, number> = { low: 14, medium: 24, high: 34 };
 
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const easeOut = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
 
 export class SmokeLayer {
   readonly root = new THREE.Group();
@@ -152,7 +151,7 @@ export class SmokeLayer {
     const still = this.reduced;
     if (!still) c.t += dt;
     // rolling out: the puffs grow and spread from the centre; thinning: they rise and swell
-    const out = c.dir > 0 ? easeOut(c.k) : 1;
+    const out = c.dir > 0 ? easeOutCubic(c.k) : 1;
     const thin = c.dir < 0 ? 1 - c.k : 0;
     for (const p of c.puffs) {
       if (!still) {

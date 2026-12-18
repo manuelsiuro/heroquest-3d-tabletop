@@ -4,8 +4,9 @@
 // Everything is cached; call disposeEnviron() on teardown.
 
 import * as THREE from 'three';
-import { normalFromHeight, rng } from '../materials';
+import { normalFromHeight } from '../materials';
 import type { FloorKind, WallStyle } from '../biomes';
+import { rng } from '../../lib/math';
 
 type Ctx = CanvasRenderingContext2D;
 

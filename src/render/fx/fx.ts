@@ -16,6 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clothMaterial, leatherMaterial, metalMaterial, woodMaterial } from '../materials';
 import type { BurstKind, FxSystem, Quality, SpellVisual } from '../types';
 import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
+import { clamp01, easeInQuad, easeOutBack, easeOutCubic, pick, rand } from '../../lib/math';
 
 type V3 = THREE.Vector3;
 type RGB = readonly [number, number, number];
@@ -86,17 +87,6 @@ const SMOKE_GREY = L('#4c4844', 1);
 /** Reduced motion: flash lights hold steady instead of flickering. */
 let steadyFlashes = false;
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const easeOut = (x: number) => 1 - Math.pow(1 - clamp01(x), 3);
-const easeIn = (x: number) => clamp01(x) * clamp01(x);
-const easeOutBack = (x: number) => {
-  const c1 = 1.70158;
-  const c3 = c1 + 1;
-  const t = clamp01(x) - 1;
-  return 1 + c3 * t * t * t + c1 * t * t;
-};
 /** 0→1 in [a, a+fi], 1 until b-fo, →0 at b. */
 const envelope = (t: number, a: number, fi: number, b: number, fo: number) =>
   clamp01((t - a) / fi) * clamp01((b - t) / fo);
@@ -818,7 +808,7 @@ class Fx implements FxSystem {
     mesh.visible = false;
     this.root.add(mesh);
     const delay = o.delay ?? 0;
-    const ease = o.ease ?? easeOut;
+    const ease = o.ease ?? easeOutCubic;
     const fi = o.fadeIn ?? 0.04;
     const fo = (o.fadeOut ?? 0.6) * o.dur;
     const alpha = o.alpha ?? 1;
@@ -1347,7 +1337,7 @@ class Fx implements FxSystem {
         for (let i = 0; i < count; i++) {
           const c = seeds[i];
           let g = easeOutBack((t - c.delay) / 0.28);
-          if (t > hold) g *= 1 - easeIn((t - hold) / (dur - hold));
+          if (t > hold) g *= 1 - easeInQuad((t - hold) / (dur - hold));
           g = Math.max(0.0001, g);
           // Lean outward from the centre: rotate around the tangent axis, then twist.
           tangent.set(-Math.sin(c.a), 0, Math.cos(c.a));
@@ -1645,7 +1635,7 @@ class Fx implements FxSystem {
     const dur = 1.6;
     this.run(
       (t) => {
-        const g = easeOut(t / 0.35);
+        const g = easeOutCubic(t / 0.35);
         veil.scale.set(0.95 + 0.05 * g, Math.max(0.001, g), 0.95 + 0.05 * g);
         veil.rotation.y = t * 0.8;
         mat.uniforms.uAlpha.value = envelope(t, 0, 0.1, dur, 0.5);
@@ -1682,7 +1672,7 @@ class Fx implements FxSystem {
     const leaves = new Rate();
     const motes = new Rate();
     this.run((t, dt) => {
-      const r = 0.2 + (R - 0.2) * easeOut(t / (T + 0.2));
+      const r = 0.2 + (R - 0.2) * easeOutCubic(t / (T + 0.2));
       const kl = leaves.tick(dt, 44 * this.mul);
       for (let i = 0; i < kl; i++) {
         const d = this.norm.def();
@@ -2022,7 +2012,7 @@ class Fx implements FxSystem {
           for (const s of spears) {
             const lt = t - s.d;
             const up = easeOutBack(lt / 0.09);
-            const down = easeIn((lt - 0.5) / 0.28);
+            const down = easeInQuad((lt - 0.5) / 0.28);
             s.m.position.y = gy - 0.4 + (s.h + 0.4) * Math.max(0, up * (1 - down));
           }
           return t < 0.85;
@@ -2476,7 +2466,7 @@ class Fx implements FxSystem {
         return 1.5;
       case 'spawn': {
         this.ring(c, {
-          style: 'portal', color: VIOLET, r0: 0.02, r1: 0.58, dur: 1.25, width: 0.1, fadeIn: 0.05, fadeOut: 0.3, ease: (x) => easeOut(x * 4),
+          style: 'portal', color: VIOLET, r0: 0.02, r1: 0.58, dur: 1.25, width: 0.1, fadeIn: 0.05, fadeOut: 0.3, ease: (x) => easeOutCubic(x * 4),
         });
         this.ring(c, { style: 'soft', color: VIOLET, r0: 0.55, r1: 0.62, dur: 1.25, width: 0.05, fadeOut: 0.3 });
         this.burstP({

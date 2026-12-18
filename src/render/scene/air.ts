@@ -3,8 +3,9 @@
 
 import * as THREE from 'three';
 import type { Air } from '../biomes';
-import { radialTexture, rng } from '../materials';
+import { radialTexture } from '../materials';
 import type { FogOfWar } from './fog';
+import { rng } from '../../lib/math';
 
 export class AirMotes {
   points: THREE.Points;

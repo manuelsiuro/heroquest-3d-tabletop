@@ -10,6 +10,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Face } from '../engine/types';
 import { normalFromHeight } from './materials';
+import { rng } from '../lib/math';
 
 export type DieSpec = { kind: 'rune'; face: Face; side: 'hero' | 'foe' } | { kind: 'd6'; value: number };
 
@@ -61,15 +62,6 @@ function makeCanvas(size = TEX): [HTMLCanvasElement, CanvasRenderingContext2D] {
   return [c, c.getContext('2d')!];
 }
 
-function seeded(seed: number) {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** White glyph on a transparent canvas (unit coordinates 0..1). */
 function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
@@ -265,7 +257,7 @@ const STYLES: Record<'hero' | 'foe' | 'd6', FaceStyle> = {
 /** Draw one carved face: base, inked engraving, height field, emissive mask. */
 function paintFace(style: FaceStyle, mask: HTMLCanvasElement, ink: string, seed: number) {
   const s = TEX;
-  const r = seeded(seed);
+  const r = rng(seed);
   const [col, c] = makeCanvas();
   const grad = c.createRadialGradient(s * 0.42, s * 0.4, s * 0.05, s / 2, s / 2, s * 0.75);
   grad.addColorStop(0, style.base[0]);

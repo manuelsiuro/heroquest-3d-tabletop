@@ -13,10 +13,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { floorMaterial, metalMaterial, rng, stoneMaterial, wallMaterial, glowMaterial } from './materials';
+import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
 import { buildCompany, buildMap, MenuStage, QuestMark } from './menuStages';
 import type { HeroClass } from '../engine/types';
 import type { RigAnim } from './types';
+import { rng } from '../lib/math';
 
 export type { MenuStage, QuestMark };
 

@@ -12,9 +12,9 @@
 
 import * as THREE from 'three';
 import { Shape } from '../fx/particles';
-import { rng } from '../materials';
 import type { Quality } from '../types';
-import { decalMaterial, emit, fxDust, glowSprite, makePool, ownTex, rand } from './setpieces';
+import { decalMaterial, emit, fxDust, glowSprite, makePool, ownTex } from './setpieces';
+import { rng, rand } from '../../lib/math';
 
 export interface HazardHost {
   /** World position of a tile's centre on the floor. */
