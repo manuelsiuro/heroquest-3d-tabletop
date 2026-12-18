@@ -23,7 +23,8 @@ export interface RollOptions {
   shapes?: boolean;
 }
 
-export type HighlightTone = 'hit' | 'block' | 'none';
+/** A die's glow: the counted faces glow as hits or blocks; 'none' is a fresh die's. */
+type HighlightTone = 'hit' | 'block' | 'none';
 
 const MAX_DICE = 8;
 const SIZE = 1;
@@ -554,9 +555,9 @@ export class DiceTray {
 
   /**
    * Glow the given dice (the faces that counted). A tone applies to the listed
-   * dice only, so hits and blocks can be shown side by side; 'none' clears them.
+   * dice only, so hits and blocks can be shown side by side.
    */
-  highlight(indices: number[], tone: HighlightTone) {
+  highlight(indices: number[], tone: Exclude<HighlightTone, 'none'>) {
     if (this.disposed) return;
     const now = performance.now() / 1000;
     for (const i of indices) {
@@ -564,15 +565,9 @@ export class DiceTray {
       if (!d) continue;
       d.tone = tone;
       d.glowStart = now;
-      if (tone === 'none') {
-        d.topMat.emissive.setRGB(0, 0, 0);
-        d.topMat.emissiveIntensity = 0;
-        d.halo.visible = false;
-      } else {
-        d.topMat.emissive.copy(TONE_COLOR[tone]);
-        d.haloMat.color.copy(TONE_COLOR[tone]);
-        d.halo.visible = true;
-      }
+      d.topMat.emissive.copy(TONE_COLOR[tone]);
+      d.haloMat.color.copy(TONE_COLOR[tone]);
+      d.halo.visible = true;
     }
     this.kick();
   }

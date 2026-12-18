@@ -299,11 +299,6 @@ export class ParticlePool {
     };
   }
 
-  /** Number of particles currently alive. */
-  get alive(): number {
-    return this.live;
-  }
-
   /** The shared scratch definition, reset to defaults. */
   def(): ParticleDef {
     return defaults(this.scratch);
