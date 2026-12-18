@@ -159,6 +159,51 @@ let simT = 0;
   resume() {
     paused = false;
   },
+  /**
+   * Deterministic stills for before/after comparisons: pauses the page, seeds Math.random, and for
+   * each effect and moment clears the board, fires the effect, steps 1/60 s frames to the moment and
+   * POSTs the canvas (a data URL) to `sink?name=…`. Same list and quality → same pixels.
+   */
+  async capture(sink: string, q: Quality, list: Array<[string, string]>, times: number[]) {
+    paused = true;
+    quality = q;
+    fx.setQuality(q);
+    const cp = createPost(renderer, scene, camera, q);
+    cp.setSize(innerWidth, innerHeight);
+    const step = 1 / 60;
+    let T = 0;
+    const real = Math.random;
+    const f = fx as unknown as Record<string, (...a: unknown[]) => number>;
+    for (const [kind, id] of list) {
+      for (const at of times) {
+        let s = 0;
+        for (const ch of `${q}:${kind}:${id}:${at}`) s = (Math.imul(s, 31) + ch.charCodeAt(0)) | 0;
+        Math.random = () => {
+          s = (s + 0x6d2b79f5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        for (let i = 0; i < 600; i++) fx.update(step, (T += step));
+        const p = new THREE.Vector3(0, 0.5, kind === 'trap' ? 1.5 : -1);
+        if (kind === 'spell') fx.spell(id as SpellVisual, caster, self.has(id as SpellVisual) ? caster : target);
+        else if (kind === 'trap' || kind === 'burst') f[kind].call(fx, id, p);
+        else if (kind === 'bolt') f.bolt.call(fx, id, caster, target);
+        else if (kind === 'impact') fx.impact(target, id === 'hit');
+        else if (kind === 'drain') fx.drain(target, caster);
+        else if (kind === 'elite') fx.eliteFlare(target, '#ff4020');
+        for (let t = 0; t < at; t += step) {
+          fx.update(step, (T += step));
+          cp.render(step);
+        }
+        const url = renderer.domElement.toDataURL('image/png');
+        await fetch(`${sink}&name=${q}-${kind}-${id}-${at}`, { method: 'POST', body: url });
+      }
+    }
+    Math.random = real;
+    cp.dispose();
+    return T;
+  },
 };
 renderer.setAnimationLoop(() => {
   timer.update();
