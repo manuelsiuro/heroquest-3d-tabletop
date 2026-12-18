@@ -22,7 +22,7 @@ export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: numbe
   stress: { w: 128, h: 128, rooms: 150, depthBonus: 1 },
 };
 
-export const DELVE_PREFIX = 'delve-';
+const DELVE_PREFIX = 'delve-';
 
 export const delveId = (s: DelveSpec) => `${DELVE_PREFIX}${s.size}-${s.floors}-${s.floor}-${s.seed}`;
 

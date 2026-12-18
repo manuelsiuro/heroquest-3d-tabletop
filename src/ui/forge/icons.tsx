@@ -39,6 +39,14 @@ const ICONS = {
       <path d="M2.5 18.5 L4.8 16.8 H19.2 L21.5 18.5 L19.2 20.2 H4.8 Z" />
     </>
   ),
+  // a folded plan: three panels, the middle one set back
+  map: (
+    <>
+      <path d="M2.5 5.5 L8.3 3.5 V18.5 L2.5 20.5 Z" />
+      <path d="M9.6 3.6 L14.4 5.6 V20.4 L9.6 18.4 Z" opacity="0.7" />
+      <path d="M15.7 5.5 L21.5 3.5 V18.5 L15.7 20.5 Z" />
+    </>
+  ),
   close: <path d="M5 3.2 L12 10.2 L19 3.2 L20.8 5 L13.8 12 L20.8 19 L19 20.8 L12 13.8 L5 20.8 L3.2 19 L10.2 12 L3.2 5 Z" />,
   eye: <path fillRule="evenodd" d={`M1.5 12 C5 5.8 19 5.8 22.5 12 C19 18.2 5 18.2 1.5 12 Z ${circle(12, 12, 4.8)} ${circle(12, 12, 2.4)}`} />,
   soundOn: (

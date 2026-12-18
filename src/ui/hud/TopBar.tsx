@@ -38,6 +38,7 @@ export function TopBar(props: {
   onTide?(): void;
   onMenu(): void;
   onInventory(): void;
+  onMap(): void;
   onChronicle(): void;
   chronicleOpen: boolean;
   onView(): void;
@@ -89,6 +90,9 @@ export function TopBar(props: {
           {/* phones open the inventory by tapping the selected hero again: the title keeps the room */}
           <button className="f-btn f-btn-icon hidden min-[420px]:inline-flex" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>
             <Icon name="bag" size={20} />
+          </button>
+          <button className="f-btn f-btn-icon" onClick={props.onMap} aria-label={t('map.title')} title={`${t('map.title')} (${keyLabel(keyOf('map'))})`}>
+            <Icon name="map" size={20} />
           </button>
           <button className="f-btn f-btn-icon" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>
             <Icon name="eye" size={21} />

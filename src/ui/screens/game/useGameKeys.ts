@@ -15,6 +15,8 @@ export function useGameKeys(o: {
   /** Opens or closes the spellbook or the belt. */
   toggle(list: NonNullable<Menu>): void;
   inventory(): void;
+  /** Opens the level map. */
+  levelMap(): void;
   nextView(): void;
   /** Escape: closes the open list, else leaves the target mode, else opens the game menu. */
   escape(): void;
@@ -45,6 +47,7 @@ export function useGameKeys(o: {
       [KEYS.door[0]]: () => o.act('door'),
       [KEYS.drink[0]]: () => o.act('drink'),
       [KEYS.inventory[0]]: o.inventory,
+      [KEYS.map[0]]: o.levelMap,
       [KEYS.end[0]]: () => o.act('end'),
       [KEYS.spells[0]]: () => o.toggle('spells'),
       [KEYS.belt[0]]: () => o.toggle('belt'),

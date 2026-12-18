@@ -53,6 +53,7 @@ import { modeTargets, type Mode } from './game/modes';
 import { pickOutcome } from './game/pick';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
+import { LevelMap } from '../hud/LevelMap';
 import { useWorld } from './game/useWorld';
 
 export interface QuestEnd {
@@ -116,6 +117,7 @@ export function Game(props: {
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
   const [inventory, setInventory] = useState<HeroClass | null>(null);
+  const [levelMap, setLevelMap] = useState(false);
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
@@ -500,6 +502,7 @@ export function Game(props: {
     selectHero,
     nextView,
     inventory: () => setInventory(sRef.current.active),
+    levelMap: () => setLevelMap(true),
     toggle: (list) => {
       if (busyRef.current) return;
       setMode(null);
@@ -550,6 +553,7 @@ export function Game(props: {
         onTide={() => setCoach((c) => coachDone(c, 'tide'))}
         onMenu={() => setMenu(true)}
         onInventory={() => setInventory(sRef.current.active)}
+        onMap={() => setLevelMap(true)}
         onChronicle={() => setChronicleOpen((v) => !v)}
         chronicleOpen={chronicleOpen}
         onView={nextView}
@@ -607,6 +611,16 @@ export function Game(props: {
           onBegin={() => {
             setIntro(false);
             audio.play('select');
+          }}
+        />
+      )}
+      {levelMap && !intro && !menu && (
+        <LevelMap
+          state={s}
+          onClose={() => setLevelMap(false)}
+          onFocus={(x, y) => {
+            world.current?.focus(x, y);
+            setLevelMap(false);
           }}
         />
       )}

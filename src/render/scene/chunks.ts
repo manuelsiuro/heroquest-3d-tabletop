@@ -9,9 +9,9 @@ import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 
 /** Tiles per chunk side: a view holds about four chunks (each chunk is a draw call per kind of wall and floor). */
-export const CHUNK = 32;
+const CHUNK = 32;
 /** Boards wider or deeper than this are chunked (the biggest written quest is 28 wide). */
-export const CHUNKED_ABOVE = 32;
+const CHUNKED_ABOVE = 32;
 /** Merged meshes with fewer triangles than this stay whole (a ground plane, a sky). */
 const MIN_TRIANGLES = 96;
 

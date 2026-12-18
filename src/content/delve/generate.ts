@@ -80,7 +80,7 @@ const DY = [-1, 0, 1, 0];
 const SIDE = ['N', 'E', 'S', 'W'] as const;
 
 /** The setting of floor `floor` (0-based) of a delve. */
-export function delveBiome(spec: DelveSpec): Biome {
+function delveBiome(spec: DelveSpec): Biome {
   if (spec.floor === spec.floors - 1 && spec.floors > 1) return 'throne';
   return DEPTHS[(spec.seed + spec.floor) % DEPTHS.length];
 }

@@ -14,6 +14,7 @@ export const KEYS = {
   drink: ['KeyD'],
   belt: ['KeyB'],
   inventory: ['KeyI'],
+  map: ['KeyM'],
   end: ['Space'],
   camera: ['KeyV'],
   pan: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'],
