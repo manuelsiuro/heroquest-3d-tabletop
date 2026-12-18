@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { boardOf } from '../engine/board';
 import { computeVisible } from '../engine/los';
-import type { Actor, Face, GameEvent, GameState, HeroClass, SpellId } from '../engine/types';
+import { HERO_ORDER, type Actor, type Face, type GameEvent, type GameState, type HeroClass, type SpellId } from '../engine/types';
 import { chandelierTiles, monsterVisible, terrainCode } from '../engine/queries';
 import { questById } from '../content/quests';
 import { HEROES } from '../content/heroes';
@@ -35,6 +35,9 @@ const keyOf = (a: Actor): FigureKey =>
 
 const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');
 
+/** The figure of a cast's target id: heroes are keyed by their class, every other id is a monster's. */
+const figureOf = (id: string): FigureKey => ((HERO_ORDER as readonly string[]).includes(id) ? `hero:${id}` : `monster:${id}`);
+
 export async function animate(
   world: World,
   prev: GameState,
@@ -62,6 +65,8 @@ export async function animate(
   let masonryFell = false;
   /** The hero the last monster blow landed on (a vampiric elite drinks from them). */
   let lastWounded: FigureKey | null = null;
+  /** Where the last chain lightning struck since its cast: its next attack is the jump from there. */
+  let chainFrom: THREE.Vector3 | null = null;
   /** The active hero turns to a piece and works it (a pull, a push, a cut, a shot). */
   const heroWorks = async (tile: [number, number] | null, shotAt?: number) => {
     const shot = shotAt !== undefined;
@@ -118,10 +123,7 @@ export async function animate(
   };
 
   const spellTo = (e: Extract<GameEvent, { t: 'cast' }>): THREE.Vector3 => {
-    if (e.target) {
-      if (e.target.startsWith('m')) return world.chest(`monster:${e.target}`);
-      return world.chest(`hero:${e.target}`);
-    }
+    if (e.target) return world.chest(figureOf(e.target));
     if (e.x != null && e.y != null) return world.chest([e.x, e.y]);
     return world.chest(`hero:${e.hero}`);
   };
@@ -237,6 +239,14 @@ export async function animate(
           if (world.isElite(from)) world.eliteFlare(from);
         }
         if (tt) world.face(from, tt[0], tt[1]);
+        if (e.spell === 'chain_lightning') {
+          // the first strike is the cast's own bolt; the jump to the next foe plays here
+          if (chainFrom) {
+            const flight = world.fx.bolt('lightning', chainFrom, world.chest(to));
+            await pause(flight);
+          }
+          chainFrom = world.chest(to);
+        }
         if (e.spell && scrollBolt) {
           // the ember scroll's bolt: no cast event played it
           scrollBolt = false;
@@ -374,8 +384,9 @@ export async function animate(
 
       case 'cast': {
         const caster = `hero:${e.hero}`;
+        chainFrom = null;
         const to = spellTo(e);
-        const tp = e.target ? world.tileOf(e.target.startsWith('m') ? `monster:${e.target}` : `hero:${e.target}`) : e.x != null ? [e.x, e.y!] : null;
+        const tp = e.target ? world.tileOf(figureOf(e.target)) : e.x != null ? [e.x, e.y!] : null;
         if (tp && e.target !== e.hero) world.face(caster, tp[0], tp[1]);
         const dur = world.anim(caster, 'cast');
         hooks.sound(`spell_${schoolSound(e.spell)}`);
