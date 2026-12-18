@@ -11,6 +11,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
 import { clamp01, rng } from '../../lib/math';
+import { canvasTexture, radialCanvas } from '../canvas';
 
 interface Asset {
   scene: THREE.Object3D;
@@ -19,7 +20,6 @@ interface Asset {
   height: number;
   baseR: number;
   flare: string;
-  heavy: number;
 }
 
 const assets = new Map<string, Asset>();
@@ -82,7 +82,6 @@ async function load(id: string): Promise<void> {
     height: (info.height as number) ?? 0.8,
     baseR: (info.baseR as number) ?? 0.36,
     flare: (info.flare as string) ?? '#ffb347',
-    heavy: (info.heavy as number) ?? 0.2,
   });
 }
 
@@ -110,18 +109,7 @@ let softTex: THREE.CanvasTexture | null = null;
 let shadowTex: THREE.CanvasTexture | null = null;
 let planeGeo: THREE.PlaneGeometry | null = null;
 
-function radial(stops: Array<[number, string]>, size = 64) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [o, col] of stops) g.addColorStop(o, col);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
+const radial = (stops: Array<[number, string]>) => canvasTexture(radialCanvas(stops));
 const getSoftTex = () =>
   (softTex ??= radial([
     [0, 'rgba(255,255,255,1)'],

@@ -18,15 +18,11 @@ import {
   addSkull,
   box,
   cached,
-  cachedGeo,
-  cachedTex,
   chipBlock,
   cyl,
   instance,
   lathe,
-  mat,
   mtx,
-  propsReducedMotion,
   rbox,
   rock,
   sphere,
@@ -34,45 +30,12 @@ import {
   torus,
   tube,
   type Kit,
-} from './props';
+} from './kit';
+import { mat } from './kitMaterials';
 import { rng } from '../../lib/math';
-
-export type DecorKind =
-  | 'bones'
-  | 'skull_pile'
-  | 'rubble_small'
-  | 'cobweb'
-  | 'candles'
-  | 'banner'
-  | 'chains'
-  | 'puddle'
-  | 'barrel'
-  | 'crates'
-  | 'moss'
-  | 'ash_pile'
-  | 'urn';
-
-export const DECOR_FLOOR: DecorKind[] = [
-  'bones',
-  'skull_pile',
-  'rubble_small',
-  'candles',
-  'puddle',
-  'barrel',
-  'crates',
-  'moss',
-  'ash_pile',
-  'urn',
-];
-
-export const DECOR_WALL: DecorKind[] = ['banner', 'chains', 'cobweb'];
-
-/** Suggested height of the attachment point for wall decor (floor decor: 0). */
-export const WALL_DECOR_MOUNT_Y: Partial<Record<DecorKind, number>> = {
-  banner: WALL_HEIGHT - 0.1,
-  chains: WALL_HEIGHT - 0.22,
-  cobweb: WALL_HEIGHT - 0.02,
-};
+import { drawTexture } from '../canvas';
+import { modelsReducedMotion } from './motion';
+import { cachedGeo, cachedMat, cachedTex, disposeKitCaches, ownTex } from './kitCache';
 
 let decorQuality: Quality = 'medium';
 /** Geometry detail for decor built from now on. */
@@ -80,43 +43,8 @@ export function setDecorQuality(q: Quality) {
   decorQuality = q;
 }
 
-const VARIANTS: Record<DecorKind, number> = {
-  bones: 4,
-  skull_pile: 3,
-  rubble_small: 4,
-  cobweb: 2,
-  candles: 3,
-  banner: 3,
-  chains: 3,
-  puddle: 3,
-  barrel: 3,
-  crates: 3,
-  moss: 3,
-  ash_pile: 2,
-  urn: 3,
-};
 
 // ---------------------------------------------------------------- own materials
-
-const OWN = new Map<string, THREE.Material>();
-function own<M extends THREE.Material>(key: string, make: () => M): M {
-  const hit = OWN.get(key);
-  if (hit) return hit as M;
-  const m = make();
-  OWN.set(key, m);
-  return m;
-}
-
-function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  draw(cv.getContext('2d')!);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
 
 const bannerTime = { value: 0 };
 
@@ -128,7 +56,7 @@ const BANNER_COLORS: Array<[string, string]> = [
 
 function bannerTexture(v: number): THREE.Texture {
   return cachedTex(`banner:${v}`, () =>
-    canvas(128, 256, (c) => {
+    drawTexture(128, 256, (c) => {
       const [field, trim] = BANNER_COLORS[v];
       const r = rng(300 + v);
       c.clearRect(0, 0, 128, 256);
@@ -194,12 +122,12 @@ function bannerTexture(v: number): THREE.Texture {
         c.fill();
       }
       c.restore();
-    })
+    }, { anisotropy: 4 })
   );
 }
 
 function bannerMaterial(v: number): THREE.MeshStandardMaterial {
-  return own(`banner:${v}`, () => {
+  return cachedMat(`banner:${v}`, () => {
     const m = new THREE.MeshStandardMaterial({
       map: bannerTexture(v),
       roughness: 0.92,
@@ -231,90 +159,86 @@ function bannerMaterial(v: number): THREE.MeshStandardMaterial {
 }
 
 function webTexture(): THREE.Texture {
-  return cachedTex('cobweb', () =>
-    canvas(256, 256, (c) => {
-      const r = rng(1234);
-      c.clearRect(0, 0, 256, 256);
-      c.strokeStyle = 'rgba(235,235,230,0.75)';
-      c.lineWidth = 1.2;
-      // radial threads from the top-left corner and sagging spirals
-      const spokes = 9;
-      const ang: number[] = [];
-      for (let i = 0; i < spokes; i++) ang.push((i / (spokes - 1)) * (Math.PI / 2) + (r() - 0.5) * 0.08);
-      for (const a of ang) {
-        c.beginPath();
-        c.moveTo(0, 0);
-        c.lineTo(Math.cos(a) * 360, Math.sin(a) * 360);
-        c.stroke();
+  return ownTex('cobweb', 256, (c) => {
+    const r = rng(1234);
+    c.clearRect(0, 0, 256, 256);
+    c.strokeStyle = 'rgba(235,235,230,0.75)';
+    c.lineWidth = 1.2;
+    // radial threads from the top-left corner and sagging spirals
+    const spokes = 9;
+    const ang: number[] = [];
+    for (let i = 0; i < spokes; i++) ang.push((i / (spokes - 1)) * (Math.PI / 2) + (r() - 0.5) * 0.08);
+    for (const a of ang) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(Math.cos(a) * 360, Math.sin(a) * 360);
+      c.stroke();
+    }
+    c.lineWidth = 1;
+    for (let ring = 18; ring < 250; ring += 14 + r() * 8) {
+      c.beginPath();
+      for (let i = 0; i < ang.length - 1; i++) {
+        const a0 = ang[i];
+        const a1 = ang[i + 1];
+        const x0 = Math.cos(a0) * ring;
+        const y0 = Math.sin(a0) * ring;
+        const x1 = Math.cos(a1) * ring;
+        const y1 = Math.sin(a1) * ring;
+        const sag = ring * 0.08;
+        const mx = (x0 + x1) / 2 - Math.cos((a0 + a1) / 2) * sag;
+        const my = (y0 + y1) / 2 - Math.sin((a0 + a1) / 2) * sag;
+        if (i === 0) c.moveTo(x0, y0);
+        c.quadraticCurveTo(mx, my, x1, y1);
       }
-      c.lineWidth = 1;
-      for (let ring = 18; ring < 250; ring += 14 + r() * 8) {
-        c.beginPath();
-        for (let i = 0; i < ang.length - 1; i++) {
-          const a0 = ang[i];
-          const a1 = ang[i + 1];
-          const x0 = Math.cos(a0) * ring;
-          const y0 = Math.sin(a0) * ring;
-          const x1 = Math.cos(a1) * ring;
-          const y1 = Math.sin(a1) * ring;
-          const sag = ring * 0.08;
-          const mx = (x0 + x1) / 2 - Math.cos((a0 + a1) / 2) * sag;
-          const my = (y0 + y1) / 2 - Math.sin((a0 + a1) / 2) * sag;
-          if (i === 0) c.moveTo(x0, y0);
-          c.quadraticCurveTo(mx, my, x1, y1);
-        }
-        c.globalAlpha = 0.5 + r() * 0.5;
-        c.stroke();
-        c.globalAlpha = 1;
-      }
-      // a few torn tatters
-      c.fillStyle = 'rgba(220,220,215,0.18)';
-      for (let i = 0; i < 6; i++) {
-        c.beginPath();
-        c.ellipse(r() * 140, r() * 140, 10 + r() * 20, 4 + r() * 8, r() * 3, 0, Math.PI * 2);
-        c.fill();
-      }
-      // fade at the free edge
-      c.globalCompositeOperation = 'destination-out';
-      const g = c.createRadialGradient(0, 0, 150, 0, 0, 256);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(1, 'rgba(0,0,0,1)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, 256, 256);
-    })
-  );
+      c.globalAlpha = 0.5 + r() * 0.5;
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+    // a few torn tatters
+    c.fillStyle = 'rgba(220,220,215,0.18)';
+    for (let i = 0; i < 6; i++) {
+      c.beginPath();
+      c.ellipse(r() * 140, r() * 140, 10 + r() * 20, 4 + r() * 8, r() * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+    // fade at the free edge
+    c.globalCompositeOperation = 'destination-out';
+    const g = c.createRadialGradient(0, 0, 150, 0, 0, 256);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,1)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 256);
+  });
 }
 
 function mossTexture(v: number): THREE.Texture {
-  return cachedTex(`moss:${v}`, () =>
-    canvas(128, 128, (c) => {
-      const r = rng(77 + v * 13);
-      c.clearRect(0, 0, 128, 128);
-      for (let i = 0; i < 70; i++) {
-        const a = r() * Math.PI * 2;
-        const d = Math.pow(r(), 0.7) * 46;
-        const x = 64 + Math.cos(a) * d;
-        const y = 64 + Math.sin(a) * d * 0.8;
-        const rad = 5 + r() * 12 * (1 - d / 60);
-        const g = c.createRadialGradient(x, y, 0, x, y, rad);
-        const gr = 70 + Math.floor(r() * 50);
-        g.addColorStop(0, `rgba(${40 + Math.floor(r() * 30)},${gr},${24 + Math.floor(r() * 16)},0.9)`);
-        g.addColorStop(1, `rgba(30,${gr - 20},20,0)`);
-        c.fillStyle = g;
-        c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      }
-      for (let i = 0; i < 400; i++) {
-        const a = r() * Math.PI * 2;
-        const d = r() * 50;
-        c.fillStyle = `rgba(${120 + r() * 60},${150 + r() * 60},60,${r() * 0.4})`;
-        c.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.8, 1.5, 1.5);
-      }
-    })
-  );
+  return ownTex(`moss:${v}`, 128, (c) => {
+    const r = rng(77 + v * 13);
+    c.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 70; i++) {
+      const a = r() * Math.PI * 2;
+      const d = Math.pow(r(), 0.7) * 46;
+      const x = 64 + Math.cos(a) * d;
+      const y = 64 + Math.sin(a) * d * 0.8;
+      const rad = 5 + r() * 12 * (1 - d / 60);
+      const g = c.createRadialGradient(x, y, 0, x, y, rad);
+      const gr = 70 + Math.floor(r() * 50);
+      g.addColorStop(0, `rgba(${40 + Math.floor(r() * 30)},${gr},${24 + Math.floor(r() * 16)},0.9)`);
+      g.addColorStop(1, `rgba(30,${gr - 20},20,0)`);
+      c.fillStyle = g;
+      c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    for (let i = 0; i < 400; i++) {
+      const a = r() * Math.PI * 2;
+      const d = r() * 50;
+      c.fillStyle = `rgba(${120 + r() * 60},${150 + r() * 60},60,${r() * 0.4})`;
+      c.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d * 0.8, 1.5, 1.5);
+    }
+  });
 }
 
 function decalMat(key: string, map: THREE.Texture, extra: THREE.MeshStandardMaterialParameters = {}) {
-  return own(
+  return cachedMat(
     key,
     () =>
       new THREE.MeshStandardMaterial({
@@ -606,195 +530,208 @@ function buildUrn(k: Kit, v: number) {
   }
 }
 
+// ---------------------------------------------------------------- made by hand (cloth, webs, decals)
+
+function makeBanner(inner: THREE.Group, v: number, q: Quality): (t: number) => void {
+  const c = cached(`decor:banner_rig`, q, (k) => {
+    const s = k.seg(6, 8, 10);
+    k.add('blackiron', T(cyl(0.01, 0.01, 0.52, s), 0, 0, 0.06, 0, 0, Math.PI / 2));
+    for (const sx of [-1, 1]) {
+      k.add('blackiron', T(lathe([[0, 0], [0.018, 0.01], [0.012, 0.03], [0.02, 0.045], [0, 0.07]], s), sx * 0.26, 0, 0.06, 0, 0, -sx * (Math.PI / 2)));
+      k.add('blackiron', tube([[sx * 0.2, 0, 0.002], [sx * 0.2, 0.01, 0.035], [sx * 0.2, 0, 0.06]], 0.006, 6, 4));
+      k.add('blackiron', T(rbox(k, 0.03, 0.05, 0.01, 0.004), sx * 0.2, 0, 0.005));
+    }
+    // tassel cords
+    k.add('rope', tube([[-0.2, 0, 0.065], [-0.24, -0.12, 0.07], [-0.25, -0.24, 0.07]], 0.004, 8, 4));
+    k.add('gold', T(sphere(0.014, 8, 6), -0.25, -0.25, 0.07, 0, 0, 0, 1, 1.6, 1));
+  });
+  instance(c.parts, inner);
+  const geo = cachedGeo(`banner_cloth:${q}`, () => {
+    const g = new THREE.PlaneGeometry(0.42, 0.72, q === 'low' ? 4 : 8, q === 'low' ? 6 : 14);
+    g.translate(0, -0.36 - 0.012, 0.065);
+    return g;
+  });
+  const cloth = new THREE.Mesh(geo, bannerMaterial(v));
+  cloth.castShadow = false;
+  cloth.receiveShadow = true;
+  inner.add(cloth);
+  excludeFromOverride(cloth);
+  return (t) => {
+    if (!modelsReducedMotion()) bannerTime.value = t;
+  };
+}
+
+function makeCobweb(inner: THREE.Group, v: number, q: Quality) {
+  const geo = cachedGeo(`cobweb:${v}`, () => {
+    // a sagging sheet from the wall top, sloping out and down
+    const g = new THREE.PlaneGeometry(0.55, 0.5, 6, 6);
+    const p = g.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const y = p.getY(i);
+      const u = (x + 0.275) / 0.55; // 0 at the wall corner side
+      const t = (0.25 - y) / 0.5; // 0 at the top edge
+      const out = t * 0.32 * (1 - u * 0.5);
+      const sag = Math.sin(u * Math.PI) * Math.sin(t * Math.PI) * 0.06;
+      p.setXYZ(i, x - (v ? -0.05 : 0.05), -t * 0.42 * (0.4 + 0.6 * (1 - u)) - sag, out + 0.005);
+    }
+    g.computeVertexNormals();
+    return g;
+  });
+  const m = cachedMat(
+    'cobweb',
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: webTexture(),
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        roughness: 1,
+        metalness: 0,
+        color: '#cfccc4',
+      })
+  );
+  const web = new THREE.Mesh(geo, m);
+  if (v) web.scale.x = -1;
+  inner.add(web);
+  excludeFromOverride(web);
+  // a couple of dangling strands
+  instance(
+    cached(`decor:cobweb_strands:v${v}`, q, (k) => {
+      for (let i = 0; i < 3; i++) {
+        const x = -0.1 + i * 0.12;
+        k.add('paint|#d6d3ca|1|0', T(cyl(0.0012, 0.0012, 0.12 + i * 0.05, 3), (v ? -1 : 1) * x, -0.3 - i * 0.03, 0.2 - i * 0.04), { shadow: false });
+      }
+    }).parts,
+    inner
+  );
+}
+
+function makePuddle(inner: THREE.Group, v: number) {
+  const geo = cachedGeo(`puddle:${v}`, () => {
+    const g = blob(v * 3.1 + 1, 0.22 + v * 0.03, 40, 0.28);
+    g.translate(0, 0.004, 0);
+    return g;
+  });
+  const wet = cachedGeo(`puddle_wet:${v}`, () => {
+    const g = blob(v * 3.1 + 1.4, 0.3 + v * 0.03, 40, 0.3);
+    g.translate(0, 0.002, 0);
+    return g;
+  });
+  const wetMat = cachedMat(
+    'wet',
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#000000',
+        transparent: true,
+        opacity: 0.35,
+        roughness: 0.2,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+  );
+  const w = new THREE.Mesh(wet, wetMat);
+  w.receiveShadow = true;
+  inner.add(w);
+  const water = new THREE.Mesh(geo, mat('water'));
+  water.receiveShadow = true;
+  water.renderOrder = 1;
+  inner.add(water);
+}
+
+function makeMoss(inner: THREE.Group, v: number, q: Quality) {
+  const geo = cachedGeo(`moss:${v}`, () => {
+    const g = blob(v * 2.7 + 5, 0.3, 32, 0.35);
+    g.translate(0, 0.003, 0);
+    return g;
+  });
+  const m = decalMat(`moss:${v}`, mossTexture(v));
+  const d = new THREE.Mesh(geo, m);
+  d.receiveShadow = true;
+  inner.add(d);
+  instance(
+    cached(`decor:moss:v${v}`, q, (k) => {
+      const rr = rng(900 + v);
+      for (let i = 0; i < k.seg(3, 7, 10); i++) {
+        const a = rr() * Math.PI * 2;
+        const dd = rr() * 0.18;
+        k.add(i % 2 ? 'paint|#3d5a26|0.95|0' : 'paint|#4f6a2a|0.95|0', T(rock(i + v * 9, 0.03 + rr() * 0.02, 1, 0.45), Math.cos(a) * dd, 0.004, Math.sin(a) * dd, 0, 0, 0, 1, 0.35, 1));
+      }
+    }).parts,
+    inner
+  );
+}
+
+// ---------------------------------------------------------------- the kinds
+
+interface DecorDef {
+  variants: number;
+  /** Wall decor: height of its attachment point above the floor (floor decor has none). */
+  mountY?: number;
+  /** Static parts built in a Kit (cached per variant and quality); returned specs become flames. */
+  build?: (k: Kit, v: number) => FlameSpec[] | void;
+  /** Anything else, added to `inner`; may return a per-frame tick. */
+  make?: (inner: THREE.Group, v: number, q: Quality) => ((t: number) => void) | void;
+}
+
+// Floor kinds first, then wall kinds: DECOR_FLOOR and DECOR_WALL keep this order (the scene
+// picks from them with its seeded random numbers).
+const DECOR = {
+  bones: { variants: 4, build: buildBones },
+  skull_pile: { variants: 3, build: buildSkullPile },
+  rubble_small: { variants: 4, build: buildRubbleSmall },
+  candles: { variants: 3, build: buildCandles },
+  puddle: { variants: 3, make: makePuddle },
+  barrel: { variants: 3, build: buildBarrel },
+  crates: { variants: 3, build: buildCrates },
+  moss: { variants: 3, make: makeMoss },
+  ash_pile: { variants: 2, build: buildAsh },
+  urn: { variants: 3, build: buildUrn },
+  banner: { variants: 3, mountY: WALL_HEIGHT - 0.1, make: makeBanner },
+  chains: { variants: 3, mountY: WALL_HEIGHT - 0.22, build: buildChains },
+  cobweb: { variants: 2, mountY: WALL_HEIGHT - 0.02, make: makeCobweb },
+} satisfies Record<string, DecorDef>;
+
+export type DecorKind = keyof typeof DECOR;
+/** Decor hung on a wall (it has a mount height). */
+export type WallDecor = { [K in DecorKind]: (typeof DECOR)[K] extends { mountY: number } ? K : never }[DecorKind];
+/** Decor standing on the floor. */
+export type FloorDecor = Exclude<DecorKind, WallDecor>;
+
+const KINDS = Object.keys(DECOR) as DecorKind[];
+const isWall = (k: DecorKind): k is WallDecor => 'mountY' in DECOR[k];
+export const DECOR_FLOOR: FloorDecor[] = KINDS.filter((k): k is FloorDecor => !isWall(k));
+export const DECOR_WALL: WallDecor[] = KINDS.filter(isWall);
+
+/** Height of the attachment point of each wall decor above the floor. */
+export const WALL_DECOR_MOUNT_Y = Object.fromEntries(DECOR_WALL.map((k) => [k, DECOR[k].mountY])) as Record<WallDecor, number>;
+
 // ---------------------------------------------------------------- entry
 
 export function createDecor(kind: DecorKind, seed: number): Prop {
   const q = decorQuality;
+  const def: DecorDef = DECOR[kind];
   const r = rng(seed * 2654435761 + kind.length * 97);
-  const v = Math.floor(r() * VARIANTS[kind]);
+  const v = Math.floor(r() * def.variants);
   const root = new THREE.Group();
   root.name = `decor:${kind}`;
   const inner = new THREE.Group();
   root.add(inner);
-  const floor = !DECOR_WALL.includes(kind);
-  if (floor) {
+  if (def.mountY === undefined) {
     inner.rotation.y = r() * Math.PI * 2;
     inner.scale.setScalar(0.9 + r() * 0.2);
   }
-  const owned: Array<{ dispose(): void }> = [];
   let flames: FlameSet | undefined;
   let tick: ((t: number) => void) | undefined;
-  const key = `decor:${kind}:v${v}`;
-  switch (kind) {
-    case 'bones':
-      instance(cached(key, q, (k) => buildBones(k, v)).parts, inner);
-      break;
-    case 'skull_pile': {
-      const c = cached(key, q, (k) => buildSkullPile(k, v));
-      instance(c.parts, inner);
-      flames = createFlames(c.data, 'ember');
-      break;
-    }
-    case 'rubble_small':
-      instance(cached(key, q, (k) => buildRubbleSmall(k, v)).parts, inner);
-      break;
-    case 'candles': {
-      const c = cached(key, q, (k) => buildCandles(k, v));
-      instance(c.parts, inner);
-      flames = createFlames(c.data, 'ember');
-      break;
-    }
-    case 'chains':
-      instance(cached(key, q, (k) => buildChains(k, v)).parts, inner);
-      break;
-    case 'barrel':
-      instance(cached(key, q, (k) => buildBarrel(k, v)).parts, inner);
-      break;
-    case 'crates':
-      instance(cached(key, q, (k) => buildCrates(k, v)).parts, inner);
-      break;
-    case 'ash_pile':
-      instance(cached(key, q, (k) => buildAsh(k, v)).parts, inner);
-      break;
-    case 'urn':
-      instance(cached(key, q, (k) => buildUrn(k, v)).parts, inner);
-      break;
-    case 'banner': {
-      const c = cached(`decor:banner_rig`, q, (k) => {
-        const s = k.seg(6, 8, 10);
-        k.add('blackiron', T(cyl(0.01, 0.01, 0.52, s), 0, 0, 0.06, 0, 0, Math.PI / 2));
-        for (const sx of [-1, 1]) {
-          k.add('blackiron', T(lathe([[0, 0], [0.018, 0.01], [0.012, 0.03], [0.02, 0.045], [0, 0.07]], s), sx * 0.26, 0, 0.06, 0, 0, -sx * (Math.PI / 2)));
-          k.add('blackiron', tube([[sx * 0.2, 0, 0.002], [sx * 0.2, 0.01, 0.035], [sx * 0.2, 0, 0.06]], 0.006, 6, 4));
-          k.add('blackiron', T(rbox(k, 0.03, 0.05, 0.01, 0.004), sx * 0.2, 0, 0.005));
-        }
-        // tassel cords
-        k.add('rope', tube([[-0.2, 0, 0.065], [-0.24, -0.12, 0.07], [-0.25, -0.24, 0.07]], 0.004, 8, 4));
-        k.add('gold', T(sphere(0.014, 8, 6), -0.25, -0.25, 0.07, 0, 0, 0, 1, 1.6, 1));
-      });
-      instance(c.parts, inner);
-      const geo = cachedGeo(`banner_cloth:${q}`, () => {
-        const g = new THREE.PlaneGeometry(0.42, 0.72, q === 'low' ? 4 : 8, q === 'low' ? 6 : 14);
-        g.translate(0, -0.36 - 0.012, 0.065);
-        return g;
-      });
-      const cloth = new THREE.Mesh(geo, bannerMaterial(v));
-      cloth.castShadow = false;
-      cloth.receiveShadow = true;
-      inner.add(cloth);
-      excludeFromOverride(cloth);
-      tick = (t) => {
-        if (!propsReducedMotion()) bannerTime.value = t;
-      };
-      break;
-    }
-    case 'cobweb': {
-      const geo = cachedGeo(`cobweb:${v}`, () => {
-        // a sagging sheet from the wall top, sloping out and down
-        const g = new THREE.PlaneGeometry(0.55, 0.5, 6, 6);
-        const p = g.getAttribute('position');
-        for (let i = 0; i < p.count; i++) {
-          const x = p.getX(i);
-          const y = p.getY(i);
-          const u = (x + 0.275) / 0.55; // 0 at the wall corner side
-          const t = (0.25 - y) / 0.5; // 0 at the top edge
-          const out = t * 0.32 * (1 - u * 0.5);
-          const sag = Math.sin(u * Math.PI) * Math.sin(t * Math.PI) * 0.06;
-          p.setXYZ(i, x - (v ? -0.05 : 0.05), -t * 0.42 * (0.4 + 0.6 * (1 - u)) - sag, out + 0.005);
-        }
-        g.computeVertexNormals();
-        return g;
-      });
-      const m = own(
-        'cobweb',
-        () =>
-          new THREE.MeshStandardMaterial({
-            map: webTexture(),
-            transparent: true,
-            depthWrite: false,
-            side: THREE.DoubleSide,
-            roughness: 1,
-            metalness: 0,
-            color: '#cfccc4',
-          })
-      );
-      const web = new THREE.Mesh(geo, m);
-      if (v) web.scale.x = -1;
-      inner.add(web);
-      excludeFromOverride(web);
-      // a couple of dangling strands
-      instance(
-        cached(`decor:cobweb_strands:v${v}`, q, (k) => {
-          for (let i = 0; i < 3; i++) {
-            const x = -0.1 + i * 0.12;
-            k.add('paint|#d6d3ca|1|0', T(cyl(0.0012, 0.0012, 0.12 + i * 0.05, 3), (v ? -1 : 1) * x, -0.3 - i * 0.03, 0.2 - i * 0.04), { shadow: false });
-          }
-        }).parts,
-        inner
-      );
-      break;
-    }
-    case 'puddle': {
-      const geo = cachedGeo(`puddle:${v}`, () => {
-        const g = blob(v * 3.1 + 1, 0.22 + v * 0.03, 40, 0.28);
-        g.translate(0, 0.004, 0);
-        return g;
-      });
-      const wet = cachedGeo(`puddle_wet:${v}`, () => {
-        const g = blob(v * 3.1 + 1.4, 0.3 + v * 0.03, 40, 0.3);
-        g.translate(0, 0.002, 0);
-        return g;
-      });
-      const wetMat = own(
-        'wet',
-        () =>
-          new THREE.MeshStandardMaterial({
-            color: '#000000',
-            transparent: true,
-            opacity: 0.35,
-            roughness: 0.2,
-            depthWrite: false,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1,
-          })
-      );
-      const w = new THREE.Mesh(wet, wetMat);
-      w.receiveShadow = true;
-      inner.add(w);
-      const water = new THREE.Mesh(geo, mat('water'));
-      water.receiveShadow = true;
-      water.renderOrder = 1;
-      inner.add(water);
-      break;
-    }
-    case 'moss': {
-      const geo = cachedGeo(`moss:${v}`, () => {
-        const g = blob(v * 2.7 + 5, 0.3, 32, 0.35);
-        g.translate(0, 0.003, 0);
-        return g;
-      });
-      const m = decalMat(`moss:${v}`, mossTexture(v));
-      const d = new THREE.Mesh(geo, m);
-      d.receiveShadow = true;
-      inner.add(d);
-      instance(
-        cached(key, q, (k) => {
-          const rr = rng(900 + v);
-          for (let i = 0; i < k.seg(3, 7, 10); i++) {
-            const a = rr() * Math.PI * 2;
-            const dd = rr() * 0.18;
-            k.add(i % 2 ? 'paint|#3d5a26|0.95|0' : 'paint|#4f6a2a|0.95|0', T(rock(i + v * 9, 0.03 + rr() * 0.02, 1, 0.45), Math.cos(a) * dd, 0.004, Math.sin(a) * dd, 0, 0, 0, 1, 0.35, 1));
-          }
-        }).parts,
-        inner
-      );
-      break;
-    }
-    default: {
-      const never: never = kind;
-      throw new Error(`unknown decor ${String(never)}`);
-    }
+  const { build } = def;
+  if (build) {
+    const c = cached(`decor:${kind}:v${v}`, q, (k) => build(k, v));
+    instance(c.parts, inner);
+    if (c.data) flames = createFlames(c.data, 'ember');
+  } else {
+    tick = def.make?.(inner, v, q) ?? undefined;
   }
   if (flames) inner.add(flames.object);
   const hasUpdate = !!flames || !!tick;
@@ -808,14 +745,10 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
       : undefined,
     dispose() {
       flames?.dispose();
-      owned.forEach((o) => o.dispose());
       root.removeFromParent();
     },
   };
 }
 
-/** Free decor-owned materials (shared geometries are freed by disposePropCaches). */
-export function disposeDecorMaterials() {
-  OWN.forEach((m) => m.dispose());
-  OWN.clear();
-}
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
+export const disposeDecorMaterials = disposeKitCaches;

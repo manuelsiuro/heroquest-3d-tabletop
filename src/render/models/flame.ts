@@ -11,8 +11,9 @@
 // each flame gets its own phase from a per-flame seed.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergePlain } from '../geometry';
 import { glowMaterial } from '../materials';
+import { modelsReducedMotion, setModelsReducedMotion } from './motion';
 
 export type FlameStyle = 'ember' | 'blue' | 'violet' | 'green';
 
@@ -42,22 +43,22 @@ const PALETTE: Record<FlameStyle, [string, string, string, string]> = {
 };
 
 const timeUniform = { value: 0 };
-let motionScale = 1;
 const materials = new Map<FlameStyle, THREE.ShaderMaterial>();
 
 /** Reduced motion: flames keep burning but flicker and sway far less. */
-export function setFlameMotion(reduced: boolean) {
-  motionScale = reduced ? 0.25 : 1;
-}
+const motionScale = () => (modelsReducedMotion() ? 0.25 : 1);
+
+/** @deprecated scene/world.ts still calls this: use setModelsReducedMotion (models/index.ts). */
+export const setFlameMotion = setModelsReducedMotion;
 
 /** Advance every flame (idempotent per frame; any prop may call it). */
 function tickFlames(time: number) {
-  timeUniform.value = time * motionScale;
+  timeUniform.value = time * motionScale();
 }
 
 /** Same flicker curve the shader uses, for driving the scene's pooled lights (≈0.75..1.05). */
 export function flameFlicker(time: number, seed = 0): number {
-  const t = time * motionScale + seed * 17;
+  const t = time * motionScale() + seed * 17;
   return 0.86 + 0.08 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 3.1);
 }
 
@@ -245,15 +246,12 @@ export function createFlames(specs: FlameSpec[], style: FlameStyle = 'ember', op
       c.translate(s.x, s.y + s.h * 0.16, s.z);
       return c;
     });
-    const merged = mergeGeometries(cores, false);
-    cores.forEach((c) => c.dispose());
-    if (merged) {
-      geos.push(merged);
-      const core = new THREE.Mesh(merged, glowMaterial(PALETTE[style][1], 4));
-      core.castShadow = false;
-      core.receiveShadow = false;
-      object.add(core);
-    }
+    const merged = mergePlain(cores);
+    geos.push(merged);
+    const core = new THREE.Mesh(merged, glowMaterial(PALETTE[style][1], 4));
+    core.castShadow = false;
+    core.receiveShadow = false;
+    object.add(core);
   }
   excludeFromOverride(object);
   return {

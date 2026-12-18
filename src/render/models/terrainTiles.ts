@@ -24,15 +24,20 @@
 // `update(dt, time)` must be called every frame for the moving ones (water, embers, dark).
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
-import { box, chipBlock, flatQuad, Kit, mat, rbox, rock, sphere, T, type PartDef } from './props';
-import { emit, fxEmber, makePool, ownGeo, ownTex, setpiecesReducedMotion, spMat, type SetPiece, type Tile } from './setpieces';
+import type { Terrain } from '../../engine/types';
+import { box, byQuality, chipBlock, flatQuad, instance, INTERIOR_ORDER, Kit, PUNCH_ORDER, rbox, rock, sphere, T } from './kit';
+import { mat } from './kitMaterials';
+import { emit, fxEmber, makePool, type SetPiece, type Tile } from './pieceKit';
+import { cachedGeo, ownTex } from './kitCache';
+import { modelsReducedMotion } from './motion';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
+import { mergePlain } from '../geometry';
 
-export type TerrainKind = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark';
+/** The terrains with an overlay of their own (a bridge spans a chasm). */
+export type TerrainKind = Exclude<Terrain, 'bridge'>;
 
 export interface TerrainLayer extends SetPiece {
   readonly kind: TerrainKind;
@@ -41,9 +46,6 @@ export interface TerrainLayer extends SetPiece {
   /** Rebuild for a new tile list (and optionally a new quality tier). */
   rebuild(tiles: Tile[], quality?: Quality): void;
 }
-
-const PUNCH_ORDER = -6;
-const INTERIOR_ORDER = -5;
 
 class TileSet {
   private s = new Set<string>();
@@ -90,9 +92,7 @@ function fadedTiles(ts: TileSet, tiles: Tile[], seg: number, width: number, y: n
     geos.push(g);
   }
   if (!geos.length) return null;
-  const m = mergeGeometries(geos, false);
-  geos.forEach((g) => g.dispose());
-  return m;
+  return mergePlain(geos);
 }
 
 interface Built {
@@ -130,29 +130,18 @@ function layerMats() {
     }
     let m = made.get(key);
     if (!m) {
-      m = spMat(key).clone();
+      m = mat(key).clone();
       made.set(key, m);
     }
     return m;
   };
 }
 
-function meshesFromParts(parts: PartDef[], into: THREE.Group, matOf: (k: string) => THREE.Material) {
-  for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, matOf(p.mat));
-    m.castShadow = p.shadow;
-    m.receiveShadow = !/^(punch|void|glow|tglow)/.test(p.mat);
-    m.renderOrder = p.order;
-    m.matrixAutoUpdate = false;
-    into.add(m);
-  }
-}
-
 // ================================================================ water
 
 const buildWater: Builder = (ts, tiles, q) => {
   const group = new THREE.Group();
-  const seg = q === 'low' ? 2 : q === 'medium' ? 4 : 6;
+  const seg = byQuality(q, 2, 4, 6);
   const geo = fadedTiles(ts, tiles, seg, 0.22, 0.035, (g, fade) => {
     const col = new Float32Array(fade.length * 4);
     for (let i = 0; i < fade.length; i++) {
@@ -234,7 +223,7 @@ vec2 spG;
   return {
     group,
     update(_dt, t) {
-      uTime.value = t * (setpiecesReducedMotion() ? 0.3 : 1);
+      uTime.value = t * (modelsReducedMotion() ? 0.3 : 1);
     },
     dispose: disposer(group),
   };
@@ -278,7 +267,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
   };
   // broken masonry: a cut block with its corners knocked about (same push for every copy of a corner)
   const big = shared(
-    ownGeo('sp:rubble_block', () => {
+    cachedGeo('sp:rubble_block', () => {
       const src = new THREE.BoxGeometry(1.4, 1, 1, 2, 1, 1);
       const g = src.toNonIndexed();
       src.dispose();
@@ -295,7 +284,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
       return spread(g);
     }),
   );
-  const small = shared(ownGeo('sp:rubble_small', () => spread(rock(9, 1, 0, 0.22))));
+  const small = shared(cachedGeo('sp:rubble_small', () => spread(rock(9, 1, 0, 0.22))));
   const stoneMat = mat('stonePale').clone() as THREE.MeshStandardMaterial;
   const darkMat = mat('stoneWarm').clone() as THREE.MeshStandardMaterial;
   stoneMat.normalScale.setScalar(0.4);
@@ -314,7 +303,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
   const mids: Inst[] = [];
   const pebbles: Inst[] = [];
   const dust: Inst[] = [];
-  const nPeb = q === 'low' ? 5 : q === 'medium' ? 10 : 15;
+  const nPeb = byQuality(q, 5, 10, 15);
   for (const [tx, ty] of tiles) {
     const r = rng(tileSeed(tx, ty));
     // a heap off-centre, stones tumbling away from it
@@ -382,7 +371,7 @@ const buildRubble: Builder = (_ts, tiles, q) => {
   };
   inst(big, stoneMat, bigs, true, 'rubble:big');
   inst(small, darkMat, [...mids, ...pebbles], q !== 'low', 'rubble:small');
-  const quad = ownGeo('sp:quad1', () => flatQuad(1));
+  const quad = cachedGeo('sp:quad1', () => flatQuad(1));
   quad.userData.shared = true;
   const d = inst(quad, dustMat, dust, false, 'rubble:dust');
   if (d) {
@@ -404,8 +393,8 @@ const buildChasm: Builder = (ts, tiles, q) => {
     return [v, v * 0.95, v * 0.92];
   };
   const io = { order: INTERIOR_ORDER, shade, shadow: false };
-  const nx = q === 'low' ? 3 : q === 'medium' ? 5 : 7;
-  const ny = q === 'low' ? 3 : q === 'medium' ? 5 : 7;
+  const nx = byQuality(q, 3, 5, 7);
+  const ny = byQuality(q, 3, 5, 7);
   const sides: Array<[number, number]> = [
     [1, 0],
     [-1, 0],
@@ -447,7 +436,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
   }
   // ragged rim: rocks along every open edge, half over the hole
   const r = rng(tiles.length * 17 + (tiles[0]?.[0] ?? 0) * 31 + (tiles[0]?.[1] ?? 0));
-  const per = q === 'low' ? 2 : q === 'medium' ? 4 : 5;
+  const per = byQuality(q, 2, 4, 5);
   for (const [tx, ty] of tiles) {
     for (const [dx, dy] of sides) {
       if (ts.has(tx + dx, ty + dy)) continue;
@@ -471,7 +460,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
     }
   }
   const parts = k.build();
-  meshesFromParts(parts, group, layerMats());
+  instance(parts, group, layerMats());
   // faint mist hanging down in the dark, so the pit reads as deep (two veils, drifting)
   const mists: THREE.MeshBasicMaterial[] = [];
   if (q !== 'low') {
@@ -485,8 +474,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
         for (let i = 0; i < uv.count; i++) uv.setXY(i, (tx + uv.getX(i)) * 0.5, (ty - uv.getY(i)) * 0.5);
         return g;
       });
-      const g = mergeGeometries(geos, false);
-      geos.forEach((x) => x.dispose());
+      const g = mergePlain(geos);
       const m = new THREE.MeshBasicMaterial({ color: col, map: chasmMistTex(), transparent: true, opacity: op, depthWrite: false });
       const mesh = new THREE.Mesh(g, m);
       mesh.renderOrder = INTERIOR_ORDER + 1;
@@ -500,7 +488,7 @@ const buildChasm: Builder = (ts, tiles, q) => {
     group,
     update(_dt, t) {
       // the wisps texture is shared: one slow drift for all of it
-      if (mists.length && !setpiecesReducedMotion()) mists[0].map?.offset.set(t * 0.01, t * 0.007);
+      if (mists.length && !modelsReducedMotion()) mists[0].map?.offset.set(t * 0.01, t * 0.007);
     },
     dispose: disposer(group),
   };
@@ -590,10 +578,10 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
     if (q !== 'low') for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.add('iron', T(sphere(0.014, 6, 4), sx * 0.455, 0.052, sz * 0.455, 0, 0, 0, 1, 0.6, 1));
     k.pop();
   }
-  meshesFromParts(k.build(), group, layerMats());
+  instance(k.build(), group, layerMats());
   // coals: lumps with a per-vertex heat (hot in the gaps, low down) and a pulse phase per lump
   const lumps: THREE.BufferGeometry[] = [];
-  const per = q === 'low' ? 14 : q === 'medium' ? 24 : 32;
+  const per = byQuality(q, 14, 24, 32);
   for (const [tx, ty] of tiles) {
     const r = rng(tileSeed(tx, ty) + 5);
     for (let i = 0; i < per; i++) {
@@ -616,8 +604,7 @@ const buildEmbers: Builder = (_ts, tiles, q, light) => {
   const uTime = { value: 0 };
   const uGlow = { value: 1 };
   if (lumps.length) {
-    const geo = mergeGeometries(lumps, false)!;
-    lumps.forEach((g) => g.dispose());
+    const geo = mergePlain(lumps);
     const coal = new THREE.MeshStandardMaterial({ color: '#17100c', roughness: 0.92, metalness: 0 });
     coal.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = uTime;
@@ -653,8 +640,7 @@ totalEmissiveRadiance += mix(vec3(0.5, 0.04, 0.0), vec3(3.0, 0.85, 0.14), vHeat 
   });
   const quads = tiles.map(([tx, ty]) => flatQuad(0.86).translate(tx, 0.009, ty));
   if (quads.length) {
-    const bed = new THREE.Mesh(mergeGeometries(quads, false)!, bedMat);
-    quads.forEach((g) => g.dispose());
+    const bed = new THREE.Mesh(mergePlain(quads), bedMat);
     bed.renderOrder = 1;
     bed.userData.noAO = true;
     excludeFromOverride(bed);
@@ -676,7 +662,7 @@ totalEmissiveRadiance += mix(vec3(0.5, 0.04, 0.0), vec3(3.0, 0.85, 0.14), vHeat 
   return {
     group,
     update(dt, t) {
-      const rm = setpiecesReducedMotion();
+      const rm = modelsReducedMotion();
       uTime.value = rm ? t * 0.3 : t;
       const p = rm ? 0.85 : 0.8 + 0.2 * Math.sin(t * 1.3) * Math.sin(t * 0.47 + 1);
       uGlow.value = p;
@@ -749,7 +735,7 @@ void main() {
 
 const buildDark: Builder = (ts, tiles, q) => {
   const group = new THREE.Group();
-  const seg = q === 'low' ? 2 : q === 'medium' ? 3 : 4;
+  const seg = byQuality(q, 2, 3, 4);
   const heights = q === 'low' ? [0.03, 0.36, 0.72] : [0.03, 0.24, 0.46, 0.68, 0.88];
   const geos: THREE.BufferGeometry[] = [];
   heights.forEach((h, li) => {
@@ -762,8 +748,7 @@ const buildDark: Builder = (ts, tiles, q) => {
     if (g) geos.push(g);
   });
   if (!geos.length) return { group, dispose: disposer(group) };
-  const geo = mergeGeometries(geos, false)!;
-  geos.forEach((g) => g.dispose());
+  const geo = mergePlain(geos);
   const uTime = { value: 0 };
   const m = new THREE.ShaderMaterial({
     uniforms: { uTime, uColor: { value: new THREE.Color('#07040c') } },
@@ -785,7 +770,7 @@ const buildDark: Builder = (ts, tiles, q) => {
   return {
     group,
     update(dt, t) {
-      const rm = setpiecesReducedMotion();
+      const rm = modelsReducedMotion();
       uTime.value = rm ? t * 0.3 : t;
       for (let n = rate.tick(dt, tiles.length * (rm ? 0.4 : 1.2) * (q === 'low' ? 0.5 : 1)); n > 0; n--) {
         const [tx, ty] = tiles[Math.floor(Math.random() * tiles.length)];
@@ -820,7 +805,17 @@ const buildDark: Builder = (ts, tiles, q) => {
   };
 };
 
-const BUILDERS: Record<TerrainKind, Builder> = { water: buildWater, rubble: buildRubble, chasm: buildChasm, embers: buildEmbers, dark: buildDark };
+/** Every overlay: its builder, and the colour of the light the layer gives off (if any). */
+const LAYERS: Record<TerrainKind, { build: Builder; light?: { color: number; flicker: number } }> = {
+  water: { build: buildWater },
+  rubble: { build: buildRubble },
+  chasm: { build: buildChasm },
+  embers: { build: buildEmbers, light: { color: 0xff6a2a, flicker: 0.5 } },
+  dark: { build: buildDark },
+};
+
+/** Every terrain kind with an overlay. */
+export const TERRAIN_KINDS = Object.keys(LAYERS) as TerrainKind[];
 
 /** One object for every tile of a terrain kind (grid frame, see the header). */
 export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium'): TerrainLayer {
@@ -829,10 +824,11 @@ export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Qu
   let q = quality;
   let list = tiles.map((t) => [t[0], t[1]] as Tile);
   let cur: Built | null = null;
-  const light: LightAnchor | undefined = kind === 'embers' ? { position: new THREE.Vector3(), color: 0xff6a2a, intensity: 0, flicker: 0.5 } : undefined;
+  const def = LAYERS[kind];
+  const light: LightAnchor | undefined = def.light && { position: new THREE.Vector3(), intensity: 0, ...def.light };
   const build = () => {
     cur?.dispose();
-    cur = BUILDERS[kind](new TileSet(list), list, q, light);
+    cur = def.build(new TileSet(list), list, q, light);
     root.add(cur.group);
   };
   build();

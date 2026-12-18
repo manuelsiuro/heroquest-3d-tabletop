@@ -1,629 +1,50 @@
-// Procedural props, furniture, doors, chests, traps, the ward altar, the exit
-// stairs and wall torches.
-//
-// Every static part is built once per (kind, size, variant, quality) into a few
-// merged geometries (one per material) and cached at module level; instances
-// only create Meshes that share them. UVs are box-projected in prop space so the
-// shared canvas materials keep a constant texel density on every part.
-//
-// Holes (pit trap, stairs) use a depth "punch": a colour-less quad that resets
-// the depth buffer to far over the opening (depthFunc Always), drawn right after
-// the board (PUNCH_ORDER), then the interior (INTERIOR_ORDER) is drawn below
-// y = 0 with a normal depth test. REQUIREMENT for the scene: the board must be
-// opaque and drawn first, with renderOrder = BOARD_RENDER_ORDER (-10); every
-// other object keeps renderOrder >= 0 so it is drawn after the hole and is
-// depth-tested against the interior. (If the board stays at 0 the hole simply
-// reads as a flat floor inside the lip.)
+// Procedural props: furniture, doors, chests, traps, the ward altar, the exit
+// stairs and wall torches, built with the geometry kit (kit.ts, kitMaterials.ts).
 
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FurnitureType, TrapType } from '../../engine/types';
-import { boneMaterial, clothMaterial, glowMaterial, leatherMaterial, metalMaterial, paintMaterial, radialTexture, stoneMaterial, wallMaterial, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, LightAnchor, Prop, Quality, TorchProp } from '../types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { createFlames, excludeFromOverride, flameFlicker, type FlameSpec, type FlameStyle, type FlameSet } from './flame';
 import { rng, smooth01, vnoise } from '../../lib/math';
+import { modelsReducedMotion, setModelsReducedMotion } from './motion';
+import { cachedGeo, cachedMat, disposeKitCaches, ownTex } from './kitCache';
+import {
+  addBone,
+  addCandle,
+  addSkull,
+  archPath,
+  box,
+  cached,
+  chipBlock,
+  cyl,
+  extrude,
+  flatQuad,
+  flip,
+  INTERIOR_ORDER,
+  instance,
+  Kit,
+  lathe,
+  mtx,
+  PUNCH_ORDER,
+  rbox,
+  rock,
+  sphere,
+  T,
+  torus,
+  tube,
+  type PartDef,
+  type Shade,
+  wallUV,
+} from './kit';
+import { glowTex, mat } from './kitMaterials';
 
-/** renderOrder the scene must give the board mesh(es) so holes can be punched after it. */
-export const BOARD_RENDER_ORDER = -10;
-const PUNCH_ORDER = -6;
-const INTERIOR_ORDER = -5;
+// Kit API still imported from here by scene/loot.ts, scene/board.ts and the dev pages.
+export { BOARD_RENDER_ORDER, cached, cyl, instance, lathe, sphere, T, torus, tube, type Kit } from './kit';
+export { glowTex };
 
-// ================================================================ noise
-
-
-// ================================================================ materials
-
-const OWN = new Map<string, THREE.Material>();
-const OWN_TEX: THREE.Texture[] = [];
-
-function own<M extends THREE.Material>(key: string, make: () => M): M {
-  const hit = OWN.get(key);
-  if (hit) return hit as M;
-  const m = make();
-  OWN.set(key, m);
-  return m;
-}
-
-function canvasTex(size: number, draw: (c: CanvasRenderingContext2D, s: number) => void, srgb = true): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  draw(cv.getContext('2d')!, size);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.anisotropy = 4;
-  OWN_TEX.push(t);
-  return t;
-}
-
-const texCache = new Map<string, THREE.Texture>();
-export function cachedTex(key: string, make: () => THREE.Texture): THREE.Texture {
-  let t = texCache.get(key);
-  if (!t) {
-    t = make();
-    texCache.set(key, t);
-  }
-  return t;
-}
-
-/** Soft radial glow sprite texture (cached per colour). */
-export function glowTex(inner: string): THREE.Texture {
-  return cachedTex(`glow:${inner}`, () => {
-    const t = radialTexture(inner, 'rgba(0,0,0,0)', 64);
-    return t;
-  });
-}
-
-const NAMED: Record<string, () => THREE.Material> = {
-  stone: () => stoneMaterial('#77736c'),
-  stoneDark: () => stoneMaterial('#45414a'),
-  stoneBlack: () => stoneMaterial('#2d2a30'),
-  stoneWarm: () => stoneMaterial('#86796a'),
-  stonePale: () => stoneMaterial('#9b958a'),
-  wall: () => wallMaterial(),
-  wood: () => woodMaterial('dark'),
-  woodLight: () => woodMaterial('light'),
-  woodRed: () => woodMaterial('red'),
-  iron: () => metalMaterial('iron'),
-  blackiron: () => metalMaterial('blackiron'),
-  steel: () => metalMaterial('steel'),
-  blade: () => paintMaterial('#b4bac2', 0.3, 0.75),
-  bronze: () => metalMaterial('bronze'),
-  gold: () => metalMaterial('gold'),
-  bone: () => boneMaterial(),
-  wax: () => paintMaterial('#e6d8b8', 0.42),
-  waxRed: () => paintMaterial('#7a1c1c', 0.4),
-  parchment: () => paintMaterial('#cdb98e', 0.88),
-  pages: () => paintMaterial('#d8c9a2', 0.9),
-  rope: () => clothMaterial('#7a5e3c'),
-  coal: () => paintMaterial('#17110e', 0.95),
-  soot: () => paintMaterial('#0c0a09', 1),
-  void: () => paintMaterial('#030303', 1),
-  ale: () => paintMaterial('#3b230e', 0.15, 0),
-  blood: () => paintMaterial('#3e0707', 0.2, 0),
-  ember: () => glowMaterial('#ff7a2a', 2.4),
-  emberDim: () => glowMaterial('#ff5a1a', 1.2),
-  emberHot: () => glowMaterial('#ffb347', 3),
-  glass: () =>
-    own(
-      'glass',
-      () =>
-        new THREE.MeshStandardMaterial({
-          color: '#cfe6ff',
-          roughness: 0.06,
-          metalness: 0.1,
-          transparent: true,
-          opacity: 0.26,
-          depthWrite: false,
-        })
-    ),
-  water: () =>
-    own(
-      'water',
-      () =>
-        new THREE.MeshStandardMaterial({
-          color: '#16252b',
-          roughness: 0.04,
-          metalness: 0.15,
-          transparent: true,
-          opacity: 0.92,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -2,
-        })
-    ),
-  coins: () =>
-    own(
-      'coins',
-      () =>
-        new THREE.MeshStandardMaterial({
-          color: '#e2b04a',
-          metalness: 1,
-          roughness: 0.28,
-          emissive: new THREE.Color('#ff9d2e'),
-          emissiveIntensity: 0.45,
-        })
-    ),
-  mapSheet: () =>
-    own('mapSheet', () => new THREE.MeshStandardMaterial({ map: mapTexture(), roughness: 0.9, side: THREE.DoubleSide })),
-  pitStone: () => {
-    const base = stoneMaterial('#6a645c');
-    return own(
-      'pitStone',
-      () =>
-        new THREE.MeshStandardMaterial({
-          map: base.map,
-          normalMap: base.normalMap,
-          vertexColors: true,
-          roughness: 0.95,
-          metalness: 0,
-        })
-    );
-  },
-  tint: () => own('tint', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0 })),
-  tintm: () => own('tintm', () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.85 })),
-  tglow: () => own('tglow', () => new THREE.MeshBasicMaterial({ vertexColors: true })),
-  punch: () =>
-    own(
-      'punch',
-      () =>
-        new THREE.ShaderMaterial({
-          vertexShader: 'void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: `void main(){
-  #ifdef USE_REVERSED_DEPTH_BUFFER
-  gl_FragDepth = 0.0;
-  #else
-  gl_FragDepth = 1.0;
-  #endif
-  gl_FragColor = vec4(0.0);
-}`,
-          colorWrite: false,
-          depthWrite: true,
-          depthTest: true,
-          depthFunc: THREE.AlwaysDepth,
-        })
-    ),
-};
-
-/** Resolve a material key: a NAMED key or `leather|#hex`, `cloth|#hex`, `stone|#hex`, `glow|#hex|intensity`, `paint|#hex|rough|metal`. */
-export function mat(key: string): THREE.Material {
-  const f = NAMED[key];
-  if (f) return f();
-  const [kind, a, b, c] = key.split('|');
-  switch (kind) {
-    case 'leather':
-      return leatherMaterial(a);
-    case 'cloth':
-      return clothMaterial(a);
-    case 'stone':
-      return stoneMaterial(a);
-    case 'glow':
-      return glowMaterial(a, b ? Number(b) : 2.5);
-    case 'paint':
-      return paintMaterial(a, b ? Number(b) : 0.6, c ? Number(c) : 0);
-    default:
-      throw new Error(`unknown prop material ${key}`);
-  }
-}
-
-function defaultUV(key: string): number {
-  if (key.startsWith('wood')) return 1.1;
-  if (key.startsWith('stone') || key === 'pitStone') return 1.5;
-  if (key === 'wall') return 0.5;
-  if (key.startsWith('leather')) return 3;
-  if (key.startsWith('cloth') || key === 'rope') return 3;
-  return 2;
-}
-
-const NO_SHADOW = /^(glow|ember|emberDim|emberHot|glass|water|punch|mapSheet|coins|void|tglow)/;
-
-const TINTS: Record<string, string> = {
-  wax: '#e6d8b8',
-  waxRed: '#7a1c1c',
-  parchment: '#cdb98e',
-  pages: '#d8c9a2',
-  soot: '#0c0a09',
-  void: '#030303',
-  ale: '#3b230e',
-  blood: '#3e0707',
-  coal: '#17110e',
-};
-const TINTS_METAL: Record<string, string> = { gold: '#e2b04a', blade: '#b4bac2' };
-const GLOWS: Record<string, [string, number]> = {
-  ember: ['#ff7a2a', 2.4],
-  emberDim: ['#ff5a1a', 1.2],
-  emberHot: ['#ffb347', 3],
-};
-
-function lin(hex: string, k = 1): [number, number, number] {
-  const c = new THREE.Color(hex);
-  return [c.r * k, c.g * k, c.b * k];
-}
-
-/** Map a detail material key onto one of the shared vertex-coloured families. */
-function retint(key: string): ['tint' | 'tintm' | 'tglow', [number, number, number]] | null {
-  if (TINTS[key]) return ['tint', lin(TINTS[key])];
-  if (TINTS_METAL[key]) return ['tintm', lin(TINTS_METAL[key])];
-  if (GLOWS[key]) return ['tglow', lin(GLOWS[key][0], GLOWS[key][1])];
-  const [kind, a, b, c] = key.split('|');
-  if (kind === 'paint') return [c && Number(c) > 0.5 ? 'tintm' : 'tint', lin(a)];
-  if (kind === 'leather') return ['tint', lin(a, 0.9)];
-  if (kind === 'glow') return ['tglow', lin(a, (b ? Number(b) : 2.5) * 0.9)];
-  return null;
-}
-
-// ================================================================ geometry kit
-
-type Shade = (x: number, y: number, z: number) => [number, number, number];
-
-export interface AddOpts {
-  /** Box-projection scale (texture repeats per unit); false keeps the geometry's own UVs. */
-  uv?: number | false;
-  /** Swap u/v of the projection (wood grain along Y on vertical faces). */
-  swap?: boolean;
-  shadow?: boolean;
-  /** Vertex colours (only for vertex-coloured materials). */
-  shade?: Shade;
-  order?: number;
-}
-
-export interface PartDef {
-  geo: THREE.BufferGeometry;
-  mat: string;
-  shadow: boolean;
-  order: number;
-}
-
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _e = new THREE.Euler();
-const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
-
-export function mtx(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx): THREE.Matrix4 {
-  _e.set(rx, ry, rz);
-  _q.setFromEuler(_e);
-  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), _q.clone(), new THREE.Vector3(sx, sy, sz));
-}
-
-/** Transform a geometry in place (translate, Euler XYZ rotate, scale) and return it. */
-export function T<G extends THREE.BufferGeometry>(g: G, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx): G {
-  _e.set(rx, ry, rz);
-  _q.setFromEuler(_e);
-  _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
-  g.applyMatrix4(_m);
-  return g;
-}
-
-function boxUV(g: THREE.BufferGeometry, s: number, swap: boolean) {
-  const pos = g.getAttribute('position');
-  const n = pos.count;
-  const uv = new Float32Array(n * 2);
-  const a = new THREE.Vector3();
-  const b = new THREE.Vector3();
-  const c = new THREE.Vector3();
-  const e1 = new THREE.Vector3();
-  const e2 = new THREE.Vector3();
-  for (let i = 0; i + 2 < n; i += 3) {
-    a.fromBufferAttribute(pos, i);
-    b.fromBufferAttribute(pos, i + 1);
-    c.fromBufferAttribute(pos, i + 2);
-    e1.subVectors(b, a);
-    e2.subVectors(c, a);
-    e1.cross(e2);
-    const ax = Math.abs(e1.x);
-    const ay = Math.abs(e1.y);
-    const az = Math.abs(e1.z);
-    for (let k = 0; k < 3; k++) {
-      const v = k === 0 ? a : k === 1 ? b : c;
-      let u: number;
-      let w: number;
-      if (ay >= ax && ay >= az) {
-        u = v.x;
-        w = v.z;
-      } else if (ax >= az) {
-        u = v.z;
-        w = v.y;
-      } else {
-        u = v.x;
-        w = v.y;
-      }
-      if (swap) [u, w] = [w, u];
-      uv[(i + k) * 2] = u * s;
-      uv[(i + k) * 2 + 1] = w * s;
-    }
-  }
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-}
-
-function prep(src: THREE.BufferGeometry, key: string, o: AddOpts): THREE.BufferGeometry {
-  let g = src;
-  if (!g.getAttribute('normal')) g.computeVertexNormals();
-  if (g.index) {
-    g = src.toNonIndexed();
-    src.dispose();
-  }
-  for (const name of Object.keys(g.attributes)) {
-    if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
-  }
-  g.morphAttributes = {};
-  g.clearGroups();
-  if (o.uv !== false) boxUV(g, o.uv ?? defaultUV(key), !!o.swap);
-  else if (!g.getAttribute('uv')) boxUV(g, 1, false);
-  if (o.shade) {
-    const pos = g.getAttribute('position');
-    const col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const [r, gg, b] = o.shade(pos.getX(i), pos.getY(i), pos.getZ(i));
-      col[i * 3] = r;
-      col[i * 3 + 1] = gg;
-      col[i * 3 + 2] = b;
-    }
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  }
-  return g;
-}
-
-/** Collects parts per material, then merges them into one geometry per material. */
-export class Kit {
-  private groups = new Map<string, { mat: string; geos: THREE.BufferGeometry[]; shadow: boolean; order: number }>();
-  private stack: THREE.Matrix4[] = [];
-  constructor(readonly q: Quality) {}
-
-  /** Pick a segment count by quality. */
-  seg(low: number, med: number, high: number): number {
-    return this.q === 'low' ? low : this.q === 'medium' ? med : high;
-  }
-
-  /** Push a parent transform for the next adds (nest with pop). */
-  push(m: THREE.Matrix4): this {
-    const top = this.stack[this.stack.length - 1];
-    this.stack.push(top ? top.clone().multiply(m) : m.clone());
-    return this;
-  }
-
-  pop(): this {
-    this.stack.pop();
-    return this;
-  }
-
-  add(key: string, g: THREE.BufferGeometry, o: AddOpts = {}): this {
-    const top = this.stack[this.stack.length - 1];
-    if (top) g.applyMatrix4(top);
-    if (!o.shade) {
-      // small painted details share one vertex-coloured material per family
-      const t = retint(key);
-      if (t) {
-        const [group, rgb] = t;
-        o = { ...o, shade: () => rgb, uv: o.uv ?? 3, shadow: o.shadow ?? group !== 'tglow' };
-        key = group;
-      }
-    }
-    const p = prep(g, key, o);
-    const order = o.order ?? 0;
-    const shadow = o.shadow ?? !NO_SHADOW.test(key);
-    const id = `${key}#${order}#${shadow ? 1 : 0}`;
-    let grp = this.groups.get(id);
-    if (!grp) {
-      grp = { mat: key, geos: [], shadow, order };
-      this.groups.set(id, grp);
-    }
-    grp.geos.push(p);
-    return this;
-  }
-
-  /** Add a cylinder-like part (from `make(len)` along +Y, centred) between two points. */
-  between(key: string, a: THREE.Vector3Like, b: THREE.Vector3Like, make: (len: number) => THREE.BufferGeometry, o?: AddOpts): this {
-    const va = new THREE.Vector3(a.x, a.y, a.z);
-    const vb = new THREE.Vector3(b.x, b.y, b.z);
-    const dir = vb.clone().sub(va);
-    const len = dir.length();
-    const g = make(len);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    g.applyMatrix4(new THREE.Matrix4().compose(va.add(vb).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
-    return this.add(key, g, o);
-  }
-
-  build(): PartDef[] {
-    const out: PartDef[] = [];
-    this.groups.forEach((grp) => {
-      const geo = grp.geos.length === 1 ? grp.geos[0] : mergeGeometries(grp.geos, false);
-      if (!geo) throw new Error(`merge failed for ${grp.mat}`);
-      if (grp.geos.length > 1) grp.geos.forEach((x) => x.dispose());
-      geo.computeBoundingSphere();
-      geo.computeBoundingBox();
-      out.push({ geo, mat: grp.mat, shadow: grp.shadow, order: grp.order });
-    });
-    return out;
-  }
-}
-
-const GEO = new Map<string, { parts: PartDef[]; data: unknown }>();
-
-/** Build (once) and cache the merged parts for `key` at quality `q`. */
-export function cached<D = undefined>(key: string, q: Quality, build: (k: Kit) => D): { parts: PartDef[]; data: D } {
-  const full = `${key}@${q}`;
-  let hit = GEO.get(full);
-  if (!hit) {
-    const k = new Kit(q);
-    const data = build(k);
-    hit = { parts: k.build(), data };
-    GEO.set(full, hit);
-  }
-  return hit as { parts: PartDef[]; data: D };
-}
-
-/** Create meshes sharing the cached geometries. */
-export function instance(parts: PartDef[], into: THREE.Object3D = new THREE.Group()): THREE.Object3D {
-  for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, mat(p.mat));
-    m.castShadow = p.shadow;
-    m.receiveShadow = !NO_SHADOW.test(p.mat);
-    m.renderOrder = p.order;
-    m.matrixAutoUpdate = false;
-    into.add(m);
-  }
-  return into;
-}
-
-/** Free every cached prop geometry, texture and module-owned material (teardown only). */
-export function disposePropCaches() {
-  GEO.forEach((v) => v.parts.forEach((p) => p.geo.dispose()));
-  GEO.clear();
-  GEO_SINGLE.forEach((g) => g.dispose());
-  GEO_SINGLE.clear();
-  OWN.forEach((m) => m.dispose());
-  OWN.clear();
-  texCache.forEach((t) => t.dispose());
-  texCache.clear();
-  OWN_TEX.forEach((t) => t.dispose());
-  OWN_TEX.length = 0;
-}
-
-// ---------------------------------------------------------------- primitives
-
-export function rbox(k: Kit, w: number, h: number, d: number, r = 0.02): THREE.BufferGeometry {
-  return new RoundedBoxGeometry(w, h, d, k.q === 'low' ? 1 : 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999);
-}
-export const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
-export const cyl = (rt: number, rb: number, h: number, seg = 12, open = false) =>
-  new THREE.CylinderGeometry(rt, rb, h, seg, 1, open);
-export const sphere = (r: number, ws = 12, hs = 8) => new THREE.SphereGeometry(r, ws, hs);
-export const torus = (R: number, r: number, rs = 6, ts = 16, arc = Math.PI * 2) => new THREE.TorusGeometry(R, r, rs, ts, arc);
-export function lathe(pts: Array<[number, number]>, seg = 16, phiStart = 0, phiLen = Math.PI * 2) {
-  return new THREE.LatheGeometry(
-    pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y)),
-    seg,
-    phiStart,
-    phiLen
-  );
-}
-export function tube(pts: Array<[number, number, number]>, r: number, segs = 16, radial = 6, closed = false) {
-  const curve = new THREE.CatmullRomCurve3(
-    pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
-    closed
-  );
-  return new THREE.TubeGeometry(curve, segs, r, radial, closed);
-}
-
-/** Faceted, noise-displaced rock (non-indexed, flat normals). */
-export function rock(seed: number, r: number, detail: number, amp = 0.35): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(r, detail);
-  const p = g.getAttribute('position');
-  const v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).normalize();
-    const n = vnoise(v.x * 2.3 + seed * 1.7, v.y * 2.3 + seed * 0.3, v.z * 2.3 - seed);
-    const n2 = vnoise(v.x * 5 + seed, v.y * 5, v.z * 5 + seed * 2.1);
-    v.multiplyScalar(r * (1 + amp * (n - 0.5) * 2 + amp * 0.4 * (n2 - 0.5)));
-    p.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/** A cut stone block with chipped corners and edges (non-indexed, faceted). */
-export function chipBlock(k: Kit, w: number, h: number, d: number, seed: number, amp = 0.03): THREE.BufferGeometry {
-  const s = k.q === 'low' ? 1 : 3;
-  const src = new THREE.BoxGeometry(w, h, d, s, s, s);
-  const g = src.toNonIndexed();
-  src.dispose();
-  const p = g.getAttribute('position');
-  const hw = w / 2;
-  const hh = h / 2;
-  const hd = d / 2;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    const y = p.getY(i);
-    const z = p.getZ(i);
-    const ax = Math.abs(x) / hw;
-    const ay = Math.abs(y) / hh;
-    const az = Math.abs(z) / hd;
-    const cf = ax * ay + ay * az + ax * az; // 3 at corners, >=1 on edges
-    const n = vnoise(x * 9 + seed, y * 9 - seed * 0.7, z * 9 + seed * 1.3);
-    const n2 = vnoise(x * 23 + seed, y * 23, z * 23 - seed);
-    const pull = amp * Math.max(0, cf - 0.9) * (0.4 + n) + amp * 0.25 * (n2 - 0.5);
-    p.setXYZ(i, x - Math.sign(x) * pull * ax, y - Math.sign(y) * pull * ay * 0.7, z - Math.sign(z) * pull * az);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Reverse triangle winding (non-indexed) so a closed shape is seen from inside. */
-export function flip(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const out = g.index ? g.toNonIndexed() : g;
-  if (out !== g) g.dispose();
-  for (const name of ['position', 'normal', 'uv']) {
-    const a = out.getAttribute(name) as THREE.BufferAttribute | undefined;
-    if (!a) continue;
-    const s = a.itemSize;
-    const arr = a.array as Float32Array;
-    for (let i = 0; i + 2 < a.count; i += 3) {
-      for (let c = 0; c < s; c++) {
-        const t = arr[(i + 1) * s + c];
-        arr[(i + 1) * s + c] = arr[(i + 2) * s + c];
-        arr[(i + 2) * s + c] = t;
-      }
-    }
-  }
-  const n = out.getAttribute('normal') as THREE.BufferAttribute | undefined;
-  if (n) for (let i = 0; i < n.array.length; i++) (n.array as Float32Array)[i] *= -1;
-  return out;
-}
-
-/** Extrude a 2D shape in the XY plane, depth along Z centred on 0. */
-export function extrude(shape: THREE.Shape, depth: number, bevel = 0.01, curveSegs = 12, bevelSegs = 2) {
-  const g = new THREE.ExtrudeGeometry(shape, {
-    depth: Math.max(depth - bevel * 2, 0.001),
-    bevelEnabled: bevel > 0,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: bevelSegs,
-    curveSegments: curveSegs,
-  });
-  g.translate(0, 0, -(depth - bevel * 2) / 2);
-  return g;
-}
-
-// ---------------------------------------------------------------- shared small items
-
-/** A long bone with knobbly ends between a and b. */
-export function addBone(k: Kit, a: [number, number, number], b: [number, number, number], r: number) {
-  const ws = k.seg(5, 7, 8);
-  k.between('bone', { x: a[0], y: a[1], z: a[2] }, { x: b[0], y: b[1], z: b[2] }, (len) => cyl(r * 0.7, r * 0.75, len, ws, true));
-  for (const p of [a, b]) {
-    k.add('bone', T(sphere(r * 1.15, ws, 4), p[0], p[1], p[2], 0, 0, 0, 1.25, 0.9, 1));
-  }
-}
-
-/** A skull (front towards +Z), base at y = 0, ~0.12 long at s = 1. */
-export function addSkull(k: Kit, m: THREE.Matrix4, dark = 'soot') {
-  const ws = k.seg(7, 10, 12);
-  k.push(m);
-  k.add('bone', T(sphere(0.055, ws, ws - 4), 0, 0.058, -0.005, 0, 0, 0, 0.92, 0.88, 1.08));
-  k.add('bone', T(rbox(k, 0.072, 0.042, 0.05, 0.016), 0, 0.03, 0.042));
-  k.add('bone', T(rbox(k, 0.06, 0.018, 0.044, 0.008), 0, 0.009, 0.046, 0.12));
-  k.add(dark, T(sphere(0.016, 8, 6), -0.021, 0.05, 0.078, 0, 0, 0, 1, 0.85, 0.6));
-  k.add(dark, T(sphere(0.016, 8, 6), 0.021, 0.05, 0.078, 0, 0, 0, 1, 0.85, 0.6));
-  k.add(dark, T(sphere(0.008, 6, 4), 0, 0.033, 0.085, 0, 0, 0, 0.8, 1.2, 0.6));
-  k.pop();
-}
-
-/** A candle (wax + drips + wick); returns the flame spec at its tip. */
-export function addCandle(k: Kit, x: number, y: number, z: number, h: number, r = 0.018, wax = 'wax'): FlameSpec {
-  const s = k.seg(6, 9, 12);
-  k.add(wax, T(cyl(r * 0.95, r * 1.05, h, s), x, y + h / 2, z));
-  k.add(wax, T(cyl(r * 0.8, r * 0.95, 0.006, s), x, y + h + 0.002, z));
-  const n = k.q === 'low' ? 1 : 3;
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.2 + x * 13 + z * 7;
-    const dl = h * (0.25 + 0.2 * ((i * 0.37 + x * 5) % 1));
-    k.add(wax, T(sphere(r * 0.34, 6, 4), x + Math.cos(a) * r, y + h - dl / 2, z + Math.sin(a) * r, 0, 0, 0, 1, dl / (r * 0.6), 1));
-  }
-  k.add('soot', T(cyl(0.0025, 0.0025, 0.016, 4), x, y + h + 0.01, z));
-  return { x, y: y + h + 0.01, z, w: Math.min(0.06, r * 2.6), h: Math.min(0.12, r * 5.2) };
-}
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
+export const disposePropCaches = disposeKitCaches;
 
 /** Small iron candle dish. */
 function addDish(k: Kit, x: number, y: number, z: number, r: number) {
@@ -632,163 +53,96 @@ function addDish(k: Kit, x: number, y: number, z: number, r: number) {
 
 // ---------------------------------------------------------------- textures
 
-function mapTexture(): THREE.Texture {
-  return canvasTex(256, (c, s) => {
-    const r = rng(777);
-    const g = c.createRadialGradient(s / 2, s / 2, s * 0.1, s / 2, s / 2, s * 0.75);
-    g.addColorStop(0, '#dcc89a');
-    g.addColorStop(1, '#9e8458');
-    c.fillStyle = g;
-    c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 900; i++) {
-      c.fillStyle = `rgba(80,50,20,${r() * 0.08})`;
-      c.fillRect(r() * s, r() * s, 2, 2);
-    }
-    c.strokeStyle = 'rgba(60,34,16,0.85)';
-    c.lineWidth = 2;
-    const rooms: Array<[number, number, number, number]> = [];
-    for (let i = 0; i < 6; i++) {
-      const w = 30 + r() * 40;
-      const h = 24 + r() * 36;
-      const x = 18 + r() * (s - w - 36);
-      const y = 18 + r() * (s - h - 36);
-      rooms.push([x, y, w, h]);
-      c.strokeRect(x, y, w, h);
-    }
-    c.lineWidth = 1.5;
-    c.setLineDash([4, 3]);
-    for (let i = 1; i < rooms.length; i++) {
-      const [ax, ay, aw, ah] = rooms[i - 1];
-      const [bx, by, bw, bh] = rooms[i];
-      c.beginPath();
-      c.moveTo(ax + aw / 2, ay + ah / 2);
-      c.lineTo(bx + bw / 2, ay + ah / 2);
-      c.lineTo(bx + bw / 2, by + bh / 2);
-      c.stroke();
-    }
-    c.setLineDash([]);
-    c.strokeStyle = 'rgba(140,20,10,0.9)';
-    c.lineWidth = 3;
-    const [tx, ty, tw, th] = rooms[rooms.length - 1];
-    c.beginPath();
-    c.moveTo(tx + tw / 2 - 7, ty + th / 2 - 7);
-    c.lineTo(tx + tw / 2 + 7, ty + th / 2 + 7);
-    c.moveTo(tx + tw / 2 + 7, ty + th / 2 - 7);
-    c.lineTo(tx + tw / 2 - 7, ty + th / 2 + 7);
-    c.stroke();
-    // compass flourish
-    c.strokeStyle = 'rgba(60,34,16,0.7)';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.arc(s - 34, s - 34, 16, 0, Math.PI * 2);
-    c.moveTo(s - 34, s - 56);
-    c.lineTo(s - 34, s - 12);
-    c.moveTo(s - 56, s - 34);
-    c.lineTo(s - 12, s - 34);
-    c.stroke();
-    // burnt edges
-    const e = c.createRadialGradient(s / 2, s / 2, s * 0.38, s / 2, s / 2, s * 0.72);
-    e.addColorStop(0, 'rgba(40,20,5,0)');
-    e.addColorStop(1, 'rgba(40,20,5,0.75)');
-    c.fillStyle = e;
-    c.fillRect(0, 0, s, s);
-  });
-}
-
 /** Procedural runic circle (white on transparent), tinted by the material. */
 function glyphTexture(): THREE.Texture {
-  return cachedTex('glyph', () =>
-    canvasTex(256, (c, s) => {
-      const r = rng(31337);
-      const cx = s / 2;
-      c.clearRect(0, 0, s, s);
-      c.strokeStyle = '#fff';
-      c.lineCap = 'round';
-      const ring = (rad: number, w: number) => {
-        c.lineWidth = w;
-        c.beginPath();
-        c.arc(cx, cx, rad, 0, Math.PI * 2);
-        c.stroke();
-      };
-      c.shadowColor = '#fff';
-      c.shadowBlur = 8;
-      ring(118, 4);
-      ring(104, 2);
-      ring(62, 3);
-      // runes between the outer rings
-      const n = 9;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        c.save();
-        c.translate(cx + Math.cos(a) * 111, cx + Math.sin(a) * 111);
-        c.rotate(a + Math.PI / 2);
-        c.lineWidth = 2.2;
-        c.beginPath();
+  return ownTex('glyph', 256, (c, s) => {
+    const r = rng(31337);
+    const cx = s / 2;
+    c.clearRect(0, 0, s, s);
+    c.strokeStyle = '#fff';
+    c.lineCap = 'round';
+    const ring = (rad: number, w: number) => {
+      c.lineWidth = w;
+      c.beginPath();
+      c.arc(cx, cx, rad, 0, Math.PI * 2);
+      c.stroke();
+    };
+    c.shadowColor = '#fff';
+    c.shadowBlur = 8;
+    ring(118, 4);
+    ring(104, 2);
+    ring(62, 3);
+    // runes between the outer rings
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      c.save();
+      c.translate(cx + Math.cos(a) * 111, cx + Math.sin(a) * 111);
+      c.rotate(a + Math.PI / 2);
+      c.lineWidth = 2.2;
+      c.beginPath();
+      c.moveTo(0, -6);
+      c.lineTo(0, 6);
+      const b = Math.floor(r() * 4);
+      if (b & 1) {
         c.moveTo(0, -6);
-        c.lineTo(0, 6);
-        const b = Math.floor(r() * 4);
-        if (b & 1) {
-          c.moveTo(0, -6);
-          c.lineTo(5, -1);
-        } else {
-          c.moveTo(0, 0);
-          c.lineTo(-5, -5);
-        }
-        if (b & 2) {
-          c.moveTo(0, 6);
-          c.lineTo(-5, 1);
-        } else {
-          c.moveTo(0, 2);
-          c.lineTo(5, 6);
-        }
-        c.stroke();
-        c.restore();
+        c.lineTo(5, -1);
+      } else {
+        c.moveTo(0, 0);
+        c.lineTo(-5, -5);
       }
-      // seven-pointed star
-      c.lineWidth = 2.5;
-      c.beginPath();
-      for (let i = 0; i <= 7; i++) {
-        const a = ((i * 3) / 7) * Math.PI * 2 - Math.PI / 2;
-        const x = cx + Math.cos(a) * 100;
-        const y = cx + Math.sin(a) * 100;
-        if (i === 0) c.moveTo(x, y);
-        else c.lineTo(x, y);
+      if (b & 2) {
+        c.moveTo(0, 6);
+        c.lineTo(-5, 1);
+      } else {
+        c.moveTo(0, 2);
+        c.lineTo(5, 6);
       }
       c.stroke();
-      // central eye-of-ember sigil
-      c.lineWidth = 3;
-      c.beginPath();
-      c.moveTo(cx - 30, cx);
-      c.quadraticCurveTo(cx, cx - 24, cx + 30, cx);
-      c.quadraticCurveTo(cx, cx + 24, cx - 30, cx);
-      c.stroke();
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(cx, cx, 8, 0, Math.PI * 2);
-      c.fill();
-    })
-  );
+      c.restore();
+    }
+    // seven-pointed star
+    c.lineWidth = 2.5;
+    c.beginPath();
+    for (let i = 0; i <= 7; i++) {
+      const a = ((i * 3) / 7) * Math.PI * 2 - Math.PI / 2;
+      const x = cx + Math.cos(a) * 100;
+      const y = cx + Math.sin(a) * 100;
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.stroke();
+    // central eye-of-ember sigil
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(cx - 30, cx);
+    c.quadraticCurveTo(cx, cx - 24, cx + 30, cx);
+    c.quadraticCurveTo(cx, cx + 24, cx - 30, cx);
+    c.stroke();
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.arc(cx, cx, 8, 0, Math.PI * 2);
+    c.fill();
+  });
 }
 
 /** Scorch mark (dark, alpha). */
 function scorchTexture(): THREE.Texture {
-  return cachedTex('scorch', () =>
-    canvasTex(128, (c, s) => {
-      const r = rng(99);
-      const g = c.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
-      g.addColorStop(0, 'rgba(10,6,4,0.85)');
-      g.addColorStop(0.6, 'rgba(14,8,5,0.5)');
-      g.addColorStop(1, 'rgba(14,8,5,0)');
-      c.fillStyle = g;
-      c.fillRect(0, 0, s, s);
-      for (let i = 0; i < 300; i++) {
-        c.fillStyle = `rgba(0,0,0,${r() * 0.25})`;
-        const a = r() * Math.PI * 2;
-        const d = r() * s * 0.45;
-        c.fillRect(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, 2, 2);
-      }
-    })
-  );
+  return ownTex('scorch', 128, (c, s) => {
+    const r = rng(99);
+    const g = c.createRadialGradient(s / 2, s / 2, 4, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(10,6,4,0.85)');
+    g.addColorStop(0.6, 'rgba(14,8,5,0.5)');
+    g.addColorStop(1, 'rgba(14,8,5,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, s, s);
+    for (let i = 0; i < 300; i++) {
+      c.fillStyle = `rgba(0,0,0,${r() * 0.25})`;
+      const a = r() * Math.PI * 2;
+      const d = r() * s * 0.45;
+      c.fillRect(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, 2, 2);
+    }
+  });
 }
 
 // ================================================================ prop helpers
@@ -838,6 +192,34 @@ function finish(b: Built, extra?: (dt: number, t: number) => void): Prop {
 
 // ================================================================ furniture
 
+interface FurnitureDef {
+  /** Builds the parts (long side L along X, short side S, variant v); returns the flames, with a light's position for the lit ones. */
+  build(k: Kit, L: number, S: number, v: number): FlameSpec[] | { flames: FlameSpec[]; light: THREE.Vector3 } | void;
+  /** Round or square things: built and cached by the short side only. */
+  bySide?: boolean;
+  /** Spins freely when placed; the others get a tiny yaw jitter. */
+  freeYaw?: boolean;
+  flameStyle?: FlameStyle;
+  /** The light the scene may give it (positioned by `build`). */
+  light?: { color: number; intensity: number; flicker: number };
+}
+
+/** Every furniture type (a new FurnitureType fails to compile until it has an entry). */
+const FURNITURE: Record<FurnitureType, FurnitureDef> = {
+  table: { build: buildTable },
+  bookcase: { build: buildBookcase },
+  altar: { build: buildAltar },
+  sarcophagus: { build: buildSarcophagus },
+  throne: { build: buildThrone },
+  weapon_rack: { build: buildWeaponRack },
+  alchemy_bench: { build: buildAlchemy, flameStyle: 'blue' },
+  cage: { build: buildCage, freeYaw: true },
+  brazier: { build: buildBrazier, bySide: true, freeYaw: true, light: { color: 0xff8a3a, intensity: 2.4, flicker: 0.6 } },
+  pillar: { build: buildPillar, bySide: true },
+  rubble: { build: buildRubble, freeYaw: true },
+  well: { build: buildWell, bySide: true, freeYaw: true },
+};
+
 /** Footprint-normalised build: long axis along X (the instance rotates when h > w). */
 export function createFurniture(type: FurnitureType, w: number, h: number, seed: number, quality: Quality): Prop {
   w = Math.max(1, Math.round(w));
@@ -846,77 +228,24 @@ export function createFurniture(type: FurnitureType, w: number, h: number, seed:
   const S = Math.min(w, h);
   const r = rng(seed * 7919 + 17);
   const variant = Math.floor(r() * 3);
-  const key = `${type}:${L}x${S}:v${variant}`;
-  let built: Built;
-  let light: LightAnchor | undefined;
-  switch (type) {
-    case 'table': {
-      const c = cached(key, quality, (k) => buildTable(k, L, S, variant));
-      built = shell(c.parts, 'table');
-      addFlames(built, c.data);
-      break;
-    }
-    case 'bookcase':
-      built = shell(cached(key, quality, (k) => buildBookcase(k, L, S, variant)).parts, 'bookcase');
-      break;
-    case 'altar': {
-      const c = cached(key, quality, (k) => buildAltar(k, L, S, variant));
-      built = shell(c.parts, 'altar');
-      addFlames(built, c.data);
-      break;
-    }
-    case 'sarcophagus':
-      built = shell(cached(key, quality, (k) => buildSarcophagus(k, L, S, variant)).parts, 'sarcophagus');
-      break;
-    case 'throne':
-      built = shell(cached(key, quality, (k) => buildThrone(k, L, S, variant)).parts, 'throne');
-      break;
-    case 'weapon_rack':
-      built = shell(cached(key, quality, (k) => buildWeaponRack(k, L, S, variant)).parts, 'weapon_rack');
-      break;
-    case 'alchemy_bench': {
-      const c = cached(key, quality, (k) => buildAlchemy(k, L, S, variant));
-      built = shell(c.parts, 'alchemy_bench');
-      addFlames(built, c.data, 'blue');
-      break;
-    }
-    case 'cage':
-      built = shell(cached(key, quality, (k) => buildCage(k, S, variant)).parts, 'cage');
-      break;
-    case 'brazier': {
-      const c = cached(`brazier:${S}:v${variant}`, quality, (k) => buildBrazier(k, S, variant));
-      built = shell(c.parts, 'brazier');
-      addFlames(built, c.data.flames);
-      light = { position: c.data.light.clone(), color: 0xff8a3a, intensity: 2.4, flicker: 0.6 };
-      break;
-    }
-    case 'pillar':
-      built = shell(cached(`pillar:${S}:v${variant}`, quality, (k) => buildPillar(k, S, variant)).parts, 'pillar');
-      break;
-    case 'rubble':
-      built = shell(cached(key, quality, (k) => buildRubble(k, L, S, variant)).parts, 'rubble');
-      break;
-    case 'well':
-      built = shell(cached(`well:${S}:v${variant}`, quality, (k) => buildWell(k, S, variant)).parts, 'well');
-      break;
-    default: {
-      const never: never = type;
-      throw new Error(`unknown furniture ${String(never)}`);
-    }
-  }
+  const def = FURNITURE[type];
+  const key = def.bySide ? `${type}:${S}:v${variant}` : `${type}:${L}x${S}:v${variant}`;
+  const c = cached(key, quality, (k) => def.build(k, L, S, variant));
+  const out = c.data;
+  const built = shell(c.parts, type);
+  addFlames(built, Array.isArray(out) ? out : (out?.flames ?? []), def.flameStyle);
   if (h > w) built.inner.rotation.y = Math.PI / 2;
   // a hand-placed feel: tiny yaw jitter (round things spin freely)
-  const free = type === 'brazier' || type === 'well' || type === 'cage' || type === 'rubble';
-  built.inner.rotation.y += free ? r() * Math.PI * 2 : (r() - 0.5) * 0.05;
-  if (light) {
+  built.inner.rotation.y += def.freeYaw ? r() * Math.PI * 2 : (r() - 0.5) * 0.05;
+  if (def.light && out && !Array.isArray(out)) {
+    const light: LightAnchor = { position: out.light.clone(), ...def.light };
     built.inner.updateMatrix();
     light.position.applyMatrix4(built.inner.matrix);
     const base = light.intensity;
-    const anchor = light;
     const prop = finish(built, (_dt, t) => {
-      anchor.intensity = base * flameFlicker(t, seed * 0.13);
+      light.intensity = base * flameFlicker(t, seed * 0.13);
     }) as TorchProp;
-    prop.light = anchor;
+    prop.light = light;
     return prop;
   }
   return finish(built);
@@ -1510,7 +839,7 @@ function buildAlchemy(k: Kit, L: number, S: number, v: number): FlameSpec[] {
 
 // ---------------------------------------------------------------- cage
 
-function buildCage(k: Kit, S: number, v: number) {
+function buildCage(k: Kit, _L: number, S: number, v: number) {
   const r = rng(1300 + v * 7);
   const sc = Math.min(S, 1.5);
   k.push(mtx(0, 0, 0, 0, 0, 0, sc));
@@ -1586,7 +915,7 @@ function buildCage(k: Kit, S: number, v: number) {
 
 // ---------------------------------------------------------------- brazier
 
-function buildBrazier(k: Kit, S: number, v: number) {
+function buildBrazier(k: Kit, _L: number, S: number, v: number) {
   const r = rng(1500 + v * 3);
   const sc = Math.min(S, 1.6);
   k.push(mtx(0, 0, 0, 0, 0, 0, sc));
@@ -1648,7 +977,7 @@ function flutedShaft(k: Kit, r0: number, r1: number, h: number, seed: number): T
   return g;
 }
 
-function buildPillar(k: Kit, S: number, v: number) {
+function buildPillar(k: Kit, _L: number, S: number, v: number) {
   const sc = Math.min(S, 2);
   const H = WALL_HEIGHT + 0.3;
   k.push(mtx(0, 0, 0, 0, 0, 0, sc, 1, sc));
@@ -1711,7 +1040,7 @@ function buildRubble(k: Kit, L: number, S: number, v: number) {
 
 // ---------------------------------------------------------------- well
 
-function buildWell(k: Kit, S: number, v: number) {
+function buildWell(k: Kit, _L: number, S: number, v: number) {
   const r = rng(1900 + v * 11);
   const sc = Math.min(S, 1.8);
   k.push(mtx(0, 0, 0, 0, 0, 0, sc));
@@ -1767,28 +1096,34 @@ function buildWell(k: Kit, S: number, v: number) {
 
 // ================================================================ door
 
-/** Opening of a doorway: rectangle up to 0.78 with a segmental arch to 0.92. */
-function archPath(sh: THREE.Path | THREE.Shape, hw: number, spring: number, rise: number, ccw: boolean) {
-  const R = (hw * hw + rise * rise) / (2 * rise);
-  const cy = spring + rise - R;
-  const a0 = Math.atan2(spring - cy, hw);
-  sh.absarc(0, cy, R, ccw ? a0 : Math.PI - a0, ccw ? Math.PI - a0 : a0, !ccw);
+/** The two faces of a secret door: the walls of the rooms on its local +Z (front) and -Z (back) sides. */
+export interface SecretDoorWalls {
+  front: THREE.Material;
+  back: THREE.Material;
 }
 
-export function createDoor(secret: boolean, quality: Quality): DoorProp {
+/**
+ * A doorway with its leaf, or a secret door: a piece of wall that sinks into the floor. `walls`
+ * are the materials of the room walls a secret door stands between (as the board builds that
+ * wall: two half-thick slabs back to back), so it hides in them; the generic ashlar wall without.
+ */
+export function createDoor(secret: boolean, quality: Quality, walls?: SecretDoorWalls): DoorProp {
   const root = new THREE.Group();
   root.name = secret ? 'secret_door' : 'door';
   const moving = new THREE.Group();
   root.add(moving);
-  const owned: Array<{ dispose(): void }> = [];
   let state = 0;
   let target = 0;
   if (secret) {
+    const half = WALL_THICKNESS / 2 + 0.002;
+    for (const side of [1, -1]) {
+      const g = cachedGeo(`secret_leaf:${side}`, () => wallUV(box(1.0, WALL_HEIGHT, half).translate(0, WALL_HEIGHT / 2, (side * half) / 2)));
+      const leaf = new THREE.Mesh(g, (side > 0 ? walls?.front : walls?.back) ?? mat('wall'));
+      leaf.castShadow = leaf.receiveShadow = true;
+      leaf.matrixAutoUpdate = false;
+      moving.add(leaf);
+    }
     const c = cached('secret_door', quality, (k) => {
-      const g = box(1.0, WALL_HEIGHT, WALL_THICKNESS + 0.004);
-      g.translate(0, WALL_HEIGHT / 2, 0);
-      // world-like wall UVs: 1 unit = 0.5 repeat, matching the wall's block size
-      k.add('wall', g, { uv: 0.5 });
       // hairline seams of a hidden leaf, faintly proud
       for (const sz of [-1, 1]) {
         const z = sz * (WALL_THICKNESS / 2 + 0.003);
@@ -1895,7 +1230,6 @@ export function createDoor(secret: boolean, quality: Quality): DoorProp {
       apply();
     },
     dispose() {
-      owned.forEach((o) => o.dispose());
       root.removeFromParent();
     },
   };
@@ -2127,7 +1461,7 @@ export function createTrap(type: TrapType): Prop {
       root.name = 'trap_glyph';
       const scorchGeo = cachedGeo('decal:0.98', () => flatQuad(0.98));
       const glyphGeo = cachedGeo('decal:0.9', () => flatQuad(0.9));
-      const scorchMat = own(
+      const scorchMat = cachedMat(
         'scorchMat',
         () =>
           new THREE.MeshBasicMaterial({
@@ -2163,9 +1497,9 @@ export function createTrap(type: TrapType): Prop {
       return {
         root,
         update(_dt: number, t: number) {
-          const p = motionReduced ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.1);
+          const p = modelsReducedMotion() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 2.1);
           glyphMat.color.copy(base).lerp(hot, p * 0.5).multiplyScalar(1.6 + p * 1.4);
-          glyph.rotation.y = motionReduced ? 0 : t * 0.08;
+          glyph.rotation.y = modelsReducedMotion() ? 0 : t * 0.08;
         },
         dispose() {
           glyphMat.dispose();
@@ -2176,30 +1510,9 @@ export function createTrap(type: TrapType): Prop {
   }
 }
 
-const GEO_SINGLE = new Map<string, THREE.BufferGeometry>();
-export function cachedGeo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let g = GEO_SINGLE.get(key);
-  if (!g) {
-    g = make();
-    GEO_SINGLE.set(key, g);
-  }
-  return g;
-}
 
-export function flatQuad(size: number, w = size): THREE.BufferGeometry {
-  const g = new THREE.PlaneGeometry(w, size);
-  g.rotateX(-Math.PI / 2);
-  return g;
-}
-
-let motionReduced = false;
-/** Reduced motion for props: no glyph spin/pulse, slower crystals, still banners, calmer flames. */
-export function setPropsReducedMotion(reduced: boolean) {
-  motionReduced = reduced;
-}
-export function propsReducedMotion() {
-  return motionReduced;
-}
+/** @deprecated scene/world.ts still calls this: use setModelsReducedMotion (models/index.ts). */
+export const setPropsReducedMotion = setModelsReducedMotion;
 
 // ================================================================ ward altar
 
@@ -2320,7 +1633,7 @@ export function createAltar(): AltarProp & { light: LightAnchor } {
   const apply = (t: number) => {
     const m = smooth01(mix);
     tmp.copy(violet).lerp(blue, m);
-    const calm = motionReduced ? 0.3 : 1;
+    const calm = modelsReducedMotion() ? 0.3 : 1;
     const unstable = (1 - m) * calm;
     const fl = 1 - unstable * (0.35 * (0.5 + 0.5 * Math.sin(t * 13.1)) * (0.5 + 0.5 * Math.sin(t * 5.3 + 1)) + 0.2 * Math.max(0, Math.sin(t * 29)));
     runeMat.emissive.copy(tmp);
@@ -2332,9 +1645,9 @@ export function createAltar(): AltarProp & { light: LightAnchor } {
     light.color = tmp.getHex();
     light.intensity = (1.4 + m * 0.6) * fl;
     light.flicker = 0.6 * (1 - m) + 0.05;
-    const spin = motionReduced ? 0.15 : 1;
+    const spin = modelsReducedMotion() ? 0.15 : 1;
     crystal.rotation.y = t * (0.6 - m * 0.4) * spin;
-    float.position.y = 1.02 + (motionReduced ? 0 : Math.sin(t * 1.4) * 0.025 * (1 - m * 0.5));
+    float.position.y = 1.02 + (modelsReducedMotion() ? 0 : Math.sin(t * 1.4) * 0.025 * (1 - m * 0.5));
     crystal.position.x = unstable * 0.006 * Math.sin(t * 37);
     shards.forEach((s, i) => {
       const a = t * (1.6 - m * 1.2) * spin + (i * Math.PI * 2) / 3;
@@ -2433,23 +1746,21 @@ export function createStairs(): TorchProp {
   const b = shell(c.parts, 'stairs');
   // cold light rising from below: a glow card at the tunnel mouth and rising shafts
   const shaftMat = new THREE.MeshBasicMaterial({
-    map: cachedTex('shaft', () =>
-      canvasTex(64, (cx, s) => {
-        const g = cx.createLinearGradient(0, s, 0, 0);
-        g.addColorStop(0, 'rgba(255,255,255,0.9)');
-        g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        cx.fillStyle = g;
-        cx.fillRect(0, 0, s, s);
-        const h = cx.createLinearGradient(0, 0, s, 0);
-        h.addColorStop(0, 'rgba(0,0,0,1)');
-        h.addColorStop(0.5, 'rgba(0,0,0,0)');
-        h.addColorStop(1, 'rgba(0,0,0,1)');
-        cx.globalCompositeOperation = 'destination-out';
-        cx.fillStyle = h;
-        cx.fillRect(0, 0, s, s);
-      })
-    ),
+    map: ownTex('shaft', 64, (cx, s) => {
+      const g = cx.createLinearGradient(0, s, 0, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0.9)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, s, s);
+      const h = cx.createLinearGradient(0, 0, s, 0);
+      h.addColorStop(0, 'rgba(0,0,0,1)');
+      h.addColorStop(0.5, 'rgba(0,0,0,0)');
+      h.addColorStop(1, 'rgba(0,0,0,1)');
+      cx.globalCompositeOperation = 'destination-out';
+      cx.fillStyle = h;
+      cx.fillRect(0, 0, s, s);
+    }),
     color: new THREE.Color('#7fb8ff').multiplyScalar(0.45),
     transparent: true,
     depthWrite: false,
@@ -2484,7 +1795,7 @@ export function createStairs(): TorchProp {
   b.owned.push(shaftMat, glowMat);
   const light: LightAnchor = { position: new THREE.Vector3(0, 0.05, 0.15), color: 0x7fb8ff, intensity: 1.4, flicker: 0.08 };
   const prop = finish(b, (_dt, t) => {
-    const p = motionReduced ? 0.85 : 0.8 + 0.2 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+    const p = modelsReducedMotion() ? 0.85 : 0.8 + 0.2 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
     shaftMat.opacity = 0.5 * p;
     glowMat.opacity = 0.55 * p;
     light.intensity = 1.4 * p;

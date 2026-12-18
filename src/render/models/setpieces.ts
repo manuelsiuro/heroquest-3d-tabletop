@@ -1,7 +1,7 @@
-// Set pieces: the interactive dungeon furniture of the dynamic-board releases
-// (shrines, mine carts, vents, powder barrels, chandeliers, levers, portcullises,
-// sliding statues, rope bridges, bone piles, ritual circles and elite auras).
-// Terrain overlays (water, rubble, chasm, embers, darkness) live in terrainTiles.ts.
+// Set pieces: the interactive dungeon furniture (shrines, mine carts, vents, powder barrels,
+// chandeliers, levers, portcullises, sliding statues, rope bridges, bone piles, ritual circles
+// and elite auras). What they share with terrain and hazards (lifecycle, particles, decals) is
+// in pieceKit.ts. Terrain overlays (water, rubble, chasm, embers, darkness) live in terrainTiles.ts.
 //
 // CONVENTIONS
 // - Units: one tile = 1×1, floor at y = 0, a piece's origin is its tile centre on the floor.
@@ -15,15 +15,16 @@
 // - Animations are methods that return a Promise resolved when the animation has finished
 //   (they advance inside `update`, so they never resolve while update is not called).
 //   Calling one again while it runs restarts or is ignored, as documented per method.
-// - Static geometry is built once per (piece, quality) through the props Kit (merged per
-//   material, shared canvas materials); instances only make meshes. `quality` trims
+// - Static geometry is built once per (piece, quality) through the geometry kit (kit.ts:
+//   merged per material, shared canvas materials); instances only make meshes. `quality` trims
 //   segments, rivets, links and particle counts on 'low'.
-// - `setSetpiecesReducedMotion(true)` calms everything that moves a lot (shakes, spins,
-//   particle storms, sways); states and key moments still read.
+// - `setModelsReducedMotion(true)` (models/index.ts) calms everything that moves a lot
+//   (shakes, spins, particle storms, sways); states and key moments still read.
 // - Additive cards, sprites and particles are kept out of the GTAO pass (transparent or
 //   `userData.noAO`), like the rest of the props.
 //
-// API SUMMARY (see each factory's doc comment)
+// API SUMMARY (see each factory's doc comment; reset() and setLit() serve the preview page,
+// dev/setpieces.ts: the game builds a piece again instead)
 //   createShrine(q)            pray(): Promise; setUsed(b); used
 //   createMineCart(q)          run(path: Tile[]): Promise; reset()      (path = tile offsets from the cart's tile)
 //   createRails(tiles, q)      static rail strip (grid frame)
@@ -39,26 +40,24 @@
 //   createEliteAura(trait, q)  parent `root` to a figure's base
 
 import * as THREE from 'three';
-import { ParticlePool, Rate, Shape, type ParticleDef } from '../fx/particles';
-import { normalFromHeight } from '../materials';
+import { Rate, Shape } from '../fx/particles';
+import type { EliteTrait } from '../../engine/types';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
-import { createFlames, excludeFromOverride, flameFlicker, type FlameSet, type FlameSpec } from './flame';
+import { excludeFromOverride, flameFlicker, type FlameSpec } from './flame';
 import {
   addBone,
   addCandle,
   addSkull,
+  archPath,
   box,
   cached,
-  cachedGeo,
   chipBlock,
   cyl,
   extrude,
-  flatQuad,
-  glowTex,
+  instance,
   Kit,
   lathe,
-  mat,
   mtx,
   rbox,
   rock,
@@ -66,394 +65,53 @@ import {
   T,
   torus,
   tube,
-  type PartDef,
-} from './props';
+} from './kit';
+import { mat, NO_SHADOW } from './kitMaterials';
 import { clamp01, rand, rng, smooth01, span } from '../../lib/math';
-import { Tasks } from '../tasks';
+import { modelsReducedMotion, setModelsReducedMotion } from './motion';
+import { cachedGeo, disposeKitCaches, ownTex } from './kitCache';
+import {
+  base,
+  budget,
+  type Debris,
+  count,
+  decal,
+  decalMaterial,
+  disposeBase,
+  emit,
+  flamesOf,
+  fxDust,
+  fxEmber,
+  fxFire,
+  fxSmoke,
+  fxSpark,
+  glowSprite,
+  partsMeshes,
+  poolOf,
+  scorchTex,
+  stepDebris,
+  type SetPiece,
+  tickBase,
+  type Tile,
+} from './pieceKit';
 
 // ================================================================ shared
 
-export type Tile = [number, number];
-
-export interface SetPiece {
-  root: THREE.Group;
-  light?: LightAnchor;
-  /** Call every frame: idle motion, particles and running animations. */
-  update(dt: number, time: number): void;
-  dispose(): void;
-}
-
-let reduced = false;
-/** Calmer set pieces: no shakes or sways, fewer particles, slower spins. */
-export function setSetpiecesReducedMotion(v: boolean) {
-  reduced = v;
-}
-export function setpiecesReducedMotion(): boolean {
-  return reduced;
-}
+/** @deprecated scene/world.ts and dev/setpieces.ts still call this: use setModelsReducedMotion (models/index.ts). */
+export const setSetpiecesReducedMotion = setModelsReducedMotion;
 
 // ---------------------------------------------------------------- own materials & textures
 
-const OWN = new Map<string, THREE.Material>();
-const OWN_TEX = new Map<string, THREE.Texture>();
-const OWN_GEO = new Map<string, THREE.BufferGeometry>();
+// hazards.ts still imports ownTex from here
+export { ownTex };
 
-export function ownMat<M extends THREE.Material>(key: string, make: () => M): M {
-  let m = OWN.get(key) as M | undefined;
-  if (!m) {
-    m = make();
-    OWN.set(key, m);
-  }
-  return m;
-}
+/** @deprecated scene/world.ts still calls this: use disposeModelCaches (models/index.ts). */
+export const disposeSetpieceCaches = disposeKitCaches;
 
-/** A cached canvas texture drawn once. */
-export function ownTex(key: string, size: number, draw: (c: CanvasRenderingContext2D, s: number) => void, srgb = true, wrap = false): THREE.Texture {
-  let t = OWN_TEX.get(key);
-  if (!t) {
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = size;
-    draw(cv.getContext('2d')!, size);
-    const ct = new THREE.CanvasTexture(cv);
-    ct.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    ct.anisotropy = 4;
-    if (wrap) ct.wrapS = ct.wrapT = THREE.RepeatWrapping;
-    t = ct;
-    OWN_TEX.set(key, t);
-  }
-  return t;
-}
+// Set-piece kit API still imported from here by hazards.ts, scene/pieces.ts, scene/terrain.ts and dev/setpieces.ts.
+export { decal, decalMaterial, emit, fxDust, glowSprite, makePool, scorchTex, type SetPiece, type Tile } from './pieceKit';
 
-export function ownGeo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let g = OWN_GEO.get(key);
-  if (!g) {
-    g = make();
-    OWN_GEO.set(key, g);
-  }
-  return g;
-}
-
-/** Free this module's cached materials, textures and geometries (teardown only). */
-export function disposeSetpieceCaches() {
-  OWN.forEach((m) => m.dispose());
-  OWN.clear();
-  OWN_TEX.forEach((t) => t.dispose());
-  OWN_TEX.clear();
-  OWN_GEO.forEach((g) => g.dispose());
-  OWN_GEO.clear();
-}
-
-/** Pitted, flaking rust over dark iron. */
-function rustMaterial(): THREE.MeshStandardMaterial {
-  return ownMat('sp:rust', () => {
-    const size = 128;
-    const r = rng(7771);
-    const mk = () => {
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      return [c, c.getContext('2d')!] as const;
-    };
-    const [col, c] = mk();
-    const [hgt, h] = mk();
-    c.fillStyle = '#3b3330';
-    c.fillRect(0, 0, size, size);
-    h.fillStyle = '#808080';
-    h.fillRect(0, 0, size, size);
-    for (let i = 0; i < 80; i++) {
-      const x = r() * size;
-      const y = r() * size;
-      const rad = 4 + r() * 16;
-      const g = c.createRadialGradient(x, y, 0, x, y, rad);
-      g.addColorStop(0, r() > 0.5 ? 'rgba(156,74,30,0.8)' : 'rgba(112,54,26,0.75)');
-      g.addColorStop(1, 'rgba(112,54,26,0)');
-      c.fillStyle = g;
-      c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-      const hg = h.createRadialGradient(x, y, 0, x, y, rad);
-      hg.addColorStop(0, 'rgba(190,190,190,0.6)');
-      hg.addColorStop(1, 'rgba(128,128,128,0)');
-      h.fillStyle = hg;
-      h.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    for (let i = 0; i < 40; i++) {
-      c.fillStyle = `rgba(120,58,24,${0.15 + r() * 0.3})`;
-      c.fillRect(r() * size, r() * size, 1 + r() * 2, 8 + r() * 30);
-    }
-    for (let i = 0; i < 700; i++) {
-      const x = r() * size;
-      const y = r() * size;
-      const s = 1 + r() * 2;
-      c.fillStyle = `rgba(20,12,8,${r() * 0.5})`;
-      c.fillRect(x, y, s, s);
-      h.fillStyle = `rgba(40,40,40,${r() * 0.6})`;
-      h.fillRect(x, y, s, s);
-    }
-    const map = new THREE.CanvasTexture(col);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 4;
-    const nrm = new THREE.CanvasTexture(normalFromHeight(hgt, 2.4));
-    nrm.wrapS = nrm.wrapT = THREE.RepeatWrapping;
-    OWN_TEX.set('sp:rust:map', map);
-    OWN_TEX.set('sp:rust:nrm', nrm);
-    return new THREE.MeshStandardMaterial({ map, normalMap: nrm, roughness: 0.8, metalness: 0.38 });
-  });
-}
-
-/** Pale carved stone for figures: the props stone with its pitting calmed so the shapes read. */
-function carvedMaterial(): THREE.MeshStandardMaterial {
-  return ownMat('sp:carved', () => {
-    const m = (mat('stonePale') as THREE.MeshStandardMaterial).clone();
-    m.normalScale = new THREE.Vector2(0.18, 0.18);
-    m.color = new THREE.Color('#d8ccb4');
-    m.roughness = 0.82;
-    return m;
-  });
-}
-
-/** Resolves a Kit material key: this module's own keys first, then the props keys. */
-export function spMat(key: string): THREE.Material {
-  if (key === 'sp:rust') return rustMaterial();
-  if (key === 'sp:carved') return carvedMaterial();
-  return mat(key);
-}
-
-const NO_SHADOW = /^(glow|ember|emberDim|emberHot|glass|water|punch|mapSheet|coins|void|tglow)/;
-
-/** Meshes sharing cached part geometries (like props' `instance`, with this module's materials). */
-export function spInstance(parts: PartDef[], into: THREE.Object3D = new THREE.Group()): THREE.Object3D {
-  for (const p of parts) {
-    const m = new THREE.Mesh(p.geo, spMat(p.mat));
-    m.castShadow = p.shadow;
-    m.receiveShadow = !NO_SHADOW.test(p.mat);
-    m.renderOrder = p.order;
-    m.matrixAutoUpdate = false;
-    into.add(m);
-  }
-  return into;
-}
-
-/** Meshes for parts built by a one-off Kit (owned by the caller: dispose the geometries). */
-function partsMeshes(parts: PartDef[], into: THREE.Object3D, owned: Array<{ dispose(): void }>) {
-  spInstance(parts, into);
-  parts.forEach((p) => owned.push(p.geo));
-}
-
-// ---------------------------------------------------------------- fx helpers
-
-/** A particle pool living in `parent`'s space (emit in parent-local coordinates). */
-export function makePool(parent: THREE.Object3D, cap: number, blend: 'add' | 'normal'): ParticlePool {
-  const p = new ParticlePool(cap, blend);
-  p.points.userData.noAO = true;
-  parent.add(p.points);
-  return p;
-}
-
-export function emit(pool: ParticlePool, o: Partial<ParticleDef>) {
-  pool.emit(Object.assign(pool.def(), o));
-}
-
-/** Particle budget factor for the quality tier and reduced motion. */
-function budget(q: Quality): number {
-  return (q === 'low' ? 0.45 : q === 'medium' ? 0.75 : 1) * (reduced ? 0.5 : 1);
-}
-
-/** Emit `n` (fractional, stochastic) particles. */
-function count(n: number): number {
-  const f = Math.floor(n);
-  return f + (Math.random() < n - f ? 1 : 0);
-}
-
-export const fxFire = (p: ParticlePool, x: number, y: number, z: number, s = 1, vy = 1.4) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx: rand(-0.3, 0.3) * s,
-    vy: vy * rand(0.7, 1.2),
-    vz: rand(-0.3, 0.3) * s,
-    drag: 1.6,
-    gravity: 0.6,
-    life: rand(0.45, 0.8),
-    size0: 0.16 * s,
-    size1: 0.36 * s,
-    r0: 2.0,
-    g0: 0.75,
-    b0: 0.15,
-    r1: 0.5,
-    g1: 0.06,
-    b1: 0.01,
-    alpha: 0.35,
-    fadeIn: 0.06,
-    fadeOut: 0.6,
-    flicker: 0.25,
-    shape: Shape.Soft,
-  });
-
-export const fxSpark = (p: ParticlePool, x: number, y: number, z: number, vx: number, vy: number, vz: number, life = 0.45) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx,
-    vy,
-    vz,
-    gravity: -6,
-    drag: 0.6,
-    life: life * rand(0.6, 1.2),
-    size0: 0.035,
-    size1: 0.015,
-    r0: 6,
-    g0: 3.2,
-    b0: 0.9,
-    r1: 2,
-    g1: 0.4,
-    b1: 0.05,
-    alpha: 1,
-    fadeIn: 0.02,
-    fadeOut: 0.5,
-    shape: Shape.Spark,
-    stretch: 0.05,
-  });
-
-export const fxSmoke = (p: ParticlePool, x: number, y: number, z: number, s = 1, grey = 0.09, vy = 0.5) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx: rand(-0.2, 0.2),
-    vy: vy * rand(0.6, 1.3),
-    vz: rand(-0.2, 0.2),
-    drag: 1.2,
-    life: rand(1.2, 2),
-    size0: 0.25 * s,
-    size1: 0.7 * s,
-    r0: grey,
-    g0: grey * 0.95,
-    b0: grey * 0.9,
-    r1: grey * 0.6,
-    g1: grey * 0.58,
-    b1: grey * 0.56,
-    alpha: 0.6,
-    fadeIn: 0.15,
-    fadeOut: 0.6,
-    rot: rand(0, 6),
-    rotVel: rand(-0.6, 0.6),
-    shape: Shape.Smoke,
-  });
-
-export const fxDust = (p: ParticlePool, x: number, y: number, z: number, vx: number, vz: number, s = 1) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx,
-    vy: rand(0.15, 0.45),
-    vz,
-    drag: 2.6,
-    life: rand(0.8, 1.4),
-    size0: 0.12 * s,
-    size1: 0.38 * s,
-    r0: 0.13,
-    g0: 0.115,
-    b0: 0.095,
-    r1: 0.08,
-    g1: 0.072,
-    b1: 0.06,
-    alpha: 0.5,
-    fadeIn: 0.1,
-    fadeOut: 0.7,
-    rot: rand(0, 6),
-    rotVel: rand(-1, 1),
-    shape: Shape.Smoke,
-  });
-
-export const fxEmber = (p: ParticlePool, x: number, y: number, z: number, vy = 0.5, hot = 1) =>
-  emit(p, {
-    x,
-    y,
-    z,
-    vx: rand(-0.08, 0.08),
-    vy: vy * rand(0.6, 1.4),
-    vz: rand(-0.08, 0.08),
-    drag: 0.4,
-    life: rand(0.9, 1.6),
-    size0: 0.03,
-    size1: 0.012,
-    r0: 4 * hot,
-    g0: 1.4 * hot,
-    b0: 0.3 * hot,
-    r1: 1.4,
-    g1: 0.2,
-    b1: 0.04,
-    alpha: 1,
-    fadeIn: 0.1,
-    fadeOut: 0.5,
-    flicker: 0.5,
-    shape: Shape.Soft,
-  });
-
-/** An additive soft glow sprite (own material, caller disposes `material`). */
-export function glowSprite(color: THREE.ColorRepresentation, size: number, opacity = 1): THREE.Sprite {
-  const m = new THREE.SpriteMaterial({
-    map: glowTex('rgba(255,255,255,1)'),
-    color,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    opacity,
-  });
-  const s = new THREE.Sprite(m);
-  s.scale.setScalar(size);
-  s.renderOrder = 10;
-  excludeFromOverride(s);
-  return s;
-}
-
-/** A flat decal on the floor. */
-export function decal(size: number, material: THREE.Material, y = 0.004, order = 1): THREE.Mesh {
-  const m = new THREE.Mesh(
-    cachedGeo(`decal:${size}`, () => flatQuad(size)),
-    material,
-  );
-  m.position.y = y;
-  m.renderOrder = order;
-  m.userData.noAO = true;
-  if (material.transparent) excludeFromOverride(m);
-  return m;
-}
-
-export function decalMaterial(map: THREE.Texture, color: THREE.ColorRepresentation, additive: boolean, opacity = 1): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
-    map,
-    color,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    polygonOffset: true,
-    polygonOffsetFactor: additive ? -3 : -2,
-    polygonOffsetUnits: additive ? -3 : -2,
-  });
-}
-
-/** Dark soft scorch blotch. */
-export function scorchTex(): THREE.Texture {
-  return ownTex('sp:scorch', 128, (c, s) => {
-    const r = rng(404);
-    const g = c.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(8,5,3,0.92)');
-    g.addColorStop(0.55, 'rgba(12,8,5,0.6)');
-    g.addColorStop(1, 'rgba(12,8,5,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, s, s);
-    for (let i = 0; i < 400; i++) {
-      const a = r() * Math.PI * 2;
-      const d = Math.sqrt(r()) * s * 0.46;
-      c.fillStyle = `rgba(0,0,0,${r() * 0.3})`;
-      c.fillRect(s / 2 + Math.cos(a) * d, s / 2 + Math.sin(a) * d, 1 + r() * 3, 1 + r() * 3);
-    }
-  });
-}
+// ---------------------------------------------------------------- shared textures and shaders
 
 /** A soft ring (auras, the ritual glow). */
 function ringTex(): THREE.Texture {
@@ -540,52 +198,7 @@ void main(){
   });
 }
 
-interface Base {
-  root: THREE.Group;
-  tasks: Tasks;
-  owned: Array<{ dispose(): void }>;
-  flames: FlameSet[];
-  pools: ParticlePool[];
-}
-
-function base(name: string): Base {
-  const root = new THREE.Group();
-  root.name = name;
-  return { root, tasks: new Tasks(), owned: [], flames: [], pools: [] };
-}
-
-function flamesOf(b: Base, specs: FlameSpec[], parent: THREE.Object3D, style: 'ember' | 'blue' | 'violet' | 'green' = 'ember'): FlameSet {
-  const f = createFlames(specs, style);
-  parent.add(f.object);
-  b.flames.push(f);
-  return f;
-}
-
-function poolOf(b: Base, cap: number, blend: 'add' | 'normal', parent: THREE.Object3D = b.root): ParticlePool {
-  const p = makePool(parent, cap, blend);
-  b.pools.push(p);
-  return p;
-}
-
-function tickBase(b: Base, dt: number, t: number) {
-  b.tasks.tick(dt);
-  for (const f of b.flames) f.update(t);
-  for (const p of b.pools) p.update(dt);
-}
-
-function disposeBase(b: Base) {
-  b.tasks.cancel();
-  b.flames.forEach((f) => f.dispose());
-  b.pools.forEach((p) => p.dispose());
-  b.owned.forEach((o) => o.dispose());
-  b.root.traverse((o) => {
-    const s = o as THREE.Sprite;
-    if (s.isSprite) s.material.dispose();
-  });
-  b.root.removeFromParent();
-}
-
-// ================================================================ 6. wayside shrine
+// ================================================================ wayside shrine
 
 export interface ShrineProp extends SetPiece {
   light: LightAnchor;
@@ -658,7 +271,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
     }
   });
   const b = base('shrine');
-  spInstance(c.parts, b.root);
+  instance(c.parts, b.root);
   const symMat = new THREE.MeshStandardMaterial({ color: '#5e5040', emissive: new THREE.Color('#ffd98a'), emissiveIntensity: 0.3, roughness: 0.7 });
   b.owned.push(symMat);
   for (const p of sym.parts) {
@@ -669,7 +282,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   const oilMat = new THREE.MeshStandardMaterial({ color: '#140d06', emissive: new THREE.Color('#ff7a1a'), emissiveIntensity: 0.7, roughness: 0.15 });
   b.owned.push(oilMat);
   const oil = new THREE.Mesh(
-    ownGeo('sp:oil', () => new THREE.CircleGeometry(0.126, 20).rotateX(-Math.PI / 2)),
+    cachedGeo('sp:oil', () => new THREE.CircleGeometry(0.126, 20).rotateX(-Math.PI / 2)),
     oilMat,
   );
   oil.position.y = TOP + 0.098;
@@ -691,7 +304,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   const colMat = beamMaterial(new THREE.Color('#ffe0a0').multiplyScalar(0.8), 5);
   b.owned.push(colMat);
   const column = new THREE.Mesh(
-    ownGeo('sp:shrine_col', () => new THREE.CylinderGeometry(0.2, 0.3, 1.5, 16, 1, true).translate(0, 0.75, 0)),
+    cachedGeo('sp:shrine_col', () => new THREE.CylinderGeometry(0.2, 0.3, 1.5, 16, 1, true).translate(0, 0.75, 0)),
     colMat,
   );
   column.position.y = TOP + 0.08;
@@ -786,7 +399,7 @@ export function createShrine(quality: Quality = 'medium'): ShrineProp {
   };
 }
 
-// ================================================================ 7. mine cart & rails
+// ================================================================ mine cart & rails
 
 /** Rail geometry for an ordered list of adjacent tiles (grid frame), into kit `k`. */
 function buildRails(k: Kit, tiles: Tile[]) {
@@ -892,7 +505,7 @@ export interface MineCartProp extends SetPiece {
    * the last tile it runs on into the dark and is gone. Resolves when it has left (~0.25 s per tile).
    */
   run(path: Tile[]): Promise<void>;
-  /** Back on its own tile, at rest. */
+  /** Back on its own tile, at rest (previews). */
   reset(): void;
 }
 
@@ -949,12 +562,12 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
   const b = base('mine_cart');
   const cart = new THREE.Group();
   b.root.add(cart);
-  spInstance(body.parts, cart);
+  instance(body.parts, cart);
   // four wheels as one instanced mesh per wheel part; spun by rewriting the instance matrices
   const wheels: Array<{ at: THREE.Vector3; ry: number; sign: number }> = [];
   for (const x of [-0.17, 0.17]) for (const z of [-0.16, 0.16]) wheels.push({ at: new THREE.Vector3(x, 0.14, z), ry: z < 0 ? Math.PI : 0, sign: z < 0 ? -1 : 1 });
   const wheelMeshes = wheel.parts.map((p) => {
-    const m = new THREE.InstancedMesh(p.geo, spMat(p.mat), wheels.length);
+    const m = new THREE.InstancedMesh(p.geo, mat(p.mat), wheels.length);
     m.castShadow = p.shadow;
     m.receiveShadow = !NO_SHADOW.test(p.mat);
     m.renderOrder = p.order;
@@ -1033,8 +646,8 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
         while (dh < -Math.PI) dh += Math.PI * 2;
         heading += dh * Math.min(1, dt * 14);
         cart.rotation.y = heading;
-        cart.position.y = reduced ? 0 : Math.abs(Math.sin(s * 23)) * 0.008;
-        cart.rotation.x = reduced ? 0 : Math.sin(s * 17) * 0.012;
+        cart.position.y = modelsReducedMotion() ? 0 : Math.abs(Math.sin(s * 23)) * 0.008;
+        cart.rotation.x = modelsReducedMotion() ? 0 : Math.sin(s * 17) * 0.012;
         spinWheels(s);
         const gone = clamp01((s - leave) / runOut);
         cart.scale.setScalar(1 - smooth01(gone) * 0.999);
@@ -1059,7 +672,7 @@ export function createMineCart(quality: Quality = 'medium'): MineCartProp {
   };
 }
 
-// ================================================================ 8. vent mark
+// ================================================================ vent mark
 
 export interface VentProp extends SetPiece {
   light: LightAnchor;
@@ -1082,7 +695,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
   });
   const b = base('vent');
   const chips = new THREE.Group();
-  spInstance(c.parts, chips);
+  instance(c.parts, chips);
   b.root.add(chips);
   const scorchMat = decalMaterial(scorchTex(), '#ffffff', false, 0.8);
   const crackMat = decalMaterial(crackTex(5), '#ff6a24', true, 1);
@@ -1133,7 +746,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
           jets.object.visible = on;
           if (t < 0.28) {
             level = 1 + t * 9;
-            if (!reduced) chips.position.set(rand(-1, 1) * 0.008, Math.abs(rand(-1, 1)) * 0.01, rand(-1, 1) * 0.008);
+            if (!modelsReducedMotion()) chips.position.set(rand(-1, 1) * 0.008, Math.abs(rand(-1, 1)) * 0.01, rand(-1, 1) * 0.008);
             if (Math.random() < dt * 20 * q) fxDust(norm, rand(-0.3, 0.3), 0.02, rand(-0.3, 0.3), 0, 0, 0.6);
           } else chips.position.set(0, 0, 0);
           flash.material.opacity = t >= 0.28 ? 0.6 * Math.max(0, 1 - (t - 0.28) / 0.35) : 0;
@@ -1160,7 +773,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
     },
     update(dt, t) {
       tickBase(b, dt, t);
-      const p = reduced ? 0.55 : 0.5 + 0.5 * Math.sin(t * 2.6) * (0.75 + 0.25 * Math.sin(t * 7.1));
+      const p = modelsReducedMotion() ? 0.55 : 0.5 + 0.5 * Math.sin(t * 2.6) * (0.75 + 0.25 * Math.sin(t * 7.1));
       const a = active ? 1 : 0.06;
       crackMat.color
         .copy(cold)
@@ -1176,7 +789,7 @@ export function createVentMark(quality: Quality = 'medium'): VentProp {
   };
 }
 
-// ================================================================ 9. powder barrel
+// ================================================================ powder barrel
 
 export interface BarrelProp extends SetPiece {
   light: LightAnchor;
@@ -1186,7 +799,7 @@ export interface BarrelProp extends SetPiece {
    * convenient). Ignored once exploded.
    */
   explode(onBlast?: () => void): Promise<void>;
-  /** A sputtering lit fuse (the "about to blow" warning). */
+  /** A sputtering lit fuse (the "about to blow" warning; only the preview page lights it so far). */
   setLit(lit: boolean): void;
   /** Whole again (previews). */
   reset(): void;
@@ -1268,7 +881,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
       }
     }
   });
-  const markGeo = ownGeo('sp:barrel_mark', () => {
+  const markGeo = cachedGeo('sp:barrel_mark', () => {
     const pts: THREE.Vector2[] = [];
     for (let i = 0; i <= 6; i++) {
       const y = 0.15 + (i / 6) * 0.22;
@@ -1276,7 +889,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
     }
     return new THREE.LatheGeometry(pts, 10, -0.62, 1.24);
   });
-  const staveGeo = ownGeo('sp:stave', () => {
+  const staveGeo = cachedGeo('sp:stave', () => {
     const g = new THREE.BoxGeometry(0.075, 0.46, 0.022, 1, 4, 1);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -1286,11 +899,11 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
     g.computeVertexNormals();
     return g;
   });
-  const hoopGeo = ownGeo('sp:hoop', () => new THREE.TorusGeometry(0.2, 0.009, 4, 20).rotateX(Math.PI / 2).scale(1, 1.9, 1));
+  const hoopGeo = cachedGeo('sp:hoop', () => new THREE.TorusGeometry(0.2, 0.009, 4, 20).rotateX(Math.PI / 2).scale(1, 1.9, 1));
   const b = base('powder_barrel');
   const whole = new THREE.Group();
   b.root.add(whole);
-  spInstance(c.parts, whole);
+  instance(c.parts, whole);
   const markMat = new THREE.MeshStandardMaterial({
     map: warningTex(),
     transparent: true,
@@ -1338,14 +951,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   let lit = false;
   let exploded = false;
   const dummy = new THREE.Object3D();
-  interface Bit {
-    p: THREE.Vector3;
-    v: THREE.Vector3;
-    r: THREE.Euler;
-    w: THREE.Vector3;
-    rest: boolean;
-  }
-  let bits: Bit[] = [];
+  let bits: Debris[] = [];
   const sputter = new Rate();
   const fusePos = new THREE.Vector3();
   const reset = () => {
@@ -1421,28 +1027,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   };
   const stepBits = (dt: number, sink: number) => {
     bits.forEach((bt, i) => {
-      if (!bt.rest) {
-        bt.v.y -= 9.8 * dt;
-        bt.p.addScaledVector(bt.v, dt);
-        bt.r.x += bt.w.x * dt;
-        bt.r.y += bt.w.y * dt;
-        bt.r.z += bt.w.z * dt;
-        const floor = i < NS ? 0.012 : 0.01;
-        if (bt.p.y < floor) {
-          bt.p.y = floor;
-          if (Math.abs(bt.v.y) < 1) {
-            bt.rest = true;
-            // settle flat on the floor
-            bt.r.x = Math.PI / 2;
-            bt.r.z = 0;
-          } else {
-            bt.v.y *= -0.3;
-            bt.v.x *= 0.5;
-            bt.v.z *= 0.5;
-            bt.w.multiplyScalar(0.4);
-          }
-        }
-      }
+      stepDebris(bt, dt, i < NS ? 0.012 : 0.01, { settle: 1, bounce: 0.3, spinKeep: 0.4 });
       const y = bt.p.y - sink * 0.06;
       if (i < NS) {
         dummy.position.set(bt.p.x, y, bt.p.z);
@@ -1481,7 +1066,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
           fuseGlow.position.copy(fusePos);
           fuseGlow.material.opacity = 0.9;
           for (let n = sputter.tick(dt, 60 * q); n > 0; n--) fxSpark(add, fusePos.x, fusePos.y, fusePos.z, rand(-0.8, 0.8), rand(0.3, 1.4), rand(-0.8, 0.8), 0.3);
-          if (!reduced) whole.position.set(rand(-1, 1) * 0.004 * (t / FUSE), 0, rand(-1, 1) * 0.004 * (t / FUSE));
+          if (!modelsReducedMotion()) whole.position.set(rand(-1, 1) * 0.004 * (t / FUSE), 0, rand(-1, 1) * 0.004 * (t / FUSE));
           light.intensity = 0.6;
           return;
         }
@@ -1525,7 +1110,7 @@ export function createBarrel(quality: Quality = 'medium'): BarrelProp {
   };
 }
 
-// ================================================================ 10. chandelier
+// ================================================================ chandelier
 
 export interface ChandelierProp extends SetPiece {
   light: LightAnchor;
@@ -1659,28 +1244,29 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
   const hang = new THREE.Group();
   hang.position.y = -1.8;
   pivot.add(hang);
-  spInstance(ringParts.parts, hang);
+  instance(ringParts.parts, hang);
   const candles = new THREE.Group();
-  spInstance(candleParts.parts, candles);
+  instance(candleParts.parts, candles);
   hang.add(candles);
   flamesOf(b, candleParts.data, candles);
   const chain = new THREE.Group();
-  spInstance(chainParts.parts, chain);
+  instance(chainParts.parts, chain);
   hang.add(chain);
   const coil = new THREE.Group();
-  spInstance(coilParts.parts, coil);
+  instance(coilParts.parts, coil);
   coil.visible = false;
   b.root.add(coil);
   const loose = candleParts.data.map((s, i) => {
     const g = new THREE.Group();
-    spInstance(looseParts.parts, g);
+    instance(looseParts.parts, g);
     g.visible = false;
     if (i % 3 === 0) {
       const sp = looseParts.data;
       flamesOf(b, [{ ...sp, seed: i * 1.3 }], g);
     }
     b.root.add(g);
-    return { g, home: new THREE.Vector3(s.x, 0, s.z), v: new THREE.Vector3(), w: new THREE.Vector3(), rest: false };
+    const piece: Debris & { g: THREE.Group; home: THREE.Vector3 } = { g, p: g.position, r: g.rotation, home: new THREE.Vector3(s.x, 0, s.z), v: new THREE.Vector3(), w: new THREE.Vector3(), rest: false };
+    return piece;
   });
   const norm = poolOf(b, 100, 'normal');
   const add = poolOf(b, 200, 'add');
@@ -1748,31 +1334,13 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
         }
         const tb = t - tHit;
         // the ring bounces once and settles tilted on its finial
-        const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.28) * Math.PI)) * 0.05 * (reduced ? 0.4 : 1);
+        const bounce = Math.max(0, Math.sin(Math.min(1, tb / 0.28) * Math.PI)) * 0.05 * (modelsReducedMotion() ? 0.4 : 1);
         hang.position.y = -1.8 - drop + bounce + 0.06 * smooth01(span(tb, 0, 0.2));
         hang.rotation.z = 0.15 * tHit + (0.14 - 0.15 * tHit) * smooth01(span(tb, 0, 0.3));
         hang.rotation.x = -0.12 * smooth01(span(tb, 0, 0.35));
         lightK = 1 - smooth01(span(tb, 0, 0.25)) * 0.65;
         light.position.y = 0.2;
-        for (const l of loose) {
-          if (l.rest) continue;
-          l.v.y -= 9.8 * dt;
-          l.g.position.addScaledVector(l.v, dt);
-          l.g.rotation.x += l.w.x * dt;
-          l.g.rotation.y += l.w.y * dt;
-          l.g.rotation.z += l.w.z * dt;
-          if (l.g.position.y < 0.016) {
-            l.g.position.y = 0.016;
-            if (Math.abs(l.v.y) < 0.9) {
-              l.rest = true;
-              l.g.rotation.set(Math.PI / 2, l.g.rotation.y, 0);
-            } else {
-              l.v.y *= -0.35;
-              l.v.x *= 0.5;
-              l.v.z *= 0.5;
-            }
-          }
-        }
+        for (const l of loose) stepDebris(l, dt, 0.016, { settle: 0.9, bounce: 0.35 });
         if (k >= 1) {
           for (const l of loose) {
             l.rest = true;
@@ -1784,7 +1352,7 @@ export function createChandelier(quality: Quality = 'medium'): ChandelierProp {
     },
     update(dt, t) {
       tickBase(b, dt, t);
-      if (!fallen && !reduced) {
+      if (!fallen && !modelsReducedMotion()) {
         pivot.rotation.z = Math.sin(t * 0.7) * 0.012;
         pivot.rotation.x = Math.sin(t * 0.53 + 1) * 0.008;
       }
@@ -1823,7 +1391,7 @@ function addChain(k: Kit, a: THREE.Vector3, b2: THREE.Vector3, key: string, shad
   }
 }
 
-// ================================================================ 11. lever
+// ================================================================ lever
 
 export interface LeverProp extends SetPiece {
   /** ~0.5 s throw with a clunk; resolves when it has locked. */
@@ -1872,15 +1440,15 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
   const inner = new THREE.Group();
   inner.scale.setScalar(1.45);
   b.root.add(inner);
-  spInstance(baseParts.parts, inner);
+  instance(baseParts.parts, inner);
   const arm = new THREE.Group();
   arm.position.y = PY;
-  spInstance(armParts.parts, arm);
+  instance(armParts.parts, arm);
   inner.add(arm);
   // state runes on the front face: dim when off, ember when on
   const runeMat = new THREE.MeshStandardMaterial({ color: '#2a1a12', emissive: new THREE.Color('#ff7a2a'), emissiveIntensity: 0.05, roughness: 0.6 });
   b.owned.push(runeMat);
-  const runeGeo = ownGeo('sp:lever_rune', () => {
+  const runeGeo = cachedGeo('sp:lever_rune', () => {
     const k = new Kit('medium');
     k.add('tint', T(box(0.012, 0.06, 0.004), 0, 0, 0));
     k.add('tint', T(box(0.04, 0.01, 0.004), 0, 0.018, 0, 0, 0, 0.6));
@@ -1924,7 +1492,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
                 const x = k / 0.75;
                 return 1 + (s + 1) * (x - 1) ** 3 + s * (x - 1) ** 2;
               })()
-            : 1 + Math.sin((k - 0.75) * 40) * 0.03 * (1 - k) * 4 * (reduced ? 0 : 1);
+            : 1 + Math.sin((k - 0.75) * 40) * 0.03 * (1 - k) * 4 * (modelsReducedMotion() ? 0 : 1);
         arm.rotation.z = from + (to - from) * e;
         glow = v ? smooth01(span(k, 0.6, 1)) : 1 - smooth01(span(k, 0, 0.3));
         if (!clunk && k >= 0.75) {
@@ -1936,7 +1504,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
     },
     update(dt, t) {
       tickBase(b, dt, t);
-      runeMat.emissiveIntensity = 0.05 + glow * (1.6 + (reduced ? 0 : 0.3 * Math.sin(t * 3)));
+      runeMat.emissiveIntensity = 0.05 + glow * (1.6 + (modelsReducedMotion() ? 0 : 0.3 * Math.sin(t * 3)));
     },
     dispose() {
       disposeBase(b);
@@ -1944,7 +1512,7 @@ export function createLever(quality: Quality = 'medium'): LeverProp {
   };
 }
 
-// ================================================================ 12. portcullis
+// ================================================================ portcullis
 
 export interface PortcullisProp extends SetPiece {
   /** ~1.3 s: the grille ratchets up into the arch. Resolves when up. */
@@ -2005,7 +1573,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
     }
   });
   const b = base('portcullis');
-  spInstance(frame.parts, b.root);
+  instance(frame.parts, b.root);
   const u = { uLift: { value: 0 }, uClip: { value: WALL_HEIGHT - 0.02 } };
   const patch = <M extends THREE.Material>(m: M): M => {
     m.onBeforeCompile = (sh) => {
@@ -2025,7 +1593,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
   const depth = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }));
   const dist = patch(new THREE.MeshDistanceMaterial());
   for (const p of grille.parts) {
-    const m = new THREE.Mesh(p.geo, patch(spMat(p.mat).clone()));
+    const m = new THREE.Mesh(p.geo, patch(mat(p.mat).clone()));
     m.castShadow = true;
     m.receiveShadow = true;
     m.customDepthMaterial = depth;
@@ -2057,7 +1625,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
       return b.tasks.play(1.3 * (1 - from / UP) + 0.05, (k) => {
         // ratchet: eased rise with a tooth every few cm
         const e = smooth01(k);
-        const tooth = reduced ? 0 : Math.max(0, Math.sin(k * 40)) * 0.008 * (1 - k);
+        const tooth = modelsReducedMotion() ? 0 : Math.max(0, Math.sin(k * 40)) * 0.008 * (1 - k);
         u.uLift.value = from + (UP - from) * e - tooth;
       });
     },
@@ -2079,7 +1647,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
           for (let i = 0; i < 16 * q + 3; i++) fxDust(norm, rand(-0.42, 0.42), 0.03, rand(-0.06, 0.06), rand(-0.2, 0.2), rand(-1, 1) * 0.6, 0.7);
         }
         const tb = t - tFall;
-        u.uLift.value = reduced ? 0 : Math.abs(Math.sin(tb * 30)) * 0.02 * Math.max(0, 1 - tb / 0.3);
+        u.uLift.value = modelsReducedMotion() ? 0 : Math.abs(Math.sin(tb * 30)) * 0.02 * Math.max(0, 1 - tb / 0.3);
       });
     },
     update(dt, t) {
@@ -2091,14 +1659,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
   };
 }
 
-function archPath(sh: THREE.Path | THREE.Shape, hw: number, spring: number, rise: number, ccw: boolean) {
-  const R = (hw * hw + rise * rise) / (2 * rise);
-  const cy = spring + rise - R;
-  const a0 = Math.atan2(spring - cy, hw);
-  sh.absarc(0, cy, R, ccw ? a0 : Math.PI - a0, ccw ? Math.PI - a0 : a0, !ccw);
-}
-
-// ================================================================ 13. warden statue
+// ================================================================ warden statue
 
 export interface StatueProp extends SetPiece {
   /**
@@ -2161,7 +1722,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
   });
   const b = base('statue');
   const body = new THREE.Group();
-  spInstance(c.parts, body);
+  instance(c.parts, body);
   b.root.add(body);
   const scrapeMat = decalMaterial(
     ownTex('sp:scrape', 64, (cx, s) => {
@@ -2178,7 +1739,7 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
   );
   b.owned.push(scrapeMat);
   const scrape = new THREE.Mesh(
-    ownGeo('sp:scrape_geo', () => new THREE.PlaneGeometry(0.76, 1).rotateX(-Math.PI / 2)),
+    cachedGeo('sp:scrape_geo', () => new THREE.PlaneGeometry(0.76, 1).rotateX(-Math.PI / 2)),
     scrapeMat,
   );
   scrape.position.y = 0.005;
@@ -2202,9 +1763,9 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
           const t = k * 1.9;
           const m = span(t, 0, MOVE);
           // grinding: progress in uneven shoves
-          const jerk = reduced ? smooth01(m) : smooth01(m) * 0.85 + 0.15 * (m - Math.sin(m * Math.PI * 6) / (Math.PI * 6));
+          const jerk = modelsReducedMotion() ? smooth01(m) : smooth01(m) * 0.85 + 0.15 * (m - Math.sin(m * Math.PI * 6) / (Math.PI * 6));
           body.position.set(dx * jerk, 0, dy * jerk);
-          const shake = reduced || m >= 1 ? 0 : 0.012 * Math.sin(t * 47);
+          const shake = modelsReducedMotion() || m >= 1 ? 0 : 0.012 * Math.sin(t * 47);
           body.rotation.set(uz * shake, 0, -ux * shake);
           scrape.position.set((dx * jerk) / 2, 0.005, (dy * jerk) / 2);
           scrape.scale.set(1, 1, Math.max(0.001, jerk * len));
@@ -2244,11 +1805,12 @@ export function createStatue(quality: Quality = 'medium'): StatueProp {
   };
 }
 
-// ================================================================ 14. rope bridge
+// ================================================================ rope bridge
 
 export interface BridgeProp extends SetPiece {
   /** ~1.6 s: the ropes snap at the posts, the planks fall away into the pit (middle first); the posts and rope ends remain. */
   cut(): Promise<void>;
+  /** Whole again (previews). */
   reset(): void;
   readonly intact: boolean;
 }
@@ -2298,7 +1860,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
       k.add('stoneDark', T(rock(z > 0 ? 3 : 1, 0.06, 0, 0.3), -0.08, 0.02, zz + 0.04, 0, 0, 0, 1, 0.5, 1));
     }
   });
-  const plankGeo = ownGeo('sp:plank', () => {
+  const plankGeo = cachedGeo('sp:plank', () => {
     const k = new Kit('medium');
     k.add('wood', rbox(k, 0.11, 0.024, 0.6, 0.006), { uv: 1.4, swap: true });
     return k.build()[0].geo;
@@ -2311,13 +1873,13 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
   frame.rotation.y = alongX ? 0 : -Math.PI / 2;
   b.root.add(frame);
   const ropeMesh = new THREE.Group();
-  spInstance(ropes.parts, ropeMesh);
+  instance(ropes.parts, ropeMesh);
   frame.add(ropeMesh);
   for (const end of [0, 1]) {
     const g = new THREE.Group();
     g.position.x = end ? L : 0;
     g.rotation.y = end ? Math.PI : 0;
-    spInstance(posts.parts, g);
+    instance(posts.parts, g);
     frame.add(g);
   }
   const NP = Math.round((L - 0.12) / 0.15);
@@ -2366,7 +1928,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
   // dangling rope ends (after the cut): pivots at the post heads/feet, hanging into the pit
   // from the post to the rim edge, then down the pit wall
   const tailGeo = (hand: boolean) =>
-    ownGeo(`sp:rope_tail:${hand}`, () =>
+    cachedGeo(`sp:rope_tail:${hand}`, () =>
       tube(
         hand
           ? [
@@ -2439,13 +2001,13 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
         // rope ends whip down and swing against the rim
         tails.forEach((tl, i) => {
           const a = smooth01(span(t, 0, 0.45));
-          const swing = reduced ? 0 : Math.sin(t * 9 + i) * 0.15 * (1 - span(t, 0.4, 1.6));
+          const swing = modelsReducedMotion() ? 0 : Math.sin(t * 9 + i) * 0.15 * (1 - span(t, 0.4, 1.6));
           // starts stretched along the span, falls back against the rim
           tl.g.rotation.z = (1 - a) * 1.35 + swing * a;
         });
         pl.forEach((q) => {
           if (t < q.delay) {
-            q.p.y = q.p.y + (reduced ? 0 : Math.sin(t * 50) * 0.0008);
+            q.p.y = q.p.y + (modelsReducedMotion() ? 0 : Math.sin(t * 50) * 0.0008);
             return;
           }
           q.v.y -= 9.8 * dt;
@@ -2466,7 +2028,7 @@ export function createBridge(tiles: Tile[], quality: Quality = 'medium'): Bridge
   };
 }
 
-// ================================================================ 15. bone pile
+// ================================================================ bone pile
 
 export interface BonePileProp extends SetPiece {
   /** ~1.1 s: the bones lift, swirl and gather upward into a standing frame, then vanish in a pale flash (show the skeleton figure when it resolves). */
@@ -2477,7 +2039,7 @@ export interface BonePileProp extends SetPiece {
 
 export function createBonePile(quality: Quality = 'medium'): BonePileProp {
   const boneGeo = cached('sp:bone_unit', quality, (k) => addBone(k, [0, -0.5, 0], [0, 0.5, 0], 0.16)).parts[0].geo;
-  const ribGeo = ownGeo('sp:rib', () => new THREE.TorusGeometry(0.07, 0.008, 4, 10, Math.PI * 0.9));
+  const ribGeo = cachedGeo('sp:rib', () => new THREE.TorusGeometry(0.07, 0.008, 4, 10, Math.PI * 0.9));
   const skull = cached('sp:skull', quality, (k) => addSkull(k, mtx(0, 0, 0, 0, 0, 0, 1.15)));
   const pelvis = cached('sp:pelvis', quality, (k) => {
     k.add('bone', T(sphere(0.05, 10, 6), 0, 0, 0, 0, 0, 0, 1.4, 0.6, 0.8));
@@ -2508,10 +2070,10 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
     b.owned.push({ dispose: () => m.dispose() });
   }
   const skullG = new THREE.Group();
-  spInstance(skull.parts, skullG);
+  instance(skull.parts, skullG);
   b.root.add(skullG);
   const pelvisG = new THREE.Group();
-  spInstance(pelvis.parts, pelvisG);
+  instance(pelvis.parts, pelvisG);
   b.root.add(pelvisG);
   interface Piece {
     from: THREE.Vector3;
@@ -2584,7 +2146,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
       // rise in an arc and swirl about the centre
       const lift = Math.sin(e * Math.PI) * 0.12;
       dummy.position.y += lift;
-      if (!reduced && e > 0 && e < 1) {
+      if (!modelsReducedMotion() && e > 0 && e < 1) {
         const ang = (1 - e) * pc.spin * 1.4;
         const x = dummy.position.x;
         const z = dummy.position.z;
@@ -2593,7 +2155,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
       }
       q.slerpQuaternions(pc.fromQ, pc.toQ, e);
       dummy.quaternion.copy(q);
-      const jitter = e > 0 && e < 1 && !reduced ? 1 + 0.03 * Math.sin(t * 30 + i) : 1;
+      const jitter = e > 0 && e < 1 && !modelsReducedMotion() ? 1 + 0.03 * Math.sin(t * 30 + i) : 1;
       dummy.scale.copy(pc.scale).multiplyScalar(jitter);
       dummy.updateMatrix();
       if (i < NL) bones.setMatrixAt(i, dummy.matrix);
@@ -2645,7 +2207,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
             vy: rand(0.2, 0.6),
             ox: 0,
             oz: 0,
-            spin: reduced ? 0.5 : 3,
+            spin: modelsReducedMotion() ? 0.5 : 3,
             radial: -0.2,
             life: rand(0.5, 0.9),
             size0: 0.03,
@@ -2677,7 +2239,7 @@ export function createBonePile(quality: Quality = 'medium'): BonePileProp {
   };
 }
 
-// ================================================================ 16. ritual circle
+// ================================================================ ritual circle
 
 export interface RitualCircleProp extends SetPiece {
   light: LightAnchor;
@@ -2815,7 +2377,7 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
       for (let i = 0; i < 14 * q + 3; i++) fxSmoke(norm, rand(-0.35, 0.35), 0.05, rand(-0.35, 0.35), 0.8, 0.06, 0.6);
       return b.tasks.play(1.25, (k) => {
         crackMat.opacity = k < 0.15 ? k / 0.15 : 1 - span(k, 0.4, 1);
-        flick = reduced ? 0 : (1 - k) * (Math.random() < 0.5 ? 1 : 0);
+        flick = modelsReducedMotion() ? 0 : (1 - k) * (Math.random() < 0.5 ? 1 : 0);
         fade = 1 - smooth01(span(k, 0.15, 0.9));
         ashMat.opacity = 0.55 + 0.25 * span(k, 0, 0.3);
       });
@@ -2823,14 +2385,14 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
     update(dt, t) {
       tickBase(b, dt, t);
       p += (target - p) * Math.min(1, dt * 3);
-      const pulse = reduced ? 1 : 0.85 + 0.15 * Math.sin(t * (2 + p * 4));
+      const pulse = modelsReducedMotion() ? 1 : 0.85 + 0.15 * Math.sin(t * (2 + p * 4));
       const f = fade * (1 - flick * 0.7);
       runeMat.color
         .copy(base0)
         .lerp(hot, p * 0.6)
         .multiplyScalar((0.45 + 2.4 * p) * pulse * f);
       glowMat.opacity = (0.15 + 0.5 * p) * pulse * f;
-      if (!reduced) runes.rotation.y = t * 0.05 * (0.3 + p);
+      if (!modelsReducedMotion()) runes.rotation.y = t * 0.05 * (0.3 + p);
       glow.scale.setScalar(1 + p * 0.1);
       light.intensity = (0.2 + 1.6 * p) * pulse * f;
       if (fade > 0.05) {
@@ -2847,9 +2409,13 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
   };
 }
 
-// ================================================================ 17. elite auras
+// ================================================================ elite auras
 
-export type EliteTrait = 'burning' | 'armoured' | 'swift' | 'vampiric';
+// dev/setpieces.ts still imports EliteTrait from here
+export type { EliteTrait };
+
+/** The aura colour of each trait (the scene tints figures with its own, warmer ELITE_COLOR). */
+const AURA_COLOR: Record<EliteTrait, string> = { burning: '#ff6a24', armoured: '#8fb6ff', swift: '#c8fff0', vampiric: '#c4142a' };
 
 export interface AuraProp extends SetPiece {
   readonly trait: EliteTrait;
@@ -2865,8 +2431,7 @@ export interface AuraProp extends SetPiece {
 export function createEliteAura(trait: EliteTrait, quality: Quality = 'medium', radius = 0.34): AuraProp {
   const b = base(`aura:${trait}`);
   const R = radius;
-  const colors: Record<EliteTrait, string> = { burning: '#ff6a24', armoured: '#8fb6ff', swift: '#c8fff0', vampiric: '#c4142a' };
-  const ringMat = decalMaterial(ringTex(), colors[trait], true, 0.5);
+  const ringMat = decalMaterial(ringTex(), AURA_COLOR[trait], true, 0.5);
   b.owned.push(ringMat);
   const ring = decal(R * 2.6, ringMat, 0.008, 2);
   b.root.add(ring);
@@ -2889,7 +2454,7 @@ export function createEliteAura(trait: EliteTrait, quality: Quality = 'medium', 
     tick = (dt, t) => {
       f.object.visible = strength > 0.05;
       f.object.scale.setScalar(Math.max(0.001, strength));
-      ringMat.opacity = 0.45 * strength * (reduced ? 1 : 0.8 + 0.2 * Math.sin(t * 9));
+      ringMat.opacity = 0.45 * strength * (modelsReducedMotion() ? 1 : 0.8 + 0.2 * Math.sin(t * 9));
       L.intensity = 0.5 * strength * flameFlicker(t, 0.7);
       for (let k = rate.tick(dt, 7 * q * strength); k > 0; k--) {
         const a = rand(0, Math.PI * 2);
@@ -2898,7 +2463,7 @@ export function createEliteAura(trait: EliteTrait, quality: Quality = 'medium', 
     };
   } else if (trait === 'armoured') {
     const mat2 = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uColor: { value: new THREE.Color(colors.armoured).multiplyScalar(1.2) } },
+      uniforms: { uTime: { value: 0 }, uAlpha: { value: 1 }, uColor: { value: new THREE.Color(AURA_COLOR.armoured).multiplyScalar(1.2) } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform float uTime; uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv;
 void main(){
@@ -2919,20 +2484,20 @@ void main(){
     });
     b.owned.push(mat2);
     const band = new THREE.Mesh(
-      ownGeo(`sp:aura_band:${R}`, () => new THREE.CylinderGeometry(R * 1.05, R * 1.12, 0.36, 40, 1, true).translate(0, 0.18, 0)),
+      cachedGeo(`sp:aura_band:${R}`, () => new THREE.CylinderGeometry(R * 1.05, R * 1.12, 0.36, 40, 1, true).translate(0, 0.18, 0)),
       mat2,
     );
     band.renderOrder = 10;
     excludeFromOverride(band);
     b.root.add(band);
     tick = (_dt, t) => {
-      mat2.uniforms.uTime.value = reduced ? t * 0.3 : t;
+      mat2.uniforms.uTime.value = modelsReducedMotion() ? t * 0.3 : t;
       mat2.uniforms.uAlpha.value = 0.9 * strength;
-      ringMat.opacity = (0.35 + (reduced ? 0 : 0.1 * Math.sin(t * 1.3))) * strength;
+      ringMat.opacity = (0.35 + (modelsReducedMotion() ? 0 : 0.1 * Math.sin(t * 1.3))) * strength;
     };
   } else if (trait === 'swift') {
     const mat2 = new THREE.ShaderMaterial({
-      uniforms: { uAlpha: { value: 1 }, uColor: { value: new THREE.Color(colors.swift).multiplyScalar(1.1) } },
+      uniforms: { uAlpha: { value: 1 }, uColor: { value: new THREE.Color(AURA_COLOR.swift).multiplyScalar(1.1) } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv;
 void main(){
@@ -2952,7 +2517,7 @@ void main(){
     b.owned.push(mat2);
     // a ribbon arc (1.7 rad) around the figure, u along the arc
     const arcGeo = (rr: number) =>
-      ownGeo(`sp:aura_arc:${rr.toFixed(3)}`, () => {
+      cachedGeo(`sp:aura_arc:${rr.toFixed(3)}`, () => {
         const seg = 24;
         const pos: number[] = [];
         const uv: number[] = [];
@@ -3000,15 +2565,14 @@ void main(){
       meshes.forEach((m, i) => {
         const s = streaks[i];
         // spin counter-clockwise seen from above (the head of each arc leads)
-        m.rotation.y = -(t * s.speed * (reduced ? 0.25 : 1) + s.ph);
+        m.rotation.y = -(t * s.speed * (modelsReducedMotion() ? 0.25 : 1) + s.ph);
       });
-      if (!reduced && Math.random() < dt * 3 * q * strength) {
+      if (!modelsReducedMotion() && Math.random() < dt * 3 * q * strength) {
         const a = rand(0, Math.PI * 2);
         fxDust(norm, Math.cos(a) * R, 0.02, Math.sin(a) * R, -Math.sin(a) * 0.6, Math.cos(a) * 0.6, 0.5);
       }
     };
-  } else {
-    // vampiric
+  } else if (trait === 'vampiric') {
     const norm = poolOf(b, 90, 'normal');
     const add = poolOf(b, 60, 'add');
     const mist = new Rate();
@@ -3020,7 +2584,7 @@ void main(){
     tick = (dt, t) => {
       under.opacity = 0.55 * strength;
       // a slow double heartbeat on the rim
-      const beat = reduced ? 0.5 : Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6;
+      const beat = modelsReducedMotion() ? 0.5 : Math.max(0, Math.sin(t * 5.2)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 5.2 - 0.9)) ** 6;
       ringMat.opacity = strength * (0.28 + 0.35 * beat);
       for (let k = mist.tick(dt, 8 * q * strength); k > 0; k--) {
         const a = rand(0, Math.PI * 2);
@@ -3060,7 +2624,7 @@ void main(){
           vy: rand(0.12, 0.3),
           ox: 0,
           oz: 0,
-          spin: reduced ? 0.3 : 1.2,
+          spin: modelsReducedMotion() ? 0.3 : 1.2,
           life: rand(1.2, 1.8),
           size0: 0.035,
           size1: 0.02,
@@ -3077,6 +2641,9 @@ void main(){
         });
       }
     };
+  } else {
+    const unknown: never = trait;
+    throw new Error(`no aura for ${String(unknown)}`);
   }
   return {
     root: b.root,

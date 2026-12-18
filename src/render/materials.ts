@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { rng } from '../lib/math';
-
+import { canvasTexture, makeCanvas, radialCanvas } from './canvas';
 
 let anisotropy = 4;
 export function setAnisotropy(n: number) {
@@ -15,20 +15,9 @@ export function setAnisotropy(n: number) {
 const textures: THREE.Texture[] = [];
 const cache = new Map<string, THREE.Material>();
 
-function canvas(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  return [c, c.getContext('2d')!];
-}
-
-function tex(c: HTMLCanvasElement, srgb: boolean, repeat = 1): THREE.CanvasTexture {
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
-  t.anisotropy = anisotropy;
-  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
+/** A tiling texture of a canvas, freed by disposeMaterials. */
+function tex(c: HTMLCanvasElement, srgb: boolean): THREE.CanvasTexture {
+  const t = canvasTexture(c, { srgb, wrap: true, anisotropy });
   textures.push(t);
   return t;
 }
@@ -37,7 +26,7 @@ function tex(c: HTMLCanvasElement, srgb: boolean, repeat = 1): THREE.CanvasTextu
 export function normalFromHeight(h: HTMLCanvasElement, strength = 2.2): HTMLCanvasElement {
   const size = h.width;
   const src = h.getContext('2d')!.getImageData(0, 0, size, size).data;
-  const [out, ctx] = canvas(size);
+  const [out, ctx] = makeCanvas(size);
   const img = ctx.createImageData(size, size);
   const H = (x: number, y: number) => src[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
   for (let y = 0; y < size; y++) {
@@ -69,19 +58,14 @@ function noise(ctx: CanvasRenderingContext2D, size: number, r: () => number, alp
 
 // ---------------------------------------------------------------- floor stones
 
-export type FloorTheme = 'corridor' | 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine' | 'cell' | 'throne';
-
-const FLOOR_TINT: Record<FloorTheme, [string, string]> = {
-  corridor: ['#55504a', '#46423d'],
+// The title screen and the dev pages use these; the game board paves with scene/environ's floorSet.
+const FLOOR_TINT = {
   crypt: ['#5c5f63', '#4b4e53'],
   hall: ['#7d6a52', '#6c5a44'],
-  library: ['#6b5641', '#5a4736'],
-  forge: ['#5e4636', '#4e3a2c'],
-  flooded: ['#46575a', '#3a494c'],
-  shrine: ['#6e5258', '#5c444a'],
-  cell: ['#5a5650', '#4a4742'],
   throne: ['#3f3a44', '#332f38'],
-};
+} satisfies Record<string, [string, string]>;
+
+export type FloorTheme = keyof typeof FLOOR_TINT;
 
 /** One flagstone tile texture (colour + height) per theme; 1 tile = 1 texture repeat. */
 export function floorMaterial(theme: FloorTheme): THREE.MeshStandardMaterial {
@@ -90,8 +74,8 @@ export function floorMaterial(theme: FloorTheme): THREE.MeshStandardMaterial {
   if (hit) return hit as THREE.MeshStandardMaterial;
   const size = 256;
   const r = rng(theme.length * 977 + theme.charCodeAt(0));
-  const [col, c] = canvas(size);
-  const [hgt, hc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, hc] = makeCanvas(size);
   const [base, alt] = FLOOR_TINT[theme];
   c.fillStyle = '#1b1714';
   c.fillRect(0, 0, size, size);
@@ -148,23 +132,11 @@ export function floorMaterial(theme: FloorTheme): THREE.MeshStandardMaterial {
     c.stroke();
     hc.stroke();
   }
-  if (theme === 'flooded') {
-    c.fillStyle = 'rgba(40,80,90,0.25)';
-    for (let i = 0; i < 6; i++) {
-      c.beginPath();
-      c.ellipse(r() * size, r() * size, 20 + r() * 40, 12 + r() * 20, r() * 3, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
-  if (theme === 'forge') {
-    c.fillStyle = 'rgba(0,0,0,0.22)';
-    for (let i = 0; i < 10; i++) c.fillRect(r() * size, r() * size, 6 + r() * 20, 3 + r() * 8);
-  }
   const m = new THREE.MeshStandardMaterial({
     map: tex(col, true),
     normalMap: tex(normalFromHeight(hgt, 3), false),
     normalScale: new THREE.Vector2(1.1, 1.1),
-    roughness: theme === 'flooded' ? 0.45 : 0.86,
+    roughness: 0.86,
     metalness: 0.02,
   });
   cache.set(key, m);
@@ -189,8 +161,8 @@ export function wallMaterial(): THREE.MeshStandardMaterial {
   if (hit) return hit as THREE.MeshStandardMaterial;
   const size = 256;
   const r = rng(4242);
-  const [col, c] = canvas(size);
-  const [hgt, hc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, hc] = makeCanvas(size);
   c.fillStyle = '#2a2622';
   c.fillRect(0, 0, size, size);
   hc.fillStyle = '#202020';
@@ -252,8 +224,8 @@ function surface(
   const hit = cache.get(key);
   if (hit) return hit as THREE.MeshStandardMaterial;
   const size = 128;
-  const [col, c] = canvas(size);
-  const [hgt, hc] = canvas(size);
+  const [col, c] = makeCanvas(size);
+  const [hgt, hc] = makeCanvas(size);
   draw(c, hc, size, rng(key.length * 131 + key.charCodeAt(1)));
   const m = new THREE.MeshStandardMaterial({
     map: tex(col, true),
@@ -458,14 +430,8 @@ export function paintMaterial(color: string, roughness = 0.6, metalness = 0): TH
 
 /** A soft radial sprite texture (contact shadows, glows, particles). */
 export function radialTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 64): THREE.CanvasTexture {
-  const [c, ctx] = canvas(size);
-  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  g.addColorStop(0, inner);
-  g.addColorStop(1, outer);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-  const t = tex(c, true);
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  const t = canvasTexture(radialCanvas([[0, inner], [1, outer]], size), { anisotropy });
+  textures.push(t);
   return t;
 }
 
