@@ -191,6 +191,34 @@ function finish(b: Built, extra?: (dt: number, t: number) => void): Prop {
 
 // ================================================================ furniture
 
+interface FurnitureDef {
+  /** Builds the parts (long side L along X, short side S, variant v); returns the flames, with a light's position for the lit ones. */
+  build(k: Kit, L: number, S: number, v: number): FlameSpec[] | { flames: FlameSpec[]; light: THREE.Vector3 } | void;
+  /** Round or square things: built and cached by the short side only. */
+  bySide?: boolean;
+  /** Spins freely when placed; the others get a tiny yaw jitter. */
+  freeYaw?: boolean;
+  flameStyle?: FlameStyle;
+  /** The light the scene may give it (positioned by `build`). */
+  light?: { color: number; intensity: number; flicker: number };
+}
+
+/** Every furniture type (a new FurnitureType fails to compile until it has an entry). */
+const FURNITURE: Record<FurnitureType, FurnitureDef> = {
+  table: { build: buildTable },
+  bookcase: { build: buildBookcase },
+  altar: { build: buildAltar },
+  sarcophagus: { build: buildSarcophagus },
+  throne: { build: buildThrone },
+  weapon_rack: { build: buildWeaponRack },
+  alchemy_bench: { build: buildAlchemy, flameStyle: 'blue' },
+  cage: { build: buildCage, freeYaw: true },
+  brazier: { build: buildBrazier, bySide: true, freeYaw: true, light: { color: 0xff8a3a, intensity: 2.4, flicker: 0.6 } },
+  pillar: { build: buildPillar, bySide: true },
+  rubble: { build: buildRubble, freeYaw: true },
+  well: { build: buildWell, bySide: true, freeYaw: true },
+};
+
 /** Footprint-normalised build: long axis along X (the instance rotates when h > w). */
 export function createFurniture(type: FurnitureType, w: number, h: number, seed: number, quality: Quality): Prop {
   w = Math.max(1, Math.round(w));
@@ -199,77 +227,24 @@ export function createFurniture(type: FurnitureType, w: number, h: number, seed:
   const S = Math.min(w, h);
   const r = rng(seed * 7919 + 17);
   const variant = Math.floor(r() * 3);
-  const key = `${type}:${L}x${S}:v${variant}`;
-  let built: Built;
-  let light: LightAnchor | undefined;
-  switch (type) {
-    case 'table': {
-      const c = cached(key, quality, (k) => buildTable(k, L, S, variant));
-      built = shell(c.parts, 'table');
-      addFlames(built, c.data);
-      break;
-    }
-    case 'bookcase':
-      built = shell(cached(key, quality, (k) => buildBookcase(k, L, S, variant)).parts, 'bookcase');
-      break;
-    case 'altar': {
-      const c = cached(key, quality, (k) => buildAltar(k, L, S, variant));
-      built = shell(c.parts, 'altar');
-      addFlames(built, c.data);
-      break;
-    }
-    case 'sarcophagus':
-      built = shell(cached(key, quality, (k) => buildSarcophagus(k, L, S, variant)).parts, 'sarcophagus');
-      break;
-    case 'throne':
-      built = shell(cached(key, quality, (k) => buildThrone(k, L, S, variant)).parts, 'throne');
-      break;
-    case 'weapon_rack':
-      built = shell(cached(key, quality, (k) => buildWeaponRack(k, L, S, variant)).parts, 'weapon_rack');
-      break;
-    case 'alchemy_bench': {
-      const c = cached(key, quality, (k) => buildAlchemy(k, L, S, variant));
-      built = shell(c.parts, 'alchemy_bench');
-      addFlames(built, c.data, 'blue');
-      break;
-    }
-    case 'cage':
-      built = shell(cached(key, quality, (k) => buildCage(k, S, variant)).parts, 'cage');
-      break;
-    case 'brazier': {
-      const c = cached(`brazier:${S}:v${variant}`, quality, (k) => buildBrazier(k, S, variant));
-      built = shell(c.parts, 'brazier');
-      addFlames(built, c.data.flames);
-      light = { position: c.data.light.clone(), color: 0xff8a3a, intensity: 2.4, flicker: 0.6 };
-      break;
-    }
-    case 'pillar':
-      built = shell(cached(`pillar:${S}:v${variant}`, quality, (k) => buildPillar(k, S, variant)).parts, 'pillar');
-      break;
-    case 'rubble':
-      built = shell(cached(key, quality, (k) => buildRubble(k, L, S, variant)).parts, 'rubble');
-      break;
-    case 'well':
-      built = shell(cached(`well:${S}:v${variant}`, quality, (k) => buildWell(k, S, variant)).parts, 'well');
-      break;
-    default: {
-      const never: never = type;
-      throw new Error(`unknown furniture ${String(never)}`);
-    }
-  }
+  const def = FURNITURE[type];
+  const key = def.bySide ? `${type}:${S}:v${variant}` : `${type}:${L}x${S}:v${variant}`;
+  const c = cached(key, quality, (k) => def.build(k, L, S, variant));
+  const out = c.data;
+  const built = shell(c.parts, type);
+  addFlames(built, Array.isArray(out) ? out : (out?.flames ?? []), def.flameStyle);
   if (h > w) built.inner.rotation.y = Math.PI / 2;
   // a hand-placed feel: tiny yaw jitter (round things spin freely)
-  const free = type === 'brazier' || type === 'well' || type === 'cage' || type === 'rubble';
-  built.inner.rotation.y += free ? r() * Math.PI * 2 : (r() - 0.5) * 0.05;
-  if (light) {
+  built.inner.rotation.y += def.freeYaw ? r() * Math.PI * 2 : (r() - 0.5) * 0.05;
+  if (def.light && out && !Array.isArray(out)) {
+    const light: LightAnchor = { position: out.light.clone(), ...def.light };
     built.inner.updateMatrix();
     light.position.applyMatrix4(built.inner.matrix);
     const base = light.intensity;
-    const anchor = light;
     const prop = finish(built, (_dt, t) => {
-      anchor.intensity = base * flameFlicker(t, seed * 0.13);
+      light.intensity = base * flameFlicker(t, seed * 0.13);
     }) as TorchProp;
-    prop.light = anchor;
+    prop.light = light;
     return prop;
   }
   return finish(built);
@@ -863,7 +838,7 @@ function buildAlchemy(k: Kit, L: number, S: number, v: number): FlameSpec[] {
 
 // ---------------------------------------------------------------- cage
 
-function buildCage(k: Kit, S: number, v: number) {
+function buildCage(k: Kit, _L: number, S: number, v: number) {
   const r = rng(1300 + v * 7);
   const sc = Math.min(S, 1.5);
   k.push(mtx(0, 0, 0, 0, 0, 0, sc));
@@ -939,7 +914,7 @@ function buildCage(k: Kit, S: number, v: number) {
 
 // ---------------------------------------------------------------- brazier
 
-function buildBrazier(k: Kit, S: number, v: number) {
+function buildBrazier(k: Kit, _L: number, S: number, v: number) {
   const r = rng(1500 + v * 3);
   const sc = Math.min(S, 1.6);
   k.push(mtx(0, 0, 0, 0, 0, 0, sc));
@@ -1001,7 +976,7 @@ function flutedShaft(k: Kit, r0: number, r1: number, h: number, seed: number): T
   return g;
 }
 
-function buildPillar(k: Kit, S: number, v: number) {
+function buildPillar(k: Kit, _L: number, S: number, v: number) {
   const sc = Math.min(S, 2);
   const H = WALL_HEIGHT + 0.3;
   k.push(mtx(0, 0, 0, 0, 0, 0, sc, 1, sc));
@@ -1064,7 +1039,7 @@ function buildRubble(k: Kit, L: number, S: number, v: number) {
 
 // ---------------------------------------------------------------- well
 
-function buildWell(k: Kit, S: number, v: number) {
+function buildWell(k: Kit, _L: number, S: number, v: number) {
   const r = rng(1900 + v * 11);
   const sc = Math.min(S, 1.8);
   k.push(mtx(0, 0, 0, 0, 0, 0, sc));
