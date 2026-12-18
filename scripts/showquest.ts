@@ -2,13 +2,14 @@
 // Usage: npx tsx scripts/showquest.ts [questId]
 import { QUESTS } from '../src/content/quests';
 import { buildBoard, DIR_OF, furnitureTiles } from '../src/engine/board';
+import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 
-const MON: Record<string, string> = {
+const MON: Record<MonsterType, string> = {
   goblin: 'g', orc: 'o', skeleton: 's', ghoul: 'u', hound: 'h', cultist: 'c', revenant: 'R', sentinel: 'S', hollow_king: 'K',
 };
-const GROUND: Record<string, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
-const PIECE: Record<string, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=' };
+const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
+const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=' };
 
 for (const q of QUESTS) {
   if (process.argv[2] && q.id !== process.argv[2]) continue;
@@ -20,7 +21,7 @@ for (const q of QUESTS) {
     const i = b.roomTiles[r][0];
     grid[Math.floor(i / b.w)][i % b.w] = b.letters[r];
   }
-  for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) grid[y][x] = GROUND[t.type] ?? '?';
+  for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) grid[y][x] = GROUND[t.type];
   for (const p of q.pieces ?? []) for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) grid[y][x] = PIECE[p.type];
   for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) grid[y][x] = '▒';
   for (const t of q.traps) grid[t.y][t.x] = '^';
