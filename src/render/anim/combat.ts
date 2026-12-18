@@ -11,7 +11,7 @@ import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } 
 /** What a ranged hero shoots, by weapon (the ranger's built-in bow and any other weapon shoot arrows). */
 const WEAPON_SHOT: Partial<Record<WeaponId, 'arrow' | 'bolt'>> = { crossbow: 'bolt' };
 /** What a ranged monster shoots, by kind (ash darts unless listed). */
-const MONSTER_SHOT: Partial<Record<MonsterType, 'arrow' | 'bolt' | 'ash'>> = {};
+const MONSTER_SHOT: Partial<Record<MonsterType, 'arrow' | 'bolt' | 'ash' | 'hex'>> = { bone_archer: 'arrow', goblin_hexer: 'hex' };
 
 const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero');
 
@@ -81,7 +81,7 @@ export const combat = {
       await pause(dur * 0.55);
       if (e.ranged) {
         const kind = shotOf(cx, e.from);
-        hooks.sound(kind === 'ash' ? 'ash' : 'bow');
+        hooks.sound(kind === 'ash' || kind === 'hex' ? 'ash' : 'bow');
         const flight = world.fx.bolt(kind, world.chest(from), world.chest(to));
         await pause(flight * 0.9);
       } else hooks.sound('swing');

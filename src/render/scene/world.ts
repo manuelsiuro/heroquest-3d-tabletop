@@ -471,6 +471,9 @@ export class World {
   setWard(key: FigureKey, on: boolean) {
     this.figs.setWard(key, on);
   }
+  setWebbed(key: FigureKey, on: boolean) {
+    this.figs.setWebbed(key, on);
+  }
   setActive(key: FigureKey | null, focus = true) {
     this.figs.setActive(key, focus);
   }

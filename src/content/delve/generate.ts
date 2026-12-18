@@ -6,6 +6,7 @@
 
 import type { Biome, ChestDef, ConsumableId, DoorDef, FurnitureDef, FurnitureType, MonsterPlacement, MonsterType, PieceDef, QuestDef, Terrain, Theme, TrapDef } from '../../engine/types';
 import { rng } from '../../lib/math';
+import { deepenFoes } from './enemies';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 interface Room {
@@ -516,6 +517,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       taken[i] = 1;
     }
   }
+  // the depths' own monsters and variants (content/delve/enemies.ts, with dice of its own)
+  deepenFoes(monsters, spec, attempt, depth);
 
   // traps in the corridors and a few rooms
   const trapTypes: TrapDef['type'][] = ['pit', 'spear', 'glyph'];

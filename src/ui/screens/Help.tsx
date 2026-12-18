@@ -222,6 +222,7 @@ export function Help({ onClose }: { onClose(): void }) {
                       <td className="py-1.5">
                         <span className="font-bold text-[#f0dcb4]">{t(`monster.${m}`)}</span>
                         <span className="block text-[0.75rem] text-[#a8977a]">{t(`monster.${m}.lore`)}</span>
+                        {d.deep && <span className="block text-[0.72rem] italic text-[#9fb4c8]">{t('help.foe.deep')}</span>}
                         {ways && <span className="mt-0.5 block text-[0.8rem] leading-snug text-[#d9b277]">{ways}</span>}
                       </td>
                       <td className="f-num text-center">{d.body}</td>

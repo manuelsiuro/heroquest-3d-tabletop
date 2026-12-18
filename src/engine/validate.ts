@@ -1,3 +1,5 @@
+import { isDelve } from '../content/delve/spec';
+import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
 import { buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
 import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './types';
@@ -14,6 +16,7 @@ import { BIOMES, DX, DY, OBJECTIVE_NEEDS_EXIT, QuestDef, TERRAINS } from './type
  * reach with every bridge cut and the portcullises down, but for those whose lever the
  * company can reach from its side. Triggers: unique ids; a repeating one (`every`) first fires in
  * round 2 or later; rising water floods a whole number of tiles, in a quest that has water.
+ * Every monster kind exists, and the Deep Vaults' own kinds stand only on generated floors.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -243,6 +246,12 @@ export function validateQuest(q: QuestDef): string[] {
     if (!reachAll[m.y * b.w + m.x]) errs.push(`monster ${m.id ?? i + 1} ${m.type} cannot be reached`);
   });
   for (const p of q.props ?? []) if (!touchable(p.x, p.y, reachAll)) errs.push(`prop ${p.id} cannot be reached`);
+  // monster kinds: known ones, and the depths' own only in the Deep Vaults
+  const kinds = [...q.monsters.flatMap((m) => [m.type, ...(m.phase2Summon ?? [])]), ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type)), q.wanderer];
+  for (const k of new Set(kinds)) {
+    if (!MONSTERS[k]) errs.push(`unknown monster kind ${String(k)}`);
+    else if (MONSTERS[k].deep && !isDelve(q.id)) errs.push(`${k} belongs to the Deep Vaults`);
+  }
   q.furniture.forEach((f, i) => {
     if (f.type === 'brazier' && !touchable(f.x, f.y, reachAll)) errs.push(`brazier f${i} cannot be reached`);
   });

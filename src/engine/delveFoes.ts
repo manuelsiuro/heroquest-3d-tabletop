@@ -1,0 +1,95 @@
+// The ways of the Deep Vaults' own monsters (flags in content/monsters.ts, numbers in
+// content/pieces.ts BEHAVIOUR). They only ever stand on generated floors, so none of this runs in
+// a written quest: each rule first checks its monster's flag, and draws nothing from the dice.
+//   - a gloom weaver casts its web over a hero in sight, who cannot move on their next turn;
+//   - a murk wraith drifts through closed doors, and its touch chills (Mind lost);
+//   - a stonehide hulk's blow throws a hero back, or slams them into what stands behind;
+//   - a pack leader makes the pack hunters near it bite harder.
+
+import { BEHAVIOUR } from '../content/pieces';
+import { MONSTERS } from '../content/monsters';
+import { cheb, dirBetween } from './board';
+import { damageHero } from './combat';
+import type { Ctx } from './ctx';
+import { lineOfSight, passable } from './los';
+import { hazardous, inSmoke, isFree, onBoard } from './queries';
+import { DX, DY, DoorState, GameState, HeroState, MonsterState } from './types';
+import { updateVision } from './world';
+
+/** The doors as a monster that drifts through them sees them: all open. */
+export const ghostDoors = (s: GameState): DoorState[] => s.doors.map((d) => (d.open ? d : { ...d, open: true }));
+
+/**
+ * A weaver with no hero next to it casts its web over the nearest hero in sight within reach (not
+ * one already caught), at most once every few rounds. True when it did (that is its turn).
+ */
+export function castWeb(ctx: Ctx, m: MonsterState): boolean {
+  const { s, b } = ctx;
+  if (!MONSTERS[m.type].webs) return false;
+  if (m.webAt !== undefined && s.round - m.webAt < BEHAVIOUR.webEvery) return false;
+  const caught = s.round + 1;
+  const dist = (h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
+  const targets = s.heroes.filter(
+    (h) => onBoard(h) && !inSmoke(s, h) && h.webbed !== caught && dist(h) > 1 && dist(h) <= BEHAVIOUR.webRange && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y)
+  );
+  if (!targets.length) return false;
+  const h = targets.reduce((a, c) => (dist(c) < dist(a) ? c : a));
+  // the enemies act at the end of a round: the web holds through the next one
+  h.webbed = caught;
+  m.webAt = s.round;
+  ctx.ev.push({ t: 'web', id: m.id, hero: h.id });
+  return true;
+}
+
+/** A webbed hero's roll this round: no movement at all. Always succeeds (null: no error). */
+export function stuckInWeb(ctx: Ctx, h: HeroState): null {
+  h.turn.rolled = 0;
+  h.turn.moveLeft = 0;
+  h.turn.moveBonus = 0;
+  ctx.ev.push({ t: 'stuck', hero: h.id });
+  return null;
+}
+
+/** Extra attack dice for pack hunter m: a living pack leader (not m) stands within reach. */
+export function leaderDice(ctx: Ctx, m: MonsterState): number {
+  if (!MONSTERS[m.type].pack) return 0;
+  const led = ctx.s.monsters.some((o) => o !== m && o.alive && MONSTERS[o.type].leads && cheb(o.x, o.y, m.x, m.y) <= BEHAVIOUR.alphaRange);
+  return led ? BEHAVIOUR.alphaDice : 0;
+}
+
+/** After monster m's blow at hero h (`before`: h's Body before it): a wraith's chill, a hulk's throw. */
+export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: number) {
+  const def = MONSTERS[m.type];
+  if (!def.chills && !def.knocks) return;
+  if (!onBoard(h) || h.body >= before) return;
+  if (def.chills) {
+    const amount = Math.min(BEHAVIOUR.chillMind, h.mind - BEHAVIOUR.chillFloor);
+    if (amount > 0) {
+      h.mind -= amount;
+      ctx.ev.push({ t: 'chill', id: m.id, hero: h.id, amount });
+    }
+  }
+  if (def.knocks) knockBack(ctx, m, h);
+}
+
+/**
+ * Throws hero h one tile straight away from monster m. If a wall, a closed door, a figure, a
+ * chasm or a hazard is in the way, the hero is slammed into it instead and takes the slam damage.
+ */
+function knockBack(ctx: Ctx, m: MonsterState, h: HeroState) {
+  const { s, b } = ctx;
+  const d = dirBetween(m.x, m.y, h.x, h.y);
+  if (d < 0) return;
+  const x = h.x + DX[d];
+  const y = h.y + DY[d];
+  const clear = passable(b, s.doors, h.x, h.y, d) && isFree(s, b, x, y) && !hazardous(s, y * b.w + x);
+  if (!clear) {
+    ctx.ev.push({ t: 'knock', id: m.id, hero: h.id, x: h.x, y: h.y, slam: true });
+    damageHero(ctx, h, BEHAVIOUR.slamDamage, 'hazard');
+    return;
+  }
+  h.x = x;
+  h.y = y;
+  ctx.ev.push({ t: 'knock', id: m.id, hero: h.id, x, y });
+  updateVision(ctx);
+}

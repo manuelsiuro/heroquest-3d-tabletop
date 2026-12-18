@@ -56,6 +56,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   const crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 2 && hits === atk.length;
   let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
   if (damage > 0 && beast?.elite === 'burning') damage += ELITE.burningDamage;
+  // a crusher's blow (the Deep Vaults) lands heavier
+  if (damage > 0 && beast && MONSTERS[beast.type].heavy) damage += BEHAVIOUR.heavyDamage;
   // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
   if (to.kind === 'hero' && s.dev?.invulnerable) damage = 0;
   ctx.ev.push({

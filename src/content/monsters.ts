@@ -21,6 +21,23 @@ export interface MonsterDef {
   pack?: boolean;
   /** With no hero next to it, may begin a ritual that brings a skeleton unless wounded. */
   ritual?: boolean;
+  // The Deep Vaults' own (generated floors only, see content/delve/enemies.ts):
+  /** Never placed in a written quest (validateQuest checks). */
+  deep?: boolean;
+  /** A variant of another kind: drawn with that kind's figure (its look in render/models/variants.ts). */
+  base?: MonsterType;
+  /** Casts a web over a hero in sight, now and then: the hero cannot move on their next turn. */
+  webs?: boolean;
+  /** Drifts through closed doors (it never opens them); it strikes only with nothing between. */
+  phases?: boolean;
+  /** Its blow, when it wounds, chills a hero: Mind lost for the rest of the quest. */
+  chills?: boolean;
+  /** Its blow, when it wounds, throws the hero back a tile (or into whatever is behind them). */
+  knocks?: boolean;
+  /** Its blow, when it lands, deals more damage. */
+  heavy?: boolean;
+  /** Leads the pack: pack hunters near it bite with one more die. */
+  leads?: boolean;
 }
 
 export const MONSTERS: Record<MonsterType, MonsterDef> = {
@@ -33,4 +50,17 @@ export const MONSTERS: Record<MonsterType, MonsterDef> = {
   revenant: { type: 'revenant', body: 3, mind: 2, atk: 3, def: 2, speed: 2, construct: true, undead: true },
   sentinel: { type: 'sentinel', body: 4, mind: 3, atk: 4, def: 3, speed: 1, construct: true },
   hollow_king: { type: 'hollow_king', body: 8, mind: 5, atk: 4, def: 3, speed: 3, undead: true },
+  // the Deep Vaults' own kinds
+  weaver: { type: 'weaver', deep: true, body: 2, mind: 2, atk: 3, def: 1, speed: 5, webs: true },
+  wraith: { type: 'wraith', deep: true, body: 2, mind: 4, atk: 3, def: 2, speed: 3, undead: true, phases: true, chills: true },
+  hulk: { type: 'hulk', deep: true, body: 3, mind: 1, atk: 3, def: 2, speed: 2, knocks: true },
+  // variants: another kind's figure with a look of their own (render/models/variants.ts)
+  goblin_hexer: { type: 'goblin_hexer', deep: true, base: 'goblin', body: 1, mind: 3, atk: 1, def: 1, speed: 3, ranged: { dice: 2, range: 5 } },
+  orc_crusher: { type: 'orc_crusher', deep: true, base: 'orc', body: 2, mind: 1, atk: 3, def: 1, speed: 2, heavy: true },
+  bone_archer: { type: 'bone_archer', deep: true, base: 'skeleton', body: 1, mind: 0, atk: 1, def: 2, speed: 2, undead: true, rises: true, ranged: { dice: 3, range: 7 } },
+  bone_knight: { type: 'bone_knight', deep: true, base: 'skeleton', body: 2, mind: 1, atk: 3, def: 3, speed: 2, undead: true, rises: true },
+  hound_alpha: { type: 'hound_alpha', deep: true, base: 'hound', body: 2, mind: 1, atk: 3, def: 2, speed: 6, pack: true, leads: true },
 };
+
+/** The kind whose figure a monster wears: its own, or a variant's base. */
+export const figureKind = (type: MonsterType): MonsterType => MONSTERS[type].base ?? type;

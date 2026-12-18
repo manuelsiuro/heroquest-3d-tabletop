@@ -6,7 +6,8 @@
 // Some kinds have their ways (flags in content/monsters.ts, numbers in content/pieces.ts BEHAVIOUR): a skeleton's bones rise once at
 // the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
 // such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
-// unless wounded; a swift elite walks further.
+// unless wounded; a swift elite walks further. The Deep Vaults' own kinds have theirs in delveFoes.ts
+// (a weaver's web, a wraith drifting through doors, a hulk's throw, a pack leader).
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
 
@@ -33,12 +34,14 @@ import {
 } from './queries';
 import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
+import { afterBlow, castWeb, ghostDoors, leaderDice } from './delveFoes';
+import { passable } from './los';
 import { gatherAt } from './loot';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
-import { DX, DY, HeroState, MonsterState } from './types';
+import { DX, DY, DoorState, HeroState, MonsterState } from './types';
 import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -51,6 +54,8 @@ export function runEnemyPhase(ctx: Ctx) {
   checkLoss(ctx);
   if (s.phase !== 'enemies') return;
   let field = heroDistance(ctx);
+  // the same through closed doors, for the monsters that drift through them (made when one acts)
+  let ghost: Int16Array | null = null;
   let standing = s.heroes.filter(onBoard).length;
   for (const m of s.monsters.slice()) {
     if (s.phase !== 'enemies') break;
@@ -65,8 +70,10 @@ export function runEnemyPhase(ctx: Ctx) {
     if (now !== standing) {
       standing = now;
       field = heroDistance(ctx);
+      ghost = null;
     }
-    monsterTurn(ctx, m, field);
+    if (MONSTERS[m.type].phases) monsterTurn(ctx, m, (ghost ??= heroDistance(ctx, ghostDoors(s))));
+    else monsterTurn(ctx, m, field);
   }
   checkLoss(ctx);
 }
@@ -115,9 +122,10 @@ const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && !terrain
 
 /**
  * Movement from every tile to the nearest exposed hero, over tiles monsters can walk (monsters
- * ignored; water and rubble cost 2). A bucket-queue Dijkstra, deterministic.
+ * ignored; water and rubble cost 2). A bucket-queue Dijkstra, deterministic. `doors`: as the
+ * walker sees them (a wraith sees them all open).
  */
-function heroDistance(ctx: Ctx): Int16Array {
+function heroDistance(ctx: Ctx, doors: DoorState[] = ctx.s.doors): Int16Array {
   const { s, b } = ctx;
   const n = b.w * b.h;
   const dist = new Int16Array(n).fill(-1);
@@ -139,7 +147,7 @@ function heroDistance(ctx: Ctx): Int16Array {
         const nx = x + DX[d];
         const ny = y + DY[d];
         const ni = ny * b.w + nx;
-        if (!touching(s, b, x, y, nx, ny)) continue;
+        if (!passable(b, doors, x, y, d)) continue;
         if (dist[ni] !== -1 && dist[ni] <= c) continue;
         if (!walkable(ctx, ni) || companionAt(s, nx, ny)) continue;
         dist[ni] = c;
@@ -169,8 +177,10 @@ function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean): boolean {
   const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
   const target = weakest(near);
-  const pack = MONSTERS[m.type].pack && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0;
+  const pack = (MONSTERS[m.type].pack && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0) + leaderDice(ctx, m);
+  const before = target.body;
   resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s) + pack);
+  afterBlow(ctx, m, target, before);
   return true;
 }
 
@@ -222,7 +232,9 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   if (!s.heroes.some(onBoard)) return;
   if (strike(ctx, m, true)) return;
   if (ritual(ctx, m)) return;
+  if (castWeb(ctx, m)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
+  const phases = Boolean(MONSTERS[m.type].phases);
   if (ranged && shoot(ctx, m)) return;
   // every hero hidden in smoke: nobody to hunt
   if (!s.heroes.some((h) => exposed(ctx, h))) return;
@@ -233,7 +245,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
 
   const walk = costed(
     b,
-    s.doors,
+    phases ? ghostDoors(s) : s.doors,
     m.x,
     m.y,
     (i) => {
@@ -268,6 +280,8 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     if (ranged && d > 1 && shootTargets(ctx, m, x, y).length) return -100 + (walk.dist[i] > 0 ? 0 : -1);
     // a hound would rather bite where a packmate already holds the prey
     if (MONSTERS[m.type].pack && d === 1 && s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y) && packmate(ctx, m, h))) return 0.5;
+    // a wraith strikes only where nothing stands between: next to a hero across a closed door is not there yet
+    if (phases && d === 1 && !s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y))) return 1.5;
     return d;
   }
 

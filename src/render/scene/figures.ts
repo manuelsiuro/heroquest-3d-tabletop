@@ -9,6 +9,7 @@ import { createMonsterRig } from '../models';
 import { createEliteAura, type AuraProp } from '../models/setpieces';
 import type { Quality, Rig, RigAnim, SceneHost } from '../types';
 import { easeOutCubic, hashStr } from '../../lib/math';
+import { disposeWeb, disposeWebCache, webMesh } from './webs';
 
 export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
 
@@ -31,6 +32,8 @@ export interface Figure {
   fade: number;
   ice?: THREE.Mesh;
   ward?: THREE.Mesh;
+  /** A hero held by a gloom weaver's web (the Deep Vaults). */
+  web?: THREE.Group;
   /** An elite's trait: its aura at the base and a faint rim of its colour. */
   elite?: EliteTrait;
   aura?: AuraProp;
@@ -220,6 +223,7 @@ export class FigureLayer {
     f.rig.dispose();
     f.ice?.geometry.dispose();
     f.ward?.geometry.dispose();
+    if (f.web) disposeWeb(f.web);
     this.figures.delete(key);
   }
 
@@ -278,6 +282,20 @@ export class FigureLayer {
       f.rig.root.remove(f.ward);
       f.ward.geometry.dispose();
       f.ward = undefined;
+    }
+  }
+
+  /** A gloom weaver's web round a hero's legs, while it holds them. */
+  setWebbed(key: FigureKey, on: boolean) {
+    const f = this.figures.get(key);
+    if (!f) return;
+    if (on && !f.web) {
+      f.web = webMesh(f.rig.height);
+      f.rig.root.add(f.web);
+    } else if (!on && f.web) {
+      f.web.removeFromParent();
+      disposeWeb(f.web);
+      f.web = undefined;
     }
   }
 
@@ -434,6 +452,7 @@ export class FigureLayer {
       this.place(f, h.x, h.y);
       this.setShown(key, h.alive && !h.escaped);
       this.setWard(key, h.ward > 0 || h.veil);
+      this.setWebbed(key, h.webbed !== undefined && h.webbed >= s.round);
     }
     for (const m of s.monsters) {
       const key = `monster:${m.id}`;
@@ -493,6 +512,7 @@ export class FigureLayer {
       f.rig.dispose();
       f.ice?.geometry.dispose();
       f.ward?.geometry.dispose();
+      if (f.web) disposeWeb(f.web);
     }
     this.figures.clear();
   }
@@ -504,6 +524,7 @@ export function disposeFigureCaches() {
   ward?.dispose();
   ice = null;
   ward = null;
+  disposeWebCache();
 }
 
 let ice: THREE.MeshPhysicalMaterial | null = null;

@@ -112,6 +112,8 @@ export const TEXT = {
   bloodstone: '#ff6a7a',
   drain: '#ff5a6a',
   sigil: '#cfe4ff',
+  web: '#e8e4dc',
+  chill: '#9fe6ff',
 } as const;
 
 export function createCtx(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions): AnimCtx {

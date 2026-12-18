@@ -160,6 +160,13 @@ export function foeBehaviour(type: MonsterType): string | null {
     m.lurks && t('help.foe.lurks'),
     m.pack && t('help.foe.pack', { n: BEHAVIOUR.packDice }),
     m.ritual && t('help.foe.ritual', { n: BEHAVIOUR.ritualTide, pct: percent(BEHAVIOUR.ritualChance), max: BEHAVIOUR.ritualsMax }),
+    // the Deep Vaults' own
+    m.webs && t('help.foe.webs', { n: BEHAVIOUR.webRange, every: BEHAVIOUR.webEvery }),
+    m.phases && t('help.foe.phases'),
+    m.chills && t('help.foe.chills', { n: BEHAVIOUR.chillMind, min: BEHAVIOUR.chillFloor }),
+    m.knocks && t('help.foe.knocks', { n: BEHAVIOUR.slamDamage }),
+    m.heavy && t('help.foe.heavy', { n: BEHAVIOUR.heavyDamage }),
+    m.leads && t('help.foe.leads', { n: BEHAVIOUR.alphaDice, r: BEHAVIOUR.alphaRange }),
   ].filter(Boolean);
   return rules.length ? rules.join(' ') : null;
 }

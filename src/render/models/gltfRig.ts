@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import type { Rig, RigAnim, RigOptions } from '../types';
+import type { FigureLook, Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
 import { clamp01, rng } from '../../lib/math';
 import { canvasTexture, radialCanvas } from '../canvas';
@@ -420,6 +420,53 @@ class GltfRig implements Rig {
       this.scaleG.add(ground);
       this.owned.push(am, gm);
       this.aura = { sprite, ground, base: 0.22 };
+    }
+    if (opts.look) this.dress(opts.look);
+  }
+
+  /**
+   * A variant's look (only variants have one): its colour, size, rim and gear. The gear takes the
+   * figure's own shader (hit flash, rim, ash dissolve) on copies of its materials.
+   */
+  private dress(look: FigureLook) {
+    const tint = new THREE.Color(look.tint);
+    for (const m of this.mats) m.color.multiply(tint);
+    this.scaleG.scale.multiplyScalar(look.scale);
+    this.height *= look.scale;
+    this.U.uHeight.value *= look.scale;
+    if (look.rim) {
+      this.baseRim.add(TINT.set(look.rim).multiplyScalar(0.18));
+      this.U.uRim.value.copy(this.baseRim);
+    }
+    if (!look.gear) return;
+    this.root.updateMatrixWorld(true);
+    const toFigure = this.scaleG.matrixWorld.clone().invert();
+    const joint = new THREE.Vector3();
+    for (const g of look.gear(this.opts.quality)) {
+      const bone = this.model.getObjectByName(g.bone);
+      if (!bone) continue;
+      // where the gear sits in the figure's space, then the same in the bone's own space
+      bone.getWorldPosition(joint).applyMatrix4(toFigure);
+      const [rx, ry, rz] = g.rot ?? [0, 0, 0];
+      const inFigure = new THREE.Matrix4().compose(
+        joint.clone().add(new THREE.Vector3(...g.at)),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+        new THREE.Vector3(1, 1, 1)
+      );
+      const boneInFigure = toFigure.clone().multiply(bone.matrixWorld);
+      g.object.matrixAutoUpdate = false;
+      g.object.matrix.copy(boneInFigure.invert().multiply(inFigure));
+      g.object.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const m = (mesh.material as THREE.MeshStandardMaterial).clone();
+        patch(m, this.U);
+        mesh.material = m;
+        mesh.castShadow = true;
+        this.mats.push(m);
+        this.meshes.push(mesh);
+      });
+      bone.add(g.object);
     }
   }
 

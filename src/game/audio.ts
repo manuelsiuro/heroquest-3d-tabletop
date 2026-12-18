@@ -626,6 +626,23 @@ class AudioEngine {
         this.tone(38, 1.0, { type: 'sine', vol: 0.3, slide: 0.7, delay: 1.1, rev: 1.2 });
         this.hiss(0.4, { freq: 150, type: 'lowpass', vol: 0.18, delay: 1.1, rev: 1.2 });
         break;
+      // the Deep Vaults' own monsters
+      case 'web':
+        // a gloom weaver's web: a wet, sticky spit and a soft tearing of threads
+        this.hiss(0.25, { freq: 2400, sweep: 0.4, q: 2, vol: 0.12 });
+        for (let i = 0; i < 4; i++) this.hiss(0.05, { freq: 3000 + r() * 2000, q: 6, vol: 0.04, delay: 0.12 + i * 0.05 });
+        this.tone(220, 0.2, { type: 'triangle', vol: 0.05, slide: 0.6, delay: 0.05 });
+        break;
+      case 'slam':
+        // a hulk's blow throws a hero back: a deep thump and a skid of boots
+        this.tone(62, 0.35, { type: 'sine', vol: 0.32, slide: 0.55 });
+        this.hiss(0.3, { freq: 700, q: 1, vol: 0.16, sweep: 0.5, delay: 0.08 });
+        break;
+      case 'chill':
+        // a wraith's touch: a thin falling whistle and a breath of frost
+        this.tone(1320, 0.6, { type: 'sine', vol: 0.05, slide: 0.5, rev: 0.6 });
+        this.hiss(0.6, { freq: 5000, sweep: 0.4, q: 3, vol: 0.08, attack: 0.1 });
+        break;
       case 'tumble':
         // a hero scrambling clear: boots on gravel, a stumble and a thud
         this.hiss(0.35, { freq: 800, q: 1, vol: 0.15, sweep: 0.6 });

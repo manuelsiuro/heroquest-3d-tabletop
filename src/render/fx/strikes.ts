@@ -124,6 +124,80 @@ function ashDart(k: FxKit, from: V3, to: V3) {
   return T;
 }
 
+/** A gloom weaver's web: a pale glob trailing threads, bursting into a cloud of strands on the hero. */
+function webShot(k: FxKit, from: V3, to: V3) {
+  const core = k.core(L('#cfcac0', 1.1), L('#ffffff', 1.5), 0.05);
+  const threads = new Rate();
+  const T = k.fly(
+    from,
+    to,
+    6.5,
+    0.15 + 0.06 * from.distanceTo(to),
+    0.2,
+    (p, prev, _dir, dt) => {
+      core.mesh.position.copy(p);
+      k.trail(k.norm, threads.tick(dt, 70 * k.density), prev, p, (d) => {
+        d.vy = rand(-0.15, 0);
+        d.life = rand(0.45, 0.8);
+        d.size0 = 0.035;
+        d.size1 = 0.012;
+        k.col(d, L('#ebe6dc', 1), L('#9c978c', 1));
+        d.alpha = 0.75;
+        d.shape = Shape.Spark;
+        d.stretch = 0.05;
+      });
+    },
+    () => {
+      k.burstP({
+        pool: 'norm', count: 18, at: to, spread: 0.12, speed: [0.4, 1.4], life: [0.6, 1.0], size: [0.04, 0.06], c0: L('#ebe6dc', 1),
+        c1: L('#8a857c', 1), alpha: 0.8, drag: 3, gravity: -1, shape: Shape.Spark, stretch: 0.06,
+      });
+      k.ring(lift(to, ground(to)), { style: 'soft', color: L('#e8e4dc', 1.4), r0: 0.15, r1: 0.55, dur: 0.4, width: 0.04, fadeOut: 0.6 });
+    },
+    core.dispose,
+  );
+  return T;
+}
+
+/** A goblin hexer's curse: a violet spark that bursts in a puff of dark motes. */
+function hexBolt(k: FxKit, from: V3, to: V3) {
+  const core = k.core(L('#8a4dff', 2.2), L('#e0c8ff', 3.5), 0.055);
+  const motes = new Rate();
+  const lightPos = from.clone();
+  const T = k.fly(
+    from,
+    to,
+    8,
+    0.1 + 0.05 * from.distanceTo(to),
+    0.2,
+    (p, prev, dir, dt) => {
+      core.mesh.position.copy(p);
+      lightPos.copy(p);
+      k.trail(k.add, motes.tick(dt, 50 * k.density), prev, p, (d) => {
+        randomDir(_d);
+        d.vx = _d.x * 0.4 - dir.x * 0.3;
+        d.vy = _d.y * 0.4;
+        d.vz = _d.z * 0.4 - dir.z * 0.3;
+        d.life = rand(0.3, 0.55);
+        d.size0 = 0.04;
+        d.size1 = 0.01;
+        k.col(d, L('#b07aff', 2.5), L('#3a1060', 1));
+        d.flicker = 0.5;
+      });
+    },
+    () => {
+      k.burstP({
+        pool: 'add', count: 16, at: to, speed: [0.8, 2.2], life: [0.3, 0.6], size: [0.035, 0.05], c0: L('#c89aff', 3), c1: L('#3a1060', 1),
+        drag: 2, shape: Shape.Spark, flicker: 0.4,
+      });
+      k.flash(to, 0x9a5aff, 4, 0.3);
+    },
+    core.dispose,
+  );
+  k.flash(from, 0x9a5aff, 2.5, T + 0.05, { hold: T, follow: lightPos, flicker: 0.4 });
+  return T;
+}
+
 /** A thin red mist drawn out of the wounded figure and into the drinker, ending in a pulse on it. */
 export function drain(k: FxKit, from: V3, to: V3): number {
   const a = from.clone();
@@ -236,4 +310,7 @@ export const BOLTS: Record<Parameters<FxSystem['bolt']>[0], (k: FxKit, from: V3,
   ash: (k, from, to) => ashDart(k, from, k.front(to, from, 0.22)),
   arrow: (k, from, to) => shot(k, 'arrow', from, k.front(to, from, 0.22)),
   bolt: (k, from, to) => shot(k, 'bolt', from, k.front(to, from, 0.22)),
+  // the Deep Vaults' own: a weaver's web, a hexer's curse
+  web: (k, from, to) => webShot(k, from, k.front(to, from, 0.22)),
+  hex: (k, from, to) => hexBolt(k, from, k.front(to, from, 0.22)),
 };

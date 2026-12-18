@@ -5,6 +5,7 @@
 
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
+import { MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
 import { Campaign, GearSlot, unequip, wearFree } from './campaign';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
@@ -15,7 +16,7 @@ import { passable } from './los';
 import { startCollapse, win } from './outcome';
 import { withConsumable } from './party';
 import { runStep, startRound } from './reducer';
-import { applyElite } from './spawn';
+import { applyElite, spawnNear } from './spawn';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
 import { setDreadValue, setTerrainTiles, updateVision } from './world';
@@ -30,6 +31,7 @@ import {
   HeroClass,
   HeroState,
   ItemId,
+  MonsterType,
   PartyHero,
   Terrain,
   TERRAINS,
@@ -159,6 +161,16 @@ export const makeElite = (monsterId: string, trait: EliteTrait) => (ctx: Ctx) =>
   if (!m || !m.alive) return 'no such monster';
   if (!ELITE_TRAITS.includes(trait)) return 'no such trait';
   applyElite(m, trait);
+};
+
+/** Puts a new, aware monster of any type (a Deep Vaults kind or variant too) on the free tile nearest the hero, maybe an elite. */
+export const spawnFoe = (who: HeroClass, type: MonsterType, elite?: EliteTrait) => (ctx: Ctx) => {
+  const h = heroById(ctx.s, who);
+  if (!onBoard(h)) return 'the hero is not on the board';
+  if (!MONSTERS[type]) return 'no such monster';
+  const m = spawnNear(ctx, type, h.x, h.y, 'event');
+  if (!m) return 'no free tile near the hero';
+  if (elite) applyElite(m, elite);
 };
 
 // ---------------------------------------------------------------- trinkets
