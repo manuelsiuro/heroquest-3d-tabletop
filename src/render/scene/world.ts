@@ -325,17 +325,8 @@ export class World {
     this.fog.set(visible, s.explored, true);
     this.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
-    // the quest's setting: its stone, its light, its air
+    // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light)
     const biome = (this.biome = BIOME_DEFS[this.q.biome]);
-    (this.scene.background as THREE.Color).setHex(biome.background);
-    const sceneFog = this.scene.fog as THREE.FogExp2;
-    sceneFog.color.setHex(biome.fog);
-    sceneFog.density = biome.fogDensity;
-    this.hemi.color.setHex(biome.sky);
-    this.hemi.groundColor.setHex(biome.ground);
-    this.hemi.intensity = biome.hemi;
-    this.key.color.setHex(biome.key);
-    this.key.intensity = biome.keyIntensity;
     this.lantern.color.setHex(biome.lantern);
     this.lightPool.forEach((l) => l.color.setHex(biome.torch));
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
