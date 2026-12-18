@@ -17,7 +17,7 @@ import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial
 import { buildCompany, buildMap, INITIAL_MENU_STATE, MenuStage, MenuState, QuestMark, Stage } from './menuStages';
 import type { HeroClass } from '../engine/types';
 import type { Quality, RigAnim } from './types';
-import { rng } from '../lib/math';
+import { clamp01, rng } from '../lib/math';
 import { byTier } from './fx/tiers';
 
 export { INITIAL_MENU_STATE };
@@ -1315,7 +1315,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     // keep the gate framed on tall/narrow screens: widen the vertical FOV
     const aspect = w / h;
     camera.fov = aspect < 1.2 ? 48 + Math.min(1, (1.2 - aspect) / 0.6) * 14 : 48;
-    portraitShift = Math.min(1, Math.max(0, (1.45 - aspect) / 0.75)) * 5.2;
+    portraitShift = clamp01((1.45 - aspect) / 0.75) * 5.2;
     applyOffset();
     camera.updateProjectionMatrix();
     scaleU.value = (h * pr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));

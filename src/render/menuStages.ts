@@ -10,7 +10,7 @@ import { QUESTS } from '../content/quests';
 import { clothMaterial, glowMaterial, metalMaterial, paintMaterial, stoneMaterial, woodMaterial } from './materials';
 import { createHeroRig, loadFigures } from './models';
 import type { Quality, Rig, RigAnim } from './types';
-import { rng } from '../lib/math';
+import { clamp01, rng } from '../lib/math';
 
 export type MenuStage = 'gate' | 'company' | 'map';
 export type QuestMark = 'locked' | 'open' | 'done';
@@ -240,7 +240,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       key.target.position.lerp(keyAim, k);
       key.position.lerp(keyFrom, k);
       key.angle += (keyAngle - key.angle) * k;
-      key.intensity = 170 + 20 * Math.min(1, Math.max(0, (0.5 - key.angle) / 0.14));
+      key.intensity = 170 + 20 * clamp01((0.5 - key.angle) / 0.14);
       key.target.updateMatrixWorld();
     },
     dispose() {

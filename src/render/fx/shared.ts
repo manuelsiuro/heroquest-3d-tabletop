@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { Rate, Shape } from './particles';
-import { rand } from '../../lib/math';
+import { clamp01, rand } from '../../lib/math';
 import { type FxKit, type RGB, type V3, _d, envelope, lift, randomDir } from './kit';
 import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FLAME_HOT, FLAME, FLAME_DEEP, SMOKE, SMOKE_END, FROST_CORE, FROST, FROST_DEEP, MIST } from './palette';
 import { jagged, type Ribbon } from './ribbon';
@@ -155,7 +155,7 @@ export function streak(k: FxKit, path: (s: number, out: V3) => void, dur: number
       for (let i = 0; i < r.n; i++) {
         const f = i / (r.n - 1);
         const s = head - len * (1 - f);
-        path(Math.min(1, Math.max(0, s)), p);
+        path(clamp01(s), p);
         r.pts[i * 3] = p.x;
         r.pts[i * 3 + 1] = p.y;
         r.pts[i * 3 + 2] = p.z;

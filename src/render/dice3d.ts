@@ -10,7 +10,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { Face } from '../engine/types';
 import { normalFromHeight } from './materials';
-import { rng } from '../lib/math';
+import { clamp01, rng } from '../lib/math';
 
 export type DieSpec = { kind: 'rune'; face: Face; side: 'hero' | 'foe' } | { kind: 'd6'; value: number };
 
@@ -764,7 +764,7 @@ export class DiceTray {
 
   /** Place a die at normalised time u (0 = thrown, 1 = at rest). */
   private pose(d: Die, u: number) {
-    u = Math.min(1, Math.max(0, u));
+    u = clamp01(u);
     const remain = (1 - u) ** 2.2;
     // roll: remaining angle about the edge axis, with a small settling rock
     let angle = flop(d.turns * (1 - u) ** 2);
