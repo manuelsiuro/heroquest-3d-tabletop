@@ -736,6 +736,8 @@ export const en = {
   'delve.size.colossal.desc': '256 by 256 tiles, about 600 rooms (developer).',
   'delve.size.stress': 'Stress test',
   'delve.size.stress.desc': '128 by 128 tiles, about 150 rooms (developer).',
+  'delve.size.shapes': 'Room shapes',
+  'delve.size.shapes.desc': 'Every room shape in turn, about 24 rooms (developer).',
   'delve.floors': 'Floors',
   'delve.seed': 'Seed',
   'delve.seedHint': 'The same seed always makes the same vaults.',

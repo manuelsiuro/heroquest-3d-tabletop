@@ -64,6 +64,8 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/props.ts`), `DECOR` (`render/models/decor.ts`) |
 | A quest setting | `BIOMES` (`engine/types.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `AIR` (`render/scene/air.ts`), a music loop |
 | A delve floor size or theme | `DELVE_SIZES` (`content/delve/spec.ts`), the biome, theme, furniture and monster tables in `content/delve/generate.ts`; `npx tsx scripts/dev/delve.ts <size> [floors] [seeds] --map` checks it, `scripts/dev/delveWins.ts` gives the bot's win rate | `delve.size.<id>` and `.desc` texts |
+| A delve room shape | `ROOM_SHAPES` (`engine/types.ts`), its mask, size and weights in `content/delve/roomShapes.ts` (tested in `tests/roomShapes.test.ts`) | its colour in the drawer (`dev/roomsSection.tsx`) |
+| Delve-only furniture or decor | `FurnitureType`, the theme rows of `FURNITURE_OF` (`content/delve/generate.ts`) | `models/furnitureMore.ts` or `models/decorMore.ts`, listed in `FURNITURE` or `DECOR`'s delve part, and `scene/delveDecor.ts` for decor by room theme |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`) |
 | A key or a target mode | | `ui/hud/keys.ts`, `MODES` (`ui/screens/game/modes.ts`) |
@@ -265,6 +267,20 @@ as it is. The last floor holds the Deep Warden. A floor pays its reward like a q
 the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals go through
 `questText` (`ui/text.ts`), which builds a floor's texts from its id. The level map (map button,
 `M`, `ui/hud/LevelMap.tsx`) shows the explored plan; a tap moves the camera there.
+
+Rooms come in shapes (`content/delve/roomShapes.ts`): rectangles, circles, ovals, hexagons, triangles,
+crosses, L-shapes, octagons, diamonds, rings around a rock core, and pillared halls. A shape is a mask
+of whole tiles in the room's box; the rest stays rock, so walls step along tile edges and a pillar is
+a 1-tile rock column that blocks the way and sight. Doors, furniture, the start, the stair, chests,
+monsters and terrain keep to the mask. Shapes are weighted by setting and theme, the first room stays
+plain or round with room for four, and `QuestDef.roomShapes` names each room's shape (written quests
+have none). Generated rooms are also dressed with their own furniture (fountain, broken statue,
+candelabrum, crate stack) and decor (rugs, mushrooms, bone heaps, fallen columns, sacks, chalk circles;
+shields, sconces, skull shelves and roots on the walls), by theme (`scene/delveDecor.ts`); the written
+quests keep their old mix. The dev-only size **shapes** (`delve-shapes-1-0-1`) shows every shape in turn:
+`npx tsx scripts/showquest.ts delve-shapes-1-0-1` prints it, the Environments page lists it (its
+*Room shape* menu looks at a room of a shape), and the drawer's *Room shapes* section shows the shape
+of the selected hero's room, tints every room by its shape, and starts the gallery.
 
 A board wider or deeper than 32 tiles (`isBig`, `render/scene/chunks.ts`) is drawn differently,
 so the written quests are untouched (their scene fingerprints are the same):

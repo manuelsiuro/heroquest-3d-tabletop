@@ -10,6 +10,7 @@ import { newCampaign } from '../src/engine/campaign';
 import { terrainCode, visibleOf } from '../src/engine/queries';
 import { delveId } from '../src/content/delve/spec';
 import { createGame } from '../src/engine/state';
+import { ROOM_SHAPES } from '../src/engine/types';
 import { loadFigures, questFigures } from '../src/render/models';
 import * as THREE from 'three';
 import { CameraView, World } from '../src/render/scene/world';
@@ -17,13 +18,14 @@ import { qualitySelect, startQuality } from './stage';
 
 let quality = startQuality('high');
 let view = (query.get('view') as CameraView | null) ?? 'iso';
-/** The written quests, then delve floors of each size (the last two are the stress maps). */
+/** The written quests, then delve floors of each size, the room shape gallery (every shape in turn), and the two stress maps. */
 const SCENES = [
   ...QUESTS.map((q) => q.id),
   delveId({ size: 'long', floors: 3, floor: 0, seed: 1 }),
   delveId({ size: 'vast', floors: 3, floor: 1, seed: 1 }),
   delveId({ size: 'vast', floors: 3, floor: 2, seed: 1 }),
   delveId({ size: 'huge', floors: 3, floor: 1, seed: 1 }),
+  delveId({ size: 'shapes', floors: 1, floor: 0, seed: 1 }),
   delveId({ size: 'stress', floors: 1, floor: 0, seed: 1 }),
   delveId({ size: 'colossal', floors: 1, floor: 0, seed: 1 }),
 ];
@@ -156,6 +158,15 @@ look.button('Starting room', () => {
   const q = questById(SCENES[current]);
   const [x, y] = q.start[0];
   world?.focus(x, y, true);
+  world?.setView(view);
+});
+// a generated floor: point the camera at a room of a shape (the room shape gallery has each one)
+look.select('Room shape', ['—', ...ROOM_SHAPES], '—', (v) => {
+  const q = questById(SCENES[current]);
+  const ch = Object.entries(q.roomShapes ?? {}).find(([, sh]) => sh === v)?.[0];
+  const y = ch ? q.map.findIndex((row) => row.includes(ch)) : -1;
+  if (y < 0) return;
+  world?.focus(q.map[y].indexOf(ch!), y, true);
   world?.setView(view);
 });
 look.switch('Work light', query.flag('light'), (on) => {

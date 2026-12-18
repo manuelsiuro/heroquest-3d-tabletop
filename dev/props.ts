@@ -1,8 +1,9 @@
 // Dev preview for props, furniture and decor (dashboard: /dev/#/props, or /dev/props.html?q=low).
+// The front row and the front wall hold the Deep Vaults' own furniture and decor (generated floors only).
 import { panel, readout } from './kit/page';
 import * as THREE from 'three';
 import type { FurnitureType } from '../src/engine/types';
-import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
+import { createDecor, DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
 import {
   createAltar,
   createChest,
@@ -23,12 +24,15 @@ camera.position.set(0, 9, 11);
 controls.target.set(0, 0.3, 0);
 controls.update();
 
-addBoardSlab(scene, 18, 12);
+addBoardSlab(scene, 18, 16);
 // Back wall at z = -4.5 with two door gaps (x = -6 and x = -4).
 const WZ = -4.5;
 addWallSegment(scene, -9, -6.5, WZ);
 addWallSegment(scene, -5.5, -4.5, WZ);
 addWallSegment(scene, -3.5, 9, WZ);
+// a front wall for the Deep Vaults' wall decor (its face looks back at the rows)
+const FZ = 7.4;
+addWallSegment(scene, -9, 9, FZ);
 addPreviewLights(scene);
 const post = stagePost(renderer, scene, camera, quality);
 
@@ -110,6 +114,29 @@ function build() {
     place(createDecor(k, 11), x, 2.6);
     place(createDecor(k, 29), x, 3.9);
     x += 1.2;
+  }
+  // the Deep Vaults: furniture, floor decor (two seeds), wall decor on the front wall
+  const delve: Array<[FurnitureType, number, number, number]> = [
+    ['fountain', 1, 1, -7.5],
+    ['broken_statue', 1, 1, -6],
+    ['broken_statue', 1, 1, -4.8],
+    ['candelabrum', 1, 1, -3.5],
+    ['crate_stack', 1, 1, -2.2],
+    ['crate_stack', 2, 1, -0.4],
+  ];
+  delve.forEach(([t, w, h, dxF], i) => place(createFurniture(t, w, h, 5 + i * 3, q), dxF, 5.2));
+  x = 1.4;
+  for (const k of DECOR_FLOOR_ALL.filter((kk) => !DECOR_FLOOR.includes(kk))) {
+    place(createDecor(k, 11), x, 5.0);
+    place(createDecor(k, 29), x, 6.2);
+    x += 1.2;
+  }
+  x = -7.5;
+  const back = FZ - WALL_THICKNESS / 2;
+  for (const k of DECOR_WALL_ALL.filter((kk) => !DECOR_WALL.includes(kk))) {
+    place(createDecor(k, 3), x, back, Math.PI, WALL_DECOR_MOUNT_Y[k] ?? 0);
+    place(createDecor(k, 8), x + 1.4, back, Math.PI, WALL_DECOR_MOUNT_Y[k] ?? 0);
+    x += 3.2;
   }
 }
 build();

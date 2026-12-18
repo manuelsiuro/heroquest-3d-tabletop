@@ -723,6 +723,8 @@ const raw: Record<Key, string> = {
   'delve.size.colossal.desc': '256 cases sur 256, environ 600 salles (développeur).',
   'delve.size.stress': 'Test de charge',
   'delve.size.stress.desc': '128 cases sur 128, environ 150 salles (développeur).',
+  'delve.size.shapes': 'Formes de salles',
+  'delve.size.shapes.desc': 'Chaque forme de salle tour à tour, environ 24 salles (développeur).',
   'delve.floors': 'Étages',
   'delve.seed': 'Graine',
   'delve.seedHint': 'La même graine donne toujours les mêmes caveaux.',

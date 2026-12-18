@@ -104,9 +104,22 @@ export type FurnitureType =
   | 'brazier'
   | 'pillar'
   | 'rubble'
-  | 'well';
+  | 'well'
+  // delve floors only (the written quests use none of these)
+  | 'fountain'
+  | 'broken_statue'
+  | 'candelabrum'
+  | 'crate_stack';
 
 export type Theme = 'crypt' | 'hall' | 'library' | 'forge' | 'flooded' | 'shrine' | 'cell' | 'throne';
+
+/**
+ * The outline of a generated room (delve floors): whole tiles inside its bounding box, the rest
+ * stays rock, so walls step along tile edges. `pillared` and `ring` keep rock inside too (columns,
+ * a solid core). Written quests have none.
+ */
+export const ROOM_SHAPES = ['rect', 'circle', 'oval', 'hex', 'triangle', 'cross', 'ell', 'ring', 'pillared', 'octagon', 'diamond'] as const;
+export type RoomShape = (typeof ROOM_SHAPES)[number];
 
 /**
  * The setting of a whole quest: its stone, light, air and background sound. No effect on the rules
@@ -290,6 +303,8 @@ export interface QuestDef {
   /** Coach steps shown in the tutorial. */
   tutorial?: boolean;
   reward: number;
+  /** Delve floors: each room's outline, by room letter (absent on written quests). */
+  roomShapes?: Record<string, RoomShape>;
 }
 
 // ---------------------------------------------------------------- state

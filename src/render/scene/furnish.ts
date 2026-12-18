@@ -17,6 +17,8 @@ import { glowMaterial, radialTexture, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { ROOM_THEMES, type BiomeDef } from '../biomes';
+import { isDelve } from '../../content/delve/spec';
+import { DELVE_FLOOR_DECOR, DELVE_WALL_DECOR } from './delveDecor';
 import type { Area, BoardMeshes } from './board';
 import { CUT_HEIGHT } from './cutaway';
 import { tileToWorld } from './tiles';
@@ -76,6 +78,8 @@ export class Furnishings {
   private lights: LightRig;
   private boardMeshes: BoardMeshes;
   private lazy: boolean;
+  /** A generated floor: its rooms are dressed from the Deep Vaults' tables (delveDecor.ts). */
+  private delve: boolean;
   private byChunk = new Map<number, ChunkProps>();
   /** While a chunk is built: where its props are listed. */
   private collect: ChunkProps | null = null;
@@ -90,6 +94,7 @@ export class Furnishings {
     this.lights = ctx.lights;
     this.boardMeshes = ctx.boardMeshes;
     this.lazy = Boolean(ctx.lazy);
+    this.delve = isDelve(ctx.q.id);
   }
 
   /** Furniture, doors, chests, altars, shrines, the stairs, torches and decor (at load). */
@@ -103,7 +108,7 @@ export class Furnishings {
         this.quality
       );
       const themes = new Set(this.b.themes);
-      warmDecor([...DECOR_WALL, ...DECOR_FLOOR, ...[...themes].flatMap((t) => ROOM_THEMES[t].decor ?? [])]);
+      warmDecor([...DECOR_WALL, ...DECOR_FLOOR, ...[...themes].flatMap((t) => [...(ROOM_THEMES[t].decor ?? []), ...(this.delve ? [...DELVE_FLOOR_DECOR[t], ...DELVE_WALL_DECOR[t]] : [])])]);
       return;
     }
     this.buildProps(s, true);
@@ -314,7 +319,8 @@ export class Furnishings {
     for (const sp of spots) {
       if (taken.has(sp.tile) || r() > 0.09 || wallDecor > maxDecor) continue;
       taken.add(sp.tile);
-      const kind = DECOR_WALL[Math.floor(r() * DECOR_WALL.length)];
+      const pool = this.delve ? DELVE_WALL_DECOR[b.themes[sp.region]] : DECOR_WALL;
+      const kind = pool[Math.floor(r() * pool.length)];
       const seed = Math.floor(r() * 1e6);
       // nothing hangs above a broken wall top
       if (sp.height < WALL_HEIGHT) continue;
@@ -363,7 +369,7 @@ export class Furnishings {
       if (reg < 0 || busy.has(i) || (area && (b.solid[i] || q.terrain?.[i]))) continue;
       const chance = reg === 0 ? 0.06 : 0.11;
       if (r() > chance) continue;
-      const pool = ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR;
+      const pool = this.delve ? DELVE_FLOOR_DECOR[b.themes[reg]] : (ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR);
       const kind = pool[Math.floor(r() * pool.length)];
       const x = i % b.w;
       const y = (i - x) / b.w;
