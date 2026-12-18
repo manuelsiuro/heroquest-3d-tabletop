@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { QUESTS } from '../../content/quests';
+import { questT } from '../text';
+import { QUESTS, questById } from '../../content/quests';
+import { parseDelveId } from '../../content/delve/spec';
 import { pendingOffer, type Campaign } from '../../engine/campaign';
 import type { TrinketId } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -23,18 +25,23 @@ export function Results({
   onCamp,
   onRetry,
   onPick,
+  onDescend,
 }: {
   end: QuestEnd;
   campaign: Campaign;
   onCamp(): void;
   onRetry(): void;
   onPick(trinket: TrinketId | null): void;
+  /** A delve floor won with more below: go down the stair. */
+  onDescend?(): void;
 }) {
   useLang();
   const offer = pendingOffer(end.state);
   const [chosen, setChosen] = useState(false);
-  const q = QUESTS.find((qq) => qq.id === end.state.questId)!;
-  const finale = end.won && q.order === QUESTS.length - 1;
+  const q = questById(end.state.questId);
+  const delve = parseDelveId(q.id);
+  const finale = end.won && !delve && q.order === QUESTS.length - 1;
+  const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
   useEffect(() => {
@@ -61,11 +68,11 @@ export function Results({
         style={{ paddingBottom: `calc(var(--safe-bottom) + ${tall || short ? 14 : 28}px)` }}
         aria-live="polite"
       >
-        <p className="f-kicker">{t(`quest.${q.id}.title`)}</p>
+        <p className="f-kicker">{questT(q.id, 'title')}</p>
         <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
         <div className="f-rule w-64" aria-hidden="true" />
         <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-          {finale ? t('result.finale') : end.won ? t('result.wonText', { n: q.reward }) : t('result.lostText')}
+          {finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: q.reward }) : end.won ? t('result.wonText', { n: q.reward }) : t('result.lostText')}
         </p>
         <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
           {stats.map((s) => (
@@ -110,9 +117,21 @@ export function Results({
               {t('result.retry')}
             </button>
           )}
-          <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
-            {t('result.toCampaign')}
-          </button>
+          {onDescend && delve ? (
+            <>
+              <button className="f-btn" onClick={onCamp}>
+                {t('result.toCampaign')}
+              </button>
+              <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onDescend} data-autofocus>
+                <Icon name="forward" size={18} />
+                {t('result.descend', { n: delve.floor + 2 })}
+              </button>
+            </>
+          ) : (
+            <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
+              {t('result.toCampaign')}
+            </button>
+          )}
         </div>
       </section>
       {offer && !chosen && (

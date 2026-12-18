@@ -25,6 +25,8 @@ import { FigureGate } from "./ui/components/FigureGate";
 import { questFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
+import { DelveScreen, DescendScreen } from "./ui/screens/Delve";
+import { delveId, parseDelveId } from "./content/delve/spec";
 
 // the developer drawer: dev server only, absent from the production build
 const DevTool = import.meta.env.DEV ? lazy(() => import("./dev/DevTool")) : null;
@@ -34,6 +36,8 @@ export type Screen =
   | { id: "party" }
   | { id: "camp" }
   | { id: "armory" }
+  | { id: "delve" }
+  | { id: "descend"; questId: string }
   | { id: "game"; questId: string; resume: QuestSave | null; key: number }
   | { id: "results"; end: QuestEnd; before: Campaign };
 
@@ -125,6 +129,13 @@ export default function App() {
     setScreen({ id: "game", questId, resume, key: Date.now() });
   };
 
+  /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */
+  const descendFrom = (end: { won: boolean; state: { questId: string } }) => {
+    const d = parseDelveId(end.state.questId);
+    if (!end.won || !d || d.floor >= d.floors - 1) return undefined;
+    return () => setScreen({ id: "descend", questId: delveId({ ...d, floor: d.floor + 1 }) });
+  };
+
   // the developer drawer reaches the campaign and quest start through the bridge
   useEffect(() => {
     if (!import.meta.env.DEV) return;
@@ -166,6 +177,7 @@ export default function App() {
             else setScreen({ id: "camp" });
           }}
           onCampaign={() => setScreen({ id: "camp" })}
+          onDelve={() => setScreen({ id: "delve" })}
           onNew={() => setScreen({ id: "party" })}
           onHelp={openHelp}
           onSettings={openSettings}
@@ -205,6 +217,27 @@ export default function App() {
         />
       ) : null;
       break;
+    case "delve":
+      body = (
+        <DelveScreen
+          onBegin={(id) => startQuest(id)}
+          onBack={() => setScreen({ id: "title" })}
+        />
+      );
+      break;
+    case "descend": {
+      const d = parseDelveId(screen.questId);
+      const next = screen.questId;
+      body = d ? (
+        <DescendScreen
+          questId={next}
+          floor={d.floor + 1}
+          floors={d.floors}
+          onReady={() => startQuest(next)}
+        />
+      ) : null;
+      break;
+    }
     case "game":
       body = campaign ? (
         <FigureGate
@@ -239,6 +272,7 @@ export default function App() {
           campaign={campaign}
           onCamp={() => setScreen({ id: "camp" })}
           onRetry={() => startQuest(screen.end.state.questId)}
+          onDescend={descendFrom(screen.end)}
           onPick={(pick) =>
             // the quest's end folded again from the campaign it began with, now with the trinket chosen
             updateCampaign(

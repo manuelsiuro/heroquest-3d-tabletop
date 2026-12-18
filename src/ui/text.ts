@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
+import { parseDelveId } from '../content/delve/spec';
 
 /** A piece of text that is translated when shown, so a language switch re-translates history. */
 export type TextRef = { k: string; p?: Record<string, TextParam> };
@@ -14,6 +15,19 @@ export function tr(r: TextRef): string {
 }
 
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
+
+/** A quest's title, briefing or goal: a written quest's own text, or a delve floor's, made from its id. */
+export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef {
+  const d = parseDelveId(id);
+  if (!d) return ref(`quest.${id}.${part}`);
+  const last = d.floor === d.floors - 1;
+  if (part === 'title') return d.floors === 1 ? ref('delve.quest.title1') : ref('delve.quest.title', { floor: d.floor + 1, floors: d.floors });
+  if (part === 'goal') return ref(last ? 'delve.quest.goalLast' : 'delve.quest.goal');
+  return ref(last ? 'delve.quest.briefLast' : 'delve.quest.brief', { size: ref(`delve.size.${d.size}`), seed: d.seed });
+}
+
+/** The same, translated now. */
+export const questT = (id: string, part: 'title' | 'brief' | 'goal') => tr(questText(id, part));
 /**
  * A monster's name; an elite's carries its trait ("Burning Orc Brute", « Brute orque ardente »).
  * French adjectives agree with the name: `foe.feminine` lists the types whose French name is

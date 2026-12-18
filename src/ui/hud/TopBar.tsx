@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { questT } from '../text';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
@@ -65,16 +66,16 @@ export function TopBar(props: {
         </div>
         <div className="f-plate pointer-events-auto flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 pl-4 sm:max-w-xl sm:flex-initial sm:gap-3 sm:pr-2.5">
           <div className="min-w-0 flex-1">
-            <h1 className="f-title line-clamp-2 text-[0.9rem] leading-tight text-balance max-[400px]:text-[0.8rem] max-[400px]:tracking-[0.02em] sm:text-base">{t(`quest.${s.questId}.title`)}</h1>
+            <h1 className="f-title line-clamp-2 text-[0.9rem] leading-tight text-balance max-[400px]:text-[0.8rem] max-[400px]:tracking-[0.02em] sm:text-base">{questT(s.questId, 'title')}</h1>
             <p
               className={`flex items-start gap-1.5 text-[0.82rem] leading-tight max-[400px]:text-[0.76rem] ${urgent ? 'font-bold text-[#ff7a5a]' : 'text-[#d6c4a1]'}`}
-              title={t(`quest.${s.questId}.goal`)}
+              title={questT(s.questId, 'goal')}
             >
               <span
                 className={`mt-[0.4em] inline-block h-1.5 w-1.5 shrink-0 rotate-45 ${urgent ? 'animate-pulse bg-[#ff4a1a] shadow-[0_0_8px_#ff2a0a]' : 'bg-[#ffb35c] shadow-[0_0_6px_#ff7a2a]'}`}
                 aria-hidden="true"
               />
-              <span className="line-clamp-2">{progress ?? t(`quest.${s.questId}.goal`)}</span>
+              <span className="line-clamp-2">{progress ?? questT(s.questId, 'goal')}</span>
             </p>
           </div>
           {/* phones keep the room for the title and the tide: the round shows in its banner and the chronicle */}

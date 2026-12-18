@@ -1,5 +1,6 @@
 import { ITEMS } from '../content/items';
 import { QUESTS } from '../content/quests';
+import { isDelve } from '../content/delve/spec';
 import { addConsumable } from './party';
 import { freshParty } from './state';
 import { ConsumableId, GameState, HeroClass, ItemId, PartyHero, School, TrinketId, TrinketOffer } from './types';
@@ -59,7 +60,8 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
     schools: h.schools.slice(),
     ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
   }));
-  const completed = c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
+  // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
+  const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
   return { ...c, party, completed };
 }
 

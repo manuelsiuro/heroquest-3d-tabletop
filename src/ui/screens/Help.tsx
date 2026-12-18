@@ -18,7 +18,7 @@ import { heroBaseStats, StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
 import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
-import { tr } from '../text';
+import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
@@ -323,7 +323,7 @@ export function Help({ onClose }: { onClose(): void }) {
                   <section key={k}>
                     <h4 className="flex flex-wrap items-baseline gap-x-2">
                       <span className="font-bold text-[#f0dcb4]">{t(`help.place.${k}`)}</span>
-                      {quest && <span className="text-[0.8rem] text-[#a8977a] italic">{t(`quest.${quest.id}.title`)}</span>}
+                      {quest && <span className="text-[0.8rem] text-[#a8977a] italic">{questT(quest.id, 'title')}</span>}
                     </h4>
                     <p className="mb-1.5 text-[0.9rem] leading-relaxed text-[#cdbb98]">{placeRule(k)}</p>
                     <ul className="grid gap-1.5 sm:grid-cols-2">

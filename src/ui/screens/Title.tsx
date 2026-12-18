@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { questT } from '../text';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { loadQuest } from '../../game/storage';
@@ -23,6 +24,8 @@ export function Title(props: {
   campaign: Campaign | null;
   onContinue(): void;
   onCampaign(): void;
+  /** The Deep Vaults: generated floors, played by the campaign's company. */
+  onDelve(): void;
   onNew(): void;
   onHelp(): void;
   onSettings(): void;
@@ -70,12 +73,18 @@ export function Title(props: {
           {save && props.campaign && (
             <button className="f-menu-item is-main flex-col !items-start !gap-0" onClick={click(props.onContinue)} data-autofocus>
               <span>{t('menu.continue')}</span>
-              <small className="truncate">{t('menu.continueSub', { quest: t(`quest.${save.state.questId}.title`), round: save.state.round })}</small>
+              <small className="truncate">{t('menu.continueSub', { quest: questT(save.state.questId, 'title'), round: save.state.round })}</small>
             </button>
           )}
           {props.campaign && (
             <button className={`f-menu-item ${save ? '' : 'is-main'}`} onClick={click(props.onCampaign)}>
               {t('menu.campaign')}
+            </button>
+          )}
+          {props.campaign && (
+            <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onDelve)}>
+              <span>{t('delve.title')}</span>
+              <small className="truncate">{t('delve.menuSub')}</small>
             </button>
           )}
           {!props.campaign && (

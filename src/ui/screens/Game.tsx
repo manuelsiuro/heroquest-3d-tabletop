@@ -35,7 +35,7 @@ import { animate, type DiceHighlight, type DiceRequest } from '../../render/anim
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
 import { BELT_UI, beltError } from '../contentText';
-import { ref } from '../text';
+import { ref, questT, questText } from '../text';
 import { ActionBar, interactKind, type ActId, type Menu } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
@@ -95,7 +95,7 @@ export function Game(props: {
   const [hover, setHover] = useState<number | null>(null);
   const [log, setLog] = useState<LogLine[]>(() =>
     (props.resume?.log as LogLine[] | undefined) ?? [
-      { id: 0, round: 1, tone: 'info', text: ref('log.start', { quest: ref(`quest.${quest.id}.title`), goal: ref(`quest.${quest.id}.goal`) }) },
+      { id: 0, round: 1, tone: 'info', text: ref('log.start', { quest: questText(quest.id, 'title'), goal: questText(quest.id, 'goal') }) },
     ]
   );
   // the chronicle as saved with each step (the state above is what renders)
@@ -540,7 +540,7 @@ export function Game(props: {
       }}
     >
       <div className="absolute inset-0">
-        <canvas ref={canvasRef} className="block h-full w-full touch-none" aria-label={t(`quest.${quest.id}.title`)} />
+        <canvas ref={canvasRef} className="block h-full w-full touch-none" aria-label={questT(quest.id, 'title')} />
       </div>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]" />
 
