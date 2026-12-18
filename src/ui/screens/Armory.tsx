@@ -106,7 +106,7 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
           const why = canBuy(p, id);
           const n = carried(p, id);
           const owned = why === 'shop.owned';
-          const slot = (ITEMS[id] as { slot?: string }).slot;
+          const slot = ITEMS[id].slot;
           return (
             <li key={id} className={`f-socket flex items-center gap-3 py-2 pr-3 pl-2 ${owned ? 'is-owned' : ''}`}>
               <ItemArt id={id} size={58} />

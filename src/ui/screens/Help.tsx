@@ -427,7 +427,7 @@ export function Help({ onClose }: { onClose(): void }) {
                   <dt className="flex gap-1">
                     {codes.map((c) => (
                       <span key={c} className="f-key !h-[1.9em] !min-w-[1.9em] !px-[0.45em] !text-[0.78rem]">
-                        {arrow(c) ?? keyLabel(c)}
+                        {keyLabel(c)}
                       </span>
                     ))}
                   </dt>
@@ -440,8 +440,4 @@ export function Help({ onClose }: { onClose(): void }) {
       </div>
     </Modal>
   );
-}
-
-function arrow(code: string): string | null {
-  return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc' }[code] ?? null;
 }

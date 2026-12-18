@@ -2,7 +2,6 @@
 
 import { DREAD } from '../content/dread';
 import { questById } from '../content/quests';
-import { SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass } from '../engine/types';
@@ -373,6 +372,5 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
     }
   }
-  void SPELL_NUMBERS;
   return out;
 }

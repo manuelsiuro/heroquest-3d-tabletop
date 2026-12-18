@@ -6,7 +6,7 @@ import { Icon } from './icons';
 import { StatIcon, type Stat } from './stats';
 
 /** Back button, kicker and title, top left, clear of the notch. */
-export function ScreenHeader({ kicker, title, onBack, children }: { kicker?: string; title: string; onBack?(): void; children?: ReactNode }) {
+export function ScreenHeader({ kicker, title, onBack }: { kicker?: string; title: string; onBack?(): void }) {
   return (
     <header className="pointer-events-auto flex min-w-0 items-center gap-3" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {onBack && (
@@ -25,7 +25,6 @@ export function ScreenHeader({ kicker, title, onBack, children }: { kicker?: str
         {kicker && <p className="f-kicker">{kicker}</p>}
         <h1 className="f-title truncate text-[1.6rem] leading-tight max-[400px]:text-[1.3rem] max-[400px]:tracking-[0.03em] sm:text-[2rem] [@media(max-height:520px)]:text-[1.3rem]">{title}</h1>
       </div>
-      {children}
     </header>
   );
 }

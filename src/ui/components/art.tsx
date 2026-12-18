@@ -2,7 +2,7 @@
 import type { Face, HeroClass, School } from '../../engine/types';
 import { HEROES } from '../../content/heroes';
 
-export function Crest({ cls, size = 40, dim }: { cls: HeroClass; size?: number; dim?: boolean }) {
+export function Crest({ cls, size = 40 }: { cls: HeroClass; size?: number }) {
   const c = HEROES[cls].color;
   const glyph: Record<HeroClass, string> = {
     // sword
@@ -15,7 +15,7 @@ export function Crest({ cls, size = 40, dim }: { cls: HeroClass; size?: number; 
     arcanist: 'M32 8 L39 18 L32 28 L25 18 Z M30.5 28 H33.5 V56 H30.5 Z',
   };
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" style={{ opacity: dim ? 0.45 : 1 }}>
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
         <radialGradient id={`cg-${cls}`} cx="50%" cy="35%" r="70%">
           <stop offset="0" stopColor={c} stopOpacity="0.95" />
