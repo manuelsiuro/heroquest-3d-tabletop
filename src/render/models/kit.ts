@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Quality } from '../types';
+import { WALL_HEIGHT } from '../types';
 import type { FlameSpec } from './flame';
 import { vnoise } from '../../lib/math';
 import { KeyedCache } from './kitCache';
@@ -396,6 +397,21 @@ export function addCandle(k: Kit, x: number, y: number, z: number, h: number, r 
 export function flatQuad(size: number, w = size): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(w, size);
   g.rotateX(-Math.PI / 2);
+  return g;
+}
+
+/**
+ * The board's wall mapping (scene/board.ts) on a wall piece along X, in place: two tiles to one
+ * texture repeat sideways, one wall height upwards; the top takes the texture across its width.
+ */
+export function wallUV<G extends THREE.BufferGeometry>(g: G): G {
+  const pos = g.attributes.position;
+  const nrm = g.attributes.normal;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const up = pos.getY(i) / WALL_HEIGHT;
+    uv.setXY(i, pos.getX(i) * 0.5, Math.abs(nrm.getY(i)) > 0.5 ? pos.getZ(i) * 0.5 + up : up);
+  }
   return g;
 }
 

@@ -35,8 +35,9 @@ import {
   tube,
   type PartDef,
   type Shade,
+  wallUV,
 } from './kit';
-import { glowTex } from './kitMaterials';
+import { glowTex, mat } from './kitMaterials';
 
 // Kit API still imported from here by scene/loot.ts, scene/board.ts and the dev pages.
 export { BOARD_RENDER_ORDER, cached, cyl, instance, lathe, sphere, T, torus, tube, type Kit } from './kit';
@@ -1095,7 +1096,18 @@ function buildWell(k: Kit, _L: number, S: number, v: number) {
 
 // ================================================================ door
 
-export function createDoor(secret: boolean, quality: Quality): DoorProp {
+/** The two faces of a secret door: the walls of the rooms on its local +Z (front) and -Z (back) sides. */
+export interface SecretDoorWalls {
+  front: THREE.Material;
+  back: THREE.Material;
+}
+
+/**
+ * A doorway with its leaf, or a secret door: a piece of wall that sinks into the floor. `walls`
+ * are the materials of the room walls a secret door stands between (as the board builds that
+ * wall: two half-thick slabs back to back), so it hides in them; the generic ashlar wall without.
+ */
+export function createDoor(secret: boolean, quality: Quality, walls?: SecretDoorWalls): DoorProp {
   const root = new THREE.Group();
   root.name = secret ? 'secret_door' : 'door';
   const moving = new THREE.Group();
@@ -1103,11 +1115,15 @@ export function createDoor(secret: boolean, quality: Quality): DoorProp {
   let state = 0;
   let target = 0;
   if (secret) {
+    const half = WALL_THICKNESS / 2 + 0.002;
+    for (const side of [1, -1]) {
+      const g = cachedGeo(`secret_leaf:${side}`, () => wallUV(box(1.0, WALL_HEIGHT, half).translate(0, WALL_HEIGHT / 2, (side * half) / 2)));
+      const leaf = new THREE.Mesh(g, (side > 0 ? walls?.front : walls?.back) ?? mat('wall'));
+      leaf.castShadow = leaf.receiveShadow = true;
+      leaf.matrixAutoUpdate = false;
+      moving.add(leaf);
+    }
     const c = cached('secret_door', quality, (k) => {
-      const g = box(1.0, WALL_HEIGHT, WALL_THICKNESS + 0.004);
-      g.translate(0, WALL_HEIGHT / 2, 0);
-      // world-like wall UVs: 1 unit = 0.5 repeat, matching the wall's block size
-      k.add('wall', g, { uv: 0.5 });
       // hairline seams of a hidden leaf, faintly proud
       for (const sz of [-1, 1]) {
         const z = sz * (WALL_THICKNESS / 2 + 0.003);
