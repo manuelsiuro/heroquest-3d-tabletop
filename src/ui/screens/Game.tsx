@@ -285,7 +285,7 @@ export function Game(props: {
         new Promise<void>((done) => {
           const st = settingsRef.current;
           const dur = st.fast ? 900 : 1400;
-          setBanner({ text, tone, id: Date.now() });
+          setBanner({ text, tone, id: Date.now(), ms: dur });
           setTimeout(() => {
             setBanner(null);
             done();
