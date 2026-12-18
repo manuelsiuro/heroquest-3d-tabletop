@@ -30,7 +30,7 @@ import {
 } from '../models/setpieces';
 import type { Quality, SceneHost } from '../types';
 import { Tasks } from '../tasks';
-import { tileToWorld, tileYaw } from './board';
+import { tileToWorld, tileYaw } from './tiles';
 
 /** What the pieces need from the scene that owns them. */
 type PieceHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'shake' | 'reduced' | 'explored' | 'facing'>;

@@ -12,10 +12,12 @@ import { BIOME_DEFS, FloorKind, floorKindOf, ROOM_THEMES, RoomTheme, WallStyle, 
 import { metalMaterial, stoneMaterial } from '../materials';
 import { BOARD_RENDER_ORDER } from '../models/props';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
-import { atlas, earthMaterial, floorSet, Mark, MARKS, marksMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
-import { buildOutside, caveDressing, type OutsideDressing } from './dressing';
+import { atlas, floorSet, Mark, MARKS, marksMaterial, wallSet, waterMaterial } from './environ';
+import { OUTSIDES, type OutsideDressing } from './dressing';
 import { FogOfWar } from './fog';
 import { rng, vnoise } from '../../lib/math';
+import { CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
+import { tileToWorld } from './tiles';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -44,11 +46,8 @@ export interface BoardMeshes {
   dispose(): void;
 }
 
-export const tileToWorld = (b: { w: number; h: number }, x: number, y: number) =>
-  new THREE.Vector3(x - (b.w - 1) / 2, 0, y - (b.h - 1) / 2);
-
-/** A fixed, scattered turn (0..6.28 rad) for something lying on tile `i`; `mul` picks another scatter. */
-export const tileYaw = (i: number, mul = 2654435761) => ((i * mul) % 628) / 100;
+/** Kept here for the developer tools that import it from the board. */
+export { tileToWorld } from './tiles';
 
 /** The board draws first (see props.ts): floor, then what lies on it, then pits cut through both. */
 const FLOOR_ORDER = BOARD_RENDER_ORDER;
@@ -212,96 +211,14 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     } else quads.forEach((g) => g.dispose());
   }
 
-  // ---- rock where there is no floor: a low bed, boulders on it, a stalagmite here and there
+  // ---- beyond the floor: rock, a cave, a churchyard, a drowned quarter or a ruin (see OUTSIDES)
   const rockTiles: number[] = [];
   for (let i = 0; i < b.w * b.h; i++) if (b.region[i] < 0) rockTiles.push(i);
   const outside = biome.outside ?? 'rock';
   let dressing: OutsideDressing | null = null;
-  if (rockTiles.length && (outside === 'yard' || outside === 'drowned' || outside === 'ruin')) {
-    // the open-air and drowned settings dress the ground beyond the map their own way
-    dressing = buildOutside(outside, b, rockTiles, biome, quality, seed, fog, outside === 'yard' ? earthMaterial(biome.rock) : null);
-    group.add(dressing.group);
-  } else if (rockTiles.length) {
-    const cave = outside === 'cave';
-    const r = rng(seed + 202);
-    const rs = rng(seed + 303);
-    const rockMat = fog.apply(rockMaterial(biome.rock, quality === 'low' ? undefined : biome.rockGlow).clone());
-    owned.push(rockMat);
-    const bedGeo = new THREE.BoxGeometry(1, 0.3, 1);
-    owned.push(bedGeo);
-    const bed = new THREE.InstancedMesh(bedGeo, rockMat, rockTiles.length);
-    const boulderGeo = new THREE.IcosahedronGeometry(0.5, quality === 'low' ? 0 : 1);
-    {
-      const pos = boulderGeo.attributes.position;
-      const br = rng(seed + 17);
-      const bump = new Map<string, number>();
-      for (let i = 0; i < pos.count; i++) {
-        // the same push for every copy of a corner, so the facets stay closed
-        const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
-        if (!bump.has(key)) bump.set(key, 0.72 + br() * 0.4);
-        const k = bump.get(key)!;
-        pos.setXYZ(i, pos.getX(i) * k, Math.max(-0.1, pos.getY(i) * k * 0.7), pos.getZ(i) * k);
-      }
-      boulderGeo.computeVertexNormals();
-    }
-    owned.push(boulderGeo);
-    const boulders = new THREE.InstancedMesh(boulderGeo, rockMat, rockTiles.length);
-    const spikeGeo = new THREE.ConeGeometry(0.12, 0.6, 6, 2);
-    spikeGeo.translate(0, 0.3, 0);
-    owned.push(spikeGeo);
-    const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => rs() < (cave ? 0.5 : 0.16));
-    const spikes = new THREE.InstancedMesh(spikeGeo, rockMat, Math.max(1, spikeTiles.length));
-    spikes.count = spikeTiles.length;
-    const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
-    rockTiles.forEach((i, k) => {
-      const x = i % b.w;
-      const y = Math.floor(i / b.w);
-      const p = tileToWorld(b, x, y);
-      // one level bed, so no seams show between tiles
-      dummy.position.set(p.x, 0.03, p.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      bed.setMatrixAt(k, dummy.matrix);
-      // boulders: small beside a wall (they must not poke through it), big and loose further out
-      let near = false;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (floorAt(x + dx, y + dy)) near = true;
-      const kind = r();
-      const s = near ? 0.7 + r() * 0.3 : kind < 0.3 ? 0.45 + r() * 0.3 : kind < 0.8 ? 0.9 + r() * 0.5 : 1.5 + r() * 0.5;
-      const off = near ? 0.04 : 0.5;
-      dummy.position.set(p.x + (r() - 0.5) * off, 0.15 + (near ? 0 : (r() - 0.5) * 0.1), p.z + (r() - 0.5) * off);
-      dummy.rotation.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5);
-      dummy.scale.set(s * (0.8 + r() * 0.4), s * (0.4 + r() * 0.8), s * (0.8 + r() * 0.4));
-      if (near) dummy.scale.set(Math.min(dummy.scale.x, 1), dummy.scale.y, Math.min(dummy.scale.z, 1));
-      dummy.updateMatrix();
-      boulders.setMatrixAt(k, dummy.matrix);
-      const tone = 0.75 + r() * 0.45;
-      boulders.setColorAt(k, tint.setRGB(tone, tone, tone * (0.96 + r() * 0.06)));
-    });
-    spikeTiles.forEach((i, k) => {
-      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
-      dummy.position.set(p.x + (rs() - 0.5) * 0.5, 0.2, p.z + (rs() - 0.5) * 0.5);
-      dummy.rotation.set((rs() - 0.5) * 0.2, rs() * 6, (rs() - 0.5) * 0.2);
-      if (cave) dummy.scale.set(0.9 + rs() * 1.3, 0.9 + rs() * 2.6, 0.9 + rs() * 1.3);
-      else dummy.scale.set(0.7 + rs() * 0.8, 0.6 + rs() * 1.1, 0.7 + rs() * 0.8);
-      dummy.updateMatrix();
-      spikes.setMatrixAt(k, dummy.matrix);
-    });
-    dummy.scale.set(1, 1, 1);
-    for (const [m, name] of [
-      [bed, 'rock'],
-      [boulders, 'boulders'],
-      [spikes, 'stalagmites'],
-    ] as const) {
-      m.receiveShadow = true;
-      m.name = name;
-      group.add(m);
-    }
-    // crystal and fungus pockets glowing in the rock
-    if (cave && quality !== 'low') {
-      dressing = caveDressing(b, rockTiles, seed, fog);
-      group.add(dressing.group);
-    }
+  if (rockTiles.length) {
+    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed, fog, group, owned, dummy, tint });
+    if (dressing) group.add(dressing.group);
   }
 
   // ---- walls: on every edge between a floor tile and something else (not an open edge, not a door).
@@ -653,108 +570,6 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       dressing?.dispose();
     },
   };
-}
-
-// ---------------------------------------------------------------- cutaway shader
-
-interface CutawayUniforms {
-  uCam: { value: THREE.Vector2 };
-  uTarget: { value: THREE.Vector2 };
-  uAmount: { value: number };
-}
-
-/** The shader's cut factor, on the CPU (keep the two in step). */
-function cutFactor(u: CutawayUniforms, x: number, z: number): number {
-  let tx = u.uCam.value.x - u.uTarget.value.x;
-  let tz = u.uCam.value.y - u.uTarget.value.y;
-  const len = Math.hypot(tx, tz) || 1;
-  tx /= len;
-  tz /= len;
-  const rx = x - u.uTarget.value.x;
-  const rz = z - u.uTarget.value.y;
-  const ahead = rx * tx + rz * tz;
-  const side = Math.abs(-rx * tz + rz * tx);
-  const ss = THREE.MathUtils.smoothstep;
-  return ss(ahead, 0.05, 0.6) * (1 - ss(side, 6, 10)) * u.uAmount.value;
-}
-
-/** Where a lowered wall stands. */
-export const CUT_HEIGHT = 0.24;
-/** Vertices above this sink with the wall; the base course below stays. */
-const CUT_SPLIT = 0.18;
-
-/** `aCenter` = (wall centre x, wall centre z, how far the piece sinks when cut). */
-function tagCenter(g: THREE.BufferGeometry, cx: number, cz: number, drop: number) {
-  const n = g.attributes.position.count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    a[i * 3] = cx;
-    a[i * 3 + 1] = cz;
-    a[i * 3 + 2] = drop;
-  }
-  g.setAttribute('aCenter', new THREE.BufferAttribute(a, 3));
-}
-
-/** mergeGeometries needs the same attribute set on every piece. */
-function stripForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const keep = ['position', 'normal', 'uv', 'aCenter'];
-  for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
-  return g.index ? g.toNonIndexed() : g;
-}
-
-/**
- * Walls between the camera and the target sink to knee height, smoothly. The wall is
- * cut, not squashed: the upper vertices of each piece move down by the piece's drop
- * (so caps and post tops ride down whole and sit on the stub), and the texture moves
- * with them so its bricks keep their size. All wall materials share one set of uniforms.
- */
-function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms): M {
-  const u: CutawayUniforms = shared ?? {
-    uCam: { value: new THREE.Vector2() },
-    uTarget: { value: new THREE.Vector2() },
-    uAmount: { value: 1 },
-  };
-  m.userData.cutaway = u;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (shader, renderer) => {
-    prev?.call(m, shader, renderer);
-    Object.assign(shader.uniforms, u);
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-attribute vec3 aCenter;
-uniform vec2 uCam;
-uniform vec2 uTarget;
-uniform float uAmount;`
-      )
-      .replace(
-        '#include <uv_vertex>',
-        `float cutDrop = 0.0;
-{
-  vec2 toCam = normalize(uCam - uTarget);
-  vec2 rel = aCenter.xy - uTarget;
-  float ahead = dot(rel, toCam);
-  float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
-  float cut = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;
-  cutDrop = cut * aCenter.z * step(${CUT_SPLIT.toFixed(2)}, position.y);
-}
-vec2 cutUv = vec2(uv.x, uv.y - cutDrop / ${WALL_HEIGHT.toFixed(3)});
-#define uv cutUv
-#include <uv_vertex>
-#undef uv`
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-transformed.y -= cutDrop;`
-      );
-  };
-  // keep in step with cutFactor()
-  // the patch is the same for every material and uniforms are bound per material,
-  // so one program per base material type is enough
-  m.customProgramCacheKey = () => 'cutaway2';
-  return m;
 }
 
 // ---------------------------------------------------------------- rough rock

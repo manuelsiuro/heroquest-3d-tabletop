@@ -2,7 +2,7 @@
 // path, targets, hover) and floating text (damage numbers, words) that rises and fades.
 
 import * as THREE from 'three';
-import { tileToWorld } from './board';
+import { tileToWorld } from './tiles';
 
 export interface Highlights {
   reach?: Iterable<number>;

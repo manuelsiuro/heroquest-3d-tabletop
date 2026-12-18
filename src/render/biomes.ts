@@ -16,7 +16,7 @@ export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ru
  * quarter (black water, house fronts and roofs, posts, drifting wreckage) or a ruin (fallen
  * columns, stumps, blocks).
  */
-type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin';
+export type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin';
 
 export interface BiomeDef {
   /** Wall stone colour. */

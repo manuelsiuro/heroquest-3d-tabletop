@@ -13,7 +13,7 @@ import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../mode
 import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type Tile, type VentProp } from '../models/setpieces';
 import type { BurstKind, Quality, SceneHost } from '../types';
 import { BIOME_DEFS } from '../biomes';
-import { tileToWorld, tileYaw } from './board';
+import { tileToWorld, tileYaw } from './tiles';
 import type { FogOfWar } from './fog';
 import { easeInQuad, smooth01 } from '../../lib/math';
 
