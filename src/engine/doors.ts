@@ -1,7 +1,8 @@
 // The Deep Vaults' doors: keys picked up, carried, dropped and turned in their lock; doors broken
 // down (loud: the tide rises, sleepers wake); rune seals opened by their switch; secret ways
-// found by a search (an illusory wall then stands open, a hidden sconce can be used). A written
-// quest has none of these, so none of this runs there.
+// found by a search or a cave flare (an illusory wall then stands open, a hidden sconce can be
+// used). A written quest has none of these, so none of this runs there, except the search's
+// finding of ordinary traps and secret doors (revealHidden), which it shares.
 
 import { DOORS } from '../content/doors';
 import { XP } from '../content/growth';
@@ -9,7 +10,7 @@ import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { heroAtk, standable } from './queries';
-import { DoorState, HeroState, KeyColor, MonsterState, PieceState } from './types';
+import { DoorState, DX, DY, HeroState, KeyColor, MonsterState, PieceState } from './types';
 import { changeDread, updateVision } from './world';
 import { gainXp } from './growth';
 
@@ -78,11 +79,15 @@ export function unlockDoor(ctx: Ctx, h: HeroState, d: DoorState) {
 /**
  * A blow at a locked or stuck door: the hero's attack dice, each hit wearing it down; at no
  * toughness left it gives way, open for good. Loud: the tide rises and sleepers nearby wake.
+ * Like any blow it carries a kindled weapon's dice and a bull tonic's, and spends them.
  */
 export function bashDoor(ctx: Ctx, h: HeroState, d: DoorState) {
   const { s } = ctx;
   h.turn.acted = true;
-  const dice = rollRunes(s, Math.max(1, heroAtk(h)));
+  const n = Math.max(1, heroAtk(h));
+  h.kindled = false;
+  if (h.might) delete h.might;
+  const dice = rollRunes(s, n);
   const hits = countHits(dice);
   const left = Math.max(0, (d.toughness ?? (d.lock !== undefined ? DOORS.lockToughness : DOORS.stuckToughness)) - hits);
   d.toughness = left;
@@ -121,9 +126,39 @@ export function workSwitch(ctx: Ctx, h: HeroState, p: PieceState) {
 }
 
 /**
- * A search of an area finds what the Deep Vaults hide there besides secret doors: hidden sconces.
- * Returns how many. (Secret doors are found by the search itself; an illusory wall found stands open.)
+ * A search (or a cave flare's light) of an area, `inArea`, finds what is hidden there: traps, a
+ * kinded chest's trap (opening it is then safe), secret doors (an illusory wall, once seen through,
+ * stands open) and hidden sconces. A hidden passage (a secret rune door) is never found this way,
+ * only through its sconce. Returns how many traps and how many secrets were found.
  */
+export function revealHidden(ctx: Ctx, inArea: (x: number, y: number) => boolean): { traps: number; secrets: number } {
+  const { s } = ctx;
+  let traps = 0;
+  for (const t of s.traps) {
+    if (t.found || t.spent || !inArea(t.x, t.y)) continue;
+    t.found = true;
+    traps++;
+  }
+  for (const c of s.chests) {
+    if (!c.kind || !c.trap || c.opened || c.trapFound || !inArea(c.x, c.y)) continue;
+    c.trapFound = true;
+    traps++;
+  }
+  let secrets = 0;
+  let opened = false;
+  for (const d of s.doors) {
+    if (!d.secret || d.found || d.rune) continue;
+    if (!inArea(d.x, d.y) && !inArea(d.x + DX[d.d], d.y + DY[d.d])) continue;
+    d.found = true;
+    if (d.illusory) d.open = opened = true;
+    secrets++;
+  }
+  secrets += findSwitches(ctx, inArea);
+  if (opened) updateVision(ctx);
+  return { traps, secrets };
+}
+
+/** Hidden sconces in `inArea` are found. Returns how many. */
 export function findSwitches(ctx: Ctx, inArea: (x: number, y: number) => boolean): number {
   let n = 0;
   for (const p of ctx.s.pieces) {

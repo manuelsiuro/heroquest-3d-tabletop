@@ -27,7 +27,7 @@ import { aim, castSpell, useBeltItem } from './effects';
 import { echoes, fleetfoot, gainXp, grow, matchFoes, roundWard, talentDice } from './growth';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
-import { bashDoor, findSwitches, pickUpKeys, takeChestKey, unlockDoor, workSwitch } from './doors';
+import { bashDoor, pickUpKeys, revealHidden, takeChestKey, unlockDoor, workSwitch } from './doors';
 import { lineOfSight } from './los';
 import { atExit, pickNextHero, tryEscape, win } from './outcome';
 import { addConsumable } from './party';
@@ -82,8 +82,6 @@ import {
   Action,
   BeltItem,
   ConsumableId,
-  DX,
-  DY,
   GameState,
   HeroState,
   SpellId,
@@ -175,7 +173,6 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     case 'bash': {
       const door = s.doors.find((d) => d.id === act.id);
       if (!door || !bashTargets(s, h).includes(door.id)) return !canAct(s, h) ? 'err.acted' : door?.rune ? 'err.sealed' : 'err.noBash';
-      h.kindled = false;
       bashDoor(ctx, h, door);
       return null;
     }
@@ -480,32 +477,7 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
     const i = y * b.w + x;
     return room > 0 ? b.region[i] === room : b.region[i] === 0 && vis[i] === 1;
   };
-  let traps = 0;
-  for (const t of s.traps) {
-    if (!t.found && !t.spent && inArea(t.x, t.y)) {
-      t.found = true;
-      traps++;
-    }
-  }
-  // a Deep Vaults trapped chest: the search finds its trap (opening it is then safe)
-  for (const c of s.chests) {
-    if (c.kind && c.trap && !c.opened && !c.trapFound && inArea(c.x, c.y)) {
-      c.trapFound = true;
-      traps++;
-    }
-  }
-  let secrets = 0;
-  for (const d of s.doors) {
-    // a hidden passage (a secret rune door) is found only through its switch
-    if (!d.secret || d.found || d.rune) continue;
-    if (inArea(d.x, d.y) || inArea(d.x + DX[d.d], d.y + DY[d.d])) {
-      d.found = true;
-      // an illusory wall, once seen through, is walked through
-      if (d.illusory) d.open = true;
-      secrets++;
-    }
-  }
-  secrets += findSwitches(ctx, inArea);
+  const { traps, secrets } = revealHidden(ctx, inArea);
   ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
   gainXp(ctx, h.id, secrets * XP.secret, 'secret');
 }

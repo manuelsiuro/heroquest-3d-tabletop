@@ -95,13 +95,17 @@ export function Results({
             {t('result.lootGold', { n: end.stats.loot })}
           </p>
         )}
-        {/* a delve floor's side quests, done or not */}
-        <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
-          <SidequestList state={end.state} dark heading />
-        </div>
-        <div className="hidden max-w-full justify-center [@media(max-height:520px)]:flex">
-          <SidequestChips state={end.state} />
-        </div>
+        {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
+        {end.state.sidequests?.length ? (
+          <>
+            <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
+              <SidequestList state={end.state} dark heading />
+            </div>
+            <div className="hidden max-w-full justify-center [@media(max-height:520px)]:flex">
+              <SidequestChips state={end.state} />
+            </div>
+          </>
+        ) : null}
         <ul className="flex gap-2">
           {campaign.party.map((p) => {
             const h = end.state.heroes.find((hh) => hh.id === p.cls)!;

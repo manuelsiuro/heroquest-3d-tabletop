@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { XP } from '../src/content/growth';
 import { DOORS } from '../src/content/doors';
 import { delveId } from '../src/content/delve/spec';
+import { SPELL_NUMBERS } from '../src/content/spells';
 import { questById } from '../src/content/quests';
 import { boardOf, EDGE_OPEN } from '../src/engine/board';
 import { cloneState } from '../src/engine/clone';
-import { reachable } from '../src/engine/queries';
+import { bashTargets, heroAtk, reachable } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { DX, DY, type DoorState, type GameState, type QuestDef } from '../src/engine/types';
@@ -89,7 +90,10 @@ describe('locked doors and keys (the Deep Vaults)', () => {
     const [x, y] = nearSide(q, d);
     const s = standAt(q, x, y);
     expect(step(s, { a: 'door', id: d.id }).error).toBe('err.locked');
+    expect(bashTargets(s, hero(s))).toContain(d.id);
     hero(s).keys = [d.lock!];
+    // with its key, the door is unlocked, not broken down (one button, not two)
+    expect(bashTargets(s, hero(s))).not.toContain(d.id);
     const r = step(s, { a: 'door', id: d.id });
     expect(r.error).toBeUndefined();
     expect(doorOf(r.state, d.id).open).toBe(true);
@@ -143,6 +147,22 @@ describe('locked doors and keys (the Deep Vaults)', () => {
     expect(step(s, { a: 'bash', id: d.id }).error).toBeDefined();
   });
 
+  it('a blow at a door carries a kindled weapon and a bull tonic, and spends both', () => {
+    const q = floorWith((qq) => qq.doors.some((d) => d.stuck));
+    const d = createGame(q, freshParty(), 7).doors.find((dd) => dd.stuck)!;
+    const [x, y] = nearSide(q, d);
+    const s = standAt(q, x, y);
+    const base = heroAtk(hero(s));
+    hero(s).might = 2;
+    hero(s).kindled = true;
+    const r = step(s, { a: 'bash', id: d.id });
+    expect(r.error).toBeUndefined();
+    const bash = r.events.find((e) => e.t === 'bash')!;
+    expect(bash.t === 'bash' && bash.dice.length).toBe(base + 2 + SPELL_NUMBERS.kindleDice);
+    expect(hero(r.state).might).toBeUndefined();
+    expect(hero(r.state).kindled).toBe(false);
+  });
+
   it('a rune seal cannot be broken down; its rune stone opens it, wherever it stands', () => {
     const q = floorWith((qq) => qq.pieces?.some((p) => p.type === 'runestone') ?? false);
     const s0 = createGame(q, freshParty(), 7);
@@ -180,6 +200,30 @@ describe('locked doors and keys (the Deep Vaults)', () => {
     h2.turn.moveLeft = 3;
     h2.turn.rolled = 3;
     expect(reachable(r.state, h2.id).has(far[1] * b.w + far[0])).toBe(true);
+  });
+
+  it('a cave flare finds what a search would: an illusory wall stands open, a hidden passage stays hidden', () => {
+    const flareAt = (q: QuestDef, d: DoorState) => {
+      const [x, y] = nearSide(q, d);
+      const s = standAt(q, x, y);
+      hero(s).belt = { ...hero(s).belt, cave_flare: 1 };
+      const r = step(s, { a: 'use', item: 'cave_flare' });
+      expect(r.error).toBeUndefined();
+      return r;
+    };
+    const qi = floorWith((qq) => qq.doors.some((d) => d.illusory));
+    const wall = createGame(qi, freshParty(), 7).doors.find((d) => d.illusory)!;
+    const lit = doorOf(flareAt(qi, wall).state, wall.id);
+    expect(lit.found && lit.open).toBe(true);
+    const qp = floorWith((qq) => qq.doors.some((d) => d.secret && d.rune));
+    const pass = createGame(qp, freshParty(), 7).doors.find((d) => d.secret && d.rune)!;
+    const r = flareAt(qp, pass);
+    const passage = doorOf(r.state, pass.id);
+    expect(passage.found || passage.open).toBeFalsy();
+    // experience only for what was found (a sconce in the light, say), not for the passage
+    const found = r.events.find((e) => e.t === 'found');
+    const xp = r.events.filter((e) => e.t === 'xp' && e.reason === 'secret').reduce((n, e) => n + (e.t === 'xp' ? e.amount : 0), 0);
+    expect(xp).toBe((found?.t === 'found' ? found.secrets : 0) * XP.secret);
   });
 
   it('written quests have none of it', () => {

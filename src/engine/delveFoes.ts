@@ -75,14 +75,31 @@ export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: numbe
 /**
  * Throws hero h one tile straight away from monster m. If a wall, a closed door, a figure, a
  * chasm or a hazard is in the way, the hero is slammed into it instead and takes the slam damage.
+ * A throw is no step: a tile where a step would do something (a trap, a key, a pile, a dropped
+ * relic, the exit, a room nobody has entered yet) stops the hero the same way.
  */
+/** Whether stepping onto (x, y) would do something besides moving the hero there (see knockBack). */
+function eventful(ctx: Ctx, x: number, y: number): boolean {
+  const { s, b, q } = ctx;
+  const at = (p: { x: number; y: number }) => p.x === x && p.y === y;
+  const room = b.region[y * b.w + x];
+  return (
+    s.traps.some((t) => !t.spent && at(t)) ||
+    Boolean(s.keys?.some(at)) ||
+    s.loot.some(at) ||
+    s.dropped.some(at) ||
+    Boolean(q.exit && q.exit[0] === x && q.exit[1] === y) ||
+    (room > 0 && !s.entered.includes(room))
+  );
+}
+
 function knockBack(ctx: Ctx, m: MonsterState, h: HeroState) {
   const { s, b } = ctx;
   const d = dirBetween(m.x, m.y, h.x, h.y);
   if (d < 0) return;
   const x = h.x + DX[d];
   const y = h.y + DY[d];
-  const clear = passable(b, s.doors, h.x, h.y, d) && isFree(s, b, x, y) && !hazardous(s, y * b.w + x);
+  const clear = passable(b, s.doors, h.x, h.y, d) && isFree(s, b, x, y) && !hazardous(s, y * b.w + x) && !eventful(ctx, x, y);
   if (!clear) {
     ctx.ev.push({ t: 'knock', id: m.id, hero: h.id, x: h.x, y: h.y, slam: true });
     damageHero(ctx, h, BEHAVIOUR.slamDamage, 'hazard');

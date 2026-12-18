@@ -370,6 +370,7 @@ export const en = {
   'act.statue': 'Shove',
   'act.bridge': 'Cut the ropes',
   'act.unlock': 'Unlock the door',
+  'act.short.unlock': 'Unlock',
   'act.bash': 'Break down',
   'act.runestone': 'Touch the stone',
   'act.sconce': 'Pull the sconce',

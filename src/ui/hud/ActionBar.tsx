@@ -154,7 +154,7 @@ export function ActionBar(props: {
           id: 'door',
           icon: 'door',
           label: unlock ? t('act.unlock') : t('act.door'),
-          short: unlock ? undefined : t('act.short.door'),
+          short: unlock ? t('act.short.unlock') : t('act.short.door'),
           tip: unlock ? t('tip.unlock') : t('tip.door'),
           code: keyOf('door'),
           enabled: doorsNear.length > 0,

@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { EVENT_CARDS } from '../content/events';
-import type { Campaign } from '../engine/campaign';
+import { newCampaign, type Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { boardOfState, heroById } from '../engine/queries';
 import type { Ctx } from '../engine/ctx';
@@ -131,6 +131,8 @@ export default function DevTool() {
   const seedNum = () => Math.abs(Math.floor(Number(seed))) || 1;
   const startQuest = (id: string) => {
     enterSandbox();
+    // a quest is played by a campaign's company: none yet (the title screen), a new sandbox one
+    if (b.app && !b.app.campaign()) b.app.setCampaign(newCampaign());
     b.app?.startQuest(id, seedNum());
   };
 

@@ -22,8 +22,8 @@ import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySel
 let quality = startQuality('high');
 
 const { renderer, scene, camera, controls } = createStage(40);
-camera.position.set(0, 15, 16);
-controls.target.set(0, 0.3, 2.6);
+camera.position.set(0, 15, 17);
+controls.target.set(0, 0.3, 3.6);
 controls.update();
 
 addBoardSlab(scene, 18, 20);
@@ -32,7 +32,7 @@ const WZ = -4.5;
 addWallSegment(scene, -9, -6.5, WZ);
 addWallSegment(scene, -5.5, -4.5, WZ);
 addWallSegment(scene, -3.5, 9, WZ);
-// a front wall for the Deep Vaults' wall decor (its face looks back at the rows)
+// a front wall for the Deep Vaults' wall decor (hung on its outer face, towards the camera)
 const FZ = 9.6;
 addWallSegment(scene, -9, 9, FZ);
 addPreviewLights(scene);
@@ -133,11 +133,12 @@ function build() {
     place(createDecor(k, 29), x, 6.2);
     x += 1.2;
   }
+  // (on the front wall's outer face, the one the default camera sees)
   x = -7.5;
-  const back = FZ - WALL_THICKNESS / 2;
+  const front = FZ + WALL_THICKNESS / 2;
   for (const k of DECOR_WALL_ALL.filter((kk) => !DECOR_WALL.includes(kk))) {
-    place(createDecor(k, 3), x, back, Math.PI, WALL_DECOR_MOUNT_Y[k] ?? 0);
-    place(createDecor(k, 8), x + 1.4, back, Math.PI, WALL_DECOR_MOUNT_Y[k] ?? 0);
+    place(createDecor(k, 3), x, front, 0, WALL_DECOR_MOUNT_Y[k] ?? 0);
+    place(createDecor(k, 8), x + 1.4, front, 0, WALL_DECOR_MOUNT_Y[k] ?? 0);
     x += 3.2;
   }
   // the Deep Vaults' treasure: a chest of each kind (a trapped one looks plain), then the

@@ -201,7 +201,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
     const to = killer?.alive ? killer : living.length ? living.reduce((a, c) => (d(c) < d(a) ? c : a)) : undefined;
     if (to) makeOffer(ctx, to.id, 'boss');
   }
-  onSlain(ctx, m);
+  onSlain(ctx, m, killer?.id);
 }
 
 /** What a monster leaves when it is gone for good: an elite lowers the tide; its loot. */

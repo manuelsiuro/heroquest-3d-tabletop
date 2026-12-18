@@ -14,13 +14,28 @@ const COLOR: Record<SidequestLine['status'], string> = {
 
 const iconOf = (l: SidequestLine) => (l.status === 'done' ? 'check' : l.status === 'failed' ? 'close' : l.icon);
 
-/** The top bar's row: an icon, a short name and the progress of each (the full title on hover). */
-export function SidequestChips({ state }: { state: GameState }) {
+/**
+ * The top bar's row: an icon, a short name and the progress of each (the full title on hover).
+ * `compact`: icons only, on one line that never wraps (short landscape screens, where the row sits
+ * at the end of the goal line so the hero cards below keep their room).
+ */
+export function SidequestChips({ state, compact = false, className = '' }: { state: GameState; compact?: boolean; className?: string }) {
   useLang();
   const lines = sidequestLines(state);
   if (!lines.length) return null;
+  if (compact)
+    return (
+      <ul className={`shrink-0 flex-nowrap items-center gap-1 ${className || 'flex'}`} aria-label={t('side.title')}>
+        {lines.map((l) => (
+          <li key={l.id} className={`flex items-center ${COLOR[l.status]}`} title={`${l.title}${l.progress ? ` · ${l.progress}` : ''}`}>
+            <Icon name={iconOf(l)} size={12} />
+            <span className="sr-only">{l.short}</span>
+          </li>
+        ))}
+      </ul>
+    );
   return (
-    <ul className="mt-0.5 flex min-w-0 flex-wrap gap-x-2.5 gap-y-0.5 text-[0.74rem] leading-tight max-[400px]:text-[0.7rem]" aria-label={t('side.title')}>
+    <ul className={`mt-0.5 flex min-w-0 flex-wrap gap-x-2.5 gap-y-0.5 text-[0.74rem] leading-tight max-[400px]:text-[0.7rem] ${className}`} aria-label={t('side.title')}>
       {lines.map((l) => (
         <li key={l.id} className={`flex max-w-full min-w-0 items-center gap-1 ${COLOR[l.status]}`} title={`${l.title}${l.progress ? ` · ${l.progress}` : ''}`}>
           <Icon name={iconOf(l)} size={11} className="shrink-0" />

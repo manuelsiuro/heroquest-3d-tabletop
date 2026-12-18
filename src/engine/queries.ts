@@ -426,10 +426,15 @@ export function doorBlock(d: DoorState, h: { keys?: HeroState['keys'] }): string
   return null;
 }
 
-/** Locked or stuck doors next to the hero that the hero may try to break down now (never a sealed one). */
+/**
+ * Locked or stuck doors next to the hero that the hero may try to break down now: never a sealed
+ * one, nor a locked one whose key the hero carries (it is simply unlocked).
+ */
 export function bashTargets(s: GameState, h: HeroState): string[] {
   if (!canTakeAction(s, h)) return [];
-  return s.doors.filter((d) => !d.open && (d.lock !== undefined || d.stuck) && !d.rune && !(d.secret && !d.found) && atDoor(d, h)).map((d) => d.id);
+  return s.doors
+    .filter((d) => !d.open && (d.stuck || (d.lock !== undefined && !h.keys?.includes(d.lock))) && !d.rune && !(d.secret && !d.found) && atDoor(d, h))
+    .map((d) => d.id);
 }
 
 /** The switch (a rune stone or a sconce) that opens sealed door `doorId`, if any. */

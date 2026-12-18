@@ -69,7 +69,7 @@ export function TopBar(props: {
         <div className="f-plate pointer-events-auto flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-2 pl-4 sm:max-w-xl sm:flex-initial sm:gap-3 sm:pr-2.5">
           <div className="min-w-0 flex-1">
             <h1 className="f-title line-clamp-2 text-[0.9rem] leading-tight text-balance max-[400px]:text-[0.8rem] max-[400px]:tracking-[0.02em] sm:text-base">{questT(s.questId, 'title')}</h1>
-            <p
+            <div
               className={`flex items-start gap-1.5 text-[0.82rem] leading-tight max-[400px]:text-[0.76rem] ${urgent ? 'font-bold text-[#ff7a5a]' : 'text-[#d6c4a1]'}`}
               title={questT(s.questId, 'goal')}
             >
@@ -77,9 +77,11 @@ export function TopBar(props: {
                 className={`mt-[0.4em] inline-block h-1.5 w-1.5 shrink-0 rotate-45 ${urgent ? 'animate-pulse bg-[#ff4a1a] shadow-[0_0_8px_#ff2a0a]' : 'bg-[#ffb35c] shadow-[0_0_6px_#ff7a2a]'}`}
                 aria-hidden="true"
               />
-              <span className="line-clamp-2">{progress ?? questT(s.questId, 'goal')}</span>
-            </p>
-            <SidequestChips state={s} />
+              <span className="line-clamp-2 min-w-0 flex-1">{progress ?? questT(s.questId, 'goal')}</span>
+              {/* short landscape screens: the side quests as icons at the end of this line (no line of their own) */}
+              <SidequestChips state={s} compact className="mt-[0.15em] hidden [@media(max-height:520px)]:flex" />
+            </div>
+            <SidequestChips state={s} className="[@media(max-height:520px)]:hidden" />
           </div>
           {/* phones keep the room for the title and the tide: the round shows in its banner and the chronicle */}
           <span className="f-medal hidden shrink-0 sm:inline-flex" title={t('hud.round', { n: s.round })}>

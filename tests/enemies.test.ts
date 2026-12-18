@@ -133,6 +133,18 @@ describe('the Deep Vaults’ own monsters', () => {
         const r = within(t, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
         expect([hero(r.state, 'sellsword').x, hero(r.state, 'sellsword').y]).toEqual([x + 1, y]);
         expect(of(r.events, 'knock')[0]).toMatchObject({ x: x + 1, y, hero: 'sellsword' });
+        // a throw is no step: onto a trap, a pile or a key, the hero is slammed instead (nothing springs, nothing is picked up)
+        for (const lay of [
+          (u: GameState) => u.traps.push({ id: 'tk', x: x + 1, y, type: 'pit', found: false, spent: false }),
+          (u: GameState) => u.loot.push({ id: 'lk', x: x + 1, y, gold: 5, items: [] }),
+          (u: GameState) => (u.keys = [{ key: 'iron', x: x + 1, y }]),
+        ]) {
+          const u = structuredClone(t);
+          lay(u);
+          const r2 = within(u, (ctx) => afterBlow(ctx, ctx.s.monsters[0], ctx.s.heroes[0], 99));
+          expect([hero(r2.state, 'sellsword').x, hero(r2.state, 'sellsword').y]).toEqual([x, y]);
+          expect(of(r2.events, 'knock')[0]).toMatchObject({ slam: true });
+        }
       }
     expect(found).toBe(true);
     // against a wall: no throw, a slam and its damage

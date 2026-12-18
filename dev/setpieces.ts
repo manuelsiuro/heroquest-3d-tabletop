@@ -164,15 +164,16 @@ function build() {
   P.bones = place('bones', createBonePile(q), at(14, 5));
   P.ritual = place('ritual', createRitualCircle(q), at(16, 5));
   P.portcullis = place('portcullis', createPortcullis(q), new THREE.Vector3(gapX, 0, WZ));
-  // the Deep Vaults' doors and secrets: four doors on the front row, keys and a rune stone
-  // before them, a sconce and the two signs of a secret door on the back wall
+  // the Deep Vaults' doors and secrets: four doors in the free band between the prop rows and
+  // the elite figures (in the default view, clear of the readout), keys and a rune stone between
+  // the two rows behind them, a sconce and the two signs of a secret door on the back wall
   const door = (spec: Parameters<typeof createWorkedDoor>[0]) => createWorkedDoor(spec, q) as unknown as SetPiece;
-  P.locked = place('locked', door({ lock: 'brass', secret: false }), at(10, 11));
-  P.stuck = place('stuck', door({ stuck: true, secret: false }), at(12, 11));
-  P.rune = place('rune', door({ rune: true, secret: false }), at(14, 11));
-  P.illusory = place('illusory', door({ illusory: true, secret: true }), at(16, 11));
-  KEY_COLORS.forEach((k, i) => (P[`key:${k}`] = place(`key:${k}`, createKey(k, q), at(10 + i, 10))));
-  P.runestone = place('runestone', createRunestone(q), at(14, 9.6));
+  P.locked = place('locked', door({ lock: 'brass', secret: false }), at(10, 6.5));
+  P.stuck = place('stuck', door({ stuck: true, secret: false }), at(12, 6.5));
+  P.rune = place('rune', door({ rune: true, secret: false }), at(14, 6.5));
+  P.illusory = place('illusory', door({ illusory: true, secret: true }), at(16, 6.5));
+  KEY_COLORS.forEach((k, i) => (P[`key:${k}`] = place(`key:${k}`, createKey(k, q), at(10 + i, 3.6))));
+  P.runestone = place('runestone', createRunestone(q), at(15, 3.6));
   P.sconce = place('sconce', createSconce(q), at(3, 0));
   P.cracks = place('cracks', createSecretSign('cracks', q), new THREE.Vector3(at(4, 0).x, 0, WZ));
   P.draught = place('draught', createSecretSign('draught', q), new THREE.Vector3(at(8, 0).x, 0, WZ));

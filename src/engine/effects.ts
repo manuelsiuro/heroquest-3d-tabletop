@@ -6,7 +6,8 @@ import { DELVE_BELT } from '../content/delveLoot';
 import { BELT_NUMBERS } from '../content/items';
 import { herbHeal } from '../content/trinkets';
 import { SPELL_NUMBERS } from '../content/spells';
-import { cheb } from './board';
+import { cheb, inside } from './board';
+import { revealHidden } from './doors';
 import { damageMonster, heal, igniteBarrels, resolveAttack, slay } from './combat';
 import { gainXp, spellDice } from './growth';
 import { XP } from '../content/growth';
@@ -223,7 +224,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
 
 /**
  * A cave flare lights the ground within its reach that the hero can see (in a room, that room's
- * tiles only): it is explored, and hidden traps and secret doors there are found.
+ * tiles only): it is explored, and what a search there would find is found (engine/doors.ts).
  */
 function flare(ctx: Ctx, h: HeroState) {
   const { s } = ctx;
@@ -239,18 +240,7 @@ function flare(ctx: Ctx, h: HeroState) {
       s.explored[i] = 1;
     }
   ctx.ev.push({ t: 'flare', hero: h.id, x: h.x, y: h.y, r });
-  let traps = 0;
-  for (const t of s.traps) {
-    if (t.found || t.spent || !lit.has(t.y * b.w + t.x)) continue;
-    t.found = true;
-    traps++;
-  }
-  let secrets = 0;
-  for (const d of s.doors) {
-    if (!d.secret || d.found || !(lit.has(d.y * b.w + d.x) || lit.has((d.y + DY[d.d]) * b.w + d.x + DX[d.d]))) continue;
-    d.found = true;
-    secrets++;
-  }
+  const { traps, secrets } = revealHidden(ctx, (x, y) => inside(b, x, y) && lit.has(y * b.w + x));
   if (traps || secrets) ctx.ev.push({ t: 'found', traps, secrets, hero: h.id });
   gainXp(ctx, h.id, secrets * XP.secret, 'secret');
 }

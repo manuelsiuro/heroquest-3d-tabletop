@@ -20,7 +20,7 @@ import { countBlocks, countHits, rollRunes } from './dice';
 import { gatherAt, placeLoot } from './loot';
 import { activeHero, monsterAttackBonus, onBoard, touching } from './queries';
 import { applyElite } from './spawn';
-import type { GameState, HeroState, MonsterState, QuestDef, SidequestDef, SidequestState } from './types';
+import type { GameState, HeroClass, HeroState, MonsterState, QuestDef, SidequestDef, SidequestState } from './types';
 import { updateVision } from './world';
 
 /** The floor's side quests as it starts: all open, the prisoner at full Body, each champion with its trait. */
@@ -168,9 +168,14 @@ function openVault(ctx: Ctx, def: SidequestDef) {
   updateVision(ctx);
 }
 
-/** A monster is gone for good: a champion's side quest is done, its reward where it fell. */
-export function championSlain(ctx: Ctx, m: MonsterState) {
-  for (const [st, def] of open(ctx, 'champion')) if (def.target === m.id) settle(ctx, st, def, 'done', undefined, m);
+/**
+ * A monster is gone for good: a champion's side quest is done, its reward where it fell. Its slayer
+ * (`by`, still alive) gains the experience in full and the others a share; felled by nobody in
+ * particular (a trap, a falling stone), every living hero alike.
+ */
+export function championSlain(ctx: Ctx, m: MonsterState, by?: HeroClass) {
+  const slayer = by ? ctx.s.heroes.find((h) => h.id === by && h.alive) : undefined;
+  for (const [st, def] of open(ctx, 'champion')) if (def.target === m.id) settle(ctx, st, def, 'done', slayer, m);
 }
 
 /**

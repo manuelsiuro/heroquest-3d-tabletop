@@ -7,7 +7,7 @@ import { gatherAll } from './loot';
 import { onBoard } from './queries';
 import { sellValuables } from './valuables';
 import { championSlain, closeSidequests } from './sidequest';
-import { GameState, HeroState, MonsterState, Objective } from './types';
+import { GameState, HeroClass, HeroState, MonsterState, Objective } from './types';
 
 export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
@@ -89,12 +89,15 @@ export function tryEscape(ctx: Ctx, h: HeroState): boolean {
   return true;
 }
 
-/** Monster m is gone for good: a slay objective's target wins the quest, a slayEscape one starts the collapse. */
-export function onSlain(ctx: Ctx, m: MonsterState) {
+/**
+ * Monster m is gone for good (slain by hero `by`, if a hero did it): a slay objective's target wins
+ * the quest, a slayEscape one starts the collapse, a champion's side quest is done.
+ */
+export function onSlain(ctx: Ctx, m: MonsterState, by?: HeroClass) {
   const o = ctx.q.objective;
   if (o.kind === 'slay' && o.target === m.id) win(ctx);
   if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
-  if (ctx.s.sidequests) championSlain(ctx, m);
+  if (ctx.s.sidequests) championSlain(ctx, m, by);
 }
 
 /** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */

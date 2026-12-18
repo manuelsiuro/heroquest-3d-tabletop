@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { forceSidequests, sidequestCount } from '../src/content/delve/sidequests';
 import { generateFloor } from '../src/content/delve/generate';
 import { delveId, type DelveSpec } from '../src/content/delve/spec';
+import { XP } from '../src/content/growth';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS, questById } from '../src/content/quests';
 import { CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
@@ -264,6 +265,12 @@ describe('side quests: the rules', () => {
       ),
     );
     expect(stOf(r.state, 'champion').status).toBe('done');
+    // the slayer gains the side quest's worth in full, every other living hero a share
+    const paid = (cls: HeroClass) =>
+      r.events.filter((e) => e.t === 'xp' && e.reason === 'sidequest' && e.hero === cls).reduce((n, e) => n + (e.t === 'xp' ? e.amount : 0), 0);
+    expect(paid('sellsword')).toBe(SIDEQUEST_XP.champion);
+    for (const h of r.state.heroes) if (h.alive && h.id !== 'sellsword') expect(paid(h.id)).toBe(Math.floor(SIDEQUEST_XP.champion * XP.assist));
+    expect(r.events.find((e) => e.t === 'sidequest' && e.status === 'done')).toMatchObject({ hero: 'sellsword' });
     const pile = r.state.loot.find((l) => l.x === m.x && l.y === m.y)!;
     expect(pile.gold).toBeGreaterThanOrEqual(def.gold);
     expect(stOf(run(sandbox(questById(id)), (ctx) => win(ctx)).state, 'champion').status).toBe('failed');
