@@ -5,10 +5,29 @@
 // Every sound is scheduled at an absolute time, so the same code plays live
 // (schedule() called from a timer) and renders offline (dev/audio.html).
 
-import type { Biome } from '../engine/types';
+import { BIOMES, type Biome } from '../engine/types';
 
 export type Ambience = 'title' | Biome;
-export const AMBIENCES: Ambience[] = ['title', 'gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'];
+export const AMBIENCES: Ambience[] = ['title', ...BIOMES];
+
+/**
+ * Fades a layer's gain to silence with time constant `tau` and stops its sources `stopAfter`
+ * seconds later. `hold`: keep the level reached so far (cancelling a fade-in on its own snaps the
+ * gain to 0, a click).
+ */
+function fadeLayer(gain: GainNode, nodes: AudioScheduledSourceNode[], t: number, tau: number, stopAfter: number, hold = false) {
+  const level = gain.gain.value;
+  gain.gain.cancelScheduledValues(t);
+  if (hold) gain.gain.setValueAtTime(level, t);
+  gain.gain.setTargetAtTime(0, t, tau);
+  for (const n of nodes) {
+    try {
+      n.stop(t + stopAfter);
+    } catch {
+      /* already stopped */
+    }
+  }
+}
 
 type Extra = 'whisper' | 'chain' | 'fire' | 'water' | 'choir' | 'gust' | 'toll' | 'echo' | 'lap' | 'creak' | 'drowned' | 'settle';
 
@@ -314,11 +333,8 @@ export class Soundscape {
       nodes.forEach((n) => (n instanceof AudioBufferSourceNode ? n.start(t, this.rand() * 3) : n.start(t)));
       this.quake = { gain, nodes };
     } else if (!on && this.quake) {
-      const q = this.quake;
+      fadeLayer(this.quake.gain, this.quake.nodes, t, 0.8, 4);
       this.quake = null;
-      q.gain.gain.cancelScheduledValues(t);
-      q.gain.gain.setTargetAtTime(0, t, 0.8);
-      q.nodes.forEach((n) => n.stop(t + 4));
     }
   }
 
@@ -358,9 +374,7 @@ export class Soundscape {
     const td = this.tide;
     if (!td) return;
     this.tide = null;
-    td.gain.gain.cancelScheduledValues(t);
-    td.gain.gain.setTargetAtTime(0, t, 0.5);
-    td.nodes.forEach((n) => n.stop(t + 3));
+    fadeLayer(td.gain, td.nodes, t, 0.5, 3);
   }
 
   /** 0 = exploring, 1 = foes in sight. A rise plays a short swell. */
@@ -490,21 +504,10 @@ export class Soundscape {
     const b = this.beds;
     if (!b) return;
     this.beds = null;
-    // hold the level reached so far: cancelling a fade-in on its own snaps the gain to 0 (a click)
-    const level = b.gain.gain.value;
-    b.gain.gain.cancelScheduledValues(t);
-    b.gain.gain.setValueAtTime(level, t);
-    b.gain.gain.setTargetAtTime(0, t, 0.5);
+    fadeLayer(b.gain, b.nodes, t, 0.5, 3, true);
     // notes already scheduled for this setting fade with it; the next setting gets fresh outputs
     for (const g of [this.shots, this.shotSend]) g.gain.setTargetAtTime(0, t, 0.5);
     [this.shots, this.shotSend] = this.newShots();
-    for (const n of b.nodes) {
-      try {
-        n.stop(t + 3);
-      } catch {
-        /* already stopped */
-      }
-    }
   }
 
   private buildBeds(t: number) {
@@ -699,103 +702,121 @@ export class Soundscape {
     });
 
     for (const x of p.extras) {
-      if (x === 'whisper')
-        add(this.between([5, 10]), [9, 19], (t) => {
-          // breath between the tombs
-          const f = 900 + r() * 500;
-          const dur = 1.6 + r() * 1.2;
-          this.hit(t, dur, { freq: f, freqTo: f * 0.62, q: 4, vol: 0.035, attack: dur * 0.45, release: dur * 0.45, rev: 1.5 });
-          this.hit(t + 0.05, dur, { freq: f * 2.3, freqTo: f * 1.5, q: 6, vol: 0.012, attack: dur * 0.5, release: dur * 0.4, rev: 1.5 });
-        });
-      else if (x === 'chain')
-        add(this.between([4, 9]), [11, 24], (t) => {
-          // chains shifting down a shaft
-          const n = 3 + Math.floor(r() * 4);
-          let at = t;
-          for (let i = 0; i < n; i++) {
-            const f = 430 + r() * 420;
-            this.voice(at, f, 0.3, { vol: 0.018, rev: 1.6, attack: 0.004 });
-            this.voice(at, f * 1.51, 0.2, { vol: 0.009, rev: 1.6, attack: 0.004 });
-            at += 0.06 + r() * 0.16;
-          }
-          // and a pick striking rock
-          if (r() < 0.5) this.hit(at + 0.6, 0.12, { type: 'lowpass', freq: 380, vol: 0.05, rev: 1.3 });
-        });
-      else if (x === 'fire')
-        add(1, [0.12, 0.9], (t) => {
-          // embers cracking
-          this.hit(t, 0.02 + r() * 0.03, { type: 'bandpass', freq: 900 + r() * 1100, q: 1.5, vol: 0.02 + r() * 0.03 });
-        });
-      else if (x === 'water')
-        add(this.between([3, 7]), [6, 14], (t) => {
-          // a slow swallow of water
-          const f = 150 + r() * 60;
-          this.voice(t, f, 0.34, { vol: 0.05, slideTo: f * 0.6, rev: 1 });
-          this.voice(t + 0.12, f * 1.3, 0.3, { vol: 0.03, slideTo: f * 0.7, rev: 1 });
-        });
-      else if (x === 'toll')
-        add(this.between([10, 20]), [26, 52], (t) => {
-          // a bell tolling far off across the fields, two or three slow strokes
-          const strokes = 2 + Math.floor(r() * 2);
-          const f = 98 + r() * 18;
-          for (let k = 0; k < strokes; k++) {
-            const at = t + k * (3.2 + r() * 0.6);
-            [1, 2.0, 2.4, 3.0, 4.2, 5.4].forEach((m, i) =>
-              this.voice(at + i * 0.003, f * m, 7 - i * 0.9, { vol: [0.04, 0.024, 0.018, 0.012, 0.008, 0.005][i], attack: 0.01, rev: 1.6, filter: 1600 }),
-            );
-            this.voice(at, f * 0.5, 6, { vol: 0.03, attack: 0.03, rev: 1.2 });
-          }
-        });
-      else if (x === 'echo')
-        add(this.between([4, 8]), [7, 16], (t) => {
-          // a drop falling a long way into a pool, and the cave answering twice
-          const f = 520 + r() * 400;
-          for (let k = 0; k < 3; k++) {
-            const at = t + k * (0.42 + r() * 0.1);
-            this.voice(at, f * (1 - k * 0.04), 0.3, { vol: 0.045 / (1 + k * 1.6), slideTo: f * 0.62, rev: 2 });
-          }
-          // now and then a stone knocked loose, far down a gallery
-          if (r() < 0.35) {
-            this.hit(t + 1.4, 0.1, { type: 'lowpass', freq: 300, vol: 0.06, rev: 2 });
-            this.hit(t + 1.9, 0.1, { type: 'lowpass', freq: 260, vol: 0.025, rev: 2 });
-          }
-        });
-      else if (x === 'lap')
-        add(this.between([2, 5]), [3, 7], (t) => {
-          // a wave slapping on stone, then running back
-          const f = 340 + r() * 220;
-          this.hit(t, 0.35, { freq: f, freqTo: f * 0.55, q: 1.4, vol: 0.05, attack: 0.08, rev: 0.6 });
-          this.hit(t + 0.3, 0.7, { freq: f * 1.6, freqTo: f * 0.8, q: 2, vol: 0.02, attack: 0.2, release: 0.4, rev: 0.6 });
-        });
-      else if (x === 'creak')
-        add(this.between([6, 12]), [12, 26], (t) => {
-          // old timbers creaking as the water pushes at them
-          const f = 140 + r() * 120;
-          const dur = 0.8 + r() * 1.2;
-          this.voice(t, f, dur, { type: 'sawtooth', vol: 0.022, attack: dur * 0.3, release: dur * 0.3, slideTo: f * (1.15 + r() * 0.3), filter: 900, rev: 0.8 });
-          this.voice(t, f * 2.03, dur, { type: 'square', vol: 0.007, attack: dur * 0.4, release: dur * 0.3, slideTo: f * 2.5, filter: 1300, rev: 0.8 });
-        });
-      else if (x === 'drowned')
-        add(this.between([14, 26]), [30, 60], (t) => {
-          // a bell rung under the water: dull, wavering, swallowed
-          const f = 150 + r() * 30;
-          [1, 2.1, 2.7, 3.6].forEach((m, i) => this.voice(t + i * 0.005, f * m, 5 - i, { vol: 0.03 / (1 + i), attack: 0.02, rev: 1.4, filter: 420, filterTo: 220, slideTo: f * m * 0.985 }));
-        });
-      else if (x === 'settle')
-        add(this.between([5, 10]), [8, 18], (t) => {
-          // stone settling high up, then dust trickling down a long way
-          this.hit(t, 0.12, { type: 'lowpass', freq: 240, vol: 0.06, rev: 2 });
-          const n = 6 + Math.floor(r() * 8);
-          for (let k = 0; k < n; k++) this.hit(t + 0.2 + k * (0.08 + r() * 0.12), 0.03, { freq: 2200 + r() * 1800, q: 2, vol: 0.006 + r() * 0.008, rev: 1.6 });
-          this.hit(t + 0.3, 2.2, { freq: 1400, freqTo: 700, q: 0.8, vol: 0.012, attack: 0.6, release: 1.2, rev: 1.6 });
-        });
-      else if (x === 'gust')
-        add(this.between([4, 9]), [10, 22], (t) => {
-          // wind through the broken gate
-          const dur = 4 + r() * 3;
-          const f = 240 + r() * 120;
-          this.hit(t, dur, { freq: f, freqTo: f * 1.9, q: 2.2, vol: 0.085, attack: dur * 0.5, release: dur * 0.45, rev: 0.5 });
-        });
+      switch (x) {
+        case 'whisper':
+          add(this.between([5, 10]), [9, 19], (t) => {
+            // breath between the tombs
+            const f = 900 + r() * 500;
+            const dur = 1.6 + r() * 1.2;
+            this.hit(t, dur, { freq: f, freqTo: f * 0.62, q: 4, vol: 0.035, attack: dur * 0.45, release: dur * 0.45, rev: 1.5 });
+            this.hit(t + 0.05, dur, { freq: f * 2.3, freqTo: f * 1.5, q: 6, vol: 0.012, attack: dur * 0.5, release: dur * 0.4, rev: 1.5 });
+          });
+          break;
+        case 'chain':
+          add(this.between([4, 9]), [11, 24], (t) => {
+            // chains shifting down a shaft
+            const n = 3 + Math.floor(r() * 4);
+            let at = t;
+            for (let i = 0; i < n; i++) {
+              const f = 430 + r() * 420;
+              this.voice(at, f, 0.3, { vol: 0.018, rev: 1.6, attack: 0.004 });
+              this.voice(at, f * 1.51, 0.2, { vol: 0.009, rev: 1.6, attack: 0.004 });
+              at += 0.06 + r() * 0.16;
+            }
+            // and a pick striking rock
+            if (r() < 0.5) this.hit(at + 0.6, 0.12, { type: 'lowpass', freq: 380, vol: 0.05, rev: 1.3 });
+          });
+          break;
+        case 'fire':
+          add(1, [0.12, 0.9], (t) => {
+            // embers cracking
+            this.hit(t, 0.02 + r() * 0.03, { type: 'bandpass', freq: 900 + r() * 1100, q: 1.5, vol: 0.02 + r() * 0.03 });
+          });
+          break;
+        case 'water':
+          add(this.between([3, 7]), [6, 14], (t) => {
+            // a slow swallow of water
+            const f = 150 + r() * 60;
+            this.voice(t, f, 0.34, { vol: 0.05, slideTo: f * 0.6, rev: 1 });
+            this.voice(t + 0.12, f * 1.3, 0.3, { vol: 0.03, slideTo: f * 0.7, rev: 1 });
+          });
+          break;
+        case 'toll':
+          add(this.between([10, 20]), [26, 52], (t) => {
+            // a bell tolling far off across the fields, two or three slow strokes
+            const strokes = 2 + Math.floor(r() * 2);
+            const f = 98 + r() * 18;
+            for (let k = 0; k < strokes; k++) {
+              const at = t + k * (3.2 + r() * 0.6);
+              [1, 2.0, 2.4, 3.0, 4.2, 5.4].forEach((m, i) =>
+                this.voice(at + i * 0.003, f * m, 7 - i * 0.9, { vol: [0.04, 0.024, 0.018, 0.012, 0.008, 0.005][i], attack: 0.01, rev: 1.6, filter: 1600 }),
+              );
+              this.voice(at, f * 0.5, 6, { vol: 0.03, attack: 0.03, rev: 1.2 });
+            }
+          });
+          break;
+        case 'echo':
+          add(this.between([4, 8]), [7, 16], (t) => {
+            // a drop falling a long way into a pool, and the cave answering twice
+            const f = 520 + r() * 400;
+            for (let k = 0; k < 3; k++) {
+              const at = t + k * (0.42 + r() * 0.1);
+              this.voice(at, f * (1 - k * 0.04), 0.3, { vol: 0.045 / (1 + k * 1.6), slideTo: f * 0.62, rev: 2 });
+            }
+            // now and then a stone knocked loose, far down a gallery
+            if (r() < 0.35) {
+              this.hit(t + 1.4, 0.1, { type: 'lowpass', freq: 300, vol: 0.06, rev: 2 });
+              this.hit(t + 1.9, 0.1, { type: 'lowpass', freq: 260, vol: 0.025, rev: 2 });
+            }
+          });
+          break;
+        case 'lap':
+          add(this.between([2, 5]), [3, 7], (t) => {
+            // a wave slapping on stone, then running back
+            const f = 340 + r() * 220;
+            this.hit(t, 0.35, { freq: f, freqTo: f * 0.55, q: 1.4, vol: 0.05, attack: 0.08, rev: 0.6 });
+            this.hit(t + 0.3, 0.7, { freq: f * 1.6, freqTo: f * 0.8, q: 2, vol: 0.02, attack: 0.2, release: 0.4, rev: 0.6 });
+          });
+          break;
+        case 'creak':
+          add(this.between([6, 12]), [12, 26], (t) => {
+            // old timbers creaking as the water pushes at them
+            const f = 140 + r() * 120;
+            const dur = 0.8 + r() * 1.2;
+            this.voice(t, f, dur, { type: 'sawtooth', vol: 0.022, attack: dur * 0.3, release: dur * 0.3, slideTo: f * (1.15 + r() * 0.3), filter: 900, rev: 0.8 });
+            this.voice(t, f * 2.03, dur, { type: 'square', vol: 0.007, attack: dur * 0.4, release: dur * 0.3, slideTo: f * 2.5, filter: 1300, rev: 0.8 });
+          });
+          break;
+        case 'drowned':
+          add(this.between([14, 26]), [30, 60], (t) => {
+            // a bell rung under the water: dull, wavering, swallowed
+            const f = 150 + r() * 30;
+            [1, 2.1, 2.7, 3.6].forEach((m, i) => this.voice(t + i * 0.005, f * m, 5 - i, { vol: 0.03 / (1 + i), attack: 0.02, rev: 1.4, filter: 420, filterTo: 220, slideTo: f * m * 0.985 }));
+          });
+          break;
+        case 'settle':
+          add(this.between([5, 10]), [8, 18], (t) => {
+            // stone settling high up, then dust trickling down a long way
+            this.hit(t, 0.12, { type: 'lowpass', freq: 240, vol: 0.06, rev: 2 });
+            const n = 6 + Math.floor(r() * 8);
+            for (let k = 0; k < n; k++) this.hit(t + 0.2 + k * (0.08 + r() * 0.12), 0.03, { freq: 2200 + r() * 1800, q: 2, vol: 0.006 + r() * 0.008, rev: 1.6 });
+            this.hit(t + 0.3, 2.2, { freq: 1400, freqTo: 700, q: 0.8, vol: 0.012, attack: 0.6, release: 1.2, rev: 1.6 });
+          });
+          break;
+        case 'gust':
+          add(this.between([4, 9]), [10, 22], (t) => {
+            // wind through the broken gate
+            const dur = 4 + r() * 3;
+            const f = 240 + r() * 120;
+            this.hit(t, dur, { freq: f, freqTo: f * 1.9, q: 2.2, vol: 0.085, attack: dur * 0.5, release: dur * 0.45, rev: 0.5 });
+          });
+          break;
+        // a bed of its own only (beds above), no events
+        case 'choir':
+          break;
+        default:
+          x satisfies never;
+      }
     }
     this.events = ev;
   }

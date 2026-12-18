@@ -25,7 +25,7 @@ export function getLang(): Lang {
 }
 
 export function setLang(next: Lang | 'auto') {
-  const l = next === 'auto' ? detectLang() : next;
+  const l = LANGS.includes(next as Lang) ? (next as Lang) : detectLang();
   if (l === lang) return;
   lang = l;
   if (typeof document !== 'undefined') document.documentElement.lang = l;
@@ -93,12 +93,15 @@ export function keyLabel(code: string): string {
   if (fromLayout) return fromLayout.toUpperCase();
   if (lang === 'fr' && AZERTY[code]) return AZERTY[code];
   if (code.startsWith('Key')) return code.slice(3);
-  if (code.startsWith('Digit')) return code.slice(5);
   // fallbacks for browsers without a keyboard layout map (Firefox, Safari)
   const named: Record<string, string> = {
     Space: lang === 'fr' ? 'Espace' : 'Space',
     Enter: '↵',
     Escape: 'Esc',
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+    ArrowLeft: '←',
+    ArrowRight: '→',
     Tab: 'Tab',
     Comma: ',',
     Period: '.',

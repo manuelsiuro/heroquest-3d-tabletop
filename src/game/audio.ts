@@ -28,6 +28,7 @@ class AudioEngine {
   private wanted: Ambience | null = null;
   private intensity = 0;
   private dread = 0;
+  private collapse = false;
 
   /** True once the browser lets the audio context run. */
   get running() {
@@ -595,7 +596,7 @@ class AudioEngine {
       case 'collapse':
         // the hall gives way: a vast boom, a roar of falling stone that goes on, blocks crashing down
         this.duckFor(3);
-        this.scape?.setCollapse(true);
+        this.setCollapse(true);
         this.tone(40, 2.6, { type: 'sine', vol: 0.45, slide: 0.6, attack: 0.02 });
         this.tone(62, 2.0, { type: 'sawtooth', vol: 0.12, slide: 0.7, filter: 200, rev: 0.8 });
         this.hiss(3.2, { freq: 170, type: 'lowpass', vol: 0.36, attack: 0.05, rev: 0.7 });
@@ -609,7 +610,7 @@ class AudioEngine {
         break;
       case 'crack':
         // stone splitting under the feet: a sharp report, a groan, grit falling into the dark
-        this.scape?.setCollapse(true);
+        this.setCollapse(true);
         this.hiss(0.05, { freq: 2600, q: 0.8, vol: 0.32 });
         this.tone(1300 + r() * 300, 0.06, { type: 'square', vol: 0.03, filter: 3000 });
         this.hiss(0.7, { freq: 420, sweep: 0.5, type: 'lowpass', vol: 0.16, delay: 0.03, rev: 0.6 });
@@ -678,15 +679,27 @@ class AudioEngine {
 
   // ---------------------------------------------------------------- background
 
-  /** Starts the background of a setting, or cross-fades to it. */
+  /**
+   * The background of a quest or of the menus, with every layer it plays with: nothing is left
+   * over from the last one (the menus after a quest are calm, with no tide drone or collapse).
+   */
+  setScene(amb: Ambience, o: { intensity?: number; dread?: number; collapse?: boolean } = {}) {
+    this.intensity = o.intensity ?? 0;
+    this.dread = o.dread ?? 0;
+    this.collapse = o.collapse ?? false;
+    this.startMusic(amb);
+  }
+
+  /** Starts the background of a setting, or cross-fades to it, with the layers it has now. */
   startMusic(amb: Ambience) {
     this.wanted = amb;
     if (!this.ctx || !this.scape || this.silent) return;
-    // a new quest (or the menus) starts calm; a collapse under way comes back with its next cracks
-    this.scape.setCollapse(false);
+    // a collapse layer belongs to its setting: another one builds its own
+    if (this.scape.ambience !== amb) this.scape.setCollapse(false);
     this.scape.start(amb);
     this.scape.setIntensity(this.intensity);
     this.scape.setDread(this.dread);
+    this.scape.setCollapse(this.collapse);
     // the setting's generated track, if it has one; until it plays (or if it cannot) the synth carries it
     const tracks = this.tracks;
     if (tracks && tracks.playing !== amb) {
@@ -726,7 +739,8 @@ class AudioEngine {
   }
 
   /** A collapse under way (a hall coming down): a tense layer over the background. */
-  setCollapse(on: boolean) {
+  private setCollapse(on: boolean) {
+    this.collapse = on;
     this.scape?.setCollapse(on);
   }
 

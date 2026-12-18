@@ -2,6 +2,8 @@ export interface BannerState {
   text: string;
   tone: 'info' | 'danger' | 'victory';
   id: number;
+  /** How long it shows, in ms: its animation fills the whole time. */
+  ms: number;
 }
 
 const GRADIENT: Record<BannerState['tone'], string> = {
@@ -16,7 +18,7 @@ export function Banner({ banner }: { banner: BannerState }) {
       <div
         key={banner.id}
         className="flex flex-col items-center gap-2 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.5)_45%,transparent_72%)] px-20 py-6"
-        style={{ animation: 'banner 1.4s ease both' }}
+        style={{ animation: `f-banner ${banner.ms}ms ease both` }}
       >
         <div className="f-rule w-[min(460px,70vw)]" aria-hidden="true" />
         <div

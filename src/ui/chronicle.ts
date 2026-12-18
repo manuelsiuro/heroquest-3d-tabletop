@@ -1,12 +1,12 @@
 // Engine events → chronicle lines (translated on display).
 
 import { DREAD } from '../content/dread';
+import type { EventCardId } from '../content/events';
 import { questById } from '../content/quests';
-import { SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass } from '../engine/types';
-import { eventIsGood } from './contentText';
+import { BELT_UI, EVENT_TOLD_BY_DESC, eventIsGood, eventIsQuiet, roomIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
 
@@ -50,9 +50,6 @@ export interface Narration {
   stepped?: HeroClass | null;
 }
 export const newNarration = (): Narration => ({ card: null, erupted: false, hiddenSpawn: false, stepped: null });
-
-/** Cards whose effect no other line tells. */
-const TOLD_BY_DESC = ['quiet', 'kings_voice', 'whispers', 'cold_water', 'undertow'];
 
 /**
  * `round` is the round the events belong to (the state may already be in the next one); `nar`
@@ -179,7 +176,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'use':
         push(
           ref(`log.use.${e.item}`, { hero: heroName(e.hero), monster: e.target ? mon(e.target) : ref('misc.none') }),
-          e.item === 'ember_scroll' || e.item === 'lantern_oil' ? 'magic' : e.item === 'fire_flask' ? 'combat' : 'info'
+          BELT_UI[e.item].tone
         );
         break;
       case 'smoke':
@@ -260,15 +257,17 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else push(ref('log.tideDown', { level }), 'magic');
         break;
       }
-      case 'dungeon':
+      case 'dungeon': {
         nar.card = e.card;
+        const card = e.card as EventCardId;
         push(
-          TOLD_BY_DESC.includes(e.card)
+          EVENT_TOLD_BY_DESC.has(card)
             ? ref('log.eventDesc', { card: ref(`event.${e.card}`), desc: ref(`event.${e.card}.desc`) })
             : ref('log.event', { card: ref(`event.${e.card}`) }),
-          e.card === 'quiet' ? 'info' : eventIsGood(e.card) ? 'treasure' : 'danger'
+          eventIsQuiet(card) ? 'info' : eventIsGood(card) ? 'treasure' : 'danger'
         );
         break;
+      }
       case 'terrain':
         // ground an event changes (a kindled brazier's light and vents turning to embers have their own lines)
         // in a collapse, the cracked floor falling into the dark
@@ -304,7 +303,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.tumble', { hero: heroName(e.hero) }), 'danger');
         break;
       case 'room':
-        push(ref(`room.${e.kind}`), e.kind === 'ambush' || e.kind === 'omen' ? 'danger' : 'treasure');
+        push(ref(`room.${e.kind}`), roomIsGood(e.kind) ? 'treasure' : 'danger');
         break;
       case 'pray':
         push(e.heal ? ref('log.pray', { hero: heroName(e.hero), n: e.heal }) : ref('log.prayNoHeal', { hero: heroName(e.hero) }), 'magic');
@@ -373,6 +372,5 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
     }
   }
-  void SPELL_NUMBERS;
   return out;
 }

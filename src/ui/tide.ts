@@ -5,6 +5,9 @@ import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
 import { TextRef, ref } from './text';
 
+/** Colour of each level's band, from cold ash to a red blaze. */
+export const TIDE_COLORS = ['#c9a36a', '#ff9a3c', '#ff6424', '#ff2e12'];
+
 /** One band of the gauge: the dread values of a level, as fractions of the ring (0..1), and how full it is. */
 export interface TideBand {
   level: number;

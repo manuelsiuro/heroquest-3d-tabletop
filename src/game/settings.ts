@@ -1,10 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { loadSettingsRaw, saveSettingsRaw } from './storage';
 
-export type QualitySetting = 'auto' | 'low' | 'medium' | 'high';
+export const LANG_SETTINGS = ['auto', 'en', 'fr'] as const;
+export const QUALITY_SETTINGS = ['auto', 'low', 'medium', 'high'] as const;
+export type QualitySetting = (typeof QUALITY_SETTINGS)[number];
 
 export interface Settings {
-  lang: 'auto' | 'en' | 'fr';
+  lang: (typeof LANG_SETTINGS)[number];
   quality: QualitySetting;
   music: number;
   sfx: number;
@@ -32,12 +34,16 @@ export const DEFAULTS: Settings = {
   coach: true,
 };
 
-/** Merges a saved object over the defaults, keeping only fields of the right type. */
+/** The settings with a fixed set of values: a saved value outside it is dropped. */
+const CHOICES: { [K in keyof Settings]?: readonly Settings[K][] } = { lang: LANG_SETTINGS, quality: QUALITY_SETTINGS };
+
+/** Merges a saved object over the defaults, keeping only fields of the right type and known values. */
 export function mergeSettings(raw: Partial<Settings>): Settings {
   const out = { ...DEFAULTS, reducedMotion: prefersReduced() } as Settings;
   for (const k of Object.keys(DEFAULTS) as Array<keyof Settings>) {
     const v = raw[k];
-    if (v !== undefined && typeof v === typeof DEFAULTS[k]) (out as unknown as Record<string, unknown>)[k] = v;
+    const known = (CHOICES[k] as readonly unknown[] | undefined)?.includes(v) ?? true;
+    if (v !== undefined && typeof v === typeof DEFAULTS[k] && known) (out as unknown as Record<string, unknown>)[k] = v;
   }
   return out;
 }

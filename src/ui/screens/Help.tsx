@@ -4,25 +4,23 @@ import { CRIT_BONUS, DROP_CHANCE, LOOT } from '../../content/loot';
 import { MONSTERS } from '../../content/monsters';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
-import { COLLAPSE } from '../../content/collapse';
 import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
-import { TERRAIN } from '../../content/terrain';
 import { TRINKET, TRINKETS } from '../../content/trinkets';
 import { ELITE, ELITE_TRAITS } from '../../content/elites';
-import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Biome, type PieceType, type Terrain } from '../../engine/types';
+import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Biome, type PieceType } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { RuneFace, SchoolIcon } from '../components/art';
-import { StatIcon } from '../forge/stats';
+import { heroBaseStats, StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
-import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, spellDesc, trinketRule } from '../contentText';
+import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr } from '../text';
-import { TIDE_COLORS } from '../hud/TideGauge';
-import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
+import { KEYS, type KeyId } from '../hud/keys';
+import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
 const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'dungeon', 'controls'] as const;
 type Tab = (typeof TABS)[number];
@@ -36,47 +34,13 @@ function Section({ title, body }: { title: string; body: string }) {
   );
 }
 
-/** A terrain's rule, its numbers from content/terrain.ts and content/dread.ts. */
-function terrainRule(k: Terrain): string {
-  if (k === 'water' || k === 'rubble') return t('help.terrain.rough', { n: TERRAIN.roughCost });
-  if (k === 'embers') return t('help.terrain.embers', { n: TERRAIN.embersDamage });
-  if (k === 'dark') return t('help.terrain.dark', { n: TERRAIN.darkSight, r: DREAD.kindleLight });
-  return t('help.terrain.chasm');
-}
-
-/** A room surprise's outcome, its numbers from content/events.ts and content/dread.ts. */
-function roomRule(k: (typeof ROOM_WEIGHTS)[number][0]): string {
-  if (k === 'omen') return t('help.rooms.omen', { n: ROOM.omen });
-  if (k === 'shrine') return t('help.rooms.shrine', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
-  if (k === 'cache') return t('help.rooms.cache', { min: ROOM.cacheMin, max: ROOM.cacheMin + ROOM.cacheStep * ROOM.cacheSteps });
-  if (k === 'reliquary') return t('help.rooms.reliquary', { n: TRINKET.offer });
-  return t(`help.rooms.${k}`);
-}
-
 /** The kinds of place beyond the vaults (0.9), each with a rule of its own. */
 const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
 
-/** A place's rule, its numbers from the content (the drowned quarter's rising water, the collapse). */
-function placeRule(k: Biome): string {
-  if (k === 'sunken') {
-    const rise = QUESTS.find((q) => q.biome === 'sunken')?.triggers?.find((x) => x.flood && x.when.kind === 'every');
-    const every = rise?.when.kind === 'every' ? rise.when : null;
-    return t('help.place.sunken.body', {
-      every: every?.n ?? 0,
-      from: every?.from ?? every?.n ?? 0,
-      spread: rise?.flood?.spread ?? 0,
-      n: rise?.flood?.chill ?? 0,
-      cost: TERRAIN.roughCost,
-    });
-  }
-  if (k === 'ruin') return t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage });
-  return t(`help.place.${k}.body`);
-}
+const FOES = Object.keys(MONSTERS) as MonsterType[];
 
-const FOES: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
-
-/** Things to use in a room; a portcullis comes with its lever. */
-const PIECES: PieceType[] = ['barrel', 'chandelier', 'lever', 'statue', 'bridge'];
+/** Things to use in a room (a new kind must be listed); a portcullis comes with its lever. */
+const PIECES = Object.keys({ barrel: 1, chandelier: 1, lever: 1, statue: 1, bridge: 1 } satisfies Record<PieceType, 1>) as PieceType[];
 
 export function Help({ onClose }: { onClose(): void }) {
   const lang = useLang();
@@ -143,18 +107,10 @@ export function Help({ onClose }: { onClose(): void }) {
                       {t(`hero.${cls}.name`)} <span className="font-book text-[0.85rem] font-normal tracking-normal text-[#a8977a]">· {t(`hero.${cls}.class`)}</span>
                     </p>
                     <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-[0.8rem] text-[#cdbb98]">
-                      {(
-                        [
-                          ['body', h.body],
-                          ['mind', h.mind],
-                          ['attack', h.atk],
-                          ['defence', h.def],
-                          ['speed', t('stat.speedValue', { n: h.speed })],
-                        ] as const
-                      ).map(([k, v]) => (
+                      {heroBaseStats(h).map(([k, v]) => (
                         <span key={k} className="inline-flex items-center gap-1" title={t(`stat.${k}`)}>
                           <StatIcon stat={k} size={14} label={t(`stat.${k}`)} />
-                          <span className="f-num">{v}</span>
+                          <span className="f-num">{k === 'speed' ? t('stat.speedValue', { n: v }) : v}</span>
                         </span>
                       ))}
                     </p>
@@ -402,36 +358,16 @@ export function Help({ onClose }: { onClose(): void }) {
             <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.controls.mouse')}</p>
             <h3 className="f-title mb-2 text-[1.02rem]">{t('help.controls.keys')}</h3>
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-[0.92rem] text-[#e3d3b4]">
-              {(
-                [
-                  [['Digit1', 'Digit2', 'Digit3', 'Digit4'], 'help.key.heroes'],
-                  [['KeyR'], 'help.key.roll'],
-                  [['KeyF'], 'help.key.attack'],
-                  [['KeyC'], 'help.key.spells'],
-                  [['KeyT'], 'help.key.treasure'],
-                  [['KeyP'], 'help.key.traps'],
-                  [['KeyE'], 'help.key.use'],
-                  [['KeyO'], 'help.key.door'],
-                  [['KeyD'], 'help.key.drink'],
-                  [['KeyB'], 'help.key.belt'],
-                  [['KeyI'], 'help.key.inventory'],
-                  [['Space'], 'help.key.end'],
-                  [['KeyV'], 'help.key.camera'],
-                  [['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'], 'help.key.pan'],
-                  [['Comma', 'Period'], 'help.key.rotate'],
-                  [['Equal', 'Minus'], 'help.key.zoom'],
-                  [['Escape'], 'help.key.cancel'],
-                ] as const
-              ).map(([codes, k]) => (
-                <div key={k} className="contents">
+              {(Object.entries(KEYS) as Array<[KeyId, readonly string[]]>).map(([id, codes]) => (
+                <div key={id} className="contents">
                   <dt className="flex gap-1">
                     {codes.map((c) => (
                       <span key={c} className="f-key !h-[1.9em] !min-w-[1.9em] !px-[0.45em] !text-[0.78rem]">
-                        {arrow(c) ?? keyLabel(c)}
+                        {keyLabel(c)}
                       </span>
                     ))}
                   </dt>
-                  <dd>{t(k)}</dd>
+                  <dd>{t(`help.key.${id}`)}</dd>
                 </div>
               ))}
             </dl>
@@ -440,8 +376,4 @@ export function Help({ onClose }: { onClose(): void }) {
       </div>
     </Modal>
   );
-}
-
-function arrow(code: string): string | null {
-  return { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc' }[code] ?? null;
 }

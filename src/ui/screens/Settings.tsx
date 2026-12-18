@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
+import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { resetProgress } from '../../game/storage';
 import { t, useLang } from '../../i18n';
-import { Modal } from '../components/Modal';
+import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
@@ -28,6 +28,24 @@ function Toggle({ id, on, set, disabled }: { id: string; on: boolean; set(v: boo
     >
       <span />
     </button>
+  );
+}
+
+/** A volume from 0 to 1; `onRelease` plays a sample when the thumb is let go. */
+function Slider({ id, value, set, onRelease }: { id: string; value: number; set(v: number): void; onRelease?(): void }) {
+  return (
+    <input
+      id={id}
+      type="range"
+      min={0}
+      max={1}
+      step={0.05}
+      value={value}
+      onChange={(e) => set(Number(e.target.value))}
+      onPointerUp={onRelease}
+      className="f-range w-36"
+      style={{ '--v': `${value * 100}%` } as React.CSSProperties}
+    />
   );
 }
 
@@ -60,31 +78,18 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
   };
   if (confirm)
     return (
-      <Modal
-        key="confirm"
+      <Confirm
         title={t('settings.reset')}
-        onClose={() => setConfirm(false)}
-        footer={
-          <>
-            <button className="f-btn" onClick={() => setConfirm(false)} data-autofocus>
-              {t('menu.cancel')}
-            </button>
-            <button
-              className="f-btn f-btn-danger"
-              onClick={() => {
-                resetProgress();
-                setConfirm(false);
-                setDone(true);
-                onReset();
-              }}
-            >
-              {t('settings.reset')}
-            </button>
-          </>
-        }
-      >
-        <p>{t('settings.resetConfirm')}</p>
-      </Modal>
+        text={t('settings.resetConfirm')}
+        yes={t('settings.reset')}
+        onNo={() => setConfirm(false)}
+        onYes={() => {
+          resetProgress();
+          setConfirm(false);
+          setDone(true);
+          onReset();
+        }}
+      />
     );
   return (
     <Modal title={t('settings.title')} onClose={onClose}>
@@ -92,11 +97,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Segmented
           id="set-lang"
           value={s.lang}
-          options={[
-            ['auto', t('settings.lang.auto')],
-            ['en', t('settings.lang.en')],
-            ['fr', t('settings.lang.fr')],
-          ]}
+          options={LANG_SETTINGS.map((v) => [v, t(`settings.lang.${v}`)])}
           set={(v) => set({ lang: v })}
         />
       </Row>
@@ -104,31 +105,15 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Segmented<QualitySetting>
           id="set-q"
           value={s.quality}
-          options={[
-            ['auto', t('settings.quality.auto')],
-            ['low', t('settings.quality.low')],
-            ['medium', t('settings.quality.medium')],
-            ['high', t('settings.quality.high')],
-          ]}
+          options={QUALITY_SETTINGS.map((v) => [v, t(`settings.quality.${v}`)])}
           set={(v) => set({ quality: v })}
         />
       </Row>
       <Row label={t('settings.music')} id="set-music">
-        <input id="set-music" type="range" min={0} max={1} step={0.05} value={s.music} onChange={(e) => updateSettings({ music: Number(e.target.value) })} className="f-range w-36" style={{ '--v': `${s.music * 100}%` } as React.CSSProperties} />
+        <Slider id="set-music" value={s.music} set={(v) => updateSettings({ music: v })} />
       </Row>
       <Row label={t('settings.sfx')} id="set-sfx">
-        <input
-          id="set-sfx"
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={s.sfx}
-          onChange={(e) => updateSettings({ sfx: Number(e.target.value) })}
-          onPointerUp={() => audio.play('hit')}
-          className="f-range w-36"
-          style={{ '--v': `${s.sfx * 100}%` } as React.CSSProperties}
-        />
+        <Slider id="set-sfx" value={s.sfx} set={(v) => updateSettings({ sfx: v })} onRelease={() => audio.play('hit')} />
       </Row>
       <Row label={t('settings.mute')} id="set-mute">
         <Toggle id="set-mute" on={s.muted} set={(v) => set({ muted: v })} />

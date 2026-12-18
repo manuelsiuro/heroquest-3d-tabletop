@@ -2,6 +2,7 @@ import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait, Gems } from '../forge/parts';
+import { heroEffects } from './effects';
 
 export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy: boolean; onSelect(id: HeroClass): void }) {
   useLang();
@@ -49,10 +50,9 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
                 </span>
                 {h.turn.done && h.alive && !h.escaped && <Icon name="check" size={13} className="text-moss" />}
                 <span className="ml-auto flex items-center gap-0.5 text-[#e8c27a]">
-                  {h.kindled && <Icon name="flame" size={13} className="text-ember" label={t('hud.kindled')} />}
-                  {h.ward > 0 && <Icon name="shield" size={13} className="text-frost" label={t('hud.warded')} />}
-                  {h.veil && <Icon name="rune" size={13} className="text-moss" label={t('hud.veiled')} />}
-                  {h.relic && <Icon name="crown" size={13} className="text-ember-hi" label={t('hud.relic')} />}
+                  {heroEffects(h).map((e) => (
+                    <Icon key={e.id} name={e.icon} size={13} className={e.cls} label={e.label} />
+                  ))}
                 </span>
               </span>
               <span className="mt-1 block">

@@ -28,7 +28,7 @@ export function FramedPortrait({ cls, size = 60, hot, dim }: { cls: HeroClass; s
         className="absolute overflow-hidden"
         style={{ inset, clipPath: 'polygon(18% 0, 82% 0, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0 82%, 0 18%)' }}
       >
-        <HeroPortrait cls={cls} size={size - inset * 2} dim={dim} bare />
+        <HeroPortrait cls={cls} size={size - inset * 2} dim={dim} />
       </span>
     </span>
   );

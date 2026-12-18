@@ -2,9 +2,9 @@
  * Installed app (production builds only): registers the offline service
  * worker. A new version downloads in the background; an update waiting at
  * launch takes over right away, and one found while the game is open is
- * offered to the player (`onUpdate`), never in the middle of a ride.
+ * offered to the player (`onUpdate`), who restarts when ready.
  */
-export function registerServiceWorker(onUpdate: (version: string | null, restart: () => void) => void) {
+export function registerServiceWorker(onUpdate: (restart: () => void) => void) {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !isSecureContext) return;
   const restart = (worker: ServiceWorker) => () => {
     navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
@@ -20,9 +20,9 @@ export function registerServiceWorker(onUpdate: (version: string | null, restart
       }
       reg.addEventListener('updatefound', () => {
         const worker = reg.installing;
-        worker?.addEventListener('statechange', async () => {
+        worker?.addEventListener('statechange', () => {
           // "installed" with a page already controlled: a new version is ready and waiting.
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) onUpdate(await versionOf(worker), restart(worker));
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) onUpdate(restart(worker));
         });
       });
       // Installed apps stay open for days: look for a new version when it comes back, and now and then.
@@ -32,15 +32,5 @@ export function registerServiceWorker(onUpdate: (version: string | null, restart
     } catch {
       // No offline mode (private window, blocked storage): the game still runs online.
     }
-  });
-}
-
-/** Asks a waiting worker which game version it brings (null if it doesn't say). */
-function versionOf(worker: ServiceWorker): Promise<string | null> {
-  return new Promise((resolve) => {
-    const ch = new MessageChannel();
-    ch.port1.onmessage = (e) => resolve(typeof e.data === 'string' ? e.data : null);
-    setTimeout(() => resolve(null), 1500);
-    worker.postMessage('version', [ch.port2]);
   });
 }

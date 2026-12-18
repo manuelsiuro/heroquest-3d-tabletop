@@ -1,10 +1,11 @@
 // The bridge between the menu screens and the 3D menu scene (render/title.ts). Screens say
 // what they want shown; the scene, when it exists, follows. The state outlives the scene, so
 // a scene created later (or rebuilt for a new quality) starts on the right shot.
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import type { HeroClass } from '../../engine/types';
 import type { MenuStage, MenuState, QuestMark, TitleScene } from '../../render/title';
 import type { RigAnim } from '../../render/types';
+import { useViewport } from '../components/hooks';
 
 let scene: TitleScene | null = null;
 let state: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], shift: [0, 0] };
@@ -27,28 +28,10 @@ export const menuStage = {
 };
 
 /** Portrait screens (phones held upright) put panels below the subject, not beside it. */
-function useTall(): boolean {
-  const get = () => typeof window !== 'undefined' && window.innerWidth / Math.max(1, window.innerHeight) < 0.9;
-  const [tall, setTall] = useState(get);
-  useEffect(() => {
-    const on = () => setTall(get());
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  return tall;
-}
+const useTall = () => useViewport((w, h) => w / Math.max(1, h) < 0.9);
 
 /** Short screens (phones on their side): less chrome around the scene. */
-export function useShort(): boolean {
-  const get = () => typeof window !== 'undefined' && window.innerHeight < 520;
-  const [short, setShort] = useState(get);
-  useEffect(() => {
-    const on = () => setShort(get());
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  return short;
-}
+export const useShort = () => useViewport((_, h) => h < 520);
 
 /** Show a stage while the calling screen is up. `wide`/`tall`: where the subject sits for each layout. */
 export function useMenuStage(
