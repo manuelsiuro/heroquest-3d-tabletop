@@ -11,22 +11,13 @@ import type { Board } from '../../engine/board';
 import { TERRAINS, type Biome, type Terrain } from '../../engine/types';
 import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
 import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type Tile, type VentProp } from '../models/setpieces';
-import type { FxSystem, LightAnchor, Quality } from '../types';
+import type { Quality, SceneHost } from '../types';
 import { tileToWorld } from './board';
 import type { FogOfWar } from './fog';
 import { easeInQuad, smooth01 } from '../../lib/math';
 
 /** What the terrain needs from the scene that owns it. */
-export interface TerrainHost {
-  fx: FxSystem;
-  /** Lets the scene's light pool light `anchor` (in `obj`'s space) while `handle.tile` is explored; the tile may change later. */
-  addLight(anchor: LightAnchor, tile: number, obj: THREE.Object3D): { tile: number };
-  removeLight(anchor: LightAnchor): void;
-  /** The floor paving to leave out (chasm tiles). */
-  hideFloor(tiles: Set<number>): void;
-  shake(amount: number): void;
-  reduced(): boolean;
-}
+type TerrainHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'hideFloor' | 'shake' | 'reduced'>;
 
 /** Shallow water takes on a little of each setting's colour. */
 const WATER_TINT: Record<Biome, number> = {

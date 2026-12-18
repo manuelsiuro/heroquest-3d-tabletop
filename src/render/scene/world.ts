@@ -36,20 +36,20 @@ import {
 } from '../models/setpieces';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, DecorKind, disposeDecorMaterials, setDecorQuality, WALL_DECOR_MOUNT_Y } from '../models/decor';
 import { disposeMaterials, glowMaterial, radialTexture, setAnisotropy, woodMaterial } from '../materials';
-import { HazardLayer } from '../models/hazards';
-import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, TorchProp } from '../types';
+import { HazardLayer } from './hazards';
+import type { AltarProp, ChestProp, DoorProp, FxSystem, LightAnchor, Prop, Quality, Rig, RigAnim, SceneHost, TorchProp } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { buildBoardMeshes, BoardMeshes, CUT_HEIGHT, tileToWorld } from './board';
 import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
-import { TerrainScene, type TerrainHost } from './terrain';
+import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
 import { BIOME_DEFS, BiomeDef } from '../biomes';
 import { FogOfWar } from './fog';
 import { LightShaft, NightSky } from './sky';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
-import { PieceLayer, type PieceHost } from './pieces';
+import { PieceLayer } from './pieces';
 import { hashStr, rng } from '../../lib/math';
 import { Tasks } from '../tasks';
 
@@ -238,6 +238,8 @@ export class World {
   private freeze = 0;
   private pushOffset = new THREE.Vector3();
   private appliedPush = new THREE.Vector3();
+  /** What the board layers (terrain, pieces, hazards) may ask of the World. */
+  private host: SceneHost;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -290,6 +292,7 @@ export class World {
 
     this.fx = createFx(this.scene, this.quality);
     this.fx.setReducedMotion(this.opts.reducedMotion);
+    this.host = this.makeHost();
     const toWorld = (x: number, y: number) => this.world(x, y);
     this.loot = new LootLayer(toWorld, (kind, at) => this.fx.burst(kind, at));
     this.smoke = new SmokeLayer(toWorld);
@@ -352,24 +355,16 @@ export class World {
     setPropsReducedMotion(this.opts.reducedMotion);
     setFlameMotion(this.opts.reducedMotion);
     setSetpiecesReducedMotion(this.opts.reducedMotion);
-    this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.terrainHost(), s.terrain ?? []);
+    this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.host, s.terrain ?? []);
     this.level.add(this.terrain.root);
     this.terrain.setVents(s.vents ?? []);
-    this.pieces = new PieceLayer(b, this.quality, this.pieceHost());
+    this.pieces = new PieceLayer(b, this.quality, this.host);
     this.level.add(this.pieces.root);
     this.hazards = new HazardLayer(
-      {
-        at: (i) => this.world(i % b.w, Math.floor(i / b.w)),
-        explored: (i) => this.reveal || this.fog.explored(i),
-        fog: (m) => this.fog.apply(m),
-        shake: (n) => this.shake(n),
-        burst: (kind, at) => this.fx.burst(kind, at),
-        reduced: () => this.opts.reducedMotion,
-      },
+      this.host,
       this.quality,
       new THREE.Vector2(b.w / 2, b.h / 2),
       this.q.exit ? this.world(this.q.exit[0], this.q.exit[1]) : null,
-      '#a49e92',
     );
     this.level.add(this.hazards.root);
     this.hazards.setCracks(s.cracks ?? []);
@@ -1176,9 +1171,15 @@ export class World {
 
   // ---------------------------------------------------------------- terrain, the Ash Tide, braziers, shrines
 
-  private terrainHost(): TerrainHost {
+  private makeHost(): SceneHost {
     return {
       fx: this.fx,
+      at: (i) => this.world(i % this.b.w, Math.floor(i / this.b.w)),
+      explored: (i) => this.reveal || this.fog.explored(i),
+      fog: (m) => this.fog.apply(m),
+      shake: (n) => this.shake(n),
+      reduced: () => this.opts.reducedMotion,
+      facing: (x, y) => this.facingIntoRoom(x, y),
       addLight: (anchor, tile, obj) => {
         const e: AnchorEntry = { anchor, tile, obj };
         this.lightAnchors.push(e);
@@ -1189,8 +1190,6 @@ export class World {
         for (const l of this.lightPool) if ((l.userData.anchor as AnchorEntry | null)?.anchor === anchor) l.userData.anchor = null;
       },
       hideFloor: (tiles) => this.boardMeshes?.setFloorHidden(tiles),
-      shake: (n) => this.shake(n),
-      reduced: () => this.opts.reducedMotion,
     };
   }
 
@@ -1443,21 +1442,6 @@ export class World {
   }
 
   // ---------------------------------------------------------------- room pieces, bones, rituals (0.8)
-
-  private pieceHost(): PieceHost {
-    return {
-      fx: this.fx,
-      addLight: (anchor, tile, obj) => this.lightAnchors.push({ anchor, tile, obj }),
-      removeLight: (anchor) => {
-        this.lightAnchors = this.lightAnchors.filter((a) => a.anchor !== anchor);
-        for (const l of this.lightPool) if ((l.userData.anchor as AnchorEntry | null)?.anchor === anchor) l.userData.anchor = null;
-      },
-      shake: (n) => this.shake(n),
-      reduced: () => this.opts.reducedMotion,
-      explored: (i) => this.reveal || this.fog.explored(i),
-      facing: (x, y) => this.facingIntoRoom(x, y),
-    };
-  }
 
   /** Where a piece stands (a bridge: its middle tile). */
   pieceTile(id: string): [number, number] | null {

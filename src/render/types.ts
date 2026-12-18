@@ -152,6 +152,29 @@ export type BurstKind =
   /** Bones knitting back into a figure: pale motes spiralling up. */
   | 'rise';
 
+/**
+ * What a board layer (terrain, room pieces, hazards) may ask of the scene that owns it. The World
+ * builds one; each layer takes the `Pick` of it that it needs.
+ */
+export interface SceneHost {
+  fx: FxSystem;
+  /** World position of a tile's centre on the floor. */
+  at(i: number): THREE.Vector3;
+  /** Whether a tile has been explored (or the developer's reveal is on). */
+  explored(i: number): boolean;
+  /** Fog of war on a material (it dims out of sight like the floor). */
+  fog<M extends THREE.Material>(m: M): M;
+  shake(amount: number): void;
+  reduced(): boolean;
+  /** Rotation that turns a prop's front away from the nearest wall. */
+  facing(x: number, y: number): number;
+  /** Lets the scene's light pool light `anchor` (in `obj`'s space) while `handle.tile` is explored; the tile may change later. */
+  addLight(anchor: LightAnchor, tile: number, obj: THREE.Object3D): { tile: number };
+  removeLight(anchor: LightAnchor): void;
+  /** The floor paving to leave out (chasm tiles). */
+  hideFloor(tiles: Set<number>): void;
+}
+
 /** Particle and effect system owned by the scene. All methods return the effect's length in seconds. */
 export interface FxSystem {
   /** A spell travelling from the caster to the target (or centred on `to` for areas/buffs). */

@@ -28,21 +28,12 @@ import {
   type StatueProp,
   type Tile,
 } from '../models/setpieces';
-import type { FxSystem, LightAnchor, Quality } from '../types';
+import type { Quality, SceneHost } from '../types';
 import { Tasks } from '../tasks';
 import { tileToWorld } from './board';
 
 /** What the pieces need from the scene that owns them. */
-export interface PieceHost {
-  fx: FxSystem;
-  addLight(anchor: LightAnchor, tile: number, obj: THREE.Object3D): void;
-  removeLight(anchor: LightAnchor): void;
-  shake(amount: number): void;
-  reduced(): boolean;
-  explored(i: number): boolean;
-  /** Rotation that turns a prop's front away from the nearest wall. */
-  facing(x: number, y: number): number;
-}
+type PieceHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'shake' | 'reduced' | 'explored' | 'facing'>;
 
 interface Entry {
   type: PieceType;
