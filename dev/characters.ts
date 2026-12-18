@@ -8,9 +8,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { floorMaterial } from '../src/render/materials';
 import { createCompanionRig, createHeroRig, createMonsterRig, loadFigures } from '../src/render/models';
-import { FIGURE_IDS } from '../src/render/models/figureList';
+import { MONSTERS } from '../src/content/monsters';
+import { HERO_ORDER, type MonsterType } from '../src/engine/types';
+import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import type { Quality, Rig, RigAnim } from '../src/render/types';
-import type { HeroClass, MonsterType } from '../src/engine/types';
 
 const params = new URLSearchParams(location.search);
 const quality = (params.get('q') as Quality) ?? 'high';
@@ -69,11 +70,10 @@ composer.addPass(new OutputPass());
 
 await loadFigures(FIGURE_IDS);
 type Entry = { name: string; make: () => Rig };
-const heroes: HeroClass[] = ['sellsword', 'runesmith', 'ranger', 'arcanist'];
-const monsters: MonsterType[] = ['goblin', 'orc', 'skeleton', 'ghoul', 'hound', 'cultist', 'revenant', 'sentinel', 'hollow_king'];
+const monsters = Object.keys(MONSTERS) as MonsterType[];
 let seed = 1;
 const entries: Entry[] = [
-  ...heroes.map((h) => ({ name: h, make: () => createHeroRig(h, { seed: seed++, quality, reducedMotion }) })),
+  ...HERO_ORDER.map((h) => ({ name: h, make: () => createHeroRig(h, { seed: seed++, quality, reducedMotion }) })),
   { name: 'odo', make: () => createCompanionRig({ seed: seed++, quality, reducedMotion }) },
   ...monsters.map((m) => ({ name: m, make: () => createMonsterRig(m, { seed: seed++, quality, reducedMotion }) })),
   { name: 'hollow_king (boss)', make: () => createMonsterRig('hollow_king', { seed: seed++, quality, boss: true, reducedMotion }) },
@@ -102,7 +102,8 @@ const btn = (label: string, fn: () => void) => {
   b.onclick = fn;
   ui.appendChild(b);
 };
-for (const a of ['attack', 'shoot', 'cast', 'hit', 'death', 'cheer'] as RigAnim[]) btn(a, () => rigs.forEach((r) => r.play(a)));
+// the clips a rig plays once (idle and walk run on their own)
+for (const a of CLIPS.filter((c): c is RigAnim => c !== 'idle' && c !== 'walk')) btn(a, () => rigs.forEach((r) => r.play(a)));
 let walking = false;
 btn('walk', () => {
   walking = !walking;
