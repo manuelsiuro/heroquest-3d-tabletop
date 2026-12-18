@@ -2,6 +2,7 @@
 
 import { t } from '../../i18n';
 import type { Handlers } from './context';
+import { ritualProgress } from '../scene/pieces';
 
 export const flow = {
   // the monsters' initiative roll shows in the interface only
@@ -22,7 +23,7 @@ export const flow = {
       sh.round = e.round;
       for (const h of next.heroes) world.setWard(`hero:${h.id}`, false);
       // rituals under way glow brighter: they complete on the cultist's next turn
-      for (const m of sh.monsters) if (m.alive && m.ritual !== undefined) world.ritualProgress(m.id, e.round > m.ritual ? 0.8 : 0.4);
+      for (const m of sh.monsters) if (m.alive && m.ritual !== undefined) world.ritualProgress(m.id, ritualProgress(e.round, m.ritual));
       await hooks.banner(t('hud.round', { n: e.round }), 'info');
     }
   },

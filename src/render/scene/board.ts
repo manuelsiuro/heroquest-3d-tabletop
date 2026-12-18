@@ -46,9 +46,6 @@ export interface BoardMeshes {
   dispose(): void;
 }
 
-/** Kept here for the developer tools that import it from the board. */
-export { tileToWorld } from './tiles';
-
 /** The board draws first (see props.ts): floor, then what lies on it, then pits cut through both. */
 const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;

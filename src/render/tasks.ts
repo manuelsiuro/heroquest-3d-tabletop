@@ -1,5 +1,5 @@
 // A queue of time-driven animations, each resolved as a promise, advanced by the owner's frame
-// loop. Shared by the set pieces; the scene's other animation queues should use it too.
+// loop. Used by the set pieces, the World, the piece layer and the loot.
 
 interface Task {
   t: number;

@@ -4,7 +4,6 @@ import type * as THREE from 'three';
 import type { Actor, GameEvent, MonsterType, WeaponId } from '../../engine/types';
 import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
-import type { SpellVisual } from '../types';
 import { SPELL_FX } from '../fx/spells';
 import { t } from '../../i18n';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
@@ -71,7 +70,7 @@ export const combat = {
       // the ember scroll's bolt: no cast event played it
       cx.scrollBolt = false;
       hooks.sound('spell_ember');
-      const fxDur = world.fx.spell(e.spell as SpellVisual, world.chest(from), world.chest(to));
+      const fxDur = world.fx.spell(e.spell, world.chest(from), world.chest(to));
       world.shake(0.08);
       await pause(Math.min(1.1, fxDur * 0.75));
     }
@@ -193,7 +192,7 @@ export const combat = {
     const dur = world.anim(caster, 'cast');
     hooks.sound(`spell_${SPELLS[e.spell].school}`);
     await pause(dur * 0.5);
-    const fxDur = world.fx.spell(e.spell as SpellVisual, world.chest(caster), to);
+    const fxDur = world.fx.spell(e.spell, world.chest(caster), to);
     const shake = SPELL_FX[e.spell].shake;
     if (shake) world.shake(shake);
     await pause(Math.min(1.1, fxDur * 0.75));

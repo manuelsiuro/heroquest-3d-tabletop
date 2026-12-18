@@ -1030,7 +1030,7 @@ export class World {
     this.key.shadow.radius = q === 'high' ? 4 : 2;
     this.lights.setQuality(q, manual);
     this.post.setQuality(q);
-    this.fx.setQuality(q);
+    this.fx.setQuality(q, !manual);
     this.smoke.setQuality(q);
     // the governor can drop a tier mid-quest: what the low tier leaves out goes with it
     this.boardMeshes?.setQuality(q);

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { boardOfState } from '../engine/queries';
 import { DX, DY, GameState } from '../engine/types';
-import { tileToWorld } from '../render/scene/board';
+import { tileToWorld } from '../render/scene/tiles';
 import type { World } from '../render/scene/world';
 
 export const XRAY_COLORS = { door: '#c77dff', trap: '#ff4d4d', chest: '#ffc94d', chestTrap: '#ff8a3d' } as const;

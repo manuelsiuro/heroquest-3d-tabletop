@@ -3,7 +3,7 @@
 // its tile centre, facing +Z when rotation.y = 0. Walls are 1.15 tall.
 
 import type * as THREE from 'three';
-import type { TrapType } from '../engine/types';
+import type { SpellId, TrapType } from '../engine/types';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -80,19 +80,8 @@ export interface TorchProp extends Prop {
   light: LightAnchor;
 }
 
-export type SpellVisual =
-  | 'cinder_bolt'
-  | 'ember_burst'
-  | 'kindle'
-  | 'rime_lance'
-  | 'frostbind'
-  | 'glacial_ward'
-  | 'chain_lightning'
-  | 'gale'
-  | 'tailwind'
-  | 'mending_bloom'
-  | 'verdant_veil'
-  | 'renewal';
+/** Every spell has its visual (SPELL_FX in fx/spells.ts is a complete Record). */
+export type SpellVisual = SpellId;
 
 export type BurstKind =
   | 'gold'
@@ -192,7 +181,8 @@ export interface FxSystem {
   /** A short ring of an elite's colour at its feet as it acts. */
   eliteFlare(at: THREE.Vector3, color: THREE.ColorRepresentation): number;
   update(dt: number, time: number): void;
-  setQuality(q: Quality): void;
+  /** `keepLights`: a frame-rate step, which keeps the flash lights so no shader recompiles mid-quest. */
+  setQuality(q: Quality, keepLights?: boolean): void;
   /** Steady flashes instead of flickering ones. */
   setReducedMotion(v: boolean): void;
   dispose(): void;
