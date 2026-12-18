@@ -61,13 +61,26 @@ export class XRay {
   }
 }
 
-/** Looks straight down on the whole board (lifts the zoom limit while the drawer is open). */
+/**
+ * Looks straight down on the whole board. The zoom limit is lifted for it, and comes back as
+ * soon as the camera is within the usual limit again (the player zooms in, or a view preset).
+ */
 export function frameWholeMap(world: World, s: GameState) {
   const b = boardOfState(s);
   const cam = world.camera;
   const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
   const dist = Math.max(b.h / 2 / tan, b.w / 2 / (tan * cam.aspect)) * 1.12 + 2;
-  world.controls.maxDistance = Math.max(world.controls.maxDistance, dist + 1);
+  const controls = world.controls;
+  const limit = controls.maxDistance;
+  if (dist + 1 > limit) {
+    controls.maxDistance = dist + 1;
+    const restore = () => {
+      if (cam.position.distanceTo(controls.target) > limit) return;
+      controls.maxDistance = limit;
+      controls.removeEventListener('change', restore);
+    };
+    controls.addEventListener('change', restore);
+  }
   world.pan(0, 0); // stop following the active hero
   world.controls.target.set(0, 0, 0);
   cam.position.set(0, dist * Math.cos(0.12), dist * Math.sin(0.12));
