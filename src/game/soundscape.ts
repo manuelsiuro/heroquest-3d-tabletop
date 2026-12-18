@@ -59,6 +59,8 @@ const PHRASES = [
 
 /** Output level after the compressor. */
 const TRIM = 0.5;
+/** The synth bed's level while a generated music track plays over it (see music.ts). */
+export const BED_UNDER_MUSIC = 0.3;
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
@@ -136,6 +138,10 @@ export class Soundscape {
   private beatT = 0;
   private step = 0;
   private lastPhrase = -1;
+  /** A generated track plays over this background: the bed is low and the motif is silent. */
+  private withMusic = false;
+  /** The generated combat loop has taken over from the synth drums. */
+  private loopDrums = false;
 
   /**
    * @param out     where the dry background goes (the music volume)
@@ -367,8 +373,21 @@ export class Soundscape {
     }
     if (v <= 0.5 && this.intensity > 0.5) this.combatUntil = t + 5;
     this.intensity = v;
-    this.combat.gain.setTargetAtTime(v, t, 0.9);
-    this.explore.gain.setTargetAtTime(1 - v * 0.15, t, 1.2);
+    this.combat.gain.setTargetAtTime(this.loopDrums ? 0 : v, t, 0.9);
+    this.explore.gain.setTargetAtTime((this.withMusic ? BED_UNDER_MUSIC : 1) * (1 - v * 0.15), t, 1.2);
+  }
+
+  /**
+   * A generated music track plays over the background (or stops): the bed (drone, wind, far-off
+   * events) drops low and the synth motif keeps quiet; with `drums`, the generated combat loop
+   * stands in for the synth war drums. The tide and collapse layers are not touched.
+   */
+  setMusic(on: boolean, drums: boolean) {
+    this.withMusic = on;
+    this.loopDrums = on && drums;
+    const t = this.ctx.currentTime;
+    this.combat.gain.setTargetAtTime(this.loopDrums ? 0 : this.intensity, t, 0.9);
+    this.explore.gain.setTargetAtTime((on ? BED_UNDER_MUSIC : 1) * (1 - this.intensity * 0.15), t, 1.5);
   }
 
   /** Schedules everything that starts before `until`. Call it often, a second or so ahead. */
@@ -674,7 +693,10 @@ export class Soundscape {
       this.hit(t, 0.35, { type: 'lowpass', freq: 160, vol: 0.1, rev: 0.9 });
     });
 
-    add(this.between([7, 12]), p.motif, (t) => this.motif(t));
+    // the motif is a melody of its own: it keeps quiet under a generated track
+    add(this.between([7, 12]), p.motif, (t) => {
+      if (!this.withMusic) this.motif(t);
+    });
 
     for (const x of p.extras) {
       if (x === 'whisper')

@@ -1,0 +1,157 @@
+// The generated music (see music/README.md): one looping track per setting and the title, and a
+// combat percussion loop that rises when foes are in sight. Tracks are Ogg Opus files in
+// public/music with a short wrap-around pad; public/music/loops.json says where each loop starts
+// and how long it is, and only that inner part is looped, so the seam is seamless.
+//
+// Everything here is optional: a setting without a track, a file that fails to load or a browser
+// that cannot decode it leaves the synth background (soundscape.ts) playing at its full level.
+
+export interface LoopInfo {
+  /** Where the loop starts in the file, in samples at `rate`. */
+  lead: number;
+  /** The loop's length, in samples at `rate`. */
+  samples: number;
+  rate: number;
+}
+
+/** Seconds to cross-fade from one setting's track to the next. */
+const FADE = 3;
+/** A track's level against the music bus (the loops are normalised to -18 LUFS). */
+export const TRACK_LEVEL = 0.8;
+/** The combat percussion at full intensity. */
+export const COMBAT_LEVEL = 0.6;
+const COMBAT = 'combat';
+
+interface Voice {
+  id: string;
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+}
+
+export class MusicTracks {
+  private manifest: Promise<Record<string, LoopInfo>> | null = null;
+  private buffers = new Map<string, Promise<AudioBuffer | null>>();
+  private voice: Voice | null = null;
+  private combat: Voice | null = null;
+  private intensity = 0;
+  /** Bumped by every play() and stop(), so a slow load cannot start a track no longer wanted. */
+  private ticket = 0;
+
+  constructor(
+    private ctx: BaseAudioContext,
+    private out: AudioNode,
+    private base: string = import.meta.env.BASE_URL,
+    private fetcher: typeof fetch = (...a) => fetch(...a)
+  ) {}
+
+  private loops(): Promise<Record<string, LoopInfo>> {
+    this.manifest ??= this.fetcher(`${this.base}music/loops.json`)
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}));
+    return this.manifest;
+  }
+
+  private buffer(id: string): Promise<AudioBuffer | null> {
+    let b = this.buffers.get(id);
+    if (!b) {
+      b = this.fetcher(`${this.base}music/${id}.ogg`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((bytes) => this.ctx.decodeAudioData(bytes))
+        .catch(() => null);
+      this.buffers.set(id, b);
+    }
+    return b;
+  }
+
+  private start(id: string, buf: AudioBuffer, info: LoopInfo, level: number, fadeIn: number): Voice {
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = info.lead / info.rate;
+    src.loopEnd = (info.lead + info.samples) / info.rate;
+    const gain = c.createGain();
+    const t = c.currentTime;
+    // the param's own value, not only a scheduled 0: a gain starts at 1, and setIntensity cancels
+    // the schedule, which would otherwise bring the combat drums in at full level with every track
+    gain.gain.value = 0;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(level, t + fadeIn);
+    src.connect(gain).connect(this.out);
+    src.start(t, src.loopStart);
+    return { id, src, gain };
+  }
+
+  private release(v: Voice | null, fade = FADE) {
+    if (!v) return;
+    const t = this.ctx.currentTime;
+    v.gain.gain.cancelScheduledValues(t);
+    v.gain.gain.setValueAtTime(v.gain.gain.value, t);
+    v.gain.gain.linearRampToValueAtTime(0, t + fade);
+    v.src.stop(t + fade + 0.05);
+  }
+
+  /** The setting's track is playing (or already was). */
+  get playing(): string | null {
+    return this.voice?.id ?? null;
+  }
+
+  /** True when the combat loop is ready to take over from the synth drums. */
+  get hasCombat(): boolean {
+    return this.combat != null;
+  }
+
+  /**
+   * Cross-fades to the track of a setting. Resolves true once it plays, false when the setting has
+   * no track, its file cannot be loaded or decoded, or another call came in meanwhile.
+   */
+  async play(id: string): Promise<boolean> {
+    if (this.voice?.id === id) return true;
+    const ticket = ++this.ticket;
+    const loops = await this.loops();
+    const info = loops[id];
+    if (!info) {
+      if (ticket === this.ticket) this.fadeOut();
+      return false;
+    }
+    const [buf] = await Promise.all([this.buffer(id), loops[COMBAT] ? this.buffer(COMBAT) : null]);
+    if (ticket !== this.ticket) return false;
+    if (!buf) {
+      this.fadeOut();
+      return false;
+    }
+    this.release(this.voice);
+    this.voice = this.start(id, buf, info, TRACK_LEVEL, this.voice ? FADE : 1.5);
+    const drums = loops[COMBAT] ? await this.buffer(COMBAT) : null;
+    if (ticket === this.ticket && drums && !this.combat) {
+      this.combat = this.start(COMBAT, drums, loops[COMBAT], 0, 0.01);
+      this.setIntensity(this.intensity);
+    }
+    // keep decoded audio for what plays (and the combat loop) only: a track is tens of MB decoded
+    for (const k of [...this.buffers.keys()]) if (k !== id && k !== COMBAT) this.buffers.delete(k);
+    return true;
+  }
+
+  /** 0 = exploring, 1 = foes in sight. */
+  setIntensity(v: number) {
+    this.intensity = v;
+    if (!this.combat) return;
+    const g = this.combat.gain.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    // in quickly when foes appear, out slowly after the fight
+    g.setTargetAtTime(v * COMBAT_LEVEL, t, v > 0 ? 0.6 : 2.5);
+  }
+
+  private fadeOut() {
+    this.release(this.voice);
+    this.voice = null;
+    this.release(this.combat);
+    this.combat = null;
+  }
+
+  stop() {
+    this.ticket++;
+    this.fadeOut();
+  }
+}

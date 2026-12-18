@@ -3,8 +3,9 @@
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
 Four heroes, rune dice, twelve spells in four schools, an armory and a ten-quest campaign,
 in English and French. Nothing is downloaded from an asset store: the figures are built by
-Blender scripts kept in this repo, and the dungeon, its textures, the effects, the music and
-the sound are made by code at run time.
+Blender scripts kept in this repo, the music was generated with Stable Audio 3 from prompts
+kept in this repo (`music/`), and the dungeon, its textures, the effects and the sound are made
+by code at run time.
 
 Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs as an app
 (the Install button on the title screen) and works offline once loaded.
@@ -29,15 +30,17 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}`, seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
 | `src/content` | Heroes, monsters, spells, items, treasure cards and the ten quests (ASCII maps). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
-| `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the background). |
+| `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops). |
 | `src/render` | The 3D table: `scene/` (world, board, environment textures, air, fog of war), `biomes.ts` (the ten quest settings), `models/` (figure loader, props, decor), `fx/` (particles, spells), `post.ts` (quality tiers), `dice3d.ts`, `title.ts`, `animator.ts` (plays engine events). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
+| `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
+| `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`). |
-| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `setpieces.html` (room pieces, terrain and their animations), `audio.html` (listen to and measure each ambience), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
+| `dev` | Preview pages, served by `npm run dev`: `/dev/characters.html` (figures, clips, turntable), `environments.html` (every quest with its map revealed), `setpieces.html` (room pieces, terrain and their animations), `audio.html` (listen to and measure each ambience), `music.html` (listen to the generated loops with their prompts, check the seams, choose a take per setting), `props.html`, `fx.html`, `dice.html`, `title.html`; and a layout check, `uiSweep.ts`, that walks every screen, dialog and HUD state and reports cut-off or overflowing text (in the browser console: `await import('/dev/uiSweep.ts'); await __uiSweep()`; it plays and restarts the campaign, so use a throwaway browser profile). Not part of the build. |
 
 ## Figures
 
@@ -187,12 +190,21 @@ choice of trinket is `ui/hud/TrinketOffer.tsx`.
 
 ## Sound
 
-`src/game/soundscape.ts` builds the background from oscillators and noise: a low drone, an
-ambience per biome (ten, one per setting), a sparse low motif, and drums and a heartbeat in
-combat. A second drone swells with each level of the Ash Tide (`audio.setDread`), and a
-tense layer holds while a hall collapses (`audio.setCollapse`). Open
-`/dev/audio.html` to hear each ambience at both intensities and to measure it (spectral
-centroid, energy below 250 Hz, peak).
+The music is dark medieval folk: one loop per setting (the title screen and the ten quest
+settings) and a percussion loop for combat, generated with Stable Audio 3 in ComfyUI Desktop
+(`music/README.md` has the prompts, and how to make or replace a track). `src/game/music.ts`
+plays them: it cross-fades between settings, loops only the seamless inner part of each file,
+and brings the war drums in when foes are in sight and out slowly after the fight. The files are
+precached with the app (about 12 MB), so the music plays offline too.
+
+`src/game/soundscape.ts` builds a synth background from oscillators and noise: a low drone, an
+ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Under the music it
+plays quietly (its motif and drums give way to the loops); if a setting has no loop, or the file
+cannot be loaded or decoded, it plays at full level instead. A second drone swells with each level
+of the Ash Tide (`audio.setDread`), and a tense layer holds while a hall collapses
+(`audio.setCollapse`), with or without the music. Open `/dev/audio.html` to hear each synth
+ambience at both intensities and to measure it (spectral centroid, energy below 250 Hz, peak), and
+`/dev/music.html` for the loops.
 
 ## Content checks
 
@@ -273,8 +285,11 @@ like an action, through the same animation, chronicle and end-of-quest path as p
   `adb reverse tcp:5291 tcp:5291`, then open `http://localhost:5291` in the phone's Chrome
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
   Audio only starts after a tap, as browsers require.
-- Not covered by tests: how the sound actually sounds, how the figures look (read
+- Not covered by tests: how the sound and the music actually sound, how the figures look (read
   `blender/previews/`), and playing quests 1–8 by hand (the bot wins them).
+- The music is Ogg Opus, checked in Chrome. Browsers that cannot decode it (some Safari and iOS
+  versions) fall back to the synth background at full level; check on an iPhone before relying
+  on it there.
 - Room pieces, terrain and the four new settings can be previewed alone at
   `/dev/setpieces.html` and `/dev/environments.html` (with buttons for the collapse, cracks,
   falling stones and floods).

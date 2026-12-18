@@ -1,8 +1,11 @@
-// Procedural audio: every sound is synthesised with Web Audio (no files).
-// Buses: master → music (the background, see soundscape.ts) and sfx. The
+// Procedural audio: every effect is synthesised with Web Audio. The background is
+// the synth soundscape (soundscape.ts) with a generated music track over it when
+// the setting has one (music.ts, files in public/music).
+// Buses: master → music (the background) and sfx. The
 // background ducks under fanfares. Effects and the background share one dark
 // vault reverb.
 
+import { MusicTracks } from './music';
 import { Ambience, darkReverb, Soundscape } from './soundscape';
 
 type Wave = OscillatorType;
@@ -18,6 +21,7 @@ class AudioEngine {
   private reverb!: ConvolverNode;
   private wet!: GainNode;
   private scape: Soundscape | null = null;
+  private tracks: MusicTracks | null = null;
   private timer: number | null = null;
   private vol = { music: 0.5, sfx: 0.8, muted: false };
   /** The background asked for; it starts as soon as the browser lets audio run. */
@@ -73,6 +77,7 @@ class AudioEngine {
     this.musicSend = c.createGain();
     this.musicSend.connect(this.reverb);
     this.scape = new Soundscape(c, this.music, this.musicSend);
+    this.tracks = new MusicTracks(c, this.music);
     this.applyVolumes();
   }
 
@@ -682,6 +687,15 @@ class AudioEngine {
     this.scape.start(amb);
     this.scape.setIntensity(this.intensity);
     this.scape.setDread(this.dread);
+    // the setting's generated track, if it has one; until it plays (or if it cannot) the synth carries it
+    const tracks = this.tracks;
+    if (tracks && tracks.playing !== amb) {
+      void tracks.play(amb).then((ok) => {
+        if (this.wanted !== amb) return;
+        if (ok && tracks.playing === amb) this.scape?.setMusic(true, tracks.hasCombat);
+        else if (!ok && tracks.playing == null) this.scape?.setMusic(false, false);
+      });
+    }
     if (this.timer == null) {
       const tick = () => {
         if (this.ctx && this.ctx.state === 'running') this.scape?.schedule(this.ctx.currentTime + 1.5);
@@ -700,12 +714,15 @@ class AudioEngine {
     if (this.timer != null) clearInterval(this.timer);
     this.timer = null;
     this.scape?.stop();
+    this.scape?.setMusic(false, false);
+    this.tracks?.stop();
   }
 
   /** 0 = exploring, 1 = foes in sight. */
   setIntensity(v: number) {
     this.intensity = v;
     this.scape?.setIntensity(v);
+    this.tracks?.setIntensity(v);
   }
 
   /** A collapse under way (a hall coming down): a tense layer over the background. */

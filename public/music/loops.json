@@ -1,0 +1,134 @@
+{
+  "catacomb": {
+    "take": "catacomb-303.flac",
+    "seed": 303,
+    "setting": "Candle-lit catacombs",
+    "prompt": "Dark medieval folk ambient, a hushed lament on a soft recorder over a slowly plucked lute, a low bowed vielle drone, small bells ringing far away, C minor, 60 BPM, a song for the dead, eerie and quiet, candle-lit catacombs, instrumental, no drums, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3263255,
+    "rate": 48000,
+    "seconds": 67.984,
+    "gainDb": 2.0
+  },
+  "cavern": {
+    "take": "cavern-202.flac",
+    "seed": 202,
+    "setting": "Vast natural caves",
+    "prompt": "Dark medieval folk ambient, a wandering melody on a low wooden flute with a long echo, a slowly plucked harp, a deep hurdy-gurdy drone, a soft hand drum, B flat minor, 60 BPM, a vast cave, mysterious and wide, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3859690,
+    "rate": 48000,
+    "seconds": 80.41,
+    "gainDb": 2.4
+  },
+  "combat": {
+    "take": "combat-101.flac",
+    "seed": 101,
+    "setting": "Combat layer (plays over any setting)",
+    "prompt": "Medieval battle percussion, deep war frame drums and a large davul, a tambourine, wooden sticks, a driving steady rhythm, 96 BPM, urgent and fierce, percussion only, no melody, no drone, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3839949,
+    "rate": 48000,
+    "seconds": 79.999,
+    "gainDb": -1.1
+  },
+  "flooded": {
+    "take": "flooded-101.flac",
+    "seed": 101,
+    "setting": "Flooded archive",
+    "prompt": "Dark medieval folk ambient, a gentle melancholy melody on a harp and a bowed psaltery, a soft tin whistle answering, a low drone, E dorian, 62 BPM, damp, sad and dreamy, a flooded archive of old books, instrumental, no drums, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3050892,
+    "rate": 48000,
+    "seconds": 63.56,
+    "gainDb": -7.0
+  },
+  "forge": {
+    "take": "forge-101.flac",
+    "seed": 101,
+    "setting": "Ember forge",
+    "prompt": "Dark medieval folk ambient, a fierce slow melody on a shawm, a pounding frame drum with a ringing anvil strike on the beat, a growling hurdy-gurdy drone, a plucked lute, C sharp minor, 76 BPM, hot, proud and menacing, a great ember forge under the mountain, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3936094,
+    "rate": 48000,
+    "seconds": 82.002,
+    "gainDb": 2.1
+  },
+  "gate": {
+    "take": "gate-202.flac",
+    "seed": 202,
+    "setting": "Ruined gatehouse (The Ashgate)",
+    "prompt": "Dark medieval folk ambient, a sorrowful melody on a wooden flute over a gently plucked lute, a droning hurdy-gurdy, a soft frame drum like a slow heartbeat, D dorian, 72 BPM, an old ballad, lonely and haunting, a ruined castle at night, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 4239999,
+    "rate": 48000,
+    "seconds": 88.333,
+    "gainDb": 2.7
+  },
+  "graveyard": {
+    "take": "graveyard-101.flac",
+    "seed": 101,
+    "setting": "Open churchyard at night",
+    "prompt": "Dark medieval folk ambient, a lonely melody on a wooden flute, a slowly plucked lute, a single church bell tolling far away, a thin vielle drone, C sharp minor, 58 BPM, a churchyard at night, mournful and uneasy, instrumental, no drums, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2160464,
+    "rate": 48000,
+    "seconds": 45.01,
+    "gainDb": -6.2
+  },
+  "mine": {
+    "take": "mine-303.flac",
+    "seed": 303,
+    "setting": "Prison mine",
+    "prompt": "Dark medieval folk ambient, a weary work-song melody on a low wooden flute, a strummed cittern, a heavy droning hurdy-gurdy, a slow hand drum and the clink of iron on rock on the beat, E flat minor, 66 BPM, tired and grim, an old prison mine deep underground, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3520311,
+    "rate": 48000,
+    "seconds": 73.34,
+    "gainDb": 1.3
+  },
+  "ruin": {
+    "take": "ruin-303.flac",
+    "seed": 303,
+    "setting": "Vast ruined hall",
+    "prompt": "Dark medieval folk ambient, a wide slow melody on a distant bagpipe chanter and a low flute, a plucked lute, a deep drone, a sparse frame drum, B flat dorian, 58 BPM, a vast fallen hall, desolate and epic, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2546985,
+    "rate": 48000,
+    "seconds": 53.062,
+    "gainDb": 2.9
+  },
+  "sunken": {
+    "take": "sunken-101.flac",
+    "seed": 101,
+    "setting": "Drowned quarter",
+    "prompt": "Dark medieval folk ambient, a swaying sad melody on a rebec and a recorder, a plucked cittern rocking like slow waves, a soft drone, muffled bells far away, E flat minor, 64 BPM, a slow sea song for a drowned town, cold and sorrowful, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2919966,
+    "rate": 48000,
+    "seconds": 60.833,
+    "gainDb": 9.3
+  },
+  "throne": {
+    "take": "throne-101.flac",
+    "seed": 101,
+    "setting": "Black-marble throne room (final quest)",
+    "prompt": "Dark medieval folk ambient, a solemn regal melody on a nyckelharpa and a low recorder, a slow processional frame drum, a deep bagpipe drone, B minor, 56 BPM, the court of a dead king, menacing and grand, the final hall, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3873931,
+    "rate": 48000,
+    "seconds": 80.707,
+    "gainDb": -3.9
+  },
+  "title": {
+    "take": "title-101.flac",
+    "seed": 101,
+    "setting": "Title screen and campaign map",
+    "prompt": "Dark medieval folk ambient, the main theme of a dark fantasy adventure, a noble sorrowful melody on a wooden flute and a bowed vielle, a gently plucked lute, a droning hurdy-gurdy, a soft frame drum like a slow heartbeat, D dorian, 70 BPM, an old heroic ballad, brave and haunting, torchlight before a long journey, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2796575,
+    "rate": 48000,
+    "seconds": 58.262,
+    "gainDb": 0.3
+  }
+}

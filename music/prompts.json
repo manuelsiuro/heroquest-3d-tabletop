@@ -1,0 +1,82 @@
+{
+  "model": "stable_audio_3_medium_base.safetensors",
+  "encoder": "t5gemma_b_b_ul2.safetensors",
+  "sampler": { "steps": 50, "cfg": 7, "sampler": "lcm", "scheduler": "simple" },
+  "seconds": 95,
+  "takes": [101, 202, 303],
+  "style": "Dark medieval folk ambient (chosen from three style samples: dark orchestral, medieval folk, piano and cello). Each setting keeps the key of its synth drone (src/game/soundscape.ts) so the music sits in tune over the quiet bed.",
+  "tracks": [
+    {
+      "id": "title",
+      "setting": "Title screen and campaign map",
+      "takes": [101],
+      "prompt": "Dark medieval folk ambient, the main theme of a dark fantasy adventure, a noble sorrowful melody on a wooden flute and a bowed vielle, a gently plucked lute, a droning hurdy-gurdy, a soft frame drum like a slow heartbeat, D dorian, 70 BPM, an old heroic ballad, brave and haunting, torchlight before a long journey, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "gate",
+      "setting": "Ruined gatehouse (The Ashgate)",
+      "takes": [202],
+      "prompt": "Dark medieval folk ambient, a sorrowful melody on a wooden flute over a gently plucked lute, a droning hurdy-gurdy, a soft frame drum like a slow heartbeat, D dorian, 72 BPM, an old ballad, lonely and haunting, a ruined castle at night, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "catacomb",
+      "setting": "Candle-lit catacombs",
+      "takes": [303],
+      "prompt": "Dark medieval folk ambient, a hushed lament on a soft recorder over a slowly plucked lute, a low bowed vielle drone, small bells ringing far away, C minor, 60 BPM, a song for the dead, eerie and quiet, candle-lit catacombs, instrumental, no drums, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "mine",
+      "setting": "Prison mine",
+      "takes": [303],
+      "prompt": "Dark medieval folk ambient, a weary work-song melody on a low wooden flute, a strummed cittern, a heavy droning hurdy-gurdy, a slow hand drum and the clink of iron on rock on the beat, E flat minor, 66 BPM, tired and grim, an old prison mine deep underground, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "forge",
+      "setting": "Ember forge",
+      "takes": [101],
+      "prompt": "Dark medieval folk ambient, a fierce slow melody on a shawm, a pounding frame drum with a ringing anvil strike on the beat, a growling hurdy-gurdy drone, a plucked lute, C sharp minor, 76 BPM, hot, proud and menacing, a great ember forge under the mountain, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "flooded",
+      "setting": "Flooded archive",
+      "takes": [101],
+      "prompt": "Dark medieval folk ambient, a gentle melancholy melody on a harp and a bowed psaltery, a soft tin whistle answering, a low drone, E dorian, 62 BPM, damp, sad and dreamy, a flooded archive of old books, instrumental, no drums, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "throne",
+      "setting": "Black-marble throne room (final quest)",
+      "takes": [101],
+      "prompt": "Dark medieval folk ambient, a solemn regal melody on a nyckelharpa and a low recorder, a slow processional frame drum, a deep bagpipe drone, B minor, 56 BPM, the court of a dead king, menacing and grand, the final hall, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "graveyard",
+      "setting": "Open churchyard at night",
+      "takes": [101],
+      "prompt": "Dark medieval folk ambient, a lonely melody on a wooden flute, a slowly plucked lute, a single church bell tolling far away, a thin vielle drone, C sharp minor, 58 BPM, a churchyard at night, mournful and uneasy, instrumental, no drums, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "cavern",
+      "setting": "Vast natural caves",
+      "takes": [202],
+      "prompt": "Dark medieval folk ambient, a wandering melody on a low wooden flute with a long echo, a slowly plucked harp, a deep hurdy-gurdy drone, a soft hand drum, B flat minor, 60 BPM, a vast cave, mysterious and wide, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "sunken",
+      "setting": "Drowned quarter",
+      "takes": [101],
+      "prompt": "Dark medieval folk ambient, a swaying sad melody on a rebec and a recorder, a plucked cittern rocking like slow waves, a soft drone, muffled bells far away, E flat minor, 64 BPM, a slow sea song for a drowned town, cold and sorrowful, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "ruin",
+      "setting": "Vast ruined hall",
+      "takes": [303],
+      "prompt": "Dark medieval folk ambient, a wide slow melody on a distant bagpipe chanter and a low flute, a plucked lute, a deep drone, a sparse frame drum, B flat dorian, 58 BPM, a vast fallen hall, desolate and epic, instrumental, no vocals, steady throughout, no intro, no ending, no fade."
+    },
+    {
+      "id": "combat",
+      "setting": "Combat layer (plays over any setting)",
+      "takes": [101],
+      "prompt": "Medieval battle percussion, deep war frame drums and a large davul, a tambourine, wooden sticks, a driving steady rhythm, 96 BPM, urgent and fierce, percussion only, no melody, no drone, no vocals, steady throughout, no intro, no ending, no fade."
+    }
+  ]
+}
