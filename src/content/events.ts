@@ -39,8 +39,8 @@ export interface EventCardDef {
   copies: number;
   /** Only in quests of this biome (absent: in every quest). */
   biome?: Biome;
-  /** A card in the party's favour (the chronicle shows it so). */
-  good?: boolean;
+  /** Whether the card helps the company, hinders it, or does nothing (the chronicle, the card and Help show it so). */
+  tone: 'good' | 'bad' | 'quiet';
 }
 
 /**
@@ -49,33 +49,33 @@ export interface EventCardDef {
  * (A new card also changes every shuffle of the biomes it is in, so the bot's baselines move.)
  */
 export const EVENT_CARDS: EventCardDef[] = [
-  { id: 'quiet', copies: 4 },
-  { id: 'gust', copies: 2 },
-  { id: 'tremor', copies: 2 },
-  { id: 'second_wind', copies: 1, good: true },
-  { id: 'merchant_gift', copies: 1, good: true },
-  { id: 'omen_of_light', copies: 1, good: true },
-  { id: 'restless_dead', copies: 2 },
-  { id: 'collapse', copies: 2, biome: 'gate' },
-  { id: 'sentries', copies: 2, biome: 'gate' },
-  { id: 'whispers', copies: 2, biome: 'catacomb' },
-  { id: 'lights_out', copies: 2, biome: 'catacomb' },
-  { id: 'mine_cart', copies: 2, biome: 'mine' },
-  { id: 'lost_lantern', copies: 2, biome: 'mine', good: true },
-  { id: 'vent_rumble', copies: 2, biome: 'forge' },
-  { id: 'bellows', copies: 2, biome: 'forge' },
-  { id: 'rising_water', copies: 2, biome: 'flooded' },
-  { id: 'cold_water', copies: 2, biome: 'flooded' },
-  { id: 'kings_voice', copies: 2, biome: 'throne' },
-  { id: 'hollow_procession', copies: 2, biome: 'throne' },
-  { id: 'grave_mist', copies: 2, biome: 'graveyard' },
-  { id: 'restless_graves', copies: 2, biome: 'graveyard' },
-  { id: 'rockfall', copies: 2, biome: 'cavern' },
-  { id: 'echoes', copies: 2, biome: 'cavern' },
-  { id: 'swell', copies: 2, biome: 'sunken' },
-  { id: 'undertow', copies: 2, biome: 'sunken' },
-  { id: 'quake', copies: 2, biome: 'ruin' },
-  { id: 'falling_masonry', copies: 2, biome: 'ruin' },
+  { id: 'quiet', copies: 4, tone: 'quiet' },
+  { id: 'gust', copies: 2, tone: 'bad' },
+  { id: 'tremor', copies: 2, tone: 'bad' },
+  { id: 'second_wind', copies: 1, tone: 'good' },
+  { id: 'merchant_gift', copies: 1, tone: 'good' },
+  { id: 'omen_of_light', copies: 1, tone: 'good' },
+  { id: 'restless_dead', copies: 2, tone: 'bad' },
+  { id: 'collapse', copies: 2, biome: 'gate', tone: 'bad' },
+  { id: 'sentries', copies: 2, biome: 'gate', tone: 'bad' },
+  { id: 'whispers', copies: 2, biome: 'catacomb', tone: 'bad' },
+  { id: 'lights_out', copies: 2, biome: 'catacomb', tone: 'bad' },
+  { id: 'mine_cart', copies: 2, biome: 'mine', tone: 'bad' },
+  { id: 'lost_lantern', copies: 2, biome: 'mine', tone: 'good' },
+  { id: 'vent_rumble', copies: 2, biome: 'forge', tone: 'bad' },
+  { id: 'bellows', copies: 2, biome: 'forge', tone: 'bad' },
+  { id: 'rising_water', copies: 2, biome: 'flooded', tone: 'bad' },
+  { id: 'cold_water', copies: 2, biome: 'flooded', tone: 'bad' },
+  { id: 'kings_voice', copies: 2, biome: 'throne', tone: 'bad' },
+  { id: 'hollow_procession', copies: 2, biome: 'throne', tone: 'bad' },
+  { id: 'grave_mist', copies: 2, biome: 'graveyard', tone: 'bad' },
+  { id: 'restless_graves', copies: 2, biome: 'graveyard', tone: 'bad' },
+  { id: 'rockfall', copies: 2, biome: 'cavern', tone: 'bad' },
+  { id: 'echoes', copies: 2, biome: 'cavern', tone: 'bad' },
+  { id: 'swell', copies: 2, biome: 'sunken', tone: 'bad' },
+  { id: 'undertow', copies: 2, biome: 'sunken', tone: 'bad' },
+  { id: 'quake', copies: 2, biome: 'ruin', tone: 'bad' },
+  { id: 'falling_masonry', copies: 2, biome: 'ruin', tone: 'bad' },
 ];
 
 /** Every number the event cards use. */

@@ -1,7 +1,3 @@
-import { ELITE_TRAITS } from '../engine/types';
-
-export { ELITE_TRAITS };
-
 /**
  * Elite monsters: a placed (non-boss) monster may be an elite, with one more Body and a trait.
  * An elite always drops loot with a consumable, and felling one lowers the Ash Tide.

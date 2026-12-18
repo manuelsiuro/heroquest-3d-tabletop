@@ -7,9 +7,9 @@ import { CACHE_GOLD, CARDS } from '../../content/treasure';
 import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
-import { TRINKET, TRINKETS } from '../../content/trinkets';
-import { ELITE, ELITE_TRAITS } from '../../content/elites';
-import { BELT_ITEMS, HERO_ORDER, MonsterType, TERRAINS, type Biome, type PieceType } from '../../engine/types';
+import { TRINKET } from '../../content/trinkets';
+import { ELITE } from '../../content/elites';
+import { BELT_ITEMS, ELITE_TRAITS, HERO_ORDER, MonsterType, PIECE_TYPES, TERRAINS, TRINKETS, type Biome } from '../../engine/types';
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -17,7 +17,7 @@ import { RuneFace, SchoolIcon } from '../components/art';
 import { heroBaseStats, StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
-import { beltRule, eliteRule, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
+import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
@@ -35,12 +35,12 @@ function Section({ title, body }: { title: string; body: string }) {
 }
 
 /** The kinds of place beyond the vaults (0.9), each with a rule of its own. */
-const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
+export const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
 
 const FOES = Object.keys(MONSTERS) as MonsterType[];
 
 /** Things to use in a room (a new kind must be listed); a portcullis comes with its lever. */
-const PIECES = Object.keys({ barrel: 1, chandelier: 1, lever: 1, statue: 1, bridge: 1 } satisfies Record<PieceType, 1>) as PieceType[];
+const PIECES = PIECE_TYPES;
 
 export function Help({ onClose }: { onClose(): void }) {
   const lang = useLang();
@@ -310,7 +310,7 @@ export function Help({ onClose }: { onClose(): void }) {
                   <span className={`block font-bold ${eventIsGood(c.id) ? 'text-[#ffd59a]' : 'text-[#f0dcb4]'}`}>
                     {t(`event.${c.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{c.copies}</span>
                   </span>
-                  <span className="text-[#cdbb98]">{t(`event.${c.id}.desc`)}</span>
+                  <span className="text-[#cdbb98]">{eventDesc(c.id)}</span>
                 </li>
               ))}
             </ul>
@@ -332,7 +332,7 @@ export function Help({ onClose }: { onClose(): void }) {
                           <span className="block font-bold text-[#f0dcb4]">
                             {t(`event.${c.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{c.copies}</span>
                           </span>
-                          <span className="text-[#cdbb98]">{t(`event.${c.id}.desc`)}</span>
+                          <span className="text-[#cdbb98]">{eventDesc(c.id)}</span>
                         </li>
                       ))}
                     </ul>

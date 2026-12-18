@@ -6,7 +6,7 @@ import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
 import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass } from '../engine/types';
-import { BELT_UI, EVENT_TOLD_BY_DESC, eventIsGood, eventIsQuiet, roomIsGood } from './contentText';
+import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, roomIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
 
@@ -262,7 +262,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         const card = e.card as EventCardId;
         push(
           EVENT_TOLD_BY_DESC.has(card)
-            ? ref('log.eventDesc', { card: ref(`event.${e.card}`), desc: ref(`event.${e.card}.desc`) })
+            ? ref('log.eventDesc', { card: ref(`event.${e.card}`), desc: ref(`event.${card}.desc`, eventDescParams(card)) })
             : ref('log.event', { card: ref(`event.${e.card}`) }),
           eventIsQuiet(card) ? 'info' : eventIsGood(card) ? 'treasure' : 'danger'
         );

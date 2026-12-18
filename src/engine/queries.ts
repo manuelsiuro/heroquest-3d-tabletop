@@ -11,7 +11,7 @@ import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
 import { questById } from '../content/quests';
-import { Board, boardOf, cheb, dirBetween, EDGE_OPEN, furnitureTiles } from './board';
+import { Board, boardOf, cheb, dirBetween, EDGE_OPEN, furnitureTiles, inside } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
 import { costed, stepsTo } from './path';
 import {
@@ -614,13 +614,25 @@ export function canUse(s: GameState, h: HeroState, item: BeltItem): string | nul
   return null;
 }
 
+/** The tiles a fire flask landing on (x, y) burns: its square of `flaskRadius`, not through walls. */
+export function flaskArea(s: GameState, x: number, y: number): number[] {
+  const b = boardOfState(s);
+  const r = BELT_NUMBERS.flaskRadius;
+  const out: number[] = [];
+  for (let dy = -r; dy <= r; dy++)
+    for (let dx = -r; dx <= r; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (inside(b, nx, ny) && b.region[ny * b.w + nx] >= 0 && lineOfSight(b, s.doors, x, y, nx, ny)) out.push(ny * b.w + nx);
+    }
+  return out;
+}
+
 /** Foes a fire flask landing on (x, y) burns: the square around it, not through walls. */
 export function flaskVictims(s: GameState, x: number, y: number): MonsterState[] {
   const b = boardOfState(s);
-  const r = BELT_NUMBERS.flaskRadius;
-  return s.monsters.filter(
-    (m) => m.alive && Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r && lineOfSight(b, s.doors, x, y, m.x, m.y)
-  );
+  const area = new Set(flaskArea(s, x, y));
+  return s.monsters.filter((m) => m.alive && area.has(m.y * b.w + m.x));
 }
 
 /** A hero inside a smoke cloud: ranged foes cannot shoot them, and only foes already next to them hunt them. */

@@ -1,14 +1,15 @@
 // Text for content entries whose numbers come from the data (never hard-coded in a translation).
 import { DREAD } from '../content/dread';
-import { BELT_NUMBERS, DRAUGHT_HEAL } from '../content/items';
+import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { HEROES } from '../content/heroes';
+import { MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
 import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
-import { ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
+import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
 import { TERRAIN } from '../content/terrain';
 import type { BeltItem, Biome, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, RoomKind, SpellId, Terrain, TrinketId } from '../engine/types';
 import { getLang, t, type Lang } from '../i18n';
@@ -28,12 +29,14 @@ export function spellDesc(id: SpellId): string {
             ? SPELL_NUMBERS.galePush
             : id === 'chain_lightning'
               ? SPELL_NUMBERS.chainJump
-              : (s.heal ?? 0);
+              : id === 'verdant_veil'
+                ? SPELL_NUMBERS.veilWard
+                : (s.heal ?? 0);
   return t(`spell.${id}.desc`, { dice: s.dice ?? 0, n });
 }
 
 export function itemDesc(id: ItemId): string {
-  return t(`item.${id}.desc`, { n: DRAUGHT_HEAL });
+  return t(`item.${id}.desc`, { n: DRAUGHT_HEAL, boss: HOLY_WATER_BOSS_DAMAGE });
 }
 
 interface BeltUi {
@@ -70,38 +73,39 @@ export function beltError(id: BeltItem, err: string): string {
   return err === 'err.noTarget' ? (BELT_UI[id].noTarget ?? err) : err;
 }
 
-/** Whether each dungeon event card helps the company, hinders it, or does nothing (a new card must say). */
-const EVENT_TONE: Record<EventCardId, 'good' | 'bad' | 'quiet'> = {
-  quiet: 'quiet',
-  gust: 'bad',
-  tremor: 'bad',
-  second_wind: 'good',
-  merchant_gift: 'good',
-  omen_of_light: 'good',
-  restless_dead: 'bad',
-  collapse: 'bad',
-  sentries: 'bad',
-  whispers: 'bad',
-  lights_out: 'bad',
-  mine_cart: 'bad',
-  lost_lantern: 'good',
-  vent_rumble: 'bad',
-  bellows: 'bad',
-  rising_water: 'bad',
-  cold_water: 'bad',
-  kings_voice: 'bad',
-  hollow_procession: 'bad',
-  grave_mist: 'bad',
-  restless_graves: 'bad',
-  rockfall: 'bad',
-  echoes: 'bad',
-  swell: 'bad',
-  undertow: 'bad',
-  quake: 'bad',
-  falling_masonry: 'bad',
+/** The numbers each event card's text shows, from content/events.ts (a card with none is left out). */
+const EVENT_NUMBERS: Partial<Record<EventCardId, Record<string, number>>> = {
+  gust: { n: EVENTS.gust },
+  tremor: { n: EVENTS.tremor },
+  second_wind: { n: EVENTS.secondWind },
+  omen_of_light: { n: -EVENTS.omen },
+  collapse: { n: EVENTS.collapse },
+  sentries: { n: EVENTS.sentries },
+  whispers: { n: EVENTS.whispers },
+  lights_out: { n: EVENTS.lightsOut },
+  mine_cart: { n: EVENTS.cartDamage },
+  vent_rumble: { n: EVENTS.vents, dmg: EVENTS.ventDamage },
+  bellows: { n: EVENTS.bellowsDread, tiles: EVENTS.bellows },
+  rising_water: { n: EVENTS.risingWater },
+  cold_water: { n: EVENTS.coldWater },
+  kings_voice: { n: EVENTS.kingsVoice },
+  hollow_procession: { n: EVENTS.procession },
+  grave_mist: { n: EVENTS.graveMist },
+  restless_graves: { n: EVENTS.restlessGraves },
+  rockfall: { n: EVENTS.rockfall },
+  echoes: { n: EVENTS.echoes },
+  swell: { n: EVENTS.swell },
+  undertow: { n: EVENTS.undertow },
+  quake: { n: EVENTS.quake },
+  falling_masonry: { n: EVENTS.masonry, dmg: EVENTS.masonryDamage },
 };
-export const eventIsGood = (card: EventCardId) => EVENT_TONE[card] === 'good';
-export const eventIsQuiet = (card: EventCardId) => EVENT_TONE[card] === 'quiet';
+export const eventDescParams = (card: EventCardId) => EVENT_NUMBERS[card];
+/** An event card's text, its numbers filled in. */
+export const eventDesc = (card: EventCardId) => t(`event.${card}.desc`, EVENT_NUMBERS[card]);
+
+const toneOf = (card: EventCardId) => EVENT_CARDS.find((c) => c.id === card)?.tone;
+export const eventIsGood = (card: EventCardId) => toneOf(card) === 'good';
+export const eventIsQuiet = (card: EventCardId) => toneOf(card) === 'quiet';
 
 /** Event cards the chronicle tells with their description: no other line tells their effect. */
 export const EVENT_TOLD_BY_DESC: ReadonlySet<EventCardId> = new Set<EventCardId>(['quiet', 'kings_voice', 'whispers', 'cold_water', 'undertow']);
@@ -150,11 +154,14 @@ export function pieceRule(type: PieceType): string {
 
 /** Monsters with ways of their own (BEHAVIOUR's numbers); null for the others. */
 export function foeBehaviour(type: MonsterType): string | null {
-  if (type === 'skeleton') return t('help.foe.skeleton', { n: BEHAVIOUR.riseBody });
-  if (type === 'ghoul') return t('help.foe.ghoul');
-  if (type === 'hound') return t('help.foe.hound', { n: BEHAVIOUR.packDice });
-  if (type === 'cultist') return t('help.foe.cultist', { n: BEHAVIOUR.ritualTide, pct: percent(BEHAVIOUR.ritualChance), max: BEHAVIOUR.ritualsMax });
-  return null;
+  const m = MONSTERS[type];
+  const rules = [
+    m.rises && t('help.foe.rises', { n: BEHAVIOUR.riseBody }),
+    m.lurks && t('help.foe.lurks'),
+    m.pack && t('help.foe.pack', { n: BEHAVIOUR.packDice }),
+    m.ritual && t('help.foe.ritual', { n: BEHAVIOUR.ritualTide, pct: percent(BEHAVIOUR.ritualChance), max: BEHAVIOUR.ritualsMax }),
+  ].filter(Boolean);
+  return rules.length ? rules.join(' ') : null;
 }
 
 /** The Use button's rule for what it would do. */

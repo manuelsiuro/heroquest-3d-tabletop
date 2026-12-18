@@ -24,7 +24,7 @@ import { CINDERS } from '../src/content/quests/cinders';
 import { COLLAPSE } from '../src/content/collapse';
 import { EVENTS } from '../src/content/events';
 import { beginCollapse, devStep, raiseWater } from '../src/engine/devOps';
-import { exitDistance, objectiveProgress, objectiveUrgent } from '../src/ui/hud/TopBar';
+import { exitDistance, objectiveProgress, objectiveUrgent } from '../src/ui/objective';
 import type { GameState } from '../src/engine/types';
 
 const s = createGame(ASHGATE, freshParty(), 1);

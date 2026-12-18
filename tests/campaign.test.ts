@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../src/content/quests';
 import { buy, canBuy, finishQuest, newCampaign, unlockedQuests } from '../src/engine/campaign';
+import { SITES } from '../src/render/menuStages';
 import { playQuest } from './bot';
 
 describe('campaign', () => {
@@ -30,5 +31,9 @@ describe('campaign', () => {
     const sell = { ...newCampaign().party[0], gold: 1000, equipment: { shield: true } };
     expect(buy(sell, 'war_axe').equipment.shield).toBe(false);
     expect(canBuy(buy(sell, 'war_axe'), 'buckler')).toBe('shop.twoHanded');
+  });
+
+  it('has a spot on the war-table map for every quest', () => {
+    expect(SITES.length).toBe(QUESTS.length);
   });
 });

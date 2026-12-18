@@ -1,10 +1,7 @@
 // The board's highlights on the heroes' turn: where the active hero can walk and the path under
 // the pointer, or, in a target mode, what can be picked (a fire flask also shows what it would burn).
 import { useEffect, type RefObject } from 'react';
-import { BELT_NUMBERS } from '../../../content/items';
-import { inside } from '../../../engine/board';
-import { lineOfSight } from '../../../engine/los';
-import { attackTargets, boardOfState, canAct, flaskVictims, pieceTargets } from '../../../engine/queries';
+import { attackTargets, boardOfState, canAct, flaskArea, flaskVictims, pieceTargets } from '../../../engine/queries';
 import { HERO_ORDER, type GameState, type HeroClass, type HeroState } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
 import { isTileTarget, modePicksTile, type Mode } from './modes';
@@ -19,20 +16,6 @@ function targetTiles(s: GameState, targets: string[]): number[] {
       return thing ? thing.y * w + thing.x : null;
     })
     .filter((x): x is number => x != null);
-}
-
-/** The tiles a fire flask landing on (x, y) would burn: its square, not through walls. */
-function flaskArea(s: GameState, x: number, y: number): number[] {
-  const b = boardOfState(s);
-  const r = BELT_NUMBERS.flaskRadius;
-  const out: number[] = [];
-  for (let dy = -r; dy <= r; dy++)
-    for (let dx = -r; dx <= r; dx++) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (inside(b, nx, ny) && b.region[ny * b.w + nx] >= 0 && lineOfSight(b, s.doors, x, y, nx, ny)) out.push(ny * b.w + nx);
-    }
-  return out;
 }
 
 export function useBoardHighlights(

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ITEMS } from '../../content/items';
-import { HEROES } from '../../content/heroes';
 import { QUESTS } from '../../content/quests';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
-import { heroSpeed } from '../../engine/queries';
+import { heroDef, heroSpeed } from '../../engine/queries';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';
@@ -88,7 +86,7 @@ export function CampaignScreen(props: {
     <div className="pointer-events-auto flex items-end gap-2">
       <ul className="flex gap-1.5" aria-label={t('campaign.party')}>
         {c.party.map((p) => {
-          const def = HEROES[p.cls].def + (p.equipment.helm ? 1 : 0) + (p.equipment.shield ? 1 : 0) + (p.equipment.body ? ITEMS[p.equipment.body].def! : 0);
+          const def = heroDef(p);
           const gear = [p.equipment.weapon && t(`item.${p.equipment.weapon}.name`), p.equipment.body && t(`item.${p.equipment.body}.name`), p.trinket && t(`item.${p.trinket}.name`)]
             .filter(Boolean)
             .join(' · ');

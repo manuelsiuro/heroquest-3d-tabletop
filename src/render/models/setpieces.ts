@@ -2395,8 +2395,6 @@ export function createRitualCircle(quality: Quality = 'medium'): RitualCirclePro
 
 // ================================================================ elite auras
 
-// dev/setpieces.ts still imports EliteTrait from here
-export type { EliteTrait };
 
 /** The aura colour of each trait (the scene tints figures with its own, warmer ELITE_COLOR). */
 const AURA_COLOR: Record<EliteTrait, string> = { burning: '#ff6a24', armoured: '#8fb6ff', swift: '#c8fff0', vampiric: '#c4142a' };

@@ -20,7 +20,8 @@ const FADE = 3;
 export const TRACK_LEVEL = 0.8;
 /** The combat percussion at full intensity. */
 export const COMBAT_LEVEL = 0.6;
-const COMBAT = 'combat';
+/** The combat layer's loop id in loops.json. */
+export const COMBAT = 'combat';
 
 interface Voice {
   id: string;

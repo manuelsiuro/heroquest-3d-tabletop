@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
-import { t } from '../src/i18n';
+import { LANGS, setLang, t } from '../src/i18n';
 import { QUESTS } from '../src/content/quests';
 import { SPELLS } from '../src/content/spells';
 import { ITEMS } from '../src/content/items';
 import { CARDS } from '../src/content/treasure';
 import { EVENT_CARDS } from '../src/content/events';
-import { ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, TERRAINS, TRINKETS } from '../src/engine/types';
+import { eventDesc, itemDesc, spellDesc } from '../src/ui/contentText';
+import { PLACES } from '../src/ui/screens/Help';
+import { ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, TERRAINS, TRINKETS, type ItemId, type SpellId } from '../src/engine/types';
 
 const placeholders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(",");
 
@@ -40,7 +42,7 @@ describe('i18n', () => {
       [ELITE_TRAITS, (id) => [`elite.${id}`]],
       [PIECE_TYPES, (id) => [`piece.${id}`]],
       // the places of 0.9 (Help's list)
-      [['graveyard', 'cavern', 'sunken', 'ruin'], (id) => [`help.place.${id}`, `help.place.${id}.body`]],
+      [PLACES, (id) => [`help.place.${id}`, `help.place.${id}.body`]],
       // what the quests name: trigger messages, named monsters, relics
       [QUESTS.flatMap((q) => [...(q.triggers ?? []).map((tr) => tr.message!), ...q.monsters.filter((m) => m.name).map((m) => m.name!)]), (k) => [k]],
       [QUESTS.flatMap((q) => (q.objective.kind === 'retrieve' ? [q.objective.relic] : [])), (id) => [`relic.${id}`]],
@@ -55,5 +57,18 @@ describe('i18n', () => {
     expect(t('hud.steps', { n: 0 }, 'en')).toBe('0 steps left');
     expect(t('hud.steps', { n: 0 }, 'fr')).toBe('0 case restante');
     expect(t('hud.steps', { n: 3 }, 'fr')).toBe('3 cases restantes');
+  });
+
+  it('event, spell and item texts get every number they show', () => {
+    for (const lang of LANGS) {
+      setLang(lang);
+      const texts = [
+        ...EVENT_CARDS.map((c) => eventDesc(c.id)),
+        ...(Object.keys(SPELLS) as SpellId[]).map(spellDesc),
+        ...(Object.keys(ITEMS) as ItemId[]).map(itemDesc),
+      ];
+      for (const text of texts) expect(text, `${lang}: ${text}`).not.toMatch(/\{\w+\}/);
+    }
+    setLang('en');
   });
 });

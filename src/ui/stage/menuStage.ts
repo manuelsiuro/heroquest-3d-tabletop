@@ -3,12 +3,12 @@
 // a scene created later (or rebuilt for a new quality) starts on the right shot.
 import { useEffect } from 'react';
 import type { HeroClass } from '../../engine/types';
-import type { MenuStage, MenuState, QuestMark, TitleScene } from '../../render/title';
+import { INITIAL_MENU_STATE, type MenuStage, type MenuState, type QuestMark, type TitleScene } from '../../render/title';
 import type { RigAnim } from '../../render/types';
 import { useViewport } from '../components/hooks';
 
 let scene: TitleScene | null = null;
-let state: MenuState = { stage: 'gate', hero: null, quest: null, marks: [], shift: [0, 0] };
+let state: MenuState = INITIAL_MENU_STATE;
 
 export const menuStage = {
   attach(s: TitleScene) {

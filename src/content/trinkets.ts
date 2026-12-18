@@ -1,7 +1,4 @@
-import { TRINKETS, TrinketId } from '../engine/types';
-
-export { TRINKETS };
-export type { TrinketId };
+import { TrinketId } from '../engine/types';
 
 /**
  * Trinkets: one per hero, carried from quest to quest. A fallen boss or a reliquary offers a

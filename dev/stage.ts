@@ -7,8 +7,8 @@ import { createPost } from '../src/render/post';
 import type { LightAnchor, Quality } from '../src/render/types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../src/render/types';
 import { BOARD_RENDER_ORDER } from '../src/render/models/kit';
+import { QUALITIES } from '../src/render/post';
 
-const QUALITIES: Quality[] = ['low', 'medium', 'high'];
 
 /** Renderer, scene, camera and orbit controls of the props and set-piece pages. */
 export function createStage(fov: number) {

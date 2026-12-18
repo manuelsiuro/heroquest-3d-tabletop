@@ -43,8 +43,9 @@ const MAP_D = 2.6;
 /**
  * Map spots of the quests, in campaign order (u right, v down the sheet): a road winding down
  * the sheet, right along the top, back left through the middle, right again along the foot.
+ * One per quest (a test checks).
  */
-const SITES: Array<[number, number]> = [
+export const SITES: Array<[number, number]> = [
   [0.13, 0.24],
   [0.31, 0.31],
   [0.5, 0.22],

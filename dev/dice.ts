@@ -1,10 +1,9 @@
-import { countBlocks, countHits } from '../src/engine/dice';
-import type { Face } from '../src/engine/types';
+import { countBlocks, countHits, RUNE_FACES } from '../src/engine/dice';
 import { DiceTray, type DieSpec } from '../src/render/dice3d';
 
 const a = new DiceTray(document.getElementById('a') as HTMLCanvasElement);
 const b = new DiceTray(document.getElementById('b') as HTMLCanvasElement);
-const faces: Face[] = ['blade', 'blade', 'blade', 'sun', 'moon', 'star'];
+const faces = RUNE_FACES;
 const pick = () => faces[Math.floor(Math.random() * 6)];
 const log = document.getElementById('log')!;
 

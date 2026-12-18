@@ -1,6 +1,6 @@
 // Audition page for the generated music loops (see music/README.md).
 import { audio } from '../src/game/audio';
-import type { LoopInfo } from '../src/game/music';
+import { COMBAT, type LoopInfo } from '../src/game/music';
 import { AMBIENCES, type Ambience } from '../src/game/soundscape';
 
 /** An entry of music/loops.json: the loop the game reads, plus how it was made. */
@@ -76,7 +76,7 @@ function play(id: string, offset?: number) {
 
 // one card per prompt, a button per take
 // in the game's order: the title, the quests' settings, then the combat layer
-const ORDER: string[] = [...AMBIENCES, 'combat'];
+const ORDER: string[] = [...AMBIENCES, COMBAT];
 const rank = (id: string) => (ORDER.indexOf(ambienceOf(id)) + ORDER.length + 1) % (ORDER.length + 1);
 const groups = new Map<string, string[]>();
 for (const [id, l] of Object.entries(loops).sort(([p], [q]) => rank(p) - rank(q) || p.localeCompare(q)))

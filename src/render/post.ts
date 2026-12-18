@@ -21,7 +21,8 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Quality } from './types';
 
-const ORDER: Quality[] = ['low', 'medium', 'high'];
+/** The quality tiers, lowest first. */
+export const QUALITIES: readonly Quality[] = ['low', 'medium', 'high'];
 
 /** One tier's pipeline: ambient occlusion, bloom, the colour grade (with its film grain), antialiasing. */
 interface Pipeline {
@@ -291,12 +292,12 @@ export class FpsGovernor {
   private upLocked = false;
 
   constructor(start: Quality) {
-    this.ceiling = ORDER.indexOf(start);
+    this.ceiling = QUALITIES.indexOf(start);
     this.tier = this.ceiling;
   }
 
   get quality(): Quality {
-    return ORDER[this.tier];
+    return QUALITIES[this.tier];
   }
 
   /** Feed one frame's dt (seconds). Returns the new tier when it should change, else null. */
@@ -334,6 +335,6 @@ export class FpsGovernor {
     this.slowFor = 0;
     this.fastFor = 0;
     this.grace = 2;
-    return ORDER[this.tier];
+    return QUALITIES[this.tier];
   }
 }

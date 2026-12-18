@@ -1,7 +1,7 @@
 import type { EventCardId } from '../../content/events';
 import type { HeroClass, RoomKind } from '../../engine/types';
 import { t, useLang } from '../../i18n';
-import { eventIsGood, roomIsGood } from '../contentText';
+import { eventDesc, eventIsGood, roomIsGood } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 
 /** A dungeon event card drawn, or what a room held: shown a few seconds under the top bar. */
@@ -32,7 +32,7 @@ export function EventCard({ card }: { card: EventCardState }) {
               <span className="f-title block text-[1rem] leading-tight" style={{ textShadow: `0 0 14px ${glow}` }}>
                 {t(`event.${card.card}`)}
               </span>
-              <span className="mt-0.5 block text-[0.86rem] leading-snug text-pretty text-[#d6c4a1]">{t(`event.${card.card}.desc`)}</span>
+              <span className="mt-0.5 block text-[0.86rem] leading-snug text-pretty text-[#d6c4a1]">{eventDesc(card.card)}</span>
             </>
           ) : (
             <span className="f-title mt-0.5 block text-[0.92rem] leading-snug text-pretty" style={{ textShadow: `0 0 14px ${glow}` }}>

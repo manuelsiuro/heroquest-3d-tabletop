@@ -31,7 +31,7 @@ import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { clearQuest, QuestSave, saveQuest } from '../../game/storage';
 import { t, useLang } from '../../i18n';
-import { animate, DiceRequest } from '../../render/animator';
+import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
 import { BELT_UI, beltError } from '../contentText';
@@ -151,7 +151,7 @@ export function Game(props: {
   const hooks = useMemo(
     () => ({
       sound: (n: string) => audio.play(n),
-      dice: async (req: DiceRequest, hl?: { hits: number[]; blocks: number[]; damage?: number; crit?: boolean }) => {
+      dice: async (req: DiceRequest, hl?: DiceHighlight) => {
         const st = settingsRef.current;
         const d6 = req.find((r) => r.kind === 'd6');
         setDiceCaption(null);
