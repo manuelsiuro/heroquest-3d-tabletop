@@ -3,6 +3,8 @@ import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait, Gems } from '../forge/parts';
 import { heroEffects } from './effects';
+import { growthLabel, LevelBadge, XpBar } from './Growth';
+import { pendingPicks } from '../../engine/growth';
 
 export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy: boolean; onSelect(id: HeroClass): void }) {
   useLang();
@@ -30,12 +32,14 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
             className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${active ? 'is-active' : ''} ${h.turn.done && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
-            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
+            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
             aria-current={active}
           >
             <span className="relative">
               <FramedPortrait cls={h.id} size={54} hot={active} dim={gone} />
               <span className="hero-kbd f-key absolute -right-1 -bottom-0.5 hidden sm:inline-flex">{i + 1}</span>
+              {/* a delve hero's level (a + while a level's choice waits) */}
+              {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-1.5 -left-1.5" />}
               {/* the selected hero: a second tap opens the inventory */}
               {active && (
                 <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[22px] w-[22px] items-center justify-center text-[#ffd28a]" aria-hidden="true">
@@ -58,12 +62,14 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
               <span className="mt-1 block">
                 <Gems n={Math.max(0, h.body)} max={h.maxBody} size={9} />
               </span>
+              {h.growth && <XpBar g={h.growth} className="mt-1 h-1 w-full" />}
               <span className="mt-0.5 flex items-center gap-1 text-[0.78rem] leading-tight text-[#bfae8e] italic">
                 {h.turn.rolled != null && !h.turn.done && h.alive && <Icon name="boots" size={11} />}
                 <span className="truncate">{status}</span>
               </span>
             </span>
-            {/* phones: a compact body bar under the portrait */}
+            {/* phones: a compact body bar under the portrait (and a delve hero's experience above it) */}
+            {h.growth && <XpBar g={h.growth} className="hero-bar absolute inset-x-2 bottom-[9px] h-1 sm:hidden" />}
             <span className="hero-bar absolute inset-x-2 bottom-1 h-1.5 overflow-hidden bg-black/70 shadow-[inset_0_1px_2px_#000] sm:hidden" aria-hidden="true">
               <span className="block h-full bg-[linear-gradient(180deg,#ff6a50,#a3150d)]" style={{ width: `${(Math.max(0, h.body) / h.maxBody) * 100}%` }} />
             </span>

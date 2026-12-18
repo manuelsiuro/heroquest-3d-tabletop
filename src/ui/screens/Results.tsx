@@ -107,6 +107,8 @@ export function Results({
                   <Icon name="coin" size={11} />
                   {p.gold}
                 </span>
+                {/* a delve hero's level, carried down the stair */}
+                {h.growth && <span className="f-num text-[0.72rem] leading-none text-[#cdbb98]">{t('xp.levelShort', { n: h.growth.level })}</span>}
               </li>
             );
           })}

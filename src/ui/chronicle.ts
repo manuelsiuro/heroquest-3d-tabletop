@@ -4,9 +4,10 @@ import { DREAD } from '../content/dread';
 import type { EventCardId } from '../content/events';
 import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
+import { LEVEL_BODY } from '../content/growth';
 import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass } from '../engine/types';
-import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, roomIsGood } from './contentText';
+import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, isTalent, roomIsGood } from './contentText';
 import { TextRef, actorName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
 
@@ -114,7 +115,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else if (e.cause === 'hazard') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         break;
       case 'heal':
-        push(ref(e.cause === 'trinket' ? 'log.healTrinket' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
+        push(ref(e.cause === 'trinket' ? 'log.healTrinket' : e.cause === 'talent' ? 'log.healTalent' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure');
         break;
       case 'death':
         if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
@@ -361,6 +362,13 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line
         if (e.phase === 'enemies') push(ref('log.enemies'), 'danger');
+        break;
+      // a delve hero's experience: the points only float over the board, a new level and a gain are told
+      case 'levelUp':
+        push(ref('log.levelUp', { hero: heroName(e.hero), n: e.level, body: LEVEL_BODY }), 'victory');
+        break;
+      case 'grow':
+        push(ref('log.grow', { hero: heroName(e.hero), gain: ref(isTalent(e.gain) ? `talent.${e.gain}` : `gain.${e.gain}`) }), 'magic');
         break;
       case 'won':
         push(ref('log.won'), 'victory');

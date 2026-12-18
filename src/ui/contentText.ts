@@ -5,13 +5,14 @@ import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
+import { TALENT } from '../content/growth';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, PIECE } from '../content/pieces';
 import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
 import { TERRAIN } from '../content/terrain';
-import type { BeltItem, Biome, EliteTrait, HeroClass, ItemId, MonsterType, PieceType, RoomKind, SpellId, Terrain, TrinketId } from '../engine/types';
+import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type ItemId, type MonsterType, type PieceType, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
 import { getLang, t, type Lang } from '../i18n';
 import type { Tone } from './chronicle';
 import type { UseKind } from './hud/ActionBar';
@@ -138,6 +139,26 @@ export function trinketRule(id: TrinketId): string {
   };
   return t(`tip.trinket.${id}`, { n: n[id], pct: percent(T.coinShare) });
 }
+
+/** A talent's number (0: it has none), from TALENT. */
+const TALENT_N: Record<TalentId, number> = {
+  blood_rush: TALENT.rushHeal,
+  iron_hide: TALENT.hideDice,
+  rune_breaker: TALENT.breakerDice,
+  stoneward: TALENT.stoneWard,
+  keen_eye: TALENT.eyeDice,
+  fleetfoot: 0,
+  deep_well: TALENT.wellDice,
+  echo: 0,
+};
+
+export const isTalent = (g: Gain): g is TalentId => (TALENTS as readonly string[]).includes(g);
+
+/** A level gain's name: "+1 attack die", "Blood Rush". */
+export const gainName = (g: Gain): string => (isTalent(g) ? t(`talent.${g}`) : t(`gain.${g}`));
+
+/** A level gain's rule in one line (a talent's numbers from TALENT). */
+export const gainRule = (g: Gain): string => (isTalent(g) ? t(`talent.${g}.desc`, { n: TALENT_N[g] }) : t(`gain.${g}.desc`));
 
 /** An elite trait's rule, its number from ELITE. */
 export function eliteRule(trait: EliteTrait): string {

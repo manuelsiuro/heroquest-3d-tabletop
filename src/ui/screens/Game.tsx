@@ -48,6 +48,8 @@ import { GroundTip, groundTipAt } from '../hud/GroundTip';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
+import { LevelUpChoice } from '../hud/Growth';
+import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { pickOutcome } from './game/pick';
@@ -118,6 +120,9 @@ export function Game(props: {
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
   const [inventory, setInventory] = useState<HeroClass | null>(null);
   const [levelMap, setLevelMap] = useState(false);
+  /** A delve hero's level choice: the hero it was opened for (the inventory, the developer tool), and the round it was put off in. */
+  const [growFor, setGrowFor] = useState<HeroClass | null>(null);
+  const [growLater, setGrowLater] = useState(0);
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
@@ -140,6 +145,9 @@ export function Game(props: {
   const h = s.phase === 'heroes' ? activeHero(s) : null;
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
   const targets = useMemo((): string[] => (h && mode ? modeTargets(s, h, mode) : []), [s, h, mode]);
+  // a level's choice waits: the hero it was opened for, else (unless put off this round) the active hero, else the first
+  const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
+  const grower = waiting.find((x) => x.id === growFor) ?? (growLater !== s.round ? (waiting.find((x) => x.id === s.active) ?? waiting[0]) : undefined);
   useBoardHighlights(world, { s, h, reach, mode, targets, hover, busy });
 
   // ---------------------------------------------------------------- feedback
@@ -306,6 +314,10 @@ export function Game(props: {
         if (res.error) return res.error;
         await playRef.current(prev, res);
         return null;
+      },
+      openLevelUp: (id) => {
+        setGrowLater(0);
+        setGrowFor(id);
       },
     };
     // and the browser console (README): the table, the state, a won quest
@@ -636,6 +648,10 @@ export function Game(props: {
             if (what === 'drink' || what === 'holy') act(what);
             else applyBelt(what);
           }}
+          onGrow={(id) => {
+            setInventory(null);
+            setGrowFor(id);
+          }}
         />
       )}
 
@@ -648,6 +664,22 @@ export function Game(props: {
           onPick={(trinket) => {
             audio.play(trinket ? 'select' : 'click');
             void dispatch({ a: 'pick', trinket });
+          }}
+        />
+      )}
+
+      {/* a delve hero's level choice, at a calm moment: after the step, with no trinket offer or panel open */}
+      {grower && !s.offer && !busy && !intro && !menu && !inventory && (
+        <LevelUpChoice
+          key={`${grower.id}-${grower.growth!.picks.length}`}
+          hero={grower}
+          onPick={(gain) => {
+            audio.play('select');
+            void dispatch({ a: 'grow', hero: grower.id, gain });
+          }}
+          onLater={() => {
+            setGrowFor(null);
+            setGrowLater(s.round);
           }}
         />
       )}

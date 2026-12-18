@@ -1,5 +1,6 @@
 // The inventory's stat breakdown: where each point of a fighting stat comes from.
 import type { StatPart } from '../engine/queries';
+import { TALENTS } from '../engine/types';
 import { t } from '../i18n';
 
 /** A stat's value: the parts that always count (a part with `when` counts only in its case). */
@@ -17,7 +18,11 @@ function partLabel(p: StatPart): string {
       return t('hud.warded');
     case 'floor':
       return t('inv.floor');
+    case 'level':
+      return t('inv.level');
     default:
+      // a delve hero's talent, else an item or a trinket
+      if ((TALENTS as readonly string[]).includes(p.from)) return t(`talent.${p.from}`);
       return t(`item.${p.from}.name`);
   }
 }
