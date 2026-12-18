@@ -69,6 +69,57 @@ function fastForward(p: SetPiece, sec: number) {
   for (let t = 0; t < sec; t += 0.05) p.update(0.05, t);
 }
 
+interface PieceKind {
+  /** Builds the prop as the state has it (`spent`: blown, fallen or cut already; `tiles`: when it spans more than its own). */
+  build(p: PieceState, q: Quality, tile: number, boardW: number): { prop: SetPiece; spent: boolean; tiles?: number[] };
+  /** Turns its face into the room, takes a scattered turn, or is laid out from the board's origin (a bridge). */
+  place: 'room' | 'scatter' | 'origin';
+  /** Its light is in the pool from the start (a chandelier's candles; a barrel lights only while it blows). */
+  lit?: boolean;
+}
+
+/** Every piece type: a new one fails to compile until it is here. */
+const PIECES: { [T in PieceType]: PieceKind } = {
+  barrel: {
+    place: 'scatter',
+    build: (p, q) => (p.gone ? { prop: scorchMark(), spent: true } : { prop: createBarrel(q), spent: false }),
+  },
+  chandelier: {
+    place: 'scatter',
+    lit: true,
+    build: (p, q) => {
+      const c = createChandelier(q);
+      if (p.gone) {
+        void c.fall();
+        fastForward(c, 2.2);
+      }
+      return { prop: c, spent: Boolean(p.gone) };
+    },
+  },
+  lever: {
+    place: 'room',
+    build: (p, q) => {
+      const l = createLever(q);
+      l.setOn(Boolean(p.on));
+      return { prop: l, spent: false };
+    },
+  },
+  statue: { place: 'room', build: (_p, q) => ({ prop: createStatue(q), spent: false }) },
+  bridge: {
+    place: 'origin',
+    build: (p, q, tile, w) => {
+      const tiles = p.tiles?.length ? p.tiles.slice() : [tile];
+      const grid: Tile[] = tiles.map((i) => [i % w, Math.floor(i / w)]);
+      const br = createBridge(grid, q);
+      if (p.gone) {
+        void br.cut();
+        fastForward(br, 1.9);
+      }
+      return { prop: br, spent: Boolean(p.gone), tiles };
+    },
+  },
+};
+
 export class PieceLayer {
   readonly root = new THREE.Group();
   private entries = new Map<string, Entry>();
@@ -106,65 +157,28 @@ export class PieceLayer {
   // ---------------------------------------------------------------- building
 
   private build(p: PieceState): Entry {
-    const q = this.quality;
     const tile = this.tile(p.x, p.y);
-    let prop: SetPiece;
-    let tiles = [tile];
-    let spent = false;
-    switch (p.type) {
-      case 'barrel':
-        if (p.gone) {
-          prop = scorchMark();
-          spent = true;
-        } else prop = createBarrel(q);
-        break;
-      case 'chandelier': {
-        const c = createChandelier(q);
-        if (p.gone) {
-          void c.fall();
-          fastForward(c, 2.2);
-          spent = true;
-        }
-        prop = c;
-        break;
-      }
-      case 'lever': {
-        const l = createLever(q);
-        l.setOn(Boolean(p.on));
-        prop = l;
-        break;
-      }
-      case 'statue':
-        prop = createStatue(q);
-        break;
-      case 'bridge': {
-        tiles = p.tiles?.length ? p.tiles.slice() : [tile];
-        const grid: Tile[] = tiles.map((i) => [i % this.b.w, Math.floor(i / this.b.w)]);
-        const br = createBridge(grid, q);
-        if (p.gone) {
-          void br.cut();
-          fastForward(br, 1.9);
-          spent = true;
-        }
-        prop = br;
-        break;
-      }
-    }
-    if (p.type === 'bridge') prop.root.position.copy(this.at(0, 0));
+    const kind = PIECES[p.type];
+    const { prop, spent, tiles = [tile] } = kind.build(p, this.quality, tile, this.b.w);
+    if (kind.place === 'origin') prop.root.position.copy(this.at(0, 0));
     else {
       prop.root.position.copy(this.at(p.x, p.y));
-      // levers and statues turn their face into the room; barrels and chandeliers get a little variety
-      prop.root.rotation.y = p.type === 'lever' || p.type === 'statue' ? this.host.facing(p.x, p.y) : tileYaw(tile);
+      prop.root.rotation.y = kind.place === 'room' ? this.host.facing(p.x, p.y) : tileYaw(tile);
     }
     this.root.add(prop.root);
     const e: Entry = { type: p.type, prop, tiles, x: p.x, y: p.y, spent, busy: false, lit: false };
-    // a chandelier's candles light the room; a barrel lights only while it blows
-    if (p.type === 'chandelier' && prop.light) {
+    if (kind.lit && prop.light) {
       this.host.addLight(prop.light, tile, prop.root);
       e.lit = true;
     }
     prop.root.visible = tiles.some((i) => this.host.explored(i));
     return e;
+  }
+
+  /** The piece `id` if it is a `type` (and, with `fresh`, not spent yet). */
+  private entryOf(id: string, type: PieceType, fresh = false): Entry | null {
+    const e = this.entries.get(id);
+    return e && e.type === type && !(fresh && e.spent) ? e : null;
   }
 
   private drop(id: string) {
@@ -248,8 +262,8 @@ export class PieceLayer {
 
   /** A barrel's fuse and blast; resolves at the blast (the fire and smoke play on). */
   explode(id: string): Promise<void> {
-    const e = this.entries.get(id);
-    if (!e || e.type !== 'barrel' || e.spent) return Promise.resolve();
+    const e = this.entryOf(id, 'barrel', true);
+    if (!e) return Promise.resolve();
     const barrel = e.prop as BarrelProp;
     e.spent = true;
     e.busy = true;
@@ -270,8 +284,8 @@ export class PieceLayer {
 
   /** The chandelier's chain lets go; resolves when the ring hits the floor (the crash plays on). */
   dropChandelier(id: string): Promise<void> {
-    const e = this.entries.get(id);
-    if (!e || e.type !== 'chandelier' || e.spent) return Promise.resolve();
+    const e = this.entryOf(id, 'chandelier', true);
+    if (!e) return Promise.resolve();
     e.spent = true;
     e.busy = true;
     e.prop.root.visible = true;
@@ -290,8 +304,8 @@ export class PieceLayer {
   }
 
   pullLever(id: string, on: boolean): Promise<void> {
-    const e = this.entries.get(id);
-    if (!e || e.type !== 'lever') return Promise.resolve();
+    const e = this.entryOf(id, 'lever');
+    if (!e) return Promise.resolve();
     e.busy = true;
     return (e.prop as LeverProp).pull(on).then(() => {
       e.busy = false;
@@ -300,8 +314,8 @@ export class PieceLayer {
 
   /** A statue grinds one tile to (x, y); `filled`: then it topples into the chasm there and is gone. */
   async shove(id: string, x: number, y: number, filled: boolean): Promise<void> {
-    const e = this.entries.get(id);
-    if (!e || e.type !== 'statue') return;
+    const e = this.entryOf(id, 'statue');
+    if (!e) return;
     const statue = e.prop as StatueProp;
     e.busy = true;
     // the slide runs in the statue's own (turned) frame
@@ -336,8 +350,8 @@ export class PieceLayer {
 
   /** The bridge's ropes are cut; resolves when its planks have fallen (the posts stay). */
   cut(id: string): Promise<void> {
-    const e = this.entries.get(id);
-    if (!e || e.type !== 'bridge' || e.spent) return Promise.resolve();
+    const e = this.entryOf(id, 'bridge', true);
+    if (!e) return Promise.resolve();
     e.spent = true;
     e.busy = true;
     e.prop.root.visible = true;
