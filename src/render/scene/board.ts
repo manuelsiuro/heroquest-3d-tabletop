@@ -18,7 +18,6 @@ import { rng, vnoise } from '../../lib/math';
 import { CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
 import { tileToWorld } from './tiles';
 import { BOARD_RENDER_ORDER } from '../models/kit';
-import { createChunker, isBig } from './chunks';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -46,7 +45,7 @@ export interface BoardMeshes {
   setQuality(q: Quality): void;
   /** Leaves out the paving (and its floor marks) of these tiles: a chasm opens there. */
   setFloorHidden(tiles: Iterable<number>): void;
-  /** A big board shows only the chunks near explored tiles (a written quest's board ignores this). */
+  /** A big board shows only the chunks near explored tiles (see boardChunks.ts; a written quest's board ignores this). */
   setExplored(explored: (i: number) => boolean): void;
   dispose(): void;
 }
@@ -56,18 +55,48 @@ const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;
 const WATER_ORDER = BOARD_RENDER_ORDER + 2;
 
-/** `buildings`: the letters of the rooms that are buildings in an open-air setting (see BUILDINGS). */
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string): BoardMeshes {
+/** A rectangle of tiles, `x1` and `y1` excluded. */
+export interface Area {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** The look of the wall a room shows at tile i (also what a secret door in it looks like). */
+export function boardWallMaterial(b: Board, quality: Quality, biomeId: Biome, buildings: string) {
+  const biome = BIOME_DEFS[biomeId];
+  const texSize = quality === 'low' ? 128 : 256;
+  const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
+  return (i: number): THREE.Material => wallSet(wallStyleOf(b.themes[b.region[i]] as RoomTheme, biomeId, building(i)), biome.stone, texSize);
+}
+
+/**
+ * `buildings`: the letters of the rooms that are buildings in an open-air setting (see BUILDINGS).
+ * `area`: build only this part of the board (one chunk of a big board, see boardChunks.ts). The
+ * pieces on its edges come out as the neighbouring chunk expects them: each wall belongs to the
+ * tile that builds it, each corner post to the tile at its north-west, and a wall's or a post's
+ * random look comes from its own place, not from the order the chunk was built in.
+ */
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area): BoardMeshes {
   const group = new THREE.Group();
-  group.name = 'board';
+  group.name = area ? `board@${area.x0},${area.y0}` : 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
-  const r = rng(seed);
+  const r = rng(area ? seed + (area.y0 * b.w + area.x0) * 7919 : seed);
   const biome = BIOME_DEFS[biomeId];
   const texSize = quality === 'low' ? 128 : 256;
   const themeAt = (i: number) => b.themes[b.region[i]] as RoomTheme;
   // rooms that are buildings in an open-air setting keep their own look and stand full height
   const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
   const floorAt = (i: number) => floorKindOf(themeAt(i), biomeId, building(i));
+  // the tiles this build covers (a whole board, or one chunk), and one tile around for the walls' corners
+  const ax0 = area?.x0 ?? 0;
+  const ay0 = area?.y0 ?? 0;
+  const ax1 = area?.x1 ?? b.w;
+  const ay1 = area?.y1 ?? b.h;
+  /** The tiles of the area, in index order. */
+  const areaTiles: number[] = [];
+  for (let y = ay0; y < ay1; y++) for (let x = ax0; x < ax1; x++) areaTiles.push(y * b.w + x);
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
@@ -90,7 +119,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     l.push({ mesh, k, m: m.clone() });
   };
   const byTheme = new Map<FloorKind, number[]>();
-  for (let i = 0; i < b.w * b.h; i++) {
+  for (const i of areaTiles) {
     if (b.region[i] < 0) continue;
     const theme = floorAt(i);
     if (!byTheme.has(theme)) byTheme.set(theme, []);
@@ -131,7 +160,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   // never changes how the rest is laid
   const density = quality === 'low' ? 0 : quality === 'medium' ? 0.3 : 0.55;
   if (density > 0) {
-    const r = rng(seed + 101);
+    const r = rng(area ? seed + 101 + (area.y0 * b.w + area.x0) * 7919 : seed + 101);
     // open ground grows moss and gathers leaves and stones, never cracks
     const groundMarks: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = {
       grass: { crack: 0, moss: 3, stain: 1, puddle: 1, rubble: 1, soot: 0, straw: 0 },
@@ -140,7 +169,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     };
     const kinds = Object.keys(MARKS) as Mark[];
     const placed: Array<{ x: number; z: number; rot: number; s: number; cell: number; tile: number }> = [];
-    for (let i = 0; i < b.w * b.h; i++) {
+    for (const i of areaTiles) {
       if (b.region[i] < 0 || b.furnitureAt[i] >= 0 || r() > density) continue;
       const w = kinds.map((k) => groundMarks[floorAt(i)]?.[k] ?? ROOM_THEMES[themeAt(i)].marks?.[k] ?? biome.marks[k]);
       let pick = r() * w.reduce((a, c) => a + c, 0);
@@ -188,7 +217,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   let water: THREE.MeshStandardMaterial | null = null;
   {
     const quads: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < b.w * b.h; i++) {
+    for (const i of areaTiles) {
       if (b.region[i] < 0 || !ROOM_THEMES[themeAt(i)].water) continue;
       const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
       const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -215,17 +244,19 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
 
   // ---- beyond the floor: rock, a cave, a churchyard, a drowned quarter or a ruin (see OUTSIDES)
   const rockTiles: number[] = [];
-  for (let i = 0; i < b.w * b.h; i++) if (b.region[i] < 0) rockTiles.push(i);
+  for (const i of areaTiles) if (b.region[i] < 0) rockTiles.push(i);
   const outside = biome.outside ?? 'rock';
   let dressing: OutsideDressing | null = null;
   if (rockTiles.length) {
-    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed, fog, group, owned, dummy, tint });
+    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: area ? seed + (area.y0 * b.w + area.x0) * 7919 : seed, fog, group, owned, dummy, tint });
     if (dressing) group.add(dressing.group);
   }
 
   // ---- walls: on every edge between a floor tile and something else (not an open edge, not a door).
   // Each side shows the style of the room it faces.
-  const rw = rng(seed + 404);
+  const rwAll = rng(seed + 404);
+  /** The wall's random stream: the board's, or (a chunk) the wall's own, from where it stands. */
+  let rw = rwAll;
   const wallGeos = new Map<WallStyle, THREE.BufferGeometry[]>();
   const trimGeos: THREE.BufferGeometry[] = [];
   /** Iron railings on low walls. */
@@ -292,11 +323,18 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     j.h = Math.max(j.h, h);
     joints.set(key, j);
   };
-  for (let y = 0; y < b.h; y++) {
-    for (let x = 0; x < b.w; x++) {
+  // a chunk looks one tile beyond its edges: the walls there meet its corners (they count, but
+  // only the chunk's own walls are built)
+  const wy0 = area ? Math.max(0, ay0 - 1) : 0;
+  const wy1 = area ? Math.min(b.h, ay1 + 1) : b.h;
+  const wx0 = area ? Math.max(0, ax0 - 1) : 0;
+  const wx1 = area ? Math.min(b.w, ax1 + 1) : b.w;
+  for (let y = wy0; y < wy1; y++) {
+    for (let x = wx0; x < wx1; x++) {
       const i = y * b.w + x;
       if (b.region[i] < 0) continue;
       const p = tileToWorld(b, x, y);
+      const own = !area || (x >= ax0 && x < ax1 && y >= ay0 && y < ay1);
       for (let d = 0; d < 4; d++) {
         const e = b.edge[i * 4 + d];
         if (e >= 0) {
@@ -317,6 +355,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const cx = p.x + DX[d] * 0.5;
         const cz = p.z + DY[d] * 0.5;
         const alongX = d === 0 || d === 2;
+        if (area) rw = rng(seed + 404 + (i * 4 + d) * 2654435761);
         // d points from this tile to the wall: +1 or -1 across the wall
         const side = alongX ? DY[d] : DX[d];
         const mine = wallStyleOf(themeAt(i), biomeId, building(i));
@@ -327,6 +366,15 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         // a broken top, in ruined places (low churchyard walls crumble further)
         const broken = rw() < (raw ? 0 : biome.ruin);
         const height = raw ? full * (0.86 + vnoise(cx * 1.7, cz * 1.7, 4.2) * 0.3) : broken ? full * (low ? 0.62 + rw() * 0.2 : 0.8 + rw() * 0.12) : full;
+        if (alongX) {
+          joint(cx - 0.5, cz, true, height);
+          joint(cx + 0.5, cz, true, height);
+        } else {
+          joint(cx, cz - 0.5, false, height);
+          joint(cx, cz + 0.5, false, height);
+        }
+        // a wall next to a chunk, counted for the posts at their shared corners
+        if (!own) continue;
         if (mine === theirs) slab(mine, cx, cz, alongX, WALL_THICKNESS, 0, height);
         else {
           slab(mine, cx, cz, alongX, half, -side * half * 0.5, height);
@@ -358,13 +406,6 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
           base.translate(cx, 0.05, cz);
           trim(base, cx, cz, 0);
         }
-        if (alongX) {
-          joint(cx - 0.5, cz, true, height);
-          joint(cx + 0.5, cz, true, height);
-        } else {
-          joint(cx, cz - 0.5, false, height);
-          joint(cx, cz + 0.5, false, height);
-        }
         // torch spots face into floor tiles of rooms and corridors (both sides of an inner wall)
         torchSpots.push({
           pos: new THREE.Vector3(cx - DX[d] * half, 0.78, cz - DY[d] * half),
@@ -387,8 +428,18 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   }
   // posts at corners, ends and junctions; slimmer pilasters every third tile of a straight run
   // (rock columns in a cave, monumental pillars in a ruined hall, stone piers on a low wall)
-  const rp = rng(seed + 606);
+  const rpAll = rng(seed + 606);
+  let rp = rpAll;
   for (const [key, j] of joints) {
+    if (area) {
+      // a chunk builds the posts at the corners it owns: the north-west corner of each of its tiles
+      const kx = Math.round(j.x + b.w / 2);
+      const kz = Math.round(j.z + b.h / 2);
+      const tx = Math.min(b.w - 1, kx);
+      const tz = Math.min(b.h - 1, kz);
+      if (tx < ax0 || tx >= ax1 || tz < ay0 || tz >= ay1) continue;
+      rp = rng(seed + 606 + (kz * (b.w + 1) + kx) * 2654435761);
+    }
     const straight = (j.ax === 2 && j.az === 0) || (j.az === 2 && j.ax === 0);
     // at a doorway's sides the door's stone frame is the post (and covers a corridor wall's
     // junction there): a post would poke up through the frame's head
@@ -462,7 +513,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
 
-  // the drowned quarter: the strips between streets are houses, roofed at wall height
+  // the drowned quarter: the strips between streets are houses, roofed at wall height (only rock tiles of the area)
   const roofGeos: THREE.BufferGeometry[] = [];
   if (outside === 'drowned') {
     const isFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
@@ -526,37 +577,9 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   doorEnds.clear();
   rockTiles.length = 0;
 
-  // a big board is cut into chunks (see chunks.ts); the paving's slots follow their instances
-  const chunker = isBig(b) ? createChunker(b) : null;
-  if (chunker) {
-    const moved = chunker.split(group);
-    for (const list of slots.values())
-      for (const sl of list) {
-        const to = moved.get(sl.mesh)?.[sl.k];
-        if (to) {
-          sl.mesh = to.mesh;
-          sl.k = to.k;
-        }
-      }
-    owned.push(...chunker.made);
-    // the whole meshes the chunks were cut from are gone: free their buffers now
-    const used = new Set<THREE.BufferGeometry>();
-    group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) used.add((o as THREE.Mesh).geometry);
-    });
-    for (let k = owned.length - 1; k >= 0; k--) {
-      const g = owned[k] as THREE.BufferGeometry;
-      if (!g.isBufferGeometry || used.has(g)) continue;
-      g.dispose();
-      owned.splice(k, 1);
-    }
-  }
   let low = quality === 'low';
-  let explored: (i: number) => boolean = () => false;
-  const lowOff = (o: THREE.Object3D) => low && (o.name.startsWith('marks') || o.name.startsWith('water'));
   const applyShown = () => {
-    if (chunker) chunker.setExplored(explored, lowOff);
-    else for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = !low;
+    for (const o of group.children) if (o.name === 'marks' || o.name === 'water') o.visible = !low;
   };
   applyShown();
 
@@ -567,7 +590,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   return {
     group,
     torchSpots,
-    wallMaterialAt: (i) => wallSet(wallStyleOf(themeAt(i), biomeId, building(i)), biome.stone, texSize),
+    wallMaterialAt: boardWallMaterial(b, quality, biomeId, buildings),
     updateCutaway(camera, target, enabled) {
       tmpCam.copy(camera.position);
       // how steep the view is: top-down views need no cutaway
@@ -592,10 +615,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       low = q === 'low';
       applyShown();
     },
-    setExplored(e) {
-      if (!chunker) return;
-      explored = e;
-      applyShown();
+    setExplored() {
+      // the board is shown whole; a chunked board shows its chunks (boardChunks.ts)
     },
     setFloorHidden(tiles) {
       const next = new Set(tiles);

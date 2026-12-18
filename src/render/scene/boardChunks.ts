@@ -1,0 +1,182 @@
+// A big board (a generated delve floor) is built a chunk at a time, near the view and only once a
+// tile in or next to the chunk is explored, and a chunk far from the view is freed again (built
+// anew, the same, if the view comes back). Each chunk is an ordinary board (board.ts) over its
+// part of the map. The world asks for the chunks it wants (`want`) and builds a few each frame
+// (`buildSome`), so walking into new ground never builds a whole floor at once; what a chunk
+// holds besides its board (furniture, torches, decor) comes and goes with it through the hooks.
+//
+// Small boards (every written quest) are built whole, as they always were.
+
+import * as THREE from 'three';
+import type { Board } from '../../engine/board';
+import type { Biome } from '../../engine/types';
+import type { Quality } from '../types';
+import { boardWallMaterial, buildBoardMeshes, type Area, type BoardMeshes } from './board';
+import type { FogOfWar } from './fog';
+
+/** Tiles per chunk side: one builds in about 5 ms on a fast laptop (32 took 15 to 18 ms, a dropped frame on a phone), at the cost of a few more draw calls. */
+const CHUNK = 16;
+/** A chunk shows once a tile this close to it is explored (walls and rock on its border). */
+const SHOW_MARGIN = 2;
+
+export interface ChunkHooks {
+  /** A chunk was built: add what stands in it (its board's torch spots are in `meshes`). */
+  built(ci: number, area: Area, meshes: BoardMeshes): void;
+  /** A chunk is being freed: take away what was added for it. */
+  dropped(ci: number): void;
+}
+
+export class ChunkedBoard implements BoardMeshes {
+  readonly group = new THREE.Group();
+  /** Torch spots come with each chunk (see ChunkHooks.built). */
+  readonly torchSpots: BoardMeshes['torchSpots'] = [];
+  readonly wallMaterialAt: (i: number) => THREE.Material;
+  readonly cw: number;
+  readonly ch: number;
+  private chunks = new Map<number, BoardMeshes>();
+  /** Chunks with an explored tile in or next to them. */
+  private shown: Uint8Array;
+  private explored: (i: number) => boolean = () => false;
+  private quality: Quality;
+  private hidden: number[] = [];
+  private cut: { camera: THREE.Camera; target: THREE.Vector3; enabled: boolean } | null = null;
+  private time = 0;
+  hooks: ChunkHooks | null = null;
+
+  constructor(
+    private b: Board,
+    private fog: FogOfWar,
+    quality: Quality,
+    private seed: number,
+    private biome: Biome,
+    private buildings: string,
+  ) {
+    this.quality = quality;
+    this.group.name = 'board';
+    this.cw = Math.ceil(b.w / CHUNK);
+    this.ch = Math.ceil(b.h / CHUNK);
+    this.shown = new Uint8Array(this.cw * this.ch);
+    this.wallMaterialAt = boardWallMaterial(b, quality, biome, buildings);
+  }
+
+  /** The tiles of chunk `ci`. */
+  area(ci: number): Area {
+    const cx = ci % this.cw;
+    const cy = (ci - cx) / this.cw;
+    return { x0: cx * CHUNK, y0: cy * CHUNK, x1: Math.min(this.b.w, (cx + 1) * CHUNK), y1: Math.min(this.b.h, (cy + 1) * CHUNK) };
+  }
+
+  /** How many chunks are built now (the developer's readout). */
+  get built() {
+    return this.chunks.size;
+  }
+
+  isBuilt(ci: number) {
+    return this.chunks.has(ci);
+  }
+
+  /** Builds chunk `ci` now (nothing if it is built). */
+  build(ci: number) {
+    if (this.chunks.has(ci)) return;
+    const m = buildBoardMeshes(this.b, this.fog, this.quality, this.seed, this.biome, this.buildings, this.area(ci));
+    this.chunks.set(ci, m);
+    m.setQuality(this.quality);
+    if (this.hidden.length) m.setFloorHidden(this.hidden);
+    if (this.cut) m.updateCutaway(this.cut.camera, this.cut.target, this.cut.enabled);
+    m.update(this.time);
+    m.group.visible = this.shown[ci] === 1;
+    this.group.add(m.group);
+    this.hooks?.built(ci, this.area(ci), m);
+  }
+
+  /** Frees chunk `ci` (it is built again, the same, when wanted). */
+  drop(ci: number) {
+    const m = this.chunks.get(ci);
+    if (!m) return;
+    this.hooks?.dropped(ci);
+    m.group.removeFromParent();
+    m.dispose();
+    this.chunks.delete(ci);
+  }
+
+  /**
+   * The chunks to have built for a view at tile (tx, ty) reaching `reach` tiles: the shown ones
+   * that close, nearest first. Built chunks farther than `reach + keep` are freed.
+   */
+  want(tx: number, ty: number, reach: number, keep: number): number[] {
+    const out: Array<[number, number]> = [];
+    for (let ci = 0; ci < this.cw * this.ch; ci++) {
+      const a = this.area(ci);
+      // how far the view's centre is from the chunk (0 inside it), in tiles
+      const dx = Math.max(a.x0 - tx, 0, tx - (a.x1 - 1));
+      const dy = Math.max(a.y0 - ty, 0, ty - (a.y1 - 1));
+      const d = Math.max(dx, dy);
+      if (this.chunks.has(ci)) {
+        if (d > reach + keep) this.drop(ci);
+        continue;
+      }
+      if (this.shown[ci] && d <= reach) out.push([d, ci]);
+    }
+    return out.sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  }
+
+  // ---------------------------------------------------------------- BoardMeshes, for every chunk
+
+  updateCutaway(camera: THREE.Camera, target: THREE.Vector3, enabled: boolean) {
+    this.cut = { camera, target, enabled };
+    for (const m of this.chunks.values()) m.updateCutaway(camera, target, enabled);
+  }
+
+  cutAt(x: number, z: number) {
+    // every chunk's cutaway has the same view: ask the first
+    for (const m of this.chunks.values()) return m.cutAt(x, z);
+    return 0;
+  }
+
+  update(time: number) {
+    this.time = time;
+    for (const m of this.chunks.values()) m.update(time);
+  }
+
+  setQuality(q: Quality) {
+    this.quality = q;
+    for (const m of this.chunks.values()) m.setQuality(q);
+  }
+
+  setFloorHidden(tiles: Iterable<number>) {
+    this.hidden = [...tiles];
+    for (const m of this.chunks.values()) m.setFloorHidden(this.hidden);
+  }
+
+  setExplored(explored: (i: number) => boolean) {
+    this.explored = explored;
+    const b = this.b;
+    for (let ci = 0; ci < this.cw * this.ch; ci++) {
+      if (!this.shown[ci]) {
+        const a = this.area(ci);
+        const x0 = Math.max(0, a.x0 - SHOW_MARGIN);
+        const x1 = Math.min(b.w - 1, a.x1 - 1 + SHOW_MARGIN);
+        const y0 = Math.max(0, a.y0 - SHOW_MARGIN);
+        const y1 = Math.min(b.h - 1, a.y1 - 1 + SHOW_MARGIN);
+        search: for (let y = y0; y <= y1; y++)
+          for (let x = x0; x <= x1; x++)
+            if (explored(y * b.w + x)) {
+              this.shown[ci] = 1;
+              break search;
+            }
+      }
+      const m = this.chunks.get(ci);
+      if (m) m.group.visible = this.shown[ci] === 1;
+    }
+  }
+
+  /** Whether tile i is explored, as last told (for what chunks add). */
+  isExplored(i: number) {
+    return this.explored(i);
+  }
+
+  dispose() {
+    for (const ci of [...this.chunks.keys()]) this.drop(ci);
+    this.group.removeFromParent();
+  }
+}

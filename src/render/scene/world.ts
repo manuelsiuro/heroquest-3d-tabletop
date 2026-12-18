@@ -38,6 +38,7 @@ import { Tasks } from '../tasks';
 import { isBig } from './chunks';
 import { SceneStream } from './stream';
 import { BATCHED_LAYER, PropBatcher, SHADOW_LAYER } from './batch';
+import { ChunkedBoard } from './boardChunks';
 
 export type { FigureKey } from './figures';
 
@@ -74,6 +75,11 @@ const CORNERS: Array<[number, number]> = [
 ];
 /** The side of the window a big board's air drifts in, in tiles. */
 const AIR_WINDOW = 36;
+/** A big board builds the chunks this far (tiles) past what the view shows, and frees them past that and KEEP_TILES more. */
+const LOAD_MARGIN = 6;
+const KEEP_TILES = 16;
+/** Milliseconds a frame may spend building chunks (one chunk at least, when one is wanted). */
+const CHUNK_BUDGET = 6;
 const RAY = new THREE.Raycaster();
 // a big board's props draw as batches; their own meshes (still what a pick hits) sit on this layer
 RAY.layers.enable(BATCHED_LAYER);
@@ -141,6 +147,8 @@ export class World {
   private stream: SceneStream | null = null;
   /** A big board: props drawn as instances of their shared parts (null on a small board). */
   private batcher: PropBatcher | null = null;
+  /** A big board's chunks, built near the view (see boardChunks.ts). */
+  private chunked: ChunkedBoard | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -240,7 +248,9 @@ export class World {
     const biome = (this.biome = BIOME_DEFS[this.q.biome]);
     this.lights.setBiome(biome);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
-    this.boardMeshes = buildBoardMeshes(b, this.fog, this.quality, s.questId.length * 31 + b.w * 7, this.q.biome, BUILDINGS[this.q.id] ?? '');
+    const seed = s.questId.length * 31 + b.w * 7;
+    this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '') : null;
+    this.boardMeshes = this.chunked ?? buildBoardMeshes(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '');
     this.level.add(this.boardMeshes.group);
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     // a big board's air fills a window that follows the view (see followView), not the whole board
@@ -277,7 +287,7 @@ export class World {
       this.sky = new NightSky(biome.night.zenith, biome.night.horizon, biome.night.moon);
       this.scene.add(this.sky.mesh);
     }
-    this.furnish = new Furnishings({ b, q: this.q, level: this.level, fog: this.fog, quality: this.quality, biome, lights: this.lights, boardMeshes: this.boardMeshes });
+    this.furnish = new Furnishings({ b, q: this.q, level: this.level, fog: this.fog, quality: this.quality, biome, lights: this.lights, boardMeshes: this.boardMeshes, lazy: Boolean(this.chunked) });
     if (biome.shafts) this.furnish.addShafts(biome.shafts);
 
     // dark ground beyond the map
@@ -306,6 +316,18 @@ export class World {
     this.overlay = new TileOverlay(b);
     this.scene.add(this.overlay.mesh);
     this.furnish.build(s);
+    if (this.chunked) {
+      // a chunk brings its furniture, torches and decor, and takes them when it is freed
+      this.chunked.hooks = {
+        built: (ci, area, m) => {
+          for (const root of this.furnish?.buildChunk(ci, area, m.torchSpots, this.synced?.s ?? s) ?? []) dropSmallCasters(root);
+        },
+        dropped: (ci) => this.furnish?.dropChunk(ci, (root) => this.batcher?.forget(root)),
+      };
+      // the party's surroundings now; the rest as the view reaches it
+      const h = s.heroes.find((hh) => hh.alive) ?? s.heroes[0];
+      for (const ci of this.chunked.want(h.x, h.y, 20, KEEP_TILES)) this.chunked.build(ci);
+    }
     if (this.bigShadow) {
       dropSmallCasters(this.level);
       const batcher = (this.batcher = new PropBatcher(this.level));
@@ -337,6 +359,8 @@ export class World {
   }
 
   private clearLevel() {
+    if (this.chunked) this.chunked.hooks = null;
+    this.chunked = null;
     this.stream?.clear();
     this.stream = null;
     this.batcher?.dispose();
@@ -1195,6 +1219,7 @@ export class World {
       const p = RAY.ray.at(Math.min(d, SHADOW_HALF * 3), TMP);
       reach = Math.max(reach, Math.abs(p.x - t.x), Math.abs(p.z - t.z));
     }
+    this.loadChunks(t, reach);
     // batched props: the camera's copies are culled to its frustum, the shadow copies to the shadow box
     const pad = 3;
     // far ground (towards the horizon) is small on screen and deep in the haze: the box stops
@@ -1214,6 +1239,31 @@ export class World {
     this.key.target.position.set(x, 0, z);
     this.key.position.set(x + KEY_OFFSET.x, KEY_OFFSET.y, z + KEY_OFFSET.z);
     this.key.target.updateMatrixWorld();
+  }
+
+  /** A big board's chunks: how many are built, of how many (the developer's readout); null on a small board. */
+  get chunkStats() {
+    const cb = this.chunked;
+    return cb ? { built: cb.built, of: cb.cw * cb.ch } : null;
+  }
+
+  /** Builds the wanted chunks around the view, a few each frame, and frees the far ones. */
+  private loadChunks(t: THREE.Vector3, reach: number) {
+    const cb = this.chunked;
+    if (!cb) return;
+    const b = this.b;
+    const tx = Math.round(t.x + (b.w - 1) / 2);
+    const ty = Math.round(t.z + (b.h - 1) / 2);
+    const want = cb.want(tx, ty, Math.ceil(reach) + LOAD_MARGIN, KEEP_TILES);
+    if (!want.length) return;
+    const t0 = performance.now();
+    for (const ci of want) {
+      cb.build(ci);
+      if (performance.now() - t0 > CHUNK_BUDGET) break;
+    }
+    // the new props: parked if far, batched with their kind
+    this.stream?.update(t, true);
+    this.batcher?.scan();
   }
 
   dispose() {

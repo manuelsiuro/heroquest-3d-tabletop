@@ -3,6 +3,9 @@
 // decor scattered on the floor, traps once found, relics lying on the floor, and shafts of light.
 // Each shows once one of its tiles has been explored; wall-hung things and doors sink with the
 // wall cutaway. Built at load and kept in step by `sync`; the World plays their animations.
+// On a big board (`lazy`) only what the rules name (doors, chests, altars, shrines, the stairs)
+// is built at load: furniture, torches and decor come and go with their chunk (buildChunk,
+// dropChunk; see boardChunks.ts).
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
@@ -14,7 +17,7 @@ import { glowMaterial, radialTexture, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { ROOM_THEMES, type BiomeDef } from '../biomes';
-import type { BoardMeshes } from './board';
+import type { Area, BoardMeshes } from './board';
 import { CUT_HEIGHT } from './cutaway';
 import { tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
@@ -33,6 +36,14 @@ export interface FurnishCtx {
   biome: BiomeDef;
   lights: LightRig;
   boardMeshes: BoardMeshes;
+  /** A big board: furniture, torches and decor are built by chunk. */
+  lazy?: boolean;
+}
+
+/** What a chunk added: its props, taken away with it. */
+interface ChunkProps {
+  props: Prop[];
+  furniture: number[];
 }
 
 export class Furnishings {
@@ -64,6 +75,10 @@ export class Furnishings {
   private biome: BiomeDef;
   private lights: LightRig;
   private boardMeshes: BoardMeshes;
+  private lazy: boolean;
+  private byChunk = new Map<number, ChunkProps>();
+  /** While a chunk is built: where its props are listed. */
+  private collect: ChunkProps | null = null;
 
   constructor(ctx: FurnishCtx) {
     this.b = ctx.b;
@@ -74,13 +89,60 @@ export class Furnishings {
     this.biome = ctx.biome;
     this.lights = ctx.lights;
     this.boardMeshes = ctx.boardMeshes;
+    this.lazy = Boolean(ctx.lazy);
   }
 
   /** Furniture, doors, chests, altars, shrines, the stairs, torches and decor (at load). */
   build(s: GameState) {
-    this.buildProps(s);
-    this.buildTorches(s);
-    this.scatterDecor(s);
+    if (this.lazy) {
+      this.buildProps(s, false);
+      return;
+    }
+    this.buildProps(s, true);
+    this.buildTorches(s, this.boardMeshes.torchSpots, rng(this.b.w * 131 + this.b.h), 18);
+    this.scatterDecor(s, null, rng(this.b.w * 17 + this.b.h * 3 + 1));
+  }
+
+  /** A chunk of a big board was built: its furniture, torches (on `spots`) and decor. Returns the new props' roots. */
+  buildChunk(ci: number, area: Area, spots: BoardMeshes['torchSpots'], s: GameState): THREE.Object3D[] {
+    if (!this.lazy || this.byChunk.has(ci)) return [];
+    const b = this.b;
+    const rec: ChunkProps = { props: [], furniture: [] };
+    this.byChunk.set(ci, rec);
+    this.collect = rec;
+    this.q.furniture.forEach((f, i) => {
+      if (f.x >= area.x0 && f.x < area.x1 && f.y >= area.y0 && f.y < area.y1) this.addFurniture(s, i);
+    });
+    this.buildTorches(s, spots, rng(b.w * 131 + b.h + ci * 7919), 6);
+    this.scatterDecor(s, area, rng(b.w * 17 + b.h * 3 + 1 + ci * 7919));
+    this.collect = null;
+    return rec.props.map((p) => p.root);
+  }
+
+  /** A chunk of a big board is freed: its furniture, torches and decor go (`release`: before each is disposed). */
+  dropChunk(ci: number, release?: (root: THREE.Object3D) => void) {
+    const rec = this.byChunk.get(ci);
+    if (!rec) return;
+    this.byChunk.delete(ci);
+    const gone = new Set<THREE.Object3D>();
+    for (const p of rec.props) {
+      gone.add(p.root);
+      release?.(p.root);
+      this.lights.forget(p.root);
+      p.root.removeFromParent();
+      p.dispose();
+    }
+    for (const i of rec.furniture) this.furniture.delete(i);
+    this.live = this.live.filter((p) => !gone.has(p.root));
+    this.gated = this.gated.filter((g) => !gone.has(g.obj));
+    this.wallHung = this.wallHung.filter((o) => !gone.has(o));
+  }
+
+  /** Adds a prop to the level and the frame's updates (and to the chunk being built). */
+  private place(prop: Prop) {
+    this.level.add(prop.root);
+    this.live.push(prop);
+    this.collect?.props.push(prop);
   }
 
   private world(x: number, y: number) {
@@ -96,29 +158,35 @@ export class Furnishings {
     return g;
   }
 
-  private buildProps(s: GameState) {
+  /** The quest's furniture number i. */
+  private addFurniture(s: GameState, i: number) {
+    const b = this.b;
+    const f = this.q.furniture[i];
+    const w = f.w ?? 1;
+    const h = f.h ?? 1;
+    const rot = f.rot ?? 0;
+    const odd = rot % 2 === 1;
+    const prop = createFurniture(f.type, odd ? h : w, odd ? w : h, i * 13 + 5, this.quality);
+    const c = this.world(f.x + (w - 1) / 2, f.y + (h - 1) / 2);
+    prop.root.position.copy(c);
+    prop.root.rotation.y = (-rot * Math.PI) / 2;
+    this.place(prop);
+    this.furniture.set(i, prop);
+    this.collect?.furniture.push(i);
+    const ft: number[] = [];
+    for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
+    this.gate(prop.root, ft);
+    if (prop.light) {
+      const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
+      if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, Boolean(s.kindled?.includes(`f${i}`)));
+    }
+  }
+
+  /** `furniture`: false on a big board (its chunks build their own). */
+  private buildProps(s: GameState, furniture: boolean) {
     const b = this.b;
     const q = this.q;
-    q.furniture.forEach((f, i) => {
-      const w = f.w ?? 1;
-      const h = f.h ?? 1;
-      const rot = f.rot ?? 0;
-      const odd = rot % 2 === 1;
-      const prop = createFurniture(f.type, odd ? h : w, odd ? w : h, i * 13 + 5, this.quality);
-      const c = this.world(f.x + (w - 1) / 2, f.y + (h - 1) / 2);
-      prop.root.position.copy(c);
-      prop.root.rotation.y = (-rot * Math.PI) / 2;
-      this.level.add(prop.root);
-      this.live.push(prop);
-      this.furniture.set(i, prop);
-      const ft: number[] = [];
-      for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
-      this.gate(prop.root, ft);
-      if (prop.light) {
-        const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
-        if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, Boolean(s.kindled?.includes(`f${i}`)));
-      }
-    });
+    if (furniture) q.furniture.forEach((_, i) => this.addFurniture(s, i));
     for (const d of s.doors) {
       if (d.portcullis) {
         // an iron grille in the doorway, worked from a lever
@@ -180,10 +248,9 @@ export class Furnishings {
     }
   }
 
-  private buildTorches(s: GameState) {
+  /** Torches on some of `spots`, and decor on a few more (at most `maxDecor`). */
+  private buildTorches(s: GameState, spots: BoardMeshes['torchSpots'], r: () => number, maxDecor: number) {
     const b = this.b;
-    const r = rng(b.w * 131 + b.h);
-    const spots = this.boardMeshes.torchSpots;
     const byRegion = new Map<number, typeof spots>();
     for (const sp of spots) {
       if (!byRegion.has(sp.region)) byRegion.set(sp.region, []);
@@ -227,8 +294,7 @@ export class Furnishings {
         }
         t.root.position.copy(sp.pos);
         t.root.rotation.y = sp.rotY;
-        this.level.add(t.root);
-        this.live.push(t);
+        this.place(t);
         this.gate(t.root, [sp.tile]);
         this.wallHung.push(t.root);
         this.lights.add(t.light, sp.tile, t.root, 1);
@@ -238,7 +304,7 @@ export class Furnishings {
     // wall decor on some unused spots
     let wallDecor = 0;
     for (const sp of spots) {
-      if (taken.has(sp.tile) || r() > 0.09 || wallDecor > 18) continue;
+      if (taken.has(sp.tile) || r() > 0.09 || wallDecor > maxDecor) continue;
       taken.add(sp.tile);
       const kind = DECOR_WALL[Math.floor(r() * DECOR_WALL.length)];
       const seed = Math.floor(r() * 1e6);
@@ -248,22 +314,27 @@ export class Furnishings {
       d.root.position.copy(sp.pos);
       d.root.position.y = WALL_DECOR_MOUNT_Y[kind] ?? 0.9;
       d.root.rotation.y = sp.rotY;
-      this.level.add(d.root);
-      this.live.push(d);
+      this.place(d);
       this.gate(d.root, [sp.tile]);
       this.wallHung.push(d.root);
       wallDecor++;
     }
   }
 
-  private scatterDecor(s: GameState) {
+  /**
+   * Decor on free floor tiles (`area`: one chunk's). A chunk keeps clear of where the heroes and
+   * monsters stood at the start, so it looks the same however late it is built.
+   */
+  private scatterDecor(s: GameState, area: Area | null, r: () => number) {
     const b = this.b;
     const q = this.q;
-    const r = rng(b.w * 17 + b.h * 3 + 1);
     const busy = new Set<number>();
     const mark = (x: number, y: number) => busy.add(y * b.w + x);
-    s.heroes.forEach((h) => mark(h.x, h.y));
-    s.monsters.forEach((m) => mark(m.x, m.y));
+    if (area) q.monsters.forEach((m) => mark(m.x, m.y));
+    else {
+      s.heroes.forEach((h) => mark(h.x, h.y));
+      s.monsters.forEach((m) => mark(m.x, m.y));
+    }
     s.chests.forEach((c) => mark(c.x, c.y));
     s.traps.forEach((t) => mark(t.x, t.y));
     s.props.forEach((p) => mark(p.x, p.y));
@@ -272,10 +343,16 @@ export class Furnishings {
     q.start.forEach(([x, y]) => mark(x, y));
     if (q.exit) mark(q.exit[0], q.exit[1]);
     if (s.companion) mark(s.companion.x, s.companion.y);
-    for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain?.[i]) busy.add(i);
-    for (let i = 0; i < b.w * b.h; i++) {
+    const tiles: number[] = [];
+    if (area) {
+      for (let y = area.y0; y < area.y1; y++) for (let x = area.x0; x < area.x1; x++) tiles.push(y * b.w + x);
+    } else {
+      for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain?.[i]) busy.add(i);
+      for (let i = 0; i < b.w * b.h; i++) tiles.push(i);
+    }
+    for (const i of tiles) {
       const reg = b.region[i];
-      if (reg < 0 || busy.has(i)) continue;
+      if (reg < 0 || busy.has(i) || (area && (b.solid[i] || q.terrain?.[i]))) continue;
       const chance = reg === 0 ? 0.06 : 0.11;
       if (r() > chance) continue;
       const pool = ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR;
@@ -301,8 +378,7 @@ export class Furnishings {
       }
       d.root.position.set(p.x + ox, 0, p.z + oz);
       d.root.rotation.y = r() * Math.PI * 2;
-      this.level.add(d.root);
-      this.live.push(d);
+      this.place(d);
       this.gate(d.root, [i]);
     }
   }

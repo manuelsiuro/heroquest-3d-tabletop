@@ -106,6 +106,14 @@ export class LightRig {
     for (const l of this.pool) if ((l.userData.anchor as AnchorEntry | null)?.anchor === anchor) l.userData.anchor = null;
   }
 
+  /** Forgets what was added for `root` (a prop freed with its chunk): its lights, flames and brazier. */
+  forget(root: THREE.Object3D) {
+    const gone = this.anchors.filter((a) => a.obj === root);
+    for (const a of gone) this.remove(a.anchor);
+    this.torchFlames = this.torchFlames.filter((f) => !isInside(f.obj, root));
+    for (const [id, br] of this.braziers) if (br.entry.obj === root) this.braziers.delete(id);
+  }
+
   /** A brazier (its light already added): it burns low until kindled. */
   addBrazier(id: string, entry: AnchorEntry, root: THREE.Object3D, lit: boolean) {
     const level = lit ? 1 : 0;
@@ -251,6 +259,11 @@ export class LightRig {
 }
 
 /** The flame cards of a prop (torch, brazier), to scale about their base; null if it has none. */
+function isInside(o: THREE.Object3D, root: THREE.Object3D) {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true;
+  return false;
+}
+
 function flameCtl(root: THREE.Object3D): FlameCtl | null {
   const obj = root.getObjectByName('flames');
   const mesh = obj?.children.find((c) => (c as THREE.Mesh).geometry?.getAttribute('aCenter')) as THREE.Mesh | undefined;

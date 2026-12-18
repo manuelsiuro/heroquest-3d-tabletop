@@ -192,6 +192,21 @@ export class PropBatcher {
     r.z1 = z1;
   }
 
+  /** Lets go of the parts of `root` (a prop freed with its chunk). */
+  forget(root: THREE.Object3D) {
+    const touched = new Set<Batch>();
+    root.traverse((o) => {
+      const e = this.entries.get(o as THREE.Mesh);
+      if (!e) return;
+      this.entries.delete(e.mesh);
+      touched.add(e.batch);
+    });
+    for (const b of touched) {
+      b.entries = b.entries.filter((e) => this.entries.has(e.mesh));
+      b.dirty = true;
+    }
+  }
+
   /** Advances the frame counter, and now and then takes in new props. */
   tick() {
     if (this.frame++ % RESCAN === 0) this.scan();
