@@ -47,6 +47,9 @@ export interface BoardMeshes {
 export const tileToWorld = (b: { w: number; h: number }, x: number, y: number) =>
   new THREE.Vector3(x - (b.w - 1) / 2, 0, y - (b.h - 1) / 2);
 
+/** A fixed, scattered turn (0..6.28 rad) for something lying on tile `i`; `mul` picks another scatter. */
+export const tileYaw = (i: number, mul = 2654435761) => ((i * mul) % 628) / 100;
+
 /** The board draws first (see props.ts): floor, then what lies on it, then pits cut through both. */
 const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;

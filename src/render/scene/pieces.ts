@@ -30,7 +30,7 @@ import {
 } from '../models/setpieces';
 import type { Quality, SceneHost } from '../types';
 import { Tasks } from '../tasks';
-import { tileToWorld } from './board';
+import { tileToWorld, tileYaw } from './board';
 
 /** What the pieces need from the scene that owns them. */
 type PieceHost = Pick<SceneHost, 'fx' | 'addLight' | 'removeLight' | 'shake' | 'reduced' | 'explored' | 'facing'>;
@@ -154,7 +154,7 @@ export class PieceLayer {
     else {
       prop.root.position.copy(this.at(p.x, p.y));
       // levers and statues turn their face into the room; barrels and chandeliers get a little variety
-      prop.root.rotation.y = p.type === 'lever' || p.type === 'statue' ? this.host.facing(p.x, p.y) : ((tile * 2654435761) % 628) / 100;
+      prop.root.rotation.y = p.type === 'lever' || p.type === 'statue' ? this.host.facing(p.x, p.y) : tileYaw(tile);
     }
     this.root.add(prop.root);
     const e: Entry = { type: p.type, prop, tiles, x: p.x, y: p.y, spent, busy: false, lit: false };
@@ -353,7 +353,7 @@ export class PieceLayer {
     if (this.bones.has(id)) return;
     const prop = createBonePile(this.quality);
     prop.root.position.copy(this.at(x, y));
-    prop.root.rotation.y = ((this.tile(x, y) * 40503) % 628) / 100;
+    prop.root.rotation.y = tileYaw(this.tile(x, y), 40503);
     this.root.add(prop.root);
     const tile = this.tile(x, y);
     this.bones.set(id, { prop, tile, busy: false });
