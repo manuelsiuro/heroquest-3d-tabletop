@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMBAT_LEVEL, MusicTracks, TRACK_LEVEL } from '../src/game/music';
 import { AMBIENCES } from '../src/game/soundscape';
@@ -155,5 +155,12 @@ describe('shipped music', () => {
       // Opus at 96 kb/s: a file far smaller than its loop means it is truncated
       expect(statSync(`public/music/${id}.ogg`).size, id).toBeGreaterThan(l.seconds * 8000);
     }
+  });
+
+  it('ships nothing else: no audition takes left in public/music', () => {
+    // everything there is precached by the app, so a forgotten take costs every player about a MB
+    const wanted = [...AMBIENCES, 'combat'];
+    expect(readdirSync('public/music').sort()).toEqual([...wanted.map((id) => `${id}.ogg`), 'loops.json'].sort());
+    expect(Object.keys(JSON.parse(readFileSync('public/music/loops.json', 'utf8'))).sort()).toEqual([...wanted].sort());
   });
 });

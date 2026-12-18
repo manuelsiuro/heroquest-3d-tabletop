@@ -12,7 +12,7 @@ own synth background, kept very low, and the tide, collapse and combat layers st
 | `generate.py` | sends each prompt to ComfyUI and saves the takes to `takes/<id>-<seed>.flac` (not in git) |
 | `loop.py` | turns a take into a seamless loop: `../public/music/<name>.ogg` and `loops.json` |
 | `analyze.py` | measures takes: length, loudness, darkness, key, tempo, dropouts |
-| `../dev/music.html` | the listening page (served by `npm run dev`): every loop with its prompt |
+| `../dev/music.html` | the listening page (served by `npm run dev`): every loop with its prompt, a seam check, and "Use this one" to choose a take per setting |
 
 ## Making the music
 
@@ -30,6 +30,9 @@ own synth background, kept very low, and the tide, collapse and combat layers st
    `prompts.json` (`"takes": [202]`) so it is clear which seed is in the game. "Use this one" on the
    page collects the choices into one line to copy. To try a track again, change its prompt or remove
    its `takes` pin (or list new seeds there) and run step 2 for that track.
+5. Before a release, delete the audition loops (`public/music/<id>-<seed>.ogg`) and their entries in
+   `public/music/loops.json`: everything in `public/music` ships and is saved for offline play. A
+   test (`tests/music.test.ts`) fails while any are left, or while a setting has no loop.
 
 Needs `ffmpeg` (with libopus) and Python 3 with numpy.
 
@@ -39,7 +42,9 @@ commercial use of the game.
 ## How a loop is made (`loop.py`)
 
 - **Trim.** Stable Audio leaves a few seconds of silence at the end of a take; the loop ends before it.
-- **Find the loop point.** The loop starts one second in. Its end is the moment whose next four
+- **Find the loop point.** The loop starts half a second after the music reaches its usual level
+  (at least one second in), so a take that opens quietly does not bring that silence back on every
+  pass. Its end is the moment whose next four
   seconds sound most like the four seconds after the start (spectral shape and level), preferring
   long loops: generated music repeats its phrases, so this usually lands on a phrase start.
 - **Line up and crossfade.** The end slides a few milliseconds to line the waveforms up, then the
