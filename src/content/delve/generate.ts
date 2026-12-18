@@ -6,6 +6,7 @@
 
 import type { Biome, ChestDef, ConsumableId, DoorDef, FurnitureDef, FurnitureType, MonsterPlacement, MonsterType, PieceDef, QuestDef, Terrain, Theme, TrapDef } from '../../engine/types';
 import { rng } from '../../lib/math';
+import { withDoorWorks } from './doors';
 import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
 
 interface Room {
@@ -541,7 +542,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     if (live[k]) themes[m.ch] = m.theme;
   });
   const reached = (x: number, y: number) => reach[y * W + x] === 1;
-  return {
+  // the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts
+  return withDoorWorks({
     id: delveId(spec),
     order: Math.min(8, 1 + depth * 2),
     map,
@@ -559,7 +561,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     objective: last ? { kind: 'slay', target: 'deep_warden' } : { kind: 'escape' },
     wanderer: depth >= 2 ? 'orc' : 'goblin',
     reward: last ? 150 + 60 * spec.floors : 60 + 30 * depth,
-  };
+  }, spec, attempt);
 }
 
 /** A binary heap of tile indices by priority (the corridor search on big maps). */

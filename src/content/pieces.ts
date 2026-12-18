@@ -4,13 +4,16 @@ import { PieceType } from '../engine/types';
  * Things to use in a room, and how monsters of some kinds behave. Every number the rules and the
  * help texts quote is here.
  */
-/** Pieces that fill their tile (barrels, levers, statues); a chandelier hangs overhead, a bridge is ground. */
+/** Pieces that fill their tile (barrels, levers, statues, rune stones); a chandelier hangs overhead, a bridge is ground. */
 export const SOLID_PIECE: Record<PieceType, boolean> = {
   barrel: true,
   chandelier: false,
   lever: true,
   statue: true,
   bridge: false,
+  // the Deep Vaults' switches: a standing rune stone fills its tile, a sconce hangs on the wall
+  runestone: true,
+  sconce: false,
 };
 
 export const PIECE = {

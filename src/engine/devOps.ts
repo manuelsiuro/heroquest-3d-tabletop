@@ -19,6 +19,7 @@ import { applyElite } from './spawn';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
 import { setDreadValue, setTerrainTiles, updateVision } from './world';
+import { findSwitches } from './doors';
 import {
   BELT_ITEMS,
   ConsumableId,
@@ -30,6 +31,7 @@ import {
   HeroClass,
   HeroState,
   ItemId,
+  KeyColor,
   PartyHero,
   Terrain,
   TERRAINS,
@@ -137,6 +139,47 @@ export const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
 
 export const setInvulnerable = (on: boolean) => (ctx: Ctx) => {
   ctx.s.dev = { ...ctx.s.dev, invulnerable: on };
+};
+
+// ---------------------------------------------------------------- the Deep Vaults' doors
+
+/** Gives a hero the key of `color` (once: a floor has one key of a colour). */
+export const giveKey = (who: HeroClass, color: KeyColor) => (ctx: Ctx) => {
+  const h = heroById(ctx.s, who);
+  if (!onBoard(h)) return 'hero not on the board';
+  if (h.keys?.includes(color)) return 'already carried';
+  h.keys = [...(h.keys ?? []), color];
+  ctx.ev.push({ t: 'key', hero: h.id, key: color, x: h.x, y: h.y });
+};
+
+/** Opens every locked, stuck and rune-sealed door (secret ones too, found or not); portcullises stay to their levers. */
+export const openWorkedDoors = () => (ctx: Ctx) => {
+  let n = 0;
+  for (const d of ctx.s.doors) {
+    if (d.open || d.portcullis || (d.lock === undefined && !d.stuck && !d.rune)) continue;
+    d.open = true;
+    d.found = true;
+    if (d.stuck) d.broken = true;
+    for (const p of ctx.s.pieces) if (p.door === d.id && (p.type === 'runestone' || p.type === 'sconce')) p.on = true;
+    ctx.ev.push(d.rune ? { t: 'unseal', id: d.id } : { t: 'door', id: d.id, hero: ctx.s.active });
+    n++;
+  }
+  if (!n) return 'no such door';
+  updateVision(ctx);
+};
+
+/** Finds every secret door, illusory wall and hidden switch on the floor, as a search would. */
+export const revealSecrets = () => (ctx: Ctx) => {
+  let secrets = findSwitches(ctx, () => true);
+  for (const d of ctx.s.doors) {
+    if (!d.secret || d.found || d.rune) continue;
+    d.found = true;
+    if (d.illusory) d.open = true;
+    secrets++;
+  }
+  if (!secrets) return 'nothing hidden';
+  ctx.ev.push({ t: 'found', traps: 0, secrets, hero: ctx.s.active });
+  updateVision(ctx);
 };
 
 // ---------------------------------------------------------------- monsters, turn, quest

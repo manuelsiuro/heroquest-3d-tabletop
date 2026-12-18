@@ -5,6 +5,7 @@ import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
 import { questById } from '../content/quests';
 import { CARDS } from '../content/treasure';
+import { DOORS } from '../content/doors';
 import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
 import { hash, int, next, shuffle } from './rng';
 import { applyElite } from './spawn';
@@ -81,6 +82,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
         phase2At: mp.phase2At,
         phase2Summon: mp.phase2Summon,
         ...(lurks(quest, b, mp) ? { lurking: true } : {}),
+        ...(mp.key ? { key: mp.key } : {}),
       };
     }),
     doors: quest.doors.map(doorState),
@@ -94,6 +96,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
       relic: c.relic,
       trap: c.trap ?? 0,
       opened: false,
+      ...(c.key ? { key: c.key } : {}),
     })),
     props: (quest.props ?? []).map((p) => ({ ...p, sealed: false })),
     companion: quest.companion
@@ -121,6 +124,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     bones: [],
     collapse: null,
     cracks: [],
+    // the Deep Vaults' keys lying on the floor (a written quest has no locked door, and no list)
+    ...(quest.doors.some((d) => d.lock !== undefined) ? { keys: (quest.keys ?? []).map((k) => ({ ...k })) } : {}),
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
@@ -155,6 +160,11 @@ const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
   found: false,
   open: false,
   portcullis: Boolean(d.portcullis),
+  // the Deep Vaults' doors only: a written quest's doors keep exactly the fields above
+  ...(d.lock !== undefined ? { lock: d.lock, toughness: d.toughness ?? DOORS.lockToughness } : {}),
+  ...(d.stuck ? { stuck: true, toughness: d.toughness ?? DOORS.stuckToughness } : {}),
+  ...(d.rune ? { rune: true } : {}),
+  ...(d.illusory ? { illusory: true } : {}),
 });
 
 /** The quest's pieces as they start (ids `s1`, `s2`, ... in the quest's order). */
@@ -162,10 +172,11 @@ function questPieces(q: QuestDef, b: Board): PieceState[] {
   return (q.pieces ?? []).map((p, i) => {
     const out: PieceState = { id: `s${i + 1}`, type: p.type, x: p.x, y: p.y };
     if (p.type === 'bridge') out.tiles = (p.tiles ?? [[p.x, p.y]]).map(([x, y]) => y * b.w + x);
-    if (p.type === 'lever') {
+    if (p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') {
       out.door = p.door;
       out.on = false;
     }
+    if (p.hidden) out.hidden = true;
     return out;
   });
 }

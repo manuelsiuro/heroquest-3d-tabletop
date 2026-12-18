@@ -11,6 +11,7 @@ import { heroActor, monsterActor } from './ctx';
 import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
+import { dropHeroKeys, dropMonsterKey } from './doors';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, onSlain, pickNextHero } from './outcome';
@@ -110,6 +111,7 @@ export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDa
     ctx.ev.push({ t: 'drop', hero: h.id, relic: h.relic });
     h.relic = undefined;
   }
+  if (h.keys) dropHeroKeys(ctx, h);
   const comp = ctx.s.companion;
   if (comp && comp.leader === h.id) comp.leader = null;
   checkLoss(ctx);
@@ -173,6 +175,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   } else {
     ctx.ev.push({ t: 'death', who: monsterActor(m.id) });
   }
+  if (m.key) dropMonsterKey(ctx, m);
   if (!final && MONSTERS[m.type].rises && !m.risen && !m.boss) {
     s.bones.push({ id: m.id, x: m.x, y: m.y });
     ctx.ev.push({ t: 'bones', id: m.id, x: m.x, y: m.y });
