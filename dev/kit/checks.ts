@@ -250,6 +250,29 @@ const SERVER: Check[] = [
     saveBaseline: (c) => putBaseline('rules.txt', c + '\n'),
   },
   {
+    id: 'delve',
+    title: 'Delve bot: floors and side quests',
+    about:
+      'npm run delve:wins: the bot plays the three floors of a long delve over 10 seeds each; the floors it wins, and the side quests the floors offered, done and failed (scripts/dev/delveWins.ts).',
+    where: 'server',
+    run: npm('delve', (out, code) => {
+      const all = out.match(/all floors: win (\d+%)\s+side quests offered (\d+), done (\d+) \((\S+)\), failed (\d+), open (\d+)/);
+      if (code || !all) return { status: 'fail', summary: 'The bot runs did not finish' };
+      const floors = [
+        ...out.matchAll(/floor (\d+\/\d+): win (\d+%) \(lost (\d+), out of rounds (\d+)\)[^\n]*\n\s+side quests: offered (\d+), done (\d+) \((\S+)\), failed (\d+), open (\d+)/g),
+      ];
+      return {
+        status: 'pass',
+        summary: `Floors won ${all[1]}; side quests done ${all[3]} of ${all[2]} (${all[4]}), failed ${all[5]}`,
+        details: {
+          kind: 'table',
+          head: ['floor', 'won', 'lost', 'out of rounds', 'side quests', 'done', 'failed', 'open'],
+          rows: floors.map((m) => [m[1], m[2], m[3], m[4], m[5], `${m[6]} (${m[7]})`, m[8], m[9]]),
+        },
+      };
+    }),
+  },
+  {
     id: 'build',
     title: 'Production build',
     about: 'npm run build: the type check, then the Vite build into dist/, as CI does before publishing.',
