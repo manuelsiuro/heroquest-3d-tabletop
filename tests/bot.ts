@@ -4,7 +4,7 @@
 import { buy } from '../src/engine/campaign';
 import { BELT_NUMBERS } from '../src/content/items';
 import { SPELLS } from '../src/content/spells';
-import { QUESTS } from '../src/content/quests';
+import { questById } from '../src/content/quests';
 import { EDGE_OPEN, EDGE_WALL } from '../src/engine/board';
 import { lineOfSight } from '../src/engine/los';
 import { step } from '../src/engine/reducer';
@@ -15,6 +15,7 @@ import {
   barrelBlast,
   beltTargets,
   boardOfState,
+  brazierIndex,
   canCast,
   canDrink,
   canSearchTreasure,
@@ -41,7 +42,11 @@ import {
   visibleOf,
 } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
-import { Action, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero, TrinketId } from '../src/engine/types';
+import type { Board } from '../src/engine/board';
+import { Action, DX, DY, GameEvent, GameState, HeroState, ItemId, PartyHero, QuestDef, TrinketId } from '../src/engine/types';
+
+/** The direction (0-3) from tile `from` to the neighbouring tile `to`. */
+const dirTo = (b: Board, from: number, to: number) => [0, 1, 2, 3].find((d) => from + DY[d] * b.w + DX[d] === to)!;
 
 export interface BotRun {
   state: GameState;
@@ -202,7 +207,7 @@ function gateOn(s: GameState, h: HeroState, p: number[]) {
   const b = boardOfState(s);
   let cur = h.y * b.w + h.x;
   for (const i of p) {
-    const d = [0, 1, 2, 3].find((dd) => cur + DY[dd] * b.w + DX[dd] === i)!;
+    const d = dirTo(b, cur, i);
     const e = b.edge[cur * 4 + d];
     if (e >= 0 && s.doors[e].portcullis && !s.doors[e].open) return s.doors[e];
     cur = i;
@@ -288,7 +293,7 @@ function tryAction(run: BotRun): void {
   }
 
   // push the Ash Tide back: kindle a brazier within reach, burn lantern oil when it runs high
-  const brazier = inter.find((id) => /^f\d+$/.test(id));
+  const brazier = inter.find((id) => brazierIndex(s, id) >= 0);
   if (brazier && s.dread >= KINDLE_AT && act(run, { a: 'interact', id: brazier })) return;
   if (dreadLevel(s) >= 2 && !canUse(s, h, 'lantern_oil') && act(run, { a: 'use', item: 'lantern_oil' })) return;
 
@@ -403,9 +408,7 @@ function heroTurn(run: BotRun) {
     const b = boardOfState(s);
     // a closed door on the next edge: open it
     const doors = adjacentDoors(s, h);
-    const nx = p[0] % b.w;
-    const ny = Math.floor(p[0] / b.w);
-    const d = [0, 1, 2, 3].find((dd) => h.x + DX[dd] === nx && h.y + DY[dd] === ny)!;
+    const d = dirTo(b, h.y * b.w + h.x, p[0]);
     const e = b.edge[(h.y * b.w + h.x) * 4 + d];
     if (e >= 0 && !s.doors[e].open) {
       if (doors.includes(s.doors[e].id) && act(run, { a: 'door', id: s.doors[e].id })) continue;
@@ -443,15 +446,15 @@ function heroTurn(run: BotRun) {
 }
 
 export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60): BotRun {
-  const q = QUESTS.find((qq) => qq.id === questId)!;
+  const q = questById(questId);
   const run: BotRun = { state: createGame(q, party, seed), events: [], actions: [] };
   let guard = 0;
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;
 }
 
-/** Gold spent on gear on reaching the quest of each order. */
-const KIT_BUDGET = [0, 300, 500, 700, 900, 1150, 1400, 1650, 1900, 2200];
+/** Gold spent on gear on reaching the quest of each order (one per quest: tested). */
+export const KIT_BUDGET = [0, 300, 500, 700, 900, 1150, 1400, 1650, 1900, 2200];
 
 /** The kit a sensible player would own when reaching quest `order`. */
 export function kitFor(order: number): PartyHero[] {
@@ -489,4 +492,20 @@ export function kitFor(order: number): PartyHero[] {
   ];
   for (const [from, cls, t] of trinkets) if (order >= from) party = party.map((p) => (p.cls === cls ? { ...p, trinket: t } : p));
   return party;
+}
+
+/** How the bot fares in quest q over seeds 1..n: win rate, heroes fallen per run, rounds per win. */
+export function measureQuest(q: QuestDef, seeds: number): { win: number; deaths: number; rounds: number } {
+  let wins = 0;
+  let deaths = 0;
+  let rounds = 0;
+  for (let seed = 1; seed <= seeds; seed++) {
+    const run = playQuest(q.id, kitFor(q.order), seed);
+    if (run.state.phase === 'won') {
+      wins++;
+      rounds += run.state.round;
+    }
+    deaths += run.state.heroes.filter((h) => !h.alive).length;
+  }
+  return { win: wins / seeds, deaths: deaths / seeds, rounds: rounds / Math.max(1, wins) };
 }
