@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import type { BurstKind, FxSystem, Quality, SpellVisual } from '../types';
 import type { TrapType } from '../../engine/types';
-import { ParticlePool, Shape, type ParticleDef } from './particles';
+import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
 import { clamp01, easeOutCubic, pick, rand } from '../../lib/math';
 import { L } from './palette';
 import { OUTPUT_GLSL, VNOISE_GLSL } from './glsl';
@@ -459,6 +459,28 @@ class Fx implements FxSystem, FxKit {
     d.r1 = c1[0];
     d.g1 = c1[1];
     d.b1 = c1[2];
+  }
+
+  emitN(pool: ParticlePool, count: number, fill: (d: ParticleDef, i: number, n: number) => void) {
+    const n = this.n(count);
+    for (let i = 0; i < n; i++) {
+      const d = pool.def();
+      fill(d, i, n);
+      pool.emit(d);
+    }
+  }
+
+  stream(pool: ParticlePool, dur: number, perSec: number, fill: (d: ParticleDef, t: number, i: number) => void) {
+    const rate = new Rate();
+    this.run((t, dt) => {
+      const n = rate.tick(dt, perSec * this.mul);
+      for (let i = 0; i < n; i++) {
+        const d = pool.def();
+        fill(d, t, i);
+        pool.emit(d);
+      }
+      return t < dur;
+    });
   }
 
   burstP(o: BurstOpts) {

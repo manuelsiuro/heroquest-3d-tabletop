@@ -176,10 +176,8 @@ export function fireBloom(k: FxKit, to: V3, gy: number) {
   k.ring(c, { style: 'fire', color: L('#ff8a30', 2.4), r0: 0.15, r1: 1.45, dur: 0.85, width: 0.16, fadeOut: 0.5 });
   k.ring(c, { style: 'disc', color: FIRE_DEEP, r0: 1.2, r1: 1.5, dur: 1.0, alpha: 0.35, fadeOut: 0.7 });
   // Flames racing outward with the ring.
-  const count = k.n(70);
-  for (let i = 0; i < count; i++) {
-    const d = k.add.def();
-    const a = (i / count) * Math.PI * 2 + rand(-0.05, 0.05);
+  k.emitN(k.add, 70, (d, i, n) => {
+    const a = (i / n) * Math.PI * 2 + rand(-0.05, 0.05);
     const sp = rand(1.6, 2.1);
     d.x = c.x + Math.cos(a) * 0.15;
     d.y = c.y + 0.05;
@@ -193,8 +191,7 @@ export function fireBloom(k: FxKit, to: V3, gy: number) {
     d.size1 = 0.08;
     k.col(d, Math.random() < 0.3 ? FLAME_HOT : FLAME, FLAME_DEEP);
     d.fadeOut = 0.6;
-    k.add.emit(d);
-  }
+  });
   k.burstP({
     pool: 'add', count: 40, at: c, dir: 'up', cone: 1.2, speed: [2.5, 5], life: [0.6, 1.1], size: [0.04, 0.06], grow: 0.4,
     c0: [FIRE_HOT, FIRE], c1: EMBER, gravity: -6, drag: 0.8, shape: Shape.Spark, stretch: 0.045, flicker: 0.4,

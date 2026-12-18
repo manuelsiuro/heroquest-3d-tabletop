@@ -420,9 +420,7 @@ export const BURSTS: Record<BurstKind, (k: FxKit, at: V3, gy: number, c: V3) => 
     return 1.1;
   },
   door: (k, at, gy) => {
-    const count = k.n(26);
-    for (let i = 0; i < count; i++) {
-      const d = k.norm.def();
+    k.emitN(k.norm, 26, (d) => {
       d.x = at.x + rand(-0.45, 0.45);
       d.y = gy + rand(0.1, 1.1);
       d.z = at.z + rand(-0.45, 0.45);
@@ -439,8 +437,7 @@ export const BURSTS: Record<BurstKind, (k: FxKit, at: V3, gy: number, c: V3) => 
       d.shape = Shape.Smoke;
       d.rot = Math.random() * 6;
       d.fadeIn = 0.2;
-      k.norm.emit(d);
-    }
+    });
     k.burstP({
       pool: 'norm', count: 10, at: lift(at, gy + 0.05), spread: 0.4, disc: true, dir: 'ring',
       speed: [0.4, 0.8], life: [0.6, 0.9], size: [0.16, 0.22], grow: 2, c0: DUST, c1: DUST_END, alpha: 0.45, drag: 2.5,

@@ -106,6 +106,10 @@ export interface FxKit {
   col(d: ParticleDef, c0: RGB, c1: RGB): void;
   /** Emits a burst of particles described by `o`. */
   burstP(o: BurstOpts): void;
+  /** Emits `count` particles (scaled by the quality tier), each filled in by `fill` (the i-th of n). */
+  emitN(pool: ParticlePool, count: number, fill: (d: ParticleDef, i: number, n: number) => void): void;
+  /** A steady stream of `perSec` particles a second (scaled by the tier) for `dur` seconds; `t` is its age. */
+  stream(pool: ParticlePool, dur: number, perSec: number, fill: (d: ParticleDef, t: number, i: number) => void): void;
   /** A ring on the floor (or facing the camera) growing from r0 to r1. */
   ring(at: V3, o: RingOpts): void;
   /** A glowing sphere (fireball, ice glow) to move around; dispose it when done. */

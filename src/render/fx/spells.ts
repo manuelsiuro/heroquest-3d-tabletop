@@ -65,35 +65,28 @@ function emberBurst(k: FxKit, from: V3, to: V3) {
 function kindle(k: FxKit, to: V3) {
   const gy = ground(to);
   const c = lift(to, gy);
-  const rate = new Rate();
   const dur = 1.1;
   k.ring(c, { style: 'soft', color: EMBER, r0: 0.42, r1: 0.48, dur: 1.3, width: 0.06, fadeIn: 0.25, fadeOut: 0.5 });
   k.ring(c, { style: 'disc', color: FIRE_DEEP, r0: 0.5, r1: 0.55, dur: 1.3, alpha: 0.5, fadeIn: 0.3, fadeOut: 0.5 });
-  k.run((t, dt) => {
-    const kn = rate.tick(dt, 80 * k.mul);
-    for (let i = 0; i < kn; i++) {
-      const d = k.add.def();
-      const a = (t * 7 + i * 2.4 + Math.random() * 0.4) % (Math.PI * 2);
-      const r = rand(0.34, 0.46);
-      d.x = c.x + Math.cos(a) * r;
-      d.y = gy + rand(0.03, 0.2);
-      d.z = c.z + Math.sin(a) * r;
-      d.vy = rand(0.8, 1.3);
-      d.ox = c.x;
-      d.oz = c.z;
-      d.spin = 3.6;
-      d.radial = -0.08;
-      d.life = rand(0.8, 1.2);
-      d.size0 = rand(0.05, 0.08);
-      d.size1 = 0.015;
-      k.col(d, Math.random() < 0.3 ? FIRE_HOT : FIRE, FIRE_DEEP);
-      d.flicker = 0.5;
-      d.fadeIn = 0.1;
-      d.shape = Math.random() < 0.5 ? Shape.Spark : Shape.Soft;
-      d.stretch = 0.08;
-      k.add.emit(d);
-    }
-    return t < dur;
+  k.stream(k.add, dur, 80, (d, t, i) => {
+    const a = (t * 7 + i * 2.4 + Math.random() * 0.4) % (Math.PI * 2);
+    const r = rand(0.34, 0.46);
+    d.x = c.x + Math.cos(a) * r;
+    d.y = gy + rand(0.03, 0.2);
+    d.z = c.z + Math.sin(a) * r;
+    d.vy = rand(0.8, 1.3);
+    d.ox = c.x;
+    d.oz = c.z;
+    d.spin = 3.6;
+    d.radial = -0.08;
+    d.life = rand(0.8, 1.2);
+    d.size0 = rand(0.05, 0.08);
+    d.size1 = 0.015;
+    k.col(d, Math.random() < 0.3 ? FIRE_HOT : FIRE, FIRE_DEEP);
+    d.flicker = 0.5;
+    d.fadeIn = 0.1;
+    d.shape = Math.random() < 0.5 ? Shape.Spark : Shape.Soft;
+    d.stretch = 0.08;
   });
   k.flash(to, 0xffa050, 5, 1.3, { hold: 0.8, flicker: 0.3 });
   return 1.2;
@@ -324,9 +317,7 @@ function gale(k: FxKit, from: V3, to: V3) {
     );
   }
   // Dust and leaves carried along.
-  const count = k.n(22);
-  for (let i = 0; i < count; i++) {
-    const d = k.norm.def();
+  k.emitN(k.norm, 22, (d) => {
     const f = Math.random() * 0.3;
     d.x = a.x + axis.x * f * len + rand(-0.2, 0.2);
     d.y = a.y + rand(-0.25, 0.2);
@@ -347,11 +338,8 @@ function gale(k: FxKit, from: V3, to: V3) {
     d.rot = Math.random() * 6;
     d.rotVel = rand(-9, 9);
     d.fadeIn = 0.1;
-    k.norm.emit(d);
-  }
-  const motes = k.n(24);
-  for (let i = 0; i < motes; i++) {
-    const d = k.add.def();
+  });
+  k.emitN(k.add, 24, (d) => {
     randomDir(_d).multiplyScalar(0.25);
     d.x = a.x + _d.x;
     d.y = a.y + _d.y;
@@ -368,8 +356,7 @@ function gale(k: FxKit, from: V3, to: V3) {
     d.alpha = 0.8;
     d.shape = Shape.Spark;
     d.stretch = 0.05;
-    k.add.emit(d);
-  }
+  });
   k.after(0.45, () =>
     k.burstP({
       pool: 'norm', count: 14, at: lift(b, ground(b) + 0.1), spread: 0.3, disc: true, dir: 'hemi',
@@ -415,56 +402,45 @@ function tailwind(k: FxKit, to: V3) {
 function mendingBloom(k: FxKit, to: V3) {
   const gy = ground(to);
   const c = lift(to, gy);
-  const rate = new Rate();
-  const petals = new Rate();
-  k.run((t, dt) => {
-    const kn = rate.tick(dt, 70 * k.mul);
-    for (let i = 0; i < kn; i++) {
-      const d = k.add.def();
-      const a = Math.random() * Math.PI * 2;
-      const r = rand(0.55, 0.75);
-      d.x = c.x + Math.cos(a) * r;
-      d.y = gy + rand(1.35, 1.75);
-      d.z = c.z + Math.sin(a) * r;
-      d.vy = -1.15;
-      d.ox = c.x;
-      d.oz = c.z;
-      d.spin = 3.2;
-      d.radial = -0.48;
-      d.life = rand(1.0, 1.2);
-      d.size0 = rand(0.05, 0.08);
-      d.size1 = 0.03;
-      k.col(d, GROVE_GOLD, GROVE);
-      d.fadeIn = 0.2;
-      d.fadeOut = 0.3;
-      d.flicker = 0.25;
-      k.add.emit(d);
-    }
-    const kp = petals.tick(dt, 14 * k.mul);
-    for (let i = 0; i < kp; i++) {
-      const d = k.norm.def();
-      const a = Math.random() * Math.PI * 2;
-      const r = rand(0.2, 0.6);
-      d.x = c.x + Math.cos(a) * r;
-      d.y = gy + rand(1.2, 1.5);
-      d.z = c.z + Math.sin(a) * r;
-      d.vy = -0.2;
-      d.gravity = -0.5;
-      d.drag = 1.6;
-      d.ox = c.x;
-      d.oz = c.z;
-      d.spin = 1.4;
-      d.life = rand(1.1, 1.5);
-      d.size0 = d.size1 = rand(0.07, 0.1);
-      const pc = pick([PETAL, PETAL_GOLD]);
-      k.col(d, pc, pc);
-      d.shape = Shape.Leaf;
-      d.rot = Math.random() * 6;
-      d.rotVel = rand(-4, 4);
-      d.fadeIn = 0.15;
-      k.norm.emit(d);
-    }
-    return t < 0.8;
+  k.stream(k.add, 0.8, 70, (d) => {
+    const a = Math.random() * Math.PI * 2;
+    const r = rand(0.55, 0.75);
+    d.x = c.x + Math.cos(a) * r;
+    d.y = gy + rand(1.35, 1.75);
+    d.z = c.z + Math.sin(a) * r;
+    d.vy = -1.15;
+    d.ox = c.x;
+    d.oz = c.z;
+    d.spin = 3.2;
+    d.radial = -0.48;
+    d.life = rand(1.0, 1.2);
+    d.size0 = rand(0.05, 0.08);
+    d.size1 = 0.03;
+    k.col(d, GROVE_GOLD, GROVE);
+    d.fadeIn = 0.2;
+    d.fadeOut = 0.3;
+    d.flicker = 0.25;
+  });
+  k.stream(k.norm, 0.8, 14, (d) => {
+    const a = Math.random() * Math.PI * 2;
+    const r = rand(0.2, 0.6);
+    d.x = c.x + Math.cos(a) * r;
+    d.y = gy + rand(1.2, 1.5);
+    d.z = c.z + Math.sin(a) * r;
+    d.vy = -0.2;
+    d.gravity = -0.5;
+    d.drag = 1.6;
+    d.ox = c.x;
+    d.oz = c.z;
+    d.spin = 1.4;
+    d.life = rand(1.1, 1.5);
+    d.size0 = d.size1 = rand(0.07, 0.1);
+    const pc = pick([PETAL, PETAL_GOLD]);
+    k.col(d, pc, pc);
+    d.shape = Shape.Leaf;
+    d.rot = Math.random() * 6;
+    d.rotVel = rand(-4, 4);
+    d.fadeIn = 0.15;
   });
   k.ring(c, { style: 'soft', color: GROVE, r0: 0.38, r1: 0.55, dur: 1.4, width: 0.07, fadeIn: 0.3, fadeOut: 0.4 });
   k.ring(c, { style: 'disc', color: GROVE_GOLD, r0: 0.45, r1: 0.6, dur: 1.4, alpha: 0.4, fadeIn: 0.4, fadeOut: 0.4 });
@@ -525,52 +501,44 @@ function renewal(k: FxKit, from: V3) {
   const c = lift(from, gy);
   const R = 3;
   const T = 0.95;
+  /** The leaves and motes rise from a widening circle. */
+  const radius = (t: number) => 0.2 + (R - 0.2) * easeOutCubic(t / (T + 0.2));
   k.ring(c, { style: 'soft', color: GROVE_GOLD, r0: 0.2, r1: R, dur: T + 0.2, width: 0.12, alpha: 0.8, fadeOut: 0.45 });
   k.ring(c, { style: 'soft', color: GROVE, r0: 0.15, r1: R * 0.85, dur: T + 0.2, width: 0.06, delay: 0.15, fadeOut: 0.5 });
   k.ring(c, { style: 'disc', color: GROVE, r0: 0.5, r1: 1.0, dur: 1.3, alpha: 0.35, fadeOut: 0.6 });
-  const leaves = new Rate();
-  const motes = new Rate();
-  k.run((t, dt) => {
-    const r = 0.2 + (R - 0.2) * easeOutCubic(t / (T + 0.2));
-    const kl = leaves.tick(dt, 44 * k.mul);
-    for (let i = 0; i < kl; i++) {
-      const d = k.norm.def();
-      const a = Math.random() * Math.PI * 2;
-      d.x = c.x + Math.cos(a) * r;
-      d.y = gy + 0.05;
-      d.z = c.z + Math.sin(a) * r;
-      d.vy = rand(0.8, 1.4);
-      d.vx = Math.cos(a) * 0.3;
-      d.vz = Math.sin(a) * 0.3;
-      d.gravity = -0.45;
-      d.drag = 0.9;
-      d.life = rand(1.0, 1.5);
-      d.size0 = d.size1 = rand(0.07, 0.11);
-      const lc = pick([LEAF, LEAF2, PETAL_GOLD]);
-      k.col(d, lc, lc);
-      d.shape = Shape.Leaf;
-      d.rot = Math.random() * 6;
-      d.rotVel = rand(-5, 5);
-      d.fadeIn = 0.1;
-      k.norm.emit(d);
-    }
-    const km = motes.tick(dt, 90 * k.mul);
-    for (let i = 0; i < km; i++) {
-      const d = k.add.def();
-      const a = Math.random() * Math.PI * 2;
-      d.x = c.x + Math.cos(a) * r;
-      d.y = gy + 0.05;
-      d.z = c.z + Math.sin(a) * r;
-      d.vy = rand(0.5, 1.2);
-      d.drag = 0.6;
-      d.life = rand(0.6, 1.0);
-      d.size0 = rand(0.04, 0.07);
-      d.size1 = 0.02;
-      k.col(d, pick([GROVE_GOLD, GROVE]), GROVE_DEEP);
-      d.flicker = 0.3;
-      k.add.emit(d);
-    }
-    return t < T;
+  k.stream(k.norm, T, 44, (d, t) => {
+    const r = radius(t);
+    const a = Math.random() * Math.PI * 2;
+    d.x = c.x + Math.cos(a) * r;
+    d.y = gy + 0.05;
+    d.z = c.z + Math.sin(a) * r;
+    d.vy = rand(0.8, 1.4);
+    d.vx = Math.cos(a) * 0.3;
+    d.vz = Math.sin(a) * 0.3;
+    d.gravity = -0.45;
+    d.drag = 0.9;
+    d.life = rand(1.0, 1.5);
+    d.size0 = d.size1 = rand(0.07, 0.11);
+    const lc = pick([LEAF, LEAF2, PETAL_GOLD]);
+    k.col(d, lc, lc);
+    d.shape = Shape.Leaf;
+    d.rot = Math.random() * 6;
+    d.rotVel = rand(-5, 5);
+    d.fadeIn = 0.1;
+  });
+  k.stream(k.add, T, 90, (d, t) => {
+    const r = radius(t);
+    const a = Math.random() * Math.PI * 2;
+    d.x = c.x + Math.cos(a) * r;
+    d.y = gy + 0.05;
+    d.z = c.z + Math.sin(a) * r;
+    d.vy = rand(0.5, 1.2);
+    d.drag = 0.6;
+    d.life = rand(0.6, 1.0);
+    d.size0 = rand(0.04, 0.07);
+    d.size1 = 0.02;
+    k.col(d, pick([GROVE_GOLD, GROVE]), GROVE_DEEP);
+    d.flicker = 0.3;
   });
   k.flash(lift(from, gy + 0.3), 0xc8f09a, 8, 1.3, { hold: 0.5 });
   return 1.3;
