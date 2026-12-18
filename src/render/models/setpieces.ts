@@ -47,6 +47,7 @@ import {
   addBone,
   addCandle,
   addSkull,
+  archPath,
   box,
   cached,
   chipBlock,
@@ -1697,13 +1698,6 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
       disposeBase(b);
     },
   };
-}
-
-function archPath(sh: THREE.Path | THREE.Shape, hw: number, spring: number, rise: number, ccw: boolean) {
-  const R = (hw * hw + rise * rise) / (2 * rise);
-  const cy = spring + rise - R;
-  const a0 = Math.atan2(spring - cy, hw);
-  sh.absarc(0, cy, R, ccw ? a0 : Math.PI - a0, ccw ? Math.PI - a0 : a0, !ccw);
 }
 
 // ================================================================ warden statue

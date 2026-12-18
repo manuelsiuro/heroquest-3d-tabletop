@@ -27,7 +27,8 @@ import * as THREE from 'three';
 import { Rate, Shape } from '../fx/particles';
 import type { LightAnchor, Quality } from '../types';
 import { excludeFromOverride, flameFlicker } from './flame';
-import { box, chipBlock, flatQuad, instance, Kit, rbox, rock, sphere, T } from './kit';
+import type { Terrain } from '../../engine/types';
+import { box, chipBlock, flatQuad, instance, INTERIOR_ORDER, Kit, PUNCH_ORDER, rbox, rock, sphere, T } from './kit';
 import { mat } from './kitMaterials';
 import { emit, fxEmber, makePool, type SetPiece, type Tile } from './pieceKit';
 import { cachedGeo, ownTex } from './kitCache';
@@ -35,7 +36,8 @@ import { modelsReducedMotion } from './motion';
 import { rand, rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain } from '../geometry';
 
-export type TerrainKind = 'water' | 'rubble' | 'chasm' | 'embers' | 'dark';
+/** The terrains with an overlay of their own (a bridge spans a chasm). */
+export type TerrainKind = Exclude<Terrain, 'bridge'>;
 
 export interface TerrainLayer extends SetPiece {
   readonly kind: TerrainKind;
@@ -44,9 +46,6 @@ export interface TerrainLayer extends SetPiece {
   /** Rebuild for a new tile list (and optionally a new quality tier). */
   rebuild(tiles: Tile[], quality?: Quality): void;
 }
-
-const PUNCH_ORDER = -6;
-const INTERIOR_ORDER = -5;
 
 class TileSet {
   private s = new Set<string>();
@@ -806,7 +805,17 @@ const buildDark: Builder = (ts, tiles, q) => {
   };
 };
 
-const BUILDERS: Record<TerrainKind, Builder> = { water: buildWater, rubble: buildRubble, chasm: buildChasm, embers: buildEmbers, dark: buildDark };
+/** Every overlay: its builder, and the colour of the light the layer gives off (if any). */
+const LAYERS: Record<TerrainKind, { build: Builder; light?: { color: number; flicker: number } }> = {
+  water: { build: buildWater },
+  rubble: { build: buildRubble },
+  chasm: { build: buildChasm },
+  embers: { build: buildEmbers, light: { color: 0xff6a2a, flicker: 0.5 } },
+  dark: { build: buildDark },
+};
+
+/** Every terrain kind with an overlay. */
+export const TERRAIN_KINDS = Object.keys(LAYERS) as TerrainKind[];
 
 /** One object for every tile of a terrain kind (grid frame, see the header). */
 export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Quality = 'medium'): TerrainLayer {
@@ -815,10 +824,11 @@ export function createTerrainLayer(kind: TerrainKind, tiles: Tile[], quality: Qu
   let q = quality;
   let list = tiles.map((t) => [t[0], t[1]] as Tile);
   let cur: Built | null = null;
-  const light: LightAnchor | undefined = kind === 'embers' ? { position: new THREE.Vector3(), color: 0xff6a2a, intensity: 0, flicker: 0.5 } : undefined;
+  const def = LAYERS[kind];
+  const light: LightAnchor | undefined = def.light && { position: new THREE.Vector3(), intensity: 0, ...def.light };
   const build = () => {
     cur?.dispose();
-    cur = BUILDERS[kind](new TileSet(list), list, q, light);
+    cur = def.build(new TileSet(list), list, q, light);
     root.add(cur.group);
   };
   build();
