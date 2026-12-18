@@ -1,3 +1,4 @@
+import { countBlocks, countHits } from '../src/engine/dice';
 import type { Face } from '../src/engine/types';
 import { DiceTray, type DieSpec } from '../src/render/dice3d';
 
@@ -12,8 +13,8 @@ async function go(dice: DieSpec[], opts: Parameters<DiceTray['roll']>[1] = {}) {
   const t0 = performance.now();
   await Promise.all([a.roll(dice, opts), b.roll(dice, opts)]);
   log.textContent += `  (${Math.round(performance.now() - t0)} ms)`;
-  const hits = dice.map((d, i) => (d.kind === 'rune' && d.side === 'hero' && d.face === 'blade' ? i : -1)).filter((i) => i >= 0);
-  const blocks = dice.map((d, i) => (d.kind === 'rune' && d.side === 'foe' && d.face === 'moon' ? i : -1)).filter((i) => i >= 0);
+  const hits = dice.map((d, i) => (d.kind === 'rune' && d.side === 'hero' && countHits([d.face]) ? i : -1)).filter((i) => i >= 0);
+  const blocks = dice.map((d, i) => (d.kind === 'rune' && d.side === 'foe' && countBlocks([d.face], 'foe') ? i : -1)).filter((i) => i >= 0);
   for (const t of [a, b]) {
     t.highlight(hits, 'hit');
     t.highlight(blocks, 'block');

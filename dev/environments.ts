@@ -1,7 +1,8 @@
 // Dev preview of the settings: every quest with its whole map revealed.
 // `npx vite --port 5291` → /dev/environments.html?quest=2&q=high&view=iso
-import { QUESTS } from '../src/content/quests';
+import { questById, QUESTS } from '../src/content/quests';
 import { newCampaign } from '../src/engine/campaign';
+import { terrainCode } from '../src/engine/queries';
 import { createGame } from '../src/engine/state';
 import { loadFigures, questFigures } from '../src/render/models';
 import { CameraView, World } from '../src/render/scene/world';
@@ -45,7 +46,7 @@ for (const v of ['table', 'iso', 'top'] as CameraView[]) {
 // 0.9 hazards, to look at without playing: cracks and their fall, falling masonry, rising water
 const tiles = () => {
   const s = (window as unknown as { __state: () => import('../src/engine/types').GameState }).__state();
-  const q = QUESTS.find((x) => x.id === s.questId)!;
+  const q = questById(s.questId);
   const w = q.map[0].length;
   const out: number[] = [];
   q.map.forEach((row, y) => [...row].forEach((c, x) => c !== '#' && out.push(y * w + x)));
@@ -81,9 +82,10 @@ const hz: Array<[string, () => void]> = [
     'flood',
     () => {
       const { s, out, w } = tiles();
-      const wet = new Set(out.filter((i) => s.terrain[i] === 1));
+      const water = terrainCode('water');
+      const wet = new Set(out.filter((i) => s.terrain[i] === water));
       const next = out.filter((i) => !wet.has(i) && [i - 1, i + 1, i - w, i + w].some((j) => wet.has(j))).slice(0, 6);
-      next.forEach((i) => (s.terrain[i] = 1));
+      next.forEach((i) => (s.terrain[i] = water));
       void world?.terrainChange(next, 'water');
     },
   ],
