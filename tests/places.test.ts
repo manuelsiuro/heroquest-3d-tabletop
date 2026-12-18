@@ -84,8 +84,11 @@ const wet = (s: GameState) => s.terrain.map((_, i) => i).filter((i) => terrainOf
 
 describe('the campaign of ten', () => {
   it('weaves four new quests between the old ones, every reward larger than the last', () => {
-    expect(QUESTS.map((q) => q.id)).toEqual(['ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne']);
-    expect(QUESTS.map((q) => q.order)).toEqual(QUESTS.map((_, i) => i));
+    // each 0.9 place comes right after an older quest (new quests may be added later anywhere)
+    const at = (id: string) => QUESTS.findIndex((q) => q.id === id);
+    for (const [before, place] of [['lanterns', 'bellfield'], ['cartographer', 'galleries'], ['cinders', 'sunken'], ['archive', 'fallinghall']]) {
+      expect(at(place), place).toBe(at(before) + 1);
+    }
     expect([BELLFIELD.biome, GALLERIES.biome, SUNKEN.biome, FALLINGHALL.biome]).toEqual(['graveyard', 'cavern', 'sunken', 'ruin']);
     for (const b of ['graveyard', 'cavern', 'sunken', 'ruin'] as const) expect(BIOMES).toContain(b);
   });

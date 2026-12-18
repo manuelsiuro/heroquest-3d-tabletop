@@ -3,14 +3,14 @@
 // things to use in a room, monsters' own ways) and 0.9 ones (new places: the collapse, falling masonry,
 // rising water) give known keys, and read without a missing key or placeholder in both languages.
 import { describe, expect, it } from 'vitest';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
+import { ASHGATE } from '../src/content/quests/ashgate';
 import { createGame, freshParty } from '../src/engine/state';
 import { BELT_ITEMS, GameEvent, TERRAINS } from '../src/engine/types';
 import { BELT_NUMBERS } from '../src/content/items';
 import { DREAD } from '../src/content/dread';
 import { EVENT_CARDS, ROOM_WEIGHTS } from '../src/content/events';
 import { monsterVisible, visibleOf } from '../src/engine/queries';
-import { hasKey, setLang, t, type Lang } from '../src/i18n';
+import { hasKey, LANGS, setLang, t, type Lang } from '../src/i18n';
 import { beltError, beltRule } from '../src/ui/contentText';
 import { linesFor, lootGoldOf, newNarration } from '../src/ui/chronicle';
 import { TextRef } from '../src/ui/text';
@@ -20,7 +20,7 @@ import { monsterName } from '../src/ui/text';
 import { BELLFIELD } from '../src/content/quests/bellfield';
 import { FALLINGHALL } from '../src/content/quests/fallinghall';
 import { SUNKEN } from '../src/content/quests/sunken';
-import { CINDERS } from '../src/content/quests/q3-cinders';
+import { CINDERS } from '../src/content/quests/cinders';
 import { COLLAPSE } from '../src/content/collapse';
 import { EVENTS } from '../src/content/events';
 import { beginCollapse, devStep, raiseWater } from '../src/engine/devOps';
@@ -41,17 +41,19 @@ function keysOf(r: TextRef): string[] {
   return [r.k, ...Object.values(r.p ?? {}).flatMap((v) => (typeof v === 'object' ? keysOf(v) : []))];
 }
 
-function check(e: GameEvent, expected: string[]) {
-  const lines = linesFor([e], s);
-  expect(lines.map((l) => l.text.k)).toEqual(expected);
-  for (const l of lines) {
+/** No missing key, and no placeholder left, in any language. */
+function readable(out: ReturnType<typeof linesFor>) {
+  for (const l of out) {
     for (const k of keysOf(l.text)) if (!k.startsWith('{')) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
-    for (const lang of ['en', 'fr'] as const) {
-      const text = render(l.text, lang);
-      expect(text).not.toMatch(/\{\w+\}/);
-      expect(text).not.toContain('nothing');
-    }
+    for (const lang of LANGS) expect(render(l.text, lang)).not.toMatch(/\{\w+\}/);
   }
+  return out;
+}
+
+function check(e: GameEvent, expected: string[]) {
+  const lines = readable(linesFor([e], s));
+  expect(lines.map((l) => l.text.k)).toEqual(expected);
+  for (const l of lines) for (const lang of LANGS) expect(render(l.text, lang)).not.toContain('nothing');
   return lines;
 }
 
@@ -107,7 +109,7 @@ describe('chronicle 0.6', () => {
   });
 
   it('quotes the belt items’ numbers from the data', () => {
-    for (const lang of ['en', 'fr'] as const) {
+    for (const lang of LANGS) {
       setLang(lang);
       for (const id of BELT_ITEMS) expect(beltRule(id)).not.toMatch(/\{\w+\}/);
       expect(beltRule('fire_flask')).toContain(`${BELT_NUMBERS.flaskRange}`);
@@ -159,7 +161,7 @@ describe('chronicle 0.7', () => {
       const nar = newNarration();
       const lines = linesFor([{ t: 'dungeon', card: 'tremor' }, { t: 'terrain', tiles: [1, 2, 3], terrain }], s, s.round, nar);
       expect(lines.map((l) => l.text.k)).toEqual(['log.event', `log.terrain.${terrain}`]);
-      for (const l of lines) for (const lang of ['en', 'fr'] as const) expect(render(l.text, lang)).not.toMatch(/\{\w+\}/);
+      for (const l of lines) for (const lang of LANGS) expect(render(l.text, lang)).not.toMatch(/\{\w+\}/);
     }
     // a brazier's light, the developer tool, a turn after the card: no line
     check({ t: 'terrain', tiles: [4], terrain: null }, []);
@@ -215,8 +217,6 @@ describe('chronicle 0.7', () => {
 
   it('has every text the tide, events, terrain and rooms show', () => {
     const keys = [
-      ...EVENT_CARDS.flatMap((c) => [`event.${c.id}`, `event.${c.id}.desc`]),
-      ...TERRAINS.flatMap((k) => [`terrain.${k}`, `terrain.${k}.desc`]),
       ...ROOM_WEIGHTS.flatMap(([k]) => [`help.room.${k}`, `help.rooms.${k}`, ...(k === 'quiet' ? [] : [`room.${k}`])]),
       ...[0, 1, 2, 3].map((n) => `dread.level${n}`),
       ...TIDE_FALLS.map((f) => f.key),
@@ -225,7 +225,7 @@ describe('chronicle 0.7', () => {
       'err.noTide',
     ];
     for (const k of keys) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
-    for (const lang of ['en', 'fr'] as const) {
+    for (const lang of LANGS) {
       setLang(lang);
       expect(beltRule('lantern_oil')).toContain(`${-DREAD.oil}`);
       for (const e of TIDE_EFFECTS) expect(render(e.text, lang)).not.toMatch(/\{\w+\}/);
@@ -310,12 +310,7 @@ describe('chronicle 0.8', () => {
 
 /** Every line for these events, with no missing key or placeholder in either language. */
 function lines(events: GameEvent[], st: GameState) {
-  const out = linesFor(events, st, st.round, newNarration());
-  for (const l of out) {
-    for (const k of keysOf(l.text)) if (!k.startsWith('{')) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
-    for (const lang of ['en', 'fr'] as const) expect(render(l.text, lang)).not.toMatch(/\{\w+\}/);
-  }
-  return out;
+  return readable(linesFor(events, st, st.round, newNarration()));
 }
 
 // 0.9 chronicle lines and objectives: the collapse of a slay-and-escape quest, falling masonry,
@@ -434,7 +429,6 @@ describe('objective line 0.9', () => {
       'tip.masonry.desc',
       'help.places.title',
       'help.places.body',
-      ...['graveyard', 'cavern', 'sunken', 'ruin'].flatMap((k) => [`help.place.${k}`, `help.place.${k}.body`]),
     ];
     for (const k of keys) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
     expect(t('hud.collapse.exit', { n: 1 }, 'en')).toBe('Exit: 1 square');

@@ -6,9 +6,9 @@ import { ITEMS, SHOP_ORDER } from '../src/content/items';
 import { DROP_ITEMS } from '../src/content/loot';
 import { MONSTERS } from '../src/content/monsters';
 import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
-import { LANTERNS } from '../src/content/quests/q1-lanterns';
-import { ARCHIVE } from '../src/content/quests/q4-archive';
+import { ASHGATE } from '../src/content/quests/ashgate';
+import { LANTERNS } from '../src/content/quests/lanterns';
+import { ARCHIVE } from '../src/content/quests/archive';
 import * as dev from '../src/engine/devOps';
 import { costed } from '../src/engine/path';
 import {
@@ -92,7 +92,8 @@ describe('terrain', () => {
     expect(s.terrain.length).toBe(boardOfState(s).w * boardOfState(s).h);
     expect(terrainAt(s, 13, 2)).toBe('rubble');
     expect(terrainAt(s, 2, 2)).toBeNull();
-    expect(TERRAINS).toEqual(['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge']);
+    // saves store 1 + the index in TERRAINS: the codes never move (a new terrain goes at the end)
+    expect(TERRAINS.slice(0, 6)).toEqual(['water', 'rubble', 'chasm', 'embers', 'dark', 'bridge']);
   });
 
   it.each(['water', 'rubble'] as const)('%s costs 2 movement to enter', (t) => {

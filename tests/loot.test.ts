@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEMS, SHOP_ORDER } from '../src/content/items';
 import { DROP_CHANCE, LOOT } from '../src/content/loot';
 import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
+import { ASHGATE } from '../src/content/quests/ashgate';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
 import { buy, canBuy, finishQuest, newCampaign } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';

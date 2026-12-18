@@ -1,8 +1,8 @@
 // Regressions for the rules review: each case was a reproduced bug.
 import { describe, expect, it } from 'vitest';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
-import { LANTERNS } from '../src/content/quests/q1-lanterns';
-import { CARTOGRAPHER } from '../src/content/quests/q2-cartographer';
+import { ASHGATE } from '../src/content/quests/ashgate';
+import { LANTERNS } from '../src/content/quests/lanterns';
+import { CARTOGRAPHER } from '../src/content/quests/cartographer';
 import { createGame, freshParty } from '../src/engine/state';
 import { step } from '../src/engine/reducer';
 import { activeHero, boardOfState, reachable, spellTargets, visibleOf } from '../src/engine/queries';

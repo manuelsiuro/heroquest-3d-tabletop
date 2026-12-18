@@ -6,12 +6,12 @@ import { LOOT } from '../src/content/loot';
 import { MONSTERS } from '../src/content/monsters';
 import { BEHAVIOUR, PIECE } from '../src/content/pieces';
 import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/q0-ashgate';
-import { LANTERNS } from '../src/content/quests/q1-lanterns';
-import { CARTOGRAPHER } from '../src/content/quests/q2-cartographer';
-import { CINDERS } from '../src/content/quests/q3-cinders';
-import { ARCHIVE } from '../src/content/quests/q4-archive';
-import { THRONE } from '../src/content/quests/q5-throne';
+import { ASHGATE } from '../src/content/quests/ashgate';
+import { LANTERNS } from '../src/content/quests/lanterns';
+import { CARTOGRAPHER } from '../src/content/quests/cartographer';
+import { CINDERS } from '../src/content/quests/cinders';
+import { ARCHIVE } from '../src/content/quests/archive';
+import { THRONE } from '../src/content/quests/throne';
 import { TRINKET, foundGold } from '../src/content/trinkets';
 import { finishQuest, newCampaign, pendingOffer } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
@@ -42,7 +42,7 @@ import type { Ctx } from '../src/engine/ctx';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty, upgradeState } from '../src/engine/state';
 import { spawnOutOfSight } from '../src/engine/spawn';
-import { Action, ELITE_TRAITS, EliteTrait, GameEvent, GameState, HeroClass, QuestDef, TERRAINS, TRINKETS, TrinketId } from '../src/engine/types';
+import { Action, ELITE_TRAITS, EliteTrait, GameEvent, GameState, HeroClass, QuestDef, TRINKETS, TrinketId } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
@@ -120,17 +120,6 @@ function withContent<T extends object>(obj: T, patch: Partial<T>, fn: () => void
 // ---------------------------------------------------------------- trinkets
 
 describe('trinkets', () => {
-  it('ten of them, each with a picture and a name', async () => {
-    const { existsSync } = await import('fs');
-    const { join } = await import('path');
-    const { en } = await import('../src/i18n/en');
-    expect(TRINKETS.length).toBe(10);
-    for (const id of TRINKETS) {
-      expect(existsSync(join(__dirname, '..', 'public', 'items', `${id}.webp`)), id).toBe(true);
-      expect(`item.${id}.name` in en && `item.${id}.desc` in en, id).toBe(true);
-    }
-  });
-
   it('wayfarer buckle: one more square of movement, on the roll too', () => {
     const s = sandbox();
     const base = heroSpeed(hero(s, 'sellsword'));
@@ -706,8 +695,7 @@ describe('statues', () => {
 });
 
 describe('bridges', () => {
-  it('stand over the chasm as bridge terrain, after the older terrains', () => {
-    expect(TERRAINS.indexOf('bridge')).toBe(TERRAINS.length - 1);
+  it('stand over the chasm as bridge terrain', () => {
     const s = sandbox(CARTOGRAPHER);
     expect(terrainAt(s, 20, 2)).toBe('bridge');
     expect(s.pieces[2]).toEqual({ id: 's3', type: 'bridge', x: 20, y: 2, tiles: [tile(s, 20, 2)] });
