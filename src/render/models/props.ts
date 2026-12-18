@@ -216,6 +216,21 @@ const FURNITURE: Record<FurnitureType, FurnitureDef> = {
 };
 
 /** Footprint-normalised build: long axis along X (the instance rotates when h > w). */
+/**
+ * Builds the kit parts of these pieces of furniture into the cache now (a big board, at load):
+ * the chunk that first holds a kind then only places copies. Only the parts stay.
+ */
+export function warmFurniture(pieces: Iterable<{ type: FurnitureType; w: number; h: number; seed: number }>, quality: Quality) {
+  for (const p of pieces) {
+    const L = Math.max(1, Math.round(Math.max(p.w, p.h)));
+    const S = Math.max(1, Math.round(Math.min(p.w, p.h)));
+    const variant = Math.floor(rng(p.seed * 7919 + 17)() * 3);
+    const def = FURNITURE[p.type];
+    const key = def.bySide ? `${p.type}:${S}:v${variant}` : `${p.type}:${L}x${S}:v${variant}`;
+    cached(key, quality, (k) => def.build(k, L, S, variant));
+  }
+}
+
 export function createFurniture(type: FurnitureType, w: number, h: number, seed: number, quality: Quality): Prop {
   w = Math.max(1, Math.round(w));
   h = Math.max(1, Math.round(h));

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import type { Biome } from '../../engine/types';
 import type { Quality } from '../types';
-import { boardWallMaterial, buildBoardMeshes, type Area, type BoardMeshes } from './board';
+import { boardWallMaterial, buildBoardMeshes, warmBoardMaterials, type Area, type BoardMeshes } from './board';
 import type { FogOfWar } from './fog';
 
 /** Tiles per chunk side: one builds in about 5 ms on a fast laptop (32 took 15 to 18 ms, a dropped frame on a phone), at the cost of a few more draw calls. */
@@ -57,6 +57,7 @@ export class ChunkedBoard implements BoardMeshes {
     this.ch = Math.ceil(b.h / CHUNK);
     this.shown = new Uint8Array(this.cw * this.ch);
     this.wallMaterialAt = boardWallMaterial(b, quality, biome, buildings);
+    warmBoardMaterials(b, quality, biome, buildings);
   }
 
   /** The tiles of chunk `ci`. */
@@ -139,6 +140,8 @@ export class ChunkedBoard implements BoardMeshes {
   }
 
   setQuality(q: Quality) {
+    // the low tier draws its textures at half size: the next chunks need the new set
+    if ((q === 'low') !== (this.quality === 'low')) warmBoardMaterials(this.b, q, this.biome, this.buildings);
     this.quality = q;
     for (const m of this.chunks.values()) m.setQuality(q);
   }

@@ -710,6 +710,18 @@ export const WALL_DECOR_MOUNT_Y = Object.fromEntries(DECOR_WALL.map((k) => [k, D
 
 // ---------------------------------------------------------------- entry
 
+/**
+ * Builds every variant of these decor kinds into the kit cache now (a big board, at load), so
+ * the chunk that first holds one does not pay for it in the middle of play.
+ */
+export function warmDecor(kinds: Iterable<DecorKind>) {
+  for (const kind of new Set(kinds)) {
+    const { build, variants }: DecorDef = DECOR[kind];
+    if (!build) continue;
+    for (let v = 0; v < variants; v++) cached(`decor:${kind}:v${v}`, decorQuality, (k) => build(k, v));
+  }
+}
+
 export function createDecor(kind: DecorKind, seed: number): Prop {
   const q = decorQuality;
   const def: DecorDef = DECOR[kind];

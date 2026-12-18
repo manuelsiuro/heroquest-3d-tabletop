@@ -72,6 +72,24 @@ export function boardWallMaterial(b: Board, quality: Quality, biomeId: Biome, bu
 }
 
 /**
+ * Draws now the floor and wall textures every room of a big board will use (one canvas set per
+ * floor kind and wall style), so a chunk does not draw one in the middle of play.
+ */
+export function warmBoardMaterials(b: Board, quality: Quality, biomeId: Biome, buildings: string) {
+  const texSize = quality === 'low' ? 128 : 256;
+  const wallAt = boardWallMaterial(b, quality, biomeId, buildings);
+  const seen = new Set<number>();
+  for (let i = 0; i < b.w * b.h; i++) {
+    const r = b.region[i];
+    if (r < 0 || seen.has(r)) continue;
+    seen.add(r);
+    const building = r > 0 && buildings.includes(b.letters[r]);
+    floorSet(floorKindOf(b.themes[r] as RoomTheme, biomeId, building), texSize);
+    wallAt(i);
+  }
+}
+
+/**
  * `buildings`: the letters of the rooms that are buildings in an open-air setting (see BUILDINGS).
  * `area`: build only this part of the board (one chunk of a big board, see boardChunks.ts). The
  * pieces on its edges come out as the neighbouring chunk expects them: each wall belongs to the

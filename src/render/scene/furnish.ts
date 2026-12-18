@@ -10,9 +10,9 @@
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { DX, DY, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
-import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
+import { createAltar, createChest, createDoor, createFurniture, createStairs, createTorch, createTrap, warmFurniture, type SecretDoorWalls } from '../models/props';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/setpieces';
-import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y } from '../models/decor';
+import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
 import { glowMaterial, radialTexture, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
@@ -96,6 +96,14 @@ export class Furnishings {
   build(s: GameState) {
     if (this.lazy) {
       this.buildProps(s, false);
+      // the kits the chunks will need, built once now rather than by the first chunk that needs each
+      // (several times a chunk's usual cost on a phone)
+      warmFurniture(
+        this.q.furniture.map((f, i) => ({ type: f.type, w: f.w ?? 1, h: f.h ?? 1, seed: i * 13 + 5 })),
+        this.quality
+      );
+      const themes = new Set(this.b.themes);
+      warmDecor([...DECOR_WALL, ...DECOR_FLOOR, ...[...themes].flatMap((t) => ROOM_THEMES[t].decor ?? [])]);
       return;
     }
     this.buildProps(s, true);

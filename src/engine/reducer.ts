@@ -22,6 +22,7 @@ import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { aim, castSpell, useBeltItem } from './effects';
 import { gatherAt } from './loot';
+import { cloneState } from './clone';
 import { lineOfSight } from './los';
 import { atExit, pickNextHero, tryEscape, win } from './outcome';
 import { addConsumable } from './party';
@@ -88,29 +89,6 @@ import { changeDread, setTerrainTiles, updateVision } from './world';
 export function step(state: GameState, action: Action): StepResult {
   if (state.phase === 'won' || state.phase === 'lost') return { state, events: [], error: 'err.over' };
   return runStep(state, (ctx) => dispatch(ctx, action));
-}
-
-/**
- * A deep copy of the game state. The state is plain data (what a save stores: objects, arrays,
- * numbers, strings, booleans, null), and copying it by hand is several times faster than
- * structuredClone, which matters on a big floor (the explored list alone is one entry a tile).
- */
-function cloneState<T>(v: T): T {
-  if (Array.isArray(v)) {
-    const n = v.length;
-    const out = new Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = v[i];
-      out[i] = x !== null && typeof x === 'object' ? cloneState(x) : x;
-    }
-    return out as T;
-  }
-  const out: Record<string, unknown> = {};
-  for (const k in v as Record<string, unknown>) {
-    const x = (v as Record<string, unknown>)[k];
-    out[k] = x !== null && typeof x === 'object' ? cloneState(x) : x;
-  }
-  return out as T;
 }
 
 /**

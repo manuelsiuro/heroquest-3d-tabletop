@@ -3,6 +3,7 @@
 // small helpers. Each domain file (combat, explore, …) handles its events through it.
 
 import * as THREE from 'three';
+import { cloneState } from '../../engine/clone';
 import { boardOf, type Board } from '../../engine/board';
 import { computeVisible } from '../../engine/los';
 import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass } from '../../engine/types';
@@ -115,7 +116,8 @@ export const TEXT = {
 
 export function createCtx(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions): AnimCtx {
   const b = boardOf(questById(prev.questId));
-  const sh: GameState = structuredClone(prev);
+  // a hand copy: structuredClone costs several times more on a big floor (one entry a tile)
+  const sh: GameState = cloneState(prev);
   const speed = o.fast ? 0.55 : 1;
   const explored = Uint8Array.from(sh.explored);
   const pause = (s: number) => world.wait(s * speed);
