@@ -1,6 +1,17 @@
 // What names a delve floor: its size, how many floors the delve has, which floor, the seed.
 // The quest id spells all of it out, so a saved game regenerates the same floor.
 
+import type { MonsterType } from '../../engine/types';
+import { rng } from '../../lib/math';
+
+/**
+ * The generator's generation: a saved delve game keeps only its state and makes its floor again
+ * from the id, so a save from another generation would find another map under its doors, chests
+ * and explored tiles. A save remembers this number and is dropped when it differs (storage.ts).
+ * Bump DELVE_GEN when a floor's output changes (the delve-gen lines of `npm run rules:hash` move).
+ */
+export const DELVE_GEN = 2;
+
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
 
@@ -32,6 +43,44 @@ export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: numbe
   shapes: { w: 60, h: 44, rooms: 24, depthBonus: 0, foes: 1 },
 };
 
+/** The rule numbers a delve floor is built with. */
+export const DELVE = {
+  /** The last floor's master, the Deep Warden: a revenant, tougher, raising skeletons in its second phase. */
+  warden: { type: 'revenant' as MonsterType, body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] as MonsterType[] },
+  /** Gold a floor pays: the last floor `last + lastPerFloor × floors`, any other `floor + floorPerDepth × depth`. */
+  reward: { last: 150, lastPerFloor: 60, floor: 60, floorPerDepth: 30 },
+  /** A floor's place in the campaign (QuestDef.order: how often its foes are elites): `1 + perDepth × depth`, at most `max`. */
+  order: { perDepth: 2, max: 8 },
+};
+
+/** The last floor of a delve (a delve of one floor too): the Deep Warden waits there, and there is no stair down. */
+export const isLastFloor = (spec: DelveSpec) => spec.floor === spec.floors - 1;
+
+/** How deep a floor plays: its number from 0, plus its size's depth bonus. */
+export const depthOf = (spec: DelveSpec) => spec.floor + DELVE_SIZES[spec.size].depthBonus;
+
+/**
+ * Each step of building a floor draws from a random stream of its own (named by its salt), so a
+ * change in one step leaves what the others draw alone.
+ */
+export const STREAM = {
+  /** Rooms, corridors, furniture, chests, terrain, pieces, monsters, traps (generate.ts). */
+  floor: 17,
+  /** Room shapes (roomShapes.ts). */
+  shapes: 4243,
+  /** Treasure (loot.ts). */
+  loot: 5003,
+  /** Doors and secrets (doors.ts). */
+  doors: 6007,
+  /** The depths' own monsters and variants (enemies.ts). */
+  foes: 7177,
+  /** Side quests (sidequests.ts). */
+  sidequests: 8209,
+} as const;
+
+/** The random stream `salt` (STREAM) of a floor's try number `attempt`. */
+export const floorRand = (spec: DelveSpec, attempt: number, salt: number) => rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + salt);
+
 const DELVE_PREFIX = 'delve-';
 
 export const delveId = (s: DelveSpec) => `${DELVE_PREFIX}${s.size}-${s.floors}-${s.floor}-${s.seed}`;
@@ -40,7 +89,8 @@ export function parseDelveId(id: string): DelveSpec | null {
   const m = new RegExp(`^${DELVE_PREFIX}(${DELVE_SIZE_IDS.join('|')})-(\\d+)-(\\d+)-(\\d+)$`).exec(id);
   if (!m) return null;
   const spec: DelveSpec = { size: m[1] as DelveSize, floors: Number(m[2]), floor: Number(m[3]), seed: Number(m[4]) };
-  return spec.floors >= 1 && spec.floor < spec.floors ? spec : null;
+  // one id a floor: no leading zeros (delve-long-3-02-1 would be another floor's twin, made and kept apart)
+  return spec.floors >= 1 && spec.floor < spec.floors && delveId(spec) === id ? spec : null;
 }
 
 export const isDelve = (id: string) => id.startsWith(DELVE_PREFIX);

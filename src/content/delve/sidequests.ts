@@ -7,14 +7,13 @@
 //   door becomes a portcullis with no lever) holding a chest; lighting them all raises it.
 // The side quests draw from their own random stream, so the rest of the floor stays as it was.
 
-import { buildBoard, EDGE_WALL, furnitureTiles, type Board } from '../../engine/board';
-import { DX, DY, SIDEQUEST_KINDS, type ChestDef, type MonsterPlacement, type QuestDef, type SidequestDef, type SidequestKind } from '../../engine/types';
-import { hashStr, rng } from '../../lib/math';
+import { buildBoard, EDGE_WALL, type Board } from '../../engine/board';
+import { SIDEQUEST_KINDS, type ChestDef, type MonsterPlacement, type QuestDef, type SidequestDef, type SidequestKind } from '../../engine/types';
+import { hashStr } from '../../lib/math';
 import { MONSTERS } from '../monsters';
 import { CAPTIVES, CHAMPION_TRAITS, CHAMPIONS, championTypes, guardType, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_SIZE_BONUS, SIDEQUEST_WEIGHT } from '../sidequests';
-import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
-
-type Rand = () => number;
+import { doorTiles, occupancy, pick, roomStaysOpen, stepsFrom, type Rand } from './grid';
+import { DELVE_SIZES, delveId, depthOf, floorRand, STREAM, type DelveSpec } from './spec';
 
 /** Side quests the developer tool asks for on a floor not made yet (its id), in place of the random draw. */
 const FORCED = new Map<string, SidequestKind[]>();
@@ -26,7 +25,7 @@ export function forceSidequests(id: string, kinds: SidequestKind[]) {
 
 /** How many side quests a floor tries for: deeper and bigger floors more. */
 export function sidequestCount(spec: DelveSpec, roll: number): number {
-  const depth = spec.floor + DELVE_SIZES[spec.size].depthBonus;
+  const depth = depthOf(spec);
   const expected = SIDEQUEST.countBase + SIDEQUEST.countPerDepth * depth + SIDEQUEST_SIZE_BONUS[spec.size];
   return Math.max(0, Math.min(SIDEQUEST.countMax, Math.floor(expected + roll)));
 }
@@ -61,14 +60,14 @@ interface Site {
 
 /** Adds side quests to a freshly built floor (changes `q`). `attempt` is the generator's retry. */
 export function addSidequests(q: QuestDef, spec: DelveSpec, attempt: number) {
-  const r = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 8209);
+  const r = floorRand(spec, attempt, STREAM.sidequests);
   const forced = FORCED.get(delveId(spec));
   const count = forced ? forced.length : sidequestCount(spec, r());
   if (!count) return;
   // the vault needs a dead-end room: the braziers choose first
   const kinds = (forced ?? drawKinds(r, count)).slice().sort((a, c) => Number(c === 'braziers') - Number(a === 'braziers'));
   const exitWalk = DELVE_SIZES[spec.size].exitWalk;
-  const site = survey(q, r, spec.floor + DELVE_SIZES[spec.size].depthBonus, exitWalk ? exitWalk * SIDEQUEST.exitWalkReach : Infinity);
+  const site = survey(q, r, depthOf(spec), exitWalk ? exitWalk * SIDEQUEST.exitWalkReach : Infinity);
   const out: SidequestDef[] = [];
   for (const kind of kinds) {
     const def = PLACE[kind](site, `q${out.length + 1}`);
@@ -81,66 +80,24 @@ export function addSidequests(q: QuestDef, spec: DelveSpec, attempt: number) {
 function drawKinds(r: Rand, n: number): SidequestKind[] {
   const left: SidequestKind[] = [...SIDEQUEST_KINDS];
   const out: SidequestKind[] = [];
-  while (out.length < n && left.length) {
-    let roll = r() * left.reduce((t, k) => t + SIDEQUEST_WEIGHT[k], 0);
-    let k = left.length - 1;
-    for (let i = 0; i < left.length; i++) {
-      roll -= SIDEQUEST_WEIGHT[left[i]];
-      if (roll < 0) {
-        k = i;
-        break;
-      }
-    }
-    out.push(left.splice(k, 1)[0]);
-  }
+  while (out.length < n && left.length) out.push(left.splice(pick(r, left.map((k, i) => [i, SIDEQUEST_WEIGHT[k]] as const)), 1)[0]);
   return out;
 }
 
 function survey(q: QuestDef, r: Rand, depth: number, reach: number): Site {
   const b = buildBoard(q);
   const n = b.w * b.h;
-  const taken = new Uint8Array(n);
-  const solid = new Uint8Array(n);
   const at = (x: number, y: number) => y * b.w + x;
-  for (const [x, y] of q.start) taken[at(x, y)] = 1;
-  if (q.exit) taken[at(q.exit[0], q.exit[1])] = 1;
-  for (const m of q.monsters) taken[at(m.x, m.y)] = 1;
-  for (const t of q.traps) taken[at(t.x, t.y)] = 1;
-  for (const t of q.terrain ?? []) for (const [x, y] of furnitureTiles(t)) taken[at(x, y)] = 1;
-  for (const f of q.furniture)
-    for (const [x, y] of furnitureTiles(f)) {
-      taken[at(x, y)] = 1;
-      solid[at(x, y)] = 1;
-    }
-  for (const c of q.chests) taken[at(c.x, c.y)] = solid[at(c.x, c.y)] = 1;
-  for (const p of q.props ?? []) taken[at(p.x, p.y)] = solid[at(p.x, p.y)] = 1;
-  for (const p of q.pieces ?? []) {
-    taken[at(p.x, p.y)] = 1;
-    if (p.type !== 'chandelier' && p.type !== 'bridge') solid[at(p.x, p.y)] = 1;
-  }
   // a doorway's two tiles stay clear
-  q.doors.forEach((d) => {
-    const dir = 'NESW'.indexOf(d.d);
-    taken[at(d.x, d.y)] = 1;
-    taken[at(d.x + DX[dir], d.y + DY[dir])] = 1;
-  });
+  const { taken, solid, doorway } = occupancy(q, b.w, b.h);
+  for (let i = 0; i < n; i++) taken[i] |= doorway[i];
 
   // steps from the start through ordinary doors (secret ones are only shortcuts)
-  const walk = new Int32Array(n).fill(-1);
   const start = at(q.start[0][0], q.start[0][1]);
-  const queue = [start];
-  walk[start] = 0;
-  for (let k = 0; k < queue.length; k++) {
-    const i = queue[k];
-    for (let d = 0; d < 4; d++) {
-      const e = b.edge[i * 4 + d];
-      if (e === EDGE_WALL || (e >= 0 && (q.doors[e].secret || q.doors[e].portcullis))) continue;
-      const j = i + DY[d] * b.w + DX[d];
-      if (walk[j] >= 0) continue;
-      walk[j] = walk[i] + 1;
-      queue.push(j);
-    }
-  }
+  const walk = stepsFrom(b.w, n, start, (i, d) => {
+    const e = b.edge[i * 4 + d];
+    return e !== EDGE_WALL && !(e >= 0 && (q.doors[e].secret || q.doors[e].portcullis));
+  });
   const rooms: RoomInfo[] = [];
   for (let reg = 1; reg < b.letters.length; reg++) {
     const tiles = b.roomTiles[reg];
@@ -148,8 +105,7 @@ function survey(q: QuestDef, r: Rand, depth: number, reach: number): Site {
     rooms.push({ region: reg, tiles, doors: [], dist });
   }
   q.doors.forEach((d, i) => {
-    const dir = 'NESW'.indexOf(d.d);
-    for (const reg of [b.region[at(d.x, d.y)], b.region[at(d.x + DX[dir], d.y + DY[dir])]]) if (reg > 0) rooms[reg - 1].doors.push(i);
+    for (const reg of doorTiles(d, b.w).map((t) => b.region[t])) if (reg > 0) rooms[reg - 1].doors.push(i);
   });
   const avoid = new Set<number>([b.region[start]]);
   if (q.exit) avoid.add(b.region[at(q.exit[0], q.exit[1])]);
@@ -179,34 +135,7 @@ const onWall = (site: Site, i: number) => {
  * Whether room `m` stays in one piece with `extra` made solid, and every solid tile in it keeps a
  * free neighbour (a chest, a brazier or the prisoner stays within reach).
  */
-function staysOpen(site: Site, m: RoomInfo, extra: number[]): boolean {
-  const { b, solid } = site;
-  const block = new Set(extra);
-  const free = m.tiles.filter((i) => !solid[i] && !block.has(i));
-  if (!free.length) return false;
-  const set = new Set(free);
-  const seen = new Set([free[0]]);
-  const queue = [free[0]];
-  while (queue.length) {
-    const cur = queue.pop()!;
-    const x = cur % b.w;
-    const y = (cur - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      const ni = (y + DY[d]) * b.w + x + DX[d];
-      if (set.has(ni) && !seen.has(ni)) {
-        seen.add(ni);
-        queue.push(ni);
-      }
-    }
-  }
-  if (seen.size !== set.size) return false;
-  return m.tiles.every((i) => {
-    if (!solid[i] && !block.has(i)) return true;
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    return [0, 1, 2, 3].some((d) => set.has((y + DY[d]) * b.w + x + DX[d]));
-  });
-}
+const staysOpen = (site: Site, m: RoomInfo, extra: number[]) => roomStaysOpen(m.tiles, site.b.w, site.solid, extra);
 
 /** A free tile against a wall of room m where something solid can stand, or -1. */
 function wallSpot(site: Site, m: RoomInfo): number {
@@ -273,7 +202,7 @@ const PLACE: Record<SidequestKind, (site: Site, id: string) => SidequestDef | nu
     const i = wallSpot(site, m);
     if (i < 0) return null;
     const relic = SIDE_RELICS[Math.floor(site.r() * SIDE_RELICS.length)];
-    const chest: ChestDef = { ...xy(site, i), gold: 10 + site.depth * 5, relic };
+    const chest: ChestDef = { ...xy(site, i), gold: SIDEQUEST.relicGold + site.depth * SIDEQUEST.relicGoldPerDepth, relic };
     site.q.chests.push(chest);
     site.taken[i] = site.solid[i] = 1;
     site.used.add(m.region);
@@ -291,16 +220,7 @@ const PLACE: Record<SidequestKind, (site: Site, id: string) => SidequestDef | nu
     if (!m) return null;
     const i = standSpot(site, m);
     if (i < 0) return null;
-    const table = championTypes(site.depth);
-    let roll = site.r() * table.reduce((t, [, w]) => t + w, 0);
-    let type = table[0][0];
-    for (const [k, w] of table) {
-      roll -= w;
-      if (roll < 0) {
-        type = k;
-        break;
-      }
-    }
+    const type = pick(site.r, championTypes(site.depth));
     const name = CHAMPIONS[Math.floor(site.r() * CHAMPIONS.length)];
     const trait = CHAMPION_TRAITS[Math.floor(site.r() * CHAMPION_TRAITS.length)];
     const target = 'champion';

@@ -5,25 +5,10 @@
 // have, and draws from its own random stream, so the rest of the floor stays as it was.
 
 import { CHEST_DEPTH_SHIFT, CHEST_KINDS_OF, CHEST_LOOT, DELVE_TREASURE, RACK_ITEMS, consumableTable, valuableTable } from '../delveLoot';
-import { SOLID_PIECE } from '../pieces';
-import type { ChestDef, ChestKind, ConsumableId, QuestDef, Theme, ValuableId } from '../../engine/types';
+import { DX, DY, type ChestDef, type ChestKind, type ConsumableId, type QuestDef, type Theme, type ValuableId } from '../../engine/types';
 import { rng } from '../../lib/math';
-import type { DelveSpec } from './spec';
-
-type Rand = () => number;
-
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
-const SIDE = { N: 0, E: 1, S: 2, W: 3 } as const;
-
-const pick = <T>(r: Rand, table: ReadonlyArray<readonly [T, number]>): T => {
-  let roll = r() * table.reduce((t, row) => t + row[1], 0);
-  for (const row of table) {
-    roll -= row[1];
-    if (roll < 0) return row[0];
-  }
-  return table[table.length - 1][0];
-};
+import { doorTiles, occupancy, pick, roomStaysOpen, type Rand } from './grid';
+import { floorRand, STREAM, type DelveSpec } from './spec';
 
 /** The kind of chest a room of this theme holds at this depth. */
 function chestKindFor(theme: Theme, depth: number, r: Rand): ChestKind {
@@ -66,43 +51,22 @@ export function fillChest(kind: ChestKind, x: number, y: number, depth: number, 
  * doors (./doors.ts, which runs next) try their first lock on a vault's one door.
  */
 export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: number): string[] {
-  const r = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 5003);
+  const r = floorRand(spec, attempt, STREAM.loot);
   const H = q.map.length;
   const W = q.map[0].length;
   const ch = (i: number) => q.map[Math.floor(i / W)][i % W];
   const isRoom = (c: string) => c !== '#' && c !== '.';
 
-  // what stands where: `taken` holds anything, `solid` what nobody can stand on
-  const taken = new Uint8Array(W * H);
-  const solid = new Uint8Array(W * H);
-  const take = (x: number, y: number, isSolid = false) => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    taken[y * W + x] = 1;
-    if (isSolid) solid[y * W + x] = 1;
-  };
-  for (const f of q.furniture) for (let dy = 0; dy < (f.h ?? 1); dy++) for (let dx = 0; dx < (f.w ?? 1); dx++) take(f.x + dx, f.y + dy, true);
-  for (const c of q.chests) take(c.x, c.y, true);
-  for (const p of q.pieces ?? []) for (const [x, y] of p.tiles ?? [[p.x, p.y]]) take(x, y, SOLID_PIECE[p.type]);
-  for (const p of q.props ?? []) take(p.x, p.y, true);
-  for (const t of q.terrain ?? []) for (let dy = 0; dy < (t.h ?? 1); dy++) for (let dx = 0; dx < (t.w ?? 1); dx++) take(t.x + dx, t.y + dy, t.type === 'chasm');
-  for (const m of q.monsters) take(m.x, m.y);
-  for (const t of q.traps) take(t.x, t.y);
-  for (const [x, y] of q.start) take(x, y);
-  if (q.exit) take(q.exit[0], q.exit[1]);
-  if (q.companion) take(q.companion.x, q.companion.y);
-  // both sides of every door stay clear
+  // what stands where: `taken` holds anything (both sides of every door too), `solid` what nobody can stand on
+  const { taken, solid, doorway } = occupancy(q, W, H);
+  for (let i = 0; i < W * H; i++) taken[i] |= doorway[i];
+  // how many doors open into each room
   const doorsOf = new Map<string, number>();
-  for (const d of q.doors) {
-    const k = SIDE[d.d];
-    for (const [x, y] of [
-      [d.x, d.y],
-      [d.x + DX[k], d.y + DY[k]],
-    ]) {
-      take(x, y);
-      const c = q.map[y]?.[x];
+  for (const d of q.doors)
+    for (const i of doorTiles(d, W)) {
+      const c = q.map[Math.floor(i / W)]?.[i % W];
       if (c && isRoom(c)) doorsOf.set(c, (doorsOf.get(c) ?? 0) + 1);
     }
-  }
 
   // the rooms, by letter
   const rooms = new Map<string, number[]>();
@@ -117,26 +81,7 @@ export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: 
     return [0, 1, 2, 3].some((d) => q.map[y + DY[d]]?.[x + DX[d]] !== ch(i));
   };
   /** Whether room c's free tiles stay in one piece with `i` filled, and every solid tile keeps a free neighbour. */
-  const staysOpen = (c: string, i: number) => {
-    const tiles = rooms.get(c)!;
-    const free = new Set(tiles.filter((k) => !solid[k] && k !== i));
-    if (!free.size) return false;
-    const first = free.values().next().value!;
-    const seen = new Set([first]);
-    const queue = [first];
-    while (queue.length) {
-      const cur = queue.pop()!;
-      for (let d = 0; d < 4; d++) {
-        const n = cur + DY[d] * W + DX[d];
-        if (free.has(n) && !seen.has(n)) {
-          seen.add(n);
-          queue.push(n);
-        }
-      }
-    }
-    if (seen.size !== free.size) return false;
-    return tiles.every((k) => (!solid[k] && k !== i) || [0, 1, 2, 3].some((d) => free.has(k + DY[d] * W + DX[d])));
-  };
+  const staysOpen = (c: string, i: number) => roomStaysOpen(rooms.get(c)!, W, solid, [i]);
   /** A free wall tile of room c a chest may stand on (-1: none after a few tries). */
   const wallSpot = (c: string) => {
     const tiles = rooms.get(c)!;
@@ -163,9 +108,11 @@ export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: 
     c.relic ? c : sideVault.has(`${c.x},${c.y}`) ? { ...c, kind: 'ornate' } : fillChest(chestKindFor(q.themes[roomOf(c.y * W + c.x)] ?? 'hall', depth, r), c.x, c.y, depth, r),
   );
 
-  // the company's room and the stair's (or the master's) room hold no extra treasure
+  // the company's room and the stair's (or the master's) room hold no extra treasure (on a throne
+  // floor many rooms are throne rooms: the master's is the one it stands in)
   const startRoom = roomOf(q.start[0][1] * W + q.start[0][0]);
-  const exitRoom = q.exit ? roomOf(q.exit[1] * W + q.exit[0]) : (Object.keys(q.themes).find((c) => q.themes[c] === 'throne') ?? '');
+  const boss = q.monsters.find((m) => m.boss);
+  const exitRoom = q.exit ? roomOf(q.exit[1] * W + q.exit[0]) : boss ? roomOf(boss.y * W + boss.x) : '';
   const letters = [...rooms.keys()].filter((c) => c !== startRoom && c !== exitRoom);
 
   // heaps of loot and weapon racks to search

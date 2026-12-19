@@ -1,6 +1,7 @@
 // The only module that touches localStorage. Never throws: storage may be
 // missing, full or blocked. Saves are versioned and migrated on load.
 
+import { DELVE_GEN, isDelve } from '../content/delve/spec';
 import type { Campaign } from '../engine/campaign';
 import { upgradeState } from '../engine/state';
 import type { GameState } from '../engine/types';
@@ -104,6 +105,8 @@ export interface QuestSave {
   savedAt: number;
   /** The party's gold when the quest began, for "gold found". */
   startGold?: number;
+  /** A delve floor's generator generation (content/delve/spec.ts DELVE_GEN): its map is made again from the id. */
+  delveGen?: number;
 }
 
 export const loadCampaign = (): Campaign | null => {
@@ -115,11 +118,14 @@ export const saveCampaign = (c: Campaign) => writeJSON(KEYS.campaign, c);
 export const loadQuest = (): QuestSave | null => {
   const q = readJSON<QuestSave | null>(KEYS.quest, null);
   if (!(q && q.state && typeof q.state.questId === 'string' && q.state.v === 1)) return null;
+  // a delve floor saved by another generator would come back as another map under the saved doors,
+  // chests and explored tiles (door indices and all): treated as no save
+  if (isDelve(q.state.questId) && q.delveGen !== DELVE_GEN) return null;
   // games saved before 0.6 lack loot, smoke and the belt; before 0.7 terrain, the Ash Tide and the event deck
   upgradeState(q.state);
   return q;
 };
-export const saveQuest = (q: QuestSave) => writeJSON(KEYS.quest, q);
+export const saveQuest = (q: QuestSave) => writeJSON(KEYS.quest, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
 export const clearQuest = () => remove(KEYS.quest);
 
 export const loadSettingsRaw = () => readJSON<Partial<Settings>>(KEYS.settings, {});

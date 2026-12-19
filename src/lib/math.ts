@@ -33,14 +33,22 @@ export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 /** A random element of `arr` from Math.random (looks only). */
 export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
+/** One step of mulberry32: the state after `a`. */
+export const mulberryStep = (a: number) => (a + 0x6d2b79f5) | 0;
+
+/** The number in [0, 1) mulberry32 gives for the state `a` (just stepped to). */
+export function mulberryOut(a: number): number {
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
 /** A seeded generator (mulberry32) of numbers in [0, 1): the same seed gives the same sequence. */
 export function rng(seed: number) {
   let a = seed | 0;
   return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    a = mulberryStep(a);
+    return mulberryOut(a);
   };
 }
 

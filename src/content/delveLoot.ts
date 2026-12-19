@@ -1,5 +1,5 @@
 import { BeltItem, ChestKind, ConsumableId, Theme, TrinketId, ValuableId } from '../engine/types';
-import { DELVE_SIZES, parseDelveId } from './delve/spec';
+import { depthOf, parseDelveId } from './delve/spec';
 
 /**
  * Treasure of the Deep Vaults: what valuables sell for, the loot tables by depth (deeper: rarer
@@ -17,7 +17,7 @@ export const DELVE_TRINKETS: TrinketId[] = ['magpie_charm', 'picklock_ring', 'he
 /** How deep a quest plays: a delve floor's number plus its size's bonus; null for a written quest. */
 export function delveDepth(questId: string): number | null {
   const spec = parseDelveId(questId);
-  return spec ? spec.floor + DELVE_SIZES[spec.size].depthBonus : null;
+  return spec ? depthOf(spec) : null;
 }
 
 /** Gold each valuable sells for at the end of a floor. */

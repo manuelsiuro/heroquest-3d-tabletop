@@ -4,14 +4,14 @@
 // The result is an ordinary QuestDef: the rules, the renderer and the validator treat it
 // like a written quest. The same id always gives the same floor.
 
-import type { Biome, ChestDef, ConsumableId, DoorDef, FurnitureDef, FurnitureType, MonsterPlacement, MonsterType, PieceDef, QuestDef, RoomShape, Terrain, Theme, TrapDef } from '../../engine/types';
-import { rng } from '../../lib/math';
+import { DX, DY, type Biome, type ChestDef, type DoorDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type Theme, type TrapDef } from '../../engine/types';
+import { pick, roomStaysOpen, SIDE, stepsFrom } from './grid';
 import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
 import { addSidequests } from './sidequests';
-import { DELVE_SIZES, delveId, type DelveSpec } from './spec';
+import { DELVE, DELVE_SIZES, delveId, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
 interface Room {
@@ -29,8 +29,6 @@ interface Room {
   /** The size drawn for it before its shape asked for a bigger box: it sets how many foes it holds. */
   drawn: number;
 }
-
-type Rand = () => number;
 
 /** The settings floors are drawn from, from the first floor down (the last floor is always a throne hall). */
 const DEPTHS: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'cavern', 'flooded'];
@@ -79,25 +77,16 @@ function monsterTable(depth: number): Array<[MonsterType, number]> {
   ];
 }
 
-const pick = <T>(r: Rand, table: ReadonlyArray<readonly [T, number, ...unknown[]]>): T => {
-  let roll = r() * table.reduce((t, row) => t + row[1], 0);
-  for (const row of table) {
-    roll -= row[1];
-    if (roll < 0) return row[0];
-  }
-  return table[table.length - 1][0];
-};
-
 /** Room letters: plain letters first, then characters well past ASCII (a map may hold hundreds of rooms). */
 const roomChar = (k: number) => (k < 26 ? String.fromCharCode(65 + k) : k < 52 ? String.fromCharCode(97 + k - 26) : String.fromCharCode(0x100 + k));
 
-const DX = [0, 1, 0, -1];
-const DY = [-1, 0, 1, 0];
-const SIDE = ['N', 'E', 'S', 'W'] as const;
-
-/** The setting of floor `floor` (0-based) of a delve. */
+/**
+ * The setting of floor `floor` (0-based) of a delve. A delve of one floor is its last floor too
+ * (the warden waits there, isLastFloor) but keeps a setting of the depths, not the throne hall:
+ * a choice of looks, nothing more.
+ */
 function delveBiome(spec: DelveSpec): Biome {
-  if (spec.floor === spec.floors - 1 && spec.floors > 1) return 'throne';
+  if (isLastFloor(spec) && spec.floors > 1) return 'throne';
   return DEPTHS[(spec.seed + spec.floor) % DEPTHS.length];
 }
 
@@ -116,11 +105,11 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   const size = DELVE_SIZES[spec.size];
   const W = size.w;
   const H = size.h;
-  const r = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 17);
+  const r = floorRand(spec, attempt, STREAM.floor);
   // room shapes draw from their own stream, so they never shift what the other features draw
-  const rShape = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 4243);
-  const depth = spec.floor + size.depthBonus;
-  const last = spec.floor === spec.floors - 1;
+  const rShape = floorRand(spec, attempt, STREAM.shapes);
+  const depth = depthOf(spec);
+  const last = isLastFloor(spec);
   const biome = delveBiome(spec);
 
   // ---- rooms
@@ -275,58 +264,20 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
 
   // ---- the map, and what can be reached from the first room (a link that found no path leaves a room out)
   const region = (i: number) => grid[i];
-  const reach = new Uint8Array(W * H);
-  {
-    const passEdge = new Set(doors.map((d) => `${d.x},${d.y},${SIDE.indexOf(d.d)}`));
-    const crosses = (x: number, y: number, d: number) => {
-      const nx = x + DX[d];
-      const ny = y + DY[d];
-      const a = region(y * W + x);
-      const b = region(ny * W + nx);
-      if (b === -1) return false;
-      if (a === b) return true;
-      return passEdge.has(`${x},${y},${d}`) || passEdge.has(`${nx},${ny},${(d + 2) % 4}`);
-    };
-    const start = rooms[0].tiles[0];
-    const queue = [start];
-    reach[start] = 1;
-    while (queue.length) {
-      const cur = queue.pop()!;
-      const x = cur % W;
-      const y = (cur - x) / W;
-      for (let d = 0; d < 4; d++) {
-        const ni = (y + DY[d]) * W + x + DX[d];
-        if (reach[ni] || !crosses(x, y, d)) continue;
-        reach[ni] = 1;
-        queue.push(ni);
-      }
-    }
-  }
+  /** Steps from the first room to every tile, through rooms, corridors and the doors `through`. */
+  const walkFrom = (through: DoorDef[]) => {
+    const passEdge = new Set(through.map((d) => `${d.x},${d.y},${SIDE.indexOf(d.d)}`));
+    return stepsFrom(W, W * H, rooms[0].tiles[0], (i, d, j) => {
+      if (region(j) === -1) return false;
+      if (region(i) === region(j)) return true;
+      return passEdge.has(`${i % W},${Math.floor(i / W)},${d}`) || passEdge.has(`${j % W},${Math.floor(j / W)},${(d + 2) % 4}`);
+    });
+  };
+  const reach = Uint8Array.from(walkFrom(doors), (steps) => (steps >= 0 ? 1 : 0));
   const live = rooms.map((m, k) => k === 0 || reach[m.tiles[0]] === 1);
 
-  // ---- the exit room: the room farthest from the start by walking
-  const walk = new Int32Array(W * H).fill(-1);
-  {
-    const passEdge = new Set(doors.filter((d) => !d.secret).map((d) => `${d.x},${d.y},${SIDE.indexOf(d.d)}`));
-    const start = rooms[0].tiles[0];
-    const queue = [start];
-    walk[start] = 0;
-    for (let qi = 0; qi < queue.length; qi++) {
-      const cur = queue[qi];
-      const x = cur % W;
-      const y = (cur - x) / W;
-      for (let d = 0; d < 4; d++) {
-        const nx = x + DX[d];
-        const ny = y + DY[d];
-        const ni = ny * W + nx;
-        if (walk[ni] >= 0 || region(ni) === -1) continue;
-        const same = region(cur) === region(ni);
-        if (!same && !passEdge.has(`${x},${y},${d}`) && !passEdge.has(`${nx},${ny},${(d + 2) % 4}`)) continue;
-        walk[ni] = walk[cur] + 1;
-        queue.push(ni);
-      }
-    }
-  }
+  // ---- the exit room: the room farthest from the start by walking (secret doors are only shortcuts)
+  const walk = walkFrom(doors.filter((d) => !d.secret));
   // the farthest room, or on a floor bigger than a company can cross before the tide rises too
   // high, the room nearest the size's walk (the rest of the floor is there for its treasure)
   let far = 0;
@@ -352,39 +303,10 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   const traps: TrapDef[] = [];
   const terrain: NonNullable<QuestDef['terrain']> = [];
   const pieces: PieceDef[] = [];
-  const roomTiles = (m: Room) => m.tiles;
   /** A random floor tile of room m (one draw). */
   const anyTile = (m: Room) => m.tiles[Math.floor(r() * m.tiles.length)];
   /** Whether the free tiles of room m stay in one piece with `extra` filled (so nothing walls off a door). */
-  const staysOpen = (m: Room, extra: number[]) => {
-    const block = new Set(extra);
-    const tiles = roomTiles(m).filter((i) => !solid[i] && !block.has(i));
-    if (!tiles.length) return false;
-    const set = new Set(tiles);
-    const seen = new Set([tiles[0]]);
-    const queue = [tiles[0]];
-    while (queue.length) {
-      const cur = queue.pop()!;
-      const x = cur % W;
-      const y = (cur - x) / W;
-      for (let d = 0; d < 4; d++) {
-        const ni = (y + DY[d]) * W + x + DX[d];
-        if (set.has(ni) && !seen.has(ni)) {
-          seen.add(ni);
-          queue.push(ni);
-        }
-      }
-    }
-    if (seen.size !== set.size) return false;
-    // every solid tile of the room keeps a free neighbour (a brazier or a chest stays usable)
-    for (const i of roomTiles(m)) {
-      if (!solid[i] && !block.has(i)) continue;
-      const x = i % W;
-      const y = (i - x) / W;
-      if (![0, 1, 2, 3].some((d) => set.has((y + DY[d]) * W + x + DX[d]))) return false;
-    }
-    return true;
-  };
+  const staysOpen = (m: Room, extra: number[]) => roomStaysOpen(m.tiles, W, solid, extra);
   /** The side (N, S, W, E in that order of preference) where a tile of room m meets a wall, or -1. */
   const wallSide = (m: Room, x: number, y: number) => {
     const k = rooms.indexOf(m);
@@ -410,7 +332,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   const E = rooms[exitRoom];
   let exit: [number, number] | undefined;
   {
-    const options = roomTiles(E).filter((i) => !doorTiles.has(i) && onWall(E, i % W, Math.floor(i / W)));
+    const options = E.tiles.filter((i) => !doorTiles.has(i) && onWall(E, i % W, Math.floor(i / W)));
     options.sort((a, b) => walk[b] - walk[a]);
     const i = options[0] ?? E.tiles.find((t) => !doorTiles.has(t)) ?? E.tiles[0];
     exit = [i % W, Math.floor(i / W)];
@@ -437,7 +359,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       if (len === 2 && grid[tiles[1] + DY[side] * W + DX[side]] === k) continue;
       if (!staysOpen(m, tiles)) continue;
       const rot: 0 | 1 | 2 | 3 = side === 0 ? 0 : side === 2 ? 2 : side === 3 ? 1 : 3;
-      furniture.push(len === 2 ? (along ? { type, x, y, w: 2, rot } : { type, x, y, h: 2, rot: 1 }) : { type, x, y, rot });
+      // (a piece along a side wall turns its back to that wall: rot 1 against the west wall, 3 the east)
+      furniture.push(len === 2 ? (along ? { type, x, y, w: 2, rot } : { type, x, y, h: 2, rot }) : { type, x, y, rot });
       for (const i of tiles) {
         taken[i] = 1;
         solid[i] = 1;
@@ -446,8 +369,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     }
   });
 
-  // chests: about one room in three, against a wall
-  const consumables: ConsumableId[] = ['draught', 'draught', 'holy_water', 'fire_flask', 'smoke_bomb', 'trap_kit', 'lantern_oil'];
+  // chests: about one room in three, against a wall (their kind and loot come from ./loot.ts)
   rooms.forEach((m, k) => {
     if (k === 0 || !live[k] || r() > 0.35) return;
     for (let tries = 0; tries < 20; tries++) {
@@ -455,8 +377,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       const x = i % W;
       const y = (i - x) / W;
       if (!onWall(m, x, y) || taken[i] || doorTiles.has(i) || !staysOpen(m, [i])) continue;
-      const gold = 20 + Math.floor(r() * 40) + depth * 15;
-      chests.push({ x, y, gold, ...(r() < 0.4 ? { items: [consumables[Math.floor(r() * consumables.length)]] } : {}), ...(r() < 0.2 ? { trap: 1 + Math.floor(r() * 2) } : {}) });
+      chests.push({ x, y, gold: 0 });
       taken[i] = 1;
       solid[i] = 1;
       break;
@@ -547,7 +468,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   if (last) {
     const i = spot(E, 60);
     if (i >= 0) {
-      monsters.push({ id: 'deep_warden', type: 'revenant', x: i % W, y: Math.floor(i / W), name: 'boss.deepWarden', boss: true, body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] });
+      const { type, body, atk, def, phase2At, phase2Summon } = DELVE.warden;
+      monsters.push({ id: 'deep_warden', type, x: i % W, y: Math.floor(i / W), name: 'boss.deepWarden', boss: true, body, atk, def, phase2At, phase2Summon: phase2Summon.slice() });
       taken[i] = 1;
     }
   }
@@ -583,7 +505,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   const reached = (x: number, y: number) => reach[y * W + x] === 1;
   const quest: QuestDef = {
     id: delveId(spec),
-    order: Math.min(8, 1 + depth * 2),
+    order: Math.min(DELVE.order.max, 1 + depth * DELVE.order.perDepth),
     map,
     themes,
     biome,
@@ -598,7 +520,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     pieces: pieces.filter((p) => reached(p.x, p.y)),
     objective: last ? { kind: 'slay', target: 'deep_warden' } : { kind: 'escape' },
     wanderer: depth >= 2 ? 'orc' : 'goblin',
-    reward: last ? 150 + 60 * spec.floors : 60 + 30 * depth,
+    reward: last ? DELVE.reward.last + DELVE.reward.lastPerFloor * spec.floors : DELVE.reward.floor + DELVE.reward.floorPerDepth * depth,
     roomShapes,
   };
   // ---- side quests (content/delve/sidequests.ts): placed on the floor first, from their own random stream;

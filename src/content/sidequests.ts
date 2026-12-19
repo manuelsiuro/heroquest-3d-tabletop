@@ -18,6 +18,9 @@ export const SIDEQUEST = {
   braziersMax: 4,
   /** A champion's extra Body over its kind (its elite trait adds one more). */
   championBody: 1,
+  /** The gold in a relic's chest (beside the relic): relicGold + relicGoldPerDepth × depth. */
+  relicGold: 10,
+  relicGoldPerDepth: 5,
   /** Side quests a floor tries for: base + perDepth × depth + the size's bonus, rounded down after a random 0..1. */
   countBase: 0.7,
   countPerDepth: 0.35,
