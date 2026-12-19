@@ -1,6 +1,6 @@
 // The developer drawer's treasure section (Deep Vaults loot): give any item, valuable or trinket,
 // spawn a chest of each kind next to the hero, open every chest, and roll a loot table many times.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ITEMS } from '../content/items';
 import { VALUABLE_GOLD, delveDepth } from '../content/delveLoot';
 import { rollLootTable } from '../content/delve/loot';
@@ -28,6 +28,8 @@ export function LootSection({ d }: { d: QuestDrawer }) {
   const [gift, setGift] = useState<Gift>('item:poultice');
   const [kind, setKind] = useState<ChestKind | 'drop'>('ornate');
   const [depth, setDepth] = useState(String(delveDepth(s.questId) ?? 1));
+  // the depth field starts at the floor's own, again on each new floor (Descend)
+  useEffect(() => setDepth(String(delveDepth(s.questId) ?? 1)), [s.questId]);
   const [times, setTimes] = useState('100');
   const [roll, setRoll] = useState<string[] | null>(null);
   const h = s.heroes.find((x) => x.id === sel);

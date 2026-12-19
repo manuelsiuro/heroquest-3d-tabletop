@@ -1,7 +1,7 @@
 // The developer drawer's room shapes (dev server only): the shape of the room the selected hero
 // stands in, how many rooms of each shape the floor has (Look steps through them), a tint over
 // every room by its shape, and the shape gallery floor (every shape in turn) to start.
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import * as THREE from 'three';
 import { delveId } from '../content/delve/spec';
 import { boardOfState, heroById, questOf } from '../engine/queries';
@@ -26,8 +26,11 @@ const SHAPE_COLORS: Record<RoomShape, string> = {
   diamond: '#b7ff4d',
 };
 
-/** Coloured tiles over every room, by its shape (one instanced mesh per shape). */
-class ShapeTint {
+/**
+ * Coloured tiles over every room, by its shape (one instanced mesh per shape). Kept by the drawer
+ * itself (DevTool), so it stays while the drawer is closed (a phone closes it to Look).
+ */
+export class ShapeTint {
   private group = new THREE.Group();
   private geo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
   private mats: THREE.Material[] = [];
@@ -61,24 +64,16 @@ class ShapeTint {
 
   dispose() {
     this.world.scene.remove(this.group);
+    for (const mesh of this.group.children) (mesh as THREE.InstancedMesh).dispose();
     this.geo.dispose();
     this.mats.forEach((mt) => mt.dispose());
   }
 }
 
-/** `d`: the quest's drawer (none between quests: only the gallery can be started). */
-export function RoomsSection({ d, start }: { d: QuestDrawer | null; start(id: string): void }) {
-  const [tint, setTint] = useState(false);
+/** `d`: the quest's drawer (none between quests: only the gallery can be started); `tint`: the drawer's tint switch. */
+export function RoomsSection({ d, start, tint: [tint, setTint] }: { d: QuestDrawer | null; start(id: string): void; tint: [boolean, (f: (v: boolean) => boolean) => void] }) {
   const next = useRef<Partial<Record<RoomShape, number>>>({});
   const gallery = delveId({ size: 'shapes', floors: 1, floor: 0, seed: 1 });
-  const world = d?.world ?? null;
-  const questId = d?.s.questId;
-  useEffect(() => {
-    if (!world || !tint || !d) return;
-    const t = new ShapeTint(world, d.s);
-    return () => t.dispose();
-    // the tint follows the floor, not every move
-  }, [world, tint, questId]);
 
   const startGallery = <Btn onClick={() => start(gallery)}>Start the shape gallery</Btn>;
   if (!d)
