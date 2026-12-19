@@ -51,6 +51,29 @@ export function stripForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g.index ? g.toNonIndexed() : g;
 }
 
+/** Adds a shader patch to a material: after any patch it already has, with the cut uniforms bound. */
+function onCompile(m: THREE.Material, u: CutawayUniforms, patch: (shader: THREE.WebGLProgramParametersWithUniforms) => void) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev?.call(m, shader, renderer);
+    Object.assign(shader.uniforms, u);
+    patch(shader);
+  };
+}
+
+/** What the cut shaders declare: each piece's centre and drop, and the shared uniforms. */
+const CUT_DECLS = `attribute vec3 aCenter;
+uniform vec2 uCam;
+uniform vec2 uTarget;
+uniform float uAmount;`;
+
+/** GLSL: how much a piece is in the way, into `out` (keep in step with cutFactor() on the CPU). */
+const cutFactorGlsl = (out: string) => `  vec2 toCam = normalize(uCam - uTarget);
+  vec2 rel = aCenter.xy - uTarget;
+  float ahead = dot(rel, toCam);
+  float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
+  ${out} = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;`;
+
 /**
  * Walls between the camera and the target sink to knee height, smoothly. The wall is
  * cut, not squashed: the upper vertices of each piece move down by the piece's drop
@@ -64,28 +87,18 @@ export function cutaway<M extends THREE.Material>(m: M, shared?: CutawayUniforms
     uAmount: { value: 1 },
   };
   m.userData.cutaway = u;
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (shader, renderer) => {
-    prev?.call(m, shader, renderer);
-    Object.assign(shader.uniforms, u);
+  onCompile(m, u, (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-attribute vec3 aCenter;
-uniform vec2 uCam;
-uniform vec2 uTarget;
-uniform float uAmount;`
+${CUT_DECLS}`
       )
       .replace(
         '#include <uv_vertex>',
         `float cutDrop = 0.0;
 {
-  vec2 toCam = normalize(uCam - uTarget);
-  vec2 rel = aCenter.xy - uTarget;
-  float ahead = dot(rel, toCam);
-  float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
-  float cut = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;
+${cutFactorGlsl('float cut')}
   cutDrop = cut * aCenter.z * step(${CUT_SPLIT.toFixed(2)}, position.y);
 }
 vec2 cutUv = vec2(uv.x, uv.y - cutDrop / ${WALL_HEIGHT.toFixed(3)});
@@ -98,7 +111,7 @@ vec2 cutUv = vec2(uv.x, uv.y - cutDrop / ${WALL_HEIGHT.toFixed(3)});
         `#include <begin_vertex>
 transformed.y -= cutDrop;`
       );
-  };
+  });
   // keep in step with cutFactor()
   // the patch is the same for every material and uniforms are bound per material,
   // so one program per base material type is enough
@@ -129,18 +142,12 @@ export function columnFade<M extends THREE.Material>(m: M, u: CutawayUniforms, p
     m.transparent = true;
     m.depthWrite = false;
   }
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (shader, renderer) => {
-    prev?.call(m, shader, renderer);
-    Object.assign(shader.uniforms, u);
+  onCompile(m, u, (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
-attribute vec3 aCenter;
-uniform vec2 uCam;
-uniform vec2 uTarget;
-uniform float uAmount;
+${CUT_DECLS}
 varying float vColCut;
 varying float vColY;`
       )
@@ -148,11 +155,7 @@ varying float vColY;`
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
-  vec2 toCam = normalize(uCam - uTarget);
-  vec2 rel = aCenter.xy - uTarget;
-  float ahead = dot(rel, toCam);
-  float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
-  vColCut = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;
+${cutFactorGlsl('vColCut')}
   vColY = position.y;
 }`
       );
@@ -176,7 +179,7 @@ varying float vColY;`
 }`
           : '#include <opaque_fragment>'
       );
-  };
+  });
   // keep in step with cutFactor(); one program per base material type and pass
   m.customProgramCacheKey = () => `columnFade1:${pass}`;
   return m;

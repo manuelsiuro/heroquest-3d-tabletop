@@ -196,13 +196,22 @@ export class PropBatcher {
 
   /** Lets go of the parts of `root` (a prop freed with its chunk). */
   forget(root: THREE.Object3D) {
-    const touched = new Set<Batch>();
+    const gone: THREE.Mesh[] = [];
     root.traverse((o) => {
-      const e = this.entries.get(o as THREE.Mesh);
-      if (!e) return;
-      this.entries.delete(e.mesh);
-      touched.add(e.batch);
+      if (this.entries.has(o as THREE.Mesh)) gone.push(o as THREE.Mesh);
     });
+    this.release(gone);
+  }
+
+  /** Takes these parts out of their batches (each batch touched is written again). */
+  private release(meshes: Iterable<THREE.Mesh>) {
+    const touched = new Set<Batch>();
+    for (const mesh of meshes) {
+      const e = this.entries.get(mesh);
+      if (!e) continue;
+      this.entries.delete(mesh);
+      touched.add(e.batch);
+    }
     for (const b of touched) {
       b.entries = b.entries.filter((e) => this.entries.has(e.mesh));
       b.dirty = true;
@@ -214,18 +223,13 @@ export class PropBatcher {
    * were taken out and disposed of), and of the batches left with no part.
    */
   private sweep() {
-    const touched = new Set<Batch>();
+    const gone: THREE.Mesh[] = [];
     for (const e of this.entries.values()) {
       let o: THREE.Object3D = e.mesh;
       while (o.parent && o !== this.level) o = o.parent;
-      if (o === this.level || o === this.parked) continue;
-      this.entries.delete(e.mesh);
-      touched.add(e.batch);
+      if (o !== this.level && o !== this.parked) gone.push(e.mesh);
     }
-    for (const b of touched) {
-      b.entries = b.entries.filter((e) => this.entries.has(e.mesh));
-      b.dirty = true;
-    }
+    this.release(gone);
     for (const [key, b] of this.batches)
       if (!b.entries.length) {
         for (const inst of [b.inst, b.shadow]) {

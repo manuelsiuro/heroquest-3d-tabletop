@@ -23,7 +23,7 @@ function sandbox(): GameState {
   return s;
 }
 
-import { endRound, hero, kinds, ok } from './helpers';
+import { endRound, hero, kinds, memoryStorage, ok } from './helpers';
 
 const give = (s: GameState, id: HeroClass, item: BeltItem, n = 1) => (hero(s, id).belt = { ...hero(s, id).belt, [item]: n });
 /** Kills a monster outside any action (no hero gets the kill), like the developer tool. */
@@ -425,12 +425,7 @@ describe('saves and the campaign', () => {
   });
 
   it('a quest save without the new fields loads upgraded', async () => {
-    const mem = new Map<string, string>();
-    (globalThis as unknown as { localStorage: unknown }).localStorage = {
-      getItem: (k: string) => mem.get(k) ?? null,
-      setItem: (k: string, v: string) => mem.set(k, v),
-      removeItem: (k: string) => mem.delete(k),
-    };
+    const mem = memoryStorage();
     const st = await import('../src/game/storage');
     const old = JSON.parse(JSON.stringify(createGame(ASHGATE, freshParty(), 1)));
     delete old.loot;

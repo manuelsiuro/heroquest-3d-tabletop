@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { LightAnchor, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { excludeFromOverride, flameFlicker, type FlameSpec } from './flame';
-import { addCandle, archPath, box, cached, chipBlock, cyl, extrude, instance, lathe, rbox, sphere, T, torus } from './kit';
+import { addCandle, box, doorHeadShape, cached, chipBlock, cyl, extrude, instance, lathe, rbox, sphere, T, torus } from './kit';
 import { mat } from './kitMaterials';
 import { rand, rng, smooth01, span } from '../../lib/math';
 import { modelsReducedMotion } from './motion';
@@ -264,14 +264,7 @@ export function createPortcullis(quality: Quality = 'medium'): PortcullisProp {
       // the groove the grille runs in
       k.add('void', T(box(0.004, 0.8, 0.05), sx * 0.449, 0.4, 0));
     }
-    const head = new THREE.Shape();
-    head.moveTo(-0.62, 0.78);
-    head.lineTo(-0.45, 0.78);
-    archPath(head, 0.45, 0.78, 0.14, false);
-    head.lineTo(0.62, 0.78);
-    head.lineTo(0.62, WALL_HEIGHT);
-    head.lineTo(-0.62, WALL_HEIGHT);
-    head.closePath();
+    const head = doorHeadShape();
     k.add('stoneDark', extrude(head, D, 0.015, k.seg(8, 16, 24), k.seg(1, 2, 3)));
     for (let i = -2; i <= 2; i++) {
       if (i === 0) continue;

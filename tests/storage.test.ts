@@ -1,21 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-
-class MemStorage {
-  m = new Map<string, string>();
-  getItem(k: string) {
-    return this.m.has(k) ? this.m.get(k)! : null;
-  }
-  setItem(k: string, v: string) {
-    this.m.set(k, v);
-  }
-  removeItem(k: string) {
-    this.m.delete(k);
-  }
-}
+import { memoryStorage } from './helpers';
 
 describe('storage', () => {
   beforeEach(() => {
-    (globalThis as unknown as { localStorage: MemStorage }).localStorage = new MemStorage();
+    memoryStorage();
   });
 
   it('round-trips a campaign and a quest save, and resets only progress', async () => {

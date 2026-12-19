@@ -422,3 +422,16 @@ export function archPath(sh: THREE.Path | THREE.Shape, hw: number, spring: numbe
   const a0 = Math.atan2(spring - cy, hw);
   sh.absarc(0, cy, R, ccw ? a0 : Math.PI - a0, ccw ? Math.PI - a0 : a0, !ccw);
 }
+
+/** A doorway's head above its arch, up to the wall's top (a door frame's and a portcullis's). */
+export function doorHeadShape(): THREE.Shape {
+  const head = new THREE.Shape();
+  head.moveTo(-0.62, 0.78);
+  head.lineTo(-0.45, 0.78);
+  archPath(head, 0.45, 0.78, 0.14, false);
+  head.lineTo(0.62, 0.78);
+  head.lineTo(0.62, WALL_HEIGHT);
+  head.lineTo(-0.62, WALL_HEIGHT);
+  head.closePath();
+  return head;
+}

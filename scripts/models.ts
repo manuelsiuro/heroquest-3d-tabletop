@@ -3,16 +3,11 @@
 //   npm run models -- goblin  only these
 // Blender is found through $BLENDER (default: the macOS app).
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { FIGURE_IDS } from '../src/render/models/figureList';
+import { findBlender, root } from './blender';
 
-const root = join(import.meta.dirname, '..');
-const blender = process.env.BLENDER ?? '/Applications/Blender.app/Contents/MacOS/Blender';
-if (!existsSync(blender)) {
-  console.error(`Blender not found at ${blender}. Set BLENDER to its path.`);
-  process.exit(1);
-}
+const blender = findBlender();
 const ids = process.argv.slice(2);
 const run = (cmd: string, args: string[]) => {
   const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit' });

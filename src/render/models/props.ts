@@ -12,6 +12,7 @@ import { modelsReducedMotion } from './motion';
 import { cachedGeo, cachedMat, ownTex } from './kitCache';
 import {
   archPath,
+  doorHeadShape,
   box,
   cached,
   chipBlock,
@@ -186,14 +187,7 @@ export function createDoor(secret: boolean, quality: Quality, walls?: SecretDoor
         });
       }
       // arch head with a keystone
-      const head = new THREE.Shape();
-      head.moveTo(-0.62, 0.78);
-      head.lineTo(-0.45, 0.78);
-      archPath(head, 0.45, 0.78, 0.14, false);
-      head.lineTo(0.62, 0.78);
-      head.lineTo(0.62, WALL_HEIGHT);
-      head.lineTo(-0.62, WALL_HEIGHT);
-      head.closePath();
+      const head = doorHeadShape();
       k.add('stoneWarm', extrude(head, D, 0.015, k.seg(8, 16, 24), k.seg(1, 2, 3)));
       // voussoir joints scored into the head
       for (let i = -2; i <= 2; i++) {

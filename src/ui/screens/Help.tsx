@@ -6,7 +6,7 @@ import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
 import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
-import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS } from '../../content/events';
+import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardDef } from '../../content/events';
 import { TRINKET } from '../../content/trinkets';
 import { ELITE } from '../../content/elites';
 import { BELT_ITEMS, ELITE_TRAITS, HERO_ORDER, MonsterType, PIECE_TYPES, TERRAINS, TRINKETS, type Biome } from '../../engine/types';
@@ -24,6 +24,18 @@ import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
 const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'dungeon', 'controls'] as const;
 type Tab = (typeof TABS)[number];
+
+/** One event card in a list: its name and copies (a boon's name in gold), then what it does. */
+function EventItem({ card, good = false }: { card: EventCardDef; good?: boolean }) {
+  return (
+    <li className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
+      <span className={`block font-bold ${good ? 'text-[#ffd59a]' : 'text-[#f0dcb4]'}`}>
+        {t(`event.${card.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{card.copies}</span>
+      </span>
+      <span className="text-[#cdbb98]">{eventDesc(card.id)}</span>
+    </li>
+  );
+}
 
 function Section({ title, body }: { title: string; body: string }) {
   return (
@@ -307,12 +319,7 @@ export function Help({ onClose }: { onClose(): void }) {
             <Section title={t('help.events.title')} body={t('help.events.body', { from: EVENTS.fromRound, n: EVENT_CARDS.filter((c) => !c.biome).length })} />
             <ul className="mb-5 grid gap-1.5 sm:grid-cols-2">
               {EVENT_CARDS.filter((c) => !c.biome).map((c) => (
-                <li key={c.id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
-                  <span className={`block font-bold ${eventIsGood(c.id) ? 'text-[#ffd59a]' : 'text-[#f0dcb4]'}`}>
-                    {t(`event.${c.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{c.copies}</span>
-                  </span>
-                  <span className="text-[#cdbb98]">{eventDesc(c.id)}</span>
-                </li>
+                <EventItem key={c.id} card={c} good={eventIsGood(c.id)} />
               ))}
             </ul>
 
@@ -329,12 +336,7 @@ export function Help({ onClose }: { onClose(): void }) {
                     <p className="mb-1.5 text-[0.9rem] leading-relaxed text-[#cdbb98]">{placeRule(k)}</p>
                     <ul className="grid gap-1.5 sm:grid-cols-2">
                       {EVENT_CARDS.filter((c) => c.biome === k).map((c) => (
-                        <li key={c.id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug">
-                          <span className="block font-bold text-[#f0dcb4]">
-                            {t(`event.${c.id}`)} <span className="f-num text-[0.78rem] font-normal text-[#a8977a]">×{c.copies}</span>
-                          </span>
-                          <span className="text-[#cdbb98]">{eventDesc(c.id)}</span>
-                        </li>
+                        <EventItem key={c.id} card={c} />
                       ))}
                     </ul>
                   </section>

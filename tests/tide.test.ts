@@ -33,11 +33,22 @@ import { GameEvent, GameState, QuestDef, Terrain, TERRAINS } from '../src/engine
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
-import { sandbox as board, ctxOf, endRound, hero, of, ok, place, revive, tile } from './helpers';
+import { sandbox as board, ctxOf, endRound, hero, memoryStorage, of, ok, place, revive, tile } from './helpers';
 
 const setT = (s: GameState, x: number, y: number, t: Terrain | null) => (s.terrain[tile(s, x, y)] = terrainCode(t));
 /** Everything explored, every door open (portcullises too), every monster gone (revive the ones a test needs). */
 const sandbox = (q: QuestDef = ASHGATE, seed = 1) => board(q, seed, { openPortcullis: true, keepTraits: true });
+
+/** The arcanist's gale on m1, tried over dice seeds until it brings `event` (a push, a fall). */
+function galeUntil(base: GameState, event: 'pushed' | 'fall'): ReturnType<typeof step> | null {
+  for (let k = 1; k < 50; k++) {
+    const s = structuredClone(base);
+    s.rng = k;
+    const t = ok(s, { a: 'cast', spell: 'gale', target: 'm1' });
+    if (of(t.events, event).length) return t;
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------- terrain
 
@@ -107,13 +118,7 @@ describe('terrain', () => {
     setT(base, 8, 2, 'chasm');
     revive(base, 'm1', 7, 2);
     place(base, 'arcanist', 6, 2);
-    let r: ReturnType<typeof step> | null = null;
-    for (let k = 1; k < 50 && !r; k++) {
-      const s = structuredClone(base);
-      s.rng = k;
-      const t = ok(s, { a: 'cast', spell: 'gale', target: 'm1' });
-      if (of(t.events, 'fall').length) r = t;
-    }
+    const r = galeUntil(base, 'fall');
     expect(r).not.toBeNull();
     const kinds = r!.events.map((e) => e.t);
     expect(kinds.slice(kinds.indexOf('pushed'))).toEqual(['pushed', 'fall', 'death']);
@@ -129,13 +134,7 @@ describe('terrain', () => {
     setT(base, 8, 2, 'embers');
     revive(base, 'm1', 7, 2);
     place(base, 'arcanist', 6, 2);
-    let r: ReturnType<typeof step> | null = null;
-    for (let k = 1; k < 50 && !r; k++) {
-      const s = structuredClone(base);
-      s.rng = k;
-      const t = ok(s, { a: 'cast', spell: 'gale', target: 'm1' });
-      if (of(t.events, 'pushed').length) r = t;
-    }
+    const r = galeUntil(base, 'pushed');
     expect(of(r!.events, 'damage')).toEqual([{ t: 'damage', to: { kind: 'monster', id: 'm1' }, amount: 1, cause: 'fire' }]);
   });
 
@@ -700,12 +699,7 @@ describe('old saves, cheats and determinism', () => {
   });
 
   it('a quest save from 0.6 loads upgraded', async () => {
-    const mem = new Map<string, string>();
-    (globalThis as unknown as { localStorage: unknown }).localStorage = {
-      getItem: (k: string) => mem.get(k) ?? null,
-      setItem: (k: string, v: string) => mem.set(k, v),
-      removeItem: (k: string) => mem.delete(k),
-    };
+    const mem = memoryStorage();
     const st = await import('../src/game/storage');
     const old = JSON.parse(JSON.stringify(createGame(ARCHIVE, freshParty(), 2)));
     for (const k of ['terrain', 'dread', 'kindled', 'events', 'vents', 'empowered', 'entered']) delete old[k];

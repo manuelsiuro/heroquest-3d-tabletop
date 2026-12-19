@@ -110,3 +110,14 @@ export function sidequestFloors(firstSeed: number) {
     throw new Error(`no floor with ${kinds.join(', ')}`);
   };
 }
+
+/** Gives the tests a fresh, empty localStorage (in memory) and returns what it holds. */
+export function memoryStorage(): Map<string, string> {
+  const mem = new Map<string, string>();
+  (globalThis as unknown as { localStorage: unknown }).localStorage = {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  };
+  return mem;
+}
