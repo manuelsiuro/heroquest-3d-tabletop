@@ -16,7 +16,7 @@ import { XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
 import { wearFree } from './campaign';
-import { cacheGear, openDelveChest } from './chests';
+import { cacheGear, emptyChest, openDelveChest } from './chests';
 import { collapseRound, floodRise } from './collapse';
 import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
@@ -27,9 +27,9 @@ import { aim, castSpell, useBeltItem } from './effects';
 import { echoes, fleetfoot, gainXp, grow, matchFoes, roundWard, talentDice } from './growth';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
-import { bashDoor, pickUpKeys, revealHidden, takeChestKey, unlockDoor, workSwitch } from './doors';
+import { bashDoor, pickUpKeys, revealHidden, unlockDoor, workSwitch } from './doors';
 import { lineOfSight } from './los';
-import { atExit, pickNextHero, tryEscape, win } from './outcome';
+import { atExit, holdingWin, pickNextHero, tryEscape, win } from './outcome';
 import { addConsumable } from './party';
 import {
   activeHero,
@@ -164,7 +164,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       if (blocked) return blocked;
       if (!adjacentDoors(s, h).includes(act.id)) return 'err.doorFar';
       const door = s.doors.find((d) => d.id === act.id)!;
-      if (door.lock !== undefined) unlockDoor(ctx, h, door);
+      unlockDoor(ctx, h, door);
       door.open = true;
       ctx.ev.push({ t: 'door', hero: h.id, id: door.id });
       updateVision(ctx);
@@ -265,6 +265,11 @@ function dispatch(ctx: Ctx, act: Action): string | null {
 
 // ---------------------------------------------------------------- movement
 
+/**
+ * A walk, step by step. What a step does besides moving the hero (a relic, loot or a key picked
+ * up, embers, the exit, a new room, a trap, a lurking ghoul) is listed again in delveFoes.ts
+ * eventful, for a hulk's throw, which is no step: a new on-step effect goes in both.
+ */
 function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
   const { s, b } = ctx;
   if (h.turn.rolled === null) return 'err.rollFirst';
@@ -409,7 +414,7 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   h.belt = { ...h.belt, [item]: (h.belt?.[item] ?? 0) - 1 };
   h.turn.acted = true;
   ctx.ev.push({ t: 'use', hero: h.id, item, target: aimed.target, x: tx, y: ty });
-  useBeltItem(ctx, h, item, aimed.target, tx, ty);
+  holdingWin(ctx, () => useBeltItem(ctx, h, item, aimed.target, tx, ty));
   return null;
 }
 
@@ -425,7 +430,7 @@ function doCast(ctx: Ctx, h: HeroState, spellId: SpellId, target?: string, tx?: 
   if (!echoes(h)) h.usedSpells.push(spellId);
   h.turn.acted = true;
   ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target: aimed.target, x: tx, y: ty });
-  castSpell(ctx, h, spell, aimed.target, tx, ty);
+  holdingWin(ctx, () => castSpell(ctx, h, spell, aimed.target, tx, ty));
   return null;
 }
 
@@ -491,22 +496,7 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
     if (chest.kind) return openDelveChest(ctx, h, chest);
     h.turn.acted = true;
     chest.opened = true;
-    const gold = foundGold(h, chest.gold);
-    h.gold += gold;
-    for (const it of chest.items) addConsumable(h, it);
-    if (chest.relic) h.relic = chest.relic;
-    ctx.ev.push({
-      t: 'chest',
-      hero: h.id,
-      id: chest.id,
-      gold,
-      items: chest.items,
-      relic: chest.relic,
-      trap: chest.trap,
-    });
-    takeChestKey(ctx, h, chest);
-    gainXp(ctx, h.id, XP.chest, 'chest');
-    if (chest.trap) damageHero(ctx, h, chest.trap, 'chest');
+    emptyChest(ctx, h, chest, foundGold(h, chest.gold), chest.trap);
     return null;
   },
   altar: (ctx, h, id) => {
@@ -604,11 +594,13 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
     ctx.ev.push({ t: 'cut', id: p.id, tiles: tiles.slice() });
     setTerrainTiles(ctx, tiles, 'chasm');
     s.bones = s.bones.filter((o) => !on(o));
-    for (const m of s.monsters) {
-      if (!m.alive || !on(m)) continue;
-      ctx.ev.push({ t: 'fall', id: m.id });
-      slay(ctx, m, h.id, false);
-    }
+    holdingWin(ctx, () => {
+      for (const m of s.monsters) {
+        if (!m.alive || !on(m)) continue;
+        ctx.ev.push({ t: 'fall', id: m.id });
+        slay(ctx, m, h.id, false);
+      }
+    });
     s.loot = s.loot.filter((l) => !on(l));
     updateVision(ctx);
     return null;

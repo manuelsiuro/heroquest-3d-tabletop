@@ -64,6 +64,17 @@ export const monsterById = (s: GameState, id: string) => s.monsters.find((m) => 
 export const activeHero = (s: GameState) => heroById(s, s.active);
 export const onBoard = (h: HeroState) => h.alive && !h.escaped;
 
+/**
+ * The living hero nearest to (x, y) in steps (an escaped one counts from where they left), the
+ * first in the party's order on a tie; undefined when none lives.
+ */
+export function nearestHero(s: GameState, x: number, y: number): HeroState | undefined {
+  const d = (h: HeroState) => Math.abs(h.x - x) + Math.abs(h.y - y);
+  let best: HeroState | undefined;
+  for (const h of s.heroes) if (h.alive && (!best || d(h) < d(best))) best = h;
+  return best;
+}
+
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */

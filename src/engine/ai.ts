@@ -3,7 +3,7 @@
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
 // Water and rubble cost 2 to enter, monsters never walk over embers or into a chasm,
 // and the Ash Tide makes them walk further and strike harder (content/dread.ts).
-// Some kinds have their ways (flags in content/monsters.ts, numbers in content/pieces.ts BEHAVIOUR): a skeleton's bones rise once at
+// Some kinds have their ways (flags in content/monsters.ts, numbers in its BEHAVIOUR): a skeleton's bones rise once at
 // the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
 // such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
 // unless wounded; a swift elite walks further. The Deep Vaults' own kinds have theirs in delveFoes.ts
@@ -12,8 +12,7 @@
 // shoots them or walks to them (with every hero hidden, the foes hold still).
 
 import { ELITE } from '../content/elites';
-import { MONSTERS } from '../content/monsters';
-import { BEHAVIOUR } from '../content/pieces';
+import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { lineOfSight } from './los';
 import { costed, stepsTo } from './path';
 import {
@@ -58,11 +57,14 @@ export function runEnemyPhase(ctx: Ctx) {
   // the same through closed doors, for the monsters that drift through them (made when one acts)
   let ghost: Int16Array | null = null;
   let standing = s.heroes.filter(onBoard).length;
+  // the foes that thaw this phase: that is their turn, the prisoner's peril included
+  const thawed = new Set<string>();
   for (const m of s.monsters.slice()) {
     if (s.phase !== 'enemies') break;
     if (!m.alive || !m.aware) continue;
     if (m.frozen) {
       m.frozen = false;
+      thawed.add(m.id);
       ctx.ev.push({ t: 'thaw', id: m.id });
       continue;
     }
@@ -77,7 +79,7 @@ export function runEnemyPhase(ctx: Ctx) {
     else monsterTurn(ctx, m, field);
   }
   // a delve floor's freed prisoner: foes left next to them strike them (engine/sidequest.ts)
-  if (s.sidequests && s.phase === 'enemies') prisonerPeril(ctx);
+  if (s.sidequests && s.phase === 'enemies') prisonerPeril(ctx, thawed);
   checkLoss(ctx);
 }
 

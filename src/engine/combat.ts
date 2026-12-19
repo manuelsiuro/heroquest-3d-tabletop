@@ -3,8 +3,8 @@
 
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
-import { MONSTERS } from '../content/monsters';
-import { BEHAVIOUR, PIECE } from '../content/pieces';
+import { BEHAVIOUR, MONSTERS } from '../content/monsters';
+import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
 import { TRINKET, offerPool } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
@@ -15,8 +15,8 @@ import { dropHeroKeys, dropMonsterKey } from './doors';
 import { awardKill, rushHeal } from './growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
-import { checkLoss, onSlain, pickNextHero } from './outcome';
-import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, onBoard } from './queries';
+import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
+import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard } from './queries';
 import { shuffle } from './rng';
 import { spawnNear } from './spawn';
 import { Actor, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, PieceState, SpellId } from './types';
@@ -196,9 +196,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   }
   finalDeath(ctx, m, drop);
   if (m.boss) {
-    const living = s.heroes.filter((h) => h.alive);
-    const d = (h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
-    const to = killer?.alive ? killer : living.length ? living.reduce((a, c) => (d(c) < d(a) ? c : a)) : undefined;
+    const to = killer?.alive ? killer : nearestHero(s, m.x, m.y);
     if (to) makeOffer(ctx, to.id, 'boss');
   }
   onSlain(ctx, m, killer?.id);
@@ -222,14 +220,16 @@ export function makeOffer(ctx: Ctx, id: HeroClass, source: 'boss' | 'reliquary')
 /** Something falls or bursts on these tiles: whoever stands on each is hurt, the hero first, then the monster (`by`: the hero who caused it). */
 export function strikeTiles(ctx: Ctx, tiles: number[], amount: number, by?: HeroClass) {
   const { s, b } = ctx;
-  for (const i of tiles) {
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    const h = heroAt(s, x, y);
-    if (h) damageHero(ctx, h, amount, 'hazard');
-    const m = monsterAt(s, x, y);
-    if (m) damageMonster(ctx, m, amount, 'hazard', by);
-  }
+  holdingWin(ctx, () => {
+    for (const i of tiles) {
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      const h = heroAt(s, x, y);
+      if (h) damageHero(ctx, h, amount, 'hazard');
+      const m = monsterAt(s, x, y);
+      if (m) damageMonster(ctx, m, amount, 'hazard', by);
+    }
+  });
 }
 
 export function heal(h: HeroState, amount: number): number {
@@ -250,19 +250,21 @@ export function explodeBarrel(ctx: Ctx, first: PieceState, by?: HeroClass) {
   const r = PIECE.barrelRadius;
   first.gone = true;
   const queue = [first];
-  for (let qi = 0; qi < queue.length; qi++) {
-    const p = queue[qi];
-    ctx.ev.push({ t: 'explode', id: p.id, x: p.x, y: p.y });
-    const near = (o: { x: number; y: number }) =>
-      cheb(o.x, o.y, p.x, p.y) <= r && lineOfSight(b, s.doors, p.x, p.y, o.x, o.y);
-    for (const h of s.heroes.filter((o) => onBoard(o) && near(o))) damageHero(ctx, h, PIECE.barrelDamage, 'fire');
-    for (const m of s.monsters.filter((o) => o.alive && near(o))) damageMonster(ctx, m, PIECE.barrelDamage, 'fire', by);
-    for (const o of s.pieces) {
-      if (o.type !== 'barrel' || o.gone || !near(o)) continue;
-      o.gone = true;
-      queue.push(o);
+  holdingWin(ctx, () => {
+    for (let qi = 0; qi < queue.length; qi++) {
+      const p = queue[qi];
+      ctx.ev.push({ t: 'explode', id: p.id, x: p.x, y: p.y });
+      const near = (o: { x: number; y: number }) =>
+        cheb(o.x, o.y, p.x, p.y) <= r && lineOfSight(b, s.doors, p.x, p.y, o.x, o.y);
+      for (const h of s.heroes.filter((o) => onBoard(o) && near(o))) damageHero(ctx, h, PIECE.barrelDamage, 'fire');
+      for (const m of s.monsters.filter((o) => o.alive && near(o))) damageMonster(ctx, m, PIECE.barrelDamage, 'fire', by);
+      for (const o of s.pieces) {
+        if (o.type !== 'barrel' || o.gone || !near(o)) continue;
+        o.gone = true;
+        queue.push(o);
+      }
     }
-  }
+  });
 }
 
 /** Fire landing on (x, y) sets off every barrel within `r` (not through walls). */

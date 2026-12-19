@@ -15,7 +15,7 @@ import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
 import { lineOfSight, passable } from './los';
-import { boardOfState, flaskVictims, glareVictims, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainRule, visibleOf } from './queries';
+import { flaskVictims, glareVictims, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainRule, visibleOf } from './queries';
 import { BeltItem, DX, DY, HeroClass, HeroState, MonsterState, SpellDef, SpellId, SpellTarget } from './types';
 import { changeDread } from './world';
 
@@ -227,8 +227,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
  * tiles only): it is explored, and what a search there would find is found (engine/doors.ts).
  */
 function flare(ctx: Ctx, h: HeroState) {
-  const { s } = ctx;
-  const b = boardOfState(s);
+  const { s, b } = ctx;
   const r = DELVE_BELT.flareReach;
   const room = b.region[h.y * b.w + h.x];
   const lit = new Set<number>();

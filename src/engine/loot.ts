@@ -5,6 +5,7 @@ import { DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
+import { nearestHero } from './queries';
 import { int, next, weighted } from './rng';
 import { ConsumableId, HeroState, MonsterState } from './types';
 
@@ -62,12 +63,9 @@ export function gatherAt(ctx: Ctx, h: HeroState, x: number, y: number) {
 /** At victory every pile goes to the nearest living hero (an escaped hero counts from where they left). */
 export function gatherAll(ctx: Ctx) {
   const { s } = ctx;
-  const living = s.heroes.filter((h) => h.alive);
-  if (!living.length) return;
   while (s.loot.length) {
-    const pile = s.loot[0];
-    const d = (h: HeroState) => Math.abs(h.x - pile.x) + Math.abs(h.y - pile.y);
-    const h = living.reduce((best, o) => (d(o) < d(best) ? o : best));
+    const h = nearestHero(s, s.loot[0].x, s.loot[0].y);
+    if (!h) return;
     takeLoot(ctx, h, 0, true);
   }
 }

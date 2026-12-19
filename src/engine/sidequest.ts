@@ -18,8 +18,9 @@ import { monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { gatherAt, placeLoot } from './loot';
-import { activeHero, monsterAttackBonus, onBoard, touching } from './queries';
+import { activeHero, monsterAttackBonus, nearestHero, onBoard, touching } from './queries';
 import { applyElite } from './spawn';
+import { SIDEQUEST_KINDS } from './types';
 import type { GameState, HeroClass, HeroState, MonsterState, QuestDef, SidequestDef, SidequestState } from './types';
 import { updateVision } from './world';
 
@@ -68,13 +69,6 @@ export function sidequestSpot(s: GameState, q: QuestDef, def: SidequestDef): [nu
   return [def.x, def.y];
 }
 
-/** The living hero nearest to (x, y), or undefined. */
-function nearestHero(s: GameState, x: number, y: number): HeroState | undefined {
-  const living = s.heroes.filter((h) => h.alive);
-  const d = (h: HeroState) => Math.abs(h.x - x) + Math.abs(h.y - y);
-  return living.length ? living.reduce((a, c) => (d(c) < d(a) ? c : a)) : undefined;
-}
-
 /**
  * Ends a side quest. Done: its reward lies on `at` (default: the hero's tile) and `hero` gathers
  * it at once when it is there; the event carries the experience it is worth.
@@ -112,15 +106,18 @@ export function prisonerAtStair(ctx: Ctx) {
   }
 }
 
-/** The end of the enemy phase: foes next to the freed prisoner, with no hero next to them, strike the prisoner. */
-export function prisonerPeril(ctx: Ctx) {
+/**
+ * The end of the enemy phase: foes next to the freed prisoner, with no hero next to them, strike
+ * the prisoner; not one that thawed this phase (`thawed`: their ids), which spent its turn thawing.
+ */
+export function prisonerPeril(ctx: Ctx, thawed: ReadonlySet<string> = new Set()) {
   const { s, b } = ctx;
   const c = s.companion;
   const [entry] = open(ctx, 'rescue');
   if (!entry || !c || !c.freed || c.escaped) return;
   const [st, def] = entry;
   for (const m of s.monsters) {
-    if (!m.alive || !m.aware || m.lurking || !touching(s, b, m.x, m.y, c.x, c.y)) continue;
+    if (!m.alive || !m.aware || m.lurking || thawed.has(m.id) || !touching(s, b, m.x, m.y, c.x, c.y)) continue;
     if (s.heroes.some((h) => onBoard(h) && touching(s, b, m.x, m.y, h.x, h.y))) continue;
     const atk = rollRunes(s, m.atk + monsterAttackBonus(s));
     const def2 = rollRunes(s, SIDEQUEST.prisonerDef);
@@ -189,7 +186,7 @@ export function closeSidequests(ctx: Ctx) {
     const carrier = s.heroes.find((h) => h.alive && h.relic === def.relic);
     settle(ctx, st, def, carrier ? 'done' : 'failed', carrier);
   }
-  for (const kind of ['rescue', 'champion', 'braziers'] as const) for (const [st, def] of open(ctx, kind)) settle(ctx, st, def, 'failed');
+  for (const kind of SIDEQUEST_KINDS.filter((k) => k !== 'relic')) for (const [st, def] of open(ctx, kind)) settle(ctx, st, def, 'failed');
 }
 
 /**

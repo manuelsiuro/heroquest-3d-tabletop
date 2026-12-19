@@ -1,7 +1,8 @@
 // 0.8 interface helpers: trinket, elite, piece and behaviour rules quote the content's numbers; the
 // inventory's stat parts add up without the conditional ones; the Use button names what it does.
 import { describe, expect, it } from 'vitest';
-import { BEHAVIOUR, PIECE } from '../src/content/pieces';
+import { BEHAVIOUR } from '../src/content/monsters';
+import { PIECE } from '../src/content/pieces';
 import { ELITE } from '../src/content/elites';
 import { TRINKET } from '../src/content/trinkets';
 import { ASHGATE } from '../src/content/quests/ashgate';
