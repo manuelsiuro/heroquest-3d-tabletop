@@ -9,13 +9,13 @@ import {
 
 const BASE_OPTS: ToolOptions = {
   paintTarget: 'room',
-  roomLetter: 'A',
-  roomTheme: 'hall',
-  brushSize: 1,
+  roomLetter: 'G',
+  roomTheme: 'forge',
+  brushSize: 2,
   shape: 'circle',
   shapeW: 7,
   shapeH: 7,
-  shapeVariant: 0,
+  shapeVariant: 1,
   doorPreset: 'locked',
   doorLock: 'brass',
   monsterType: 'orc',
@@ -38,21 +38,17 @@ const BASE_OPTS: ToolOptions = {
 
 const NON_3D_TOOLS: ToolId[] = [
   'select',
-  'paint',
-  'rect',
-  'shape',
-  'fill',
   'erase',
   'eyedropper',
   'triggerSpawn',
 ];
 
 describe('editor/runtime/previewCatalog', () => {
-  it('identifies all 12 3D-model tools and excludes 8 non-3D tools', () => {
-    expect(MODEL_PREVIEW_TOOLS).toHaveLength(12);
+  it('identifies all 16 3D-model tools and excludes 4 non-3D tools', () => {
+    expect(MODEL_PREVIEW_TOOLS).toHaveLength(16);
     for (const t of MODEL_PREVIEW_TOOLS) {
       expect(hasModelPreview(t)).toBe(true);
-      const spec = resolvePreviewSpec(t, BASE_OPTS);
+      const spec = resolvePreviewSpec(t, BASE_OPTS, 'catacomb');
       expect(spec).not.toBeNull();
       expect(spec!.title.length).toBeGreaterThan(0);
       expect(spec!.badge.length).toBeGreaterThan(0);
@@ -60,8 +56,30 @@ describe('editor/runtime/previewCatalog', () => {
     }
     for (const t of NON_3D_TOOLS) {
       expect(hasModelPreview(t)).toBe(false);
-      expect(resolvePreviewSpec(t, BASE_OPTS)).toBeNull();
+      expect(resolvePreviewSpec(t, BASE_OPTS, 'catacomb')).toBeNull();
     }
+  });
+
+  it('produces biome-aware surface specs for fill, paint, and rect', () => {
+    const fillRoom = resolvePreviewSpec('fill', BASE_OPTS, 'forge');
+    expect(fillRoom?.kind).toBe('surface');
+    expect(fillRoom?.title).toBe('Forge Room G');
+    expect(previewSpecKey(fillRoom!)).toBe('surface:room:forge:forge');
+
+    const fillHall = resolvePreviewSpec('fill', { ...BASE_OPTS, paintTarget: 'corridor' }, 'flooded');
+    expect(fillHall?.kind).toBe('surface');
+    expect(fillHall?.badge).toBe('HALL');
+    expect(previewSpecKey(fillHall!)).toBe('surface:corridor:forge:flooded');
+
+    const fillRock = resolvePreviewSpec('fill', { ...BASE_OPTS, paintTarget: 'rock' }, 'cavern');
+    expect(fillRock?.kind).toBe('surface');
+    expect(fillRock?.badge).toBe('ROCK');
+    expect(previewSpecKey(fillRock!)).toBe('surface:rock:forge:cavern');
+
+    const shape = resolvePreviewSpec('shape', BASE_OPTS, 'ruin');
+    expect(shape?.kind).toBe('shape');
+    expect(shape?.badge).toBe('7×7');
+    expect(previewSpecKey(shape!)).toBe('shape:circle:7x7:v1:forge:ruin');
   });
 
   it('produces specific badges and keys reflecting current tool options', () => {

@@ -73,7 +73,7 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
   const [showDeep, setShowDeep] = useState(true);
   const usedLetters = usedRoomLetters(quest);
   const activeToolMeta = TOOLS.find((t) => t.id === tool)!;
-  const previewSpec = hidePreview ? null : resolvePreviewSpec(tool, opts);
+  const previewSpec = hidePreview ? null : resolvePreviewSpec(tool, opts, quest.biome);
 
   return (
     <aside className="ed-left" aria-label="Editor tools">

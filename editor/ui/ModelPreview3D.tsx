@@ -6,9 +6,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { shapeMask } from '../../src/content/delve/roomShapes';
 import { figureKind } from '../../src/content/monsters';
 import { ELITE_TRAITS, KEY_COLORS, type EliteTrait } from '../../src/engine/types';
+import { BIOME_DEFS, ROOM_THEMES, floorKindOf, wallScaleOf, wallStyleOf, type RoomTheme } from '../../src/render/biomes';
 import { wallMaterial } from '../../src/render/materials';
+import { atlas, floorSet, rockMaterial, wallSet, waterMaterial } from '../../src/render/scene/environ';
 import {
   createCaptiveRig,
   createCompanionRig,
@@ -127,6 +130,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   const [auraTrait, setAuraTrait] = useState<EliteTrait | 'none'>('none');
   const [variantSeed, setVariantSeed] = useState(1);
   const [npcKind, setNpcKind] = useState<'companion' | 'captive'>('companion');
+  const [showWalls, setShowWalls] = useState(true);
 
   spinRef.current = spin;
 
@@ -377,6 +381,226 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
 
     try {
       switch (spec.kind) {
+        case 'surface': {
+          const root = new THREE.Group();
+          const owned: Array<{ dispose(): void }> = [];
+          const biomeDef = BIOME_DEFS[spec.biome];
+
+          if (spec.target === 'rock') {
+            const rockMat = rockMaterial(biomeDef.rock, biomeDef.rockGlow);
+            const blocks: Array<[number, number, number, number, number, number]> = [
+              [-0.44, 0.36, -0.44, 0.88, 0.72, 0.88],
+              [0.44, 0.28, -0.42, 0.82, 0.56, 0.82],
+              [-0.4, 0.24, 0.44, 0.8, 0.48, 0.8],
+              [0.42, 0.4, 0.4, 0.84, 0.8, 0.84],
+            ];
+            for (const [bx, by, bz, bw, bh, bd] of blocks) {
+              const g = new THREE.BoxGeometry(bw, bh, bd);
+              owned.push(g);
+              const m = new THREE.Mesh(g, rockMat);
+              m.position.set(bx, by, bz);
+              m.castShadow = m.receiveShadow = true;
+              root.add(m);
+            }
+            // subtle rock bevel rim base
+            const baseGeo = new THREE.BoxGeometry(1.78, 0.08, 1.78);
+            const baseMat = new THREE.MeshStandardMaterial({ color: biomeDef.trim, roughness: 0.9 });
+            owned.push(baseGeo, baseMat);
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = 0.04;
+            baseMesh.receiveShadow = true;
+            root.add(baseMesh);
+
+            mountBuilt({
+              root,
+              dispose: () => {
+                owned.forEach((o) => o.dispose());
+                root.removeFromParent();
+              },
+            });
+            break;
+          }
+
+          const rTheme: RoomTheme = spec.target === 'corridor' ? 'corridor' : spec.theme;
+          const fKind = floorKindOf(rTheme, spec.biome);
+          const fSet = floorSet(fKind, 256);
+          const fMat = atlas(fSet.material.clone(), 2);
+          owned.push(fMat);
+
+          const tileGeo = new THREE.BoxGeometry(0.99, 0.1, 0.99);
+          owned.push(tileGeo);
+          const coords: Array<[number, number]> = [
+            [0, 0],
+            [1, 0],
+            [0, 1],
+            [1, 1],
+          ];
+          const cells = new Float32Array(coords.length * 2);
+          const floorMesh = new THREE.InstancedMesh(tileGeo, fMat, coords.length);
+          const dummy = new THREE.Object3D();
+          const tint = new THREE.Color();
+          coords.forEach(([tx, ty], i) => {
+            dummy.position.set(tx - 0.5, 0.05, ty - 0.5);
+            dummy.rotation.set(0, fSet.turn ? ((tx * 3 + ty) % 4) * (Math.PI / 2) : 0, 0);
+            dummy.updateMatrix();
+            floorMesh.setMatrixAt(i, dummy.matrix);
+            const v = fSet.checker ? ((tx + ty) & 1) * 2 + (tx % 2) : i % 4;
+            cells[i * 2] = v % 2;
+            cells[i * 2 + 1] = 1 - Math.floor(v / 2);
+            const tone = 0.94 + (i % 3) * 0.05;
+            floorMesh.setColorAt(i, tint.setRGB(biomeDef.floor[0] * tone, biomeDef.floor[1] * tone, biomeDef.floor[2] * tone));
+          });
+          tileGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
+          floorMesh.receiveShadow = true;
+          floorMesh.castShadow = true;
+          root.add(floorMesh);
+
+          // Thin shimmering water surface on flooded rooms
+          if (ROOM_THEMES[rTheme].water) {
+            const wGeo = new THREE.PlaneGeometry(1.96, 1.96);
+            wGeo.rotateX(-Math.PI / 2);
+            owned.push(wGeo);
+            const wMesh = new THREE.Mesh(wGeo, waterMaterial());
+            wMesh.position.y = 0.118;
+            root.add(wMesh);
+          }
+
+          // Matching biome + theme corner walls (North & West edges)
+          if (showWalls) {
+            const wStyle = wallStyleOf(rTheme, spec.biome);
+            const wScale = wallScaleOf(spec.biome);
+            const wH = WALL_HEIGHT * wScale;
+            const wMat = wallSet(wStyle, biomeDef.stone, 256);
+            const capMat = new THREE.MeshStandardMaterial({ color: biomeDef.trim, roughness: 0.85 });
+            owned.push(capMat);
+
+            const nGeo = new THREE.BoxGeometry(2 + WALL_THICKNESS, wH, WALL_THICKNESS);
+            const wGeo = new THREE.BoxGeometry(WALL_THICKNESS, wH, 2);
+            const nCapGeo = new THREE.BoxGeometry(2 + WALL_THICKNESS + 0.03, 0.05, WALL_THICKNESS + 0.03);
+            const wCapGeo = new THREE.BoxGeometry(WALL_THICKNESS + 0.03, 0.05, 2 + 0.03);
+            owned.push(nGeo, wGeo, nCapGeo, wCapGeo);
+
+            const nWall = new THREE.Mesh(nGeo, wMat);
+            nWall.position.set(0, 0.1 + wH / 2, -1);
+            nWall.castShadow = nWall.receiveShadow = true;
+            const wWall = new THREE.Mesh(wGeo, wMat);
+            wWall.position.set(-1, 0.1 + wH / 2, 0);
+            wWall.castShadow = wWall.receiveShadow = true;
+            const nCap = new THREE.Mesh(nCapGeo, capMat);
+            nCap.position.set(0, 0.1 + wH + 0.02, -1);
+            const wCap = new THREE.Mesh(wCapGeo, capMat);
+            wCap.position.set(-1, 0.1 + wH + 0.02, 0);
+            root.add(nWall, wWall, nCap, wCap);
+          }
+
+          // Warm amber accent light for forge rooms so glowing joints pop
+          const light: LightAnchor | undefined =
+            rTheme === 'forge' || spec.biome === 'forge'
+              ? { position: new THREE.Vector3(0, 0.85, 0), color: 0xff8030, intensity: 1.2, flicker: 0.25 }
+              : undefined;
+
+          mountBuilt({
+            root,
+            light,
+            dispose: () => {
+              owned.forEach((o) => o.dispose());
+              root.removeFromParent();
+            },
+          });
+          break;
+        }
+
+        case 'shape': {
+          const root = new THREE.Group();
+          const owned: Array<{ dispose(): void }> = [];
+          const biomeDef = BIOME_DEFS[spec.biome];
+          const fKind = floorKindOf(spec.theme, spec.biome);
+          const fSet = floorSet(fKind, 256);
+          const fMat = atlas(fSet.material.clone(), 2);
+          owned.push(fMat);
+
+          const mask = shapeMask(spec.shape, spec.w, spec.h, spec.variant);
+          const tiles: Array<[number, number]> = [];
+          for (let ly = 0; ly < spec.h; ly++) {
+            for (let lx = 0; lx < spec.w; lx++) {
+              if (mask[ly * spec.w + lx]) tiles.push([lx, ly]);
+            }
+          }
+          const span = Math.max(spec.w, spec.h, 1);
+          const scale = Math.min(0.42, 2.15 / span);
+          const ox = (spec.w - 1) / 2;
+          const oy = (spec.h - 1) / 2;
+
+          if (tiles.length > 0) {
+            const tGeo = new THREE.BoxGeometry(0.98, 0.12, 0.98);
+            owned.push(tGeo);
+            const cells = new Float32Array(tiles.length * 2);
+            const floorMesh = new THREE.InstancedMesh(tGeo, fMat, tiles.length);
+            const dummy = new THREE.Object3D();
+            const tint = new THREE.Color();
+            tiles.forEach(([lx, ly], i) => {
+              dummy.position.set(lx - ox, 0.06, ly - oy);
+              dummy.rotation.set(0, fSet.turn ? ((lx * 5 + ly * 3) % 4) * (Math.PI / 2) : 0, 0);
+              dummy.updateMatrix();
+              floorMesh.setMatrixAt(i, dummy.matrix);
+              const v = fSet.checker ? ((lx + ly) & 1) * 2 + (i % 2) : (lx + ly * 3) % 4;
+              cells[i * 2] = v % 2;
+              cells[i * 2 + 1] = 1 - Math.floor(v / 2);
+              const tone = 0.94 + (i % 3) * 0.04;
+              floorMesh.setColorAt(i, tint.setRGB(biomeDef.floor[0] * tone, biomeDef.floor[1] * tone, biomeDef.floor[2] * tone));
+            });
+            tGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
+            floorMesh.receiveShadow = true;
+            floorMesh.castShadow = true;
+            root.add(floorMesh);
+
+            if (showWalls) {
+              const wStyle = wallStyleOf(spec.theme, spec.biome);
+              const wMat = wallSet(wStyle, biomeDef.stone, 256);
+              const wallH = WALL_HEIGHT * 0.65;
+              const edgeGeoH = new THREE.BoxGeometry(1.04, wallH, 0.12);
+              const edgeGeoV = new THREE.BoxGeometry(0.12, wallH, 1.04);
+              owned.push(edgeGeoH, edgeGeoV);
+              const on = (x: number, y: number) => x >= 0 && y >= 0 && x < spec.w && y < spec.h && mask[y * spec.w + x] === 1;
+              for (const [lx, ly] of tiles) {
+                if (!on(lx, ly - 1)) {
+                  const m = new THREE.Mesh(edgeGeoH, wMat);
+                  m.position.set(lx - ox, 0.12 + wallH / 2, ly - oy - 0.5);
+                  m.castShadow = m.receiveShadow = true;
+                  root.add(m);
+                }
+                if (!on(lx, ly + 1)) {
+                  const m = new THREE.Mesh(edgeGeoH, wMat);
+                  m.position.set(lx - ox, 0.12 + wallH / 2, ly - oy + 0.5);
+                  m.castShadow = m.receiveShadow = true;
+                  root.add(m);
+                }
+                if (!on(lx - 1, ly)) {
+                  const m = new THREE.Mesh(edgeGeoV, wMat);
+                  m.position.set(lx - ox - 0.5, 0.12 + wallH / 2, ly - oy);
+                  m.castShadow = m.receiveShadow = true;
+                  root.add(m);
+                }
+                if (!on(lx + 1, ly)) {
+                  const m = new THREE.Mesh(edgeGeoV, wMat);
+                  m.position.set(lx - ox + 0.5, 0.12 + wallH / 2, ly - oy);
+                  m.castShadow = m.receiveShadow = true;
+                  root.add(m);
+                }
+              }
+            }
+          }
+          root.scale.setScalar(scale);
+          mountBuilt({
+            root,
+            dispose: () => {
+              owned.forEach((o) => o.dispose());
+              root.removeFromParent();
+            },
+          });
+          break;
+        }
+
         case 'door': {
           const root = new THREE.Group();
           const owned: Array<{ dispose(): void }> = [];
@@ -712,7 +936,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     return () => {
       disposeBuilt();
     };
-  }, [specKey, quality, variantSeed, cacheEpoch, rebuildKey, npcKind, relicGlow, secretHint, disposeBuilt, rebuildPedestal, frameCamera]);
+  }, [specKey, quality, variantSeed, cacheEpoch, rebuildKey, npcKind, relicGlow, secretHint, showWalls, disposeBuilt, rebuildPedestal, frameCamera]);
 
   // Attach/detach Elite Aura cleanly on monster rig
   useEffect(() => {
@@ -741,6 +965,53 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   const renderTools = () => {
     const getB = () => builtRef.current;
     switch (spec.kind) {
+      case 'surface':
+        return (
+          <>
+            {spec.target !== 'rock' && (
+              <button
+                type="button"
+                className={`ed-btn ed-btn-sm ${showWalls ? 'is-on' : ''}`}
+                onClick={() => setShowWalls((v) => !v)}
+              >
+                Walls
+              </button>
+            )}
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => builtRef.current && frameCamera(builtRef.current.root, 'iso')}>
+              Iso
+            </button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => builtRef.current && frameCamera(builtRef.current.root, 'top')}>
+              Top
+            </button>
+          </>
+        );
+
+      case 'shape':
+        return (
+          <>
+            <button
+              type="button"
+              className={`ed-btn ed-btn-sm ${showWalls ? 'is-on' : ''}`}
+              onClick={() => setShowWalls((v) => !v)}
+            >
+              Walls
+            </button>
+            <button
+              type="button"
+              className="ed-btn ed-btn-sm"
+              onClick={() => onOpts({ shapeVariant: (opts.shapeVariant + 1) % 4 })}
+            >
+              Var {opts.shapeVariant + 1}
+            </button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => builtRef.current && frameCamera(builtRef.current.root, 'iso')}>
+              Iso
+            </button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => builtRef.current && frameCamera(builtRef.current.root, 'top')}>
+              Top
+            </button>
+          </>
+        );
+
       case 'door':
         if (spec.preset === 'wood') {
           return (

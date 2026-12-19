@@ -1208,9 +1208,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
       {/* Bottom status pills */}
       <div className="ed-status-pill">
-        <span>{hoverTileInfo}</span>
-        {tool === 'paint' || tool === 'rect' || tool === 'fill' ? (
-          <span style={{ color: 'var(--ed-brass)' }}>Brush: {paintPreview}</span>
+        <span>{tool === 'paint' || tool === 'rect' || tool === 'fill' ? `Brush: ${paintPreview}` : hoverTileInfo}</span>
+        {(tool === 'paint' || tool === 'rect' || tool === 'fill') && hover && hover.x >= 0 && hover.y >= 0 && hover.x < mapW && hover.y < mapH ? (
+          <span style={{ color: 'var(--ed-brass)' }}>{hoverTileInfo}</span>
         ) : null}
       </div>
       <div className="ed-status-pill ed-status-pill-right">

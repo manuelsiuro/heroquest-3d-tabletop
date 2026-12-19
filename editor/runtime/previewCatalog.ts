@@ -1,8 +1,9 @@
-// Pure specification mapping editor (tool, opts) to the exact 3D model preview descriptor.
+// Pure specification mapping editor (tool, opts, biome) to the exact 3D model preview descriptor.
 // No DOM, React, or Three.js imports so it stays unit-testable in Node.
 
 import {
   HERO_ORDER,
+  type Biome,
   type ChestKind,
   type FurnitureType,
   type HeroClass,
@@ -10,10 +11,13 @@ import {
   type MonsterType,
   type PieceType,
   type PropType,
+  type RoomShape,
   type Terrain,
+  type Theme,
   type TrapType,
 } from '../../src/engine/types';
 import {
+  BIOME_CATALOG,
   CHEST_KIND_LABELS,
   DOOR_PRESET_CATALOG,
   FURNITURE_CATALOG,
@@ -21,12 +25,18 @@ import {
   MONSTER_CATALOG,
   PIECE_CATALOG,
   PROP_CATALOG,
+  ROOM_SHAPE_LABELS,
   TERRAIN_CATALOG,
+  THEME_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
-import type { DoorPreset, ToolId, ToolOptions } from '../core/types';
+import type { DoorPreset, PaintTarget, ToolId, ToolOptions } from '../core/types';
 
 export const MODEL_PREVIEW_TOOLS: readonly ToolId[] = [
+  'paint',
+  'rect',
+  'shape',
+  'fill',
   'door',
   'monster',
   'chest',
@@ -55,6 +65,27 @@ const HERO_LABELS: Record<HeroClass, string> = {
 };
 
 export type PreviewSpec =
+  | {
+      kind: 'surface';
+      tool: 'paint' | 'rect' | 'fill';
+      target: PaintTarget;
+      theme: Theme;
+      biome: Biome;
+      roomLetter: string;
+      title: string;
+      badge: string;
+    }
+  | {
+      kind: 'shape';
+      shape: RoomShape;
+      w: number;
+      h: number;
+      variant: number;
+      theme: Theme;
+      biome: Biome;
+      title: string;
+      badge: string;
+    }
   | { kind: 'door'; preset: DoorPreset; lock: KeyColor; title: string; badge: string }
   | { kind: 'monster'; type: MonsterType; boss: boolean; title: string; badge: string }
   | { kind: 'chest'; chestKind?: ChestKind; title: string; badge: string }
@@ -68,8 +99,49 @@ export type PreviewSpec =
   | { kind: 'exit'; title: string; badge: string }
   | { kind: 'companion'; title: string; badge: string };
 
-export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions): PreviewSpec | null {
+export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome = 'gate'): PreviewSpec | null {
   switch (tool) {
+    case 'paint':
+    case 'rect':
+    case 'fill': {
+      const target = opts.paintTarget;
+      const title =
+        target === 'rock'
+          ? `Rock (${BIOME_CATALOG[biome].label})`
+          : target === 'corridor'
+            ? `Corridor (${BIOME_CATALOG[biome].label})`
+            : `${THEME_CATALOG[opts.roomTheme].label} Room ${opts.roomLetter}`;
+      const badge =
+        target === 'rock'
+          ? 'ROCK'
+          : target === 'corridor'
+            ? 'HALL'
+            : tool === 'paint'
+              ? `${opts.brushSize}×${opts.brushSize}`
+              : BIOME_CATALOG[biome].label.toUpperCase();
+      return {
+        kind: 'surface',
+        tool,
+        target,
+        theme: opts.roomTheme,
+        biome,
+        roomLetter: opts.roomLetter,
+        title,
+        badge,
+      };
+    }
+    case 'shape':
+      return {
+        kind: 'shape',
+        shape: opts.shape,
+        w: opts.shapeW,
+        h: opts.shapeH,
+        variant: opts.shapeVariant,
+        theme: opts.roomTheme,
+        biome,
+        title: `${ROOM_SHAPE_LABELS[opts.shape]} (${THEME_CATALOG[opts.roomTheme].label})`,
+        badge: `${opts.shapeW}×${opts.shapeH}`,
+      };
     case 'door':
       return {
         kind: 'door',
@@ -171,6 +243,10 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions): PreviewSpec
 
 export function previewSpecKey(spec: PreviewSpec): string {
   switch (spec.kind) {
+    case 'surface':
+      return `surface:${spec.target}:${spec.theme}:${spec.biome}`;
+    case 'shape':
+      return `shape:${spec.shape}:${spec.w}x${spec.h}:v${spec.variant}:${spec.theme}:${spec.biome}`;
     case 'door':
       return `door:${spec.preset}:${spec.lock}`;
     case 'monster':
