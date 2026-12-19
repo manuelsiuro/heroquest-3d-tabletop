@@ -50,6 +50,8 @@ export default function App() {
   );
   const [overlay, setOverlay] = useState<null | "help" | "settings">(null);
   const [update, setUpdate] = useState<null | (() => void)>(null);
+  /** The player tapped Reload: the banner shows the update under way until the page reloads. */
+  const [updating, setUpdating] = useState(false);
 
   // a faint scrape when a mouse passes onto a forged control (not on touch: there is no hover)
   useEffect(() => {
@@ -314,10 +316,29 @@ export default function App() {
           className="forge-ui f-plate anim-rise fixed top-3 left-1/2 z-[60] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-[0.95rem] text-[#eadbbf]"
           role="status"
         >
-          {t("misc.updateReady")}
-          <button className="f-btn f-btn-ember !min-h-10 !px-4" onClick={update}>
-            {t("misc.reload")}
-          </button>
+          {updating ? (
+            // tapped: the new version takes over and the page reloads (a second or two)
+            <span className="flex min-h-10 items-center gap-2.5 pr-3" aria-live="polite">
+              <span
+                className="size-5 rounded-full border-2 border-[#ffb35c]/25 border-t-[#ffb35c] motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+              {t("misc.updating")}
+            </span>
+          ) : (
+            <>
+              {t("misc.updateReady")}
+              <button
+                className="f-btn f-btn-ember !min-h-10 !px-4"
+                onClick={() => {
+                  setUpdating(true);
+                  update();
+                }}
+              >
+                {t("misc.reload")}
+              </button>
+            </>
+          )}
         </div>
       )}
       {DevTool && (

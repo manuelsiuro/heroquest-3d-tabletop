@@ -1073,6 +1073,7 @@ export const en = {
   'misc.retry': 'Try again',
   'misc.updateReady': 'A new version is ready.',
   'misc.reload': 'Reload',
+  'misc.updating': 'Updating…',
   'misc.none': 'nothing',
   'misc.crash': 'Something went wrong in the vaults.',
   'misc.ambush': 'Ambush!',

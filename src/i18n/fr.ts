@@ -1056,6 +1056,7 @@ const raw: Record<Key, string> = {
   'misc.retry': 'Réessayer',
   'misc.updateReady': 'Une nouvelle version est prête.',
   'misc.reload': 'Recharger',
+  'misc.updating': 'Mise à jour…',
   'misc.none': 'rien',
   'misc.crash': 'Quelque chose a mal tourné dans les caveaux.',
   'misc.ambush': 'Embuscade !',

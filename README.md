@@ -606,7 +606,9 @@ also listens on the network for phones, and those requests are refused.
 - The cache holds every file of the build, the eighteen figure models included (about
   7.7 MB), so a quest starts offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
-  banner offers to reload when the player chooses (`src/ui/pwa.ts`).
+  banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
+  update under way until the page reloads, and reloads at once when another tab has already
+  switched to the new version.
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
   other apps on `manuelsiuro.github.io` must not share it, or Chrome treats them as one app.
 - Icons are drawn from `public/icon.svg` and `public/icon-maskable.svg` (`npm run icons`).

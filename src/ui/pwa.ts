@@ -7,8 +7,19 @@
 export function registerServiceWorker(onUpdate: (restart: () => void) => void) {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !isSecureContext) return;
   const restart = (worker: ServiceWorker) => () => {
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+    let reloading = false;
+    const reload = () => {
+      if (reloading) return;
+      reloading = true;
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+    // Already in charge (another tab switched to it) or replaced by a newer one: no hand-over
+    // will come, so reload now; this page still runs the old build.
+    if (worker.state === 'activated' || worker.state === 'redundant') return reload();
     worker.postMessage('skipWaiting');
+    // Never leave the player watching "Updating…": reload anyway if the hand-over is slow.
+    setTimeout(reload, 6000);
   };
   addEventListener('load', async () => {
     try {
