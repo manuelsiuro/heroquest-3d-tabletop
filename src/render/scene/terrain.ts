@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { TERRAINS, type Biome, type Terrain } from '../../engine/types';
 import { createTerrainLayer, type TerrainKind, type TerrainLayer } from '../models/terrainTiles';
-import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type VentProp } from '../models/setpieces';
+import { createMineCart, createRails, createVentMark, type MineCartProp, type RailsProp, type VentProp } from '../models/terrainPieces';
 import type { BurstKind, Quality, SceneHost } from '../types';
 import { BIOME_DEFS } from '../biomes';
 import { tileToWorld, tileYaw } from './tiles';

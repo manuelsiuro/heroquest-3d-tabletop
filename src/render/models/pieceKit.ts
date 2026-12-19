@@ -1,5 +1,6 @@
-// The set-piece kit: what set pieces (setpieces.ts), terrain layers (terrainTiles.ts), hazards and
-// the scene's pieces share: the SetPiece shape and its lifecycle container (Base: root, animation
+// The set-piece kit: what set pieces (setpieces.ts, furnishPieces.ts, terrainPieces.ts), elite
+// auras (eliteAura.ts), terrain layers (terrainTiles.ts), hazards and the scene's pieces share:
+// the SetPiece shape and its lifecycle container (Base: root, animation
 // queue, flames, particle pools, owned resources), the particle presets and their quality budget,
 // glow sprites and floor decals.
 
