@@ -73,5 +73,24 @@ describe('storage', () => {
     expect(st.loadCampaign()).toEqual(real);
     expect(st.readJSON(st.KEYS.settings, {})).toEqual({ muted: true });
   });
-});
 
+  it("drops a delve save made by another floor generator (its map would not be the save's)", async () => {
+    const st = await import('../src/game/storage');
+    const { createGame, freshParty } = await import('../src/engine/state');
+    const { questById } = await import('../src/content/quests');
+    const { DELVE_GEN } = await import('../src/content/delve/spec');
+    const state = createGame(questById('delve-long-1-0-1'), freshParty(), 1);
+    st.saveQuest({ state, log: [], savedAt: 1 });
+    expect(JSON.parse(localStorage.getItem(st.KEYS.quest)!).delveGen).toBe(DELVE_GEN);
+    expect(st.loadQuest()?.state.questId).toBe('delve-long-1-0-1');
+    // an older generation, or a save from before generations were kept
+    localStorage.setItem(st.KEYS.quest, JSON.stringify({ state, log: [], savedAt: 1, delveGen: DELVE_GEN - 1 }));
+    expect(st.loadQuest()).toBeNull();
+    localStorage.setItem(st.KEYS.quest, JSON.stringify({ state, log: [], savedAt: 1 }));
+    expect(st.loadQuest()).toBeNull();
+    // a written quest's save needs no generation
+    st.saveQuest({ state: createGame(questById('ashgate'), freshParty(), 1), log: [], savedAt: 1 });
+    expect(JSON.parse(localStorage.getItem(st.KEYS.quest)!).delveGen).toBeUndefined();
+    expect(st.loadQuest()?.state.questId).toBe('ashgate');
+  });
+});

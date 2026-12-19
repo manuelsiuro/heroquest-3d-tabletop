@@ -1,6 +1,14 @@
 // What names a delve floor: its size, how many floors the delve has, which floor, the seed.
 // The quest id spells all of it out, so a saved game regenerates the same floor.
 
+/**
+ * The generator's generation: a saved delve game keeps only its state and makes its floor again
+ * from the id, so a save from another generation would find another map under its doors, chests
+ * and explored tiles. A save remembers this number and is dropped when it differs (storage.ts).
+ * Bump DELVE_GEN when a floor's output changes (the delve-gen lines of `npm run rules:hash` move).
+ */
+export const DELVE_GEN = 1;
+
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
 
