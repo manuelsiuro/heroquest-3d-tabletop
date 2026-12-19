@@ -13,6 +13,15 @@ const standing = (cx: AnimCtx, id: HeroClass) => {
   return h && h.alive && !h.escaped && cx.world.has(key) ? key : null;
 };
 
+/** A hero's small gain (a trinket, a stat grown): a glint at the chest, sparkles at the head. */
+export async function heroGlint(cx: AnimCtx, hero: string) {
+  const { world, hooks, pause } = cx;
+  world.fx.burst('glint', world.chest(hero));
+  world.fx.burst('sparkle', world.head(hero).setY(world.head(hero).y - 0.25));
+  hooks.sound('found');
+  await pause(0.4);
+}
+
 export const growth = {
   xp: (e, cx) => {
     const hero = standing(cx, e.hero);
@@ -33,12 +42,7 @@ export const growth = {
   },
 
   grow: async (e, cx) => {
-    const { world, hooks, pause } = cx;
     const hero = standing(cx, e.hero);
-    if (!hero) return;
-    world.fx.burst('glint', world.chest(hero));
-    world.fx.burst('sparkle', world.head(hero).setY(world.head(hero).y - 0.25));
-    hooks.sound('found');
-    await pause(0.4);
+    if (hero) await heroGlint(cx, hero);
   },
 } satisfies Partial<Handlers>;

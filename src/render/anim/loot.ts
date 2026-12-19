@@ -3,6 +3,7 @@
 import { t } from '../../i18n';
 import { type Handlers, TEXT } from './context';
 import { delveUse } from './delveLoot';
+import { heroGlint } from './growth';
 
 export const loot = {
   loot: async (e, cx) => {
@@ -76,13 +77,6 @@ export const loot = {
   },
 
   pick: async (e, cx) => {
-    const { world, hooks, pause } = cx;
-    if (e.trinket) {
-      const hero = `hero:${e.hero}`;
-      world.fx.burst('glint', world.chest(hero));
-      world.fx.burst('sparkle', world.head(hero).setY(world.head(hero).y - 0.25));
-      hooks.sound('found');
-      await pause(0.4);
-    }
+    if (e.trinket) await heroGlint(cx, `hero:${e.hero}`);
   },
 } satisfies Partial<Handlers>;
