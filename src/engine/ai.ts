@@ -14,7 +14,7 @@
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { lineOfSight } from './los';
-import { costed, stepsTo } from './path';
+import { cheapest, costed, stepsTo } from './path';
 import {
   companionAt,
   heroAt,
@@ -34,14 +34,13 @@ import {
 import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
 import { afterBlow, castWeb, ghostDoors, leaderDice } from './delveFoes';
-import { passable } from './los';
 import { gatherAt } from './loot';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
 import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
-import { DX, DY, DoorState, HeroState, MonsterState } from './types';
+import { DoorState, HeroState, MonsterState } from './types';
 import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -132,35 +131,16 @@ const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && !terrain
  */
 function heroDistance(ctx: Ctx, doors: DoorState[] = ctx.s.doors): Int16Array {
   const { s, b } = ctx;
-  const n = b.w * b.h;
-  const dist = new Int16Array(n).fill(-1);
-  const buckets: number[][] = [[]];
-  for (const h of s.heroes) {
-    if (!exposed(ctx, h)) continue;
-    const i = h.y * b.w + h.x;
-    dist[i] = 0;
-    buckets[0].push(i);
-  }
-  for (let k = 0; k < buckets.length; k++) {
-    for (const cur of buckets[k] ?? []) {
-      if (dist[cur] !== k) continue;
-      const x = cur % b.w;
-      const y = (cur - x) / b.w;
-      // the cost is paid entering a tile: walking towards the hero leaves `ni` into `cur`
-      const c = k + (k === 0 ? 1 : moveCost(s, cur));
-      for (let d = 0; d < 4; d++) {
-        const nx = x + DX[d];
-        const ny = y + DY[d];
-        const ni = ny * b.w + nx;
-        if (!passable(b, doors, x, y, d)) continue;
-        if (dist[ni] !== -1 && dist[ni] <= c) continue;
-        if (!walkable(ctx, ni) || companionAt(s, nx, ny)) continue;
-        dist[ni] = c;
-        (buckets[c] ??= []).push(ni);
-      }
-    }
-  }
-  return dist;
+  const heroes = s.heroes.filter((h) => exposed(ctx, h)).map((h) => h.y * b.w + h.x);
+  const onHero = new Set(heroes);
+  // walked backwards: the cost is paid entering a tile, so stepping from `from` to the hero pays for `from` (1 for the hero's own tile)
+  return cheapest(
+    b,
+    doors,
+    heroes,
+    (i) => walkable(ctx, i) && !companionAt(s, i % b.w, Math.floor(i / b.w)),
+    (_to, from) => (onHero.has(from) ? 1 : moveCost(s, from))
+  ).dist;
 }
 
 /** Heroes next to the monster; after it walked, only exposed ones (it did not come for a hidden hero). */
