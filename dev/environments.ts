@@ -171,7 +171,7 @@ look.select('Room shape', ['—', ...ROOM_SHAPES], '—', (v) => {
   world?.focus(q.map[y].indexOf(ch!), y, true);
   world?.setView(view);
 });
-// a generated floor's pillars stand as carved columns: look past the next one, so the cutaway lowers it
+// a generated floor's pillars stand as carved columns: look past the next one, so it fades (the cutaway's columnFade)
 let column = -1;
 look.button('Next column', () => {
   const q = questById(SCENES[current]);

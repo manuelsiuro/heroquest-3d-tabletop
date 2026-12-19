@@ -1,9 +1,9 @@
 // A carved stone column for the 1-tile pillars of the Deep Vaults' shaped rooms (a pillared hall's
 // columns): a square plinth and a moulded base, a fluted shaft with two bands, a capital and its
 // abacus, as high as the walls. The board (scene/board.ts) stands one on each pillar tile of a
-// delve floor instead of a wall block, in the room's stone, and lowers it with the wall cutaway:
-// the shaft is one piece from foot to top, so the cut drops its top row, the capital rides down on
-// it and the bands slide down to the stub (see columnDrop). Nothing of the written quests uses it.
+// delve floor instead of a wall block, in the room's stone; where the wall cutaway would lower it,
+// it fades instead (scene/cutaway.ts, columnFade), its base staying solid. Nothing of the written
+// quests uses it.
 
 import type { Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
@@ -12,17 +12,13 @@ import { cached, chipBlock, cyl, lathe, T, torus, type Kit, type PartDef } from 
 
 /** Where the shaft ends and the capital starts. */
 const SHAFT_TOP = WALL_HEIGHT - 0.14;
-/** Where the shaft starts, inside the base (below the cutaway's split, so its foot never moves). */
+/** Where the shaft starts, inside the base (below the cutaway's split, so its foot stays solid when the column fades). */
 const SHAFT_FOOT = 0.12;
 /** The bands round the shaft (their centres) and their height. */
 const BANDS = [0.43, 0.72];
 const BAND_H = 0.04;
-/** Every vertex from here up belongs to the shaft's top or the capital: it sinks by the whole cut. */
-const TOP_FROM = SHAFT_TOP - 0.06;
 /** The flutes cut round the shaft (medium and high tiers). */
 const FLUTES = 16;
-/** Where a band comes to rest on the lowered stub (its centre). */
-const BAND_REST = 0.19;
 
 /** The look of a column: two variants (where the stone is chipped). */
 export const COLUMN_VARIANTS = 2;
@@ -30,18 +26,6 @@ export const COLUMN_VARIANTS = 2;
 /** The column's parts, built once per variant and quality: `stoneWarm` the base, bands and capital, `stonePale` the shaft. */
 export function carvedColumnParts(q: Quality, v: number): PartDef[] {
   return cached(`carved-column:${v}`, q, (k) => buildCarvedColumn(k, v)).parts;
-}
-
-/**
- * How far a vertex at height `y` sinks when its column is cut away fully, the shaft's top
- * standing at `stub` then: the top and the capital by the whole cut, a band to rest on the stub
- * (the shader leaves the base, below its split, where it is).
- */
-export function columnDrop(y: number, stub: number): number {
-  const whole = SHAFT_TOP - stub;
-  if (y >= TOP_FROM) return whole;
-  for (const c of BANDS) if (Math.abs(y - c) <= BAND_H) return Math.max(0, c - BAND_REST);
-  return 0;
 }
 
 function buildCarvedColumn(k: Kit, v: number) {
@@ -65,7 +49,7 @@ function buildCarvedColumn(k: Kit, v: number) {
       s,
     ),
   );
-  // the shaft: one piece from foot to top (the cutaway moves only its top row), fluted on the higher tiers
+  // the shaft: one piece from foot to top, fluted on the higher tiers
   k.add('stonePale', fluted(k, 0.205, 0.18, v), { uv: 2 });
   // two bands round it
   for (const c of BANDS) {
