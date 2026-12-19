@@ -6,15 +6,8 @@ import { CHEST_KINDS, VALUABLES, type FurnitureType } from '../src/engine/types'
 import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
 import { createChestKind, createDelveItem, createValuable } from '../src/render/models/delveLoot';
 import { createDecor, DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
-import {
-  createAltar,
-  createChest,
-  createDoor,
-  createFurniture,
-  createStairs,
-  createTorch,
-  createTrap,
-} from '../src/render/models/props';
+import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap } from '../src/render/models/props';
+import { createFurniture } from '../src/render/models/furniture';
 import type { LightAnchor, Prop } from '../src/render/types';
 import { WALL_THICKNESS } from '../src/render/types';
 import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySelect, stagePost, startQuality, syncLight } from './stage';

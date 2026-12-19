@@ -160,7 +160,7 @@ export function revealHidden(ctx: Ctx, inArea: (x: number, y: number) => boolean
 }
 
 /** Hidden sconces in `inArea` are found. Returns how many. */
-export function findSwitches(ctx: Ctx, inArea: (x: number, y: number) => boolean): number {
+function findSwitches(ctx: Ctx, inArea: (x: number, y: number) => boolean): number {
   let n = 0;
   for (const p of ctx.s.pieces) {
     if (!p.hidden || !inArea(p.x, p.y)) continue;

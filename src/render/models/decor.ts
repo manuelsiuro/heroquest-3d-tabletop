@@ -740,15 +740,16 @@ export const WALL_DECOR_MOUNT_Y = Object.fromEntries(DECOR_WALL_ALL.map((k) => [
  * the chunk that first holds one does not pay for it in the middle of play.
  */
 export function warmDecor(kinds: Iterable<DecorKind>) {
-  for (const kind of new Set(kinds)) {
-    const { build, variants }: DecorDef = DECOR[kind];
-    if (!build) continue;
-    for (let v = 0; v < variants; v++) cached(`decor:${kind}:v${v}`, decorQuality, (k) => build(k, v));
-  }
+  for (const kind of new Set(kinds)) for (let v = 0; v < DECOR[kind].variants; v++) decorParts(kind, v);
+}
+
+/** Variant v of a built decor kind, from the kit cache (null: a kind made by hand, `make`). */
+function decorParts(kind: DecorKind, v: number) {
+  const { build }: DecorDef = DECOR[kind];
+  return build ? cached(`decor:${kind}:v${v}`, decorQuality, (k) => build(k, v)) : null;
 }
 
 export function createDecor(kind: DecorKind, seed: number): Prop {
-  const q = decorQuality;
   const def: DecorDef = DECOR[kind];
   const r = rng(seed * 2654435761 + kind.length * 97);
   const v = Math.floor(r() * def.variants);
@@ -762,13 +763,12 @@ export function createDecor(kind: DecorKind, seed: number): Prop {
   }
   let flames: FlameSet | undefined;
   let tick: ((t: number) => void) | undefined;
-  const { build } = def;
-  if (build) {
-    const c = cached(`decor:${kind}:v${v}`, q, (k) => build(k, v));
+  const c = decorParts(kind, v);
+  if (c) {
     instance(c.parts, inner);
     if (c.data) flames = createFlames(c.data, 'ember');
   } else {
-    tick = def.make?.(inner, v, q) ?? undefined;
+    tick = def.make?.(inner, v, decorQuality) ?? undefined;
   }
   if (flames) inner.add(flames.object);
   const hasUpdate = !!flames || !!tick;

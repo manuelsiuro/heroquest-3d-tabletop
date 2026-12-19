@@ -1,6 +1,6 @@
 // Furniture of the Deep Vaults' rooms (generated floors only; no written quest places any):
 // a fountain, a broken statue, a standing candelabrum and a stack of crates and barrels. Built
-// from the shared kit parts like the rest (props.ts lists them in FURNITURE): long side L along
+// from the shared kit parts like the rest (furniture.ts lists them in FURNITURE): long side L along
 // X, short side S, the back against the wall at -Z, cached per size and variant.
 
 import * as THREE from 'three';
