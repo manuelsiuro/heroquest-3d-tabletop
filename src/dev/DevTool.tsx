@@ -18,7 +18,7 @@ import { DoorsSection } from './doorsSection';
 import { EnemiesSection } from './enemiesSection';
 import { SidequestSection } from './sidequestSection';
 import { XRay } from './xray';
-import { RoomsSection } from './roomsSection';
+import { RoomsSection, ShapeTint } from './roomsSection';
 import { LootSection } from './lootSection';
 import { XpSection } from './xpSection';
 
@@ -29,6 +29,8 @@ export default function DevTool() {
   const [sel, setSel] = useState<HeroClass>('sellsword');
   const [reveal, setReveal] = useState(false);
   const [xray, setXray] = useState(false);
+  // the room shapes' tint (roomsSection.tsx): kept here, as the drawer unmounts when it closes
+  const [tint, setTint] = useState(false);
   // the next tap on the board: moves the selected hero there, or changes that tile's terrain
   const [picking, setPicking] = useState<Picking>(null);
   const [eventId, setEventId] = useState<string>(EVENT_CARDS[0].id);
@@ -80,6 +82,13 @@ export default function DevTool() {
   useEffect(() => {
     if (s) xrayRef.current?.update(s);
   }, [s, xray, world]);
+  const questId = s?.questId;
+  useEffect(() => {
+    if (!world || !tint || !s) return;
+    const t = new ShapeTint(world, s);
+    return () => t.dispose();
+    // the tint follows the floor, not every move
+  }, [world, tint, questId]);
 
   // a hero the drawer points at must be in this quest
   useEffect(() => {
@@ -224,7 +233,7 @@ export default function DevTool() {
             </>
           )}
 
-          <RoomsSection d={d} start={startQuest} />
+          <RoomsSection d={d} start={startQuest} tint={[tint, setTint]} />
           <SidequestSection d={d} start={(id) => (startQuest(id), setOpen(false))} />
 
           {!s && (

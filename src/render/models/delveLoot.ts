@@ -4,6 +4,7 @@
 // parts and materials, like every other prop; a written quest uses none of them.
 
 import * as THREE from 'three';
+import type { DELVE_BELT_ITEMS } from '../../content/delveLoot';
 import type { ChestKind, ValuableId } from '../../engine/types';
 import { rng, smooth01 } from '../../lib/math';
 import type { ChestProp, LightAnchor, Quality } from '../types';
@@ -15,7 +16,7 @@ import { createChest } from './props';
 type ItemBuild = (k: Kit, s: number) => void;
 
 /** The Deep Vaults' belt items, base at y = 0, about 0.15 tall (as the other belt items). */
-export const DELVE_ITEM_MODELS: Record<'poultice' | 'glare_powder' | 'warding_salt' | 'cave_flare' | 'snare_net' | 'bull_tonic', ItemBuild> = {
+export const DELVE_ITEM_MODELS: Record<(typeof DELVE_BELT_ITEMS)[number], ItemBuild> = {
   poultice: (k, s) => {
     // a linen bundle of herbs tied with twine, green leaves showing at the top
     k.add('cloth|#d6c8a4', T(sphere(0.05, s, s - 4), 0, 0.045, 0, 0, 0, 0, 1.25, 0.85, 1));
@@ -110,7 +111,7 @@ export function createDelveItem(id: keyof typeof DELVE_ITEM_MODELS, q: Quality):
   return instance(cached(`loot:${id}`, q, (k) => DELVE_ITEM_MODELS[id](k, k.seg(8, 12, 16))).parts);
 }
 
-/** The valuables, base at y = 0, about 0.1 across (shown on the props page and as a chest opens). */
+/** The valuables, base at y = 0, about 0.1 across (the props page; in play an opened chest only bursts a glint). */
 const VALUABLE_MODELS: Record<ValuableId, ItemBuild> = {
   garnet: (k) => k.add('glow|#9e1626|0.9', T(new THREE.OctahedronGeometry(0.035, 0), 0, 0.035, 0, 0, 0.4, 0, 1, 1.2, 1)),
   moonstone: (k, s) => {

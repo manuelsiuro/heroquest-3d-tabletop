@@ -438,8 +438,6 @@ class GltfRig implements Rig {
       this.baseRim.add(TINT.set(look.rim).multiplyScalar(0.18));
       this.U.uRim.value.copy(this.baseRim);
     }
-    // nothing animates a bone's scale: a bone shrunk to nothing keeps its parts out of sight
-    for (const name of look.hide ?? []) this.model.getObjectByName(name)?.scale.setScalar(1e-4);
     if (!look.gear) return;
     this.root.updateMatrixWorld(true);
     const toFigure = this.scaleG.matrixWorld.clone().invert();
@@ -464,7 +462,7 @@ class GltfRig implements Rig {
         const m = (mesh.material as THREE.MeshStandardMaterial).clone();
         patch(m, this.U);
         mesh.material = m;
-        mesh.castShadow = true;
+        // castShadow stays as instance() set it (a glowing part casts none)
         this.mats.push(m);
         this.meshes.push(mesh);
       });

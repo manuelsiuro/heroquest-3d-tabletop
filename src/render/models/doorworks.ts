@@ -11,7 +11,7 @@ import type { DoorState, GameState, KeyColor } from '../../engine/types';
 import type { DoorProp, Quality } from '../types';
 import { WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { smooth01 } from '../../lib/math';
-import { archPath, box, cached, chipBlock, cyl, extrude, instance, Kit, rbox, rock, sphere, T, torus } from './kit';
+import { archPath, box, cached, chipBlock, cyl, extrude, instance, Kit, rbox, rock, sphere, T, torus, wallUV } from './kit';
 import { cachedGeo } from './kitCache';
 import { mat } from './kitMaterials';
 import { modelsReducedMotion } from './motion';
@@ -21,10 +21,10 @@ import { createDoor, type SecretDoorWalls } from './props';
 // ---------------------------------------------------------------- colours
 
 /** Each key colour: the metal it is cast in, and the glow that marks it on the floor. */
-const KEY_LOOK: Record<KeyColor, { metal: string; glow: string; css: string }> = {
-  iron: { metal: '#8d97a3', glow: '#9fd0ff', css: '#a9c4dc' },
-  brass: { metal: '#d6a548', glow: '#ffc861', css: '#e6b65a' },
-  bone: { metal: '#e8dfc6', glow: '#fff1cf', css: '#efe4c6' },
+const KEY_LOOK: Record<KeyColor, { metal: string; glow: string }> = {
+  iron: { metal: '#8d97a3', glow: '#9fd0ff' },
+  brass: { metal: '#d6a548', glow: '#ffc861' },
+  bone: { metal: '#e8dfc6', glow: '#fff1cf' },
 };
 
 /** The colours a rune seal and its stone share once both are seen; before that they glow pale. */
@@ -102,10 +102,19 @@ function plainSecret(door: DoorProp): WorkedDoor {
   return { ...door, setOpen: (o) => door.setOpen(o), sync: (d) => door.setOpen(d.open) };
 }
 
-/** What a wooden door that can be broken down shares: the shudder, the fall, the broken state. */
+/**
+ * What a wooden door that can be broken down shares: the shudder, the fall, the broken state.
+ * Broken, the hinge stops (target closed): the leaf lies flat whether or not an open was asked
+ * for first (the scene opens a door before it syncs its state), and the hinge never turns it.
+ */
 function breakable(door: DoorProp, b: ReturnType<typeof base>, extra: THREE.Object3D[]) {
   const leaf = leafOf(door);
   let broken = false;
+  const breakOff = () => {
+    broken = true;
+    door.setOpen(false);
+    extra.forEach((o) => (o.visible = false));
+  };
   const lie = (k: number) => {
     // the leaf tears off its hinges and slams down flat, across the doorway
     const e = smooth01(k);
@@ -124,13 +133,11 @@ function breakable(door: DoorProp, b: ReturnType<typeof base>, extra: THREE.Obje
     },
     smash() {
       if (broken) return Promise.resolve();
-      broken = true;
-      extra.forEach((o) => (o.visible = false));
+      breakOff();
       return b.tasks.play(0.5, (k) => lie(k * k));
     },
     setBroken() {
-      broken = true;
-      extra.forEach((o) => (o.visible = false));
+      breakOff();
       lie(1);
     },
     get broken() {
@@ -364,19 +371,19 @@ function createIllusoryWall(walls?: SecretDoorWalls): WorkedDoor {
   const half = WALL_THICKNESS / 2 + 0.002;
   const owned: THREE.Material[] = [];
   const leaves: THREE.MeshStandardMaterial[] = [];
+  const meshes: THREE.Mesh[] = [];
   for (const side of [1, -1]) {
-    const g = cachedGeo(`dw:illusion_leaf:${side}`, () => {
-      const geo = new THREE.BoxGeometry(1.0, WALL_HEIGHT, half).translate(0, WALL_HEIGHT / 2, (side * half) / 2);
-      return geo;
-    });
+    // faced like a secret door's leaf (props.ts createDoor): the wall's own brick scale
+    const g = cachedGeo(`dw:illusion_leaf:${side}`, () => wallUV(box(1.0, WALL_HEIGHT, half).translate(0, WALL_HEIGHT / 2, (side * half) / 2)));
     const src = ((side > 0 ? walls?.front : walls?.back) ?? mat('wall')) as THREE.MeshStandardMaterial;
     const m = src.clone();
     m.transparent = true;
     owned.push(m);
     leaves.push(m);
     const leaf = new THREE.Mesh(g, m);
-    leaf.receiveShadow = true;
+    leaf.castShadow = leaf.receiveShadow = true;
     root.add(leaf);
+    meshes.push(leaf);
   }
   let seen = 0;
   let target = 0;
@@ -386,6 +393,8 @@ function createIllusoryWall(walls?: SecretDoorWalls): WorkedDoor {
       m.opacity = 1 - seen * (0.72 - shimmer);
       m.depthWrite = seen < 0.5;
     }
+    // a wall casts a shadow; the shimmer it turns into does not
+    for (const leaf of meshes) leaf.castShadow = seen < 0.5;
   };
   apply(0);
   return {

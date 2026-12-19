@@ -7,8 +7,14 @@ import { boardOfState, heroById, isFree, visibleOf } from '../src/engine/queries
 import { damageHero, resolveAttack } from '../src/engine/combat';
 import type { Ctx } from '../src/engine/ctx';
 import { createGame, freshParty } from '../src/engine/state';
+import { step } from '../src/engine/reducer';
 import { ITEMS } from '../src/content/items';
-import { GameState, HERO_ORDER } from '../src/engine/types';
+import { DX, DY, GameState, HERO_ORDER, type QuestDef } from '../src/engine/types';
+import { questById } from '../src/content/quests';
+import { delveId } from '../src/content/delve/spec';
+import { BEHAVIOUR } from '../src/content/pieces';
+import { stepsFrom } from '../src/engine/world';
+import { ctxOf } from './helpers';
 
 const game = (q = ASHGATE) => createGame(q, freshParty(), 1);
 const run = (s: GameState, fn: (ctx: Ctx) => string | void) => {
@@ -174,5 +180,91 @@ describe('developer cheats', () => {
     expect(c.party.find((p) => p.cls === 'runesmith')!.gold).toBe(start.party.find((p) => p.cls === 'runesmith')!.gold + 250);
     const d = dev.campaignConsumable(c, 'all', 'draught', 3);
     expect(d.party.map((p) => p.draughts)).toEqual(c.party.map((p) => p.draughts + 3));
+  });
+});
+
+describe('developer cheats on a floor of the Deep Vaults', () => {
+  /** The first long floor (seeds 1..40) whose quest passes `test`, as a fresh game. */
+  function floorWith(test: (q: QuestDef) => boolean): GameState {
+    for (let seed = 1; seed <= 40; seed++) {
+      const q = questById(delveId({ size: 'long', floors: 3, floor: 1, seed }));
+      if (test(q)) return createGame(q, freshParty(), 1);
+    }
+    throw new Error('no such floor');
+  }
+
+  it('a stuck door opened by the tool breaks (a break event, not an opening); a locked one opens', () => {
+    const s = floorWith((q) => q.doors.some((d) => d.stuck) && q.doors.some((d) => d.lock));
+    const r = run(s, dev.openWorkedDoors());
+    for (const d of r.state.doors) {
+      if (!d.stuck && d.lock === undefined) continue;
+      expect(d.open).toBe(true);
+      expect(Boolean(d.broken), d.id).toBe(Boolean(d.stuck));
+      const ev = r.events.filter((e) => 'id' in e && e.id === d.id).map((e) => e.t);
+      expect(ev, d.id).toEqual([d.stuck ? 'break' : 'door']);
+    }
+  });
+
+  it('revealing secrets finds no trap', () => {
+    const s = floorWith((q) => q.doors.some((d) => d.secret && !d.rune) && (q.traps?.length ?? 0) > 0);
+    const r = run(s, dev.revealSecrets());
+    expect(r.state.doors.filter((d) => d.secret && !d.rune).every((d) => d.found)).toBe(true);
+    expect(r.state.traps.map((t) => t.found)).toEqual(s.traps.map((t) => t.found));
+    expect(r.events).toContainEqual(expect.objectContaining({ t: 'found', traps: 0 }));
+  });
+
+  it('a level dropped takes its Mind back, never below what a wraith leaves', () => {
+    let s = floorWith(() => true);
+    s = run(s, dev.setLevel('ranger', 3)).state;
+    for (let i = 0; i < 2; i++) s = step(s, { a: 'grow', hero: 'ranger', gain: 'mind' }).state;
+    expect(heroById(s, 'ranger').growth!.picks).toEqual(['mind', 'mind']);
+    const mind = heroById(s, 'ranger').mind;
+    expect(heroById(run(s, dev.setLevel('ranger', 1)).state, 'ranger').mind).toBe(mind - 2);
+    // chilled to the floor: dropping the levels leaves it there
+    heroById(s, 'ranger').mind = BEHAVIOUR.chillFloor;
+    expect(heroById(run(s, dev.setLevel('ranger', 1)).state, 'ranger').mind).toBe(BEHAVIOUR.chillFloor);
+  });
+
+  it('spawned chests keep off the stairs, keys, a dropped relic and corridors, and never wall a tile off', () => {
+    const s0 = floorWith((q) => Boolean(q.exit));
+    const b = boardOfState(s0);
+    const exit = questById(s0.questId).exit!;
+    let tried = 0;
+    // the hero by the stairs, then on every few tiles of the floor
+    const spots: number[] = [exit[1] * b.w + exit[0]];
+    for (let i = 0; i < b.w * b.h; i += 7) if (isFree(s0, b, i % b.w, Math.floor(i / b.w))) spots.push(i);
+    for (const at of spots) {
+      const s = structuredClone(s0);
+      for (const h of s.heroes) [h.x, h.y] = [-1, -1];
+      const h = heroById(s, 'sellsword');
+      [h.x, h.y] = [at % b.w, Math.floor(at / b.w)];
+      s.active = 'sellsword';
+      // a key and a dropped relic on two of the tiles next to the hero
+      const near = [0, 1, 2, 3].map((d) => [h.x + DX[d], h.y + DY[d]] as const).filter(([x, y]) => isFree(s, b, x, y) && b.region[y * b.w + x] > 0);
+      if (near[0]) s.keys = [...(s.keys ?? []), { key: 'iron', x: near[0][0], y: near[0][1] }];
+      if (near[1]) s.dropped.push({ x: near[1][0], y: near[1][1], relic: 'test' });
+      const reach = (st: GameState) => stepsFrom(ctxOf(st), [heroById(st, 'sellsword')], true);
+      const before = reach(s);
+      const r = dev.devStep(s, dev.spawnChests('sellsword'));
+      if (r.error) continue;
+      tried++;
+      const made = r.state.chests.slice(s.chests.length);
+      const taken = new Set(made.map((c) => c.y * b.w + c.x));
+      for (const c of made) {
+        const i = c.y * b.w + c.x;
+        expect(i).not.toBe(exit[1] * b.w + exit[0]);
+        expect(b.region[i]).toBeGreaterThan(0);
+        expect([...(s.keys ?? []), ...s.dropped].some((o) => o.x === c.x && o.y === c.y)).toBe(false);
+      }
+      const after = reach(r.state);
+      for (let i = 0; i < before.length; i++) if (before[i] >= 0 && !taken.has(i)) expect(after[i], `tile ${i} cut off (hero at ${at})`).toBeGreaterThanOrEqual(0);
+    }
+    expect(tried).toBeGreaterThan(5);
+  });
+
+  it('an escaped hero opens no chest', () => {
+    const s = floorWith((q) => q.chests.length > 0);
+    heroById(s, 'sellsword').escaped = true;
+    expect(dev.devStep(s, dev.openAllChests('sellsword')).error).toBeTruthy();
   });
 });

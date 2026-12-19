@@ -49,16 +49,17 @@ export function addMonster(ctx: Ctx, type: MonsterType, x: number, y: number, ca
   return m;
 }
 
-/** Places a new, aware monster on the free tile nearest to (x, y). */
-export function spawnNear(ctx: Ctx, type: MonsterType, x: number, y: number, cause: SpawnCause): MonsterState | null {
+/**
+ * The free tile nearest (x, y), breadth first through open edges (north, east, south, west);
+ * (x, y) itself counts only if `self`, and `ok` (a tile index) may refuse a tile. Null: none.
+ */
+export function nearestFree(ctx: Ctx, x: number, y: number, self = false, ok?: (i: number) => boolean): [number, number] | null {
   const { s, b } = ctx;
   const seen = new Set<number>([y * b.w + x]);
   const queue: Array<[number, number]> = [[x, y]];
   for (let qi = 0; qi < queue.length; qi++) {
     const [cx, cy] = queue[qi];
-    if (!(cx === x && cy === y && cause !== 'trigger') && isFree(s, b, cx, cy) && !terrainRule(s, cy * b.w + cx).burns) {
-      return addMonster(ctx, type, cx, cy, cause);
-    }
+    if ((self || qi > 0) && isFree(s, b, cx, cy) && (!ok || ok(cy * b.w + cx))) return [cx, cy];
     for (let d = 0; d < 4; d++) {
       if (!passable(b, s.doors, cx, cy, d)) continue;
       const nx = cx + DX[d];
@@ -70,6 +71,12 @@ export function spawnNear(ctx: Ctx, type: MonsterType, x: number, y: number, cau
     }
   }
   return null;
+}
+
+/** Places a new, aware monster on the free tile nearest to (x, y) (never a burning one). */
+export function spawnNear(ctx: Ctx, type: MonsterType, x: number, y: number, cause: SpawnCause): MonsterState | null {
+  const at = nearestFree(ctx, x, y, cause === 'trigger', (i) => !terrainRule(ctx.s, i).burns);
+  return at ? addMonster(ctx, type, at[0], at[1], cause) : null;
 }
 
 /**

@@ -93,7 +93,15 @@ describe('0.8 rules in the interface', () => {
       { id: 's4', type: 'statue', x: 1, y: 1 },
       { id: 's5', type: 'bridge', x: 1, y: 1, tiles: [1] },
     ];
-    expect(['s1', 's2', 's3', 's4', 's5'].map((id) => interactKind(st, id))).toEqual(['interact', 'chandelier', 'lever', 'statue', 'bridge']);
+    // the engine's kinds (interactTargets) name the button; a barrel is never a thing to use
+    const kinds = ['chandelier', 'lever', 'statue', 'bridge'] as const;
+    expect(kinds.map((kind, i) => interactKind(st, { id: `s${i + 2}`, kind }))).toEqual(['chandelier', 'lever', 'statue', 'bridge']);
+    expect(interactKind(st, { id: 'f0', kind: 'brazier' })).toBe('kindle');
+    expect(interactKind(st, { id: 'a1', kind: 'shrine' })).toBe('pray');
+    st.chests = [{ id: 'c1', x: 1, y: 1, gold: 0, items: [], trap: 0, opened: false, kind: 'strongbox', locked: true }];
+    expect(interactKind(st, { id: 'c1', kind: 'chest' })).toBe('picklock');
+    st.chests[0].locked = false;
+    expect(interactKind(st, { id: 'c1', kind: 'chest' })).toBe('interact');
     for (const k of ['chandelier', 'lever', 'statue', 'bridge']) {
       expect(hasKey(`act.${k}`)).toBe(true);
       expect(hasKey(`tip.${k}`)).toBe(true);

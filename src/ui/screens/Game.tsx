@@ -354,7 +354,7 @@ export function Game(props: {
       return;
     }
     armed.current = { id: piece.id, at: Date.now() };
-    const label = piece.type === 'barrel' ? t('act.attack') : t(`act.${interactKind(sRef.current, piece.id)}`);
+    const label = piece.type === 'barrel' ? t('act.attack') : t(`act.${interactKind(sRef.current, { id: piece.id, kind: piece.type })}`);
     showToast(t('hud.confirmTap', { act: label }));
   };
 

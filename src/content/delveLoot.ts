@@ -9,7 +9,7 @@ import { depthOf, parseDelveId } from './delve/spec';
  */
 
 /** The belt items found only in the Deep Vaults (never sold in the Armory). */
-export const DELVE_BELT_ITEMS: BeltItem[] = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'];
+export const DELVE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const satisfies readonly BeltItem[];
 
 /** The trinkets found only in the Deep Vaults (an ornate chest or the Deep Warden may offer them). */
 export const DELVE_TRINKETS: TrinketId[] = ['magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band'];
