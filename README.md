@@ -138,7 +138,9 @@ density in `src/render/fx/fx.ts` (the tier's share, halved) counts every burst, 
 trail.
 
 Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
-`src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU). What stands in or on
+`src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU); a Deep Vaults carved
+column in that band fades to see-through instead of sinking (`columnFade` in
+`src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `World.updateWallHung()`: torches and wall decor shrink away, and doors
 squash to the stub's height. A doorway's stone frame is the end of its walls, so no wall post
 is built at its sides (it would poke through the frame's head), and an open door stops at 85°
@@ -548,7 +550,8 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   decor (its front wall the delve wall decor) and the treasure (each chest kind, the valuables, the
   delve belt items); set pieces show the locked, stuck, rune-sealed and illusory doors, the keys,
   rune stone, sconce and secret-door signs with buttons for each state; characters list the weaver,
-  wraith and hulk and every variant (`?only=weaver,wraith,hulk`); environments list the delve
+  wraith and hulk and every variant (`?only=weaver,wraith,hulk`) and the rescue's captive
+  (`?only=captive`); environments list the delve
   floors and the shape gallery with its *Room shape* menu and *Next column* (looks past the next
   carved column, so it fades).
 - **Audio**: the soundscape and the music loops pages.
