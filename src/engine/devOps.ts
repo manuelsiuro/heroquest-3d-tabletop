@@ -6,6 +6,7 @@
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
+import { BEHAVIOUR } from '../content/pieces';
 import { QUESTS } from '../content/quests';
 import { Campaign, GearSlot, unequip, wearFree } from './campaign';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
@@ -20,13 +21,13 @@ import { openChestAs, runStep, startRound } from './reducer';
 import { delveDepth } from '../content/delveLoot';
 import { fillChest } from '../content/delve/loot';
 import { rng as rngOf } from '../lib/math';
-import { applyElite, spawnNear } from './spawn';
+import { applyElite, nearestFree, spawnNear } from './spawn';
 import { gainXp } from './growth';
 import { LEVEL_BODY, MAX_LEVEL, XP_FOR_LEVEL } from '../content/growth';
 import { playEvent } from './tide';
 import { floodRise } from './collapse';
-import { setDreadValue, setTerrainTiles, stepsFrom, updateVision } from './world';
-import { findSwitches } from './doors';
+import { exitTile, setDreadValue, setTerrainTiles, stepsFrom, updateVision } from './world';
+import { revealHidden } from './doors';
 import {
   BELT_ITEMS,
   CHEST_KINDS,
@@ -127,7 +128,8 @@ export const setLevel = (who: Who, level: number) => (ctx: Ctx) => {
     if (lv > g.level) gainXp(ctx, h.id, XP_FOR_LEVEL[lv - 1] - g.xp, 'dev');
     if (lv >= g.level) continue;
     const dropped = g.picks.splice(lv - 1);
-    h.mind -= dropped.filter((p) => p === 'mind').length;
+    // the Mind those picks gave goes, but a wraith's chill has taken some already: never below its floor
+    h.mind = Math.max(Math.min(h.mind, BEHAVIOUR.chillFloor), h.mind - dropped.filter((p) => p === 'mind').length);
     if (dropped.includes('stoneward')) h.ward = 0;
     h.maxBody -= (g.level - lv) * LEVEL_BODY;
     h.body = Math.max(1, Math.min(h.body, h.maxBody));
@@ -204,7 +206,8 @@ export const openWorkedDoors = () => (ctx: Ctx) => {
     d.found = true;
     if (d.stuck) d.broken = true;
     for (const p of ctx.s.pieces) if (p.door === d.id && (p.type === 'runestone' || p.type === 'sconce')) p.on = true;
-    ctx.ev.push(d.rune ? { t: 'unseal', id: d.id } : { t: 'door', id: d.id, hero: ctx.s.active });
+    // a stuck door gives way (it falls flat); a locked one opens as if its key turned
+    ctx.ev.push(d.rune ? { t: 'unseal', id: d.id } : d.broken ? { t: 'break', id: d.id, hero: ctx.s.active } : { t: 'door', id: d.id, hero: ctx.s.active });
     n++;
   }
   if (!n) return 'no such door';
@@ -213,13 +216,7 @@ export const openWorkedDoors = () => (ctx: Ctx) => {
 
 /** Finds every secret door, illusory wall and hidden switch on the floor, as a search would. */
 export const revealSecrets = () => (ctx: Ctx) => {
-  let secrets = findSwitches(ctx, () => true);
-  for (const d of ctx.s.doors) {
-    if (!d.secret || d.found || d.rune) continue;
-    d.found = true;
-    if (d.illusory) d.open = true;
-    secrets++;
-  }
+  const { secrets } = revealHidden(ctx, () => true, false);
   if (!secrets) return 'nothing hidden';
   ctx.ev.push({ t: 'found', traps: 0, secrets, hero: ctx.s.active });
   updateVision(ctx);
@@ -380,27 +377,51 @@ export const giveValuable = (who: HeroClass, id: ValuableId) => (ctx: Ctx) => {
 };
 
 /**
- * A chest of each kind on the free tiles nearest the hero (within 3 steps), filled as a floor of
- * this depth would fill it (a written quest counts as depth 1). The board then treats them as solid.
+ * A chest of each kind on the free room tiles nearest the hero (within 3 steps), filled as a floor
+ * of this depth would fill it (a written quest counts as depth 1). The board then treats them as
+ * solid, so none goes on the stairs, a key, a dropped relic or loot, in a corridor, or where it
+ * would wall the hero off from a tile they could reach (the exit among them).
  */
 export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_KINDS, seed = 1) => (ctx: Ctx) => {
   const { s, b } = ctx;
   const h = heroById(s, who);
   if (!onBoard(h)) return 'the hero is not on the board';
   const dist = stepsFrom(ctx, [h]);
+  const on = (i: number) => (o: { x: number; y: number }) => o.y * b.w + o.x === i;
   const spots: number[] = [];
   for (let i = 0; i < dist.length; i++) {
     const x = i % b.w;
     const y = (i - x) / b.w;
-    if (dist[i] < 1 || dist[i] > 3 || !isFree(s, b, x, y) || s.chests.some((c) => c.x === x && c.y === y) || s.loot.some((l) => l.x === x && l.y === y)) continue;
+    if (dist[i] < 1 || dist[i] > 3 || b.region[i] <= 0 || i === exitTile(ctx) || !isFree(s, b, x, y)) continue;
+    if ([s.chests, s.loot, s.keys ?? [], s.dropped].some((list) => list.some(on(i)))) continue;
     spots.push(i);
   }
   spots.sort((a, c) => dist[a] - dist[c] || a - c);
-  if (spots.length < kinds.length) return 'not enough free tiles near the hero';
+  // tried one by one, each with the chests already placed: a spot that cuts off any tile is skipped
+  s.dev = { ...s.dev, chests: true };
+  const reach = (from: Int16Array) => from.reduce((n, d) => n + (d >= 0 ? 1 : 0), 0);
+  let reached = reach(stepsFrom(ctx, [h], true));
+  const chosen: number[] = [];
+  for (const i of spots) {
+    if (chosen.length === kinds.length) break;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    s.chests.push({ id: '', x, y, gold: 0, items: [], trap: 0, opened: false });
+    const now = reach(stepsFrom(ctx, [h], true));
+    if (now < reached - 1) {
+      s.chests.pop();
+      continue;
+    }
+    reached = now;
+    chosen.push(i);
+  }
+  // the stand-ins make way for the real chests
+  s.chests.splice(s.chests.length - chosen.length);
+  if (chosen.length < kinds.length) return 'not enough free tiles near the hero';
   const r = rngOf(seed * 7919 + s.nextId);
   const depth = delveDepth(s.questId) ?? 1;
   kinds.forEach((kind, k) => {
-    const i = spots[k];
+    const i = chosen[k];
     const def = fillChest(kind, i % b.w, Math.floor(i / b.w), depth, r);
     s.chests.push({
       id: `dc${s.nextId++}`,
@@ -417,22 +438,24 @@ export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_
       ...(def.trinket ? { trinket: true } : {}),
     });
   });
-  s.dev = { ...s.dev, chests: true };
 };
 
-/** The hero opens every closed chest on the board at once (locks give way), as if walking to each. */
+/**
+ * The hero opens every closed chest on the board at once (locks give way), as if walking to each.
+ * A trinket offer waits for its choice: the ornate chests after the first stay shut till then.
+ */
 export const openAllChests = (who: HeroClass) => (ctx: Ctx) => {
   const h = heroById(ctx.s, who);
-  if (!h.alive) return 'the hero has fallen';
+  if (!onBoard(h)) return 'the hero is not on the board';
   const acted = h.turn.acted;
   for (const c of ctx.s.chests) {
-    if (c.opened) continue;
+    if (c.opened || (c.trinket && ctx.s.offer)) continue;
     if (c.locked) c.locked = false;
     openChestAs(ctx, h, c.id);
-    if (!h.alive || ctx.s.phase !== 'heroes') break;
+    if (!onBoard(h) || ctx.s.phase !== 'heroes') break;
   }
   h.turn.acted = acted;
-}
+};
 
 // ---------------------------------------------------------------- side quests (delve floors)
 
@@ -450,24 +473,10 @@ export const settleSidequest = (id: string, status: 'done' | 'failed') => (ctx: 
 
 /** Moves a hero to the free tile nearest side quest `id` (its prisoner, relic, champion or vault). */
 export const toSidequest = (who: HeroClass, id: string) => (ctx: Ctx) => {
-  const { s, b, q } = ctx;
+  const { q } = ctx;
   const def = q.sidequests?.find((d) => d.id === id);
   if (!def) return 'no such side quest';
-  const [sx, sy] = sidequestSpot(s, q, def);
-  // breadth first from the spot, through open edges, to the first free tile
-  const seen = new Set([sy * b.w + sx]);
-  const queue = [sy * b.w + sx];
-  for (let k = 0; k < queue.length && k < 400; k++) {
-    const x = queue[k] % b.w;
-    const y = (queue[k] - x) / b.w;
-    for (let d = 0; d < 4; d++) {
-      if (!passable(b, s.doors, x, y, d)) continue;
-      const i = (y + DY[d]) * b.w + x + DX[d];
-      if (seen.has(i)) continue;
-      seen.add(i);
-      if (isFree(s, b, i % b.w, Math.floor(i / b.w))) return teleport(who, i % b.w, Math.floor(i / b.w))(ctx);
-      queue.push(i);
-    }
-  }
-  return 'no free tile near it';
+  const [sx, sy] = sidequestSpot(ctx.s, q, def);
+  const at = nearestFree(ctx, sx, sy);
+  return at ? teleport(who, at[0], at[1])(ctx) : 'no free tile near it';
 };

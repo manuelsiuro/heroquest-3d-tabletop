@@ -129,17 +129,18 @@ export function workSwitch(ctx: Ctx, h: HeroState, p: PieceState) {
  * A search (or a cave flare's light) of an area, `inArea`, finds what is hidden there: traps, a
  * kinded chest's trap (opening it is then safe), secret doors (an illusory wall, once seen through,
  * stands open) and hidden sconces. A hidden passage (a secret rune door) is never found this way,
- * only through its sconce. Returns how many traps and how many secrets were found.
+ * only through its sconce. Returns how many traps and how many secrets were found. `withTraps`
+ * false: the secrets only (the developer tool's "reveal secrets").
  */
-export function revealHidden(ctx: Ctx, inArea: (x: number, y: number) => boolean): { traps: number; secrets: number } {
+export function revealHidden(ctx: Ctx, inArea: (x: number, y: number) => boolean, withTraps = true): { traps: number; secrets: number } {
   const { s } = ctx;
   let traps = 0;
-  for (const t of s.traps) {
+  if (withTraps) for (const t of s.traps) {
     if (t.found || t.spent || !inArea(t.x, t.y)) continue;
     t.found = true;
     traps++;
   }
-  for (const c of s.chests) {
+  if (withTraps) for (const c of s.chests) {
     if (!c.kind || !c.trap || c.opened || c.trapFound || !inArea(c.x, c.y)) continue;
     c.trapFound = true;
     traps++;

@@ -428,9 +428,17 @@ describe('validation and the developer tool', () => {
     const gold = hero(r.state, 'sellsword').gold;
     hero(r.state, 'sellsword').trinket = 'picklock_ring';
     r = run(r.state, dev.openAllChests('sellsword'));
-    expect(r.state.chests.every((c) => c.opened)).toBe(true);
+    // one trinket offer at a time: the other ornate chests wait for its choice
+    expect(of(r.events, 'offer')).toHaveLength(1);
+    expect(r.state.chests.every((c) => c.opened || c.trinket)).toBe(true);
     expect(hero(r.state, 'sellsword').gold).toBeGreaterThan(gold);
-    expect(of(r.events, 'chest').length).toBe(r.state.chests.length - r.state.chests.filter((c) => s.chests.find((x) => x.id === c.id)?.opened).length);
+    expect(of(r.events, 'chest').length).toBe(r.state.chests.filter((c) => c.opened).length - s.chests.filter((c) => c.opened).length);
+    while (r.state.chests.some((c) => !c.opened)) {
+      expect(r.state.offer).not.toBeNull();
+      const before = r.state.chests.filter((c) => !c.opened).length;
+      r = run(ok(r.state, { a: 'pick', trinket: null }).state, dev.openAllChests('sellsword'));
+      expect(r.state.chests.filter((c) => !c.opened).length).toBe(before - 1);
+    }
   });
 
   it('gives a valuable and refuses an unknown one', () => {
