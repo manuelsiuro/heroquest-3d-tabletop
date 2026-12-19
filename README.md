@@ -2,10 +2,11 @@
 
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
 Four heroes, rune dice, twelve spells in four schools, an armory and a ten-quest campaign,
-in English and French. Nothing is downloaded from an asset store: the figures are built by
-Blender scripts kept in this repo, the music was generated with Stable Audio 3 from prompts
-kept in this repo (`music/`), and the dungeon, its textures, the effects and the sound are made
-by code at run time.
+and beside it the Deep Vaults: generated floors with their own rooms, locks, treasure, side
+quests and levels for the heroes. In English and French. Nothing is downloaded from an asset
+store: the figures are built by Blender scripts kept in this repo, the music was generated with
+Stable Audio 3 from prompts kept in this repo (`music/`), and the dungeon, its textures, the
+effects and the sound are made by code at run time.
 
 Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs as an app
 (the Install button on the title screen) and works offline once loaded.
@@ -583,7 +584,7 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
     production build: the npm scripts, run as from a terminal.
   - In the browser: each 3D preview draws (its picture fills its frame and is not black),
     the scene fingerprint (every quest's world and the title scene, hashed),
-    the music loop points, the effects screenshots (330 shots compared pixel by pixel, with
+    the music loop points, the effects screenshots (342 shots compared pixel by pixel, with
     baseline, now and a difference map for each that differs) and the UI layout sweep, at the
     sizes and languages ticked on its row. The sweep plays the campaign forward: it copies the
     game's save first and puts it back afterwards.
@@ -625,6 +626,15 @@ also listens on the network for phones, and those requests are refused.
   `adb reverse tcp:5291 tcp:5291`, then open `http://localhost:5291` in the phone's Chrome
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
   Audio only starts after a tap, as browsers require.
+- What the suites guard (`tests/`, `npm test`):
+  - the rules: `engine`, `rules-regressions` and `engineReview` (each case a bug once reproduced), and one suite per version's features (`loot`, `tide`, `depth`, `places`…);
+  - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
+  - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
+  - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
+  - content and texts: `content`, `i18n` (French covers every key), `ui08` (texts quote the content's numbers);
+  - saves (`storage`, with `DELVE_GEN`), the dev cheats (`devOps`), the figure models (`models`), and the production build holding no dev code (`prodBuild`).
+  Two fingerprints prove a clean-up changed nothing: `npm run rules:hash` (the rules, and the generated floors) and
+  the scene fingerprint (`/dev/sceneHash.html`, every quest's world and the title scene); the dashboard's Checks page runs both.
 - Not covered by tests: how the sound and the music actually sound, how the figures look (read
   `blender/previews/`), and playing quests 1–8 by hand (the bot wins them).
 - The music is Ogg Opus, checked in Chrome. Browsers that cannot decode it (some Safari and iOS

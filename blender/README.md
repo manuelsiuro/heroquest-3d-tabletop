@@ -73,7 +73,7 @@ fig.finish()
 
 `detail=` gives a part a bigger share of triangles; `uv=` a bigger share of the texture.
 
-Things the fourteen figures taught us:
+Things the eighteen figures taught us:
 
 - **Glow is geometry.** The glow bake reads a part's one emission colour, so runes, veins and eye
   slits are separate thin parts laid on (or sunk into) the surface. Only the colour reaches the
