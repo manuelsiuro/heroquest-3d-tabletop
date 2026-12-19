@@ -5,7 +5,6 @@ import {
   attackTargets,
   bashTargets,
   beltCount,
-  brazierIndex,
   canAct,
   canCast,
   canDrink,
@@ -15,8 +14,9 @@ import {
   disarmable,
   heroSpells,
   holyWaterTargets,
-  interactables,
-  pieceById,
+  interactTargets,
+  type InteractKind,
+  type InteractTarget,
   pieceTargets,
   spellTargets,
 } from '../../engine/queries';
@@ -55,19 +55,30 @@ interface Btn {
 
 export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock';
 
+/** What the Use action is called for each kind of thing the engine lets a hero use (interactTargets). */
+const USE_OF: Record<InteractKind, UseKind> = {
+  chest: 'interact',
+  altar: 'interact',
+  shrine: 'pray',
+  brazier: 'kindle',
+  companion: 'interact',
+  chandelier: 'chandelier',
+  lever: 'lever',
+  statue: 'statue',
+  bridge: 'bridge',
+  runestone: 'runestone',
+  sconce: 'sconce',
+};
+
 /**
- * What the Use action does with the first thing the hero can use: kindle a brazier, pray at a
- * shrine, bring down a chandelier, pull a lever, shove a statue, cut a bridge, or the rest
- * (a chest, an altar, the prisoner).
+ * What the Use action does with a thing the hero can use (the first of interactTargets): kindle a
+ * brazier, pray at a shrine, pick a strongbox's lock, bring down a chandelier, pull a lever, shove a
+ * statue, cut a bridge, work a rune stone or a sconce, or the rest (a chest, an altar, the prisoner).
  */
-export function interactKind(s: GameState, id: string | undefined): UseKind {
-  if (!id) return 'interact';
-  if (brazierIndex(s, id) >= 0) return 'kindle';
-  if (s.props.some((p) => p.id === id && p.type === 'shrine')) return 'pray';
-  if (s.chests.some((c) => c.id === id && c.locked)) return 'picklock';
-  const piece = pieceById(s, id);
-  if (piece && piece.type !== 'barrel') return piece.type;
-  return 'interact';
+export function interactKind(s: GameState, target: Pick<InteractTarget, 'id' | 'kind'> | undefined): UseKind {
+  if (!target) return 'interact';
+  if (target.kind === 'chest' && s.chests.some((c) => c.id === target.id && c.locked)) return 'picklock';
+  return USE_OF[target.kind];
 }
 
 const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
@@ -109,7 +120,7 @@ export function ActionBar(props: {
   const beltTotal = h ? belt.reduce((a, it) => a + beltCount(h, it), 0) : 0;
   const beltErr = h && belt.length ? (belt.map((it) => canUse(s, h, it)).find((e) => e === 'err.acted') ?? null) : null;
   // the Use action names what it does to the first thing within reach
-  const inter = h ? interactables(s, h) : [];
+  const inter = h ? interactTargets(s, h) : [];
   const use = interactKind(s, inter[0]);
   // foes and the powder barrels the hero could strike or shoot
   const strikes = h ? attackTargets(s, h).length + pieceTargets(s, h).length : 0;

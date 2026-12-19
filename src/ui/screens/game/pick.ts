@@ -1,6 +1,6 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, interactables, pieceTargets, reachable } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, interactTargets, pieceById, pieceTargets, reachable, type InteractKind } from '../../../engine/queries';
 import type { Action, GameState, HeroClass, PieceState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
 import { modeAction, modePicksTile, type Mode } from './modes';
@@ -14,6 +14,13 @@ export type PickOutcome =
   /** A tap beside the targets of a mode: leave the mode. */
   | { cancelMode: true }
   | null;
+
+/**
+ * Things a tap answers only when it is not a walk there, and only after a first tap said what a
+ * second would do: a chandelier overhead, a bridge underfoot. Every other thing the hero can use
+ * answers a tap on any of its tiles at once (a chest, an altar, a brazier, a lever, a new piece…).
+ */
+const OVER_FLOOR: Partial<Record<InteractKind, true>> = { chandelier: true, bridge: true };
 
 /** A powder barrel still standing on tile `i`. */
 function barrelAt(s: GameState, i: number): PieceState | undefined {
@@ -63,23 +70,15 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   if (tileId == null) return null;
   const x = tileId % b.w;
   const y = Math.floor(tileId / b.w);
-  // chests, altars and shrines, braziers (any tile of their footprint), the prisoner
-  const inter = interactables(s, hh);
-  const chest = s.chests.find((c) => c.x === x && c.y === y && inter.includes(c.id));
-  const prop = s.props.find((pp) => pp.x === x && pp.y === y && inter.includes(pp.id));
-  const fi = b.furnitureAt[tileId];
-  const brazier = fi >= 0 && inter.includes(`f${fi}`) ? `f${fi}` : null;
-  const comp = s.companion && s.companion.x === x && s.companion.y === y && inter.includes('companion');
-  // a lever, a statue or a rune stone fills its tile: tapping it pulls, shoves or touches; a found sconce answers a tap too
-  const solid = s.pieces?.find((pp) => ['lever', 'statue', 'runestone', 'sconce'].includes(pp.type) && pp.x === x && pp.y === y && inter.includes(pp.id));
-  if (chest || prop || brazier || comp || solid) return { dispatch: { a: 'interact', id: chest?.id ?? prop?.id ?? brazier ?? solid?.id ?? 'companion' } };
+  // what the hero can use on the tapped tile (any tile of its footprint), as the engine lists it
+  const there = interactTargets(s, hh).filter((t) => t.tiles.includes(tileId));
+  const now = there.find((t) => !OVER_FLOOR[t.kind]);
+  if (now) return { dispatch: { a: 'interact', id: now.id } };
   const here = x === hh.x && y === hh.y;
   if (reachable(s, hh.id).has(tileId) && !here) return { dispatch: { a: 'move', x, y } };
-  // a chandelier overhead or a bridge underfoot, when the tap is not a walk there
-  const overhead = s.pieces?.find(
-    (pp) => inter.includes(pp.id) && ((pp.type === 'chandelier' && pp.x === x && pp.y === y) || (pp.type === 'bridge' && pp.tiles?.includes(tileId)))
-  );
-  if (overhead && !here) return { confirm: overhead, action: { a: 'interact', id: overhead.id } };
+  const over = there.find((t) => OVER_FLOOR[t.kind]);
+  const piece = over && pieceById(s, over.id);
+  if (piece && !here) return { confirm: piece, action: { a: 'interact', id: piece.id } };
   if (hh.turn.rolled == null && !here) return { toast: 'err.rollFirst' };
   return null;
 }

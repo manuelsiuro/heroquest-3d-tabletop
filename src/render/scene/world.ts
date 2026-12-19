@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
 import { ConsumableId, DX, DY, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
-import { brazierIndex, interactables, monsterVisible } from '../../engine/queries';
+import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
@@ -556,15 +556,7 @@ export class World {
     // braziers and shrines the active hero can use: a soft ring under them
     this.usable = [];
     const h = s.phase === 'heroes' ? s.heroes.find((hh) => hh.id === s.active) : undefined;
-    if (h) {
-      for (const id of interactables(s, h)) {
-        const fi = brazierIndex(s, id);
-        const f = fi >= 0 ? this.q.furniture[fi] : undefined;
-        const p = f ? undefined : s.props.find((pp) => pp.id === id && pp.type === 'shrine');
-        const at = f ?? p;
-        if (at) this.usable.push(at.y * b.w + at.x);
-      }
-    }
+    if (h) for (const t of interactTargets(s, h)) if (t.kind === 'brazier' || t.kind === 'shrine') this.usable.push(t.tiles[0]);
   }
 
   /** Whether a monster shows: seen by the party (one on a dark tile only from next to it), or the developer's reveal. */
