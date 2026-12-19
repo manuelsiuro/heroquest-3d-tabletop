@@ -13,7 +13,7 @@ import { DX, DY, type ChestState, type GameState, type PropState, type QuestDef,
 import { createChestKind } from '../models/delveLoot';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
 import { createFurniture, warmFurniture } from '../models/furniture';
-import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/setpieces';
+import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';
 import { createWorkedDoor, runeColor, type WorkedDoor } from '../models/doorworks';
 import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
 import { glowMaterial, radialTexture, woodMaterial } from '../materials';

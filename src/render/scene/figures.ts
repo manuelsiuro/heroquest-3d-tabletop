@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { EliteTrait, GameState, MonsterState } from '../../engine/types';
 import { createMonsterRig } from '../models';
-import { createEliteAura, type AuraProp } from '../models/setpieces';
+import { createEliteAura, type AuraProp } from '../models/eliteAura';
 import type { Quality, Rig, RigAnim, SceneHost } from '../types';
 import { easeOutCubic, hashStr } from '../../lib/math';
 import { disposeWeb, disposeWebCache, webMesh } from './webs';
