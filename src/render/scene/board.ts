@@ -51,7 +51,7 @@ export interface BoardMeshes {
   dispose(): void;
 }
 
-/** The board draws first (see props.ts): floor, then what lies on it, then pits cut through both. */
+/** The board draws first (BOARD_RENDER_ORDER, models/kit.ts): floor, then what lies on it, then pits cut through both. */
 const FLOOR_ORDER = BOARD_RENDER_ORDER;
 const MARK_ORDER = BOARD_RENDER_ORDER + 1;
 const WATER_ORDER = BOARD_RENDER_ORDER + 2;

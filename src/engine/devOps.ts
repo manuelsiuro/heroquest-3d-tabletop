@@ -13,7 +13,7 @@ import { damageMonster, makeOffer } from './combat';
 import type { Ctx } from './ctx';
 import { placeLoot } from './loot';
 import { passable } from './los';
-import { startCollapse, win } from './outcome';
+import { holdingWin, startCollapse, win } from './outcome';
 import { devSettleSidequest, sidequestSpot } from './sidequest';
 import { withConsumable } from './party';
 import { openChestAs, runStep, startRound } from './reducer';
@@ -231,8 +231,11 @@ export const killMonster = (id: string) => (ctx: Ctx) => {
   for (let i = 0; i < 4 && m.alive; i++) damageMonster(ctx, m, m.body, null, undefined, true);
 };
 
+/** Kills every monster at once; on a delve floor a champion felled with the warden still counts (as in one blast). */
 export const killAll = () => (ctx: Ctx) => {
-  for (let i = 0; i < 4; i++) for (const m of ctx.s.monsters) if (m.alive) damageMonster(ctx, m, m.body, null, undefined, true);
+  holdingWin(ctx, () => {
+    for (let i = 0; i < 4; i++) for (const m of ctx.s.monsters) if (m.alive) damageMonster(ctx, m, m.body, null, undefined, true);
+  });
 };
 
 /** Makes a living monster an elite with `trait` (or changes its trait). */

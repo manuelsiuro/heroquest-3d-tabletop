@@ -2,7 +2,7 @@ import { t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
 import { parseDelveId } from '../content/delve/spec';
 import { questById } from '../content/quests';
-import { captiveOf } from '../content/sidequests';
+import { captiveKey, companionFigure } from '../content/sidequests';
 
 /** A piece of text that is translated when shown, so a language switch re-translates history. */
 export type TextRef = { k: string; p?: Record<string, TextParam> };
@@ -45,15 +45,12 @@ export function monsterName(m: Pick<MonsterState, 'name' | 'type' | 'elite'>): T
 }
 
 /** A delve floor's captive by name ("Corwen Hale"), or "the captive" on a floor made before they had one. */
-export function captiveName(s: Pick<GameState, 'questId'>): TextRef {
-  const id = captiveOf(questById(s.questId));
-  return ref(id ? `captive.${id}` : 'side.prisoner.name');
-}
+export const captiveName = (s: Pick<GameState, 'questId'>): TextRef => ref(captiveKey(questById(s.questId)));
 
 export function actorName(s: GameState, a: Actor): TextRef {
   if (a.kind === 'hero') return heroName(a.id);
   // a delve floor's companion is the captive of a side quest
-  if (a.kind === 'companion') return s.sidequests ? captiveName(s) : ref('companion.name');
+  if (a.kind === 'companion') return companionFigure(questById(s.questId)) === 'captive' ? captiveName(s) : ref('companion.name');
   const m = s.monsters.find((mm) => mm.id === a.id);
   return m ? monsterName(m) : ref('misc.none');
 }

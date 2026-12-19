@@ -10,6 +10,7 @@ import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
 import { disposeKitCaches } from './kitCache';
 import { CAPTIVE_LOOK } from './captive';
 import { LOOKS } from './variants';
+import { companionFigure } from '../../content/sidequests';
 
 export { setModelsReducedMotion } from './motion';
 
@@ -38,7 +39,7 @@ export function questFigures(quest: QuestDef, party: readonly HeroClass[]): Figu
   quest.triggers?.forEach((tr) => tr.spawn.forEach((x) => add(x.type)));
   add(quest.wanderer);
   // a delve floor's companion is a rescue's captive (as World draws it), a written quest's the cartographer
-  if (quest.companion) ids.add(quest.sidequests?.length ? 'captive' : 'companion');
+  if (quest.companion) ids.add(companionFigure(quest));
   return [...ids];
 }
 

@@ -10,6 +10,7 @@ import { runEnemyPhase } from '../src/engine/ai';
 import { damageMonster, strikeTiles } from '../src/engine/combat';
 import { afterBlow } from '../src/engine/delveFoes';
 import { holdingWin } from '../src/engine/outcome';
+import { killAll } from '../src/engine/devOps';
 import { prisonerPeril } from '../src/engine/sidequest';
 import { boardOfState, hazardous, isFree, nearestHero, touching } from '../src/engine/queries';
 import { DX, DY, ELITE_TRAITS, GameState, type SidequestKind } from '../src/engine/types';
@@ -80,6 +81,13 @@ describe('the last floor won in the same blast that fells a champion', () => {
     const t = r.events.map((e) => e.t);
     expect(t.indexOf('sidequest')).toBeLessThan(t.indexOf('won'));
     expect(of(r.events, 'won').length).toBe(1);
+  });
+
+  it("the dev drawer's Kill all holds the win too: the champion counts", () => {
+    const { s, def } = lastFloor();
+    const r = run(s, killAll());
+    expect(r.state.phase).toBe('won');
+    expect(statusOf(r.state, def.id)).toBe('done');
   });
 
   it('a spell or a belt item holds the win the same way; a lone blow wins at once', () => {

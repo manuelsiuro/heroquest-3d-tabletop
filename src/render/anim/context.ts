@@ -9,7 +9,7 @@ import { computeVisible } from '../../engine/los';
 import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass } from '../../engine/types';
 import { monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
-import { captiveOf } from '../../content/sidequests';
+import { captiveKey } from '../../content/sidequests';
 import type { FigureKey, World } from '../scene/world';
 import type { DieSpec } from '../dice3d';
 import { t } from '../../i18n';
@@ -97,10 +97,7 @@ export const figureOf = (id: string): FigureKey => ((HERO_ORDER as readonly stri
 
 /** Float-text colours. */
 /** A delve floor's captive by name, translated now ("Corwen Hale"; "the captive" on a floor without one). */
-export function captiveT(questId: string): string {
-  const id = captiveOf(questById(questId));
-  return id ? t(`captive.${id}`) : t('side.prisoner.name');
-}
+export const captiveT = (questId: string): string => t(captiveKey(questById(questId)));
 
 export const TEXT = {
   damage: '#ff5a4a',

@@ -8,6 +8,7 @@ import { Board, boardOf } from '../../engine/board';
 import { ConsumableId, DX, DY, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
 import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
+import { companionFigure } from '../../content/sidequests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
 import { createCaptiveRig, createCompanionRig, createHeroRig, disposeModelCaches, setModelsReducedMotion } from '../models';
@@ -360,7 +361,7 @@ export class World {
     if (s.companion) {
       const c = s.companion;
       // a delve floor's companion is a rescue's captive, a figure of its own (the written quest's cartographer is the companion)
-      const rig = (s.sidequests ? createCaptiveRig : createCompanionRig)({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
+      const rig = (companionFigure(this.q) === 'captive' ? createCaptiveRig : createCompanionRig)({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
       this.figs.add('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
     }
     this.sync(s, visible);
