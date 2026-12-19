@@ -1,6 +1,6 @@
 // A big board's scene graph holds only what stands near the view. Props, doors, torches, decor
-// and figures more than RADIUS tiles from the camera's target (more when the view reaches
-// farther, see `reach`) leave the level for a holding group that is never drawn or traversed,
+// and figures more than RADIUS tiles from the camera's target (up to RADIUS_MAX when the view
+// reaches farther, see `reach`) leave the level for a holding group that is never drawn or traversed,
 // and come back as the view nears them. Three.js walks (and updates the matrices of) every
 // object in the scene each frame, hidden or not, so on a floor with thousands of props this, not
 // drawing, was the frame's cost. Layer roots (board, terrain, pieces, hazards, the air) stand at
@@ -17,6 +17,12 @@ const STEP = 3;
 const REACH_PAD = 2 + STEP;
 /** The radius moves in steps of this many tiles, and shrinks only once the view is a step inside it. */
 const RADIUS_STEP = 4;
+/**
+ * The most it grows to. A low, far view across a fully explored huge floor reaches about 46
+ * tiles: keeping everything out there doubled the frame's CPU cost (19-22 ms against 8 on a
+ * desktop) for doors and torches deep in the fog, so past this they wait like the rest.
+ */
+const RADIUS_MAX = 36;
 
 export class SceneStream {
   /** Where parked things wait: never drawn or traversed. */
@@ -33,7 +39,7 @@ export class SceneStream {
    * stands that far stays too, so no wall the chunks draw out there misses its door or torch.
    */
   reach(tiles: number) {
-    const r = Math.max(RADIUS, Math.ceil((tiles + REACH_PAD) / RADIUS_STEP) * RADIUS_STEP);
+    const r = Math.min(RADIUS_MAX, Math.max(RADIUS, Math.ceil((tiles + REACH_PAD) / RADIUS_STEP) * RADIUS_STEP));
     if (r > this.radius || r < this.radius - RADIUS_STEP) {
       this.radius = r;
       // sweep at the next update
