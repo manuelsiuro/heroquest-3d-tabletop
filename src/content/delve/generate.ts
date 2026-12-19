@@ -4,14 +4,14 @@
 // The result is an ordinary QuestDef: the rules, the renderer and the validator treat it
 // like a written quest. The same id always gives the same floor.
 
-import { DX, DY, type Biome, type ChestDef, type ConsumableId, type DoorDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type Theme, type TrapDef } from '../../engine/types';
+import { DX, DY, type Biome, type ChestDef, type DoorDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type Theme, type TrapDef } from '../../engine/types';
 import { pick, roomStaysOpen, SIDE, stepsFrom } from './grid';
 import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
 import { addSidequests } from './sidequests';
-import { DELVE, DELVE_SIZES, delveId, depthOf, floorRand, STREAM, type DelveSpec } from './spec';
+import { DELVE, DELVE_SIZES, delveId, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
 interface Room {
@@ -80,9 +80,13 @@ function monsterTable(depth: number): Array<[MonsterType, number]> {
 /** Room letters: plain letters first, then characters well past ASCII (a map may hold hundreds of rooms). */
 const roomChar = (k: number) => (k < 26 ? String.fromCharCode(65 + k) : k < 52 ? String.fromCharCode(97 + k - 26) : String.fromCharCode(0x100 + k));
 
-/** The setting of floor `floor` (0-based) of a delve. */
+/**
+ * The setting of floor `floor` (0-based) of a delve. A delve of one floor is its last floor too
+ * (the warden waits there, isLastFloor) but keeps a setting of the depths, not the throne hall:
+ * a choice of looks, nothing more.
+ */
 function delveBiome(spec: DelveSpec): Biome {
-  if (spec.floor === spec.floors - 1 && spec.floors > 1) return 'throne';
+  if (isLastFloor(spec) && spec.floors > 1) return 'throne';
   return DEPTHS[(spec.seed + spec.floor) % DEPTHS.length];
 }
 
@@ -105,7 +109,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   // room shapes draw from their own stream, so they never shift what the other features draw
   const rShape = floorRand(spec, attempt, STREAM.shapes);
   const depth = depthOf(spec);
-  const last = spec.floor === spec.floors - 1;
+  const last = isLastFloor(spec);
   const biome = delveBiome(spec);
 
   // ---- rooms
@@ -355,7 +359,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       if (len === 2 && grid[tiles[1] + DY[side] * W + DX[side]] === k) continue;
       if (!staysOpen(m, tiles)) continue;
       const rot: 0 | 1 | 2 | 3 = side === 0 ? 0 : side === 2 ? 2 : side === 3 ? 1 : 3;
-      furniture.push(len === 2 ? (along ? { type, x, y, w: 2, rot } : { type, x, y, h: 2, rot: 1 }) : { type, x, y, rot });
+      // (a piece along a side wall turns its back to that wall: rot 1 against the west wall, 3 the east)
+      furniture.push(len === 2 ? (along ? { type, x, y, w: 2, rot } : { type, x, y, h: 2, rot }) : { type, x, y, rot });
       for (const i of tiles) {
         taken[i] = 1;
         solid[i] = 1;
@@ -364,8 +369,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     }
   });
 
-  // chests: about one room in three, against a wall
-  const consumables: ConsumableId[] = ['draught', 'draught', 'holy_water', 'fire_flask', 'smoke_bomb', 'trap_kit', 'lantern_oil'];
+  // chests: about one room in three, against a wall (their kind and loot come from ./loot.ts)
   rooms.forEach((m, k) => {
     if (k === 0 || !live[k] || r() > 0.35) return;
     for (let tries = 0; tries < 20; tries++) {
@@ -373,8 +377,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       const x = i % W;
       const y = (i - x) / W;
       if (!onWall(m, x, y) || taken[i] || doorTiles.has(i) || !staysOpen(m, [i])) continue;
-      const gold = 20 + Math.floor(r() * 40) + depth * 15;
-      chests.push({ x, y, gold, ...(r() < 0.4 ? { items: [consumables[Math.floor(r() * consumables.length)]] } : {}), ...(r() < 0.2 ? { trap: 1 + Math.floor(r() * 2) } : {}) });
+      chests.push({ x, y, gold: 0 });
       taken[i] = 1;
       solid[i] = 1;
       break;

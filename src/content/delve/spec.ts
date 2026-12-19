@@ -10,7 +10,7 @@ import { rng } from '../../lib/math';
  * and explored tiles. A save remembers this number and is dropped when it differs (storage.ts).
  * Bump DELVE_GEN when a floor's output changes (the delve-gen lines of `npm run rules:hash` move).
  */
-export const DELVE_GEN = 1;
+export const DELVE_GEN = 2;
 
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
@@ -53,6 +53,9 @@ export const DELVE = {
   order: { perDepth: 2, max: 8 },
 };
 
+/** The last floor of a delve (a delve of one floor too): the Deep Warden waits there, and there is no stair down. */
+export const isLastFloor = (spec: DelveSpec) => spec.floor === spec.floors - 1;
+
 /** How deep a floor plays: its number from 0, plus its size's depth bonus. */
 export const depthOf = (spec: DelveSpec) => spec.floor + DELVE_SIZES[spec.size].depthBonus;
 
@@ -86,7 +89,8 @@ export function parseDelveId(id: string): DelveSpec | null {
   const m = new RegExp(`^${DELVE_PREFIX}(${DELVE_SIZE_IDS.join('|')})-(\\d+)-(\\d+)-(\\d+)$`).exec(id);
   if (!m) return null;
   const spec: DelveSpec = { size: m[1] as DelveSize, floors: Number(m[2]), floor: Number(m[3]), seed: Number(m[4]) };
-  return spec.floors >= 1 && spec.floor < spec.floors ? spec : null;
+  // one id a floor: no leading zeros (delve-long-3-02-1 would be another floor's twin, made and kept apart)
+  return spec.floors >= 1 && spec.floor < spec.floors && delveId(spec) === id ? spec : null;
 }
 
 export const isDelve = (id: string) => id.startsWith(DELVE_PREFIX);

@@ -10,7 +10,7 @@ import { buildBoard, EDGE_OPEN, EDGE_WALL, type Board } from '../../engine/board
 import { progressReach, questGround } from '../../engine/validate';
 import { DX, DY, KEY_COLORS, type ChestDef, type ConsumableId, type DoorDef, type KeyColor, type KeyDef, type PieceDef, type QuestDef, type Theme } from '../../engine/types';
 import { doorTiles, occupancy, roomStaysOpen, shuffle, SIDE, stepsFrom, type Occupancy, type Rand } from './grid';
-import { depthOf, floorRand, STREAM, type DelveSize, type DelveSpec } from './spec';
+import { depthOf, floorRand, isLastFloor, STREAM, type DelveSize, type DelveSpec } from './spec';
 
 /** How many of each a floor tries for, by size. */
 const DOOR_WORKS: Record<DelveSize, { secretRooms: number; locks: number; seals: number; stuck: number }> = {
@@ -67,8 +67,10 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
   const goal = goalTile(out, W);
   // a lock or a seal across the way on (or, now and then, guarding a side passage); on the last
   // floor the way to the warden stays clear, the fight there is enough
-  const last = spec.floor === spec.floors - 1 && spec.floors > 1;
+  const last = isLastFloor(spec);
   const across = (reach: Uint8Array, side: number) => (last ? reach[goal] === 1 && r() < 0.5 : !reach[goal] || r() < side);
+  // a vault's door is locked whatever the dice, but on the last floor never across the way to the warden
+  const vaultLock = (i: number, reach: Uint8Array) => vaultDoor(i) && (!last || reach[goal] === 1);
   // ordinary doors in a random order (a few dozen looked at, at most: each look is a walk over the floor)
   const plain = () =>
     shuffle(
@@ -91,7 +93,7 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
     d.lock = color;
     const reach = reachNow().reach;
     const side = sideReached(d, reach, W);
-    if (side !== 1 || !(vaultDoor(i) || across(reach, 0.3)) || !placeKey(out, keys, color, reach, b, occ, r, startRoom, nearSide(d, reach, W))) {
+    if (side !== 1 || !(vaultLock(i, reach) || across(reach, 0.3)) || !placeKey(out, keys, color, reach, b, occ, r, startRoom, nearSide(d, reach, W))) {
       delete d.lock;
       continue;
     }
@@ -274,10 +276,12 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
   let b = buildBoard(q);
   const startRoom = b.region[q.start[0][1] * W + q.start[0][0]];
   const rock = (x: number, y: number) => x >= 1 && y >= 1 && x < W - 1 && y < H - 1 && rows[y][x] === '#';
+  // never beside a side quest's vault: shut until its braziers burn, what it hid could not be found before
+  const vaults = new Set((q.sidequests ?? []).filter((sq) => sq.kind === 'braziers').map((sq) => q.map[sq.y][sq.x]));
   let made = 0;
   for (let tries = 0; tries < want * 30 && made < want; tries++) {
     const room = 1 + Math.floor(r() * (b.letters.length - 1));
-    if (room === startRoom || !b.roomTiles[room]?.length) continue;
+    if (room === startRoom || vaults.has(b.letters[room]) || !b.roomTiles[room]?.length) continue;
     const tiles = b.roomTiles[room];
     const t = tiles[Math.floor(r() * tiles.length)];
     const tx = t % W;

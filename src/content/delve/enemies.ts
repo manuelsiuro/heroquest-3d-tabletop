@@ -8,7 +8,7 @@
 import { DEEP_FOES, DEEP_KINDS, VARIANTS, type Upgrade } from '../deepFoes';
 import type { MonsterPlacement, MonsterType } from '../../engine/types';
 import type { Rand } from './grid';
-import { floorRand, STREAM, type DelveSpec } from './spec';
+import { floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
 
 const chanceAt = (u: Upgrade, depth: number, k: number) => (depth < u.from ? 0 : Math.min(DEEP_FOES.chanceMax, u.chance + (depth - u.from) * u.perDepth) * k);
 
@@ -25,7 +25,7 @@ function roll(r: Rand, list: readonly Upgrade[], depth: number, k: number): Mons
 export function deepenFoes(monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number) {
   const r = floorRand(spec, attempt, STREAM.foes);
   const cap = Math.floor(monsters.length * DEEP_FOES.cap);
-  const k = spec.floor === spec.floors - 1 ? DEEP_FOES.lastFloor : 1;
+  const k = isLastFloor(spec) ? DEEP_FOES.lastFloor : 1;
   let changed = 0;
   for (const m of monsters) {
     if (m.boss || changed >= cap) continue;

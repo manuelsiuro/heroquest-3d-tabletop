@@ -108,9 +108,11 @@ export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: 
     c.relic ? c : sideVault.has(`${c.x},${c.y}`) ? { ...c, kind: 'ornate' } : fillChest(chestKindFor(q.themes[roomOf(c.y * W + c.x)] ?? 'hall', depth, r), c.x, c.y, depth, r),
   );
 
-  // the company's room and the stair's (or the master's) room hold no extra treasure
+  // the company's room and the stair's (or the master's) room hold no extra treasure (on a throne
+  // floor many rooms are throne rooms: the master's is the one it stands in)
   const startRoom = roomOf(q.start[0][1] * W + q.start[0][0]);
-  const exitRoom = q.exit ? roomOf(q.exit[1] * W + q.exit[0]) : (Object.keys(q.themes).find((c) => q.themes[c] === 'throne') ?? '');
+  const boss = q.monsters.find((m) => m.boss);
+  const exitRoom = q.exit ? roomOf(q.exit[1] * W + q.exit[0]) : boss ? roomOf(boss.y * W + boss.x) : '';
   const letters = [...rooms.keys()].filter((c) => c !== startRoom && c !== exitRoom);
 
   // heaps of loot and weapon racks to search
