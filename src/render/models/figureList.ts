@@ -7,6 +7,7 @@ export const FIGURE_IDS = [
   'ranger',
   'arcanist',
   'companion',
+  'captive',
   'goblin',
   'orc',
   'skeleton',
@@ -31,5 +32,5 @@ export const CLIPS = ['idle', 'walk', 'attack', 'shoot', 'cast', 'hit', 'death',
 /** Bones every figure has, whatever its shape. */
 export const BONES = ['root', 'base', 'hips', 'torso', 'head'] as const;
 
-/** Limits for one packed .glb (seventeen figures take about 7.3 MB). */
+/** Limits for one packed .glb (eighteen figures take about 7.7 MB). */
 export const BUDGET = { bytes: 600 * 1024, bossBytes: 800 * 1024, tris: 12000, bossTris: 15000, totalBytes: 9 * 1024 * 1024 };

@@ -19,6 +19,7 @@ import { validateQuest } from '../src/engine/validate';
 import { DX, DY, GameState, SIDEQUEST_KINDS, type HeroClass, type SidequestDef, type SidequestKind } from '../src/engine/types';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
+import { questFigures } from '../src/render/models';
 import { linesFor } from '../src/ui/chronicle';
 import { sidequestLines } from '../src/ui/sidequests';
 import { actorName, tr } from '../src/ui/text';
@@ -189,6 +190,15 @@ describe('side quests: the rules', () => {
     // done before the floor is left
     const kinds = r.events.map((e) => e.t);
     expect(kinds.indexOf('sidequest')).toBeLessThan(kinds.indexOf('won'));
+  });
+
+  it("rescue: the captive has a figure of its own, the written quest's cartographer keeps the companion's", () => {
+    const rescue = questFigures(questById(floorWith(['rescue'])), ['sellsword']);
+    expect(rescue).toContain('captive');
+    expect(rescue).not.toContain('companion');
+    const written = QUESTS.find((q) => q.companion)!;
+    expect(questFigures(written, ['sellsword'])).toContain('companion');
+    expect(questFigures(written, ['sellsword'])).not.toContain('captive');
   });
 
   it('rescue: foes next to the freed prisoner strike them; slain, the side quest fails', () => {
