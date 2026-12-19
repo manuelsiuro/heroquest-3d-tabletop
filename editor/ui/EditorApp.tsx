@@ -128,7 +128,33 @@ export function EditorApp() {
   const [showFog, setShowFog] = useState<boolean>(initialPrefs.showFog ?? false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
+  const [cacheEpoch, setCacheEpoch] = useState(0);
+  const prev3dActiveRef = useRef<boolean>(false);
   const [library, setLibrary] = useState<ScenarioPack[]>(() => loadLibrary());
+
+  // Bump cacheEpoch whenever Viewport3D or PlaytestModal unmounts so ModelPreview3D
+  // cleanly rebuilds after World.dispose() clears shared Three.js caches.
+  const is3dActive = (viewMode === '3d' || viewMode === 'split') && modal !== 'playtest';
+  useEffect(() => {
+    if (prev3dActiveRef.current && !is3dActive) {
+      setCacheEpoch((n) => n + 1);
+    }
+    prev3dActiveRef.current = is3dActive;
+  }, [is3dActive]);
+  const prevQualityRef = useRef(quality);
+  useEffect(() => {
+    if (prevQualityRef.current !== quality) {
+      prevQualityRef.current = quality;
+      setCacheEpoch((n) => n + 1);
+    }
+  }, [quality]);
+  const prevModalRef = useRef<ActiveModal>(modal);
+  useEffect(() => {
+    if (prevModalRef.current === 'playtest' && modal !== 'playtest') {
+      setCacheEpoch((n) => n + 1);
+    }
+    prevModalRef.current = modal;
+  }, [modal]);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const blueprintRef = useRef<BlueprintHandle>(null);
@@ -632,7 +658,16 @@ export function EditorApp() {
 
       {/* Main Workspace */}
       <div className="ed-workspace">
-        <ToolPalette quest={chapter.quest} tool={tool} opts={opts} onTool={setTool} onOpts={patchOpts} />
+        <ToolPalette
+          quest={chapter.quest}
+          tool={tool}
+          opts={opts}
+          quality={quality}
+          cacheEpoch={cacheEpoch}
+          hidePreview={modal === 'playtest'}
+          onTool={setTool}
+          onOpts={patchOpts}
+        />
 
         <main className="ed-center">
           <div className="ed-viewports">

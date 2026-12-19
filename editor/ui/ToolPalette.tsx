@@ -30,7 +30,10 @@ import {
 } from '../core/catalog';
 import { nextFreeRoomLetter, usedRoomLetters } from '../core/grid';
 import type { QuestDef } from '../../src/engine/types';
+import type { Quality } from '../../src/render/types';
+import { resolvePreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon, type EdIconName } from './icons';
+import { ModelPreview3D } from './ModelPreview3D';
 
 const TOOLS: Array<{ id: ToolId; icon: EdIconName; label: string; key: string; sepAfter?: boolean }> = [
   { id: 'select', icon: 'select', label: 'Select / Move', key: 'V' },
@@ -59,14 +62,18 @@ interface ToolPaletteProps {
   quest: QuestDef;
   tool: ToolId;
   opts: ToolOptions;
+  quality: Quality;
+  cacheEpoch: number;
+  hidePreview?: boolean;
   onTool(t: ToolId): void;
   onOpts(patch: Partial<ToolOptions>): void;
 }
 
-export function ToolPalette({ quest, tool, opts, onTool, onOpts }: ToolPaletteProps) {
+export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts }: ToolPaletteProps) {
   const [showDeep, setShowDeep] = useState(true);
   const usedLetters = usedRoomLetters(quest);
   const activeToolMeta = TOOLS.find((t) => t.id === tool)!;
+  const previewSpec = hidePreview ? null : resolvePreviewSpec(tool, opts);
 
   return (
     <aside className="ed-left" aria-label="Editor tools">
@@ -97,6 +104,15 @@ export function ToolPalette({ quest, tool, opts, onTool, onOpts }: ToolPalettePr
             {activeToolMeta.key}
           </span>
         </div>
+        {previewSpec && (
+          <ModelPreview3D
+            spec={previewSpec}
+            opts={opts}
+            quality={quality}
+            cacheEpoch={cacheEpoch}
+            onOpts={onOpts}
+          />
+        )}
         <div className="ed-subpalette-body">
           {(tool === 'paint' || tool === 'rect' || tool === 'fill') && (
             <>
