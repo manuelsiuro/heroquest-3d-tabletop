@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import type { Actor, GameEvent, MonsterType, WeaponId } from '../../engine/types';
 import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
+import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spells';
 import { t } from '../../i18n';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
@@ -18,10 +19,10 @@ const SIDE = (a: Actor): 'hero' | 'foe' => (a.kind === 'monster' ? 'foe' : 'hero
 /** What a ranged attacker shoots. */
 function shotOf({ sh }: AnimCtx, a: Actor) {
   if (a.kind === 'hero') {
-    const weapon = sh.heroes.find((h) => h.id === a.id)?.equipment.weapon;
+    const weapon = heroById(sh, a.id)?.equipment.weapon;
     return (weapon && WEAPON_SHOT[weapon]) ?? 'arrow';
   }
-  const type = a.kind === 'monster' ? sh.monsters.find((m) => m.id === a.id)?.type : undefined;
+  const type = a.kind === 'monster' ? monsterById(sh, a.id)?.type : undefined;
   return (type && MONSTER_SHOT[type]) ?? 'ash';
 }
 
@@ -87,6 +88,8 @@ export const combat = {
       } else hooks.sound('swing');
     }
     await showAttackDice(cx, e);
+    // the blow lands (a lurker struck is in the open)
+    cx.mirror(e);
     world.fx.impact(world.chest(to), e.damage > 0);
     if (e.damage > 0) {
       hooks.sound(e.to.kind === 'hero' ? 'hurt' : 'hit');
@@ -112,6 +115,7 @@ export const combat = {
   damage: async (e, cx) => {
     const { world, hooks, pause } = cx;
     const to = keyOf(e.to);
+    cx.mirror(e);
     world.fx.impact(world.chest(to), true);
     world.anim(to, 'hit');
     world.floatText(world.head(to), `-${e.amount}`, TEXT.damage);
@@ -143,8 +147,7 @@ export const combat = {
     const key = keyOf(who);
     if (who.kind === 'monster' && fallen.has(who.id)) {
       // it fell into a chasm: already gone from sight
-      const m = sh.monsters.find((mm) => mm.id === who.id);
-      if (m) m.alive = false;
+      cx.mirror(e);
       killStreak(e.by, e.streak);
       world.remove(key);
       refreshVision();
@@ -154,8 +157,7 @@ export const combat = {
     const mid = who.kind === 'monster' ? who.id : null;
     const bn = mid ? events.find((x, k): x is Extract<GameEvent, { t: 'bones' }> => k > cx.i && x.t === 'bones' && x.id === mid) : undefined;
     if (mid && bn) {
-      const m = sh.monsters.find((mm) => mm.id === mid);
-      if (m) m.alive = false;
+      cx.mirror(e);
       killStreak(e.by, e.streak);
       hooks.sound('bones');
       await world.collapseToBones(key, mid, bn.x, bn.y);
@@ -165,16 +167,13 @@ export const combat = {
     hooks.sound(who.kind === 'hero' ? 'heroDeath' : 'death');
     const dur = world.anim(key, 'death');
     if (who.kind === 'monster') {
-      const m = sh.monsters.find((mm) => mm.id === who.id);
+      const m = monsterById(sh, who.id);
       // a hero's killing blow: a brief slow-motion beat leaning towards the victim (longer for a boss)
       if (e.by && !o.fast && !o.reducedMotion) world.slowMo(world.chest(key), m?.boss ? 1.1 : 0.5);
       killStreak(e.by, e.streak);
-      if (m) m.alive = false;
+      cx.mirror(e);
       if (m?.boss) world.shake(0.3);
-    } else if (who.kind === 'hero') {
-      const h = sh.heroes.find((hh) => hh.id === who.id);
-      if (h) h.alive = false;
-    }
+    } else cx.mirror(e);
     world.fx.burst('ash', world.chest(key));
     await world.wait(Math.min(dur, 1.8) * (o.fast ? 0.7 : 1));
     if (who.kind === 'monster') world.remove(key);
@@ -218,8 +217,8 @@ export const combat = {
   },
 
   pushed: async (e, cx) => {
-    const { world, speed, refreshVision, setPos } = cx;
-    setPos({ kind: 'monster', id: e.id }, e.x, e.y);
+    const { world, speed, refreshVision } = cx;
+    cx.mirror(e);
     await world.slide(`monster:${e.id}`, e.x, e.y, 0.35 * speed);
     refreshVision();
   },

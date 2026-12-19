@@ -2,7 +2,9 @@
 
 import { t } from '../../i18n';
 import type { GameEvent } from '../../engine/types';
+import { heroById, monsterById } from '../../engine/queries';
 import { type AnimCtx, captiveT, type Handlers, keyOf, TEXT } from './context';
+import { doorOf, newShrine, propOf, trapOf, chestOf } from './mirror';
 
 const pickupOrDrop = (e: Extract<GameEvent, { t: 'pickup' | 'drop' }>, cx: AnimCtx) => {
   const { world, hooks } = cx;
@@ -12,10 +14,7 @@ const pickupOrDrop = (e: Extract<GameEvent, { t: 'pickup' | 'drop' }>, cx: AnimC
 
 const freeOrLead = async (e: Extract<GameEvent, { t: 'free' | 'lead' }>, cx: AnimCtx) => {
   const { world, hooks, sh, pause } = cx;
-  if (sh.companion) {
-    sh.companion.freed = true;
-    sh.companion.leader = e.hero;
-  }
+  cx.mirror(e);
   world.fx.burst(e.t === 'free' ? 'seal' : 'dust', world.chest('companion'));
   hooks.sound(e.t === 'free' ? 'free' : 'select');
   world.anim('companion', 'cheer');
@@ -26,8 +25,8 @@ const freeOrLead = async (e: Extract<GameEvent, { t: 'free' | 'lead' }>, cx: Ani
 
 export const explore = {
   select: (e, cx) => {
-    const { world, hooks, sh } = cx;
-    sh.active = e.hero;
+    const { world, hooks } = cx;
+    cx.mirror(e);
     world.setActive(`hero:${e.hero}`);
     hooks.sound('select');
   },
@@ -40,7 +39,7 @@ export const explore = {
   },
 
   step: async (e, cx) => {
-    const { world, hooks, events, stepDur, refreshVision, setPos } = cx;
+    const { world, hooks, events, stepDur, refreshVision } = cx;
     // a run of steps by the same figure plays as one walk
     const key = keyOf(e.who);
     let j = cx.i;
@@ -49,14 +48,14 @@ export const explore = {
       if (s.t !== 'step' || keyOf(s.who) !== key) {
         // the companion's step is interleaved with its leader's: let it ride along
         if (s.t === 'step' && s.who.kind === 'companion' && e.who.kind === 'hero') {
-          setPos(s.who, s.x, s.y);
+          cx.mirror(s);
           void world.stepTo('companion', s.x, s.y, stepDur);
           j++;
           continue;
         }
         break;
       }
-      setPos(s.who, s.x, s.y);
+      cx.mirror(s);
       if (j % 2 === 0) hooks.sound(e.who.kind === 'monster' ? 'stepMonster' : 'step');
       await world.stepTo(key, s.x, s.y, stepDur);
       refreshVision();
@@ -69,8 +68,8 @@ export const explore = {
 
   door: async (e, cx) => {
     const { world, hooks, sh, pause, refreshVision } = cx;
-    const d = sh.doors.find((dd) => dd.id === e.id);
-    if (d) d.open = true;
+    const d = doorOf(sh, e.id);
+    cx.mirror(e);
     const hero = `hero:${e.hero}`;
     if (d) world.face(hero, d.x, d.y);
     world.openDoor(e.id);
@@ -84,7 +83,7 @@ export const explore = {
     const { world, hooks, sh, pause, refreshVision } = cx;
     refreshVision();
     hooks.sound('alert');
-    const hero = sh.heroes.find((h) => h.id === sh.active);
+    const hero = heroById(sh, sh.active);
     const seen = sh.monsters.filter((m) => e.ids.includes(m.id)).map((m) => [m.x, m.y] as [number, number]);
     world.frameTiles(hero ? [[hero.x, hero.y], ...seen] : seen);
     for (const id of e.ids) world.floatText(world.head(`monster:${id}`), '!', TEXT.alert, true);
@@ -93,7 +92,9 @@ export const explore = {
 
   ambush: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
-    const m = sh.monsters.find((mm) => mm.id === e.id);
+    const m = monsterById(sh, e.id);
+    // out of hiding: the shadow state sees it from now on
+    cx.mirror(e);
     if (m) {
       world.setShown(`monster:${e.id}`, true);
       await world.appear(`monster:${e.id}`);
@@ -106,9 +107,10 @@ export const explore = {
 
   trap: async (e, cx) => {
     const { world, hooks, sh, next, pause } = cx;
-    const h = sh.heroes.find((hh) => hh.id === e.hero)!;
+    const h = heroById(sh, e.hero);
     const tr = next.traps.find((tt) => tt.x === h.x && tt.y === h.y);
     if (tr) world.revealTrap(tr.id, tr.type, tr.x, tr.y);
+    cx.mirror(e);
     hooks.sound(`trap_${e.trap}`);
     world.fx.trap(e.trap, world.chest([h.x, h.y]));
     world.shake(0.15);
@@ -122,12 +124,16 @@ export const explore = {
 
   found: async (e, cx) => {
     const { world, hooks, sh, next, pause } = cx;
+    // what the shadow state did not know yet, read before it learns it: a trap newly seen (the owl
+    // lens finds them as the hero walks), a secret door newly found, an illusory wall that stands open
+    const fresh = new Set(next.traps.filter((tr) => tr.found && !tr.spent && !trapOf(sh, tr.id)?.found).map((tr) => tr.id));
+    const doors = next.doors.filter((d) => d.secret && d.found && !doorOf(sh, d.id)?.found);
+    const opened = doors.some((d) => d.open && doorOf(sh, d.id)?.open === false);
+    cx.mirror(e);
     for (const tr of next.traps) {
       if (!tr.found || tr.spent) continue;
-      // a trap newly seen (the owl lens finds them as the hero walks): a puff where it lies
-      if (!sh.traps.find((x) => x.id === tr.id)?.found) world.fx.burst('dust', world.chest([tr.x, tr.y]));
-      const st = sh.traps.find((x) => x.id === tr.id);
-      if (st) st.found = true;
+      // a puff where a new one lies
+      if (fresh.has(tr.id)) world.fx.burst('dust', world.chest([tr.x, tr.y]));
       world.revealTrap(tr.id, tr.type, tr.x, tr.y);
     }
     hooks.sound(e.traps || e.secrets ? 'found' : 'search');
@@ -137,25 +143,17 @@ export const explore = {
       e.traps || e.secrets ? TEXT.gold : TEXT.nothing
     );
     // a secret door newly found: a puff where it stands; an illusory wall found stands open, and sight passes it
-    let opened = false;
-    for (const d of next.doors) {
-      if (!d.secret || !d.found) continue;
-      const sd = sh.doors.find((x) => x.id === d.id);
-      if (sd?.found) continue;
-      world.fx.burst('dust', world.chest([d.x, d.y]));
-      if (!sd) continue;
-      sd.found = true;
-      if (d.open && !sd.open) sd.open = opened = true;
-    }
+    for (const d of doors) world.fx.burst('dust', world.chest([d.x, d.y]));
     if (opened) cx.refreshVision();
     await pause(0.6);
   },
 
   disarm: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
-    const tr = sh.traps.find((tt) => tt.id === e.trap);
+    const tr = trapOf(sh, e.trap);
     if (tr) world.fx.burst('dust', world.chest([tr.x, tr.y]));
     world.removeTrap(e.trap);
+    cx.mirror(e);
     hooks.sound('disarm');
     await pause(0.4);
   },
@@ -163,8 +161,9 @@ export const explore = {
   chest: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
     world.openChest(e.id);
+    cx.mirror(e);
     hooks.sound('chest');
-    const c = sh.chests.find((cc) => cc.id === e.id);
+    const c = chestOf(sh, e.id);
     const at = c ? world.chest([c.x, c.y]) : world.chest(`hero:${e.hero}`);
     await pause(0.35);
     if (e.gold) {
@@ -216,36 +215,29 @@ export const explore = {
   seal: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
     world.sealAltar(e.id);
-    const p = sh.props.find((pp) => pp.id === e.id);
-    if (p) {
-      p.sealed = true;
-      world.fx.burst('seal', world.chest([p.x, p.y]));
-    }
+    const p = propOf(sh, e.id);
+    cx.mirror(e);
+    if (p) world.fx.burst('seal', world.chest([p.x, p.y]));
     hooks.sound('seal');
     world.shake(0.1);
     await pause(0.9);
   },
 
   escape: async (e, cx) => {
-    const { world, hooks, sh, refreshVision } = cx;
-    const who = e.who;
-    const key = keyOf(who);
+    const { world, hooks, refreshVision } = cx;
     hooks.sound('escape');
-    await world.descend(key);
-    if (who.kind === 'hero') {
-      const h = sh.heroes.find((hh) => hh.id === who.id);
-      if (h) h.escaped = true;
-    } else if (sh.companion) sh.companion.escaped = true;
+    await world.descend(keyOf(e.who));
+    cx.mirror(e);
     refreshVision();
   },
 
   kindle: async (e, cx) => {
-    const { world, hooks, sh, pause } = cx;
+    const { world, hooks, pause } = cx;
     const hero = `hero:${e.hero}`;
     const tile = world.brazierTile(e.id);
     if (tile) world.face(hero, tile[0], tile[1]);
     world.anim(hero, 'cast');
-    if (!sh.kindled.includes(e.id)) sh.kindled.push(e.id);
+    cx.mirror(e);
     await pause(0.2);
     hooks.sound('kindle');
     const d = world.kindle(e.id);
@@ -263,9 +255,9 @@ export const explore = {
       await pause(1.1);
     } else if (e.kind === 'shrine') {
       // the shrine the engine placed: the one in the new state the shadow does not know yet
-      const p = next.props.find((pp) => pp.type === 'shrine' && !sh.props.some((q2) => q2.id === pp.id));
+      const p = newShrine(sh, next);
       if (p) {
-        sh.props.push({ ...p, sealed: false });
+        cx.mirror(e);
         world.frameTiles([[p.x, p.y]]);
         hooks.sound('rumble');
         await world.raiseShrine({ ...p, sealed: false });
@@ -277,11 +269,9 @@ export const explore = {
   pray: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
     const hero = `hero:${e.hero}`;
-    const p = sh.props.find((pp) => pp.id === e.id);
-    if (p) {
-      p.sealed = true;
-      world.face(hero, p.x, p.y);
-    }
+    const p = propOf(sh, e.id);
+    cx.mirror(e);
+    if (p) world.face(hero, p.x, p.y);
     world.anim(hero, 'cast');
     hooks.sound('pray');
     const d = world.pray(e.id);

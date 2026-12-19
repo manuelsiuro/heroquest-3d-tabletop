@@ -1,15 +1,14 @@
 // Room pieces worked by the heroes: powder barrels, chandeliers, levers, gates, statues, bridges.
 
-import { chandelierTiles } from '../../engine/queries';
+import { chandelierTiles, pieceById } from '../../engine/queries';
 import type { Handlers } from './context';
 
 export const pieces = {
   explode: async (e, cx) => {
-    const { world, hooks, o, sh, pause, heroWorks } = cx;
-    const p = sh.pieces.find((pp) => pp.id === e.id);
+    const { world, hooks, o, pause, heroWorks } = cx;
     // the hero's blow or shot set it off (a flask or a scroll played its own throw)
     if (cx.i === 0) await heroWorks([e.x, e.y], 0.3);
-    if (p) p.gone = true;
+    cx.mirror(e);
     world.frameTiles([[e.x, e.y]]);
     hooks.sound('fuse');
     await world.explodeBarrel(e.id, e.x, e.y);
@@ -19,10 +18,10 @@ export const pieces = {
 
   chandelier: async (e, cx) => {
     const { world, hooks, sh, pause, heroWorks } = cx;
-    const p = sh.pieces.find((pp) => pp.id === e.id);
+    const p = pieceById(sh, e.id);
     if (cx.i === 0) await heroWorks([e.x, e.y], 1.05);
     const tiles = p ? chandelierTiles(sh, p) : [[e.x, e.y] as [number, number]];
-    if (p) p.gone = true;
+    cx.mirror(e);
     world.frameTiles(tiles);
     hooks.sound('chain');
     await world.dropChandelier(e.id, tiles);
@@ -31,18 +30,16 @@ export const pieces = {
   },
 
   lever: async (e, cx) => {
-    const { world, hooks, sh, heroWorks } = cx;
-    const p = sh.pieces.find((pp) => pp.id === e.id);
+    const { world, hooks, heroWorks } = cx;
     if (cx.i === 0) await heroWorks(world.pieceTile(e.id));
-    if (p) p.on = e.on;
+    cx.mirror(e);
     hooks.sound('lever');
     await world.pullLever(e.id, e.on);
   },
 
   gate: async (e, cx) => {
-    const { world, hooks, sh, speed, refreshVision } = cx;
-    const d = sh.doors.find((dd) => dd.id === e.id);
-    if (d) d.open = e.open;
+    const { world, hooks, speed, refreshVision } = cx;
+    cx.mirror(e);
     world.frameTiles(world.doorTiles(e.id));
     hooks.sound(e.open ? 'gate' : 'gateDown');
     const done = world.setGate(e.id, e.open);
@@ -51,14 +48,9 @@ export const pieces = {
   },
 
   shove: async (e, cx) => {
-    const { world, hooks, sh, speed, heroWorks } = cx;
-    const p = sh.pieces.find((pp) => pp.id === e.id);
+    const { world, hooks, speed, heroWorks } = cx;
     if (cx.i === 0) await heroWorks(world.pieceTile(e.id));
-    if (p) {
-      p.x = e.x;
-      p.y = e.y;
-      if (e.filled) p.gone = true;
-    }
+    cx.mirror(e);
     hooks.sound('scrape');
     const done = world.shoveStatue(e.id, e.x, e.y, Boolean(e.filled));
     if (e.filled) await done;
@@ -67,10 +59,9 @@ export const pieces = {
   },
 
   cut: async (e, cx) => {
-    const { world, hooks, sh, speed, heroWorks } = cx;
-    const p = sh.pieces.find((pp) => pp.id === e.id);
+    const { world, hooks, speed, heroWorks } = cx;
     if (cx.i === 0) await heroWorks(world.pieceTile(e.id));
-    if (p) p.gone = true;
+    cx.mirror(e);
     hooks.sound('snap');
     const done = world.cutBridge(e.id);
     await Promise.race([done, world.wait(0.9 * speed)]);

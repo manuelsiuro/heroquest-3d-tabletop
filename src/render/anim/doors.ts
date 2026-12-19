@@ -4,15 +4,14 @@
 import { t } from '../../i18n';
 import { countHits } from '../../engine/dice';
 import { computeVisible } from '../../engine/los';
-import { monsterVisible } from '../../engine/queries';
+import { monsterById, monsterVisible, pieceById } from '../../engine/queries';
 import { type Handlers, TEXT } from './context';
+import { doorOf } from './mirror';
 
 export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'break' | 'switch' | 'unseal'> = {
   key: async (e, cx) => {
-    const { world, hooks, sh, pause } = cx;
-    const h = sh.heroes.find((hh) => hh.id === e.hero);
-    if (h) h.keys = [...(h.keys ?? []), e.key];
-    if (sh.keys) sh.keys = sh.keys.filter((k) => !(k.key === e.key && k.x === e.x && k.y === e.y));
+    const { world, hooks, pause } = cx;
+    cx.mirror(e);
     hooks.sound('found');
     if (e.chest) world.fx.burst('glint', world.chest([e.x, e.y]));
     else void world.takeKey(e.key, e.x, e.y);
@@ -21,8 +20,8 @@ export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'brea
   },
 
   keyDrop: async (e, cx) => {
-    const { world, hooks, sh, pause } = cx;
-    sh.keys = [...(sh.keys ?? []), { key: e.key, x: e.x, y: e.y }];
+    const { world, hooks, pause } = cx;
+    cx.mirror(e);
     hooks.sound('drop');
     await world.dropKey(e.key, e.x, e.y);
     await pause(0.15);
@@ -30,10 +29,8 @@ export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'brea
 
   unlock: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
-    const h = sh.heroes.find((hh) => hh.id === e.hero);
-    const i = h?.keys?.indexOf(e.key) ?? -1;
-    if (h?.keys && i >= 0) h.keys.splice(i, 1);
-    const d = sh.doors.find((dd) => dd.id === e.id);
+    cx.mirror(e);
+    const d = doorOf(sh, e.id);
     if (d) world.face(`hero:${e.hero}`, d.x, d.y);
     hooks.sound('click');
     await world.unlockDoor(e.id);
@@ -42,11 +39,10 @@ export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'brea
 
   bash: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
-    const d = sh.doors.find((dd) => dd.id === e.id);
-    if (d) {
-      d.toughness = e.left;
-      await cx.heroWorks([d.x, d.y]);
-    }
+    const d = doorOf(sh, e.id);
+    // the blow, and the sleepers its noise wakes (nothing reads them before they show, below)
+    cx.mirror(e);
+    if (d) await cx.heroWorks([d.x, d.y]);
     const hits: number[] = [];
     e.dice.forEach((f, i) => countHits([f]) && hits.push(i));
     await hooks.dice(
@@ -63,11 +59,8 @@ export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'brea
     if (e.woke.length) {
       const vis = computeVisible(cx.b, sh);
       for (const id of e.woke) {
-        const m = sh.monsters.find((mm) => mm.id === id);
-        if (!m) continue;
-        m.aware = true;
-        m.lurking = false;
-        if (monsterVisible(sh, vis, m)) world.floatText(world.head(`monster:${id}`), '!', TEXT.alert, true);
+        const m = monsterById(sh, id);
+        if (m && monsterVisible(sh, vis, m)) world.floatText(world.head(`monster:${id}`), '!', TEXT.alert, true);
       }
       hooks.sound('alert');
     }
@@ -76,12 +69,9 @@ export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'brea
 
   break: async (e, cx) => {
     const { world, hooks, sh, pause, refreshVision } = cx;
-    const d = sh.doors.find((dd) => dd.id === e.id);
-    if (d) {
-      d.open = true;
-      d.broken = true;
-      world.fx.burst('crash', world.chest([d.x, d.y]));
-    }
+    const d = doorOf(sh, e.id);
+    cx.mirror(e);
+    if (d) world.fx.burst('crash', world.chest([d.x, d.y]));
     hooks.sound('crash');
     await world.smashDoor(e.id);
     await pause(0.3);
@@ -90,20 +80,17 @@ export const doors: Pick<Handlers, 'key' | 'keyDrop' | 'unlock' | 'bash' | 'brea
 
   switch: async (e, cx) => {
     const { world, hooks, sh, heroWorks } = cx;
-    const p = sh.pieces.find((pp) => pp.id === e.id);
+    const p = pieceById(sh, e.id);
     await heroWorks(world.pieceTile(e.id));
-    if (p) p.on = true;
+    cx.mirror(e);
     hooks.sound(p?.type === 'sconce' ? 'lever' : 'chant');
     await world.workSwitch(e.id);
   },
 
   unseal: async (e, cx) => {
     const { world, hooks, sh, speed, refreshVision } = cx;
-    const d = sh.doors.find((dd) => dd.id === e.id);
-    if (d) {
-      d.open = true;
-      d.found = true;
-    }
+    const d = doorOf(sh, e.id);
+    cx.mirror(e);
     world.frameTiles(world.doorTiles(e.id));
     hooks.sound(d?.secret ? 'scrape' : 'ward');
     await Promise.race([world.unsealDoor(e.id), world.wait(1.3 * speed)]);
