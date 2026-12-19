@@ -2,14 +2,13 @@
 import { DREAD } from '../content/dread';
 import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { HEROES } from '../content/heroes';
-import { MONSTERS } from '../content/monsters';
+import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { DELVE_BELT, LOCK } from '../content/delveLoot';
 import { TALENT } from '../content/growth';
 import { ELITE } from '../content/elites';
 import { PIECE } from '../content/pieces';
-import { BEHAVIOUR } from '../content/monsters';
 import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
