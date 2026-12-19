@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { validateQuest } from '../../src/engine/validate';
 import {
+  autoCropMap,
   createBlankChapter,
   createBlankQuest,
   createBlankScenario,
   floodFillTile,
+  isRoomChar,
   mapSize,
   nextFreeRoomLetter,
   paintRect,
@@ -114,5 +116,40 @@ describe('editor/core/grid', () => {
     expect(q1.doors[0].x).toBe(q0.doors[0].x + 1);
     expect(q1.monsters[0].x).toBe(q0.monsters[0].x + 1);
     expect(validateQuest(q1)).toEqual([]);
+  });
+
+  it('generates unique scenario IDs, rejects unsafe room chars, and syncs roomShapes', () => {
+    const p1 = createBlankScenario();
+    const p2 = createBlankScenario();
+    expect(p1.id).not.toBe(p2.id);
+
+    expect(isRoomChar('A')).toBe(true);
+    expect(isRoomChar("'")).toBe(false);
+    expect(isRoomChar('\\')).toBe(false);
+    expect(isRoomChar('"')).toBe(false);
+    expect(isRoomChar('\n')).toBe(false);
+
+    const q = { ...createBlankQuest(), roomShapes: { A: 'rect' as const, B: 'rect' as const, C: 'rect' as const } };
+    const painted = paintTile(q, 7, 3, 'D', 1, 'forge');
+    expect(painted.roomShapes?.D).toBe('rect');
+  });
+
+  it('autoCropMap trims excess rock borders and resizeMap clips border doors & rebases bridges', () => {
+    const q0 = createBlankQuest();
+    const big = resizeMap(q0, 25, 19, { anchor: 'center' });
+    const cropped = autoCropMap(big, 1);
+    expect(mapSize(cropped)).toEqual({ w: 17, h: 11 });
+    expect(validateQuest(cropped)).toEqual([]);
+
+    const withBridge = {
+      ...q0,
+      pieces: [{ type: 'bridge' as const, x: 0, y: 2, tiles: [[0, 2], [1, 2]] as Array<[number, number]> }],
+      doors: [{ x: 0, y: 2, d: 'W' as const }, ...q0.doors],
+    };
+    const shifted = shiftMap(withBridge, -1, 0);
+    // Out-of-bounds door half-edge is dropped; bridge rebases to surviving tile [0,2]
+    expect(shifted.doors.every((d) => d.x >= 0)).toBe(true);
+    expect(shifted.pieces?.[0].tiles).toEqual([[0, 2]]);
+    expect(shifted.pieces?.[0].x).toBe(0);
   });
 });

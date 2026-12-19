@@ -14,62 +14,96 @@ function str(v: string): string {
   return JSON.stringify(v);
 }
 
+const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
+
+function tsStr(v: string): string {
+  return (
+    "'" +
+    v
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\n/g, '\\n')
+      .replace(/\r/g, '\\r')
+      .replace(/\t/g, '\\t')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029') +
+    "'"
+  );
+}
+
+function fmtValue(val: unknown): string {
+  if (val === null) return 'null';
+  if (val === undefined) return 'undefined';
+  if (typeof val === 'string') return tsStr(val);
+  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
+  if (Array.isArray(val)) {
+    return `[${val.map((item) => fmtValue(item)).join(', ')}]`;
+  }
+  if (typeof val === 'object') {
+    const entries = Object.entries(val as Record<string, unknown>).filter(([, v]) => v !== undefined);
+    if (!entries.length) return '{}';
+    const pairs = entries.map(([k, v]) => `${IDENT_RE.test(k) ? k : tsStr(k)}: ${fmtValue(v)}`);
+    return `{ ${pairs.join(', ')} }`;
+  }
+  return String(val);
+}
+
 function fmtObject(val: unknown): string {
-  return JSON.stringify(val, null, 2)
-    .replace(/"([a-zA-Z_][a-zA-Z0-9_]*)":/g, '$1:')
-    .replace(/"/g, "'");
+  return fmtValue(val);
 }
 
 export function exportQuestTs(chapter: ScenarioChapter): string {
   const q = chapter.quest;
-  const constName = q.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'CUSTOM_QUEST';
+  let constName = q.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'CUSTOM_QUEST';
+  if (/^\d/.test(constName)) constName = `QUEST_${constName}`;
+  const docText = `${chapter.i18n.title.en || q.id}: ${chapter.i18n.goal.en || ''}`.replace(/\*\//g, '*\\/');
   const lines: string[] = [];
   lines.push("import { QuestDef } from '../../engine/types';");
   lines.push('');
-  lines.push(`/** ${chapter.i18n.title.en || q.id}: ${chapter.i18n.goal.en || ''} */`);
+  lines.push(`/** ${docText} */`);
   lines.push(`export const ${constName}: QuestDef = {`);
-  lines.push(`  id: '${q.id}',`);
+  lines.push(`  id: ${tsStr(q.id)},`);
   lines.push(`  order: ${q.order},`);
   if (q.tutorial) lines.push('  tutorial: true,');
   lines.push('  map: [');
-  for (const row of q.map) lines.push(`    '${row}',`);
+  for (const row of q.map) lines.push(`    ${tsStr(row)},`);
   lines.push('  ],');
   lines.push(`  themes: ${fmtObject(q.themes)},`);
-  lines.push(`  biome: '${q.biome}',`);
+  lines.push(`  biome: ${tsStr(q.biome)},`);
   lines.push(`  start: [${q.start.map(([x, y]) => `[${x}, ${y}]`).join(', ')}],`);
   if (q.exit) lines.push(`  exit: [${q.exit[0]}, ${q.exit[1]}],`);
-  lines.push(`  doors: [${q.doors.length ? '\n' + q.doors.map((d) => `    ${fmtObject(d).replace(/\n\s*/g, ' ')},`).join('\n') + '\n  ' : ''}],`);
+  lines.push(`  doors: [${q.doors.length ? '\n' + q.doors.map((d) => `    ${fmtObject(d)},`).join('\n') + '\n  ' : ''}],`);
   lines.push(
-    `  monsters: [${q.monsters.length ? '\n' + q.monsters.map((m) => `    ${fmtObject(m).replace(/\n\s*/g, ' ')},`).join('\n') + '\n  ' : ''}],`
+    `  monsters: [${q.monsters.length ? '\n' + q.monsters.map((m) => `    ${fmtObject(m)},`).join('\n') + '\n  ' : ''}],`
   );
-  lines.push(`  chests: [${q.chests.length ? '\n' + q.chests.map((c) => `    ${fmtObject(c).replace(/\n\s*/g, ' ')},`).join('\n') + '\n  ' : ''}],`);
+  lines.push(`  chests: [${q.chests.length ? '\n' + q.chests.map((c) => `    ${fmtObject(c)},`).join('\n') + '\n  ' : ''}],`);
   lines.push(
-    `  furniture: [${q.furniture.length ? '\n' + q.furniture.map((f) => `    ${fmtObject(f).replace(/\n\s*/g, ' ')},`).join('\n') + '\n  ' : ''}],`
+    `  furniture: [${q.furniture.length ? '\n' + q.furniture.map((f) => `    ${fmtObject(f)},`).join('\n') + '\n  ' : ''}],`
   );
-  lines.push(`  traps: [${q.traps.length ? '\n' + q.traps.map((t) => `    ${fmtObject(t).replace(/\n\s*/g, ' ')},`).join('\n') + '\n  ' : ''}],`);
+  lines.push(`  traps: [${q.traps.length ? '\n' + q.traps.map((t) => `    ${fmtObject(t)},`).join('\n') + '\n  ' : ''}],`);
   if (q.props?.length) {
-    lines.push(`  props: [\n${q.props.map((p) => `    ${fmtObject(p).replace(/\n\s*/g, ' ')},`).join('\n')}\n  ],`);
+    lines.push(`  props: [\n${q.props.map((p) => `    ${fmtObject(p)},`).join('\n')}\n  ],`);
   }
   if (q.terrain?.length) {
-    lines.push(`  terrain: [\n${q.terrain.map((t) => `    ${fmtObject(t).replace(/\n\s*/g, ' ')},`).join('\n')}\n  ],`);
+    lines.push(`  terrain: [\n${q.terrain.map((t) => `    ${fmtObject(t)},`).join('\n')}\n  ],`);
   }
   if (q.pieces?.length) {
-    lines.push(`  pieces: [\n${q.pieces.map((p) => `    ${fmtObject(p).replace(/\n\s*/g, ' ')},`).join('\n')}\n  ],`);
+    lines.push(`  pieces: [\n${q.pieces.map((p) => `    ${fmtObject(p)},`).join('\n')}\n  ],`);
   }
   if (q.companion) lines.push(`  companion: { x: ${q.companion.x}, y: ${q.companion.y} },`);
   if (q.keys?.length) {
-    lines.push(`  keys: [\n${q.keys.map((k) => `    ${fmtObject(k).replace(/\n\s*/g, ' ')},`).join('\n')}\n  ],`);
+    lines.push(`  keys: [\n${q.keys.map((k) => `    ${fmtObject(k)},`).join('\n')}\n  ],`);
   }
-  lines.push(`  objective: ${fmtObject(q.objective).replace(/\n\s*/g, ' ')},`);
-  lines.push(`  wanderer: '${q.wanderer}',`);
+  lines.push(`  objective: ${fmtObject(q.objective)},`);
+  lines.push(`  wanderer: ${tsStr(q.wanderer)},`);
   if (q.triggers?.length) {
-    lines.push(`  triggers: [\n${q.triggers.map((tr) => `    ${fmtObject(tr).replace(/\n\s*/g, ' ')},`).join('\n')}\n  ],`);
+    lines.push(`  triggers: [\n${q.triggers.map((tr) => `    ${fmtObject(tr)},`).join('\n')}\n  ],`);
   }
-  if (q.roomShapes) {
+  if (q.roomShapes && Object.keys(q.roomShapes).length > 0) {
     lines.push(`  roomShapes: ${fmtObject(q.roomShapes)},`);
   }
   if (q.sidequests?.length) {
-    lines.push(`  sidequests: [\n${q.sidequests.map((sq) => `    ${fmtObject(sq).replace(/\n\s*/g, ' ')},`).join('\n')}\n  ],`);
+    lines.push(`  sidequests: [\n${q.sidequests.map((sq) => `    ${fmtObject(sq)},`).join('\n')}\n  ],`);
   }
   lines.push(`  reward: ${q.reward},`);
   lines.push('};');
@@ -101,6 +135,14 @@ export function exportI18nSnippets(chapter: ScenarioChapter): { en: string; fr: 
     enLines.push(`  '${k}': ${str(v.en)},`);
     frLines.push(`  '${k}': ${str(v.fr)},`);
   }
+  for (const [k, v] of Object.entries(i18n.captives ?? {})) {
+    enLines.push(`  'captive.${k}': ${str(v.en)},`);
+    frLines.push(`  'captive.${k}': ${str(v.fr)},`);
+  }
+  for (const [k, v] of Object.entries(i18n.champions ?? {})) {
+    enLines.push(`  'champion.${k}': ${str(v.en)},`);
+    frLines.push(`  'champion.${k}': ${str(v.fr)},`);
+  }
   return {
     en: `// src/i18n/en.ts entries for ${id}\n${enLines.join('\n')}\n`,
     fr: `// src/i18n/fr.ts entries for ${id}\n${frLines.join('\n')}\n`,
@@ -115,6 +157,9 @@ const GROUND_GLYPH: Record<Terrain, string> = { water: '~', rubble: ':', chasm: 
 const PIECE_GLYPH: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
 
 export function exportAsciiOverview(q: QuestDef): string {
+  if (!q.map.length || !q.map[0]?.length) {
+    return `== ${q.id} (0x0) empty map\nPROBLEMS:\n  Map is empty`;
+  }
   const b = buildBoard(q);
   const grid: string[][] = q.map.map((r) => r.split('').map((c): string => (c === '#' || c === ' ' ? '█' : c === '.' ? '·' : ' ')));
   for (let r = 1; r < b.letters.length; r++) {
@@ -137,8 +182,9 @@ export function exportAsciiOverview(q: QuestDef): string {
     }
   }
   for (const t of q.traps) if (grid[t.y]?.[t.x] !== undefined) grid[t.y][t.x] = '^';
+  for (const k of q.keys ?? []) if (grid[k.y]?.[k.x] !== undefined) grid[k.y][k.x] = 'k';
   for (const c of q.chests) if (grid[c.y]?.[c.x] !== undefined) grid[c.y][c.x] = c.relic ? '$' : '¢';
-  for (const p of q.props ?? []) if (grid[p.y]?.[p.x] !== undefined) grid[p.y][p.x] = 'Ω';
+  for (const p of q.props ?? []) if (grid[p.y]?.[p.x] !== undefined) grid[p.y][p.x] = p.type === 'ward_altar' ? 'A' : 'Ω';
   for (const m of q.monsters) if (grid[m.y]?.[m.x] !== undefined) grid[m.y][m.x] = m.boss ? '!' : MON_GLYPH[m.type];
   q.start.forEach(([x, y], i) => {
     if (grid[y]?.[x] !== undefined) grid[y][x] = String(i + 1);
@@ -148,16 +194,29 @@ export function exportAsciiOverview(q: QuestDef): string {
 
   const arrow = ['↑', '→', '↓', '←'];
   const doors = q.doors.map(
-    (d, i) => `${i + 1}:${d.x},${d.y}${arrow[DIR_OF[d.d]]}${d.secret ? 's' : ''}${d.portcullis ? 'p' : ''}${d.lock ? `[${d.lock}]` : ''}${d.rune ? 'R' : ''}`
+    (d, i) =>
+      `${i + 1}:${d.x},${d.y}${arrow[DIR_OF[d.d]]}${d.secret ? 's' : ''}${d.illusory ? 'i' : ''}${d.portcullis ? 'p' : ''}${d.stuck ? 'x' : ''}${d.lock ? `[${d.lock}]` : ''}${d.rune ? 'R' : ''}`
   );
+  const keysList = (q.keys ?? []).map((k) => `${k.key}@${k.x},${k.y}`);
   const out: string[] = [];
   out.push(`== ${q.id} (${b.w}x${b.h}) order ${q.order}, ${q.biome}, objective ${JSON.stringify(q.objective)}, reward ${q.reward}`);
   out.push('   ' + Array.from({ length: b.w }, (_, x) => x % 10).join(''));
   grid.forEach((row, y) => out.push(String(y).padStart(2) + ' ' + row.join('')));
   out.push('doors: ' + (doors.length ? doors.join('  ') : '(none)'));
-  out.push(`${q.monsters.length} monsters, ${q.chests.length} chests, ${q.furniture.length} furniture, ${q.traps.length} traps, wanderer ${q.wanderer}`);
-  const errs = validateQuest(q);
-  out.push(errs.length ? 'PROBLEMS:\n  ' + errs.join('\n  ') : 'valid');
+  if (keysList.length) out.push('keys: ' + keysList.join('  '));
+  out.push(
+    `${q.monsters.length} monsters, ${q.chests.length} chests, ${q.furniture.length} furniture, ${q.traps.length} traps, ${(q.keys ?? []).length} keys, wanderer ${q.wanderer}`
+  );
+  if (q.start.length === 0) {
+    out.push('PROBLEMS:\n  a quest needs 4 start tiles');
+  } else {
+    try {
+      const errs = validateQuest(q);
+      out.push(errs.length ? 'PROBLEMS:\n  ' + errs.join('\n  ') : 'valid');
+    } catch (err) {
+      out.push('PROBLEMS:\n  ' + (err instanceof Error ? err.message : String(err)));
+    }
+  }
   return out.join('\n');
 }
 
@@ -173,16 +232,22 @@ function emptyI18nForQuest(q: QuestDef): QuestLocalization {
     bosses: {},
     relics: {},
     messages: {},
+    captives: {},
+    champions: {},
   };
 }
 
-export function parseScenario(rawJson: string): { pack?: ScenarioPack; error?: string } {
-  let data: unknown;
-  try {
-    data = JSON.parse(rawJson);
-  } catch (err) {
-    return { error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}` };
-  }
+function normalizeQuest(raw: Record<string, unknown>): QuestDef {
+  const q = structuredClone(raw) as unknown as QuestDef;
+  if (!q.themes || typeof q.themes !== 'object' || Array.isArray(q.themes)) q.themes = {};
+  if (!q.objective || typeof q.objective !== 'object') q.objective = { kind: 'escape' };
+  if (typeof q.order !== 'number' || !Number.isFinite(q.order)) q.order = 0;
+  if (typeof q.reward !== 'number' || !Number.isFinite(q.reward)) q.reward = 100;
+  if (typeof q.wanderer !== 'string' || !q.wanderer) q.wanderer = 'goblin';
+  return q;
+}
+
+export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error?: string } {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     return { error: 'JSON root must be an object.' };
   }
@@ -196,10 +261,11 @@ export function parseScenario(rawJson: string): { pack?: ScenarioPack; error?: s
       if (!ch?.quest || !isQuestLike(ch.quest)) {
         return { error: `Chapter ${i + 1} is missing a valid quest object.` };
       }
-      const q = structuredClone(ch.quest) as unknown as QuestDef;
+      const q = normalizeQuest(ch.quest);
       const i18n = normalizeI18n(ch.i18n, q);
       chapters.push({ quest: q, i18n, notes: typeof ch.notes === 'string' ? ch.notes : '' });
     }
+    const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now();
     const pack: ScenarioPack = {
       version: 1,
       id: typeof obj.id === 'string' && obj.id ? obj.id : 'imported_scenario',
@@ -211,14 +277,14 @@ export function parseScenario(rawJson: string): { pack?: ScenarioPack; error?: s
           ? obj.partyPreset
           : 'chapter',
       chapters,
-      updatedAt: Date.now(),
+      updatedAt,
     };
     return { pack };
   }
 
   // Standalone QuestDef JSON
   if (isQuestLike(obj)) {
-    const q = structuredClone(obj) as unknown as QuestDef;
+    const q = normalizeQuest(obj);
     const pack: ScenarioPack = {
       version: 1,
       id: `${q.id}_pack`,
@@ -235,14 +301,30 @@ export function parseScenario(rawJson: string): { pack?: ScenarioPack; error?: s
   return { error: 'Unrecognized JSON format. Expected a ScenarioPack (v1) or a QuestDef.' };
 }
 
+export function parseScenario(rawJson: string): { pack?: ScenarioPack; error?: string } {
+  let data: unknown;
+  try {
+    data = JSON.parse(rawJson);
+  } catch (err) {
+    return { error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}` };
+  }
+  return parseScenarioObject(data);
+}
+
 function isQuestLike(v: unknown): v is Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
+  const validMap = Array.isArray(o.map) && o.map.every((row) => typeof row === 'string');
+  const validStart =
+    Array.isArray(o.start) &&
+    o.start.every(
+      (pt) => Array.isArray(pt) && pt.length === 2 && typeof pt[0] === 'number' && typeof pt[1] === 'number'
+    );
   return (
     typeof o.id === 'string' &&
-    Array.isArray(o.map) &&
+    validMap &&
     typeof o.biome === 'string' &&
-    Array.isArray(o.start) &&
+    validStart &&
     Array.isArray(o.doors) &&
     Array.isArray(o.monsters) &&
     Array.isArray(o.chests) &&
@@ -280,6 +362,8 @@ function normalizeI18n(v: unknown, q: QuestDef): QuestLocalization {
     bosses: mapRecord(o.bosses),
     relics: mapRecord(o.relics),
     messages: mapRecord(o.messages),
+    captives: mapRecord(o.captives),
+    champions: mapRecord(o.champions),
   };
 }
 
@@ -287,13 +371,7 @@ function lookup(table: Record<string, string>, key: string): string {
   return table[key] ?? '';
 }
 
-export function importCampaignQuest(id: string): ScenarioChapter | null {
-  const found = QUESTS.find((q) => q.id === id);
-  if (!found) return null;
-  const quest = structuredClone(found);
-  const enTable = en as unknown as Record<string, string>;
-  const frTable = fr as unknown as Record<string, string>;
-
+function extractQuestI18n(quest: QuestDef, enTable: Record<string, string>, frTable: Record<string, string>) {
   const bosses: Record<string, LocaleText> = {};
   for (const m of quest.monsters) {
     if (m.name) bosses[m.name] = { en: lookup(enTable, m.name), fr: lookup(frTable, m.name) };
@@ -303,10 +381,38 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
     const rk = `relic.${quest.objective.relic}`;
     relics[quest.objective.relic] = { en: lookup(enTable, rk), fr: lookup(frTable, rk) };
   }
+  for (const c of quest.chests) {
+    if (c.relic && !(c.relic in relics)) {
+      const rk = `relic.${c.relic}`;
+      relics[c.relic] = { en: lookup(enTable, rk), fr: lookup(frTable, rk) };
+    }
+  }
   const messages: Record<string, LocaleText> = {};
   for (const tr of quest.triggers ?? []) {
     if (tr.message) messages[tr.message] = { en: lookup(enTable, tr.message), fr: lookup(frTable, tr.message) };
   }
+  const captives: Record<string, LocaleText> = {};
+  const champions: Record<string, LocaleText> = {};
+  for (const sq of quest.sidequests ?? []) {
+    if (sq.captive) {
+      const ck = `captive.${sq.captive}`;
+      captives[sq.captive] = { en: lookup(enTable, ck), fr: lookup(frTable, ck) };
+    }
+    if (sq.kind === 'champion' && sq.target) {
+      const chKey = `champion.${sq.target}`;
+      champions[sq.target] = { en: lookup(enTable, chKey), fr: lookup(frTable, chKey) };
+    }
+  }
+  return { bosses, relics, messages, captives, champions };
+}
+
+export function importCampaignQuest(id: string): ScenarioChapter | null {
+  const found = QUESTS.find((q) => q.id === id);
+  if (!found) return null;
+  const quest = structuredClone(found);
+  const enTable = en as unknown as Record<string, string>;
+  const frTable = fr as unknown as Record<string, string>;
+  const extracted = extractQuestI18n(quest, enTable, frTable);
 
   return {
     quest,
@@ -314,9 +420,7 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
       title: { en: lookup(enTable, `quest.${id}.title`), fr: lookup(frTable, `quest.${id}.title`) },
       brief: { en: lookup(enTable, `quest.${id}.brief`), fr: lookup(frTable, `quest.${id}.brief`) },
       goal: { en: lookup(enTable, `quest.${id}.goal`), fr: lookup(frTable, `quest.${id}.goal`) },
-      bosses,
-      relics,
-      messages,
+      ...extracted,
     },
     notes: `Imported from campaign quest "${id}".`,
   };
@@ -324,6 +428,9 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
 
 export function importGeneratedDelve(spec: DelveSpec): ScenarioChapter {
   const quest = structuredClone(generateFloor(spec, validateQuest));
+  const enTable = en as unknown as Record<string, string>;
+  const frTable = fr as unknown as Record<string, string>;
+  const extracted = extractQuestI18n(quest, enTable, frTable);
   return {
     quest,
     i18n: {
@@ -339,9 +446,7 @@ export function importGeneratedDelve(spec: DelveSpec): ScenarioChapter {
         en: quest.exit ? 'Find the stair down.' : 'Slay the Deep Warden.',
         fr: quest.exit ? 'Trouvez l’escalier vers le bas.' : 'Terrassez le Gardien des Profondeurs.',
       },
-      bosses: {},
-      relics: {},
-      messages: {},
+      ...extracted,
     },
     notes: `Generated from ${quest.id}.`,
   };

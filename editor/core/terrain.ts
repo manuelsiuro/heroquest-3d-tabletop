@@ -3,6 +3,12 @@
 import { furnitureTiles } from '../../src/engine/board';
 import type { QuestDef, Terrain } from '../../src/engine/types';
 
+function terrainBounds(q: QuestDef): { w: number; h: number } {
+  const h = q.map.length;
+  const w = h > 0 ? Math.max(...q.map.map((r) => r.length)) : 0;
+  return { w, h };
+}
+
 export type PaintableTerrain = Exclude<Terrain, 'bridge'>;
 
 const tileKey = (x: number, y: number) => `${x},${y}`;
@@ -70,8 +76,7 @@ export function paintTerrainTile(
   type: PaintableTerrain | null,
   brushSize: 1 | 2 | 3 = 1
 ): QuestDef {
-  const h = q.map.length;
-  const w = q.map[0]?.length ?? 0;
+  const { w, h } = terrainBounds(q);
   const map = terrainMapFromQuest(q);
   const startOff = -Math.floor((brushSize - 1) / 2);
   let changed = false;
@@ -80,7 +85,7 @@ export function paintTerrainTile(
       const tx = x + startOff + dx;
       const ty = y + startOff + dy;
       if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
-      const c = q.map[ty][tx];
+      const c = q.map[ty][tx] ?? '#';
       if (type !== null && (c === '#' || c === ' ')) continue;
       const k = tileKey(tx, ty);
       const prev = map.get(k) ?? null;
@@ -96,8 +101,7 @@ export function paintTerrainTile(
 }
 
 export function clearTerrainOnTiles(q: QuestDef, coords: Array<[number, number]>): QuestDef {
-  const h = q.map.length;
-  const w = q.map[0]?.length ?? 0;
+  const { w, h } = terrainBounds(q);
   const map = terrainMapFromQuest(q);
   let changed = false;
   for (const [x, y] of coords) {

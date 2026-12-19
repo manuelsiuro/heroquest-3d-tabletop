@@ -1,19 +1,19 @@
 // Right tabbed Inspector dock: Inspect | Quest | Events | Scenario.
 
-import { useState } from 'react';
-import type {
-  Biome,
-  ConsumableId,
-  EliteTrait,
-  KeyColor,
-  MonsterType,
-  Objective,
-  QuestDef,
-  RoomShape,
-  SidequestKind,
-  Theme,
-  TrapType,
-  ValuableId,
+import { useEffect, useState } from 'react';
+import {
+  type Biome,
+  type ConsumableId,
+  type EliteTrait,
+  type KeyColor,
+  type MonsterType,
+  type Objective,
+  type QuestDef,
+  type RoomShape,
+  type SidequestKind,
+  type Theme,
+  type TrapType,
+  type ValuableId,
 } from '../../src/engine/types';
 import {
   BIOME_CATALOG,
@@ -40,18 +40,29 @@ import {
   VALUABLES,
   consumableLabel,
 } from '../core/catalog';
-import { mapSize, pruneUnusedThemes, renameRoomLetter, resizeMap, shiftMap, usedRoomLetters } from '../core/grid';
+import { autoCropMap, mapSize, pruneUnusedThemes, renameRoomLetter, resizeMap, shiftMap, usedRoomLetters } from '../core/grid';
 import {
   addSidequest,
   addTrigger,
+  moveChest,
+  moveFurniture,
+  moveKey,
+  moveMonster,
+  movePiece,
+  moveProp,
+  moveSidequest,
+  moveTrap,
   removeSelection,
   removeSidequest,
   removeTrigger,
   removeTriggerSpawn,
   rotateFurniture,
+  setCompanionTile,
+  setExitTile,
   updateChest,
   updateDoor,
   updateFurniture,
+  updateKey,
   updateMonster,
   updatePiece,
   updateProp,
@@ -59,7 +70,17 @@ import {
   updateTrap,
   updateTrigger,
 } from '../core/ops';
-import { ALL_BIOMES, ALL_FURNITURE, ALL_THEMES, ALL_TRAPS, type LocaleText, type PartyPreset, type ScenarioChapter, type ScenarioPack, type Selection } from '../core/types';
+import {
+  ALL_BIOMES,
+  ALL_FURNITURE,
+  ALL_THEMES,
+  ALL_TRAPS,
+  type LocaleText,
+  type PartyPreset,
+  type ScenarioChapter,
+  type ScenarioPack,
+  type Selection,
+} from '../core/types';
 import { fixFrenchTypography, hasFrenchTypographyIssue } from '../core/validate';
 import { EdIcon } from './icons';
 
@@ -72,16 +93,35 @@ interface InspectorProps {
   selection: Selection;
   tab: InspectorTab;
   onTab(t: InspectorTab): void;
-  onUpdateQuest(next: QuestDef): void;
-  onUpdateChapter(next: ScenarioChapter): void;
-  onUpdatePack(next: ScenarioPack): void;
+  onUpdateQuest(next: QuestDef, coalesceKey?: string): void;
+  onUpdateChapter(next: ScenarioChapter, coalesceKey?: string): void;
+  onUpdatePack(next: ScenarioPack, coalesceKey?: string): void;
   onSelectChapter(idx: number): void;
   onAddChapter(): void;
   onDuplicateChapter(idx: number): void;
   onDeleteChapter(idx: number): void;
   onMoveChapter(idx: number, dir: -1 | 1): void;
   onSelect(sel: Selection): void;
+  onDuplicateSelection?(): void;
   onPickTriggerSpawn(triggerId: string): void;
+  onStartPickDoor?(onPicked: (doorId: string) => void): void;
+  onStartPickTile?(onPicked: (x: number, y: number) => void): void;
+  onFocusTile?(x: number, y: number): void;
+}
+
+function countOutOfBounds(q: QuestDef, dx: number, dy: number, newW: number, newH: number): number {
+  const ok = (x: number, y: number) => x + dx >= 0 && y + dy >= 0 && x + dx < newW && y + dy < newH;
+  let lost = 0;
+  for (const m of q.monsters) if (!ok(m.x, m.y)) lost++;
+  for (const c of q.chests) if (!ok(c.x, c.y)) lost++;
+  for (const f of q.furniture) if (!ok(f.x, f.y)) lost++;
+  for (const t of q.traps) if (!ok(t.x, t.y)) lost++;
+  for (const p of q.props ?? []) if (!ok(p.x, p.y)) lost++;
+  for (const k of q.keys ?? []) if (!ok(k.x, k.y)) lost++;
+  for (const d of q.doors) if (!ok(d.x, d.y)) lost++;
+  if (q.exit && !ok(q.exit[0], q.exit[1])) lost++;
+  if (q.companion && !ok(q.companion.x, q.companion.y)) lost++;
+  return lost;
 }
 
 export function InspectorPanel(props: InspectorProps) {
@@ -91,12 +131,109 @@ export function InspectorPanel(props: InspectorProps) {
   const [resizeW, setResizeW] = useState(w);
   const [resizeH, setResizeH] = useState(h);
   const [anchor, setAnchor] = useState<'nw' | 'center' | 'se'>('nw');
+  const [pendingResize, setPendingResize] = useState<{ label: string; next: QuestDef; lost: number } | null>(null);
   const [renameTo, setRenameTo] = useState('');
   const [newBossKey, setNewBossKey] = useState('');
+  const [newRelicKey, setNewRelicKey] = useState('');
   const [newMsgKey, setNewMsgKey] = useState('');
+  const [newCaptiveKey, setNewCaptiveKey] = useState('');
+  const [newChampKey, setNewChampKey] = useState('');
 
-  const updateI18n = (fn: (i18n: ScenarioChapter['i18n']) => ScenarioChapter['i18n']) => {
-    props.onUpdateChapter({ ...chapter, i18n: fn(chapter.i18n) });
+  // Sync resize inputs whenever chapter dimensions change externally
+  useEffect(() => {
+    setResizeW(w);
+    setResizeH(h);
+    setPendingResize(null);
+  }, [w, h, chapterIndex]);
+
+  const updateI18n = (fn: (i18n: ScenarioChapter['i18n']) => ScenarioChapter['i18n'], ck?: string) => {
+    props.onUpdateChapter({ ...chapter, i18n: fn(chapter.i18n) }, ck);
+  };
+
+  const renderCoordRow = (x: number, y: number, onMove: (nx: number, ny: number) => void) => (
+    <div className="ed-field-row">
+      <label className="ed-field">
+        <span className="ed-label">X</span>
+        <input
+          className="ed-input ed-mono"
+          type="number"
+          min={0}
+          max={Math.max(0, w - 1)}
+          value={x}
+          onChange={(e) => onMove(Math.max(0, Math.min(w - 1, Number(e.target.value) || 0)), y)}
+        />
+      </label>
+      <label className="ed-field">
+        <span className="ed-label">Y</span>
+        <input
+          className="ed-input ed-mono"
+          type="number"
+          min={0}
+          max={Math.max(0, h - 1)}
+          value={y}
+          onChange={(e) => onMove(x, Math.max(0, Math.min(h - 1, Number(e.target.value) || 0)))}
+        />
+      </label>
+    </div>
+  );
+
+  const renderItemCounter = (items: ConsumableId[], onChange: (next: ConsumableId[]) => void) => {
+    const counts = new Map<ConsumableId, number>();
+    for (const id of items) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const add = (id: ConsumableId) => onChange([...items, id]);
+    const removeOne = (id: ConsumableId) => {
+      const idx = items.lastIndexOf(id);
+      if (idx < 0) return;
+      const next = items.slice();
+      next.splice(idx, 1);
+      onChange(next);
+    };
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        <div className="ed-chip-grid">
+          {CONSUMABLE_IDS.map((id) => {
+            const cnt = counts.get(id) ?? 0;
+            return (
+              <div
+                key={id}
+                className={`ed-chip ${cnt > 0 ? 'is-on' : ''}`}
+                style={{ justifyContent: 'space-between', padding: '2px 5px', gap: 4 }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, overflow: 'hidden' }}>
+                  <img src={`/items/${id}.webp`} alt="" width={14} height={14} style={{ borderRadius: 2, flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 10.5 }}>
+                    {consumableLabel(id)}
+                  </span>
+                </span>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                  {cnt > 0 && (
+                    <button
+                      type="button"
+                      className="ed-btn ed-btn-ghost ed-btn-sm"
+                      style={{ height: 16, width: 16, padding: 0, fontSize: 11 }}
+                      aria-label={`Remove one ${consumableLabel(id)}`}
+                      onClick={() => removeOne(id)}
+                    >
+                      −
+                    </button>
+                  )}
+                  {cnt > 0 && <b className="ed-mono" style={{ fontSize: 10, minWidth: 10, textAlign: 'center' }}>{cnt}</b>}
+                  <button
+                    type="button"
+                    className="ed-btn ed-btn-ghost ed-btn-sm"
+                    style={{ height: 16, width: 16, padding: 0, fontSize: 11 }}
+                    aria-label={`Add one ${consumableLabel(id)}`}
+                    onClick={() => add(id)}
+                  >
+                    +
+                  </button>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
   };
 
   const renderInspectTab = () => {
@@ -217,10 +354,21 @@ export function InspectorPanel(props: InspectorProps) {
     if (selection.kind === 'door') {
       const d = q.doors[selection.index];
       if (!d) return null;
+      const doorId = `d${selection.index + 1}`;
+      const linkedPieces = (q.pieces ?? [])
+        .map((p, i) => ({ p, i }))
+        .filter(({ p }) => p.door === doorId);
+      const keyHolders = d.lock
+        ? [
+            ...(q.keys ?? []).map((k, i) => ({ label: `Floor ${k.key} key (${k.x},${k.y})`, sel: { kind: 'key' as const, index: i }, tile: [k.x, k.y] as [number, number] })).filter((_, i) => (q.keys ?? [])[i].key === d.lock),
+            ...q.chests.map((c, i) => ({ c, i })).filter(({ c }) => c.key === d.lock).map(({ c, i }) => ({ label: `Chest (${c.x},${c.y})`, sel: { kind: 'chest' as const, index: i }, tile: [c.x, c.y] as [number, number] })),
+            ...q.monsters.map((m, i) => ({ m, i })).filter(({ m }) => m.key === d.lock).map(({ m, i }) => ({ label: `${MONSTER_CATALOG[m.type].label} (${m.x},${m.y})`, sel: { kind: 'monster' as const, index: i }, tile: [m.x, m.y] as [number, number] })),
+          ]
+        : [];
       return (
         <div className="ed-card">
           <div className="ed-card-head">
-            <span className="ed-card-title">Door d{selection.index + 1}</span>
+            <span className="ed-card-title">Door {doorId}</span>
             <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
               <EdIcon name="trash" size={12} /> Delete
             </button>
@@ -268,7 +416,7 @@ export function InspectorPanel(props: InspectorProps) {
                 min={1}
                 placeholder="default"
                 value={d.toughness ?? ''}
-                onChange={(e) => props.onUpdateQuest(updateDoor(q, selection.index, { toughness: e.target.value ? Math.max(1, Number(e.target.value)) : undefined }))}
+                onChange={(e) => props.onUpdateQuest(updateDoor(q, selection.index, { toughness: e.target.value ? Math.max(1, Number(e.target.value)) : undefined }), `door:${selection.index}:tough`)}
               />
             </label>
             <label className="ed-field">
@@ -284,6 +432,41 @@ export function InspectorPanel(props: InspectorProps) {
               </select>
             </label>
           </div>
+          {(linkedPieces.length > 0 || keyHolders.length > 0) && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderTop: '1px solid var(--ed-line)', paddingTop: 6 }}>
+              <span className="ed-section-label" style={{ margin: 0 }}>Unlocked By</span>
+              {linkedPieces.map(({ p, i }) => (
+                <button
+                  key={`p-${i}`}
+                  type="button"
+                  className="ed-btn ed-btn-sm"
+                  style={{ justifyContent: 'space-between' }}
+                  onClick={() => {
+                    props.onSelect({ kind: 'piece', index: i });
+                    props.onFocusTile?.(p.x, p.y);
+                  }}
+                >
+                  <span>{PIECE_CATALOG[p.type].label} (s{i + 1})</span>
+                  <span className="ed-mono" style={{ fontSize: 10 }}>({p.x},{p.y})</span>
+                </button>
+              ))}
+              {keyHolders.map((kh, idx) => (
+                <button
+                  key={`k-${idx}`}
+                  type="button"
+                  className="ed-btn ed-btn-sm"
+                  style={{ justifyContent: 'space-between' }}
+                  onClick={() => {
+                    props.onSelect(kh.sel);
+                    props.onFocusTile?.(kh.tile[0], kh.tile[1]);
+                  }}
+                >
+                  <span>{kh.label}</span>
+                  <span style={{ fontSize: 10 }}>Jump</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       );
     }
@@ -292,14 +475,23 @@ export function InspectorPanel(props: InspectorProps) {
       const m = q.monsters[selection.index];
       if (!m) return null;
       const meta = MONSTER_CATALOG[m.type];
+      const summons = m.phase2Summon ?? [];
       return (
         <div className="ed-card">
           <div className="ed-card-head">
             <span className="ed-card-title">{meta.label}</span>
-            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
-              <EdIcon name="trash" size={12} /> Delete
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" title="Duplicate (Cmd/Ctrl+D)" aria-label="Duplicate monster" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
           </div>
+          {renderCoordRow(m.x, m.y, (nx, ny) => props.onUpdateQuest(moveMonster(q, selection.index, nx, ny)))}
           <label className="ed-field">
             <span className="ed-label">Monster Type</span>
             <select
@@ -315,25 +507,25 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-field-row">
             <label className="ed-field">
               <span className="ed-label">Unique ID</span>
-              <input className="ed-input ed-mono" value={m.id ?? ''} placeholder="auto" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { id: e.target.value || undefined }))} />
+              <input className="ed-input ed-mono" value={m.id ?? ''} placeholder="auto" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { id: e.target.value || undefined }), `mon:${selection.index}:id`)} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Name Key</span>
-              <input className="ed-input ed-mono" value={m.name ?? ''} placeholder="boss.foo" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { name: e.target.value || undefined }))} />
+              <input className="ed-input ed-mono" value={m.name ?? ''} placeholder="boss.foo" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { name: e.target.value || undefined }), `mon:${selection.index}:name`)} />
             </label>
           </div>
           <div className="ed-field-row-3">
             <label className="ed-field">
               <span className="ed-label">Body ({meta.stats.body})</span>
-              <input className="ed-input ed-mono" type="number" min={1} value={m.body ?? ''} placeholder="def" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { body: e.target.value ? Number(e.target.value) : undefined }))} />
+              <input className="ed-input ed-mono" type="number" min={1} value={m.body ?? ''} placeholder="def" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { body: e.target.value ? Math.max(1, Number(e.target.value)) : undefined }), `mon:${selection.index}:body`)} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Atk ({meta.stats.atk})</span>
-              <input className="ed-input ed-mono" type="number" min={1} value={m.atk ?? ''} placeholder="def" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { atk: e.target.value ? Number(e.target.value) : undefined }))} />
+              <input className="ed-input ed-mono" type="number" min={1} value={m.atk ?? ''} placeholder="def" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { atk: e.target.value ? Math.max(1, Number(e.target.value)) : undefined }), `mon:${selection.index}:atk`)} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Def ({meta.stats.def})</span>
-              <input className="ed-input ed-mono" type="number" min={0} value={m.def ?? ''} placeholder="def" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { def: e.target.value ? Number(e.target.value) : undefined }))} />
+              <input className="ed-input ed-mono" type="number" min={0} value={m.def ?? ''} placeholder="def" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { def: e.target.value ? Math.max(0, Number(e.target.value)) : undefined }), `mon:${selection.index}:def`)} />
             </label>
           </div>
           <label className="ed-check">
@@ -341,10 +533,53 @@ export function InspectorPanel(props: InspectorProps) {
             <input type="checkbox" checked={Boolean(m.boss)} onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { boss: e.target.checked || undefined }))} />
           </label>
           {m.boss && (
-            <label className="ed-field">
-              <span className="ed-label">Phase 2 Trigger HP</span>
-              <input className="ed-input ed-mono" type="number" min={1} value={m.phase2At ?? ''} placeholder="e.g. 3" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { phase2At: e.target.value ? Number(e.target.value) : undefined }))} />
-            </label>
+            <>
+              <label className="ed-field">
+                <span className="ed-label">Phase 2 Trigger HP</span>
+                <input className="ed-input ed-mono" type="number" min={1} value={m.phase2At ?? ''} placeholder="e.g. 3" onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { phase2At: e.target.value ? Math.max(1, Number(e.target.value)) : undefined }), `mon:${selection.index}:p2`)} />
+              </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span className="ed-label">Phase 2 Summons</span>
+                  <button
+                    type="button"
+                    className="ed-btn ed-btn-sm"
+                    onClick={() => props.onUpdateQuest(updateMonster(q, selection.index, { phase2Summon: [...summons, 'skeleton'] }))}
+                  >
+                    + Add
+                  </button>
+                </div>
+                {summons.map((st, si) => (
+                  <div key={si} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <select
+                      className="ed-select"
+                      aria-label={`Summon ${si + 1}`}
+                      value={st}
+                      onChange={(e) => {
+                        const next = summons.slice();
+                        next[si] = e.target.value as MonsterType;
+                        props.onUpdateQuest(updateMonster(q, selection.index, { phase2Summon: next }));
+                      }}
+                    >
+                      {MONSTER_TYPES.map((mt) => (
+                        <option key={mt} value={mt}>{MONSTER_CATALOG[mt].label}</option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon"
+                      aria-label={`Remove summon ${si + 1}`}
+                      onClick={() => {
+                        const next = summons.filter((_, i) => i !== si);
+                        props.onUpdateQuest(updateMonster(q, selection.index, { phase2Summon: next }));
+                      }}
+                    >
+                      <EdIcon name="close" size={11} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
           <label className="ed-field">
             <span className="ed-label">Carries Key</span>
@@ -361,32 +596,40 @@ export function InspectorPanel(props: InspectorProps) {
       const c = q.chests[selection.index];
       if (!c) return null;
       const items = c.items ?? [];
-      const toggleItem = (id: ConsumableId) => {
-        const next = items.includes(id) ? items.filter((x) => x !== id) : [...items, id];
-        props.onUpdateQuest(updateChest(q, selection.index, { items: next }));
-      };
       return (
         <div className="ed-card">
           <div className="ed-card-head">
             <span className="ed-card-title">Chest ({c.x}, {c.y})</span>
-            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
-              <EdIcon name="trash" size={12} /> Delete
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" title="Duplicate (Cmd/Ctrl+D)" aria-label="Duplicate chest" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
           </div>
+          {renderCoordRow(c.x, c.y, (nx, ny) => props.onUpdateQuest(moveChest(q, selection.index, nx, ny)))}
+          <label className="ed-field">
+            <span className="ed-label">Chest ID (optional)</span>
+            <input className="ed-input ed-mono" value={c.id ?? ''} placeholder="auto" onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { id: e.target.value || undefined }), `chest:${selection.index}:id`)} />
+          </label>
           <div className="ed-field-row">
             <label className="ed-field">
               <span className="ed-label">Gold</span>
-              <input className="ed-input ed-mono" type="number" min={0} value={c.gold} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { gold: Math.max(0, Number(e.target.value) || 0) }))} />
+              <input className="ed-input ed-mono" type="number" min={0} value={c.gold} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { gold: Math.max(0, Number(e.target.value) || 0) }), `chest:${selection.index}:gold`)} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Trap Dmg</span>
-              <input className="ed-input ed-mono" type="number" min={0} value={c.trap ?? 0} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { trap: Number(e.target.value) || undefined }))} />
+              <input className="ed-input ed-mono" type="number" min={0} value={c.trap ?? 0} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { trap: Math.max(0, Number(e.target.value) || 0) || undefined }), `chest:${selection.index}:trap`)} />
             </label>
           </div>
           <div className="ed-field-row">
             <label className="ed-field">
               <span className="ed-label">Relic ID</span>
-              <input className="ed-input ed-mono" value={c.relic ?? ''} placeholder="e.g. ember_crown" onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { relic: e.target.value || undefined }))} />
+              <input className="ed-input ed-mono" value={c.relic ?? ''} placeholder="e.g. ember_crown" onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { relic: e.target.value || undefined }), `chest:${selection.index}:relic`)} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Contains Key</span>
@@ -403,41 +646,50 @@ export function InspectorPanel(props: InspectorProps) {
               {CHEST_KINDS.map((k) => <option key={k} value={k}>{CHEST_KIND_LABELS[k]}</option>)}
             </select>
           </label>
-          {c.kind && (
-            <label className="ed-field">
-              <span className="ed-label">Valuables (Delve)</span>
-              <div className="ed-chip-grid">
-                {VALUABLES.map((v) => {
-                  const has = (c.valuables ?? []).includes(v);
-                  return (
-                    <button
-                      key={v}
-                      type="button"
-                      className={`ed-chip ${has ? 'is-on' : ''}`}
-                      onClick={() => {
-                        const list = c.valuables ?? [];
-                        const next: ValuableId[] = has ? list.filter((x) => x !== v) : [...list, v];
-                        props.onUpdateQuest(updateChest(q, selection.index, { valuables: next }));
-                      }}
-                    >
-                      <img src={`/items/${v}.webp`} alt="" width={16} height={16} style={{ borderRadius: 2 }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.replace('_', ' ')}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          {c.kind === 'rack' && (
+            <label className="ed-check">
+              <span>Contains gear</span>
+              <input type="checkbox" checked={Boolean(c.gear)} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { gear: e.target.checked }))} />
             </label>
           )}
+          {c.kind && (
+            <>
+              <label className="ed-check">
+                <span>Contains trinket (Delve)</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(c.trinket)}
+                  onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { trinket: e.target.checked || undefined }))}
+                />
+              </label>
+              <div className="ed-field">
+                <span className="ed-label">Valuables (Delve)</span>
+                <div className="ed-chip-grid">
+                  {VALUABLES.map((v) => {
+                    const has = (c.valuables ?? []).includes(v);
+                    return (
+                      <button
+                        key={v}
+                        type="button"
+                        className={`ed-chip ${has ? 'is-on' : ''}`}
+                        onClick={() => {
+                          const list = c.valuables ?? [];
+                          const next: ValuableId[] = has ? list.filter((x) => x !== v) : [...list, v];
+                          props.onUpdateQuest(updateChest(q, selection.index, { valuables: next }));
+                        }}
+                      >
+                        <img src={`/items/${v}.webp`} alt="" width={16} height={16} style={{ borderRadius: 2 }} />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.replace('_', ' ')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
           <div>
-            <div className="ed-section-label">Consumables</div>
-            <div className="ed-chip-grid">
-              {CONSUMABLE_IDS.map((id) => (
-                <button key={id} type="button" className={`ed-chip ${items.includes(id) ? 'is-on' : ''}`} onClick={() => toggleItem(id)}>
-                  <img src={`/items/${id}.webp`} alt="" width={16} height={16} style={{ borderRadius: 2 }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{consumableLabel(id)}</span>
-                </button>
-              ))}
-            </div>
+            <div className="ed-section-label">Consumables (use +/− for multiples)</div>
+            {renderItemCounter(items, (next) => props.onUpdateQuest(updateChest(q, selection.index, { items: next })))}
           </div>
         </div>
       );
@@ -451,14 +703,20 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-card-head">
             <span className="ed-card-title">{FURNITURE_CATALOG[f.type].label} (f{selection.index})</span>
             <div style={{ display: 'flex', gap: 4 }}>
-              <button type="button" className="ed-btn ed-btn-sm" onClick={() => props.onUpdateQuest(rotateFurniture(q, selection.index))}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" title="Duplicate (Cmd/Ctrl+D)" aria-label="Duplicate furniture" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm" aria-label="Rotate furniture" onClick={() => props.onUpdateQuest(rotateFurniture(q, selection.index))}>
                 <EdIcon name="rotate" size={12} />
               </button>
-              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" aria-label="Delete furniture" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
                 <EdIcon name="trash" size={12} />
               </button>
             </div>
           </div>
+          {renderCoordRow(f.x, f.y, (nx, ny) => props.onUpdateQuest(moveFurniture(q, selection.index, nx, ny)))}
           <label className="ed-field">
             <span className="ed-label">Furniture Type</span>
             <select className="ed-select" value={f.type} onChange={(e) => props.onUpdateQuest(updateFurniture(q, selection.index, { type: e.target.value as typeof ALL_FURNITURE[number] }))}>
@@ -468,11 +726,11 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-field-row-3">
             <label className="ed-field">
               <span className="ed-label">W</span>
-              <input className="ed-input ed-mono" type="number" min={1} max={6} value={f.w ?? 1} onChange={(e) => props.onUpdateQuest(updateFurniture(q, selection.index, { w: Math.max(1, Number(e.target.value) || 1) }))} />
+              <input className="ed-input ed-mono" type="number" min={1} max={6} value={f.w ?? 1} onChange={(e) => props.onUpdateQuest(updateFurniture(q, selection.index, { w: Math.max(1, Math.min(6, Number(e.target.value) || 1)) }))} />
             </label>
             <label className="ed-field">
               <span className="ed-label">H</span>
-              <input className="ed-input ed-mono" type="number" min={1} max={6} value={f.h ?? 1} onChange={(e) => props.onUpdateQuest(updateFurniture(q, selection.index, { h: Math.max(1, Number(e.target.value) || 1) }))} />
+              <input className="ed-input ed-mono" type="number" min={1} max={6} value={f.h ?? 1} onChange={(e) => props.onUpdateQuest(updateFurniture(q, selection.index, { h: Math.max(1, Math.min(6, Number(e.target.value) || 1)) }))} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Rot</span>
@@ -495,10 +753,18 @@ export function InspectorPanel(props: InspectorProps) {
         <div className="ed-card">
           <div className="ed-card-head">
             <span className="ed-card-title">{TRAP_CATALOG[t.type].label}</span>
-            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
-              <EdIcon name="trash" size={12} /> Delete
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" aria-label="Duplicate trap" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
           </div>
+          {renderCoordRow(t.x, t.y, (nx, ny) => props.onUpdateQuest(moveTrap(q, selection.index, nx, ny)))}
           <label className="ed-field">
             <span className="ed-label">Type</span>
             <select className="ed-select" value={t.type} onChange={(e) => props.onUpdateQuest(updateTrap(q, selection.index, { type: e.target.value as TrapType }))}>
@@ -516,13 +782,21 @@ export function InspectorPanel(props: InspectorProps) {
         <div className="ed-card">
           <div className="ed-card-head">
             <span className="ed-card-title">{PROP_CATALOG[p.type].label}</span>
-            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
-              <EdIcon name="trash" size={12} /> Delete
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" aria-label="Duplicate prop" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
           </div>
+          {renderCoordRow(p.x, p.y, (nx, ny) => props.onUpdateQuest(moveProp(q, selection.index, nx, ny)))}
           <label className="ed-field">
             <span className="ed-label">ID</span>
-            <input className="ed-input ed-mono" value={p.id} onChange={(e) => props.onUpdateQuest(updateProp(q, selection.index, { id: e.target.value }))} />
+            <input className="ed-input ed-mono" value={p.id} onChange={(e) => props.onUpdateQuest(updateProp(q, selection.index, { id: e.target.value }), `prop:${selection.index}:id`)} />
           </label>
           <label className="ed-field">
             <span className="ed-label">Type</span>
@@ -542,22 +816,45 @@ export function InspectorPanel(props: InspectorProps) {
         <div className="ed-card">
           <div className="ed-card-head">
             <span className="ed-card-title">{PIECE_CATALOG[p.type].label} (s{selection.index + 1})</span>
-            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
-              <EdIcon name="trash" size={12} /> Delete
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" aria-label="Duplicate piece" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
           </div>
+          {renderCoordRow(p.x, p.y, (nx, ny) => props.onUpdateQuest(movePiece(q, selection.index, nx, ny)))}
           {(p.type === 'lever' || p.type === 'runestone' || p.type === 'sconce') && (
-            <label className="ed-field">
-              <span className="ed-label">Linked Door</span>
-              <select className="ed-select" value={p.door ?? ''} onChange={(e) => props.onUpdateQuest(updatePiece(q, selection.index, { door: e.target.value || undefined }))}>
-                <option value="">(none)</option>
-                {q.doors.map((d, i) => (
-                  <option key={i} value={`d${i + 1}`}>
-                    d{i + 1} · ({d.x},{d.y} {d.d}){d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <label className="ed-field">
+                <span className="ed-label">Linked Door</span>
+                <select className="ed-select" value={p.door ?? ''} onChange={(e) => props.onUpdateQuest(updatePiece(q, selection.index, { door: e.target.value || undefined }))}>
+                  <option value="">(none)</option>
+                  {q.doors.map((d, i) => (
+                    <option key={i} value={`d${i + 1}`}>
+                      d{i + 1} · ({d.x},{d.y} {d.d}){d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {props.onStartPickDoor && (
+                <button
+                  type="button"
+                  className="ed-btn ed-btn-sm"
+                  onClick={() =>
+                    props.onStartPickDoor!((doorId) =>
+                      props.onUpdateQuest(updatePiece(q, selection.index, { door: doorId }))
+                    )
+                  }
+                >
+                  Pick Door on Map
+                </button>
+              )}
+            </div>
           )}
           {p.type === 'sconce' && (
             <label className="ed-check">
@@ -581,11 +878,26 @@ export function InspectorPanel(props: InspectorProps) {
         <div className="ed-card">
           <div className="ed-card-head">
             <span className="ed-card-title">{KEY_CATALOG[k.key].label}</span>
-            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
-              <EdIcon name="trash" size={12} /> Delete
-            </button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {props.onDuplicateSelection && (
+                <button type="button" className="ed-btn ed-btn-sm" aria-label="Duplicate key" onClick={props.onDuplicateSelection}>
+                  <EdIcon name="copy" size={12} />
+                </button>
+              )}
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
           </div>
-          <div className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: 11 }}>({k.x}, {k.y})</div>
+          {renderCoordRow(k.x, k.y, (nx, ny) => props.onUpdateQuest(moveKey(q, selection.index, nx, ny)))}
+          <label className="ed-field">
+            <span className="ed-label">Key Color</span>
+            <select className="ed-select" value={k.key} onChange={(e) => props.onUpdateQuest(updateKey(q, selection.index, { key: e.target.value as KeyColor }))}>
+              {KEY_COLORS.map((kc) => (
+                <option key={kc} value={kc}>{KEY_CATALOG[kc].label}</option>
+              ))}
+            </select>
+          </label>
         </div>
       );
     }
@@ -595,9 +907,12 @@ export function InspectorPanel(props: InspectorProps) {
       return (
         <div className="ed-card">
           <div className="ed-card-title">Hero Start #{selection.index + 1}</div>
-          <div className="ed-mono" style={{ color: 'var(--ed-text-2)' }}>
-            Position: {st ? `(${st[0]}, ${st[1]})` : 'unset'}
-          </div>
+          {st &&
+            renderCoordRow(st[0], st[1], (nx, ny) => {
+              const next = q.start.slice();
+              next[selection.index] = [nx, ny];
+              props.onUpdateQuest({ ...q, start: next });
+            })}
         </div>
       );
     }
@@ -608,10 +923,10 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-card-head">
             <span className="ed-card-title">Exit Stair</span>
             <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest({ ...q, exit: undefined }); props.onSelect({ kind: 'none' }); }}>
-              Remove
+              <EdIcon name="trash" size={12} /> Delete
             </button>
           </div>
-          <div className="ed-mono" style={{ color: 'var(--ed-text-2)' }}>{q.exit ? `(${q.exit[0]}, ${q.exit[1]})` : 'none'}</div>
+          {q.exit && renderCoordRow(q.exit[0], q.exit[1], (nx, ny) => props.onUpdateQuest(setExitTile(q, nx, ny)))}
         </div>
       );
     }
@@ -622,10 +937,37 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-card-head">
             <span className="ed-card-title">Companion / Prisoner</span>
             <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest({ ...q, companion: undefined }); props.onSelect({ kind: 'none' }); }}>
-              Remove
+              <EdIcon name="trash" size={12} /> Delete
             </button>
           </div>
-          <div className="ed-mono" style={{ color: 'var(--ed-text-2)' }}>{q.companion ? `(${q.companion.x}, ${q.companion.y})` : 'none'}</div>
+          {q.companion && renderCoordRow(q.companion.x, q.companion.y, (nx, ny) => props.onUpdateQuest(setCompanionTile(q, nx, ny)))}
+        </div>
+      );
+    }
+
+    if (selection.kind === 'sidequest') {
+      const sq = q.sidequests?.[selection.index];
+      if (!sq) return null;
+      return renderSidequestCard(sq, selection.index);
+    }
+
+    if (selection.kind === 'trigger') {
+      const tr = q.triggers?.[selection.index];
+      if (!tr) return null;
+      return (
+        <div className="ed-card">
+          <div className="ed-card-head">
+            <span className="ed-card-title">Trigger: {tr.id}</span>
+            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeTrigger(q, selection.index)); props.onSelect({ kind: 'none' }); }}>
+              <EdIcon name="trash" size={12} /> Delete
+            </button>
+          </div>
+          <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)' }}>
+            {tr.spawn.length} spawn(s). Open the <b>Events</b> tab for full trigger settings.
+          </div>
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => props.onTab('events')}>
+            Edit in Events Tab
+          </button>
         </div>
       );
     }
@@ -633,8 +975,133 @@ export function InspectorPanel(props: InspectorProps) {
     return null;
   };
 
+  const renderSidequestCard = (sq: NonNullable<QuestDef['sidequests']>[number], si: number) => {
+    const braziers = q.furniture
+      .map((f, idx) => ({ f, idx }))
+      .filter(({ f }) => f.type === 'brazier');
+    const monsterIds = q.monsters.map((m) => m.id).filter((id): id is string => Boolean(id));
+    return (
+      <div key={si} className="ed-card" style={{ padding: 8, background: '#12100e', gap: 5 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
+          <span className="ed-badge ed-badge-info">{sq.id} · {sq.kind}</span>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {props.onStartPickTile && (
+              <button
+                type="button"
+                className="ed-btn ed-btn-sm"
+                onClick={() =>
+                  props.onStartPickTile!((nx, ny) => props.onUpdateQuest(moveSidequest(q, si, nx, ny)))
+                }
+              >
+                Pick Tile
+              </button>
+            )}
+            <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" aria-label={`Delete sidequest ${sq.id}`} onClick={() => props.onUpdateQuest(removeSidequest(q, si))}>
+              <EdIcon name="trash" size={12} />
+            </button>
+          </div>
+        </div>
+        <div className="ed-field-row-3">
+          <label className="ed-field">
+            <span className="ed-label">Gold</span>
+            <input className="ed-input ed-mono" type="number" min={0} value={sq.gold} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { gold: Math.max(0, Number(e.target.value) || 0) }), `sq:${si}:gold`)} />
+          </label>
+          <label className="ed-field">
+            <span className="ed-label">X</span>
+            <input className="ed-input ed-mono" type="number" min={0} max={Math.max(0, w - 1)} value={sq.x} onChange={(e) => props.onUpdateQuest(moveSidequest(q, si, Math.max(0, Number(e.target.value) || 0), sq.y))} />
+          </label>
+          <label className="ed-field">
+            <span className="ed-label">Y</span>
+            <input className="ed-input ed-mono" type="number" min={0} max={Math.max(0, h - 1)} value={sq.y} onChange={(e) => props.onUpdateQuest(moveSidequest(q, si, sq.x, Math.max(0, Number(e.target.value) || 0)))} />
+          </label>
+        </div>
+        {sq.kind === 'rescue' && (
+          <label className="ed-field">
+            <span className="ed-label">Captive</span>
+            <select className="ed-select" value={sq.captive ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { captive: e.target.value || undefined }))}>
+              <option value="">(captive)</option>
+              {CAPTIVES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+        )}
+        {sq.kind === 'relic' && (
+          <label className="ed-field">
+            <span className="ed-label">Side Relic</span>
+            <select className="ed-select" value={sq.relic ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { relic: e.target.value || undefined }))}>
+              <option value="">(relic)</option>
+              {SIDE_RELICS.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </label>
+        )}
+        {sq.kind === 'champion' && (
+          <div className="ed-field-row">
+            <label className="ed-field">
+              <span className="ed-label">Target ID</span>
+              <input className="ed-input ed-mono" list={`sq-mon-list-${si}`} placeholder="target id" value={sq.target ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { target: e.target.value || undefined }), `sq:${si}:target`)} />
+              <datalist id={`sq-mon-list-${si}`}>
+                {monsterIds.map((id) => <option key={id} value={id} />)}
+              </datalist>
+            </label>
+            <label className="ed-field">
+              <span className="ed-label">Trait</span>
+              <select className="ed-select" value={sq.trait ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { trait: e.target.value ? (e.target.value as EliteTrait) : undefined }))}>
+                <option value="">(trait)</option>
+                {ELITE_TRAITS.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+        {sq.kind === 'braziers' && (
+          <div>
+            <div className="ed-section-label">Braziers to Kindle</div>
+            {braziers.length === 0 ? (
+              <div style={{ fontSize: 11, color: 'var(--ed-warn)' }}>Place brazier furniture on the map first.</div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {braziers.map(({ f, idx }) => {
+                  const ref = `f${idx}`;
+                  const on = (sq.braziers ?? []).includes(ref);
+                  return (
+                    <button
+                      key={ref}
+                      type="button"
+                      className={`ed-chip ${on ? 'is-on' : ''}`}
+                      onClick={() => {
+                        const list = sq.braziers ?? [];
+                        const next = on ? list.filter((b) => b !== ref) : [...list, ref];
+                        props.onUpdateQuest(updateSidequest(q, si, { braziers: next }));
+                      }}
+                    >
+                      {ref} ({f.x},{f.y})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+        <label className="ed-field">
+          <span className="ed-label">Vault Door (optional)</span>
+          <select className="ed-select" value={sq.vault ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { vault: e.target.value || undefined }))}>
+            <option value="">(none)</option>
+            {q.doors.map((d, i) => (
+              <option key={i} value={`d${i + 1}`}>d{i + 1} · ({d.x},{d.y} {d.d})</option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <div className="ed-section-label">Bonus Items</div>
+          {renderItemCounter(sq.items ?? [], (next) => props.onUpdateQuest(updateSidequest(q, si, { items: next })))}
+        </div>
+      </div>
+    );
+  };
+
   const renderQuestTab = () => {
     const obj = q.objective;
+    const monsterIds = q.monsters.map((m) => m.id).filter((id): id is string => Boolean(id));
+    const chestRelics = [...new Set(q.chests.map((c) => c.relic).filter((r): r is string => Boolean(r)))];
+
     const setObjectiveKind = (kind: Objective['kind']) => {
       switch (kind) {
         case 'escape':
@@ -647,13 +1114,31 @@ export function InspectorPanel(props: InspectorProps) {
           props.onUpdateQuest({ ...q, objective: { kind: 'seal' } });
           break;
         case 'retrieve':
-          props.onUpdateQuest({ ...q, objective: { kind: 'retrieve', relic: q.chests.find((c) => c.relic)?.relic ?? 'custom_relic' } });
+          props.onUpdateQuest({ ...q, objective: { kind: 'retrieve', relic: chestRelics[0] ?? 'custom_relic' } });
           break;
         case 'slay':
         case 'slayEscape':
-          props.onUpdateQuest({ ...q, objective: { kind, target: q.monsters.find((m) => m.id)?.id ?? 'boss' } });
+          props.onUpdateQuest({ ...q, objective: { kind, target: monsterIds[0] ?? 'boss' } });
           break;
       }
+    };
+
+    const requestResize = () => {
+      const tw = Math.max(8, Math.min(256, Math.round(resizeW)));
+      const th = Math.max(6, Math.min(256, Math.round(resizeH)));
+      const dx = anchor === 'nw' ? 0 : anchor === 'se' ? tw - w : Math.floor((tw - w) / 2);
+      const dy = anchor === 'nw' ? 0 : anchor === 'se' ? th - h : Math.floor((th - h) / 2);
+      const lost = countOutOfBounds(q, dx, dy, tw, th);
+      const next = resizeMap(q, tw, th, { anchor });
+      if (lost > 0) setPendingResize({ label: `Resize to ${tw}×${th}`, next, lost });
+      else props.onUpdateQuest(next);
+    };
+
+    const requestShift = (dx: number, dy: number) => {
+      const lost = countOutOfBounds(q, dx, dy, w, h);
+      const next = shiftMap(q, dx, dy);
+      if (lost > 0) setPendingResize({ label: `Shift (${dx},${dy})`, next, lost });
+      else props.onUpdateQuest(next);
     };
 
     return (
@@ -663,17 +1148,17 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-field-row">
             <label className="ed-field">
               <span className="ed-label">Quest ID</span>
-              <input className="ed-input ed-mono" value={q.id} onChange={(e) => props.onUpdateQuest({ ...q, id: e.target.value.replace(/[^a-zA-Z0-9_-]/g, '_') })} />
+              <input className="ed-input ed-mono" value={q.id} onChange={(e) => props.onUpdateQuest({ ...q, id: e.target.value.replace(/[^a-zA-Z0-9_-]/g, '_') }, 'quest:id')} />
             </label>
             <label className="ed-field">
-              <span className="ed-label">Order (0-9)</span>
-              <input className="ed-input ed-mono" type="number" min={0} max={99} value={q.order} onChange={(e) => props.onUpdateQuest({ ...q, order: Math.max(0, Number(e.target.value) || 0) })} />
+              <span className="ed-label">Order (0-99)</span>
+              <input className="ed-input ed-mono" type="number" min={0} max={99} value={q.order} onChange={(e) => props.onUpdateQuest({ ...q, order: Math.max(0, Math.min(99, Number(e.target.value) || 0)) }, 'quest:order')} />
             </label>
           </div>
           <div className="ed-field-row">
             <label className="ed-field">
               <span className="ed-label">Reward Gold</span>
-              <input className="ed-input ed-mono" type="number" min={0} step={25} value={q.reward} onChange={(e) => props.onUpdateQuest({ ...q, reward: Math.max(0, Number(e.target.value) || 0) })} />
+              <input className="ed-input ed-mono" type="number" min={0} step={25} value={q.reward} onChange={(e) => props.onUpdateQuest({ ...q, reward: Math.max(0, Number(e.target.value) || 0) }, 'quest:reward')} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Wanderer</span>
@@ -723,13 +1208,19 @@ export function InspectorPanel(props: InspectorProps) {
           {(obj.kind === 'slay' || obj.kind === 'slayEscape') && (
             <label className="ed-field">
               <span className="ed-label">Target Monster ID</span>
-              <input className="ed-input ed-mono" value={obj.target} onChange={(e) => props.onUpdateQuest({ ...q, objective: { kind: obj.kind, target: e.target.value } })} />
+              <input className="ed-input ed-mono" list="obj-mon-list" value={obj.target} onChange={(e) => props.onUpdateQuest({ ...q, objective: { kind: obj.kind, target: e.target.value } }, 'quest:objTarget')} />
+              <datalist id="obj-mon-list">
+                {monsterIds.map((id) => <option key={id} value={id} />)}
+              </datalist>
             </label>
           )}
           {obj.kind === 'retrieve' && (
             <label className="ed-field">
               <span className="ed-label">Relic ID</span>
-              <input className="ed-input ed-mono" value={obj.relic} onChange={(e) => props.onUpdateQuest({ ...q, objective: { kind: 'retrieve', relic: e.target.value } })} />
+              <input className="ed-input ed-mono" list="obj-relic-list" value={obj.relic} onChange={(e) => props.onUpdateQuest({ ...q, objective: { kind: 'retrieve', relic: e.target.value } }, 'quest:objRelic')} />
+              <datalist id="obj-relic-list">
+                {chestRelics.map((id) => <option key={id} value={id} />)}
+              </datalist>
             </label>
           )}
         </div>
@@ -739,11 +1230,11 @@ export function InspectorPanel(props: InspectorProps) {
           <div className="ed-field-row-3">
             <label className="ed-field">
               <span className="ed-label">Width</span>
-              <input className="ed-input ed-mono" type="number" min={8} max={128} value={resizeW} onChange={(e) => setResizeW(Number(e.target.value))} />
+              <input className="ed-input ed-mono" type="number" min={8} max={256} value={resizeW} onChange={(e) => setResizeW(Number(e.target.value))} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Height</span>
-              <input className="ed-input ed-mono" type="number" min={6} max={128} value={resizeH} onChange={(e) => setResizeH(Number(e.target.value))} />
+              <input className="ed-input ed-mono" type="number" min={6} max={256} value={resizeH} onChange={(e) => setResizeH(Number(e.target.value))} />
             </label>
             <label className="ed-field">
               <span className="ed-label">Anchor</span>
@@ -754,15 +1245,32 @@ export function InspectorPanel(props: InspectorProps) {
               </select>
             </label>
           </div>
-          <button type="button" className="ed-btn ed-btn-sm" onClick={() => props.onUpdateQuest(resizeMap(q, resizeW, resizeH, { anchor }))}>
-            Apply Resize
+          {pendingResize ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 6, borderRadius: 5, background: 'rgba(240,96,80,0.12)', border: '1px solid var(--ed-fail)' }}>
+              <span style={{ fontSize: 11, color: 'var(--ed-warn)' }}>
+                {pendingResize.label} will crop {pendingResize.lost} entit{pendingResize.lost === 1 ? 'y' : 'ies'}.
+              </span>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(pendingResize.next); setPendingResize(null); }}>
+                  Confirm Crop
+                </button>
+                <button type="button" className="ed-btn ed-btn-sm" onClick={() => setPendingResize(null)}>Cancel</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" className="ed-btn ed-btn-sm" onClick={requestResize}>
+              Apply Resize
+            </button>
+          )}
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => props.onUpdateQuest(autoCropMap(q, 1))}>
+            Auto-Crop Rock Border
           </button>
           <div className="ed-section-label" style={{ marginTop: 4 }}>Shift Map</div>
           <div style={{ display: 'flex', gap: 4 }}>
-            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} onClick={() => props.onUpdateQuest(shiftMap(q, -1, 0))}>←</button>
-            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} onClick={() => props.onUpdateQuest(shiftMap(q, 0, -1))}>↑</button>
-            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} onClick={() => props.onUpdateQuest(shiftMap(q, 0, 1))}>↓</button>
-            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} onClick={() => props.onUpdateQuest(shiftMap(q, 1, 0))}>→</button>
+            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} aria-label="Shift map west" onClick={() => requestShift(-1, 0)}>←</button>
+            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} aria-label="Shift map north" onClick={() => requestShift(0, -1)}>↑</button>
+            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} aria-label="Shift map south" onClick={() => requestShift(0, 1)}>↓</button>
+            <button type="button" className="ed-btn ed-btn-sm" style={{ flex: 1 }} aria-label="Shift map east" onClick={() => requestShift(1, 0)}>→</button>
           </div>
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => props.onUpdateQuest(pruneUnusedThemes(q))}>
             Prune Unused Themes
@@ -782,16 +1290,18 @@ export function InspectorPanel(props: InspectorProps) {
           </button>
         </div>
         {(q.triggers ?? []).map((tr, ti) => (
-          <div key={tr.id + ti} style={{ padding: 8, borderRadius: 6, background: '#12100e', border: '1px solid var(--ed-line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          // Stable key={ti} so editing tr.id never remounts the input or drops focus
+          <div key={ti} style={{ padding: 8, borderRadius: 6, background: '#12100e', border: '1px solid var(--ed-line)', display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <input className="ed-input ed-mono" value={tr.id} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { id: e.target.value }))} />
-              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => props.onUpdateQuest(removeTrigger(q, ti))}>
+              <input className="ed-input ed-mono" aria-label={`Trigger ${ti + 1} ID`} value={tr.id} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { id: e.target.value }), `trig:${ti}:id`)} />
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" aria-label={`Delete trigger ${tr.id}`} onClick={() => props.onUpdateQuest(removeTrigger(q, ti))}>
                 <EdIcon name="trash" size={12} />
               </button>
             </div>
             <div className="ed-field-row">
               <select
                 className="ed-select"
+                aria-label={`Trigger ${tr.id} condition`}
                 value={tr.when.kind}
                 onChange={(e) => {
                   const k = e.target.value as 'round' | 'sealed' | 'every';
@@ -804,24 +1314,24 @@ export function InspectorPanel(props: InspectorProps) {
                 <option value="every">Every N rounds</option>
               </select>
               {tr.when.kind === 'round' && (
-                <input className="ed-input ed-mono" type="number" min={2} value={tr.when.n} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { kind: 'round', n: Math.max(2, Number(e.target.value) || 2) } }))} />
+                <input className="ed-input ed-mono" aria-label="Trigger round" type="number" min={2} value={tr.when.n} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { kind: 'round', n: Math.max(2, Number(e.target.value) || 2) } }), `trig:${ti}:n`)} />
               )}
               {tr.when.kind === 'sealed' && (
-                <input className="ed-input ed-mono" type="number" min={1} value={tr.when.count} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { kind: 'sealed', count: Math.max(1, Number(e.target.value) || 1) } }))} />
+                <input className="ed-input ed-mono" aria-label="Sealed altars count" type="number" min={1} value={tr.when.count} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { kind: 'sealed', count: Math.max(1, Number(e.target.value) || 1) } }), `trig:${ti}:cnt`)} />
               )}
               {tr.when.kind === 'every' && (
-                <input className="ed-input ed-mono" type="number" min={1} value={tr.when.n} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { ...tr.when, kind: 'every', n: Math.max(1, Number(e.target.value) || 1) } }))} />
+                <input className="ed-input ed-mono" aria-label="Repeat interval rounds" type="number" min={1} value={tr.when.n} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { ...tr.when, kind: 'every', n: Math.max(1, Number(e.target.value) || 1) } }), `trig:${ti}:ev`)} />
               )}
             </div>
             {tr.when.kind === 'every' && (
               <label className="ed-field">
                 <span className="ed-label">Start from round (≥ 2)</span>
-                <input className="ed-input ed-mono" type="number" min={2} value={tr.when.from ?? tr.when.n} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { kind: 'every', n: tr.when.kind === 'every' ? tr.when.n : 3, from: Math.max(2, Number(e.target.value) || 2) } }))} />
+                <input className="ed-input ed-mono" type="number" min={2} value={tr.when.from ?? tr.when.n} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { when: { kind: 'every', n: tr.when.kind === 'every' ? tr.when.n : 3, from: Math.max(2, Number(e.target.value) || 2) } }), `trig:${ti}:from`)} />
               </label>
             )}
             <label className="ed-field">
               <span className="ed-label">Message Key</span>
-              <input className="ed-input ed-mono" value={tr.message ?? ''} placeholder="msg.wave1" onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { message: e.target.value || undefined }))} />
+              <input className="ed-input ed-mono" value={tr.message ?? ''} placeholder="msg.wave1" onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { message: e.target.value || undefined }), `trig:${ti}:msg`)} />
             </label>
             <label className="ed-check">
               <span>Rising water flood</span>
@@ -835,11 +1345,11 @@ export function InspectorPanel(props: InspectorProps) {
               <div className="ed-field-row">
                 <label className="ed-field">
                   <span className="ed-label">Spread</span>
-                  <input className="ed-input ed-mono" type="number" min={1} value={tr.flood.spread} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { flood: { ...tr.flood!, spread: Math.max(1, Number(e.target.value) || 1) } }))} />
+                  <input className="ed-input ed-mono" type="number" min={1} value={tr.flood.spread} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { flood: { ...tr.flood!, spread: Math.max(1, Number(e.target.value) || 1) } }), `trig:${ti}:spread`)} />
                 </label>
                 <label className="ed-field">
                   <span className="ed-label">Chill Dmg</span>
-                  <input className="ed-input ed-mono" type="number" min={0} value={tr.flood.chill ?? 0} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { flood: { ...tr.flood!, chill: Math.max(0, Number(e.target.value) || 0) } }))} />
+                  <input className="ed-input ed-mono" type="number" min={0} value={tr.flood.chill ?? 0} onChange={(e) => props.onUpdateQuest(updateTrigger(q, ti, { flood: { ...tr.flood!, chill: Math.max(0, Number(e.target.value) || 0) } }), `trig:${ti}:chill`)} />
                 </label>
               </div>
             )}
@@ -853,7 +1363,7 @@ export function InspectorPanel(props: InspectorProps) {
               {tr.spawn.map((sp, si) => (
                 <div key={si} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, padding: '2px 0' }}>
                   <span>{MONSTER_CATALOG[sp.type].label} ({sp.x},{sp.y})</span>
-                  <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" onClick={() => props.onUpdateQuest(removeTriggerSpawn(q, ti, si))}>
+                  <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" aria-label={`Remove spawn ${si + 1}`} onClick={() => props.onUpdateQuest(removeTriggerSpawn(q, ti, si))}>
                     <EdIcon name="close" size={11} />
                   </button>
                 </div>
@@ -868,6 +1378,7 @@ export function InspectorPanel(props: InspectorProps) {
           <span className="ed-card-title">Side Quests ({q.sidequests?.length ?? 0})</span>
           <select
             className="ed-select"
+            aria-label="Add side quest"
             style={{ width: 120, minHeight: 24, fontSize: 11 }}
             value=""
             onChange={(e) => {
@@ -879,62 +1390,35 @@ export function InspectorPanel(props: InspectorProps) {
             {SIDEQUEST_KINDS.map((k) => <option key={k} value={k}>{SIDEQUEST_LABELS[k]}</option>)}
           </select>
         </div>
-        {(q.sidequests ?? []).map((sq, si) => (
-          <div key={sq.id} style={{ padding: 8, borderRadius: 6, background: '#12100e', border: '1px solid var(--ed-line)', display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="ed-badge ed-badge-info">{sq.id} · {sq.kind}</span>
-              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => props.onUpdateQuest(removeSidequest(q, si))}>
-                <EdIcon name="trash" size={12} />
-              </button>
-            </div>
-            <div className="ed-field-row">
-              <label className="ed-field">
-                <span className="ed-label">Gold</span>
-                <input className="ed-input ed-mono" type="number" min={0} value={sq.gold} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { gold: Number(e.target.value) || 0 }))} />
-              </label>
-              <label className="ed-field">
-                <span className="ed-label">Coords (x,y)</span>
-                <div className="ed-mono" style={{ padding: '5px 0', color: 'var(--ed-text-2)' }}>({sq.x}, {sq.y})</div>
-              </label>
-            </div>
-            {sq.kind === 'rescue' && (
-              <select className="ed-select" value={sq.captive ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { captive: e.target.value || undefined }))}>
-                <option value="">(captive)</option>
-                {CAPTIVES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            )}
-            {sq.kind === 'relic' && (
-              <select className="ed-select" value={sq.relic ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { relic: e.target.value || undefined }))}>
-                <option value="">(relic)</option>
-                {SIDE_RELICS.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
-            )}
-            {sq.kind === 'champion' && (
-              <div className="ed-field-row">
-                <input className="ed-input ed-mono" placeholder="target id" value={sq.target ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { target: e.target.value || undefined }))} />
-                <select className="ed-select" value={sq.trait ?? ''} onChange={(e) => props.onUpdateQuest(updateSidequest(q, si, { trait: e.target.value ? (e.target.value as EliteTrait) : undefined }))}>
-                  <option value="">(trait)</option>
-                  {ELITE_TRAITS.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
-            )}
-          </div>
-        ))}
+        {(q.sidequests ?? []).map((sq, si) => renderSidequestCard(sq, si))}
       </div>
     </>
   );
 
-  const renderLocalePair = (label: string, val: LocaleText, onChange: (v: LocaleText) => void, multiline = false) => {
+  const renderLocalePair = (
+    label: string,
+    val: LocaleText,
+    onChange: (v: LocaleText) => void,
+    multiline = false,
+    onDelete?: () => void
+  ) => {
     const frBad = hasFrenchTypographyIssue(val.fr);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
           <span className="ed-label">{label}</span>
-          {frBad && (
-            <button type="button" className="ed-btn ed-btn-sm" onClick={() => onChange({ ...val, fr: fixFrenchTypography(val.fr) })}>
-              Fix FR
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: 4 }}>
+            {frBad && (
+              <button type="button" className="ed-btn ed-btn-sm" onClick={() => onChange({ ...val, fr: fixFrenchTypography(val.fr) })}>
+                Fix FR
+              </button>
+            )}
+            {onDelete && (
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label={`Delete key ${label}`} onClick={onDelete}>
+                <EdIcon name="trash" size={11} />
+              </button>
+            )}
+          </div>
         </div>
         {multiline ? (
           <>
@@ -951,18 +1435,72 @@ export function InspectorPanel(props: InspectorProps) {
     );
   };
 
+  const renderKeySection = (
+    title: string,
+    placeholder: string,
+    keyInput: string,
+    setKeyInput: (v: string) => void,
+    records: Record<string, LocaleText>,
+    setRecords: (next: Record<string, LocaleText>, ck?: string) => void
+  ) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--ed-line)', paddingTop: 6 }}>
+      <div className="ed-field-row" style={{ alignItems: 'end' }}>
+        <input className="ed-input ed-mono" aria-label={title} placeholder={placeholder} value={keyInput} onChange={(e) => setKeyInput(e.target.value)} />
+        <button
+          type="button"
+          className="ed-btn ed-btn-sm"
+          disabled={!keyInput.trim() || keyInput.trim() in records}
+          onClick={() => {
+            const k = keyInput.trim();
+            if (!k || k in records) return;
+            setRecords({ ...records, [k]: { en: '', fr: '' } });
+            setKeyInput('');
+          }}
+        >
+          + {title}
+        </button>
+      </div>
+      {Object.entries(records).map(([k, v]) => (
+        <div key={k}>
+          {renderLocalePair(
+            k,
+            v,
+            (nv) => setRecords({ ...records, [k]: nv }, `i18n:${title}:${k}`),
+            false,
+            () => {
+              const copy = { ...records };
+              delete copy[k];
+              setRecords(copy);
+            }
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
   const renderScenarioTab = () => (
     <>
       <div className="ed-card">
         <div className="ed-card-title">Scenario Pack</div>
         <label className="ed-field">
-          <span className="ed-label">Pack Title (EN)</span>
-          <input className="ed-input" value={pack.title.en} onChange={(e) => props.onUpdatePack({ ...pack, title: { ...pack.title, en: e.target.value } })} />
+          <span className="ed-label">Pack ID</span>
+          <input className="ed-input ed-mono" value={pack.id} onChange={(e) => props.onUpdatePack({ ...pack, id: e.target.value.replace(/[^a-zA-Z0-9_-]/g, '_') }, 'pack:id')} />
         </label>
+        {renderLocalePair(
+          'Pack Title',
+          pack.title,
+          (title) => props.onUpdatePack({ ...pack, title }, 'pack:title')
+        )}
+        {renderLocalePair(
+          'Description',
+          pack.description,
+          (description) => props.onUpdatePack({ ...pack, description }, 'pack:desc'),
+          true
+        )}
         <div className="ed-field-row">
           <label className="ed-field">
             <span className="ed-label">Author</span>
-            <input className="ed-input" value={pack.author} placeholder="Your name" onChange={(e) => props.onUpdatePack({ ...pack, author: e.target.value })} />
+            <input className="ed-input" value={pack.author} placeholder="Your name" onChange={(e) => props.onUpdatePack({ ...pack, author: e.target.value }, 'pack:author')} />
           </label>
           <label className="ed-field">
             <span className="ed-label">Default Party</span>
@@ -986,33 +1524,38 @@ export function InspectorPanel(props: InspectorProps) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {pack.chapters.map((ch, idx) => (
             <div
-              key={ch.quest.id + idx}
+              key={idx}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
-                padding: '5px 6px',
+                padding: '4px 6px',
                 borderRadius: 6,
                 border: `1px solid ${idx === chapterIndex ? 'var(--ed-accent)' : 'var(--ed-line)'}`,
                 background: idx === chapterIndex ? 'var(--ed-accent-soft)' : '#12100e',
-                cursor: 'pointer',
               }}
-              onClick={() => props.onSelectChapter(idx)}
             >
-              <span className="ed-mono" style={{ color: 'var(--ed-brass)', fontSize: 10.5 }}>#{idx + 1}</span>
-              <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11.5 }}>
-                {ch.i18n.title.en || ch.quest.id}
-              </span>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" disabled={idx === 0} onClick={(e) => { e.stopPropagation(); props.onMoveChapter(idx, -1); }}>
+              <button
+                type="button"
+                className="ed-btn ed-btn-ghost ed-btn-sm"
+                style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', padding: '2px 4px', gap: 6 }}
+                onClick={() => props.onSelectChapter(idx)}
+              >
+                <span className="ed-mono" style={{ color: 'var(--ed-brass)', fontSize: 10.5 }}>#{idx + 1}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11.5 }}>
+                  {ch.i18n.title.en || ch.quest.id}
+                </span>
+              </button>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter up" title="Move chapter up" disabled={idx === 0} onClick={() => props.onMoveChapter(idx, -1)}>
                 <EdIcon name="up" size={11} />
               </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" disabled={idx === pack.chapters.length - 1} onClick={(e) => { e.stopPropagation(); props.onMoveChapter(idx, 1); }}>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Move chapter down" title="Move chapter down" disabled={idx === pack.chapters.length - 1} onClick={() => props.onMoveChapter(idx, 1)}>
                 <EdIcon name="down" size={11} />
               </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" title="Duplicate chapter" onClick={(e) => { e.stopPropagation(); props.onDuplicateChapter(idx); }}>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Duplicate chapter" title="Duplicate chapter" onClick={() => props.onDuplicateChapter(idx)}>
                 <EdIcon name="copy" size={11} />
               </button>
-              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" disabled={pack.chapters.length <= 1} title="Delete chapter" onClick={(e) => { e.stopPropagation(); props.onDeleteChapter(idx); }}>
+              <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon" aria-label="Delete chapter" title="Delete chapter" disabled={pack.chapters.length <= 1} onClick={() => props.onDeleteChapter(idx)}>
                 <EdIcon name="trash" size={11} />
               </button>
             </div>
@@ -1022,49 +1565,22 @@ export function InspectorPanel(props: InspectorProps) {
 
       <div className="ed-card">
         <div className="ed-card-title">Chapter Story (EN / FR)</div>
-        {renderLocalePair('Title', chapter.i18n.title, (title) => updateI18n((i) => ({ ...i, title })))}
-        {renderLocalePair('Briefing', chapter.i18n.brief, (brief) => updateI18n((i) => ({ ...i, brief })), true)}
-        {renderLocalePair('Objective Goal', chapter.i18n.goal, (goal) => updateI18n((i) => ({ ...i, goal })))}
+        {renderLocalePair('Title', chapter.i18n.title, (title) => updateI18n((i) => ({ ...i, title }), 'i18n:title'))}
+        {renderLocalePair('Briefing', chapter.i18n.brief, (brief) => updateI18n((i) => ({ ...i, brief }), 'i18n:brief'), true)}
+        {renderLocalePair('Objective Goal', chapter.i18n.goal, (goal) => updateI18n((i) => ({ ...i, goal }), 'i18n:goal'))}
+        <label className="ed-field">
+          <span className="ed-label">Author Notes</span>
+          <textarea className="ed-textarea" placeholder="Design notes, pacing reminders…" value={chapter.notes ?? ''} onChange={(e) => props.onUpdateChapter({ ...chapter, notes: e.target.value }, 'chapter:notes')} />
+        </label>
       </div>
 
       <div className="ed-card">
-        <div className="ed-card-title">Named Bosses & Messages</div>
-        <div className="ed-field-row" style={{ alignItems: 'end' }}>
-          <input className="ed-input ed-mono" placeholder="boss.warden" value={newBossKey} onChange={(e) => setNewBossKey(e.target.value)} />
-          <button
-            type="button"
-            className="ed-btn ed-btn-sm"
-            onClick={() => {
-              const k = newBossKey.trim();
-              if (!k) return;
-              updateI18n((i) => ({ ...i, bosses: { ...i.bosses, [k]: { en: '', fr: '' } } }));
-              setNewBossKey('');
-            }}
-          >
-            + Boss Key
-          </button>
-        </div>
-        {Object.entries(chapter.i18n.bosses).map(([k, v]) => (
-          <div key={k}>{renderLocalePair(k, v, (nv) => updateI18n((i) => ({ ...i, bosses: { ...i.bosses, [k]: nv } })))}</div>
-        ))}
-        <div className="ed-field-row" style={{ alignItems: 'end', marginTop: 4 }}>
-          <input className="ed-input ed-mono" placeholder="msg.ambush" value={newMsgKey} onChange={(e) => setNewMsgKey(e.target.value)} />
-          <button
-            type="button"
-            className="ed-btn ed-btn-sm"
-            onClick={() => {
-              const k = newMsgKey.trim();
-              if (!k) return;
-              updateI18n((i) => ({ ...i, messages: { ...i.messages, [k]: { en: '', fr: '' } } }));
-              setNewMsgKey('');
-            }}
-          >
-            + Msg Key
-          </button>
-        </div>
-        {Object.entries(chapter.i18n.messages).map(([k, v]) => (
-          <div key={k}>{renderLocalePair(k, v, (nv) => updateI18n((i) => ({ ...i, messages: { ...i.messages, [k]: nv } })))}</div>
-        ))}
+        <div className="ed-card-title">Localization Keys (EN / FR)</div>
+        {renderKeySection('Boss Key', 'boss.warden', newBossKey, setNewBossKey, chapter.i18n.bosses, (bosses, ck) => updateI18n((i) => ({ ...i, bosses }), ck))}
+        {renderKeySection('Relic ID', 'ember_crown', newRelicKey, setNewRelicKey, chapter.i18n.relics, (relics, ck) => updateI18n((i) => ({ ...i, relics }), ck))}
+        {renderKeySection('Msg Key', 'msg.ambush', newMsgKey, setNewMsgKey, chapter.i18n.messages, (messages, ck) => updateI18n((i) => ({ ...i, messages }), ck))}
+        {renderKeySection('Captive ID', 'corwen', newCaptiveKey, setNewCaptiveKey, chapter.i18n.captives ?? {}, (captives, ck) => updateI18n((i) => ({ ...i, captives }), ck))}
+        {renderKeySection('Champion ID', 'red_captain', newChampKey, setNewChampKey, chapter.i18n.champions ?? {}, (champions, ck) => updateI18n((i) => ({ ...i, champions }), ck))}
       </div>
     </>
   );

@@ -63,5 +63,26 @@ describe('editor/core/codec', () => {
     expect(bad.error).toBeTruthy();
     const unknown = parseScenario('{"hello":"world"}');
     expect(unknown.error).toBeTruthy();
+
+    // Preserves updatedAt timestamp
+    const tsPack = { ...pack, updatedAt: 1700000000000 };
+    const reparsed = parseScenario(JSON.stringify(tsPack));
+    expect(reparsed.pack?.updatedAt).toBe(1700000000000);
+  });
+
+  it('escapes quotes, JSDoc terminators, and numeric quest IDs in TS export', () => {
+    const ch = importCampaignQuest('ashgate')!;
+    ch.quest.id = '01_test';
+    ch.i18n.title.en = "King's */ Vault";
+    ch.quest.triggers = [{ id: 'w1', when: { kind: 'round', n: 3 }, spawn: [], message: 'msg "a": 1' }];
+    const ts = exportQuestTs(ch);
+    expect(ts).toContain('export const QUEST_01_TEST: QuestDef =');
+    expect(ts).not.toContain("King's */");
+    expect(ts).toContain('*\\/');
+    expect(ts).toContain('"a": 1');
+
+    // Guard ASCII overview on empty/0-start maps
+    const emptyAscii = exportAsciiOverview({ ...ch.quest, map: [], start: [] });
+    expect(emptyAscii).toContain('empty map');
   });
 });

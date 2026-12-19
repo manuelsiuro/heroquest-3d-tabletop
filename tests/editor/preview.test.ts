@@ -5,7 +5,9 @@ import {
   MODEL_PREVIEW_TOOLS,
   previewSpecKey,
   resolvePreviewSpec,
+  resolveSelectionPreviewSpec,
 } from '../../editor/runtime/previewCatalog';
+import { createBlankQuest } from '../../editor/core/grid';
 
 const BASE_OPTS: ToolOptions = {
   paintTarget: 'room',
@@ -40,12 +42,11 @@ const NON_3D_TOOLS: ToolId[] = [
   'select',
   'erase',
   'eyedropper',
-  'triggerSpawn',
 ];
 
 describe('editor/runtime/previewCatalog', () => {
-  it('identifies all 16 3D-model tools and excludes 4 non-3D tools', () => {
-    expect(MODEL_PREVIEW_TOOLS).toHaveLength(16);
+  it('identifies all 17 3D-model tools (including triggerSpawn) and excludes 3 non-3D tools', () => {
+    expect(MODEL_PREVIEW_TOOLS).toHaveLength(17);
     for (const t of MODEL_PREVIEW_TOOLS) {
       expect(hasModelPreview(t)).toBe(true);
       const spec = resolvePreviewSpec(t, BASE_OPTS, 'catacomb');
@@ -100,5 +101,15 @@ describe('editor/runtime/previewCatalog', () => {
     const start = resolvePreviewSpec('start', BASE_OPTS);
     expect(start?.kind === 'start' && start.hero).toBe('ranger');
     expect(start?.badge).toBe('SLOT 3');
+
+    const terrain = resolvePreviewSpec('terrain', BASE_OPTS, 'forge');
+    expect(terrain?.kind).toBe('terrain');
+    expect(previewSpecKey(terrain!)).toBe('terrain:water:2:forge');
+
+    const q = createBlankQuest();
+    expect(resolveSelectionPreviewSpec(q, { kind: 'monster', index: 0 })?.kind).toBe('monster');
+    expect(resolveSelectionPreviewSpec(q, { kind: 'door', index: 0 })?.kind).toBe('door');
+    expect(resolveSelectionPreviewSpec(q, { kind: 'room', letter: 'A' })?.kind).toBe('surface');
+    expect(resolveSelectionPreviewSpec(q, { kind: 'tile', x: 2, y: 2 })).toBeNull();
   });
 });

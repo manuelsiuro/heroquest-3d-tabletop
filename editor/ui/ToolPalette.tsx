@@ -7,6 +7,7 @@ import {
   ALL_THEMES,
   ALL_TRAPS,
   PAINTABLE_TERRAINS,
+  type Selection,
   type ToolId,
   type ToolOptions,
 } from '../core/types';
@@ -31,7 +32,7 @@ import {
 import { nextFreeRoomLetter, usedRoomLetters } from '../core/grid';
 import type { QuestDef } from '../../src/engine/types';
 import type { Quality } from '../../src/render/types';
-import { resolvePreviewSpec } from '../runtime/previewCatalog';
+import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon, type EdIconName } from './icons';
 import { ModelPreview3D } from './ModelPreview3D';
 
@@ -60,6 +61,7 @@ const TOOLS: Array<{ id: ToolId; icon: EdIconName; label: string; key: string; s
 
 interface ToolPaletteProps {
   quest: QuestDef;
+  selection: Selection | null;
   tool: ToolId;
   opts: ToolOptions;
   quality: Quality;
@@ -67,13 +69,20 @@ interface ToolPaletteProps {
   hidePreview?: boolean;
   onTool(t: ToolId): void;
   onOpts(patch: Partial<ToolOptions>): void;
+  onNewBridge?(): void;
 }
 
-export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts }: ToolPaletteProps) {
+export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge }: ToolPaletteProps) {
   const [showDeep, setShowDeep] = useState(true);
+  const [monSearch, setMonSearch] = useState('');
+  const [furnSearch, setFurnSearch] = useState('');
   const usedLetters = usedRoomLetters(quest);
   const activeToolMeta = TOOLS.find((t) => t.id === tool)!;
-  const previewSpec = hidePreview ? null : resolvePreviewSpec(tool, opts, quest.biome);
+  const previewSpec = hidePreview
+    ? null
+    : tool === 'select'
+      ? resolveSelectionPreviewSpec(quest, selection)
+      : resolvePreviewSpec(tool, opts, quest.biome);
 
   return (
     <aside className="ed-left" aria-label="Editor tools">
@@ -272,6 +281,7 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
                       key={th}
                       type="button"
                       className={`ed-chip ${opts.roomTheme === th ? 'is-on' : ''}`}
+                      style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                       onClick={() => onOpts({ roomTheme: th })}
                     >
                       <span className="ed-swatch" style={{ background: meta.fill, borderColor: meta.stroke }} />
@@ -332,6 +342,15 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
 
           {tool === 'monster' && (
             <>
+              <input
+                type="search"
+                className="ed-input"
+                placeholder="Filter monsters…"
+                aria-label="Filter monsters"
+                value={monSearch}
+                onChange={(e) => setMonSearch(e.target.value)}
+                style={{ minHeight: 26, fontSize: 11 }}
+              />
               <label className="ed-check">
                 <span>Boss flag</span>
                 <input
@@ -340,12 +359,30 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
                   onChange={(e) => onOpts({ monsterBoss: e.target.checked })}
                 />
               </label>
+              <label className="ed-field">
+                <span className="ed-label">Drops Key (optional)</span>
+                <select
+                  className="ed-select"
+                  value={opts.monsterKey ?? ''}
+                  onChange={(e) => onOpts({ monsterKey: e.target.value ? (e.target.value as ToolOptions['keyColor']) : undefined })}
+                >
+                  <option value="">None</option>
+                  {KEY_COLORS.map((kc) => (
+                    <option key={kc} value={kc}>{KEY_CATALOG[kc].label}</option>
+                  ))}
+                </select>
+              </label>
               <label className="ed-check">
                 <span>Show Deep Vaults foes</span>
                 <input type="checkbox" checked={showDeep} onChange={(e) => setShowDeep(e.target.checked)} />
               </label>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {MONSTER_TYPES.filter((id) => showDeep || !MONSTER_CATALOG[id].deep).map((id) => {
+                {MONSTER_TYPES.filter((id) => {
+                  const m = MONSTER_CATALOG[id];
+                  if (!showDeep && m.deep) return false;
+                  const q = monSearch.trim().toLowerCase();
+                  return !q || m.label.toLowerCase().includes(q) || id.toLowerCase().includes(q);
+                }).map((id) => {
                   const m = MONSTER_CATALOG[id];
                   return (
                     <button
@@ -448,8 +485,20 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
                   </button>
                 </div>
               </div>
+              <input
+                type="search"
+                className="ed-input"
+                placeholder="Filter furniture…"
+                aria-label="Filter furniture"
+                value={furnSearch}
+                onChange={(e) => setFurnSearch(e.target.value)}
+                style={{ minHeight: 26, fontSize: 11 }}
+              />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {ALL_FURNITURE.map((fid) => {
+                {ALL_FURNITURE.filter((fid) => {
+                  const q = furnSearch.trim().toLowerCase();
+                  return !q || FURNITURE_CATALOG[fid].label.toLowerCase().includes(q) || fid.toLowerCase().includes(q);
+                }).map((fid) => {
                   const f = FURNITURE_CATALOG[fid];
                   return (
                     <button
@@ -591,22 +640,44 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
                 })}
               </div>
               {(opts.pieceType === 'lever' || opts.pieceType === 'runestone' || opts.pieceType === 'sconce') && (
-                <label className="ed-field">
-                  <span className="ed-label">Link Door ID</span>
-                  <select
-                    className="ed-select"
-                    value={opts.pieceDoor}
-                    onChange={(e) => onOpts({ pieceDoor: e.target.value })}
-                  >
-                    <option value="">(select door)</option>
-                    {quest.doors.map((d, i) => (
-                      <option key={i} value={`d${i + 1}`}>
-                        d{i + 1} · ({d.x},{d.y} {d.d})
-                        {d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <>
+                  <label className="ed-field">
+                    <span className="ed-label">Link Door ID</span>
+                    <select
+                      className="ed-select"
+                      value={opts.pieceDoor}
+                      onChange={(e) => onOpts({ pieceDoor: e.target.value })}
+                    >
+                      <option value="">(select door)</option>
+                      {quest.doors.map((d, i) => (
+                        <option key={i} value={`d${i + 1}`}>
+                          d{i + 1} · ({d.x},{d.y} {d.d})
+                          {d.portcullis ? ' [portcullis]' : d.rune ? ' [rune]' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {opts.pieceType === 'sconce' && (
+                    <label className="ed-check">
+                      <span>Hidden sconce</span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(opts.pieceHidden)}
+                        onChange={(e) => onOpts({ pieceHidden: e.target.checked })}
+                      />
+                    </label>
+                  )}
+                </>
+              )}
+              {opts.pieceType === 'bridge' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--ed-text-3)' }}>
+                  <div>Select a bridge and click tiles to add/remove spans.</div>
+                  {onNewBridge && (
+                    <button type="button" className="ed-btn ed-btn-sm" onClick={onNewBridge}>
+                      <EdIcon name="plus" size={11} /> Start New Bridge
+                    </button>
+                  )}
+                </div>
               )}
             </>
           )}
@@ -697,9 +768,9 @@ export function ToolPalette({ quest, tool, opts, quality, cacheEpoch, hidePrevie
           {(tool === 'erase' || tool === 'eyedropper' || tool === 'exit' || tool === 'companion') && (
             <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)', lineHeight: 1.5 }}>
               {tool === 'erase' && 'Click or drag across tiles to remove entities, furniture, traps, or terrain.'}
-              {tool === 'eyedropper' && 'Click any tile or object to sample its room, theme, or monster type.'}
+              {tool === 'eyedropper' && 'Click any tile or object (or Alt+Click anytime) to sample its type, theme, or preset.'}
               {tool === 'exit' && 'Click a floor tile to place or move the exit stair. Clicking it again removes it.'}
-              {tool === 'companion' && 'Click a floor tile to place or move the quest companion / prisoner.'}
+              {tool === 'companion' && 'Click a floor tile to place or move the quest companion / prisoner. Clicking it again removes it.'}
             </div>
           )}
         </div>

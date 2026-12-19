@@ -1,7 +1,7 @@
 // Pure ASCII map operations: blank quest factory, paint/rect/shape/flood, resize, shift, room letters.
 
 import { shapeMask } from '../../src/content/delve/roomShapes';
-import { furnitureTiles } from '../../src/engine/board';
+import { DIR_OF, furnitureTiles } from '../../src/engine/board';
 import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
 import type { PaintTarget, ResizeAnchorOpt, ScenarioChapter, ScenarioPack } from './types';
@@ -22,7 +22,7 @@ export function charAt(q: QuestDef, x: number, y: number): string {
 }
 
 export function isRoomChar(c: string): boolean {
-  return c !== '#' && c !== ' ' && c !== '.';
+  return c.length === 1 && c.charCodeAt(0) > 32 && !'#.\'"\\'.includes(c);
 }
 
 export function isFloorChar(c: string): boolean {
@@ -44,6 +44,10 @@ export function nextFreeRoomLetter(q: QuestDef): string {
   for (const ch of ROOM_ALPHABET) {
     if (!used.has(ch)) return ch;
   }
+  for (let k = 0; k < 4096; k++) {
+    const ch = String.fromCharCode(0x100 + k);
+    if (!used.has(ch)) return ch;
+  }
   return 'Z';
 }
 
@@ -56,27 +60,12 @@ export function resolveChar(target: PaintTarget, letter: string): string {
 export function createBlankQuest(opts: { id?: string; order?: number; w?: number; h?: number } = {}): QuestDef {
   const id = opts.id ?? 'custom_quest';
   const order = opts.order ?? 0;
-  // Clean 17×11 starter dungeon passing validateQuest with 0 errors
-  const map = [
-    '#################',
-    '#AAAA#######BBBB#',
-    '#AAAA#.....#BBBB#',
-    '#AAAA#.....#BBBB#',
-    '#AAAA#.....#BBBB#',
-    '#AAAA#.....#BBBB#',
-    '#################',
-    '#################',
-    '#################',
-    '#################',
-    '#################',
-  ];
   // If user requested a custom size, generate a clean two-room layout
   const reqW = opts.w ?? 17;
   const reqH = opts.h ?? 11;
-  let finalMap = map;
   if (reqW !== 17 || reqH !== 11) {
-    const w = Math.max(11, Math.min(80, reqW));
-    const h = Math.max(7, Math.min(80, reqH));
+    const w = Math.max(11, Math.min(256, reqW));
+    const h = Math.max(7, Math.min(256, reqH));
     const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
     const cy = Math.floor(h / 2);
     for (let y = Math.max(1, cy - 2); y <= Math.min(h - 2, cy + 2); y++) {
@@ -84,7 +73,7 @@ export function createBlankQuest(opts: { id?: string; order?: number; w?: number
       for (let x = w - 5; x <= w - 2; x++) grid[y][x] = 'B';
     }
     for (let x = 5; x <= w - 6; x++) grid[cy][x] = '.';
-    finalMap = grid.map((r) => r.join(''));
+    const finalMap = grid.map((r) => r.join(''));
     const sy = Math.max(1, cy - 1);
     return {
       id,
@@ -181,9 +170,10 @@ export function createBlankChapter(id = 'custom_quest', order = 0): ScenarioChap
 }
 
 export function createBlankScenario(): ScenarioPack {
+  const uid = `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   return {
     version: 1,
-    id: 'custom_scenario',
+    id: uid,
     title: { en: 'New Scenario Pack', fr: 'Nouveau scénario' },
     author: '',
     description: {
@@ -198,10 +188,16 @@ export function createBlankScenario(): ScenarioPack {
 
 function withMapAndTheme(q: QuestDef, rows: string[], roomLetter?: string, theme?: Theme): QuestDef {
   let themes = q.themes;
-  if (roomLetter && isRoomChar(roomLetter) && theme && themes[roomLetter] !== theme) {
-    themes = { ...themes, [roomLetter]: theme };
+  let roomShapes = q.roomShapes;
+  if (roomLetter && isRoomChar(roomLetter)) {
+    if (theme && themes[roomLetter] !== theme) {
+      themes = { ...themes, [roomLetter]: theme };
+    }
+    if (roomShapes && !(roomLetter in roomShapes)) {
+      roomShapes = { ...roomShapes, [roomLetter]: 'rect' };
+    }
   }
-  return { ...q, map: rows, themes };
+  return { ...q, map: rows, themes, ...(roomShapes ? { roomShapes } : {}) };
 }
 
 export function paintTile(
@@ -367,7 +363,8 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
   const doors = q.doors.filter((d, i) => {
     const nx = d.x + dx;
     const ny = d.y + dy;
-    const ok = inBounds(nx, ny);
+    const dir = DIR_OF[d.d];
+    const ok = inBounds(nx, ny) && inBounds(nx + DX[dir], ny + DY[dir]);
     if (ok) doorKeep.push(i);
     return ok;
   });
@@ -398,36 +395,81 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
 
   const pieces = q.pieces
     ?.map((p) => {
+      if (p.type === 'bridge') {
+        const rawTiles = p.tiles ?? [[p.x, p.y]];
+        const tiles = rawTiles.map(([tx, ty]): [number, number] => [tx + dx, ty + dy]).filter(([tx, ty]) => inBounds(tx, ty));
+        if (!tiles.length) return null;
+        const [bx, by] = tiles[0];
+        const base = { ...p, x: bx, y: by, tiles };
+        if (base.door) {
+          const nextDoor = doorRemap.get(base.door);
+          if (nextDoor) base.door = nextDoor;
+          else delete base.door;
+        }
+        return base;
+      }
       const nx = p.x + dx;
       const ny = p.y + dy;
-      const tiles = p.tiles?.map(([tx, ty]): [number, number] => [tx + dx, ty + dy]).filter(([tx, ty]) => inBounds(tx, ty));
-      const door = p.door ? doorRemap.get(p.door) : undefined;
-      return {
-        ...p,
-        x: nx,
-        y: ny,
-        ...(tiles ? { tiles } : {}),
-        ...(p.door ? { door } : {}),
-      };
+      if (!inBounds(nx, ny)) return null;
+      const base = { ...p, x: nx, y: ny };
+      if (base.door) {
+        const nextDoor = doorRemap.get(base.door);
+        if (nextDoor) base.door = nextDoor;
+        else delete base.door;
+      }
+      return base;
     })
-    .filter((p) => inBounds(p.x, p.y) && (p.type !== 'bridge' || (p.tiles?.length ?? 0) > 0));
+    .filter((p): p is NonNullable<typeof p> => p !== null);
 
   const sidequests = q.sidequests
-    ?.map((sq) => ({
-      ...sq,
-      x: sq.x + dx,
-      y: sq.y + dy,
-      ...(sq.braziers ? { braziers: sq.braziers.map((b) => furnRemap.get(b)).filter((v): v is string => Boolean(v)) } : {}),
-      ...(sq.vault ? { vault: doorRemap.get(sq.vault) } : {}),
-    }))
-    .filter((sq) => inBounds(sq.x, sq.y));
+    ?.map((sq) => {
+      const nx = sq.x + dx;
+      const ny = sq.y + dy;
+      if (!inBounds(nx, ny)) return null;
+      const base = { ...sq, x: nx, y: ny };
+      if (base.braziers) {
+        const mapped = base.braziers.map((b) => furnRemap.get(b)).filter((v): v is string => Boolean(v));
+        if (mapped.length) base.braziers = mapped;
+        else delete base.braziers;
+      }
+      if (base.vault) {
+        const nextVault = doorRemap.get(base.vault);
+        if (nextVault) base.vault = nextVault;
+        else delete base.vault;
+      }
+      return base;
+    })
+    .filter((sq): sq is NonNullable<typeof sq> => sq !== null);
 
-  return {
+  const startTaken = new Set<string>();
+  const keptStarts: Array<[number, number]> = [];
+  for (const [x, y] of q.start) {
+    const nx = x + dx;
+    const ny = y + dy;
+    const key = `${nx},${ny}`;
+    if (inBounds(nx, ny) && isFloorChar(q.map[ny]?.[nx] ?? '#') && !startTaken.has(key)) {
+      keptStarts.push([nx, ny]);
+      startTaken.add(key);
+    }
+  }
+  // Refill any clipped hero starts onto distinct free floor tiles rather than stacking on # border
+  if (keptStarts.length < q.start.length) {
+    const occ = new Set<string>(startTaken);
+    for (const f of furniture) for (const [tx, ty] of furnitureTiles(f)) occ.add(`${tx},${ty}`);
+    for (let y = 0; y < newH && keptStarts.length < q.start.length; y++) {
+      for (let x = 0; x < newW && keptStarts.length < q.start.length; x++) {
+        if (!isFloorChar(q.map[y]?.[x] ?? '#')) continue;
+        const k = `${x},${y}`;
+        if (occ.has(k)) continue;
+        keptStarts.push([x, y]);
+        occ.add(k);
+      }
+    }
+  }
+
+  const shifted: QuestDef = {
     ...q,
-    start: q.start.map(([x, y]): [number, number] => [
-      Math.max(0, Math.min(newW - 1, x + dx)),
-      Math.max(0, Math.min(newH - 1, y + dy)),
-    ]),
+    start: keptStarts,
     exit: q.exit && inBounds(q.exit[0] + dx, q.exit[1] + dy) ? [q.exit[0] + dx, q.exit[1] + dy] : undefined,
     companion:
       q.companion && inBounds(q.companion.x + dx, q.companion.y + dy)
@@ -448,6 +490,7 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
     })),
     sidequests: sidequests?.length ? sidequests : undefined,
   };
+  return pruneUnusedThemes(shifted);
 }
 
 export function resizeMap(
@@ -457,8 +500,8 @@ export function resizeMap(
   opts: ResizeAnchorOpt = { anchor: 'nw' }
 ): QuestDef {
   const { w, h } = mapSize(q);
-  const tw = Math.max(8, Math.min(128, Math.round(newW)));
-  const th = Math.max(6, Math.min(128, Math.round(newH)));
+  const tw = Math.max(8, Math.min(256, Math.round(newW)));
+  const th = Math.max(6, Math.min(256, Math.round(newH)));
   if (tw === w && th === h) return q;
 
   const dx = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? tw - w : Math.floor((tw - w) / 2);
@@ -476,6 +519,35 @@ export function resizeMap(
   }
   const withRows = { ...q, map: grid.map((r) => r.join('')) };
   return shiftEntities(withRows, dx, dy, tw, th);
+}
+
+export function autoCropMap(q: QuestDef, pad = 1): QuestDef {
+  const { w, h } = mapSize(q);
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    const row = q.map[y];
+    for (let x = 0; x < row.length; x++) {
+      if (isFloorChar(row[x])) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < minX || maxY < minY) return q;
+  const x0 = Math.max(0, minX - pad);
+  const y0 = Math.max(0, minY - pad);
+  const x1 = Math.min(w - 1, maxX + pad);
+  const y1 = Math.min(h - 1, maxY + pad);
+  const newW = x1 - x0 + 1;
+  const newH = y1 - y0 + 1;
+  if (newW === w && newH === h) return q;
+  const rows = q.map.slice(y0, y1 + 1).map((r) => r.slice(x0, x1 + 1).padEnd(newW, '#'));
+  return shiftEntities({ ...q, map: rows }, -x0, -y0, newW, newH);
 }
 
 export function shiftMap(q: QuestDef, dx: number, dy: number): QuestDef {

@@ -1,7 +1,7 @@
 // Async AI balance simulator powered by the game's real bot (tests/bot.ts).
 
 import { freshParty } from '../../src/engine/state';
-import type { PartyHero } from '../../src/engine/types';
+import { HERO_ORDER, type HeroClass, type PartyHero } from '../../src/engine/types';
 import { kitFor, playQuest } from '../../tests/bot';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
 import { registerEditorQuest } from './questRegistry';
@@ -9,8 +9,10 @@ import { registerEditorQuest } from './questRegistry';
 export interface SeedRunResult {
   seed: number;
   won: boolean;
+  reason: 'won' | 'tpk' | 'timeout';
   rounds: number;
   deaths: number;
+  fallenHeroes: HeroClass[];
   slain: number;
   totalMonsters: number;
   gold: number;
@@ -20,9 +22,16 @@ export interface SimulationReport {
   seeds: SeedRunResult[];
   winRate: number;
   avgRounds: number;
+  avgWinRounds: number;
+  avgAllRounds: number;
   avgDeaths: number;
   avgSlain: number;
+  avgGold: number;
+  tpkCount: number;
+  timeoutCount: number;
+  heroDeathCounts: Record<HeroClass, number>;
   difficulty: 'Trivial' | 'Fair' | 'Challenging' | 'Brutal' | 'Impossible';
+  aborted?: boolean;
 }
 
 export function partyForPreset(preset: PartyPreset, questOrder: number): PartyHero[] {
@@ -47,20 +56,43 @@ export function classifyDifficulty(winRate: number): SimulationReport['difficult
   return 'Impossible';
 }
 
-function summarize(seeds: SeedRunResult[]): SimulationReport {
+function summarize(seeds: SeedRunResult[], aborted = false): SimulationReport {
   const n = Math.max(1, seeds.length);
   const wins = seeds.filter((s) => s.won);
-  const winRate = wins.length / n;
-  const avgRounds = wins.length ? wins.reduce((a, b) => a + b.rounds, 0) / wins.length : seeds.reduce((a, b) => a + b.rounds, 0) / n;
-  const avgDeaths = seeds.reduce((a, b) => a + b.deaths, 0) / n;
-  const avgSlain = seeds.reduce((a, b) => a + b.slain, 0) / n;
+  const winRate = seeds.length ? wins.length / n : 0;
+  const avgAllRounds = seeds.length ? seeds.reduce((a, b) => a + b.rounds, 0) / n : 0;
+  const avgWinRounds = wins.length ? wins.reduce((a, b) => a + b.rounds, 0) / wins.length : 0;
+  const avgRounds = wins.length ? avgWinRounds : avgAllRounds;
+  const avgDeaths = seeds.length ? seeds.reduce((a, b) => a + b.deaths, 0) / n : 0;
+  const avgSlain = seeds.length ? seeds.reduce((a, b) => a + b.slain, 0) / n : 0;
+  const avgGold = seeds.length ? seeds.reduce((a, b) => a + b.gold, 0) / n : 0;
+  const tpkCount = seeds.filter((s) => s.reason === 'tpk').length;
+  const timeoutCount = seeds.filter((s) => s.reason === 'timeout').length;
+  const heroDeathCounts: Record<HeroClass, number> = {
+    sellsword: 0,
+    runesmith: 0,
+    ranger: 0,
+    arcanist: 0,
+  };
+  for (const r of seeds) {
+    for (const hc of r.fallenHeroes) {
+      if (hc in heroDeathCounts) heroDeathCounts[hc]++;
+    }
+  }
   return {
     seeds,
     winRate,
     avgRounds,
+    avgWinRounds,
+    avgAllRounds,
     avgDeaths,
     avgSlain,
+    avgGold,
+    tpkCount,
+    timeoutCount,
+    heroDeathCounts,
     difficulty: classifyDifficulty(winRate),
+    ...(aborted ? { aborted: true } : {}),
   };
 }
 
@@ -69,36 +101,49 @@ export async function runBalanceSimulation(
   opts: {
     preset: PartyPreset;
     runs: number;
+    startSeed?: number;
     maxRounds?: number;
     onProgress?(done: number, total: number, partial: SimulationReport): void;
     signal?: AbortSignal;
   }
 ): Promise<SimulationReport> {
   const total = Math.max(1, Math.min(40, opts.runs));
-  const maxRounds = opts.maxRounds ?? 60;
+  const startSeed = Math.max(1, Math.floor(opts.startSeed ?? 1));
+  const maxRounds = Math.max(5, Math.min(200, Math.floor(opts.maxRounds ?? 60)));
   const reg = registerEditorQuest(chapter, `__ed_sim_${Date.now()}`);
   const results: SeedRunResult[] = [];
+  let aborted = false;
   try {
-    for (let seed = 1; seed <= total; seed++) {
-      if (opts.signal?.aborted) break;
+    for (let i = 0; i < total; i++) {
+      if (opts.signal?.aborted) {
+        aborted = true;
+        break;
+      }
+      const seed = startSeed + i;
       const party = partyForPreset(opts.preset, reg.quest.order);
       const run = playQuest(reg.questId, party, seed, maxRounds);
       const s = run.state;
+      const fallenHeroes = s.heroes
+        .filter((h) => !h.alive && HERO_ORDER.includes(h.cls))
+        .map((h) => h.cls);
+      const reason: SeedRunResult['reason'] = s.phase === 'won' ? 'won' : s.phase === 'lost' ? 'tpk' : 'timeout';
       results.push({
         seed,
-        won: s.phase === 'won',
+        won: reason === 'won',
+        reason,
         rounds: s.round,
         deaths: s.heroes.filter((h) => !h.alive).length,
+        fallenHeroes,
         slain: s.monsters.filter((m) => !m.alive).length,
         totalMonsters: s.monsters.length,
         gold: s.heroes.reduce((a, h) => a + h.gold, 0),
       });
       const partial = summarize(results);
-      opts.onProgress?.(seed, total, partial);
+      opts.onProgress?.(i + 1, total, partial);
       // Yield to browser event loop between runs so progress updates smoothly
       await new Promise((r) => setTimeout(r, 0));
     }
-    return summarize(results);
+    return summarize(results, aborted);
   } finally {
     reg.dispose();
   }

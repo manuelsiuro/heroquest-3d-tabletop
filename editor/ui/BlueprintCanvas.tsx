@@ -1,11 +1,12 @@
 // High-DPI 2D Dungeon Blueprint Editor Canvas with pan/zoom, wiring links,
-// reachability heatmap, drag painting, entity dragging, and live ghost previews.
+// reachability heatmap, drag painting, entity dragging, stacked cycling, and rich ghost previews.
 
-import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
 import { buildBoard, DIR_OF, EDGE_WALL } from '../../src/engine/board';
 import { DX, DY, type QuestDef } from '../../src/engine/types';
 import {
+  DOOR_PRESET_CATALOG,
   FURNITURE_CATALOG,
   KEY_CATALOG,
   MONSTER_CATALOG,
@@ -16,7 +17,7 @@ import {
   TRAP_CATALOG,
 } from '../core/catalog';
 import { isFloorChar, isRoomChar, mapSize, resolveChar } from '../core/grid';
-import { doorAtEdge, entityAtTile } from '../core/ops';
+import { doorAtEdge, doorDefFromPreset, entitiesAtTile } from '../core/ops';
 import { terrainMapFromQuest } from '../core/terrain';
 import type { DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
 import type { ReachabilityMap } from '../core/validate';
@@ -29,31 +30,45 @@ export interface BlueprintHandle {
 
 interface BlueprintProps {
   quest: QuestDef;
+  fitKey: string;
   tool: ToolId;
   toolOpts: ToolOptions;
   selection: Selection;
   layers: LayerFlags;
   reachability: ReachabilityMap | null;
+  pickMode?: 'door' | 'tile' | null;
   ref?: Ref<BlueprintHandle>;
   onToggleLayer(k: keyof LayerFlags): void;
   onSelect(sel: Selection): void;
   onPickEdge(x: number, y: number, d: DoorSide): void;
+  onPickTarget?(target: { kind: 'door'; doorId: string } | { kind: 'tile'; x: number; y: number }): void;
+  onCancelPick?(): void;
   onTileDown(x: number, y: number, opts: { shift: boolean; rightClick: boolean; coalesceKey?: string }): void;
-  onTileDrag(x: number, y: number, opts: { coalesceKey: string }): void;
+  onTileDrag(x: number, y: number, opts: { coalesceKey: string; rightClick?: boolean }): void;
   onRectCommit(x0: number, y0: number, x1: number, y1: number): void;
-  onMoveEntity(sel: Selection, x: number, y: number): void;
+  onMoveEntity(sel: Selection, x: number, y: number, opts?: { coalesceKey?: string }): void;
   onStrokeEnd(): void;
   onEyedrop(x: number, y: number): void;
 }
 
 interface Cam {
-  x: number; // world tile coord at screen center
+  x: number;
   y: number;
-  zoom: number; // px per tile
+  zoom: number;
 }
 
 const MIN_ZOOM = 14;
 const MAX_ZOOM = 96;
+
+function contrastText(hex: string): string {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})/i.exec(hex);
+  if (!m) return '#120e0a';
+  const r = parseInt(m[1], 16) / 255;
+  const g = parseInt(m[2], 16) / 255;
+  const b = parseInt(m[3], 16) / 255;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.42 ? '#120e0a' : '#f5efe5';
+}
 
 function screenToWorld(cx: number, cy: number, cam: Cam, vw: number, vh: number) {
   return {
@@ -75,8 +90,7 @@ function closestEdge(wx: number, wy: number, w: number, h: number): { x: number;
     ['E', 1 - fx],
   ];
   dists.sort((a, b) => a[1] - b[1]);
-  const [side] = dists[0];
-  return { x: tx, y: ty, d: side };
+  return { x: tx, y: ty, d: dists[0][0] };
 }
 
 function doorEdgeMid(x: number, y: number, d: DoorSide): [number, number] {
@@ -93,7 +107,9 @@ function drawCurvedLink(
   bx: number,
   by: number,
   color: string,
-  tilePx: number
+  tilePx: number,
+  active: boolean,
+  dim: boolean
 ) {
   const mx = (ax + bx) / 2;
   const my = (ay + by) / 2;
@@ -105,43 +121,69 @@ function drawCurvedLink(
   const cy = my + (dx / len) * bend;
 
   ctx.save();
+  ctx.globalAlpha = dim ? 0.24 : active ? 1 : 0.72;
   ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.5, tilePx * 0.06);
+  ctx.lineWidth = Math.max(active ? 2.4 : 1.4, tilePx * (active ? 0.08 : 0.055));
   ctx.setLineDash([tilePx * 0.18, tilePx * 0.12]);
   ctx.beginPath();
   ctx.moveTo(ax, ay);
   ctx.quadraticCurveTo(cx, cy, bx, by);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  // Endpoint dot at source
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.arc(ax, ay, Math.max(2.5, tilePx * 0.1), 0, Math.PI * 2);
-  ctx.arc(bx, by, Math.max(2.5, tilePx * 0.1), 0, Math.PI * 2);
+  ctx.arc(ax, ay, Math.max(2.5, tilePx * 0.09), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Directional arrowhead at target door
+  const tx = bx - cx;
+  const ty = by - cy;
+  const ang = Math.atan2(ty, tx);
+  const head = Math.max(5, tilePx * 0.2);
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.lineTo(bx - Math.cos(ang - 0.45) * head, by - Math.sin(ang - 0.45) * head);
+  ctx.lineTo(bx - Math.cos(ang + 0.45) * head, by - Math.sin(ang + 0.45) * head);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 }
 
 export function BlueprintCanvas(props: BlueprintProps) {
-  const { quest, tool, toolOpts, selection, layers, reachability } = props;
+  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, pickMode } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const layersWrapRef = useRef<HTMLDivElement>(null);
   const sizeRef = useRef({ w: 800, h: 600 });
   const { w: mapW, h: mapH } = mapSize(quest);
   const camRef = useRef<Cam>({ x: mapW / 2, y: mapH / 2, zoom: 38 });
   const [zoomPct, setZoomPct] = useState(100);
-  const [hover, setHover] = useState<{ x: number; y: number; wx: number; wy: number } | null>(null);
+  const [hoverTile, setHoverTile] = useState<[number, number] | null>(null);
+  const hoverRef = useRef<{ x: number; y: number; wx: number; wy: number } | null>(null);
   const [layersOpen, setLayersOpen] = useState(false);
+  const [spacePan, setSpacePan] = useState(false);
 
-  // Drag state
+  // Memoize expensive board/terrain derivations so hover never recomputes them
+  const board = useMemo(() => {
+    try {
+      return buildBoard(quest);
+    } catch {
+      return null;
+    }
+  }, [quest]);
+  const terrainMap = useMemo(() => terrainMapFromQuest(quest), [quest]);
+
   const dragRef = useRef<
     | null
     | { kind: 'pan'; sx: number; sy: number; cx: number; cy: number }
-    | { kind: 'paint'; coalesceKey: string; lastX: number; lastY: number }
+    | { kind: 'paint'; coalesceKey: string; lastX: number; lastY: number; rightClick: boolean }
     | { kind: 'rect'; x0: number; y0: number; x1: number; y1: number }
-    | { kind: 'move'; sel: Selection; lastX: number; lastY: number }
+    | { kind: 'move'; sel: Selection; lastX: number; lastY: number; grabDx: number; grabDy: number; coalesceKey: string }
   >(null);
+  const rectRef = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const spaceRef = useRef(false);
-  const [rectPreview, setRectPreview] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const drawRef = useRef<() => void>(() => {});
 
   const fit = useCallback(() => {
@@ -163,15 +205,33 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
   useImperativeHandle(props.ref, () => ({ fit, focusTile }), [fit, focusTile]);
 
-  // Fit on quest id or size change
-  const questIdRef = useRef<string>('');
+  // Fit ONLY on chapter/pack/dimension change (fitKey), never while typing quest.id
+  const lastFitKeyRef = useRef<string>('');
   useEffect(() => {
-    const sig = `${quest.id}:${mapW}x${mapH}`;
-    if (questIdRef.current !== sig) {
-      questIdRef.current = sig;
+    if (lastFitKeyRef.current !== fitKey) {
+      lastFitKeyRef.current = fitKey;
       fit();
     }
-  }, [quest.id, mapW, mapH, fit]);
+  }, [fitKey, fit]);
+
+  // Close Layers popover on Escape or outside click
+  useEffect(() => {
+    if (!layersOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLayersOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (layersWrapRef.current && !layersWrapRef.current.contains(e.target as Node)) {
+        setLayersOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onDown);
+    };
+  }, [layersOpen]);
 
   // Main render function
   const draw = useCallback(() => {
@@ -196,28 +256,31 @@ export function BlueprintCanvas(props: BlueprintProps) {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, vw, vh);
 
+    if (!mapW || !mapH || !board) {
+      ctx.restore();
+      return;
+    }
+
+    const b = board;
     const cam = camRef.current;
     const z = cam.zoom;
     const ox = vw / 2 - cam.x * z;
     const oy = vh / 2 - cam.y * z;
     ctx.translate(ox, oy);
 
-    // Faint outer drafting paper border
+    // Outer drafting border
     ctx.strokeStyle = 'rgba(201, 166, 107, 0.18)';
     ctx.lineWidth = 1;
     ctx.strokeRect(-0.5, -0.5, mapW * z + 1, mapH * z + 1);
 
-    const b = buildBoard(quest);
-    const terrainMap = terrainMapFromQuest(quest);
-
-    // 1. Floor tiles (rock / corridor / themed rooms)
+    // 1. Floor tiles
     for (let y = 0; y < mapH; y++) {
+      const row = quest.map[y];
       for (let x = 0; x < mapW; x++) {
-        const ch = quest.map[y][x] ?? '#';
+        const ch = row[x] ?? '#';
         const px = x * z;
         const py = y * z;
         if (!isFloorChar(ch)) {
-          // Subtle diagonal rock grain
           ctx.fillStyle = '#0e0c0b';
           ctx.fillRect(px, py, z, z);
           if (z >= 20) {
@@ -249,6 +312,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
           if (!isFloorChar(quest.map[y][x] ?? '#')) continue;
           const idx = y * reachability.w + x;
           if (reachability.strictReach[idx]) ctx.fillStyle = 'rgba(72, 196, 114, 0.24)';
+          else if (reachability.foundReach[idx]) ctx.fillStyle = 'rgba(130, 196, 238, 0.28)';
           else if (reachability.allReach[idx]) ctx.fillStyle = 'rgba(227, 181, 82, 0.30)';
           else ctx.fillStyle = 'rgba(240, 96, 80, 0.34)';
           ctx.fillRect(x * z, y * z, z, z);
@@ -325,7 +389,18 @@ export function BlueprintCanvas(props: BlueprintProps) {
       ctx.stroke();
     }
 
-    // 5. Room letter watermarks
+    // 4b. Highlight selected bare tile ({ kind: 'tile' })
+    if (selection.kind === 'tile' && selection.x >= 0 && selection.y >= 0 && selection.x < mapW && selection.y < mapH) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(245, 196, 110, 0.16)';
+      ctx.strokeStyle = '#f5c46e';
+      ctx.lineWidth = 2.2;
+      ctx.fillRect(selection.x * z + 1, selection.y * z + 1, z - 2, z - 2);
+      ctx.strokeRect(selection.x * z + 1, selection.y * z + 1, z - 2, z - 2);
+      ctx.restore();
+    }
+
+    // 5. Room letter watermarks (placed on interior tile closest to centroid for concave rooms)
     if (layers.rooms && z >= 18) {
       ctx.save();
       ctx.textAlign = 'center';
@@ -340,15 +415,28 @@ export function BlueprintCanvas(props: BlueprintProps) {
           sx += (t % b.w) + 0.5;
           sy += Math.floor(t / b.w) + 0.5;
         }
-        const cx = (sx / tiles.length) * z;
-        const cy = (sy / tiles.length) * z;
+        const ax = sx / tiles.length;
+        const ay = sy / tiles.length;
+        let best = tiles[0];
+        let bestD = Infinity;
+        for (const t of tiles) {
+          const tx = (t % b.w) + 0.5;
+          const ty = Math.floor(t / b.w) + 0.5;
+          const d = (tx - ax) ** 2 + (ty - ay) ** 2;
+          if (d < bestD) {
+            bestD = d;
+            best = t;
+          }
+        }
+        const cx = ((best % b.w) + 0.5) * z;
+        const cy = (Math.floor(best / b.w) + 0.5) * z;
         const letter = b.letters[r];
         const theme = quest.themes[letter] ?? 'hall';
-        ctx.fillStyle = selection.kind === 'room' && selection.letter === letter ? 'rgba(245, 160, 92, 0.65)' : 'rgba(255, 244, 224, 0.14)';
+        ctx.fillStyle = selection.kind === 'room' && selection.letter === letter ? 'rgba(245, 160, 92, 0.78)' : 'rgba(255, 244, 224, 0.24)';
         ctx.fillText(letter, cx, cy);
         if (z >= 30 && tiles.length >= 6) {
-          ctx.font = `600 ${Math.max(9, z * 0.22)}px system-ui, sans-serif`;
-          ctx.fillStyle = THEME_CATALOG[theme].stroke + '88';
+          ctx.font = `600 ${Math.max(9, z * 0.2)}px system-ui, sans-serif`;
+          ctx.fillStyle = THEME_CATALOG[theme].stroke + 'aa';
           ctx.fillText(THEME_CATALOG[theme].label.toUpperCase(), cx, cy + z * 0.42);
           ctx.font = `700 ${Math.max(11, Math.min(28, z * 0.58))}px Cinzel, Georgia, serif`;
         }
@@ -356,7 +444,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       ctx.restore();
     }
 
-    // 6. Architectural walls (thick crisp strokes along region boundaries)
+    // 6. Architectural walls
     const wallW = Math.max(2, z * 0.12);
     ctx.strokeStyle = '#c8b89f';
     ctx.lineWidth = wallW;
@@ -364,8 +452,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     ctx.beginPath();
     for (let y = 0; y < mapH; y++) {
       for (let x = 0; x < mapW; x++) {
-        const reg = b.region[y * b.w + x];
-        if (reg < 0) continue;
+        if (b.region[y * b.w + x] < 0) continue;
         if (b.edge[(y * b.w + x) * 4 + 0] === EDGE_WALL) {
           ctx.moveTo(x * z, y * z);
           ctx.lineTo((x + 1) * z, y * z);
@@ -388,7 +475,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
     ctx.stroke();
 
-    // 7. Bridges (under furniture/entities)
+    // 7. Bridges
     if (layers.furniture) {
       (quest.pieces ?? []).forEach((p, idx) => {
         if (p.type !== 'bridge') return;
@@ -433,7 +520,6 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ctx.lineWidth = selected ? 2.5 : 1;
         ctx.stroke();
 
-        // Directional notch showing `rot`
         const rot = f.rot ?? 0;
         const cx = px + fw / 2;
         const cy = py + fh / 2;
@@ -443,7 +529,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ctx.fill();
 
         if (z >= 20) {
-          ctx.fillStyle = '#120e0a';
+          ctx.fillStyle = contrastText(meta.color);
           ctx.font = `700 ${Math.max(8, Math.min(12, z * 0.25))}px ui-monospace, monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -461,8 +547,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const r = z * 0.34;
         const selected = selection.kind === 'trap' && selection.index === idx;
         ctx.fillStyle = meta.color + '44';
-        ctx.strokeStyle = selected ? '#ffffff' : meta.color;
-        ctx.lineWidth = selected ? 2.2 : 1.4;
+        ctx.strokeStyle = selected ? '#f5a05c' : meta.color;
+        ctx.lineWidth = selected ? 2.4 : 1.4;
         ctx.beginPath();
         ctx.moveTo(cx, cy - r);
         ctx.lineTo(cx + r, cy + r * 0.78);
@@ -480,7 +566,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       });
     }
 
-    // 10. Non-bridge Pieces (barrel, chandelier, lever, statue, runestone, sconce)
+    // 10. Non-bridge Pieces
     if (layers.furniture) {
       (quest.pieces ?? []).forEach((p, idx) => {
         if (p.type === 'bridge') return;
@@ -490,14 +576,14 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const selected = selection.kind === 'piece' && selection.index === idx;
         ctx.save();
         ctx.fillStyle = p.type === 'chandelier' ? 'rgba(240,196,100,0.22)' : meta.color + 'dd';
-        ctx.strokeStyle = selected ? '#ffffff' : meta.color;
-        ctx.lineWidth = selected ? 2.5 : 1.5;
+        ctx.strokeStyle = selected ? '#f5a05c' : meta.color;
+        ctx.lineWidth = selected ? 2.6 : 1.5;
         ctx.beginPath();
         if (p.type === 'chandelier') ctx.arc(cx, cy, z * 0.36, 0, Math.PI * 2);
         else ctx.roundRect(cx - z * 0.3, cy - z * 0.3, z * 0.6, z * 0.6, z * 0.14);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = p.type === 'chandelier' ? '#f5d27a' : '#120f0c';
+        ctx.fillStyle = p.type === 'chandelier' ? '#f5d27a' : contrastText(meta.color);
         ctx.font = `700 ${Math.max(9, z * 0.32)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -506,7 +592,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       });
     }
 
-    // 11. Props (ward altars & shrines)
+    // 11. Props
     if (layers.entities) {
       (quest.props ?? []).forEach((p, idx) => {
         const meta = PROP_CATALOG[p.type];
@@ -514,8 +600,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const cy = (p.y + 0.5) * z;
         const selected = selection.kind === 'prop' && selection.index === idx;
         ctx.fillStyle = meta.color + '33';
-        ctx.strokeStyle = selected ? '#ffffff' : meta.color;
-        ctx.lineWidth = selected ? 2.5 : 1.8;
+        ctx.strokeStyle = selected ? '#f5a05c' : meta.color;
+        ctx.lineWidth = selected ? 2.6 : 1.8;
         ctx.beginPath();
         ctx.moveTo(cx, cy - z * 0.38);
         ctx.lineTo(cx + z * 0.38, cy);
@@ -540,13 +626,13 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const selected = selection.kind === 'chest' && selection.index === idx;
         const color = c.relic ? '#ffbf47' : c.key ? KEY_CATALOG[c.key].color : '#d49d46';
         ctx.fillStyle = color;
-        ctx.strokeStyle = selected ? '#ffffff' : '#2b1b0a';
-        ctx.lineWidth = selected ? 2.5 : 1.4;
+        ctx.strokeStyle = selected ? '#f5a05c' : '#2b1b0a';
+        ctx.lineWidth = selected ? 2.6 : 1.4;
         ctx.beginPath();
         ctx.roundRect(cx - z * 0.3, cy - z * 0.24, z * 0.6, z * 0.48, 3);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#1d1208';
+        ctx.fillStyle = contrastText(color);
         ctx.font = `700 ${Math.max(8, z * 0.28)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -559,17 +645,47 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const cy = (k.y + 0.5) * z;
         const selected = selection.kind === 'key' && selection.index === idx;
         ctx.fillStyle = meta.color;
-        ctx.strokeStyle = selected ? '#ffffff' : '#120f0c';
-        ctx.lineWidth = selected ? 2.4 : 1.2;
+        ctx.strokeStyle = selected ? '#f5a05c' : '#120f0c';
+        ctx.lineWidth = selected ? 2.6 : 1.2;
         ctx.beginPath();
         ctx.arc(cx, cy, z * 0.24, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#120f0c';
+        ctx.fillStyle = contrastText(meta.color);
         ctx.font = `700 ${Math.max(8, z * 0.24)}px ui-monospace, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('K', cx, cy + 0.5);
+      });
+    }
+
+    // 12b. Sidequests (gold diamond markers)
+    if (layers.entities && quest.sidequests?.length) {
+      quest.sidequests.forEach((sq, idx) => {
+        const cx = (sq.x + 0.5) * z;
+        const cy = (sq.y + 0.5) * z;
+        const selected = selection.kind === 'sidequest' && selection.index === idx;
+        const r = z * 0.42;
+        ctx.save();
+        ctx.strokeStyle = selected ? '#ffffff' : '#ffcf56';
+        ctx.lineWidth = selected ? 2.4 : 1.6;
+        ctx.setLineDash([4, 2]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx + r, cy);
+        ctx.lineTo(cx, cy + r);
+        ctx.lineTo(cx - r, cy);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        if (z >= 22) {
+          ctx.fillStyle = '#ffcf56';
+          ctx.font = `700 ${Math.max(7, z * 0.2)}px ui-monospace, monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`★${sq.id}`, cx, cy - r - 1);
+        }
+        ctx.restore();
       });
     }
 
@@ -580,8 +696,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const cy = (sy + 0.5) * z;
         const selected = selection.kind === 'start' && selection.index === idx;
         ctx.fillStyle = 'rgba(114, 196, 131, 0.28)';
-        ctx.strokeStyle = selected ? '#ffffff' : '#72c483';
-        ctx.lineWidth = selected ? 2.6 : 1.8;
+        ctx.strokeStyle = selected ? '#f5a05c' : '#72c483';
+        ctx.lineWidth = selected ? 2.8 : 1.8;
         ctx.beginPath();
         ctx.arc(cx, cy, z * 0.36, 0, Math.PI * 2);
         ctx.fill();
@@ -599,13 +715,12 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const cy = (ey + 0.5) * z;
         const selected = selection.kind === 'exit';
         ctx.fillStyle = 'rgba(201, 166, 107, 0.3)';
-        ctx.strokeStyle = selected ? '#ffffff' : '#e8cf9f';
-        ctx.lineWidth = selected ? 2.6 : 1.8;
+        ctx.strokeStyle = selected ? '#f5a05c' : '#e8cf9f';
+        ctx.lineWidth = selected ? 2.8 : 1.8;
         ctx.beginPath();
         ctx.roundRect(cx - z * 0.36, cy - z * 0.36, z * 0.72, z * 0.72, 4);
         ctx.fill();
         ctx.stroke();
-        // Stair steps icon
         ctx.strokeStyle = '#f5e4c3';
         ctx.lineWidth = Math.max(1.5, z * 0.06);
         ctx.beginPath();
@@ -623,8 +738,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const cy = (quest.companion.y + 0.5) * z;
         const selected = selection.kind === 'companion';
         ctx.fillStyle = 'rgba(127, 176, 234, 0.36)';
-        ctx.strokeStyle = selected ? '#ffffff' : '#7fb0ea';
-        ctx.lineWidth = selected ? 2.6 : 1.8;
+        ctx.strokeStyle = selected ? '#f5a05c' : '#7fb0ea';
+        ctx.lineWidth = selected ? 2.8 : 1.8;
         ctx.beginPath();
         ctx.arc(cx, cy, z * 0.34, 0, Math.PI * 2);
         ctx.fill();
@@ -645,8 +760,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
           const cx = (sp.x + 0.5) * z;
           const cy = (sp.y + 0.5) * z;
           ctx.save();
-          ctx.strokeStyle = active ? '#ffb347' : 'rgba(255, 130, 80, 0.7)';
-          ctx.lineWidth = active ? 2 : 1.2;
+          ctx.strokeStyle = active ? '#ffb347' : 'rgba(255, 130, 80, 0.72)';
+          ctx.lineWidth = active ? 2.2 : 1.2;
           ctx.setLineDash([3, 3]);
           ctx.beginPath();
           ctx.arc(cx, cy, z * 0.34, 0, Math.PI * 2);
@@ -674,14 +789,14 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const selected = selection.kind === 'monster' && selection.index === idx;
 
         ctx.fillStyle = meta.color;
-        ctx.strokeStyle = selected ? '#ffffff' : m.boss ? '#ffca4f' : '#110f0d';
+        ctx.strokeStyle = selected ? '#f5a05c' : m.boss ? '#ffca4f' : '#110f0d';
         ctx.lineWidth = selected ? 3 : m.boss ? 2.4 : 1.4;
         ctx.beginPath();
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.fillStyle = '#110e0b';
+        ctx.fillStyle = contrastText(meta.color);
         ctx.font = `800 ${Math.max(8, z * (m.boss ? 0.3 : 0.27))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -704,10 +819,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
       });
     }
 
-    // 16. Doors on edges
+    // 16. Doors on edges (offset d1/d2 badges so lock colors remain visible)
     if (layers.doors) {
       quest.doors.forEach((d, idx) => {
-        const dir = DIR_OF[d.d];
         const horiz = d.d === 'N' || d.d === 'S';
         const [mx, my] = doorEdgeMid(d.x, d.y, d.d);
         const px = mx * z;
@@ -728,9 +842,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ctx.translate(px, py);
         if (!horiz) ctx.rotate(Math.PI / 2);
         if (d.secret || d.illusory) ctx.setLineDash([4, 3]);
-        ctx.fillStyle = selected ? '#ffffff' : color;
-        ctx.strokeStyle = selected ? '#e8833a' : '#120f0c';
-        ctx.lineWidth = selected ? 2.2 : 1.2;
+        ctx.fillStyle = pickMode === 'door' ? '#ffd97a' : color;
+        ctx.strokeStyle = selected || pickMode === 'door' ? '#f5a05c' : '#120f0c';
+        ctx.lineWidth = selected ? 2.6 : pickMode === 'door' ? 2.2 : 1.2;
         ctx.fillRect(-len / 2, -thick / 2, len, thick);
         ctx.strokeRect(-len / 2, -thick / 2, len, thick);
         ctx.setLineDash([]);
@@ -747,65 +861,101 @@ export function BlueprintCanvas(props: BlueprintProps) {
         }
         ctx.restore();
 
-        if (z >= 26 && (selected || layers.links)) {
+        if (z >= 26 && (selected || layers.links || pickMode === 'door')) {
+          const oxB = horiz ? 0 : z * 0.24;
+          const oyB = horiz ? -z * 0.24 : 0;
           ctx.fillStyle = '#120f0c';
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = selected ? '#f5a05c' : color;
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
-          ctx.arc(px + DX[dir] * 0, py + DY[dir] * 0, Math.max(6, z * 0.16), 0, Math.PI * 2);
+          ctx.arc(px + oxB, py + oyB, Math.max(6, z * 0.14), 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           ctx.fillStyle = '#f5efe5';
-          ctx.font = `700 ${Math.max(7, z * 0.19)}px ui-monospace, monospace`;
+          ctx.font = `700 ${Math.max(7, z * 0.17)}px ui-monospace, monospace`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`d${idx + 1}`, px, py + 0.5);
+          ctx.fillText(`d${idx + 1}`, px + oxB, py + oyB + 0.5);
         }
       });
     }
 
-    // 17. Curved wiring links (lever→portcullis, runestone/sconce→rune door, key→locked door)
+    // 17. Curved directional wiring links (highlight selected, dim unrelated)
     if (layers.links) {
-      (quest.pieces ?? []).forEach((p) => {
+      const selDoorId = selection.kind === 'door' ? `d${selection.index + 1}` : null;
+      const selPieceIdx = selection.kind === 'piece' ? selection.index : -1;
+      const selKeyColor =
+        selection.kind === 'key'
+          ? quest.keys?.[selection.index]?.key
+          : selection.kind === 'chest'
+            ? quest.chests[selection.index]?.key
+            : selection.kind === 'monster'
+              ? quest.monsters[selection.index]?.key
+              : selection.kind === 'door'
+                ? quest.doors[selection.index]?.lock
+                : undefined;
+      const hasFocus = Boolean(selDoorId || selPieceIdx >= 0 || selKeyColor);
+
+      (quest.pieces ?? []).forEach((p, pIdx) => {
         if (!p.door || !/^d\d+$/.test(p.door)) return;
         const di = Number(p.door.slice(1)) - 1;
         const door = quest.doors[di];
         if (!door) return;
         const [dmx, dmy] = doorEdgeMid(door.x, door.y, door.d);
         const col = p.type === 'lever' ? '#95b2cf' : '#5dd8d8';
-        drawCurvedLink(ctx, (p.x + 0.5) * z, (p.y + 0.5) * z, dmx * z, dmy * z, col, z);
+        const active = pIdx === selPieceIdx || p.door === selDoorId;
+        drawCurvedLink(ctx, (p.x + 0.5) * z, (p.y + 0.5) * z, dmx * z, dmy * z, col, z, active, hasFocus && !active);
       });
-      quest.doors.forEach((d) => {
+      quest.doors.forEach((d, di) => {
         if (!d.lock) return;
         const [dmx, dmy] = doorEdgeMid(d.x, d.y, d.d);
         const col = KEY_CATALOG[d.lock].color;
+        const active = selDoorId === `d${di + 1}` || selKeyColor === d.lock;
         for (const k of quest.keys ?? []) {
-          if (k.key === d.lock) drawCurvedLink(ctx, (k.x + 0.5) * z, (k.y + 0.5) * z, dmx * z, dmy * z, col, z);
+          if (k.key === d.lock) drawCurvedLink(ctx, (k.x + 0.5) * z, (k.y + 0.5) * z, dmx * z, dmy * z, col, z, active, hasFocus && !active);
         }
         for (const c of quest.chests) {
-          if (c.key === d.lock) drawCurvedLink(ctx, (c.x + 0.5) * z, (c.y + 0.5) * z, dmx * z, dmy * z, col, z);
+          if (c.key === d.lock) drawCurvedLink(ctx, (c.x + 0.5) * z, (c.y + 0.5) * z, dmx * z, dmy * z, col, z, active, hasFocus && !active);
         }
         for (const m of quest.monsters) {
-          if (m.key === d.lock) drawCurvedLink(ctx, (m.x + 0.5) * z, (m.y + 0.5) * z, dmx * z, dmy * z, col, z);
+          if (m.key === d.lock) drawCurvedLink(ctx, (m.x + 0.5) * z, (m.y + 0.5) * z, dmx * z, dmy * z, col, z, active, hasFocus && !active);
         }
       });
     }
 
-    // 18. Rectangle drag preview
-    if (rectPreview) {
-      const minX = Math.min(rectPreview.x0, rectPreview.x1);
-      const maxX = Math.max(rectPreview.x0, rectPreview.x1);
-      const minY = Math.min(rectPreview.y0, rectPreview.y1);
-      const maxY = Math.max(rectPreview.y0, rectPreview.y1);
+    // 18. Rectangle drag preview with W×H badge
+    const rect = rectRef.current;
+    if (rect) {
+      const minX = Math.min(rect.x0, rect.x1);
+      const maxX = Math.max(rect.x0, rect.x1);
+      const minY = Math.min(rect.y0, rect.y1);
+      const maxY = Math.max(rect.y0, rect.y1);
+      const rw = maxX - minX + 1;
+      const rh = maxY - minY + 1;
       ctx.fillStyle = 'rgba(232, 131, 58, 0.24)';
       ctx.strokeStyle = '#f5a05c';
       ctx.lineWidth = 2;
-      ctx.fillRect(minX * z, minY * z, (maxX - minX + 1) * z, (maxY - minY + 1) * z);
-      ctx.strokeRect(minX * z, minY * z, (maxX - minX + 1) * z, (maxY - minY + 1) * z);
+      ctx.fillRect(minX * z, minY * z, rw * z, rh * z);
+      ctx.strokeRect(minX * z, minY * z, rw * z, rh * z);
+      const label = `${rw}×${rh}`;
+      ctx.font = '700 11px ui-monospace, monospace';
+      const tw = ctx.measureText(label).width + 10;
+      const bx = (minX + rw / 2) * z - tw / 2;
+      const by = minY * z - 22;
+      ctx.fillStyle = 'rgba(18, 15, 12, 0.9)';
+      ctx.fillRect(bx, by, tw, 18);
+      ctx.strokeStyle = '#f5a05c';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, tw, 18);
+      ctx.fillStyle = '#f5d2a4';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, (minX + rw / 2) * z, by + 9);
     }
 
-    // 19. Hover ghost preview
-    if (hover && !rectPreview) {
+    // 19. Rich hover ghost preview
+    const hover = hoverRef.current;
+    if (hover && !rect && !pickMode) {
       if (tool === 'door') {
         const edge = closestEdge(hover.wx, hover.wy, mapW, mapH);
         if (edge) {
@@ -822,11 +972,31 @@ export function BlueprintCanvas(props: BlueprintProps) {
             ny < mapH &&
             isFloorChar(quest.map[ny][nx] ?? '#') &&
             b.region[edge.y * b.w + edge.x] !== b.region[ny * b.w + nx];
+          const exIdx = doorAtEdge(quest, edge.x, edge.y, edge.d);
+          let willRemove = false;
+          if (exIdx >= 0) {
+            const cur = quest.doors[exIdx];
+            const nd = doorDefFromPreset(edge.x, edge.y, edge.d, toolOpts.doorPreset, toolOpts.doorLock);
+            willRemove =
+              Boolean(cur.secret) === Boolean(nd.secret) &&
+              Boolean(cur.illusory) === Boolean(nd.illusory) &&
+              Boolean(cur.portcullis) === Boolean(nd.portcullis) &&
+              cur.lock === nd.lock &&
+              Boolean(cur.stuck) === Boolean(nd.stuck) &&
+              Boolean(cur.rune) === Boolean(nd.rune);
+          }
           ctx.save();
           ctx.translate(emx * z, emy * z);
           if (!horiz) ctx.rotate(Math.PI / 2);
-          ctx.fillStyle = valid ? 'rgba(114, 196, 131, 0.65)' : 'rgba(240, 112, 95, 0.65)';
+          ctx.fillStyle = willRemove
+            ? 'rgba(240, 86, 72, 0.8)'
+            : valid
+              ? DOOR_PRESET_CATALOG[toolOpts.doorPreset].color + 'aa'
+              : 'rgba(240, 112, 95, 0.65)';
+          ctx.strokeStyle = willRemove ? '#ff5a4a' : valid ? '#72c483' : '#f0705f';
+          ctx.lineWidth = 2;
           ctx.fillRect(-z * 0.36, -Math.max(4, z * 0.1), z * 0.72, Math.max(8, z * 0.2));
+          ctx.strokeRect(-z * 0.36, -Math.max(4, z * 0.1), z * 0.72, Math.max(8, z * 0.2));
           ctx.restore();
         }
       } else if (tool === 'shape' && hover.x >= 0 && hover.y >= 0 && hover.x < mapW && hover.y < mapH) {
@@ -872,32 +1042,93 @@ export function BlueprintCanvas(props: BlueprintProps) {
             }
           }
         }
+        ctx.save();
         ctx.strokeStyle = ok ? '#f5a05c' : '#f0705f';
         ctx.fillStyle = ok ? 'rgba(245, 160, 92, 0.14)' : 'rgba(240, 112, 95, 0.22)';
         ctx.lineWidth = 2;
         ctx.fillRect(gx * z, gy * z, wTiles * z, hTiles * z);
         ctx.strokeRect(gx * z, gy * z, wTiles * z, hTiles * z);
+
+        // Rich entity preview inside ghost footprint
+        if (ok && z >= 20) {
+          const gcx = (gx + wTiles / 2) * z;
+          const gcy = (gy + hTiles / 2) * z;
+          ctx.globalAlpha = 0.72;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (tool === 'monster' || tool === 'triggerSpawn') {
+            const m = MONSTER_CATALOG[toolOpts.monsterType];
+            ctx.fillStyle = m.color;
+            ctx.beginPath();
+            ctx.arc(gcx, gcy, z * (toolOpts.monsterBoss && tool === 'monster' ? 0.38 : 0.31), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = contrastText(m.color);
+            ctx.font = `800 ${Math.max(8, z * 0.25)}px system-ui, sans-serif`;
+            ctx.fillText(m.short, gcx, gcy + 0.5);
+          } else if (tool === 'furniture') {
+            const f = FURNITURE_CATALOG[toolOpts.furnitureType];
+            ctx.fillStyle = f.color + '88';
+            ctx.fillRect(gx * z + 3, gy * z + 3, wTiles * z - 6, hTiles * z - 6);
+            ctx.fillStyle = '#f5dfb8';
+            ctx.beginPath();
+            ctx.arc(gcx + DX[toolOpts.furnitureRot] * (wTiles * z * 0.34), gcy + DY[toolOpts.furnitureRot] * (hTiles * z * 0.34), 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = contrastText(f.color);
+            ctx.font = `700 ${Math.max(8, z * 0.24)}px ui-monospace, monospace`;
+            ctx.fillText(f.short, gcx, gcy);
+          } else if (tool === 'paint' || tool === 'rect' || tool === 'fill') {
+            const ch = resolveChar(toolOpts.paintTarget, toolOpts.roomLetter);
+            ctx.fillStyle = '#f5e4c3';
+            ctx.font = `700 ${Math.max(9, z * 0.28)}px ui-monospace, monospace`;
+            ctx.fillText(ch, gcx, gcy);
+          } else if (tool === 'key') {
+            ctx.fillStyle = KEY_CATALOG[toolOpts.keyColor].color;
+            ctx.beginPath();
+            ctx.arc(gcx, gcy, z * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (tool === 'chest') {
+            ctx.fillStyle = '#d49d46';
+            ctx.fillRect(gcx - z * 0.26, gcy - z * 0.2, z * 0.52, z * 0.4);
+          } else if (tool === 'trap') {
+            ctx.fillStyle = TRAP_CATALOG[toolOpts.trapType].color;
+            ctx.font = `700 ${Math.max(9, z * 0.28)}px ui-monospace, monospace`;
+            ctx.fillText(toolOpts.trapType === 'pit' ? 'P' : toolOpts.trapType === 'spear' ? '!' : 'G', gcx, gcy);
+          } else if (tool === 'prop') {
+            ctx.fillStyle = PROP_CATALOG[toolOpts.propType].color;
+            ctx.font = `700 ${Math.max(10, z * 0.32)}px Georgia, serif`;
+            ctx.fillText(PROP_CATALOG[toolOpts.propType].short, gcx, gcy);
+          } else if (tool === 'piece') {
+            ctx.fillStyle = PIECE_CATALOG[toolOpts.pieceType].color;
+            ctx.font = `700 ${Math.max(9, z * 0.28)}px ui-monospace, monospace`;
+            ctx.fillText(PIECE_CATALOG[toolOpts.pieceType].short, gcx, gcy);
+          } else if (tool === 'start') {
+            ctx.fillStyle = '#d4f5db';
+            ctx.font = `700 ${Math.max(10, z * 0.3)}px ui-monospace, monospace`;
+            ctx.fillText(String(toolOpts.startIndex + 1), gcx, gcy);
+          }
+        }
+        ctx.restore();
       }
+    } else if (hover && pickMode === 'tile' && hover.x >= 0 && hover.y >= 0 && hover.x < mapW && hover.y < mapH) {
+      ctx.strokeStyle = '#ffcf56';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(hover.x * z + 1, hover.y * z + 1, z - 2, z - 2);
     }
 
-    // 20. Coordinate rulers along top/left edges
+    // 20. Coordinate rulers
     if (layers.coords && z >= 18) {
       ctx.fillStyle = 'rgba(200, 184, 159, 0.5)';
       ctx.font = '600 9.5px ui-monospace, monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      for (let x = 0; x < mapW; x++) {
-        ctx.fillText(String(x), (x + 0.5) * z, -5);
-      }
+      for (let x = 0; x < mapW; x++) ctx.fillText(String(x), (x + 0.5) * z, -5);
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      for (let y = 0; y < mapH; y++) {
-        ctx.fillText(String(y), -6, (y + 0.5) * z);
-      }
+      for (let y = 0; y < mapH; y++) ctx.fillText(String(y), -6, (y + 0.5) * z);
     }
 
     ctx.restore();
-  }, [quest, layers, reachability, selection, hover, tool, toolOpts, rectPreview, mapW, mapH]);
+  }, [quest, board, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH]);
 
   drawRef.current = draw;
 
@@ -905,7 +1136,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     draw();
   }, [draw]);
 
-  // Resize observer: auto-fit once we know the real container dimensions
+  // Resize observer
   const hasFittedRef = useRef(false);
   useEffect(() => {
     const el = wrapRef.current;
@@ -924,22 +1155,65 @@ export function BlueprintCanvas(props: BlueprintProps) {
     return () => ro.disconnect();
   }, [fit]);
 
-  // Spacebar pan
+  // Spacebar pan (with window.blur reset + preventDefault so focused buttons don't fire)
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !(e.target as HTMLElement)?.closest('input, textarea, select')) {
-        spaceRef.current = true;
+        e.preventDefault();
+        if (!spaceRef.current) {
+          spaceRef.current = true;
+          setSpacePan(true);
+        }
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (e.code === 'Space') spaceRef.current = false;
+      if (e.code === 'Space') {
+        spaceRef.current = false;
+        setSpacePan(false);
+      }
+    };
+    const onBlur = () => {
+      spaceRef.current = false;
+      setSpacePan(false);
+      dragRef.current = null;
+      rectRef.current = null;
     };
     addEventListener('keydown', down);
     addEventListener('keyup', up);
+    addEventListener('blur', onBlur);
     return () => {
       removeEventListener('keydown', down);
       removeEventListener('keyup', up);
+      removeEventListener('blur', onBlur);
     };
+  }, []);
+
+  // Native non-passive wheel listener to prevent console warnings & page pinch-zoom
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      const cam = camRef.current;
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) < 1) {
+        const factor = Math.exp(-e.deltaY * 0.0018);
+        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * factor));
+        const before = screenToWorld(cx, cy, cam, sizeRef.current.w, sizeRef.current.h);
+        cam.zoom = nextZoom;
+        cam.x = before.wx - (cx - sizeRef.current.w / 2) / nextZoom;
+        cam.y = before.wy - (cy - sizeRef.current.h / 2) / nextZoom;
+        setZoomPct(Math.round((nextZoom / 38) * 100));
+      } else {
+        cam.x += e.deltaX / cam.zoom;
+        cam.y += e.deltaY / cam.zoom;
+      }
+      drawRef.current();
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
   }, []);
 
   const toTile = (clientX: number, clientY: number) => {
@@ -951,10 +1225,11 @@ export function BlueprintCanvas(props: BlueprintProps) {
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Only handle Left (0), Middle (1), Right (2) — ignore mouse side buttons 3/4
+    if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const { cx, cy, wx, wy, x, y } = toTile(e.clientX, e.clientY);
 
-    // Middle-click or Space+click pans
     if (e.button === 1 || spaceRef.current) {
       dragRef.current = { kind: 'pan', sx: cx, sy: cy, cx: camRef.current.x, cy: camRef.current.y };
       return;
@@ -962,7 +1237,31 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
     const inBounds = x >= 0 && y >= 0 && x < mapW && y < mapH;
 
-    // Right-click erases entity/terrain at tile (or removes door on edge)
+    // Pick-on-map mode intercepts clicks
+    if (pickMode) {
+      if (e.button === 2) {
+        props.onCancelPick?.();
+        return;
+      }
+      if (pickMode === 'door') {
+        const edge = closestEdge(wx, wy, mapW, mapH);
+        if (edge) {
+          const di = doorAtEdge(quest, edge.x, edge.y, edge.d);
+          if (di >= 0) props.onPickTarget?.({ kind: 'door', doorId: `d${di + 1}` });
+        }
+      } else if (pickMode === 'tile' && inBounds) {
+        props.onPickTarget?.({ kind: 'tile', x, y });
+      }
+      return;
+    }
+
+    // Alt+Click quick eyedropper
+    if (e.button === 0 && e.altKey && inBounds) {
+      props.onEyedrop(x, y);
+      return;
+    }
+
+    // Right-click erase (single click & drag!)
     if (e.button === 2) {
       if (tool === 'door') {
         const edge = closestEdge(wx, wy, mapW, mapH);
@@ -971,7 +1270,11 @@ export function BlueprintCanvas(props: BlueprintProps) {
           return;
         }
       }
-      if (inBounds) props.onTileDown(x, y, { shift: e.shiftKey, rightClick: true });
+      if (inBounds) {
+        const ck = `eraseR:${Date.now()}`;
+        dragRef.current = { kind: 'paint', coalesceKey: ck, lastX: x, lastY: y, rightClick: true };
+        props.onTileDown(x, y, { shift: e.shiftKey, rightClick: true, coalesceKey: ck });
+      }
       return;
     }
 
@@ -992,13 +1295,14 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     if (tool === 'rect') {
-      dragRef.current = { kind: 'rect', x0: x, y0: y, x1: x, y1: y };
-      setRectPreview({ x0: x, y0: y, x1: x, y1: y });
+      const r = { x0: x, y0: y, x1: x, y1: y };
+      dragRef.current = { kind: 'rect', ...r };
+      rectRef.current = r;
+      drawRef.current();
       return;
     }
 
     if (tool === 'select') {
-      // Check door click first if very close to edge
       const edge = closestEdge(wx, wy, mapW, mapH);
       if (edge) {
         const fx = wx - edge.x;
@@ -1012,11 +1316,20 @@ export function BlueprintCanvas(props: BlueprintProps) {
           }
         }
       }
-      const hit = entityAtTile(quest, x, y);
-      if (hit.kind === 'tile' && e.shiftKey && isRoomChar(quest.map[y][x])) {
-        props.onSelect({ kind: 'room', letter: quest.map[y][x] });
+      const hits = entitiesAtTile(quest, x, y);
+      if (hits.length === 0) {
+        if (e.shiftKey && isRoomChar(quest.map[y][x])) {
+          props.onSelect({ kind: 'room', letter: quest.map[y][x] });
+        } else {
+          props.onSelect({ kind: 'tile', x, y });
+        }
         return;
       }
+      // Stacked-entity click cycling: clicking the same tile cycles to the next entity below
+      const curIdx = hits.findIndex(
+        (h) => h.kind === selection.kind && ('index' in h && 'index' in selection ? h.index === selection.index : !('index' in h))
+      );
+      const hit = curIdx >= 0 && hits.length > 1 ? hits[(curIdx + 1) % hits.length] : hits[0];
       props.onSelect(hit);
       if (
         hit.kind === 'monster' ||
@@ -1024,19 +1337,24 @@ export function BlueprintCanvas(props: BlueprintProps) {
         hit.kind === 'furniture' ||
         hit.kind === 'trap' ||
         hit.kind === 'prop' ||
+        hit.kind === 'piece' ||
         hit.kind === 'key' ||
         hit.kind === 'start' ||
         hit.kind === 'exit' ||
-        hit.kind === 'companion'
+        hit.kind === 'companion' ||
+        hit.kind === 'sidequest'
       ) {
-        dragRef.current = { kind: 'move', sel: hit, lastX: x, lastY: y };
+        const grabDx = hit.kind === 'furniture' ? x - quest.furniture[hit.index].x : 0;
+        const grabDy = hit.kind === 'furniture' ? y - quest.furniture[hit.index].y : 0;
+        const ck = `move:${hit.kind}:${'index' in hit ? hit.index : 0}:${Date.now()}`;
+        dragRef.current = { kind: 'move', sel: hit, lastX: x, lastY: y, grabDx, grabDy, coalesceKey: ck };
       }
       return;
     }
 
     if (tool === 'paint' || tool === 'terrain' || tool === 'erase') {
       const ck = `${tool}:${Date.now()}`;
-      dragRef.current = { kind: 'paint', coalesceKey: ck, lastX: x, lastY: y };
+      dragRef.current = { kind: 'paint', coalesceKey: ck, lastX: x, lastY: y, rightClick: false };
       props.onTileDown(x, y, { shift: e.shiftKey, rightClick: false, coalesceKey: ck });
       return;
     }
@@ -1046,9 +1364,16 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const { cx, cy, wx, wy, x, y } = toTile(e.clientX, e.clientY);
-    setHover({ x, y, wx, wy });
+    const prev = hoverRef.current;
+    hoverRef.current = { x, y, wx, wy };
+    if (!prev || prev.x !== x || prev.y !== y) {
+      setHoverTile(x >= 0 && y >= 0 && x < mapW && y < mapH ? [x, y] : null);
+    }
     const d = dragRef.current;
-    if (!d) return;
+    if (!d) {
+      drawRef.current();
+      return;
+    }
     if (d.kind === 'pan') {
       camRef.current = {
         ...camRef.current,
@@ -1062,51 +1387,34 @@ export function BlueprintCanvas(props: BlueprintProps) {
       if (rx !== d.x1 || ry !== d.y1) {
         d.x1 = rx;
         d.y1 = ry;
-        setRectPreview({ x0: d.x0, y0: d.y0, x1: rx, y1: ry });
+        rectRef.current = { x0: d.x0, y0: d.y0, x1: rx, y1: ry };
       }
+      drawRef.current();
     } else if (d.kind === 'paint') {
       if (x >= 0 && y >= 0 && x < mapW && y < mapH && (x !== d.lastX || y !== d.lastY)) {
         d.lastX = x;
         d.lastY = y;
-        props.onTileDrag(x, y, { coalesceKey: d.coalesceKey });
+        props.onTileDrag(x, y, { coalesceKey: d.coalesceKey, rightClick: d.rightClick });
       }
     } else if (d.kind === 'move') {
       if (x >= 0 && y >= 0 && x < mapW && y < mapH && (x !== d.lastX || y !== d.lastY)) {
         d.lastX = x;
         d.lastY = y;
-        props.onMoveEntity(d.sel, x, y);
+        props.onMoveEntity(d.sel, x - d.grabDx, y - d.grabDy, { coalesceKey: d.coalesceKey });
       }
     }
   };
 
-  const onPointerUp = () => {
+  const finishDrag = (commit: boolean) => {
     const d = dragRef.current;
     dragRef.current = null;
     if (d?.kind === 'rect') {
-      setRectPreview(null);
-      props.onRectCommit(d.x0, d.y0, d.x1, d.y1);
+      rectRef.current = null;
+      drawRef.current();
+      if (commit) props.onRectCommit(d.x0, d.y0, d.x1, d.y1);
     } else if (d?.kind === 'paint' || d?.kind === 'move') {
       props.onStrokeEnd();
     }
-  };
-
-  const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
-    e.preventDefault();
-    const { cx, cy } = toTile(e.clientX, e.clientY);
-    const cam = camRef.current;
-    if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) < 1) {
-      const factor = Math.exp(-e.deltaY * 0.0018);
-      const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * factor));
-      const before = screenToWorld(cx, cy, cam, sizeRef.current.w, sizeRef.current.h);
-      cam.zoom = nextZoom;
-      cam.x = before.wx - (cx - sizeRef.current.w / 2) / nextZoom;
-      cam.y = before.wy - (cy - sizeRef.current.h / 2) / nextZoom;
-      setZoomPct(Math.round((nextZoom / 38) * 100));
-    } else {
-      cam.x += e.deltaX / cam.zoom;
-      cam.y += e.deltaY / cam.zoom;
-    }
-    drawRef.current();
   };
 
   const zoomStep = (factor: number) => {
@@ -1116,19 +1424,19 @@ export function BlueprintCanvas(props: BlueprintProps) {
     drawRef.current();
   };
 
-  const hoverTileInfo =
-    hover && hover.x >= 0 && hover.y >= 0 && hover.x < mapW && hover.y < mapH
-      ? (() => {
-          const ch = quest.map[hover.y][hover.x];
-          const label =
-            ch === '#' || ch === ' '
-              ? 'Rock'
-              : ch === '.'
-                ? 'Corridor'
-                : `Room ${ch} (${quest.themes[ch] ?? 'hall'})`;
-          return `(${hover.x}, ${hover.y}) · ${label}`;
-        })()
-      : 'Space+Drag pan · Scroll zoom';
+  const hoverTileInfo = hoverTile
+    ? (() => {
+        const [hx, hy] = hoverTile;
+        const ch = quest.map[hy]?.[hx] ?? '#';
+        const label =
+          ch === '#' || ch === ' '
+            ? 'Rock'
+            : ch === '.'
+              ? 'Corridor'
+              : `Room ${ch} (${quest.themes[ch] ?? 'hall'})`;
+        return `(${hx}, ${hy}) · ${label}`;
+      })()
+    : 'Space: pan · Alt: pick';
 
   const layerItems: Array<[keyof LayerFlags, string]> = [
     ['rooms', 'Rooms'],
@@ -1144,31 +1452,42 @@ export function BlueprintCanvas(props: BlueprintProps) {
     ['coords', 'Coords'],
   ];
 
-  const paintPreview = resolveChar(toolOpts.paintTarget, toolOpts.roomLetter);
+  const brushLabel =
+    toolOpts.paintTarget === 'rock'
+      ? 'Rock'
+      : toolOpts.paintTarget === 'corridor'
+        ? 'Hall'
+        : `Room ${toolOpts.roomLetter}`;
 
   return (
     <div ref={wrapRef} className="ed-pane">
       <canvas
         ref={canvasRef}
         className="ed-pane-canvas"
-        style={{ cursor: spaceRef.current ? 'grab' : tool === 'select' ? 'default' : 'crosshair' }}
+        style={{
+          cursor: spacePan ? 'grab' : pickMode ? 'crosshair' : tool === 'select' ? 'default' : 'crosshair',
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerLeave={() => setHover(null)}
-        onWheel={onWheel}
+        onPointerUp={() => finishDrag(true)}
+        onPointerCancel={() => finishDrag(false)}
+        onPointerLeave={() => {
+          hoverRef.current = null;
+          setHoverTile(null);
+          drawRef.current();
+        }}
         onContextMenu={(e) => e.preventDefault()}
       />
 
       {/* Top-left floating view/zoom bar */}
       <div className="ed-float-bar">
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom out" onClick={() => zoomStep(0.82)}>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoomStep(0.82)}>
           <EdIcon name="zoomOut" size={13} />
         </button>
         <span className="ed-mono" style={{ padding: '0 4px', color: 'var(--ed-text-2)', minWidth: 40, textAlign: 'center' }}>
           {zoomPct}%
         </span>
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom in" onClick={() => zoomStep(1.22)}>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoomStep(1.22)}>
           <EdIcon name="zoomIn" size={13} />
         </button>
         <button type="button" className="ed-btn ed-btn-sm" title="Fit map (0)" onClick={fit}>
@@ -1182,9 +1501,11 @@ export function BlueprintCanvas(props: BlueprintProps) {
         >
           Reach
         </button>
-        <div style={{ position: 'relative' }}>
+        <div ref={layersWrapRef} style={{ position: 'relative' }}>
           <button
             type="button"
+            aria-haspopup="true"
+            aria-expanded={layersOpen}
             className={`ed-btn ed-btn-sm ${layersOpen ? 'is-on' : ''}`}
             onClick={() => setLayersOpen((o) => !o)}
           >
@@ -1206,21 +1527,38 @@ export function BlueprintCanvas(props: BlueprintProps) {
         </div>
       </div>
 
+      {/* Pick-on-map banner */}
+      {pickMode && (
+        <div className="ed-pick-banner">
+          <span>{pickMode === 'door' ? 'Click a door on the map to link it' : 'Click a floor tile on the map'}</span>
+          <button type="button" className="ed-btn ed-btn-sm" style={{ height: 20, fontSize: 10 }} onClick={props.onCancelPick}>
+            Cancel (Esc)
+          </button>
+        </div>
+      )}
+
+      {/* Reachability legend */}
+      {layers.reachability && (
+        <div className="ed-reach-legend">
+          <span><i style={{ background: '#48c472' }} /> Direct</span>
+          <span><i style={{ background: '#82c4ee' }} /> Secret</span>
+          <span><i style={{ background: '#e3b552' }} /> Locked</span>
+          <span><i style={{ background: '#f06050' }} /> Blocked</span>
+        </div>
+      )}
+
       {/* Bottom status pills */}
-      <div className="ed-status-pill">
-        <span>{tool === 'paint' || tool === 'rect' || tool === 'fill' ? `Brush: ${paintPreview}` : hoverTileInfo}</span>
-        {(tool === 'paint' || tool === 'rect' || tool === 'fill') && hover && hover.x >= 0 && hover.y >= 0 && hover.x < mapW && hover.y < mapH ? (
-          <span style={{ color: 'var(--ed-brass)' }}>{hoverTileInfo}</span>
-        ) : null}
-      </div>
-      <div className="ed-status-pill ed-status-pill-right">
-        <span>
-          {mapW}×{mapH}
-        </span>
-        <span>·</span>
-        <span>{quest.monsters.length} foes</span>
-        <span>·</span>
-        <span>{quest.doors.length} doors</span>
+      <div className="ed-status-bar">
+        <div className="ed-status-pill">
+          <span>{tool === 'paint' || tool === 'rect' || tool === 'fill' ? `Brush: ${brushLabel}` : hoverTileInfo}</span>
+        </div>
+        <div className="ed-status-pill">
+          <span>{mapW}×{mapH}</span>
+          <span>·</span>
+          <span>{quest.monsters.length} foes</span>
+          <span>·</span>
+          <span>{quest.doors.length} doors</span>
+        </div>
       </div>
     </div>
   );

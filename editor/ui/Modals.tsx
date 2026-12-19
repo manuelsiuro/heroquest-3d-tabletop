@@ -30,6 +30,8 @@ function Dialog({
   children: ReactNode;
   footer?: ReactNode;
 }) {
+  const downOnBackdropRef = useRef(false);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -39,7 +41,19 @@ function Dialog({
   }, [onClose]);
 
   return (
-    <div className="ed-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+    <div
+      className="ed-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onMouseDown={(e) => {
+        downOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (downOnBackdropRef.current && e.target === e.currentTarget) onClose();
+        downOnBackdropRef.current = false;
+      }}
+    >
       <div className={`ed-modal ${wide ? 'ed-modal-wide' : ''}`} onClick={(e) => e.stopPropagation()}>
         <div className="ed-modal-head">
           <h2 className="ed-modal-title">{title}</h2>
@@ -137,6 +151,7 @@ export function ImportExportModal({
               hidden
               onChange={(e) => {
                 const f = e.target.files?.[0];
+                e.target.value = '';
                 if (!f) return;
                 void f.text().then((txt) => setImportText(txt));
               }}
@@ -326,6 +341,7 @@ export function LibraryModal({
   onNew(): void;
   onClose(): void;
 }) {
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   return (
     <Dialog
       title="Scenario Library"
@@ -357,16 +373,29 @@ export function LibraryModal({
                   {p.title.en || p.id} {p.id === activeId && <span className="ed-badge ed-badge-ok" style={{ marginLeft: 6 }}>Active</span>}
                 </div>
                 <div className="ed-mono" style={{ fontSize: 10.5, color: 'var(--ed-text-3)' }}>
-                  {p.chapters.length} chapter(s) · updated {new Date(p.updatedAt).toLocaleString()}
+                  {p.id} · {p.chapters.length} ch · {new Date(p.updatedAt).toLocaleString()}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 4 }}>
-                <button type="button" className="ed-btn ed-btn-sm" onClick={() => { onOpen(p); onClose(); }}>
-                  Open
-                </button>
-                <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => onDelete(p.id)}>
-                  <EdIcon name="trash" size={12} />
-                </button>
+                {confirmDeleteId === p.id ? (
+                  <>
+                    <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { onDelete(p.id); setConfirmDeleteId(null); }}>
+                      Confirm
+                    </button>
+                    <button type="button" className="ed-btn ed-btn-sm" onClick={() => setConfirmDeleteId(null)}>
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="ed-btn ed-btn-sm" onClick={() => { onOpen(p); onClose(); }}>
+                      Open
+                    </button>
+                    <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" aria-label={`Delete ${p.title.en || p.id}`} onClick={() => setConfirmDeleteId(p.id)}>
+                      <EdIcon name="trash" size={12} />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}
@@ -381,14 +410,18 @@ export function LibraryModal({
 export function BalanceModal({
   chapter,
   defaultPreset,
+  onPlaytestSeed,
   onClose,
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
+  onPlaytestSeed?(seed: number, preset: PartyPreset): void;
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
   const [runs, setRuns] = useState(10);
+  const [startSeed, setStartSeed] = useState(1);
+  const [maxRounds, setMaxRounds] = useState(60);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 10 });
   const [report, setReport] = useState<SimulationReport | null>(null);
@@ -408,13 +441,18 @@ export function BalanceModal({
       const res = await runBalanceSimulation(chapter, {
         preset,
         runs,
+        startSeed,
+        maxRounds,
         signal: ac.signal,
         onProgress: (done, total, partial) => {
           setProgress({ done, total });
           setReport(partial);
         },
       });
-      setReport(res);
+      // Do not overwrite an existing report if aborted before seed 1 finished
+      if (res.seeds.length > 0 || !res.aborted) {
+        setReport(res);
+      }
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -425,6 +463,7 @@ export function BalanceModal({
   return (
     <Dialog
       title="AI Balance Simulator"
+      wide
       onClose={onClose}
       footer={
         running ? (
@@ -441,7 +480,7 @@ export function BalanceModal({
       <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
         Plays this chapter headlessly using the game’s official AI bot (<code>tests/bot.ts</code>) across multiple seeds to gauge win rate, lethality, and pacing.
       </div>
-      <div className="ed-field-row">
+      <div className="ed-field-row" style={{ gridTemplateColumns: '1.6fr 1fr 0.8fr 0.9fr' }}>
         <label className="ed-field">
           <span className="ed-label">Party Equipment Kit</span>
           <select className="ed-select" value={preset} onChange={(e) => setPreset(e.target.value as PartyPreset)}>
@@ -454,10 +493,18 @@ export function BalanceModal({
         <label className="ed-field">
           <span className="ed-label">Seeds</span>
           <select className="ed-select" value={runs} onChange={(e) => setRuns(Number(e.target.value))}>
-            <option value={5}>5 seeds (quick)</option>
-            <option value={10}>10 seeds (standard)</option>
-            <option value={20}>20 seeds (thorough)</option>
+            <option value={5}>5 seeds</option>
+            <option value={10}>10 seeds</option>
+            <option value={20}>20 seeds</option>
           </select>
+        </label>
+        <label className="ed-field">
+          <span className="ed-label">Start Seed</span>
+          <input className="ed-input ed-mono" type="number" min={1} value={startSeed} onChange={(e) => setStartSeed(Math.max(1, Number(e.target.value) || 1))} />
+        </label>
+        <label className="ed-field">
+          <span className="ed-label">Max Rounds</span>
+          <input className="ed-input ed-mono" type="number" min={10} max={200} value={maxRounds} onChange={(e) => setMaxRounds(Math.max(10, Math.min(200, Number(e.target.value) || 60)))} />
         </label>
       </div>
 
@@ -475,9 +522,9 @@ export function BalanceModal({
 
       {err && <div className="ed-badge ed-badge-fail">{err}</div>}
 
-      {report && (
+      {report && report.seeds.length > 0 && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
             <div className="ed-card" style={{ alignItems: 'center' }}>
               <span className="ed-label">Win Rate</span>
               <span style={{ fontSize: 20, fontWeight: 700, color: report.winRate >= 0.5 ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
@@ -489,15 +536,26 @@ export function BalanceModal({
               <span className="ed-badge ed-badge-brass">{report.difficulty}</span>
             </div>
             <div className="ed-card" style={{ alignItems: 'center' }}>
-              <span className="ed-label">Avg Rounds</span>
+              <span className="ed-label">{report.avgWinRounds > 0 ? 'Avg Win Rnd' : 'Avg Rounds'}</span>
               <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700 }}>{report.avgRounds.toFixed(1)}</span>
             </div>
             <div className="ed-card" style={{ alignItems: 'center' }}>
               <span className="ed-label">Avg Deaths</span>
               <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700 }}>{report.avgDeaths.toFixed(2)}</span>
             </div>
+            <div className="ed-card" style={{ alignItems: 'center' }}>
+              <span className="ed-label">Avg Gold</span>
+              <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700, color: 'var(--ed-brass)' }}>{Math.round(report.avgGold)}</span>
+            </div>
           </div>
-          <div className="ed-card" style={{ maxHeight: 200, overflowY: 'auto' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 11, color: 'var(--ed-text-3)' }}>
+            <span>TPKs: <b className="ed-mono" style={{ color: 'var(--ed-fail)' }}>{report.tpkCount}</b></span>
+            <span>Timeouts: <b className="ed-mono" style={{ color: 'var(--ed-warn)' }}>{report.timeoutCount}</b></span>
+            {Object.entries(report.heroDeathCounts).map(([cls, cnt]) => (
+              <span key={cls}>{cls}: <b className="ed-mono">{cnt}</b></span>
+            ))}
+          </div>
+          <div className="ed-card" style={{ maxHeight: 220, overflowY: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--ed-mono)', fontSize: 11 }}>
               <thead>
                 <tr style={{ color: 'var(--ed-text-3)', textAlign: 'left' }}>
@@ -506,6 +564,8 @@ export function BalanceModal({
                   <th>Rounds</th>
                   <th>Slain</th>
                   <th>Deaths</th>
+                  <th>Gold</th>
+                  {onPlaytestSeed && <th style={{ textAlign: 'right' }}>Play</th>}
                 </tr>
               </thead>
               <tbody>
@@ -513,13 +573,26 @@ export function BalanceModal({
                   <tr key={s.seed} style={{ borderTop: '1px solid var(--ed-line)' }}>
                     <td style={{ padding: 4 }}>#{s.seed}</td>
                     <td>
-                      <span className={`ed-badge ${s.won ? 'ed-badge-ok' : 'ed-badge-fail'}`}>
-                        {s.won ? 'WIN' : 'LOSS'}
+                      <span className={`ed-badge ${s.won ? 'ed-badge-ok' : s.reason === 'timeout' ? 'ed-badge-warn' : 'ed-badge-fail'}`}>
+                        {s.won ? 'WIN' : s.reason === 'timeout' ? 'TIMEOUT' : 'TPK'}
                       </span>
                     </td>
                     <td>{s.rounds}</td>
                     <td>{s.slain}/{s.totalMonsters}</td>
                     <td>{s.deaths}</td>
+                    <td>{s.gold}g</td>
+                    {onPlaytestSeed && (
+                      <td style={{ textAlign: 'right' }}>
+                        <button
+                          type="button"
+                          className="ed-btn ed-btn-sm"
+                          style={{ height: 20, fontSize: 10, padding: '0 6px' }}
+                          onClick={() => onPlaytestSeed(s.seed, preset)}
+                        >
+                          Playtest
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

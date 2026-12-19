@@ -1,20 +1,31 @@
 // Live 3D Tabletop Viewport wrapping the game's REAL Three.js World class.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { XRay } from '../../src/dev/xray';
+import { buildBoard, furnitureTiles } from '../../src/engine/board';
 import { createGame, freshParty } from '../../src/engine/state';
-import { HERO_ORDER } from '../../src/engine/types';
+import { HERO_ORDER, type GameState, type QuestDef } from '../../src/engine/types';
 import { visibleOf } from '../../src/engine/queries';
 import { loadFigures, questFigures } from '../../src/render/models';
 import { World, type CameraView } from '../../src/render/scene/world';
 import type { Quality } from '../../src/render/types';
-import { mapSize } from '../core/grid';
+import { isFloorChar, mapSize } from '../core/grid';
 import type { ScenarioChapter, Selection } from '../core/types';
-import { registerEditorQuest } from '../runtime/questRegistry';
+import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { EdIcon } from './icons';
+
+export interface Viewport3DHandle {
+  focusTile(x: number, y: number): void;
+  wholeMap(): void;
+  pan(right: number, forward: number): void;
+  rotate(angle: number): void;
+  zoom(factor: number): void;
+}
 
 interface Viewport3DProps {
   chapter: ScenarioChapter;
+  selection: Selection | null;
   quality: Quality;
   workLight: boolean;
   showFog: boolean;
@@ -24,36 +35,251 @@ interface Viewport3DProps {
   onPickTile(sel: Selection, tile: [number, number]): void;
 }
 
-export function Viewport3D(props: Viewport3DProps) {
-  const { chapter, quality, workLight, showFog } = props;
+function buildPreviewQuestWithTempStarts(q: QuestDef): { quest: QuestDef; usedTempStarts: number } {
+  if (q.start.length >= 4) return { quest: q, usedTempStarts: 0 };
+  const { w, h } = mapSize(q);
+  const taken = new Set<string>(q.start.map(([x, y]) => `${x},${y}`));
+  const start = q.start.slice();
+  for (let y = 0; y < h && start.length < 4; y++) {
+    for (let x = 0; x < w && start.length < 4; x++) {
+      if (!isFloorChar(q.map[y]?.[x] ?? '#')) continue;
+      const k = `${x},${y}`;
+      if (taken.has(k)) continue;
+      taken.add(k);
+      start.push([x, y]);
+    }
+  }
+  return {
+    quest: { ...q, start },
+    usedTempStarts: Math.max(0, start.length - q.start.length),
+  };
+}
+
+function computeSelectionHighlights(
+  q: QuestDef,
+  sel: Selection | null,
+  hoverTile: number | null
+): { hover: number | null; selected: number | null; tiles?: number[] } {
+  const { w, h } = mapSize(q);
+  if (!w || !h || !sel || sel.kind === 'none') return { hover: hoverTile, selected: null };
+  const idx = (x: number, y: number) => (x >= 0 && y >= 0 && x < w && y < h ? y * w + x : null);
+
+  switch (sel.kind) {
+    case 'tile':
+      return { hover: hoverTile, selected: idx(sel.x, sel.y) };
+    case 'room': {
+      try {
+        const b = buildBoard(q);
+        const rIdx = b.letters.indexOf(sel.letter);
+        const tiles = rIdx >= 0 ? b.roomTiles[rIdx] : [];
+        return { hover: hoverTile, selected: tiles[0] ?? null, tiles };
+      } catch {
+        return { hover: hoverTile, selected: null };
+      }
+    }
+    case 'door': {
+      const d = q.doors[sel.index];
+      return { hover: hoverTile, selected: d ? idx(d.x, d.y) : null };
+    }
+    case 'monster': {
+      const m = q.monsters[sel.index];
+      return { hover: hoverTile, selected: m ? idx(m.x, m.y) : null };
+    }
+    case 'chest': {
+      const c = q.chests[sel.index];
+      return { hover: hoverTile, selected: c ? idx(c.x, c.y) : null };
+    }
+    case 'furniture': {
+      const f = q.furniture[sel.index];
+      if (!f) return { hover: hoverTile, selected: null };
+      const tiles = furnitureTiles(f)
+        .map(([tx, ty]) => idx(tx, ty))
+        .filter((v): v is number => v !== null);
+      return { hover: hoverTile, selected: idx(f.x, f.y), tiles };
+    }
+    case 'trap': {
+      const t = q.traps[sel.index];
+      return { hover: hoverTile, selected: t ? idx(t.x, t.y) : null };
+    }
+    case 'prop': {
+      const p = q.props?.[sel.index];
+      return { hover: hoverTile, selected: p ? idx(p.x, p.y) : null };
+    }
+    case 'piece': {
+      const p = q.pieces?.[sel.index];
+      if (!p) return { hover: hoverTile, selected: null };
+      if (p.type === 'bridge') {
+        const tiles = (p.tiles ?? [[p.x, p.y]])
+          .map(([tx, ty]) => idx(tx, ty))
+          .filter((v): v is number => v !== null);
+        return { hover: hoverTile, selected: tiles[0] ?? null, tiles };
+      }
+      return { hover: hoverTile, selected: idx(p.x, p.y) };
+    }
+    case 'key': {
+      const k = q.keys?.[sel.index];
+      return { hover: hoverTile, selected: k ? idx(k.x, k.y) : null };
+    }
+    case 'start': {
+      const st = q.start[sel.index];
+      return { hover: hoverTile, selected: st ? idx(st[0], st[1]) : null };
+    }
+    case 'exit':
+      return { hover: hoverTile, selected: q.exit ? idx(q.exit[0], q.exit[1]) : null };
+    case 'companion':
+      return { hover: hoverTile, selected: q.companion ? idx(q.companion.x, q.companion.y) : null };
+    case 'sidequest': {
+      const sq = q.sidequests?.[sel.index];
+      return { hover: hoverTile, selected: sq ? idx(sq.x, sq.y) : null };
+    }
+    case 'trigger': {
+      const tr = q.triggers?.[sel.index];
+      if (!tr) return { hover: hoverTile, selected: null };
+      const tiles = tr.spawn
+        .map((sp) => idx(sp.x, sp.y))
+        .filter((v): v is number => v !== null);
+      return { hover: hoverTile, selected: tiles[0] ?? null, tiles };
+    }
+  }
+}
+
+export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function Viewport3D(props, ref) {
+  const { chapter, selection, quality, workLight, showFog } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<World | null>(null);
+  const xrayRef = useRef<XRay | null>(null);
   const workLightObj = useRef<THREE.HemisphereLight | null>(null);
+  const stateRef = useRef<GameState | null>(null);
+  const activeRegRef = useRef<RegisteredQuest | null>(null);
+  const hoverTileRef = useRef<number | null>(null);
   const buildTicket = useRef(0);
   const hasLoadedOnce = useRef(false);
   const lastQuestIdRef = useRef<string | null>(null);
-  const [view, setView] = useState<CameraView>('iso');
+  const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  const [view, setView] = useState<CameraView | 'all'>('iso');
+  const [xrayOn, setXrayOn] = useState(false);
+  const [tempStartNote, setTempStartNote] = useState<string | null>(null);
+  const [hoverText, setHoverText] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [stats, setStats] = useState({ calls: 0, tris: 0, fps: 0 });
+
+  const chapterRef = useRef(chapter);
+  chapterRef.current = chapter;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const workLightRef = useRef(workLight);
+  workLightRef.current = workLight;
+  const showFogRef = useRef(showFog);
+  showFogRef.current = showFog;
+  const viewRef = useRef<CameraView>('iso');
+  const xrayOnRef = useRef(xrayOn);
+  xrayOnRef.current = xrayOn;
+  const qualityRef = useRef(quality);
+  qualityRef.current = quality;
   const pickCbRef = useRef(props.onPickTile);
   pickCbRef.current = props.onPickTile;
 
-  // Create World once per mount / quality change
+  const syncHighlights = useCallback(() => {
+    const w = worldRef.current;
+    if (!w || !hasLoadedOnce.current) return;
+    w.setHighlights(computeSelectionHighlights(chapterRef.current.quest, selectionRef.current, hoverTileRef.current));
+  }, []);
+
+  const wholeMap = useCallback(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    const { w: mw, h: mh } = mapSize(chapterRef.current.quest);
+    if (!mw || !mh) return;
+    w.focus((mw - 1) / 2, (mh - 1) / 2, true);
+    const cam = w.camera;
+    const fit = Math.max(mh, mw / Math.max(0.5, cam.aspect)) / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
+    const dist = fit * 1.1;
+    w.controls.maxDistance = Math.max(w.controls.maxDistance, dist + 6);
+    cam.position.copy(w.controls.target).add(new THREE.Vector3().setFromSpherical(new THREE.Spherical(dist, 0.34, 0)));
+    w.controls.update();
+    setView('all');
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      focusTile: (x: number, y: number) => {
+        worldRef.current?.focus(x, y, false);
+      },
+      wholeMap,
+      pan: (right: number, forward: number) => worldRef.current?.pan(right, forward),
+      rotate: (angle: number) => worldRef.current?.rotate(angle),
+      zoom: (factor: number) => worldRef.current?.zoom(factor),
+    }),
+    [wholeMap]
+  );
+
+  // Create World ONCE per mount (quality & fog update live without tearing down WebGL)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     let w: World;
     try {
       w = new World(canvas, {
-        quality,
+        quality: qualityRef.current,
         reducedMotion: false,
         shake: false,
         onPick: (p, kind) => {
-          if (kind !== 'click' || p.tile === null) return;
           const q = chapterRef.current.quest;
           const { w: mw } = mapSize(q);
           if (!mw) return;
+
+          if (kind === 'hover') {
+            if (p.tile !== hoverTileRef.current) {
+              hoverTileRef.current = p.tile;
+              if (p.tile === null) {
+                setHoverText(null);
+              } else {
+                const hx = p.tile % mw;
+                const hy = Math.floor(p.tile / mw);
+                setHoverText(`${p.door ? `${p.door} · ` : ''}${hx},${hy}`);
+              }
+              syncHighlights();
+            }
+            return;
+          }
+
+          // Click picking: doors first, then figures, then ground tile
+          if (p.door && /^d\d+$/.test(p.door)) {
+            const dIdx = Number(p.door.slice(1)) - 1;
+            const door = q.doors[dIdx];
+            if (door) {
+              pickCbRef.current({ kind: 'door', index: dIdx }, [door.x, door.y]);
+              return;
+            }
+          }
+          if (p.figure) {
+            if (p.figure === 'companion' && q.companion) {
+              pickCbRef.current({ kind: 'companion' }, [q.companion.x, q.companion.y]);
+              return;
+            }
+            if (p.figure.startsWith('monster:')) {
+              const token = p.figure.slice('monster:'.length);
+              let mIdx = q.monsters.findIndex((m) => m.id === token);
+              if (mIdx < 0 && /^m\d+$/.test(token)) mIdx = Number(token.slice(1)) - 1;
+              if (mIdx >= 0 && mIdx < q.monsters.length) {
+                const m = q.monsters[mIdx];
+                pickCbRef.current({ kind: 'monster', index: mIdx }, [m.x, m.y]);
+                return;
+              }
+            }
+            if (p.figure.startsWith('hero:')) {
+              const cls = p.figure.slice('hero:'.length);
+              const hIdx = HERO_ORDER.indexOf(cls as (typeof HERO_ORDER)[number]);
+              if (hIdx >= 0 && q.start[hIdx]) {
+                pickCbRef.current({ kind: 'start', index: hIdx }, q.start[hIdx]);
+                return;
+              }
+            }
+          }
+          if (p.tile === null) return;
           const x = p.tile % mw;
           const y = Math.floor(p.tile / mw);
           pickCbRef.current({ kind: 'tile', x, y }, [x, y]);
@@ -71,7 +297,6 @@ export function Viewport3D(props: Viewport3DProps) {
     worldRef.current = w;
     hasLoadedOnce.current = false;
 
-    // Live frame & GPU stats loop (autoReset off so post-processing passes accumulate accurately)
     w.renderer.info.autoReset = false;
     let raf = 0;
     let last = performance.now();
@@ -80,6 +305,7 @@ export function Viewport3D(props: Viewport3DProps) {
     let gotFirst = false;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
       const dt = Math.max(1, now - last);
       last = now;
       fps += (1000 / dt - fps) * 0.08;
@@ -97,112 +323,141 @@ export function Viewport3D(props: Viewport3DProps) {
 
     return () => {
       cancelAnimationFrame(raf);
+      xrayRef.current?.dispose();
+      xrayRef.current = null;
       workLightObj.current = null;
       worldRef.current = null;
+      stateRef.current = null;
+      activeRegRef.current?.dispose();
+      activeRegRef.current = null;
       w.dispose();
     };
+  }, [syncHighlights]);
+
+  // Live quality toggle (preserves camera and WebGL context)
+  useEffect(() => {
+    worldRef.current?.setQuality(quality);
   }, [quality]);
 
-  const chapterRef = useRef(chapter);
-  chapterRef.current = chapter;
-  const workLightRef = useRef(workLight);
-  workLightRef.current = workLight;
-
-  // Toggle work light immediately
+  // Live work light toggle
   useEffect(() => {
     if (workLightObj.current) workLightObj.current.intensity = workLight ? 2.2 : 0;
   }, [workLight]);
 
-  const rebuild = useCallback(
-    async (forceResetCamera = false) => {
-      const w = worldRef.current;
-      if (!w) return;
-      const ticket = ++buildTicket.current;
-      const cur = chapterRef.current;
-      const q = cur.quest;
+  // Live Fog of War toggle (zero-rebuild)
+  useEffect(() => {
+    worldRef.current?.setReveal(!showFog);
+  }, [showFog]);
 
-      if (!q.map.length || !q.map[0].length) {
-        setError('Map is empty.');
-        setLoading(false);
-        return;
+  // Live X-Ray toggle
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w) return;
+    if (xrayOn) {
+      if (!xrayRef.current) xrayRef.current = new XRay(w);
+      if (stateRef.current) xrayRef.current.update(stateRef.current);
+    } else if (xrayRef.current) {
+      xrayRef.current.dispose();
+      xrayRef.current = null;
+    }
+  }, [xrayOn]);
+
+  // Sync selection highlight whenever selection changes
+  useEffect(() => {
+    syncHighlights();
+  }, [selection, chapter.quest, syncHighlights]);
+
+  const rebuild = useCallback(async (forceResetCamera = false) => {
+    const w = worldRef.current;
+    if (!w) return;
+    const ticket = ++buildTicket.current;
+    const cur = chapterRef.current;
+    const q = cur.quest;
+
+    if (!q.map.length || !q.map[0]?.length) {
+      setError('Map is empty.');
+      setLoading(false);
+      return;
+    }
+    const { quest: previewQuest, usedTempStarts } = buildPreviewQuestWithTempStarts(q);
+    if (previewQuest.start.length < 4) {
+      setError(`Place floor tiles or 4 hero start tiles to preview in 3D (${q.start.length}/4 placed).`);
+      setLoading(false);
+      return;
+    }
+    setTempStartNote(usedTempStarts > 0 ? `Temp starts (${q.start.length}/4)` : null);
+    setError(null);
+    if (!hasLoadedOnce.current) setLoading(true);
+
+    const { w: mw, h: mh } = mapSize(previewQuest);
+    const savedPos = w.camera.position.clone();
+    const savedTarget = w.controls.target.clone();
+    const keepCam = hasLoadedOnce.current && !forceResetCamera && lastQuestIdRef.current === q.id;
+    // Compensate for board-centering shift when map dimensions change across edits
+    const shiftX = (lastSizeRef.current.w - mw) / 2;
+    const shiftZ = (lastSizeRef.current.h - mh) / 2;
+
+    const previewChapter: ScenarioChapter = usedTempStarts > 0 ? { ...cur, quest: previewQuest } : cur;
+    const reg = registerEditorQuest(previewChapter, `__ed_3d_${ticket}`);
+    let regAdopted = false;
+    try {
+      await loadFigures(questFigures(reg.quest, HERO_ORDER));
+      if (ticket !== buildTicket.current || !worldRef.current) return;
+
+      const party = freshParty();
+      const s = createGame(reg.quest, party, 7);
+      const vis = visibleOf(s);
+      w.load(s, vis);
+      w.setReveal(!showFogRef.current);
+      activeRegRef.current?.dispose();
+      activeRegRef.current = reg;
+      regAdopted = true;
+      stateRef.current = s;
+      if (xrayOnRef.current) {
+        if (!xrayRef.current) xrayRef.current = new XRay(w);
+        xrayRef.current.update(s);
       }
-      if (q.start.length < 4) {
-        setError(`Place 4 hero start tiles to preview in 3D (${q.start.length}/4 placed).`);
-        setLoading(false);
-        return;
+
+      w.controls.maxDistance = Math.max(40, Math.max(mw, mh) * 2.2);
+      if (keepCam) {
+        w.camera.position.copy(savedPos).add(new THREE.Vector3(shiftX, 0, shiftZ));
+        w.controls.target.copy(savedTarget).add(new THREE.Vector3(shiftX, 0, shiftZ));
+        w.controls.update();
+      } else {
+        w.setView(viewRef.current);
       }
-      setError(null);
-      if (!hasLoadedOnce.current) setLoading(true);
+      hasLoadedOnce.current = true;
+      lastQuestIdRef.current = q.id;
+      lastSizeRef.current = { w: mw, h: mh };
+      setLoading(false);
+      syncHighlights();
+    } catch (err) {
+      if (ticket !== buildTicket.current) return;
+      setError(err instanceof Error ? err.message : 'Failed to build 3D scene.');
+      setLoading(false);
+    } finally {
+      if (!regAdopted) reg.dispose();
+    }
+  }, [syncHighlights]);
 
-      const savedPos = w.camera.position.clone();
-      const savedTarget = w.controls.target.clone();
-      const keepCam = hasLoadedOnce.current && !forceResetCamera && lastQuestIdRef.current === q.id;
-
-      const reg = registerEditorQuest(cur, `__ed_3d_${ticket}`);
-      try {
-        await loadFigures(questFigures(reg.quest, HERO_ORDER));
-        if (ticket !== buildTicket.current || !worldRef.current) return;
-
-        const party = freshParty();
-        const s = createGame(reg.quest, party, 7);
-        const { w: mw, h: mh } = mapSize(reg.quest);
-        if (showFog) {
-          w.load(s, visibleOf(s));
-        } else {
-          const all = new Uint8Array(mw * mh).fill(1);
-          s.explored = Array.from(all);
-          w.load(s, all);
-        }
-        w.controls.maxDistance = Math.max(40, Math.max(mw, mh) * 2.2);
-        if (keepCam) {
-          w.camera.position.copy(savedPos);
-          w.controls.target.copy(savedTarget);
-          w.controls.update();
-        } else {
-          w.setView(view);
-        }
-        hasLoadedOnce.current = true;
-        lastQuestIdRef.current = q.id;
-        setLoading(false);
-      } catch (err) {
-        if (ticket !== buildTicket.current) return;
-        setError(err instanceof Error ? err.message : 'Failed to build 3D scene.');
-        setLoading(false);
-      } finally {
-        reg.dispose();
-      }
-    },
-    [showFog, view]
-  );
-
-  // Debounced rebuild whenever chapter changes
+  // Debounced rebuild whenever quest data changes (NOT view, fog, or quality!)
   useEffect(() => {
     const t = setTimeout(() => {
       void rebuild(false);
     }, 240);
     return () => clearTimeout(t);
-  }, [chapter.quest, quality, showFog, rebuild]);
-
-  const wholeMap = () => {
-    const w = worldRef.current;
-    if (!w) return;
-    const { w: mw, h: mh } = mapSize(chapter.quest);
-    w.focus((mw - 1) / 2, (mh - 1) / 2, true);
-    const cam = w.camera;
-    const fit = Math.max(mh, mw / Math.max(0.5, cam.aspect)) / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
-    cam.position.copy(w.controls.target).add(new THREE.Vector3().setFromSpherical(new THREE.Spherical(fit * 1.08, 0.34, 0)));
-    w.controls.update();
-  };
+  }, [chapter.quest, rebuild]);
 
   const focusStart = () => {
     const w = worldRef.current;
     if (!w || !chapter.quest.start.length) return;
     const [sx, sy] = chapter.quest.start[0];
     w.focus(sx, sy, true);
-    w.setView(view);
+    w.setView(viewRef.current);
   };
 
   const setCamView = (v: CameraView) => {
+    viewRef.current = v;
     setView(v);
     worldRef.current?.setView(v);
   };
@@ -212,15 +467,15 @@ export function Viewport3D(props: Viewport3DProps) {
       <canvas ref={canvasRef} className="ed-pane-canvas" />
 
       {/* Floating 3D controls */}
-      <div className="ed-float-bar" style={{ gap: 3, padding: 3, flexWrap: 'nowrap', overflowX: 'auto' }}>
+      <div className="ed-float-bar" style={{ gap: 3, padding: 3, flexWrap: 'wrap' }}>
         <div className="ed-segmented">
-          {(['iso', 'table', 'top'] as CameraView[]).map((v) => (
+          {(['iso', 'table', 'top', 'hero'] as CameraView[]).map((v) => (
             <button key={v} type="button" style={{ height: 22, padding: '0 6px', fontSize: 10.5 }} className={view === v ? 'is-active' : ''} onClick={() => setCamView(v)}>
               {v.toUpperCase()}
             </button>
           ))}
         </div>
-        <button type="button" className="ed-btn ed-btn-sm" style={{ height: 24, padding: '0 6px' }} onClick={wholeMap} title="Frame entire map">
+        <button type="button" className={`ed-btn ed-btn-sm ${view === 'all' ? 'is-on' : ''}`} style={{ height: 24, padding: '0 6px' }} onClick={wholeMap} title="Frame entire map">
           <EdIcon name="fit" size={11} /> All
         </button>
         <button type="button" className="ed-btn ed-btn-sm" style={{ height: 24, padding: '0 6px' }} onClick={focusStart} title="Focus starting room">
@@ -240,13 +495,22 @@ export function Viewport3D(props: Viewport3DProps) {
           style={{ height: 24, padding: '0 6px' }}
           className={`ed-btn ed-btn-sm ${showFog ? 'is-on' : ''}`}
           onClick={() => props.onShowFog(!showFog)}
-          title="Toggle fog of war preview"
+          title="Toggle fog of war preview (instant)"
         >
           <EdIcon name="eye" size={11} />
         </button>
+        <button
+          type="button"
+          style={{ height: 24, padding: '0 6px' }}
+          className={`ed-btn ed-btn-sm ${xrayOn ? 'is-on' : ''}`}
+          onClick={() => setXrayOn((v) => !v)}
+          title="X-Ray hidden traps, secret doors, and chests"
+        >
+          X-Ray
+        </button>
         <select
           className="ed-select"
-          style={{ width: 62, minHeight: 24, padding: '2px 4px', fontSize: 10.5 }}
+          style={{ width: 58, minHeight: 24, padding: '2px 4px', fontSize: 10.5 }}
           value={quality}
           aria-label="3D Quality"
           onChange={(e) => props.onQuality(e.target.value as Quality)}
@@ -260,7 +524,14 @@ export function Viewport3D(props: Viewport3DProps) {
         </button>
       </div>
 
-      {/* Stats Pill */}
+      {/* Bottom pills */}
+      {(hoverText || tempStartNote) && (
+        <div className="ed-status-pill" style={{ left: 10, bottom: 10 }}>
+          {hoverText && <span className="ed-mono">{hoverText}</span>}
+          {hoverText && tempStartNote && <span>·</span>}
+          {tempStartNote && <span style={{ color: 'var(--ed-warn)' }}>{tempStartNote}</span>}
+        </div>
+      )}
       <div className="ed-status-pill ed-status-pill-right">
         <span>{stats.fps} fps</span>
         <span>·</span>
@@ -284,4 +555,4 @@ export function Viewport3D(props: Viewport3DProps) {
       )}
     </div>
   );
-}
+});

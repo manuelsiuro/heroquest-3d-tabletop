@@ -1,12 +1,18 @@
 // Fullscreen live Playtest Modal wrapping the REAL <Game> component inside sandbox mode.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { devBridge } from '../../src/dev/bridge';
 import { newCampaign, type Campaign } from '../../src/engine/campaign';
 import { HERO_ORDER } from '../../src/engine/types';
+import { audio } from '../../src/game/audio';
+import { getSettings } from '../../src/game/settings';
 import { setSandbox } from '../../src/game/storage';
 import { loadFigures, questFigures } from '../../src/render/models';
+import { renderPortraits } from '../../src/render/portraits';
+import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary';
 import { Game, type QuestEnd } from '../../src/ui/screens/Game';
+import { Help } from '../../src/ui/screens/Help';
+import { SettingsPanel } from '../../src/ui/screens/Settings';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { partyForPreset } from '../runtime/simulator';
@@ -15,20 +21,76 @@ import { EdIcon } from './icons';
 export function PlaytestModal({
   chapter,
   defaultPreset,
+  initialSeed = 42,
   onClose,
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
+  initialSeed?: number;
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
-  const [seed, setSeed] = useState(42);
+  const [seed, setSeed] = useState(initialSeed);
   const [runKey, setRunKey] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState<QuestEnd | null>(null);
+  const [showHelp, setShowHelp] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [DevDrawer, setDevDrawer] = useState<ComponentType | null>(null);
   const regRef = useRef<RegisteredQuest | null>(null);
+  const seedRef = useRef(seed);
+  seedRef.current = seed;
   const [runtimeQuestId, setRuntimeQuestId] = useState<string | null>(null);
+
+  const exitToEditor = useCallback(() => {
+    audio.stopMusic();
+    onClose();
+  }, [onClose]);
+
+  // Pre-render hero portraits once & unlock audio on first gesture inside playtest
+  useEffect(() => {
+    renderPortraits();
+    const events = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+    const unlock = () => {
+      if (audio.running) return;
+      audio.unlock();
+      const s = getSettings();
+      audio.setVolumes(s.music, s.sfx, s.muted);
+    };
+    for (const ev of events) window.addEventListener(ev, unlock);
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, unlock);
+      audio.stopMusic();
+    };
+  }, []);
+
+  // Load real DevTool drawer when running on Vite dev server
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let alive = true;
+    void import('../../src/dev/DevTool')
+      .then((mod) => {
+        if (alive) setDevDrawer(() => mod.default);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Allow Escape to exit from loading, error, or end screens
+  useEffect(() => {
+    if (!error && ready && !ended) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !showHelp && !showSettings) {
+        e.preventDefault();
+        exitToEditor();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [error, ready, ended, showHelp, showSettings, exitToEditor]);
 
   // Activate sandbox + register quest + preload figures
   useEffect(() => {
@@ -41,7 +103,7 @@ export function PlaytestModal({
     const reg = registerEditorQuest(chapter, `__ed_play_${runKey}_${Date.now()}`);
     regRef.current = reg;
     setRuntimeQuestId(reg.questId);
-    if (import.meta.env.DEV) devBridge.nextSeed = seed;
+    if (import.meta.env.DEV) devBridge.nextSeed = seedRef.current;
 
     loadFigures(questFigures(reg.quest, HERO_ORDER))
       .then(() => {
@@ -53,6 +115,7 @@ export function PlaytestModal({
 
     return () => {
       cancelled = true;
+      if (import.meta.env.DEV) devBridge.nextSeed = null;
       reg.dispose();
       regRef.current = null;
       setSandbox(false);
@@ -71,10 +134,16 @@ export function PlaytestModal({
     setRunKey((k) => k + 1);
   };
 
+  const restartRandom = () => {
+    setSeed(Math.max(1, Math.floor(Math.random() * 99999)));
+    setRunKey((k) => k + 1);
+  };
+
   return (
-    <div className="ed-playtest" role="dialog" aria-modal="true" aria-label="Playtest">
+    // IMPORTANT: Do NOT set role="dialog" here — src/ui/screens/game/useGameKeys.ts ignores all hotkeys when any [role="dialog"] exists.
+    <div className="ed-playtest" role="region" aria-label="Playtest">
       <header className="ed-playtest-bar">
-        <button type="button" className="ed-btn ed-btn-sm" onClick={onClose}>
+        <button type="button" className="ed-btn ed-btn-sm" onClick={exitToEditor}>
           <EdIcon name="close" size={13} /> Return to Editor
         </button>
         <div className="ed-divider" />
@@ -82,10 +151,16 @@ export function PlaytestModal({
         <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--ed-text)' }}>
           {chapter.i18n.title.en || chapter.quest.id}
         </span>
+        {import.meta.env.DEV && (
+          <span className="ed-badge ed-badge-brass" title="Press backtick (`) to toggle the game DevTool drawer">
+            ` Dev Drawer
+          </span>
+        )}
         <span style={{ flex: 1 }} />
         <select
           className="ed-select"
-          style={{ width: 130, minHeight: 26, fontSize: 11.5 }}
+          aria-label="Playtest party preset"
+          style={{ width: 132, minHeight: 26, fontSize: 11.5 }}
           value={preset}
           onChange={(e) => {
             setPreset(e.target.value as PartyPreset);
@@ -102,9 +177,15 @@ export function PlaytestModal({
           <input
             className="ed-input ed-mono"
             type="number"
+            min={1}
+            aria-label="Playtest RNG seed"
             style={{ width: 68, minHeight: 26, fontSize: 11.5 }}
             value={seed}
             onChange={(e) => setSeed(Math.max(1, Number(e.target.value) || 1))}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') restart();
+            }}
+            title={import.meta.env.DEV ? 'RNG seed (restart to apply)' : 'Seed override is active on dev server only'}
           />
         </label>
         <button type="button" className="ed-btn ed-btn-sm ed-btn-primary" onClick={restart}>
@@ -117,7 +198,7 @@ export function PlaytestModal({
           <div className="ed-viewport-overlay">
             <div style={{ color: 'var(--ed-fail)', fontFamily: 'var(--ed-display)', fontSize: 16 }}>Playtest Error</div>
             <div>{error}</div>
-            <button type="button" className="ed-btn" onClick={onClose}>Back to Editor</button>
+            <button type="button" className="ed-btn" onClick={exitToEditor}>Back to Editor</button>
           </div>
         ) : !ready || !runtimeQuestId ? (
           <div className="ed-viewport-overlay">
@@ -130,28 +211,35 @@ export function PlaytestModal({
               {ended.won ? 'Victory' : 'Defeat'}
             </div>
             <div className="ed-mono" style={{ display: 'flex', gap: 16, fontSize: 13 }}>
+              <span>Seed: {seed}</span>
               <span>Rounds: {ended.stats.rounds}</span>
               <span>Slain: {ended.stats.slain}</span>
               <span>Fallen: {ended.stats.fallen}</span>
               <span>Gold: {ended.stats.gold}</span>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <button type="button" className="ed-btn" onClick={onClose}>Return to Editor</button>
-              <button type="button" className="ed-btn ed-btn-primary" onClick={restart}>Play Again</button>
+              <button type="button" className="ed-btn" onClick={exitToEditor}>Return to Editor</button>
+              <button type="button" className="ed-btn" onClick={restart}>Replay Seed {seed}</button>
+              <button type="button" className="ed-btn ed-btn-primary" onClick={restartRandom}>New Random Seed</button>
             </div>
           </div>
         ) : (
-          <Game
-            key={`${runtimeQuestId}-${runKey}`}
-            questId={runtimeQuestId}
-            campaign={campaign}
-            resume={null}
-            onExit={onClose}
-            onEnd={(end) => setEnded(end)}
-            onHelp={() => {}}
-            onSettings={() => {}}
-          />
+          <ErrorBoundary onReset={exitToEditor}>
+            <Game
+              key={`${runtimeQuestId}-${runKey}`}
+              questId={runtimeQuestId}
+              campaign={campaign}
+              resume={null}
+              onExit={exitToEditor}
+              onEnd={(end) => setEnded(end)}
+              onHelp={() => setShowHelp(true)}
+              onSettings={() => setShowSettings(true)}
+            />
+          </ErrorBoundary>
         )}
+        {DevDrawer && ready && !ended && !error && <DevDrawer />}
+        {showHelp && <Help onClose={() => setShowHelp(false)} />}
+        {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} onReset={() => {}} />}
       </div>
     </div>
   );

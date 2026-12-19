@@ -1,36 +1,61 @@
 // Validation diagnostics, quick fixes, French typography checks, and reachability overlay.
 
-import { buildBoard } from '../../src/engine/board';
+import { isDelve } from '../../src/content/delve/spec';
+import { QUESTS } from '../../src/content/quests';
+import { buildBoard, furnitureTiles } from '../../src/engine/board';
 import type { QuestDef } from '../../src/engine/types';
 import { progressReach, questGround, validateQuest } from '../../src/engine/validate';
-import { mapSize, pruneUnusedThemes, usedRoomLetters } from './grid';
+import { isFloorChar, mapSize, pruneUnusedThemes, usedRoomLetters } from './grid';
+import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import type { EditorIssue, QuickFixId, ScenarioChapter, Selection } from './types';
 
+const CAMPAIGN_QUEST_IDS = new Set(QUESTS.map((q) => q.id));
+
 const COORD_RE = /\((\d+)\s*,\s*(\d+)/;
-const DOOR_RE = /\bdoor\s+(?:d)?(\d+)\b/i;
-const MONSTER_RE = /\bmonster\s+(?:m)?([^\s]+)/i;
-const CHEST_RE = /\bchest\s+([^\s]+)/i;
+const DOOR_RE = /\b(?:door|portcullis|illusory\s+wall|rune\s+door)\s+(?:d)?(\d+)\b/i;
+const MONSTER_RE = /\bmonster\s+(?:m(?=\d))?([^\s:]+)/i;
+const CHEST_RE = /\bchest\s+([^\s:]+)/i;
 const FURNITURE_RE = /\bfurniture\s+(\d+)\b/i;
 const TRAP_RE = /\btrap\s+(\d+)\b/i;
 const PIECE_RE = /\bpiece\s+s(\d+)\b/i;
 const START_RE = /\bstart\s+(\d+)\b/i;
-const ROOM_NO_THEME_RE = /^room\s+(\S+)\s+has no theme$/;
+const PROP_RE = /\b(?:prop|altar)\s+([^\s:]+)/i;
+const BRAZIER_RE = /\bbrazier\s+f(\d+)\b/i;
+const TRIGGER_RE = /\btrigger\s+([^\s:]+)/i;
+const SIDEQUEST_RE = /\bside\s*quest\s+([^\s:]+)/i;
+const ROOM_RE = /\broom\s+(\S+)\s+(?:has no theme|has no known shape|is split)/i;
+
+const FR_LETTERS = 'a-zA-ZéèêëàâäîïôöùûüçœæÉÈÊËÀÂÄÎÏÔÖÙÛÜÇŒÆ';
+const FR_APOSTROPHE_FIX_RE = new RegExp(`([${FR_LETTERS}])'([${FR_LETTERS}])`, 'g');
+const FR_APOSTROPHE_TEST_RE = new RegExp(`[${FR_LETTERS}]'[${FR_LETTERS}]`);
 
 /** Normalizes French typography to satisfy tests/i18n.test.ts rules. */
 export function fixFrenchTypography(s: string): string {
   return s
-    .replace(/([a-zA-ZéèêëàâäîïôöùûüçÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])'([a-zA-ZéèêëàâäîïôöùûüçÉÈÊËÀÂÄÎÏÔÖÙÛÜÇ])/g, '$1’$2')
+    .replace(FR_APOSTROPHE_FIX_RE, '$1’$2')
     .replace(/ ([!?;:])/g, '\u202f$1');
 }
 
 export function hasFrenchTypographyIssue(s: string): boolean {
-  return /[a-zé]'[a-zéèàêô]/i.test(s) || / [!?;:]/.test(s);
+  return FR_APOSTROPHE_TEST_RE.test(s) || / [!?;:]/.test(s);
 }
 
 function locateError(q: QuestDef, message: string): { tile?: [number, number]; selection?: Selection; fixId?: QuickFixId; fixLabel?: string } {
   const coord = COORD_RE.exec(message);
   const tile: [number, number] | undefined = coord ? [Number(coord[1]), Number(coord[2])] : undefined;
 
+  if (message.includes('chasm') && q.terrain?.some((t) => t.type === 'chasm')) {
+    const base = locateWithoutChasm(q, message, tile);
+    return { ...base, fixId: 'clear-chasm-conflicts', fixLabel: 'Clear chasm' };
+  }
+  return locateWithoutChasm(q, message, tile);
+}
+
+function locateWithoutChasm(
+  q: QuestDef,
+  message: string,
+  tile?: [number, number]
+): { tile?: [number, number]; selection?: Selection; fixId?: QuickFixId; fixLabel?: string } {
   const doorM = DOOR_RE.exec(message);
   if (doorM) {
     const idx = Number(doorM[1]) - 1;
@@ -50,19 +75,31 @@ function locateError(q: QuestDef, message: string): { tile?: [number, number]; s
   const chestM = CHEST_RE.exec(message);
   if (chestM) {
     const token = chestM[1];
-    let idx = q.chests.findIndex((c) => c.id === token);
-    if (idx < 0 && /^\d+$/.test(token)) idx = Number(token) - 1;
-    if (idx >= 0 && idx < q.chests.length) {
-      return {
-        tile: tile ?? [q.chests[idx].x, q.chests[idx].y],
-        selection: { kind: 'chest', index: idx },
-        ...(message.includes('strongbox') ? { fixId: 'sync-strongbox-locks' as const, fixLabel: 'Fix locks' } : {}),
-      };
+    if (token.toLowerCase() !== 'at') {
+      let idx = q.chests.findIndex((c) => c.id === token);
+      if (idx < 0 && /^\d+$/.test(token)) idx = Number(token) - 1;
+      if (idx >= 0 && idx < q.chests.length) {
+        return {
+          tile: tile ?? [q.chests[idx].x, q.chests[idx].y],
+          selection: { kind: 'chest', index: idx },
+          ...(message.includes('strongbox') ? { fixId: 'sync-strongbox-locks' as const, fixLabel: 'Fix locks' } : {}),
+        };
+      }
+    } else if (tile) {
+      const idx = q.chests.findIndex((c) => c.x === tile[0] && c.y === tile[1]);
+      if (idx >= 0) return { tile, selection: { kind: 'chest', index: idx } };
     }
   }
   const furnM = FURNITURE_RE.exec(message);
   if (furnM) {
     const idx = Number(furnM[1]) - 1;
+    if (idx >= 0 && idx < q.furniture.length) {
+      return { tile: tile ?? [q.furniture[idx].x, q.furniture[idx].y], selection: { kind: 'furniture', index: idx } };
+    }
+  }
+  const brazM = BRAZIER_RE.exec(message);
+  if (brazM) {
+    const idx = Number(brazM[1]);
     if (idx >= 0 && idx < q.furniture.length) {
       return { tile: tile ?? [q.furniture[idx].x, q.furniture[idx].y], selection: { kind: 'furniture', index: idx } };
     }
@@ -82,6 +119,32 @@ function locateError(q: QuestDef, message: string): { tile?: [number, number]; s
       return { tile: tile ?? [pieces[idx].x, pieces[idx].y], selection: { kind: 'piece', index: idx } };
     }
   }
+  const propM = PROP_RE.exec(message);
+  if (propM && q.props?.length) {
+    const idx = q.props.findIndex((p) => p.id === propM[1]);
+    if (idx >= 0) {
+      return { tile: tile ?? [q.props[idx].x, q.props[idx].y], selection: { kind: 'prop', index: idx } };
+    }
+  }
+  const trM = TRIGGER_RE.exec(message);
+  if (trM && q.triggers?.length) {
+    const idx = q.triggers.findIndex((t) => t.id === trM[1]);
+    if (idx >= 0) {
+      const sp = q.triggers[idx].spawn[0];
+      return { tile: tile ?? (sp ? [sp.x, sp.y] : undefined), selection: { kind: 'trigger', index: idx } };
+    }
+  }
+  const sqM = SIDEQUEST_RE.exec(message);
+  if (sqM && q.sidequests?.length) {
+    const idx = q.sidequests.findIndex((sq) => sq.id === sqM[1]);
+    if (idx >= 0) {
+      return { tile: tile ?? [q.sidequests[idx].x, q.sidequests[idx].y], selection: { kind: 'sidequest', index: idx } };
+    }
+  }
+  if (message.toLowerCase().includes('key at') && tile && q.keys?.length) {
+    const idx = q.keys.findIndex((k) => k.x === tile[0] && k.y === tile[1]);
+    if (idx >= 0) return { tile, selection: { kind: 'key', index: idx } };
+  }
   const startM = START_RE.exec(message);
   if (startM) {
     const idx = Number(startM[1]) - 1;
@@ -92,12 +155,17 @@ function locateError(q: QuestDef, message: string): { tile?: [number, number]; s
   if (message === 'a quest needs 4 start tiles') {
     return { fixId: 'fill-missing-starts', fixLabel: 'Auto-fill starts' };
   }
-  if (message.includes('slay target') && q.monsters.length > 0) {
+  if (
+    message.includes('slay target') &&
+    (message.includes('missing') || message.includes('no monster') || message.includes('not found')) &&
+    !message.includes('unreachable') &&
+    q.monsters.length > 0
+  ) {
     return { fixId: 'assign-missing-boss-id', fixLabel: 'Link target' };
   }
-  const roomNoTheme = ROOM_NO_THEME_RE.exec(message);
-  if (roomNoTheme) {
-    return { selection: { kind: 'room', letter: roomNoTheme[1] } };
+  const roomM = ROOM_RE.exec(message);
+  if (roomM) {
+    return { selection: { kind: 'room', letter: roomM[1] } };
   }
   if (message.includes('exit') && q.exit) {
     return { tile: q.exit, selection: { kind: 'exit' } };
@@ -156,6 +224,92 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
     }
   }
 
+  // Additional schema & design checks
+  if (!q.id.trim()) {
+    issues.push({ id: `e-${seq++}`, severity: 'error', source: 'engine', message: 'Quest ID cannot be empty.' });
+  } else if (CAMPAIGN_QUEST_IDS.has(q.id)) {
+    issues.push({
+      id: `w-${seq++}`,
+      severity: 'warning',
+      source: 'design',
+      message: `Quest ID "${q.id}" matches an official campaign quest (rename before exporting).`,
+    });
+  }
+
+  const checkDups = (kind: string, items: Array<{ id?: string }>) => {
+    const seen = new Set<string>();
+    for (const it of items) {
+      if (!it.id) continue;
+      if (seen.has(it.id)) {
+        issues.push({
+          id: `e-${seq++}`,
+          severity: 'error',
+          source: 'engine',
+          message: `Duplicate ${kind} id "${it.id}".`,
+        });
+      }
+      seen.add(it.id);
+    }
+  };
+  checkDups('monster', q.monsters);
+  checkDups('chest', q.chests);
+  checkDups('prop', q.props ?? []);
+  checkDups('trigger', q.triggers ?? []);
+
+  const altarCount = (q.props ?? []).filter((p) => p.type === 'ward_altar').length;
+  if (q.objective.kind === 'seal' && altarCount === 0) {
+    issues.push({
+      id: `e-${seq++}`,
+      severity: 'error',
+      source: 'engine',
+      message: 'Seal objective requires at least one ward_altar prop (shrines do not count).',
+    });
+  }
+
+  q.monsters.forEach((m, i) => {
+    if (m.phase2Summon?.length && m.phase2At === undefined) {
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: `Boss monster ${m.id ?? i + 1} has phase2Summon without phase2At HP threshold.`,
+        tile: [m.x, m.y],
+        selection: { kind: 'monster', index: i },
+      });
+    }
+  });
+
+  q.triggers?.forEach((tr, i) => {
+    if (tr.when.kind === 'round' && tr.when.n < 2) {
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: `Trigger "${tr.id}" has round ${tr.when.n} (< 2) and will never fire.`,
+        selection: { kind: 'trigger', index: i },
+      });
+    } else if (tr.when.kind === 'sealed' && tr.when.count > altarCount) {
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: `Trigger "${tr.id}" waits for ${tr.when.count} sealed altars, but only ${altarCount} exist.`,
+        selection: { kind: 'trigger', index: i },
+      });
+    }
+  });
+
+  if (q.keys?.length && !isDelve(q.id)) {
+    issues.push({
+      id: `w-${seq++}`,
+      severity: 'warning',
+      source: 'design',
+      message: 'Floor keys are only rendered in 3D for Deep Vaults quests (quest id starting with "delve-").',
+      tile: [q.keys[0].x, q.keys[0].y],
+      selection: { kind: 'key', index: 0 },
+    });
+  }
+
   // Design warnings
   const usedRooms = new Set(usedRoomLetters(q));
   const unusedThemes = Object.keys(q.themes).filter((k) => !usedRooms.has(k));
@@ -208,6 +362,8 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
     ...Object.values(i18n.bosses).map((v) => v.fr),
     ...Object.values(i18n.relics).map((v) => v.fr),
     ...Object.values(i18n.messages).map((v) => v.fr),
+    ...Object.values(i18n.captives ?? {}).map((v) => v.fr),
+    ...Object.values(i18n.champions ?? {}).map((v) => v.fr),
   ];
   if (frStrings.some((s) => hasFrenchTypographyIssue(s))) {
     issues.push({
@@ -218,6 +374,56 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
       fixId: 'fix-fr-typography',
       fixLabel: 'Fix FR typography',
     });
+  }
+
+  // Referenced i18n key checks
+  for (const m of q.monsters) {
+    if (m.name && !i18n.bosses[m.name]?.en) {
+      issues.push({
+        id: `i-${seq++}`,
+        severity: 'warning',
+        source: 'i18n',
+        message: `Missing i18n entry for boss name "${m.name}".`,
+      });
+    }
+  }
+  if (q.objective.kind === 'retrieve' && !i18n.relics[q.objective.relic]?.en) {
+    issues.push({
+      id: `i-${seq++}`,
+      severity: 'warning',
+      source: 'i18n',
+      message: `Missing i18n entry for objective relic "${q.objective.relic}".`,
+    });
+  }
+  for (const c of q.chests) {
+    if (c.relic && !i18n.relics[c.relic]?.en) {
+      issues.push({
+        id: `i-${seq++}`,
+        severity: 'warning',
+        source: 'i18n',
+        message: `Missing i18n entry for chest relic "${c.relic}".`,
+      });
+    }
+  }
+  for (const tr of q.triggers ?? []) {
+    if (tr.message && !i18n.messages[tr.message]?.en) {
+      issues.push({
+        id: `i-${seq++}`,
+        severity: 'warning',
+        source: 'i18n',
+        message: `Missing i18n entry for trigger message "${tr.message}".`,
+      });
+    }
+  }
+  for (const sq of q.sidequests ?? []) {
+    if (sq.captive && !i18n.captives?.[sq.captive]?.en) {
+      issues.push({
+        id: `i-${seq++}`,
+        severity: 'warning',
+        source: 'i18n',
+        message: `Missing i18n entry for captive "${sq.captive}".`,
+      });
+    }
   }
 
   return issues;
@@ -241,6 +447,8 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
           bosses: fixMap(chapter.i18n.bosses),
           relics: fixMap(chapter.i18n.relics),
           messages: fixMap(chapter.i18n.messages),
+          ...(chapter.i18n.captives ? { captives: fixMap(chapter.i18n.captives) } : {}),
+          ...(chapter.i18n.champions ? { champions: fixMap(chapter.i18n.champions) } : {}),
         },
       };
     }
@@ -261,13 +469,27 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     case 'fill-missing-starts': {
       const { w, h } = mapSize(q);
       const taken = new Set<string>(q.start.map(([x, y]) => `${x},${y}`));
+      if (q.exit) taken.add(`${q.exit[0]},${q.exit[1]}`);
+      if (q.companion) taken.add(`${q.companion.x},${q.companion.y}`);
+      for (const m of q.monsters) taken.add(`${m.x},${m.y}`);
+      for (const c of q.chests) taken.add(`${c.x},${c.y}`);
+      for (const f of q.furniture) for (const [tx, ty] of furnitureTiles(f)) taken.add(`${tx},${ty}`);
+      for (const t of q.traps) taken.add(`${t.x},${t.y}`);
+      for (const p of q.props ?? []) taken.add(`${p.x},${p.y}`);
+      for (const pc of q.pieces ?? []) {
+        const tiles = pc.type === 'bridge' ? (pc.tiles ?? [[pc.x, pc.y]]) : [[pc.x, pc.y]];
+        for (const [tx, ty] of tiles) taken.add(`${tx},${ty}`);
+      }
+      for (const k of q.keys ?? []) taken.add(`${k.x},${k.y}`);
+      const tMap = terrainMapFromQuest(q);
       const start = q.start.slice(0, 4);
       for (let y = 0; y < h && start.length < 4; y++) {
         for (let x = 0; x < w && start.length < 4; x++) {
-          const c = q.map[y][x];
-          if (c === '#' || c === ' ') continue;
+          const c = q.map[y]?.[x] ?? '#';
+          if (!isFloorChar(c)) continue;
           const k = `${x},${y}`;
           if (taken.has(k)) continue;
+          if (tMap.get(k) === 'chasm') continue;
           taken.add(k);
           start.push([x, y]);
         }
@@ -293,8 +515,27 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
       };
     }
 
-    case 'clear-chasm-conflicts':
-      return chapter;
+    case 'clear-chasm-conflicts': {
+      const tMap = terrainMapFromQuest(q);
+      const conflictCoords: Array<[number, number]> = [];
+      const check = (x: number, y: number) => {
+        if (tMap.get(`${x},${y}`) === 'chasm') conflictCoords.push([x, y]);
+      };
+      for (const [x, y] of q.start) check(x, y);
+      if (q.exit) check(q.exit[0], q.exit[1]);
+      if (q.companion) check(q.companion.x, q.companion.y);
+      for (const c of q.chests) check(c.x, c.y);
+      for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) check(x, y);
+      for (const p of q.props ?? []) check(p.x, p.y);
+      for (const t of q.traps) check(t.x, t.y);
+      for (const k of q.keys ?? []) check(k.x, k.y);
+      for (const pc of q.pieces ?? []) {
+        const tiles = pc.type === 'bridge' ? (pc.tiles ?? [[pc.x, pc.y]]) : [[pc.x, pc.y]];
+        for (const [x, y] of tiles) check(x, y);
+      }
+      if (!conflictCoords.length) return chapter;
+      return { ...chapter, quest: clearTerrainOnTiles(q, conflictCoords) };
+    }
   }
 }
 
@@ -302,6 +543,7 @@ export interface ReachabilityMap {
   w: number;
   h: number;
   strictReach: Uint8Array;
+  foundReach: Uint8Array;
   allReach: Uint8Array;
 }
 
@@ -314,8 +556,9 @@ export function computeReachability(q: QuestDef): ReachabilityMap | null {
     if (b.region[sy * b.w + sx] < 0) return null;
     const walk = questGround(q, b);
     const strict = progressReach(q, b, walk, false, true);
+    const found = progressReach(q, b, walk, true, true);
     const all = progressReach(q, b, walk, true, false);
-    return { w: b.w, h: b.h, strictReach: strict.reach, allReach: all.reach };
+    return { w: b.w, h: b.h, strictReach: strict.reach, foundReach: found.reach, allReach: all.reach };
   } catch {
     return null;
   }

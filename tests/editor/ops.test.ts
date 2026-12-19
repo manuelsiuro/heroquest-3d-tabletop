@@ -6,9 +6,13 @@ import {
   addTrigger,
   addTriggerSpawn,
   doorAtEdge,
+  duplicateSelection,
+  entitiesAtTile,
   entityAtTile,
   eraseAtTile,
+  moveChest,
   moveMonster,
+  movePiece,
   placeChest,
   placeFurniture,
   placeKey,
@@ -30,6 +34,7 @@ import {
   toggleOrPlaceDoor,
   updateChest,
   updateDoor,
+  updateKey,
   updateSidequest,
   updateTrigger,
 } from '../../editor/core/ops';
@@ -166,5 +171,32 @@ describe('editor/core/ops', () => {
     expect(canRedo(h)).toBe(true);
     h = redoHistory(h);
     expect(h.present).toBe(4);
+  });
+
+  it('supports duplicateSelection, movePiece, bridge chasm clear, rack auto-gear, updateKey, and sidequest sync', () => {
+    let q = createBlankQuest();
+    q = paintTerrainTile(q, 9, 4, 'chasm', 1);
+    const bRes = placePiece(q, 9, 4, 'bridge');
+    q = bRes.quest;
+    expect(terrainMapFromQuest(q).get('9,4')).toBeUndefined();
+    q = movePiece(q, bRes.index, 8, 4);
+    expect(q.pieces![bRes.index].x).toBe(8);
+
+    const kRes = placeKey(q, 7, 2, 'iron');
+    q = updateKey(kRes.quest, kRes.index, { key: 'brass' });
+    expect(q.keys![kRes.index].key).toBe('brass');
+
+    const cRes = placeChest(q, 6, 4, { gold: 20 });
+    q = updateChest(cRes.quest, cRes.index, { kind: 'rack' });
+    expect(q.chests[cRes.index].gear).toBe(true);
+
+    const sqRes = addSidequest(q, 'relic');
+    q = updateSidequest(sqRes.quest, sqRes.index, { x: 6, y: 4 });
+    q = moveChest(q, cRes.index, 7, 4);
+    expect(q.sidequests![sqRes.index].x).toBe(7);
+
+    const dup = duplicateSelection(q, { kind: 'monster', index: 0 });
+    expect(dup.quest.monsters.length).toBe(q.monsters.length + 1);
+    expect(entitiesAtTile(q, q.monsters[0].x, q.monsters[0].y).length).toBeGreaterThanOrEqual(1);
   });
 });

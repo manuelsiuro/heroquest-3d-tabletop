@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parseDelveId } from '../../src/content/delve/spec';
 import { QUESTS, questById } from '../../src/content/quests';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
@@ -74,5 +75,59 @@ describe('editor/core/validate & runtime registry', () => {
     expect(Object.keys(en).length).toBe(origEnKeys);
     expect(Object.keys(fr).length).toBe(origFrKeys);
     expect(() => questById(reg.questId)).toThrow();
+  });
+
+  it('handles stacked concurrent registerEditorQuest overlays without leaking i18n keys', () => {
+    const origEnKeys = Object.keys(en).length;
+    const ch1 = createBlankChapter('ov_one', 0);
+    ch1.i18n.bosses = { 'boss.shared': { en: 'First', fr: 'Premier' } };
+    const ch2 = createBlankChapter('ov_two', 0);
+    ch2.i18n.bosses = { 'boss.shared': { en: 'Second', fr: 'Second' } };
+
+    const r1 = registerEditorQuest(ch1, '__ov_1');
+    const r2 = registerEditorQuest(ch2, '__ov_2');
+    expect((en as Record<string, string>)['boss.shared']).toBe('Second');
+    r1.dispose();
+    expect((en as Record<string, string>)['boss.shared']).toBe('Second');
+    r2.dispose();
+    expect((en as Record<string, string>)['boss.shared']).toBeUndefined();
+    expect(Object.keys(en).length).toBe(origEnKeys);
+  });
+
+  it('preserves valid parseDelveId when registering delve floors', () => {
+    const ch = createBlankChapter('delve-long-3-1-42', 0);
+    const reg = registerEditorQuest(ch, '__ignored');
+    expect(parseDelveId(reg.questId)).toEqual(
+      expect.objectContaining({ size: 'long', floors: 3, floor: 1 })
+    );
+    reg.dispose();
+  });
+
+  it('detects chasm conflicts, seal-altar errors, delve keys warning, and fixes strongbox locks', () => {
+    const ch = createBlankChapter();
+    ch.quest.chests = [{ x: 14, y: 9, gold: 50, kind: 'ornate', locked: true }];
+    const lockIssues = diagnoseChapter(ch);
+    expect(lockIssues.some((i) => i.fixId === 'sync-strongbox-locks')).toBe(true);
+    const lockFixed = applyQuickFix(ch, 'sync-strongbox-locks');
+    expect(lockFixed.quest.chests[0].locked).toBeUndefined();
+
+    const chChasm = createBlankChapter();
+    chChasm.quest.terrain = [{ type: 'chasm', x: 14, y: 2 }]; // under exit
+    const chasmIssues = diagnoseChapter(chChasm);
+    expect(chasmIssues.some((i) => i.fixId === 'clear-chasm-conflicts')).toBe(true);
+    const chasmFixed = applyQuickFix(chChasm, 'clear-chasm-conflicts');
+    expect(chasmFixed.quest.terrain).toBeUndefined();
+
+    const chSeal = createBlankChapter();
+    chSeal.quest.objective = { kind: 'seal' };
+    chSeal.quest.props = [{ id: 's1', type: 'shrine', x: 7, y: 2 }];
+    expect(diagnoseChapter(chSeal).some((i) => i.message.includes('ward_altar'))).toBe(true);
+
+    const chKey = createBlankChapter();
+    chKey.quest.keys = [{ key: 'brass', x: 7, y: 2 }];
+    expect(diagnoseChapter(chKey).some((i) => i.message.includes('Floor keys are only rendered'))).toBe(true);
+
+    const reach = computeReachability(ch.quest);
+    expect(reach?.foundReach).toBeDefined();
   });
 });

@@ -11,6 +11,7 @@ import {
   type MonsterType,
   type PieceType,
   type PropType,
+  type QuestDef,
   type RoomShape,
   type Terrain,
   type Theme,
@@ -30,7 +31,7 @@ import {
   THEME_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
-import type { DoorPreset, PaintTarget, ToolId, ToolOptions } from '../core/types';
+import type { DoorPreset, PaintTarget, Selection, ToolId, ToolOptions } from '../core/types';
 
 export const MODEL_PREVIEW_TOOLS: readonly ToolId[] = [
   'paint',
@@ -49,6 +50,7 @@ export const MODEL_PREVIEW_TOOLS: readonly ToolId[] = [
   'start',
   'exit',
   'companion',
+  'triggerSpawn',
 ];
 
 const MODEL_PREVIEW_SET = new Set<ToolId>(MODEL_PREVIEW_TOOLS);
@@ -92,7 +94,7 @@ export type PreviewSpec =
   | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3; title: string; badge: string }
   | { kind: 'trap'; type: TrapType; title: string; badge: string }
   | { kind: 'prop'; type: PropType; title: string; badge: string }
-  | { kind: 'terrain'; type: Exclude<Terrain, 'bridge'>; title: string; badge: string }
+  | { kind: 'terrain'; type: Exclude<Terrain, 'bridge'>; brushSize: 1 | 2 | 3; biome: Biome; title: string; badge: string }
   | { kind: 'piece'; type: PieceType; title: string; badge: string }
   | { kind: 'key'; color: KeyColor; title: string; badge: string }
   | { kind: 'start'; hero: HeroClass; slot: 0 | 1 | 2 | 3; title: string; badge: string }
@@ -197,6 +199,8 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
       return {
         kind: 'terrain',
         type: opts.terrainType,
+        brushSize: opts.brushSize,
+        biome,
         title: TERRAIN_CATALOG[opts.terrainType].label,
         badge: `${opts.brushSize}×${opts.brushSize}`,
       };
@@ -236,6 +240,167 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
         title: 'Companion / Captive',
         badge: 'npc',
       };
+    case 'triggerSpawn': {
+      const m = MONSTER_CATALOG[opts.monsterType];
+      return {
+        kind: 'monster',
+        type: opts.monsterType,
+        boss: false,
+        title: `${m.label} (Wave)`,
+        badge: 'SPAWN',
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | null): PreviewSpec | null {
+  if (!sel || sel.kind === 'none' || sel.kind === 'tile') return null;
+  switch (sel.kind) {
+    case 'room': {
+      const theme = quest.themes[sel.letter] ?? 'hall';
+      return {
+        kind: 'surface',
+        tool: 'fill',
+        target: 'room',
+        theme,
+        biome: quest.biome,
+        roomLetter: sel.letter,
+        title: `${THEME_CATALOG[theme].label} Room ${sel.letter}`,
+        badge: BIOME_CATALOG[quest.biome].label.toUpperCase(),
+      };
+    }
+    case 'door': {
+      const d = quest.doors[sel.index];
+      if (!d) return null;
+      const preset: DoorPreset = d.rune && d.secret
+        ? 'runeSecret'
+        : d.rune
+          ? 'rune'
+          : d.illusory
+            ? 'illusory'
+            : d.secret
+              ? 'secret'
+              : d.portcullis
+                ? 'portcullis'
+                : d.lock
+                  ? 'locked'
+                  : d.stuck
+                    ? 'stuck'
+                    : 'wood';
+      return {
+        kind: 'door',
+        preset,
+        lock: d.lock ?? 'iron',
+        title: `${DOOR_PRESET_CATALOG[preset].label} (d${sel.index + 1})`,
+        badge: d.lock ?? preset,
+      };
+    }
+    case 'monster': {
+      const m = quest.monsters[sel.index];
+      if (!m) return null;
+      const meta = MONSTER_CATALOG[m.type];
+      return {
+        kind: 'monster',
+        type: m.type,
+        boss: Boolean(m.boss),
+        title: meta.label,
+        badge: m.boss ? 'BOSS' : meta.deep ? 'DELVE' : `HP ${m.body ?? meta.stats.body}`,
+      };
+    }
+    case 'chest': {
+      const c = quest.chests[sel.index];
+      if (!c) return null;
+      return {
+        kind: 'chest',
+        chestKind: c.kind,
+        title: c.kind ? CHEST_KIND_LABELS[c.kind] : 'Standard Chest',
+        badge: c.relic ? 'RELIC' : `${c.gold}g`,
+      };
+    }
+    case 'furniture': {
+      const f = quest.furniture[sel.index];
+      if (!f) return null;
+      const fw = f.w ?? 1;
+      const fh = f.h ?? 1;
+      return {
+        kind: 'furniture',
+        type: f.type,
+        w: fw,
+        h: fh,
+        rot: f.rot ?? 0,
+        title: FURNITURE_CATALOG[f.type].label,
+        badge: `${fw}×${fh}`,
+      };
+    }
+    case 'trap': {
+      const t = quest.traps[sel.index];
+      if (!t) return null;
+      return {
+        kind: 'trap',
+        type: t.type,
+        title: TRAP_CATALOG[t.type].label,
+        badge: t.type,
+      };
+    }
+    case 'prop': {
+      const p = quest.props?.[sel.index];
+      if (!p) return null;
+      return {
+        kind: 'prop',
+        type: p.type,
+        title: PROP_CATALOG[p.type].label,
+        badge: p.type === 'ward_altar' ? 'altar' : 'shrine',
+      };
+    }
+    case 'piece': {
+      const p = quest.pieces?.[sel.index];
+      if (!p) return null;
+      return {
+        kind: 'piece',
+        type: p.type,
+        title: PIECE_CATALOG[p.type].label,
+        badge: p.type,
+      };
+    }
+    case 'key': {
+      const k = quest.keys?.[sel.index];
+      if (!k) return null;
+      return {
+        kind: 'key',
+        color: k.key,
+        title: KEY_CATALOG[k.key].label,
+        badge: k.key,
+      };
+    }
+    case 'start': {
+      const slot = Math.min(3, Math.max(0, sel.index)) as 0 | 1 | 2 | 3;
+      const hero = HERO_ORDER[slot];
+      return {
+        kind: 'start',
+        hero,
+        slot,
+        title: HERO_LABELS[hero],
+        badge: `SLOT ${slot + 1}`,
+      };
+    }
+    case 'exit':
+      return { kind: 'exit', title: 'Exit Stair', badge: 'escape' };
+    case 'companion':
+      return { kind: 'companion', title: 'Companion / Captive', badge: 'npc' };
+    case 'trigger': {
+      const tr = quest.triggers?.[sel.index];
+      const first = tr?.spawn[0];
+      if (!tr || !first) return null;
+      return {
+        kind: 'monster',
+        type: first.type,
+        boss: false,
+        title: `${tr.id} (${MONSTER_CATALOG[first.type].label})`,
+        badge: 'TRIGGER',
+      };
+    }
     default:
       return null;
   }
@@ -260,7 +425,7 @@ export function previewSpecKey(spec: PreviewSpec): string {
     case 'prop':
       return `prop:${spec.type}`;
     case 'terrain':
-      return `terrain:${spec.type}`;
+      return `terrain:${spec.type}:${spec.brushSize}:${spec.biome}`;
     case 'piece':
       return `piece:${spec.type}`;
     case 'key':

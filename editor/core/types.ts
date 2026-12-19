@@ -31,6 +31,10 @@ export interface QuestLocalization {
   relics: Record<string, LocaleText>;
   /** Keyed by message key (exact key stored in TriggerDef.message). */
   messages: Record<string, LocaleText>;
+  /** Keyed by captive id (without `captive.` prefix). */
+  captives?: Record<string, LocaleText>;
+  /** Keyed by champion id (without `champion.` prefix). */
+  champions?: Record<string, LocaleText>;
 }
 
 export interface ScenarioChapter {
@@ -103,6 +107,7 @@ export interface ToolOptions {
   terrainType: Exclude<Terrain, 'bridge'>;
   pieceType: PieceType;
   pieceDoor: string;
+  pieceHidden?: boolean;
   keyColor: KeyColor;
   startIndex: 0 | 1 | 2 | 3;
   activeTriggerId: string | null;

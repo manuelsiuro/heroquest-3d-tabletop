@@ -1,6 +1,6 @@
 // Safe localStorage persistence strictly under `asheneditor.*` (never touches `ashenvaults.*`).
 
-import { parseScenario } from './codec';
+import { parseScenario, parseScenarioObject } from './codec';
 import type { LayerFlags, ScenarioPack, ViewMode } from './types';
 
 export const EDITOR_KEYS = {
@@ -53,7 +53,7 @@ export function loadLibrary(): ScenarioPack[] {
     if (!Array.isArray(arr)) return [];
     const out: ScenarioPack[] = [];
     for (const item of arr) {
-      const res = parseScenario(JSON.stringify(item));
+      const res = parseScenarioObject(item);
       if (res.pack) out.push(res.pack);
     }
     return out;
@@ -71,18 +71,26 @@ export function saveLibrary(packs: ScenarioPack[]): boolean {
   }
 }
 
-export function upsertLibraryPack(pack: ScenarioPack): ScenarioPack[] {
+export function tryUpsertLibraryPack(pack: ScenarioPack): { packs: ScenarioPack[]; ok: boolean } {
   const stamped: ScenarioPack = { ...pack, updatedAt: Date.now() };
   const list = loadLibrary().filter((p) => p.id !== stamped.id);
   const next = [stamped, ...list];
-  saveLibrary(next);
-  return next;
+  const ok = saveLibrary(next);
+  return { packs: ok ? next : loadLibrary(), ok };
+}
+
+export function upsertLibraryPack(pack: ScenarioPack): ScenarioPack[] {
+  return tryUpsertLibraryPack(pack).packs;
+}
+
+export function tryDeleteLibraryPack(id: string): { packs: ScenarioPack[]; ok: boolean } {
+  const next = loadLibrary().filter((p) => p.id !== id);
+  const ok = saveLibrary(next);
+  return { packs: ok ? next : loadLibrary(), ok };
 }
 
 export function deleteLibraryPack(id: string): ScenarioPack[] {
-  const next = loadLibrary().filter((p) => p.id !== id);
-  saveLibrary(next);
-  return next;
+  return tryDeleteLibraryPack(id).packs;
 }
 
 export function loadPrefs(): Partial<EditorPrefs> {

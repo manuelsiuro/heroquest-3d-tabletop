@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
-import { isRoomChar } from '../core/grid';
 import {
   createBlankChapter,
   createBlankScenario,
   ensureUniqueId,
   floodFillTile,
+  isRoomChar,
+  mapSize,
   paintRect,
   paintTile,
   resolveChar,
@@ -24,11 +25,17 @@ import {
 } from '../core/history';
 import {
   addTriggerSpawn,
-  entityAtTile,
+  duplicateSelection,
+  entitiesAtTile,
   eraseAtTile,
   moveChest,
   moveFurniture,
+  moveKey,
   moveMonster,
+  movePiece,
+  moveProp,
+  moveSidequest,
+  moveTrap,
   placeChest,
   placeFurniture,
   placeKey,
@@ -43,8 +50,6 @@ import {
   setStartTile,
   toggleBridgeTile,
   toggleOrPlaceDoor,
-  updateProp,
-  updateTrap,
 } from '../core/ops';
 import {
   deleteLibraryPack,
@@ -53,14 +58,15 @@ import {
   loadPrefs,
   saveActiveScenario,
   savePrefs,
-  upsertLibraryPack,
+  tryUpsertLibraryPack,
 } from '../core/storage';
-import { paintTerrainTile } from '../core/terrain';
+import { paintTerrainTile, terrainMapFromQuest } from '../core/terrain';
 import {
   DEFAULT_LAYERS,
   type DoorSide,
   type EditorIssue,
   type LayerFlags,
+  type PartyPreset,
   type QuickFixId,
   type ScenarioChapter,
   type ScenarioPack,
@@ -77,7 +83,7 @@ import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from '.
 import { PlaytestModal } from './PlaytestModal';
 import { ToolPalette } from './ToolPalette';
 import { ValidationDrawer } from './ValidationDrawer';
-import { Viewport3D } from './Viewport3D';
+import { Viewport3D, type Viewport3DHandle } from './Viewport3D';
 
 const INITIAL_OPTS: ToolOptions = {
   paintTarget: 'room',
@@ -102,12 +108,48 @@ const INITIAL_OPTS: ToolOptions = {
   terrainType: 'water',
   pieceType: 'barrel',
   pieceDoor: '',
+  pieceHidden: false,
   keyColor: 'iron',
   startIndex: 0,
   activeTriggerId: null,
 };
 
 type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest';
+
+function isSelectionValid(q: QuestDef, sel: Selection): boolean {
+  switch (sel.kind) {
+    case 'none':
+    case 'tile':
+    case 'room':
+      return true;
+    case 'door':
+      return sel.index >= 0 && sel.index < q.doors.length;
+    case 'monster':
+      return sel.index >= 0 && sel.index < q.monsters.length;
+    case 'chest':
+      return sel.index >= 0 && sel.index < q.chests.length;
+    case 'furniture':
+      return sel.index >= 0 && sel.index < q.furniture.length;
+    case 'trap':
+      return sel.index >= 0 && sel.index < q.traps.length;
+    case 'prop':
+      return sel.index >= 0 && sel.index < (q.props?.length ?? 0);
+    case 'piece':
+      return sel.index >= 0 && sel.index < (q.pieces?.length ?? 0);
+    case 'key':
+      return sel.index >= 0 && sel.index < (q.keys?.length ?? 0);
+    case 'start':
+      return sel.index >= 0 && sel.index < q.start.length;
+    case 'exit':
+      return Boolean(q.exit);
+    case 'companion':
+      return Boolean(q.companion);
+    case 'trigger':
+      return sel.index >= 0 && sel.index < (q.triggers?.length ?? 0);
+    case 'sidequest':
+      return sel.index >= 0 && sel.index < (q.sidequests?.length ?? 0);
+  }
+}
 
 export function EditorApp() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
@@ -123,71 +165,98 @@ export function EditorApp() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('inspect');
   const [layers, setLayers] = useState<LayerFlags>({ ...DEFAULT_LAYERS, ...initialPrefs.layers });
   const [viewMode, setViewMode] = useState<ViewMode>(initialPrefs.viewMode ?? 'split');
+  const [splitRatio, setSplitRatio] = useState(0.52);
   const [quality, setQuality] = useState<'low' | 'medium' | 'high'>(initialPrefs.quality ?? 'medium');
   const [workLight, setWorkLight] = useState<boolean>(initialPrefs.workLight ?? true);
   const [showFog, setShowFog] = useState<boolean>(initialPrefs.showFog ?? false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
+  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset } | null>(null);
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
+  const [pickMode, setPickMode] = useState<'door' | 'tile' | null>(null);
+  const pickCbRef = useRef<((target: { kind: 'door'; doorId: string } | { kind: 'tile'; x: number; y: number }) => void) | null>(null);
   const [cacheEpoch, setCacheEpoch] = useState(0);
   const prev3dActiveRef = useRef<boolean>(false);
   const [library, setLibrary] = useState<ScenarioPack[]>(() => loadLibrary());
+  const viewportsRef = useRef<HTMLDivElement>(null);
+  const blueprintRef = useRef<BlueprintHandle>(null);
+  const viewport3dRef = useRef<Viewport3DHandle>(null);
 
-  // Bump cacheEpoch whenever Viewport3D or PlaytestModal unmounts so ModelPreview3D
-  // cleanly rebuilds after World.dispose() clears shared Three.js caches.
-  const is3dActive = (viewMode === '3d' || viewMode === 'split') && modal !== 'playtest';
-  useEffect(() => {
-    if (prev3dActiveRef.current && !is3dActive) {
-      setCacheEpoch((n) => n + 1);
-    }
-    prev3dActiveRef.current = is3dActive;
-  }, [is3dActive]);
-  const prevQualityRef = useRef(quality);
-  useEffect(() => {
-    if (prevQualityRef.current !== quality) {
-      prevQualityRef.current = quality;
-      setCacheEpoch((n) => n + 1);
-    }
-  }, [quality]);
-  const prevModalRef = useRef<ActiveModal>(modal);
-  useEffect(() => {
-    if (prevModalRef.current === 'playtest' && modal !== 'playtest') {
-      setCacheEpoch((n) => n + 1);
-    }
-    prevModalRef.current = modal;
-  }, [modal]);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
-  const blueprintRef = useRef<BlueprintHandle>(null);
-
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
   }, []);
 
-  // Derived diagnostics & reachability
+  // Bump cacheEpoch when Viewport3D or PlaytestModal unmounts so ModelPreview3D reloads shared caches
+  const is3dActive = (viewMode === '3d' || viewMode === 'split') && modal !== 'playtest';
+  useEffect(() => {
+    if (prev3dActiveRef.current && !is3dActive) setCacheEpoch((n) => n + 1);
+    prev3dActiveRef.current = is3dActive;
+  }, [is3dActive]);
+  const prevModalRef = useRef<ActiveModal>(modal);
+  useEffect(() => {
+    if (prevModalRef.current === 'playtest' && modal !== 'playtest') setCacheEpoch((n) => n + 1);
+    prevModalRef.current = modal;
+  }, [modal]);
+
+  // Keep selection valid after undo/redo/erase/resize/delete
+  useEffect(() => {
+    if (!isSelectionValid(chapter.quest, selection)) {
+      setSelection({ kind: 'none' });
+    }
+  }, [chapter.quest, selection]);
+
+  // Clear stale activeTriggerId if that trigger was deleted
+  useEffect(() => {
+    if (opts.activeTriggerId && !(chapter.quest.triggers ?? []).some((t) => t.id === opts.activeTriggerId)) {
+      setOpts((prev) => ({ ...prev, activeTriggerId: null }));
+    }
+  }, [chapter.quest.triggers, opts.activeTriggerId]);
+
   const issues = useMemo(() => diagnoseChapter(chapter), [chapter]);
   const reachability = useMemo(
     () => (layers.reachability ? computeReachability(chapter.quest) : null),
     [chapter.quest, layers.reachability]
   );
 
-  // Autosave active scenario pack
+  // Autosave with dirty state & beforeunload protection
+  const savePendingRef = useRef(false);
   useEffect(() => {
+    savePendingRef.current = true;
+    setSaveState('saving');
     const t = setTimeout(() => {
-      saveActiveScenario(pack);
+      const ok = saveActiveScenario(pack);
+      savePendingRef.current = false;
+      setSaveState(ok ? 'saved' : 'error');
+      if (!ok) showToast('Autosave failed: browser storage quota exceeded.');
     }, 350);
     return () => clearTimeout(t);
-  }, [pack]);
+  }, [pack, showToast]);
 
-  // Save editor preferences
+  useEffect(() => {
+    const onUnload = (e: BeforeUnloadEvent) => {
+      if (savePendingRef.current) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onUnload);
+    return () => window.removeEventListener('beforeunload', onUnload);
+  }, []);
+
   useEffect(() => {
     savePrefs({ viewMode, layers, quality, workLight, showFog });
   }, [viewMode, layers, quality, workLight, showFog]);
 
-  // State commit helpers
+  // State commit helpers (avoid stomping updatedAt before Object.is no-op guard)
   const commitPack = useCallback((next: ScenarioPack, coalesceKey?: string) => {
-    setHist((h) => pushHistory(h, { ...next, updatedAt: Date.now() }, { coalesceKey }));
+    setHist((h) => {
+      if (Object.is(h.present, next)) return h;
+      return pushHistory(h, { ...next, updatedAt: Date.now() }, { coalesceKey });
+    });
   }, []);
 
   const commitChapter = useCallback(
@@ -217,213 +286,361 @@ export function EditorApp() {
     [safeChapterIndex]
   );
 
+  const mutateQuest = useCallback(
+    (fn: (q: QuestDef) => QuestDef, coalesceKey?: string) => {
+      setHist((h) => {
+        const idx = Math.min(Math.max(0, safeChapterIndex), h.present.chapters.length - 1);
+        const cur = h.present.chapters[idx];
+        const nextQuest = fn(cur.quest);
+        if (nextQuest === cur.quest) return h;
+        const chapters = h.present.chapters.slice();
+        chapters[idx] = { ...cur, quest: nextQuest };
+        return pushHistory(h, { ...h.present, chapters, updatedAt: Date.now() }, { coalesceKey });
+      });
+    },
+    [safeChapterIndex]
+  );
+
   const patchOpts = useCallback((p: Partial<ToolOptions>) => {
     setOpts((prev) => ({ ...prev, ...p }));
   }, []);
 
   const undo = useCallback(() => {
-    setHist((h) => undoHistory(h));
-    showToast('Undo');
+    let changed = false;
+    setHist((h) => {
+      if (!canUndo(h)) return h;
+      changed = true;
+      return undoHistory(h);
+    });
+    if (changed) showToast('Undo');
   }, [showToast]);
 
   const redo = useCallback(() => {
-    setHist((h) => redoHistory(h));
-    showToast('Redo');
+    let changed = false;
+    setHist((h) => {
+      if (!canRedo(h)) return h;
+      changed = true;
+      return redoHistory(h);
+    });
+    if (changed) showToast('Redo');
   }, [showToast]);
+
+  const savePackToLibrary = useCallback(() => {
+    const res = tryUpsertLibraryPack(pack);
+    setLibrary(res.packs);
+    if (res.ok) showToast(`Saved "${pack.title.en || pack.id}" to Library`);
+    else showToast('Failed to save: browser storage quota exceeded.');
+  }, [pack, showToast]);
 
   const selectAndInspect = useCallback((sel: Selection) => {
     setSelection(sel);
     if (sel.kind !== 'none' && sel.kind !== 'tile') setInspectorTab('inspect');
   }, []);
 
-  // Tile & Edge interactions
+  const handleDuplicateSelection = useCallback(() => {
+    let nextSel: Selection | null = null;
+    mutateQuest((q) => {
+      const res = duplicateSelection(q, selection);
+      if (res.quest !== q) nextSel = res.selection;
+      return res.quest;
+    });
+    if (nextSel) {
+      selectAndInspect(nextSel);
+      showToast('Duplicated');
+    }
+  }, [mutateQuest, selection, selectAndInspect, showToast]);
+
+  // Tile & Edge interactions (computed inside functional setHist so fast drags never drop updates)
   const handlePickEdge = useCallback(
     (x: number, y: number, d: DoorSide) => {
-      const res = toggleOrPlaceDoor(chapter.quest, x, y, d, opts.doorPreset, opts.doorLock);
-      commitQuest(res.quest);
-      if (res.index !== null) selectAndInspect({ kind: 'door', index: res.index });
+      let placedIdx: number | null = null;
+      mutateQuest((q) => {
+        const res = toggleOrPlaceDoor(q, x, y, d, opts.doorPreset, opts.doorLock);
+        placedIdx = res.index;
+        return res.quest;
+      });
+      if (placedIdx !== null) selectAndInspect({ kind: 'door', index: placedIdx });
       else setSelection({ kind: 'none' });
     },
-    [chapter.quest, opts.doorPreset, opts.doorLock, commitQuest, selectAndInspect]
+    [opts.doorPreset, opts.doorLock, mutateQuest, selectAndInspect]
   );
 
   const applyToolAt = useCallback(
     (x: number, y: number, coalesceKey?: string, rightClick = false) => {
-      const q = chapter.quest;
       if (rightClick || tool === 'erase') {
         if (tool === 'terrain' && rightClick) {
-          commitQuest(paintTerrainTile(q, x, y, null, opts.brushSize), coalesceKey);
+          mutateQuest((q) => paintTerrainTile(q, x, y, null, opts.brushSize), coalesceKey);
           return;
         }
-        commitQuest(eraseAtTile(q, x, y), coalesceKey);
+        mutateQuest((q) => eraseAtTile(q, x, y), coalesceKey);
         return;
       }
       switch (tool) {
         case 'paint': {
           const ch = resolveChar(opts.paintTarget, opts.roomLetter);
-          commitQuest(paintTile(q, x, y, ch, opts.brushSize, opts.paintTarget === 'room' ? opts.roomTheme : undefined), coalesceKey);
+          mutateQuest(
+            (q) => paintTile(q, x, y, ch, opts.brushSize, opts.paintTarget === 'room' ? opts.roomTheme : undefined),
+            coalesceKey
+          );
           break;
         }
         case 'shape': {
-          commitQuest(stampRoomShape(q, x, y, opts.shape, opts.shapeW, opts.shapeH, opts.shapeVariant, opts.roomLetter, opts.roomTheme));
+          mutateQuest((q) =>
+            stampRoomShape(q, x, y, opts.shape, opts.shapeW, opts.shapeH, opts.shapeVariant, opts.roomLetter, opts.roomTheme)
+          );
           break;
         }
         case 'fill': {
           const ch = resolveChar(opts.paintTarget, opts.roomLetter);
-          commitQuest(floodFillTile(q, x, y, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
+          mutateQuest((q) => floodFillTile(q, x, y, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
           break;
         }
         case 'monster': {
-          const r = placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey });
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'monster', index: r.index });
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey });
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'monster', index: idx });
           break;
         }
         case 'chest': {
-          const r = placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind });
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'chest', index: r.index });
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind });
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'chest', index: idx });
           break;
         }
         case 'furniture': {
-          const r = placeFurniture(q, x, y, opts.furnitureType, {
-            w: opts.furnitureW,
-            h: opts.furnitureH,
-            rot: opts.furnitureRot,
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeFurniture(q, x, y, opts.furnitureType, {
+              w: opts.furnitureW,
+              h: opts.furnitureH,
+              rot: opts.furnitureRot,
+            });
+            idx = r.index;
+            return r.quest;
           });
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'furniture', index: r.index });
+          selectAndInspect({ kind: 'furniture', index: idx });
           break;
         }
         case 'trap': {
-          const r = placeTrap(q, x, y, opts.trapType);
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'trap', index: r.index });
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeTrap(q, x, y, opts.trapType);
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'trap', index: idx });
           break;
         }
         case 'prop': {
-          const r = placeProp(q, x, y, opts.propType);
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'prop', index: r.index });
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeProp(q, x, y, opts.propType);
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'prop', index: idx });
           break;
         }
         case 'terrain': {
-          commitQuest(paintTerrainTile(q, x, y, opts.terrainType, opts.brushSize), coalesceKey);
+          mutateQuest((q) => paintTerrainTile(q, x, y, opts.terrainType, opts.brushSize), coalesceKey);
           break;
         }
         case 'piece': {
-          if (opts.pieceType === 'bridge' && selection.kind === 'piece' && q.pieces?.[selection.index]?.type === 'bridge') {
-            commitQuest(toggleBridgeTile(q, selection.index, x, y));
+          if (opts.pieceType === 'bridge' && selection.kind === 'piece' && chapter.quest.pieces?.[selection.index]?.type === 'bridge') {
+            mutateQuest((q) => toggleBridgeTile(q, selection.index, x, y));
             break;
           }
-          const r = placePiece(q, x, y, opts.pieceType, { door: opts.pieceDoor || undefined });
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'piece', index: r.index });
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placePiece(q, x, y, opts.pieceType, {
+              door: opts.pieceDoor || undefined,
+              hidden: opts.pieceHidden || undefined,
+            });
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'piece', index: idx });
           break;
         }
         case 'key': {
-          const r = placeKey(q, x, y, opts.keyColor);
-          commitQuest(r.quest);
-          selectAndInspect({ kind: 'key', index: r.index });
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeKey(q, x, y, opts.keyColor);
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'key', index: idx });
           break;
         }
         case 'start': {
-          commitQuest(setStartTile(q, opts.startIndex, x, y));
+          mutateQuest((q) => setStartTile(q, opts.startIndex, x, y));
           selectAndInspect({ kind: 'start', index: opts.startIndex });
           patchOpts({ startIndex: ((opts.startIndex + 1) % 4) as 0 | 1 | 2 | 3 });
           break;
         }
         case 'exit': {
-          commitQuest(setExitTile(q, x, y));
-          setSelection({ kind: 'exit' });
+          let placed = false;
+          mutateQuest((q) => {
+            const next = setExitTile(q, x, y);
+            placed = Boolean(next.exit);
+            return next;
+          });
+          setSelection(placed ? { kind: 'exit' } : { kind: 'none' });
           break;
         }
         case 'companion': {
-          commitQuest(setCompanionTile(q, x, y));
-          setSelection({ kind: 'companion' });
+          let placed = false;
+          mutateQuest((q) => {
+            const next = setCompanionTile(q, x, y);
+            placed = Boolean(next.companion);
+            return next;
+          });
+          setSelection(placed ? { kind: 'companion' } : { kind: 'none' });
           break;
         }
         case 'triggerSpawn': {
-          const trId = opts.activeTriggerId ?? q.triggers?.[0]?.id;
-          if (!trId) {
+          const trId = opts.activeTriggerId ?? chapter.quest.triggers?.[0]?.id;
+          if (!trId || !(chapter.quest.triggers ?? []).some((t) => t.id === trId)) {
             showToast('Add a trigger in the Events tab first.');
             return;
           }
-          commitQuest(addTriggerSpawn(q, trId, opts.monsterType, x, y));
+          mutateQuest((q) => addTriggerSpawn(q, trId, opts.monsterType, x, y));
           showToast(`Added ${opts.monsterType} spawn to "${trId}"`);
           break;
         }
       }
     },
-    [chapter.quest, tool, opts, selection, commitQuest, selectAndInspect, patchOpts, showToast]
+    [tool, opts, selection, chapter.quest, mutateQuest, selectAndInspect, patchOpts, showToast]
   );
 
   const handleRectCommit = useCallback(
     (x0: number, y0: number, x1: number, y1: number) => {
       const ch = resolveChar(opts.paintTarget, opts.roomLetter);
-      commitQuest(paintRect(chapter.quest, x0, y0, x1, y1, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
+      mutateQuest((q) => paintRect(q, x0, y0, x1, y1, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
     },
-    [chapter.quest, opts, commitQuest]
+    [opts, mutateQuest]
   );
 
   const handleMoveEntity = useCallback(
-    (sel: Selection, x: number, y: number) => {
-      const q = chapter.quest;
-      const ck = `move:${sel.kind}`;
-      switch (sel.kind) {
-        case 'monster':
-          commitQuest(moveMonster(q, sel.index, x, y), ck);
-          break;
-        case 'chest':
-          commitQuest(moveChest(q, sel.index, x, y), ck);
-          break;
-        case 'furniture':
-          commitQuest(moveFurniture(q, sel.index, x, y), ck);
-          break;
-        case 'trap':
-          commitQuest(updateTrap(q, sel.index, { x, y }), ck);
-          break;
-        case 'prop':
-          commitQuest(updateProp(q, sel.index, { x, y }), ck);
-          break;
-        case 'start':
-          commitQuest(setStartTile(q, sel.index as 0 | 1 | 2 | 3, x, y), ck);
-          break;
-        case 'exit':
-          commitQuest({ ...q, exit: [x, y] }, ck);
-          break;
-        case 'companion':
-          commitQuest({ ...q, companion: { x, y } }, ck);
-          break;
-        case 'key': {
-          const keys = (q.keys ?? []).slice();
-          if (keys[sel.index]) {
-            keys[sel.index] = { ...keys[sel.index], x, y };
-            commitQuest({ ...q, keys }, ck);
-          }
-          break;
+    (sel: Selection, x: number, y: number, moveOpts?: { coalesceKey?: string }) => {
+      const ck = moveOpts?.coalesceKey ?? `move:${sel.kind}:${'index' in sel ? sel.index : 0}`;
+      mutateQuest((q) => {
+        switch (sel.kind) {
+          case 'monster':
+            return moveMonster(q, sel.index, x, y);
+          case 'chest':
+            return moveChest(q, sel.index, x, y);
+          case 'furniture':
+            return moveFurniture(q, sel.index, x, y);
+          case 'trap':
+            return moveTrap(q, sel.index, x, y);
+          case 'prop':
+            return moveProp(q, sel.index, x, y);
+          case 'piece':
+            return movePiece(q, sel.index, x, y);
+          case 'key':
+            return moveKey(q, sel.index, x, y);
+          case 'sidequest':
+            return moveSidequest(q, sel.index, x, y);
+          case 'start':
+            return setStartTile(q, sel.index as 0 | 1 | 2 | 3, x, y);
+          case 'exit':
+            return { ...q, exit: [x, y] };
+          case 'companion':
+            return { ...q, companion: { x, y } };
+          default:
+            return q;
         }
-      }
+      }, ck);
     },
-    [chapter.quest, commitQuest]
+    [mutateQuest]
   );
 
+  // Complete Eyedropper for all entity types + terrain + tiles
   const handleEyedrop = useCallback(
     (x: number, y: number) => {
       const q = chapter.quest;
-      const hit = entityAtTile(q, x, y);
-      if (hit.kind === 'monster') {
-        const m = q.monsters[hit.index];
-        patchOpts({ monsterType: m.type, monsterBoss: Boolean(m.boss) });
-        setTool('monster');
-        showToast(`Sampled ${m.type}`);
-        return;
+      const hits = entitiesAtTile(q, x, y);
+      const hit = hits[0];
+      if (hit) {
+        switch (hit.kind) {
+          case 'monster': {
+            const m = q.monsters[hit.index];
+            patchOpts({ monsterType: m.type, monsterBoss: Boolean(m.boss), monsterKey: m.key });
+            setTool('monster');
+            showToast(`Sampled ${m.type}`);
+            return;
+          }
+          case 'furniture': {
+            const f = q.furniture[hit.index];
+            patchOpts({ furnitureType: f.type, furnitureW: f.w ?? 1, furnitureH: f.h ?? 1, furnitureRot: f.rot ?? 0 });
+            setTool('furniture');
+            showToast(`Sampled ${f.type}`);
+            return;
+          }
+          case 'chest': {
+            const c = q.chests[hit.index];
+            patchOpts({ chestGold: c.gold, chestKind: c.kind });
+            setTool('chest');
+            showToast(`Sampled chest (${c.gold}g)`);
+            return;
+          }
+          case 'trap': {
+            const t = q.traps[hit.index];
+            patchOpts({ trapType: t.type });
+            setTool('trap');
+            showToast(`Sampled ${t.type} trap`);
+            return;
+          }
+          case 'prop': {
+            const p = q.props![hit.index];
+            patchOpts({ propType: p.type });
+            setTool('prop');
+            showToast(`Sampled ${p.type}`);
+            return;
+          }
+          case 'piece': {
+            const p = q.pieces![hit.index];
+            patchOpts({ pieceType: p.type, pieceDoor: p.door ?? '', pieceHidden: Boolean(p.hidden) });
+            setTool('piece');
+            showToast(`Sampled ${p.type}`);
+            return;
+          }
+          case 'key': {
+            const k = q.keys![hit.index];
+            patchOpts({ keyColor: k.key });
+            setTool('key');
+            showToast(`Sampled ${k.key} key`);
+            return;
+          }
+          case 'exit':
+            setTool('exit');
+            showToast('Sampled Exit Stair');
+            return;
+          case 'companion':
+            setTool('companion');
+            showToast('Sampled Companion');
+            return;
+          case 'start':
+            setTool('start');
+            patchOpts({ startIndex: Math.min(3, hit.index) as 0 | 1 | 2 | 3 });
+            showToast(`Sampled Start #${hit.index + 1}`);
+            return;
+        }
       }
-      if (hit.kind === 'furniture') {
-        const f = q.furniture[hit.index];
-        patchOpts({ furnitureType: f.type, furnitureW: f.w ?? 1, furnitureH: f.h ?? 1, furnitureRot: f.rot ?? 0 });
-        setTool('furniture');
-        showToast(`Sampled ${f.type}`);
+      const tType = terrainMapFromQuest(q).get(`${x},${y}`);
+      if (tType) {
+        patchOpts({ terrainType: tType });
+        setTool('terrain');
+        showToast(`Sampled ${tType} terrain`);
         return;
       }
       const ch = q.map[y]?.[x] ?? '#';
@@ -442,6 +659,19 @@ export function EditorApp() {
       if (modal) return;
       if ((e.target as HTMLElement)?.closest('input, textarea, select')) return;
 
+      if (e.key === 'Escape') {
+        if (pickMode) {
+          setPickMode(null);
+          pickCbRef.current = null;
+          showToast('Pick cancelled');
+        } else if (selection.kind !== 'none') {
+          setSelection({ kind: 'none' });
+        } else {
+          setTool('select');
+        }
+        return;
+      }
+
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
         e.preventDefault();
         if (e.shiftKey) redo();
@@ -451,6 +681,16 @@ export function EditorApp() {
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyY') {
         e.preventDefault();
         redo();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
+        e.preventDefault();
+        savePackToLibrary();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyD') {
+        e.preventDefault();
+        handleDuplicateSelection();
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -475,24 +715,29 @@ export function EditorApp() {
         KeyX: () => setTool('exit'),
         KeyN: () => setTool('companion'),
         KeyU: () => setTool('triggerSpawn'),
-        Digit0: () => blueprintRef.current?.fit(),
+        BracketLeft: () => patchOpts({ brushSize: Math.max(1, opts.brushSize - 1) as 1 | 2 | 3 }),
+        BracketRight: () => patchOpts({ brushSize: Math.min(3, opts.brushSize + 1) as 1 | 2 | 3 }),
+        Digit0: () => {
+          blueprintRef.current?.fit();
+          viewport3dRef.current?.wholeMap();
+        },
         Digit1: () => { setTool('start'); patchOpts({ startIndex: 0 }); },
         Digit2: () => { setTool('start'); patchOpts({ startIndex: 1 }); },
         Digit3: () => { setTool('start'); patchOpts({ startIndex: 2 }); },
         Digit4: () => { setTool('start'); patchOpts({ startIndex: 3 }); },
         KeyQ: () => {
-          if (selection.kind === 'furniture') commitQuest(rotateFurniture(chapter.quest, selection.index));
+          if (selection.kind === 'furniture') mutateQuest((q) => rotateFurniture(q, selection.index));
           else patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
         },
         Delete: () => {
           if (selection.kind !== 'none' && selection.kind !== 'tile' && selection.kind !== 'room') {
-            commitQuest(removeSelection(chapter.quest, selection));
+            mutateQuest((q) => removeSelection(q, selection));
             setSelection({ kind: 'none' });
           }
         },
         Backspace: () => {
           if (selection.kind !== 'none' && selection.kind !== 'tile' && selection.kind !== 'room') {
-            commitQuest(removeSelection(chapter.quest, selection));
+            mutateQuest((q) => removeSelection(q, selection));
             setSelection({ kind: 'none' });
           }
         },
@@ -505,9 +750,9 @@ export function EditorApp() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [modal, undo, redo, patchOpts, selection, chapter.quest, opts.furnitureW, opts.furnitureH, opts.furnitureRot, commitQuest]);
+  }, [modal, pickMode, undo, redo, savePackToLibrary, handleDuplicateSelection, patchOpts, selection, opts.brushSize, opts.furnitureW, opts.furnitureH, opts.furnitureRot, mutateQuest, showToast]);
 
-  // Expose debug handle on window (matches dev/ convention)
+  // Debug handle
   useEffect(() => {
     const api = {
       pack: () => pack,
@@ -525,6 +770,24 @@ export function EditorApp() {
     };
   }, [pack, chapter, issues]);
 
+  // Draggable splitter handler
+  const startSplitDrag = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const wrap = viewportsRef.current;
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    const onMove = (ev: PointerEvent) => {
+      const ratio = (ev.clientX - rect.left) / Math.max(1, rect.width);
+      setSplitRatio(Math.max(0.22, Math.min(0.78, ratio)));
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
   // Chapter management
   const addChapter = () => {
     const id = ensureUniqueId(`chapter_${pack.chapters.length + 1}`, pack.chapters.map((c) => c.quest.id));
@@ -539,20 +802,21 @@ export function EditorApp() {
     const id = ensureUniqueId(`${src.quest.id}_copy`, pack.chapters.map((c) => c.quest.id));
     const copy: ScenarioChapter = structuredClone(src);
     copy.quest.id = id;
-    copy.quest.order = pack.chapters.length;
     copy.i18n.title.en = `${src.i18n.title.en} (Copy)`;
     const chapters = pack.chapters.slice();
     chapters.splice(idx + 1, 0, copy);
-    commitPack({ ...pack, chapters });
+    const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
+    commitPack({ ...pack, chapters: normalized });
     setChapterIndex(idx + 1);
   };
 
   const deleteChapter = (idx: number) => {
     if (pack.chapters.length <= 1) return;
-    const chapters = pack.chapters.filter((_, i) => i !== idx);
+    const chapters = pack.chapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
     commitPack({ ...pack, chapters });
     setChapterIndex(Math.max(0, Math.min(idx, chapters.length - 1)));
     setSelection({ kind: 'none' });
+    showToast('Deleted chapter');
   };
 
   const moveChapter = (idx: number, dir: -1 | 1) => {
@@ -561,7 +825,8 @@ export function EditorApp() {
     const chapters = pack.chapters.slice();
     const [item] = chapters.splice(idx, 1);
     chapters.splice(target, 0, item);
-    commitPack({ ...pack, chapters });
+    const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
+    commitPack({ ...pack, chapters: normalized });
     setChapterIndex(target);
   };
 
@@ -586,10 +851,34 @@ export function EditorApp() {
 
   const handleJump = (issue: EditorIssue) => {
     if (issue.selection) selectAndInspect(issue.selection);
-    if (issue.tile && blueprintRef.current) blueprintRef.current.focusTile(issue.tile[0], issue.tile[1]);
+    if (issue.tile) {
+      blueprintRef.current?.focusTile(issue.tile[0], issue.tile[1]);
+      viewport3dRef.current?.focusTile(issue.tile[0], issue.tile[1]);
+    }
   };
 
   const errorCount = issues.filter((i) => i.severity === 'error').length;
+  const { w: mapW, h: mapH } = mapSize(chapter.quest);
+  const fitKey = `${pack.id}:${safeChapterIndex}:${mapW}x${mapH}`;
+
+  const tryOpenPlaytest = () => {
+    if (errorCount > 0) {
+      setDrawerOpen(true);
+      showToast(`Fix ${errorCount} validation error(s) before playtesting.`);
+      return;
+    }
+    setPlaytestCfg({ seed: 42, preset: pack.partyPreset });
+    setModal('playtest');
+  };
+
+  const tryOpenBalance = () => {
+    if (errorCount > 0) {
+      setDrawerOpen(true);
+      showToast(`Fix ${errorCount} validation error(s) before running balance simulation.`);
+      return;
+    }
+    setModal('balance');
+  };
 
   return (
     <div className="ed-shell">
@@ -613,7 +902,12 @@ export function EditorApp() {
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('io')} title="Import or Export scenario & TS/i18n code">
             <EdIcon name="download" size={13} /> Export
           </button>
-          <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('balance')} title="Run AI balance simulation">
+          <button
+            type="button"
+            className="ed-btn ed-btn-sm"
+            onClick={tryOpenBalance}
+            title={errorCount > 0 ? `Fix ${errorCount} error(s) before simulating` : 'Run AI balance simulation'}
+          >
             <EdIcon name="bot" size={13} /> Balance
           </button>
         </div>
@@ -621,22 +915,30 @@ export function EditorApp() {
         <div className="ed-divider" />
 
         <div className="ed-topbar-group">
-          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canUndo(hist)} onClick={undo} title="Undo (Ctrl/Cmd+Z)">
+          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canUndo(hist)} onClick={undo} title={`Undo (${hist.past.length}) · Ctrl/Cmd+Z`}>
             <EdIcon name="undo" size={13} />
           </button>
-          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canRedo(hist)} onClick={redo} title="Redo (Ctrl/Cmd+Shift+Z)">
+          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canRedo(hist)} onClick={redo} title={`Redo (${hist.future.length}) · Ctrl/Cmd+Shift+Z`}>
             <EdIcon name="redo" size={13} />
           </button>
         </div>
 
-        <div className="ed-chapter-pill" title={`${pack.title.en} · ${chapter.quest.id}`}>
+        <button
+          type="button"
+          className="ed-chapter-pill"
+          title={`${pack.title.en} · ${chapter.quest.id} (click to open Scenario tab)`}
+          onClick={() => setInspectorTab('scenario')}
+        >
           <b>#{safeChapterIndex + 1}</b>
           <span>{chapter.i18n.title.en || chapter.quest.id}</span>
-        </div>
+        </button>
+
+        <span className="ed-save-state" title={saveState === 'error' ? 'Storage quota exceeded' : saveState === 'saving' ? 'Autosaving…' : 'Saved locally'}>
+          {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save Err' : 'Saved'}
+        </span>
 
         <div className="ed-topbar-spacer" />
 
-        {/* View Mode Switcher */}
         <div className="ed-segmented" role="group" aria-label="View mode">
           {(['2d', 'split', '3d'] as ViewMode[]).map((vm) => (
             <button key={vm} type="button" className={viewMode === vm ? 'is-active' : ''} onClick={() => setViewMode(vm)}>
@@ -647,10 +949,9 @@ export function EditorApp() {
 
         <button
           type="button"
-          className="ed-btn ed-btn-primary"
-          disabled={errorCount > 0}
+          className={`ed-btn ed-btn-primary ${errorCount > 0 ? 'is-warn' : ''}`}
           title={errorCount > 0 ? `Fix ${errorCount} validation error(s) before playtesting` : 'Playtest live in sandbox mode'}
-          onClick={() => setModal('playtest')}
+          onClick={tryOpenPlaytest}
         >
           <EdIcon name="play" size={12} /> Playtest
         </button>
@@ -660,6 +961,7 @@ export function EditorApp() {
       <div className="ed-workspace">
         <ToolPalette
           quest={chapter.quest}
+          selection={selection}
           tool={tool}
           opts={opts}
           quality={quality}
@@ -667,47 +969,83 @@ export function EditorApp() {
           hidePreview={modal === 'playtest'}
           onTool={setTool}
           onOpts={patchOpts}
+          onNewBridge={() => {
+            setSelection({ kind: 'none' });
+            patchOpts({ pieceType: 'bridge' });
+            setTool('piece');
+            showToast('Click a floor tile to place a new bridge');
+          }}
         />
 
         <main className="ed-center">
-          <div className="ed-viewports">
+          <div ref={viewportsRef} className="ed-viewports">
             {(viewMode === '2d' || viewMode === 'split') && (
-              <BlueprintCanvas
-                ref={blueprintRef}
-                quest={chapter.quest}
-                tool={tool}
-                toolOpts={opts}
-                selection={selection}
-                layers={layers}
-                reachability={reachability}
-                onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
-                onSelect={selectAndInspect}
-                onPickEdge={handlePickEdge}
-                onTileDown={(x, y, o) => applyToolAt(x, y, o.coalesceKey, o.rightClick)}
-                onTileDrag={(x, y, o) => applyToolAt(x, y, o.coalesceKey, false)}
-                onRectCommit={handleRectCommit}
-                onMoveEntity={handleMoveEntity}
-                onStrokeEnd={() => setHist((h) => resetCoalesce(h))}
-                onEyedrop={handleEyedrop}
+              <div className="ed-pane-slot" style={{ flex: viewMode === 'split' ? `${splitRatio} 1 0` : '1 1 0' }}>
+                <BlueprintCanvas
+                  ref={blueprintRef}
+                  quest={chapter.quest}
+                  fitKey={fitKey}
+                  tool={tool}
+                  toolOpts={opts}
+                  selection={selection}
+                  layers={layers}
+                  reachability={reachability}
+                  pickMode={pickMode}
+                  onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
+                  onSelect={selectAndInspect}
+                  onPickEdge={handlePickEdge}
+                  onPickTarget={(target) => {
+                    pickCbRef.current?.(target);
+                    pickCbRef.current = null;
+                    setPickMode(null);
+                  }}
+                  onCancelPick={() => {
+                    pickCbRef.current = null;
+                    setPickMode(null);
+                  }}
+                  onTileDown={(x, y, o) => applyToolAt(x, y, o.coalesceKey, o.rightClick)}
+                  onTileDrag={(x, y, o) => applyToolAt(x, y, o.coalesceKey, Boolean(o.rightClick))}
+                  onRectCommit={handleRectCommit}
+                  onMoveEntity={handleMoveEntity}
+                  onStrokeEnd={() => setHist((h) => resetCoalesce(h))}
+                  onEyedrop={handleEyedrop}
+                />
+              </div>
+            )}
+
+            {viewMode === 'split' && (
+              <div
+                className="ed-splitter"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize 2D and 3D panes"
+                onPointerDown={startSplitDrag}
               />
             )}
 
-            {/* Unmount 3D Viewport while fullscreen Playtest runs to keep a single WebGL context */}
             {(viewMode === '3d' || viewMode === 'split') && modal !== 'playtest' && (
-              <Viewport3D
-                chapter={chapter}
-                quality={quality}
-                workLight={workLight}
-                showFog={showFog}
-                onQuality={setQuality}
-                onWorkLight={setWorkLight}
-                onShowFog={setShowFog}
-                onPickTile={(sel, [x, y]) => {
-                  const hit = entityAtTile(chapter.quest, x, y);
-                  selectAndInspect(hit.kind === 'none' ? sel : hit);
-                  blueprintRef.current?.focusTile(x, y);
-                }}
-              />
+              <div className="ed-pane-slot" style={{ flex: viewMode === 'split' ? `${1 - splitRatio} 1 0` : '1 1 0' }}>
+                <Viewport3D
+                  ref={viewport3dRef}
+                  chapter={chapter}
+                  selection={selection}
+                  quality={quality}
+                  workLight={workLight}
+                  showFog={showFog}
+                  onQuality={setQuality}
+                  onWorkLight={setWorkLight}
+                  onShowFog={setShowFog}
+                  onPickTile={(sel, [x, y]) => {
+                    if (sel.kind !== 'tile') {
+                      selectAndInspect(sel);
+                    } else {
+                      const hits = entitiesAtTile(chapter.quest, x, y);
+                      selectAndInspect(hits[0] ?? sel);
+                    }
+                    blueprintRef.current?.focusTile(x, y);
+                  }}
+                />
+              </div>
             )}
           </div>
 
@@ -727,9 +1065,9 @@ export function EditorApp() {
           selection={selection}
           tab={inspectorTab}
           onTab={setInspectorTab}
-          onUpdateQuest={(q) => commitQuest(q)}
-          onUpdateChapter={(c) => commitChapter(c)}
-          onUpdatePack={(p) => commitPack(p)}
+          onUpdateQuest={(q, ck) => commitQuest(q, ck)}
+          onUpdateChapter={(c, ck) => commitChapter(c, ck)}
+          onUpdatePack={(p, ck) => commitPack(p, ck)}
           onSelectChapter={(idx) => {
             setChapterIndex(idx);
             setSelection({ kind: 'none' });
@@ -739,10 +1077,29 @@ export function EditorApp() {
           onDeleteChapter={deleteChapter}
           onMoveChapter={moveChapter}
           onSelect={selectAndInspect}
+          onDuplicateSelection={handleDuplicateSelection}
           onPickTriggerSpawn={(trId) => {
             patchOpts({ activeTriggerId: trId });
             setTool('triggerSpawn');
             showToast(`Click tiles to add spawns for "${trId}"`);
+          }}
+          onStartPickDoor={(cb) => {
+            pickCbRef.current = (target) => {
+              if (target.kind === 'door') cb(target.doorId);
+            };
+            setPickMode('door');
+            showToast('Click any door on the 2D blueprint to link it');
+          }}
+          onStartPickTile={(cb) => {
+            pickCbRef.current = (target) => {
+              if (target.kind === 'tile') cb(target.x, target.y);
+            };
+            setPickMode('tile');
+            showToast('Click a floor tile on the 2D blueprint');
+          }}
+          onFocusTile={(x, y) => {
+            blueprintRef.current?.focusTile(x, y);
+            viewport3dRef.current?.focusTile(x, y);
           }}
         />
       </div>
@@ -768,10 +1125,7 @@ export function EditorApp() {
         <LibraryModal
           library={library}
           activeId={pack.id}
-          onSaveCurrent={() => {
-            setLibrary(upsertLibraryPack(pack));
-            showToast(`Saved "${pack.title.en}"`);
-          }}
+          onSaveCurrent={savePackToLibrary}
           onOpen={(p) => {
             commitPack(p);
             setChapterIndex(0);
@@ -793,10 +1147,27 @@ export function EditorApp() {
         />
       )}
       {modal === 'balance' && (
-        <BalanceModal chapter={chapter} defaultPreset={pack.partyPreset} onClose={() => setModal(null)} />
+        <BalanceModal
+          chapter={chapter}
+          defaultPreset={pack.partyPreset}
+          onPlaytestSeed={(seed, preset) => {
+            if (errorCount > 0) {
+              showToast('Fix validation errors before playtesting.');
+              return;
+            }
+            setPlaytestCfg({ seed, preset });
+            setModal('playtest');
+          }}
+          onClose={() => setModal(null)}
+        />
       )}
       {modal === 'playtest' && (
-        <PlaytestModal chapter={chapter} defaultPreset={pack.partyPreset} onClose={() => setModal(null)} />
+        <PlaytestModal
+          chapter={chapter}
+          defaultPreset={playtestCfg?.preset ?? pack.partyPreset}
+          initialSeed={playtestCfg?.seed ?? 42}
+          onClose={() => setModal(null)}
+        />
       )}
 
       {toast && <div className="ed-toast" role="status">{toast}</div>}

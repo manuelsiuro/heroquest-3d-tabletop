@@ -1,5 +1,6 @@
-// Collapsible bottom validation diagnostics drawer with jump-to-tile & Quick Fixes.
+// Collapsible bottom validation diagnostics drawer with jump-to-tile, filter chips, & Quick Fixes.
 
+import { useState } from 'react';
 import type { EditorIssue, QuickFixId } from '../core/types';
 import { EdIcon } from './icons';
 
@@ -12,12 +13,26 @@ interface ValidationDrawerProps {
 }
 
 export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: ValidationDrawerProps) {
+  const [filter, setFilter] = useState<'all' | 'error' | 'warning'>('all');
   const errors = issues.filter((i) => i.severity === 'error');
   const warnings = issues.filter((i) => i.severity === 'warning');
+  const visible = filter === 'all' ? issues : issues.filter((i) => i.severity === filter);
 
   return (
     <section className="ed-drawer" aria-label="Validation diagnostics">
-      <div className="ed-drawer-bar" onClick={onToggle} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onToggle()}>
+      <div
+        className="ed-drawer-bar"
+        onClick={onToggle}
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+      >
         <EdIcon name={open ? 'down' : 'up'} size={13} />
         <span style={{ fontWeight: 600, fontSize: 11.5, color: 'var(--ed-text-2)' }}>Validation</span>
         {errors.length === 0 ? (
@@ -35,6 +50,19 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
           </span>
         )}
         <span style={{ flex: 1 }} />
+        {open && issues.length > 0 && (
+          <div className="ed-segmented" onClick={(e) => e.stopPropagation()} style={{ marginRight: 4 }}>
+            <button type="button" style={{ height: 20, fontSize: 10, padding: '0 6px' }} className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>
+              All ({issues.length})
+            </button>
+            <button type="button" style={{ height: 20, fontSize: 10, padding: '0 6px' }} className={filter === 'error' ? 'is-active' : ''} onClick={() => setFilter('error')}>
+              Errors ({errors.length})
+            </button>
+            <button type="button" style={{ height: 20, fontSize: 10, padding: '0 6px' }} className={filter === 'warning' ? 'is-active' : ''} onClick={() => setFilter('warning')}>
+              Warns ({warnings.length})
+            </button>
+          </div>
+        )}
         {!open && issues.length > 0 && (
           <span style={{ color: 'var(--ed-text-3)', fontSize: 11, maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {issues[0].message}
@@ -44,40 +72,53 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
 
       {open && (
         <div className="ed-drawer-list">
-          {issues.length === 0 ? (
+          {visible.length === 0 ? (
             <div style={{ padding: '10px 8px', color: 'var(--ed-ok)', fontSize: 12 }}>
-              All engine validation checks, design lint, and EN/FR typography checks passed.
+              {issues.length === 0
+                ? 'All engine validation checks, design lint, and EN/FR typography checks passed.'
+                : `No ${filter}s found.`}
             </div>
           ) : (
-            issues.map((issue) => (
-              <div
-                key={issue.id}
-                className={`ed-issue ${issue.tile || issue.selection ? 'is-clickable' : ''}`}
-                onClick={() => (issue.tile || issue.selection) && onJump(issue)}
-              >
-                <span className={`ed-badge ${issue.severity === 'error' ? 'ed-badge-fail' : 'ed-badge-warn'}`}>
-                  {issue.source}
-                </span>
-                <span className="ed-issue-msg">{issue.message}</span>
-                {issue.tile && (
-                  <span className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: 10.5 }}>
-                    ({issue.tile[0]},{issue.tile[1]})
+            visible.map((issue) => {
+              const clickable = Boolean(issue.tile || issue.selection);
+              return (
+                <div
+                  key={issue.id}
+                  className={`ed-issue ${clickable ? 'is-clickable' : ''}`}
+                  role={clickable ? 'button' : undefined}
+                  tabIndex={clickable ? 0 : undefined}
+                  onClick={() => clickable && onJump(issue)}
+                  onKeyDown={(e) => {
+                    if (clickable && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      onJump(issue);
+                    }
+                  }}
+                >
+                  <span className={`ed-badge ${issue.severity === 'error' ? 'ed-badge-fail' : 'ed-badge-warn'}`}>
+                    {issue.source}
                   </span>
-                )}
-                {issue.fixId && (
-                  <button
-                    type="button"
-                    className="ed-btn ed-btn-sm"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onFix(issue.fixId!);
-                    }}
-                  >
-                    {issue.fixLabel ?? 'Quick fix'}
-                  </button>
-                )}
-              </div>
-            ))
+                  <span className="ed-issue-msg">{issue.message}</span>
+                  {issue.tile && (
+                    <span className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: 10.5 }}>
+                      ({issue.tile[0]},{issue.tile[1]})
+                    </span>
+                  )}
+                  {issue.fixId && (
+                    <button
+                      type="button"
+                      className="ed-btn ed-btn-sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onFix(issue.fixId!);
+                      }}
+                    >
+                      {issue.fixLabel ?? 'Quick fix'}
+                    </button>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       )}

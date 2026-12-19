@@ -46,6 +46,7 @@ import {
   type StatueProp,
 } from '../../src/render/models/setpieces';
 import { createTerrainLayer } from '../../src/render/models/terrainTiles';
+import { BOARD_RENDER_ORDER } from '../../src/render/models/kit';
 import {
   WALL_HEIGHT,
   WALL_THICKNESS,
@@ -62,6 +63,12 @@ import { previewSpecKey, type PreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
 
 const RUNE_COLORS = ['#6fd3ff', '#c88cff', '#7dffb2', '#ffd36a'] as const;
+const ELITE_TINT: Record<EliteTrait, string> = {
+  burning: '#ff5a1a',
+  armoured: '#7fa8ff',
+  swift: '#bfffe8',
+  vampiric: '#d01430',
+};
 
 interface BuiltPreview {
   root: THREE.Group;
@@ -81,7 +88,7 @@ interface BuiltPreview {
   bridge?: BridgeProp;
   sw?: SwitchPiece;
   rig?: Rig;
-  secretSign?: { dispose(): void };
+  secretSign?: { update?(dt: number, t: number): void; dispose(): void };
 }
 
 interface ModelPreview3DProps {
@@ -131,6 +138,11 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   const [variantSeed, setVariantSeed] = useState(1);
   const [npcKind, setNpcKind] = useState<'companion' | 'captive'>('companion');
   const [showWalls, setShowWalls] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
+  const [webglFailed, setWebglFailed] = useState<string | null>(null);
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+  const lastFramedKeyRef = useRef<string | null>(null);
 
   spinRef.current = spin;
 
@@ -187,29 +199,35 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     if (accentLightRef.current) accentLightRef.current.intensity = 0;
   }, []);
 
-  // Build / rebuild pedestal meshes: obsidian stone slate + brass rim + subtle 1×1 game-tile grid
-  const rebuildPedestal = useCallback(() => {
-    const ped = pedestalRef.current;
-    if (!ped) return;
-    ped.clear();
+  // Build static pedestal once on mount (obsidian stone slate + brass rim + 1×1 game-tile grid)
+  const buildStaticPedestal = useCallback((ped: THREE.Group): Array<{ dispose(): void }> => {
+    const owned: Array<{ dispose(): void }> = [];
     const slabGeo = new THREE.CylinderGeometry(1.5, 1.62, 0.14, 48);
     const slabMat = new THREE.MeshStandardMaterial({ color: '#241f1a', roughness: 0.88, metalness: 0.08 });
+    owned.push(slabGeo, slabMat);
     const slab = new THREE.Mesh(slabGeo, slabMat);
     slab.position.y = -0.07;
     slab.receiveShadow = true;
+    // Match BOARD_RENDER_ORDER so depth-punched holes (pit trap, exit stairs, chasm) cut cleanly into the pedestal
+    slab.renderOrder = BOARD_RENDER_ORDER;
     ped.add(slab);
 
     // Brushed brass outer bevel ring
     const rimGeo = new THREE.TorusGeometry(1.51, 0.022, 12, 64);
     const rimMat = new THREE.MeshStandardMaterial({ color: '#9c7d4d', metalness: 0.72, roughness: 0.36 });
+    owned.push(rimGeo, rimMat);
     const rim = new THREE.Mesh(rimGeo, rimMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = -0.004;
+    rim.renderOrder = BOARD_RENDER_ORDER + 1;
     ped.add(rim);
 
     // Subtle recessed 1×1 tile scale frame (shows exact game tile footprint)
-    const tileBorderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.002, 1));
+    const boxTmp = new THREE.BoxGeometry(1, 0.002, 1);
+    const tileBorderGeo = new THREE.EdgesGeometry(boxTmp);
+    boxTmp.dispose();
     const tileBorderMat = new THREE.LineBasicMaterial({ color: '#8d7652', transparent: true, opacity: 0.38 });
+    owned.push(tileBorderGeo, tileBorderMat);
     const tileBorder = new THREE.LineSegments(tileBorderGeo, tileBorderMat);
     tileBorder.position.y = 0.002;
     ped.add(tileBorder);
@@ -217,10 +235,12 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     // Subtle outer 2×2 reference circle
     const innerRingGeo = new THREE.RingGeometry(0.99, 1.005, 48);
     const innerRingMat = new THREE.MeshBasicMaterial({ color: '#6b5a42', transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+    owned.push(innerRingGeo, innerRingMat);
     const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
     innerRing.rotation.x = -Math.PI / 2;
     innerRing.position.y = 0.0015;
     ped.add(innerRing);
+    return owned;
   }, []);
 
   // Initialize persistent WebGL renderer once on mount
@@ -229,7 +249,14 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    } catch (err) {
+      setWebglFailed(err instanceof Error ? err.message : 'WebGL unavailable');
+      setLoading(false);
+      return;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -240,7 +267,9 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#0c0b0a');
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const roomEnv = new RoomEnvironment();
+    const envTex = pmrem.fromScene(roomEnv, 0.04).texture;
+    roomEnv.dispose();
     pmrem.dispose();
     scene.environment = envTex;
     scene.environmentIntensity = 0.28;
@@ -275,6 +304,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     scene.add(accent);
 
     const pedestal = new THREE.Group();
+    const pedOwned = buildStaticPedestal(pedestal);
     const holder = new THREE.Group();
     scene.add(pedestal, holder);
 
@@ -302,6 +332,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     let raf = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (document.hidden || collapsedRef.current) return;
       timer.update(now);
       const dt = Math.min(0.2, Math.max(0, timer.getDelta()));
       const t = timer.getElapsed();
@@ -326,6 +357,8 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
       cancelAnimationFrame(raf);
       ro.disconnect();
       disposeBuilt();
+      pedOwned.forEach((o) => o.dispose());
+      pedestal.clear();
       controls.dispose();
       envTex.dispose();
       renderer.dispose();
@@ -338,14 +371,15 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
       holderRef.current = null;
       accentLightRef.current = null;
     };
-  }, [disposeBuilt]);
+  }, [disposeBuilt, buildStaticPedestal]);
 
   // Add framing stone wall with optional doorway gap for doors / wall sconces
-  const addWallFrame = (parent: THREE.Group, withGap: boolean) => {
+  const addWallFrame = (parent: THREE.Group, withGap: boolean, owned: Array<{ dispose(): void }>) => {
     const wallMat = wallMaterial();
     const addSeg = (x0: number, x1: number) => {
       const len = x1 - x0;
       const geo = new THREE.BoxGeometry(len, WALL_HEIGHT, WALL_THICKNESS);
+      owned.push(geo);
       const mesh = new THREE.Mesh(geo, wallMat);
       mesh.position.set((x0 + x1) / 2, WALL_HEIGHT / 2, 0);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -362,11 +396,13 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   // Build current preview model whenever spec, quality, variant, cacheEpoch, or npcKind changes
   useEffect(() => {
     const holder = holderRef.current;
-    if (!holder) return;
+    if (!holder || webglFailed) return;
     const ticket = ++ticketRef.current;
     disposeBuilt();
-    rebuildPedestal();
     setError(null);
+
+    const frameKey = `${specKey}:${variantSeed}:${npcKind}`;
+    const shouldFrame = lastFramedKeyRef.current !== frameKey;
 
     const mountBuilt = (b: BuiltPreview, camPreset: 'iso' | 'front' | 'top' = 'iso') => {
       if (ticket !== ticketRef.current || !holderRef.current) {
@@ -375,7 +411,10 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
       }
       builtRef.current = b;
       holderRef.current.add(b.root);
-      frameCamera(b.root, camPreset);
+      if (shouldFrame) {
+        frameCamera(b.root, camPreset);
+        lastFramedKeyRef.current = frameKey;
+      }
       setLoading(false);
     };
 
@@ -437,6 +476,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           ];
           const cells = new Float32Array(coords.length * 2);
           const floorMesh = new THREE.InstancedMesh(tileGeo, fMat, coords.length);
+          owned.push(floorMesh);
           const dummy = new THREE.Object3D();
           const tint = new THREE.Color();
           coords.forEach(([tx, ty], i) => {
@@ -536,6 +576,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             owned.push(tGeo);
             const cells = new Float32Array(tiles.length * 2);
             const floorMesh = new THREE.InstancedMesh(tGeo, fMat, tiles.length);
+            owned.push(floorMesh);
             const dummy = new THREE.Object3D();
             const tint = new THREE.Color();
             tiles.forEach(([lx, ly], i) => {
@@ -554,10 +595,19 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             floorMesh.castShadow = true;
             root.add(floorMesh);
 
+            if (ROOM_THEMES[spec.theme].water) {
+              const wGeo = new THREE.PlaneGeometry(spec.w, spec.h);
+              wGeo.rotateX(-Math.PI / 2);
+              owned.push(wGeo);
+              const wMesh = new THREE.Mesh(wGeo, waterMaterial());
+              wMesh.position.y = 0.135;
+              root.add(wMesh);
+            }
+
             if (showWalls) {
               const wStyle = wallStyleOf(spec.theme, spec.biome);
               const wMat = wallSet(wStyle, biomeDef.stone, 256);
-              const wallH = WALL_HEIGHT * 0.65;
+              const wallH = WALL_HEIGHT * wallScaleOf(spec.biome);
               const edgeGeoH = new THREE.BoxGeometry(1.04, wallH, 0.12);
               const edgeGeoV = new THREE.BoxGeometry(0.12, wallH, 1.04);
               owned.push(edgeGeoH, edgeGeoV);
@@ -607,9 +657,10 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           let door: DoorProp | undefined;
           let workedDoor: WorkedDoor | undefined;
           let portcullis: PortcullisProp | undefined;
-          let secretSign: { dispose(): void } | undefined;
+          let secretSign: { update?(dt: number, t: number): void; dispose(): void } | undefined;
 
-          addWallFrame(root, spec.preset !== 'secret' && spec.preset !== 'illusory');
+          // Always flank the door opening with side walls so secret/illusory/runeSecret slabs never z-fight at z = 0
+          addWallFrame(root, true, owned);
 
           if (spec.preset === 'wood') {
             door = createDoor(false, quality);
@@ -621,7 +672,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             owned.push(door);
             if (secretHint !== 'none') {
               const sg = createSecretSign(secretHint, quality);
-              sg.root.position.set(0, 0, WALL_THICKNESS / 2 + 0.01);
+              // secretSign already places cracks/draught on both wall faces (±(WALL_THICKNESS/2 + 0.004))
               root.add(sg.root);
               secretSign = sg;
               owned.push(sg);
@@ -646,6 +697,11 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
               door = wd;
               root.add(wd.root);
               owned.push(wd);
+            } else {
+              // Matches furnish.ts fallback when createWorkedDoor returns null (e.g. runeSecret)
+              door = createDoor(true, quality);
+              root.add(door.root);
+              owned.push(door);
             }
           }
           mountBuilt(
@@ -658,6 +714,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
               update: (dt, t) => {
                 door?.update?.(dt, t);
                 portcullis?.update?.(dt, t);
+                secretSign?.update?.(dt, t);
               },
               dispose: () => {
                 owned.forEach((o) => o.dispose());
@@ -684,6 +741,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
                 update: (dt, t) => rig.update(dt, t),
                 dispose: () => {
                   rig.root.removeFromParent();
+                  rig.dispose();
                   root.removeFromParent();
                 },
               });
@@ -710,6 +768,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
                 update: (dt, t) => rig.update(dt, t),
                 dispose: () => {
                   rig.root.removeFromParent();
+                  rig.dispose();
                   root.removeFromParent();
                 },
               });
@@ -736,6 +795,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
                 update: (dt, t) => rig.update(dt, t),
                 dispose: () => {
                   rig.root.removeFromParent();
+                  rig.dispose();
                   root.removeFromParent();
                 },
               });
@@ -766,8 +826,10 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
         }
 
         case 'furniture': {
-          const f = createFurniture(spec.type, spec.w, spec.h, variantSeed, quality);
-          f.root.rotation.y = spec.rot * (Math.PI / 2);
+          // Match src/render/scene/furnish.ts:186-190 (odd rot swaps w/h and rotates by -rot * PI/2)
+          const odd = spec.rot % 2 === 1;
+          const f = createFurniture(spec.type, odd ? spec.h : spec.w, odd ? spec.w : spec.h, variantSeed, quality);
+          f.root.rotation.y = -spec.rot * (Math.PI / 2);
           const root = new THREE.Group();
           root.add(f.root);
           mountBuilt({
@@ -833,15 +895,44 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
         }
 
         case 'terrain': {
-          const tiles: Array<[number, number]> = [
-            [-1, -1], [0, -1], [1, -1],
-            [-1, 0], [0, 0], [1, 0],
-            [-1, 1], [0, 1], [1, 1],
-          ];
-          const layer = createTerrainLayer(spec.type, tiles, quality);
           const root = new THREE.Group();
+          const owned: Array<{ dispose(): void }> = [];
+          const sz = spec.brushSize;
+          const half = Math.floor((sz - 1) / 2);
+          const tiles: Array<[number, number]> = [];
+          for (let dy = 0; dy < sz; dy++) {
+            for (let dx = 0; dx < sz; dx++) {
+              tiles.push([dx - half, dy - half]);
+            }
+          }
+          // Render biome floor slab beneath non-chasm overlays so water/rubble/dark read accurately
+          if (spec.type !== 'chasm') {
+            const biomeDef = BIOME_DEFS[spec.biome];
+            const fSet = floorSet(floorKindOf('hall', spec.biome), 256);
+            const fMat = atlas(fSet.material.clone(), 2);
+            const tGeo = new THREE.BoxGeometry(0.99, 0.08, 0.99);
+            const floorMesh = new THREE.InstancedMesh(tGeo, fMat, tiles.length);
+            const cells = new Float32Array(tiles.length * 2);
+            const dummy = new THREE.Object3D();
+            const tint = new THREE.Color();
+            tiles.forEach(([tx, ty], i) => {
+              dummy.position.set(tx, -0.04, ty);
+              dummy.updateMatrix();
+              floorMesh.setMatrixAt(i, dummy.matrix);
+              cells[i * 2] = i % 2;
+              cells[i * 2 + 1] = 1 - (Math.floor(i / 2) % 2);
+              floorMesh.setColorAt(i, tint.setRGB(biomeDef.floor[0], biomeDef.floor[1], biomeDef.floor[2]));
+            });
+            tGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
+            floorMesh.receiveShadow = true;
+            floorMesh.renderOrder = BOARD_RENDER_ORDER;
+            owned.push(fMat, tGeo, floorMesh);
+            root.add(floorMesh);
+          }
+          const layer = createTerrainLayer(spec.type, tiles, quality);
           root.add(layer.root);
-          layer.root.scale.setScalar(0.72);
+          if (sz >= 3) root.scale.setScalar(0.72);
+          else if (sz === 2) root.scale.setScalar(0.92);
           mountBuilt(
             {
               root,
@@ -849,6 +940,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
               update: (dt, t) => layer.update?.(dt, t),
               dispose: () => {
                 layer.dispose();
+                owned.forEach((o) => o.dispose());
                 root.removeFromParent();
               },
             },
@@ -885,11 +977,26 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             root.add(sw.root);
             mountBuilt({ root, sw, light: sw.light, update: (dt, t) => sw.update?.(dt, t), dispose: () => { sw.dispose(); root.removeFromParent(); } });
           } else if (spec.type === 'sconce') {
-            addWallFrame(root, false);
+            const owned: Array<{ dispose(): void }> = [];
+            addWallFrame(root, false, owned);
             const sw = createSconce(quality);
-            sw.root.position.set(0, 0, WALL_THICKNESS / 2);
+            // createSconce places bracket at z = -0.5 + WALL_THICKNESS/2; offset +0.5 to sit flush on wall front face
+            sw.root.position.set(0, 0, 0.5);
             root.add(sw.root);
-            mountBuilt({ root, sw, light: sw.light, update: (dt, t) => sw.update?.(dt, t), dispose: () => { sw.dispose(); root.removeFromParent(); } }, 'front');
+            mountBuilt(
+              {
+                root,
+                sw,
+                light: sw.light,
+                update: (dt, t) => sw.update?.(dt, t),
+                dispose: () => {
+                  sw.dispose();
+                  owned.forEach((o) => o.dispose());
+                  root.removeFromParent();
+                },
+              },
+              'front'
+            );
           }
           break;
         }
@@ -936,21 +1043,27 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     return () => {
       disposeBuilt();
     };
-  }, [specKey, quality, variantSeed, cacheEpoch, rebuildKey, npcKind, relicGlow, secretHint, showWalls, disposeBuilt, rebuildPedestal, frameCamera]);
+  }, [specKey, quality, variantSeed, cacheEpoch, rebuildKey, npcKind, relicGlow, secretHint, showWalls, webglFailed, disposeBuilt, frameCamera]);
 
-  // Attach/detach Elite Aura cleanly on monster rig
+  // Attach/detach Elite Aura + figure rim tint cleanly on monster rig
   useEffect(() => {
     auraRef.current?.dispose();
     auraRef.current = null;
     const rig = builtRef.current?.rig;
-    if (!rig || spec.kind !== 'monster' || auraTrait === 'none') return;
-    const aura = createEliteAura(auraTrait, quality);
-    aura.root.position.y = 0.05;
+    if (!rig || spec.kind !== 'monster') return;
+    if (auraTrait === 'none') {
+      rig.setTint?.(null, 0);
+      return;
+    }
+    const aura = createEliteAura(auraTrait, quality, 0.34);
+    aura.setStrength(0.8);
     rig.root.add(aura.root);
+    rig.setTint?.(ELITE_TINT[auraTrait], 0.22);
     auraRef.current = aura;
     return () => {
       aura.dispose();
       auraRef.current = null;
+      rig.setTint?.(null, 0);
     };
   }, [auraTrait, spec.kind, specKey, quality, loading]);
 
@@ -1071,7 +1184,14 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             </>
           );
         }
-        if (spec.preset === 'rune' || spec.preset === 'runeSecret') {
+        if (spec.preset === 'runeSecret') {
+          return (
+            <button type="button" className={`ed-btn ed-btn-sm ${doorOpen ? 'is-on' : ''}`} onClick={() => { const n = !doorOpen; setDoorOpen(n); getB()?.door?.setOpen(n); }}>
+              {doorOpen ? 'Close' : 'Open'}
+            </button>
+          );
+        }
+        if (spec.preset === 'rune') {
           return (
             <>
               <button type="button" className="ed-btn ed-btn-sm" onClick={() => void getB()?.workedDoor?.unseal?.()}>Unseal</button>
@@ -1116,8 +1236,10 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
             </button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('attack')}>Atk</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('shoot')}>Shoot</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('cast')}>Cast</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('hit')}>Hit</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('death')}>Death</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => setRebuildKey((k) => k + 1)}>Reset</button>
             <button
               type="button"
               className={`ed-btn ed-btn-sm ${opts.monsterBoss ? 'is-on' : ''}`}
@@ -1150,9 +1272,12 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           <>
             <button type="button" className={`ed-btn ed-btn-sm ${walking ? 'is-on' : ''}`} onClick={() => { const n = !walking; setWalking(n); getB()?.rig?.setMoving(n); }}>Walk</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('attack')}>Atk</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('shoot')}>Shoot</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('cast')}>Cast</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('hit')}>Hit</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => playClip('cheer')}>Cheer</button>
             <button type="button" className={`ed-btn ed-btn-sm ${ringOn ? 'is-on' : ''}`} onClick={() => { const n = !ringOn; setRingOn(n); getB()?.rig?.setHighlight(n ? 1 : 0); }}>Ring</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => setRebuildKey((k) => k + 1)}>Reset</button>
           </>
         );
 
@@ -1284,7 +1409,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
         }
         return (
           <>
-            <button type="button" className={`ed-btn ed-btn-sm ${sconceFound ? 'is-on' : ''}`} onClick={() => { const n = !sconceFound; setSconceFound(n); getB()?.sw?.setColor(n ? 'found' : '#a9b6c2'); }}>Found</button>
+            <button type="button" className={`ed-btn ed-btn-sm ${sconceFound ? 'is-on' : ''}`} onClick={() => { const n = !sconceFound; setSconceFound(n); getB()?.sw?.setColor(n ? 'found' : ''); }}>Found</button>
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => void getB()?.sw?.work()}>Pull</button>
           </>
         );
@@ -1321,40 +1446,69 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   };
 
   return (
-    <div className="ed-preview" aria-label={`${spec.title} 3D preview`}>
-      <div ref={stageRef} className="ed-preview-stage">
-        <canvas ref={canvasRef} className="ed-preview-canvas" />
-        <div className="ed-preview-hud-left">
+    <div className={`ed-preview ${collapsed ? 'is-collapsed' : ''}`} aria-label={`${spec.title} 3D preview`}>
+      {collapsed && (
+        <div className="ed-preview-collapsed-bar">
           <span className="ed-preview-name">{spec.title}</span>
           <span className="ed-badge ed-badge-brass" style={{ height: 15, fontSize: 9, padding: '0 5px' }}>
             {spec.badge}
           </span>
-        </div>
-        <div className="ed-preview-hud-right">
-          <button
-            type="button"
-            className={`ed-preview-ctrl ${spin ? 'is-on' : ''}`}
-            title="Toggle turntable spin"
-            aria-label="Toggle turntable spin"
-            onClick={() => setSpin((s) => !s)}
-          >
-            <EdIcon name="rotate" size={11} />
-          </button>
+          <span style={{ flex: 1 }} />
           <button
             type="button"
             className="ed-preview-ctrl"
-            title="Reset preview camera"
-            aria-label="Reset preview camera"
-            onClick={resetView}
+            title="Expand 3D preview"
+            aria-label="Expand 3D preview"
+            onClick={() => setCollapsed(false)}
           >
-            <EdIcon name="fit" size={11} />
+            <EdIcon name="eye" size={11} />
           </button>
         </div>
-        {(loading || error) && (
-          <div className="ed-preview-overlay">{error ? error : 'Loading model…'}</div>
-        )}
+      )}
+      <div style={{ display: collapsed ? 'none' : undefined }}>
+        <div ref={stageRef} className="ed-preview-stage">
+          <canvas ref={canvasRef} className="ed-preview-canvas" />
+          <div className="ed-preview-hud-left">
+            <span className="ed-preview-name">{spec.title}</span>
+            <span className="ed-badge ed-badge-brass" style={{ height: 15, fontSize: 9, padding: '0 5px' }}>
+              {spec.badge}
+            </span>
+          </div>
+          <div className="ed-preview-hud-right">
+            <button
+              type="button"
+              className={`ed-preview-ctrl ${spin ? 'is-on' : ''}`}
+              title="Toggle turntable spin"
+              aria-label="Toggle turntable spin"
+              onClick={() => setSpin((s) => !s)}
+            >
+              <EdIcon name="rotate" size={11} />
+            </button>
+            <button
+              type="button"
+              className="ed-preview-ctrl"
+              title="Reset preview camera"
+              aria-label="Reset preview camera"
+              onClick={resetView}
+            >
+              <EdIcon name="fit" size={11} />
+            </button>
+            <button
+              type="button"
+              className="ed-preview-ctrl"
+              title="Collapse 3D preview"
+              aria-label="Collapse 3D preview"
+              onClick={() => setCollapsed(true)}
+            >
+              <EdIcon name="close" size={10} />
+            </button>
+          </div>
+          {(loading || error || webglFailed) && (
+            <div className="ed-preview-overlay">{webglFailed ?? error ?? 'Loading model…'}</div>
+          )}
+        </div>
+        <div className="ed-preview-tools">{renderTools()}</div>
       </div>
-      <div className="ed-preview-tools">{renderTools()}</div>
     </div>
   );
 }
