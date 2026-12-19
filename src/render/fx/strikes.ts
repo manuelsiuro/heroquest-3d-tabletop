@@ -124,9 +124,26 @@ function ashDart(k: FxKit, from: V3, to: V3) {
   return T;
 }
 
+// a gloom weaver's web, a hexer's curse and a drain: made once, not per particle
+const WEB_CORE = L('#cfcac0', 1.1);
+const WEB_CORE_HOT = L('#ffffff', 1.5);
+const WEB_THREAD = L('#ebe6dc', 1);
+const WEB_THREAD_END = L('#9c978c', 1);
+const WEB_STRAND_END = L('#8a857c', 1);
+const WEB_RING = L('#e8e4dc', 1.4);
+const HEX_CORE = L('#8a4dff', 2.2);
+const HEX_CORE_HOT = L('#e0c8ff', 3.5);
+const HEX_MOTE = L('#b07aff', 2.5);
+const HEX_BURST = L('#c89aff', 3);
+const HEX_END = L('#3a1060', 1);
+const DRAIN_MIST = L('#8a0a1c', 1);
+const DRAIN_MIST_END = L('#2a0008', 1);
+const DRAIN_DROP = L('#ff2a3a', 3);
+const DRAIN_DROP_END = L('#5a0008', 1);
+
 /** A gloom weaver's web: a pale glob trailing threads, bursting into a cloud of strands on the hero. */
 function webShot(k: FxKit, from: V3, to: V3) {
-  const core = k.core(L('#cfcac0', 1.1), L('#ffffff', 1.5), 0.05);
+  const core = k.core(WEB_CORE, WEB_CORE_HOT, 0.05);
   const threads = new Rate();
   const T = k.fly(
     from,
@@ -141,7 +158,7 @@ function webShot(k: FxKit, from: V3, to: V3) {
         d.life = rand(0.45, 0.8);
         d.size0 = 0.035;
         d.size1 = 0.012;
-        k.col(d, L('#ebe6dc', 1), L('#9c978c', 1));
+        k.col(d, WEB_THREAD, WEB_THREAD_END);
         d.alpha = 0.75;
         d.shape = Shape.Spark;
         d.stretch = 0.05;
@@ -149,10 +166,10 @@ function webShot(k: FxKit, from: V3, to: V3) {
     },
     () => {
       k.burstP({
-        pool: 'norm', count: 18, at: to, spread: 0.12, speed: [0.4, 1.4], life: [0.6, 1.0], size: [0.04, 0.06], c0: L('#ebe6dc', 1),
-        c1: L('#8a857c', 1), alpha: 0.8, drag: 3, gravity: -1, shape: Shape.Spark, stretch: 0.06,
+        pool: 'norm', count: 18, at: to, spread: 0.12, speed: [0.4, 1.4], life: [0.6, 1.0], size: [0.04, 0.06], c0: WEB_THREAD,
+        c1: WEB_STRAND_END, alpha: 0.8, drag: 3, gravity: -1, shape: Shape.Spark, stretch: 0.06,
       });
-      k.ring(lift(to, ground(to)), { style: 'soft', color: L('#e8e4dc', 1.4), r0: 0.15, r1: 0.55, dur: 0.4, width: 0.04, fadeOut: 0.6 });
+      k.ring(lift(to, ground(to)), { style: 'soft', color: WEB_RING, r0: 0.15, r1: 0.55, dur: 0.4, width: 0.04, fadeOut: 0.6 });
     },
     core.dispose,
   );
@@ -161,7 +178,7 @@ function webShot(k: FxKit, from: V3, to: V3) {
 
 /** A goblin hexer's curse: a violet spark that bursts in a puff of dark motes. */
 function hexBolt(k: FxKit, from: V3, to: V3) {
-  const core = k.core(L('#8a4dff', 2.2), L('#e0c8ff', 3.5), 0.055);
+  const core = k.core(HEX_CORE, HEX_CORE_HOT, 0.055);
   const motes = new Rate();
   const lightPos = from.clone();
   const T = k.fly(
@@ -181,13 +198,13 @@ function hexBolt(k: FxKit, from: V3, to: V3) {
         d.life = rand(0.3, 0.55);
         d.size0 = 0.04;
         d.size1 = 0.01;
-        k.col(d, L('#b07aff', 2.5), L('#3a1060', 1));
+        k.col(d, HEX_MOTE, HEX_END);
         d.flicker = 0.5;
       });
     },
     () => {
       k.burstP({
-        pool: 'add', count: 16, at: to, speed: [0.8, 2.2], life: [0.3, 0.6], size: [0.035, 0.05], c0: L('#c89aff', 3), c1: L('#3a1060', 1),
+        pool: 'add', count: 16, at: to, speed: [0.8, 2.2], life: [0.3, 0.6], size: [0.035, 0.05], c0: HEX_BURST, c1: HEX_END,
         drag: 2, shape: Shape.Spark, flicker: 0.4,
       });
       k.flash(to, 0x9a5aff, 4, 0.3);
@@ -225,7 +242,7 @@ export function drain(k: FxKit, from: V3, to: V3): number {
       d.life = rand(0.45, 0.75);
       d.size0 = 0.1;
       d.size1 = rand(0.2, 0.28);
-      k.col(d, L('#8a0a1c', 1), L('#2a0008', 1));
+      k.col(d, DRAIN_MIST, DRAIN_MIST_END);
       d.alpha = 0.7;
       d.shape = Shape.Smoke;
       d.rot = Math.random() * 6;
@@ -240,13 +257,13 @@ export function drain(k: FxKit, from: V3, to: V3): number {
       d.life = rand(0.35, 0.6);
       d.size0 = rand(0.05, 0.08);
       d.size1 = 0.015;
-      k.col(d, L('#ff2a3a', 3), L('#5a0008', 1));
+      k.col(d, DRAIN_DROP, DRAIN_DROP_END);
       d.flicker = 0.3;
     });
     if (u >= 1) {
       k.burstP({
-        pool: 'add', count: 14, at: b, spread: 0.2, speed: [0.2, 0.6], life: [0.4, 0.7], size: [0.04, 0.06], c0: L('#ff2a3a', 3),
-        c1: L('#5a0008', 1), spin: 2, radial: -0.3, fadeIn: 0.1,
+        pool: 'add', count: 14, at: b, spread: 0.2, speed: [0.2, 0.6], life: [0.4, 0.7], size: [0.04, 0.06], c0: DRAIN_DROP,
+        c1: DRAIN_DROP_END, spin: 2, radial: -0.3, fadeIn: 0.1,
       });
       k.flash(b, 0xff2030, 4, 0.5);
       return false;

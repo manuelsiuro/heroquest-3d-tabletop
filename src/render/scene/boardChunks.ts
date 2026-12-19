@@ -18,6 +18,7 @@ import type { FogOfWar } from './fog';
 const CHUNK = 16;
 /** A chunk shows once a tile this close to it is explored (walls and rock on its border). */
 const SHOW_MARGIN = 2;
+const NONE: number[] = [];
 
 export interface ChunkHooks {
   /** A chunk was built: add what stands in it (its board's torch spots are in `meshes`). */
@@ -36,11 +37,16 @@ export class ChunkedBoard implements BoardMeshes {
   private chunks = new Map<number, BoardMeshes>();
   /** Chunks with an explored tile in or next to them. */
   private shown: Uint8Array;
-  private explored: (i: number) => boolean = () => false;
+  /** Whether every chunk has been checked against the explored tiles once (after that, only the fog's fresh tiles are). */
+  private checked = false;
   private quality: Quality;
   private hidden: number[] = [];
   private cut: { camera: THREE.Camera; target: THREE.Vector3; enabled: boolean } | null = null;
   private time = 0;
+  /** What the last `want` was asked and found (nothing wanted, nothing changed since: the same answer). */
+  private last = { tx: NaN, ty: NaN, reach: NaN, keep: NaN, version: -1 };
+  /** Bumped when a chunk is built, freed or shown: a `want` with the same view may answer otherwise. */
+  private version = 0;
   hooks: ChunkHooks | null = null;
 
   constructor(
@@ -74,10 +80,6 @@ export class ChunkedBoard implements BoardMeshes {
     return this.chunks.size;
   }
 
-  isBuilt(ci: number) {
-    return this.chunks.has(ci);
-  }
-
   /** Builds chunk `ci` now (nothing if it is built). */
   build(ci: number) {
     if (this.chunks.has(ci)) return;
@@ -89,6 +91,7 @@ export class ChunkedBoard implements BoardMeshes {
     m.update(this.time);
     m.group.visible = this.shown[ci] === 1;
     this.group.add(m.group);
+    this.version++;
     this.hooks?.built(ci, this.area(ci), m);
   }
 
@@ -100,6 +103,7 @@ export class ChunkedBoard implements BoardMeshes {
     m.group.removeFromParent();
     m.dispose();
     this.chunks.delete(ci);
+    this.version++;
   }
 
   /**
@@ -107,26 +111,43 @@ export class ChunkedBoard implements BoardMeshes {
    * that close, nearest first. Built chunks farther than `reach + keep` are freed.
    */
   want(tx: number, ty: number, reach: number, keep: number): number[] {
-    const out: Array<[number, number]> = [];
+    // asked every frame: the same view with nothing built, freed or shown since wants nothing again
+    const last = this.last;
+    if (last.version === this.version && last.tx === tx && last.ty === ty && last.reach === reach && last.keep === keep) return NONE;
+    let out: Array<[number, number]> | null = null;
+    const { w, h } = this.b;
     for (let ci = 0; ci < this.cw * this.ch; ci++) {
-      const a = this.area(ci);
+      const cx = ci % this.cw;
+      const x0 = cx * CHUNK;
+      const y0 = ((ci - cx) / this.cw) * CHUNK;
+      const x1 = Math.min(w, x0 + CHUNK);
+      const y1 = Math.min(h, y0 + CHUNK);
       // how far the view's centre is from the chunk (0 inside it), in tiles
-      const dx = Math.max(a.x0 - tx, 0, tx - (a.x1 - 1));
-      const dy = Math.max(a.y0 - ty, 0, ty - (a.y1 - 1));
+      const dx = Math.max(x0 - tx, 0, tx - (x1 - 1));
+      const dy = Math.max(y0 - ty, 0, ty - (y1 - 1));
       const d = Math.max(dx, dy);
       if (this.chunks.has(ci)) {
         if (d > reach + keep) this.drop(ci);
         continue;
       }
-      if (this.shown[ci] && d <= reach) out.push([d, ci]);
+      if (this.shown[ci] && d <= reach) (out ??= []).push([d, ci]);
     }
+    if (!out) {
+      Object.assign(last, { tx, ty, reach, keep, version: this.version });
+      return NONE;
+    }
+    last.version = -1;
     return out.sort((p, q) => p[0] - q[0]).map((p) => p[1]);
   }
 
   // ---------------------------------------------------------------- BoardMeshes, for every chunk
 
   updateCutaway(camera: THREE.Camera, target: THREE.Vector3, enabled: boolean) {
-    this.cut = { camera, target, enabled };
+    // asked every frame: the same record, filled anew
+    const cut = (this.cut ??= { camera, target, enabled });
+    cut.camera = camera;
+    cut.target = target;
+    cut.enabled = enabled;
     for (const m of this.chunks.values()) m.updateCutaway(camera, target, enabled);
   }
 
@@ -153,11 +174,17 @@ export class ChunkedBoard implements BoardMeshes {
     for (const m of this.chunks.values()) m.setFloorHidden(this.hidden);
   }
 
+  /**
+   * Shows the chunks with an explored tile in or next to them. The first time every chunk is
+   * checked; after that only the chunks near the tiles the fog's last update made explored (it
+   * is updated just before this is called), not every unshown chunk's 400 tiles on each step.
+   */
   setExplored(explored: (i: number) => boolean) {
-    this.explored = explored;
     const b = this.b;
-    for (let ci = 0; ci < this.cw * this.ch; ci++) {
-      if (!this.shown[ci]) {
+    if (!this.checked) {
+      this.checked = true;
+      for (let ci = 0; ci < this.cw * this.ch; ci++) {
+        if (this.shown[ci]) continue;
         const a = this.area(ci);
         const x0 = Math.max(0, a.x0 - SHOW_MARGIN);
         const x1 = Math.min(b.w - 1, a.x1 - 1 + SHOW_MARGIN);
@@ -166,18 +193,30 @@ export class ChunkedBoard implements BoardMeshes {
         search: for (let y = y0; y <= y1; y++)
           for (let x = x0; x <= x1; x++)
             if (explored(y * b.w + x)) {
-              this.shown[ci] = 1;
+              this.show(ci);
               break search;
             }
       }
-      const m = this.chunks.get(ci);
-      if (m) m.group.visible = this.shown[ci] === 1;
+      return;
+    }
+    for (const i of this.fog.fresh) {
+      if (!explored(i)) continue;
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      // the chunks whose tiles, with their margin, hold (x, y)
+      const cx0 = Math.max(0, Math.floor((x - SHOW_MARGIN) / CHUNK));
+      const cx1 = Math.min(this.cw - 1, Math.floor((x + SHOW_MARGIN) / CHUNK));
+      const cy0 = Math.max(0, Math.floor((y - SHOW_MARGIN) / CHUNK));
+      const cy1 = Math.min(this.ch - 1, Math.floor((y + SHOW_MARGIN) / CHUNK));
+      for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) if (!this.shown[cy * this.cw + cx]) this.show(cy * this.cw + cx);
     }
   }
 
-  /** Whether tile i is explored, as last told (for what chunks add). */
-  isExplored(i: number) {
-    return this.explored(i);
+  private show(ci: number) {
+    this.shown[ci] = 1;
+    this.version++;
+    const m = this.chunks.get(ci);
+    if (m) m.group.visible = true;
   }
 
   dispose() {

@@ -1,5 +1,5 @@
-// Canvas helpers for the procedural textures: a canvas of a given size, a radial gradient, and a
-// canvas turned into a texture. Imports only three (no state), so any render module can use it.
+// Canvas helpers for the procedural textures: a canvas of a given size, a rounded rectangle, a
+// radial gradient, and a canvas turned into a texture. Imports only three (no state), so any render module can use it.
 
 import * as THREE from 'three';
 
@@ -9,6 +9,18 @@ export function makeCanvas(w: number, h = w): [HTMLCanvasElement, CanvasRenderin
   c.width = w;
   c.height = h;
   return [c, c.getContext('2d')!];
+}
+
+/** Starts a path around a rectangle with rounded corners (`r` at most half the shorter side). */
+export function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
 }
 
 /** A square canvas filled with a radial gradient from its centre to its edge (stops: offset 0..1, colour). */

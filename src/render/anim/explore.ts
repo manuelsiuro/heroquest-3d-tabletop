@@ -136,7 +136,18 @@ export const explore = {
       e.traps || e.secrets ? t('misc.foundSomething') : t('misc.nothing'),
       e.traps || e.secrets ? TEXT.gold : TEXT.nothing
     );
-    for (const d of next.doors) if (d.secret && d.found) world.fx.burst('dust', world.chest([d.x, d.y]));
+    // a secret door newly found: a puff where it stands; an illusory wall found stands open, and sight passes it
+    let opened = false;
+    for (const d of next.doors) {
+      if (!d.secret || !d.found) continue;
+      const sd = sh.doors.find((x) => x.id === d.id);
+      if (sd?.found) continue;
+      world.fx.burst('dust', world.chest([d.x, d.y]));
+      if (!sd) continue;
+      sd.found = true;
+      if (d.open && !sd.open) sd.open = opened = true;
+    }
+    if (opened) cx.refreshVision();
     await pause(0.6);
   },
 

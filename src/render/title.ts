@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeCanvas } from './canvas';
+import { makeCanvas, radialCanvas } from './canvas';
 import { OUTPUT_GLSL } from './glsl';
 import { mergePlain, plain, scaleUv, xform } from './geometry';
 import { floorMaterial, metalMaterial, stoneMaterial, wallMaterial, glowMaterial } from './materials';
@@ -202,15 +202,6 @@ function runeAtlas(): HTMLCanvasElement {
     g.stroke();
   }
   g.restore();
-  return c;
-}
-
-function radialCanvas(stops: Array<[number, string]>, size = 128) {
-  const [c, g] = makeCanvas(size);
-  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  for (const [o, col] of stops) grad.addColorStop(o, col);
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
   return c;
 }
 
@@ -717,7 +708,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       [0, 'rgba(255,190,110,0.9)'],
       [0.25, 'rgba(255,120,40,0.35)'],
       [1, 'rgba(255,80,20,0)'],
-    ])
+    ], 128)
   );
   const fires: Array<{ light: THREE.PointLight; base: number; phase: number; glow: THREE.Sprite }> = [];
   let addBrazier: (x: number, z: number, phase: number, base: number, shadow?: boolean) => void = () => {};
@@ -850,7 +841,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
         [0, 'rgba(255,120,50,0.55)'],
         [0.5, 'rgba(200,70,30,0.2)'],
         [1, 'rgba(120,30,10,0)'],
-      ])
+      ], 128)
     );
     const haze = new THREE.Mesh(
       own(new THREE.PlaneGeometry(ARCH_R * 2.2, ARCH_SPRING + ARCH_R)),
@@ -986,7 +977,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       radialCanvas([
         [0, 'rgba(170,190,255,0.16)'],
         [1, 'rgba(170,190,255,0)'],
-      ])
+      ], 128)
     );
     const poolMat = own(new THREE.MeshBasicMaterial({ map: poolTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
     const poolGeo = own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));

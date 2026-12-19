@@ -7,8 +7,10 @@
 // wall-hung things sink with the cutaway) and for picking: their meshes are moved to a layer the
 // cameras do not draw, and each frame, after three.js has updated the world matrices, the parts
 // that are shown (the part and its parents visible, the prop not parked far away, see
-// stream.ts) are copied into the front of their batch. A part whose material or geometry is
-// changed later simply draws itself again.
+// stream.ts) are copied into the front of their batch. Figures are not props: a rig's root
+// carries `userData.noBatch` and nothing under it is batched (its parts are its own, animated
+// and patched for the rig's rim and dissolve). A part taken out of the level for good (a key
+// picked up, a trap disarmed) is let go of at the next scan.
 //
 // A batch that casts shadows is two meshes: the one the camera draws (only the parts in the
 // view's frustum, castShadow off) and one only the key light's shadow camera draws (on
@@ -30,7 +32,6 @@ interface Entry {
 }
 
 interface Batch {
-  key: string;
   /** What the camera draws. */
   inst: THREE.InstancedMesh;
   /** What the shadow camera draws (castShadow parts only). */
@@ -65,7 +66,11 @@ export class PropBatcher {
   /** The ground (world x, z) the shadow box covers: parts beyond it cast nothing anyone sees. */
   private rect = { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity };
 
-  constructor(private level: THREE.Group) {
+  constructor(
+    private level: THREE.Group,
+    /** Where parked props wait (see stream.ts): a part under it is kept. */
+    private parked: THREE.Object3D | null = null,
+  ) {
     this.root.name = 'batched-props';
   }
 
@@ -75,23 +80,25 @@ export class PropBatcher {
     return n;
   }
 
-  /** Takes in the level's kit parts not batched yet (props built since the last scan). */
+  /** Takes in the level's kit parts not batched yet (props built since the last scan), and lets go of the parts that left it. */
   scan() {
+    this.sweep();
     const found: THREE.Mesh[] = [];
-    for (const top of this.level.children) {
-      if (top === this.root || top.name === 'board') continue;
-      top.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh && !this.entries.has(m) && batchable(m)) found.push(m);
-      });
-    }
+    const walk = (o: THREE.Object3D) => {
+      // a figure's parts are its own (see the header)
+      if (o.userData.noBatch) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh && !this.entries.has(m) && batchable(m)) found.push(m);
+      for (const c of o.children) walk(c);
+    };
+    for (const top of this.level.children) if (top !== this.root && top.name !== 'board') walk(top);
     for (const m of found) {
       const mat = m.material as THREE.Material;
       const key = `${this.id(m.geometry)}|${this.id(mat)}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}|${m.renderOrder}|${m.customDepthMaterial ? this.id(m.customDepthMaterial) : 0}`;
       let b = this.batches.get(key);
       if (!b) {
         if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-        b = { key, inst: this.make(m, 16, false), shadow: m.castShadow ? this.make(m, 16, true) : null, entries: [], dirty: true, radius: m.geometry.boundingSphere!.radius + m.geometry.boundingSphere!.center.length() };
+        b = { inst: this.make(m, 16, false), shadow: m.castShadow ? this.make(m, 16, true) : null, entries: [], dirty: true, radius: m.geometry.boundingSphere!.radius + m.geometry.boundingSphere!.center.length() };
         this.batches.set(key, b);
       }
       if (b.entries.length >= b.inst.instanceMatrix.count) this.grow(b);
@@ -155,11 +162,6 @@ export class PropBatcher {
       let nc = 0;
       for (const e of b.entries) {
         const m = e.mesh;
-        if (m.material !== b.inst.material || m.geometry !== b.inst.geometry) {
-          // changed since it was batched: it draws itself again
-          m.layers.set(0);
-          continue;
-        }
         // shown: the part and every parent up to the level visible (a parked prop hangs elsewhere)
         let o: THREE.Object3D | null = m;
         while (o && o !== level && o.visible) o = o.parent;
@@ -207,14 +209,37 @@ export class PropBatcher {
     }
   }
 
+  /**
+   * Lets go of the parts no longer in the level or parked (a key picked up, a trap removed: they
+   * were taken out and disposed of), and of the batches left with no part.
+   */
+  private sweep() {
+    const touched = new Set<Batch>();
+    for (const e of this.entries.values()) {
+      let o: THREE.Object3D = e.mesh;
+      while (o.parent && o !== this.level) o = o.parent;
+      if (o === this.level || o === this.parked) continue;
+      this.entries.delete(e.mesh);
+      touched.add(e.batch);
+    }
+    for (const b of touched) {
+      b.entries = b.entries.filter((e) => this.entries.has(e.mesh));
+      b.dirty = true;
+    }
+    for (const [key, b] of this.batches)
+      if (!b.entries.length) {
+        for (const inst of [b.inst, b.shadow]) {
+          if (!inst) continue;
+          this.root.remove(inst);
+          inst.dispose();
+        }
+        this.batches.delete(key);
+      }
+  }
+
   /** Advances the frame counter, and now and then takes in new props. */
   tick() {
     if (this.frame++ % RESCAN === 0) this.scan();
-  }
-
-  /** How many draw calls the batches replace (the developer's readout). */
-  get stats() {
-    return { batches: this.batches.size, parts: this.entries.size };
   }
 
   dispose() {
@@ -229,15 +254,17 @@ export class PropBatcher {
   }
 }
 
-/** Writes a matrix at instance `n`; whether anything changed. */
+/** Writes a matrix at instance `n`; whether anything changed (compared as stored: 32-bit floats). */
 function write(arr: Float32Array, n: number, src: ArrayLike<number>) {
   const at = n * 16;
   let changed = false;
-  for (let i = 0; i < 16; i++)
-    if (arr[at + i] !== src[i]) {
-      arr[at + i] = src[i];
+  for (let i = 0; i < 16; i++) {
+    const v = Math.fround(src[i]);
+    if (arr[at + i] !== v) {
+      arr[at + i] = v;
       changed = true;
     }
+  }
   return changed;
 }
 

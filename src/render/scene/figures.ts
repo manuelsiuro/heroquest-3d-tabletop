@@ -22,6 +22,8 @@ export type FigureHost = Pick<SceneHost, 'fx' | 'shake' | 'reduced' | 'facing'> 
   focus(x: number, y: number): void;
   /** Glide the camera there if it is far from the view's centre. */
   keepInView(p: THREE.Vector3): void;
+  /** A figure is moving to `to` (a big board brings a parked one back if `to` is near the view, see stream.ts). */
+  moved?(root: THREE.Object3D, to: THREE.Vector3): void;
 };
 
 export interface Figure {
@@ -74,6 +76,8 @@ export class FigureLayer {
     rig.root.position.copy(this.host.world(x, y));
     rig.root.visible = shown;
     rig.root.traverse((o) => (o.userData.figure = key));
+    // its parts are its own, never drawn as a big board's batched props (see batch.ts)
+    rig.root.userData.noBatch = true;
     this.level.add(rig.root);
     this.figures.set(key, { rig, x, y, shown, fade: shown ? 1 : 0 });
     // face the nearest open direction
@@ -182,6 +186,7 @@ export class FigureLayer {
     const to = this.host.world(x, y);
     f.x = x;
     f.y = y;
+    this.host.moved?.(f.rig.root, to);
     f.rig.setMoving(true);
     await this.host.tween(dur, (k) => f.rig.root.position.lerpVectors(from, to, k));
     if (key === this.activeKey || key.startsWith('hero:')) this.host.keepInView(to);
@@ -199,6 +204,7 @@ export class FigureLayer {
     const to = this.host.world(x, y);
     f.x = x;
     f.y = y;
+    this.host.moved?.(f.rig.root, to);
     await this.host.tween(dur, (k) => f.rig.root.position.lerpVectors(from, to, 1 - (1 - k) * (1 - k)));
   }
 
@@ -318,6 +324,7 @@ export class FigureLayer {
     f.x = x;
     f.y = y;
     f.rig.root.position.copy(this.host.world(x, y));
+    this.host.moved?.(f.rig.root, f.rig.root.position);
   }
 
   /** The ground fell under a hero, who scrambles to (x, y): a stumbling hop and dust. */
@@ -331,6 +338,7 @@ export class FigureLayer {
     this.face(key, x, y);
     f.x = x;
     f.y = y;
+    this.host.moved?.(r, to);
     this.host.fx.burst('dust', from.clone().setY(0.1));
     const hop = Math.min(1, 0.35 + from.distanceTo(to) * 0.2);
     await this.host.tween(rm ? 0.2 : 0.5, (k) => {

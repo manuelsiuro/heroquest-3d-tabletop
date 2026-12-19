@@ -333,27 +333,34 @@ export class Furnishings {
   }
 
   /**
-   * Decor on free floor tiles (`area`: one chunk's). A chunk keeps clear of where the heroes and
-   * monsters stood at the start, so it looks the same however late it is built.
+   * Decor on free floor tiles (`area`: one chunk's). A chunk keeps clear of what the quest
+   * places at the start (as written, not as it stands now: no bones, no tide shrine, the
+   * companion where it waits), so it looks the same however late, and however often, it is built.
    */
   private scatterDecor(s: GameState, area: Area | null, r: () => number) {
     const b = this.b;
     const q = this.q;
     const busy = new Set<number>();
     const mark = (x: number, y: number) => busy.add(y * b.w + x);
-    if (area) q.monsters.forEach((m) => mark(m.x, m.y));
-    else {
+    if (area) {
+      q.monsters.forEach((m) => mark(m.x, m.y));
+      q.chests.forEach((c) => mark(c.x, c.y));
+      q.traps.forEach((t) => mark(t.x, t.y));
+      (q.props ?? []).forEach((p) => mark(p.x, p.y));
+      (q.pieces ?? []).forEach((p) => (p.type === 'bridge' && p.tiles ? p.tiles : [[p.x, p.y]]).forEach(([x, y]) => mark(x, y)));
+      if (q.companion) mark(q.companion.x, q.companion.y);
+    } else {
       s.heroes.forEach((h) => mark(h.x, h.y));
       s.monsters.forEach((m) => mark(m.x, m.y));
+      s.chests.forEach((c) => mark(c.x, c.y));
+      s.traps.forEach((t) => mark(t.x, t.y));
+      s.props.forEach((p) => mark(p.x, p.y));
+      (s.pieces ?? []).forEach((p) => (p.tiles ?? [p.y * b.w + p.x]).forEach((i) => busy.add(i)));
+      s.bones?.forEach((bn) => mark(bn.x, bn.y));
     }
-    s.chests.forEach((c) => mark(c.x, c.y));
-    s.traps.forEach((t) => mark(t.x, t.y));
-    s.props.forEach((p) => mark(p.x, p.y));
-    (s.pieces ?? []).forEach((p) => (p.tiles ?? [p.y * b.w + p.x]).forEach((i) => busy.add(i)));
-    s.bones?.forEach((bn) => mark(bn.x, bn.y));
     q.start.forEach(([x, y]) => mark(x, y));
     if (q.exit) mark(q.exit[0], q.exit[1]);
-    if (s.companion) mark(s.companion.x, s.companion.y);
+    if (!area && s.companion) mark(s.companion.x, s.companion.y);
     const tiles: number[] = [];
     if (area) {
       for (let y = area.y0; y < area.y1; y++) for (let x = area.x0; x < area.x1; x++) tiles.push(y * b.w + x);

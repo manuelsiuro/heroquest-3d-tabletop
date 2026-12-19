@@ -215,6 +215,7 @@ export class World {
       reduced: () => this.opts.reducedMotion,
       focus: (x, y) => this.focus(x, y),
       keepInView: (p) => this.cam.keepInView(p),
+      moved: (root, to) => this.stream?.moved(root, to),
     });
     const toWorld = (x: number, y: number) => this.world(x, y);
     this.loot = new LootLayer(toWorld, (kind, at) => this.fx.burst(kind, at));
@@ -341,7 +342,7 @@ export class World {
     }
     if (this.bigShadow) {
       dropSmallCasters(this.level);
-      const batcher = (this.batcher = new PropBatcher(this.level));
+      const batcher = (this.batcher = new PropBatcher(this.level, this.stream?.parked));
       this.level.add(batcher.root);
       batcher.scan();
       // after three.js has updated the world matrices, before anything is drawn (once a frame)
@@ -378,6 +379,10 @@ export class World {
     this.batcher?.dispose();
     this.batcher = null;
     this.key.shadow.camera.layers.disable(SHADOW_LAYER);
+    // a big board's key light followed the view (see followView): back where a small board's stands
+    this.key.position.copy(KEY_OFFSET);
+    this.key.target.position.set(0, 0, 0);
+    this.key.target.updateMatrixWorld();
     this.scene.onBeforeRender = () => {};
     this.overlay?.dispose();
     this.overlay = null;
@@ -1274,6 +1279,8 @@ export class World {
       const p = RAY.ray.at(Math.min(d, SHADOW_HALF * 3), TMP);
       reach = Math.max(reach, Math.abs(p.x - t.x), Math.abs(p.z - t.z));
     }
+    // what stands on the ground the view shows stays in the scene (the chunks there are built)
+    this.stream?.reach(reach);
     this.loadChunks(t, reach);
     // batched props: the camera's copies are culled to its frustum, the shadow copies to the shadow box
     const pad = 3;
