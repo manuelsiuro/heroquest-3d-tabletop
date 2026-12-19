@@ -1,13 +1,12 @@
 // The ways of the Deep Vaults' own monsters (flags in content/monsters.ts, numbers in
-// content/pieces.ts BEHAVIOUR). They only ever stand on generated floors, so none of this runs in
+// content/monsters.ts BEHAVIOUR). They only ever stand on generated floors, so none of this runs in
 // a written quest: each rule first checks its monster's flag, and draws nothing from the dice.
 //   - a gloom weaver casts its web over a hero in sight, who cannot move on their next turn;
 //   - a murk wraith drifts through closed doors, and its touch chills (Mind lost);
 //   - a stonehide hulk's blow throws a hero back, or slams them into what stands behind;
 //   - a pack leader makes the pack hunters near it bite harder.
 
-import { BEHAVIOUR } from '../content/pieces';
-import { MONSTERS } from '../content/monsters';
+import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { cheb, dirBetween } from './board';
 import { damageHero } from './combat';
 import type { Ctx } from './ctx';
@@ -57,11 +56,14 @@ export function leaderDice(ctx: Ctx, m: MonsterState): number {
   return led ? BEHAVIOUR.alphaDice : 0;
 }
 
-/** After monster m's blow at hero h (`before`: h's Body before it): a wraith's chill, a hulk's throw. */
+/**
+ * After monster m's blow at hero h (`before`: h's Body before it): a wraith's chill, a hulk's
+ * throw. Not from a foe the blow's answer felled (the thorn band).
+ */
 export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: number) {
   const def = MONSTERS[m.type];
   if (!def.chills && !def.knocks) return;
-  if (!onBoard(h) || h.body >= before) return;
+  if (!m.alive || !onBoard(h) || h.body >= before) return;
   if (def.chills) {
     const amount = Math.min(BEHAVIOUR.chillMind, h.mind - BEHAVIOUR.chillFloor);
     if (amount > 0) {
@@ -73,12 +75,9 @@ export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: numbe
 }
 
 /**
- * Throws hero h one tile straight away from monster m. If a wall, a closed door, a figure, a
- * chasm or a hazard is in the way, the hero is slammed into it instead and takes the slam damage.
- * A throw is no step: a tile where a step would do something (a trap, a key, a pile, a dropped
- * relic, the exit, a room nobody has entered yet) stops the hero the same way.
+ * Whether stepping onto (x, y) would do something besides moving the hero there (see knockBack).
+ * The same list as what a step does in reducer.ts doMove: a new on-step effect goes in both.
  */
-/** Whether stepping onto (x, y) would do something besides moving the hero there (see knockBack). */
 function eventful(ctx: Ctx, x: number, y: number): boolean {
   const { s, b, q } = ctx;
   const at = (p: { x: number; y: number }) => p.x === x && p.y === y;
@@ -89,10 +88,19 @@ function eventful(ctx: Ctx, x: number, y: number): boolean {
     s.loot.some(at) ||
     s.dropped.some(at) ||
     Boolean(q.exit && q.exit[0] === x && q.exit[1] === y) ||
-    (room > 0 && !s.entered.includes(room))
+    (room > 0 && !s.entered.includes(room)) ||
+    // a lurking ghoul next to it would burst out (reducer.ts burstLurkers)
+    s.monsters.some((m) => m.alive && m.lurking && cheb(m.x, m.y, x, y) <= 1)
   );
 }
 
+/**
+ * Throws hero h one tile straight away from monster m. If a wall, a closed door, a figure, a
+ * chasm or a hazard is in the way, the hero is slammed into it instead and takes the slam damage.
+ * A throw is no step: a tile where a step would do something (a trap, a key, a pile, a dropped
+ * relic, the exit, a room nobody has entered yet, a lurking ghoul next to it) stops the hero the
+ * same way.
+ */
 function knockBack(ctx: Ctx, m: MonsterState, h: HeroState) {
   const { s, b } = ctx;
   const d = dirBetween(m.x, m.y, h.x, h.y);

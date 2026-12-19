@@ -21,7 +21,8 @@ export function win(ctx: Ctx) {
 
 export function checkLoss(ctx: Ctx) {
   const { s } = ctx;
-  if (s.phase === 'won' || s.phase === 'lost') return;
+  // the floor's target fell earlier in the same blast: it is won, whoever falls after it
+  if (s.phase === 'won' || s.phase === 'lost' || ctx.winDue) return;
   if (!s.heroes.some(onBoard)) {
     // the last hero on the board fell in the collapse, but others got out: the quest is won
     if (s.collapse && s.heroes.some((h) => h.alive && h.escaped)) {
@@ -95,9 +96,32 @@ export function tryEscape(ctx: Ctx, h: HeroState): boolean {
  */
 export function onSlain(ctx: Ctx, m: MonsterState, by?: HeroClass) {
   const o = ctx.q.objective;
-  if (o.kind === 'slay' && o.target === m.id) win(ctx);
+  if (o.kind === 'slay' && o.target === m.id) {
+    if (ctx.winHold) ctx.winDue = true;
+    else win(ctx);
+  }
   if (o.kind === 'slayEscape' && o.target === m.id) startCollapse(ctx);
   if (ctx.s.sidequests) championSlain(ctx, m, by);
+}
+
+/**
+ * Runs `fn`, an effect that may fell several foes at once (a blast, a burst, a falling chandelier,
+ * a spell, a belt item), with the win a slain target brings put off to its end. On a delve floor
+ * the win settles the side quests: a champion felled by the same blast as the warden (resolved
+ * after it) is slain, not left behind. A written quest has no side quests and wins at once, as it
+ * always did.
+ */
+export function holdingWin(ctx: Ctx, fn: () => void) {
+  if (!ctx.s.sidequests) {
+    fn();
+    return;
+  }
+  ctx.winHold = (ctx.winHold ?? 0) + 1;
+  fn();
+  ctx.winHold -= 1;
+  if (ctx.winHold || !ctx.winDue) return;
+  ctx.winDue = false;
+  win(ctx);
 }
 
 /** The target fell: the collapse begins (the first cracks show at the next round start). Heroes on the exit leave at once. */

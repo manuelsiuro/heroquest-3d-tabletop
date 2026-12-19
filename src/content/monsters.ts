@@ -12,7 +12,7 @@ export interface MonsterDef {
   construct?: boolean;
   /** Ranged attack dice and range in tiles (needs line of sight, not adjacent). */
   ranged?: { dice: number; range: number };
-  // Ways of their own (numbers in content/pieces.ts, BEHAVIOUR):
+  // Ways of their own (numbers in BEHAVIOUR, below):
   /** Felled (not by fire or holy water, not a boss), it leaves bones that rise once. */
   rises?: boolean;
   /** Placed next to a sarcophagus, it lurks in it until a hero comes near. */
@@ -64,3 +64,33 @@ export const MONSTERS: Record<MonsterType, MonsterDef> = {
 
 /** The kind whose figure a monster wears: its own, or a variant's base. */
 export const figureKind = (type: MonsterType): MonsterType => MONSTERS[type].base ?? type;
+
+/** How monsters of some kinds behave (their flags in MonsterDef): every number the rules and the help texts quote. */
+export const BEHAVIOUR = {
+  /** A boss in its second phase (from `phase2At` Body): extra attack dice. */
+  bossPhaseAtk: 1,
+  /** Skeleton: Body it rises with from its bones (once). */
+  riseBody: 1,
+  /** Hound: extra attack dice when another monster also touches its target. */
+  packDice: 1,
+  /** Cultist: chance it begins a ritual in place of moving or shooting (aware, seen by the party, no hero next to it). */
+  ritualChance: 0.25,
+  /** Cultist: rituals it may complete in a quest. */
+  ritualsMax: 1,
+  /** Cultist: Ash Tide rise when a ritual completes. */
+  ritualTide: 2,
+  // the Deep Vaults' own kinds
+  /** Gloom weaver: how far (tiles, in sight) it casts its web, and how many rounds it needs between two webs. */
+  webRange: 4,
+  webEvery: 3,
+  /** Murk wraith: Mind its touch takes when it wounds, never below `chillFloor`. */
+  chillMind: 1,
+  chillFloor: 1,
+  /** Stonehide hulk: damage to a hero thrown back into a wall, a figure or a hazard. */
+  slamDamage: 1,
+  /** Orc crusher: extra damage when its blow lands. */
+  heavyDamage: 1,
+  /** Pack leader: extra attack dice for pack hunters within `alphaRange` tiles (Chebyshev) of it. */
+  alphaDice: 1,
+  alphaRange: 3,
+};

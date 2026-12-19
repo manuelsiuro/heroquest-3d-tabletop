@@ -66,7 +66,7 @@ export function takeChestKey(ctx: Ctx, h: HeroState, chest: { id: string; x: num
   delete chest.key;
 }
 
-/** The hero turns the key in its lock: the key stays in it (the door then opens as any door). */
+/** The hero turns the key in a locked door's lock: the key stays in it (the door then opens as any door). Nothing for a door with no lock. */
 export function unlockDoor(ctx: Ctx, h: HeroState, d: DoorState) {
   if (d.lock === undefined) return;
   const i = h.keys?.indexOf(d.lock) ?? -1;

@@ -14,7 +14,7 @@ import { d6, int } from './rng';
 import { takeChestKey } from './doors';
 import { gainXp } from './growth';
 import { XP } from '../content/growth';
-import { ChestState, HeroState, ItemId, KeyColor } from './types';
+import { ChestState, HeroState, ItemId, KeyColor, ValuableId } from './types';
 
 /** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
 export function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
@@ -68,26 +68,27 @@ export function openDelveChest(ctx: Ctx, h: HeroState, c: ChestState): string | 
     if (gear) h.equipment = wearFree(h, gear).equipment;
     else gold += foundGold(h, CACHE_GOLD);
   }
-  h.gold += gold;
-  for (const it of c.items) addConsumable(h, it);
   const valuables = c.valuables ?? [];
   if (valuables.length) h.valuables = [...(h.valuables ?? []), ...valuables];
   // a trap found by a search, or a picklock ring's wearer, opens it safely
   const trap = c.trapFound || h.trinket === 'picklock_ring' ? 0 : c.trap;
-  ctx.ev.push({
-    t: 'chest',
-    hero: h.id,
-    id: c.id,
-    gold,
-    items: c.items,
-    trap,
-    ...(valuables.length ? { valuables: valuables.slice() } : {}),
-    ...(gear ? { gear } : {}),
-  });
-  // a door's key inside (content/delve/doors.ts) is taken before the trap goes off
+  emptyChest(ctx, h, c, gold, trap, { ...(valuables.length ? { valuables: valuables.slice() } : {}), ...(gear ? { gear } : {}) });
+  if (c.trinket && h.alive) makeOffer(ctx, h.id, 'reliquary');
+  return null;
+}
+
+/**
+ * The end of opening any chest, a written quest's or a Deep Vaults one: its gold (`gold`, already
+ * counted with the hero's trinket) and items go to the hero, and its relic; the chest event (with
+ * `extra`: a delve chest's valuables and gear); the key inside, taken before the trap goes off; the
+ * experience; then the trap (`trap`: its damage, 0 when it is opened safely).
+ */
+export function emptyChest(ctx: Ctx, h: HeroState, c: ChestState, gold: number, trap: number, extra: { valuables?: ValuableId[]; gear?: ItemId } = {}) {
+  h.gold += gold;
+  for (const it of c.items) addConsumable(h, it);
+  if (c.relic) h.relic = c.relic;
+  ctx.ev.push({ t: 'chest', hero: h.id, id: c.id, gold, items: c.items, ...(c.relic ? { relic: c.relic } : {}), trap, ...extra });
   takeChestKey(ctx, h, c);
   gainXp(ctx, h.id, XP.chest, 'chest');
   if (trap) damageHero(ctx, h, trap, 'chest');
-  if (c.trinket && h.alive) makeOffer(ctx, h.id, 'reliquary');
-  return null;
 }

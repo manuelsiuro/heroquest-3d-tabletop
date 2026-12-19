@@ -6,7 +6,7 @@ import { generateFloor } from '../src/content/delve/generate';
 import { DEEP_KINDS, VARIANTS } from '../src/content/delve/enemies';
 import { DELVE_SIZE_IDS } from '../src/content/delve/spec';
 import { MONSTERS, figureKind } from '../src/content/monsters';
-import { BEHAVIOUR } from '../src/content/pieces';
+import { BEHAVIOUR } from '../src/content/monsters';
 import { QUESTS } from '../src/content/quests';
 import { ASHGATE } from '../src/content/quests/ashgate';
 import { lineOfSight, passable } from '../src/engine/los';

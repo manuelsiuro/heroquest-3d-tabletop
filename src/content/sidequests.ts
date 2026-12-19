@@ -2,6 +2,7 @@
 // use, the relics', captives' and champions' names (texts `relic.<id>`, `captive.<id>`, `champion.<id>`), and what each
 // kind pays. A floor carries none, one or two, more on deeper and bigger floors.
 
+import { ELITE_TRAITS } from '../engine/types';
 import type { ConsumableId, EliteTrait, MonsterType, QuestDef, SidequestKind } from '../engine/types';
 import type { DelveSize } from './delve/spec';
 
@@ -51,17 +52,26 @@ export const SIDEQUEST_XP: Record<SidequestKind, number> = { rescue: 30, relic: 
 /** Relics a floor may hide (texts `relic.<id>`; the written quests' relics are not among them). */
 export const SIDE_RELICS = ['ashglass_chalice', 'pale_lodestone', 'oath_censer', 'gloam_mirror', 'tidewright_horn', 'saltbone_reliquary'] as const;
 
-/** The captives a rescue may free, one per floor (texts `captive.<id>`; every one wears the companion's figure, an old man). */
+/** The captives a rescue may free, one per floor (texts `captive.<id>`; every one wears the captive's figure, 'captive', not the written quests' companion's). */
 export const CAPTIVES = ['corwen', 'aldous', 'tobin', 'emeric', 'harl', 'jory', 'osric', 'wendel'] as const;
 
 /** The captive of a floor's rescue (its id), if it has one. */
 export const captiveOf = (q: Pick<QuestDef, 'sidequests'>): string | undefined => q.sidequests?.find((d) => d.kind === 'rescue')?.captive;
 
+/** The text key of a floor's captive's name (`captive.<id>`), or "the captive" on a floor made before they had one. */
+export const captiveKey = (q: Pick<QuestDef, 'sidequests'>): string => {
+  const id = captiveOf(q);
+  return id ? `captive.${id}` : 'side.prisoner.name';
+};
+
+/** The figure a quest's companion wears: a delve floor's (one with side quests) is a rescue's captive, a written quest's the companion. */
+export const companionFigure = (q: Pick<QuestDef, 'sidequests'>): 'captive' | 'companion' => (q.sidequests?.length ? 'captive' : 'companion');
+
 /** Named champions (texts `champion.<id>`). */
 export const CHAMPIONS = ['varnok', 'silt_mother', 'cinderjaw', 'hask', 'gorrum', 'pale_tithe', 'sorrel', 'ulm'] as const;
 
-/** The traits a champion may carry. */
-export const CHAMPION_TRAITS: EliteTrait[] = ['burning', 'armoured', 'swift', 'vampiric'];
+/** The traits a champion may carry: every elite trait. */
+export const CHAMPION_TRAITS: readonly EliteTrait[] = ELITE_TRAITS;
 
 /**
  * The kinds a champion may be, with weights, by depth (0: the first floor): the old kinds and the
