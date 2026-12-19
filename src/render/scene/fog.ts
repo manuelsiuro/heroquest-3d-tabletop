@@ -13,6 +13,8 @@ export class FogOfWar {
   private target: Float32Array;
   private uniforms: { uFogTex: { value: THREE.Texture }; uFogSize: { value: THREE.Vector2 } };
   private dirty = true;
+  /** The tiles the last `set` made explored (a big board shows the chunks near them, see boardChunks.ts). */
+  readonly fresh: number[] = [];
 
   constructor(private b: Board) {
     const n = b.w * b.h;
@@ -33,6 +35,7 @@ export class FogOfWar {
    */
   set(visible: ArrayLike<number>, explored: ArrayLike<number>, instant = false) {
     const { w, h, region } = this.b;
+    this.fresh.length = 0;
     for (let i = 0; i < w * h; i++) {
       let v = visible[i] ? 1 : 0;
       let e = explored[i] || visible[i] ? 1 : 0;
@@ -50,6 +53,7 @@ export class FogOfWar {
             if (explored[j] || visible[j]) e = 1;
           }
       }
+      if (e && !this.target[i * 2 + 1]) this.fresh.push(i);
       this.target[i * 2] = v;
       this.target[i * 2 + 1] = e;
     }
