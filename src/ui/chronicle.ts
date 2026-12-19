@@ -437,8 +437,18 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'lost':
         push(ref('log.lost'), 'danger');
         break;
-      default:
+      // told by other lines (a roll's move, the step's arrival, the attack's dice), or not worth a line
+      case 'select':
+      case 'step':
+      case 'monsterRoll':
+      case 'lever':
+      case 'xp':
         break;
+      default: {
+        // a new event type must be told or listed above
+        const untold: never = e;
+        void untold;
+      }
     }
   }
   return out;
