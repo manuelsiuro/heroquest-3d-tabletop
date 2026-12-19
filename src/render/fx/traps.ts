@@ -163,4 +163,4 @@ function glyph(k: FxKit, gy: number, c: V3): number {
 }
 
 /** One visual per trap type (a new type fails to compile until it has one), at floor point `c` (height `gy`) under the victim. */
-export const TRAPS: Record<TrapType, (k: FxKit, gy: number, c: V3) => number> = { pit, spear, glyph };
+export const TRAP_FX: Record<TrapType, (k: FxKit, gy: number, c: V3) => number> = { pit, spear, glyph };

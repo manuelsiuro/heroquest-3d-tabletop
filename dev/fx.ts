@@ -11,7 +11,7 @@ import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/pos
 import type { BurstKind, Quality, SpellVisual } from '../src/render/types';
 import { SPELL_FX } from '../src/render/fx/spells';
 import { BOLTS } from '../src/render/fx/strikes';
-import { TRAPS } from '../src/render/fx/traps';
+import { TRAP_FX } from '../src/render/fx/traps';
 import { BURSTS } from '../src/render/fx/bursts';
 import { qualitySelect, startQuality } from './stage';
 
@@ -116,7 +116,7 @@ fire(strikes, 'block', () => fx.impact(target, false));
 fire(strikes, 'drain', () => fx.drain(target, caster));
 fire(strikes, 'elite flare', () => fx.eliteFlare(target, '#ff4020'));
 const traps = ui.section('Traps');
-for (const k of Object.keys(TRAPS) as Array<keyof typeof TRAPS>) fire(traps, k, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
+for (const k of Object.keys(TRAP_FX) as Array<keyof typeof TRAP_FX>) fire(traps, k, () => fx.trap(k, new THREE.Vector3(0, 0.5, 1.5)));
 const bursts = ui.section('Bursts');
 for (const k of Object.keys(BURSTS) as BurstKind[]) fire(bursts, k, () => fx.burst(k, new THREE.Vector3(0, 0.5, -1)));
 
@@ -228,7 +228,7 @@ const fxDebug = {
       ...Object.keys(BOLTS).map((k): [string, string] => ['bolt', k]),
       ['impact', 'hit'],
       ['impact', 'block'],
-      ...Object.keys(TRAPS).map((k): [string, string] => ['trap', k]),
+      ...Object.keys(TRAP_FX).map((k): [string, string] => ['trap', k]),
       ...Object.keys(BURSTS).map((b): [string, string] => ['burst', b]),
       ['drain', 'x'],
       ['elite', 'x'],

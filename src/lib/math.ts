@@ -31,7 +31,7 @@ export const easeOutBack = (x: number) => {
 export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** A random element of `arr` from Math.random (looks only). */
-export const pick = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
+export const pickRandom = <T>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
 /** One step of mulberry32: the state after `a`. */
 export const mulberryStep = (a: number) => (a + 0x6d2b79f5) | 0;

@@ -8,7 +8,7 @@
 //  - a few small owned meshes (fireball core, ice crystals, ice dome, veil, arrows, spears),
 // plus a pool of at most three point lights for flashes (none at 'low').
 // The effects themselves are tables of functions: SPELL_FX (spells.ts), BOLTS and the
-// blows (strikes.ts), TRAPS (traps.ts) and BURSTS (bursts.ts).
+// blows (strikes.ts), TRAP_FX (traps.ts) and BURSTS (bursts.ts).
 //
 // Every public call returns the length of its main moment in seconds (for projectiles:
 // travel time plus a short impact beat); smoke and embers may linger a little longer.
@@ -17,14 +17,14 @@ import * as THREE from 'three';
 import type { BurstKind, FxSystem, Quality, SpellVisual } from '../types';
 import type { TrapType } from '../../engine/types';
 import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
-import { clamp01, easeOutCubic, pick, rand } from '../../lib/math';
+import { clamp01, easeOutCubic, pickRandom, rand } from '../../lib/math';
 import { L } from './palette';
 import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
 import { Ribbon } from './ribbon';
 import { AXIS_Z, UP, _d, envelope, ground, lift, randomDir, type BurstOpts, type FlashOpts, type FxKit, type RGB, type RingOpts, type RingStyle, type Tick, type V3 } from './kit';
 import { SPELL_FX } from './spells';
 import { BOLTS, drain, eliteFlare, impact } from './strikes';
-import { TRAPS } from './traps';
+import { TRAP_FX } from './traps';
 import { BURSTS } from './bursts';
 
 /** Per quality tier: the particle multiplier, and whether flashes light the scene. */
@@ -546,7 +546,7 @@ class Fx implements FxSystem, FxKit {
       d.life = rand(o.life[0], o.life[1]);
       d.size0 = rand(o.size[0], o.size[1]);
       d.size1 = d.size0 * (o.grow ?? 1);
-      const c0 = (Array.isArray(o.c0[0]) ? pick(o.c0 as readonly RGB[]) : o.c0) as RGB;
+      const c0 = (Array.isArray(o.c0[0]) ? pickRandom(o.c0 as readonly RGB[]) : o.c0) as RGB;
       this.col(d, c0, o.c1 ?? c0);
       d.alpha = o.alpha ?? 1;
       d.gravity = o.gravity ?? 0;
@@ -731,7 +731,7 @@ class Fx implements FxSystem, FxKit {
 
   trap(kind: TrapType, at: V3): number {
     const gy = ground(at);
-    return TRAPS[kind](this, gy, lift(at, gy));
+    return TRAP_FX[kind](this, gy, lift(at, gy));
   }
 
   burst(kind: BurstKind, at: V3): number {

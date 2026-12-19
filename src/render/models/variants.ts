@@ -133,7 +133,7 @@ function collar(q: Quality, r: number) {
 const gear = (bone: string, object: THREE.Object3D, at: GearPiece['at'], rot?: GearPiece['rot']): GearPiece => ({ bone, object, at, rot });
 
 /** The variants' looks, by kind (positions in the borrowed figure's space, from its bones' joints). */
-export const LOOKS: Partial<Record<MonsterType, FigureLook>> = {
+export const VARIANT_LOOKS: Partial<Record<MonsterType, FigureLook>> = {
   goblin_hexer: {
     tint: '#c9b4e6',
     scale: 0.97,

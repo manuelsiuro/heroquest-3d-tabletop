@@ -9,7 +9,7 @@ import type { FigureId } from './figureList';
 import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
 import { disposeKitCaches } from './kitCache';
 import { CAPTIVE_LOOK } from './captive';
-import { LOOKS } from './variants';
+import { VARIANT_LOOKS } from './variants';
 import { companionFigure } from '../../content/sidequests';
 
 export { setModelsReducedMotion } from './motion';
@@ -48,7 +48,7 @@ export const createHeroRig = (cls: HeroClass, opts: RigOptions): Rig => createGl
 export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('companion', opts, 'companion');
 /** A Deep Vaults rescue's captive: a figure of its own, an old prisoner in rags and broken shackles (the written quest's companion is createCompanionRig). */
 export const createCaptiveRig = (opts: RigOptions): Rig => createGltfRig('captive', { ...opts, look: CAPTIVE_LOOK }, 'companion');
-export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(figureKind(type), LOOKS[type] ? { ...opts, look: LOOKS[type] } : opts, 'monster');
+export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(figureKind(type), VARIANT_LOOKS[type] ? { ...opts, look: VARIANT_LOOKS[type] } : opts, 'monster');
 
 /** The kinds that have a figure of their own (not variants): what figureKind gives. */
 type FigureKind = Exclude<MonsterType, 'goblin_hexer' | 'orc_crusher' | 'bone_archer' | 'bone_knight' | 'hound_alpha'>;

@@ -54,7 +54,7 @@ interface Look {
  * (its planks are a piece over the pit). Rubble tumbles in tile after tile and water spreads
  * outward from where it stood (see `change`).
  */
-const LOOKS: Record<TerrainKind, Look> = {
+const TERRAIN_LOOKS: Record<TerrainKind, Look> = {
   water: { in: 1.2, out: 0.7, burst: 'splash', poseIn: (r, k) => void (r.position.y -= 0.07 * (1 - smooth01(k))) },
   rubble: {
     in: 0.75,
@@ -72,7 +72,7 @@ const LOOKS: Record<TerrainKind, Look> = {
   dark: { in: 1.4, out: 1.3, burst: 'mist', gone: 'dispel', shrink: true, poseIn: (r, k) => void (r.scale.y = Math.max(0.02, smooth01(k))) },
 };
 /** The overlays drawn. */
-const KINDS = Object.keys(LOOKS) as TerrainKind[];
+const KINDS = Object.keys(TERRAIN_LOOKS) as TerrainKind[];
 /** The overlay a terrain code shows (0: none). */
 const kindOf = (code: number): TerrainKind | null => {
   if (!code) return null;
@@ -224,7 +224,7 @@ export class TerrainScene {
     const waits: Promise<void>[] = [];
     // what leaves: the overlay drops those tiles now; a copy plays out
     gone.forEach((list, kind) => {
-      const look = LOOKS[kind];
+      const look = TERRAIN_LOOKS[kind];
       waits.push(this.play(kind, list, true, 0, reduced ? 0.3 : look.out));
       if (look.gone) for (const i of list) this.host.fx.burst(look.gone, this.at(i));
     });
@@ -235,13 +235,13 @@ export class TerrainScene {
       seen.forEach((i) => set.add(i));
       if (kind === 'rubble') {
         // stones tumble down one tile after another
-        seen.forEach((i, k) => waits.push(this.play(kind, [i], false, reduced ? 0 : k * 0.12, reduced ? 0.3 : LOOKS.rubble.in)));
+        seen.forEach((i, k) => waits.push(this.play(kind, [i], false, reduced ? 0 : k * 0.12, reduced ? 0.3 : TERRAIN_LOOKS.rubble.in)));
       } else if (kind === 'water' && !reduced && seen.length > 1) {
         // the water spreads: tile after tile outward from where it stood, each welling up with a splash
         const ring = this.spreadOrder(seen, code);
         ring.forEach(([i, step]) => waits.push(this.play(kind, [i], false, step * 0.22 + (i % 3) * 0.03, 0.9, () => this.host.fx.burst('splash', this.at(i)))));
       } else {
-        const look = LOOKS[kind];
+        const look = TERRAIN_LOOKS[kind];
         waits.push(this.play(kind, seen, false, 0, reduced ? 0.4 : look.in));
         for (const i of seen) this.host.fx.burst(look.burst, this.at(i));
       }
@@ -292,7 +292,7 @@ export class TerrainScene {
     const reduced = this.host.reduced();
     r.position.copy(this.origin);
     r.scale.set(1, 1, 1);
-    const look = LOOKS[a.kind];
+    const look = TERRAIN_LOOKS[a.kind];
     if (a.out) {
       if (look.shrink) r.scale.y = Math.max(0.01, 1 - smooth01(k));
       else r.position.y -= 0.1 * smooth01(k);

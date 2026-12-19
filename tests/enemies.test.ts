@@ -19,7 +19,7 @@ import { DX, DY, GameState, MonsterType, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { questFigures } from '../src/render/models';
 import { FIGURE_IDS } from '../src/render/models/figureList';
-import { LOOKS } from '../src/render/models/variants';
+import { VARIANT_LOOKS } from '../src/render/models/variants';
 import { endRound, hero, of, ok, place, revive, sandbox } from './helpers';
 
 const DEEP = (Object.keys(MONSTERS) as MonsterType[]).filter((k) => MONSTERS[k].deep);
@@ -245,7 +245,7 @@ describe('where they stand', () => {
       const base = MONSTERS[k].base;
       if (base) {
         expect(figureKind(k)).toBe(base);
-        expect(LOOKS[k], k).toBeDefined();
+        expect(VARIANT_LOOKS[k], k).toBeDefined();
       } else expect(FIGURE_IDS).toContain(k);
     }
     // a floor loads the borrowed figures, never a variant's id

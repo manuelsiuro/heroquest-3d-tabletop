@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { Rate, Shape } from './particles';
-import { easeInQuad, easeOutBack, easeOutCubic, pick, rand } from '../../lib/math';
+import { easeInQuad, easeOutBack, easeOutCubic, pickRandom, rand } from '../../lib/math';
 import { byTier } from './tiers';
 import { type FxKit, type V3, UP, _d, envelope, ground, lift, randomDir } from './kit';
 import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FROST_CORE, FROST, FROST_DEEP, MIST, MIST_GLOW, STORM_CORE, STORM, STORM_VIOLET, BOLT_TINT, WIND, GROVE, GROVE_GOLD, GROVE_DEEP, PETAL, PETAL_GOLD, LEAF, LEAF2, DUST, DUST_END } from './palette';
@@ -334,7 +334,7 @@ function gale(k: FxKit, from: V3, to: V3) {
     d.shape = leaf ? Shape.Leaf : Shape.Smoke;
     d.size0 = leaf ? rand(0.07, 0.1) : rand(0.14, 0.2);
     d.size1 = leaf ? d.size0 : d.size0 * 2.4;
-    k.col(d, leaf ? pick([LEAF, LEAF2]) : DUST, leaf ? LEAF2 : DUST_END);
+    k.col(d, leaf ? pickRandom([LEAF, LEAF2]) : DUST, leaf ? LEAF2 : DUST_END);
     d.alpha = leaf ? 1 : 0.4;
     d.rot = Math.random() * 6;
     d.rotVel = rand(-9, 9);
@@ -436,7 +436,7 @@ function mendingBloom(k: FxKit, to: V3) {
     d.spin = 1.4;
     d.life = rand(1.1, 1.5);
     d.size0 = d.size1 = rand(0.07, 0.1);
-    const pc = pick([PETAL, PETAL_GOLD]);
+    const pc = pickRandom([PETAL, PETAL_GOLD]);
     k.col(d, pc, pc);
     d.shape = Shape.Leaf;
     d.rot = Math.random() * 6;
@@ -520,7 +520,7 @@ function renewal(k: FxKit, from: V3) {
     d.drag = 0.9;
     d.life = rand(1.0, 1.5);
     d.size0 = d.size1 = rand(0.07, 0.11);
-    const lc = pick([LEAF, LEAF2, PETAL_GOLD]);
+    const lc = pickRandom([LEAF, LEAF2, PETAL_GOLD]);
     k.col(d, lc, lc);
     d.shape = Shape.Leaf;
     d.rot = Math.random() * 6;
@@ -538,7 +538,7 @@ function renewal(k: FxKit, from: V3) {
     d.life = rand(0.6, 1.0);
     d.size0 = rand(0.04, 0.07);
     d.size1 = 0.02;
-    k.col(d, pick([GROVE_GOLD, GROVE]), GROVE_DEEP);
+    k.col(d, pickRandom([GROVE_GOLD, GROVE]), GROVE_DEEP);
     d.flicker = 0.3;
   });
   k.flash(lift(from, gy + 0.3), 0xc8f09a, 8, 1.3, { hold: 0.5 });
