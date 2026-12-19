@@ -125,7 +125,7 @@ export function Inventory(props: {
     },
     // fire flasks, smoke bombs, ember scrolls, lantern oil: any hero's action, with the engine's own checks
     // (the Deep Vaults' own items only once carried)
-    ...BELT_ITEMS.filter((id) => !DELVE_BELT_ITEMS.includes(id) || beltCount(h, id) > 0).map((id) => ({
+    ...BELT_ITEMS.filter((id) => !(DELVE_BELT_ITEMS as readonly BeltItem[]).includes(id) || beltCount(h, id) > 0).map((id) => ({
       id,
       n: beltCount(h, id),
       use: id,

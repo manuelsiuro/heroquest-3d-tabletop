@@ -4,7 +4,7 @@ import { panel, readout } from './kit/page';
 import * as THREE from 'three';
 import { CHEST_KINDS, VALUABLES, type FurnitureType } from '../src/engine/types';
 import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
-import { DELVE_ITEM_MODELS, createChestKind, createDelveItem, createValuable } from '../src/render/models/delveLoot';
+import { createChestKind, createDelveItem, createValuable } from '../src/render/models/delveLoot';
 import { createDecor, DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
 import {
   createAltar,
@@ -151,7 +151,7 @@ function build() {
     place({ root: g, dispose: () => g.removeFromParent() }, px, pz);
   };
   VALUABLES.forEach((v, i) => small(createValuable(v, q), 0.6 + i * 0.5, 7.4));
-  DELVE_BELT_ITEMS.forEach((id, i) => small(createDelveItem(id as keyof typeof DELVE_ITEM_MODELS, q), 0.6 + i * 0.5, 8.3));
+  DELVE_BELT_ITEMS.forEach((id, i) => small(createDelveItem(id, q), 0.6 + i * 0.5, 8.3));
 }
 build();
 

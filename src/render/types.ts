@@ -46,7 +46,7 @@ export interface RigOptions {
   look?: FigureLook;
 }
 
-/** How a variant differs from the figure it borrows: colour, size, gear on its bones, gear of its own folded away. */
+/** How a variant differs from the figure it borrows: colour, size, gear on its bones. */
 export interface FigureLook {
   /** Multiplies the figure's colours. */
   tint: THREE.ColorRepresentation;
@@ -54,8 +54,6 @@ export interface FigureLook {
   scale: number;
   /** A faint steady rim of this colour. */
   rim?: THREE.ColorRepresentation;
-  /** Bones whose parts are folded away (the borrowed figure's own gear: a lantern, a stick). */
-  hide?: string[];
   /** Extra pieces of gear, made for a quality. */
   gear?: (q: Quality) => GearPiece[];
 }
