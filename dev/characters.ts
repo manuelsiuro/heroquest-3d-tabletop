@@ -76,7 +76,7 @@ let seed = 1;
 const entries: Entry[] = [
   ...HERO_ORDER.map((h) => ({ name: h, make: () => createHeroRig(h, { seed: seed++, quality, reducedMotion }) })),
   { name: 'odo', make: () => createCompanionRig({ seed: seed++, quality, reducedMotion }) },
-  // a Deep Vaults rescue's captive: the same figure in rags and broken chains
+  // a Deep Vaults rescue's captive: a figure of its own (blender/figures/captive.py), an old prisoner in rags and broken shackles
   { name: 'captive', make: () => createCaptiveRig({ seed: seed++, quality, reducedMotion }) },
   ...monsters.map((m) => ({ name: m, make: () => createMonsterRig(m, { seed: seed++, quality, reducedMotion }) })),
   { name: 'hollow_king (boss)', make: () => createMonsterRig('hollow_king', { seed: seed++, quality, boss: true, reducedMotion }) },

@@ -42,7 +42,7 @@ export interface RigOptions {
   boss?: boolean;
   /** Reduced motion: keep poses but no looping idle sway. */
   reducedMotion?: boolean;
-  /** A variant's look on its kind's figure (the Deep Vaults' variants, render/models/variants.ts; their captive, captive.ts). */
+  /** A variant's look on its kind's figure (the Deep Vaults' variants, render/models/variants.ts; the captive's rim, captive.ts). */
   look?: FigureLook;
 }
 

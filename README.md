@@ -85,8 +85,8 @@ runs them all, with the fingerprints that prove a clean-up changed nothing.
 
 ## Figures
 
-The seventeen figures (four heroes, the companion, twelve monsters, three of them met only in
-the Deep Vaults) are built in Blender 5.2
+The eighteen figures (four heroes, the companion, twelve monsters, three of them met only in
+the Deep Vaults, and the Deep Vaults' captive) are built in Blender 5.2
 by Python scripts, so they can be rebuilt from nothing or refined by hand.
 `src/render/models/figureList.ts` lists them, and a test checks that `public/models` holds
 exactly one model for each.
@@ -360,8 +360,9 @@ drawer's **Spawn a monster** puts any monster type next to the selected hero.
 A floor may also carry side quests (none to two, more on deeper and bigger floors), never in the
 way of its stair: free a captive (the floor's companion, guarded in a far room; foes left next to the
 freed captive strike them) and lead them next to the stair (each floor's captive has a name, chosen
-from the floor's id, and the companion's figure in rags: a hood, a torn capelet, iron cuffs with broken
-chains, no lantern or stick; `render/models/captive.ts`, shown on the characters page); carry a named relic off the floor; slay a
+from the floor's id, and a figure of its own: an old, thin prisoner in a torn tunic, rag-wrapped
+feet, iron shackles on his wrists with the chains snapped; `blender/figures/captive.py`, a faint
+rim in `render/models/captive.ts`, shown on the characters page); carry a named relic off the floor; slay a
 named champion (an elite a little tougher than its kind); or light three or four braziers spread over
 the floor to raise the portcullis of a dead-end vault holding a chest. Each one done pays a pile of loot
 (the vault's chest is its treasure); one still open when the floor is left fails. On a floor whose

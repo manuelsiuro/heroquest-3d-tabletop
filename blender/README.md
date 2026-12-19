@@ -1,7 +1,7 @@
 # Figures, made in Blender
 
-Every figure (the four heroes, the companion and the nine monsters) is a Blender model built by a
-Python script. Four things are kept for each:
+Every figure (the four heroes, the companion, the Deep Vaults' captive and the monsters) is a
+Blender model built by a Python script. Four things are kept for each:
 
 | File | What it is |
 |---|---|
@@ -89,7 +89,9 @@ Things the fourteen figures taught us:
   `runesmith.py`, `arcanist.py`) or counter-turn `itemR`.
 - **A bow** needs its own `shoot` clip and bones for the limbs and string (`ranger.py`); a
   four-legged figure builds its own bones and uses `plan='quad'` (`hound.py`).
-- Parts cannot be hidden or animated on their own (a nocked arrow, a flickering flame).
+- Parts cannot be hidden or animated on their own (a nocked arrow, a flickering flame). A part
+  that must keep hanging (the captive's broken chains) gets a bone of its own, which every
+  one-shot clip turns back against the arm (`plumb` in `captive.py`).
 - The preview frames an upright figure of the given `height`: long weapons and four-legged heads
   can fall outside it.
 
@@ -99,8 +101,8 @@ Things the fourteen figures taught us:
 
 - the eight clips, the bones the game needs (`root`, `base`, `hips`, `torso`, `head`, `focus`), one
   skeleton and one draw call;
-- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 7 MB for all figures (the
-  fourteen take about 6 MB);
+- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 9 MB for all figures (the
+  eighteen take about 8 MB);
 - textures: 1024 px for the colour map, 512 px for the others;
 - clips that only turn and move bones, with stepped or linear keys (no scale, no spline keys): the
   game plays each clip as an offset from the rest pose;
@@ -115,7 +117,8 @@ Things the fourteen figures taught us:
    list to `build.py`).
 3. `npm run models -- <id>`, then read `previews/<id>.jpg`. Open
    `/dev/characters.html?only=<id>` (`npm run dev`; Characters in the dev dashboard at `/dev/`)
-   to see the clips play (the page lists every hero and monster; the companion is `only=odo`).
+   to see the clips play (the page lists every hero and monster; the companion is `only=odo`, the
+   captive `only=captive`).
 4. Commit the script, the `.blend`, the preview and the packed `.glb` together.
 
 ## Item pictures
