@@ -15,10 +15,10 @@ import { atlas, floorSet, Mark, MARKS, marksMaterial, wallSet, waterMaterial } f
 import { OUTSIDES, type OutsideDressing } from './dressing';
 import { FogOfWar } from './fog';
 import { rng, vnoise } from '../../lib/math';
-import { CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
+import { columnFade, CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
 import { tileToWorld } from './tiles';
 import { BOARD_RENDER_ORDER } from '../models/kit';
-import { carvedColumnParts, COLUMN_VARIANTS, columnDrop } from '../models/column';
+import { carvedColumnParts, COLUMN_VARIANTS } from '../models/column';
 
 interface TorchSpot {
   /** World position on the wall face. */
@@ -563,8 +563,9 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
 
-  // carved columns on the pillar tiles, a quarter turn and a variant from where each stands; the
-  // cutaway lowers them like the walls (see columnDrop)
+  // carved columns on the pillar tiles, a quarter turn and a variant from where each stands; where
+  // the cutaway would lower a wall, they fade instead (see columnFade): every vertex of one carries
+  // its centre, so it fades as one, and no drop
   const columnGeos = new Map<string, THREE.BufferGeometry[]>();
   for (const [i] of pillars) {
     const x = i % b.w;
@@ -576,9 +577,6 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     for (const part of carvedColumnParts(quality, v)) {
       const g = part.geo.clone().rotateY(turn).translate(p.x, 0, p.z);
       tagCenter(g, p.x, p.z, 0);
-      const pos = g.attributes.position;
-      const centre = g.attributes.aCenter as THREE.BufferAttribute;
-      for (let k = 0; k < pos.count; k++) centre.setZ(k, columnDrop(pos.getY(k), CUT_HEIGHT));
       if (!columnGeos.has(part.mat)) columnGeos.set(part.mat, []);
       columnGeos.get(part.mat)!.push(g);
     }
@@ -639,14 +637,31 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   addWalls(trimGeos, trimMat, 'wallcaps');
   if (ironGeos.length) addWalls(ironGeos, cut(metalMaterial('blackiron').clone()), 'railings');
   if (roofGeos.length) addWalls(roofGeos, cut(stoneMaterial('#3a4142').clone()), 'roofs');
-  // a column's shaft in the setting's stone, its base, bands and capital in the trim's
-  // (dressed smooth, so the flutes read)
+  // a column's shaft in the setting's stone, its base, bands and capital in the trim's (dressed
+  // smooth, so the flutes read); each drawn twice from one geometry, solid and fading (columnFade).
+  // A faded column still casts its whole shadow (the solid pass casts it, by the uncut depth
+  // material: its pieces have no drop): it still stands there and blocks the light, and its shadow
+  // on the floor keeps it in the room while it is see-through.
   columnGeos.forEach((geos, key) => {
-    if (key !== 'stonePale') return addWalls(geos, trimMat, `columns:${key}`);
-    const shaft = stoneMaterial(biome.stone).clone();
-    shaft.normalScale.setScalar(0.35);
-    shaft.color.multiplyScalar(1.25);
-    addWalls(geos, cut(shaft), `columns:${key}`);
+    const stone = () => {
+      if (key !== 'stonePale') return stoneMaterial(biome.trim).clone();
+      const shaft = stoneMaterial(biome.stone).clone();
+      shaft.normalScale.setScalar(0.35);
+      shaft.color.multiplyScalar(1.25);
+      return shaft;
+    };
+    const fading = (pass: 'solid' | 'ghost') => {
+      const out = fog.apply(columnFade(stone(), uniforms[0], pass));
+      owned.push(out);
+      return out;
+    };
+    addWalls(geos, fading('solid'), `columns:${key}`);
+    const solid = group.children[group.children.length - 1] as THREE.Mesh;
+    const ghost = new THREE.Mesh(solid.geometry, fading('ghost'));
+    ghost.name = `columns:${key}:fading`;
+    ghost.receiveShadow = true;
+    ghost.userData.noAO = true;
+    group.add(ghost);
   });
   // the closures returned below keep this function's scope alive: let the merged pieces go
   wallGeos.clear();

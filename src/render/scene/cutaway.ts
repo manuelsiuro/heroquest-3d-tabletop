@@ -1,6 +1,7 @@
 // The walls' camera cutaway: walls between the camera and what it looks at sink to a stub, in
 // the vertex shader (every wall piece carries `aCenter`), with the same cut computed on the CPU
-// for things standing in or on the walls (doors, torches, decor).
+// for things standing in or on the walls (doors, torches, decor). A delve floor's carved columns
+// fade by the same cut instead of sinking (columnFade).
 
 import * as THREE from 'three';
 import { WALL_HEIGHT } from '../types';
@@ -102,5 +103,81 @@ transformed.y -= cutDrop;`
   // the patch is the same for every material and uniforms are bound per material,
   // so one program per base material type is enough
   m.customProgramCacheKey = () => 'cutaway2';
+  return m;
+}
+
+/** How much of a carved column in the way still shows (its opacity, fully faded). */
+const COLUMN_FADE = 0.25;
+/** Below this a column fragment is cut "too little" to fade: it stays in the solid pass. */
+const FADE_FROM = 0.002;
+/** How much its outline adds back (at the very edge). */
+const RIM = 0.45;
+
+/**
+ * A carved column in the way fades instead of sinking (models/column.ts): it is drawn twice from
+ * one merged geometry, with the walls' uniforms and their cut factor (by its `aCenter`, so the
+ * whole column fades as one). The `solid` pass is opaque and leaves out what is fading; the
+ * `ghost` pass is transparent, draws only that, at down to COLUMN_FADE, and writes no depth (it
+ * hides neither the figures nor the columns behind it, whatever order the two are drawn in). The
+ * base course, below the walls' split, stays solid in both. No per-frame work: two materials per
+ * kind of stone, the fade is a varying.
+ */
+export function columnFade<M extends THREE.Material>(m: M, u: CutawayUniforms, pass: 'solid' | 'ghost'): M {
+  m.userData.cutaway = u;
+  const ghost = pass === 'ghost';
+  if (ghost) {
+    m.transparent = true;
+    m.depthWrite = false;
+  }
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev?.call(m, shader, renderer);
+    Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute vec3 aCenter;
+uniform vec2 uCam;
+uniform vec2 uTarget;
+uniform float uAmount;
+varying float vColCut;
+varying float vColY;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  vec2 toCam = normalize(uCam - uTarget);
+  vec2 rel = aCenter.xy - uTarget;
+  float ahead = dot(rel, toCam);
+  float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
+  vColCut = smoothstep(0.05, 0.6, ahead) * (1.0 - smoothstep(6.0, 10.0, side)) * uAmount;
+  vColY = position.y;
+}`
+      );
+    const fading = `(vColCut > ${FADE_FROM.toFixed(3)} && vColY > ${CUT_SPLIT.toFixed(2)})`;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying float vColCut;
+varying float vColY;`
+      )
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\nif (${ghost ? '!' : ''}${fading}) discard;`)
+      .replace(
+        '#include <opaque_fragment>',
+        ghost
+          ? `#include <opaque_fragment>
+{
+  // see-through, its outline a little stronger (where the surface turns away), so it still reads as a column
+  float rim = 1.0 - abs(dot(geometryNormal, normalize(vViewPosition)));
+  gl_FragColor.a *= mix(1.0, ${COLUMN_FADE.toFixed(2)}, vColCut) + vColCut * ${RIM.toFixed(2)} * rim * rim * rim;
+}`
+          : '#include <opaque_fragment>'
+      );
+  };
+  // keep in step with cutFactor(); one program per base material type and pass
+  m.customProgramCacheKey = () => `columnFade1:${pass}`;
   return m;
 }

@@ -286,7 +286,7 @@ a 1-tile rock column that blocks the way and sight. On a floor such a pillar (a 
 its room all round it; a ring's core stays walls) is drawn as a carved stone column instead of a
 wall block (`models/column.ts`: plinth, fluted shaft with two bands, capital; `columnRoom` and
 `buildBoardMeshes` in `scene/board.ts`): it stands on its room's paving, belongs to the chunk of its
-tile, casts a shadow and sinks with the wall cutaway; the tile is still rock to the rules. Doors, furniture, the start, the stair, chests,
+tile, casts a shadow and, where the wall cutaway would lower it, fades to a quarter instead (`columnFade` in `scene/cutaway.ts`: its base stays solid, it still casts its whole shadow); the tile is still rock to the rules. Doors, furniture, the start, the stair, chests,
 monsters and terrain keep to the mask. Shapes are weighted by setting and theme (`SHAPES_OF`,
 `THEME_BIAS`: about two rooms in five are rectangles on a long or vast floor, and a vast floor holds
 eight or nine of the eleven shapes), the first room stays plain or round with room for four, and `QuestDef.roomShapes` names each room's shape (written quests
@@ -540,7 +540,7 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   rune stone, sconce and secret-door signs with buttons for each state; characters list the weaver,
   wraith and hulk and every variant (`?only=weaver,wraith,hulk`); environments list the delve
   floors and the shape gallery with its *Room shape* menu and *Next column* (looks past the next
-  carved column, so the cutaway lowers it).
+  carved column, so it fades).
 - **Audio**: the soundscape and the music loops pages.
 - **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
   with its details and output, and the sidebar counts the failures.
