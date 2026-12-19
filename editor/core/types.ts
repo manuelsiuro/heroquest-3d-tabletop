@@ -1,0 +1,237 @@
+// Pure editor data types (no DOM, React, or Three.js).
+
+import type {
+  Biome,
+  ChestKind,
+  DoorDef,
+  FurnitureType,
+  KeyColor,
+  MonsterType,
+  PieceType,
+  PropType,
+  QuestDef,
+  RoomShape,
+  Terrain,
+  Theme,
+  TrapType,
+} from '../../src/engine/types';
+
+export interface LocaleText {
+  en: string;
+  fr: string;
+}
+
+export interface QuestLocalization {
+  title: LocaleText;
+  brief: LocaleText;
+  goal: LocaleText;
+  /** Keyed by `boss.<id>` (exact key stored in MonsterPlacement.name). */
+  bosses: Record<string, LocaleText>;
+  /** Keyed by relic id (without `relic.` prefix). */
+  relics: Record<string, LocaleText>;
+  /** Keyed by message key (exact key stored in TriggerDef.message). */
+  messages: Record<string, LocaleText>;
+}
+
+export interface ScenarioChapter {
+  quest: QuestDef;
+  i18n: QuestLocalization;
+  notes?: string;
+}
+
+export type PartyPreset = 'fresh' | 'mid' | 'veteran' | 'chapter';
+
+export interface ScenarioPack {
+  version: 1;
+  id: string;
+  title: LocaleText;
+  author: string;
+  description: LocaleText;
+  partyPreset: PartyPreset;
+  chapters: ScenarioChapter[];
+  updatedAt: number;
+}
+
+export type PaintTarget = 'rock' | 'corridor' | 'room';
+
+export type ToolId =
+  | 'select'
+  | 'paint'
+  | 'rect'
+  | 'shape'
+  | 'fill'
+  | 'erase'
+  | 'eyedropper'
+  | 'door'
+  | 'monster'
+  | 'chest'
+  | 'furniture'
+  | 'trap'
+  | 'prop'
+  | 'terrain'
+  | 'piece'
+  | 'key'
+  | 'start'
+  | 'exit'
+  | 'companion'
+  | 'triggerSpawn';
+
+export type DoorPreset = 'wood' | 'secret' | 'illusory' | 'portcullis' | 'locked' | 'stuck' | 'rune' | 'runeSecret';
+
+export interface ToolOptions {
+  paintTarget: PaintTarget;
+  roomLetter: string;
+  roomTheme: Theme;
+  brushSize: 1 | 2 | 3;
+  shape: RoomShape;
+  shapeW: number;
+  shapeH: number;
+  shapeVariant: number;
+  doorPreset: DoorPreset;
+  doorLock: KeyColor;
+  monsterType: MonsterType;
+  monsterBoss: boolean;
+  monsterKey?: KeyColor;
+  chestGold: number;
+  chestKind?: ChestKind;
+  furnitureType: FurnitureType;
+  furnitureW: number;
+  furnitureH: number;
+  furnitureRot: 0 | 1 | 2 | 3;
+  trapType: TrapType;
+  propType: PropType;
+  terrainType: Exclude<Terrain, 'bridge'>;
+  pieceType: PieceType;
+  pieceDoor: string;
+  keyColor: KeyColor;
+  startIndex: 0 | 1 | 2 | 3;
+  activeTriggerId: string | null;
+}
+
+export type Selection =
+  | { kind: 'none' }
+  | { kind: 'tile'; x: number; y: number }
+  | { kind: 'room'; letter: string }
+  | { kind: 'door'; index: number }
+  | { kind: 'monster'; index: number }
+  | { kind: 'chest'; index: number }
+  | { kind: 'furniture'; index: number }
+  | { kind: 'trap'; index: number }
+  | { kind: 'prop'; index: number }
+  | { kind: 'piece'; index: number }
+  | { kind: 'key'; index: number }
+  | { kind: 'start'; index: number }
+  | { kind: 'exit' }
+  | { kind: 'companion' }
+  | { kind: 'trigger'; index: number }
+  | { kind: 'sidequest'; index: number };
+
+export interface LayerFlags {
+  grid: boolean;
+  rooms: boolean;
+  terrain: boolean;
+  furniture: boolean;
+  doors: boolean;
+  links: boolean;
+  entities: boolean;
+  traps: boolean;
+  triggers: boolean;
+  reachability: boolean;
+  coords: boolean;
+}
+
+export const DEFAULT_LAYERS: LayerFlags = {
+  grid: true,
+  rooms: true,
+  terrain: true,
+  furniture: true,
+  doors: true,
+  links: true,
+  entities: true,
+  traps: true,
+  triggers: true,
+  reachability: false,
+  coords: true,
+};
+
+export type IssueSeverity = 'error' | 'warning';
+
+export type QuickFixId =
+  | 'prune-unused-themes'
+  | 'fix-fr-typography'
+  | 'sync-strongbox-locks'
+  | 'fill-missing-starts'
+  | 'assign-missing-boss-id'
+  | 'clear-chasm-conflicts';
+
+export interface EditorIssue {
+  id: string;
+  severity: IssueSeverity;
+  source: 'engine' | 'i18n' | 'design';
+  message: string;
+  tile?: [number, number];
+  selection?: Selection;
+  fixId?: QuickFixId;
+  fixLabel?: string;
+}
+
+export type ViewMode = '2d' | 'split' | '3d';
+
+export type DoorSide = DoorDef['d'];
+
+export interface ResizeAnchorOpt {
+  anchor: 'nw' | 'center' | 'se';
+}
+
+export const ALL_BIOMES: readonly Biome[] = [
+  'gate',
+  'catacomb',
+  'mine',
+  'forge',
+  'flooded',
+  'throne',
+  'graveyard',
+  'cavern',
+  'sunken',
+  'ruin',
+];
+
+export const ALL_THEMES: readonly Theme[] = [
+  'hall',
+  'crypt',
+  'library',
+  'forge',
+  'flooded',
+  'shrine',
+  'cell',
+  'throne',
+];
+
+export const ALL_FURNITURE: readonly FurnitureType[] = [
+  'table',
+  'bookcase',
+  'altar',
+  'sarcophagus',
+  'throne',
+  'weapon_rack',
+  'alchemy_bench',
+  'cage',
+  'brazier',
+  'pillar',
+  'rubble',
+  'well',
+  'fountain',
+  'broken_statue',
+  'candelabrum',
+  'crate_stack',
+];
+
+export const ALL_TRAPS: readonly TrapType[] = ['pit', 'spear', 'glyph'];
+export const ALL_PROPS: readonly PropType[] = ['ward_altar', 'shrine'];
+export const PAINTABLE_TERRAINS: readonly Exclude<Terrain, 'bridge'>[] = [
+  'water',
+  'rubble',
+  'chasm',
+  'embers',
+  'dark',
+];

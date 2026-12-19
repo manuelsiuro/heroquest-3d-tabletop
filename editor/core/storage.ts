@@ -1,0 +1,106 @@
+// Safe localStorage persistence strictly under `asheneditor.*` (never touches `ashenvaults.*`).
+
+import { parseScenario } from './codec';
+import type { LayerFlags, ScenarioPack, ViewMode } from './types';
+
+export const EDITOR_KEYS = {
+  library: 'asheneditor.library',
+  active: 'asheneditor.active',
+  prefs: 'asheneditor.prefs',
+} as const;
+
+export interface EditorPrefs {
+  viewMode: ViewMode;
+  layers: Partial<LayerFlags>;
+  quality: 'low' | 'medium' | 'high';
+  workLight: boolean;
+  showFog: boolean;
+}
+
+function getStore(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function loadActiveScenario(): ScenarioPack | null {
+  try {
+    const raw = getStore()?.getItem(EDITOR_KEYS.active);
+    if (!raw) return null;
+    const res = parseScenario(raw);
+    return res.pack ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveScenario(pack: ScenarioPack): boolean {
+  try {
+    getStore()?.setItem(EDITOR_KEYS.active, JSON.stringify({ ...pack, updatedAt: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadLibrary(): ScenarioPack[] {
+  try {
+    const raw = getStore()?.getItem(EDITOR_KEYS.library);
+    if (!raw) return [];
+    const arr = JSON.parse(raw) as unknown;
+    if (!Array.isArray(arr)) return [];
+    const out: ScenarioPack[] = [];
+    for (const item of arr) {
+      const res = parseScenario(JSON.stringify(item));
+      if (res.pack) out.push(res.pack);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function saveLibrary(packs: ScenarioPack[]): boolean {
+  try {
+    getStore()?.setItem(EDITOR_KEYS.library, JSON.stringify(packs));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function upsertLibraryPack(pack: ScenarioPack): ScenarioPack[] {
+  const stamped: ScenarioPack = { ...pack, updatedAt: Date.now() };
+  const list = loadLibrary().filter((p) => p.id !== stamped.id);
+  const next = [stamped, ...list];
+  saveLibrary(next);
+  return next;
+}
+
+export function deleteLibraryPack(id: string): ScenarioPack[] {
+  const next = loadLibrary().filter((p) => p.id !== id);
+  saveLibrary(next);
+  return next;
+}
+
+export function loadPrefs(): Partial<EditorPrefs> {
+  try {
+    const raw = getStore()?.getItem(EDITOR_KEYS.prefs);
+    if (!raw) return {};
+    const v = JSON.parse(raw) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Partial<EditorPrefs>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function savePrefs(prefs: EditorPrefs): boolean {
+  try {
+    getStore()?.setItem(EDITOR_KEYS.prefs, JSON.stringify(prefs));
+    return true;
+  } catch {
+    return false;
+  }
+}

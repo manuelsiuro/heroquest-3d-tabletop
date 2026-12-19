@@ -1,0 +1,504 @@
+// Pure ASCII map operations: blank quest factory, paint/rect/shape/flood, resize, shift, room letters.
+
+import { shapeMask } from '../../src/content/delve/roomShapes';
+import { furnitureTiles } from '../../src/engine/board';
+import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
+import { compressTerrainRects, terrainMapFromQuest } from './terrain';
+import type { PaintTarget, ResizeAnchorOpt, ScenarioChapter, ScenarioPack } from './types';
+
+const ROOM_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+export function mapSize(q: QuestDef): { w: number; h: number } {
+  const h = q.map.length;
+  const w = h > 0 ? Math.max(...q.map.map((r) => r.length)) : 0;
+  return { w, h };
+}
+
+export function charAt(q: QuestDef, x: number, y: number): string {
+  if (y < 0 || y >= q.map.length) return '#';
+  const row = q.map[y];
+  if (x < 0 || x >= row.length) return '#';
+  return row[x];
+}
+
+export function isRoomChar(c: string): boolean {
+  return c !== '#' && c !== ' ' && c !== '.';
+}
+
+export function isFloorChar(c: string): boolean {
+  return c !== '#' && c !== ' ';
+}
+
+export function usedRoomLetters(q: QuestDef): string[] {
+  const seen = new Set<string>();
+  for (const row of q.map) {
+    for (const c of row) {
+      if (isRoomChar(c)) seen.add(c);
+    }
+  }
+  return [...seen].sort();
+}
+
+export function nextFreeRoomLetter(q: QuestDef): string {
+  const used = new Set(usedRoomLetters(q));
+  for (const ch of ROOM_ALPHABET) {
+    if (!used.has(ch)) return ch;
+  }
+  return 'Z';
+}
+
+export function resolveChar(target: PaintTarget, letter: string): string {
+  if (target === 'rock') return '#';
+  if (target === 'corridor') return '.';
+  return letter && isRoomChar(letter) ? letter[0] : 'A';
+}
+
+export function createBlankQuest(opts: { id?: string; order?: number; w?: number; h?: number } = {}): QuestDef {
+  const id = opts.id ?? 'custom_quest';
+  const order = opts.order ?? 0;
+  // Clean 17×11 starter dungeon passing validateQuest with 0 errors
+  const map = [
+    '#################',
+    '#AAAA#######BBBB#',
+    '#AAAA#.....#BBBB#',
+    '#AAAA#.....#BBBB#',
+    '#AAAA#.....#BBBB#',
+    '#AAAA#.....#BBBB#',
+    '#################',
+    '#################',
+    '#################',
+    '#################',
+    '#################',
+  ];
+  // If user requested a custom size, generate a clean two-room layout
+  const reqW = opts.w ?? 17;
+  const reqH = opts.h ?? 11;
+  let finalMap = map;
+  if (reqW !== 17 || reqH !== 11) {
+    const w = Math.max(11, Math.min(80, reqW));
+    const h = Math.max(7, Math.min(80, reqH));
+    const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
+    const cy = Math.floor(h / 2);
+    for (let y = Math.max(1, cy - 2); y <= Math.min(h - 2, cy + 2); y++) {
+      for (let x = 1; x <= 4; x++) grid[y][x] = 'A';
+      for (let x = w - 5; x <= w - 2; x++) grid[y][x] = 'B';
+    }
+    for (let x = 5; x <= w - 6; x++) grid[cy][x] = '.';
+    finalMap = grid.map((r) => r.join(''));
+    const sy = Math.max(1, cy - 1);
+    return {
+      id,
+      order,
+      map: finalMap,
+      themes: { A: 'hall', B: 'crypt' },
+      biome: 'gate',
+      start: [
+        [2, sy],
+        [3, sy],
+        [2, sy + 1],
+        [3, sy + 1],
+      ],
+      exit: [w - 3, cy],
+      doors: [
+        { x: 4, y: cy, d: 'E' },
+        { x: w - 6, y: cy, d: 'E' },
+      ],
+      monsters: [{ type: 'goblin', x: w - 4, y: cy }],
+      chests: [{ x: w - 3, y: Math.max(1, cy - 2), gold: 40, items: ['draught'] }],
+      furniture: [{ type: 'brazier', x: 1, y: Math.max(1, cy - 2) }],
+      traps: [],
+      objective: { kind: 'escape' },
+      wanderer: 'goblin',
+      reward: 100,
+    };
+  }
+  return {
+    id,
+    order,
+    map: [
+      '#################',
+      '#AAAA#######BBBB#',
+      '#AAAA.......BBBB#',
+      '#AAAA#.....#BBBB#',
+      '#AAAA#.....#BBBB#',
+      '#AAAA#.....#BBBB#',
+      '######CCCCC#BBBB#',
+      '######CCCCC#BBBB#',
+      '######CCCCC#BBBB#',
+      '######CCCCC#BBBB#',
+      '#################',
+    ],
+    themes: { A: 'hall', B: 'crypt', C: 'cell' },
+    biome: 'gate',
+    start: [
+      [2, 2],
+      [3, 2],
+      [2, 3],
+      [3, 3],
+    ],
+    exit: [14, 2],
+    doors: [
+      { x: 4, y: 2, d: 'E' },
+      { x: 11, y: 2, d: 'E' },
+      { x: 8, y: 5, d: 'S' },
+    ],
+    monsters: [
+      { type: 'goblin', x: 8, y: 2 },
+      { type: 'skeleton', x: 13, y: 7 },
+    ],
+    chests: [{ x: 14, y: 9, gold: 50, items: ['draught'] }],
+    furniture: [
+      { type: 'brazier', x: 1, y: 1 },
+      { type: 'table', x: 7, y: 8, w: 2 },
+      { type: 'brazier', x: 12, y: 1 },
+    ],
+    traps: [{ x: 8, y: 3, type: 'spear' }],
+    objective: { kind: 'escape' },
+    wanderer: 'goblin',
+    reward: 100,
+  };
+}
+
+export function createBlankChapter(id = 'custom_quest', order = 0): ScenarioChapter {
+  return {
+    quest: createBlankQuest({ id, order }),
+    i18n: {
+      title: { en: 'Untitled Vault', fr: 'Caveau sans titre' },
+      brief: {
+        en: 'Torchlight catches damp ash on the threshold. Ready your steel and step below.',
+        fr: 'La lueur des torches éclaire la cendre humide sur le seuil. Préparez vos armes et descendez.',
+      },
+      goal: {
+        en: 'Reach the stair in the eastern crypt.',
+        fr: 'Atteignez l’escalier dans la crypte orientale.',
+      },
+      bosses: {},
+      relics: {},
+      messages: {},
+    },
+    notes: '',
+  };
+}
+
+export function createBlankScenario(): ScenarioPack {
+  return {
+    version: 1,
+    id: 'custom_scenario',
+    title: { en: 'New Scenario Pack', fr: 'Nouveau scénario' },
+    author: '',
+    description: {
+      en: 'A custom dungeon adventure crafted for Ashen Vaults.',
+      fr: 'Une aventure souterraine conçue pour Les Caveaux de Cendre.',
+    },
+    partyPreset: 'chapter',
+    chapters: [createBlankChapter('vault_prologue', 0)],
+    updatedAt: Date.now(),
+  };
+}
+
+function withMapAndTheme(q: QuestDef, rows: string[], roomLetter?: string, theme?: Theme): QuestDef {
+  let themes = q.themes;
+  if (roomLetter && isRoomChar(roomLetter) && theme && themes[roomLetter] !== theme) {
+    themes = { ...themes, [roomLetter]: theme };
+  }
+  return { ...q, map: rows, themes };
+}
+
+export function paintTile(
+  q: QuestDef,
+  x: number,
+  y: number,
+  ch: string,
+  brushSize: 1 | 2 | 3 = 1,
+  theme?: Theme
+): QuestDef {
+  const { w, h } = mapSize(q);
+  const startOff = -Math.floor((brushSize - 1) / 2);
+  let rows: string[] | null = null;
+  for (let dy = 0; dy < brushSize; dy++) {
+    for (let dx = 0; dx < brushSize; dx++) {
+      const tx = x + startOff + dx;
+      const ty = y + startOff + dy;
+      if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
+      if (q.map[ty][tx] === ch) continue;
+      if (!rows) rows = q.map.slice();
+      const row = rows[ty];
+      if (row[tx] === ch) continue;
+      rows[ty] = row.slice(0, tx) + ch + row.slice(tx + 1);
+    }
+  }
+  if (!rows) return q;
+  return withMapAndTheme(q, rows, ch, theme);
+}
+
+export function paintRect(
+  q: QuestDef,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  ch: string,
+  theme?: Theme
+): QuestDef {
+  const { w, h } = mapSize(q);
+  const minX = Math.max(0, Math.min(x0, x1));
+  const maxX = Math.min(w - 1, Math.max(x0, x1));
+  const minY = Math.max(0, Math.min(y0, y1));
+  const maxY = Math.min(h - 1, Math.max(y0, y1));
+  if (minX > maxX || minY > maxY) return q;
+  const rows = q.map.slice();
+  let changed = false;
+  const seg = ch.repeat(maxX - minX + 1);
+  for (let y = minY; y <= maxY; y++) {
+    const next = rows[y].slice(0, minX) + seg + rows[y].slice(maxX + 1);
+    if (next !== rows[y]) {
+      rows[y] = next;
+      changed = true;
+    }
+  }
+  if (!changed) return q;
+  return withMapAndTheme(q, rows, ch, theme);
+}
+
+export function stampRoomShape(
+  q: QuestDef,
+  cx: number,
+  cy: number,
+  shape: RoomShape,
+  sw: number,
+  sh: number,
+  variant: number,
+  letter: string,
+  theme: Theme
+): QuestDef {
+  const { w, h } = mapSize(q);
+  const ch = isRoomChar(letter) ? letter[0] : 'A';
+  const mask = shapeMask(shape, sw, sh, variant);
+  const ox = cx - Math.floor(sw / 2);
+  const oy = cy - Math.floor(sh / 2);
+  const rows = q.map.slice();
+  let changed = false;
+  for (let ly = 0; ly < sh; ly++) {
+    const ty = oy + ly;
+    if (ty < 0 || ty >= h) continue;
+    let row = rows[ty];
+    for (let lx = 0; lx < sw; lx++) {
+      if (!mask[ly * sw + lx]) continue;
+      const tx = ox + lx;
+      if (tx < 0 || tx >= w) continue;
+      if (row[tx] !== ch) {
+        row = row.slice(0, tx) + ch + row.slice(tx + 1);
+        changed = true;
+      }
+    }
+    rows[ty] = row;
+  }
+  if (!changed) return q;
+  const next = withMapAndTheme(q, rows, ch, theme);
+  if (q.roomShapes) {
+    return { ...next, roomShapes: { ...q.roomShapes, [ch]: shape } };
+  }
+  return next;
+}
+
+export function floodFillTile(q: QuestDef, sx: number, sy: number, ch: string, theme?: Theme): QuestDef {
+  const { w, h } = mapSize(q);
+  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return q;
+  const target = q.map[sy][sx];
+  if (target === ch) return q;
+  const grid = q.map.map((r) => r.split(''));
+  const stack: Array<[number, number]> = [[sx, sy]];
+  const seen = new Uint8Array(w * h);
+  seen[sy * w + sx] = 1;
+  while (stack.length) {
+    const [x, y] = stack.pop()!;
+    grid[y][x] = ch;
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DX[d];
+      const ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const idx = ny * w + nx;
+      if (seen[idx] || grid[ny][nx] !== target) continue;
+      seen[idx] = 1;
+      stack.push([nx, ny]);
+    }
+  }
+  return withMapAndTheme(q, grid.map((r) => r.join('')), ch, theme);
+}
+
+export function pruneUnusedThemes(q: QuestDef): QuestDef {
+  const used = new Set(usedRoomLetters(q));
+  const themes: Record<string, Theme> = {};
+  for (const [k, v] of Object.entries(q.themes)) {
+    if (used.has(k)) themes[k] = v;
+  }
+  let roomShapes = q.roomShapes;
+  if (roomShapes) {
+    const nextShapes: NonNullable<QuestDef['roomShapes']> = {};
+    for (const [k, v] of Object.entries(roomShapes)) {
+      if (used.has(k)) nextShapes[k] = v;
+    }
+    roomShapes = nextShapes;
+  }
+  return { ...q, themes, ...(roomShapes ? { roomShapes } : {}) };
+}
+
+export function renameRoomLetter(q: QuestDef, from: string, to: string): QuestDef {
+  if (!isRoomChar(from) || !isRoomChar(to) || from === to) return q;
+  if (usedRoomLetters(q).includes(to)) return q;
+  const rows = q.map.map((r) => r.replaceAll(from, to));
+  const themes: Record<string, Theme> = {};
+  for (const [k, v] of Object.entries(q.themes)) {
+    themes[k === from ? to : k] = v;
+  }
+  let roomShapes = q.roomShapes;
+  if (roomShapes && from in roomShapes) {
+    const nextShapes = { ...roomShapes };
+    nextShapes[to] = nextShapes[from];
+    delete nextShapes[from];
+    roomShapes = nextShapes;
+  }
+  return { ...q, map: rows, themes, ...(roomShapes ? { roomShapes } : {}) };
+}
+
+function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: number): QuestDef {
+  const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < newW && y < newH;
+  const doorKeep: number[] = [];
+  const doors = q.doors.filter((d, i) => {
+    const nx = d.x + dx;
+    const ny = d.y + dy;
+    const ok = inBounds(nx, ny);
+    if (ok) doorKeep.push(i);
+    return ok;
+  });
+  const doorRemap = new Map<string, string>();
+  doorKeep.forEach((oldIdx, newIdx) => doorRemap.set(`d${oldIdx + 1}`, `d${newIdx + 1}`));
+  const mappedDoors = doors.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy }));
+
+  const furnKeep: number[] = [];
+  const furniture = q.furniture
+    .map((f) => ({ ...f, x: f.x + dx, y: f.y + dy }))
+    .filter((f, i) => {
+      const ok = furnitureTiles(f).every(([tx, ty]) => inBounds(tx, ty));
+      if (ok) furnKeep.push(i);
+      return ok;
+    });
+  const furnRemap = new Map<string, string>();
+  furnKeep.forEach((oldIdx, newIdx) => furnRemap.set(`f${oldIdx}`, `f${newIdx}`));
+
+  const terrainMap = terrainMapFromQuest(q);
+  const shiftedTerrain = new Map<string, ReturnType<typeof terrainMapFromQuest> extends Map<string, infer V> ? V : never>();
+  for (const [k, v] of terrainMap) {
+    const [sx, sy] = k.split(',').map(Number);
+    const nx = sx + dx;
+    const ny = sy + dy;
+    if (inBounds(nx, ny)) shiftedTerrain.set(`${nx},${ny}`, v);
+  }
+  const terrain = compressTerrainRects(shiftedTerrain, newW, newH);
+
+  const pieces = q.pieces
+    ?.map((p) => {
+      const nx = p.x + dx;
+      const ny = p.y + dy;
+      const tiles = p.tiles?.map(([tx, ty]): [number, number] => [tx + dx, ty + dy]).filter(([tx, ty]) => inBounds(tx, ty));
+      const door = p.door ? doorRemap.get(p.door) : undefined;
+      return {
+        ...p,
+        x: nx,
+        y: ny,
+        ...(tiles ? { tiles } : {}),
+        ...(p.door ? { door } : {}),
+      };
+    })
+    .filter((p) => inBounds(p.x, p.y) && (p.type !== 'bridge' || (p.tiles?.length ?? 0) > 0));
+
+  const sidequests = q.sidequests
+    ?.map((sq) => ({
+      ...sq,
+      x: sq.x + dx,
+      y: sq.y + dy,
+      ...(sq.braziers ? { braziers: sq.braziers.map((b) => furnRemap.get(b)).filter((v): v is string => Boolean(v)) } : {}),
+      ...(sq.vault ? { vault: doorRemap.get(sq.vault) } : {}),
+    }))
+    .filter((sq) => inBounds(sq.x, sq.y));
+
+  return {
+    ...q,
+    start: q.start.map(([x, y]): [number, number] => [
+      Math.max(0, Math.min(newW - 1, x + dx)),
+      Math.max(0, Math.min(newH - 1, y + dy)),
+    ]),
+    exit: q.exit && inBounds(q.exit[0] + dx, q.exit[1] + dy) ? [q.exit[0] + dx, q.exit[1] + dy] : undefined,
+    companion:
+      q.companion && inBounds(q.companion.x + dx, q.companion.y + dy)
+        ? { x: q.companion.x + dx, y: q.companion.y + dy }
+        : undefined,
+    doors: mappedDoors,
+    monsters: q.monsters.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })).filter((m) => inBounds(m.x, m.y)),
+    chests: q.chests.map((c) => ({ ...c, x: c.x + dx, y: c.y + dy })).filter((c) => inBounds(c.x, c.y)),
+    furniture,
+    traps: q.traps.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })).filter((t) => inBounds(t.x, t.y)),
+    props: q.props?.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })).filter((p) => inBounds(p.x, p.y)),
+    terrain: terrain.length ? terrain : undefined,
+    pieces: pieces?.length ? pieces : undefined,
+    keys: q.keys?.map((k) => ({ ...k, x: k.x + dx, y: k.y + dy })).filter((k) => inBounds(k.x, k.y)),
+    triggers: q.triggers?.map((tr) => ({
+      ...tr,
+      spawn: tr.spawn.map((sp) => ({ ...sp, x: sp.x + dx, y: sp.y + dy })).filter((sp) => inBounds(sp.x, sp.y)),
+    })),
+    sidequests: sidequests?.length ? sidequests : undefined,
+  };
+}
+
+export function resizeMap(
+  q: QuestDef,
+  newW: number,
+  newH: number,
+  opts: ResizeAnchorOpt = { anchor: 'nw' }
+): QuestDef {
+  const { w, h } = mapSize(q);
+  const tw = Math.max(8, Math.min(128, Math.round(newW)));
+  const th = Math.max(6, Math.min(128, Math.round(newH)));
+  if (tw === w && th === h) return q;
+
+  const dx = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? tw - w : Math.floor((tw - w) / 2);
+  const dy = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? th - h : Math.floor((th - h) / 2);
+
+  const grid = Array.from({ length: th }, () => Array.from({ length: tw }, () => '#'));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < tw && ny < th) {
+        grid[ny][nx] = q.map[y][x] ?? '#';
+      }
+    }
+  }
+  const withRows = { ...q, map: grid.map((r) => r.join('')) };
+  return shiftEntities(withRows, dx, dy, tw, th);
+}
+
+export function shiftMap(q: QuestDef, dx: number, dy: number): QuestDef {
+  const { w, h } = mapSize(q);
+  if (dx === 0 && dy === 0) return q;
+  const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < w && ny < h) {
+        grid[ny][nx] = q.map[y][x] ?? '#';
+      }
+    }
+  }
+  return shiftEntities({ ...q, map: grid.map((r) => r.join('')) }, dx, dy, w, h);
+}
+
+export function ensureUniqueId(base: string, existing: Iterable<string>): string {
+  const set = new Set(existing);
+  const clean = base.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'item';
+  if (!set.has(clean)) return clean;
+  let i = 2;
+  while (set.has(`${clean}_${i}`)) i++;
+  return `${clean}_${i}`;
+}

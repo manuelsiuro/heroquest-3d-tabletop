@@ -1,0 +1,532 @@
+// Studio modals: accessible dialog shell, Import/Export, Templates, Library, and AI Balance Simulator.
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { DELVE_SIZE_IDS, type DelveSize } from '../../src/content/delve/spec';
+import { QUESTS } from '../../src/content/quests';
+import {
+  exportAsciiOverview,
+  exportI18nSnippets,
+  exportQuestTs,
+  importCampaignQuest,
+  importGeneratedDelve,
+  parseScenario,
+  serializeScenario,
+} from '../core/codec';
+import { createBlankChapter } from '../core/grid';
+import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
+import { runBalanceSimulation, type SimulationReport } from '../runtime/simulator';
+import { EdIcon } from './icons';
+
+function Dialog({
+  title,
+  wide,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string;
+  wide?: boolean;
+  onClose(): void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  return (
+    <div className="ed-backdrop" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className={`ed-modal ${wide ? 'ed-modal-wide' : ''}`} onClick={(e) => e.stopPropagation()}>
+        <div className="ed-modal-head">
+          <h2 className="ed-modal-title">{title}</h2>
+          <button type="button" className="ed-btn ed-btn-ghost ed-btn-icon" aria-label="Close" onClick={onClose}>
+            <EdIcon name="close" size={16} />
+          </button>
+        </div>
+        <div className="ed-modal-body">{children}</div>
+        {footer && <div className="ed-modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Import / Export
+
+export function ImportExportModal({
+  pack,
+  chapter,
+  onImportPack,
+  onToast,
+  onClose,
+}: {
+  pack: ScenarioPack;
+  chapter: ScenarioChapter;
+  onImportPack(next: ScenarioPack): void;
+  onToast(msg: string): void;
+  onClose(): void;
+}) {
+  const [tab, setTab] = useState<'ts' | 'i18n' | 'json' | 'ascii' | 'import'>('ts');
+  const [importText, setImportText] = useState('');
+  const [importErr, setImportErr] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const i18n = exportI18nSnippets(chapter);
+  const content =
+    tab === 'ts'
+      ? exportQuestTs(chapter)
+      : tab === 'i18n'
+        ? `${i18n.en}\n${i18n.fr}`
+        : tab === 'json'
+          ? serializeScenario(pack)
+          : tab === 'ascii'
+            ? exportAsciiOverview(chapter.quest)
+            : '';
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(content);
+      onToast('Copied to clipboard');
+    } catch {
+      onToast('Clipboard unavailable — select text manually');
+    }
+  };
+
+  const download = () => {
+    const ext = tab === 'ts' ? 'ts' : tab === 'json' ? 'json' : 'txt';
+    const name = tab === 'json' ? `${pack.id}.scenario.json` : `${chapter.quest.id}.${ext}`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+    onToast(`Downloaded ${name}`);
+  };
+
+  const doImport = (raw: string) => {
+    const res = parseScenario(raw);
+    if (res.error || !res.pack) {
+      setImportErr(res.error ?? 'Failed to import.');
+      return;
+    }
+    onImportPack(res.pack);
+    onToast(`Imported "${res.pack.title.en}"`);
+    onClose();
+  };
+
+  return (
+    <Dialog
+      title="Import / Export"
+      wide
+      onClose={onClose}
+      footer={
+        tab === 'import' ? (
+          <>
+            <button type="button" className="ed-btn" onClick={() => fileRef.current?.click()}>
+              Load JSON File…
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                void f.text().then((txt) => setImportText(txt));
+              }}
+            />
+            <button type="button" className="ed-btn ed-btn-primary" disabled={!importText.trim()} onClick={() => doImport(importText)}>
+              Import Scenario
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="ed-btn" onClick={() => void copy()}>
+              <EdIcon name="copy" size={13} /> Copy
+            </button>
+            <button type="button" className="ed-btn ed-btn-primary" onClick={download}>
+              <EdIcon name="download" size={13} /> Download File
+            </button>
+          </>
+        )
+      }
+    >
+      <div className="ed-segmented" style={{ alignSelf: 'flex-start' }}>
+        {([
+          ['ts', 'Quest .ts'],
+          ['i18n', 'i18n EN / FR'],
+          ['json', 'Scenario JSON'],
+          ['ascii', 'ASCII Map'],
+          ['import', 'Import JSON'],
+        ] as const).map(([k, label]) => (
+          <button key={k} type="button" className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab !== 'import' ? (
+        <pre className="ed-code">{content}</pre>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+            Paste a ScenarioPack (v1) JSON or a standalone QuestDef JSON to load it into the editor.
+          </div>
+          <textarea
+            className="ed-textarea ed-mono"
+            style={{ minHeight: 280 }}
+            placeholder='{ "version": 1, "id": "my_pack", ... }'
+            value={importText}
+            onChange={(e) => {
+              setImportText(e.target.value);
+              setImportErr(null);
+            }}
+          />
+          {importErr && <div className="ed-badge ed-badge-fail">{importErr}</div>}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Templates
+
+export function TemplatesModal({
+  onLoadChapter,
+  onClose,
+}: {
+  onLoadChapter(ch: ScenarioChapter, mode: 'replace' | 'add'): void;
+  onClose(): void;
+}) {
+  const [mode, setMode] = useState<'replace' | 'add'>('replace');
+  const [delveSize, setDelveSize] = useState<DelveSize>('long');
+  const [delveFloors, setDelveFloors] = useState(3);
+  const [delveFloor, setDelveFloor] = useState(0);
+  const [delveSeed, setDelveSeed] = useState(1);
+
+  return (
+    <Dialog title="Templates & Procedural Generator" wide onClose={onClose}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+          Start from a blank dungeon, clone any official campaign quest (with EN/FR texts), or generate a Deep Vaults floor.
+        </div>
+        <div className="ed-segmented">
+          <button type="button" className={mode === 'replace' ? 'is-active' : ''} onClick={() => setMode('replace')}>
+            Replace Chapter
+          </button>
+          <button type="button" className={mode === 'add' ? 'is-active' : ''} onClick={() => setMode('add')}>
+            Add as New Chapter
+          </button>
+        </div>
+      </div>
+
+      <div className="ed-card">
+        <div className="ed-card-head">
+          <span className="ed-card-title">Starter & Procedural</span>
+          <button
+            type="button"
+            className="ed-btn ed-btn-sm ed-btn-primary"
+            onClick={() => {
+              onLoadChapter(createBlankChapter('new_vault', 0), mode);
+              onClose();
+            }}
+          >
+            Blank Dungeon (17×11)
+          </button>
+        </div>
+        <div className="ed-field-row" style={{ gridTemplateColumns: '1fr 70px 70px 90px auto', alignItems: 'end' }}>
+          <label className="ed-field">
+            <span className="ed-label">Delve Size</span>
+            <select className="ed-select" value={delveSize} onChange={(e) => setDelveSize(e.target.value as DelveSize)}>
+              {DELVE_SIZE_IDS.filter((s) => s !== 'stress' && s !== 'colossal').map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label className="ed-field">
+            <span className="ed-label">Floors</span>
+            <input className="ed-input ed-mono" type="number" min={1} max={3} value={delveFloors} onChange={(e) => { const f = Math.max(1, Math.min(3, Number(e.target.value) || 1)); setDelveFloors(f); setDelveFloor((p) => Math.min(p, f - 1)); }} />
+          </label>
+          <label className="ed-field">
+            <span className="ed-label">Floor #</span>
+            <input className="ed-input ed-mono" type="number" min={0} max={delveFloors - 1} value={delveFloor} onChange={(e) => setDelveFloor(Math.max(0, Math.min(delveFloors - 1, Number(e.target.value) || 0)))} />
+          </label>
+          <label className="ed-field">
+            <span className="ed-label">Seed</span>
+            <input className="ed-input ed-mono" type="number" min={1} value={delveSeed} onChange={(e) => setDelveSeed(Math.max(1, Number(e.target.value) || 1))} />
+          </label>
+          <button
+            type="button"
+            className="ed-btn"
+            onClick={() => {
+              const ch = importGeneratedDelve({ size: delveSize, floors: delveFloors, floor: delveFloor, seed: delveSeed });
+              onLoadChapter(ch, mode);
+              onClose();
+            }}
+          >
+            Generate
+          </button>
+        </div>
+      </div>
+
+      <div className="ed-card">
+        <div className="ed-card-title">Official Campaign Quests (Read-Only Clones)</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 6 }}>
+          {QUESTS.map((q) => (
+            <button
+              key={q.id}
+              type="button"
+              className="ed-palette-card"
+              style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 3, padding: 8 }}
+              onClick={() => {
+                const ch = importCampaignQuest(q.id);
+                if (ch) {
+                  onLoadChapter(ch, mode);
+                  onClose();
+                }
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
+                <span className="ed-badge ed-badge-brass">#{q.order}</span>
+                <b style={{ fontSize: 12 }}>{q.id}</b>
+              </div>
+              <div className="ed-palette-card-meta">
+                {q.biome} · {q.map[0].length}×{q.map.length} · {q.monsters.length} foes · {q.objective.kind}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- Library
+
+export function LibraryModal({
+  library,
+  activeId,
+  onSaveCurrent,
+  onOpen,
+  onDelete,
+  onNew,
+  onClose,
+}: {
+  library: ScenarioPack[];
+  activeId: string;
+  onSaveCurrent(): void;
+  onOpen(pack: ScenarioPack): void;
+  onDelete(id: string): void;
+  onNew(): void;
+  onClose(): void;
+}) {
+  return (
+    <Dialog
+      title="Scenario Library"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="ed-btn" onClick={onNew}>
+            <EdIcon name="plus" size={13} /> New Pack
+          </button>
+          <button type="button" className="ed-btn ed-btn-primary" onClick={onSaveCurrent}>
+            Save Active Pack
+          </button>
+        </>
+      }
+    >
+      <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+        Stored safely under <code>asheneditor.*</code> in your browser — never touches game saves.
+      </div>
+      {library.length === 0 ? (
+        <div className="ed-card" style={{ color: 'var(--ed-text-3)', textAlign: 'center', padding: 24 }}>
+          No saved scenario packs yet. Click “Save Active Pack” to store your current work.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {library.map((p) => (
+            <div key={p.id} className="ed-card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderColor: p.id === activeId ? 'var(--ed-accent)' : undefined }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 13 }}>
+                  {p.title.en || p.id} {p.id === activeId && <span className="ed-badge ed-badge-ok" style={{ marginLeft: 6 }}>Active</span>}
+                </div>
+                <div className="ed-mono" style={{ fontSize: 10.5, color: 'var(--ed-text-3)' }}>
+                  {p.chapters.length} chapter(s) · updated {new Date(p.updatedAt).toLocaleString()}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="ed-btn ed-btn-sm" onClick={() => { onOpen(p); onClose(); }}>
+                  Open
+                </button>
+                <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => onDelete(p.id)}>
+                  <EdIcon name="trash" size={12} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------- AI Balance Simulator
+
+export function BalanceModal({
+  chapter,
+  defaultPreset,
+  onClose,
+}: {
+  chapter: ScenarioChapter;
+  defaultPreset: PartyPreset;
+  onClose(): void;
+}) {
+  const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
+  const [runs, setRuns] = useState(10);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 10 });
+  const [report, setReport] = useState<SimulationReport | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const start = async () => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    setRunning(true);
+    setErr(null);
+    setProgress({ done: 0, total: runs });
+    try {
+      const res = await runBalanceSimulation(chapter, {
+        preset,
+        runs,
+        signal: ac.signal,
+        onProgress: (done, total, partial) => {
+          setProgress({ done, total });
+          setReport(partial);
+        },
+      });
+      setReport(res);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRunning(false);
+    }
+  };
+
+  return (
+    <Dialog
+      title="AI Balance Simulator"
+      onClose={onClose}
+      footer={
+        running ? (
+          <button type="button" className="ed-btn ed-btn-danger" onClick={() => abortRef.current?.abort()}>
+            Stop
+          </button>
+        ) : (
+          <button type="button" className="ed-btn ed-btn-primary" onClick={() => void start()}>
+            <EdIcon name="bot" size={14} /> Run Simulation
+          </button>
+        )
+      }
+    >
+      <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+        Plays this chapter headlessly using the game’s official AI bot (<code>tests/bot.ts</code>) across multiple seeds to gauge win rate, lethality, and pacing.
+      </div>
+      <div className="ed-field-row">
+        <label className="ed-field">
+          <span className="ed-label">Party Equipment Kit</span>
+          <select className="ed-select" value={preset} onChange={(e) => setPreset(e.target.value as PartyPreset)}>
+            <option value="fresh">Fresh (No Gear)</option>
+            <option value="chapter">By Chapter Order ({chapter.quest.order})</option>
+            <option value="mid">Mid-Campaign (Order 4)</option>
+            <option value="veteran">Veteran (Order 9)</option>
+          </select>
+        </label>
+        <label className="ed-field">
+          <span className="ed-label">Seeds</span>
+          <select className="ed-select" value={runs} onChange={(e) => setRuns(Number(e.target.value))}>
+            <option value={5}>5 seeds (quick)</option>
+            <option value={10}>10 seeds (standard)</option>
+            <option value={20}>20 seeds (thorough)</option>
+          </select>
+        </label>
+      </div>
+
+      {running && (
+        <div className="ed-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5 }}>
+            <span>Simulating…</span>
+            <span className="ed-mono">{progress.done} / {progress.total}</span>
+          </div>
+          <div style={{ height: 6, borderRadius: 3, background: '#0e0d0c', overflow: 'hidden' }}>
+            <div style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%`, height: '100%', background: 'var(--ed-accent)' }} />
+          </div>
+        </div>
+      )}
+
+      {err && <div className="ed-badge ed-badge-fail">{err}</div>}
+
+      {report && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+            <div className="ed-card" style={{ alignItems: 'center' }}>
+              <span className="ed-label">Win Rate</span>
+              <span style={{ fontSize: 20, fontWeight: 700, color: report.winRate >= 0.5 ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
+                {Math.round(report.winRate * 100)}%
+              </span>
+            </div>
+            <div className="ed-card" style={{ alignItems: 'center' }}>
+              <span className="ed-label">Difficulty</span>
+              <span className="ed-badge ed-badge-brass">{report.difficulty}</span>
+            </div>
+            <div className="ed-card" style={{ alignItems: 'center' }}>
+              <span className="ed-label">Avg Rounds</span>
+              <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700 }}>{report.avgRounds.toFixed(1)}</span>
+            </div>
+            <div className="ed-card" style={{ alignItems: 'center' }}>
+              <span className="ed-label">Avg Deaths</span>
+              <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700 }}>{report.avgDeaths.toFixed(2)}</span>
+            </div>
+          </div>
+          <div className="ed-card" style={{ maxHeight: 200, overflowY: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--ed-mono)', fontSize: 11 }}>
+              <thead>
+                <tr style={{ color: 'var(--ed-text-3)', textAlign: 'left' }}>
+                  <th style={{ padding: 4 }}>Seed</th>
+                  <th>Outcome</th>
+                  <th>Rounds</th>
+                  <th>Slain</th>
+                  <th>Deaths</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.seeds.map((s) => (
+                  <tr key={s.seed} style={{ borderTop: '1px solid var(--ed-line)' }}>
+                    <td style={{ padding: 4 }}>#{s.seed}</td>
+                    <td>
+                      <span className={`ed-badge ${s.won ? 'ed-badge-ok' : 'ed-badge-fail'}`}>
+                        {s.won ? 'WIN' : 'LOSS'}
+                      </span>
+                    </td>
+                    <td>{s.rounds}</td>
+                    <td>{s.slain}/{s.totalMonsters}</td>
+                    <td>{s.deaths}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Dialog>
+  );
+}
