@@ -93,7 +93,8 @@ export default function App() {
   }, [settings.reducedMotion]);
 
   // outside a quest the title's background plays (it starts once a tap or key lets audio run)
-  const inQuest = screen.id === "game" || screen.id === "results";
+  const inQuest =
+    screen.id === "game" || screen.id === "results" || screen.id === "descend";
   useEffect(() => {
     if (!inQuest) audio.setScene("title");
   }, [inQuest]);

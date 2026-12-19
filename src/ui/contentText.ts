@@ -166,8 +166,11 @@ const TALENT_N: Record<TalentId, number> = {
 
 export const isTalent = (g: Gain): g is TalentId => (TALENTS as readonly string[]).includes(g);
 
+/** A level gain's name key: `talent.<id>` or `gain.<id>`. */
+export const gainKey = (g: Gain): string => (isTalent(g) ? `talent.${g}` : `gain.${g}`);
+
 /** A level gain's name: "+1 attack die", "Blood Rush". */
-export const gainName = (g: Gain): string => (isTalent(g) ? t(`talent.${g}`) : t(`gain.${g}`));
+export const gainName = (g: Gain): string => t(gainKey(g));
 
 /** A level gain's rule in one line (a talent's numbers from TALENT). */
 export const gainRule = (g: Gain): string => (isTalent(g) ? t(`talent.${g}.desc`, { n: TALENT_N[g] }) : t(`gain.${g}.desc`));

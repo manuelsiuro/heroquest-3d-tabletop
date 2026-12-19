@@ -7,7 +7,7 @@ import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
 import { monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ValuableId } from '../engine/types';
-import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, isTalent, roomIsGood } from './contentText';
+import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
@@ -429,7 +429,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.levelUp', { hero: heroName(e.hero), n: e.level, body: LEVEL_BODY }), 'victory');
         break;
       case 'grow':
-        push(ref('log.grow', { hero: heroName(e.hero), gain: ref(isTalent(e.gain) ? `talent.${e.gain}` : `gain.${e.gain}`) }), 'magic');
+        push(ref('log.grow', { hero: heroName(e.hero), gain: ref(gainKey(e.gain)) }), 'magic');
         break;
       case 'won':
         push(ref('log.won'), 'victory');

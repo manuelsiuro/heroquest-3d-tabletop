@@ -52,7 +52,11 @@ for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process
   }
   if (q.roomShapes) console.log('shapes ' + Object.entries(q.roomShapes).map(([ch, sh]) => `${ch} ${sh}`).join(', '));
   console.log(`${q.monsters.length} monsters, ${q.chests.length} chests, wanderer ${q.wanderer}`);
-  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion  ~ water  : rubble  _ chasm  * embers  ░ dark  = bridge  b barrel  ¤ chandelier  / lever  & statue');
+  // the legend comes from the glyph tables, so a new monster, terrain or piece shows up in it
+  const legend = (t: Record<string, string>) => Object.entries(t).map(([id, g]) => `${g} ${id}`).join('  ');
+  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion');
+  console.log(`     ${legend(MON)}`);
+  console.log(`     ${legend(GROUND)}  ${legend(PIECE)}`);
   const errs = validateQuest(q);
   console.log(errs.length ? 'PROBLEMS:\n  ' + errs.join('\n  ') : 'valid');
 }

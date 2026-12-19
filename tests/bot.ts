@@ -92,6 +92,16 @@ const WADE_COST = 1;
 /** What a tile of the last floor's warden's room weighs while it is left alone (`heldWarden`). */
 const WARDEN_COST = 8;
 
+/** Of `places`, the one `h` has the shortest way to (the first on a tie), with that way's length; none if none is reachable. */
+function nearestByPlan(s: GameState, h: HeroState, places: Iterable<readonly [number, number]>, gates = false): { at: [number, number]; len: number } | null {
+  let best: { at: [number, number]; len: number } | null = null;
+  for (const [x, y] of places) {
+    const len = plan(s, h, x, y, gates).length;
+    if (len && len < (best?.len ?? Infinity)) best = { at: [x, y], len };
+  }
+  return best;
+}
+
 /**
  * Planning path over the map: doors count as passable (they can be opened), figures ignored;
  * water and rubble cost 2, embers and marked vents are walked round when it is not too far.
@@ -415,16 +425,7 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
   if (rescue?.freed && rescue.leader === h.id) {
     if (q.objective.kind !== 'escape') return q.start[0];
     // a floor left by its stair: to a tile next to it (stepping on it would leave the floor, failing the other side quests)
-    let best: [number, number] = q.exit!;
-    let bestLen = 9999;
-    for (const [x, y] of stairRing(s, h)) {
-      const len = plan(s, h, x, y).length;
-      if (len && len < bestLen) {
-        bestLen = len;
-        best = [x, y];
-      }
-    }
-    return best;
+    return nearestByPlan(s, h, stairRing(s, h))?.at ?? q.exit!;
   }
   const tile = (x: number, y: number) => y * b.w + x;
   const here = tile(h.x, h.y);
@@ -502,16 +503,13 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
   }
   // nothing reachable: the nearest place behind barred doors (the party fit, the tide low)
   if (budget === Infinity) {
-    let best: [number, number] | null = null;
-    let bestLen = 9999;
-    for (const st of tasks.flatMap((t) => t.stops)) {
-      const len = plan(s, h, st.at % b.w, Math.floor(st.at / b.w), true).length;
-      if (len && len < bestLen) {
-        bestLen = len;
-        best = [st.at % b.w, Math.floor(st.at / b.w)];
-      }
-    }
-    if (best) return best;
+    const near = nearestByPlan(
+      s,
+      h,
+      tasks.flatMap((t) => t.stops).map((st): [number, number] => [st.at % b.w, Math.floor(st.at / b.w)]),
+      true,
+    );
+    if (near) return near.at;
   }
   return escort;
 }
@@ -522,16 +520,19 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
  * with its key, or the door's own logic has them break it down: the leader may be the weaker arm,
  * waiting for them).
  */
+/** A door's two tiles: its own and the one it opens onto. */
+const doorSides = (d: Pick<DoorState, 'x' | 'y' | 'd'>): Array<[number, number]> => [
+  [d.x, d.y],
+  [d.x + DX[d.d], d.y + DY[d.d]],
+];
+
 function escortGoal(s: GameState, h: HeroState, led: HeroState): [number, number] {
   const q = questOf(s);
   const [ex, ey] = q.exit ?? q.start[0];
   if (plan(s, led, ex, ey).length) return [led.x, led.y];
   const bar = gateOn(s, led, plan(s, led, ex, ey, true));
   if (!bar || bar.portcullis || bar.rune) return [led.x, led.y];
-  const sides: Array<[number, number]> = [
-    [bar.x, bar.y],
-    [bar.x + DX[bar.d], bar.y + DY[bar.d]],
-  ];
+  const sides = doorSides(bar);
   // the side the leader cannot reach (an escort with the key walks there, opening it on the way)
   const far = sides.find(([x, y]) => !plan(s, led, x, y).length);
   return far && !(far[0] === h.x && far[1] === h.y) ? far : [led.x, led.y];
@@ -561,16 +562,8 @@ function goalFor(run: BotRun, h: HeroState): [number, number] | null {
   // the place is collapsing: everyone runs for the exit
   if (s.collapse) return q.exit!;
   if (foes.length) {
-    let best: [number, number] | null = null;
-    let bestLen = 9999;
-    for (const m of foes) {
-      const p = plan(s, h, m.x, m.y);
-      if (p.length && p.length < bestLen) {
-        bestLen = p.length;
-        best = [m.x, m.y];
-      }
-    }
-    if (best && bestLen < 14) return best;
+    const near = nearestByPlan(s, h, foes.map((m): [number, number] => [m.x, m.y]));
+    if (near && near.len < 14) return near.at;
   }
   // a delve floor's side quests before its main goal (as far as the party's state allows)
   const side = sideGoal(run, h);
@@ -604,16 +597,7 @@ function goalFor(run: BotRun, h: HeroState): [number, number] | null {
     }
     case 'seal': {
       const left = s.props.filter((p) => !p.sealed && p.type === 'ward_altar');
-      let best: [number, number] | null = null;
-      let bestLen = 9999;
-      for (const p of left) {
-        const len = plan(s, h, p.x, p.y).length;
-        if (len && len < bestLen) {
-          bestLen = len;
-          best = [p.x, p.y];
-        }
-      }
-      return best;
+      return nearestByPlan(s, h, left.map((p): [number, number] => [p.x, p.y]))?.at ?? null;
     }
   }
 }
@@ -698,10 +682,7 @@ function unbar(run: BotRun, h: HeroState, door: DoorState, depth = 0): number[] 
   // the door's near side: the hero walks up to it there (`short`: to the tile before it, leaving it free)
   const toDoor = (short = false): number[] | null => {
     if (atDoor(door, h)) return null;
-    const sides = [
-      [door.x, door.y],
-      [door.x + DX[door.d], door.y + DY[door.d]],
-    ].map(([x, y]) => plan(s, h, x, y));
+    const sides = doorSides(door).map(([x, y]) => plan(s, h, x, y));
     const p = sides.filter((pp) => pp.length).sort((a, c) => a.length - c.length)[0];
     if (!p) return null;
     return short ? (p.length > 1 ? p.slice(0, -1) : null) : p;
@@ -716,7 +697,7 @@ function unbar(run: BotRun, h: HeroState, door: DoorState, depth = 0): number[] 
   };
   const bash = (): 'acted' | null => (bashTargets(s, h).includes(door.id) && act(run, { a: 'bash', id: door.id }) ? 'acted' : null);
   // a weak arm leaves the door to a stronger one nearby (each blow raises the tide)
-  const weak = s.heroes.some((o) => onBoard(o) && o !== h && heroAtk(o) > heroAtk(h) && Math.abs(o.x - door.x) + Math.abs(o.y - door.y) <= 8);
+  const strongerNear = s.heroes.some((o) => onBoard(o) && o !== h && heroAtk(o) > heroAtk(h) && Math.abs(o.x - door.x) + Math.abs(o.y - door.y) <= 8);
   const towards = (x: number, y: number): number[] | 'acted' | null => {
     const p = plan(s, h, x, y);
     if (p.length) return p;
@@ -745,7 +726,7 @@ function unbar(run: BotRun, h: HeroState, door: DoorState, depth = 0): number[] 
     }
   }
   // stuck, or a key out of reach: break it down
-  if (weak) return atDoor(door, h) ? aside() : toDoor(true);
+  if (strongerNear) return atDoor(door, h) ? aside() : toDoor(true);
   return bash() ?? toDoor();
 }
 
@@ -995,8 +976,8 @@ function heroTurn(run: BotRun) {
       }
       p = way;
     } else if (!p.length) {
-      // the way is barred by a portcullis: pull its lever, or walk to it
-      const gate = gateOn(s, h, plan(s, h, goal[0], goal[1], true));
+      // the way is barred by a portcullis (found above): pull its lever, or walk to it
+      const gate = bar;
       const lever = gate && leverOf(s, gate.id);
       if (!lever) break;
       if (interactables(s, h).includes(lever.id)) {

@@ -822,7 +822,7 @@ const raw: Record<Key, string> = {
   'side.banner.failed.braziers': 'Le caveau reste clos',
   'side.prisoner.name': 'le captif',
   'side.map': 'quête secondaire',
-  'log.side.free': '{hero} brise les chaînes de {name}. « Menez-moi à l’escalier ! »',
+  'log.side.free': '{hero} libère {name} de ses chaînes. « Menez-moi à l’escalier ! »',
   'log.side.lead': '{hero} guide désormais {name}.',
   'log.side.done': 'Quête secondaire accomplie : {quest}.',
   'log.side.failed': 'Quête secondaire échouée : {quest}.',

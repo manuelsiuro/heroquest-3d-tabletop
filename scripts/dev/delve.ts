@@ -5,10 +5,11 @@ import { DELVE_SIZE_IDS, type DelveSize } from '../../src/content/delve/spec';
 import { buildBoard } from '../../src/engine/board';
 import { validateQuest } from '../../src/engine/validate';
 
-const size = (process.argv[2] ?? 'long') as DelveSize;
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const size = (args[0] ?? 'long') as DelveSize;
 if (!DELVE_SIZE_IDS.includes(size)) throw new Error(`size: ${DELVE_SIZE_IDS.join(', ')}`);
-const floors = Number(process.argv[3] ?? 3);
-const seeds = Number(process.argv[4] ?? 1);
+const floors = Number(args[1] ?? 3);
+const seeds = Number(args[2] ?? 1);
 const showMap = process.argv.includes('--map');
 let bad = 0;
 for (let seed = 1; seed <= seeds; seed++) {

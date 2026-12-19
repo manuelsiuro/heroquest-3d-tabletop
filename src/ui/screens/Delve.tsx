@@ -10,7 +10,9 @@ import { useMenuStage } from '../stage/menuStage';
 /** The sizes a player may choose (the stress maps and the shape gallery only on the developer's server). */
 const SIZES: DelveSize[] = DELVE_SIZE_IDS.filter((s) => (s !== 'stress' && s !== 'colossal' && s !== 'shapes') || import.meta.env.DEV);
 const FLOORS = [1, 2, 3];
-const newSeed = () => 1 + Math.floor(Math.random() * 999_999);
+const newSeed = () => String(1 + Math.floor(Math.random() * 999_999));
+/** The typed seed as a number: digits only, 1 to 999 999 999 (an empty box gives 1). */
+const seedOf = (text: string) => Math.max(1, Math.min(999_999_999, Number(text.replace(/\D/g, '')) || 1));
 
 function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T; options: Array<[T, string]>; set(v: T): void }) {
   return (
@@ -42,6 +44,7 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
   useMenuStage('gate');
   const [size, setSize] = useState<DelveSize>('long');
   const [floors, setFloors] = useState(3);
+  // the box keeps what is typed (it may be empty for a moment); the number is read on the way down
   const [seed, setSeed] = useState(newSeed);
   return (
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
@@ -72,7 +75,8 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
                   className="f-num min-h-11 w-36 rounded-sm border border-[rgba(200,160,110,0.3)] bg-[rgba(10,8,7,0.6)] px-3 text-[1rem] text-[#eadbbf]"
                   inputMode="numeric"
                   value={seed}
-                  onChange={(e) => setSeed(Math.max(1, Math.min(999_999_999, Number(e.target.value.replace(/\D/g, '')) || 1)))}
+                  onChange={(e) => setSeed(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                  onBlur={() => setSeed(String(seedOf(seed)))}
                 />
                 <button className="f-btn" onClick={() => setSeed(newSeed())}>
                   <Icon name="dice" size={18} />
@@ -83,7 +87,7 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
             </div>
           </div>
           <div className="px-5 pt-1 pb-4">
-            <button className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]" onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed }))} data-autofocus>
+            <button className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]" onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed: seedOf(seed) }))} data-autofocus>
               <Icon name="forward" size={18} />
               {t('delve.begin')}
             </button>

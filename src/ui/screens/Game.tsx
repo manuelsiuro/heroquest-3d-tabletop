@@ -662,8 +662,8 @@ export function Game(props: {
         />
       )}
 
-      {/* a trinket offer waits for the step's animation, and for the menu and the inventory to close */}
-      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && (
+      {/* a trinket offer waits for the step's animation, and for the menu, the inventory and the map to close */}
+      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && !levelMap && (
         <TrinketOffer
           key={s.offer.options.join()}
           offer={s.offer}
@@ -676,7 +676,7 @@ export function Game(props: {
       )}
 
       {/* a delve hero's level choice, at a calm moment: after the step, with no trinket offer or panel open */}
-      {grower && !s.offer && !busy && !intro && !menu && !inventory && (
+      {grower && !s.offer && !busy && !intro && !menu && !inventory && !levelMap && (
         <LevelUpChoice
           key={`${grower.id}-${grower.growth!.picks.length}`}
           hero={grower}

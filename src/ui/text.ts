@@ -37,7 +37,9 @@ export const questT = (id: string, part: 'title' | 'brief' | 'goal') => tr(quest
  */
 export function monsterName(m: Pick<MonsterState, 'name' | 'type' | 'elite'>): TextRef {
   const base = ref(m.name ?? `monster.${m.type}`);
-  if (!m.elite) return base;
+  // a side quest's champion goes by its own name ("Varnok the Unbowed"), as in its quest's title:
+  // its trait's French form would agree with the monster type, not with the name
+  if (!m.elite || m.name?.startsWith('champion.')) return base;
   const fem = t('foe.feminine', undefined, 'fr').split(' ').includes(m.type);
   return ref(`foe.elite.${m.elite}${fem ? '.f' : ''}`, { name: base });
 }
