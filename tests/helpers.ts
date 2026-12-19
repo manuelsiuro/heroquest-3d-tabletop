@@ -1,6 +1,8 @@
 // Shared by the rules suites: set up a board, place heroes, run actions and read the events.
 import { expect } from 'vitest';
 import { eventCardIndex } from '../src/content/events';
+import { forceSidequests } from '../src/content/delve/sidequests';
+import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
 import { ASHGATE } from '../src/content/quests/ashgate';
 import * as dev from '../src/engine/devOps';
@@ -8,7 +10,7 @@ import type { Ctx } from '../src/engine/ctx';
 import { boardOfState, heroById } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
-import { Action, GameEvent, GameState, HeroClass, QuestDef } from '../src/engine/types';
+import { Action, GameEvent, GameState, HeroClass, QuestDef, SidequestKind } from '../src/engine/types';
 
 export const hero = heroById;
 export const W = (s: GameState) => boardOfState(s).w;
@@ -91,3 +93,20 @@ export function run(s: GameState, fn: (ctx: Ctx) => unknown) {
 
 /** A context on `s` itself, for engine functions called outside an action. */
 export const ctxOf = (s: GameState): Ctx => ({ s, b: boardOfState(s), q: questById(s.questId), ev: [] });
+
+/**
+ * Long delve floors made with exactly the given side quests, from `firstSeed` up: a floor is made
+ * once and cached, so each test file takes seeds of its own.
+ */
+export function sidequestFloors(firstSeed: number) {
+  let nextSeed = firstSeed;
+  return function floorWith(kinds: SidequestKind[], floor = 0, floors = 3): string {
+    for (let tries = 0; tries < 30; tries++) {
+      const id = delveId({ size: 'long', floors, floor, seed: nextSeed++ });
+      forceSidequests(id, kinds);
+      const q = questById(id);
+      if (kinds.every((k) => q.sidequests?.some((sq) => sq.kind === k))) return id;
+    }
+    throw new Error(`no floor with ${kinds.join(', ')}`);
+  };
+}

@@ -23,19 +23,9 @@ import { questFigures } from '../src/render/models';
 import { linesFor } from '../src/ui/chronicle';
 import { sidequestLines } from '../src/ui/sidequests';
 import { actorName, tr } from '../src/ui/text';
-import { hero, of, ok, place, revive, run, sandbox } from './helpers';
+import { hero, of, ok, place, revive, run, sandbox, sidequestFloors } from './helpers';
 
-/** A floor made with exactly these side quests (each test its own seeds: floors are made once). */
-let nextSeed = 880001;
-function floorWith(kinds: SidequestKind[], floor = 0, floors = 3): string {
-  for (let tries = 0; tries < 30; tries++) {
-    const id = delveId({ size: 'long', floors, floor, seed: nextSeed++ });
-    forceSidequests(id, kinds);
-    const q = questById(id);
-    if (kinds.every((k) => q.sidequests?.some((sq) => sq.kind === k))) return id;
-  }
-  throw new Error(`no floor with ${kinds.join(', ')}`);
-}
+const floorWith = sidequestFloors(880001);
 
 const defOf = (s: GameState, kind: SidequestKind): SidequestDef => questById(s.questId).sidequests!.find((d) => d.kind === kind)!;
 const stOf = (s: GameState, kind: SidequestKind) => s.sidequests!.find((x) => x.id === defOf(s, kind).id)!;

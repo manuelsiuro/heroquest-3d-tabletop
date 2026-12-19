@@ -2,8 +2,6 @@
 // in the warden's blast still counts, a hulk felled by the thorn band throws nobody, a throw stops
 // where a step would wake a lurking ghoul; and the content helpers the interface reads.
 import { describe, expect, it } from 'vitest';
-import { forceSidequests } from '../src/content/delve/sidequests';
-import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
 import { CHAMPION_TRAITS, captiveKey, captiveOf, companionFigure } from '../src/content/sidequests';
 import { runEnemyPhase } from '../src/engine/ai';
@@ -13,19 +11,10 @@ import { holdingWin } from '../src/engine/outcome';
 import { killAll } from '../src/engine/devOps';
 import { prisonerPeril } from '../src/engine/sidequest';
 import { boardOfState, hazardous, isFree, nearestHero, touching } from '../src/engine/queries';
-import { DX, DY, ELITE_TRAITS, GameState, type SidequestKind } from '../src/engine/types';
-import { hero, of, place, revive, run, sandbox } from './helpers';
+import { DX, DY, ELITE_TRAITS, GameState } from '../src/engine/types';
+import { hero, of, place, revive, run, sandbox, sidequestFloors } from './helpers';
 
-let nextSeed = 990001;
-function floorWith(kinds: SidequestKind[], floor = 0, floors = 3): string {
-  for (let tries = 0; tries < 30; tries++) {
-    const id = delveId({ size: 'long', floors, floor, seed: nextSeed++ });
-    forceSidequests(id, kinds);
-    const q = questById(id);
-    if (kinds.every((k) => q.sidequests?.some((sq) => sq.kind === k))) return id;
-  }
-  throw new Error(`no floor with ${kinds.join(', ')}`);
-}
+const floorWith = sidequestFloors(990001);
 
 /** A free tile next to (x, y) with no wall or closed door between, not `not`. */
 function besides(s: GameState, x: number, y: number, not?: [number, number]): [number, number] {

@@ -139,6 +139,23 @@ export function darkReverb(ctx: BaseAudioContext, rand: () => number = Math.rand
   return ir;
 }
 
+
+/**
+ * A note's loudness over time: up to `vol` in `attack`, then down to silence by `dur`; with a
+ * `release`, held flat and let go linearly over its last `release` seconds, else an exponential fall.
+ */
+function envelope(gain: AudioParam, t: number, attack: number, dur: number, vol: number, release?: number) {
+  gain.setValueAtTime(0.0001, t);
+  if (release) {
+    gain.linearRampToValueAtTime(vol, t + attack);
+    gain.setValueAtTime(vol, Math.max(t + attack, t + dur - release));
+    gain.linearRampToValueAtTime(0.0001, t + dur);
+  } else {
+    gain.exponentialRampToValueAtTime(vol, t + attack);
+    gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+}
+
 export class Soundscape {
   private bus: GainNode;
   private explore: GainNode;
@@ -438,15 +455,7 @@ export class Soundscape {
     if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(18, o.slideTo), t + dur);
     if (o.detune) osc.detune.value = o.detune;
     const attack = Math.min(o.attack ?? 0.01, dur * 0.6);
-    g.gain.setValueAtTime(0.0001, t);
-    if (o.release) {
-      g.gain.linearRampToValueAtTime(o.vol, t + attack);
-      g.gain.setValueAtTime(o.vol, Math.max(t + attack, t + dur - o.release));
-      g.gain.linearRampToValueAtTime(0.0001, t + dur);
-    } else {
-      g.gain.exponentialRampToValueAtTime(o.vol, t + attack);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    }
+    envelope(g.gain, t, attack, dur, o.vol, o.release);
     let node: AudioNode = osc;
     if (o.filter) {
       const f = c.createBiquadFilter();
@@ -479,15 +488,7 @@ export class Soundscape {
     f.Q.value = o.q ?? 1;
     const g = c.createGain();
     const attack = Math.min(o.attack ?? 0.005, dur * 0.6);
-    g.gain.setValueAtTime(0.0001, t);
-    if (o.release) {
-      g.gain.linearRampToValueAtTime(o.vol, t + attack);
-      g.gain.setValueAtTime(o.vol, Math.max(t + attack, t + dur - o.release));
-      g.gain.linearRampToValueAtTime(0.0001, t + dur);
-    } else {
-      g.gain.exponentialRampToValueAtTime(o.vol, t + attack);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    }
+    envelope(g.gain, t, attack, dur, o.vol, o.release);
     src.connect(f).connect(g).connect(o.dest ?? this.shots);
     if (o.rev) {
       const s = c.createGain();
