@@ -3,7 +3,7 @@
 // generator puts them, and that no written quest ever meets one.
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../src/content/delve/generate';
-import { DEEP_KINDS, VARIANTS } from '../src/content/delve/enemies';
+import { DEEP_KINDS, VARIANTS } from '../src/content/deepFoes';
 import { DELVE_SIZE_IDS } from '../src/content/delve/spec';
 import { MONSTERS, figureKind } from '../src/content/monsters';
 import { BEHAVIOUR } from '../src/content/pieces';

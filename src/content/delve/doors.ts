@@ -9,10 +9,8 @@
 import { buildBoard, EDGE_OPEN, EDGE_WALL, type Board } from '../../engine/board';
 import { progressReach, questGround } from '../../engine/validate';
 import { DX, DY, KEY_COLORS, type ChestDef, type ConsumableId, type DoorDef, type KeyColor, type KeyDef, type PieceDef, type QuestDef, type Theme } from '../../engine/types';
-import { rng } from '../../lib/math';
-import { DELVE_SIZES, type DelveSize, type DelveSpec } from './spec';
-
-type Rand = () => number;
+import { doorTiles, occupancy, roomStaysOpen, shuffle, SIDE, stepsFrom, type Occupancy, type Rand } from './grid';
+import { depthOf, floorRand, STREAM, type DelveSize, type DelveSpec } from './spec';
 
 /** How many of each a floor tries for, by size. */
 const DOOR_WORKS: Record<DelveSize, { secretRooms: number; locks: number; seals: number; stuck: number }> = {
@@ -30,7 +28,6 @@ const CHANCE = { illusory: 0.3, passage: 0.3, hint: 0.5, loopIllusory: 0.35, key
 /** Secret room themes. */
 const CACHE_THEMES: Theme[] = ['crypt', 'cell', 'library', 'shrine'];
 const CACHE_ITEMS: ConsumableId[] = ['draught', 'holy_water', 'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'];
-const SIDE = ['N', 'E', 'S', 'W'] as const;
 /** Ordinary doors looked at for locks, seals or swelling. */
 const TRIES = 40;
 
@@ -39,9 +36,9 @@ const TRIES = 40;
  * letters of the floor's treasure vaults (loot.ts); a vault's one door is the first a lock is tried on.
  */
 export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vaults: string[] = []): QuestDef {
-  const r = rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + 6007);
+  const r = floorRand(spec, attempt, STREAM.doors);
   const want = DOOR_WORKS[spec.size];
-  const depth = spec.floor + DELVE_SIZES[spec.size].depthBonus;
+  const depth = depthOf(spec);
   const out: QuestDef = {
     ...q,
     map: q.map.slice(),
@@ -82,11 +79,7 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
   const startRoom = b.region[out.start[0][1] * W + out.start[0][0]];
 
   // a treasure vault's door (either of its tiles in a vault room): locked whenever its key can lie outside
-  const vaultDoor = (i: number) => {
-    const d = out.doors[i];
-    const k = SIDE.indexOf(d.d);
-    return vaults.includes(q.map[d.y][d.x]) || vaults.includes(q.map[d.y + DY[k]]?.[d.x + DX[k]] ?? '#');
-  };
+  const vaultDoor = (i: number) => doorTiles(out.doors[i], W).some((t) => vaults.includes(q.map[Math.floor(t / W)]?.[t % W] ?? '#'));
   const vaultFirst = out.doors.map((_, i) => i).filter((i) => isPlain(out.doors[i]) && vaultDoor(i));
 
   // locked doors, one key colour each; the key on the side the company comes from
@@ -150,42 +143,8 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
 
 // ---------------------------------------------------------------- what stands where
 
-interface Occupancy {
-  /** Something stands or lies there (figures, objects, traps, terrain, the start, the stair). */
-  taken: Uint8Array;
-  /** Nobody stands there (furniture, chests, altars, solid pieces). */
-  solid: Uint8Array;
-  /** Either side of a door. */
-  doorway: Uint8Array;
-}
-
-function occupancy(q: QuestDef, W: number, H: number): Occupancy {
-  const o: Occupancy = { taken: new Uint8Array(W * H), solid: new Uint8Array(W * H), doorway: new Uint8Array(W * H) };
-  const put = (x: number, y: number, solid = false) => {
-    if (x < 0 || y < 0 || x >= W || y >= H) return;
-    o.taken[y * W + x] = 1;
-    if (solid) o.solid[y * W + x] = 1;
-  };
-  for (const [x, y] of q.start) put(x, y);
-  if (q.exit) put(q.exit[0], q.exit[1]);
-  for (const f of q.furniture) for (let dy = 0; dy < (f.h ?? 1); dy++) for (let dx = 0; dx < (f.w ?? 1); dx++) put(f.x + dx, f.y + dy, true);
-  for (const c of q.chests) put(c.x, c.y, true);
-  for (const p of q.props ?? []) put(p.x, p.y, true);
-  for (const m of q.monsters) put(m.x, m.y);
-  for (const t of q.traps) put(t.x, t.y);
-  for (const t of q.terrain ?? []) for (let dy = 0; dy < (t.h ?? 1); dy++) for (let dx = 0; dx < (t.w ?? 1); dx++) put(t.x + dx, t.y + dy);
-  for (const p of q.pieces ?? []) {
-    for (const [x, y] of p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]]) put(x, y, p.type !== 'chandelier' && p.type !== 'bridge' && p.type !== 'sconce');
-  }
-  if (q.companion) put(q.companion.x, q.companion.y);
-  for (const d of q.doors) markDoorway(o, d, W);
-  return o;
-}
-
 function markDoorway(o: Occupancy, d: DoorDef, W: number) {
-  const k = SIDE.indexOf(d.d);
-  o.doorway[d.y * W + d.x] = 1;
-  o.doorway[(d.y + DY[k]) * W + d.x + DX[k]] = 1;
+  for (const i of doorTiles(d, W)) o.doorway[i] = 1;
 }
 
 /** An ordinary door: not secret, not a portcullis, nothing of this module's yet. */
@@ -201,41 +160,18 @@ function goalTile(q: QuestDef, W: number): number {
 
 /** The tile of a door's two that lies in `reach`. */
 function nearSide(d: DoorDef, reach: Uint8Array, W: number): number {
-  const k = SIDE.indexOf(d.d);
-  return reach[d.y * W + d.x] ? d.y * W + d.x : (d.y + DY[k]) * W + d.x + DX[k];
+  const [a, c] = doorTiles(d, W);
+  return reach[a] ? a : c;
 }
 
 /** How many of a door's two tiles lie in `reach` (1: the door stands between reached and not). */
 function sideReached(d: DoorDef, reach: Uint8Array, W: number): number {
-  const k = SIDE.indexOf(d.d);
-  return reach[d.y * W + d.x] + reach[(d.y + DY[k]) * W + d.x + DX[k]];
+  const [a, c] = doorTiles(d, W);
+  return reach[a] + reach[c];
 }
 
-function shuffle<T>(r: Rand, a: T[]): T[] {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-/** Steps from the start to each reached tile (-1: not reached). */
-function stepsIn(b: Board, reach: Uint8Array, from: number): Int32Array {
-  const dist = new Int32Array(b.w * b.h).fill(-1);
-  dist[from] = 0;
-  const queue = [from];
-  for (let k = 0; k < queue.length; k++) {
-    const i = queue[k];
-    for (let d = 0; d < 4; d++) {
-      if (b.edge[i * 4 + d] === EDGE_WALL) continue;
-      const j = i + DY[d] * b.w + DX[d];
-      if (!reach[j] || dist[j] >= 0) continue;
-      dist[j] = dist[i] + 1;
-      queue.push(j);
-    }
-  }
-  return dist;
-}
+/** Steps from `from` to each tile of `reach` (-1: not reached). */
+const stepsIn = (b: Board, reach: Uint8Array, from: number) => stepsFrom(b.w, b.w * b.h, from, (i, d, j) => b.edge[i * 4 + d] !== EDGE_WALL && reach[j] === 1);
 
 /** A key or a rune stone is this many steps out of the way from the start to its door, at least and at most. */
 const DETOUR = [4, 20];
@@ -307,34 +243,8 @@ function takeKeyBack(q: QuestDef, keys: KeyDef[], color: KeyColor) {
 
 /** A tile for a rune stone: in a reached room, against nothing in the way, leaving the room in one piece. */
 function runestoneSpot(b: Board, reach: Uint8Array, occ: Occupancy, r: Rand, startRoom: number, start: number, near: number): number {
-  const tiles = spotTiles(b, reach, occ, startRoom, detourOf(b, reach, start, near), (i) => roomStaysOpen(b, occ, i));
+  const tiles = spotTiles(b, reach, occ, startRoom, detourOf(b, reach, start, near), (i) => roomStaysOpen(b.roomTiles[b.region[i]], b.w, occ.solid, [i]));
   return tiles.length ? tiles[Math.floor(r() * tiles.length)] : -1;
-}
-
-/** Whether a room's free tiles stay one piece with tile `extra` filled, every solid tile keeping a free neighbour. */
-function roomStaysOpen(b: Board, occ: Occupancy, extra: number): boolean {
-  const room = b.roomTiles[b.region[extra]];
-  const free = new Set(room.filter((i) => i !== extra && !occ.solid[i]));
-  if (!free.size) return false;
-  const first = free.values().next().value!;
-  const seen = new Set([first]);
-  const queue = [first];
-  while (queue.length) {
-    const cur = queue.pop()!;
-    for (let d = 0; d < 4; d++) {
-      const j = cur + DY[d] * b.w + DX[d];
-      if (b.edge[cur * 4 + d] !== EDGE_WALL && free.has(j) && !seen.has(j)) {
-        seen.add(j);
-        queue.push(j);
-      }
-    }
-  }
-  if (seen.size !== free.size) return false;
-  for (const i of room) {
-    if (i !== extra && !occ.solid[i]) continue;
-    if (![0, 1, 2, 3].some((d) => b.edge[i * 4 + d] !== EDGE_WALL && free.has(i + DY[d] * b.w + DX[d]))) return false;
-  }
-  return true;
 }
 
 // ---------------------------------------------------------------- secret rooms

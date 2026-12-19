@@ -1,6 +1,9 @@
 // What names a delve floor: its size, how many floors the delve has, which floor, the seed.
 // The quest id spells all of it out, so a saved game regenerates the same floor.
 
+import type { MonsterType } from '../../engine/types';
+import { rng } from '../../lib/math';
+
 /**
  * The generator's generation: a saved delve game keeps only its state and makes its floor again
  * from the id, so a save from another generation would find another map under its doors, chests
@@ -39,6 +42,41 @@ export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: numbe
   // the developer's shape gallery: every room shape in turn (roomShapes.ts)
   shapes: { w: 60, h: 44, rooms: 24, depthBonus: 0, foes: 1 },
 };
+
+/** The rule numbers a delve floor is built with. */
+export const DELVE = {
+  /** The last floor's master, the Deep Warden: a revenant, tougher, raising skeletons in its second phase. */
+  warden: { type: 'revenant' as MonsterType, body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] as MonsterType[] },
+  /** Gold a floor pays: the last floor `last + lastPerFloor × floors`, any other `floor + floorPerDepth × depth`. */
+  reward: { last: 150, lastPerFloor: 60, floor: 60, floorPerDepth: 30 },
+  /** A floor's place in the campaign (QuestDef.order: how often its foes are elites): `1 + perDepth × depth`, at most `max`. */
+  order: { perDepth: 2, max: 8 },
+};
+
+/** How deep a floor plays: its number from 0, plus its size's depth bonus. */
+export const depthOf = (spec: DelveSpec) => spec.floor + DELVE_SIZES[spec.size].depthBonus;
+
+/**
+ * Each step of building a floor draws from a random stream of its own (named by its salt), so a
+ * change in one step leaves what the others draw alone.
+ */
+export const STREAM = {
+  /** Rooms, corridors, furniture, chests, terrain, pieces, monsters, traps (generate.ts). */
+  floor: 17,
+  /** Room shapes (roomShapes.ts). */
+  shapes: 4243,
+  /** Treasure (loot.ts). */
+  loot: 5003,
+  /** Doors and secrets (doors.ts). */
+  doors: 6007,
+  /** The depths' own monsters and variants (enemies.ts). */
+  foes: 7177,
+  /** Side quests (sidequests.ts). */
+  sidequests: 8209,
+} as const;
+
+/** The random stream `salt` (STREAM) of a floor's try number `attempt`. */
+export const floorRand = (spec: DelveSpec, attempt: number, salt: number) => rng(spec.seed * 7919 + spec.floor * 104729 + attempt * 31 + salt);
 
 const DELVE_PREFIX = 'delve-';
 

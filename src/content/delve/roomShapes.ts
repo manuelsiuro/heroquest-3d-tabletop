@@ -4,8 +4,7 @@
 // rock inside their box too: 1-tile columns, a solid core. Every mask is one 4-connected piece.
 
 import { ROOM_SHAPES, type Biome, type RoomShape, type Theme } from '../../engine/types';
-
-type Rand = () => number;
+import { pick, type Rand } from './grid';
 
 export interface ShapedRoom {
   shape: RoomShape;
@@ -60,8 +59,8 @@ const odd = (v: number) => v | 1;
  */
 export function shapeRoom(r: Rand, biome: Biome, theme: Theme, w0: number, h0: number, opts: { first?: boolean; showcase?: number } = {}): ShapedRoom {
   if (opts.first) {
-    let roll = r() * FIRST.reduce((t, f) => t + f[1], 0);
-    const [shape, , w, h] = FIRST.find((f) => (roll -= f[1]) < 0) ?? FIRST[0];
+    const first = pick(r, FIRST);
+    const [shape, , w, h] = FIRST.find((f) => f[0] === first)!;
     return { shape, w, h, mask: shapeMask(shape, w, h, 0) };
   }
   let shape: RoomShape;
@@ -71,8 +70,7 @@ export function shapeRoom(r: Rand, biome: Biome, theme: Theme, w0: number, h0: n
     // a small room drawn stays a plain one more often (shapes need space)
     const small = Math.max(w0, h0) < 5 ? 2 : 1;
     const table = ROOM_SHAPES.map((s) => [s, (SHAPES_OF[biome][s] ?? 0) * (bias[s] ?? 1) * (s === 'rect' ? small : 1)] as const);
-    let roll = r() * table.reduce((t, row) => t + row[1], 0);
-    shape = (table.find((row) => (roll -= row[1]) < 0) ?? table[0])[0];
+    shape = pick(r, table);
   }
   const [w, h, variant] = sizeFor(shape, w0, h0, r);
   return { shape, w, h, mask: shapeMask(shape, w, h, variant) };
