@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { normalFromHeight } from '../materials';
 import type { FloorKind, WallStyle } from '../biomes';
 import { rng } from '../../lib/math';
-import { makeCanvas } from '../canvas';
+import { makeCanvas, roundRect } from '../canvas';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -39,17 +39,6 @@ function shade(color: string, k: number, a = 1): string {
 const grey = (v: number, a = 1) => `rgba(${v | 0},${v | 0},${v | 0},${a})`;
 /** Roughness (green) and metalness (blue) as a fill colour. */
 const rm = (rough: number, metal = 0, a = 1) => `rgba(0,${Math.round(rough * 255)},${Math.round(metal * 255)},${a})`;
-
-function roundRect(c: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  r = Math.min(r, w / 2, h / 2);
-  c.beginPath();
-  c.moveTo(x + r, y);
-  c.arcTo(x + w, y, x + w, y + h, r);
-  c.arcTo(x + w, y + h, x, y + h, r);
-  c.arcTo(x, y + h, x, y, r);
-  c.arcTo(x, y, x + w, y, r);
-  c.closePath();
-}
 
 /** One drawing surface: colour, height, roughness/metal, and glow where a pattern has one. */
 interface Pen {

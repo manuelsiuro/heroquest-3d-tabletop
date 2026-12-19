@@ -64,10 +64,16 @@ export interface Area {
   y1: number;
 }
 
+/** The side of the floor and wall textures at a tier (the low tier draws them at half size). */
+const texSizeOf = (quality: Quality) => (quality === 'low' ? 128 : 256);
+
+/** What a chunk adds to the board's seed, so each chunk draws its own random look (0: the whole board). */
+const chunkSalt = (b: Board, area?: Area) => (area ? (area.y0 * b.w + area.x0) * 7919 : 0);
+
 /** The look of the wall a room shows at tile i (also what a secret door in it looks like). */
 export function boardWallMaterial(b: Board, quality: Quality, biomeId: Biome, buildings: string) {
   const biome = BIOME_DEFS[biomeId];
-  const texSize = quality === 'low' ? 128 : 256;
+  const texSize = texSizeOf(quality);
   const building = (i: number) => b.region[i] > 0 && buildings.includes(b.letters[b.region[i]]);
   return (i: number): THREE.Material => wallSet(wallStyleOf(b.themes[b.region[i]] as RoomTheme, biomeId, building(i)), biome.stone, texSize);
 }
@@ -77,7 +83,7 @@ export function boardWallMaterial(b: Board, quality: Quality, biomeId: Biome, bu
  * floor kind and wall style), so a chunk does not draw one in the middle of play.
  */
 export function warmBoardMaterials(b: Board, quality: Quality, biomeId: Biome, buildings: string) {
-  const texSize = quality === 'low' ? 128 : 256;
+  const texSize = texSizeOf(quality);
   const wallAt = boardWallMaterial(b, quality, biomeId, buildings);
   const seen = new Set<number>();
   for (let i = 0; i < b.w * b.h; i++) {
@@ -119,9 +125,10 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const group = new THREE.Group();
   group.name = area ? `board@${area.x0},${area.y0}` : 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
-  const r = rng(area ? seed + (area.y0 * b.w + area.x0) * 7919 : seed);
+  const salt = chunkSalt(b, area);
+  const r = rng(seed + salt);
   const biome = BIOME_DEFS[biomeId];
-  const texSize = quality === 'low' ? 128 : 256;
+  const texSize = texSizeOf(quality);
   /** The pillar tiles of the area and their rooms (a column stands on each, on paving of its room). */
   const pillars = new Map<number, number>();
   /** A tile's region; a pillar tile counts as its room's floor (for its paving). */
@@ -208,7 +215,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   // never changes how the rest is laid
   const density = quality === 'low' ? 0 : quality === 'medium' ? 0.3 : 0.55;
   if (density > 0) {
-    const r = rng(area ? seed + 101 + (area.y0 * b.w + area.x0) * 7919 : seed + 101);
+    const r = rng(seed + 101 + salt);
     // open ground grows moss and gathers leaves and stones, never cracks
     const groundMarks: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = {
       grass: { crack: 0, moss: 3, stain: 1, puddle: 1, rubble: 1, soot: 0, straw: 0 },
@@ -296,7 +303,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const outside = biome.outside ?? 'rock';
   let dressing: OutsideDressing | null = null;
   if (rockTiles.length) {
-    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: area ? seed + (area.y0 * b.w + area.x0) * 7919 : seed, fog, group, owned, dummy, tint });
+    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: seed + salt, fog, group, owned, dummy, tint });
     if (dressing) group.add(dressing.group);
   }
 
