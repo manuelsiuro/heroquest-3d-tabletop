@@ -234,18 +234,33 @@ const SERVER: Check[] = [
       const now = hashLines(out);
       const base = await getBaseline('rules.txt');
       const candidate = out.trim();
-      const quests = [...now.keys()].filter((k) => k !== 'ALL');
+      // the written quests' lines, and the generated floors' (delve-gen-<size>, kept out of ALL)
+      const isGen = (k: string) => k.startsWith('delve-gen-');
+      const quests = [...now.keys()].filter((k) => k !== 'ALL' && !isGen(k));
+      const gens = [...now.keys()].filter(isGen);
       if (base === null) return { status: 'warn', summary: `No baseline yet: keep this run (${plural(quests.length, 'quest')}) as the baseline`, candidate };
       const before = hashLines(base);
       const differ = quests.filter((k) => before.get(k) !== now.get(k));
-      const gone = [...before.keys()].filter((k) => k !== 'ALL' && !now.has(k));
-      if (!differ.length && !gone.length) return { status: 'pass', summary: `${plural(quests.length, 'quest')}, the same as the baseline` };
-      return {
-        status: 'fail',
-        summary: `${differ.length + gone.length} of ${plural(quests.length, 'quest')} play differently`,
-        candidate,
-        details: { kind: 'table', head: ['quest', 'baseline', 'now'], rows: [...differ, ...gone].map((k) => [k, before.get(k) ?? 'none', now.get(k) ?? 'gone']) },
-      };
+      const gone = [...before.keys()].filter((k) => k !== 'ALL' && !isGen(k) && !now.has(k));
+      // a generated floor that changed is fine only with DELVE_GEN bumped (old delve saves are then dropped)
+      const genNew = gens.filter((k) => !before.has(k));
+      const genDiffer = gens.filter((k) => before.has(k) && before.get(k) !== now.get(k));
+      if (differ.length || gone.length)
+        return {
+          status: 'fail',
+          summary: `${differ.length + gone.length} of ${plural(quests.length, 'quest')} play differently`,
+          candidate,
+          details: { kind: 'table', head: ['quest', 'baseline', 'now'], rows: [...differ, ...gone].map((k) => [k, before.get(k) ?? 'none', now.get(k) ?? 'gone']) },
+        };
+      if (genDiffer.length)
+        return {
+          status: 'warn',
+          summary: `${plural(quests.length, 'quest')} the same; generated floors changed (${genDiffer.join(', ')}): bump DELVE_GEN in content/delve/spec.ts if that was meant, then keep this run`,
+          candidate,
+          details: { kind: 'table', head: ['floors', 'baseline', 'now'], rows: genDiffer.map((k) => [k, before.get(k)!, now.get(k)!]) },
+        };
+      if (genNew.length) return { status: 'warn', summary: `${plural(quests.length, 'quest')} the same; no baseline for the generated floors yet: keep this run`, candidate };
+      return { status: 'pass', summary: `${plural(quests.length, 'quest')} and the generated floors, the same as the baseline` };
     },
     saveBaseline: (c) => putBaseline('rules.txt', c + '\n'),
   },
