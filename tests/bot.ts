@@ -55,7 +55,7 @@ import {
 import { createGame, freshParty } from '../src/engine/state';
 import { gainOptions, pendingPicks, statPicks } from '../src/engine/growth';
 import type { Board } from '../src/engine/board';
-import { Action, DoorState, DX, DY, Gain, GameEvent, GameState, GROWTH_STATS, GrowthStat, HeroClass, HeroState, ItemId, PartyHero, QuestDef, SidequestDef, SidequestState, TrinketId } from '../src/engine/types';
+import { Action, DoorState, DX, DY, Gain, GameEvent, GameState, GROWTH_STATS, GrowthStat, HeroClass, HeroState, ItemId, MonsterState, PartyHero, QuestDef, SidequestDef, SidequestState, TrinketId } from '../src/engine/types';
 
 /** The direction (0-3) from tile `from` to the neighbouring tile `to`. */
 const dirTo = (b: Board, from: number, to: number) => [0, 1, 2, 3].find((d) => from + DY[d] * b.w + DX[d] === to)!;
@@ -64,8 +64,12 @@ export interface BotRun {
   state: GameState;
   events: GameEvent[];
   actions: Action[];
-  /** A delve floor's tide rose high: side quests wait (but for a short detour) until it falls back a level. */
+  /** A delve floor's tide rose high: only side quests cheap on the way (TIDE_DETOUR) until it falls back a level. */
   tideHigh?: boolean;
+  /** Planning costs from side quests' places (`floodOf`), while `key` (the doors, the round) holds. */
+  floods?: { key: string; at: Map<number, Int32Array> };
+  /** The side quests the party set out for (`Task` keys), and the place each hero walks to (a tile). */
+  route?: { tasks: Set<string>; goal: Map<string, number> };
 }
 
 function act(run: BotRun, a: Action): boolean {
@@ -85,6 +89,8 @@ const CRACK_COST = 3;
 const TRAP_COST = 12;
 /** What wading weighs on top of its movement where rising water chills (a flood trigger with `chill`). */
 const WADE_COST = 1;
+/** What a tile of the last floor's warden's room weighs while it is left alone (`heldWarden`). */
+const WARDEN_COST = 8;
 
 /**
  * Planning path over the map: doors count as passable (they can be opened), figures ignored;
@@ -94,11 +100,24 @@ const WADE_COST = 1;
  */
 function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false): number[] {
   const b = boardOfState(s);
+  const start = h.y * b.w + h.x;
+  const goal = gy * b.w + gx;
+  const { prev } = search(s, h, start, goal, gates);
+  if (prev[goal] === -2) return [];
+  const out: number[] = [];
+  for (let c = goal; c !== start; c = prev[c]) out.push(c);
+  return out.reverse();
+}
+
+/**
+ * What `plan` walks: the cheapest way from tile `start` (the planning cost of each tile, -1 where
+ * it is out of reach, and the tile each came from), as far as `goal`, or everywhere when goal is -1.
+ */
+function search(s: GameState, h: HeroState, start: number, goal: number, gates: boolean): { cost: Int32Array; prev: Int32Array } {
+  const b = boardOfState(s);
   const n = b.w * b.h;
   const prev = new Int32Array(n).fill(-2);
   const cost = new Int32Array(n).fill(-1);
-  const start = h.y * b.w + h.x;
-  const goal = gy * b.w + gx;
   const found = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
   // where the water rises and chills, wading costs a little more
   const chill = (questOf(s).triggers ?? []).some((tr) => tr.flood?.chill) ? WADE_COST : 0;
@@ -106,10 +125,13 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false)
   const held = heldExit(s);
   // on a floor with side quests a search may have found a trap in the only way on: over it, at a cost
   const trapWay = s.sidequests !== undefined;
+  // the last floor's warden left alone: its room walked round
+  const warden = heldWarden(s);
+  const ward = warden ? b.region[warden.y * b.w + warden.x] : -1;
   prev[start] = -1;
   cost[start] = 0;
   const buckets: number[][] = [[start]];
-  for (let k = 0; k < buckets.length && (cost[goal] === -1 || k < cost[goal]); k++) {
+  for (let k = 0; k < buckets.length && (goal < 0 || cost[goal] === -1 || k < cost[goal]); k++) {
     for (const cur of buckets[k] ?? []) {
       if (cost[cur] !== k) continue;
       const x = cur % b.w;
@@ -126,7 +148,7 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false)
         const ni = (y + DY[d]) * b.w + x + DX[d];
         if (ni !== goal && (!standable(s, b, ni) || (found.has(ni) && !trapWay) || ni === held)) continue;
         const c =
-          k + moveCost(s, ni) + (trapWay && found.has(ni) ? TRAP_COST : 0) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0);
+          k + moveCost(s, ni) + (trapWay && found.has(ni) ? TRAP_COST : 0) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0) + (ward >= 0 && b.region[ni] === ward ? WARDEN_COST : 0);
         if (cost[ni] !== -1 && cost[ni] <= c) continue;
         cost[ni] = c;
         prev[ni] = cur;
@@ -134,32 +156,39 @@ function plan(s: GameState, h: HeroState, gx: number, gy: number, gates = false)
       }
     }
   }
-  if (prev[goal] === -2) return [];
-  const out: number[] = [];
-  for (let c = goal; c !== start; c = prev[c]) out.push(c);
-  return out.reverse();
+  return { cost, prev };
 }
 
 const hazardsOn = (s: GameState, path: number[]) => path.filter((i) => hazardous(s, i)).length;
 
 // ---------------------------------------------------------------- the Deep Vaults' side quests
 
-/** The party goes after side quests only while it has this share of its Body left (the fallen's lost)... */
+/** The party goes after side quests anywhere only while it has this share of its Body left (the fallen's lost)... */
 const SIDE_HURT = 0.5;
 /**
- * ...and the Ash Tide has not reached this level (engine/tide.ts); else the main goal comes first
- * until it falls back below the level under it (it rises a little every round: without the margin
- * the party would turn back and forth between the side quest and the stair).
+ * ...and the Ash Tide has not reached this level (engine/tide.ts); else only those cheap on the way
+ * (TIDE_DETOUR) until it falls back below the level under it (it rises a little every round:
+ * without the margin the party would turn back and forth between the side quest and the stair).
  */
 const SIDE_TIDE = 3;
 /** A champion is hunted only while the party has this share of its Body left. */
 const CHAMPION_FIT = 0.75;
 /** A hero with this share of their Body or less goes after none themselves: they stay with a fitter ally. */
 const SIDE_WEAK = 1 / 3;
-/** The party hurt or the tide high, a side quest's place this many steps away or less is still worth the detour. */
-const SIDE_DETOUR = 16;
-/** A vault's brazier pushes the tide back when lit: with the tide high (the party not hurt), worth a longer detour. */
-const BRAZIER_DETOUR = 20;
+/** The party hurt: a side quest is still taken when it adds this many steps or less to the way to the main goal. */
+const SIDE_DETOUR = 24;
+/** The party fit but the tide high: a side quest is still taken when it adds this many steps or less. */
+const TIDE_DETOUR = 80;
+/** A vault's braziers push the tide back when lit: their detour may be this much longer. */
+const BRAZIER_SHARE = 1.5;
+/** The vault's chest, once its braziers are lit (the side quest done), is worth this share of a side quest's detour. */
+const VAULT_SHARE = 0.5;
+/** A side quest the party set out for stays on its route while its detour is within this share of what it may add. */
+const ROUTE_STAY = 1.5;
+/** A hero keeps walking to the place they set out for unless another order of the route is this many steps shorter. */
+const ROUTE_KEEP = 12;
+/** The planning costs from a side quest's place are kept this many rounds (while no door changes). */
+const FLOOD_ROUNDS = 4;
 
 /** The floor's open side quests, each with its definition (none on a written quest). */
 function openSidequests(s: GameState): Array<[SidequestState, SidequestDef]> {
@@ -194,12 +223,12 @@ function heldExit(s: GameState): number {
   return q.exit[1] * boardOfState(s).w + q.exit[0];
 }
 
-/** The party is fit for side quests: `share` of its Body left (a fallen hero's counts as lost), the tide not high. */
-function sideFit(s: GameState, tideHigh: boolean, share = SIDE_HURT): boolean {
+/** The party is fit for side quests: `share` of its Body left (a fallen hero's counts as lost). */
+function sideFit(s: GameState, share = SIDE_HURT): boolean {
   const company = s.heroes.filter((x) => !x.escaped);
   const body = company.reduce((n, x) => n + (onBoard(x) ? x.body : 0), 0);
   const max = company.reduce((n, x) => n + x.maxBody, 0);
-  return !tideHigh && body > 0 && body >= max * share;
+  return body > 0 && body >= max * share;
 }
 
 /** Whether the tide is (still) too high for side quests, given what it was. */
@@ -242,87 +271,244 @@ function stairRing(s: GameState, h: HeroState): Array<[number, number]> {
   return out;
 }
 
+/** A place on a side quest's route: walked to at tile `at`, left from tile `out` (the last floor's captive is led from their cell to the stair the company came by). */
+interface Stop {
+  id: number;
+  at: number;
+  out: number;
+  /** Only once every other stop is done (the prisoner, then led straight to the stair down). */
+  last?: boolean;
+}
+
+/** An open side quest's stops, and how many steps it may add to the way to the main goal. */
+interface Task {
+  /** The side quest's id, or `vault` for the chest of a vault whose braziers are lit. */
+  key: string;
+  stops: Stop[];
+  budget: number;
+}
+
+/** The planning costs (`search`) from tile `at` to every tile, kept for a few rounds while no door changes. */
+function floodOf(run: BotRun, h: HeroState, at: number): Int32Array {
+  const s = run.state;
+  const doors = s.doors.map((d) => (d.open ? 1 : 0) + (d.found ? 2 : 0) + (barred(d, h) ? 4 : 0)).join('');
+  const key = `${Math.floor(s.round / FLOOD_ROUNDS)}|${heldExit(s)}|${doors}`;
+  if (run.floods?.key !== key) run.floods = { key, at: new Map() };
+  let f = run.floods.at.get(at);
+  if (!f) {
+    f = search(s, h, at, -1, false).cost;
+    run.floods.at.set(at, f);
+  }
+  return f;
+}
+
 /**
- * Where hero h goes for the floor's side quests, or null (the main goal then). While the party is
- * fit: the prisoner (to free them) and, leading them, the stair; the relic's chest (or the secret
- * door shutting its room, to search for it), or where it was dropped; every brazier of a vault
- * still to light, then the vault's chest; the champion, while the party is in good shape. The
- * nearest reachable place first; one behind barred doors only when nothing is reachable (the
- * doors' own logic then opens the way). The party hurt or the tide high, only what lies a few steps
- * away (a vault's brazier a little farther, as it pushes the tide back, unless the party is hurt),
- * and the prisoner's leader heads for the stair as the main goal does. A hero
- * with nothing of their own to do (or too hurt) stays with the prisoner's leader, fit or not, so
- * the prisoner reaches the stair first; one too hurt otherwise stays with a fitter ally.
+ * The cheapest order found for `stops` from tile `from` (a `last` stop kept last), and
+ * on to the main goal (`home`: the steps left from a tile): its cost and its first stop. Each
+ * possible first stop, then the nearest next one each time.
  */
-function sideGoal(s: GameState, h: HeroState, tideHigh: boolean): [number, number] | null {
+function tour(stops: Stop[], from: number, d: (a: number, to: number) => number, home: (a: number) => number, keep = -1): { cost: number; first?: Stop } {
+  if (!stops.length) return { cost: home(from) };
+  const ok = (st: Stop, used: Set<number>) => !st.last || used.size === stops.length - 1;
+  let best: { cost: number; first?: Stop } = { cost: Infinity };
+  // the stop walked to before (tile `keep`) first: kept unless another order is clearly shorter
+  const kept = stops.find((st) => st.at === keep);
+  let keptCost = Infinity;
+  for (const f of kept ? [kept, ...stops.filter((st) => st !== kept)] : stops) {
+    if (!ok(f, new Set())) continue;
+    const used = new Set([f.id]);
+    let cost = d(from, f.at) + (f.out !== f.at ? d(f.at, f.out) : 0);
+    let cur = f.out;
+    while (used.size < stops.length && cost < best.cost) {
+      let next: Stop | undefined;
+      let step = Infinity;
+      for (const st of stops) {
+        if (used.has(st.id) || !ok(st, used)) continue;
+        const dd = d(cur, st.at);
+        if (dd < step) {
+          step = dd;
+          next = st;
+        }
+      }
+      if (!next) {
+        cost = Infinity;
+        break;
+      }
+      cost += step + (next.out !== next.at ? d(next.at, next.out) : 0);
+      used.add(next.id);
+      cur = next.out;
+    }
+    cost += home(cur);
+    if (f === kept) keptCost = cost;
+    if (cost < best.cost) best = { cost, first: f };
+  }
+  return kept && keptCost <= best.cost + ROUTE_KEEP ? { cost: best.cost, first: kept } : best;
+}
+
+/** Where the floor's main goal is (a tile), or -1: the stair down, or the last floor's warden. */
+function mainTile(s: GameState): number {
+  const q = questOf(s);
+  const w = boardOfState(s).w;
+  if (q.objective.kind === 'escape' && q.exit) return q.exit[1] * w + q.exit[0];
+  if (q.objective.kind === 'slay') {
+    const target = q.objective.target;
+    const m = s.monsters.find((mm) => mm.id === target && mm.alive);
+    if (m) return m.y * w + m.x;
+  }
+  return -1;
+}
+
+/**
+ * The last floor's warden, while it is left alone: side quests still to do (a relic carried only
+ * waits for the end) and the company fit. Slain, it ends the floor, failing them; its room is
+ * walked round (`search`: seen, it wakes and hunts the company).
+ */
+function heldWarden(s: GameState): MonsterState | undefined {
+  const o = questOf(s).objective;
+  if (!s.sidequests || o.kind !== 'slay' || s.collapse || !sideFit(s)) return undefined;
+  const todo = openSidequests(s).some(([, d]) => d.kind !== 'relic' || !s.heroes.some((x) => onBoard(x) && x.relic === d.relic));
+  return todo ? s.monsters.find((m) => m.id === o.target && m.alive) : undefined;
+}
+
+/** A hero carrying an open side quest's relic on the last floor: kept out of the warden's reach once it hunts (slain, they drop it). */
+function relicKept(s: GameState, h: HeroState): boolean {
+  const o = questOf(s).objective;
+  if (!s.sidequests || o.kind !== 'slay' || !h.relic || !openSidequests(s).some(([, d]) => d.relic === h.relic)) return false;
+  return Boolean(s.monsters.find((m) => m.id === o.target && m.alive && m.aware)) && s.heroes.some((x) => x !== h && onBoard(x) && !weak(x));
+}
+
+/**
+ * Where hero h goes for the floor's side quests, or null (the main goal then). The open side
+ * quests' places: the prisoner (to free them, last, as they are then led straight to the stair);
+ * the relic's chest (or the secret door shutting its room, to search for it), or where it was
+ * dropped; every brazier of a vault still to light, then the vault's chest; the champion, while the
+ * party is in good shape. They are planned as one route on to the main goal (`tour`); with the
+ * party fit and the tide low every one is taken; with the tide high only those adding TIDE_DETOUR
+ * steps or less, the party hurt SIDE_DETOUR (a vault's braziers a little more). One behind barred
+ * doors only when nothing is reachable (the doors' own logic then opens the way). The prisoner's
+ * leader takes them straight to the stair. A hero with nothing of their own to do (or too hurt)
+ * stays with the prisoner's leader, fit or not, so the prisoner reaches the stair first; one too
+ * hurt otherwise stays with a fitter ally.
+ */
+function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
+  const s = run.state;
   if (!s.sidequests || s.collapse) return null;
   const open = openSidequests(s);
   const vault = vaultChest(s);
   if (!open.length && !vault) return null;
   const q = questOf(s);
-  const fit = sideFit(s, tideHigh);
-  // how far each place may be (fit: anywhere)
-  const detour = fit ? 9999 : SIDE_DETOUR;
-  const brazierDetour = fit ? 9999 : sideFit(s, false) ? BRAZIER_DETOUR : SIDE_DETOUR;
+  const b = boardOfState(s);
+  const hurt = !sideFit(s);
+  // how many steps a side quest may add to the way (fit and the tide low: any)
+  const budget = hurt ? SIDE_DETOUR : run.tideHigh ? TIDE_DETOUR : Infinity;
   const c = s.companion;
+  const rescue = open.some(([, d]) => d.kind === 'rescue') && c && !c.escaped ? c : undefined;
   // the prisoner led by somebody else: with them (never first on the stair, which would leave the prisoner behind)
-  const led =
-    q.objective.kind === 'escape' && open.some(([, d]) => d.kind === 'rescue') && c && c.freed && !c.escaped && c.leader !== h.id
-      ? s.heroes.find((x) => x.id === c.leader && onBoard(x))
-      : undefined;
+  const led = rescue?.freed && rescue.leader !== h.id ? s.heroes.find((x) => x.id === rescue.leader && onBoard(x)) : undefined;
   const escort = led ? escortGoal(s, h, led) : null;
   // too hurt: with the nearest fitter ally (rather than off to the stair, which would end the floor)
   if (weak(h)) {
     const near = s.heroes.filter((x) => onBoard(x) && x !== h && !weak(x)).sort((a, c) => Math.abs(a.x - h.x) + Math.abs(a.y - h.y) - Math.abs(c.x - h.x) - Math.abs(c.y - h.y))[0];
-    return escort ?? (fit && near ? [near.x, near.y] : null);
+    return escort ?? (!hurt && near ? [near.x, near.y] : null);
   }
-  const spots: Array<[number, number, number]> = [];
-  for (const [, def] of open) {
-    if (def.kind === 'rescue' && c && !c.escaped) {
-      if (!c.freed || c.leader === null) spots.push([c.x, c.y, detour]);
-      else if (c.leader === h.id) {
-        if (!fit) continue;
-        // the last floor's prisoner goes to the stair the company came by, which anyone may tread
-        if (q.objective.kind !== 'escape') return q.start[0];
-        // a floor left by its stair (unfit, the main goal takes them there): to a tile next to it
-        // (stepping on it would leave the floor, failing the other side quests)
-        const ring = stairRing(s, h);
-        if (!ring.length) return q.exit!;
-        spots.push(...ring.map(([x, y]): [number, number, number] => [x, y, detour]));
+  // leading the prisoner: straight to the stair (the last floor's: the one the company came by, which anyone may tread)
+  if (rescue?.freed && rescue.leader === h.id) {
+    if (q.objective.kind !== 'escape') return q.start[0];
+    // a floor left by its stair: to a tile next to it (stepping on it would leave the floor, failing the other side quests)
+    let best: [number, number] = q.exit!;
+    let bestLen = 9999;
+    for (const [x, y] of stairRing(s, h)) {
+      const len = plan(s, h, x, y).length;
+      if (len && len < bestLen) {
+        bestLen = len;
+        best = [x, y];
       }
+    }
+    return best;
+  }
+  const tile = (x: number, y: number) => y * b.w + x;
+  const here = tile(h.x, h.y);
+  let next = 0;
+  const stop = (at: number, more: Partial<Stop> = {}): Stop => ({ id: next++, at, out: at, ...more });
+  const tasks: Task[] = [];
+  for (const [, def] of open) {
+    if (def.kind === 'rescue' && rescue && (!rescue.freed || rescue.leader === null)) {
+      const at = tile(rescue.x, rescue.y);
+      // freed last on a floor left by its stair (led there with the company); the last floor's to the stair up and back
+      tasks.push({ key: def.id, stops: [q.objective.kind === 'escape' ? stop(at, { last: true }) : stop(at, { out: tile(...q.start[0]) })], budget });
     }
     if (def.kind === 'relic' && !s.heroes.some((x) => onBoard(x) && x.relic === def.relic)) {
       const drop = s.dropped.find((d) => d.relic === def.relic);
       const chest = s.chests.find((cc) => cc.relic === def.relic && !cc.opened);
-      if (drop) spots.push([drop.x, drop.y, detour]);
+      if (drop) tasks.push({ key: def.id, stops: [stop(tile(drop.x, drop.y))], budget });
       else if (chest) {
         const search = secretInto(s, chest.x, chest.y);
         // there already: it stays, to search (tryAction)
         if (search && search[0] === h.x && search[1] === h.y) return search;
-        spots.push([...(search ?? [chest.x, chest.y]), detour]);
+        tasks.push({ key: def.id, stops: [stop(tile(...(search ?? [chest.x, chest.y])))], budget });
       }
     }
     if (def.kind === 'braziers') {
-      for (const id of def.braziers ?? []) {
-        const f = q.furniture[Number(id.slice(1))];
-        if (!s.kindled.includes(id)) spots.push([f.x, f.y, brazierDetour]);
-      }
+      const stops = (def.braziers ?? []).filter((id) => !s.kindled.includes(id)).map((id) => q.furniture[Number(id.slice(1))]);
+      if (stops.length) tasks.push({ key: def.id, stops: stops.map((f) => stop(tile(f.x, f.y))), budget: budget * BRAZIER_SHARE });
     }
-    if (def.kind === 'champion' && sideFit(s, false, CHAMPION_FIT)) {
+    if (def.kind === 'champion' && sideFit(s, CHAMPION_FIT)) {
       const m = s.monsters.find((mm) => mm.id === def.target && mm.alive);
-      if (m) spots.push([m.x, m.y, detour]);
+      if (m) tasks.push({ key: def.id, stops: [stop(tile(m.x, m.y))], budget });
     }
   }
-  if (vault) spots.push([vault.x, vault.y, detour]);
-  for (const gates of fit ? [false, true] : [false]) {
+  if (vault) tasks.push({ key: 'vault', stops: [stop(tile(vault.x, vault.y))], budget: budget * VAULT_SHARE });
+  // the stops on the hero's own tile are done (or being done)
+  for (const t of tasks) t.stops = t.stops.filter((st) => st.at !== here);
+  // the cost from tile a in flood f (a brazier, a chest: from the tile beside it), Infinity when out of reach
+  const read = (f: Int32Array, a: number) => {
+    if (f[a] >= 0) return f[a];
+    let best = Infinity;
+    for (let k = 0; k < 4; k++) {
+      const x = (a % b.w) + DX[k];
+      const y = Math.floor(a / b.w) + DY[k];
+      if (x >= 0 && y >= 0 && x < b.w && y < b.h && f[y * b.w + x] >= 0) best = Math.min(best, f[y * b.w + x] + 1);
+    }
+    return best;
+  };
+  const main = mainTile(s);
+  const toMain = main >= 0 ? floodOf(run, h, main) : undefined;
+  const home = (a: number) => (toMain && toMain[here] >= 0 ? read(toMain, a) : 0);
+  const d = (a: number, to: number) => read(floodOf(run, h, to), a);
+  const cost = (ts: Task[]) => tour(ts.flatMap((t) => t.stops), here, d, home);
+  // those the hero can walk to now; the ones adding more than they are worth left out, the worst first
+  // (one the party set out for may add a little more: it does not turn back and forth)
+  const route = (run.route ??= { tasks: new Set(), goal: new Map() });
+  let chosen = tasks.filter((t) => t.stops.length && cost([t]).cost < Infinity);
+  while (budget < Infinity && chosen.length) {
+    const full = cost(chosen).cost;
+    let worst = -1;
+    let excess = 0;
+    chosen.forEach((t, i) => {
+      const e = full - cost(chosen.filter((o) => o !== t)).cost - t.budget * (route.tasks.has(t.key) ? ROUTE_STAY : 1);
+      if (e > excess) {
+        excess = e;
+        worst = i;
+      }
+    });
+    if (worst < 0) break;
+    chosen = chosen.filter((_, i) => i !== worst);
+  }
+  route.tasks = new Set(chosen.map((t) => t.key));
+  const first = tour(chosen.flatMap((t) => t.stops), here, d, home, route.goal.get(h.id) ?? -1).first;
+  if (first) {
+    route.goal.set(h.id, first.at);
+    return [first.at % b.w, Math.floor(first.at / b.w)];
+  }
+  // nothing reachable: the nearest place behind barred doors (the party fit, the tide low)
+  if (budget === Infinity) {
     let best: [number, number] | null = null;
     let bestLen = 9999;
-    for (const [x, y, far] of spots) {
-      if (x === h.x && y === h.y) continue;
-      const len = plan(s, h, x, y, gates).length;
-      if (len && len <= far && len < bestLen) {
+    for (const st of tasks.flatMap((t) => t.stops)) {
+      const len = plan(s, h, st.at % b.w, Math.floor(st.at / b.w), true).length;
+      if (len && len < bestLen) {
         bestLen = len;
-        best = [x, y];
+        best = [st.at % b.w, Math.floor(st.at / b.w)];
       }
     }
     if (best) return best;
@@ -337,7 +523,8 @@ function sideGoal(s: GameState, h: HeroState, tideHigh: boolean): [number, numbe
  * waiting for them).
  */
 function escortGoal(s: GameState, h: HeroState, led: HeroState): [number, number] {
-  const [ex, ey] = questOf(s).exit!;
+  const q = questOf(s);
+  const [ex, ey] = q.exit ?? q.start[0];
   if (plan(s, led, ex, ey).length) return [led.x, led.y];
   const bar = gateOn(s, led, plan(s, led, ex, ey, true));
   if (!bar || bar.portcullis || bar.rune) return [led.x, led.y];
@@ -363,10 +550,14 @@ function searchForRelic(run: BotRun, h: HeroState): boolean {
   return false;
 }
 
-function goalFor(s: GameState, h: HeroState, tideHigh = false): [number, number] | null {
+function goalFor(run: BotRun, h: HeroState): [number, number] | null {
+  const s = run.state;
   const vis = visibleOf(s);
   const q = questOf(s);
-  const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
+  // the last floor's warden left alone while the company is after side quests (and by the relic's carrier)
+  const keep = relicKept(s, h);
+  const hold = keep && q.objective.kind === 'slay' ? q.objective.target : heldWarden(s)?.id;
+  const foes = s.monsters.filter((m) => monsterVisible(s, vis, m) && m.id !== hold);
   // the place is collapsing: everyone runs for the exit
   if (s.collapse) return q.exit!;
   if (foes.length) {
@@ -382,8 +573,9 @@ function goalFor(s: GameState, h: HeroState, tideHigh = false): [number, number]
     if (best && bestLen < 14) return best;
   }
   // a delve floor's side quests before its main goal (as far as the party's state allows)
-  const side = sideGoal(s, h, tideHigh);
+  const side = sideGoal(run, h);
   if (side) return side;
+  if (keep) return null;
   const o = q.objective;
   const leaderOf = (pred: (x: HeroState) => boolean) => s.heroes.find((x) => onBoard(x) && pred(x));
   switch (o.kind) {
@@ -578,9 +770,12 @@ function tryAction(run: BotRun): void {
   const shrine = inter.find((id) => s.props.some((p) => p.id === id && p.type === 'shrine'));
   if (shrine && h.body < h.maxBody && act(run, { a: 'interact', id: shrine })) return;
 
+  // the last floor's warden left alone while side quests are to do, unless it stands next to the hero
+  const held = heldWarden(s);
+  const spare = held && !meleeTargets(s, h).includes(held) ? held.id : undefined;
   const hw = holyWaterTargets(s, h);
   const boss = s.monsters.find((m) => m.alive && m.boss);
-  if (hw.length && boss && hw.includes(boss.id) && act(run, { a: 'holyWater', target: boss.id })) return;
+  if (hw.length && boss && boss.id !== spare && hw.includes(boss.id) && act(run, { a: 'holyWater', target: boss.id })) return;
 
   // heal a badly hurt ally
   for (const sp of heroSpells(h)) {
@@ -618,7 +813,7 @@ function tryAction(run: BotRun): void {
     for (const key of beltTargets(s, h, 'fire_flask')) {
       const i = Number(key);
       const n = flaskVictims(s, i % b.w, Math.floor(i / b.w)).filter((m) => vis[m.y * b.w + m.x]).length;
-      if (n > most && fireSafe(s, i % b.w, Math.floor(i / b.w), BELT_NUMBERS.flaskRadius)) {
+      if (n > most && fireSafe(s, i % b.w, Math.floor(i / b.w), BELT_NUMBERS.flaskRadius) && !flaskVictims(s, i % b.w, Math.floor(i / b.w)).some((m) => m.id === spare)) {
         most = n;
         best = i;
       }
@@ -627,7 +822,7 @@ function tryAction(run: BotRun): void {
   }
 
   const melee = meleeTargets(s, h);
-  const targets = attackTargets(s, h);
+  const targets = attackTargets(s, h).filter((m) => m.id !== spare);
   const pick = (list: typeof targets) =>
     list.slice().sort((a, c) => Number(c.boss) - Number(a.boss) || a.body - c.body)[0];
   if (melee.length && act(run, { a: 'attack', target: pick(melee).id })) return;
@@ -659,7 +854,7 @@ function tryAction(run: BotRun): void {
     const def = SPELLS[sp.id];
     if (def.target === 'foe' && (def.dice || def.mindSave)) {
       const ids = spellTargets(s, h, sp.id);
-      const foes = s.monsters.filter((m) => ids.includes(m.id));
+      const foes = s.monsters.filter((m) => ids.includes(m.id) && m.id !== spare);
       const t = foes.sort((a, c) => Number(c.boss) - Number(a.boss) || c.body - a.body)[0];
       if (t && (t.body >= 2 || t.boss) && act(run, { a: 'cast', spell: sp.id, target: t.id })) return;
     }
@@ -671,7 +866,8 @@ function tryAction(run: BotRun): void {
       const tiles = spellTargets(s, h, sp.id).filter((k) => {
         const x = Number(k) % b.w;
         const y = Math.floor(Number(k) / b.w);
-        return s.monsters.some((m) => monsterVisible(s, vis, m) && Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= r) && fireSafe(s, x, y, r);
+        const near = (m: MonsterState) => Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) <= r;
+        return s.monsters.some((m) => monsterVisible(s, vis, m) && near(m)) && fireSafe(s, x, y, r) && !s.monsters.some((m) => m.id === spare && near(m));
       });
       if (tiles.length) {
         const i = Number(tiles[0]);
@@ -684,7 +880,7 @@ function tryAction(run: BotRun): void {
   // an ember scroll at a foe nothing else reaches
   if (!canUse(s, h, 'ember_scroll')) {
     const ids = beltTargets(s, h, 'ember_scroll');
-    const t = s.monsters.filter((m) => ids.includes(m.id)).sort((a, c) => Number(c.boss) - Number(a.boss) || c.body - a.body)[0];
+    const t = s.monsters.filter((m) => ids.includes(m.id) && m.id !== spare).sort((a, c) => Number(c.boss) - Number(a.boss) || c.body - a.body)[0];
     if (t && act(run, { a: 'use', item: 'ember_scroll', target: t.id })) return;
   }
 
@@ -782,7 +978,7 @@ function heroTurn(run: BotRun) {
     const loot = s.collapse ? -1 : lootStep(s, h);
     if (loot >= 0 && act(run, { a: 'move', x: loot % b0.w, y: Math.floor(loot / b0.w) })) continue;
     if (s.sidequests) run.tideHigh = tideHighNow(s, run.tideHigh ?? false);
-    const goal = goalFor(s, h, run.tideHigh);
+    const goal = goalFor(run, h);
     if (!goal) break;
     let p = plan(s, h, goal[0], goal[1]);
     const bar = p.length ? undefined : gateOn(s, h, plan(s, h, goal[0], goal[1], true));

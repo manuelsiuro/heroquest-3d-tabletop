@@ -374,14 +374,22 @@ progress (`ui/hud/Sidequests.tsx`), the level map marks them once seen, the brie
 and Results tell them, and the developer drawer's *Side quests* section completes or fails one, moves
 a hero next to it, or starts a new floor carrying the kinds asked for.
 
-The bot (`tests/bot.ts`, `sideGoal`) goes after them before the stair while the company is fit: it
-frees the captive and leads them to a tile next to the stair (the others stay with the leader, so
-nobody leaves the floor first), searches by the relic room's secret door, fetches the relic, lights
-every brazier and loots the vault, and hunts the champion when the company has three quarters of its
-Body. With the company under half its Body (the fallen's counted as lost) or the Ash Tide at level 3
-(until it falls back below level 2), the main goal comes first, but for a side quest a few steps
-away (a brazier, which pushes the tide back, a little farther). While a side quest is open it never
-steps on the stair down on its way elsewhere.
+The bot (`tests/bot.ts`, `sideGoal`) plans the open side quests as one route on to the main goal
+(the stair, or the last floor's warden): every place to go (the captive, the relic's chest or the
+secret door to search by, each brazier still dark, the vault's chest, the champion) is ordered by
+walking distance (`tour`: planning costs from each place, kept a few rounds while no door changes),
+and a side quest is taken by how many steps it adds to the way. While the company is fit and the Ash
+Tide below level 3 it takes them all; at level 3 (until it falls back below level 2) only those
+adding 80 steps or less (braziers half as much again, the vault's chest once they are lit half as
+much); with the company under half its Body (the fallen's counted as lost) 24. A side quest it set
+out for keeps a little more room, and each hero keeps to the place they set out for unless another
+order is clearly shorter, so the company does not turn back and forth. The captive is freed last
+and led straight to the stair (the last floor's: the one the company came by), the others with the
+leader, so nobody leaves the floor first; the relic room's secret door is searched by; the champion
+is hunted when the company has three quarters of its Body. On the last floor, while side quests are
+to do and the company is fit, the warden is left alone: not hunted, nor struck from afar (only next to
+a hero), its room walked round, and the relic's carrier keeps out of its reach once it hunts. While a
+side quest is open the bot never steps on the stair down on its way elsewhere.
 
 A floor is made in this order (`build()` in `content/delve/generate.ts`), each step from its
 own random stream so the steps before it come out the same: rooms and their shapes, corridors,
@@ -417,8 +425,10 @@ offered, the bot did and failed, in all and by kind (`npm run delve:wins` and th
 floors, 10 seeds). How many foes a room's band holds is `foes` per size in `DELVE_SIZES` (a vast
 floor's stair is a long walk away: 0.95; a huge floor's is near: 1.5, also in its corridors) and
 0.85 of that on the last floor beside the warden (`LAST_FLOOR_BANDS`, `generate.ts`). With the bot
-after side quests, a floor alone is won about 90-95% on long floors and 80-90% on vast and
-huge ones (`delveWins` over 40 to 80 seeds). The Environments page lists delve floors (the stress maps among them), and its
+after side quests, a floor alone is won about 85-95% on long floors and 75-90% on vast and
+huge ones, the last floor the hardest, and it does about 70% of the side quests on long floors and
+about half on vast and huge ones (most of the failures on the last floor, where the captive is led
+all the way back to the stair up; `delveWins` over 40 to 80 seeds). The Environments page lists delve floors (the stress maps among them), and its
 readout gives draw calls, triangles, CPU time per frame, fps and the chunks built.
 
 ### Experience and levels (Deep Vaults only)
