@@ -3,11 +3,12 @@
 
 import { t } from '../../i18n';
 import type { HeroClass } from '../../engine/types';
+import { heroById } from '../../engine/queries';
 import { TEXT, type AnimCtx, type Handlers } from './context';
 
 /** The hero's figure, when it stands on the board to show anything over. */
 const standing = (cx: AnimCtx, id: HeroClass) => {
-  const h = cx.next.heroes.find((x) => x.id === id);
+  const h = heroById(cx.next, id);
   const key = `hero:${id}` as const;
   return h && h.alive && !h.escaped && cx.world.has(key) ? key : null;
 };

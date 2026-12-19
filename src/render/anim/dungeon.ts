@@ -21,9 +21,8 @@ export const dungeon = {
   terrain: async (e, cx) => {
     const { world, hooks, sh, explored, speed, pause, refreshVision, tilesXY, prevCracks } = cx;
     // the ground changes under the party's eyes
-    const code = terrainCode(e.terrain);
     const was = new Set(e.tiles.map((i) => sh.terrain[i]));
-    for (const i of e.tiles) sh.terrain[i] = code;
+    cx.mirror(e);
     // a cut bridge leaves the chasm it spanned: the cut itself was the show
     const bridged = e.terrain === 'chasm' && was.size === 1 && was.has(terrainCode('bridge'));
     const seen = bridged ? [] : e.tiles.filter((i) => explored[i]);
@@ -50,10 +49,10 @@ export const dungeon = {
     refreshVision();
   },
 
-  collapse: async (_e, cx) => {
-    const { world, hooks, o, sh, pause } = cx;
+  collapse: async (e, cx) => {
+    const { world, hooks, o, pause } = cx;
     // the lord has fallen and the hall comes down: the UI shows the warning; this is the sound and the dust
-    sh.collapse = { from: sh.round };
+    cx.mirror(e);
     hooks.sound('collapse');
     world.collapseBegin();
     await pause(o.reducedMotion ? 0.6 : 1.5);
@@ -62,7 +61,7 @@ export const dungeon = {
   cracks: async (e, cx) => {
     const { world, hooks, sh, explored, pause, tilesXY, prevCracks } = cx;
     sh.cracks.forEach((i) => prevCracks.add(i));
-    sh.cracks = e.tiles.slice();
+    cx.mirror(e);
     e.tiles.forEach((i) => prevCracks.add(i));
     const seen = e.tiles.filter((i) => explored[i]);
     if (seen.length) world.frameTiles(tilesXY(seen));
@@ -72,17 +71,17 @@ export const dungeon = {
   },
 
   tumble: async (e, cx) => {
-    const { world, hooks, refreshVision, setPos } = cx;
+    const { world, hooks, refreshVision } = cx;
     const key = `hero:${e.hero}`;
-    setPos({ kind: 'hero', id: e.hero }, e.x, e.y);
+    cx.mirror(e);
     hooks.sound('tumble');
     await world.tumble(key, e.x, e.y);
     refreshVision();
   },
 
   masonry: async (e, cx) => {
-    const { world, hooks, sh, explored, pause, tilesXY } = cx;
-    sh.masonry = e.tiles.slice();
+    const { world, hooks, explored, pause, tilesXY } = cx;
+    cx.mirror(e);
     const seen = e.tiles.filter((i) => explored[i]);
     if (seen.length) world.frameTiles(tilesXY(seen));
     hooks.sound('masonryWarn');
@@ -91,8 +90,8 @@ export const dungeon = {
   },
 
   masonryFall: async (e, cx) => {
-    const { world, hooks, sh, explored, speed, tilesXY } = cx;
-    sh.masonry = [];
+    const { world, hooks, explored, speed, tilesXY } = cx;
+    cx.mirror(e);
     cx.masonryFell = true;
     const seen = e.tiles.filter((i) => explored[i]);
     if (seen.length) world.frameTiles(tilesXY(seen));
@@ -110,8 +109,8 @@ export const dungeon = {
   },
 
   dread: (e, cx) => {
-    const { world, sh } = cx;
-    sh.dread = e.value;
+    const { world } = cx;
+    cx.mirror(e);
     world.setDread(e.value);
   },
 
@@ -143,8 +142,8 @@ export const dungeon = {
   },
 
   vents: async (e, cx) => {
-    const { world, hooks, sh, pause, tilesXY } = cx;
-    sh.vents = e.tiles.slice();
+    const { world, hooks, pause, tilesXY } = cx;
+    cx.mirror(e);
     world.frameTiles(tilesXY(e.tiles));
     hooks.sound('rumble');
     world.addVents(e.tiles);
@@ -152,8 +151,8 @@ export const dungeon = {
   },
 
   erupt: async (e, cx) => {
-    const { world, hooks, sh, speed } = cx;
-    sh.vents = [];
+    const { world, hooks, speed } = cx;
+    cx.mirror(e);
     hooks.sound('erupt');
     const done = world.eruptVents(e.tiles);
     // the blast lands before the burns that follow; the fire dies down behind them

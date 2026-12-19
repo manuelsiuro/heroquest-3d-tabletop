@@ -16,11 +16,11 @@ export const flow = {
 
   phase: async (e, cx) => {
     const { world, hooks, sh, next } = cx;
+    cx.mirror(e);
     if (e.phase === 'enemies') {
       world.setActive(null, false);
       await hooks.banner(t('hud.enemyTurn'), 'danger');
     } else {
-      sh.round = e.round;
       for (const h of next.heroes) world.setWard(`hero:${h.id}`, false);
       // rituals under way glow brighter: they complete on the cultist's next turn
       for (const m of sh.monsters) if (m.alive && m.ritual !== undefined) world.ritualProgress(m.id, ritualProgress(e.round, m.ritual));
@@ -28,16 +28,18 @@ export const flow = {
     }
   },
 
-  won: async (_e, cx) => {
+  won: async (e, cx) => {
     const { world, hooks, next, pause } = cx;
+    cx.mirror(e);
     hooks.sound('victory');
     for (const h of next.heroes) if (h.alive && !h.escaped) world.anim(`hero:${h.id}`, 'cheer');
     world.fx.burst('confetti', world.chest(`hero:${next.active}`));
     await pause(1.2);
   },
 
-  lost: async (_e, cx) => {
+  lost: async (e, cx) => {
     const { hooks, pause } = cx;
+    cx.mirror(e);
     hooks.sound('defeat');
     await pause(1.2);
   },

@@ -6,7 +6,7 @@ import { type Handlers, TEXT } from './context';
 
 export const delve = {
   web: async (e, cx) => {
-    const { world, hooks, sh, pause } = cx;
+    const { world, hooks, pause } = cx;
     const from = `monster:${e.id}`;
     const to = `hero:${e.hero}`;
     const at = world.tileOf(to);
@@ -16,8 +16,7 @@ export const delve = {
     hooks.sound('web');
     const flight = world.fx.bolt('web', world.chest(from), world.chest(to));
     await pause(flight * 0.9);
-    const h = sh.heroes.find((x) => x.id === e.hero);
-    if (h) h.webbed = sh.round + 1;
+    cx.mirror(e);
     world.setWebbed(to, true);
     world.anim(to, 'hit');
     world.floatText(world.head(to), t('fx.webbed'), TEXT.web, true);
@@ -34,7 +33,7 @@ export const delve = {
   },
 
   knock: async (e, cx) => {
-    const { world, hooks, o, pause, speed, nameAt, refreshVision, setPos } = cx;
+    const { world, hooks, o, pause, speed, nameAt, refreshVision } = cx;
     const key = `hero:${e.hero}`;
     hooks.sound('slam');
     world.shake(0.18);
@@ -46,7 +45,7 @@ export const delve = {
       await pause(0.35);
       return;
     }
-    setPos({ kind: 'hero', id: e.hero }, e.x, e.y);
+    cx.mirror(e);
     await world.slide(key, e.x, e.y, 0.28 * speed);
     world.fx.burst('dust', world.chest(key));
     refreshVision();
@@ -54,10 +53,9 @@ export const delve = {
   },
 
   chill: async (e, cx) => {
-    const { world, hooks, sh, pause, nameAt } = cx;
+    const { world, hooks, pause, nameAt } = cx;
     const key = `hero:${e.hero}`;
-    const h = sh.heroes.find((x) => x.id === e.hero);
-    if (h) h.mind -= e.amount;
+    cx.mirror(e);
     hooks.sound('chill');
     world.fx.burst('mist', world.chest(key));
     world.floatText(nameAt(key, 1), t('fx.chill', { n: e.amount }), TEXT.chill);

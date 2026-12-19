@@ -1,18 +1,20 @@
 // What the event handlers share while one batch of engine events plays: the World, the hooks,
-// the shadow state advanced event by event, a few flags one event leaves for a later one, and
-// small helpers. Each domain file (combat, explore, …) handles its events through it.
+// the shadow state advanced event by event (through MIRROR, mirror.ts), a few flags one event
+// leaves for a later one, and small helpers. Each domain file (combat, explore, …) handles its
+// events through it.
 
 import * as THREE from 'three';
 import { cloneState } from '../../engine/clone';
 import { boardOf, type Board } from '../../engine/board';
 import { computeVisible } from '../../engine/los';
 import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass } from '../../engine/types';
-import { monsterVisible } from '../../engine/queries';
+import { monsterById, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { captiveKey } from '../../content/sidequests';
 import type { FigureKey, World } from '../scene/world';
 import type { DieSpec } from '../dice3d';
 import { t } from '../../i18n';
+import { mirrorEvent } from './mirror';
 
 export type DiceRequest = DieSpec[];
 
@@ -49,7 +51,7 @@ export interface AnimCtx {
   o: AnimOptions;
   /** The state after the batch. */
   next: GameState;
-  /** A copy of the state before the batch, advanced event by event. */
+  /** A copy of the state before the batch, advanced event by event (`mirror`). */
   sh: GameState;
   b: Board;
   explored: Uint8Array;
@@ -77,8 +79,12 @@ export interface AnimCtx {
   pause(s: number): Promise<void>;
   /** Recomputes sight on the shadow state: fog, explored tiles, which monsters show. */
   refreshVision(): Uint8Array;
-  /** Moves a figure on the shadow state. */
-  setPos(a: Actor, x: number, y: number): void;
+  /**
+   * Advances the shadow state by the event (its MIRROR entry), where the handler shows the change.
+   * Once per event: a second call does nothing, and the animator mirrors any event left when its
+   * handler ends.
+   */
+  mirror(e: GameEvent): void;
   /** The active hero turns to a piece and works it (a pull, a push, a cut, a shot). */
   heroWorks(tile: [number, number] | null, shotAt?: number): Promise<void>;
   /** Float texts stacked over one figure in this batch rise from a little higher each time. */
@@ -129,6 +135,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
   const explored = Uint8Array.from(sh.explored);
   const pause = (s: number) => world.wait(s * speed);
   const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
+  const mirrored = new Set<GameEvent>();
   return {
     world,
     hooks,
@@ -182,7 +189,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
         if (!m.alive) continue;
         const key = `monster:${m.id}`;
         if (!world.has(key)) {
-          const nm = next.monsters.find((x) => x.id === m.id);
+          const nm = monsterById(next, m.id);
           if (nm) world.addMonster(nm, false);
         }
         world.setShown(key, monsterVisible(sh, vis, m));
@@ -191,21 +198,10 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
         world.setShown('companion', !sh.companion.escaped && Boolean(vis[sh.companion.y * b.w + sh.companion.x] || sh.companion.freed));
       return vis;
     },
-    setPos(a, x, y) {
-      if (a.kind === 'hero') {
-        const h = sh.heroes.find((hh) => hh.id === a.id)!;
-        h.x = x;
-        h.y = y;
-      } else if (a.kind === 'monster') {
-        const m = sh.monsters.find((mm) => mm.id === a.id);
-        if (m) {
-          m.x = x;
-          m.y = y;
-        }
-      } else if (sh.companion) {
-        sh.companion.x = x;
-        sh.companion.y = y;
-      }
+    mirror(e) {
+      if (mirrored.has(e)) return;
+      mirrored.add(e);
+      mirrorEvent(sh, e, next);
     },
   };
 }

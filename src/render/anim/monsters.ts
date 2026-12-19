@@ -1,17 +1,18 @@
 // Monsters that behave: summoned and spawned ones, bones that rise, lurkers, rituals.
 
 import { computeVisible } from '../../engine/los';
-import { monsterVisible } from '../../engine/queries';
+import { monsterById, monsterVisible } from '../../engine/queries';
 import { t } from '../../i18n';
 import { type Handlers, TEXT } from './context';
 
 export const monsters = {
   spawn: async (e, cx) => {
     const { world, hooks, sh, next, b, pause } = cx;
-    const m = next.monsters.find((mm) => mm.id === e.id);
+    const m = monsterById(next, e.id);
     if (!m) return;
-    const sm = structuredClone(m);
-    sh.monsters.push(sm);
+    cx.mirror(e);
+    // the copy the shadow state just took
+    const sm = sh.monsters.at(-1)!;
     world.addMonster(m, false);
     const vis = computeVisible(b, sh);
     const key = `monster:${m.id}`;
@@ -41,8 +42,8 @@ export const monsters = {
   },
 
   bones: (e, cx) => {
-    const { world, sh } = cx;
-    if (!sh.bones.some((bn) => bn.id === e.id)) sh.bones.push({ id: e.id, x: e.x, y: e.y });
+    const { world } = cx;
+    cx.mirror(e);
     // the collapse already laid them (see 'death'); bones from an unseen fall just lie there
     if (!world.hasBones(e.id)) world.addBones(e.id, e.x, e.y);
   },
@@ -50,14 +51,9 @@ export const monsters = {
   rise: async (e, cx) => {
     const { world, hooks, sh, next, b, explored, pause, refreshVision } = cx;
     const key = `monster:${e.id}`;
-    sh.bones = sh.bones.filter((bn) => bn.id !== e.id);
-    const m = sh.monsters.find((mm) => mm.id === e.id);
-    if (m) {
-      m.alive = true;
-      m.x = e.x;
-      m.y = e.y;
-    }
-    const nm = next.monsters.find((mm) => mm.id === e.id);
+    cx.mirror(e);
+    const m = monsterById(sh, e.id);
+    const nm = monsterById(next, e.id);
     const seen = explored[e.y * b.w + e.x] === 1;
     if (seen) world.frameTiles([[e.x, e.y]]);
     hooks.sound('rise');
@@ -73,8 +69,8 @@ export const monsters = {
   },
 
   crush: async (e, cx) => {
-    const { world, hooks, sh, pause } = cx;
-    sh.bones = sh.bones.filter((bn) => bn.id !== e.id);
+    const { world, hooks, pause } = cx;
+    cx.mirror(e);
     const hero = `hero:${e.hero}`;
     world.anim(hero, 'attack');
     await pause(0.25);
@@ -84,15 +80,11 @@ export const monsters = {
   },
 
   lurk: async (e, cx) => {
-    const { world, hooks, sh, next, pause, refreshVision } = cx;
+    const { world, hooks, next, pause, refreshVision } = cx;
     const key = `monster:${e.id}`;
-    const m = sh.monsters.find((mm) => mm.id === e.id);
-    if (m) {
-      m.lurking = false;
-      m.aware = true;
-    }
+    cx.mirror(e);
     if (!world.has(key)) {
-      const nm = next.monsters.find((mm) => mm.id === e.id);
+      const nm = monsterById(next, e.id);
       if (nm) world.addMonster(nm, false);
     }
     const at = world.tileOf(key);
@@ -105,11 +97,10 @@ export const monsters = {
   },
 
   ritual: async (e, cx) => {
-    const { world, hooks, sh, pause } = cx;
+    const { world, hooks, pause } = cx;
     const key = `monster:${e.id}`;
-    const m = sh.monsters.find((mm) => mm.id === e.id);
+    cx.mirror(e);
     if (e.stage === 'begin') {
-      if (m) m.ritual = sh.round;
       const at = world.tileOf(key);
       if (at) world.frameTiles([at]);
       const d = world.anim(key, 'cast');
@@ -117,14 +108,12 @@ export const monsters = {
       world.ritualBegin(key, e.id);
       await pause(Math.max(0.6, d * 0.8));
     } else if (e.stage === 'done') {
-      if (m) m.ritual = undefined;
       world.anim(key, 'cast');
       hooks.sound('chant');
       await world.ritualDone(key, e.id);
       hooks.sound('spawn');
       await pause(0.2);
     } else {
-      if (m) m.ritual = undefined;
       hooks.sound('fizzle');
       await world.ritualBroken(key, e.id);
     }

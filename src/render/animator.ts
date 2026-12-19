@@ -1,7 +1,8 @@
 // Plays one batch of engine events on the World as timed animations, with
 // sound and dice. A shadow copy of the previous state is advanced event by
-// event, so the fog of war and monster sightings unfold step by step.
-// Each event type has one handler, grouped by domain under ./anim/.
+// event (MIRROR, ./anim/mirror.ts), so the fog of war and monster sightings
+// unfold step by step. Each event type has one handler, grouped by domain
+// under ./anim/.
 
 import { computeVisible } from '../engine/los';
 import type { GameEvent, GameState } from '../engine/types';
@@ -31,7 +32,10 @@ export async function animate(world: World, prev: GameState, next: GameState, ev
     if (!world.alive) return;
     const e = events[cx.i];
     hooks.event?.(e);
+    const from = cx.i;
     await (HANDLERS[e.t] as Handler<GameEvent['t']>)(e, cx);
+    // the events it played (a walk plays several) reach the shadow state, if the handler did not mirror them
+    for (let k = from; k <= cx.i; k++) cx.mirror(events[k]);
   }
   world.sync(next, computeVisible(cx.b, next));
 }

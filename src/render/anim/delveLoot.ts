@@ -4,11 +4,12 @@
 import type { GameEvent } from '../../engine/types';
 import { t } from '../../i18n';
 import { type AnimCtx, type Handlers, TEXT } from './context';
+import { chestOf } from './mirror';
 
 export const delveLoot = {
   lockpick: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
-    const c = sh.chests.find((cc) => cc.id === e.id);
+    const c = chestOf(sh, e.id);
     const at = c ? world.chest([c.x, c.y]) : world.chest(`hero:${e.hero}`);
     if (c) world.face(`hero:${e.hero}`, c.x, c.y);
     world.anim(`hero:${e.hero}`, 'cast');
@@ -33,12 +34,14 @@ export const delveLoot = {
   },
 
   flare: async (e, cx) => {
-    const { world, hooks, pause, refreshVision } = cx;
+    const { world, hooks, sh, explored, pause, refreshVision } = cx;
     world.fx.burst('flare', world.chest([e.x, e.y]));
     world.fx.burst('shaft', world.chest(`hero:${e.hero}`));
     hooks.sound('kindle');
-    // the lit tiles were explored by the flare: the fog lifts over them now
-    for (let i = 0; i < cx.next.explored.length; i++) if (cx.next.explored[i]) cx.sh.explored[i] = 1;
+    // the lit tiles were explored by the flare: the fog lifts over them now (the fog's own record
+    // of explored tiles takes them too: it is what refreshVision draws)
+    cx.mirror(e);
+    for (let i = 0; i < sh.explored.length; i++) if (sh.explored[i]) explored[i] = 1;
     refreshVision();
     await pause(0.5);
   },

@@ -1,0 +1,157 @@
+// The animator's copy of the state against the rules. While a batch of events plays, the animator
+// advances a copy of the state before it, event by event, through MIRROR (render/anim/mirror.ts),
+// and draws the fog and the monsters in sight from it. Real games are played through the reducer
+// (the bot's quests, a few delve floors with side quests, keys, secret doors and webs), and, every
+// few steps, single actions tried on the side (searches, pieces, belt items, spells, a lost quest);
+// for each step the copy advanced through the table must match the state the step led to in
+// everything the copy tracks. A difference is a fog or a sighting wrong mid-animation.
+import { describe, expect, it } from 'vitest';
+import { forceSidequests } from '../src/content/delve/sidequests';
+import { delveId } from '../src/content/delve/spec';
+import { QUESTS, questById } from '../src/content/quests';
+import { cloneState } from '../src/engine/clone';
+import * as dev from '../src/engine/devOps';
+import { activeHero, attackTargets, bashTargets, beltTargets, boardOfState, disarmable, heroSpells, holyWaterTargets, interactTargets, spellTargets } from '../src/engine/queries';
+import { step } from '../src/engine/reducer';
+import { createGame } from '../src/engine/state';
+import { BELT_ITEMS, type Action, type GameEvent, type GameState, type SidequestKind, type StepResult } from '../src/engine/types';
+import { MIRROR, mirrorEvent } from '../src/render/anim/mirror';
+import { kitFor, playQuest } from './bot';
+
+/**
+ * What the copy tracks: what the fog, the sightings and the handlers read, and what the table
+ * writes. Not tracked: monsters' awareness, Body, gear and the rest the animator never reads;
+ * `explored` the fog keeps itself (it is compared after a flare only, the one event that writes it).
+ */
+const tracked = (s: GameState) => ({
+  round: s.round,
+  phase: s.phase,
+  active: s.active,
+  heroes: s.heroes.map((h) => ({ id: h.id, x: h.x, y: h.y, alive: h.alive, escaped: h.escaped, keys: h.keys ?? [], webbed: h.webbed, mind: h.mind })),
+  monsters: s.monsters.map((m) => ({ id: m.id, x: m.x, y: m.y, alive: m.alive, lurking: Boolean(m.lurking), ritual: m.ritual })),
+  companion: s.companion,
+  doors: s.doors.map((d) => ({ id: d.id, open: d.open, found: d.found, broken: d.broken, toughness: d.toughness })),
+  keys: s.keys ?? [],
+  traps: s.traps.map((t) => ({ id: t.id, found: t.found, spent: t.spent })),
+  chests: s.chests.map((c) => ({ id: c.id, opened: c.opened })),
+  props: s.props.map((p) => ({ id: p.id, sealed: p.sealed })),
+  pieces: s.pieces.map((p) => ({ id: p.id, x: p.x, y: p.y, gone: p.gone, on: p.on, hidden: Boolean(p.hidden) })),
+  bones: s.bones,
+  terrain: s.terrain,
+  cracks: s.cracks,
+  masonry: s.masonry,
+  vents: s.vents,
+  dread: s.dread,
+  kindled: s.kindled,
+  collapse: s.collapse,
+  sidequests: (s.sidequests ?? []).map((q) => q.status),
+});
+
+/** Where two values differ, as paths (`.monsters.3.alive: true != false`). */
+function differences(a: unknown, b: unknown, path = '', out: string[] = []): string[] {
+  if (a === b) return out;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    if (Array.isArray(a) !== Array.isArray(b) || (Array.isArray(a) && a.length !== (b as unknown[]).length)) out.push(`${path}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
+    else for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differences((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${path}.${k}`, out);
+  } else out.push(`${path}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
+  return out;
+}
+
+const exercised = new Map<GameEvent['t'], number>();
+let checked = 0;
+
+/** The copy of `prev` advanced through the table by the step's events, against the state it led to: the differences found. */
+function check(where: string, prev: GameState, r: StepResult): string[] {
+  const sh = cloneState(prev);
+  for (const e of r.events) {
+    mirrorEvent(sh, e, r.state);
+    exercised.set(e.t, (exercised.get(e.t) ?? 0) + 1);
+  }
+  checked++;
+  const out = differences(tracked(sh), tracked(r.state));
+  if (r.events.some((e) => e.t === 'flare')) differences(sh.explored, r.state.explored, '.explored', out);
+  const kinds = [...new Set(r.events.map((e) => e.t))].join(',');
+  return out.map((d) => `${where} {${kinds}} ${d}`);
+}
+
+/** Actions tried on the side of a game (each from the same state, none played on): the active hero, given one of every belt item, searches, works what is near, uses each item, casts each spell, strikes. */
+function sideActions(s: GameState): { from: GameState; act: Action }[] {
+  if (s.phase !== 'heroes') return [];
+  let from = s;
+  for (const item of BELT_ITEMS) from = dev.devStep(from, dev.giveConsumable(s.active, item, 1)).state;
+  const h = activeHero(from);
+  const w = boardOfState(from).w;
+  // a target is an id, or a tile index for what lands on the ground
+  const aim = (tg: string) => (/^\d+$/.test(tg) ? { x: +tg % w, y: Math.floor(+tg / w) } : tg === h.id ? {} : { target: tg });
+  const acts: Action[] = [{ a: 'searchTraps' }, { a: 'searchTreasure' }];
+  for (const trap of disarmable(from, h)) acts.push({ a: 'disarm', trap });
+  for (const t of interactTargets(from, h)) acts.push({ a: 'interact', id: t.id });
+  for (const id of bashTargets(from, h)) acts.push({ a: 'bash', id });
+  for (const item of BELT_ITEMS) {
+    const tg = beltTargets(from, h, item)[0];
+    if (tg !== undefined) acts.push({ a: 'use', item, ...aim(tg) });
+  }
+  for (const sp of heroSpells(h)) {
+    const tg = spellTargets(from, h, sp.id)[0];
+    if (tg !== undefined) acts.push({ a: 'cast', spell: sp.id, ...aim(tg) });
+  }
+  const foe = attackTargets(from, h)[0];
+  if (foe) acts.push({ a: 'attack', target: foe.id });
+  const undead = holyWaterTargets(from, h)[0];
+  if (undead) acts.push({ a: 'holyWater', target: undead });
+  return acts.map((act) => ({ from, act }));
+}
+
+/** Plays the quest with the bot, then replays its actions one step at a time, checking each, and the side actions every few steps. */
+function playChecked(id: string, seed: number, rounds: number): string[] {
+  const party = kitFor(questById(id).order);
+  const { actions } = playQuest(id, party, seed, rounds);
+  const drift: string[] = [];
+  let s = createGame(questById(id), party, seed);
+  // the dev drawer's lost quest (no bot loses on purpose)
+  drift.push(...check(`${id} lose`, s, dev.devStep(s, dev.loseQuest())));
+  actions.forEach((a, n) => {
+    if (n % 7 === 0)
+      for (const { from, act } of sideActions(s)) {
+        const r = step(from, act);
+        if (!r.error) drift.push(...check(`${id} step ${n} side ${JSON.stringify(act)}`, from, r));
+      }
+    const r = step(s, a);
+    expect(r.error, `${id} step ${n}`).toBeUndefined();
+    drift.push(...check(`${id} step ${n} ${JSON.stringify(a)}`, s, r));
+    s = r.state;
+  });
+  return drift;
+}
+
+describe("the animator's copy of the state follows the rules", () => {
+  it('in the written quests', () => {
+    for (const q of QUESTS) for (const seed of [1, 2]) expect(playChecked(q.id, seed, 60).slice(0, 5)).toEqual([]);
+  }, 120_000);
+
+  it('on delve floors with side quests (the prisoner, the relic, the champion, the braziers)', () => {
+    const kinds: SidequestKind[] = ['rescue', 'relic', 'champion', 'braziers'];
+    let seed = 7101;
+    for (const kind of kinds)
+      for (const floor of [0, 2]) {
+        const id = delveId({ size: 'long', floors: 3, floor, seed: seed++ });
+        forceSidequests(id, [kind]);
+        expect(playChecked(id, seed, 80).slice(0, 5)).toEqual([]);
+      }
+  }, 120_000);
+
+  it('deep on big floors (keys, sealed and secret doors, the depths monsters)', () => {
+    for (let n = 0; n < 4; n++) expect(playChecked(delveId({ size: 'vast', floors: 4, floor: 3, seed: 300 + n }), n + 1, 80).slice(0, 5)).toEqual([]);
+  }, 120_000);
+
+  it('over most kinds of event', () => {
+    // not reached by these games when written (82 of 91 are): pushed (a spell's shove), disarm,
+    // lead, pickup, drop, smokeFade, sigil, shove (a statue), tumble (the collapse's fall)
+    const all = Object.keys(MIRROR) as GameEvent['t'][];
+    const missed = all.filter((t) => !exercised.has(t));
+    const writesMissed = missed.filter((t) => MIRROR[t] !== null);
+    expect(checked).toBeGreaterThan(20_000);
+    expect(missed.length, `not exercised: ${missed.join(' ')}`).toBeLessThanOrEqual(12);
+    expect(writesMissed.length, `writes not exercised: ${writesMissed.join(' ')}`).toBeLessThanOrEqual(6);
+  });
+});
