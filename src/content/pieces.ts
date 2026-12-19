@@ -26,5 +26,3 @@ export const PIECE = {
   chandelierDamage: 2,
 };
 
-// moved to content/monsters.ts: the interface (src/ui/contentText.ts) still reads it from here
-export { BEHAVIOUR } from './monsters';
