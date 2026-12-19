@@ -12,7 +12,7 @@ import { ITEMS } from '../src/content/items';
 import { DX, DY, GameState, HERO_ORDER, type QuestDef } from '../src/engine/types';
 import { questById } from '../src/content/quests';
 import { delveId } from '../src/content/delve/spec';
-import { BEHAVIOUR } from '../src/content/pieces';
+import { BEHAVIOUR } from '../src/content/monsters';
 import { stepsFrom } from '../src/engine/world';
 import { ctxOf } from './helpers';
 

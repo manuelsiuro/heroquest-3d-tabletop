@@ -5,8 +5,7 @@
 
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
-import { MONSTERS } from '../content/monsters';
-import { BEHAVIOUR } from '../content/pieces';
+import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
 import { Campaign, GearSlot, unequip, wearFree } from './campaign';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
