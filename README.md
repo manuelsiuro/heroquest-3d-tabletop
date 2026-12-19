@@ -31,12 +31,12 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 
 | Folder | What it holds |
 | --- | --- |
-| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (doors, traps, searching), `loot`, `spawn`, `party`, `outcome`, `tide` (Ash Tide and event cards), `collapse` hold the rules), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters, spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps). Every rule number lives here, and the texts take their numbers from it. |
+| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `delveFoes` (the depths monsters' ways), `valuables` hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
+| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps); the Deep Vaults' numbers (`delveLoot`, `doors`, `growth`, `sidequests`, `deepFoes`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache, `props`, `decor`, `setpieces` the things built from them), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts`. |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces`, `terrainTiles` the things built from them; the Deep Vaults' `doorworks`, `delveLoot`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts`. |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
@@ -44,7 +44,7 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint), `dev/devServer.ts` (the dev dashboard's back end). |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the Armory pictures), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts` (generated floors: maps, a run, the bot's win rates, timings), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 ## Where to add things
@@ -56,12 +56,12 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | --- | --- | --- |
 | A spell | `SPELLS`, `SPELL_NUMBERS` (`content/spells.ts`), its effect in `SPELL_EFFECTS` (`engine/effects.ts`) | `SPELL_FX` (`render/fx/spells.ts`), `spell.<id>.*` in `i18n/en.ts` and `fr.ts`, its number in `spellDesc` (`ui/contentText.ts`) |
 | A belt item | `ITEMS`, `BELT_NUMBERS` (`content/items.ts`), `BELT_EFFECTS` (`engine/effects.ts`) | `BELT_UI` (`ui/contentText.ts`), `ITEM_MODELS` (`render/scene/loot.ts`), texts |
-| A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`) | a figure (see Figures), `monster.<id>.*` texts; Help shows the flags' rules |
+| A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`), its numbers in `BEHAVIOUR` (`content/monsters.ts`) | a figure (see Figures), `monster.<id>.*` texts, a `MONSTER_SHOT` row (`render/anim/combat.ts`) if it shoots (else ash darts); Help shows the flags' rules |
 | A dungeon event card | `EVENT_CARDS` (at the end: saves index it), its numbers in `EVENTS`, its play in `PLAY` (`engine/tide.ts`) | `event.<id>` and `.desc` texts with `{n}` placeholders, filled from `EVENT_NUMBERS` (`ui/contentText.ts`; a test fails on a missing one) |
-| A trap | `TRAPS` (`content/traps.ts`) | `TRAPS` (`render/fx/traps.ts`), texts |
+| A trap | `TRAPS` (`content/traps.ts`) | `TRAPS` (`render/fx/traps.ts`), its model in `createTrap` (`render/models/props.ts`), texts |
 | A terrain | `TERRAINS` (`engine/types.ts`), `TERRAIN_RULES` (`content/terrain.ts`) | `LOOKS` (`render/scene/terrain.ts`) and `LAYERS` (`render/models/terrainTiles.ts`), texts |
-| A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/reducer.ts`) and `interactTargets` (`engine/queries.ts`) | `PIECES` (`render/scene/pieces.ts`), texts |
-| Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/props.ts`), `DECOR` (`render/models/decor.ts`) |
+| A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/reducer.ts`) and `interactTargets` (`engine/queries.ts`, which gives its kind and tiles) | `PIECES` (`render/scene/pieces.ts`), its button in `USE_OF` and `USE_ICON` (`ui/hud/ActionBar.tsx`), `act.<kind>` texts |
+| Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/furniture.ts`), `DECOR` (`render/models/decor.ts`) |
 | A quest setting | `BIOMES` (`engine/types.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `AIR` (`render/scene/air.ts`), a music loop |
 | A delve floor size or theme | `DELVE_SIZES` (`content/delve/spec.ts`), the biome, theme, furniture and monster tables in `content/delve/generate.ts`; `npx tsx scripts/dev/delve.ts <size> [floors] [seeds] --map` checks it, `scripts/dev/delveWins.ts` gives the bot's win rate | `delve.size.<id>` and `.desc` texts |
 | A delve room shape | `ROOM_SHAPES` (`engine/types.ts`), its mask, size and weights in `content/delve/roomShapes.ts` (tested in `tests/roomShapes.test.ts`) | its colour in the drawer (`dev/roomsSection.tsx`) |
@@ -69,8 +69,8 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | Delve doors (locks, seals, secrets) | how many a floor tries for in `DOOR_WORKS` (`content/delve/doors.ts`), rule numbers in `DOORS` (`content/doors.ts`), rules in `engine/doors.ts`; a key colour in `KEY_COLORS` (`engine/types.ts`) | `render/models/doorworks.ts`, `render/anim/doors.ts`, `key.<colour>` texts |
 | A delve chest kind or a loot table | `CHEST_KINDS` (`engine/types.ts`), `CHEST_LOOT`, `CHEST_KINDS_OF` and the depth tables (`content/delveLoot.ts`), its opening in `engine/chests.ts` | `render/models/delveLoot.ts`, `log.open.<kind>` texts |
 | A delve-only belt item, valuable or trinket | `DELVE_BELT` / `VALUABLE_GOLD` / `DELVE_TRINKETS` (`content/delveLoot.ts`), the item rows as for any belt item or trinket | `DELVE_ITEM_MODELS` (`render/models/delveLoot.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
-| A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/delveFoes.ts`, its weight in `content/delve/enemies.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
-| A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts`, its checks in `sidequestErrors` (`engine/validate.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
+| A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/delveFoes.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/deepFoes.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
+| A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`) |
@@ -113,9 +113,9 @@ exactly one model for each.
 - Each rebuild rewrites `blender/src/<id>.blend` (about 3 MB), so rebuild only the figures
   you changed before committing.
 
-The twelve Armory items have pictures too, rendered by `blender/items.py`: each item is
+The Armory items, consumables, trinkets, valuables and Deep Vaults items have pictures too (42), rendered by `blender/items.py`: each item is
 modelled with the figure kit, painted with the same materials, and rendered with Cycles to a
-384 px WebP with a transparent background (`public/items/<id>.webp`, about 130 KB for all).
+384 px WebP with a transparent background (`public/items/<id>.webp`, about 440 KB for all).
 `npm run items` renders all of them in a few seconds, `npm run items -- helm buckler` some;
 `blender/src/items.blend` keeps every item side by side for hand edits. A test checks that
 each Armory item has its picture.
@@ -141,7 +141,7 @@ Walls between the camera and the party sink to a knee-high stub (the cutaway sha
 `src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU); a Deep Vaults carved
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
-a wall follows it in `World.updateWallHung()`: torches and wall decor shrink away, and doors
+a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
 squash to the stub's height. A doorway's stone frame is the end of its walls, so no wall post
 is built at its sides (it would poke through the frame's head), and an open door stops at 85°
 so its leaf stays clear of a side wall that starts at the jamb.
@@ -276,7 +276,11 @@ saved game resumes without storing the map. Each floor but the last ends at a st
 farthest room, or on the biggest floors about 110 steps from the start, `exitWalk`, so the Ash
 Tide leaves time to reach it; the rest of the floor is there for its treasure); a
 win shows Results with **Descend**, a short stair screen, then the next floor with the company
-as it is. The last floor holds the Deep Warden. A floor pays its reward like a quest but leaves
+as it is. The last floor (a one-floor delve's only floor too, `isLastFloor`) holds the Deep
+Warden, and no lock or seal stands across the way to it; its numbers, and a floor's reward, are
+in `DELVE` (`content/delve/spec.ts`). On a delve floor the warden's win waits for the end of the
+blast, spell or item that felled it (`holdingWin`, `engine/outcome.ts`), so a champion felled by
+the same effect still counts. A floor pays its reward like a quest but leaves
 the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals go through
 `questText` (`ui/text.ts`), which builds a floor's texts from its id. The level map (map button,
 `M`, `ui/hud/LevelMap.tsx`) shows the explored plan; a tap moves the camera there.
@@ -348,10 +352,13 @@ each kind by the hero, opens every chest, and rolls a loot table many times at a
 page shows each chest kind, the valuables and the new belt items; `npm run items -- delve` renders
 their inventory pictures.
 
-The depths have monsters of their own (`content/delve/enemies.ts`, with dice of its own, so the
+The depths have monsters of their own (placed by `content/delve/enemies.ts` with the chances in
+`content/deepFoes.ts`, with dice of its own, so the
 rest of a floor comes out the same): a gloom weaver webs a hero in sight (no movement on their
 next turn), a murk wraith drifts through closed doors and its touch takes Mind, a stonehide hulk
-throws a wounded hero back (or slams them into what is behind). Some ordinary monsters come as
+throws a wounded hero back (or slams them into what is behind, or short of a tile where a step
+would set something off: `eventful` in `engine/delveFoes.ts` lists what a step does, beside
+`doMove`). Some ordinary monsters come as
 variants: a goblin hexer and a bone archer shoot, an orc crusher's blow lands heavier, a bone
 knight wears more iron, a cinder alpha makes the hounds near it bite harder. A variant wears its
 kind's figure with a look of its own (tint, size, gear on its bones: `render/models/variants.ts`);
@@ -409,12 +416,16 @@ so the written quests are untouched (their scene fingerprints are the same):
 
 - walls, floors and rock are built in 16×16-tile chunks (`boardChunks.ts`), only near the view: a
   few milliseconds of building a frame, nearest first, and freed again 16 tiles past the view's
-  reach. Furniture, torches and decor come and go with their chunk (`Furnishings.buildChunk`);
+  reach. Furniture, torches and decor come and go with their chunk (`Furnishings.buildChunk`;
+  a chunk's decor depends only on what the quest places, so it comes back the same);
   doors, chests, altars, shrines and stairs are built at load. A chunk is shown once a tile near
-  it is explored;
-- objects far from the view leave the scene graph (`stream.ts`) and figures far away stop animating;
+  it is explored (the fog lists the tiles it newly explored, `fog.fresh`);
+- objects far from the view leave the scene graph (`stream.ts`: past 30 tiles, up to 36 when the
+  view reaches farther) and figures far away stop animating; a parked figure that walks into view
+  comes back at once;
 - props are drawn as instances of their shared kit parts (`batch.ts`): the camera's copy is culled
-  part by part to the view's frustum, a shadow-only copy to the shadow box;
+  part by part to the view's frustum, a shadow-only copy to the shadow box. Figures are never
+  batched (`userData.noBatch`), and each rescan lets go of parts that left the level;
 - the key light's shadow box follows and fits the visible ground, small parts cast no shadow,
   and the air's motes follow the view.
 
@@ -484,6 +495,13 @@ changes, bump `SAVE_VERSION` and add a step to its migration (with a test in
 loads. Settings only store the fields the player changed, so the rest
 (reduced motion, language) keep following the system.
 
+A Deep Vaults floor is not saved: it is made again from its id (`questById`), so a save stores
+`DELVE_GEN` (`content/delve/spec.ts`) beside the state, and a delve save made by another
+version of the generator is dropped as it loads (its doors, chests and monsters would no longer
+fit the floor). Bump `DELVE_GEN` whenever a floor's output changes: `npm run rules:hash`
+prints the generated floors' fingerprints (`delve-gen-*`, outside ALL) to show it, and the
+dashboard's Rules check asks for the bump.
+
 ## Developer tool
 
 `npm run dev` adds a **DEV** tab on the right edge of every screen (the `` ` `` key, `²` on a
@@ -515,10 +533,12 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
   every room, how many of each shape the floor holds (Look steps through them), and the shape
   gallery floor (`delve-shapes-1-0-1`).
 - **Doors** (a Deep Vaults floor): give an iron, brass or bone key, open every locked, stuck,
-  sealed or secret door, reveal every secret, and the list of locks with where each key is,
+  sealed or secret door, reveal every secret (doors and switches, not traps), and the list of locks with where each key is,
   seals with their switch, stuck doors and illusory walls (Door, Key and Switch look there).
 - **Treasure** (Deep Vaults loot): give any delve belt item, valuable or trinket, put a chest of
-  each kind by the hero, open every chest at once, list the unopened kinded chests, and roll a
+  each kind by the hero (never on the stair, a key, the relic, in a corridor or where it would
+  shut the hero in), open every chest at once (an ornate chest stays shut while a trinket offer
+  waits: pick, then open again), list the unopened kinded chests, and roll a
   chest kind's or a foe's loot table N times at a depth.
 - **Spawn a monster**: any monster type (the depths' kinds and variants marked), elite or not,
   next to the selected hero; its figure loads first.
@@ -581,8 +601,8 @@ also listens on the network for phones, and those requests are refused.
 - `vite-sw.ts` writes `sw.js` at build time. Its cache is named `ashen-<build hash>`, and
   older `ashen-` caches are deleted when a new version activates. A boot guard
   (`window.__ashenBooted`) reloads from the network if a cached copy fails to start.
-- The cache holds every file of the build, the seventeen figure models included (about
-  7.3 MB), so a quest starts offline. A new version is downloaded in the background: if it is
+- The cache holds every file of the build, the eighteen figure models included (about
+  7.7 MB), so a quest starts offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
   banner offers to reload when the player chooses (`src/ui/pwa.ts`).
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
