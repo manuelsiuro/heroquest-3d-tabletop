@@ -105,6 +105,19 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+/* Keep status banners readable under Reduced Motion instead of snapping to opacity: 0 */
+[data-reduced-motion="true"] .f-banner-anim {
+  animation: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .f-banner-anim {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
 
 /* Short landscape screens (phones on their side): compact hero cards */
 @media (max-height: 520px) {

@@ -8,7 +8,7 @@
 
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { cheb, dirBetween } from './board';
-import { damageHero } from './combat';
+import { damageHero, mindResist } from './combat';
 import type { Ctx } from './ctx';
 import { lineOfSight, passable } from './los';
 import { hazardous, inSmoke, isFree, onBoard } from './queries';
@@ -33,9 +33,10 @@ export function castWeb(ctx: Ctx, m: MonsterState): boolean {
   );
   if (!targets.length) return false;
   const h = targets.reduce((a, c) => (dist(c) < dist(a) ? c : a));
+  m.webAt = s.round;
+  if (mindResist(ctx, h, 'web')) return true;
   // the enemies act at the end of a round: the web holds through the next one
   h.webbed = caught;
-  m.webAt = s.round;
   ctx.ev.push({ t: 'web', id: m.id, hero: h.id });
   return true;
 }
@@ -66,7 +67,7 @@ export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: numbe
   if (!m.alive || !onBoard(h) || h.body >= before) return;
   if (def.chills) {
     const amount = Math.min(BEHAVIOUR.chillMind, h.mind - BEHAVIOUR.chillFloor);
-    if (amount > 0) {
+    if (amount > 0 && !mindResist(ctx, h, 'chill')) {
       h.mind -= amount;
       ctx.ev.push({ t: 'chill', id: m.id, hero: h.id, amount });
     }

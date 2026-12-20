@@ -68,12 +68,19 @@ export function readJSON<T>(key: string, fallback: T): T {
   }
 }
 
+let storageErrorListeners = new Set<() => void>();
+export function onStorageError(fn: () => void): () => void {
+  storageErrorListeners.add(fn);
+  return () => storageErrorListeners.delete(fn);
+}
+
 export function writeJSON(key: string, value: unknown): boolean {
   if (held(key)) return true;
   try {
     store()?.setItem(key, JSON.stringify(value));
     return true;
   } catch {
+    storageErrorListeners.forEach((f) => f());
     return false;
   }
 }
@@ -123,6 +130,9 @@ export const loadQuest = (): QuestSave | null => {
   if (isDelve(q.state.questId) && q.delveGen !== DELVE_GEN) return null;
   // games saved before 0.6 lack loot, smoke and the belt; before 0.7 terrain, the Ash Tide and the event deck
   upgradeState(q.state);
+  // validate chronicle log array entries so corrupt saves never crash Chronicle
+  if (!Array.isArray(q.log)) q.log = [];
+  else q.log = q.log.filter((item) => item && typeof item === 'object' && 'id' in item && 'text' in item);
   return q;
 };
 export const saveQuest = (q: QuestSave) => writeJSON(KEYS.quest, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
@@ -130,6 +140,40 @@ export const clearQuest = () => remove(KEYS.quest);
 
 export const loadSettingsRaw = () => readJSON<Partial<Settings>>(KEYS.settings, {});
 export const saveSettingsRaw = (s: Partial<Settings>) => writeJSON(KEYS.settings, s);
+
+export function exportSaveData(): string {
+  return JSON.stringify(
+    {
+      version: SAVE_VERSION,
+      campaign: loadCampaign(),
+      quest: loadQuest(),
+      settings: loadSettingsRaw(),
+      exportedAt: Date.now(),
+    },
+    null,
+    2,
+  );
+}
+
+export function importSaveData(raw: string): boolean {
+  try {
+    const data = JSON.parse(raw) as { campaign?: Campaign | null; quest?: QuestSave | null; settings?: Partial<Settings> };
+    if (!data || typeof data !== 'object') return false;
+    if (data.campaign !== undefined && data.campaign !== null) {
+      if (!Array.isArray(data.campaign.party) || !Array.isArray(data.campaign.completed)) return false;
+      saveCampaign(data.campaign);
+    }
+    if (data.quest !== undefined) {
+      if (data.quest === null) clearQuest();
+      else if (data.quest.state && typeof data.quest.state.questId === 'string' && data.quest.state.v === 1) saveQuest(data.quest);
+      else return false;
+    }
+    if (data.settings && typeof data.settings === 'object') saveSettingsRaw(data.settings);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 
 export function resetProgress() {

@@ -31,6 +31,14 @@ interface AttackOpts {
   fire?: boolean;
 }
 
+/** A hero tests their Mind against a dread, hex, trap, or boss effect (1+ Sun or Star saves). */
+export function mindResist(ctx: Ctx, h: HeroState, cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss'): boolean {
+  const dice = rollRunes(ctx.s, Math.max(0, h.mind));
+  const ok = countBlocks(dice, 'hero') > 0;
+  if (ok) ctx.ev.push({ t: 'mindSave', hero: h.id, cause, dice });
+  return ok;
+}
+
 /** Rolls an attack and applies damage. Returns true when the target died. */
 export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, opts: AttackOpts = {}): boolean {
   const { s } = ctx;
@@ -54,8 +62,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   // the cinder ring bites through the guard of the dead
   const ring = attacker?.trinket === 'cinder_ring' && to.kind === 'monster' && isUndead(monsterById(s, to.id)!) ? TRINKET.ringPierce : 0;
   const effective = Math.max(0, blocks - (opts.pierce ?? 0) - ring);
-  // a hero's critical: two dice or more, every one a hit — the blow lands whatever the blocks, and harder
-  const crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 2 && hits === atk.length;
+  // a hero's critical: 3+ dice and 3+ Blades (either all Blades or paired with a Star) — scales up with stronger weapons
+  const crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 3 && hits >= 3 && (hits === atk.length || atk.includes('star'));
   let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
   if (damage > 0 && beast?.elite === 'burning') damage += ELITE.burningDamage;
   // a crusher's blow (the Deep Vaults) lands heavier
@@ -153,6 +161,12 @@ export function damageMonster(
     m.phase = 2;
     m.atk += BEHAVIOUR.bossPhaseAtk;
     ctx.ev.push({ t: 'bossPhase', id: m.id });
+    changeDread(ctx, 1, 'event');
+    for (const h of ctx.s.heroes) {
+      if (onBoard(h) && cheb(h.x, h.y, m.x, m.y) <= 1 && !mindResist(ctx, h, 'boss')) {
+        damageHero(ctx, h, 1, 'hazard');
+      }
+    }
     for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
   }
 }

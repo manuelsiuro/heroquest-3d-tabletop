@@ -25,6 +25,7 @@ export function Results({
   campaign,
   onCamp,
   onRetry,
+  onArmory,
   onPick,
   onDescend,
 }: {
@@ -32,12 +33,13 @@ export function Results({
   campaign: Campaign;
   onCamp(): void;
   onRetry(): void;
+  onArmory?(): void;
   onPick(trinket: TrinketId | null): void;
   /** A delve floor won with more below: go down the stair. */
   onDescend?(): void;
 }) {
   useLang();
-  const offer = pendingOffer(end.state);
+  const offer = pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
@@ -129,6 +131,12 @@ export function Results({
           {!end.won && (
             <button className="f-btn" onClick={onRetry}>
               {t('result.retry')}
+            </button>
+          )}
+          {end.won && onArmory && (
+            <button className="f-btn" onClick={onArmory}>
+              <Icon name="shield" size={16} />
+              {t('campaign.armory')}
             </button>
           )}
           {onDescend && delve ? (

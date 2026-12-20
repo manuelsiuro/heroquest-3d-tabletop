@@ -149,7 +149,8 @@ export function createPost(
     const pw = w * renderer.getPixelRatio();
     const ph = h * renderer.getPixelRatio();
     if (pipe.ao) {
-      const ao = new GTAOPass(scene, camera, pw, ph);
+      // Half-res AO slashes HiDPI pixel cost by 4x while staying soft and grounded
+      const ao = new GTAOPass(scene, camera, Math.max(1, Math.floor(pw / 2)), Math.max(1, Math.floor(ph / 2)));
       ao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.6, thickness: 0.8, scale: 1.0, samples: 12, distanceFallOff: 1 });
       ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12 });
       ao.blendIntensity = 0.85;

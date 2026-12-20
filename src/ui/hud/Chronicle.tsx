@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { t, useLang } from '../../i18n';
 import type { LogLine, Tone } from '../chronicle';
 import { cap, tr } from '../text';
@@ -13,7 +13,16 @@ const TONE: Record<Tone, string> = {
   victory: 'f-ink-victory font-medium',
 };
 
-export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): void }) {
+const TONE_GLYPH: Record<Tone, string> = {
+  info: '',
+  combat: '⚔ ',
+  danger: '▲ ',
+  treasure: '◆ ',
+  magic: '✦ ',
+  victory: '★ ',
+};
+
+export const Chronicle = memo(function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): void }) {
   useLang();
   const end = useRef<HTMLLIElement>(null);
   // the last line, not the count: a full chronicle keeps its length as new lines push old ones out
@@ -42,6 +51,7 @@ export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): voi
                 {t('hud.round', { n: l.round })}
               </span>
             )}
+            <span aria-hidden="true" className="opacity-70 text-[0.78em]">{TONE_GLYPH[l.tone]}</span>
             {cap(tr(l.text))}
           </li>
         ))}
@@ -49,4 +59,4 @@ export function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): voi
       </ol>
     </aside>
   );
-}
+});

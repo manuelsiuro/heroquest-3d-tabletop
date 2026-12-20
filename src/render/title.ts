@@ -28,7 +28,7 @@ const POST: PostProfile = {
   pipeline: {
     low: null,
     medium: { bloom: { strength: 0.6, radius: 0.55, threshold: 0.82 } },
-    high: { bloom: { strength: 0.75, radius: 0.55, threshold: 0.82 } },
+    high: { bloom: { strength: 0.75, radius: 0.55, threshold: 0.82 }, aa: 'smaa' },
   },
 };
 

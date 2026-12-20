@@ -25,20 +25,34 @@ export function serviceWorker(): Plugin {
       const out = config.build.outDir;
       const files = walk(out)
         .map((f) => relative(out, f).split('\\').join('/'))
-        .filter((f) => f !== 'sw.js' && !f.endsWith('.map'))
+        .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('dev/') && !f.startsWith('editor/'))
         .sort();
+      const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
+      const shellFiles = files.filter((f) => !isMedia(f));
+      const mediaFiles = files.filter(isMedia);
       const hash = createHash('sha256').update(SW);
-      for (const f of files) hash.update(f).update(readFileSync(join(out, f)));
+      for (const f of shellFiles) hash.update(f).update(readFileSync(join(out, f)));
       const version = hash.digest('hex').slice(0, 12);
-      const assets = ['./', ...files.map((f) => `./${f}`)];
-      writeFileSync(join(out, 'sw.js'), SW.replace('__VERSION__', version).replace('__ASSETS__', JSON.stringify(assets)));
+      const shellAssets = ['./', ...shellFiles.map((f) => `./${f}`)];
+      const mediaAssets = mediaFiles.map((f) => `./${f}`);
+      writeFileSync(
+        join(out, 'sw.js'),
+        SW.replace('__VERSION__', version)
+          .replace('__SHELL_ASSETS__', JSON.stringify(shellAssets))
+          .replace('__MEDIA_ASSETS__', JSON.stringify(mediaAssets)),
+      );
     },
   };
 }
 
-const SW = `// Generated at build time (vite-sw.ts).
+const SW = `// Generated at build time (vite-sw.ts): smart split PWA cache.
+// Lightweight App Shell precaches on install; heavy 3D models & music cache on demand.
 const CACHE = 'ashen-__VERSION__';
-const ASSETS = __ASSETS__;
+const MEDIA_CACHE = 'ashen-media-v1';
+const SHELL_ASSETS = __SHELL_ASSETS__;
+const MEDIA_ASSETS = __MEDIA_ASSETS__;
+
+const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg');
 
 /** The files a stored index.html loads (./assets/…), which must be stored with it. */
 const refsOf = (html) => [...html.matchAll(/(?:src|href)="\\.\\/(assets\\/[^"]+)"/g)].map((m) => './' + m[1]);
@@ -51,23 +65,30 @@ async function whole(cache) {
   return true;
 }
 
-// Install: store this build, fresh from the server. The HTTP cache (Pages keeps pages for
-// 10 minutes) could hand back the previous build's index.html, whose files a deploy has
-// deleted: a blank page. So every file skips it (and the CDN, with a version tag), and
-// the copy is checked whole before it's used.
+/** Runs async worker tasks with bounded concurrency. */
+async function pool(items, limit, fn) {
+  let i = 0;
+  const run = async () => {
+    while (i < items.length) {
+      const idx = i++;
+      await fn(items[idx], idx);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      for (const url of ASSETS) {
+      await pool(SHELL_ASSETS, 6, async (url) => {
         const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'sw=' + CACHE, { cache: 'reload' });
         if (!res.ok) throw new Error('could not store ' + url);
         await cache.put(url, res);
-      }
+      });
       if (!(await whole(cache))) throw new Error('the stored build is not whole');
-      // The copy players run now is broken (a blank page): take over at once instead of waiting.
       for (const key of await caches.keys()) {
-        if (key.startsWith('ashen-') && key !== CACHE && !(await whole(await caches.open(key)))) {
+        if (key.startsWith('ashen-') && key !== CACHE && key !== MEDIA_CACHE && !(await whole(await caches.open(key)))) {
           self.healing = true;
           await self.skipWaiting();
         }
@@ -80,30 +101,63 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ashen-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('ashen-') && k !== CACHE && k !== MEDIA_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(async () => {
-        // Pages left blank by a broken copy load again from this one.
         if (!self.healing) return;
         for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url).catch(() => {});
       }),
   );
 });
 
-// The page asks for a waiting update to take over (right after it loads, or when the player restarts).
+async function cacheAllOffline(source) {
+  const media = await caches.open(MEDIA_CACHE);
+  const total = MEDIA_ASSETS.length;
+  let done = 0;
+  let failed = 0;
+  const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', done, total, failed });
+  post();
+  await pool(MEDIA_ASSETS, 4, async (url) => {
+    try {
+      const hit = await media.match(url, { ignoreVary: true });
+      if (!hit) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(String(res.status));
+        await media.put(url, res);
+      }
+    } catch {
+      failed++;
+    } finally {
+      done++;
+      post();
+    }
+  });
+}
+
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
+  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source));
 });
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === location.origin) {
-    // The game itself: from the device first (it's a fixed build), the network as a fallback.
-    // ignoreVary: module scripts send an Origin header the stored copies were fetched without.
-    const key = req.mode === 'navigate' ? './index.html' : req;
-    e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: req.mode === 'navigate', ignoreVary: true })).then((hit) => hit || fetch(req)));
+  if (url.origin !== location.origin) return;
+  if (isMediaUrl(url.pathname)) {
+    // Persistent media cache: serve cached .glb/.ogg first, populate on first fetch
+    e.respondWith(
+      caches.open(MEDIA_CACHE).then(async (c) => {
+        const hit = await c.match(req, { ignoreVary: true });
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) void c.put(req, res.clone());
+        return res;
+      }),
+    );
+    return;
   }
+  const key = req.mode === 'navigate' ? './index.html' : req;
+  e.respondWith(caches.open(CACHE).then((c) => c.match(key, { ignoreSearch: req.mode === 'navigate', ignoreVary: true })).then((hit) => hit || fetch(req)));
 });
 `;

@@ -1,7 +1,9 @@
 // The board's highlights on the heroes' turn: where the active hero can walk and the path under
 // the pointer, or, in a target mode, what can be picked (a fire flask also shows what it would burn).
 import { useEffect, type RefObject } from 'react';
-import { attackTargets, boardOfState, canAct, flaskArea, flaskVictims, pieceTargets } from '../../../engine/queries';
+import { SPELLS } from '../../../content/spells';
+import { blastTiles } from '../../../engine/combatPreview';
+import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, pieceTargets } from '../../../engine/queries';
 import { HERO_ORDER, type GameState, type HeroClass, type HeroState } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
 import { isTileTarget, modePicksTile, type Mode } from './modes';
@@ -41,9 +43,31 @@ export function useBoardHighlights(
         const x = hover % b.w;
         const y = Math.floor(hover / b.w);
         const burnt = flaskVictims(s, x, y);
-        w.setHighlights({ tiles: tt, path: flaskArea(s, x, y), targets: burnt.map((m) => m.y * b.w + m.x), hover });
+        w.setHighlights({ tiles: tt, aoe: flaskArea(s, x, y), targets: burnt.map((m) => m.y * b.w + m.x), hover });
         w.setTargets(burnt.map((m) => `monster:${m.id}`));
         return;
+      }
+      // AoE spell (e.g. ember_burst) over a tile it can reach: show the blast area and foes inside
+      if (mode.kind === 'spell' && modePicksTile(mode) && hover != null && targets.includes(String(hover))) {
+        const x = hover % b.w;
+        const y = Math.floor(hover / b.w);
+        const def = SPELLS[mode.spell];
+        const aoe = blastTiles(s, x, y, def.radius ?? 1);
+        const aoeSet = new Set(aoe);
+        const foes = s.monsters.filter((m) => m.alive && aoeSet.has(m.y * b.w + m.x));
+        w.setHighlights({ tiles: tt, aoe, targets: foes.map((m) => m.y * b.w + m.x), hover });
+        w.setTargets(foes.map((m) => `monster:${m.id}`));
+        return;
+      }
+      // Attacking a powder barrel: show its blast zone on hover
+      if (mode.kind === 'attack' && hover != null) {
+        const barrel = s.pieces?.find((p) => !p.gone && p.type === 'barrel' && p.y * b.w + p.x === hover);
+        if (barrel && targets.includes(barrel.id)) {
+          const blast = barrelBlast(s, barrel.id);
+          w.setHighlights({ targets: tt, aoe: blastTiles(s, barrel.x, barrel.y, 1), path: blast.monsters.map((m) => m.y * b.w + m.x), hover });
+          w.setTargets(targets.filter(figure).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
+          return;
+        }
       }
       w.setHighlights(modePicksTile(mode) ? { tiles: tt, hover } : { targets: tt, hover });
       w.setTargets(targets.filter(figure).map((x) => (HERO_ORDER.includes(x as HeroClass) ? `hero:${x}` : `monster:${x}`)));
@@ -52,9 +76,14 @@ export function useBoardHighlights(
     w.setTargets(canAct(s, h) ? attackTargets(s, h).map((m) => `monster:${m.id}`) : []);
     const path = hover != null && reach?.get(hover);
     const barrels = targetTiles(s, pieceTargets(s, h));
+    const hoveredBarrel =
+      hover != null && canAct(s, h)
+        ? s.pieces?.find((p) => !p.gone && p.type === 'barrel' && p.y * b.w + p.x === hover && pieceTargets(s, h).includes(p.id))
+        : undefined;
     w.setHighlights({
       reach: reach ? reach.keys() : [],
       path: path ? path : undefined,
+      aoe: hoveredBarrel ? blastTiles(s, hoveredBarrel.x, hoveredBarrel.y, 1) : undefined,
       targets: barrels.length ? barrels : undefined,
       hover,
       selected: h.y * b.w + h.x,

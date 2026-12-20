@@ -142,8 +142,8 @@ export function CampaignScreen(props: {
   );
 
   const chips = (
-    // one row of ten: 44 px each where there is room, about 30 px on a 360 px phone
-    <div className="pointer-events-auto mx-auto grid w-full max-w-[30rem] grid-cols-10 gap-1" role="tablist" aria-label={t('campaign.title')}>
+    // two rows of five on narrow phones so every quest chip is a comfortable tap target
+    <div className="pointer-events-auto mx-auto grid w-full max-w-[30rem] grid-cols-5 gap-1 sm:grid-cols-10" role="tablist" aria-label={t('campaign.title')}>
       {QUESTS.map((qq) => (
         <button
           key={qq.id}

@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { HEROES } from '../../content/heroes';
 import { ITEMS, SHOP_ORDER } from '../../content/items';
-import { Campaign, buy, canBuy } from '../../engine/campaign';
-import { beltCount } from '../../engine/queries';
-import { BELT_ITEMS, BeltItem, HERO_ORDER, HeroClass, ItemId, PartyHero } from '../../engine/types';
+import { SCHOOLS } from '../../content/spells';
+import { Campaign, buy, canBuy, setHeroSchools, tradeInRefund, transferGold } from '../../engine/campaign';
+import { beltCount, heroAtk, heroDef, heroSpeed } from '../../engine/queries';
+import { BELT_ITEMS, BeltItem, HERO_ORDER, HeroClass, ItemId, PartyHero, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
+import { SchoolIcon, schoolColor } from '../components/art';
 import { itemDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
@@ -33,8 +36,36 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
   useLang();
   const [who, setWho] = useState<HeroClass>('sellsword');
   const [group, setGroup] = useState(0);
+  const [hoverItem, setHoverItem] = useState<ItemId | null>(null);
+  const [toHero, setToHero] = useState<HeroClass>('arcanist');
   const p = campaign.party.find((x) => x.cls === who)!;
   const tall = useMenuStage('company', { hero: who, wide: [-0.22, 0], tall: [0, -0.3] });
+  const otherHeroes = HERO_ORDER.filter((c) => c !== who);
+  const sendTo = toHero === who ? otherHeroes[0] : toHero;
+  const schoolLimit = HEROES[who].schools;
+
+  const toggleSchool = (sc: School) => {
+    if (schoolLimit <= 0) return;
+    audio.play('click');
+    const cur = p.schools;
+    const next = cur.includes(sc) ? (cur.length > schoolLimit ? cur.filter((x) => x !== sc) : cur) : [...cur, sc].slice(-schoolLimit);
+    if (next.length === schoolLimit) onChange(setHeroSchools(campaign, who, next));
+  };
+
+  const sendGold = (amount: number) => {
+    if (amount <= 0 || p.gold <= 0) return;
+    audio.play('buy');
+    onChange(transferGold(campaign, who, sendTo, amount));
+  };
+
+  const curAtk = heroAtk(p);
+  const curDef = heroDef(p);
+  const curSpd = heroSpeed(p);
+  const preview = hoverItem && !canBuy(p, hoverItem) ? buy(p, hoverItem) : null;
+  const dAtk = preview ? heroAtk(preview) - curAtk : 0;
+  const dDef = preview ? heroDef(preview) - curDef : 0;
+  const dSpd = preview ? heroSpeed(preview) - curSpd : 0;
+  const fmtD = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
   const purchase = (id: ItemId) => {
     if (canBuy(p, id)) return;
@@ -81,6 +112,27 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
           {p.gold}
         </span>
       </div>
+      {/* Equipped summary & live hover stat diffs */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pb-2 text-[0.78rem] text-[#cdbb98]">
+        <span className="font-display text-[0.72rem] tracking-[0.04em]">
+          {t('stat.abbr.attack')} <strong className="text-[#f0dcb4]">{curAtk}</strong>
+          {dAtk !== 0 && <span className={dAtk > 0 ? 'ml-1 text-[#7ccf8a]' : 'ml-1 text-[#ff8a70]'}>{fmtD(dAtk)}</span>}
+        </span>
+        <span className="font-display text-[0.72rem] tracking-[0.04em]">
+          {t('stat.abbr.defence')} <strong className="text-[#f0dcb4]">{curDef}</strong>
+          {dDef !== 0 && <span className={dDef > 0 ? 'ml-1 text-[#7ccf8a]' : 'ml-1 text-[#ff8a70]'}>{fmtD(dDef)}</span>}
+        </span>
+        <span className="font-display text-[0.72rem] tracking-[0.04em]">
+          {t('stat.abbr.speed')} <strong className="text-[#f0dcb4]">{curSpd}+</strong>
+          {dSpd !== 0 && <span className={dSpd > 0 ? 'ml-1 text-[#7ccf8a]' : 'ml-1 text-[#ff8a70]'}>{fmtD(dSpd)}</span>}
+        </span>
+        <span className="ml-auto flex flex-wrap gap-1 text-[0.72rem] text-[#b4a17e] italic">
+          {[p.equipment.weapon, p.equipment.body, p.equipment.helm ? 'helm' : null, p.equipment.shield ? 'buckler' : null]
+            .filter((x): x is ItemId => Boolean(x))
+            .map((eq) => t(`item.${eq}.name`))
+            .join(' · ')}
+        </span>
+      </div>
       {/* compact tabs when the board is narrow: a phone held upright, or the side panel in landscape */}
       <div className="@container px-5 pb-2">
         <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label={t('shop.title')}>
@@ -107,8 +159,18 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
           const n = carried(p, id);
           const owned = why === 'shop.owned';
           const slot = ITEMS[id].slot;
+          const refund = tradeInRefund(p, id);
+          const net = Math.max(0, ITEMS[id].price - refund);
+          const replaced = slot === 'weapon' ? p.equipment.weapon : slot === 'body' ? p.equipment.body : null;
+          const dropBuckler = Boolean(slot === 'weapon' && ITEMS[id].twoHanded && p.equipment.shield);
+          const runesmithKit = id === 'trap_kit' && HEROES[p.cls].runecraft;
           return (
-            <li key={id} className={`f-socket flex items-center gap-3 py-2 pr-3 pl-2 ${owned ? 'is-owned' : ''}`}>
+            <li
+              key={id}
+              className={`f-socket flex items-center gap-3 py-2 pr-3 pl-2 ${owned ? 'is-owned' : ''}`}
+              onMouseEnter={() => setHoverItem(id)}
+              onMouseLeave={() => setHoverItem(null)}
+            >
               <ItemArt id={id} size={58} />
               <div className="min-w-0 flex-1">
                 <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-display text-[0.98rem] font-bold text-[#f0dcb4]">
@@ -118,6 +180,17 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
                 </h3>
                 <p className="text-[0.86rem] leading-snug text-[#cdbb98]">{itemDesc(id)}</p>
                 {n != null && <p className="f-num text-[0.78rem] text-[#a8977a]">{t('shop.carried', { n })}</p>}
+                {refund > 0 && !owned && (
+                  <p className="text-[0.76rem] text-[#9bd6a4]">
+                    {replaced ? t('shop.replaceWarn', { item: t(`item.${replaced}.name`), refund }) : t('shop.tradeIn', { n: refund })}
+                    {dropBuckler && ` ${t('shop.dropBucklerWarn', { refund: Math.floor(ITEMS.buckler.price / 2) })}`}
+                  </p>
+                )}
+                {why && !owned && (
+                  <p className="text-[0.76rem] text-[#ff9c86] italic">
+                    {runesmithKit ? t('shop.noKitNeeded') : t(why)}
+                  </p>
+                )}
               </div>
               {owned ? (
                 <span className="flex items-center gap-1 font-display text-[0.8rem] font-bold text-[#d9a35a]">
@@ -129,15 +202,67 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
                   className={`f-btn shrink-0 !min-h-10 !px-3 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`}
                   disabled={Boolean(why)}
                   title={why ? t(why) : undefined}
+                  onFocus={() => setHoverItem(id)}
+                  onBlur={() => setHoverItem(null)}
                   onClick={() => purchase(id)}
                 >
                   <Icon name="coin" size={13} />
-                  <span className="f-num">{ITEMS[id].price}</span>
+                  <span className="f-num">{net}</span>
                 </button>
               )}
             </li>
           );
         })}
+        {/* Gold transfer between party members */}
+        <li className="f-socket mt-1 flex flex-col gap-1.5 px-3 py-2.5">
+          <span className="f-kicker !text-[0.6rem]">{t('shop.transfer')}</span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <select
+              className="min-h-9 rounded-sm border border-[rgba(200,160,110,0.3)] bg-[#14100d] px-2 text-[0.82rem] text-[#eadbbf]"
+              value={sendTo}
+              aria-label={t('shop.transferTo')}
+              onChange={(e) => setToHero(e.target.value as HeroClass)}
+            >
+              {otherHeroes.map((c) => (
+                <option key={c} value={c}>
+                  {t(`hero.${c}.name`)}
+                </option>
+              ))}
+            </select>
+            {[50, 100].map((amt) => (
+              <button key={amt} className="f-btn !min-h-9 !px-2.5 !text-[0.76rem]" disabled={p.gold < amt} onClick={() => sendGold(amt)}>
+                {t('shop.transferAmount', { n: amt })}
+              </button>
+            ))}
+            <button className="f-btn !min-h-9 !px-2.5 !text-[0.76rem]" disabled={p.gold <= 0} onClick={() => sendGold(p.gold)}>
+              {t('shop.transferAmount', { n: p.gold })}
+            </button>
+          </div>
+        </li>
+        {/* Spell school respec for casters between quests */}
+        {schoolLimit > 0 && (
+          <li className="f-socket flex flex-col gap-1.5 px-3 py-2.5">
+            <span className="f-kicker !text-[0.6rem]">{t('shop.schools')} — {t('shop.schoolsDesc')}</span>
+            <div className="grid grid-cols-2 gap-1.5">
+              {SCHOOLS.map((sc) => {
+                const on = p.schools.includes(sc);
+                return (
+                  <button
+                    key={sc}
+                    className={`f-choice flex min-h-9 items-center gap-1.5 px-2.5 py-1 text-[0.8rem] ${on ? 'is-on' : ''}`}
+                    style={{ '--c': schoolColor(sc) } as React.CSSProperties}
+                    aria-pressed={on}
+                    onClick={() => toggleSchool(sc)}
+                  >
+                    <SchoolIcon school={sc} size={14} />
+                    <span>{t(`school.${sc}`)}</span>
+                    {on && <Icon name="check" size={12} className="ml-auto text-[#ffcf8a]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </li>
+        )}
       </ul>
       <div className="px-5 pt-1 pb-4">
         <button className="f-btn w-full" onClick={onDone}>

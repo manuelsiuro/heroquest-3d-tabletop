@@ -45,3 +45,35 @@ export function registerServiceWorker(onUpdate: (restart: () => void) => void) {
     }
   });
 }
+
+export interface OfflineProgress {
+  done: number;
+  total: number;
+  failed: number;
+}
+
+/** Asks the active service worker to cache all 3D models & music tracks for full offline play. */
+export async function downloadOfflinePack(onProgress: (p: OfflineProgress) => void): Promise<boolean> {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
+  return new Promise<boolean>((resolve) => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; done?: number; total?: number; failed?: number } | null;
+      if (!d || d.type !== 'OFFLINE_PROGRESS') return;
+      const done = d.done ?? 0;
+      const total = d.total ?? 0;
+      const failed = d.failed ?? 0;
+      onProgress({ done, total, failed });
+      if (total === 0 || done >= total) {
+        navigator.serviceWorker.removeEventListener('message', onMsg);
+        resolve(failed === 0);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onMsg);
+    navigator.serviceWorker.controller!.postMessage({ type: 'CACHE_ALL_OFFLINE' });
+    // Safety timeout if SW doesn't respond
+    setTimeout(() => {
+      navigator.serviceWorker.removeEventListener('message', onMsg);
+      resolve(false);
+    }, 120_000);
+  });
+}

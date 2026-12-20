@@ -108,6 +108,8 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   },
   cast: null,
   resist: null,
+  mindSave: null,
+  skill: null,
   frozen: null,
   thaw: null,
   pushed: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),

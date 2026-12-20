@@ -8,7 +8,7 @@ import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { PIECE } from '../content/pieces';
-import { SPELLS } from '../content/spells';
+import { SPELL_NUMBERS, SPELLS } from '../content/spells';
 import { TRAPS } from '../content/traps';
 import { CACHE_GOLD, CARDS } from '../content/treasure';
 import { TRINKET, foundGold, herbHeal } from '../content/trinkets';
@@ -18,7 +18,7 @@ import { cheb, inside } from './board';
 import { wearFree } from './campaign';
 import { cacheGear, emptyChest, openDelveChest } from './chests';
 import { collapseRound, floodRise } from './collapse';
-import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, strikeTiles } from './combat';
+import { damageHero, damageMonster, explodeBarrel, heal, mindResist, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
@@ -42,6 +42,7 @@ import {
   canAct,
   canCast,
   canUse,
+  canUseSkill,
   canDrink,
   chandelierTiles,
   canSearchTraps,
@@ -212,6 +213,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     }
     case 'cast':
       return doCast(ctx, h, act.spell, act.target, act.x, act.y);
+    case 'skill':
+      return doSkill(ctx, h);
     case 'searchTreasure': {
       const e = canSearchTreasure(s, h);
       if (e) return e;
@@ -399,9 +402,12 @@ function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
   }
   const dmg = def.damage ?? 0;
   ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg });
-  // a splashing trap (the glyph) strikes the hero and every hero next to them
+  // a splashing trap (the glyph) strikes the hero and every hero next to them (Mind save halves arcane glyph damage)
   const struck = def.splash ? s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1) : [h];
-  for (const o of struck) damageHero(ctx, o, dmg, def.cause);
+  for (const o of struck) {
+    const taken = trap.type === 'glyph' && mindResist(ctx, o, 'glyph') ? Math.floor(dmg / 2) : dmg;
+    if (taken > 0) damageHero(ctx, o, taken, def.cause);
+  }
 }
 
 // ---------------------------------------------------------------- belt items
@@ -415,6 +421,27 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   h.turn.acted = true;
   ctx.ev.push({ t: 'use', hero: h.id, item, target: aimed.target, x: tx, y: ty });
   holdingWin(ctx, () => useBeltItem(ctx, h, item, aimed.target, tx, ty));
+  return null;
+}
+
+function doSkill(ctx: Ctx, h: HeroState): string | null {
+  const skill = HEROES[h.cls].skill;
+  if (!skill || !canUseSkill(ctx.s, h)) return 'err.acted';
+  h.usedSkill = true;
+  ctx.ev.push({ t: 'skill', hero: h.id, skill });
+  if (skill === 'battle_cry') {
+    h.kindled = true;
+    h.ward = Math.max(h.ward, 1);
+    ctx.ev.push({ t: 'buff', to: h.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
+    ctx.ev.push({ t: 'buff', to: h.id, buff: 'ward', amount: 1 });
+  } else if (skill === 'rune_aegis') {
+    for (const o of ctx.s.heroes) {
+      if (!onBoard(o) || cheb(o.x, o.y, h.x, h.y) > 1) continue;
+      o.ward = Math.max(o.ward, 2);
+      if (o.webbed !== undefined) delete o.webbed;
+      ctx.ev.push({ t: 'buff', to: o.id, buff: 'ward', amount: 2 });
+    }
+  }
   return null;
 }
 
@@ -511,11 +538,17 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
     return null;
   },
   shrine: (ctx, h, id) => {
-    // a prayed shrine is marked sealed: it cannot be used again
+    // a prayed shrine is marked sealed: it heals, lowers Dread, and restores 1 spent spell or class skill
     const prop = ctx.s.props.find((p) => p.id === id)!;
     h.turn.acted = true;
     prop.sealed = true;
-    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal) });
+    let restored: SpellId | 'skill' | undefined;
+    if (h.usedSpells.length > 0) restored = h.usedSpells.pop();
+    else if (h.usedSkill) {
+      h.usedSkill = false;
+      restored = 'skill';
+    }
+    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal), ...(restored ? { restored } : {}) });
     changeDread(ctx, DREAD.shrine, 'shrine');
     return null;
   },

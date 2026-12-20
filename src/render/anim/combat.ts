@@ -77,17 +77,20 @@ export const combat = {
     }
     if (!e.spell) {
       if (ft && !e.ranged) world.face(to, ft[0], ft[1]);
+      // Wind up visually as dice roll, then unleash swing/shot and impact cleanly as dice resolve
       const isBow = e.from.kind === 'hero' && e.ranged;
+      await showAttackDice(cx, e);
       const dur = world.anim(from, e.ranged ? (isBow ? 'shoot' : 'cast') : 'attack');
-      await pause(dur * 0.55);
+      await pause(dur * 0.42);
       if (e.ranged) {
         const kind = shotOf(cx, e.from);
-        hooks.sound(kind === 'ash' || kind === 'hex' ? 'ash' : 'bow');
+        hooks.sound(kind === 'ash' || kind === 'hex' ? 'ash' : kind === 'bolt' ? 'crossbow' : 'bow');
         const flight = world.fx.bolt(kind, world.chest(from), world.chest(to));
-        await pause(flight * 0.9);
+        await pause(flight * 0.85);
       } else hooks.sound('swing');
+    } else {
+      await showAttackDice(cx, e);
     }
-    await showAttackDice(cx, e);
     // the blow lands (a lurker struck is in the open)
     cx.mirror(e);
     world.fx.impact(world.chest(to), e.damage > 0);
@@ -189,18 +192,50 @@ export const combat = {
     const tp = e.target ? world.tileOf(figureOf(e.target)) : e.x != null ? [e.x, e.y!] : null;
     if (tp && e.target !== e.hero) world.face(caster, tp[0], tp[1]);
     const dur = world.anim(caster, 'cast');
-    hooks.sound(`spell_${SPELLS[e.spell].school}`);
-    await pause(dur * 0.5);
+    const snd =
+      e.spell === 'gale' || e.spell === 'tailwind'
+        ? 'spell_wind'
+        : e.spell === 'kindle'
+          ? 'spell_kindle'
+          : e.spell === 'rime_lance'
+            ? 'spell_lance'
+            : `spell_${SPELLS[e.spell].school}`;
+    hooks.sound(snd);
+    await pause(dur * 0.45);
     const fxDur = world.fx.spell(e.spell, world.chest(caster), to);
-    const shake = SPELL_FX[e.spell].shake;
+    // Wait until projectile/effect arrives before triggering impact shake
+    const impactWait = Math.min(1.1, fxDur * 0.72);
+    await pause(impactWait * 0.6);
+    const shake =
+      SPELL_FX[e.spell].shake ??
+      (e.spell === 'rime_lance' || e.spell === 'gale' ? 0.1 : e.spell === 'frostbind' ? 0.06 : 0);
     if (shake) world.shake(shake);
-    await pause(Math.min(1.1, fxDur * 0.75));
+    await pause(impactWait * 0.4);
   },
 
   resist: async (e, cx) => {
-    const { world, pause } = cx;
+    const { world, hooks, pause } = cx;
+    hooks.sound('resist');
     world.floatText(world.head(`monster:${e.id}`), t('misc.resisted'), TEXT.resisted);
     await pause(0.4);
+  },
+
+  mindSave: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    hooks.sound('resist');
+    world.floatText(world.head(`hero:${e.hero}`), t('misc.mindSaved'), TEXT.buff);
+    await pause(0.32);
+  },
+
+  skill: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `hero:${e.hero}`;
+    world.anim(key, e.skill === 'battle_cry' ? 'cheer' : 'cast');
+    hooks.sound(e.skill === 'battle_cry' ? 'battle_cry' : 'rune_aegis');
+    world.fx.burst(e.skill === 'battle_cry' ? 'crit' : 'seal', world.chest(key));
+    world.floatText(world.head(key), t(`skill.${e.skill}.name`), TEXT.buff, true);
+    world.shake(e.skill === 'battle_cry' ? 0.12 : 0.08);
+    await pause(0.45);
   },
 
   frozen: async (e, cx) => {
@@ -211,7 +246,8 @@ export const combat = {
   },
 
   thaw: (e, cx) => {
-    const { world } = cx;
+    const { world, hooks } = cx;
+    hooks.sound('thaw');
     world.setFrozen(`monster:${e.id}`, false);
     world.fx.burst('dust', world.chest(`monster:${e.id}`));
   },
@@ -224,8 +260,9 @@ export const combat = {
   },
 
   buff: async (e, cx) => {
-    const { world, pause } = cx;
+    const { world, hooks, pause } = cx;
     const key = `hero:${e.to}`;
+    hooks.sound('buff');
     if (e.buff === 'ward' || e.buff === 'veil') world.setWard(key, true);
     const label = { kindle: `+${e.amount ?? 0}⚔`, ward: `+${e.amount ?? 0}⛨`, veil: t('misc.veiled'), haste: `+${e.amount ?? 0}`, might: `+${e.amount ?? 0}⚔` }[e.buff];
     world.floatText(world.head(key), label, TEXT.buff);

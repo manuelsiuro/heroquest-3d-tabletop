@@ -1,4 +1,5 @@
-import { useRef, type CSSProperties } from 'react';
+import { memo, useRef, type CSSProperties } from 'react';
+import { HEROES } from '../../content/heroes';
 import {
   activeHero,
   adjacentDoors,
@@ -11,6 +12,7 @@ import {
   canSearchTraps,
   canSearchTreasure,
   canUse,
+  canUseSkill,
   disarmable,
   heroSpells,
   holyWaterTargets,
@@ -34,7 +36,7 @@ import { keyOf } from './keys';
 export type Menu = null | 'spells' | 'belt';
 
 /** The actions the bar asks the game to do (the spellbook and the belt open its own lists). */
-export type ActId = 'roll' | 'attack' | 'door' | 'bash' | 'use' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
+export type ActId = 'roll' | 'attack' | 'skill' | 'undo' | 'door' | 'bash' | 'use' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
 
 interface Btn {
   id: ActId | NonNullable<Menu>;
@@ -83,10 +85,11 @@ export function interactKind(s: GameState, target: Pick<InteractTarget, 'id' | '
 
 const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
 
-export function ActionBar(props: {
+export const ActionBar = memo(function ActionBar(props: {
   state: GameState;
   busy: boolean;
   mode: Mode;
+  canUndo?: boolean;
   onAct(id: ActId): void;
   onCast(spell: SpellId): void;
   onBelt(item: BeltItem): void;
@@ -128,6 +131,8 @@ export function ActionBar(props: {
   const doorsNear = h ? adjacentDoors(s, h) : [];
   const unlock = doorsNear.length > 0 && s.doors.some((d) => d.id === doorsNear[0] && d.lock !== undefined);
   const bash = h ? bashTargets(s, h) : [];
+  const skill = h ? HEROES[h.cls].skill : undefined;
+  const skillReady = h ? canUseSkill(s, h) : false;
   const btns: Btn[] = h
     ? [
         {
@@ -141,6 +146,16 @@ export function ActionBar(props: {
           primary: h.turn.rolled == null,
         },
         {
+          id: 'undo',
+          icon: 'back',
+          label: t('act.undo'),
+          short: t('act.undo'),
+          tip: t('tip.undo'),
+          code: 'KeyZ',
+          enabled: Boolean(props.canUndo),
+          show: Boolean(props.canUndo),
+        },
+        {
           id: 'attack',
           icon: 'swords',
           label: t('act.attack'),
@@ -151,6 +166,21 @@ export function ActionBar(props: {
           show: true,
           primary: acting && strikes > 0,
         },
+        ...(skill
+          ? [
+              {
+                id: 'skill' as const,
+                icon: skill === 'battle_cry' ? ('flame' as const) : ('shield' as const),
+                label: t(`skill.${skill}.name`),
+                short: t(`skill.${skill}.name`),
+                tip: t(`skill.${skill}.desc`),
+                enabled: skillReady,
+                reason: h.usedSkill ? 'inv.used' : null,
+                show: true,
+                primary: false,
+              },
+            ]
+          : []),
         {
           id: 'spells',
           icon: 'rune',
@@ -406,7 +436,7 @@ export function ActionBar(props: {
                 {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === keyOf('end') ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"
-                  className="f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case group-hover:block group-focus-visible:block"
+                  className="f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 max-w-[calc(100vw-24px)] -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case [@media(hover:hover)]:group-hover:block group-focus-visible:block"
                 >
                   <span className="f-title mb-0.5 block text-[0.8rem]">{b.label}</span>
                   {b.tip}
@@ -418,4 +448,4 @@ export function ActionBar(props: {
       </div>
     </div>
   );
-}
+});

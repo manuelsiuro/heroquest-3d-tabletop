@@ -20,7 +20,17 @@ function fadeLayer(gain: GainNode, nodes: AudioScheduledSourceNode[], t: number,
   gain.gain.cancelScheduledValues(t);
   if (hold) gain.gain.setValueAtTime(level, t);
   gain.gain.setTargetAtTime(0, t, tau);
-  for (const n of nodes) {
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (i === nodes.length - 1) {
+      n.onended = () => {
+        try {
+          gain.disconnect();
+        } catch {
+          /* already disconnected */
+        }
+      };
+    }
     try {
       n.stop(t + stopAfter);
     } catch {
@@ -507,7 +517,19 @@ export class Soundscape {
     this.beds = null;
     fadeLayer(b.gain, b.nodes, t, 0.5, 3, true);
     // notes already scheduled for this setting fade with it; the next setting gets fresh outputs
-    for (const g of [this.shots, this.shotSend]) g.gain.setTargetAtTime(0, t, 0.5);
+    const oldDry = this.shots;
+    const oldWet = this.shotSend;
+    for (const g of [oldDry, oldWet]) g.gain.setTargetAtTime(0, t, 0.5);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        try {
+          oldDry.disconnect();
+          oldWet.disconnect();
+        } catch {
+          /* already disconnected */
+        }
+      }, 3500);
+    }
     [this.shots, this.shotSend] = this.newShots();
   }
 

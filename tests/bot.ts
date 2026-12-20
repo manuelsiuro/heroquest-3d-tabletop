@@ -21,6 +21,7 @@ import {
   brazierIndex,
   canCast,
   canDrink,
+  canUseSkill,
   canSearchTraps,
   canSearchTreasure,
   canUse,
@@ -804,6 +805,11 @@ function tryAction(run: BotRun): void {
 
   const melee = meleeTargets(s, h);
   const targets = attackTargets(s, h).filter((m) => m.id !== spare);
+  // Martial hero active class skills (free action, once per quest)
+  if (canUseSkill(s, h)) {
+    if (h.cls === 'sellsword' && (melee.some((m) => m.body >= 2 || m.boss) || melee.length >= 2)) act(run, { a: 'skill' });
+    else if (h.cls === 'runesmith' && (h.webbed !== undefined || melee.length >= 2 || melee.some((m) => m.boss) || h.body <= h.maxBody * 0.5)) act(run, { a: 'skill' });
+  }
   const pick = (list: typeof targets) =>
     list.slice().sort((a, c) => Number(c.boss) - Number(a.boss) || a.body - c.body)[0];
   if (melee.length && act(run, { a: 'attack', target: pick(melee).id })) return;

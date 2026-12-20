@@ -9,7 +9,27 @@ Stable Audio 3 from prompts kept in this repo (`music/`), and the dungeon, its t
 effects and the sound are made by code at run time.
 
 Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs as an app
-(the Install button on the title screen) and works offline once loaded.
+(the Install button on the title screen) with a smart split PWA cache (lightweight app shell
+precached on install; 3D models and music cached on demand in `ashen-media-v1`, with an offline
+pack download button in Settings).
+
+## Recent Highlights (Wave 1 & 2 Overhaul)
+
+- **Gameplay & Rules:** Mind saves (`mindResist`) across gloom weaver webs, wraith chills, fire
+  glyphs, whispers, and boss Phase-2 dread pulses; once-per-quest free martial active skills
+  (`Battle Cry` for Sellsword, `Rune Aegis` for Runesmith); monotonic 3-die crit rule; Shrine
+  spell/skill restoration; Armory 50% trade-in refunds, gold transfer, and spell school respec;
+  Runesmith free trap disarm reflected in Armory.
+- **Tactical UI & A11y:** Exact analytical Combat Preview in `GroundTip` (also touch tap-to-inspect),
+  AoE blast highlights (`ember_burst`, `fire_flask`, barrels), Safe Undo Last Move (`Z`), End-Turn
+  soft confirmation, colorblind glyphs on `LevelMap`/`TideGauge`/`Chronicle`, full-app `ErrorBoundary`,
+  JSON save export/import, and persistent boss `pendingTrinket` across reloads.
+- **3D & Performance:** Half-res `GTAOPass`, wall–floor contact AO, overlay z-order raised above
+  water, damped spring camera shake, `Floaters` pop-in spring/stacking/LRU cache, dimmed finished
+  heroes and settled miss dice, rAF-throttled hover picking, `webglcontextlost`/`restored` recovery,
+  and Vite `three` chunk splitting + `React.lazy` screens.
+- **Custom Scenarios:** Play the 10 bundled Level Editor Studio scenarios (plus any user scenarios
+  saved in `asheneditor.library`) directly from the Title screen without touching your campaign save.
 
 ## Run
 

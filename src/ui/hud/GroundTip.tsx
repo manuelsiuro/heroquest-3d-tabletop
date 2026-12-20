@@ -1,7 +1,9 @@
 import { COLLAPSE } from '../../content/collapse';
 import { EVENTS } from '../../content/events';
-import { boardOfState, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
-import type { GameState, PieceState } from '../../engine/types';
+import { MONSTERS } from '../../content/monsters';
+import { previewAttack, previewSpell } from '../../engine/combatPreview';
+import { attackTargets, boardOfState, canAct, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
+import type { GameState, PieceState, SpellId } from '../../engine/types';
 import { t } from '../../i18n';
 import { eliteRule, foeBehaviour, pieceRule } from '../contentText';
 import { cap, monsterName, tr } from '../text';
@@ -33,21 +35,37 @@ export function groundTipAt(s: GameState, i: number) {
 }
 
 /**
- * Desktop hover: the name and rule of what is under the mouse: a foe (an elite's trait, a
- * monster's own ways), a thing to use, the ground (terrain, a vent about to erupt, a crack about
- * to give way in a collapse, stones about to fall).
+ * Hover or touch-tap inspector: the name, full stats, analytical Combat Preview, and rules of
+ * what is on the tile (a foe, a thing to use, terrain, vent, crack, falling stones).
  */
-export function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: number; x: number; y: number } }) {
+export function GroundTip({
+  state: s,
+  tip,
+  spell,
+  onDismiss,
+}: {
+  state: GameState;
+  tip: { tile: number; x: number; y: number; touch?: boolean };
+  spell?: SpellId;
+  onDismiss?(): void;
+}) {
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
   const { terrain, vent, cracked, masonry, foe, piece } = at;
   const ways = foe && !foe.boss ? foeBehaviour(foe.type) : null;
-  const W = 256;
-  const left = Math.max(8, Math.min(tip.x + 18, window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(tip.y + 20, window.innerHeight - (foe || piece ? 220 : 140)));
+  const active = s.phase === 'heroes' ? s.heroes.find((h) => h.id === s.active) : undefined;
+  const spellPrev = foe && active && spell ? previewSpell(s, active.id, spell, foe.id) : null;
+  const atkPrev =
+    foe && active && !spell && canAct(s, active) && attackTargets(s, active).some((m) => m.id === foe.id)
+      ? previewAttack(s, active.id, foe.id)
+      : null;
+  const speed = foe ? MONSTERS[foe.type].speed : 0;
+  const W = 264;
+  const left = Math.max(8, Math.min(tip.x + (tip.touch ? -W / 2 : 18), window.innerWidth - W - 8));
+  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece ? 250 : 150)));
   return (
     <div
-      className="forge-ui f-plate anim-fade pointer-events-none absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8]"
+      className={`forge-ui f-plate anim-fade absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8] ${tip.touch ? 'pointer-events-auto' : 'pointer-events-none'}`}
       style={{ left, top, width: W }}
       role="tooltip"
     >
@@ -57,22 +75,49 @@ export function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: nu
             <span className="f-title min-w-0 flex-1 text-[0.82rem]">{cap(tr(monsterName(foe)))}</span>
             <span className="f-num shrink-0 text-[0.78rem] text-[#e8c27a]">{t('stat.bodyShort', { n: Math.max(0, foe.body), max: foe.maxBody })}</span>
           </span>
+          <span className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 border-y border-white/10 py-1 font-display text-[0.6875rem] tracking-[0.04em] text-[#d6c4a1]">
+            <span>{t('stat.abbr.attack')} {foe.atk}</span>
+            <span>{t('stat.abbr.defence')} {foe.def}</span>
+            <span>{t('stat.abbr.mind')} {foe.mind}</span>
+            <span>{t('stat.abbr.speed')} {speed}</span>
+          </span>
+          {atkPrev && (
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-[#2d1a0e]/90 px-2 py-1 text-[0.74rem] text-[#ffe1a6] shadow-[0_0_0_1px_rgba(201,166,107,0.35)]">
+              <span className="font-bold">{atkPrev.atkDice}⚔ vs {atkPrev.defDice}⛨</span>
+              <span>{t('preview.avg', { n: atkPrev.avgDamage.toFixed(1) })}</span>
+              <span>{t('preview.crit', { n: Math.round(atkPrev.critChance * 100) })}</span>
+              <span>{t('preview.kill', { n: Math.round(atkPrev.killChance * 100) })}</span>
+            </span>
+          )}
+          {spellPrev && (spellPrev.atkDice != null || spellPrev.saveChance != null) && (
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-[#1b1530]/90 px-2 py-1 text-[0.74rem] text-[#e2d4ff] shadow-[0_0_0_1px_rgba(180,140,255,0.4)]">
+              {spellPrev.atkDice != null ? (
+                <>
+                  <span className="font-bold">{spellPrev.atkDice}⚔ vs {spellPrev.defDice ?? foe.def}⛨</span>
+                  {spellPrev.avgDamage != null && <span>{t('preview.avg', { n: spellPrev.avgDamage.toFixed(1) })}</span>}
+                  {spellPrev.killChance != null && <span>{t('preview.kill', { n: Math.round(spellPrev.killChance * 100) })}</span>}
+                </>
+              ) : (
+                <span>{t('preview.save', { n: Math.round((spellPrev.saveChance ?? 0) * 100) })}</span>
+              )}
+            </span>
+          )}
           {foe.elite && (
-            <span className="mt-0.5 block">
-              <span className="mr-1.5 inline-block rounded-sm bg-[#5a1e0c] px-1.5 py-px font-display text-[0.66rem] font-bold tracking-[0.08em] text-[#ffd29a] uppercase shadow-[0_0_0_1px_#a0522d]">
+            <span className="mt-1 block">
+              <span className="mr-1.5 inline-block rounded-sm bg-[#5a1e0c] px-1.5 py-px font-display text-[0.6875rem] font-bold tracking-[0.08em] text-[#ffd29a] uppercase shadow-[0_0_0_1px_#a0522d]">
                 {t('elite.name')} · {t(`elite.${foe.elite}`)}
               </span>
               {eliteRule(foe.elite)}
             </span>
           )}
-          {ways && <span className="mt-0.5 block text-[#cdbb98] italic">{ways}</span>}
+          {ways && <span className="mt-0.5 block text-[#d6c6a8] italic">{ways}</span>}
         </span>
       )}
       {piece && !foe && (
         <span className="mb-1 block">
           <span className="f-title block text-[0.82rem]">{t(`piece.${piece.type}`)}</span>
           <span className="block">{pieceRule(piece.type)}</span>
-          {piece.type === 'lever' && <span className="block text-[#cdbb98] italic">{t(piece.on ? 'hud.lever.on' : 'hud.lever.off')}</span>}
+          {piece.type === 'lever' && <span className="block text-[#d6c6a8] italic">{t(piece.on ? 'hud.lever.on' : 'hud.lever.off')}</span>}
         </span>
       )}
       {vent && (
@@ -98,6 +143,11 @@ export function GroundTip({ state: s, tip }: { state: GameState; tip: { tile: nu
           <span className={`f-title block text-[0.82rem] ${vent ? 'mt-1' : ''}`}>{t(`terrain.${terrain}`)}</span>
           <span className="block">{t(`terrain.${terrain}.desc`)}</span>
         </>
+      )}
+      {tip.touch && onDismiss && (
+        <button className="mt-1.5 w-full rounded-sm bg-white/10 py-1 text-center font-display text-[0.7rem] tracking-[0.06em] text-[#ffd9a0] uppercase" onClick={onDismiss}>
+          {t('hud.dismiss')}
+        </button>
       )}
     </div>
   );

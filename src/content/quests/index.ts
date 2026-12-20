@@ -19,9 +19,20 @@ export const QUESTS: QuestDef[] = [ASHGATE, LANTERNS, BELLFIELD, CARTOGRAPHER, G
 /** Delve floors made so far (a floor is made once, then shared like a written quest). */
 const floors = new Map<string, QuestDef>();
 
-/** A written quest, or a delve floor (made from its id the first time it is asked for). */
+/** Standalone custom scenarios registered at runtime (never mutates QUESTS campaign array). */
+const customQuests = new Map<string, QuestDef>();
+
+export function registerCustomQuest(q: QuestDef): void {
+  customQuests.set(q.id, q);
+}
+
+export function unregisterCustomQuest(id: string): void {
+  customQuests.delete(id);
+}
+
+/** A written quest, a custom scenario, or a delve floor (made from its id the first time it is asked for). */
 export function questById(id: string): QuestDef {
-  const q = QUESTS.find((qq) => qq.id === id) ?? floors.get(id);
+  const q = customQuests.get(id) ?? QUESTS.find((qq) => qq.id === id) ?? floors.get(id);
   if (q) return q;
   const spec = parseDelveId(id);
   if (!spec) throw new Error(`Unknown quest ${id}`);

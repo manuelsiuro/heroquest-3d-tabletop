@@ -43,6 +43,10 @@ export interface Figure {
   flare?: number;
   /** A cultist chanting a ritual: a pulsing red rim. */
   chant?: boolean;
+  /** Hero finished their turn this round (dimmed tint). */
+  done?: boolean;
+  /** Original scale of the rig root (for fade scaling without disturbing boss scale). */
+  baseScale: number;
 }
 
 /** Each elite trait's colour (its rim on the figure and its flare). */
@@ -79,7 +83,7 @@ export class FigureLayer {
     // its parts are its own, never drawn as a big board's batched props (see batch.ts)
     rig.root.userData.noBatch = true;
     this.level.add(rig.root);
-    this.figures.set(key, { rig, x, y, shown, fade: shown ? 1 : 0 });
+    this.figures.set(key, { rig, x, y, shown, fade: shown ? 1 : 0, baseScale: rig.root.scale.x || 1 });
     // face the nearest open direction
     rig.root.rotation.y = this.host.facing(x, y);
   }
@@ -461,6 +465,11 @@ export class FigureLayer {
       this.setShown(key, h.alive && !h.escaped);
       this.setWard(key, h.ward > 0 || h.veil);
       this.setWebbed(key, h.webbed !== undefined && h.webbed >= s.round);
+      const isDone = s.phase === 'heroes' && h.turn.done;
+      if (f.done !== isDone) {
+        f.done = isDone;
+        f.rig.setTint?.(isDone ? '#2f3542' : null, isDone ? 0.42 : 0);
+      }
     }
     for (const m of s.monsters) {
       const key = `monster:${m.id}`;
@@ -488,12 +497,17 @@ export class FigureLayer {
   /** Per frame: figures fade in and out, idle, and elites' auras and chanting rims breathe. */
   update(dt: number, time: number, reduced: boolean) {
     for (const f of this.figures.values()) {
+      const prevFade = f.fade;
       if (f.shown) {
         f.fade = Math.min(1, f.fade + dt * 4);
         f.rig.root.visible = true;
       } else {
         f.fade = Math.max(0, f.fade - dt * 4);
         if (f.fade === 0) f.rig.root.visible = false;
+      }
+      if (f.fade !== prevFade) {
+        const e = reduced ? f.fade : easeOutCubic(f.fade);
+        f.rig.root.scale.setScalar(f.baseScale * (0.82 + 0.18 * e));
       }
       // a figure parked far from the view (a big board, see stream.ts) does not animate
       if (f.rig.root.visible && !f.rig.root.userData.parked) f.rig.update(dt, time);

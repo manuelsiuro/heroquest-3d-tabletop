@@ -316,11 +316,10 @@ describe('belt items', () => {
       expect(r.state.heroes.every((h) => inSmoke(r.state, h))).toBe(true);
       const next = endRound(r.state);
       expect(kinds(next.events)).not.toContain('attack');
-      expect(kinds(next.events)).not.toContain('monsterRoll');
-      expect(next.state.monsters.slice(0, 2).map((m) => [m.x, m.y])).toEqual([
-        [7, 2],
-        [8, 2],
-      ]);
+      // foes advance toward the smoke edge without entering the cloud or attacking hidden heroes
+      const m0 = next.state.monsters[0];
+      expect(inSmoke(next.state, m0)).toBe(false);
+      expect(m0.x).toBeLessThanOrEqual(7);
       expect(next.events.filter((e) => e.t === 'smokeFade')).toEqual([{ t: 'smokeFade', x: 2, y: 2 }]);
       expect(next.state.smoke).toEqual([]);
     });

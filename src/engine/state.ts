@@ -44,6 +44,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
       maxBody: def.body,
       mind: def.mind,
       usedSpells: [],
+      usedSkill: false,
       turn: { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 },
       kindled: false,
       ward: 0,
@@ -229,6 +230,7 @@ export function upgradeState(s: GameState): GameState {
     h.belt ??= {};
     if (h.turn) h.turn.kills ??= 0;
     h.sigilUsed ??= false;
+    h.usedSkill ??= false;
   }
   // 0.9: the collapse, falling masonry
   s.collapse ??= null;

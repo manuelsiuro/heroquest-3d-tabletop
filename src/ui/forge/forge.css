@@ -199,7 +199,17 @@
     filter: brightness(1.12) drop-shadow(0 0 14px rgba(255, 120, 40, 0.55));
   }
   .f-btn-ember:not(:disabled) {
-    animation: f-heat 3.2s ease-in-out infinite;
+    position: relative;
+  }
+  .f-btn-ember:not(:disabled)::after {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 14px rgba(255, 110, 30, 0.5);
+    opacity: 0;
+    animation: f-heat-op 3.2s ease-in-out infinite;
   }
   .f-btn-danger {
     color: #ffc4b4;
@@ -548,6 +558,15 @@
   }
   50% {
     filter: brightness(1.14) drop-shadow(0 0 10px rgba(255, 110, 30, 0.35));
+  }
+}
+@keyframes f-heat-op {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 0.85;
   }
 }
 @keyframes f-flicker {

@@ -4,9 +4,8 @@
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
 import { DROP_ITEMS } from '../content/loot';
-import { damageHero, heal, makeOffer, strikeTiles } from './combat';
+import { damageHero, heal, makeOffer, mindResist, strikeTiles } from './combat';
 import type { Ctx } from './ctx';
-import { countBlocks, rollRunes } from './dice';
 import { placeLoot } from './loot';
 import { passable } from './los';
 import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terrainOf } from './queries';
@@ -127,8 +126,7 @@ const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
   restless_graves: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.restlessGraves),
   whispers: (ctx) => {
     for (const h of onBoardHeroes(ctx)) {
-      const dice = rollRunes(ctx.s, h.mind);
-      if (countBlocks(dice, 'hero') === 0) damageHero(ctx, h, EVENTS.whispers, 'hazard');
+      if (!mindResist(ctx, h, 'whispers')) damageHero(ctx, h, EVENTS.whispers, 'hazard');
     }
   },
   mine_cart: (ctx) => mineCart(ctx),

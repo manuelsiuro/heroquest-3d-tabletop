@@ -7,6 +7,26 @@ export type { Key };
 export const LANGS: Lang[] = ['en', 'fr'];
 
 const TABLES: Record<Lang, Record<Key, string>> = { en, fr };
+const OVERLAY: Record<Lang, Record<string, string>> = { en: {}, fr: {} };
+
+export function setI18nOverlay(entries: Record<string, string>, l?: Lang) {
+  if (l) Object.assign(OVERLAY[l], entries);
+  else {
+    Object.assign(OVERLAY.en, entries);
+    Object.assign(OVERLAY.fr, entries);
+  }
+}
+
+export function clearI18nOverlay(prefix?: string) {
+  for (const l of LANGS) {
+    if (!prefix) OVERLAY[l] = {};
+    else {
+      for (const k of Object.keys(OVERLAY[l])) {
+        if (k.startsWith(prefix)) delete OVERLAY[l][k];
+      }
+    }
+  }
+}
 
 let lang: Lang = detectLang();
 const listeners = new Set<() => void>();
@@ -46,7 +66,7 @@ export type Params = Record<string, string | number>;
 
 /** Translate a key. "{x}" placeholders, "one|many" plurals by {n}, "%KeyR%" key labels. */
 export function t(key: Key | string, params?: Params, l: Lang = lang): string {
-  let s: string = (TABLES[l] as Record<string, string>)[key] ?? (en as Record<string, string>)[key] ?? key;
+  let s: string = OVERLAY[l][key] ?? (TABLES[l] as Record<string, string>)[key] ?? OVERLAY.en[key] ?? (en as Record<string, string>)[key] ?? key;
   if (s.includes('|') && params && typeof params.n === 'number') {
     const [one, many] = s.split('|');
     const n = params.n;
@@ -68,7 +88,10 @@ let layout: Map<string, string> | null = null;
 export async function loadKeyboardLayout() {
   try {
     const kb = (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard;
-    if (kb?.getLayoutMap) layout = await kb.getLayoutMap();
+    if (kb?.getLayoutMap) {
+      layout = await kb.getLayoutMap();
+      listeners.forEach((f) => f());
+    }
   } catch {
     layout = null;
   }

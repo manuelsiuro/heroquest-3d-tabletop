@@ -154,6 +154,10 @@ export class LightRig {
     this.torchFlames = [];
     this.omen = null;
     this.anchors = [];
+    for (const l of this.pool) {
+      l.userData.anchor = null;
+      l.intensity = 0;
+    }
   }
 
   /** Braziers burn high once kindled and low before; flames sink as the tide rises. */
@@ -186,12 +190,16 @@ export class LightRig {
     if (this.timer <= 0 && explored) {
       this.timer = 0.3;
       const c = v.target;
+      const active = new Set<AnchorEntry>();
+      for (const l of this.pool) if (l.userData.anchor) active.add(l.userData.anchor as AnchorEntry);
       const ranked = this.anchors
         .filter((a) => a.anchor.intensity > 0 && explored(a.tile))
         .map((a) => {
           a.obj.updateWorldMatrix(true, false);
           const wp = a.anchor.position.clone().applyMatrix4(a.obj.matrixWorld);
-          return { a, wp, d: wp.distanceToSquared(c) };
+          // Slight hysteresis (0.6 units) prevents pooled lights popping while panning
+          const raw = Math.sqrt(wp.distanceToSquared(c));
+          return { a, wp, d: active.has(a) ? raw - 0.6 : raw };
         })
         .sort((x, y) => x.d - y.d)
         .slice(0, this.pool.length);

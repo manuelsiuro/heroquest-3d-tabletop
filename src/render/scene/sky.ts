@@ -63,7 +63,7 @@ export class NightSky {
       uniforms: {
         uZenith: { value: new THREE.Color(zenith) },
         uHorizon: { value: new THREE.Color(horizon) },
-        uMoonDir: { value: new THREE.Vector3(-0.35, 0.32, -0.88).normalize() },
+        uMoonDir: { value: new THREE.Vector3(-6, 14, 8).normalize() },
         uMoonCol: { value: new THREE.Color(moon) },
         uTime: { value: 0 },
       },

@@ -102,6 +102,8 @@ export function TideGauge({ value, onOpen }: { value: number; onOpen?(): void })
     };
   }, [open]);
 
+const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
+
   const name = t(`dread.level${level}`);
   const label = t('hud.tide', { value, max: DREAD.max, level: name });
   const color = TIDE_COLORS[level];
@@ -139,6 +141,7 @@ export function TideGauge({ value, onOpen }: { value: number; onOpen?(): void })
         <span className="hidden min-w-0 flex-col leading-tight lg:flex">
           <span className="f-kicker !text-[0.58rem] !tracking-[0.2em]">{t('dread.name')}</span>
           <span className="f-title text-[0.82rem]" style={{ color }}>
+            <span aria-hidden="true" className="mr-1">{TIDE_MARK[level]}</span>
             {name}{' '}
             <span className="f-num text-[0.72rem] text-[#a9987a]">
               {value}/{DREAD.max}

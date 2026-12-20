@@ -1,4 +1,5 @@
 import { ITEMS } from '../content/items';
+import { HEROES } from '../content/heroes';
 import { QUESTS } from '../content/quests';
 import { isDelve } from '../content/delve/spec';
 import { carriedGrowth } from './growth';
@@ -12,6 +13,8 @@ export interface Campaign {
   /** Quest ids won, in order. */
   completed: string[];
   started: number;
+  /** Boss trinket offer waiting on Results so a reload never drops it. */
+  pendingTrinket?: TrinketOffer;
 }
 
 export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>): Campaign {
@@ -65,7 +68,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   }));
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
-  return { ...c, party, completed };
+  return { ...c, party, completed, pendingTrinket: undefined };
 }
 
 const withGrowth = (questId: string, h: PartyHero) => {
@@ -73,10 +76,24 @@ const withGrowth = (questId: string, h: PartyHero) => {
   return growth ? { growth } : {};
 };
 
+/** Gold refunded (50%) when replacing gear or dropping a buckler for a two-handed weapon. */
+export function tradeInRefund(p: PartyHero, item: ItemId): number {
+  const def = ITEMS[item];
+  const e = p.equipment;
+  let refund = 0;
+  if (def.slot === 'weapon') {
+    if (e.weapon) refund += Math.floor(ITEMS[e.weapon].price / 2);
+    if (def.twoHanded && e.shield) refund += Math.floor(ITEMS.buckler.price / 2);
+  } else if (def.slot === 'body' && e.body) {
+    refund += Math.floor(ITEMS[e.body].price / 2);
+  }
+  return refund;
+}
+
 export function canBuy(p: PartyHero, item: ItemId): string | null {
   const def = ITEMS[item];
   if (def.forbidden?.includes(p.cls)) return 'shop.forbidden';
-  if (p.gold < def.price) return 'shop.tooPoor';
+  if (item === 'trap_kit' && HEROES[p.cls].runecraft) return 'shop.forbidden';
   const e = p.equipment;
   if (def.slot === 'weapon' && e.weapon === item) return 'shop.owned';
   if (def.slot === 'helm' && e.helm) return 'shop.owned';
@@ -84,15 +101,18 @@ export function canBuy(p: PartyHero, item: ItemId): string | null {
   if (def.slot === 'body' && e.body === item) return 'shop.owned';
   if (def.slot === 'body' && e.body === 'plate' && item === 'chain_mail') return 'shop.better';
   if (def.slot === 'shield' && e.weapon && ITEMS[e.weapon].twoHanded) return 'shop.twoHanded';
+  const netCost = Math.max(0, def.price - tradeInRefund(p, item));
+  if (p.gold < netCost) return 'shop.tooPoor';
   return null;
 }
 
-/** Buys an item. A new weapon or body armour replaces the old one; a two-handed weapon drops the buckler. */
+/** Buys an item. Replacing weapon/body armour (or dropping a buckler for a two-handed weapon) refunds 50% trade-in gold. */
 export function buy(p: PartyHero, item: ItemId): PartyHero {
   if (canBuy(p, item)) return p;
   const def = ITEMS[item];
+  const refund = tradeInRefund(p, item);
   const n: PartyHero = structuredClone(p);
-  n.gold -= def.price;
+  n.gold = n.gold - def.price + refund;
   if (def.slot === 'weapon') {
     n.equipment.weapon = item as PartyHero['equipment']['weapon'];
     if (def.twoHanded) n.equipment.shield = false;
@@ -101,6 +121,28 @@ export function buy(p: PartyHero, item: ItemId): PartyHero {
   else if (def.slot === 'body') n.equipment.body = item as 'chain_mail' | 'plate';
   else if (def.slot === 'consumable') addConsumable(n, item as ConsumableId);
   return n;
+}
+
+/** Transfers gold between two heroes in the company (capped to sender's purse). */
+export function transferGold(c: Campaign, from: HeroClass, to: HeroClass, amount: number): Campaign {
+  if (from === to || amount <= 0) return c;
+  const src = c.party.find((h) => h.cls === from);
+  const dst = c.party.find((h) => h.cls === to);
+  if (!src || !dst) return c;
+  const moved = Math.min(src.gold, Math.floor(amount));
+  if (moved <= 0) return c;
+  const party = c.party.map((h) => (h.cls === from ? { ...h, gold: h.gold - moved } : h.cls === to ? { ...h, gold: h.gold + moved } : h));
+  return { ...c, party };
+}
+
+/** Updates a caster's chosen spell schools between quests. */
+export function setHeroSchools(c: Campaign, cls: HeroClass, schools: School[]): Campaign {
+  const limit = HEROES[cls].schools;
+  if (limit <= 0) return c;
+  const unique = [...new Set(schools)].slice(0, limit);
+  if (unique.length !== limit) return c;
+  const party = c.party.map((h) => (h.cls === cls ? { ...h, schools: unique } : h));
+  return { ...c, party };
 }
 
 export type GearSlot = 'weapon' | 'helm' | 'shield' | 'body';

@@ -128,6 +128,11 @@ export function Help({ onClose }: { onClose(): void }) {
                       ))}
                     </p>
                     <p className="mt-1 text-[0.92rem] text-[#e3d3b4]">{heroAbility(cls)}</p>
+                    {h.skill && (
+                      <p className="mt-1 text-[0.84rem] text-[#ffd9a0]">
+                        <span className="font-bold">{t(`skill.${h.skill}.name`)}:</span> {t(`skill.${h.skill}.desc`)}
+                      </p>
+                    )}
                   </div>
                 </li>
               );

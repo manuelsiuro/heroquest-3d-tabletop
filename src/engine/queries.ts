@@ -375,6 +375,11 @@ export function canCast(s: GameState, h: HeroState, spell: SpellId): string | nu
   return null;
 }
 
+/** Whether a martial hero may activate their free once-per-quest class skill right now. */
+export function canUseSkill(s: GameState, h: HeroState): boolean {
+  return Boolean(HEROES[h.cls].skill && !h.usedSkill && onBoard(h) && s.phase === 'heroes' && !h.turn.done);
+}
+
 /** Monster ids, hero ids, or tile indices a spell may target. */
 export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string[] {
   const def = SPELLS[spell];

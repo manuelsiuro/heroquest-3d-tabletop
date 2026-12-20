@@ -325,6 +325,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'pray':
         push(e.heal ? ref('log.pray', { hero: heroName(e.hero), n: e.heal }) : ref('log.prayNoHeal', { hero: heroName(e.hero) }), 'magic');
+        if (e.restored === 'skill') push(ref('log.prayRestoredSkill', { hero: heroName(e.hero) }), 'magic');
+        else if (e.restored) push(ref('log.prayRestored', { hero: heroName(e.hero), spell: ref(`spell.${e.restored}.name`) }), 'magic');
         break;
       case 'kindle':
         push(ref('log.kindleBrazier', { hero: heroName(e.hero) }), 'magic');
@@ -419,6 +421,12 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'chill':
         push(ref('log.chill', { monster: mon(e.id), hero: heroName(e.hero), n: e.amount }), 'danger');
+        break;
+      case 'mindSave':
+        push(ref('log.mindSave', { hero: heroName(e.hero) }), 'magic');
+        break;
+      case 'skill':
+        push(ref('log.skill', { hero: heroName(e.hero), skill: ref(`skill.${e.skill}.name`) }), 'magic');
         break;
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line

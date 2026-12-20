@@ -34,6 +34,7 @@ const changed = () => listeners.forEach((f) => f());
 let justInstalled = false;
 
 addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
   deferred = e as InstallPrompt;
   changed();
 });

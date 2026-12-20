@@ -20,6 +20,7 @@ class AudioEngine {
   private noise!: AudioBuffer;
   private reverb!: ConvolverNode;
   private wet!: GainNode;
+  private curDest: AudioNode | null = null;
   private scape: Soundscape | null = null;
   private tracks: MusicTracks | null = null;
   private timer: number | null = null;
@@ -131,7 +132,7 @@ class AudioEngine {
       node = f;
     }
     node.connect(g);
-    g.connect(o.dest ?? this.sfx);
+    g.connect(o.dest ?? this.curDest ?? this.sfx);
     if (o.rev) {
       const s = c.createGain();
       s.gain.value = o.rev;
@@ -160,7 +161,7 @@ class AudioEngine {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(o.vol ?? 0.3, t + (o.attack ?? 0.005));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(o.dest ?? this.sfx);
+    src.connect(f).connect(g).connect(o.dest ?? this.curDest ?? this.sfx);
     if (o.rev) {
       const s = c.createGain();
       s.gain.value = o.rev;
@@ -184,7 +185,26 @@ class AudioEngine {
 
   // ---------------------------------------------------------------- effects
 
-  play(name: string) {
+  play(name: string, pan = 0) {
+    if (!this.ctx || this.vol.muted) return;
+    let panner: StereoPannerNode | null = null;
+    if (pan !== 0 && typeof this.ctx.createStereoPanner === 'function') {
+      panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+      panner.connect(this.sfx);
+      this.curDest = panner;
+      window.setTimeout(() => panner?.disconnect(), 4500);
+    } else {
+      this.curDest = null;
+    }
+    try {
+      this.playInner(name);
+    } finally {
+      this.curDest = null;
+    }
+  }
+
+  private playInner(name: string) {
     if (!this.ctx || this.vol.muted) return;
     const r = Math.random;
     switch (name) {
@@ -219,6 +239,14 @@ class AudioEngine {
       case 'step':
         this.hiss(0.07, { freq: 420 + r() * 120, q: 1.4, vol: 0.12, type: 'lowpass' });
         break;
+      case 'step_water':
+        this.hiss(0.14, { freq: 520 + r() * 160, sweep: 0.55, q: 1.5, vol: 0.14, type: 'bandpass', rev: 0.2 });
+        this.tone(420 + r() * 200, 0.06, { type: 'sine', vol: 0.04, slide: 1.7, delay: 0.03 });
+        break;
+      case 'step_rubble':
+        this.hiss(0.09, { freq: 1100 + r() * 400, q: 1.2, vol: 0.11, type: 'bandpass' });
+        this.hiss(0.05, { freq: 2400 + r() * 800, q: 2.5, vol: 0.05, delay: 0.04 });
+        break;
       case 'stepMonster':
         this.hiss(0.09, { freq: 260 + r() * 80, q: 1.2, vol: 0.13, type: 'lowpass' });
         break;
@@ -238,6 +266,11 @@ class AudioEngine {
       case 'bow':
         this.tone(160, 0.12, { type: 'triangle', vol: 0.18, slide: 0.6 });
         this.hiss(0.25, { freq: 3000, sweep: 0.4, q: 3, vol: 0.1, delay: 0.03 });
+        break;
+      case 'crossbow':
+        this.hiss(0.06, { freq: 3200, q: 2, vol: 0.22 });
+        this.tone(240, 0.08, { type: 'square', vol: 0.11, slide: 0.5, filter: 1600 });
+        this.hiss(0.18, { freq: 4200, sweep: 0.45, q: 3, vol: 0.1, delay: 0.02 });
         break;
       case 'ash':
         this.hiss(0.4, { freq: 600, sweep: 2.5, q: 1.5, vol: 0.14 });
@@ -284,6 +317,48 @@ class AudioEngine {
       case 'spell_grove':
         [587, 740, 880, 1175].forEach((f, i) => this.tone(f, 0.8, { type: 'triangle', vol: 0.06, delay: i * 0.09, rev: 0.6 }));
         this.hiss(0.6, { freq: 2500, q: 0.6, vol: 0.05 });
+        break;
+      case 'spell_wind':
+        this.hiss(0.75, { freq: 650, sweep: 2.8, q: 1.8, vol: 0.2, attack: 0.08, rev: 0.5 });
+        this.hiss(0.55, { freq: 1800, sweep: 0.4, q: 2.2, vol: 0.12, delay: 0.12, rev: 0.4 });
+        break;
+      case 'spell_kindle':
+        this.tone(220, 0.45, { type: 'triangle', vol: 0.12, slide: 1.9, filter: 1400, rev: 0.4 });
+        this.hiss(0.45, { freq: 700, sweep: 3.2, q: 1.1, vol: 0.14, attack: 0.04, rev: 0.35 });
+        break;
+      case 'spell_lance':
+        this.tone(2400, 0.22, { type: 'sine', vol: 0.09, slide: 0.45, rev: 0.4 });
+        this.hiss(0.24, { freq: 5200, sweep: 0.35, q: 2.4, vol: 0.18, rev: 0.3 });
+        break;
+      case 'resist':
+        [660, 990].forEach((f, i) => this.tone(f, 0.28, { type: 'sine', vol: 0.07, delay: i * 0.04, rev: 0.45 }));
+        this.hiss(0.14, { freq: 3800, q: 3, vol: 0.06 });
+        break;
+      case 'thaw':
+        this.hiss(0.18, { freq: 4400, sweep: 0.4, q: 2.5, vol: 0.1 });
+        for (let i = 0; i < 4; i++) this.tone(1900 + r() * 900, 0.08, { type: 'sine', vol: 0.035, delay: i * 0.04 });
+        break;
+      case 'buff':
+        [440, 554, 659].forEach((f, i) => this.tone(f, 0.36, { type: 'triangle', vol: 0.06, delay: i * 0.05, rev: 0.45 }));
+        break;
+      case 'battle_cry':
+        this.duckFor(0.8);
+        this.tone(147, 0.5, { type: 'sawtooth', vol: 0.11, slide: 1.25, filter: 900, rev: 0.45 });
+        this.tone(220, 0.48, { type: 'triangle', vol: 0.09, slide: 1.2, delay: 0.06, rev: 0.5 });
+        this.hiss(0.35, { freq: 900, sweep: 1.8, q: 1.2, vol: 0.12 });
+        break;
+      case 'rune_aegis':
+        this.duckFor(0.8);
+        [392, 587, 784, 1175].forEach((f, i) => this.tone(f, 0.65, { type: 'sine', vol: 0.07, delay: i * 0.05, rev: 0.65 }));
+        this.hiss(0.5, { freq: 4800, q: 2.2, vol: 0.06, attack: 0.06, rev: 0.5 });
+        break;
+      case 'enemyTurn':
+        this.tone(73, 0.65, { type: 'sawtooth', vol: 0.08, slide: 0.72, filter: 320, rev: 0.5 });
+        this.tone(110, 0.55, { type: 'triangle', vol: 0.05, slide: 0.85, delay: 0.08, rev: 0.5 });
+        break;
+      case 'round':
+        this.tone(294, 0.4, { type: 'triangle', vol: 0.06, rev: 0.55 });
+        this.tone(440, 0.5, { type: 'sine', vol: 0.045, delay: 0.08, rev: 0.6 });
         break;
       case 'freeze':
         this.hiss(0.5, { freq: 6000, sweep: 0.5, q: 3, vol: 0.12 });

@@ -40,7 +40,7 @@ import { d6, next } from './rng';
 import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
-import { DoorState, HeroState, MonsterState } from './types';
+import { DoorState, GameState, HeroState, MonsterState } from './types';
 import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -124,16 +124,32 @@ const exposed = (ctx: Ctx, h: HeroState) => onBoard(h) && !inSmoke(ctx.s, h);
 /** Tiles a monster may walk over: no embers, no chasm, no furniture (figures aside). */
 const walkable = (ctx: Ctx, i: number) => standable(ctx.s, ctx.b, i) && !terrainRule(ctx.s, i).burns;
 
+/** Intelligent monsters that open unlocked regular doors on their route. */
+const SMART_DOOR_TYPES = new Set(['orc', 'orc_crusher', 'cultist', 'goblin_hexer', 'sentinel']);
+const opensDoors = (m: MonsterState) => m.boss || SMART_DOOR_TYPES.has(m.type);
+const monsterDoors = (s: GameState, m: MonsterState): DoorState[] =>
+  MONSTERS[m.type].phases
+    ? ghostDoors(s)
+    : opensDoors(m)
+      ? s.doors.map((d) => (!d.open && !d.lock && !d.portcullis && !d.rune && !d.stuck && !d.secret ? { ...d, open: true } : d))
+      : s.doors;
+
+/** True when standing on tile `i` exposes a monster to a telegraphed hazard or barrel blast. */
+function riskyTile(s: GameState, w: number, i: number): boolean {
+  if (s.vents?.includes(i) || s.masonry?.includes(i) || s.cracks?.includes(i)) return true;
+  const x = i % w;
+  const y = (i - x) / w;
+  return Boolean(s.pieces?.some((p) => !p.gone && p.type === 'barrel' && Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1));
+}
+
 /**
- * Movement from every tile to the nearest exposed hero, over tiles monsters can walk (monsters
- * ignored; water and rubble cost 2). A bucket-queue Dijkstra, deterministic. `doors`: as the
- * walker sees them (a wraith sees them all open).
+ * Movement from every tile to the nearest exposed hero (or any on-board hero when all are in smoke),
+ * over tiles monsters can walk (monsters ignored; water and rubble cost 2).
  */
-function heroDistance(ctx: Ctx, doors: DoorState[] = ctx.s.doors): Int16Array {
+function heroDistance(ctx: Ctx, doors: DoorState[] = ctx.s.doors, includeSmoke = false): Int16Array {
   const { s, b } = ctx;
-  const heroes = s.heroes.filter((h) => exposed(ctx, h)).map((h) => h.y * b.w + h.x);
+  const heroes = s.heroes.filter((h) => (includeSmoke ? onBoard(h) : exposed(ctx, h))).map((h) => h.y * b.w + h.x);
   const onHero = new Set(heroes);
-  // walked backwards: the cost is paid entering a tile, so stepping from `from` to the hero pays for `from` (1 for the hero's own tile)
   return cheapest(
     b,
     doors,
@@ -215,14 +231,20 @@ function shoot(ctx: Ctx, m: MonsterState): boolean {
 function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
-  if (strike(ctx, m, true)) return;
-  if (ritual(ctx, m)) return;
-  if (castWeb(ctx, m)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
   const phases = Boolean(MONSTERS[m.type].phases);
+  const canOpen = !phases && opensDoors(m);
+  const mDoors = monsterDoors(s, m);
+  const hasExposed = s.heroes.some((h) => exposed(ctx, h));
+  const useField = !hasExposed ? heroDistance(ctx, mDoors, true) : canOpen ? heroDistance(ctx, mDoors, false) : field;
+  const meleeNear = touchingHeroes(ctx, m, true);
+  // Ranged monsters try to kite away and shoot instead of poking for 1 die in melee
+  if (!(ranged && meleeNear.length > 0 && hasExposed)) {
+    if (strike(ctx, m, true)) return;
+  }
+  if (!meleeNear.length && ritual(ctx, m)) return;
+  if (castWeb(ctx, m)) return;
   if (ranged && shoot(ctx, m)) return;
-  // every hero hidden in smoke: nobody to hunt
-  if (!s.heroes.some((h) => exposed(ctx, h))) return;
 
   const die = d6(s);
   const steps = MONSTERS[m.type].speed + die + monsterWalkBonus(s) + (m.elite === 'swift' ? ELITE.swiftMove : 0);
@@ -230,7 +252,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
 
   const walk = costed(
     b,
-    phases ? ghostDoors(s) : s.doors,
+    mDoors,
     m.x,
     m.y,
     (i) => {
@@ -260,26 +282,43 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   function score(i: number): number {
     const x = i % b.w;
     const y = (i - x) / b.w;
-    const d = field[i] < 0 ? 9999 : field[i];
+    const d = useField[i] < 0 ? 9999 : useField[i];
+    const hazardPen = riskyTile(s, b.w, i) ? 1.8 : 0;
+    const smokePen = !hasExposed && (d < 2 || inSmoke(s, { x, y })) ? 50 : 0;
     // a caster prefers a tile it can shoot from, out of reach of blades
-    if (ranged && d > 1 && shootTargets(ctx, m, x, y).length) return -100 + (walk.dist[i] > 0 ? 0 : -1);
+    if (ranged && d > 1 && hasExposed && shootTargets(ctx, m, x, y).length) return -100 + hazardPen + (walk.dist[i] > 0 ? 0 : -1);
     // a hound would rather bite where a packmate already holds the prey
-    if (MONSTERS[m.type].pack && d === 1 && s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y) && packmate(ctx, m, h))) return 0.5;
+    if (MONSTERS[m.type].pack && d === 1 && s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y) && packmate(ctx, m, h))) return 0.5 + hazardPen + smokePen;
     // a wraith strikes only where nothing stands between: next to a hero across a closed door is not there yet
-    if (phases && d === 1 && !s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y))) return 1.5;
-    return d;
+    if ((phases || canOpen) && d === 1 && !s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y))) return 1.5 + hazardPen + smokePen;
+    return d + hazardPen + smokePen;
   }
 
   if (best !== start) {
+    let px = m.x;
+    let py = m.y;
     for (const i of stepsTo(walk, best)) {
       const x = i % b.w;
       const y = (i - x) / b.w;
+      if (canOpen) {
+        const dir = x > px ? 1 : x < px ? 3 : y > py ? 2 : 0;
+        const di = b.edge[(py * b.w + px) * 4 + dir];
+        if (di >= 0) {
+          const door = s.doors[di];
+          if (door && !door.open && !door.lock && !door.portcullis && !door.rune && !door.stuck && !door.secret) {
+            door.open = true;
+            ctx.ev.push({ t: 'gate', id: door.id, open: true });
+          }
+        }
+      }
       ctx.ev.push({ t: 'step', who: { kind: 'monster', id: m.id }, x, y });
+      px = x;
+      py = y;
     }
     m.x = best % b.w;
     m.y = (best - m.x) / b.w;
   }
 
   if (ranged && shoot(ctx, m)) return;
-  strike(ctx, m, false);
+  strike(ctx, m, best === start && meleeNear.length > 0);
 }

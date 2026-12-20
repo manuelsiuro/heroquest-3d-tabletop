@@ -39,7 +39,7 @@ function Choice<T extends string | number>({ label, value, options, set }: { lab
 }
 
 /** The Deep Vaults: generated floors beside the campaign. Size, number of floors and seed, then down the stair. */
-export function DelveScreen(props: { onBegin(questId: string): void; onBack(): void }) {
+export function DelveScreen(props: { onBegin(questId: string): void; onBack(): void; onArmory?(): void }) {
   useLang();
   useMenuStage('gate');
   const [size, setSize] = useState<DelveSize>('long');
@@ -86,8 +86,14 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
               <p className="text-[0.82rem] text-[#a8977a] italic [@media(max-height:520px)]:hidden">{t('delve.seedHint')}</p>
             </div>
           </div>
-          <div className="px-5 pt-1 pb-4">
-            <button className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]" onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed: seedOf(seed) }))} data-autofocus>
+          <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4">
+            {props.onArmory && (
+              <button className="f-btn !min-h-[52px]" onClick={props.onArmory}>
+                <Icon name="shield" size={18} />
+                {t('campaign.armory')}
+              </button>
+            )}
+            <button className="f-btn f-btn-ember flex-1 !min-h-[52px] text-[1.02rem]" onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed: seedOf(seed) }))} data-autofocus>
               <Icon name="forward" size={18} />
               {t('delve.begin')}
             </button>

@@ -51,7 +51,7 @@ export const SUNKEN: QuestDef = {
     { type: 'ghoul', x: 8, y: 11 },
     { type: 'skeleton', x: 16, y: 12 },
     { type: 'ghoul', x: 21, y: 6 },
-    { id: 'reeve', type: 'revenant', x: 20, y: 11, name: 'boss.reeve', body: 4 },
+    { id: 'reeve', type: 'revenant', x: 20, y: 11, name: 'boss.reeve', body: 4, boss: true },
     { type: 'skeleton', x: 3, y: 11 },
   ],
   chests: [

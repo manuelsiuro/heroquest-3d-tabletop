@@ -158,8 +158,30 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
     g.strokeStyle = '#1a120c';
     g.stroke();
   }
-  // foes in sight now
-  for (const m of s.monsters) if (m.alive && vis[m.y * b.w + m.x]) dot(m.x, m.y, cell * (m.boss ? 0.42 : 0.3), FOE);
+  // foes in sight now (triangles for colorblind clarity, larger diamonds for bosses)
+  for (const m of s.monsters) {
+    if (!m.alive || !vis[m.y * b.w + m.x]) continue;
+    const cx = (m.x + 0.5) * cell;
+    const cy = (m.y + 0.5) * cell;
+    const r = cell * (m.boss ? 0.44 : 0.34);
+    g.beginPath();
+    if (m.boss) {
+      g.moveTo(cx, cy - r);
+      g.lineTo(cx + r, cy);
+      g.lineTo(cx, cy + r);
+      g.lineTo(cx - r, cy);
+    } else {
+      g.moveTo(cx, cy - r);
+      g.lineTo(cx + r * 0.9, cy + r * 0.78);
+      g.lineTo(cx - r * 0.9, cy + r * 0.78);
+    }
+    g.closePath();
+    g.fillStyle = FOE;
+    g.fill();
+    g.lineWidth = Math.max(1, cell / 10);
+    g.strokeStyle = '#1a0a06';
+    g.stroke();
+  }
   // the company
   for (const h of s.heroes) if (h.alive && h.x >= 0) dot(h.x, h.y, cell * 0.4, HEROES[h.cls].color, h.id === s.active ? '#fff3d6' : '#1a120c');
 }

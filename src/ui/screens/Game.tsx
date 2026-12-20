@@ -75,6 +75,7 @@ export function Game(props: {
   questId: string;
   campaign: Campaign;
   resume: QuestSave | null;
+  customMode?: boolean;
   onExit(): void;
   onEnd(end: QuestEnd, next: Campaign): void;
   onHelp(): void;
@@ -111,11 +112,15 @@ export function Game(props: {
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
-  /** Desktop: the ground under the mouse when it has a rule (terrain, a rumbling vent), and where to show it. */
-  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number } | null>(null);
+  /** Hover or touch tap inspector: tile, screen coords, and whether it was opened by touch. */
+  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number; touch?: boolean } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
+  const pointerType = useRef<string>('mouse');
   const rootRef = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useTransient<{ text: string; id: number }>(2600);
+  const [undoState, setUndoState] = useState<GameState | null>(null);
+  const undoRef = useRef<GameState | null>(null);
+  const [endConfirm, setEndConfirm] = useState(false);
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
@@ -133,7 +138,17 @@ export function Game(props: {
   const trayRef = useRef<HTMLCanvasElement>(null);
   const pickRef = useRef<(p: PickResult, kind: 'hover' | 'click') => void>(() => {});
 
-  const { world, tray, failed } = useWorld({ canvas: canvasRef, tray: trayRef, state: sRef, settings, onPick: (p, k) => pickRef.current(p, k) });
+  const showToastRef = useRef<(msg: string) => void>(() => {});
+  const { world, tray, failed } = useWorld({
+    canvas: canvasRef,
+    tray: trayRef,
+    state: sRef,
+    settings,
+    onPick: (p, k) => pickRef.current(p, k),
+    onContextLost: (lost) => {
+      if (lost) showToastRef.current(t('err.contextLost'));
+    },
+  });
 
   // the setting's background, with the tide and a collapse already under way (a resumed quest)
   useEffect(() => {
@@ -158,6 +173,7 @@ export function Game(props: {
     },
     [setToast]
   );
+  showToastRef.current = showToast;
 
   const hooks = useMemo(
     () => ({
@@ -182,7 +198,7 @@ export function Game(props: {
       banner: (text: string, tone: 'info' | 'danger' | 'victory') =>
         new Promise<void>((done) => {
           const st = settingsRef.current;
-          const dur = st.fast ? 900 : 1400;
+          const dur = st.reducedMotion ? 700 : st.fast ? 900 : 1400;
           setBanner({ text, tone, id: Date.now(), ms: dur });
           setTimeout(() => {
             setBanner(null);
@@ -211,8 +227,10 @@ export function Game(props: {
           loot: lootGold.current,
         },
       };
-      clearQuest();
-      props.onEnd(result, finishQuest(props.campaign, end, quest.reward));
+      if (!props.customMode) clearQuest();
+      const baseCamp = props.customMode ? props.campaign : finishQuest(props.campaign, end, quest.reward);
+      const nextCamp = !props.customMode && won && end.offer ? { ...baseCamp, pendingTrinket: end.offer } : baseCamp;
+      props.onEnd(result, nextCamp);
     },
     [props, quest.reward]
   );
@@ -278,7 +296,7 @@ export function Game(props: {
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
       if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
-      else saveQuest({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current });
+      else if (!props.customMode) saveQuest({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current });
     },
     [hooks, finish, setDiceCaption, setEventCard, tray, world]
   );
@@ -286,6 +304,8 @@ export function Game(props: {
   const dispatch = useCallback(
     async (a: Action) => {
       if (busyRef.current) return;
+      setEndConfirm(false);
+      setGroundTip(null);
       const prev = sRef.current;
       const res = step(prev, a);
       if (res.error) {
@@ -293,10 +313,30 @@ export function Game(props: {
         audio.play('error');
         return;
       }
+      // Safe Undo Last Move: allow stepping back only after a pure movement with no discovery/events
+      if (a.a === 'move' && res.events.length > 0 && res.events.every((e) => e.t === 'step')) {
+        undoRef.current = prev;
+        setUndoState(prev);
+      } else {
+        undoRef.current = null;
+        setUndoState(null);
+      }
       await play(prev, res);
     },
     [play, showToast]
   );
+
+  const undoMove = useCallback(() => {
+    const prev = undoRef.current;
+    if (!prev || busyRef.current) return;
+    undoRef.current = null;
+    setUndoState(null);
+    sRef.current = prev;
+    setS(prev);
+    world.current?.sync(prev, visibleOf(prev));
+    if (!props.customMode) saveQuest({ state: prev, log: logRef.current, savedAt: Date.now(), startGold: startGold.current });
+    audio.play('click');
+  }, [props.customMode, world]);
 
   // the developer drawer (dev server only) runs its cheats through the same path
   const playRef = useRef(play);
@@ -371,7 +411,15 @@ export function Game(props: {
     if (import.meta.env.DEV && devBridge.pick?.(p)) return;
     if (busyRef.current || cur.phase !== 'heroes' || intro || menu) return;
     const out = pickOutcome(cur, mode, targets, p);
-    if (!out) return;
+    if (!out) {
+      // Touch tap-to-inspect on non-actionable visible tiles
+      if (pointerType.current !== 'mouse' && p.tile != null && cur.explored[p.tile] === 1 && groundTipAt(cur, p.tile) != null) {
+        setGroundTip({ tile: p.tile, x: pointer.current.x, y: pointer.current.y, touch: true });
+      } else {
+        setGroundTip(null);
+      }
+      return;
+    }
     if ('dispatch' in out) void dispatch(out.dispatch);
     else if ('confirm' in out) confirmTap(out.confirm, out.action);
     else if ('cancelMode' in out) setMode(null);
@@ -399,6 +447,12 @@ export function Game(props: {
           else setMode((m) => (m?.kind === 'attack' ? null : { kind: 'attack' }));
           break;
         }
+        case 'skill':
+          void dispatch({ a: 'skill' });
+          break;
+        case 'undo':
+          undoMove();
+          break;
         case 'treasure':
           void dispatch({ a: 'searchTreasure' });
           break;
@@ -433,12 +487,19 @@ export function Game(props: {
           else setMode({ kind: 'holy' });
           break;
         }
-        case 'end':
+        case 'end': {
+          const unused = !hh.turn.acted && (hh.turn.rolled == null || hh.turn.moveLeft > 0);
+          if (unused && !endConfirm) {
+            setEndConfirm(true);
+            return;
+          }
+          setEndConfirm(false);
           void dispatch({ a: 'end' });
           break;
+        }
       }
     },
-    [dispatch]
+    [dispatch, endConfirm, undoMove]
   );
 
   const cast = useCallback(
@@ -519,6 +580,7 @@ export function Game(props: {
     act,
     selectHero,
     nextView,
+    undo: undoMove,
     inventory: () => setInventory(sRef.current.active),
     levelMap: () => setLevelMap(true),
     toggle: (list) => {
@@ -553,9 +615,15 @@ export function Game(props: {
     <div
       ref={rootRef}
       className="relative h-full w-full overflow-hidden bg-ink select-none"
+      onPointerDownCapture={(e) => {
+        pointerType.current = e.pointerType;
+        const r = rootRef.current!.getBoundingClientRect();
+        pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
+      }}
       onPointerMoveCapture={(e) => {
         // before the board's own listener, so a hover knows where the pointer is
         if (e.pointerType !== 'mouse') return;
+        pointerType.current = 'mouse';
         const r = rootRef.current!.getBoundingClientRect();
         pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top };
       }}
@@ -598,6 +666,7 @@ export function Game(props: {
         state={s}
         busy={busy}
         mode={mode}
+        canUndo={Boolean(undoState && !busy && s.phase === 'heroes')}
         onAct={act}
         onCast={cast}
         onBelt={applyBelt}
@@ -606,13 +675,38 @@ export function Game(props: {
         setMenu={setBarMenu}
       />
 
+      {endConfirm && h && !busy && (
+        <div
+          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-[0.9rem] text-[#f0dcb4]"
+          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
+          role="alertdialog"
+          aria-label={t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}
+        >
+          <span>{t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}</span>
+          <div className="flex gap-2">
+            <button className="f-btn !min-h-9 !px-3 !text-[0.8rem]" onClick={() => setEndConfirm(false)}>
+              {t('hud.endConfirmNo')}
+            </button>
+            <button
+              className="f-btn f-btn-ember !min-h-9 !px-3 !text-[0.8rem]"
+              onClick={() => {
+                setEndConfirm(false);
+                void dispatch({ a: 'end' });
+              }}
+            >
+              {t('hud.endConfirmYes')}
+            </button>
+          </div>
+        </div>
+      )}
+
       {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
 
       {toast && (
         <div
           key={toast.id}
-          className="forge-ui f-plate anim-rise pointer-events-none absolute left-1/2 w-max max-w-[min(32rem,calc(100vw-24px))] -translate-x-1/2 px-5 py-2.5 text-center text-[0.95rem] text-balance text-[#eadbbf]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
+          className="forge-ui f-plate anim-rise pointer-events-none absolute left-1/2 z-40 w-max max-w-[min(32rem,calc(100vw-24px))] -translate-x-1/2 px-5 py-2.5 text-center text-[0.95rem] text-balance text-[#eadbbf]"
+          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 28px)' }}
           role="alert"
         >
           {toast.text}
@@ -621,7 +715,14 @@ export function Game(props: {
 
       {banner && <Banner banner={banner} />}
       {eventCard && <EventCard card={eventCard} />}
-      {groundTip && !busy && <GroundTip state={s} tip={groundTip} />}
+      {groundTip && !busy && (
+        <GroundTip
+          state={s}
+          tip={groundTip}
+          spell={mode?.kind === 'spell' ? mode.spell : undefined}
+          onDismiss={() => setGroundTip(null)}
+        />
+      )}
 
       {intro && (
         <QuestIntro

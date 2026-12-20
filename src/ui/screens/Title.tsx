@@ -26,6 +26,8 @@ export function Title(props: {
   onCampaign(): void;
   /** The Deep Vaults: generated floors, played by the campaign's company. */
   onDelve(): void;
+  /** Play standalone Level Editor scenarios without touching the campaign save. */
+  onCustom(): void;
   onNew(): void;
   onHelp(): void;
   onSettings(): void;
@@ -97,6 +99,9 @@ export function Title(props: {
               {t('menu.newCampaign')}
             </button>
           )}
+          <button className="f-menu-item" onClick={click(props.onCustom)}>
+            {t('menu.customScenarios')}
+          </button>
           <button className="f-menu-item" onClick={click(props.onHelp)}>
             {t('menu.help')}
           </button>

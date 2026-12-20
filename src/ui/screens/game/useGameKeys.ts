@@ -20,14 +20,21 @@ export function useGameKeys(o: {
   nextView(): void;
   /** Escape: closes the open list, else leaves the target mode, else opens the game menu. */
   escape(): void;
+  /** Safe Undo Last Move (Z key). */
+  undo?(): void;
 }) {
   useWindowKeys((e) => {
     if (e.repeat && !e.code.startsWith('Arrow')) return;
     if (o.blocked || document.querySelector('[role="dialog"]')) return;
     const tgt = e.target as HTMLElement;
     if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
-    // Space and Enter belong to a focused button, not to "end turn"
-    if ((e.code === 'Space' || e.code === 'Enter') && tgt instanceof Element && tgt.matches(':focus-visible') && tgt.closest('button,a,[role="switch"],[role="radio"],[role="menuitem"]')) return;
+    // Space and Enter belong to ANY focused button/control (not only :focus-visible), never to "end turn"
+    if (
+      (e.code === 'Space' || e.code === 'Enter') &&
+      document.activeElement instanceof Element &&
+      document.activeElement.closest('button,a,[role="button"],[role="switch"],[role="radio"],[role="menuitem"]')
+    )
+      return;
     const hero = (KEYS.heroes as readonly string[]).indexOf(e.code);
     if (hero >= 0) {
       e.preventDefault();
@@ -65,6 +72,11 @@ export function useGameKeys(o: {
       NumpadAdd: () => w?.zoom(0.85),
       NumpadSubtract: () => w?.zoom(1.18),
     };
+    if (e.code === 'KeyZ' && !e.altKey && o.undo) {
+      e.preventDefault();
+      o.undo();
+      return;
+    }
     const f = map[e.code];
     if (f && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();

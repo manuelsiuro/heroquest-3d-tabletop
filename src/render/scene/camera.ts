@@ -25,6 +25,8 @@ export class CameraRig {
   private follow = new THREE.Vector3();
   private following = false;
   private shakeAmt = 0;
+  private shakeTime = 0;
+  private shakePhase = 0;
   private shakeOffset = new THREE.Vector3();
   /** Slow motion (a killing blow): real seconds elapsed, length, lowest time scale, and where to lean the camera. */
   private slow: { t: number; dur: number; low: number; at: THREE.Vector3; push: number } | null = null;
@@ -152,6 +154,7 @@ export class CameraRig {
 
   shake(amount: number) {
     if (!this.opts.shake || this.opts.reducedMotion) return;
+    if (amount >= this.shakeAmt) this.shakePhase = Math.random() * Math.PI * 2;
     this.shakeAmt = Math.max(this.shakeAmt, amount);
   }
 
@@ -219,9 +222,18 @@ export class CameraRig {
     this.controls.update();
     this.clampTarget();
     if (this.shakeAmt > 0.001) {
-      this.shakeAmt *= Math.pow(0.02, realDt);
-      this.shakeOffset.set((Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt, (Math.random() - 0.5) * this.shakeAmt);
-    } else this.shakeOffset.set(0, 0, 0);
+      // Damped sinusoidal spring shake feels weightier and smoother than raw random jitter
+      this.shakeTime += realDt;
+      this.shakeAmt *= Math.pow(0.015, realDt);
+      const w = 36;
+      const sx = Math.sin(this.shakeTime * w + this.shakePhase);
+      const sy = Math.cos(this.shakeTime * (w * 0.87) + this.shakePhase * 1.7);
+      const sz = Math.sin(this.shakeTime * (w * 1.13) + this.shakePhase * 0.5);
+      this.shakeOffset.set(sx * this.shakeAmt * 0.55, sy * this.shakeAmt * 0.35, sz * this.shakeAmt * 0.45);
+    } else {
+      this.shakeTime = 0;
+      this.shakeOffset.set(0, 0, 0);
+    }
     this.camera.position.add(this.shakeOffset);
     // the slow-motion lean, measured from the camera's own place, removed again next frame
     this.appliedPush.copy(this.pushOffset);

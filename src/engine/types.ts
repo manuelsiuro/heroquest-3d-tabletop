@@ -36,6 +36,8 @@ export type MonsterType = (typeof MONSTER_TYPES)[number];
 
 export type School = 'ember' | 'frost' | 'storm' | 'grove';
 
+export type HeroSkillId = 'battle_cry' | 'rune_aegis';
+
 export type SpellId =
   | 'cinder_bolt'
   | 'ember_burst'
@@ -504,6 +506,8 @@ export interface HeroState extends PartyHero {
   maxBody: number;
   mind: number;
   usedSpells: SpellId[];
+  /** Martial hero's once-per-quest active skill already spent in this quest. */
+  usedSkill?: boolean;
   turn: HeroTurn;
   kindled: boolean;
   ward: number;
@@ -779,6 +783,8 @@ export type Action =
   | { a: 'pick'; trinket: TrinketId | null }
   /** A delve hero spends a level's choice (costs no action). */
   | { a: 'grow'; hero: HeroClass; gain: Gain }
+  /** A martial hero activates their once-per-quest class skill (costs no action). */
+  | { a: 'skill' }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
@@ -811,6 +817,8 @@ export type GameEvent =
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
   | { t: 'resist'; id: string; spell: SpellId; dice: Face[] }
+  | { t: 'mindSave'; hero: HeroClass; cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss'; dice: Face[] }
+  | { t: 'skill'; hero: HeroClass; skill: HeroSkillId }
   | { t: 'frozen'; id: string }
   | { t: 'thaw'; id: string }
   | { t: 'pushed'; id: string; x: number; y: number }
@@ -877,7 +885,7 @@ export type GameEvent =
   /** The stones fall on the marked tiles (damage follows; the tiles turn to rubble). */
   | { t: 'masonryFall'; tiles: number[] }
   | { t: 'room'; hero: HeroClass; room: number; kind: RoomKind }
-  | { t: 'pray'; hero: HeroClass; id: string; heal: number }
+  | { t: 'pray'; hero: HeroClass; id: string; heal: number; restored?: SpellId | 'skill' }
   /** Trinkets offered to a hero; a `pick` event follows the choice. */
   | { t: 'offer'; hero: HeroClass; options: TrinketId[]; source: 'boss' | 'reliquary' }
   | { t: 'pick'; hero: HeroClass; trinket: TrinketId | null }

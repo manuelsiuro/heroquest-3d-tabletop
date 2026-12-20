@@ -54,6 +54,7 @@ describe('the Deep Vaults’ own monsters', () => {
   it('a gloom weaver webs a hero in sight, who cannot move on their next turn', () => {
     const s = sandbox(ASHGATE, 3, { quietEvents: true });
     const h = alone(s, 3, 2);
+    h.mind = 0;
     const at = freeAt(s, h.x, h.y, 3)!;
     expect(at).not.toBeNull();
     const m = revive(s, s.monsters[0].id, ...at);

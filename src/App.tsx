@@ -8,25 +8,33 @@ import {
   clearQuest,
   loadCampaign,
   loadQuest,
+  onStorageError,
   QuestSave,
   saveCampaign,
 } from "./game/storage";
+import { activateCustomScenario, deactivateCustomScenario } from "./content/customScenarios";
+import type { ScenarioPack } from "../editor/core/types";
 import { setLang, t, useLang } from "./i18n";
-import { Help } from "./ui/screens/Help";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { SettingsPanel } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
 import { PartySetup } from "./ui/screens/PartySetup";
 import { CampaignScreen } from "./ui/screens/Campaign";
 import { Armory } from "./ui/screens/Armory";
-import { Game, QuestEnd } from "./ui/screens/Game";
+import type { QuestEnd } from "./ui/screens/Game";
 import { Results } from "./ui/screens/Results";
 import { FigureGate } from "./ui/components/FigureGate";
 import { questFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
-import { DelveScreen, DescendScreen } from "./ui/screens/Delve";
 import { delveId, parseDelveId } from "./content/delve/spec";
+
+// Heavy secondary screens loaded on demand to keep initial App Shell fast
+const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Game })));
+const Help = lazy(() => import("./ui/screens/Help").then((m) => ({ default: m.Help })));
+const DelveScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DelveScreen })));
+const DescendScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DescendScreen })));
+const CustomScenariosScreen = lazy(() => import("./ui/screens/CustomScenarios").then((m) => ({ default: m.CustomScenariosScreen })));
 
 // the developer drawer: dev server only, absent from the production build
 const DevTool = import.meta.env.DEV ? lazy(() => import("./dev/DevTool")) : null;
@@ -37,9 +45,10 @@ export type Screen =
   | { id: "camp" }
   | { id: "armory" }
   | { id: "delve" }
+  | { id: "custom" }
   | { id: "descend"; questId: string }
-  | { id: "game"; questId: string; resume: QuestSave | null; key: number }
-  | { id: "results"; end: QuestEnd; before: Campaign };
+  | { id: "game"; questId: string; resume: QuestSave | null; key: number; custom?: boolean }
+  | { id: "results"; end: QuestEnd; before: Campaign; custom?: boolean };
 
 export default function App() {
   useLang();
@@ -52,6 +61,14 @@ export default function App() {
   const [update, setUpdate] = useState<null | (() => void)>(null);
   /** The player tapped Reload: the banner shows the update under way until the page reloads. */
   const [updating, setUpdating] = useState(false);
+  const [storageWarn, setStorageWarn] = useState(false);
+
+  useEffect(() => {
+    return onStorageError(() => {
+      setStorageWarn(true);
+      window.setTimeout(() => setStorageWarn(false), 5000);
+    });
+  }, []);
 
   // a faint scrape when a mouse passes onto a forged control (not on touch: there is no hover)
   useEffect(() => {
@@ -132,6 +149,11 @@ export default function App() {
     setScreen({ id: "game", questId, resume, key: Date.now() });
   };
 
+  const startCustomScenario = (pack: ScenarioPack) => {
+    const qid = activateCustomScenario(pack);
+    setScreen({ id: "game", questId: qid, resume: null, key: Date.now(), custom: true });
+  };
+
   /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */
   const descendFrom = (end: { won: boolean; state: { questId: string } }) => {
     const d = parseDelveId(end.state.questId);
@@ -181,6 +203,7 @@ export default function App() {
           }}
           onCampaign={() => setScreen({ id: "camp" })}
           onDelve={() => setScreen({ id: "delve" })}
+          onCustom={() => setScreen({ id: "custom" })}
           onNew={() => setScreen({ id: "party" })}
           onHelp={openHelp}
           onSettings={openSettings}
@@ -224,6 +247,15 @@ export default function App() {
       body = (
         <DelveScreen
           onBegin={(id) => startQuest(id)}
+          onArmory={campaign ? () => setScreen({ id: "armory" }) : undefined}
+          onBack={() => setScreen({ id: "title" })}
+        />
+      );
+      break;
+    case "custom":
+      body = (
+        <CustomScenariosScreen
+          onPlay={startCustomScenario}
           onBack={() => setScreen({ id: "title" })}
         />
       );
@@ -241,43 +273,61 @@ export default function App() {
       ) : null;
       break;
     }
-    case "game":
-      body = campaign ? (
+    case "game": {
+      const party = campaign ?? newCampaign();
+      body = (
         <FigureGate
           key={screen.key}
           ids={questFigures(
             questById(screen.questId),
-            campaign.party.map((h) => h.cls),
+            party.party.map((h) => h.cls),
           )}
-          onBack={() => setScreen({ id: "title" })}
+          onBack={() => {
+            if (screen.custom) deactivateCustomScenario(screen.questId);
+            setScreen({ id: screen.custom ? "custom" : "title" });
+          }}
         >
           <Game
             key={screen.key}
             questId={screen.questId}
-            campaign={campaign}
+            campaign={party}
             resume={screen.resume}
-            onExit={() => setScreen({ id: "title" })}
+            customMode={screen.custom}
+            onExit={() => {
+              if (screen.custom) deactivateCustomScenario(screen.questId);
+              setScreen({ id: screen.custom ? "custom" : "title" });
+            }}
             onHelp={openHelp}
             onSettings={openSettings}
             onEnd={(end, next) => {
-              const before = campaign;
-              updateCampaign(next);
-              setScreen({ id: "results", end, before });
+              if (!screen.custom) updateCampaign(next);
+              setScreen({ id: "results", end, before: party, custom: screen.custom });
             }}
           />
         </FigureGate>
-      ) : null;
+      );
       break;
-    case "results":
-      body = campaign ? (
+    }
+    case "results": {
+      const activeCamp = campaign ?? screen.before;
+      body = (
         <Results
           end={screen.end}
-          campaign={campaign}
-          onCamp={() => setScreen({ id: "camp" })}
-          onRetry={() => startQuest(screen.end.state.questId)}
-          onDescend={descendFrom(screen.end)}
-          onPick={(pick) =>
-            // the quest's end folded again from the campaign it began with, now with the trinket chosen
+          campaign={activeCamp}
+          onCamp={() => {
+            if (screen.custom) {
+              deactivateCustomScenario(screen.end.state.questId);
+              setScreen({ id: "custom" });
+            } else setScreen({ id: "camp" });
+          }}
+          onRetry={() => {
+            if (screen.custom) setScreen({ id: "game", questId: screen.end.state.questId, resume: null, key: Date.now(), custom: true });
+            else startQuest(screen.end.state.questId);
+          }}
+          onArmory={!screen.custom ? () => setScreen({ id: "armory" }) : undefined}
+          onDescend={screen.custom ? undefined : descendFrom(screen.end)}
+          onPick={(pick) => {
+            if (screen.custom) return;
             updateCampaign(
               finishQuest(
                 screen.before,
@@ -285,32 +335,43 @@ export default function App() {
                 questById(screen.end.state.questId).reward,
                 pick,
               ),
-            )
-          }
+            );
+          }}
         />
-      ) : null;
+      );
       break;
+    }
   }
 
   return (
-    <div className="relative h-full w-full bg-ink">
-      {/* the 3D menu scene stays up between menu screens; the game has its own */}
-      {screen.id !== "game" && <MenuBackdrop />}
-      <ErrorBoundary onReset={() => setScreen({ id: "title" })}>
-        <div key={screen.id} className="anim-screen absolute inset-0">
-          {body}
-        </div>
-      </ErrorBoundary>
-      {overlay === "help" && <Help onClose={() => setOverlay(null)} />}
-      {overlay === "settings" && (
-        <SettingsPanel
-          onClose={() => setOverlay(null)}
-          onReset={() => {
-            setCampaign(null);
-            setScreen({ id: "title" });
-          }}
-        />
-      )}
+    <ErrorBoundary onReset={() => setScreen({ id: "title" })}>
+      <div className="relative h-full w-full bg-ink">
+        {/* the 3D menu scene stays up between menu screens; the game has its own */}
+        {screen.id !== "game" && <MenuBackdrop />}
+        <Suspense fallback={null}>
+          <div key={screen.id} className="anim-screen absolute inset-0">
+            {body}
+          </div>
+        </Suspense>
+        {overlay === "help" && (
+          <Suspense fallback={null}>
+            <Help onClose={() => setOverlay(null)} />
+          </Suspense>
+        )}
+        {overlay === "settings" && (
+          <SettingsPanel
+            onClose={() => setOverlay(null)}
+            onReset={() => {
+              setCampaign(loadCampaign());
+              setScreen({ id: "title" });
+            }}
+          />
+        )}
+        {storageWarn && (
+          <div className="forge-ui f-plate anim-rise fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 px-4 py-2 text-[0.88rem] text-[#ffb894]" role="alert">
+            {t("err.storageFull")}
+          </div>
+        )}
       {update && screen.id !== "game" && (
         <div
           className="forge-ui f-plate anim-rise fixed top-3 left-1/2 z-[60] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 items-center gap-3 py-1.5 pr-1.5 pl-4 text-[0.95rem] text-[#eadbbf]"
@@ -341,11 +402,12 @@ export default function App() {
           )}
         </div>
       )}
-      {DevTool && (
-        <Suspense fallback={null}>
-          <DevTool />
-        </Suspense>
-      )}
-    </div>
+        {DevTool && (
+          <Suspense fallback={null}>
+            <DevTool />
+          </Suspense>
+        )}
+      </div>
+    </ErrorBoundary>
   );
 }

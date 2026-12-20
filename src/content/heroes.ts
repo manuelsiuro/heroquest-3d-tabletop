@@ -1,4 +1,4 @@
-import { HeroClass, School } from '../engine/types';
+import { HeroClass, HeroSkillId, School } from '../engine/types';
 
 export interface HeroClassDef {
   cls: HeroClass;
@@ -21,6 +21,8 @@ export interface HeroClassDef {
   startDraughts?: number;
   /** A free extra strike after a kill, once per turn. */
   cleave?: boolean;
+  /** Once-per-quest free active martial skill. */
+  skill?: HeroSkillId;
   color: string;
 }
 
@@ -35,6 +37,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     schools: 0,
     defaultSchools: [],
     cleave: true,
+    skill: 'battle_cry',
     color: '#c0392b',
   },
   runesmith: {
@@ -48,6 +51,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     defaultSchools: [],
     runecraft: true,
     constructDice: 1,
+    skill: 'rune_aegis',
     color: '#d4a017',
   },
   ranger: {

@@ -33,8 +33,25 @@ export function Modal({
       if (e.key === 'Escape' && closeRef.current) {
         e.stopPropagation();
         closeRef.current();
+        return;
       }
-      if (e.key === 'Tab') {
+      // Arrow-key roving navigation for tablist, radiogroup, and menu containers
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const cur = document.activeElement as HTMLElement | null;
+        const group = cur?.closest('[role="tablist"], [role="radiogroup"], [role="menu"]');
+        if (group && el.contains(group)) {
+          const items = [...group.querySelectorAll<HTMLElement>('[role="tab"]:not(:disabled), [role="radio"]:not(:disabled), [role="menuitem"]:not(:disabled)')];
+          const idx = cur ? items.indexOf(cur) : -1;
+          if (idx >= 0 && items.length > 1) {
+            e.preventDefault();
+            const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+            const next = items[(idx + delta + items.length) % items.length];
+            next.focus();
+          }
+        }
+        return;
+      }
+      if (e.key === 'Tab' && el.contains(document.activeElement)) {
         const items = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, [tabindex]:not([tabindex="-1"])')];
         if (!items.length) return;
         const a = items[0];
@@ -48,9 +65,9 @@ export function Modal({
         }
       }
     };
-    el.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey);
     return () => {
-      el.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey);
       opener?.focus?.();
     };
   }, []);

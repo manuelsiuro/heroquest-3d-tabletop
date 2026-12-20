@@ -318,6 +318,7 @@ interface Die {
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
+const MISS_DIM = new THREE.Color(0x6b6660);
 const _m1 = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
 
@@ -807,7 +808,14 @@ export class DiceTray {
     }
 
     for (const d of this.dice) {
-      if (d.tone === 'none') continue;
+      if (d.tone === 'none') {
+        // Gently dim uncounted/miss dice once settled so hits and blocks read instantly
+        if (!this.pending) {
+          d.topMat.emissiveIntensity = 0;
+          d.topMat.color.lerp(MISS_DIM, 0.12);
+        }
+        continue;
+      }
       const t = now - d.glowStart;
       // ramp in, two soft pulses, then hold steady
       const ramp = Math.min(1, t / 0.22);

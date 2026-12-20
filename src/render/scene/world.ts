@@ -60,6 +60,7 @@ export interface WorldOptions {
   shake: boolean;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
   onQuality?(q: Quality): void;
+  onContextLost?(lost: boolean): void;
 }
 
 export type { FloatStyle } from './overlay';
@@ -129,6 +130,11 @@ export class World {
   /** Tile highlights (built per quest). */
   private overlay: TileOverlay | null = null;
   private tasks = new Tasks();
+  private realTasks = new Tasks();
+  private canvasRect: DOMRect | null = null;
+  private hoverPos: { x: number; y: number } | null = null;
+  private hoverRaf = 0;
+  private contextLost = false;
   private floaters = new Floaters(this.scene);
   private raf = 0;
   private last = 0;
@@ -195,7 +201,7 @@ export class World {
     // drag turns, right-drag pans; a click without movement picks (see onUp)
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-    this.cam = new CameraRig(this.camera, this.controls, this.opts, (dur, fn) => this.tween(dur, fn));
+    this.cam = new CameraRig(this.camera, this.controls, this.opts, (dur, fn) => this.realTween(dur, fn));
 
     this.scene.add(this.hemi, this.key, this.key.target, this.lights.lantern, this.level);
     this.key.position.copy(KEY_OFFSET);
@@ -232,6 +238,8 @@ export class World {
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerleave', this.onLeave);
     canvas.addEventListener('contextmenu', this.onContext);
+    canvas.addEventListener('webglcontextlost', this.onContextLost);
+    canvas.addEventListener('webglcontextrestored', this.onContextRestored);
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(canvas.parentElement ?? canvas);
     this.watchDpr();
@@ -1055,28 +1063,57 @@ export class World {
   };
   private onMove = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
-    this.opts.onPick(this.pick(e.clientX, e.clientY), 'hover');
+    this.hoverPos = { x: e.clientX, y: e.clientY };
+    if (this.hoverRaf) return;
+    this.hoverRaf = requestAnimationFrame(() => {
+      this.hoverRaf = 0;
+      if (this.hoverPos && !this.disposed) this.opts.onPick(this.pick(this.hoverPos.x, this.hoverPos.y, true), 'hover');
+    });
   };
-  private onLeave = () => this.opts.onPick({ tile: null, figure: null, door: null }, 'hover');
+  private onLeave = () => {
+    this.hoverPos = null;
+    if (this.hoverRaf) {
+      cancelAnimationFrame(this.hoverRaf);
+      this.hoverRaf = 0;
+    }
+    this.opts.onPick({ tile: null, figure: null, door: null }, 'hover');
+  };
   private onContext = (e: Event) => e.preventDefault();
+  private onContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.opts.onContextLost?.(true);
+  };
+  private onContextRestored = () => {
+    this.contextLost = false;
+    this.opts.onContextLost?.(false);
+    if (!this.disposed && !this.raf) {
+      this.last = 0;
+      this.raf = requestAnimationFrame(this.frame);
+    }
+  };
 
-  pick(cx: number, cy: number): PickResult {
+  pick(cx: number, cy: number, hoverOnly = false): PickResult {
     const out: PickResult = { tile: null, figure: null, door: null };
     if (!this.b) return out;
-    const rect = this.canvas.getBoundingClientRect();
-    NDC.set(((cx - rect.left) / rect.width) * 2 - 1, -((cy - rect.top) / rect.height) * 2 + 1);
+    const rect = this.canvasRect ?? (this.canvasRect = this.canvas.getBoundingClientRect());
+    NDC.set(((cx - rect.left) / Math.max(1, rect.width)) * 2 - 1, -((cy - rect.top) / Math.max(1, rect.height)) * 2 + 1);
     RAY.setFromCamera(NDC, this.camera);
-    // figures first
+    // figures first (cheap sphere tests)
     const fig = this.figs.pick(RAY.ray);
     const best = fig?.along ?? Infinity;
     out.figure = fig?.key ?? null;
-    // doors
-    const doorRoots = [...(this.furnish?.doors.values() ?? [])].map((d) => d.root).filter((r) => r.visible);
-    const hit = RAY.intersectObjects(doorRoots, true)[0];
-    if (hit && hit.distance < best) {
-      let o: THREE.Object3D | null = hit.object;
-      while (o && !o.userData.door) o = o.parent;
-      if (o) out.door = o.userData.door as string;
+    // doors: skip expensive mesh traversal during mouse hover unless clicking
+    if (!hoverOnly) {
+      const doorRoots = [...(this.furnish?.doors.values() ?? [])].map((d) => d.root).filter((r) => r.visible);
+      const hit = RAY.intersectObjects(doorRoots, true)[0];
+      if (hit && hit.distance < best) {
+        let o: THREE.Object3D | null = hit.object;
+        while (o && !o.userData.door) o = o.parent;
+        if (o) out.door = o.userData.door as string;
+      }
     }
     // ground plane
     const t = -RAY.ray.origin.y / RAY.ray.direction.y;
@@ -1105,6 +1142,15 @@ export class World {
       return Promise.resolve();
     }
     return this.tasks.play(dur, (k) => void fn(k));
+  }
+
+  /** Unscaled real-time tween (camera presets ignore hit-stop/slow-mo). */
+  private realTween(dur: number, fn: (k: number) => void): Promise<void> {
+    if (dur <= 0.011 || this.disposed) {
+      fn(1);
+      return Promise.resolve();
+    }
+    return this.realTasks.play(dur, (k) => void fn(k));
   }
 
   wait(sec: number) {
@@ -1183,12 +1229,13 @@ export class World {
     this.camera.updateProjectionMatrix();
     // post.setSize sizes the renderer and caps the pixel ratio for the tier
     this.post.setSize(w, h);
+    this.canvasRect = this.canvas.getBoundingClientRect();
   }
 
   // ---------------------------------------------------------------- frame
 
   private frame = (now: number) => {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost) return;
     this.raf = requestAnimationFrame(this.frame);
     const rawDt = this.last ? (now - this.last) / 1000 : 0.016;
     const realDt = Math.min(0.1, rawDt);
@@ -1200,6 +1247,7 @@ export class World {
     const reduced = this.opts.reducedMotion;
 
     this.tasks.tick(dt);
+    this.realTasks.tick(realDt);
 
     this.figs.update(dt, this.time, reduced);
     this.furnish?.update(dt, this.time, reduced);
@@ -1324,13 +1372,18 @@ export class World {
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    if (this.hoverRaf) cancelAnimationFrame(this.hoverRaf);
     this.resizeObs.disconnect();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointerup', this.onUp);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerleave', this.onLeave);
     this.canvas.removeEventListener('contextmenu', this.onContext);
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     this.tasks.cancel();
+    this.realTasks.cancel();
+    this.floaters.dispose();
     this.clearLevel();
     this.loot.dispose();
     this.smoke.dispose();

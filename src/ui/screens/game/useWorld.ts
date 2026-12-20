@@ -14,12 +14,15 @@ export function useWorld(o: {
   state: RefObject<GameState>;
   settings: Settings;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
+  onContextLost?(lost: boolean): void;
 }) {
   const world = useRef<World | null>(null);
   const tray = useRef<DiceTray | null>(null);
   const [failed, setFailed] = useState(false);
   const onPick = useRef(o.onPick);
   onPick.current = o.onPick;
+  const onContextLost = useRef(o.onContextLost);
+  onContextLost.current = o.onContextLost;
   const { settings } = o;
 
   useEffect(() => {
@@ -30,6 +33,7 @@ export function useWorld(o: {
         reducedMotion: settings.reducedMotion,
         shake: settings.shake,
         onPick: (p, k) => onPick.current(p, k),
+        onContextLost: (lost) => onContextLost.current?.(lost),
       });
       w.load(o.state.current, visibleOf(o.state.current));
     } catch (e) {

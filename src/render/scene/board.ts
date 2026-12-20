@@ -200,7 +200,13 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const v = set.checker ? ((x + y) & 1) * 2 + (r() < 0.5 ? 0 : 1) : Math.floor(r() * 4);
       cells[k * 2] = v % 2;
       cells[k * 2 + 1] = 1 - Math.floor(v / 2);
-      const tone = 0.9 + r() * 0.18;
+      // Subtle wall–floor contact AO: darken paving slightly along wall edges so walls feel grounded
+      let wallSides = 0;
+      for (let d = 0; d < 4; d++) {
+        if (b.edge[i * 4 + d] !== EDGE_OPEN) wallSides++;
+      }
+      const ao = wallSides === 0 ? 1 : Math.max(0.8, 1 - wallSides * 0.055);
+      const tone = (0.9 + r() * 0.18) * ao;
       mesh.setColorAt(k, tint.setRGB(biome.floor[0] * tone, biome.floor[1] * tone, biome.floor[2] * tone));
     });
     geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));

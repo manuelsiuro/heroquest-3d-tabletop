@@ -9,6 +9,7 @@ export interface Highlights {
   path?: number[];
   targets?: number[];
   tiles?: number[];
+  aoe?: number[];
   hover?: number | null;
   selected?: number | null;
 }
@@ -66,6 +67,7 @@ export class TileOverlay {
     const set = (i: number, c: number, mul = 1) => colors.set(i, new THREE.Color(c).multiplyScalar(mul));
     for (const i of h.reach ?? []) set(i, 0xd9a54a, 0.45);
     for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8);
+    for (const i of h.aoe ?? []) set(i, 0xff6b2b, 0.92);
     for (const i of h.path ?? []) set(i, 0xffd27a, 1.1);
     for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1);
     // braziers and shrines within reach of the active hero, when nothing else is asked
@@ -78,7 +80,8 @@ export class TileOverlay {
       const x = i % this.b.w;
       const y = (i - x) / this.b.w;
       const p = tileToWorld(this.b, x, y);
-      m.makeTranslation(p.x, 0.02, p.z);
+      // Float above standing water (y = 0.03 in board.ts) so highlights never clip underneath
+      m.makeTranslation(p.x, 0.045, p.z);
       this.mesh.setMatrixAt(k, m);
       this.mesh.setColorAt(k, c);
       k++;
@@ -116,49 +119,84 @@ interface Floater {
   dur: number;
   y0: number;
   rise: number;
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  cached: boolean;
 }
+
+const MAX_FLOATER_CACHE = 48;
 
 /** Words that rise from a point and fade (damage numbers, "Blocked", a find). */
 export class Floaters {
   private list: Floater[] = [];
+  private texCache = new Map<string, { tex: THREE.CanvasTexture; wide: number }>();
 
   constructor(private scene: THREE.Scene) {}
 
   add(at: THREE.Vector3, text: string, color: string, big = false, style: FloatStyle = {}) {
-    const c = document.createElement('canvas');
-    const font = `700 ${big ? 58 : 46}px Cinzel, Georgia, serif`;
-    // long lines (a whole sentence) get a wider canvas rather than a squeezed one
-    let ctx = c.getContext('2d')!;
-    ctx.font = font;
-    const wide = Math.min(1024, Math.max(256, Math.ceil(ctx.measureText(text).width / 64) * 64 + 32));
-    c.width = wide;
-    c.height = 96;
-    ctx = c.getContext('2d')!;
-    ctx.font = font;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineWidth = 9;
-    ctx.strokeStyle = style.stroke ?? 'rgba(10,6,4,0.92)';
-    ctx.strokeText(text, wide / 2, 50, wide - 10);
-    if (style.stroke) {
-      // a dark inner outline keeps a coloured outline readable on light floors
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(10,6,4,0.85)';
+    const key = `${big ? 'B' : 'N'}|${color}|${style.stroke ?? ''}|${text}`;
+    let entry = this.texCache.get(key);
+    let cached = true;
+    if (entry) {
+      // refresh LRU order
+      this.texCache.delete(key);
+      this.texCache.set(key, entry);
+    } else {
+      const c = document.createElement('canvas');
+      const font = `700 ${big ? 58 : 46}px Cinzel, Georgia, serif`;
+      let ctx = c.getContext('2d')!;
+      ctx.font = font;
+      const wide = Math.min(1024, Math.max(256, Math.ceil(ctx.measureText(text).width / 64) * 64 + 32));
+      c.width = wide;
+      c.height = 96;
+      ctx = c.getContext('2d')!;
+      ctx.font = font;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = style.stroke ?? 'rgba(10,6,4,0.92)';
       ctx.strokeText(text, wide / 2, 50, wide - 10);
+      if (style.stroke) {
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(10,6,4,0.85)';
+        ctx.strokeText(text, wide / 2, 50, wide - 10);
+      }
+      ctx.fillStyle = color;
+      ctx.fillText(text, wide / 2, 50, wide - 10);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      entry = { tex, wide };
+      if (text.length <= 16) {
+        if (this.texCache.size >= MAX_FLOATER_CACHE) {
+          const oldest = this.texCache.keys().next().value;
+          if (oldest !== undefined) {
+            this.texCache.get(oldest)?.tex.dispose();
+            this.texCache.delete(oldest);
+          }
+        }
+        this.texCache.set(key, entry);
+      } else {
+        cached = false;
+      }
     }
-    ctx.fillStyle = color;
-    ctx.fillText(text, wide / 2, 50, wide - 10);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false });
+    // Offset vertically when multiple floaters spawn near the same spot within 0.3s
+    let stack = 0;
+    for (const f of this.list) {
+      if (f.t < 0.35 && Math.hypot(f.sprite.position.x - at.x, f.sprite.position.z - at.z) < 0.45) stack++;
+    }
+    const y0 = at.y + stack * 0.42;
+    const mat = new THREE.SpriteMaterial({ map: entry.tex, transparent: true, depthTest: false, toneMapped: false });
     const s = new THREE.Sprite(mat);
     const k = style.scale ?? 1;
-    s.scale.set((big ? 1.9 : 1.5) * k * (wide / 256), (big ? 0.71 : 0.56) * k, 1);
-    s.position.copy(at);
+    const baseX = (big ? 1.9 : 1.5) * k * (entry.wide / 256);
+    const baseY = (big ? 0.71 : 0.56) * k;
+    s.scale.set(baseX, baseY, 1);
+    s.position.set(at.x, y0, at.z);
     s.renderOrder = 10;
     s.userData.noAO = true;
     this.scene.add(s);
-    this.list.push({ sprite: s, t: 0, dur: style.dur ?? (big ? 1.6 : 1.2), y0: at.y, rise: 0.9 });
+    this.list.push({ sprite: s, t: 0, dur: style.dur ?? (big ? 1.6 : 1.2), y0, rise: 0.9, baseX, baseY, baseZ: 1, cached });
   }
 
   update(dt: number, reduced: boolean) {
@@ -167,22 +205,31 @@ export class Floaters {
       f.t += dt;
       const k = f.t / f.dur;
       f.sprite.position.y = f.y0 + (reduced ? 0.2 : k * f.rise);
-      f.sprite.material.opacity = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      // Crisp pop-in spring (0 -> 1.15 -> 1.0 over first 0.16s)
+      const pop = reduced ? 1 : f.t < 0.08 ? 0.4 + (f.t / 0.08) * 0.75 : f.t < 0.18 ? 1.15 - ((f.t - 0.08) / 0.1) * 0.15 : 1;
+      f.sprite.scale.set(f.baseX * pop, f.baseY * pop, f.baseZ);
+      f.sprite.material.opacity = k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
       if (k >= 1) {
-        this.disposeSprite(f.sprite);
+        this.disposeSprite(f);
         this.list.splice(i, 1);
       }
     }
   }
 
   clear() {
-    this.list.forEach((f) => this.disposeSprite(f.sprite));
+    this.list.forEach((f) => this.disposeSprite(f));
     this.list = [];
   }
 
-  private disposeSprite(s: THREE.Sprite) {
-    this.scene.remove(s);
-    s.material.map?.dispose();
-    s.material.dispose();
+  dispose() {
+    this.clear();
+    for (const v of this.texCache.values()) v.tex.dispose();
+    this.texCache.clear();
+  }
+
+  private disposeSprite(f: Floater) {
+    this.scene.remove(f.sprite);
+    if (!f.cached) f.sprite.material.map?.dispose();
+    f.sprite.material.dispose();
   }
 }

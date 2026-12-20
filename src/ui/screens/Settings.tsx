@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
-import { resetProgress } from '../../game/storage';
+import { exportSaveData, importSaveData, resetProgress } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
+import { downloadOfflinePack } from '../pwa';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
   return (
@@ -72,9 +73,43 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
   const s = useSettings();
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  const [offline, setOffline] = useState<{ state: 'idle' | 'busy' | 'done' | 'fail'; done: number; total: number }>({ state: 'idle', done: 0, total: 0 });
+  const fileRef = useRef<HTMLInputElement>(null);
   const set = (p: Partial<Settings>) => {
     updateSettings(p);
     audio.play('click');
+  };
+  const onExport = () => {
+    const blob = new Blob([exportSaveData()], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ashen-vaults-save-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    audio.play('click');
+  };
+  const onImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    const text = await f.text();
+    if (importSaveData(text)) {
+      setSaveMsg(t('settings.importOk'));
+      audio.play('buy');
+      onReset();
+    } else {
+      setSaveMsg(t('settings.importFail'));
+      audio.play('error');
+    }
+  };
+  const onDownloadOffline = async () => {
+    setOffline({ state: 'busy', done: 0, total: 0 });
+    const ok = await downloadOfflinePack((p) => {
+      setOffline({ state: p.done >= p.total ? (p.failed > 0 ? 'fail' : 'done') : 'busy', done: p.done, total: p.total });
+    });
+    if (!ok) setOffline((prev) => (prev.state === 'done' ? prev : { ...prev, state: 'fail' }));
   };
   if (confirm)
     return (
@@ -141,7 +176,32 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.coach')} id="set-coach">
         <Toggle id="set-coach" on={s.coach} set={(v) => set({ coach: v })} />
       </Row>
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
+        <p className="f-kicker mb-2 !text-[0.62rem]">{t('settings.offline')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" disabled={offline.state === 'busy'} onClick={onDownloadOffline}>
+            {offline.state === 'busy'
+              ? t('settings.offlineBusy', { done: offline.done, total: offline.total })
+              : t('settings.offlineBtn')}
+          </button>
+          {offline.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
+          {offline.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
+        </div>
+      </div>
+      <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
+        <p className="f-kicker mb-2 !text-[0.62rem]">{t('settings.saveData')}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" onClick={onExport}>
+            {t('settings.exportSave')}
+          </button>
+          <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" onClick={() => fileRef.current?.click()}>
+            {t('settings.importSave')}
+          </button>
+          <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onImportFile} />
+          {saveMsg && <span className="text-[0.85rem] text-[#e8c27a]">{saveMsg}</span>}
+        </div>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <button className="f-btn f-btn-danger" onClick={() => setConfirm(true)}>
           {t('settings.reset')}
         </button>

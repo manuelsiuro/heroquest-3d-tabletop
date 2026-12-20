@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
@@ -6,7 +7,7 @@ import { heroEffects } from './effects';
 import { growthLabel, LevelBadge, XpBar } from './Growth';
 import { pendingPicks } from '../../engine/growth';
 
-export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy: boolean; onSelect(id: HeroClass): void }) {
+export const HeroCards = memo(function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy: boolean; onSelect(id: HeroClass): void }) {
   useLang();
   return (
     <nav
@@ -69,9 +70,14 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
                 <span className="truncate">{status}</span>
               </span>
             </span>
-            {/* short landscape screens: what is on the hero (a boon, a relic, a key) over the portrait's foot */}
+            {/* portrait phones & short landscape: remaining move steps + active effects over the portrait */}
+            {h.turn.rolled != null && !h.turn.done && h.alive && !h.escaped && (
+              <span className="f-num pointer-events-none absolute top-0.5 left-0.5 z-[2] inline-flex items-center gap-0.5 rounded-sm bg-black/80 px-1 text-[0.6875rem] leading-tight text-[#ffe2a0] sm:hidden" aria-hidden="true">
+                {h.turn.moveLeft}
+              </span>
+            )}
             {effects.length > 0 && (
-              <span className="hero-fx pointer-events-none absolute left-1.5 z-[1] hidden items-center gap-px bg-black/75 px-px text-[#e8c27a]" aria-hidden="true">
+              <span className="hero-fx pointer-events-none absolute right-1 bottom-[11px] left-1 z-[1] flex items-center justify-center gap-0.5 rounded-sm bg-black/75 px-0.5 text-[#e8c27a] sm:hidden" aria-hidden="true">
                 {effects.map((e) => (
                   <Icon key={e.id} name={e.icon} size={10} className={e.cls} />
                 ))}
@@ -87,4 +93,4 @@ export function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy
       })}
     </nav>
   );
-}
+});

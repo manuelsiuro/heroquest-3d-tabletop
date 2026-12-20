@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { questT } from '../text';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
@@ -32,7 +32,7 @@ function CollapseStrip({ state: s }: { state: GameState }) {
   );
 }
 
-export function TopBar(props: {
+export const TopBar = memo(function TopBar(props: {
   state: GameState;
   /** The Ash Tide as the animation has it (it moves while a step plays). */
   dread: number;
@@ -60,7 +60,7 @@ export function TopBar(props: {
       className="forge-ui pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col gap-1.5 px-2 sm:px-4"
       style={{ paddingTop: 'calc(var(--safe-top) + 8px)' }}
     >
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-2 max-[420px]:flex-wrap">
         <div className="pointer-events-auto flex items-center gap-1">
           <button className="f-btn f-btn-icon" onClick={props.onMenu} aria-label={t('hud.menu')}>
             <Icon name="menu" size={20} />
@@ -90,32 +90,30 @@ export function TopBar(props: {
           </span>
           <TideGauge value={props.dread} onOpen={props.onTide} />
         </div>
-        <div className="pointer-events-auto ml-auto flex items-center gap-1">
-          {/* phones open the inventory by tapping the selected hero again: the title keeps the room */}
-          <button className="f-btn f-btn-icon hidden min-[420px]:inline-flex" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>
-            <Icon name="bag" size={20} />
+        <div className="pointer-events-auto ml-auto flex items-center gap-1 max-[420px]:w-full max-[420px]:justify-end">
+          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>
+            <Icon name="bag" size={19} />
           </button>
-          <button className="f-btn f-btn-icon" onClick={props.onMap} aria-label={t('map.title')} title={`${t('map.title')} (${keyLabel(keyOf('map'))})`}>
-            <Icon name="map" size={20} />
+          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onMap} aria-label={t('map.title')} title={`${t('map.title')} (${keyLabel(keyOf('map'))})`}>
+            <Icon name="map" size={19} />
           </button>
-          <button className="f-btn f-btn-icon" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>
-            <Icon name="eye" size={21} />
+          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onView} aria-label={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`} title={`${t('hud.camera')}: ${t(`hud.cam.${props.view}`)}`}>
+            <Icon name="eye" size={20} />
           </button>
-          {/* on narrow phones mute lives in Settings, so the quest title fits */}
           <button
-            className="f-btn f-btn-icon hidden min-[420px]:inline-flex"
+            className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9"
             onClick={() => updateSettings({ muted: !settings.muted })}
             aria-label={settings.muted ? t('hud.unmute') : t('hud.mute')}
             aria-pressed={settings.muted}
           >
-            <Icon name={settings.muted ? 'soundOff' : 'soundOn'} size={20} />
+            <Icon name={settings.muted ? 'soundOff' : 'soundOn'} size={19} />
           </button>
-          <button className="f-btn f-btn-icon" onClick={props.onChronicle} aria-label={t('hud.chronicle')} aria-pressed={props.chronicleOpen}>
-            <Icon name="scroll" size={20} />
+          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onChronicle} aria-label={t('hud.chronicle')} aria-pressed={props.chronicleOpen}>
+            <Icon name="scroll" size={19} />
           </button>
         </div>
       </div>
       {urgent && <CollapseStrip state={s} />}
     </header>
   );
-}
+});
