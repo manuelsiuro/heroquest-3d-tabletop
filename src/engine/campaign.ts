@@ -40,6 +40,17 @@ export function pendingOffer(end: GameState): TrinketOffer | null {
   return end.phase === 'won' && end.offer ? end.offer : null;
 }
 
+/** Resolves a persisted boss trinket offer (equipping a valid choice or declining) and clears `pendingTrinket`. */
+export function resolvePendingTrinket(c: Campaign, pick: TrinketId | null): Campaign {
+  const offer = c.pendingTrinket;
+  if (!offer) return c;
+  const chosen = pick && offer.options.includes(pick) ? pick : null;
+  const party = chosen
+    ? c.party.map((h) => (h.cls === offer.hero ? { ...h, trinket: chosen } : h))
+    : c.party;
+  return { ...c, party, pendingTrinket: undefined };
+}
+
 /**
  * Folds a finished quest back into the campaign. A win keeps what the heroes
  * found plus the quest's reward (split between the heroes who survived);

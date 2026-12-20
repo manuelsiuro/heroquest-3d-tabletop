@@ -6,7 +6,7 @@ import { getBundledScenarios } from '../../editor/core/bundledScenarios';
 import { parseScenarioObject } from '../../editor/core/codec';
 import { EDITOR_KEYS } from '../../editor/core/storage';
 import type { ScenarioPack } from '../../editor/core/types';
-import { clearI18nOverlay, setI18nOverlay } from '../i18n';
+import { removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
 import { registerCustomQuest, unregisterCustomQuest } from './quests';
 
 /** Returns bundled scenarios plus any valid user scenarios stored by the Level Editor. */
@@ -21,7 +21,7 @@ export function listCustomScenarios(): ScenarioPack[] {
       if (Array.isArray(arr)) {
         for (const item of arr) {
           const parsed = parseScenarioObject(item);
-          if (parsed.pack && parsed.pack.chapters.length > 0 && !byId.has(parsed.pack.id)) {
+          if (parsed.pack && parsed.pack.chapters.length > 0) {
             byId.set(parsed.pack.id, parsed.pack);
           }
         }
@@ -33,7 +33,7 @@ export function listCustomScenarios(): ScenarioPack[] {
   return [...byId.values()];
 }
 
-const OVERLAY_PREFIX = 'custom:';
+const activeOverlayKeys = new Map<string, string[]>();
 
 /** Registers a scenario's first chapter as a playable quest and installs its EN/FR i18n strings. */
 export function activateCustomScenario(pack: ScenarioPack): string {
@@ -43,24 +43,34 @@ export function activateCustomScenario(pack: ScenarioPack): string {
 
   const enEntries: Record<string, string> = {};
   const frEntries: Record<string, string> = {};
+  const keys: string[] = [];
   const setBoth = (key: string, val: { en: string; fr: string }) => {
-    if (val.en) enEntries[key] = val.en;
-    if (val.fr) frEntries[key] = val.fr;
+    const enVal = val.en || '';
+    const frVal = val.fr || enVal;
+    if (enVal) enEntries[key] = enVal;
+    if (frVal) frEntries[key] = frVal;
+    if (enVal || frVal) keys.push(key);
   };
   setBoth(`quest.${id}.title`, ch.i18n.title);
   setBoth(`quest.${id}.brief`, ch.i18n.brief);
   setBoth(`quest.${id}.goal`, ch.i18n.goal);
   for (const [k, v] of Object.entries(ch.i18n.bosses ?? {})) setBoth(k, v);
-  for (const [k, v] of Object.entries(ch.i18n.relics ?? {})) setBoth(k, v);
+  for (const [k, v] of Object.entries(ch.i18n.relics ?? {})) setBoth(`relic.${k}`, v);
   for (const [k, v] of Object.entries(ch.i18n.messages ?? {})) setBoth(k, v);
+  for (const [k, v] of Object.entries(ch.i18n.captives ?? {})) setBoth(`captive.${k}`, v);
+  for (const [k, v] of Object.entries(ch.i18n.champions ?? {})) setBoth(`champion.${k}`, v);
   setI18nOverlay(enEntries, 'en');
   setI18nOverlay(frEntries, 'fr');
+  activeOverlayKeys.set(id, keys);
   return id;
 }
 
-/** Removes a custom quest from the runtime registry when exiting standalone play. */
+/** Removes a custom quest and its registered i18n keys when exiting standalone play. */
 export function deactivateCustomScenario(questId: string): void {
   unregisterCustomQuest(questId);
-  clearI18nOverlay(`quest.${questId}.`);
-  clearI18nOverlay(OVERLAY_PREFIX);
+  const keys = activeOverlayKeys.get(questId);
+  if (keys) {
+    removeI18nOverlayKeys(keys);
+    activeOverlayKeys.delete(questId);
+  }
 }

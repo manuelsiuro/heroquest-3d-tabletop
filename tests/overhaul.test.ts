@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ASHGATE } from '../src/content/quests/ashgate';
 import { SUNKEN } from '../src/content/quests/sunken';
 import { SPELL_NUMBERS } from '../src/content/spells';
-import { buy, canBuy, finishQuest, newCampaign, setHeroSchools, tradeInRefund, transferGold } from '../src/engine/campaign';
+import { activateCustomScenario, deactivateCustomScenario, listCustomScenarios } from '../src/content/customScenarios';
+import { buy, canBuy, finishQuest, newCampaign, resolvePendingTrinket, setHeroSchools, tradeInRefund, transferGold } from '../src/engine/campaign';
+import { KEYS, loadQuest } from '../src/game/storage';
+import { t } from '../src/i18n';
 import { damageMonster, mindResist, resolveAttack } from '../src/engine/combat';
 import { attackOdds, blastTiles, previewAttack, previewSpell } from '../src/engine/combatPreview';
 import { afterBlow, castWeb } from '../src/engine/delveFoes';
@@ -274,6 +277,70 @@ describe('Wave 1 & 2 overhaul rules', () => {
       expect(freeze.saveChance).toBeGreaterThan(0);
       expect(freeze.saveChance).toBeLessThanOrEqual(1);
       expect(s.rng).toBe(rngBefore);
+    });
+  });
+
+  describe('audit regression fixes', () => {
+    it('resolvePendingTrinket equips valid trinket, handles decline, and clears pendingTrinket', () => {
+      const base = {
+        ...newCampaign(),
+        pendingTrinket: { hero: 'sellsword' as const, options: ['bloodstone' as const], source: 'boss' as const },
+      };
+      const picked = resolvePendingTrinket(base, 'bloodstone');
+      expect(picked.pendingTrinket).toBeUndefined();
+      expect(picked.party.find((h) => h.cls === 'sellsword')?.trinket).toBe('bloodstone');
+
+      const declined = resolvePendingTrinket(base, null);
+      expect(declined.pendingTrinket).toBeUndefined();
+      expect(declined.party.find((h) => h.cls === 'sellsword')?.trinket).toBeUndefined();
+    });
+
+    it('registers and cleans up relic.* i18n keys for custom scenarios', () => {
+      const pack = listCustomScenarios().find((p) => p.id === 'pack_ossuary_choir');
+      expect(pack).toBeDefined();
+      const qid = activateCustomScenario(pack!);
+      expect(t(`quest.${qid}.title`, undefined, 'en')).not.toBe(`quest.${qid}.title`);
+      expect(t('relic.ossuary_bell', undefined, 'en')).not.toBe('relic.ossuary_bell');
+      expect(t('relic.ossuary_bell', undefined, 'fr')).not.toBe('relic.ossuary_bell');
+      deactivateCustomScenario(qid);
+      expect(t(`quest.${qid}.title`, undefined, 'en')).toBe(`quest.${qid}.title`);
+      expect(t('relic.ossuary_bell', undefined, 'en')).toBe('relic.ossuary_bell');
+      expect(t('relic.ossuary_bell', undefined, 'fr')).toBe('relic.ossuary_bell');
+    });
+
+    it('loadQuest rejects corrupted chronicle entries with missing or null text.k', () => {
+      const prev = globalThis.localStorage;
+      const store = new Map<string, string>();
+      const state = createGame(ASHGATE, newCampaign().party, 7);
+      store.set(
+        KEYS.quest,
+        JSON.stringify({
+          state,
+          savedAt: Date.now(),
+          log: [
+            { id: 1, round: 1, text: { k: 'log.round', p: { n: 1 } }, tone: 'info' },
+            { id: 2, round: 1, text: null, tone: 'info' },
+            { id: 3, round: 1, text: { p: {} }, tone: 'info' },
+            null,
+          ],
+        }),
+      );
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => store.set(k, v),
+          removeItem: (k: string) => store.delete(k),
+        },
+      });
+      try {
+        const loaded = loadQuest();
+        expect(loaded).not.toBeNull();
+        expect(loaded!.log).toHaveLength(1);
+        expect((loaded!.log[0] as { id: number }).id).toBe(1);
+      } finally {
+        Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: prev });
+      }
     });
   });
 });

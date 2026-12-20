@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, resetSettings, updateSettings, useSettings } from '../../game/settings';
+import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, reloadSettings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { exportSaveData, importSaveData, resetProgress } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
@@ -96,6 +96,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     if (!f) return;
     const text = await f.text();
     if (importSaveData(text)) {
+      reloadSettings();
       setSaveMsg(t('settings.importOk'));
       audio.play('buy');
       onReset();

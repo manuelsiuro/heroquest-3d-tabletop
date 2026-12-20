@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { finishQuest, newCampaign, type Campaign } from "./engine/campaign";
+import { finishQuest, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
 import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
 import { getSettings, useSettings } from "./game/settings";
@@ -24,6 +24,7 @@ import { Armory } from "./ui/screens/Armory";
 import type { QuestEnd } from "./ui/screens/Game";
 import { Results } from "./ui/screens/Results";
 import { FigureGate } from "./ui/components/FigureGate";
+import { TrinketOffer } from "./ui/hud/TrinketOffer";
 import { questFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
@@ -224,14 +225,23 @@ export default function App() {
       break;
     case "camp":
       body = campaign ? (
-        <CampaignScreen
-          campaign={campaign}
-          onStart={(id) => startQuest(id)}
-          onArmory={() => setScreen({ id: "armory" })}
-          onBack={() => setScreen({ id: "title" })}
-          onHelp={openHelp}
-          onSettings={openSettings}
-        />
+        <>
+          <CampaignScreen
+            campaign={campaign}
+            onStart={(id) => startQuest(id)}
+            onArmory={() => setScreen({ id: "armory" })}
+            onBack={() => setScreen({ id: "title" })}
+            onHelp={openHelp}
+            onSettings={openSettings}
+          />
+          {campaign.pendingTrinket && (
+            <TrinketOffer
+              offer={campaign.pendingTrinket}
+              worn={campaign.party.find((p) => p.cls === campaign.pendingTrinket!.hero)?.trinket}
+              onPick={(pick) => updateCampaign(resolvePendingTrinket(campaign, pick))}
+            />
+          )}
+        </>
       ) : null;
       break;
     case "armory":

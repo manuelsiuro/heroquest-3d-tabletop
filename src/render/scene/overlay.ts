@@ -171,8 +171,18 @@ export class Floaters {
         if (this.texCache.size >= MAX_FLOATER_CACHE) {
           const oldest = this.texCache.keys().next().value;
           if (oldest !== undefined) {
-            this.texCache.get(oldest)?.tex.dispose();
+            const oldestEntry = this.texCache.get(oldest);
             this.texCache.delete(oldest);
+            if (oldestEntry) {
+              let inUse = false;
+              for (const f of this.list) {
+                if (f.sprite.material.map === oldestEntry.tex) {
+                  f.cached = false;
+                  inUse = true;
+                }
+              }
+              if (!inUse) oldestEntry.tex.dispose();
+            }
           }
         }
         this.texCache.set(key, entry);
@@ -229,7 +239,8 @@ export class Floaters {
 
   private disposeSprite(f: Floater) {
     this.scene.remove(f.sprite);
-    if (!f.cached) f.sprite.material.map?.dispose();
+    const tex = f.sprite.material.map;
+    if (tex && !f.cached && !this.list.some((o) => o !== f && o.sprite.material.map === tex)) tex.dispose();
     f.sprite.material.dispose();
   }
 }

@@ -318,6 +318,7 @@ interface Die {
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
+const WHITE = new THREE.Color(0xffffff);
 const MISS_DIM = new THREE.Color(0x6b6660);
 const _m1 = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
@@ -377,6 +378,8 @@ export class DiceTray {
   private disposed = false;
   private count = 0;
   private fadeTimer = 0;
+  private highlighted = false;
+  private dimStart = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
@@ -441,6 +444,8 @@ export class DiceTray {
     this.cancelFade();
     this.settleNow();
     this.removeDice();
+    this.highlighted = false;
+    this.dimStart = 0;
     const list = dice.slice(0, MAX_DICE);
     this.count = list.length;
     this.frame(list.length);
@@ -555,6 +560,8 @@ export class DiceTray {
   highlight(indices: number[], tone: Exclude<HighlightTone, 'none'>) {
     if (this.disposed) return;
     const now = performance.now() / 1000;
+    this.highlighted = true;
+    if (!this.dimStart) this.dimStart = now;
     for (const i of indices) {
       const d = this.dice[i];
       if (!d) continue;
@@ -571,6 +578,8 @@ export class DiceTray {
     this.cancelFade();
     this.settleNow();
     this.removeDice();
+    this.highlighted = false;
+    this.dimStart = 0;
     this.count = 0;
     if (!this.disposed) this.render();
   }
@@ -809,10 +818,12 @@ export class DiceTray {
 
     for (const d of this.dice) {
       if (d.tone === 'none') {
-        // Gently dim uncounted/miss dice once settled so hits and blocks read instantly
-        if (!this.pending) {
+        // Gently dim uncounted/miss dice once highlight() marks combat results so movement d6 rolls stay bright
+        if (this.highlighted && !this.pending) {
+          const dtDim = this.steady ? 1 : Math.min(1, (now - this.dimStart) / 0.22);
           d.topMat.emissiveIntensity = 0;
-          d.topMat.color.lerp(MISS_DIM, 0.12);
+          d.topMat.color.copy(WHITE).lerp(MISS_DIM, dtDim);
+          if (dtDim < 1 && !this.steady) busy = true;
         }
         continue;
       }

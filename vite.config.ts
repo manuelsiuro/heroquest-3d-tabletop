@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
-import { serviceWorker } from './vite-sw';
-import { devDashboard } from './scripts/dev/devServer';
+import { serviceWorker } from './vite-sw.ts';
+import { devDashboard } from './scripts/dev/devServer.ts';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;

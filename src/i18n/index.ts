@@ -17,14 +17,10 @@ export function setI18nOverlay(entries: Record<string, string>, l?: Lang) {
   }
 }
 
-export function clearI18nOverlay(prefix?: string) {
-  for (const l of LANGS) {
-    if (!prefix) OVERLAY[l] = {};
-    else {
-      for (const k of Object.keys(OVERLAY[l])) {
-        if (k.startsWith(prefix)) delete OVERLAY[l][k];
-      }
-    }
+export function removeI18nOverlayKeys(keys: Iterable<string>) {
+  for (const k of keys) {
+    delete OVERLAY.en[k];
+    delete OVERLAY.fr[k];
   }
 }
 

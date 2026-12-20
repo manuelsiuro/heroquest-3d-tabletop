@@ -79,7 +79,7 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
                   })}
                 </span>
                 <span className="rounded-sm border border-[#c9a66b]/35 bg-[#1a1410]/85 px-2.5 py-1">
-                  {sel.chapters[0].quest.monsters.length} foes
+                  {t('custom.foes', { n: sel.chapters[0].quest.monsters.length })}
                 </span>
               </div>
               <p className="text-[0.86rem] text-[#cdbb98] italic">{t('custom.intro')}</p>

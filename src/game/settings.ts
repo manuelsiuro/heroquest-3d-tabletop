@@ -67,6 +67,12 @@ export function updateSettings(patch: Partial<Settings>) {
   publish();
 }
 
+/** Reloads settings from storage (e.g. after importing a JSON save backup). */
+export function reloadSettings() {
+  chosen = loadSettingsRaw();
+  publish();
+}
+
 /** Back to the defaults (the language is kept). */
 export function resetSettings() {
   chosen = chosen.lang ? { lang: chosen.lang } : {};

@@ -68,7 +68,7 @@ export function readJSON<T>(key: string, fallback: T): T {
   }
 }
 
-let storageErrorListeners = new Set<() => void>();
+const storageErrorListeners = new Set<() => void>();
 export function onStorageError(fn: () => void): () => void {
   storageErrorListeners.add(fn);
   return () => storageErrorListeners.delete(fn);
@@ -132,7 +132,7 @@ export const loadQuest = (): QuestSave | null => {
   upgradeState(q.state);
   // validate chronicle log array entries so corrupt saves never crash Chronicle
   if (!Array.isArray(q.log)) q.log = [];
-  else q.log = q.log.filter((item) => item && typeof item === 'object' && 'id' in item && 'text' in item);
+  else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
   return q;
 };
 export const saveQuest = (q: QuestSave) => writeJSON(KEYS.quest, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
