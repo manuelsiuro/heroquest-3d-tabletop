@@ -13,6 +13,7 @@ import { SchoolIcon, schoolColor } from '../components/art';
 import { BELT_UI, beltError, beltRule, heroAbility, itemDesc, spellDesc, trinketRule } from '../contentText';
 import { Icon } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
+import { spellPicture } from '../forge/spellArt';
 import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
@@ -229,9 +230,10 @@ export function Inventory(props: {
                         return (
                           <li
                             key={sp.id}
-                            className={`rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${used ? 'text-[#7d705e] line-through' : 'text-[#e8d6b2]'}`}
+                            className={`inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${used ? 'text-[#7d705e] line-through' : 'text-[#e8d6b2]'}`}
                             title={spellDesc(sp.id)}
                           >
+                            <img src={spellPicture(sp.id)} alt="" width={20} height={20} loading="lazy" decoding="async" draggable={false} className={`pointer-events-none shrink-0 select-none ${used ? 'opacity-45 grayscale' : ''}`} />
                             {t(`spell.${sp.id}.name`)}
                             {used && <span className="sr-only"> ({t('inv.used')})</span>}
                           </li>

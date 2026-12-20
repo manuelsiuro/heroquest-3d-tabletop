@@ -5,7 +5,7 @@ import type { IconName } from './dom';
 export interface Tool {
   id: string;
   title: string;
-  group: 'Game' | '3D previews' | 'Audio' | 'Quality';
+  group: 'Game' | '3D previews' | 'Art' | 'Audio' | 'Quality';
   /** Served path of the page. */
   path: string;
   icon: IconName;
@@ -99,6 +99,16 @@ export const TOOLS: Tool[] = [
     icon: 'image',
     summary: "The title screen's 3D scene behind a stand-in menu, at each quality, with or without motion.",
     handles: ['scene', 'recreate(q, rm)', 'camOverride'],
+  },
+  {
+    id: 'spells',
+    title: 'Spell icons',
+    group: 'Art',
+    path: '/dev/spells.html',
+    doc: true,
+    icon: 'book',
+    summary: 'All 12 spells with generated artwork options in 3 cohesive styles, live forged-iron Spellbook preview, and choice export.',
+    handles: ['__spells'],
   },
   {
     id: 'audio',

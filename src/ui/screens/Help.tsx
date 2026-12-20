@@ -17,6 +17,7 @@ import { RuneFace, SchoolIcon } from '../components/art';
 import { heroBaseStats, StatIcon } from '../forge/stats';
 import { FramedPortrait } from '../forge/parts';
 import { ItemArt } from '../forge/itemArt';
+import { SpellArt } from '../forge/spellArt';
 import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
@@ -142,10 +143,13 @@ export function Help({ onClose }: { onClose(): void }) {
                   <h3 className="f-title mb-1 flex items-center gap-2 text-[1rem]">
                     <SchoolIcon school={sc} /> {t(`school.${sc}`)}
                   </h3>
-                  <ul className="flex flex-col gap-1.5">
+                  <ul className="flex flex-col gap-2">
                     {spellsOfSchool(sc).map((sp) => (
-                      <li key={sp.id} className="text-[0.9rem]">
-                        <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
+                      <li key={sp.id} className="flex items-center gap-2.5 text-[0.9rem]">
+                        <SpellArt id={sp.id} size={38} />
+                        <span className="min-w-0">
+                          <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
+                        </span>
                       </li>
                     ))}
                   </ul>

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spell icons · Ashen Vaults dev</title>
+  </head>
+  <body>
+    <main class="dk-doc sp-doc">
+      <header>
+        <h1>Spell icons</h1>
+        <p class="dk-lead">
+          All 12 spells across <strong>4 visual options</strong>: oil-<strong>Painted</strong> (3 of 12 ready), <strong>Painted Medallion</strong> (the oil paintings inlaid inside forged-iron 3D medallions, 3 of 12 ready), <strong>Sigil</strong> (12/12, Blender Cycles), and <strong>Sculpted</strong> (12/12, Blender Cycles matching <code>public/items/*.webp</code>). The remaining 9 painted icons are awaiting image-generator quota reset (<code>~4h41m</code>). Click any icon to inspect it at full 512 px and in-game 44 px scale.
+        </p>
+      </header>
+
+      <div class="dk-sticky sp-toolbar" id="toolbar">
+        <div class="sp-bar-row">
+          <div class="sp-group" id="schoolFilters" role="group" aria-label="Filter by school"></div>
+          <div class="sp-group sp-size-group" id="sizeToggles" role="group" aria-label="Thumbnail preview size"></div>
+          <div class="sp-group sp-bulk-group" id="bulkActions" role="group" aria-label="Bulk style actions"></div>
+          <div class="sp-group sp-lang-group" id="langToggles" role="group" aria-label="Language"></div>
+        </div>
+      </div>
+
+      <section class="dk-card sp-preview-card" aria-label="Live in-game Spellbook preview">
+        <div class="sp-preview-head">
+          <div>
+            <h3>Live Spellbook preview</h3>
+            <p class="sp-muted">Replica of the in-game forged-iron spell drawer. Picks update slots live; unpicked slots show the current SVG glyph.</p>
+          </div>
+          <div class="sp-preview-controls">
+            <label class="sp-ctl">
+              <span>Preset</span>
+              <select class="select" id="presetSelect" aria-label="Hero spellbook preset">
+                <option value="arcanist_ef">Arcanist · Ember &amp; Frost</option>
+                <option value="arcanist_sg">Arcanist · Storm &amp; Grove</option>
+                <option value="ranger_g">Ranger · Grove</option>
+                <option value="all">All 12 Spells</option>
+              </select>
+            </label>
+            <label class="sp-ctl">
+              <span>Art</span>
+              <select class="select" id="modeSelect" aria-label="Spellbook art mode">
+                <option value="sigil">Preview All Sigil</option>
+                <option value="sculpted">Preview All Sculpted</option>
+                <option value="painted">Preview Painted (fallback: SVG)</option>
+                <option value="painted_medallion">Preview Painted Medallion (fallback: SVG)</option>
+                <option value="chosen">Chosen Art (fallback: SVG)</option>
+                <option value="svg">Current SVG</option>
+              </select>
+            </label>
+            <label class="sp-ctl">
+              <span>State</span>
+              <select class="select" id="stateSelect" aria-label="Spell slot state">
+                <option value="mixed">Mixed (like game)</option>
+                <option value="castable">All Castable</option>
+                <option value="dimmed">All Dimmed</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="sp-board-bg">
+          <div class="sb-panel" id="spellbook"></div>
+        </div>
+      </section>
+
+      <div id="spells"></div>
+
+      <section class="dk-card" id="picks">
+        <h3>Your choices <span id="picksCount"></span></h3>
+        <p>Press “Use this one” on the artwork you want for each spell (press it again to clear). Choices are kept in this browser only under <code>dev-spell-picks</code> and never touch game saves. Copy this line and paste it in the chat when ready to integrate.</p>
+        <div id="picksText"></div>
+        <div class="dk-actions">
+          <button class="btn btn-primary" id="copyPicks" type="button">Copy</button>
+          <button class="btn btn-ghost" id="clearPicksBtn" type="button">Clear all</button>
+        </div>
+      </section>
+
+      <dialog id="lightbox" class="sp-lightbox" aria-label="Spell artwork preview">
+        <div class="sp-lb-shell">
+          <header class="sp-lb-head">
+            <div>
+              <div class="sp-lb-kicker" id="lbKicker"></div>
+              <h2 id="lbTitle"></h2>
+            </div>
+            <button class="btn btn-ghost btn-icon" id="lbClose" type="button" aria-label="Close preview">✕</button>
+          </header>
+          <div class="sp-lb-body">
+            <div class="sp-lb-hero">
+              <img id="lbImg" alt="" width="512" height="512" decoding="async" />
+            </div>
+            <div class="sp-lb-meta">
+              <p id="lbDesc" class="sp-lb-desc"></p>
+              <p id="lbStyleNote" class="sp-muted"></p>
+              <div class="sp-lb-scales">
+                <div class="sp-lb-scale">
+                  <div class="sb-art-socket is-castable" id="lbCastable"></div>
+                  <span>44 px · Castable</span>
+                </div>
+                <div class="sp-lb-scale">
+                  <div class="sb-art-socket is-dimmed" id="lbDimmed"></div>
+                  <span>44 px · Dimmed</span>
+                </div>
+                <div class="sp-lb-scale">
+                  <div class="sb-art-socket is-svg-ref" id="lbSvg"></div>
+                  <span>Current SVG</span>
+                </div>
+              </div>
+              <div class="dk-actions sp-lb-actions">
+                <button class="btn btn-primary" id="lbUse" type="button">Use this one</button>
+                <span class="mono sp-muted" id="lbFile"></span>
+              </div>
+              <div class="sp-prompt sp-lb-prompt">
+                <div class="sp-prompt-head">
+                  <span>Image prompt</span>
+                  <button class="btn btn-sm btn-ghost" id="lbCopyPrompt" type="button">Copy prompt</button>
+                </div>
+                <p class="sp-prompt-text" id="lbPrompt"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" src="./spells.ts"></script>
+  </body>
+</html>

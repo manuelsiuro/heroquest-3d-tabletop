@@ -22,11 +22,11 @@ import {
 } from '../../engine/queries';
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
-import { SchoolIcon, schoolColor } from '../components/art';
 import { useCssVarHeight } from '../components/hooks';
 import { beltError, beltRule, interactTip, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
+import { SpellArt } from '../forge/spellArt';
 import { modePicksTile, type Mode } from '../screens/game/modes';
 import { keyOf } from './keys';
 
@@ -295,7 +295,7 @@ export function ActionBar(props: {
               <button
                 key={sp.id}
                 role="menuitem"
-                className="f-socket f-slot !flex-row !items-start !justify-start !gap-2.5 px-3 py-2.5 text-left"
+                className="f-socket f-slot !flex-row !items-center !justify-start !gap-2.5 px-2.5 py-2 text-left"
                 disabled={!ok}
                 onClick={() => {
                   setMenu(null);
@@ -303,9 +303,7 @@ export function ActionBar(props: {
                 }}
                 title={err ? t(err) : !ok ? t('err.noSpellTarget') : undefined}
               >
-                <span style={{ filter: ok ? `drop-shadow(0 0 6px ${schoolColor(sp.school)})` : 'grayscale(1)' }}>
-                  <SchoolIcon school={sp.school} size={20} />
-                </span>
+                <SpellArt id={sp.id} size={44} className={ok ? '' : '[&>img]:opacity-50 [&>img]:grayscale'} />
                 <span className="min-w-0">
                   <span className={`block text-[0.85rem] ${used ? 'line-through opacity-60' : ''}`}>{t(`spell.${sp.id}.name`)}</span>
                   <span className="block font-[family-name:var(--font-book)] text-[0.8rem] leading-snug font-normal tracking-normal text-[#a9987a]">{spellDesc(sp.id)}</span>
