@@ -56,6 +56,7 @@ import {
   loadActiveScenario,
   loadLibrary,
   loadPrefs,
+  restoreBundledLibrary,
   saveActiveScenario,
   savePrefs,
   tryUpsertLibraryPack,
@@ -1142,6 +1143,11 @@ export function EditorApp() {
             setSelection({ kind: 'none' });
             setModal(null);
             showToast('Created new scenario pack');
+          }}
+          onRestoreBundled={() => {
+            const res = restoreBundledLibrary();
+            setLibrary(res.packs);
+            showToast(res.added > 0 ? `Restored ${res.added} starter pack(s)` : 'All starter packs are already in the library');
           }}
           onClose={() => setModal(null)}
         />

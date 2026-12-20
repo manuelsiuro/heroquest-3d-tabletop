@@ -1,5 +1,6 @@
 // Safe localStorage persistence strictly under `asheneditor.*` (never touches `ashenvaults.*`).
 
+import { getBundledScenarios } from './bundledScenarios';
 import { parseScenario, parseScenarioObject } from './codec';
 import type { LayerFlags, ScenarioPack, ViewMode } from './types';
 
@@ -7,6 +8,7 @@ export const EDITOR_KEYS = {
   library: 'asheneditor.library',
   active: 'asheneditor.active',
   prefs: 'asheneditor.prefs',
+  seeded: 'asheneditor.seeded',
 } as const;
 
 export interface EditorPrefs {
@@ -45,9 +47,9 @@ export function saveActiveScenario(pack: ScenarioPack): boolean {
   }
 }
 
-export function loadLibrary(): ScenarioPack[] {
+function readRawLibrary(store: Storage): ScenarioPack[] {
   try {
-    const raw = getStore()?.getItem(EDITOR_KEYS.library);
+    const raw = store.getItem(EDITOR_KEYS.library);
     if (!raw) return [];
     const arr = JSON.parse(raw) as unknown;
     if (!Array.isArray(arr)) return [];
@@ -60,6 +62,42 @@ export function loadLibrary(): ScenarioPack[] {
   } catch {
     return [];
   }
+}
+
+export function loadLibrary(): ScenarioPack[] {
+  const store = getStore();
+  if (!store) return [];
+  try {
+    const existing = readRawLibrary(store);
+    if (store.getItem(EDITOR_KEYS.seeded) !== 'v1') {
+      const seen = new Set(existing.map((p) => p.id));
+      const missing = getBundledScenarios().filter((p) => !seen.has(p.id));
+      const merged = [...existing, ...missing];
+      saveLibrary(merged);
+      store.setItem(EDITOR_KEYS.seeded, 'v1');
+      return merged;
+    }
+    return existing;
+  } catch {
+    return [];
+  }
+}
+
+export function restoreBundledLibrary(): { packs: ScenarioPack[]; added: number; ok: boolean } {
+  const store = getStore();
+  if (!store) return { packs: getBundledScenarios(), added: 10, ok: false };
+  const existing = readRawLibrary(store);
+  const seen = new Set(existing.map((p) => p.id));
+  const missing = getBundledScenarios().filter((p) => !seen.has(p.id));
+  if (missing.length === 0) return { packs: existing, added: 0, ok: true };
+  const next = [...existing, ...missing];
+  const ok = saveLibrary(next);
+  try {
+    store.setItem(EDITOR_KEYS.seeded, 'v1');
+  } catch {
+    // ignore
+  }
+  return { packs: ok ? next : existing, added: ok ? missing.length : 0, ok };
 }
 
 export function saveLibrary(packs: ScenarioPack[]): boolean {
