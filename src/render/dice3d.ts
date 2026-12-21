@@ -313,6 +313,8 @@ interface Die {
   dur: number;
   tone: HighlightTone;
   glowStart: number;
+  kind: 'hero' | 'foe' | 'd6';
+  bounces: number;
 }
 
 const _q = new THREE.Quaternion();
@@ -380,8 +382,10 @@ export class DiceTray {
   private fadeTimer = 0;
   private highlighted = false;
   private dimStart = 0;
+  private onBounce?: (intensity: number, pan: number, kind: 'hero' | 'foe' | 'd6') => void;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, opts?: { onBounce?: (intensity: number, pan: number, kind: 'hero' | 'foe' | 'd6') => void }) {
+    this.onBounce = opts?.onBounce;
     this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -536,6 +540,8 @@ export class DiceTray {
         dur: Math.max(0.001, total - delay),
         tone: 'none',
         glowStart: 0,
+        kind: spec.kind === 'rune' ? spec.side : 'd6',
+        bounces: 0,
       };
       this.dice.push(die);
       this.pose(die, total ? 0 : 1);
@@ -804,9 +810,18 @@ export class DiceTray {
     let busy = false;
 
     if (this.pending) {
+      const BOUNCE_U = [0.36, 0.6, 0.75];
+      const BOUNCE_I = [1.0, 0.55, 0.25];
       for (const d of this.dice) {
         const u = (now - this.rollStart - d.delay) / d.dur;
         this.pose(d, u);
+        if (this.onBounce && !this.steady) {
+          while (d.bounces < BOUNCE_U.length && u >= BOUNCE_U[d.bounces]) {
+            const bi = d.bounces++;
+            const pan = Math.max(-0.7, Math.min(0.7, d.final.x / 4));
+            this.onBounce(BOUNCE_I[bi], pan, d.kind);
+          }
+        }
       }
       if (now >= this.rollEnd) {
         for (const d of this.dice) this.pose(d, 1);

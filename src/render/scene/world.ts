@@ -1260,7 +1260,7 @@ export class World {
     this.fx.update(dt, this.time);
     this.loot.update(dt);
     this.smoke.update(dt);
-    this.fog?.update(dt, reduced);
+    this.fog?.update(dt, reduced, this.time);
     this.overlay?.update(this.time, reduced);
     this.floaters.update(dt, reduced);
 

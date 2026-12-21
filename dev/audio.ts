@@ -10,6 +10,9 @@ const $ = (id: string) => document.getElementById(id)!;
 // ---------------------------------------------------------------- audition
 
 let combat = false;
+let bossLevel: 0 | 1 | 2 = 0;
+const BOSS_LABELS = ['Boss: Off', 'Boss: Engaged', 'Boss: Phase 2'] as const;
+const currentVol = () => Number(($('vol') as HTMLInputElement).value);
 for (const a of AMBIENCES) {
   const b = document.createElement('button');
   b.className = 'btn';
@@ -17,7 +20,7 @@ for (const a of AMBIENCES) {
   b.textContent = a;
   b.onclick = () => {
     audio.unlock();
-    audio.setVolumes(Number(($('vol') as HTMLInputElement).value), 0.8, false);
+    audio.setVolumes(currentVol(), 0.8, false);
     audio.startMusic(a);
     document.querySelectorAll('#amb button').forEach((x) => x.classList.toggle('is-on', x === b));
   };
@@ -28,11 +31,49 @@ $('combat').onclick = () => {
   audio.setIntensity(combat ? 1 : 0);
   $('combat').classList.toggle('is-on', combat);
 };
+$('boss').onclick = () => {
+  audio.unlock();
+  audio.setVolumes(currentVol(), 0.8, false);
+  bossLevel = ((bossLevel + 1) % 3) as 0 | 1 | 2;
+  audio.setBoss(bossLevel);
+  $('boss').textContent = BOSS_LABELS[bossLevel];
+  $('boss').classList.toggle('is-on', bossLevel > 0);
+};
 $('stop').onclick = () => {
   audio.stopMusic();
+  bossLevel = 0;
+  audio.setBoss(0);
+  $('boss').textContent = BOSS_LABELS[0];
+  $('boss').classList.remove('is-on');
   document.querySelectorAll('#amb button').forEach((x) => x.classList.remove('is-on'));
 };
-$('vol').oninput = () => audio.setVolumes(Number(($('vol') as HTMLInputElement).value), 0.8, false);
+$('vol').oninput = () => audio.setVolumes(currentVol(), 0.8, false);
+
+const SFX_BUTTONS: Array<{ label: string; play(): void }> = [
+  ...(['step', 'step_water', 'step_rubble', 'step_gravel', 'step_wood', 'stepMonster', 'stepMonster_water', 'stepMonster_rubble'] as const).map((key) => ({
+    label: key === 'step' ? 'step (stone)' : key,
+    play: () => audio.play(key),
+  })),
+  ...(['swing_blade', 'hit_blade', 'swing_heavy', 'hit_heavy', 'swing_blunt', 'hit_blunt', 'hit_pierce'] as const).map((key) => ({
+    label: key,
+    play: () => audio.play(key),
+  })),
+  { label: 'dice (hero)', play: () => audio.playDiceClack(1, 0, 'hero') },
+  { label: 'dice (foe)', play: () => audio.playDiceClack(1, 0, 'foe') },
+  { label: 'dice (d6)', play: () => audio.playDiceClack(1, 0, 'd6') },
+];
+for (const item of SFX_BUTTONS) {
+  const b = document.createElement('button');
+  b.className = 'btn';
+  b.type = 'button';
+  b.textContent = item.label;
+  b.onclick = () => {
+    audio.unlock();
+    audio.setVolumes(currentVol(), 0.8, false);
+    item.play();
+  };
+  $('sfx').appendChild(b);
+}
 
 // ---------------------------------------------------------------- offline renders
 

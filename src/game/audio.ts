@@ -29,6 +29,7 @@ class AudioEngine {
   private wanted: Ambience | null = null;
   private intensity = 0;
   private dread = 0;
+  private boss = 0;
   private collapse = false;
 
   /** True once the browser lets the audio context run. */
@@ -247,8 +248,32 @@ class AudioEngine {
         this.hiss(0.09, { freq: 1100 + r() * 400, q: 1.2, vol: 0.11, type: 'bandpass' });
         this.hiss(0.05, { freq: 2400 + r() * 800, q: 2.5, vol: 0.05, delay: 0.04 });
         break;
+      case 'step_gravel':
+        this.hiss(0.075, { freq: 1650 + r() * 550, q: 1.0, vol: 0.095, type: 'bandpass' });
+        this.hiss(0.04, { freq: 3100 + r() * 900, q: 2.2, vol: 0.04, delay: 0.03 });
+        break;
+      case 'step_wood':
+        this.tone(138 + r() * 28, 0.065, { type: 'triangle', vol: 0.11, slide: 0.72 });
+        this.hiss(0.045, { freq: 620 + r() * 140, q: 2.0, vol: 0.07, type: 'bandpass' });
+        break;
       case 'stepMonster':
         this.hiss(0.09, { freq: 260 + r() * 80, q: 1.2, vol: 0.13, type: 'lowpass' });
+        break;
+      case 'stepMonster_water':
+        this.hiss(0.16, { freq: 390 + r() * 120, sweep: 0.5, q: 1.3, vol: 0.15, type: 'bandpass', rev: 0.22 });
+        this.tone(290 + r() * 110, 0.08, { type: 'sine', vol: 0.05, slide: 1.5, delay: 0.04 });
+        break;
+      case 'stepMonster_rubble':
+        this.hiss(0.11, { freq: 720 + r() * 260, q: 1.1, vol: 0.13, type: 'bandpass' });
+        this.hiss(0.06, { freq: 1600 + r() * 500, q: 2.0, vol: 0.06, delay: 0.045 });
+        break;
+      case 'stepMonster_gravel':
+        this.hiss(0.095, { freq: 1100 + r() * 320, q: 1.0, vol: 0.11, type: 'bandpass' });
+        this.tone(110 + r() * 25, 0.05, { type: 'sine', vol: 0.05, slide: 0.65 });
+        break;
+      case 'stepMonster_wood':
+        this.tone(92 + r() * 18, 0.085, { type: 'triangle', vol: 0.14, slide: 0.66 });
+        this.hiss(0.06, { freq: 440 + r() * 100, q: 1.8, vol: 0.08, type: 'bandpass' });
         break;
       case 'door':
         this.tone(95, 0.7, { type: 'sawtooth', vol: 0.1, slide: 0.7, filter: 400, rev: 0.4 });
@@ -262,6 +287,18 @@ class AudioEngine {
         break;
       case 'swing':
         this.hiss(0.18, { freq: 900, sweep: 3, q: 2, vol: 0.18 });
+        break;
+      case 'swing_blade':
+        this.hiss(0.16, { freq: 1450, sweep: 2.8, q: 2.4, vol: 0.17 });
+        this.tone(2450 + r() * 300, 0.07, { type: 'sine', vol: 0.025, delay: 0.04 });
+        break;
+      case 'swing_heavy':
+        this.hiss(0.26, { freq: 420, sweep: 2.2, q: 1.2, vol: 0.24 });
+        this.tone(92, 0.18, { type: 'sawtooth', vol: 0.055, slide: 0.6, filter: 320 });
+        break;
+      case 'swing_blunt':
+        this.hiss(0.2, { freq: 600, sweep: 1.9, q: 1.4, vol: 0.19 });
+        this.tone(135, 0.12, { type: 'triangle', vol: 0.06, slide: 0.65 });
         break;
       case 'bow':
         this.tone(160, 0.12, { type: 'triangle', vol: 0.18, slide: 0.6 });
@@ -280,6 +317,26 @@ class AudioEngine {
         this.hiss(0.12, { freq: 1800, q: 1, vol: 0.28 });
         this.tone(120, 0.18, { type: 'square', vol: 0.12, slide: 0.5, filter: 900 });
         this.tone(2400 + r() * 600, 0.15, { type: 'triangle', vol: 0.05 });
+        break;
+      case 'hit_blade':
+        this.hiss(0.1, { freq: 2600, sweep: 0.55, q: 1.4, vol: 0.26 });
+        this.tone(150, 0.12, { type: 'square', vol: 0.09, slide: 0.5, filter: 1200 });
+        [1850, 2720].forEach((f, i) => this.tone(f + r() * 140, 0.18 - i * 0.04, { type: 'triangle', vol: 0.045 - i * 0.012, rev: 0.2 }));
+        break;
+      case 'hit_heavy':
+        this.tone(72, 0.28, { type: 'sine', vol: 0.34, slide: 0.45 });
+        this.hiss(0.16, { freq: 1100, sweep: 0.4, q: 0.8, vol: 0.3 });
+        this.tone(140, 0.2, { type: 'sawtooth', vol: 0.11, slide: 0.42, filter: 700, rev: 0.28 });
+        break;
+      case 'hit_blunt':
+        this.tone(96, 0.18, { type: 'sine', vol: 0.28, slide: 0.5 });
+        this.hiss(0.11, { freq: 860, sweep: 0.5, q: 1.3, vol: 0.24 });
+        this.tone(410 + r() * 90, 0.07, { type: 'triangle', vol: 0.08, slide: 0.6 });
+        break;
+      case 'hit_pierce':
+        this.hiss(0.08, { freq: 3800, sweep: 0.4, q: 2.2, vol: 0.25 });
+        this.tone(185, 0.1, { type: 'triangle', vol: 0.14, slide: 0.45 });
+        this.tone(3100 + r() * 400, 0.09, { type: 'sine', vol: 0.035 });
         break;
       case 'hurt':
         this.hiss(0.14, { freq: 900, q: 1, vol: 0.26 });
@@ -769,15 +826,41 @@ class AudioEngine {
     }
   }
 
+  /** Stereo-panned physical die bounce clack synced to the 3D dice tray impacts. */
+  playDiceClack(intensity: number, pan = 0, kind: 'hero' | 'foe' | 'd6' = 'hero') {
+    if (!this.ctx || this.vol.muted) return;
+    const k = Math.max(0.12, Math.min(1, intensity));
+    const r = Math.random;
+    let panner: StereoPannerNode | null = null;
+    if (pan !== 0 && typeof this.ctx.createStereoPanner === 'function') {
+      panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.85, Math.min(0.85, pan));
+      panner.connect(this.sfx);
+      this.curDest = panner;
+      window.setTimeout(() => panner?.disconnect(), 500);
+    } else {
+      this.curDest = null;
+    }
+    try {
+      const pitch = kind === 'hero' ? 1.08 : kind === 'foe' ? 0.78 : 0.94;
+      this.hiss(0.028 + k * 0.015, { freq: (2600 + r() * 900) * pitch, q: 4.5, vol: 0.15 * k });
+      this.tone((390 + r() * 110) * pitch, 0.035 + k * 0.015, { type: 'triangle', vol: 0.11 * k, slide: 0.72 });
+      this.tone((1450 + r() * 450) * pitch, 0.025, { type: 'sine', vol: 0.045 * k });
+    } finally {
+      this.curDest = null;
+    }
+  }
+
   // ---------------------------------------------------------------- background
 
   /**
    * The background of a quest or of the menus, with every layer it plays with: nothing is left
    * over from the last one (the menus after a quest are calm, with no tide drone or collapse).
    */
-  setScene(amb: Ambience, o: { intensity?: number; dread?: number; collapse?: boolean } = {}) {
+  setScene(amb: Ambience, o: { intensity?: number; dread?: number; collapse?: boolean; boss?: number } = {}) {
     this.intensity = o.intensity ?? 0;
     this.dread = o.dread ?? 0;
+    this.boss = o.boss ?? 0;
     this.collapse = o.collapse ?? false;
     this.startMusic(amb);
   }
@@ -791,15 +874,19 @@ class AudioEngine {
     this.scape.start(amb);
     this.scape.setIntensity(this.intensity);
     this.scape.setDread(this.dread);
+    this.scape.setBoss(this.boss);
     this.scape.setCollapse(this.collapse);
     // the setting's generated track, if it has one; until it plays (or if it cannot) the synth carries it
     const tracks = this.tracks;
     if (tracks && tracks.playing !== amb) {
+      tracks.setBoss(this.boss);
       void tracks.play(amb).then((ok) => {
         if (this.wanted !== amb) return;
         if (ok && tracks.playing === amb) this.scape?.setMusic(true, tracks.hasCombat);
         else if (!ok && tracks.playing == null) this.scape?.setMusic(false, false);
       });
+    } else if (tracks) {
+      tracks.setBoss(this.boss);
     }
     if (this.timer == null) {
       const tick = () => {
@@ -840,6 +927,14 @@ class AudioEngine {
   setDread(level: number) {
     this.dread = level;
     this.scape?.setDread(level);
+  }
+
+  /** Boss encounter intensity (0 = none, 1 = engaged, 2 = Phase 2). */
+  setBoss(level: number) {
+    const lv = Math.max(0, Math.min(2, Math.round(level)));
+    this.boss = lv;
+    this.scape?.setBoss(lv);
+    this.tracks?.setBoss(lv);
   }
 }
 

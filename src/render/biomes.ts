@@ -16,7 +16,7 @@ export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ru
  * quarter (black water, house fronts and roofs, posts, drifting wreckage) or a ruin (fallen
  * columns, stumps, blocks).
  */
-export type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin';
+export type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin' | 'forge' | 'mine' | 'flooded' | 'throne' | 'breach';
 
 export interface BiomeDef {
   /** Wall stone colour. */
@@ -90,6 +90,8 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     airColor: 0xb8b0a0,
     waterTint: 0x172429,
     marks: { crack: 3, moss: 2, soot: 0.5, stain: 1, puddle: 0.5, straw: 0.5, rubble: 3 },
+    outside: 'breach',
+    shafts: { per100: 1.4, color: 0xc8d8ff },
   },
   catacomb: {
     stone: '#6c6a66',
@@ -135,6 +137,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     waterTint: 0x1b231f,
     marks: { crack: 1.5, moss: 0, soot: 1, stain: 2, puddle: 0.5, straw: 3, rubble: 3 },
     wallOf: { cell: 'timber' },
+    outside: 'mine',
   },
   forge: {
     stone: '#5a4a44',
@@ -158,6 +161,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     airColor: 0xff7a2a,
     waterTint: 0x261b16,
     marks: { crack: 2, moss: 0, soot: 4, stain: 1.5, puddle: 0, straw: 0, rubble: 1.5 },
+    outside: 'forge',
   },
   flooded: {
     stone: '#5a6a68',
@@ -180,6 +184,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     airColor: 0x9ac8c0,
     waterTint: 0x0f2a2b,
     marks: { crack: 1.5, moss: 4, soot: 0, stain: 1.5, puddle: 4, straw: 0, rubble: 1 },
+    outside: 'flooded',
   },
   throne: {
     stone: '#4a4452',
@@ -203,6 +208,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     airColor: 0x8a8090,
     waterTint: 0x1b1726,
     marks: { crack: 2.5, moss: 0, soot: 2, stain: 1.5, puddle: 0, straw: 0, rubble: 2 },
+    outside: 'throne',
   },
   graveyard: {
     stone: '#6c6e68',
@@ -257,6 +263,7 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     wallOf: { corridor: 'cave', hall: 'cave', cell: 'cave', crypt: 'cave', library: 'cave', forge: 'cave', flooded: 'cave' },
     floorOf: { corridor: 'cave', hall: 'cave', cell: 'cave', crypt: 'cave' },
     outside: 'cave',
+    shafts: { per100: 1.2, color: 0x9ad0e8 },
     raw: true,
   },
   sunken: {

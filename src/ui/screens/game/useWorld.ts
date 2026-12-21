@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { visibleOf } from '../../../engine/queries';
 import type { GameState } from '../../../engine/types';
 import type { Settings } from '../../../game/settings';
+import { audio } from '../../../game/audio';
 import { DiceTray } from '../../../render/dice3d';
 import { PickResult, World } from '../../../render/scene/world';
 
@@ -45,7 +46,9 @@ export function useWorld(o: {
     world.current = w;
     let trayObs: ResizeObserver | null = null;
     if (o.tray.current) {
-      tray.current = new DiceTray(o.tray.current);
+      tray.current = new DiceTray(o.tray.current, {
+        onBounce: (intensity, pan, kind) => audio.playDiceClack(intensity, pan, kind),
+      });
       trayObs = new ResizeObserver(() => tray.current?.resize());
       trayObs.observe(o.tray.current);
     }

@@ -12,6 +12,14 @@ export interface CutawayUniforms {
   uAmount: { value: number };
 }
 
+export function createCutawayUniforms(): CutawayUniforms {
+  return {
+    uCam: { value: new THREE.Vector2() },
+    uTarget: { value: new THREE.Vector2() },
+    uAmount: { value: 1 },
+  };
+}
+
 /** The shader's cut factor, on the CPU (keep the two in step). */
 export function cutFactor(u: CutawayUniforms, x: number, z: number): number {
   let tx = u.uCam.value.x - u.uTarget.value.x;
@@ -182,5 +190,94 @@ varying float vColY;`
   });
   // keep in step with cutFactor(); one program per base material type and pass
   m.customProgramCacheKey = () => `columnFade1:${pass}`;
+  return m;
+}
+
+const DOOR_CUT_DECLS = `uniform vec2 uCam;
+uniform vec2 uTarget;
+uniform float uAmount;
+varying vec3 vDoorCutWorld;`;
+
+const doorCutClipGlsl = (darken: boolean) => `{
+  vec2 dcToCam = normalize(uCam - uTarget);
+  vec2 dcRel = vDoorCutWorld.xz - uTarget;
+  float dcAhead = dot(dcRel, dcToCam);
+  float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
+  float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
+  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${CUT_HEIGHT.toFixed(3)}, dcCut);
+  if (dcCut > 0.01 && vDoorCutWorld.y > dcClipY) discard;${
+    darken
+      ? `
+  if (dcCut > 0.15 && vDoorCutWorld.y > dcClipY - 0.025) gl_FragColor.rgb *= 0.65;`
+      : ''
+  }
+}`;
+
+/**
+ * Fragment-shader clipping cutaway for doors, worked doors and portcullises: instead of squashing
+ * the door with `scale.y`, fragments above the cutaway height are discarded cleanly. Works for
+ * both standard meshes and `PropBatcher` instanced meshes.
+ */
+export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms): M {
+  m.userData.cutaway = u;
+  const prevKey = m.customProgramCacheKey?.bind(m);
+  onCompile(m, u, (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDoorCutWorld;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+{
+  vec4 dcp = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  dcp = instanceMatrix * dcp;
+  #endif
+  vDoorCutWorld = (modelMatrix * dcp).xyz;
+}`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${DOOR_CUT_DECLS}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(false)}`)
+      .replace(
+        '#include <opaque_fragment>',
+        `#include <opaque_fragment>
+{
+  vec2 dcToCam = normalize(uCam - uTarget);
+  vec2 dcRel = vDoorCutWorld.xz - uTarget;
+  float dcAhead = dot(dcRel, dcToCam);
+  float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
+  float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
+  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${CUT_HEIGHT.toFixed(3)}, dcCut);
+  if (dcCut > 0.15 && vDoorCutWorld.y > dcClipY - 0.025) gl_FragColor.rgb *= 0.65;
+}`
+      );
+  });
+  m.customProgramCacheKey = () => `doorCut1:${prevKey ? prevKey() : ''}`;
+  return m;
+}
+
+/** Matching depth material for door shadows so clipped doors stop casting full-height shadows. */
+export function doorCutawayDepth(u: CutawayUniforms): THREE.MeshDepthMaterial {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  m.userData.cutaway = u;
+  onCompile(m, u, (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDoorCutWorld;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+{
+  vec4 dcp = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  dcp = instanceMatrix * dcp;
+  #endif
+  vDoorCutWorld = (modelMatrix * dcp).xyz;
+}`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${DOOR_CUT_DECLS}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(false)}`);
+  });
+  m.customProgramCacheKey = () => 'doorCutDepth1';
   return m;
 }

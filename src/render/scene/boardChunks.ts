@@ -12,6 +12,7 @@ import type { Board } from '../../engine/board';
 import type { Biome } from '../../engine/types';
 import type { Quality } from '../types';
 import { boardWallMaterial, buildBoardMeshes, warmBoardMaterials, type Area, type BoardMeshes } from './board';
+import { createCutawayUniforms, cutFactor } from './cutaway';
 import type { FogOfWar } from './fog';
 
 /** Tiles per chunk side: one builds in about 5 ms on a fast laptop (32 took 15 to 18 ms, a dropped frame on a phone), at the cost of a few more draw calls. */
@@ -31,6 +32,8 @@ export class ChunkedBoard implements BoardMeshes {
   readonly group = new THREE.Group();
   /** Torch spots come with each chunk (see ChunkHooks.built). */
   readonly torchSpots: BoardMeshes['torchSpots'] = [];
+  /** Shared cutaway uniforms across all chunks and shader-clipped doors. */
+  readonly cutaway = createCutawayUniforms();
   readonly wallMaterialAt: (i: number) => THREE.Material;
   readonly cw: number;
   readonly ch: number;
@@ -83,7 +86,7 @@ export class ChunkedBoard implements BoardMeshes {
   /** Builds chunk `ci` now (nothing if it is built). */
   build(ci: number) {
     if (this.chunks.has(ci)) return;
-    const m = buildBoardMeshes(this.b, this.fog, this.quality, this.seed, this.biome, this.buildings, this.area(ci), this.columns);
+    const m = buildBoardMeshes(this.b, this.fog, this.quality, this.seed, this.biome, this.buildings, this.area(ci), this.columns, this.cutaway);
     this.chunks.set(ci, m);
     m.setQuality(this.quality);
     if (this.hidden.length) m.setFloorHidden(this.hidden);
@@ -148,13 +151,19 @@ export class ChunkedBoard implements BoardMeshes {
     cut.camera = camera;
     cut.target = target;
     cut.enabled = enabled;
-    for (const m of this.chunks.values()) m.updateCutaway(camera, target, enabled);
+    const dx = camera.position.x - target.x;
+    const dy = camera.position.y - target.y;
+    const dz = camera.position.z - target.z;
+    const len = Math.max(0.001, Math.hypot(dx, dy, dz));
+    const flat = Math.hypot(dx, dz) / len;
+    this.cutaway.uCam.value.set(camera.position.x, camera.position.z);
+    this.cutaway.uTarget.value.set(target.x, target.z);
+    this.cutaway.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
   }
 
   cutAt(x: number, z: number) {
-    // every chunk's cutaway has the same view: ask the first
-    for (const m of this.chunks.values()) return m.cutAt(x, z);
-    return 0;
+    if (this.cutaway.uAmount.value === 0) return 0;
+    return cutFactor(this.cutaway, x, z);
   }
 
   update(time: number) {

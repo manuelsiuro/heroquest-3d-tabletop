@@ -35,6 +35,8 @@ export class MusicTracks {
   private voice: Voice | null = null;
   private combat: Voice | null = null;
   private intensity = 0;
+  private boss = 0;
+  private voiceStart = 0;
   /** Bumped by every play() and stop(), so a slow load cannot start a track no longer wanted. */
   private ticket = 0;
 
@@ -124,10 +126,13 @@ export class MusicTracks {
       return false;
     }
     this.release(this.voice);
+    this.voiceStart = this.ctx.currentTime;
     this.voice = this.start(id, buf, info, TRACK_LEVEL, this.voice ? FADE : 1.5);
+    this.applyBossRate(this.boss);
     const drums = loops[COMBAT] ? await this.buffer(COMBAT) : null;
     if (ticket === this.ticket && drums && !this.combat) {
       this.combat = this.start(COMBAT, drums, loops[COMBAT], 0, 0.01);
+      this.applyBossRate(this.boss);
       this.setIntensity(this.intensity);
     }
     // keep decoded audio for what plays (and the combat loop) only: a track is tens of MB decoded
@@ -135,15 +140,41 @@ export class MusicTracks {
     return true;
   }
 
-  /** 0 = exploring, 1 = foes in sight. */
+  /** Snaps transitions to the next 0.5 s beat grid point relative to when the track started. */
+  private nextBeatTime(now: number): number {
+    const grid = 0.5;
+    if (this.voiceStart <= 0 || now < this.voiceStart) return now;
+    const elapsed = now - this.voiceStart;
+    const rem = grid - (elapsed % grid);
+    return rem < 0.04 ? now : now + Math.min(grid, rem);
+  }
+
+  private applyBossRate(level: number) {
+    const t = this.ctx.currentTime;
+    const rate = level >= 2 ? 1.08 : level === 1 ? 1.04 : 1.0;
+    this.voice?.src.playbackRate?.setTargetAtTime(rate, t, 1.2);
+    this.combat?.src.playbackRate?.setTargetAtTime(rate, t, 1.2);
+  }
+
+  /** 0 = exploring, 1 = foes in sight. Transitions snap to the next beat grid point. */
   setIntensity(v: number) {
     this.intensity = v;
     if (!this.combat) return;
     const g = this.combat.gain.gain;
     const t = this.ctx.currentTime;
+    const tBeat = this.nextBeatTime(t);
+    const boost = this.boss >= 2 ? 1.15 : 1;
     g.cancelScheduledValues(t);
-    // in quickly when foes appear, out slowly after the fight
-    g.setTargetAtTime(v * COMBAT_LEVEL, t, v > 0 ? 0.6 : 2.5);
+    // in quickly on the beat when foes appear, out slowly after the fight
+    g.setTargetAtTime(v * COMBAT_LEVEL * boost, tBeat, v > 0 ? 0.35 : 2.2);
+  }
+
+  /** 0 = normal, 1 = boss engaged, 2 = Boss Phase 2. */
+  setBoss(level: number) {
+    const lv = Math.max(0, Math.min(2, Math.round(level)));
+    this.boss = lv;
+    this.applyBossRate(lv);
+    if (this.combat && this.intensity > 0) this.setIntensity(this.intensity);
   }
 
   private fadeOut() {

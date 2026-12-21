@@ -1,10 +1,31 @@
 // Moving through the dungeon: selecting and walking heroes, doors, sightings, traps, searches, chests, the companion, escapes, rooms and shrines.
 
 import { t } from '../../i18n';
-import type { GameEvent } from '../../engine/types';
-import { heroById, monsterById } from '../../engine/queries';
+import { boardOf } from '../../engine/board';
+import { questById } from '../../content/quests';
+import type { GameEvent, GameState } from '../../engine/types';
+import { heroById, monsterById, terrainOf } from '../../engine/queries';
+import { BUILDINGS, floorKindOf, ROOM_THEMES, type RoomTheme } from '../biomes';
 import { type AnimCtx, captiveT, type Handlers, keyOf, TEXT } from './context';
 import { doorOf, newShrine, propOf, trapOf, chestOf } from './mirror';
+
+/** Surface-aware footstep sound key for tile (x, y). */
+export function stepSoundFor(s: GameState, x: number, y: number, monster: boolean): string {
+  const q = questById(s.questId);
+  const b = boardOf(q);
+  const idx = y * b.w + x;
+  const code = terrainOf(s, idx);
+  const reg = b.region[idx];
+  const theme = (reg >= 0 ? b.themes[reg] : 'corridor') as RoomTheme;
+  const building = reg > 0 && (BUILDINGS[q.id] ?? '').includes(b.letters[reg]);
+  const floor = floorKindOf(theme, q.biome, building);
+  let surface: '' | '_water' | '_rubble' | '_gravel' | '_wood' = '';
+  if (code === 'water' || ROOM_THEMES[theme]?.water) surface = '_water';
+  else if (code === 'bridge' || floor === 'library') surface = '_wood';
+  else if (code === 'rubble' || floor === 'cave' || floor === 'ruined') surface = '_rubble';
+  else if (floor === 'gravel' || floor === 'grass') surface = '_gravel';
+  return (monster ? 'stepMonster' : 'step') + surface;
+}
 
 const pickupOrDrop = (e: Extract<GameEvent, { t: 'pickup' | 'drop' }>, cx: AnimCtx) => {
   const { world, hooks } = cx;
@@ -32,8 +53,8 @@ export const explore = {
   },
 
   roll: async (e, cx) => {
-    const { world, hooks } = cx;
-    hooks.sound('dice');
+    const { world, hooks, o } = cx;
+    if (o.reducedMotion) hooks.sound('dice');
     await hooks.dice([{ kind: 'd6', value: e.die }]);
     world.floatText(world.head(`hero:${e.hero}`), `${e.total}`, TEXT.gold);
   },
@@ -56,7 +77,7 @@ export const explore = {
         break;
       }
       cx.mirror(s);
-      if (j % 2 === 0) hooks.sound(e.who.kind === 'monster' ? 'stepMonster' : 'step');
+      if (j % 2 === 0) hooks.sound(stepSoundFor(cx.sh, s.x, s.y, e.who.kind === 'monster'));
       await world.stepTo(key, s.x, s.y, stepDur);
       refreshVision();
       j++;

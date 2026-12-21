@@ -11,7 +11,7 @@ export class FogOfWar {
   private data: Uint8Array;
   private cur: Float32Array; // [vis, explored] per tile, current
   private target: Float32Array;
-  private uniforms: { uFogTex: { value: THREE.Texture }; uFogSize: { value: THREE.Vector2 } };
+  private uniforms: { uFogTex: { value: THREE.Texture }; uFogSize: { value: THREE.Vector2 }; uFogTime: { value: number } };
   private dirty = true;
   /** The tiles the last `set` made explored (a big board shows the chunks near them, see boardChunks.ts). */
   readonly fresh: number[] = [];
@@ -26,7 +26,11 @@ export class FogOfWar {
     this.texture.minFilter = THREE.LinearFilter;
     this.texture.wrapS = this.texture.wrapT = THREE.ClampToEdgeWrapping;
     this.texture.needsUpdate = true;
-    this.uniforms = { uFogTex: { value: this.texture }, uFogSize: { value: new THREE.Vector2(b.w, b.h) } };
+    this.uniforms = {
+      uFogTex: { value: this.texture },
+      uFogSize: { value: new THREE.Vector2(b.w, b.h) },
+      uFogTime: { value: 0 },
+    };
   }
 
   /**
@@ -61,7 +65,8 @@ export class FogOfWar {
     this.dirty = true;
   }
 
-  update(dt: number, reducedMotion: boolean) {
+  update(dt: number, reducedMotion: boolean, time = 0) {
+    this.uniforms.uFogTime.value = reducedMotion ? 0 : time;
     if (!this.dirty) return;
     const k = reducedMotion ? 1 : Math.min(1, dt * 3.2);
     let moving = false;
@@ -112,24 +117,48 @@ export class FogOfWar {
           `#include <common>
 varying vec3 vFogWorld;
 uniform sampler2D uFogTex;
-uniform vec2 uFogSize;`
+uniform vec2 uFogSize;
+uniform float uFogTime;
+float fogHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+float fogNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(fogHash(i), fogHash(i + vec2(1.0, 0.0)), f.x),
+    mix(fogHash(i + vec2(0.0, 1.0)), fogHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}`
         )
         .replace(
           '#include <opaque_fragment>',
           `#include <opaque_fragment>
 {
   vec2 fuv = vec2((vFogWorld.x + uFogSize.x * 0.5) / uFogSize.x, (vFogWorld.z + uFogSize.y * 0.5) / uFogSize.y);
-  vec4 fv = texture2D(uFogTex, fuv);
+  vec4 fv0 = texture2D(uFogTex, fuv);
+  float tMist = uFogTime * 0.08;
+  vec2 mp = vFogWorld.xz * 0.65 + vec2(tMist, -tMist * 0.7);
+  float n1 = fogNoise(mp);
+  float n2 = fogNoise(mp * 2.15 + vec2(-tMist * 1.4, tMist * 0.9));
+  float mist = n1 * 0.62 + n2 * 0.38;
+  float edge = clamp((1.0 - abs(fv0.g * 2.0 - 1.0)) + (1.0 - abs(fv0.r * 2.0 - 1.0)) * 0.5, 0.0, 1.0);
+  vec2 warp = (vec2(n1, n2) - 0.5) * (0.38 / uFogSize) * edge;
+  vec4 fv = texture2D(uFogTex, clamp(fuv + warp, vec2(0.0), vec2(1.0)));
   vec3 c = gl_FragColor.rgb;
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 dim = mix(vec3(lum), c, 0.35) * vec3(0.62, 0.68, 0.85) * 0.42;
-  c = mix(dim, c, smoothstep(0.0, 1.0, fv.r));
-  c *= smoothstep(0.0, 1.0, fv.g);
+  float visEdge = smoothstep(0.08 + (mist - 0.5) * 0.18, 0.92 + (mist - 0.5) * 0.14, fv.r);
+  float expEdge = smoothstep(0.06 + (mist - 0.5) * 0.22, 0.94 + (mist - 0.5) * 0.16, fv.g);
+  c = mix(dim, c, visEdge);
+  c *= expEdge;
+  float rim = fv.g * (1.0 - fv.g) * 4.0 * mist;
+  c += vec3(0.05, 0.07, 0.11) * rim * (0.45 + 0.55 * visEdge);
   gl_FragColor.rgb = c;
 }`
         );
     };
-    m.customProgramCacheKey = () => `fog1:${prevKey ? prevKey() : ''}`;
+    m.customProgramCacheKey = () => `fog2:${prevKey ? prevKey() : ''}`;
     return m;
   }
 

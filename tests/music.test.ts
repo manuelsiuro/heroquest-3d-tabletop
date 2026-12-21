@@ -152,6 +152,23 @@ describe('generated music tracks', () => {
     expect(asked.filter((u) => u.endsWith('gate.ogg'))).toHaveLength(1);
     expect(asked.filter((u) => u.endsWith('loops.json'))).toHaveLength(1);
   });
+
+  it('supports beat-quantized intensity transitions and boss rate/gain boosting without stubbed playbackRate', async () => {
+    const { ctx, gains } = fakeContext();
+    const { fetcher } = fakeFetch();
+    const m = new MusicTracks(ctx, {} as AudioNode, './', fetcher);
+    await m.play('gate');
+    m.setIntensity(1);
+    expect(gains[1].target).toBeCloseTo(COMBAT_LEVEL);
+    m.setBoss(1);
+    expect(gains[1].target).toBeCloseTo(COMBAT_LEVEL);
+    m.setBoss(2);
+    expect(gains[1].target).toBeCloseTo(COMBAT_LEVEL * 1.15);
+    m.setBoss(0);
+    expect(gains[1].target).toBeCloseTo(COMBAT_LEVEL);
+    m.setIntensity(0);
+    expect(gains[1].target).toBe(0);
+  });
 });
 
 describe('shipped music', () => {

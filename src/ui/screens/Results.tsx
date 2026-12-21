@@ -49,6 +49,7 @@ export function Results({
   const short = useShort();
   useEffect(() => {
     audio.setIntensity(0);
+    audio.setBoss(0);
     if (!end.won) return;
     // the survivors cheer, one after another
     const alive = campaign.party.filter((p) => end.state.heroes.find((h) => h.id === p.cls)?.alive);

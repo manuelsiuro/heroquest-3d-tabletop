@@ -170,6 +170,7 @@ export class Soundscape {
   private bus: GainNode;
   private explore: GainNode;
   private combat: GainNode;
+  private bossOut: GainNode;
   private noise: AudioBuffer;
   private beds: { gain: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
   /** Where one-shot voices of the current setting go, dry and to the reverb; faded with its beds. */
@@ -180,6 +181,7 @@ export class Soundscape {
   private amb: Ambience | null = null;
   private preset: Preset = PRESETS.title;
   private intensity = 0;
+  private boss = 0;
   private combatUntil = 0;
   private beatT = 0;
   private step = 0;
@@ -228,6 +230,10 @@ export class Soundscape {
     const drumOut = c.createGain();
     drumOut.gain.value = 1.5;
     this.combat.connect(drumLp).connect(drumOut).connect(out);
+    // boss accents route straight to `out` so Phase-2 tension cuts over generated .ogg tracks
+    this.bossOut = c.createGain();
+    this.bossOut.gain.value = 0.85;
+    this.bossOut.connect(out);
     this.noise = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = rand() * 2 - 1;
@@ -262,6 +268,7 @@ export class Soundscape {
   stop() {
     if (!this.amb) return;
     this.setCollapse(false);
+    this.setBoss(0);
     this.fadeBeds(this.ctx.currentTime);
     this.amb = null;
     this.events = [];
@@ -287,6 +294,62 @@ export class Soundscape {
 
   private tide: { gain: GainNode; filter: BiquadFilterNode; lfo: OscillatorNode; nodes: AudioScheduledSourceNode[] } | null = null;
   private quake: { gain: GainNode; nodes: AudioScheduledSourceNode[] } | null = null;
+  private bossLayer: { gain: GainNode; filter: BiquadFilterNode; pulse: OscillatorNode; nodes: AudioScheduledSourceNode[] } | null = null;
+
+  /**
+   * Boss intensity layer (0 = none, 1 = boss engaged, 2 = Boss Phase 2): an ominous brass fifth +
+   * tritone swell routed straight to `out`, opening its filter and quickening its pulse in Phase 2.
+   */
+  setBoss(level: number) {
+    const lv = Math.max(0, Math.min(2, Math.round(level)));
+    this.boss = lv;
+    const t = this.ctx.currentTime;
+    if (lv > 0 && this.amb && !this.bossLayer) {
+      const c = this.ctx;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0, t);
+      gain.connect(this.bossOut);
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 260;
+      filter.Q.value = 1.4;
+      const swell = c.createGain();
+      swell.gain.value = 0.72;
+      filter.connect(swell).connect(gain);
+      const pulse = c.createOscillator();
+      pulse.frequency.value = lv >= 2 ? 2.4 : 0.9;
+      const depth = c.createGain();
+      depth.gain.value = 0.28;
+      pulse.connect(depth).connect(swell.gain);
+      const root = midi(this.preset.root + 12);
+      const nodes: AudioScheduledSourceNode[] = [pulse];
+      for (const [mult, det, type] of [
+        [1, -6, 'sawtooth'],
+        [1, 6, 'sawtooth'],
+        [1.498, 2, 'sawtooth'], // fifth
+        [1.414, -4, 'triangle'], // tritone tension
+      ] as const) {
+        const o = c.createOscillator();
+        o.type = type;
+        o.frequency.value = root * mult;
+        o.detune.value = det;
+        o.connect(filter);
+        nodes.push(o);
+      }
+      nodes.forEach((n) => n.start(t));
+      this.bossLayer = { gain, filter, pulse, nodes };
+    }
+    const bl = this.bossLayer;
+    if (!bl) return;
+    if (lv === 0 || !this.amb) {
+      this.bossLayer = null;
+      fadeLayer(bl.gain, bl.nodes, t, 0.7, 3, true);
+      return;
+    }
+    bl.gain.gain.setTargetAtTime(lv >= 2 ? 0.16 : 0.085, t, 0.9);
+    bl.filter.frequency.setTargetAtTime(lv >= 2 ? 580 : 260, t, 0.8);
+    bl.pulse.frequency.setTargetAtTime(lv >= 2 ? 2.6 : 0.9, t, 0.8);
+  }
 
   /**
    * The collapse (a hall coming down): a tense layer rises over the background, beating saws a
@@ -865,16 +928,27 @@ export class Soundscape {
   // ---------------------------------------------------------------- combat
 
   private stepLen() {
-    return 60 / (this.intensity > 0.5 ? 72 : 60) / 2; // eighth notes
+    const bpm = this.boss >= 2 ? 96 : this.boss === 1 ? 84 : this.intensity > 0.5 ? 72 : 60;
+    return 60 / bpm / 2; // eighth notes
   }
 
   private beat(t: number, n: number) {
     // nothing to play while exploring (a few seconds of tail after a fight)
-    if (this.intensity <= 0.5 && t > this.combatUntil) return;
-    const dest = this.combat;
-    const root = midi(this.preset.root + 12);
+    if (this.intensity <= 0.5 && this.boss === 0 && t > this.combatUntil) return;
     const step = n % 16;
     const bar = Math.floor(n / 16);
+    const root = midi(this.preset.root + 12);
+    // Boss Phase-2 urgent double-time accent drums & brass stabs (cut through even with generated loops)
+    if (this.boss >= 2) {
+      if (step === 0 || step === 4 || step === 8 || step === 12 || step === 14) {
+        const heavy = step === 0 || step === 8;
+        this.voice(t, heavy ? 98 : 124, 0.34, { vol: heavy ? 0.16 : 0.1, slideTo: 38, dest: this.bossOut, rev: 0.25 });
+      }
+      if (step === 0 && bar % 2 === 0) {
+        this.voice(t, root * 1.414, this.stepLen() * 8, { type: 'sawtooth', vol: 0.045, attack: 0.06, release: 0.3, filter: 420, filterTo: 220, dest: this.bossOut, rev: 0.4 });
+      }
+    }
+    const dest = this.combat;
     // war drums
     if (step === 0 || step === 6 || step === 8 || (step === 11 && bar % 2 === 1)) {
       const big = step === 0 || step === 8;

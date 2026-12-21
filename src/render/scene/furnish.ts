@@ -15,15 +15,15 @@ import { createAltar, createChest, createDoor, createStairs, createTorch, create
 import { createFurniture, warmFurniture } from '../models/furniture';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';
 import { createWorkedDoor, runeColor, type WorkedDoor } from '../models/doorworks';
-import { createDecor, DECOR_FLOOR, DECOR_WALL, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
+import { createDecor, DECOR_FLOOR, DECOR_WALL, type FloorDecor, WALL_DECOR_MOUNT_Y, warmDecor } from '../models/decor';
 import { glowMaterial, radialTexture, woodMaterial } from '../materials';
 import type { AltarProp, ChestProp, DoorProp, Prop, Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
-import { ROOM_THEMES, type BiomeDef } from '../biomes';
+import { ROOM_THEMES, type BiomeDef, type RoomTheme } from '../biomes';
 import { isDelve } from '../../content/delve/spec';
 import { DELVE_FLOOR_DECOR, DELVE_WALL_DECOR } from './delveDecor';
 import type { Area, BoardMeshes } from './board';
-import { CUT_HEIGHT } from './cutaway';
+import { doorCutaway, doorCutawayDepth } from './cutaway';
 import { tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
 import type { LightRig } from './lights';
@@ -51,6 +51,30 @@ interface ChunkProps {
   furniture: number[];
 }
 
+/** Cohesive 2–3 prop corner vignettes per room theme, tucked tightly against walls. */
+const VIGNETTES: Partial<Record<RoomTheme, FloorDecor[][]>> = {
+  hall: [
+    ['crates', 'barrel', 'candles'],
+    ['barrel', 'crates'],
+  ],
+  crypt: [
+    ['skull_pile', 'bones', 'candles'],
+    ['urn', 'bones', 'candles'],
+  ],
+  forge: [
+    ['barrel', 'ash_pile', 'rubble_small'],
+    ['crates', 'ash_pile'],
+  ],
+  library: [['crates', 'candles']],
+  shrine: [
+    ['urn', 'candles', 'ash_pile'],
+    ['urn', 'candles'],
+  ],
+  cell: [['bones', 'rubble_small']],
+  flooded: [['moss', 'puddle', 'rubble_small']],
+  throne: [['urn', 'candles', 'ash_pile']],
+};
+
 export class Furnishings {
   readonly doors = new Map<string, DoorProp>();
   /** The Deep Vaults' doors (also in `doors`): locked, stuck, rune-sealed, illusory, signed secret ones. */
@@ -74,6 +98,9 @@ export class Furnishings {
   /** Shafts of pale light falling into a ruined hall. */
   private shafts: LightShaft[] = [];
   private owned: THREE.BufferGeometry[] = [];
+  /** Shared shader-clipped materials for doors and portcullises (keeps PropBatcher batching intact). */
+  private doorCutMats = new Map<THREE.Material, THREE.Material>();
+  private doorDepthMat: THREE.MeshDepthMaterial | null = null;
   private b: Board;
   private q: QuestDef;
   private level: THREE.Group;
@@ -200,6 +227,33 @@ export class Furnishings {
     }
   }
 
+  /** Applies shared fragment-shader cutaway clipping to a door or portcullis root. */
+  private applyDoorCutaway(root: THREE.Object3D) {
+    const u = this.boardMeshes.cutaway;
+    this.doorDepthMat ??= doorCutawayDepth(u);
+    const wrap = (mat: THREE.Material): THREE.Material => {
+      if (mat.transparent) return mat;
+      let hit = this.doorCutMats.get(mat);
+      if (!hit) {
+        hit = doorCutaway(mat.clone(), u);
+        this.doorCutMats.set(mat, hit);
+      }
+      return hit;
+    };
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o instanceof THREE.Sprite) return;
+      if (Array.isArray(o.material)) {
+        if (o.material.every((m) => m.transparent)) return;
+        o.material = o.material.map(wrap);
+      } else {
+        if (o.material.transparent) return;
+        o.material = wrap(o.material);
+      }
+      o.customDepthMaterial = this.doorDepthMat!;
+      o.userData.noAO = true;
+    });
+  }
+
   /** `furniture`: false on a big board (its chunks build their own). */
   private buildProps(s: GameState, furniture: boolean) {
     const b = this.b;
@@ -213,6 +267,7 @@ export class Furnishings {
         g.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
         g.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
         g.setOpen(d.open);
+        this.applyDoorCutaway(g.root);
         this.level.add(g.root);
         this.gates.set(d.id, g);
         this.live.push(g);
@@ -229,6 +284,7 @@ export class Furnishings {
       prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
       prop.root.userData.door = d.id;
       prop.setOpen(d.open);
+      this.applyDoorCutaway(prop.root);
       this.level.add(prop.root);
       this.doors.set(d.id, prop);
       this.live.push(prop);
@@ -394,11 +450,36 @@ export class Furnishings {
       if (ox === 0 && oz === 0) {
         ox = (r() - 0.5) * 0.5;
         oz = (r() - 0.5) * 0.5;
+        d.root.position.set(p.x + ox, 0, p.z + oz);
+        d.root.rotation.y = r() * Math.PI * 2;
+        this.place(d);
+        this.gate(d.root, [i]);
+      } else {
+        const vignettes = reg > 0 ? VIGNETTES[b.themes[reg]] : undefined;
+        if (vignettes && r() < 0.42) {
+          const cluster = vignettes[Math.floor(r() * vignettes.length)];
+          cluster.forEach((vk, vi) => {
+            const vd = vi === 0 ? d : createDecor(vk, Math.floor(r() * 1e6));
+            if (vi === 0) {
+              vd.root.position.set(p.x + ox, 0, p.z + oz);
+            } else {
+              const alongX = Math.abs(ox) >= Math.abs(oz);
+              const shift = (vi === 1 ? 1 : -1) * (0.2 + r() * 0.12);
+              const sc = 0.78 + r() * 0.24;
+              vd.root.position.set(p.x + ox + (alongX ? 0 : shift), 0, p.z + oz + (alongX ? shift : 0));
+              vd.root.scale.setScalar(sc);
+            }
+            vd.root.rotation.y = r() * Math.PI * 2;
+            this.place(vd);
+            this.gate(vd.root, [i]);
+          });
+        } else {
+          d.root.position.set(p.x + ox, 0, p.z + oz);
+          d.root.rotation.y = r() * Math.PI * 2;
+          this.place(d);
+          this.gate(d.root, [i]);
+        }
       }
-      d.root.position.set(p.x + ox, 0, p.z + oz);
-      d.root.rotation.y = r() * Math.PI * 2;
-      this.place(d);
-      this.gate(d.root, [i]);
     }
   }
 
@@ -430,13 +511,7 @@ export class Furnishings {
       }
       o.visible = o.userData.explored === true && k > 0.01;
     }
-    // doors (and their stone frames) sink with the wall they stand in, to the same stub height
-    for (const d of [...this.doors.values(), ...this.gates.values()]) {
-      const sy = 1 - bm.cutAt(d.root.position.x, d.root.position.z) * (1 - CUT_HEIGHT / WALL_HEIGHT);
-      if (d.root.scale.y === sy) continue;
-      d.root.scale.y = sy;
-      d.root.updateMatrix();
-    }
+    // Doors and portcullises clip cleanly in the fragment shader via doorCutaway().
   }
 
   /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
@@ -581,6 +656,10 @@ export class Furnishings {
     this.shafts = [];
     this.owned.forEach((g) => g.dispose());
     this.owned = [];
+    this.doorCutMats.forEach((m) => m.dispose());
+    this.doorCutMats.clear();
+    this.doorDepthMat?.dispose();
+    this.doorDepthMat = null;
   }
 }
 

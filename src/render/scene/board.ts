@@ -15,7 +15,7 @@ import { atlas, floorSet, Mark, MARKS, marksMaterial, wallSet, waterMaterial } f
 import { OUTSIDES, type OutsideDressing } from './dressing';
 import { FogOfWar } from './fog';
 import { rng, vnoise } from '../../lib/math';
-import { columnFade, CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
+import { columnFade, createCutawayUniforms, CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
 import { tileToWorld } from './tiles';
 import { BOARD_RENDER_ORDER } from '../models/kit';
 import { carvedColumnParts, COLUMN_VARIANTS } from '../models/column';
@@ -34,6 +34,8 @@ interface TorchSpot {
 export interface BoardMeshes {
   group: THREE.Group;
   torchSpots: TorchSpot[];
+  /** Shared cutaway uniforms for walls, columns, and shader-clipped doors. */
+  readonly cutaway: CutawayUniforms;
   /** The wall material (uncut, shared) of the room at tile i: what a secret door in that room's wall looks like. */
   wallMaterialAt(i: number): THREE.Material;
   /** Per-frame: lower the walls between the camera and the target. */
@@ -121,7 +123,7 @@ export function columnRoom(b: Board, i: number): number {
  * `columns`: pillar tiles (see columnRoom) stand as carved columns, not wall blocks (delve floors
  * only: a written quest's board stays as it was).
  */
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area, columns = false): BoardMeshes {
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area, columns = false, sharedCutaway?: CutawayUniforms): BoardMeshes {
   const group = new THREE.Group();
   group.name = area ? `board@${area.x0},${area.y0}` : 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
@@ -309,7 +311,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const outside = biome.outside ?? 'rock';
   let dressing: OutsideDressing | null = null;
   if (rockTiles.length) {
-    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: seed + salt, fog, group, owned, dummy, tint });
+    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: seed + salt, fog, group, owned, dummy, tint, area });
     if (dressing) group.add(dressing.group);
   }
 
@@ -328,6 +330,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const joints = new Map<string, { x: number; z: number; ax: number; az: number; h: number }>();
   /** Where a doorway's sides meet the wall: the door's own stone frame stands there. */
   const doorEnds = new Set<string>();
+  /** Doorways that already received an arch header lintel (built once per doorway). */
+  const builtDoorHeaders = new Set<string>();
   const torchSpots: TorchSpot[] = [];
   const half = WALL_THICKNESS / 2;
   const slab = (style: WallStyle, cx: number, cz: number, alongX: boolean, thick: number, off: number, height: number) => {
@@ -405,6 +409,25 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
           const az = ax ? 0 : 0.5;
           doorEnds.add(`${(dx - ax).toFixed(2)},${(dz - az).toFixed(2)}`);
           doorEnds.add(`${(dx + ax).toFixed(2)},${(dz + az).toFixed(2)}`);
+          // Carved stone arch header / lintel spanning full-height doorways
+          const hKey = `${dx.toFixed(2)},${dz.toFixed(2)}`;
+          const fullH = WALL_HEIGHT * wallScaleOf(biomeId, building(i));
+          if (own && !raw && fullH >= WALL_HEIGHT * 0.8 && !builtDoorHeaders.has(hKey)) {
+            builtDoorHeaders.add(hKey);
+            const alongXDoor = d === 0 || d === 2;
+            const drop = Math.max(0, fullH - CUT_HEIGHT);
+            const lintel = new THREE.BoxGeometry(alongXDoor ? 1.04 : WALL_THICKNESS + 0.08, 0.11, alongXDoor ? WALL_THICKNESS + 0.08 : 1.04);
+            lintel.translate(dx, fullH - 0.04, dz);
+            trim(lintel, dx, dz, drop);
+            const keystone = new THREE.BoxGeometry(alongXDoor ? 0.18 : WALL_THICKNESS + 0.12, 0.16, alongXDoor ? WALL_THICKNESS + 0.12 : 0.18);
+            keystone.translate(dx, fullH + 0.02, dz);
+            trim(keystone, dx, dz, drop);
+            for (const sgn of [-1, 1]) {
+              const corbel = new THREE.BoxGeometry(alongXDoor ? 0.14 : WALL_THICKNESS + 0.09, 0.1, alongXDoor ? WALL_THICKNESS + 0.09 : 0.14);
+              corbel.translate(dx + (alongXDoor ? sgn * 0.44 : 0), fullH - 0.13, dz + (alongXDoor ? 0 : sgn * 0.44));
+              trim(corbel, dx, dz, drop);
+            }
+          }
         }
         if (e === EDGE_OPEN || e >= 0) continue; // open floor or a door: no wall
         const nx = x + DX[d];
@@ -573,6 +596,15 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       const top = new THREE.BoxGeometry(WALL_THICKNESS + 0.14, 0.04, WALL_THICKNESS + 0.14);
       top.translate(j.x, j.h + 0.1, j.z);
       trim(top, j.x, j.z, Math.max(0, j.h - CUT_HEIGHT));
+      // Grounded stepped corner buttress on full-height wall junctions
+      if (j.h >= WALL_HEIGHT * 0.8) {
+        const plinth = new THREE.BoxGeometry(WALL_THICKNESS + 0.16, 0.14, WALL_THICKNESS + 0.16);
+        plinth.translate(j.x, 0.07, j.z);
+        trim(plinth, j.x, j.z, 0);
+        const shoulder = new THREE.BoxGeometry(WALL_THICKNESS + 0.12, 0.36, WALL_THICKNESS + 0.12);
+        shoulder.translate(j.x, 0.3, j.z);
+        trim(shoulder, j.x, j.z, Math.max(0, 0.36 - CUT_HEIGHT));
+      }
     }
   }
 
@@ -620,17 +652,16 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
 
-  const uniforms: CutawayUniforms[] = [];
+  const cutUniforms: CutawayUniforms = sharedCutaway ?? createCutawayUniforms();
   const cut = <M extends THREE.MeshStandardMaterial>(m: M): M => {
-    const out = fog.apply(cutaway(m, uniforms[0]));
-    uniforms.push(out.userData.cutaway as CutawayUniforms);
+    const out = fog.apply(cutaway(m, cutUniforms));
     owned.push(out);
     return out;
   };
   // the shadow pass draws with a depth material: give it the same cutaway, so lowered
   // walls stop casting full-height shadows into the room
   const trimMat = cut(stoneMaterial(biome.trim).clone());
-  const depthMat = cutaway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), uniforms[0]);
+  const depthMat = cutaway(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), cutUniforms);
   owned.push(depthMat);
   const addWalls = (geos: THREE.BufferGeometry[], mat: THREE.Material, name: string) => {
     if (!geos.length) return;
@@ -664,7 +695,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
       return shaft;
     };
     const fading = (pass: 'solid' | 'ghost') => {
-      const out = fog.apply(columnFade(stone(), uniforms[0], pass));
+      const out = fog.apply(columnFade(stone(), cutUniforms, pass));
       owned.push(out);
       return out;
     };
@@ -700,22 +731,20 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   return {
     group,
     torchSpots,
+    cutaway: cutUniforms,
     wallMaterialAt: boardWallMaterial(b, quality, biomeId, buildings),
     updateCutaway(camera, target, enabled) {
       tmpCam.copy(camera.position);
       // how steep the view is: top-down views need no cutaway
       const dir = tmpDir.copy(tmpCam).sub(target);
       const flat = Math.hypot(dir.x, dir.z) / Math.max(0.001, dir.length());
-      const u = uniforms[0];
-      if (!u) return;
-      u.uCam.value.set(tmpCam.x, tmpCam.z);
-      u.uTarget.value.set(target.x, target.z);
-      u.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
+      cutUniforms.uCam.value.set(tmpCam.x, tmpCam.z);
+      cutUniforms.uTarget.value.set(target.x, target.z);
+      cutUniforms.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
     },
     cutAt(x, z) {
-      const u = uniforms[0];
-      if (!u || u.uAmount.value === 0) return 0;
-      return cutFactor(u, x, z);
+      if (cutUniforms.uAmount.value === 0) return 0;
+      return cutFactor(cutUniforms, x, z);
     },
     update(time) {
       if (water?.normalMap) water.normalMap.offset.set(time * 0.012, time * 0.02);

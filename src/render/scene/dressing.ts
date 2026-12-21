@@ -653,6 +653,41 @@ function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: nu
   return { group: k.group, update, dispose: () => k.dispose() };
 }
 
+/** Rock tiles inside the board and (when not chunked) a ring of ground beyond it, as world positions. */
+function outsideSpots(b: Board, rockTiles: number[], margin: number, area?: { x0: number; y0: number; x1: number; y1: number }): Spot[] {
+  const out: Spot[] = [];
+  const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
+  for (const i of rockTiles) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (floorAt(x + dx, y + dy)) near = true;
+    out.push({ x: x - (b.w - 1) / 2, z: y - (b.h - 1) / 2, near, margin: false });
+  }
+  if (!area && margin > 0) {
+    for (let y = -margin; y < b.h + margin; y++)
+      for (let x = -margin; x < b.w + margin; x++) {
+        if (x >= 0 && y >= 0 && x < b.w && y < b.h) continue;
+        out.push({ x: x - (b.w - 1) / 2, z: y - (b.h - 1) / 2, near: false, margin: true });
+      }
+  }
+  return out;
+}
+
+/** A chunk-safe floor-adjacency test for rock tiles. */
+function isNearFloor(b: Board, i: number): boolean {
+  const x = i % b.w;
+  const y = (i - x) / b.w;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx >= 0 && ny >= 0 && nx < b.w && ny < b.h && b.region[ny * b.w + nx] >= 0) return true;
+    }
+  }
+  return false;
+}
+
 /** What the board hands the dressing of the ground beyond its floor. */
 export interface OutsideCtx {
   b: Board;
@@ -668,9 +703,433 @@ export interface OutsideCtx {
   /** The board's scratch object and colour, shared so the rock makes no objects of its own. */
   dummy: THREE.Object3D;
   tint: THREE.Color;
+  /** Chunk bounds when built on a chunked board (inline type to avoid import cycle with board.ts). */
+  area?: { x0: number; y0: number; x1: number; y1: number };
 }
 
-/** Rock beyond the floor: a low bed, boulders on it, a stalagmite here and there (a cave: many more, and glowing pockets). */
+/** Forge exterior: charred basalt bed, jagged slag rocks, and glowing molten magma fissures. */
+function forgeOutside(ctx: OutsideCtx): OutsideDressing {
+  const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
+  const k = new Kit(fog, quality === 'high');
+  k.group.name = 'outside:forge';
+  const r = rng(seed + 411);
+  const list = outsideSpots(b, rockTiles, quality === 'low' ? 3 : 6, area);
+  const basalt = k.mat(rockMaterial(biome.rock, quality === 'low' ? undefined : '#b83c10'));
+  const slagMat = k.mat(new THREE.MeshStandardMaterial({ color: '#1b1413', roughness: 0.92, metalness: 0.15 }));
+  const magmaMat = k.mat(
+    new THREE.MeshStandardMaterial({
+      color: '#4a1204',
+      emissive: new THREE.Color('#ff5a14'),
+      emissiveIntensity: 1.9,
+      roughness: 0.3,
+      metalness: 0.0,
+    }),
+  );
+  const crustRimMat = k.mat(
+    new THREE.MeshStandardMaterial({
+      color: '#2b1812',
+      emissive: new THREE.Color('#ff9224'),
+      emissiveIntensity: 0.65,
+      roughness: 0.85,
+    }),
+  );
+
+  // Recessed molten plane underneath fissure gaps (chunk-safe: instanced quads on rock tiles when chunked)
+  if (!area) {
+    const plane = k.inst('magma-plane', k.geo(groundPlane(b, -0.09, 8, 12)), magmaMat, 1, () => {});
+    if (plane) plane.userData.noAO = true;
+  } else {
+    const qGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
+    const qMesh = k.inst('magma-tiles', qGeo, magmaMat, rockTiles.length, (o, idx) => {
+      const i = rockTiles[idx];
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      o.position.set(p.x, -0.09, p.z);
+    });
+    if (qMesh) qMesh.userData.noAO = true;
+  }
+
+  // Basalt slabs with cracks/fissures carved by leaving gaps & varied sizing
+  const bedGeo = k.geo(lumpy(new THREE.BoxGeometry(0.92, 0.24, 0.92), 0.1, seed + 13));
+  k.inst('basalt-bed', bedGeo, basalt, list.length, (o, i) => {
+    const s = list[i];
+    const hasFissure = !s.near && r() < 0.34;
+    o.position.set(s.x, hasFissure ? -0.06 : 0.02, s.z);
+    o.rotation.set(0, hasFissure ? (r() - 0.5) * 0.22 : 0, 0);
+    const sx = hasFissure ? 0.62 + r() * 0.22 : 0.98 + r() * 0.08;
+    const sz = hasFissure ? 0.58 + r() * 0.24 : 0.98 + r() * 0.08;
+    o.scale.set(sx, 1, sz);
+    return 0.72 + r() * 0.35;
+  });
+
+  // Glowing slag fissure strips cutting across non-near basalt tiles
+  const fissureSpots = list.filter((s) => !s.near && r() < (quality === 'low' ? 0.22 : 0.42));
+  const stripGeo = k.geo(new THREE.BoxGeometry(0.92, 0.04, 0.14));
+  const stripMesh = k.inst('magma-fissures', stripGeo, magmaMat, fissureSpots.length, (o, i) => {
+    const s = fissureSpots[i];
+    o.position.set(s.x + (r() - 0.5) * 0.18, 0.125, s.z + (r() - 0.5) * 0.18);
+    o.rotation.set(0, r() * Math.PI, 0);
+    o.scale.set(0.75 + r() * 0.7, 1, 0.55 + r() * 0.9);
+  });
+  if (stripMesh) stripMesh.userData.noAO = true;
+
+  const rimGeo = k.geo(new THREE.BoxGeometry(0.98, 0.055, 0.24));
+  k.inst('slag-rims', rimGeo, crustRimMat, fissureSpots.length, (o, i) => {
+    const s = fissureSpots[i];
+    o.position.set(s.x, 0.105, s.z);
+    o.rotation.set(0, r() * Math.PI, 0);
+    o.scale.set(0.8 + r() * 0.5, 1, 0.8 + r() * 0.6);
+  });
+
+  // Jagged slag boulders
+  const rockGeo = k.geo(lumpy(new THREE.IcosahedronGeometry(0.38, quality === 'low' ? 0 : 1), 0.35, seed + 29));
+  k.inst('slag-rocks', rockGeo, slagMat, list.length, (o, i) => {
+    const s = list[i];
+    const sc = s.near ? 0.5 + r() * 0.25 : 0.65 + r() * 0.85;
+    o.position.set(s.x + (r() - 0.5) * (s.near ? 0.08 : 0.4), 0.14 + (s.near ? 0 : r() * 0.12), s.z + (r() - 0.5) * (s.near ? 0.08 : 0.4));
+    o.rotation.set((r() - 0.5) * 0.5, r() * Math.PI * 2, (r() - 0.5) * 0.5);
+    o.scale.set(sc * (0.8 + r() * 0.4), sc * (0.6 + r() * 0.9), sc * (0.8 + r() * 0.4));
+    return 0.65 + r() * 0.5;
+  });
+
+  return {
+    group: k.group,
+    update(time) {
+      const pulse = 0.88 + 0.18 * Math.sin(time * 1.15) + 0.08 * Math.sin(time * 2.7 + 1.1);
+      magmaMat.emissiveIntensity = 1.85 * pulse;
+      crustRimMat.emissiveIntensity = 0.58 * pulse;
+    },
+    dispose: () => k.dispose(),
+  };
+}
+
+/** Mine exterior: earthen rock bed, boulders, timbered shaft frames, and metallic ore veins. */
+function mineOutside(ctx: OutsideCtx): OutsideDressing {
+  const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
+  const k = new Kit(fog, quality === 'high');
+  k.group.name = 'outside:mine';
+  const r = rng(seed + 521);
+  const rockMat = k.mat(rockMaterial(biome.rock));
+  const earthMat = k.mat(earthMaterial('#2d2219'));
+  const timberMat = k.mat(woodMaterial('dark'));
+  const ironOre = k.mat(new THREE.MeshStandardMaterial({ color: '#8f9aa4', metalness: 0.78, roughness: 0.32 }));
+  const goldOre = k.mat(new THREE.MeshStandardMaterial({ color: '#d4a348', metalness: 0.88, roughness: 0.24, emissive: new THREE.Color('#3b2606'), emissiveIntensity: 0.35 }));
+  const copperOre = k.mat(new THREE.MeshStandardMaterial({ color: '#b8683a', metalness: 0.8, roughness: 0.3 }));
+
+  const bedGeo = k.geo(new THREE.BoxGeometry(1, 0.3, 1));
+  k.inst('mine-bed', bedGeo, earthMat, rockTiles.length, (o, idx) => {
+    const i = rockTiles[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x, 0.03, p.z);
+  });
+
+  const boulderGeo = k.geo(lumpy(new THREE.IcosahedronGeometry(0.46, quality === 'low' ? 0 : 1), 0.32, seed + 47));
+  k.inst('mine-boulders', boulderGeo, rockMat, rockTiles.length, (o, idx) => {
+    const i = rockTiles[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    const near = isNearFloor(b, i);
+    const sc = near ? 0.62 + r() * 0.28 : 0.75 + r() * 0.85;
+    o.position.set(p.x + (r() - 0.5) * (near ? 0.05 : 0.35), 0.14, p.z + (r() - 0.5) * (near ? 0.05 : 0.35));
+    o.rotation.set((r() - 0.5) * 0.4, r() * Math.PI * 2, (r() - 0.5) * 0.4);
+    o.scale.set(sc * (0.85 + r() * 0.3), sc * (0.5 + r() * 0.6), sc * (0.85 + r() * 0.3));
+    return 0.72 + r() * 0.42;
+  });
+
+  // Timbered shaft frames along rock strips adjacent to corridors/rooms
+  const frameSpots: Array<{ x: number; z: number; rotY: number }> = [];
+  for (const i of rockTiles) {
+    if (r() > (quality === 'low' ? 0.12 : 0.22)) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    const floorAt = (nx: number, ny: number) => nx >= 0 && ny >= 0 && nx < b.w && ny < b.h && b.region[ny * b.w + nx] >= 0;
+    const ns = floorAt(x, y - 1) || floorAt(x, y + 1);
+    const ew = floorAt(x - 1, y) || floorAt(x + 1, y);
+    if (!ns && !ew) continue;
+    const p = tileToWorld(b, x, y);
+    frameSpots.push({ x: p.x, z: p.z, rotY: ns ? 0 : Math.PI / 2 });
+  }
+  const beamGeo = k.geo(
+    merge([
+      new THREE.BoxGeometry(0.11, 1.35, 0.11).translate(-0.36, 0.675, 0),
+      new THREE.BoxGeometry(0.11, 1.35, 0.11).translate(0.36, 0.675, 0),
+      new THREE.BoxGeometry(0.92, 0.12, 0.13).translate(0, 1.32, 0),
+      new THREE.BoxGeometry(0.08, 0.32, 0.08).rotateZ(-0.78).translate(-0.26, 1.18, 0),
+      new THREE.BoxGeometry(0.08, 0.32, 0.08).rotateZ(0.78).translate(0.26, 1.18, 0),
+    ]),
+  );
+  k.inst('shaft-frames', beamGeo, timberMat, frameSpots.length, (o, idx) => {
+    const fs = frameSpots[idx];
+    o.position.set(fs.x, 0.08, fs.z);
+    o.rotation.y = fs.rotY;
+    return 0.72 + r() * 0.38;
+  }, quality === 'high');
+
+  // Faceted metallic ore vein clusters jutting from rock tiles
+  if (quality !== 'low') {
+    const oreGeo = k.geo(new THREE.OctahedronGeometry(0.09, 0).scale(1.1, 0.85, 0.7));
+    const veins: Array<Array<{ x: number; y: number; z: number; rx: number; ry: number; s: number }>> = [[], [], []];
+    for (const i of rockTiles) {
+      if (r() > 0.28) continue;
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      const kind = r() < 0.2 ? 1 : r() < 0.55 ? 2 : 0;
+      const count = 2 + Math.floor(r() * 3);
+      for (let j = 0; j < count; j++) {
+        veins[kind].push({
+          x: p.x + (r() - 0.5) * 0.55,
+          y: 0.26 + r() * 0.2,
+          z: p.z + (r() - 0.5) * 0.55,
+          rx: (r() - 0.5) * 1.1,
+          ry: r() * Math.PI * 2,
+          s: 0.7 + r() * 0.9,
+        });
+      }
+    }
+    const mats = [ironOre, goldOre, copperOre];
+    const names = ['ore-iron', 'ore-gold', 'ore-copper'];
+    veins.forEach((list, kind) => {
+      const m = k.inst(names[kind], oreGeo, mats[kind], list.length, (o, idx) => {
+        const v = list[idx];
+        o.position.set(v.x, v.y, v.z);
+        o.rotation.set(v.rx, v.ry, 0);
+        o.scale.setScalar(v.s);
+      });
+      if (m && kind === 1) m.userData.noAO = true;
+    });
+  }
+
+  // Suppress unused variable lint when area is passed
+  void area;
+
+  return { group: k.group, update: () => {}, dispose: () => k.dispose() };
+}
+
+/** Flooded exterior: stone quay embankments, recessed animated canals, mossy pilings, drifting planks. */
+function floodedOutside(ctx: OutsideCtx): OutsideDressing {
+  const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
+  const k = new Kit(fog, quality === 'high');
+  k.group.name = 'outside:flooded';
+  const r = rng(seed + 613);
+  const water = k.mat(waterMaterial().clone());
+  water.color = new THREE.Color(biome.waterTint).multiplyScalar(1.35);
+  water.normalMap = water.normalMap!.clone();
+  k.owned.push(water.normalMap);
+  const quayMat = k.mat(stoneMaterial(biome.trim));
+  const woodMat = k.mat(woodMaterial('dark'));
+  const mossMat = k.mat(new THREE.MeshStandardMaterial({ color: '#2b4338', roughness: 0.95 }));
+
+  // Recessed canal water
+  if (!area) {
+    const plane = k.inst('canal-water', k.geo(groundPlane(b, -0.08, 6, 16)), water, 1, () => {});
+    if (plane) plane.userData.noAO = true;
+  } else {
+    const qGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
+    const qMesh = k.inst('canal-water-tiles', qGeo, water, rockTiles.length, (o, idx) => {
+      const i = rockTiles[idx];
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      o.position.set(p.x, -0.08, p.z);
+    });
+    if (qMesh) qMesh.userData.noAO = true;
+  }
+
+  const nearRocks = rockTiles.filter((i) => isNearFloor(b, i));
+  const outerRocks = rockTiles.filter((i) => !isNearFloor(b, i));
+
+  // Stone quay ledges lining walls bordering the canals
+  const quayGeo = k.geo(new THREE.BoxGeometry(0.98, 0.24, 0.98));
+  k.inst('canal-quays', quayGeo, quayMat, nearRocks.length, (o, idx) => {
+    const i = nearRocks[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x, -0.02, p.z);
+    return 0.68 + r() * 0.28;
+  });
+
+  // Mossy submerged stones & timber pilings rising out of the canals
+  const pilingGeo = k.geo(new THREE.CylinderGeometry(0.085, 0.11, 0.95, 7, 1).translate(0, 0.15, 0));
+  const pilingSpots = outerRocks.filter(() => r() < (quality === 'low' ? 0.14 : 0.26));
+  k.inst('canal-pilings', pilingGeo, woodMat, pilingSpots.length, (o, idx) => {
+    const i = pilingSpots[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x + (r() - 0.5) * 0.48, -0.1, p.z + (r() - 0.5) * 0.48);
+    o.rotation.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.12);
+    o.scale.set(0.85 + r() * 0.4, 0.7 + r() * 0.95, 0.85 + r() * 0.4);
+    return 0.55 + r() * 0.35;
+  });
+
+  const mossCapGeo = k.geo(lumpy(new THREE.IcosahedronGeometry(0.28, 0), 0.3, seed + 71));
+  const mossSpots = outerRocks.filter(() => r() < 0.24);
+  k.inst('canal-moss', mossCapGeo, mossMat, mossSpots.length, (o, idx) => {
+    const i = mossSpots[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x + (r() - 0.5) * 0.5, -0.07, p.z + (r() - 0.5) * 0.5);
+    o.scale.set(0.8 + r() * 0.7, 0.25 + r() * 0.25, 0.8 + r() * 0.7);
+    return 0.65 + r() * 0.4;
+  });
+
+  // Drifting broken timber planks on canal surface
+  const plankSpots = outerRocks.filter(() => r() < 0.16);
+  const plankData = plankSpots.map((i) => {
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    return { x: p.x + (r() - 0.5) * 0.4, z: p.z + (r() - 0.5) * 0.4, ry: r() * Math.PI, ph: r() * Math.PI * 2, s: 0.7 + r() * 0.5 };
+  });
+  const plankGeo = k.geo(new THREE.BoxGeometry(0.55, 0.04, 0.12));
+  const plankMesh = k.inst('canal-planks', plankGeo, woodMat, plankData.length, (o, idx) => {
+    const pd = plankData[idx];
+    o.position.set(pd.x, -0.065, pd.z);
+    o.rotation.y = pd.ry;
+    o.scale.setScalar(pd.s);
+  });
+  const d = new THREE.Object3D();
+
+  return {
+    group: k.group,
+    update(time) {
+      if (water.normalMap) water.normalMap.offset.set(time * 0.018, time * 0.01);
+      if (plankMesh) {
+        for (let i = 0; i < plankData.length; i++) {
+          const pd = plankData[i];
+          d.position.set(pd.x, -0.065 + Math.sin(time * 0.9 + pd.ph) * 0.012, pd.z);
+          d.rotation.set(Math.sin(time * 0.6 + pd.ph) * 0.04, pd.ry + Math.sin(time * 0.3 + pd.ph) * 0.06, Math.cos(time * 0.7 + pd.ph) * 0.04);
+          d.scale.setScalar(pd.s);
+          d.updateMatrix();
+          plankMesh.setMatrixAt(i, d.matrix);
+        }
+        plankMesh.instanceMatrix.needsUpdate = true;
+      }
+    },
+    dispose: () => k.dispose(),
+  };
+}
+
+/** Throne exterior: deep obsidian chasm void with towering abyssal pillars and pulsing rune bands. */
+function throneOutside(ctx: OutsideCtx): OutsideDressing {
+  const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
+  const k = new Kit(fog, quality === 'high');
+  k.group.name = 'outside:throne';
+  const r = rng(seed + 709);
+  const obsidianMat = k.mat(stoneMaterial('#211d28'));
+  const ledgeMat = k.mat(stoneMaterial(biome.trim));
+  const voidMat = k.mat(new THREE.MeshStandardMaterial({ color: '#07050a', roughness: 0.95, metalness: 0.1 }));
+  const runeMat = k.mat(
+    new THREE.MeshStandardMaterial({
+      color: '#2a1638',
+      emissive: new THREE.Color('#a45cff'),
+      emissiveIntensity: 1.5,
+      roughness: 0.25,
+    }),
+  );
+
+  // Abyssal chasm floor far beneath the dungeon
+  if (!area) {
+    k.inst('abyss-floor', k.geo(groundPlane(b, -0.35, 10, 20)), voidMat, 1, () => {});
+  } else {
+    const vGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
+    k.inst('abyss-tiles', vGeo, voidMat, rockTiles.length, (o, idx) => {
+      const i = rockTiles[idx];
+      const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+      o.position.set(p.x, -0.35, p.z);
+    });
+  }
+
+  // Dark basalt edge slabs supporting walls next to the abyss
+  const nearRocks = rockTiles.filter((i) => isNearFloor(b, i));
+  const ledgeGeo = k.geo(new THREE.BoxGeometry(0.98, 0.42, 0.98));
+  k.inst('abyss-ledges', ledgeGeo, ledgeMat, nearRocks.length, (o, idx) => {
+    const i = nearRocks[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x, -0.14, p.z);
+    return 0.65 + r() * 0.25;
+  });
+
+  // Towering fluted abyssal pillars rising from the void (outer tiles + margin when unchunked)
+  const list = outsideSpots(b, rockTiles, quality === 'low' ? 3 : 6, area);
+  const pillarSpots = list.filter((s) => !s.near && r() < (quality === 'low' ? 0.14 : 0.22));
+  const seg = quality === 'low' ? 6 : 10;
+  const colGeo = k.geo(
+    merge([
+      new THREE.BoxGeometry(0.68, 0.36, 0.68).translate(0, 0.18, 0),
+      new THREE.CylinderGeometry(0.24, 0.29, 3.6, seg, 1).translate(0, 2.16, 0),
+      new THREE.CylinderGeometry(0.35, 0.25, 0.22, seg, 1).translate(0, 4.07, 0),
+    ]),
+  );
+  const bandGeo = k.geo(new THREE.TorusGeometry(0.285, 0.028, 6, seg).rotateX(Math.PI / 2));
+  const heights = pillarSpots.map(() => 0.45 + r() * 0.95);
+
+  k.inst('abyssal-pillars', colGeo, obsidianMat, pillarSpots.length, (o, i) => {
+    const s = pillarSpots[i];
+    o.position.set(s.x, -0.35, s.z);
+    o.rotation.y = r() * Math.PI;
+    o.scale.set(0.85 + r() * 0.35, heights[i], 0.85 + r() * 0.35);
+    return 0.58 + r() * 0.32;
+  }, quality === 'high');
+
+  const bands = k.inst('abyssal-rune-bands', bandGeo, runeMat, pillarSpots.length, (o, i) => {
+    const s = pillarSpots[i];
+    o.position.set(s.x, -0.35 + 1.55 * heights[i], s.z);
+    o.scale.set(0.95, 1, 0.95);
+  });
+  if (bands) bands.userData.noAO = true;
+
+  return {
+    group: k.group,
+    update(time) {
+      runeMat.emissiveIntensity = 1.25 + 0.42 * Math.sin(time * 0.95);
+    },
+    dispose: () => k.dispose(),
+  };
+}
+
+/** Gatehouse exterior: rubble bed and breached roof masonry / fallen arch ribs framing moonlit shafts. */
+function breachOutside(ctx: OutsideCtx): OutsideDressing {
+  const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
+  const k = new Kit(fog, quality === 'high');
+  k.group.name = 'outside:breach';
+  const r = rng(seed + 823);
+  const stoneMat = k.mat(stoneMaterial(biome.stone));
+  const darkMat = k.mat(stoneMaterial(biome.trim));
+  const rockMat = k.mat(rockMaterial(biome.rock));
+
+  const bedGeo = k.geo(new THREE.BoxGeometry(1, 0.28, 1));
+  k.inst('breach-bed', bedGeo, rockMat, rockTiles.length, (o, idx) => {
+    const i = rockTiles[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x, 0.02, p.z);
+    return 0.72 + r() * 0.28;
+  });
+
+  // Fallen voussoir / rubble chunks
+  const rubbleGeo = k.geo(lumpy(new THREE.BoxGeometry(0.46, 0.24, 0.36), 0.28, seed + 83));
+  k.inst('breach-rubble', rubbleGeo, stoneMat, rockTiles.length, (o, idx) => {
+    const i = rockTiles[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    const near = isNearFloor(b, i);
+    const sc = near ? 0.55 + r() * 0.3 : 0.7 + r() * 0.75;
+    o.position.set(p.x + (r() - 0.5) * (near ? 0.14 : 0.4), 0.16, p.z + (r() - 0.5) * (near ? 0.14 : 0.4));
+    o.rotation.set((r() - 0.5) * 0.55, r() * Math.PI, (r() - 0.5) * 0.55);
+    o.scale.setScalar(sc);
+    return 0.7 + r() * 0.38;
+  });
+
+  // Broken parapet piers & jutting vault ribs framing open sky breaches
+  const ribSpots = rockTiles.filter((i) => !isNearFloor(b, i) && r() < (quality === 'low' ? 0.16 : 0.3));
+  const ribGeo = k.geo(
+    merge([
+      new THREE.BoxGeometry(0.28, 1.15, 0.34).translate(0, 0.575, 0),
+      new THREE.BoxGeometry(0.32, 0.2, 0.48).rotateX(0.36).translate(0, 1.12, 0.12),
+    ]),
+  );
+  k.inst('breach-ribs', ribGeo, darkMat, ribSpots.length, (o, idx) => {
+    const i = ribSpots[idx];
+    const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+    o.position.set(p.x + (r() - 0.5) * 0.22, 0.08, p.z + (r() - 0.5) * 0.22);
+    o.rotation.y = Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.25;
+    o.scale.set(0.85 + r() * 0.35, 0.7 + r() * 0.95, 0.85 + r() * 0.35);
+    return 0.65 + r() * 0.35;
+  }, quality === 'high');
+
+  void area;
+  return { group: k.group, update: () => {}, dispose: () => k.dispose() };
+}
+
+/** Rock beyond the floor: a low bed, boulders on it, a stalagmite here and there (a cave: many more, glowing pockets, and limestone rim-stones). */
 function rockOutside(ctx: OutsideCtx, cave: boolean): OutsideDressing | null {
   const { b, rockTiles, biome, quality, seed, fog, group, owned, dummy, tint } = ctx;
   const r = rng(seed + 202);
@@ -747,8 +1206,28 @@ function rockOutside(ctx: OutsideCtx, cave: boolean): OutsideDressing | null {
     m.name = name;
     group.add(m);
   }
-  // crystal and fungus pockets glowing in the rock
-  if (cave && quality !== 'low') return caveDressing(b, rockTiles, seed, fog);
+  // crystal and fungus pockets glowing in the rock, plus collapsed limestone rim-stones
+  if (cave && quality !== 'low') {
+    const rimGeo = new THREE.BoxGeometry(0.42, 0.16, 0.28);
+    owned.push(rimGeo);
+    const rimTiles = rockTiles.filter((i) => isNearFloor(b, i) && rs() < 0.38);
+    if (rimTiles.length) {
+      const rims = new THREE.InstancedMesh(rimGeo, rockMat, rimTiles.length);
+      rimTiles.forEach((i, k) => {
+        const p = tileToWorld(b, i % b.w, Math.floor(i / b.w));
+        dummy.position.set(p.x + (rs() - 0.5) * 0.24, 0.18, p.z + (rs() - 0.5) * 0.24);
+        dummy.rotation.set((rs() - 0.5) * 0.3, rs() * Math.PI * 2, (rs() - 0.5) * 0.3);
+        dummy.scale.set(0.8 + rs() * 0.7, 0.7 + rs() * 0.8, 0.8 + rs() * 0.6);
+        dummy.updateMatrix();
+        rims.setMatrixAt(k, dummy.matrix);
+      });
+      dummy.scale.set(1, 1, 1);
+      rims.receiveShadow = true;
+      rims.name = 'limestone-rims';
+      group.add(rims);
+    }
+    return caveDressing(b, rockTiles, seed, fog);
+  }
   return null;
 }
 
@@ -759,4 +1238,9 @@ export const OUTSIDES: Record<Outside, (ctx: OutsideCtx) => OutsideDressing | nu
   yard: (c) => buildOutside('yard', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, earthMaterial(c.biome.rock)),
   drowned: (c) => buildOutside('drowned', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null),
   ruin: (c) => buildOutside('ruin', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null),
+  forge: forgeOutside,
+  mine: mineOutside,
+  flooded: floodedOutside,
+  throne: throneOutside,
+  breach: breachOutside,
 };

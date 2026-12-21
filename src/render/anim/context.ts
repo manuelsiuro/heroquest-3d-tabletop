@@ -171,7 +171,11 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
         hooks.sound('bow');
         const flight = world.fx.bolt('arrow', world.chest(hero), world.chest(tile).setY(shotAt));
         await pause(flight * 0.9);
-      } else hooks.sound('swing');
+      } else {
+        const w = sh.heroes.find((hh) => hh.id === sh.active)?.equipment.weapon;
+        const cls = w === 'war_axe' ? 'heavy' : w === 'staff' ? 'blunt' : w === 'short_sword' || w === 'broadsword' ? 'blade' : sh.active === 'runesmith' ? 'heavy' : sh.active === 'arcanist' ? 'blunt' : 'blade';
+        hooks.sound(`swing_${cls}`);
+      }
     },
     killStreak(by, n) {
       if (!by || !n) return;

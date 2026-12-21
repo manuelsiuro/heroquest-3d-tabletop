@@ -14,26 +14,67 @@ export interface Highlights {
   selected?: number | null;
 }
 
+export interface PathDir {
+  dx: number;
+  dz: number;
+  /** 1 = directional step chevron, 2 = final destination reticle. */
+  kind: 1 | 2;
+  step: number;
+}
+
+/**
+ * Compute directional chevron metadata for a contiguous orthogonal path.
+ * Non-adjacent lists (e.g. barrel blast victims) yield an empty map so they keep square highlights.
+ */
+export function computePathDirs(w: number, path?: number[]): Map<number, PathDir> {
+  const out = new Map<number, PathDir>();
+  if (!path || path.length < 2) return out;
+  for (let k = 0; k < path.length - 1; k++) {
+    const a = path[k];
+    const b = path[k + 1];
+    const ax = a % w;
+    const ay = (a - ax) / w;
+    const bx = b % w;
+    const by = (b - bx) / w;
+    if (Math.abs(bx - ax) + Math.abs(by - ay) !== 1) return new Map();
+    out.set(a, { dx: bx - ax, dz: by - ay, kind: 1, step: k });
+  }
+  const last = path[path.length - 1];
+  const prev = path[path.length - 2];
+  const px = prev % w;
+  const py = (prev - px) / w;
+  const lx = last % w;
+  const ly = (last - lx) / w;
+  out.set(last, { dx: lx - px, dz: ly - py, kind: 2, step: path.length - 1 });
+  return out;
+}
+
 /** One instanced glowing square per highlighted tile. */
 export class TileOverlay {
   readonly mesh: THREE.InstancedMesh;
   private geo: THREE.PlaneGeometry;
   private mat: THREE.ShaderMaterial;
+  private dirAttr: THREE.InstancedBufferAttribute;
 
   constructor(private b: { w: number; h: number }) {
     const n = b.w * b.h;
     this.geo = new THREE.PlaneGeometry(0.94, 0.94);
     this.geo.rotateX(-Math.PI / 2);
+    this.dirAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+    this.geo.setAttribute('aDir', this.dirAttr);
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uTime: { value: 0 } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
+        attribute vec4 aDir;
         varying vec2 vUv;
         varying vec3 vCol;
+        varying vec4 vDir;
         void main() {
           vUv = uv;
+          vDir = aDir;
           vCol = vec3(1.0);
           #ifdef USE_INSTANCING_COLOR
           vCol = instanceColor;
@@ -44,13 +85,39 @@ export class TileOverlay {
         uniform float uTime;
         varying vec2 vUv;
         varying vec3 vCol;
+        varying vec4 vDir;
         void main() {
           vec2 q = abs(vUv - 0.5) * 2.0;
           float box = max(q.x, q.y);
           float edge = smoothstep(0.62, 0.93, box) * (1.0 - smoothstep(0.93, 1.0, box));
           float fill = 0.16 * (1.0 - smoothstep(0.0, 0.95, box));
           float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
-          gl_FragColor = vec4(vCol * (edge * 0.9 + fill) * pulse, 1.0);
+          float alpha = (edge * 0.9 + fill) * pulse;
+          if (vDir.z > 0.5 && vDir.z < 1.5) {
+            // Directional double chevron oriented along (vDir.x, -vDir.y) in UV space
+            vec2 p = vUv - 0.5;
+            vec2 fwd = normalize(vec2(vDir.x, -vDir.y));
+            vec2 right = vec2(-fwd.y, fwd.x);
+            float u = dot(p, fwd);
+            float v = abs(dot(p, right));
+            float wave = 0.72 + 0.28 * sin(uTime * 5.0 - vDir.w * 0.85);
+            float d1 = abs((u - 0.08) + v * 0.95);
+            float d2 = abs((u + 0.14) + v * 0.95);
+            float chev = max(
+              (1.0 - smoothstep(0.025, 0.075, d1)) * step(v, 0.3),
+              (1.0 - smoothstep(0.025, 0.075, d2)) * step(v, 0.26)
+            );
+            alpha = (edge * 0.55 + fill * 0.85 + chev * 0.95 * wave) * pulse;
+          } else if (vDir.z >= 1.5) {
+            // Pulsing destination diamond reticle
+            vec2 p = abs(vUv - 0.5) * 2.0;
+            float dm = p.x + p.y;
+            float ring = smoothstep(0.42, 0.58, dm) * (1.0 - smoothstep(0.58, 0.74, dm));
+            float core = 1.0 - smoothstep(0.12, 0.24, dm);
+            float beat = 0.8 + 0.25 * sin(uTime * 4.5);
+            alpha = (edge * 0.7 + fill + (ring * 0.95 + core * 0.65) * beat) * pulse;
+          }
+          gl_FragColor = vec4(vCol * alpha, 1.0);
         }`,
     });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, n);
@@ -74,7 +141,9 @@ export class TileOverlay {
     if (h.selected != null) for (const i of usable) if (!colors.has(i)) set(i, 0xff9a3a, 0.5);
     if (h.selected != null) set(h.selected, 0xffe2a0, 0.9);
     if (h.hover != null && !colors.has(h.hover)) set(h.hover, 0xffffff, 0.35);
+    const pathDirs = computePathDirs(this.b.w, h.path);
     const m = new THREE.Matrix4();
+    const dirs = this.dirAttr.array as Float32Array;
     let k = 0;
     colors.forEach((c, i) => {
       const x = i % this.b.w;
@@ -84,10 +153,24 @@ export class TileOverlay {
       m.makeTranslation(p.x, 0.045, p.z);
       this.mesh.setMatrixAt(k, m);
       this.mesh.setColorAt(k, c);
+      const pd = pathDirs.get(i);
+      const o = k * 4;
+      if (pd) {
+        dirs[o] = pd.dx;
+        dirs[o + 1] = pd.dz;
+        dirs[o + 2] = pd.kind;
+        dirs[o + 3] = pd.step;
+      } else {
+        dirs[o] = 0;
+        dirs[o + 1] = 0;
+        dirs[o + 2] = 0;
+        dirs[o + 3] = 0;
+      }
       k++;
     });
     this.mesh.count = k;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.dirAttr.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 

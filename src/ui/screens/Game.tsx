@@ -68,6 +68,17 @@ export interface QuestEnd {
 
 const VIEWS: CameraView[] = ['table', 'iso', 'top', 'hero'];
 
+/** 2 if a visible alive boss is in Phase 2, 1 if engaged, else 0. */
+function bossAudioLevel(s: GameState, vis: ArrayLike<number>, w: number): 0 | 1 | 2 {
+  let lvl: 0 | 1 | 2 = 0;
+  for (const m of s.monsters) {
+    if (!m.alive || !m.boss) continue;
+    if (m.phase === 2) return 2;
+    if (m.aware && vis[m.y * w + m.x]) lvl = 1;
+  }
+  return lvl;
+}
+
 /** The chronicle keeps this many lines. */
 const LOG_LINES = 200;
 
@@ -152,7 +163,15 @@ export function Game(props: {
 
   // the setting's background, with the tide and a collapse already under way (a resumed quest)
   useEffect(() => {
-    if (world.current) audio.setScene(quest.biome, { dread: dreadLevel(sRef.current), collapse: Boolean(sRef.current.collapse) });
+    if (world.current) {
+      const vis = visibleOf(sRef.current);
+      const b = boardOfState(sRef.current);
+      audio.setScene(quest.biome, {
+        dread: dreadLevel(sRef.current),
+        collapse: Boolean(sRef.current.collapse),
+        boss: bossAudioLevel(sRef.current, vis, b.w),
+      });
+    }
     // once per quest, after the table is built
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -268,6 +287,7 @@ export function Game(props: {
         if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
         // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
         if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
+        if (e.t === 'bossPhase') audio.setBoss(2);
         const lines = linesFor([e], res.state, round, nar);
         if (lines.length) {
           logRef.current = [...logRef.current.slice(1 - LOG_LINES), ...lines];
@@ -293,6 +313,7 @@ export function Game(props: {
       const vis = visibleOf(res.state);
       const b = boardOfState(res.state);
       audio.setIntensity(res.state.monsters.some((m) => m.alive && m.aware && vis[m.y * b.w + m.x]) ? 1 : 0);
+      audio.setBoss(bossAudioLevel(res.state, vis, b.w));
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
       if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
