@@ -280,6 +280,8 @@ export default function App() {
           questId={next}
           floor={d.floor + 1}
           floors={d.floors}
+          campaign={campaign ?? undefined}
+          onCampaign={updateCampaign}
           onReady={() => startQuest(next, null, mutators)}
         />
       ) : null;

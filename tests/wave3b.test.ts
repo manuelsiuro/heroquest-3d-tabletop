@@ -8,7 +8,11 @@ import {
 } from '../src/content/difficulty';
 import { DREAD } from '../src/content/dread';
 import { HEROES } from '../src/content/heroes';
+import { buyMerchantOffer, merchantStock } from '../src/content/delve/merchant';
+import { DELVE_BOSSES, DELVE_GEN, delveId, delveObjective } from '../src/content/delve/spec';
+import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
+import { validateQuest } from '../src/engine/validate';
 import { boardOf } from '../src/engine/board';
 import { canHealWound, finishQuest, healWound, newCampaign } from '../src/engine/campaign';
 import { computeVisible } from '../src/engine/los';
@@ -148,5 +152,87 @@ describe('Wave 3B: delve mutators', () => {
       const elites = s.monsters.filter((m) => !m.boss && m.elite);
       expect(elites.length).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe('Wave 3B-2: Deep Vaults expansion', () => {
+  it('bumps DELVE_GEN to 3 and includes graveyard, sunken, and ruin biomes', () => {
+    expect(DELVE_GEN).toBe(3);
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const q = questById(delveId({ size: 'long', floors: 3, floor: 0, seed }));
+      seen.add(q.biome);
+      expect(validateQuest(q), q.id).toEqual([]);
+    }
+    expect(seen.has('graveyard')).toBe(true);
+    expect(seen.has('sunken')).toBe(true);
+    expect(seen.has('ruin')).toBe(true);
+  });
+
+  it('rotates Delve final-floor bosses while keeping id deep_warden', () => {
+    const bossNames = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const q = questById(delveId({ size: 'long', floors: 2, floor: 1, seed }));
+      const boss = q.monsters.find((m) => m.boss)!;
+      expect(boss.id).toBe('deep_warden');
+      expect(boss.name).toBeDefined();
+      bossNames.add(boss.name!);
+      expect(validateQuest(q), q.id).toEqual([]);
+    }
+    expect(bossNames.size).toBe(DELVE_BOSSES.length);
+  });
+
+  it('rotates valid objectives on middle Delve floors (seal, retrieve, rescue, escape)', () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const spec = { size: 'long' as const, floors: 3, floor: 1, seed };
+      const q = questById(delveId(spec));
+      expect(validateQuest(q), q.id).toEqual([]);
+      kinds.add(q.objective.kind);
+      expect(['seal', 'retrieve', 'rescue', 'escape']).toContain(delveObjective(spec));
+    }
+    expect(kinds.has('seal')).toBe(true);
+    expect(kinds.has('retrieve')).toBe(true);
+    expect(kinds.has('rescue')).toBe(true);
+    expect(kinds.has('escape')).toBe(true);
+  });
+
+  it('scales enemy stats on deeper floors and validates lever/portcullis & chasm/bridge setpieces', () => {
+    let scaled = 0;
+    let levers = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const q = questById(delveId({ size: 'vast', floors: 4, floor: 3, seed }));
+      expect(validateQuest(q), q.id).toEqual([]);
+      for (const m of q.monsters) {
+        if (m.boss) continue;
+        const base = MONSTERS[m.type];
+        if ((m.body ?? base.body) > base.body || (m.atk ?? base.atk) > base.atk || (m.def ?? base.def) > base.def) scaled++;
+      }
+      if ((q.pieces ?? []).some((p) => p.type === 'lever')) levers++;
+    }
+    expect(scaled).toBeGreaterThan(0);
+    expect(levers).toBeGreaterThan(0);
+  });
+
+  it('merchantStock is deterministic, discounted, includes draught, and buyMerchantOffer updates gold & inventory', () => {
+    const id = delveId({ size: 'long', floors: 3, floor: 1, seed: 42 });
+    const stockA = merchantStock(id);
+    const stockB = merchantStock(id);
+    expect(stockA).toEqual(stockB);
+    expect(stockA.length).toBe(4);
+    expect(stockA[0].item).toBe('draught');
+    for (const offer of stockA) {
+      expect(offer.price).toBeLessThan(offer.basePrice);
+    }
+
+    const camp = newCampaign();
+    const rich = {
+      ...camp,
+      party: camp.party.map((h) => (h.cls === 'sellsword' ? { ...h, gold: 200, draughts: 0 } : h)),
+    };
+    const after = buyMerchantOffer(rich, 'sellsword', stockA[0]);
+    const ss = after.party.find((h) => h.cls === 'sellsword')!;
+    expect(ss.gold).toBe(200 - stockA[0].price);
+    expect(ss.draughts).toBe(1);
   });
 });

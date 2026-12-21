@@ -139,6 +139,40 @@ export function withDoorWorks(q: QuestDef, spec: DelveSpec, attempt: number, vau
     stuck++;
   }
 
+  // one lever + portcullis pair on a loop door (both sides stay reachable even while shut)
+  if (spec.size === 'long' || spec.size === 'vast' || spec.size === 'huge') {
+    for (const i of plain()) {
+      const d = out.doors[i];
+      d.portcullis = true;
+      const reach = reachNow().reach;
+      const goalOk = sideReached(d, reach, W) === 2 && reach[goal] === 1 && objectiveTilesOk(out, reach, W, b);
+      if (!goalOk) {
+        delete d.portcullis;
+        continue;
+      }
+      const near = nearSide(d, reach, W);
+      const dist = stepsIn(b, reach, near);
+      const cands: number[] = [];
+      for (let t = 0; t < reach.length; t++) {
+        if (!reach[t] || dist[t] < 2 || dist[t] > 5 || b.region[t] <= 0) continue;
+        if (occ.taken[t] || occ.solid[t] || occ.doorway[t]) continue;
+        if (out.monsters.some((m) => m.y * W + m.x === t)) continue;
+        if (keys.some((kk) => kk.y * W + kk.x === t)) continue;
+        if (!roomStaysOpen(b.roomTiles[b.region[t]], W, occ.solid, [t])) continue;
+        cands.push(t);
+      }
+      if (!cands.length) {
+        delete d.portcullis;
+        continue;
+      }
+      const spot = cands[Math.floor(r() * cands.length)];
+      out.pieces!.push({ type: 'lever', x: spot % W, y: Math.floor(spot / W), door: `d${i + 1}` });
+      occ.taken[spot] = 1;
+      occ.solid[spot] = 1;
+      break;
+    }
+  }
+
   if (keys.length) out.keys = keys;
   return out;
 }
@@ -152,12 +186,23 @@ function markDoorway(o: Occupancy, d: DoorDef, W: number) {
 /** An ordinary door: not secret, not a portcullis, nothing of this module's yet. */
 const isPlain = (d: DoorDef) => !d.secret && !d.portcullis && d.lock === undefined && !d.stuck && !d.rune;
 
-/** The tile the floor's goal stands on: the stair down, or the warden. */
+/** The tile the floor's goal stands on: the stair down, the warden, or the first ward altar. */
 function goalTile(q: QuestDef, W: number): number {
   if (q.exit) return q.exit[1] * W + q.exit[0];
   const o = q.objective;
+  if (o.kind === 'seal' && q.props?.length) return q.props[0].y * W + q.props[0].x;
   const m = o.kind === 'slay' ? q.monsters.find((mm) => mm.id === o.target) : undefined;
   return m ? m.y * W + m.x : q.start[0][1] * W + q.start[0][0];
+}
+
+/** Verifies every objective prop, relic chest, and companion stays reachable. */
+function objectiveTilesOk(q: QuestDef, reach: Uint8Array, W: number, b: Board): boolean {
+  const adjReached = (i: number) =>
+    reach[i] === 1 || [0, 1, 2, 3].some((d) => b.edge[i * 4 + d] === EDGE_OPEN && reach[i + DY[d] * W + DX[d]] === 1);
+  if (q.props?.some((p) => !adjReached(p.y * W + p.x))) return false;
+  if (q.companion && !adjReached(q.companion.y * W + q.companion.x)) return false;
+  if (q.chests.some((c) => c.relic && !adjReached(c.y * W + c.x))) return false;
+  return true;
 }
 
 /** The tile of a door's two that lies in `reach`. */

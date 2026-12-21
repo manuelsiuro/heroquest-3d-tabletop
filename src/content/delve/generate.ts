@@ -11,7 +11,7 @@ import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
 import { addSidequests } from './sidequests';
-import { DELVE, DELVE_SIZES, delveId, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
+import { DELVE, DELVE_SIZES, delveBossFor, delveId, delveObjective, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
 interface Room {
@@ -30,8 +30,8 @@ interface Room {
   drawn: number;
 }
 
-/** The settings floors are drawn from, from the first floor down (the last floor is always a throne hall). */
-const DEPTHS: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'cavern', 'flooded'];
+/** The settings floors are drawn from, from the first floor down (the last floor of a multi-floor delve is always a throne hall). */
+const DEPTHS: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'cavern', 'flooded', 'graveyard', 'sunken', 'ruin'];
 
 /** Room themes each setting uses, with weights. */
 const THEMES_OF: Record<Biome, Array<[Theme, number]>> = {
@@ -42,9 +42,9 @@ const THEMES_OF: Record<Biome, Array<[Theme, number]>> = {
   cavern: [['hall', 3], ['crypt', 2], ['flooded', 1], ['shrine', 1]],
   flooded: [['flooded', 4], ['crypt', 2], ['shrine', 1], ['hall', 1]],
   throne: [['throne', 1], ['hall', 3], ['library', 2], ['shrine', 2], ['crypt', 1]],
-  graveyard: [['crypt', 1]],
-  sunken: [['flooded', 1]],
-  ruin: [['hall', 1]],
+  graveyard: [['crypt', 4], ['shrine', 2], ['hall', 2], ['cell', 1]],
+  sunken: [['flooded', 4], ['hall', 2], ['crypt', 2], ['cell', 1]],
+  ruin: [['hall', 4], ['shrine', 2], ['library', 2], ['crypt', 1]],
 };
 
 /** Furniture by room theme: [type, weight, length (1 or 2)]. */
@@ -384,7 +384,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     }
   });
 
-  // terrain: water in flooded rooms, embers in forges, rubble here and there
+  // terrain: water in flooded rooms, embers in forges, rubble here and there, chasms/bridges in large rooms
   const ground = (m: Room, type: Terrain, n: number) => {
     for (let c = 0, tries = 0; c < n && tries < n * 8; tries++) {
       const i = anyTile(m);
@@ -403,6 +403,36 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     else if (m.theme === 'forge' && r() < 0.6) ground(m, 'embers', 1 + Math.floor(r() * 2));
     else if (r() < 0.25) ground(m, 'rubble', 1 + Math.floor(r() * 3));
     if (depth >= 2 && r() < 0.12) ground(m, 'dark', 2 + Math.floor(r() * 3));
+    // Chasm + bridge setpiece in large interior rooms (always keeps room 4-connected even if bridge is cut)
+    if (k !== exitRoom && m.w >= 5 && m.h >= 5 && area >= 20 && r() < 0.25) {
+      const hasAdjDoor = (idx: number) => {
+        const ix = idx % W;
+        const iy = (idx - ix) / W;
+        return [0, 1, 2, 3].some((d) => doorTiles.has((iy + DY[d]) * W + (ix + DX[d])));
+      };
+      const interior = m.tiles.filter((i) => !taken[i] && !solid[i] && !doorTiles.has(i) && !hasAdjDoor(i) && wallSide(m, i % W, Math.floor(i / W)) < 0);
+      if (interior.length) {
+        const ci = interior[Math.floor(r() * interior.length)];
+        if (staysOpen(m, [ci])) {
+          const cx0 = ci % W;
+          const cy0 = Math.floor(ci / W);
+          terrain.push({ type: 'chasm', x: cx0, y: cy0 });
+          taken[ci] = 1;
+          solid[ci] = 1;
+          for (let d = 0; d < 4; d++) {
+            const bx = cx0 + DX[d];
+            const by = cy0 + DY[d];
+            const bi = by * W + bx;
+            if (grid[bi] === k && !taken[bi] && !solid[bi] && !doorTiles.has(bi) && !hasAdjDoor(bi) && wallSide(m, bx, by) < 0 && staysOpen(m, [bi])) {
+              pieces.push({ type: 'bridge', x: bx, y: by, tiles: [[bx, by]] });
+              taken[bi] = 1;
+              solid[bi] = 1;
+              break;
+            }
+          }
+        }
+      }
+    }
   });
 
   // pieces: powder barrels in forges and halls, a chandelier over the middle of a big hall
@@ -464,12 +494,12 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     monsters.push({ type: r() < 0.5 ? 'hound' : 'goblin', x: i % W, y: Math.floor(i / W) });
     taken[i] = 1;
   }
-  // the last floor's master waits by the far wall of the throne hall
+  // the last floor's master waits by the far wall of the throne hall (rotates among DELVE_BOSSES)
   if (last) {
     const i = spot(E, 60);
     if (i >= 0) {
-      const { type, body, atk, def, phase2At, phase2Summon } = DELVE.warden;
-      monsters.push({ id: 'deep_warden', type, x: i % W, y: Math.floor(i / W), name: 'boss.deepWarden', boss: true, body, atk, def, phase2At, phase2Summon: phase2Summon.slice() });
+      const { name, type, body, atk, def, phase2At, phase2Summon } = delveBossFor(spec);
+      monsters.push({ id: 'deep_warden', type, x: i % W, y: Math.floor(i / W), name, boss: true, body, atk, def, phase2At, phase2Summon: phase2Summon.slice() });
       taken[i] = 1;
     }
   }
@@ -483,6 +513,56 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     if (i < 0 || doorTiles.has(i) || !reach[i]) continue;
     traps.push({ x: i % W, y: Math.floor(i / W), type: trapTypes[Math.floor(r() * 3)] });
     taken[i] = 1;
+  }
+
+  // ---- varied middle-floor objectives (seal altars, retrieve relic, rescue captive)
+  let objective: QuestDef['objective'] = last ? { kind: 'slay', target: 'deep_warden' } : { kind: 'escape' };
+  const objProps: NonNullable<QuestDef['props']> = [];
+  let objCompanion: QuestDef['companion'];
+  let objExit: [number, number] | undefined = last ? undefined : exit;
+  if (!last) {
+    const kind = delveObjective(spec);
+    const farRooms = rooms
+      .map((m, k) => ({ m, k, d: walk[m.tiles[0]] }))
+      .filter(({ k, d }) => k > 0 && live[k] && k !== exitRoom && d >= 0)
+      .sort((a, b) => b.d - a.d);
+    const exitDist = walk[E.tiles[0]];
+    const midRooms = [...farRooms].sort((a, b) => Math.abs(a.d - exitDist * 0.55) - Math.abs(b.d - exitDist * 0.55));
+    if (kind === 'seal' && farRooms.length >= 2) {
+      const placed: Array<{ x: number; y: number }> = [];
+      for (const { m } of farRooms) {
+        if (placed.length >= 2) break;
+        const t = m.tiles.find((i) => !taken[i] && !solid[i] && !doorTiles.has(i) && staysOpen(m, [i]));
+        if (t === undefined) continue;
+        taken[t] = 1;
+        solid[t] = 1;
+        placed.push({ x: t % W, y: Math.floor(t / W) });
+      }
+      if (placed.length === 2) {
+        placed.forEach((p, idx) => objProps.push({ id: `a${idx + 1}`, type: 'ward_altar', x: p.x, y: p.y }));
+        objective = { kind: 'seal' };
+        objExit = undefined;
+      }
+    } else if (kind === 'retrieve') {
+      for (const { m } of midRooms) {
+        const t = m.tiles.find((i) => onWall(m, i % W, Math.floor(i / W)) && !taken[i] && !solid[i] && !doorTiles.has(i) && staysOpen(m, [i]));
+        if (t === undefined) continue;
+        taken[t] = 1;
+        solid[t] = 1;
+        chests.push({ id: 'c_relic', x: t % W, y: Math.floor(t / W), gold: 40 + depth * 20, relic: 'vault_relic' });
+        objective = { kind: 'retrieve', relic: 'vault_relic' };
+        break;
+      }
+    } else if (kind === 'rescue') {
+      for (const { m } of midRooms) {
+        const t = m.tiles.find((i) => !taken[i] && !solid[i] && !doorTiles.has(i));
+        if (t === undefined) continue;
+        taken[t] = 1;
+        objCompanion = { x: t % W, y: Math.floor(t / W) };
+        objective = { kind: 'rescue' };
+        break;
+      }
+    }
   }
 
   // ---- out: rooms left without a way in are filled back with rock
@@ -510,7 +590,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     themes,
     biome,
     start,
-    exit: last ? undefined : exit,
+    exit: objExit,
     doors: doors.filter((d) => reached(d.x, d.y)),
     monsters: monsters.filter((m) => reached(m.x, m.y)),
     chests: chests.filter((c) => reached(c.x, c.y)),
@@ -518,7 +598,9 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     traps,
     terrain: terrain.filter((t) => reached(t.x, t.y)),
     pieces: pieces.filter((p) => reached(p.x, p.y)),
-    objective: last ? { kind: 'slay', target: 'deep_warden' } : { kind: 'escape' },
+    ...(objProps.length ? { props: objProps } : {}),
+    ...(objCompanion ? { companion: objCompanion } : {}),
+    objective,
     wanderer: depth >= 2 ? 'orc' : 'goblin',
     reward: last ? DELVE.reward.last + DELVE.reward.lastPerFloor * spec.floors : DELVE.reward.floor + DELVE.reward.floorPerDepth * depth,
     roomShapes,

@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react';
-import { MUTATOR_DEFS } from '../../content/difficulty';
+import { useEffect, useMemo, useState } from 'react';
+import { MUTATOR_DEFS, WOUND_HEAL_COST } from '../../content/difficulty';
+import { buyMerchantOffer, merchantStock } from '../../content/delve/merchant';
 import { questById } from '../../content/quests';
 import { DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
-import { DELVE_MUTATORS, type DelveMutator } from '../../engine/types';
+import { canHealWound, healWound, type Campaign } from '../../engine/campaign';
+import { DELVE_MUTATORS, HERO_ORDER, type DelveMutator, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
+import { ItemArt } from '../forge/itemArt';
 import { ScreenHeader } from '../forge/screen';
 import { useMenuStage } from '../stage/menuStage';
 
@@ -140,25 +144,126 @@ export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMu
 }
 
 /**
- * The stair between two floors: a short dark screen while the next floor is made (the generator
- * takes a few milliseconds; the pause is for the feel of going down), then the floor starts.
+ * The wayfarer camp between two delve floors: pre-generates the next floor and lets the party
+ * buy discounted consumables (or tend Grimdark wounds) from the traveling merchant before descending.
  */
-export function DescendScreen(props: { questId: string; floor: number; floors: number; onReady(): void }) {
+export function DescendScreen(props: {
+  questId: string;
+  floor: number;
+  floors: number;
+  campaign?: Campaign;
+  onCampaign?(c: Campaign): void;
+  onReady(): void;
+}) {
   useLang();
-  const { questId, onReady } = props;
+  const { questId, campaign, onCampaign, onReady } = props;
+  const [who, setWho] = useState<HeroClass>('sellsword');
+  const stock = useMemo(() => merchantStock(questId), [questId]);
   useEffect(() => {
-    // made now (questById keeps it), so the game screen opens at once
-    const t0 = performance.now();
     questById(questId);
-    const id = window.setTimeout(onReady, Math.max(0, 1400 - (performance.now() - t0)));
-    return () => window.clearTimeout(id);
-  }, [questId, onReady]);
+  }, [questId]);
+  const hero = campaign?.party.find((h) => h.cls === who);
   return (
-    <div className="forge-ui relative flex h-full w-full flex-col items-center justify-center gap-3 bg-[#050405] px-4 text-center" role="status" aria-live="polite">
-      <Icon name="flame" size={34} className="text-[#ff9a4a]" />
-      <p className="f-kicker">{t('delve.descending')}</p>
-      <h1 className="f-title text-[2rem] sm:text-[2.6rem]">{t('delve.loading', { floor: props.floor, floors: props.floors })}</h1>
-      <p className="text-[1rem] text-[#cdbb98] italic">{t('delve.loadingHint')}</p>
+    <div className="forge-ui relative flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,rgba(22,15,11,0.92)_10%,#050405_85%)] px-3 py-6">
+      <article className="f-panel anim-rise pointer-events-auto flex max-h-full w-full max-w-xl min-h-0 flex-col [--fw:20px]">
+        <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-3">
+          <div className="text-center">
+            <p className="f-kicker">{t('merchant.kicker')}</p>
+            <h1 className="f-title text-[1.7rem] leading-tight sm:text-[2rem]">{t('delve.loading', { floor: props.floor, floors: props.floors })}</h1>
+            <p className="mt-1 text-[0.9rem] text-[#cdbb98] italic">{t('merchant.intro')}</p>
+          </div>
+          {campaign && onCampaign && hero && (
+            <>
+              <div className="flex justify-center gap-2" role="tablist" aria-label={t('campaign.party')}>
+                {HERO_ORDER.map((c) => {
+                  const h = campaign.party.find((x) => x.cls === c)!;
+                  return (
+                    <button
+                      key={c}
+                      role="tab"
+                      aria-selected={c === who}
+                      className={`f-tab ${c === who ? 'is-on' : ''}`}
+                      onClick={() => {
+                        audio.play('click');
+                        setWho(c);
+                      }}
+                    >
+                      <FramedPortrait cls={c} size={42} hot={c === who} dim={c !== who} />
+                      <span className="f-num flex items-center gap-0.5 text-[0.75rem] text-[#e8c27a]">
+                        <Icon name="coin" size={11} />
+                        {h.gold}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {(hero.wounds ?? 0) > 0 && (
+                <div className="flex items-center justify-between gap-2 rounded-sm border border-[rgba(255,122,106,0.45)] bg-[rgba(70,18,14,0.5)] px-3 py-1.5">
+                  <span className="text-[0.8rem] font-semibold text-[#ffd5ce]">{t('wound.badge', { n: hero.wounds! })}</span>
+                  <button
+                    className={`f-btn !min-h-8 !px-2.5 !text-[0.76rem] ${canHealWound(hero) ? '' : 'f-btn-ember'}`}
+                    disabled={Boolean(canHealWound(hero))}
+                    onClick={() => {
+                      audio.play('heal');
+                      onCampaign(healWound(campaign, who));
+                    }}
+                  >
+                    {t('wound.heal', { cost: WOUND_HEAL_COST })}
+                  </button>
+                </div>
+              )}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="f-kicker !text-[0.62rem]">{t('merchant.title')}</span>
+                  <span className="rounded-sm border border-[rgba(232,194,122,0.4)] bg-[rgba(60,42,16,0.5)] px-1.5 py-0.5 text-[0.66rem] font-bold text-[#e8c27a]">
+                    {t('merchant.discount')}
+                  </span>
+                </div>
+                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {stock.map((offer) => {
+                    const affordable = hero.gold >= offer.price;
+                    return (
+                      <li key={offer.item} className="f-socket flex items-center gap-2.5 p-2">
+                        <ItemArt id={offer.item} size={44} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-display text-[0.86rem] font-bold text-[#f0dcb4]">{t(`item.${offer.item}.name`)}</p>
+                          <p className="f-num text-[0.76rem] text-[#cdbb98]">
+                            <span className="mr-1 line-through opacity-55">{offer.basePrice}</span>
+                            <span className="text-[#f2cf87]">{offer.price}g</span>
+                          </p>
+                        </div>
+                        <button
+                          className={`f-btn !min-h-9 !px-2.5 !text-[0.76rem] ${affordable ? 'f-btn-ember' : ''}`}
+                          disabled={!affordable}
+                          onClick={() => {
+                            audio.play('buy');
+                            onCampaign(buyMerchantOffer(campaign, who, offer));
+                          }}
+                        >
+                          {t('merchant.buy')}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </>
+          )}
+        </div>
+        <div className="px-5 pt-1 pb-4">
+          <button
+            className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]"
+            onClick={() => {
+              audio.play('select');
+              onReady();
+            }}
+            data-autofocus
+          >
+            <Icon name="forward" size={18} />
+            {t('merchant.descend', { floor: props.floor })}
+          </button>
+        </div>
+      </article>
     </div>
   );
 }

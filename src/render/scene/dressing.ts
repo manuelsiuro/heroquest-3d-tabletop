@@ -252,14 +252,20 @@ function skylineTexture(seed: number): THREE.CanvasTexture {
   return t;
 }
 
-function yard(k: Kit, b: Board, list: Spot[], seed: number, bed: THREE.Material | null, q: Quality) {
+function yard(k: Kit, b: Board, list: Spot[], seed: number, bed: THREE.Material | null, q: Quality, area?: { x0: number; y0: number; x1: number; y1: number }) {
   const r = rng(seed + 11);
-  // earth under everything (the floor tiles lie on it)
+  // earth under everything (chunk-safe instanced quads when built on a chunked board)
   if (bed) {
-    const ground = new THREE.Mesh(k.geo(groundPlane(b, -0.012, 2)), k.mat(bed));
-    ground.receiveShadow = true;
-    ground.name = 'ground';
-    k.group.add(ground);
+    if (!area) {
+      const ground = new THREE.Mesh(k.geo(groundPlane(b, -0.012, 2)), k.mat(bed));
+      ground.receiveShadow = true;
+      ground.name = 'ground';
+      k.group.add(ground);
+    } else {
+      k.inst('ground-tiles', k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2)), k.mat(bed), list.length, (o, i) => {
+        o.position.set(list[i].x, -0.012, list[i].z);
+      });
+    }
   }
   const slabs: Array<[Spot, number]> = [];
   const bushes: Spot[] = [];
@@ -351,25 +357,27 @@ function yard(k: Kit, b: Board, list: Spot[], seed: number, bed: THREE.Material 
       true,
     );
   }
-  // far silhouettes all round, under the sky
-  const R = Math.max(b.w, b.h) * 0.5 + MARGIN + 6;
-  const alpha = skylineTexture(seed);
-  alpha.repeat.set(3, 1);
-  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.016, 0.03), alphaMap: alpha, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false });
-  k.owned.push(ringMat, alpha);
-  const ring = new THREE.Mesh(k.geo(new THREE.CylinderGeometry(R, R, 9, 64, 1, true)), ringMat);
-  ring.position.y = 4.2;
-  ring.name = 'skyline';
-  ring.renderOrder = -5;
-  ring.userData.noAO = true;
-  k.group.add(ring);
+  // far silhouettes all round, under the sky (skip on chunked boards)
+  if (!area) {
+    const R = Math.max(b.w, b.h) * 0.5 + MARGIN + 6;
+    const alpha = skylineTexture(seed);
+    alpha.repeat.set(3, 1);
+    const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.012, 0.016, 0.03), alphaMap: alpha, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false });
+    k.owned.push(ringMat, alpha);
+    const ring = new THREE.Mesh(k.geo(new THREE.CylinderGeometry(R, R, 9, 64, 1, true)), ringMat);
+    ring.position.y = 4.2;
+    ring.name = 'skyline';
+    ring.renderOrder = -5;
+    ring.userData.noAO = true;
+    k.group.add(ring);
+  }
 }
 
 // ================================================================ the drowned quarter
 
-function drowned(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q: Quality): (time: number) => void {
+function drowned(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q: Quality, area?: { x0: number; y0: number; x1: number; y1: number }): (time: number) => void {
   const r = rng(seed + 23);
-  // black water everywhere beyond the streets, the mud bed under it
+  // black water everywhere beyond the streets, the mud bed under it (chunk-safe instanced quads when chunked)
   const water = waterMaterial().clone();
   water.normalMap = water.normalMap!.clone();
   water.color.setHex(0x0c1e20);
@@ -377,11 +385,19 @@ function drowned(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, 
   water.roughness = 0.06;
   k.owned.push(water, water.normalMap);
   const wm = k.mat(water);
-  const sea = new THREE.Mesh(k.geo(groundPlane(b, -0.06, 3)), wm);
-  sea.name = 'deep-water';
-  sea.userData.noAO = true;
-  k.group.add(sea);
-  k.group.add(new THREE.Mesh(k.geo(groundPlane(b, -0.4, 4)), k.mat(new THREE.MeshStandardMaterial({ color: '#0a1312', roughness: 1 }))));
+  if (!area) {
+    const sea = new THREE.Mesh(k.geo(groundPlane(b, -0.06, 3)), wm);
+    sea.name = 'deep-water';
+    sea.userData.noAO = true;
+    k.group.add(sea);
+    k.group.add(new THREE.Mesh(k.geo(groundPlane(b, -0.4, 4)), k.mat(new THREE.MeshStandardMaterial({ color: '#0a1312', roughness: 1 }))));
+  } else {
+    const qGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
+    const sea = k.inst('deep-water-tiles', qGeo, wm, list.length, (o, i) => {
+      o.position.set(list[i].x, -0.06, list[i].z);
+    });
+    if (sea) sea.userData.noAO = true;
+  }
 
   const fronts: Spot[] = [];
   const piles: Spot[] = [];
@@ -496,7 +512,7 @@ function drowned(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, 
 
 // ================================================================ the fallen hall
 
-function fallen(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q: Quality) {
+function fallen(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q: Quality, area?: { x0: number; y0: number; x1: number; y1: number }) {
   const r = rng(seed + 37);
   const rock = k.mat(rockMaterial(biome.rock));
   // a rubble bed a little under the floor
@@ -556,7 +572,8 @@ function fallen(k: Kit, b: Board, list: Spot[], biome: BiomeDef, seed: number, q
     o.scale.setScalar(bl.s);
     return 0.5 + r() * 0.4;
   });
-  // the hall went on far beyond what still stands: a colonnade of giant columns all round
+  // the hall went on far beyond what still stands: a colonnade of giant columns all round (skip on chunked boards)
+  if (area) return;
   const H = WALL_HEIGHT * 3.4;
   const col = k.geo(
     merge([
@@ -642,14 +659,14 @@ function caveDressing(b: Board, rockTiles: number[], seed: number, fog: FogOfWar
 }
 
 /** Dresses the ground beyond the map of an open-air or drowned setting. */
-function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, bed: THREE.Material | null): OutsideDressing {
+function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, bed: THREE.Material | null, area?: { x0: number; y0: number; x1: number; y1: number }): OutsideDressing {
   const k = new Kit(fog, q === 'high');
   k.group.name = `outside:${kind}`;
-  const list = spots(b, rockTiles, q === 'low' ? 4 : MARGIN);
+  const list = outsideSpots(b, rockTiles, q === 'low' ? 4 : MARGIN, area);
   let update: (time: number) => void = () => {};
-  if (kind === 'yard') yard(k, b, list, seed, bed, q);
-  else if (kind === 'drowned') update = drowned(k, b, list, biome, seed, q);
-  else fallen(k, b, list, biome, seed, q);
+  if (kind === 'yard') yard(k, b, list, seed, bed, q, area);
+  else if (kind === 'drowned') update = drowned(k, b, list, biome, seed, q, area);
+  else fallen(k, b, list, biome, seed, q, area);
   return { group: k.group, update, dispose: () => k.dispose() };
 }
 
@@ -1235,9 +1252,9 @@ function rockOutside(ctx: OutsideCtx, cave: boolean): OutsideDressing | null {
 export const OUTSIDES: Record<Outside, (ctx: OutsideCtx) => OutsideDressing | null> = {
   rock: (c) => rockOutside(c, false),
   cave: (c) => rockOutside(c, true),
-  yard: (c) => buildOutside('yard', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, earthMaterial(c.biome.rock)),
-  drowned: (c) => buildOutside('drowned', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null),
-  ruin: (c) => buildOutside('ruin', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null),
+  yard: (c) => buildOutside('yard', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, earthMaterial(c.biome.rock), c.area),
+  drowned: (c) => buildOutside('drowned', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null, c.area),
+  ruin: (c) => buildOutside('ruin', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null, c.area),
   forge: forgeOutside,
   mine: mineOutside,
   flooded: floodedOutside,

@@ -109,7 +109,14 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   cast: null,
   resist: null,
   mindSave: null,
-  skill: null,
+  skill: (sh, e) => {
+    if (e.skill !== 'rune_aegis') return;
+    const h = heroById(sh, e.hero);
+    if (!h) return;
+    for (const o of sh.heroes) {
+      if (o.alive && !o.escaped && Math.max(Math.abs(o.x - h.x), Math.abs(o.y - h.y)) <= 1) delete o.webbed;
+    }
+  },
   frozen: null,
   thaw: null,
   pushed: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),

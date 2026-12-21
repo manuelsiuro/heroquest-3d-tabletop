@@ -24,10 +24,10 @@ const SHAPES_OF: Record<Biome, Partial<Record<RoomShape, number>>> = {
   cavern: { oval: 3, circle: 3, triangle: 2, diamond: 2, ell: 1, rect: 1, hex: 1, ring: 1.5 },
   flooded: { rect: 2.5, circle: 2, oval: 2, ring: 2.5, cross: 1, octagon: 1, diamond: 1.5, hex: 1, triangle: 1 },
   throne: { pillared: 2, rect: 3, octagon: 2, cross: 2, hex: 1, ring: 2, circle: 1, diamond: 1, triangle: 1, oval: 1 },
-  // settings no delve floor uses (written quests only): the plain mix
-  graveyard: { rect: 1 },
-  sunken: { rect: 1 },
-  ruin: { rect: 1 },
+  // settings added to Deep Vaults in Wave 3B
+  graveyard: { rect: 3, cross: 2.5, octagon: 2, ell: 2, circle: 1.5, ring: 1.5, diamond: 1 },
+  sunken: { rect: 2.5, ell: 2.5, ring: 2, oval: 2, circle: 1.5, cross: 1.5, octagon: 1 },
+  ruin: { pillared: 3, rect: 3, octagon: 2, cross: 2, ring: 2, ell: 1.5, hex: 1 },
 };
 
 /** What a room theme favours on top of its setting (bookcases want straight walls, shrines round rooms). */

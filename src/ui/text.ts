@@ -24,7 +24,18 @@ export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef
   if (!d) return ref(`quest.${id}.${part}`);
   const last = d.floor === d.floors - 1;
   if (part === 'title') return d.floors === 1 ? ref('delve.quest.title1') : ref('delve.quest.title', { floor: d.floor + 1, floors: d.floors });
-  if (part === 'goal') return ref(last ? 'delve.quest.goalLast' : 'delve.quest.goal');
+  if (part === 'goal') {
+    const q = questById(id);
+    const o = q.objective;
+    if (o.kind === 'slay') {
+      const boss = q.monsters.find((m) => m.boss);
+      return ref('delve.quest.goalBoss', { boss: ref(boss?.name ?? 'boss.deepWarden') });
+    }
+    if (o.kind === 'seal') return ref('delve.quest.goalSeal');
+    if (o.kind === 'retrieve') return ref('delve.quest.goalRetrieve');
+    if (o.kind === 'rescue') return ref('delve.quest.goalRescue');
+    return ref('delve.quest.goal');
+  }
   return ref(last ? 'delve.quest.briefLast' : 'delve.quest.brief', { size: ref(`delve.size.${d.size}`), seed: d.seed });
 }
 

@@ -110,6 +110,9 @@ function survey(q: QuestDef, r: Rand, depth: number, reach: number): Site {
   const avoid = new Set<number>([b.region[start]]);
   if (q.exit) avoid.add(b.region[at(q.exit[0], q.exit[1])]);
   for (const m of q.monsters) if (m.boss) avoid.add(b.region[at(m.x, m.y)]);
+  for (const p of q.props ?? []) avoid.add(b.region[at(p.x, p.y)]);
+  for (const c of q.chests) if (c.relic) avoid.add(b.region[at(c.x, c.y)]);
+  if (q.companion) avoid.add(b.region[at(q.companion.x, q.companion.y)]);
   return { q, b, r, depth, taken, solid, rooms, reach, used: new Set(), sealed: new Set(), avoid };
 }
 
@@ -197,6 +200,7 @@ const PLACE: Record<SidequestKind, (site: Site, id: string) => SidequestDef | nu
   },
   // a relic chest in one of the farthest rooms; a dead end is now and then shut by a secret door
   relic: (site, id) => {
+    if (site.q.objective.kind === 'retrieve') return null;
     const m = farRoom(site, freeRooms(site), 0.25);
     if (!m) return null;
     const i = wallSpot(site, m);

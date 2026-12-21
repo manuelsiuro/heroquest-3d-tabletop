@@ -6,6 +6,7 @@
 // whatever is decided here.
 
 import { DEEP_FOES, DEEP_KINDS, VARIANTS, type Upgrade } from '../deepFoes';
+import { MONSTERS } from '../monsters';
 import type { MonsterPlacement, MonsterType } from '../../engine/types';
 import type { Rand } from './grid';
 import { floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
@@ -33,5 +34,17 @@ export function deepenFoes(monsters: MonsterPlacement[], spec: DelveSpec, attemp
     if (!kind) continue;
     m.type = kind;
     changed++;
+  }
+  // Depth-based enemy stat scaling on deeper floors (non-bosses only)
+  if (depth >= 2) {
+    for (const m of monsters) {
+      if (m.boss) continue;
+      const base = MONSTERS[m.type];
+      if (r() < 0.3) m.body = (m.body ?? base.body) + 1;
+      if (depth >= 3) {
+        if (r() < 0.25) m.atk = Math.min(5, (m.atk ?? base.atk) + 1);
+        if (r() < 0.2) m.def = Math.min(5, (m.def ?? base.def) + 1);
+      }
+    }
   }
 }

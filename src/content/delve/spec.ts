@@ -10,7 +10,7 @@ import { rng } from '../../lib/math';
  * and explored tiles. A save remembers this number and is dropped when it differs (storage.ts).
  * Bump DELVE_GEN when a floor's output changes (the delve-gen lines of `npm run rules:hash` move).
  */
-export const DELVE_GEN = 2;
+export const DELVE_GEN = 3;
 
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
@@ -43,15 +43,49 @@ export const DELVE_SIZES: Record<DelveSize, { w: number; h: number; rooms: numbe
   shapes: { w: 60, h: 44, rooms: 24, depthBonus: 0, foes: 1 },
 };
 
+export interface DelveBossDef {
+  name: string;
+  type: MonsterType;
+  body: number;
+  atk: number;
+  def: number;
+  phase2At: number;
+  phase2Summon: MonsterType[];
+}
+
+/** Rotating final-floor masters (all placed with id 'deep_warden' for objective/UI compatibility). */
+export const DELVE_BOSSES: readonly DelveBossDef[] = [
+  { name: 'boss.deepWarden', type: 'revenant', body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] },
+  { name: 'boss.ashTyrant', type: 'sentinel', body: 6, atk: 4, def: 4, phase2At: 3, phase2Summon: ['goblin_hexer'] },
+  { name: 'boss.boneSovereign', type: 'bone_knight', body: 6, atk: 5, def: 3, phase2At: 3, phase2Summon: ['bone_archer'] },
+  { name: 'boss.hollowRegent', type: 'hollow_king', body: 6, atk: 4, def: 3, phase2At: 2, phase2Summon: ['wraith'] },
+];
+
 /** The rule numbers a delve floor is built with. */
 export const DELVE = {
-  /** The last floor's master, the Deep Warden: a revenant, tougher, raising skeletons in its second phase. */
-  warden: { type: 'revenant' as MonsterType, body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] as MonsterType[] },
+  /** The default final-floor master, the Deep Warden (DELVE_BOSSES[0]). */
+  warden: DELVE_BOSSES[0],
   /** Gold a floor pays: the last floor `last + lastPerFloor × floors`, any other `floor + floorPerDepth × depth`. */
   reward: { last: 150, lastPerFloor: 60, floor: 60, floorPerDepth: 30 },
   /** A floor's place in the campaign (QuestDef.order: how often its foes are elites): `1 + perDepth × depth`, at most `max`. */
   order: { perDepth: 2, max: 8 },
 };
+
+/** Picks the rotating final-floor boss for this delve run (adds +1 body on 3+ floor delves). */
+export function delveBossFor(spec: DelveSpec): DelveBossDef {
+  const base = DELVE_BOSSES[(spec.seed + spec.floors) % DELVE_BOSSES.length];
+  return spec.floors >= 3 ? { ...base, body: base.body + 1 } : base;
+}
+
+export type DelveFloorObjective = 'escape' | 'seal' | 'retrieve' | 'rescue';
+
+/** Objective kind for a delve floor (floor 0 and dev/stress sizes stay 'escape'; middle floors rotate). */
+export function delveObjective(spec: DelveSpec): 'slay' | DelveFloorObjective {
+  if (isLastFloor(spec)) return 'slay';
+  if (spec.floor === 0 || spec.size === 'shapes' || spec.size === 'stress' || spec.size === 'colossal') return 'escape';
+  const pool: readonly DelveFloorObjective[] = ['seal', 'retrieve', 'rescue', 'escape'];
+  return pool[(spec.seed + spec.floor) % pool.length];
+}
 
 /** The last floor of a delve (a delve of one floor too): the Deep Warden waits there, and there is no stair down. */
 export const isLastFloor = (spec: DelveSpec) => spec.floor === spec.floors - 1;
