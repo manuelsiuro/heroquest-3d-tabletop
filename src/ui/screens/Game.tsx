@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DIFFICULTY_DEFS, difficultyOf } from '../../content/difficulty';
 import type { EventCardId } from '../../content/events';
 import { questById } from '../../content/quests';
 import { Campaign, finishQuest } from '../../engine/campaign';
@@ -25,7 +26,7 @@ import {
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
 import { createGame } from '../../engine/state';
-import { Action, BELT_ITEMS, BeltItem, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
+import { Action, BELT_ITEMS, BeltItem, DelveMutator, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
@@ -86,6 +87,7 @@ export function Game(props: {
   questId: string;
   campaign: Campaign;
   resume: QuestSave | null;
+  mutators?: DelveMutator[];
   customMode?: boolean;
   onExit(): void;
   onEnd(end: QuestEnd, next: Campaign): void;
@@ -98,7 +100,12 @@ export function Game(props: {
   const [s, setS] = useState<GameState>(
     () =>
       props.resume?.state ??
-      createGame(quest, props.campaign.party, (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995)
+      createGame(
+        quest,
+        props.campaign.party,
+        (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995,
+        { difficulty: props.campaign.difficulty, mutators: props.mutators }
+      )
   );
   const sRef = useRef(s);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
@@ -334,8 +341,8 @@ export function Game(props: {
         audio.play('error');
         return;
       }
-      // Safe Undo Last Move: allow stepping back only after a pure movement with no discovery/events
-      if (a.a === 'move' && res.events.length > 0 && res.events.every((e) => e.t === 'step')) {
+      // Safe Undo Last Move: allow stepping back only after a pure movement with no discovery/events (disabled in Grimdark)
+      if (DIFFICULTY_DEFS[difficultyOf(prev.difficulty)].allowUndo && a.a === 'move' && res.events.length > 0 && res.events.every((e) => e.t === 'step')) {
         undoRef.current = prev;
         setUndoState(prev);
       } else {
@@ -349,7 +356,7 @@ export function Game(props: {
 
   const undoMove = useCallback(() => {
     const prev = undoRef.current;
-    if (!prev || busyRef.current) return;
+    if (!prev || busyRef.current || !DIFFICULTY_DEFS[difficultyOf(sRef.current.difficulty)].allowUndo) return;
     undoRef.current = null;
     setUndoState(null);
     sRef.current = prev;
@@ -687,7 +694,7 @@ export function Game(props: {
         state={s}
         busy={busy}
         mode={mode}
-        canUndo={Boolean(undoState && !busy && s.phase === 'heroes')}
+        canUndo={Boolean(DIFFICULTY_DEFS[difficultyOf(s.difficulty)].allowUndo && undoState && !busy && s.phase === 'heroes')}
         onAct={act}
         onCast={cast}
         onBelt={applyBelt}

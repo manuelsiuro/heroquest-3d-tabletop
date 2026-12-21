@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { MUTATOR_DEFS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
+import { DELVE_MUTATORS, type DelveMutator } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
@@ -39,11 +41,16 @@ function Choice<T extends string | number>({ label, value, options, set }: { lab
 }
 
 /** The Deep Vaults: generated floors beside the campaign. Size, number of floors and seed, then down the stair. */
-export function DelveScreen(props: { onBegin(questId: string): void; onBack(): void; onArmory?(): void }) {
+export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onArmory?(): void }) {
   useLang();
   useMenuStage('gate');
   const [size, setSize] = useState<DelveSize>('long');
   const [floors, setFloors] = useState(3);
+  const [mutators, setMutators] = useState<DelveMutator[]>([]);
+  const toggleMutator = (m: DelveMutator) => {
+    audio.play('click');
+    setMutators((cur) => (cur.includes(m) ? cur.filter((x) => x !== m) : [...cur, m]));
+  };
   // the box keeps what is typed (it may be empty for a moment); the number is read on the way down
   const [seed, setSeed] = useState(newSeed);
   return (
@@ -85,6 +92,30 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
               </div>
               <p className="text-[0.82rem] text-[#a8977a] italic [@media(max-height:520px)]:hidden">{t('delve.seedHint')}</p>
             </div>
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="f-kicker !text-[0.62rem]">{t('mutator.label')}</legend>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                {DELVE_MUTATORS.map((m) => {
+                  const on = mutators.includes(m);
+                  const pct = Math.round(MUTATOR_DEFS[m].rewardBonus * 100);
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={on}
+                      className={`f-choice flex flex-col items-start gap-0.5 px-2.5 py-2 text-left ${on ? 'is-on' : ''}`}
+                      onClick={() => toggleMutator(m)}
+                    >
+                      <span className="flex w-full items-center justify-between gap-1 font-display text-[0.76rem] font-bold">
+                        <span>{t(`mutator.${m}`)}</span>
+                        <span className="f-num text-[0.68rem] text-[#e8c27a]">{t('mutator.bonus', { pct })}</span>
+                      </span>
+                      <span className="text-[0.72rem] leading-snug text-[#cdbb98]">{t(`mutator.${m}.desc`)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
           </div>
           <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4">
             {props.onArmory && (
@@ -93,7 +124,11 @@ export function DelveScreen(props: { onBegin(questId: string): void; onBack(): v
                 {t('campaign.armory')}
               </button>
             )}
-            <button className="f-btn f-btn-ember flex-1 !min-h-[52px] text-[1.02rem]" onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed: seedOf(seed) }))} data-autofocus>
+            <button
+              className="f-btn f-btn-ember flex-1 !min-h-[52px] text-[1.02rem]"
+              onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed: seedOf(seed) }), mutators.length ? mutators : undefined)}
+              data-autofocus
+            >
               <Icon name="forward" size={18} />
               {t('delve.begin')}
             </button>

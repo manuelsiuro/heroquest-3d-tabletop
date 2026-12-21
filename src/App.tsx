@@ -13,6 +13,7 @@ import {
   saveCampaign,
 } from "./game/storage";
 import { activateCustomScenario, deactivateCustomScenario } from "./content/customScenarios";
+import type { DelveMutator } from "./engine/types";
 import type { ScenarioPack } from "../editor/core/types";
 import { setLang, t, useLang } from "./i18n";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
@@ -47,8 +48,8 @@ export type Screen =
   | { id: "armory" }
   | { id: "delve" }
   | { id: "custom" }
-  | { id: "descend"; questId: string }
-  | { id: "game"; questId: string; resume: QuestSave | null; key: number; custom?: boolean }
+  | { id: "descend"; questId: string; mutators?: DelveMutator[] }
+  | { id: "game"; questId: string; resume: QuestSave | null; key: number; custom?: boolean; mutators?: DelveMutator[] }
   | { id: "results"; end: QuestEnd; before: Campaign; custom?: boolean };
 
 export default function App() {
@@ -145,9 +146,9 @@ export default function App() {
     saveCampaign(c);
   }, []);
 
-  const startQuest = (questId: string, resume: QuestSave | null = null) => {
+  const startQuest = (questId: string, resume: QuestSave | null = null, mutators?: DelveMutator[]) => {
     if (!resume) clearQuest();
-    setScreen({ id: "game", questId, resume, key: Date.now() });
+    setScreen({ id: "game", questId, resume, key: Date.now(), ...(mutators?.length ? { mutators } : {}) });
   };
 
   const startCustomScenario = (pack: ScenarioPack) => {
@@ -156,10 +157,10 @@ export default function App() {
   };
 
   /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */
-  const descendFrom = (end: { won: boolean; state: { questId: string } }) => {
+  const descendFrom = (end: { won: boolean; state: { questId: string; mutators?: DelveMutator[] } }) => {
     const d = parseDelveId(end.state.questId);
     if (!end.won || !d || d.floor >= d.floors - 1) return undefined;
-    return () => setScreen({ id: "descend", questId: delveId({ ...d, floor: d.floor + 1 }) });
+    return () => setScreen({ id: "descend", questId: delveId({ ...d, floor: d.floor + 1 }), mutators: end.state.mutators });
   };
 
   // the developer drawer reaches the campaign and quest start through the bridge
@@ -256,7 +257,7 @@ export default function App() {
     case "delve":
       body = (
         <DelveScreen
-          onBegin={(id) => startQuest(id)}
+          onBegin={(id, mutators) => startQuest(id, null, mutators)}
           onArmory={campaign ? () => setScreen({ id: "armory" }) : undefined}
           onBack={() => setScreen({ id: "title" })}
         />
@@ -273,12 +274,13 @@ export default function App() {
     case "descend": {
       const d = parseDelveId(screen.questId);
       const next = screen.questId;
+      const mutators = screen.mutators;
       body = d ? (
         <DescendScreen
           questId={next}
           floor={d.floor + 1}
           floors={d.floors}
-          onReady={() => startQuest(next)}
+          onReady={() => startQuest(next, null, mutators)}
         />
       ) : null;
       break;
@@ -302,6 +304,7 @@ export default function App() {
             questId={screen.questId}
             campaign={party}
             resume={screen.resume}
+            mutators={screen.mutators}
             customMode={screen.custom}
             onExit={() => {
               if (screen.custom) deactivateCustomScenario(screen.questId);

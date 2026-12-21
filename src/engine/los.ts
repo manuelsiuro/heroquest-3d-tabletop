@@ -1,3 +1,4 @@
+import { hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { Board, EDGE_OPEN, EDGE_WALL, inside } from './board';
 import { DoorState, GameState } from './types';
 
@@ -73,6 +74,8 @@ export function lineOfSight(
  */
 export function computeVisible(b: Board, s: GameState): Uint8Array {
   const vis = new Uint8Array(b.w * b.h);
+  const dark = hasMutator(s.mutators, 'darker_vaults');
+  const maxDist = dark ? (MUTATOR_DEFS.darker_vaults.visionRange ?? 5) : Infinity;
   const eyes = s.heroes.filter((h) => h.alive && !h.escaped);
   // a ray crosses only edges sight passes, so whatever a hero sees joins the hero's tile through
   // such edges: only the tiles of that patch need a ray, not the whole board. Heroes in the same
@@ -108,11 +111,16 @@ export function computeVisible(b: Board, s: GameState): Uint8Array {
     const mine = patch[start];
     for (let i = 0; i < vis.length; i++) {
       if (patch[i] !== mine || vis[i] || b.region[i] < 0) continue;
-      if (lineOfSight(b, s.doors, h.x, h.y, i % b.w, Math.floor(i / b.w))) vis[i] = 1;
+      const tx = i % b.w;
+      const ty = Math.floor(i / b.w);
+      if (dark && Math.max(Math.abs(tx - h.x), Math.abs(ty - h.y)) > maxDist) continue;
+      if (lineOfSight(b, s.doors, h.x, h.y, tx, ty)) vis[i] = 1;
     }
   }
-  const lit = new Set<number>();
-  for (let i = 0; i < vis.length; i++) if (vis[i] && b.region[i] > 0) lit.add(b.region[i]);
-  lit.forEach((r) => b.roomTiles[r].forEach((i) => (vis[i] = 1)));
+  if (!dark) {
+    const lit = new Set<number>();
+    for (let i = 0; i < vis.length; i++) if (vis[i] && b.region[i] > 0) lit.add(b.region[i]);
+    lit.forEach((r) => b.roomTiles[r].forEach((i) => (vis[i] = 1)));
+  }
   return vis;
 }

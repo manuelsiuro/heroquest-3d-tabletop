@@ -1,3 +1,4 @@
+import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, rewardMultiplier, WOUND_HEAL_COST } from '../content/difficulty';
 import { ITEMS } from '../content/items';
 import { HEROES } from '../content/heroes';
 import { QUESTS } from '../content/quests';
@@ -5,7 +6,7 @@ import { isDelve } from '../content/delve/spec';
 import { carriedGrowth } from './growth';
 import { addConsumable } from './party';
 import { freshParty } from './state';
-import { ConsumableId, GameState, HeroClass, ItemId, PartyHero, School, TrinketId, TrinketOffer } from './types';
+import { ConsumableId, Difficulty, GameState, HeroClass, ItemId, PartyHero, School, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 1;
@@ -13,14 +14,16 @@ export interface Campaign {
   /** Quest ids won, in order. */
   completed: string[];
   started: number;
+  /** Difficulty mode (omitted for 'standard' so legacy saves stay unchanged). */
+  difficulty?: Difficulty;
   /** Boss trinket offer waiting on Results so a reload never drops it. */
   pendingTrinket?: TrinketOffer;
 }
 
-export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>): Campaign {
+export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard'): Campaign {
   const party = freshParty();
   for (const p of party) if (schools?.[p.cls]) p.schools = schools[p.cls]!.slice();
-  return { v: 1, party, completed: [], started: Date.now() };
+  return { v: 1, party, completed: [], started: Date.now(), ...(difficulty !== 'standard' ? { difficulty } : {}) };
 }
 
 /**
@@ -62,21 +65,30 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (end.phase !== 'won') return c;
   const offer = pendingOffer(end);
   const chosen = offer && pick && offer.options.includes(pick) ? pick : null;
+  const effDiff = difficultyOf(end.difficulty ?? c.difficulty);
+  const diffDef = DIFFICULTY_DEFS[effDiff];
+  const mult = rewardMultiplier(effDiff, end.mutators);
+  const scaledReward = mult === 1 ? reward : Math.round(reward * mult);
   const survivors = end.heroes.filter((h) => h.alive);
-  const share = survivors.length ? Math.floor(reward / survivors.length) : 0;
-  const party: PartyHero[] = end.heroes.map((h) => ({
-    cls: h.cls,
-    gold: h.alive ? h.gold + share : 0,
-    equipment: { ...h.equipment },
-    draughts: h.draughts,
-    holyWater: h.holyWater,
-    trapKits: h.trapKits,
-    belt: { ...h.belt },
-    schools: h.schools.slice(),
-    ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
-    // a delve's experience goes down the stair with the hero (never into the campaign)
-    ...withGrowth(end.questId, h),
-  }));
+  const share = survivors.length ? Math.floor(scaledReward / survivors.length) : 0;
+  const party: PartyHero[] = end.heroes.map((h) => {
+    const prevWounds = h.wounds ?? 0;
+    const wounds = diffDef.woundsOnFall && !h.alive ? Math.min(MAX_WOUNDS, prevWounds + 1) : prevWounds;
+    return {
+      cls: h.cls,
+      gold: h.alive ? h.gold + share : 0,
+      equipment: { ...h.equipment },
+      draughts: h.draughts,
+      holyWater: h.holyWater,
+      trapKits: h.trapKits,
+      belt: { ...h.belt },
+      schools: h.schools.slice(),
+      ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
+      ...(wounds > 0 ? { wounds } : {}),
+      // a delve's experience goes down the stair with the hero (never into the campaign)
+      ...withGrowth(end.questId, h),
+    };
+  });
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
   return { ...c, party, completed, pendingTrinket: undefined };
@@ -132,6 +144,28 @@ export function buy(p: PartyHero, item: ItemId): PartyHero {
   else if (def.slot === 'body') n.equipment.body = item as 'chain_mail' | 'plate';
   else if (def.slot === 'consumable') addConsumable(n, item as ConsumableId);
   return n;
+}
+
+/** Checks whether a hero can pay to tend one Grimdark wound in the Armory. */
+export function canHealWound(p: PartyHero): string | null {
+  if ((p.wounds ?? 0) <= 0) return 'shop.noWounds';
+  if (p.gold < WOUND_HEAL_COST) return 'shop.tooPoor';
+  return null;
+}
+
+/** Spends WOUND_HEAL_COST gold from the hero to remove one Grimdark wound. */
+export function healWound(c: Campaign, cls: HeroClass): Campaign {
+  const hero = c.party.find((h) => h.cls === cls);
+  if (!hero || canHealWound(hero)) return c;
+  const nextWounds = (hero.wounds ?? 0) - 1;
+  const party = c.party.map((h) => {
+    if (h.cls !== cls) return h;
+    const copy: PartyHero = { ...h, gold: h.gold - WOUND_HEAL_COST };
+    if (nextWounds > 0) copy.wounds = nextWounds;
+    else delete copy.wounds;
+    return copy;
+  });
+  return { ...c, party };
 }
 
 /** Transfers gold between two heroes in the company (capped to sender's purse). */

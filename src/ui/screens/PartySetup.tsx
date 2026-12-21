@@ -2,7 +2,7 @@ import { CSSProperties, useState } from 'react';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { Campaign, newCampaign } from '../../engine/campaign';
-import { HERO_ORDER, HeroClass, School } from '../../engine/types';
+import { DIFFICULTIES, Difficulty, HERO_ORDER, HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
@@ -19,6 +19,7 @@ import { useMenuStage } from '../stage/menuStage';
 export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Campaign): void }) {
   useLang();
   const [focus, setFocus] = useState<HeroClass>('sellsword');
+  const [difficulty, setDifficulty] = useState<Difficulty>('standard');
   const [schools, setSchools] = useState<Record<HeroClass, School[]>>(() => ({
     sellsword: [],
     runesmith: [],
@@ -73,7 +74,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
       disabled={!ready}
       onClick={() => {
         audio.play('select');
-        onBegin(newCampaign(schools));
+        onBegin(newCampaign(schools, difficulty));
       }}
     >
       {t('party.begin')}
@@ -139,7 +140,30 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
           </fieldset>
         )}
       </div>
-      <div className="px-5 pt-1 pb-4">{begin}</div>
+      <div className="flex flex-col gap-2 px-5 pt-1 pb-4">
+        <fieldset>
+          <legend className="f-kicker mb-1.5 !text-[0.6rem]">{t('difficulty.label')}</legend>
+          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={t('difficulty.label')}>
+            {DIFFICULTIES.map((d) => (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={difficulty === d}
+                className={`f-choice min-h-9 px-2 font-display text-[0.76rem] font-bold tracking-wide ${difficulty === d ? 'is-on' : ''}`}
+                onClick={() => {
+                  audio.play('click');
+                  setDifficulty(d);
+                }}
+              >
+                {t(`difficulty.${d}`)}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-[0.76rem] leading-tight text-[#cdbb98] italic">{t(`difficulty.${difficulty}.desc`)}</p>
+        </fieldset>
+        {begin}
+      </div>
     </section>
   );
 

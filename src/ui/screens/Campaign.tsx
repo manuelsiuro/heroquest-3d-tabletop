@@ -94,11 +94,19 @@ export function CampaignScreen(props: {
             <li
               key={p.cls}
               className="flex flex-col items-center gap-0.5"
-              title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+`}
+              title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+${p.wounds ? ` · ${t('wound.badge', { n: p.wounds })}` : ''}`}
             >
               <span className="relative flex">
                 <FramedPortrait cls={p.cls} size={tall ? 44 : 52} />
                 {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 20 : 22} />}
+                {Boolean(p.wounds) && (
+                  <span
+                    className="absolute -top-1 -left-1 rounded-full border border-[#ff7a6a] bg-[#5a140e] px-1 text-[0.65rem] font-bold leading-tight text-[#ffd5ce]"
+                    aria-label={t('wound.badge', { n: p.wounds! })}
+                  >
+                    −{p.wounds}
+                  </span>
+                )}
               </span>
               <span className="f-num flex items-center gap-1 text-[0.78rem] text-[#e8c27a] [text-shadow:0_1px_3px_#000]">
                 <Icon name="coin" size={11} />
@@ -164,8 +172,13 @@ export function CampaignScreen(props: {
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-2">
         {allDone && <p className="text-[0.92rem] text-[#e8c27a]">{t('campaign.allDone')}</p>}
         <div>
-          <p className="f-kicker flex items-center gap-2">
+          <p className="f-kicker flex flex-wrap items-center gap-2">
             {chapter(q.order)} {status(q.id)}
+            {c.difficulty && c.difficulty !== 'standard' && (
+              <span className="rounded-sm border border-[rgba(255,154,74,0.45)] bg-[rgba(90,34,14,0.55)] px-1.5 py-0.5 text-[0.6rem] tracking-[0.14em] text-[#ffd4a6]">
+                {t(`difficulty.${c.difficulty}`)}
+              </span>
+            )}
           </p>
           <h2 className="f-title text-[1.6rem] leading-tight">{t(`quest.${q.id}.title`)}</h2>
         </div>

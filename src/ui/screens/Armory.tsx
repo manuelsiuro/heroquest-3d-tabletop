@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { WOUND_HEAL_COST } from '../../content/difficulty';
 import { HEROES } from '../../content/heroes';
 import { ITEMS, SHOP_ORDER } from '../../content/items';
 import { SCHOOLS } from '../../content/spells';
-import { Campaign, buy, canBuy, setHeroSchools, tradeInRefund, transferGold } from '../../engine/campaign';
+import { Campaign, buy, canBuy, canHealWound, healWound, setHeroSchools, tradeInRefund, transferGold } from '../../engine/campaign';
 import { beltCount, heroAtk, heroDef, heroSpeed } from '../../engine/queries';
 import { BELT_ITEMS, BeltItem, HERO_ORDER, HeroClass, ItemId, PartyHero, School } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -133,6 +134,22 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
             .join(' · ')}
         </span>
       </div>
+      {(p.wounds ?? 0) > 0 && (
+        <div className="mx-5 mb-2 flex items-center justify-between gap-2 rounded-sm border border-[rgba(255,122,106,0.45)] bg-[rgba(70,18,14,0.5)] px-3 py-1.5">
+          <span className="text-[0.8rem] font-semibold text-[#ffd5ce]">{t('wound.badge', { n: p.wounds! })}</span>
+          <button
+            className={`f-btn !min-h-8 !px-2.5 !text-[0.76rem] ${canHealWound(p) ? '' : 'f-btn-ember'}`}
+            disabled={Boolean(canHealWound(p))}
+            title={canHealWound(p) ? t(canHealWound(p)!) : undefined}
+            onClick={() => {
+              audio.play('heal');
+              onChange(healWound(campaign, who));
+            }}
+          >
+            {t('wound.heal', { cost: WOUND_HEAL_COST })}
+          </button>
+        </div>
+      )}
       {/* compact tabs when the board is narrow: a phone held upright, or the side panel in landscape */}
       <div className="@container px-5 pb-2">
         <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label={t('shop.title')}>

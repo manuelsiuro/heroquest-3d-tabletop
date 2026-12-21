@@ -1,3 +1,4 @@
+import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { eliteChance } from '../content/elites';
 import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
@@ -11,7 +12,7 @@ import { startGrowth } from './growth';
 import { hash, int, next, shuffle } from './rng';
 import { initSidequests } from './sidequest';
 import { applyElite } from './spawn';
-import { ChestDef, ChestState, DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
+import { ChestDef, ChestState, DelveMutator, Difficulty, DX, DY, DoorState, ELITE_TRAITS, TERRAINS, GameState, HERO_ORDER, HeroState, MonsterPlacement, PartyHero, PieceState, QuestDef } from './types';
 import { questTerrain, updateVision } from './world';
 
 export function freshParty(): PartyHero[] {
@@ -28,21 +29,27 @@ export function freshParty(): PartyHero[] {
 }
 
 /** A new game of `quest` for `party`, fully determined by `seed`. */
-export function createGame(quest: QuestDef, party: PartyHero[], seed: number): GameState {
+export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[] }): GameState {
+  const diff = difficultyOf(opts?.difficulty);
+  const diffDef = DIFFICULTY_DEFS[diff];
+  const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
   const b = boardOf(quest);
   const heroes: HeroState[] = HERO_ORDER.map((cls, i) => {
     const p = party.find((ph) => ph.cls === cls) ?? freshParty()[i];
     const def = HEROES[cls];
     const [x, y] = quest.start[i];
+    const wounds = p.wounds ?? 0;
+    const maxBody = Math.max(2, def.body + diffDef.heroBodyBonus - wounds);
     return {
       ...structuredClone(p),
       belt: { ...p.belt },
       id: cls,
       x,
       y,
-      body: def.body,
-      maxBody: def.body,
+      body: maxBody,
+      maxBody,
       mind: def.mind,
+      draughts: diffDef.freeDraught && p.draughts === 0 ? 1 : p.draughts,
       usedSpells: [],
       usedSkill: false,
       turn: { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 },
@@ -119,7 +126,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     dry: 0,
     smoke: [],
     terrain: questTerrain(quest, b.w, b.h),
-    dread: 0,
+    dread: quest.tutorial ? 0 : diffDef.startDread,
     kindled: [],
     events: [],
     vents: [],
@@ -133,13 +140,40 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number): G
     cracks: [],
     // the Deep Vaults' keys lying on the floor (a written quest has no locked door, and no list)
     ...(quest.doors.some((d) => d.lock !== undefined) ? { keys: (quest.keys ?? []).map((k) => ({ ...k })) } : {}),
+    ...(diff !== 'standard' ? { difficulty: diff } : {}),
+    ...(muts ? { mutators: muts } : {}),
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
   // some of the quest's monsters are elites (never in the tutorial, never a boss)
-  const chance = eliteChance(quest.order);
-  if (chance > 0) {
-    for (const m of s.monsters) if (!m.boss && next(s) < chance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
+  const elitePatrols = hasMutator(muts, 'elite_patrols');
+  const baseChance = eliteChance(quest.order);
+  if (diff === 'standard' && !muts) {
+    // preserve exact baseline RNG consumption when running standard rules with no mutators
+    if (baseChance > 0) {
+      for (const m of s.monsters) if (!m.boss && next(s) < baseChance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
+    }
+  } else if (!quest.tutorial) {
+    let chance = baseChance * diffDef.eliteMult;
+    if (elitePatrols) chance = Math.min(0.75, Math.max(MUTATOR_DEFS.elite_patrols.minEliteChance ?? 0.35, chance * 2));
+    if (chance > 0) {
+      for (const m of s.monsters) if (!m.boss && next(s) < chance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
+    }
+    if (elitePatrols) {
+      const minElites = MUTATOR_DEFS.elite_patrols.minElites ?? 2;
+      let count = s.monsters.filter((m) => !m.boss && m.elite).length;
+      if (count < minElites) {
+        const pool = shuffle(
+          s,
+          s.monsters.filter((m) => !m.boss && !m.elite)
+        );
+        for (const m of pool) {
+          if (count >= minElites) break;
+          applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
+          count++;
+        }
+      }
+    }
   }
   // a delve floor's side quests (engine/sidequest.ts; nothing on a written quest)
   initSidequests(s, quest);

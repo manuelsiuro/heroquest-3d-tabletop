@@ -484,6 +484,8 @@ export interface PartyHero {
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
   growth?: HeroGrowth;
+  /** Grimdark battle wounds (each lowers starting maxBody by 1, up to 2). */
+  wounds?: number;
 }
 
 export interface HeroTurn {
@@ -699,6 +701,12 @@ export interface SmokeState {
 
 export type Phase = 'heroes' | 'enemies' | 'won' | 'lost';
 
+export const DIFFICULTIES = ['story', 'standard', 'grimdark'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+export const DELVE_MUTATORS = ['darker_vaults', 'rising_tide', 'elite_patrols'] as const;
+export type DelveMutator = (typeof DELVE_MUTATORS)[number];
+
 export interface GameState {
   v: 1;
   questId: string;
@@ -757,6 +765,10 @@ export interface GameState {
   keys?: KeyDef[];
   /** A delve floor's side quests (absent on written quests and on floors without any). */
   sidequests?: SidequestState[];
+  /** Difficulty mode (omitted when 'standard' so baseline saves/states stay unchanged). */
+  difficulty?: Difficulty;
+  /** Optional Deep Vaults mutators active on this run. */
+  mutators?: DelveMutator[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean; /** chests were spawned during play: the board must treat them as solid */ chests?: boolean };
 }

@@ -1,6 +1,7 @@
 // The Ash Tide's round, terrain changes, the dungeon event deck and what a room holds the first
 // time a hero steps in. Called by the reducer and the enemy phase; pure like them.
 
+import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
 import { DROP_ITEMS } from '../content/loot';
@@ -246,8 +247,13 @@ export function fallMasonry(ctx: Ctx) {
 /** The tide's part of a new round: it rises, may bring a wanderer, and an event card is drawn. */
 export function tideRound(ctx: Ctx) {
   const { s } = ctx;
-  if (s.round >= DREAD.roundFrom) changeDread(ctx, DREAD.round, 'round');
-  if (dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.tide && s.round % DREAD.tideEvery === 0) {
+  const diff = DIFFICULTY_DEFS[difficultyOf(s.difficulty)];
+  const rising = hasMutator(s.mutators, 'rising_tide');
+  if (s.round >= DREAD.roundFrom && (s.round - DREAD.roundFrom) % diff.dreadEvery === 0) {
+    changeDread(ctx, DREAD.round + (rising ? (MUTATOR_DEFS.rising_tide.dreadBonus ?? 1) : 0), 'round');
+  }
+  const tideEvery = rising ? (MUTATOR_DEFS.rising_tide.tideEvery ?? 4) : DREAD.tideEvery;
+  if (dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.tide && s.round % tideEvery === 0) {
     spawnOutOfSight(ctx, ctx.q.wanderer, 'tide');
   }
   if (s.phase !== 'heroes') return;
