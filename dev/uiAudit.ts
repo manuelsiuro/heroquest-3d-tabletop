@@ -1,5 +1,6 @@
 // Finds layout faults on the screen as shown: text cut off or clamped, elements past the
-// edge of the viewport, and content spilling out of a forged frame. Dev only: load it in
+// edge of the viewport, content spilling out of a forged frame, and controls that take no taps
+// ("no-taps": a script's click() works on those, a finger's does not). Dev only: load it in
 // the running game with `await import('/dev/uiAudit.ts')`, then call `__uiAudit()`.
 // Ellipsis cut-offs are reported too ("ellipsis"): some are on purpose, read them.
 
@@ -38,6 +39,9 @@ export function uiAudit(): Finding[] {
     const where = label(e);
     const clipsX = s.overflowX !== 'visible';
     const clipsY = s.overflowY === 'hidden' || s.overflowY === 'clip';
+    if (e.matches('button:enabled, select:enabled, input:enabled, a[href]') && s.pointerEvents === 'none') {
+      out.push({ kind: 'no-taps', text: text || (e.getAttribute('aria-label') ?? ''), where });
+    }
     if (clipsX && e.scrollWidth > e.clientWidth + 1 && text) {
       out.push({ kind: s.textOverflow === 'ellipsis' ? 'ellipsis' : 'clipped-x', text, where });
     }

@@ -72,8 +72,9 @@ export function Modal({
     };
   }, []);
   return (
+    // takes taps of its own: the menu screens it opens over let theirs through to the 3D stage
     <div
-      className="forge-ui fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.55),rgba(0,0,0,0.85))] p-3 anim-fade"
+      className="forge-ui pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.55),rgba(0,0,0,0.85))] p-3 anim-fade"
       onPointerDown={(e) => e.target === e.currentTarget && onClose?.()}
     >
       <div
