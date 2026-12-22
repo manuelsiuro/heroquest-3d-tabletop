@@ -1,0 +1,530 @@
+{
+  "game": "Dungeon Crawl Stone Soup",
+  "version": "0.35",
+  "batch": "1 of 6 - Weapons & Armour",
+  "global_3d_style_hint": "Stylized dark fantasy 3D game asset, single isolated object, full silhouette visible, neutral studio lighting, clean PBR materials, plain light-gray background, watertight mesh, no text, no hands, no pedestal.",
+  "categories": {
+    "short_blades": [
+      {
+        "id": "dagger",
+        "name": "Dagger",
+        "subcategory": "Short Blades",
+        "prompt_3d": "Compact medieval iron dagger, straight double-edged blade with narrow central fuller, simple bronze crossguard, worn dark leather-wrapped grip, rounded metal pommel."
+      },
+      {
+        "id": "short_sword",
+        "name": "Short Sword",
+        "subcategory": "Short Blades",
+        "prompt_3d": "Sturdy one-handed steel short sword, crisp triangular double-edged blade, straight forged iron crossguard, ribbed brown leather handle, disk pommel, subtle battle wear."
+      },
+      {
+        "id": "rapier",
+        "name": "Rapier",
+        "subcategory": "Short Blades",
+        "prompt_3d": "Slender dueling rapier, long needle-thin polished steel blade, ornate swept brass basket hilt with curling guard bars, wire-wrapped dark grip, teardrop pommel."
+      },
+      {
+        "id": "quick_blade",
+        "name": "Quick Blade",
+        "subcategory": "Short Blades",
+        "prompt_3d": "Featherlight mystical fencing blade, ultra-thin gleaming silver-white tapered edge with faint airy etchings, minimalist sleek winged guard, narrow ivory handle."
+      }
+    ],
+    "long_blades": [
+      {
+        "id": "falchion",
+        "name": "Falchion",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Single-edged medieval falchion sword, slightly curved steel blade flaring wider near the clipped tip, simple S-curved iron crossguard, riveted leather grip."
+      },
+      {
+        "id": "long_sword",
+        "name": "Long Sword",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Classic knightly steel long sword, straight broad double-edged blade with deep fuller, flared cruciform iron guard, leather grip, heavy faceted wheel pommel."
+      },
+      {
+        "id": "scimitar",
+        "name": "Scimitar",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Deeply curved desert scimitar, gleaming single-edged crescent steel blade widening before the sharp point, ornate brass guard, curved wooden handle with flared pommel."
+      },
+      {
+        "id": "demon_blade",
+        "name": "Demon Blade",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Sinister hellforged long sword, jagged asymmetric blackened iron blade with subtle glowing crimson veins, twisted horned crossguard, dark scaly grip, barbed pommel."
+      },
+      {
+        "id": "double_sword",
+        "name": "Double Sword",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Heavy fantasy greatsword featuring two parallel forged steel blades separated by a narrow hollow slot, reinforced wide iron crossguard, extended two-handed leather hilt."
+      },
+      {
+        "id": "great_sword",
+        "name": "Great Sword",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Massive two-handed medieval greatsword, long wide double-edged steel blade with leather-wrapped ricasso, wide angled iron crossguard, long cord-wrapped handle, heavy pommel."
+      },
+      {
+        "id": "triple_sword",
+        "name": "Triple Sword",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Colossal ornate greatsword with three distinct parallel heavy steel blades mounted side by side, massive reinforced steel crossguard, oversized two-handed grip, heavy counterweight pommel."
+      },
+      {
+        "id": "eudemon_blade",
+        "name": "Eudemon Blade",
+        "subcategory": "Long Blades",
+        "prompt_3d": "Radiant angelic broadsword, mirror-polished silver-gold blade with subtle radiant engravings, sweeping feathered golden wing crossguard, pure ivory grip with glowing gem pommel."
+      }
+    ],
+    "axes": [
+      {
+        "id": "hand_axe",
+        "name": "Hand Axe",
+        "subcategory": "Axes",
+        "prompt_3d": "Compact single-handed wooden-hafted axe, sturdy wedged forged iron blade with curved cutting edge, iron socket ring, slightly bent ash wood handle."
+      },
+      {
+        "id": "war_axe",
+        "name": "War Axe",
+        "subcategory": "Axes",
+        "prompt_3d": "Balanced martial bearded war axe, broad crescent steel axe head with small rear spike, reinforced steel neck collars, leather-wrapped hardwood shaft."
+      },
+      {
+        "id": "broad_axe",
+        "name": "Broad Axe",
+        "subcategory": "Axes",
+        "prompt_3d": "Heavy wide-headed single-handed broad axe, sweeping flaring forged steel blade with etched border trim, thick iron rivets, stout dark oak handle."
+      },
+      {
+        "id": "battleaxe",
+        "name": "Battleaxe",
+        "subcategory": "Axes",
+        "prompt_3d": "Large two-handed double-bladed battleaxe, symmetrical wide crescent steel blades with central diamond spike, long iron-banded wooden shaft with metal butt cap."
+      },
+      {
+        "id": "executioners_axe",
+        "name": "Executioner's Axe",
+        "subcategory": "Axes",
+        "prompt_3d": "Massive intimidating two-handed executioner axe, oversized dark blackened steel crescent head with heavy beveled edge and notched back, thick iron-reinforced shaft with crimson grip wrap."
+      }
+    ],
+    "maces_and_flails": [
+      {
+        "id": "club",
+        "name": "Club",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Simple crude wooden cudgel, tapered knotted hardwood branch thicker at the striking end, rough carved bark texture, worn hemp twine wrapped around the handle."
+      },
+      {
+        "id": "whip",
+        "name": "Whip",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Coiled braided dark brown leather whip, wrapped hardwood handle with brass end cap, thick tapered lash curving neatly into a clean loop for 3D modeling."
+      },
+      {
+        "id": "flail",
+        "name": "Flail",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Medieval steel flail, leather-wrapped wooden handle connected by a thick short iron chain to a compact heavy round iron ball with small blunt studs."
+      },
+      {
+        "id": "morningstar",
+        "name": "Morningstar",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Classic medieval morningstar mace, sturdy metal-banded wooden shaft topped by a heavy steel sphere studded with stout radiating conical iron spikes."
+      },
+      {
+        "id": "demon_whip",
+        "name": "Demon Whip",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Wicked hellforged metal whip, horned blackened iron handle with dark leather grip, coiled articulated chain lash lined with sharp glowing ember-orange barbs."
+      },
+      {
+        "id": "sacred_scourge",
+        "name": "Sacred Scourge",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Ornate golden angelic scourge whip, sculpted gilded bronze handle with sunburst pommel, coiled gleaming braided gold metallic lash tipped with small sharp golden thorns."
+      },
+      {
+        "id": "dire_flail",
+        "name": "Dire Flail",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Heavy two-handed iron dire flail, reinforced steel-bound long handle linked by thick iron chains to a massive spiked cylindrical steel striking head."
+      },
+      {
+        "id": "eveningstar",
+        "name": "Eveningstar",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Heavy masterwork iron eveningstar mace, sleek dark fluted steel shaft with riveted grip, large dense spherical metal head bristling with thick brutal conical steel spikes."
+      },
+      {
+        "id": "great_mace",
+        "name": "Great Mace",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Oversized two-handed flanged great mace, tall heavy steel-core shaft reinforced with bronze bands, crowned with six large projecting forged steel striking flanges."
+      },
+      {
+        "id": "giant_club",
+        "name": "Giant Club",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Colossal primitive tree-trunk club, gnarled thick rough-barked weathered timber log narrowing abruptly to a battered handle wrapped in coarse animal hide."
+      },
+      {
+        "id": "giant_spiked_club",
+        "name": "Giant Spiked Club",
+        "subcategory": "Maces & Flails",
+        "prompt_3d": "Colossal primitive timber club reinforced with rusty iron bands, heavy knotted tree-trunk head brutally studded with thick jagged forged iron spikes protruding outward."
+      }
+    ],
+    "polearms": [
+      {
+        "id": "spear",
+        "name": "Spear",
+        "subcategory": "Polearms",
+        "prompt_3d": "Classic medieval infantry spear, long straight sanded ash wooden shaft bound with thin iron collar, capped with a clean leaf-shaped forged steel spearhead."
+      },
+      {
+        "id": "trident",
+        "name": "Trident",
+        "subcategory": "Polearms",
+        "prompt_3d": "Sturdy bronze-and-steel three-pronged trident polearm, long dark weathered wooden shaft, flared iron socket branching into three sharp barbed tines."
+      },
+      {
+        "id": "halberd",
+        "name": "Halberd",
+        "subcategory": "Polearms",
+        "prompt_3d": "Tall medieval steel halberd polearm, long wooden shaft braced with iron langets, topped by an axe blade on one side, hooked fluke on the other, and tall thrusting spike."
+      },
+      {
+        "id": "glaive",
+        "name": "Glaive",
+        "subcategory": "Polearms",
+        "prompt_3d": "Graceful steel glaive polearm, long wrapped hardwood shaft fitted with a large single-edged sweeping curved sword blade and ornate brass cross-collar."
+      },
+      {
+        "id": "bardiche",
+        "name": "Bardiche",
+        "subcategory": "Polearms",
+        "prompt_3d": "Heavy two-handed bardiche polearm, stout hardwood shaft carrying a huge elongated sweeping crescent steel axe blade anchored at both the top and mid-shaft."
+      },
+      {
+        "id": "demon_trident",
+        "name": "Demon Trident",
+        "subcategory": "Polearms",
+        "prompt_3d": "Infernal dark-iron trident polearm, twisted blackened metallic shaft with thorny ridges, three wicked curved barbed prongs glowing faintly with molten orange cracks."
+      },
+      {
+        "id": "trishula",
+        "name": "Trishula",
+        "subcategory": "Polearms",
+        "prompt_3d": "Sacred ornate golden trishula polearm, slim polished shaft wrapped with crimson cloth bands, crowned by three graceful upturned flame-shaped gilded prongs and lotus base."
+      }
+    ],
+    "staves": [
+      {
+        "id": "quarterstaff",
+        "name": "Quarterstaff",
+        "subcategory": "Staves",
+        "prompt_3d": "Sturdy balanced hardwood quarterstaff, long smooth cylindrical polished oak pole with banded steel ferrules at both ends and a centered leather grip wrap."
+      },
+      {
+        "id": "lajatang",
+        "name": "Lajatang",
+        "subcategory": "Staves",
+        "prompt_3d": "Exotic double-ended martial lajatang polearm, medium dark lacquered wooden staff capped identically at both ends with wide outward-facing crescent steel blades."
+      }
+    ],
+    "ranged_weapons": [
+      {
+        "id": "sling",
+        "name": "Sling",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Simple braided leather hunting sling, compact cupped dark leather stone pouch suspended between two neatly curved braided cord straps with finger loop and knot."
+      },
+      {
+        "id": "shortbow",
+        "name": "Shortbow",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Compact curved wooden hunting shortbow, smooth flexible laminated yew limbs with horn string nocks, leather-wrapped center grip, taut twisted hemp bowstring."
+      },
+      {
+        "id": "orcbow",
+        "name": "Orcbow",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Brutal asymmetrical orc-forged warbow, thick gnarled dark wood limbs lashed with jagged iron brackets and bone plates, scarred coarse hide grip, heavy braided sinew string."
+      },
+      {
+        "id": "hand_cannon",
+        "name": "Hand Cannon",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Chunky medieval handheld iron and brass hand cannon, thick flared octagonal barrel with riveted brass bands mounted onto a short carved wooden stock with touch-hole."
+      },
+      {
+        "id": "arbalest",
+        "name": "Arbalest",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Heavy medieval steel arbalest crossbow, thick dark carved wood tiller stock, strong curved steel prod bow, steel stirrup loop at front, brass trigger lever and bolt groove."
+      },
+      {
+        "id": "longbow",
+        "name": "Longbow",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Tall graceful medieval English longbow, slender smoothly arched golden yew stave with dark horn nock tips, stitched dark leather central grip, taut linen bowstring."
+      },
+      {
+        "id": "triple_crossbow",
+        "name": "Triple Crossbow",
+        "subcategory": "Ranged Weapons",
+        "prompt_3d": "Oversized intricate mechanical triple crossbow, wide broad mahogany stock with three parallel bolt rails, massive triple-stacked steel prods, brass winch crank and geared drum."
+      }
+    ],
+    "throwing_and_missiles": [
+      {
+        "id": "dart",
+        "name": "Dart",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Small aerodynamic iron throwing dart, slim tapered wooden shaft, sharp steel needle point, neat trimmed gray feather fletching at the tail."
+      },
+      {
+        "id": "dart_poisoned",
+        "name": "Poisoned Dart",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Compact blowgun-style throwing dart, thin dark wooden shaft, wicked barbed metal tip glistening with bright toxic green liquid coating, dark mossy feather fletching."
+      },
+      {
+        "id": "dart_curare",
+        "name": "Curare Dart",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Exotic tribal curare throwing dart, slender blackened bamboo shaft wrapped in sinew, needle tip dipped in thick glossy purple-black venom, vivid purple fletching."
+      },
+      {
+        "id": "dart_atropa",
+        "name": "Atropa Dart",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Arcane botanical throwing dart, thin dark woody shaft, needle tip coated with luminescent violet-blue nightshade toxin, pale indigo feather fletching."
+      },
+      {
+        "id": "dart_dispersal",
+        "name": "Dispersal Dart",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Enchanted translucent steel throwing dart, crystalline pale-blue tipped arrow point etched with tiny spiral runes, shimmering silver-blue feather tail."
+      },
+      {
+        "id": "dart_disjunction",
+        "name": "Disjunction Dart",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Crackling arcane throwing dart, metallic slate shaft tipped with glowing electric-cyan forked crystal point, pale glowing teal fletching."
+      },
+      {
+        "id": "boomerang",
+        "name": "Boomerang",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Carved hardwood returning boomerang, smooth curved airfoil wings painted with simple weathered dark red and ivory geometric bands, beveled aerodynamic edges."
+      },
+      {
+        "id": "javelin",
+        "name": "Javelin",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Long slender throwing javelin, balanced straight ash wooden shaft with centered corded leather throwing grip, long narrow forged steel armor-piercing head."
+      },
+      {
+        "id": "silver_javelin",
+        "name": "Silver Javelin",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Masterwork blessed throwing javelin, sleek polished dark wood shaft accented with silver rings, gleaming sculpted solid silver leaf-shaped barbed spearhead."
+      },
+      {
+        "id": "large_rock",
+        "name": "Large Rock",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Heavy rough-hewn angular granite boulder, rugged faceted gray stone surface with subtle mineral speckles, faint chipped cracks, and light dusty moss patches."
+      },
+      {
+        "id": "throwing_net",
+        "name": "Throwing Net",
+        "subcategory": "Throwing & Missiles",
+        "prompt_3d": "Folded weighted gladiator throwing net, thick coiled hemp rope mesh neatly arranged in a loose circular drape with small round iron sinker weights tied around the outer rim."
+      }
+    ],
+    "body_armour": [
+      {
+        "id": "robe",
+        "name": "Robe",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Simple medieval woven linen robe displayed on an invisible torso form, loose draped sleeves, modest draped hem, braided cord waist belt, muted earth-blue fabric texture."
+      },
+      {
+        "id": "animal_skin",
+        "name": "Animal Skin",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Primitive rough tanned beast-hide vest displayed on an invisible torso form, jagged stitched thick brown fur edges, rawhide lacing along the chest, weathered leather texture."
+      },
+      {
+        "id": "leather_armour",
+        "name": "Leather Armour",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Fitted hardened leather cuirass displayed on an invisible torso form, overlapping stitched brown leather chest panels, brass buckles, side straps, light layered shoulder guards."
+      },
+      {
+        "id": "ring_mail",
+        "name": "Ring Mail",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Sturdy medieval ring mail tunic displayed on an invisible torso form, thick dark leather backing densely sewn with rows of flat overlapping forged iron rings, buckled shoulder straps."
+      },
+      {
+        "id": "scale_mail",
+        "name": "Scale Mail",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Layered steel scale mail hauberk displayed on an invisible torso form, overlapping riveted leaf-shaped polished iron scales arranged in neat dragon-like rows, leather waist belt."
+      },
+      {
+        "id": "chain_mail",
+        "name": "Chain Mail",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Classic medieval interlocked steel chain mail shirt displayed on an invisible torso form, dense metallic riveted ring weave, short sleeves, belted dark leather waist strap."
+      },
+      {
+        "id": "plate_armour",
+        "name": "Plate Armour",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Heavy knightly full steel plate cuirass displayed on an invisible torso form, sculpted articulated breastplate, ridged steel pauldrons, layered tassets, leather strap buckles."
+      },
+      {
+        "id": "crystal_plate_armour",
+        "name": "Crystal Plate Armour",
+        "subcategory": "Body Armour",
+        "prompt_3d": "Heavy masterwork crystalline plate cuirass displayed on an invisible torso form, thick faceted translucent pale-blue crystal armor plates set into sleek articulated silver-steel trim."
+      }
+    ],
+    "dragon_scales": [
+      {
+        "id": "steam_dragon_scales",
+        "name": "Steam Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Lightweight dragon-scale vest displayed on an invisible torso form, overlapping smooth pearlescent pale mist-gray iridescent scales, delicate vapor-white trim, soft leather straps."
+      },
+      {
+        "id": "acid_dragon_scales",
+        "name": "Acid Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Glossy dragon-scale cuirass displayed on an invisible torso form, overlapping slick acidic yellow-green chitinous scales with faint dark pitted edges and sturdy bronze leather fasteners."
+      },
+      {
+        "id": "swamp_dragon_scales",
+        "name": "Swamp Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Rugged dragon-scale hauberk displayed on an invisible torso form, overlapping thick mottled olive-green and muddy-brown ridged scales with damp organic sheen and rawhide lacing."
+      },
+      {
+        "id": "fire_dragon_scales",
+        "name": "Fire Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Thick volcanic dragon-scale cuirass displayed on an invisible torso form, overlapping jagged crimson-red and burnt-orange heavy scales with charred charcoal rims and faint warm ember glow."
+      },
+      {
+        "id": "ice_dragon_scales",
+        "name": "Ice Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Frosty dragon-scale cuirass displayed on an invisible torso form, overlapping crystalline glacial white and pale cyan-blue translucent frost-rimmed scales with pale silver buckles."
+      },
+      {
+        "id": "pearl_dragon_scales",
+        "name": "Pearl Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Radiant divine dragon-scale cuirass displayed on an invisible torso form, overlapping luminous smooth pearl-white iridescent scales catching subtle pastel rainbow sheen, delicate gold-trimmed edges."
+      },
+      {
+        "id": "storm_dragon_scales",
+        "name": "Storm Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Heavy dragon-scale cuirass displayed on an invisible torso form, overlapping jagged dark slate-indigo metallic scales veined with faint electric sky-blue crackles along ridged pauldrons."
+      },
+      {
+        "id": "shadow_dragon_scales",
+        "name": "Shadow Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Sleek stealth dragon-scale armor displayed on an invisible torso form, overlapping matte obsidian-black and deep smoky violet scales with razor-sharp feathered edges and darkened iron straps."
+      },
+      {
+        "id": "quicksilver_dragon_scales",
+        "name": "Quicksilver Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Form-fitting dragon-scale armor displayed on an invisible torso form, sleek overlapping mirror-chrome liquid silver scales with fluid curved contours and bright polished metallic reflections."
+      },
+      {
+        "id": "golden_dragon_scales",
+        "name": "Golden Dragon Scales",
+        "subcategory": "Dragon Scales",
+        "prompt_3d": "Massive regal dragon-scale heavy armor displayed on an invisible torso form, thick overlapping burnished antique gold armored scales, sculpted flared shoulder plates, dark crimson inner straps."
+      }
+    ],
+    "shields": [
+      {
+        "id": "buckler",
+        "name": "Buckler",
+        "subcategory": "Shields",
+        "prompt_3d": "Small round medieval dueling buckler shield, convex hammered steel face with raised central domed iron boss, rolled rim, riveted rear handle."
+      },
+      {
+        "id": "kite_shield",
+        "name": "Kite Shield",
+        "subcategory": "Shields",
+        "prompt_3d": "Classic teardrop medieval knight kite shield, curved sturdy oak board wrapped in worn leather, reinforced hammered iron rim, central metal boss and simple painted chevron stripe."
+      },
+      {
+        "id": "tower_shield",
+        "name": "Tower Shield",
+        "subcategory": "Shields",
+        "prompt_3d": "Massive rectangular curved tower shield, thick heavy forged steel face braced with vertical riveted iron ribs, reinforced top/bottom borders, weathered battle scratches."
+      }
+    ],
+    "auxiliary_armour": [
+      {
+        "id": "hat",
+        "name": "Hat",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Classic fantasy wide-brimmed pointed fabric wizard hat, slightly crumpled woven dark cloth crown curving gently at the tip, stitched leather band with small brass buckle."
+      },
+      {
+        "id": "helmet",
+        "name": "Helmet",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Sturdy medieval open-faced steel kettle/barbute helmet, rounded riveted dome, subtle flared brim, shaped cheek guards and protective nose bar, brushed steel finish."
+      },
+      {
+        "id": "cloak",
+        "name": "Cloak",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Heavy woolen fantasy traveler cloak displayed draped over invisible shoulders, wide flowing folds tapering toward the floor, round hammered bronze shoulder clasp."
+      },
+      {
+        "id": "scarf",
+        "name": "Scarf",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Neatly looped woven fantasy neck scarf, soft chunky knit fabric texture with rich indigo dye, braided fringe tassels hanging cleanly from both ends."
+      },
+      {
+        "id": "gloves",
+        "name": "Gloves",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Matching pair of sturdy medieval adventurer leather gloves placed side by side, supple stitched dark brown hide, reinforced knuckle pads, flared wrist cuffs with tiny brass buckles."
+      },
+      {
+        "id": "boots",
+        "name": "Boots",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Matching pair of rugged mid-calf medieval leather boots placed side by side, thick worn stitched brown leather, sturdy dark soles, folded top cuffs and double brass side straps."
+      },
+      {
+        "id": "barding",
+        "name": "Barding",
+        "subcategory": "Auxiliary Armour",
+        "prompt_3d": "Articulated heavy curved steel scale barding armor shaped to wrap a long serpentine lower tail or quadrupedal flank, overlapping riveted iron plates, thick buckled leather cinch straps."
+      }
+    ]
+  }
+}

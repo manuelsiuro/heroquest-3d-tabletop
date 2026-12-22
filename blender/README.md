@@ -135,3 +135,19 @@ bloodstone, owl lens, iron knot, cinder ring, gambler's coin, ward sigil, hunter
 shard, quickdraw glove), rendered the same way to the same folder. Glowing parts (liquid fire,
 embers, the ward rune) use low emission so they read as orange or blue rather than blowing out to
 white. `npm run items -- trinkets` (or `items`) renders one list only.
+
+## Catalogue models
+
+`recipes/<batch>.py` builds the Deep Vaults' catalogue (see the main README) from shared parts:
+
+| File | What it gives |
+|---|---|
+| `families/shapes.py` | blades, crystals, cut stones, chains, rivets; `hold()` puts an item's gear in a creature's hand |
+| `families/weapons.py`, `armour.py`, `magic.py` | items, by kind |
+| `families/humanoid.py`, `quadruped.py`, `serpent.py`, `scorpion.py`, `ooze.py`, `dragon.py` | creatures, by body |
+| `lib/prop.py` | `Prop`: an item without a skeleton, and its picture |
+| `lib/plans.py` | clips for the bodies that are not bipeds, quadrupeds or spiders |
+| `lib/surface.py` | rays onto a sculpt, grooves, glowing veins, scales |
+
+- A part added with `detail=0` is only baked: scales, rivets and fur cost no triangles.
+- `ghost()` and `ghost_skin()` make a see-through layer (slime, water, glass), drawn as a second mesh.

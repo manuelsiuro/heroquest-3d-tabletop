@@ -241,11 +241,12 @@ def final_material(low, images, name):
     return m
 
 
-def export_glb(arm, low, path):
+def export_glb(arm, meshes, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.object.select_all(action='DESELECT')
     arm.select_set(True)
-    low.select_set(True)
+    for o in meshes:
+        o.select_set(True)
     bpy.context.view_layer.objects.active = arm
     bpy.ops.export_scene.gltf(
         filepath=path,
@@ -263,10 +264,21 @@ def export_glb(arm, low, path):
         export_skins=True,
         export_morph=False,
         export_extras=True,
+        export_vertex_color='MATERIAL',
         export_cameras=False,
         export_lights=False,
     )
     print('[bake] exported', path, f'{os.path.getsize(path) / 1024:.0f} KB')
+
+
+def export_static(meshes, path):
+    """An item's file: its meshes, no skeleton, no clips."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_vertex_color='MATERIAL', export_extras=False)
 
 
 def preview(arm, low, path, height):

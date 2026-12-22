@@ -26,6 +26,8 @@ export function serviceWorker(): Plugin {
       const files = walk(out)
         .map((f) => relative(out, f).split('\\').join('/'))
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('dev/') && !f.startsWith('editor/'))
+        // the catalogue's models and pictures are not part of the installed game yet
+        .filter((f) => !f.startsWith('bestiary/') && !f.startsWith('relics/'))
         .sort();
       const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
       const shellFiles = files.filter((f) => !isMedia(f));

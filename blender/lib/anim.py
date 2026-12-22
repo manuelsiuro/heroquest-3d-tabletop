@@ -11,12 +11,14 @@ import math
 
 import bpy
 
+from . import plans
+
 FPS = 20
 
 DUR = {'attack': 0.55, 'shoot': 0.6, 'cast': 0.7, 'hit': 0.35, 'death': 0.6, 'cheer': 0.8}
 
 MOTION = dict(
-    plan='biped',
+    plan='biped',  # biped quad spider, or one of plans.py
     attack='slash',  # slash thrust overhead great sweep claw slam hammer bite
     cast='hands',  # hands staff brazier blade howl
     shoot='throw',  # throw bow howl
@@ -289,7 +291,9 @@ def idle_pose(m, H, u):
     w = 2 * math.pi * u
     br = math.sin(2 * w)
     look = math.sin(w + 1.0) + 0.4 * math.sin(3 * w)
-    if m['plan'] == 'biped':
+    if m['plan'] in plans.PLANS:
+        plans.PLANS[m['plan']][1](A, m, H, w, br, look)
+    elif m['plan'] == 'biped':
         A('torso', br * 0.022)
         A('head', -br * 0.015 + math.sin(w) * 0.03, look * 0.1)
         A('armL', br * 0.02, 0, br * 0.025)
@@ -299,7 +303,7 @@ def idle_pose(m, H, u):
         A('cape1', 0.04 + math.sin(w) * 0.035, 0, math.sin(w + 2) * 0.03)
         A('cape2', math.sin(2 * w + 1) * 0.05)
         A('braid', math.sin(w) * 0.06, 0, math.sin(2 * w) * 0.05)
-    elif m['plan'] == 'spider':
+    elif m['plan'] in ('spider', 'scorpion'):
         A('hips', br * 0.025)
         A('abdomen', br * 0.05)
         A('head', math.sin(w) * 0.04, look * 0.12)
@@ -309,6 +313,8 @@ def idle_pose(m, H, u):
             ph = w * 2 + i * 1.3 + (0.7 if side == 'L' else 0)
             k = 1 if side == 'L' else -1
             A('leg%d%s' % (i, side), 0, 0, k * max(0.0, math.sin(ph)) ** 8 * 0.18)
+        if m['plan'] == 'scorpion':
+            plans.scorpion_extra_idle(A, w, br)
     else:
         A('torso', br * 0.03)
         A('hips', -br * 0.02)
@@ -330,7 +336,9 @@ def walk_pose(m, H, u):
     ph = 2 * math.pi * u
     s, c = math.sin(ph), math.cos(ph)
     st = m['stride']
-    if m['plan'] == 'biped':
+    if m['plan'] in plans.PLANS:
+        plans.PLANS[m['plan']][2](A, m, H, ph)
+    elif m['plan'] == 'biped':
         A('legL', -s * st)
         A('legR', s * st)
         A('shinL', max(0, c) * st * 1.3)
@@ -347,7 +355,7 @@ def walk_pose(m, H, u):
         A('cape1', 0.3)
         A('cape2', 0.2 + math.sin(ph * 2) * 0.1)
         A('braid', 0.35 + math.sin(ph * 2) * 0.1)
-    elif m['plan'] == 'spider':
+    elif m['plan'] in ('spider', 'scorpion'):
         for i, side in SPIDER_LEGS:
             a = _spider_group(i, side)
             f = (s if a else -s) * st
@@ -381,17 +389,23 @@ def build_actions(rig, motion, H):
     arm = rig.obj
     scene = bpy.context.scene
     scene.render.fps = FPS
-    clips = quad_clips(H) if m['plan'] == 'quad' else spider_clips(H) if m['plan'] == 'spider' else biped_clips(m, H)
+    plan = m['plan']
+    if plan in plans.PLANS:
+        clips = plans.PLANS[plan][0](m, H, biped_clips(m, H))
+    elif plan == 'scorpion':
+        clips = plans.scorpion_clips(m, H, spider_clips(H))
+    else:
+        clips = quad_clips(H) if plan == 'quad' else spider_clips(H) if plan == 'spider' else biped_clips(m, H)
     clips.update(m.get('clips') or {})
     sp = 1 - m['heavy'] * 0.45
-    plan = [('idle', 2 * (2 * math.pi) / (1.7 * sp), lambda u: idle_pose(m, H, u)), ('walk', 1 / m['cadence'], lambda u: walk_pose(m, H, u))]
+    todo = [('idle', 2 * (2 * math.pi) / (1.7 * sp), lambda u: idle_pose(m, H, u)), ('walk', 1 / m['cadence'], lambda u: walk_pose(m, H, u))]
     for name in ('attack', 'shoot', 'cast', 'hit', 'death', 'cheer'):
         d = DUR[name] * (1 + m['heavy'] * 0.25 if name == 'attack' else 1)
-        plan.append((name, d, (lambda clip: lambda u: sample(clip, u))(clips[name])))
+        todo.append((name, d, (lambda clip: lambda u: sample(clip, u))(clips[name])))
 
     arm.animation_data_create()
     out = {}
-    for name, dur, fn in plan:
+    for name, dur, fn in todo:
         act = bpy.data.actions.new(name)
         arm.animation_data.action = act
         n = max(2, round(dur * FPS))

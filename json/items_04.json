@@ -1,0 +1,640 @@
+{
+  "game": "Dungeon Crawl Stone Soup",
+  "version": "0.35",
+  "batch": "4 of 6 - Monsters (Early/Mid Dungeon, Orc, Elf, Lair, Swamp, Snake, Shoals)",
+  "global_3d_style_hint": "Stylized dark fantasy 3D game creature asset, full body visible, neutral A-pose or resting stance, balanced proportions, clean PBR materials, neutral studio lighting, plain light-gray background, watertight mesh, no base, no text.",
+  "categories": {
+    "early_mid_dungeon": [
+      {
+        "id": "rat",
+        "name": "Rat",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Oversized scrappy dungeon brown sewer rat on all fours, coarse matted gray-brown fur, twitching pointed snout with dark whiskers, long bare pink scaly tail, beady black eyes."
+      },
+      {
+        "id": "bat",
+        "name": "Bat",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Dark fantasy cave bat hovering with wide outstretched leathery charcoal-brown wings, fuzzy soot-black small torso, oversized pointed ears, tiny sharp white fangs."
+      },
+      {
+        "id": "goblin",
+        "name": "Goblin",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Small hunched wiry olive-green goblin in neutral standing pose, oversized pointed ears, sharp grinning teeth, ragged brown loincloth, clutching a crude notched wooden club."
+      },
+      {
+        "id": "kobold",
+        "name": "Kobold",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Small lean dog-like bipedal dark-ochre kobold, short reptilian-canine snout, alert pointed ears, patched leather tunic and belt pouch, holding a simple short iron dagger."
+      },
+      {
+        "id": "hobgoblin",
+        "name": "Hobgoblin",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Stocky muscular brownish-green hobgoblin humanoid slightly taller than a goblin, heavy brow ridge, crude leather harness, iron shoulder strap, carrying a worn spiked wooden club."
+      },
+      {
+        "id": "gnoll",
+        "name": "Gnoll",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Tall hunched hyena-headed bipedal gnoll warrior, spotted tan and dark-brown coarse fur, bristled spine mane, ragged hide armor, holding a rough iron-tipped hunting spear."
+      },
+      {
+        "id": "jackal",
+        "name": "Jackal",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Lean wild sandy-tan dungeon jackal quadruped in neutral alert stance, slender snout, tall pointed ears, scruffy golden-gray fur darkening along the back, bushy tail."
+      },
+      {
+        "id": "adder",
+        "name": "Adder",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Coiled medium venomous dungeon viper snake, smooth muted olive-green and tan scales patterned with distinct dark diamond zigzag markings along the back, bright amber slit eyes."
+      },
+      {
+        "id": "dart_slug",
+        "name": "Dart Slug",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Plump elongated mottled pale-green and yellow fantasy slug monster, glossy damp soft skin, short fleshy eye-stalks, subtle bulbous pulsing poison sac ridges along its back."
+      },
+      {
+        "id": "orc",
+        "name": "Orc",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Stocky broad-shouldered green-skinned fantasy orc footman in neutral standing pose, jutting lower tusks, coarse black topknot, battered leather vest, crude hand axe and small iron buckler."
+      },
+      {
+        "id": "orc_wizard",
+        "name": "Orc Wizard",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Hunched green-skinned orc spellcaster wearing tattered dark indigo hooded robes belted with bone trinkets, jutting tusks, holding a crooked dark wooden staff with glowing pale-blue pebble."
+      },
+      {
+        "id": "orc_priest",
+        "name": "Orc Priest",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Burly green-skinned orc zealot priest in weathered dark crimson religious robes trimmed with bronze iron icons, scarred face, holding a heavy riveted iron mace."
+      },
+      {
+        "id": "orc_warrior",
+        "name": "Orc Warrior",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Broad muscular scarred olive-green orc warrior clad in mismatched hammered iron chainmail, studded pauldrons, horned iron skullcap, wielding a heavy curved iron battleaxe."
+      },
+      {
+        "id": "gnoll_shaman",
+        "name": "Gnoll Shaman",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Lean hunched spotted hyena-headed gnoll mystic adorned with feathered bone necklace, tattered ochre-and-teal shawl, carved horned mask belt, clutching a gnarled rune-tied wooden totem staff."
+      },
+      {
+        "id": "ogre",
+        "name": "Ogre",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Massive hulking pot-bellied pale tan-brown fantasy ogre, thick scarred muscular arms, crude ragged fur loincloth, heavy rope belt, dragging a huge knotted rough tree-trunk giant club."
+      },
+      {
+        "id": "centaur",
+        "name": "Centaur",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Powerful fantasy centaur archer, chestnut bay horse lower body with four sturdy hooves and flowing tail, muscular tanned human upper torso, leather quiver strap, wooden shortbow."
+      },
+      {
+        "id": "crimson_imp",
+        "name": "Crimson Imp",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Small mischievous bright red-skinned lesser demon imp, tiny swept black horns, leathery bat wings, narrow curled barbed spade tail, pointed clawed fingers, wicked grin."
+      },
+      {
+        "id": "jelly",
+        "name": "Jelly",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Translucent quivering domed fantasy slime blob monster, smooth glossy cyan-blue gelatinous surface showing tiny faint trapped air bubbles inside, rounded soft wavy bottom skirt."
+      },
+      {
+        "id": "hound",
+        "name": "Hound",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Lean fierce dark brindle-brown dungeon hunting hound on all fours, broad chest, ragged short coat, pointed alert ears, muscular legs, curled rough tail, bared fangs."
+      },
+      {
+        "id": "bullfrog",
+        "name": "Bullfrog",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Oversized stout mossy olive-green fantasy bullfrog in seated crouching pose, wide bulging throat sac, spotted slick amphibian skin, large golden-amber horizontal-pupil eyes, webbed toes."
+      },
+      {
+        "id": "ice_beast",
+        "name": "Ice Beast",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Hunched bulky quadrupedal elemental beast sculpted entirely from jagged translucent glacial pale-blue ice blocks, crystalline spiky back ridge, frosty vapor shoulders, glowing cyan eyes."
+      },
+      {
+        "id": "water_moccasin",
+        "name": "Water Moccasin",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Thick-bodied coiled dark olive-brown venomous marsh viper snake, subtle banded slate-gray scales, sleek wet sheen, broad triangular head showing pale pinkish-white open inner mouth."
+      },
+      {
+        "id": "troll",
+        "name": "Troll",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Tall lanky hunched pale-gray mossy cave troll with long sinewy arms reaching past knees, jagged curved stone-like claws, bulbous nose, tufted dark-green hair, ragged hide loincloth."
+      },
+      {
+        "id": "two_headed_ogre",
+        "name": "Two-Headed Ogre",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Colossal bulky tan-skinned two-headed ogre brute with twin snarling bearded heads side by side, thick fur waist wrap, wielding two massive rough timber giant clubs."
+      },
+      {
+        "id": "cyclops",
+        "name": "Cyclops",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Towering heavily muscled dusty-brown giant cyclops humanoid, single massive gleaming amber eye centered beneath a heavy brow, rough sheepskin shoulder pelt, holding a jagged large throwing boulder."
+      },
+      {
+        "id": "ettin",
+        "name": "Ettin",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Massive hunched two-headed giant humanoid with mottled slate-tan leathery hide, two distinct asymmetric brutish heads, ragged stitched leather harness, clutching heavy spiked iron clubs in both hands."
+      },
+      {
+        "id": "ugly_thing",
+        "name": "Ugly Thing",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Grotesque amorphous bulbous fleshy dungeon aberration shifting between pale mauve, amber, and sickly green, asymmetrical thick pseudopod limbs, clustered tiny staring eyes, wide gaping toothy maw."
+      },
+      {
+        "id": "unseen_horror",
+        "name": "Unseen Horror",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Eerie hovering translucent smoky-glass phantom horror vaguely shaped like a hunched skeletal winged wraith distorting the air slightly, wisps of faint pale mist and hollow glowing eye pinpoints."
+      },
+      {
+        "id": "slime_creature",
+        "name": "Slime Creature",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Tall hulking semi-solid amorphous emerald-chartreuse gelatinous ooze monster forming a sluggish humanoid-like silhouette with dripping thick pseudopod arms and shimmering glossy slime ripples."
+      },
+      {
+        "id": "boulder_beetle",
+        "name": "Boulder Beetle",
+        "subcategory": "Dungeon",
+        "prompt_3d": "Massive armored dome-shelled dungeon beetle quadruped, thick rough stone-gray textured rocky chitin carapace resembling a mossy granite boulder, dark bronze stout legs and stout digging mandibles."
+      }
+    ],
+    "orcish_mines": [
+      {
+        "id": "orc_knight",
+        "name": "Orc Knight",
+        "subcategory": "Orcish Mines",
+        "prompt_3d": "Heavy imposing green-skinned orc knight in dark blackened riveted iron plate armour, crimson plume steel helm, weathered kite shield, wielding a heavy broad forged steel sword."
+      },
+      {
+        "id": "orc_warlord",
+        "name": "Orc Warlord",
+        "subcategory": "Orcish Mines",
+        "prompt_3d": "Towering scarred dark-green orc warlord wearing brutal spiked dark steel plate armour with wolf-fur mantle, crested iron horned helmet, wielding a massive glowing bronze-edged greatsword."
+      },
+      {
+        "id": "orc_high_priest",
+        "name": "Orc High Priest",
+        "subcategory": "Orcish Mines",
+        "prompt_3d": "Imposing elder green-skinned orc high priest draped in heavy ornate crimson-and-gold armored vestments, skull-bronze shoulder pauldrons, tall iron-spiked mitre hood, carrying a gilded spiked flail."
+      },
+      {
+        "id": "orc_sorcerer",
+        "name": "Orc Sorcerer",
+        "subcategory": "Orcish Mines",
+        "prompt_3d": "Sinister green-skinned orc sorcerer clad in jagged charcoal-and-crimson rune-stitched robes, bone collar ornaments, fierce golden eyes, holding a dark obsidian staff pulsing with hellish orange sparks."
+      },
+      {
+        "id": "stone_giant",
+        "name": "Stone Giant",
+        "subcategory": "Orcish Mines",
+        "prompt_3d": "Colossal broad-shouldered fantasy stone giant sculpted with chiseled slate-gray granite skin cracking softly at joints, thick blocky brow, rugged leather waist kilt, carrying a massive rough boulder."
+      },
+      {
+        "id": "warg",
+        "name": "Warg",
+        "subcategory": "Orcish Mines",
+        "prompt_3d": "Massive monstrous dark-gray iron-jawed dire warg wolf on all fours, thick shaggy black-and-charcoal ruff mane, scarred broad muzzle, oversized yellowed fangs, glowing fierce amber eyes."
+      }
+    ],
+    "elven_halls": [
+      {
+        "id": "deep_elf_mage",
+        "name": "Deep Elf Mage",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Slender pale-ash-skinned deep elf spellcaster with long silver hair and sharp pointed ears, tailored dark violet and silver embroidered robes, gracefully holding a slim arcane crystal wand."
+      },
+      {
+        "id": "deep_elf_archer",
+        "name": "Deep Elf Archer",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Graceful slender ash-gray deep elf scout archer wearing fitted matte forest-purple leather cuirass, pointed hooded cloak, back arrow quiver, holding a sleek curved elven shortbow."
+      },
+      {
+        "id": "deep_elf_knight",
+        "name": "Deep Elf Knight",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Tall lithe deep elf warrior clad in sleek sculpted dark silver-indigo elven chain and plate armour with swept leaf-like pauldrons, crested open helm, holding a fine long steel blade."
+      },
+      {
+        "id": "deep_elf_zephyrmancer",
+        "name": "Deep Elf Zephyrmancer",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Elegant pale deep elf wind mage in flowing sky-blue and pale-silver layered silk robes, billowing ribbon sleeves, wind-swept white hair, holding a silver staff topped with airy feather motifs."
+      },
+      {
+        "id": "deep_elf_pyromancer",
+        "name": "Deep Elf Pyromancer",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Intense deep elf fire caster wearing sharp tailored deep-crimson and charred-black robes with gold flame trim, ember-lit silver circlet, holding a scorched brass-headed staff with fiery ruby."
+      },
+      {
+        "id": "deep_elf_elementalist",
+        "name": "Deep Elf Elementalist",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Regal deep elf battlemage draped in ornate layered indigo, crimson, and amber elemental robes, bronze astrolabe belt clasp, holding a sleek silver staff ringed with tiny multicolored elemental stones."
+      },
+      {
+        "id": "deep_elf_death_mage",
+        "name": "Deep Elf Death Mage",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Gaunt sinister pale deep elf necromancer in tattered charcoal-black and sickly-olive robes adorned with delicate silver skull brooches, tall shadowed cowl, holding a pale bone-tipped staff."
+      },
+      {
+        "id": "deep_elf_demonologist",
+        "name": "Deep Elf Demonologist",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Dramatic deep elf summoner wearing spiked dark plum and gilded bronze ceremonial vestments, sharp horned obsidian shoulder mantle, holding a jagged brass staff cradling a dark ember orb."
+      },
+      {
+        "id": "deep_elf_annihilator",
+        "name": "Deep Elf Annihilator",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Powerful elite deep elf arch-evoker in armored glossy midnight-blue and radiant gold robes, high flared arcane collar, glowing crystal eyes, brandishing a bright violet-glowing runic staff."
+      },
+      {
+        "id": "deep_elf_sorcerer",
+        "name": "Deep Elf Sorcerer",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Sinister master deep elf sorcerer dressed in regal jagged obsidian, crimson, and royal-purple robes, crown-like dark iron horns circlet, holding a gnarled dark crystal-topped staff."
+      },
+      {
+        "id": "deep_elf_high_priest",
+        "name": "Deep Elf High Priest",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Austere noble deep elf high priest clad in heavy ornate velvet plum and antique gold temple vestments, gilded sunburst collar, hooded veiled face, holding an engraved ceremonial bronze staff."
+      },
+      {
+        "id": "deep_elf_blademaster",
+        "name": "Deep Elf Blademaster",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Agile lethal deep elf duelist in light sculpted midnight-silver lamellar leather armour, flowing scarf belt, white hair tied tight, dual-wielding two gleaming curved slender elven quick blades."
+      },
+      {
+        "id": "deep_elf_master_archer",
+        "name": "Deep Elf Master Archer",
+        "subcategory": "Elven Halls",
+        "prompt_3d": "Elite regal deep elf marksman clad in sleek silver-trimmed dark teal scaled leather armour, half-cape, crisp silver quiver, wielding a tall ornate recurve carved ivory longbow."
+      }
+    ],
+    "lair_of_beasts": [
+      {
+        "id": "yak",
+        "name": "Yak",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Heavy shaggy fantasy dungeon yak quadruped, thick matted dark-brown curly coat hanging low to sturdy hooves, broad humped shoulders, sweeping thick curved pale-ivory horns."
+      },
+      {
+        "id": "death_yak",
+        "name": "Death Yak",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Monstrous towering black-and-bone shaggy death yak quadruped, ragged soot-black fur, massive gnarled pale spiked horns, faint dark crimson fierce glowing eyes, heavy scarred scarred muzzle."
+      },
+      {
+        "id": "black_mamba",
+        "name": "Black Mamba",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Long sleek coiled deadly dark charcoal-olive mamba snake, glossy smooth overlapping scales, slender muscular raised neck, coffin-shaped angular head revealing stark jet-black open inner mouth."
+      },
+      {
+        "id": "hydra",
+        "name": "Hydra",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Massive reptilian fantasy hydra beast with sturdy scaly olive-green four-legged body, thick ridged whip tail, five long curving serpentine necks fanning symmetrically with snapping fanged dragon heads."
+      },
+      {
+        "id": "dire_elephant",
+        "name": "Dire Elephant",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Colossal fierce prehistoric dire elephant quadruped, wrinkled dark slate-gray thick hide with tufts of coarse reddish-brown hair, massive curving yellowed tusks, ridged heavy trunk, flared ears."
+      },
+      {
+        "id": "catoblepas",
+        "name": "Catoblepas",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Heavy armored bull-like mythical catoblepas quadruped, mottled dark brown scaly plated hide across broad back, massive sagging thick neck dragging a blunt horned snout leaking faint toxic pale-green wisps."
+      },
+      {
+        "id": "blink_frog",
+        "name": "Blink Frog",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Sleek medium fantasy dart frog crouched ready to leap, glossy iridescent pale-violet and deep-indigo spotted smooth skin, bright glowing cyan bulging eyes, slim webbed limbs."
+      },
+      {
+        "id": "komodo_dragon",
+        "name": "Komodo Dragon",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Large heavy-set monitor lizard quadruped, rugged pebbly mottled dusty-brown and ochre thick armored scales, stout muscular sprawling legs with sharp curved claws, thick heavy tail, flickering forked tongue."
+      },
+      {
+        "id": "spiny_frog",
+        "name": "Spiny Frog",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Stout dangerous fantasy horned frog crouching low, vibrant toxic crimson-red and dark-amber spotted slick skin, bristling row of sharp pale bone spines protruding along its broad back and brows."
+      },
+      {
+        "id": "lindwurm",
+        "name": "Lindwurm",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Wingless bulky emerald-and-jade scaled dragon-serpent beast with two stout clawed forelegs and long thick coiling serpent tail, spiked neck crest, fierce amber eyes, sharp horns."
+      },
+      {
+        "id": "cane_toad",
+        "name": "Cane Toad",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Large lumpy warty mottled olive-brown poisonous toad in seated stance, swollen creamy-tan poison glands behind large slanted eyes, rough bumpy glistening hide, wide flat mouth."
+      },
+      {
+        "id": "rime_drake",
+        "name": "Rime Drake",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Sleek agile quadruped winged frost drake, glossy pale icy-blue and crisp white crystalline overlapping scales, jagged frosty bat-like wings, sharp icicle back spikes, luminous pale-cyan eyes."
+      },
+      {
+        "id": "torpor_snail",
+        "name": "Torpor Snail",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Giant slow dungeon snail carrying a massive heavy coiled spiral slate-and-brown fossilized stone shell, soft pale blue-gray fleshy eyestalks and thick damp sluggish body."
+      },
+      {
+        "id": "wolf",
+        "name": "Wolf",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Sleek feral dungeon timber wolf on all fours, layered dense ash-gray, charcoal, and cream coarse fur, alert ears, piercing pale-yellow eyes, full bushy tail."
+      },
+      {
+        "id": "porcupine",
+        "name": "Porcupine",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Oversized chunky fantasy rodent quadruped covered across back and tail in dense radiating sharp banded black-and-ivory needle quills, dark brown coarse snout fur, small clawed paws."
+      },
+      {
+        "id": "floating_eye",
+        "name": "Floating Eye",
+        "subcategory": "Lair of Beasts",
+        "prompt_3d": "Eerie hovering large spherical eyeball monster, smooth pale ivory sclera streaked with delicate faint crimson capillaries, huge hypnotic bright glowing emerald-gold slit iris gazing directly forward."
+      }
+    ],
+    "swamp": [
+      {
+        "id": "bog_body",
+        "name": "Bog Body",
+        "subcategory": "Swamp",
+        "prompt_3d": "Hunched waterlogged mummified peat-bog undead humanoid, leathery dark reddish-brown preserved skin clinging to gaunt ribs, tattered muddy mossy cloth strips, dim ghostly pale-green eyes."
+      },
+      {
+        "id": "swamp_drake",
+        "name": "Swamp Drake",
+        "subcategory": "Swamp",
+        "prompt_3d": "Compact agile muddy-green winged swamp drake quadruped, wet mottled moss-brown and dark olive scales, ragged tattered swamp-webbed wing membranes, hooked snout dripping faint pale-green toxin."
+      },
+      {
+        "id": "swamp_dragon",
+        "name": "Swamp Dragon",
+        "subcategory": "Swamp",
+        "prompt_3d": "Massive hulking four-legged swamp dragon, broad gnarled moss-crusted olive-green and murky-brown ridged scales, torn heavy leathery bat wings, curved mossy horns, trailing heavy ridged tail."
+      },
+      {
+        "id": "alligator",
+        "name": "Alligator",
+        "subcategory": "Swamp",
+        "prompt_3d": "Large heavy-set dark swamp alligator lying in low resting stance, rugged broad armored charcoal-olive osteoderm scute plates along back and tail, long flat snout showing interlocking ivory teeth."
+      },
+      {
+        "id": "shambling_mangrove",
+        "name": "Shambling Mangrove",
+        "subcategory": "Swamp",
+        "prompt_3d": "Towering monstrous walking swamp tree treant, gnarled twisted dark wet bark torso on thick arched stilt roots, heavy club-like branching limbs draped with lush hanging moss and vine curtains."
+      },
+      {
+        "id": "bloated_husk",
+        "name": "Bloated Husk",
+        "subcategory": "Swamp",
+        "prompt_3d": "Grotesque swollen hovering-belly swamp corpse undead, taut mottled pale greenish-gray skin glowing faintly with toxic pus fissures across its distended torso, dangling gaunt arms, hollow slack jaw."
+      },
+      {
+        "id": "bunyip",
+        "name": "Bunyip",
+        "subcategory": "Swamp",
+        "prompt_3d": "Amphibious stocky dark shaggy swamp beast quadruped blending otter, bear, and walrus features, wet matted espresso-brown fur, thick ivory curved lower tusks, wide webbed clawed feet, flat rudder tail."
+      },
+      {
+        "id": "thorn_hunter",
+        "name": "Thorn Hunter",
+        "subcategory": "Swamp",
+        "prompt_3d": "Gaunt tall bipedal dark-wood briar plant hunter, slender woven woody vine musculature bristling with long wicked rose-like thorns, asymmetrical leafy antler crown, glowing pale amber eyes."
+      },
+      {
+        "id": "ghost_crab",
+        "name": "Ghost Crab",
+        "subcategory": "Swamp",
+        "prompt_3d": "Large eerie semi-translucent pale ice-blue spectral crab crustacean, faceted bony domed carapace, elongated spindly segmented legs, oversized asymmetric jagged pincer claws trailing wispy pale mist."
+      },
+      {
+        "id": "spriggan_druid",
+        "name": "Spriggan Druid",
+        "subcategory": "Swamp",
+        "prompt_3d": "Small lithe pointed-eared forest spriggan druid humanoid, earthy bark-and-leaf woven tunic, leafy mossy antler wreath crown, slender gnarled vine staff tipped with a bright glowing emerald acorn."
+      }
+    ],
+    "snake_pit": [
+      {
+        "id": "anaconda",
+        "name": "Anaconda",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Colossal ultra-thick coiled dark-green jungle giant anaconda constrictor snake, heavy glossy olive-green scales dotted with bold oval dark-black ring spots, broad muscular flat head."
+      },
+      {
+        "id": "salamander",
+        "name": "Salamander",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Half-humanoid fiery salamander warrior, upper tanned muscular horned torso wearing bronze bracers and spear strap, lower heavy coiled orange-red volcanic scaled serpent tail ringed with warm ember spots."
+      },
+      {
+        "id": "salamander_mystic",
+        "name": "Salamander Mystic",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Serpentine fire-scaled salamander spellcaster with bronze neck torc, flowing scorched red-gold silk shoulder wrap, curved crimson horns, coiled fiery tail, holding a glowing ember-headed brass staff."
+      },
+      {
+        "id": "salamander_tyrant",
+        "name": "Salamander Tyrant",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Massive armored crimson-and-black volcanic salamander lord, gilded blackened bronze plate chestplate and horned crown, massive thick glowing-cracked serpent tail, wielding a heavy fiery halberd."
+      },
+      {
+        "id": "naga",
+        "name": "Naga",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Proud reptilian bipedal-topped naga humanoid, muscular scaled jade-green human torso, subtle serpent hood frill behind ears, lower thick coiled emerald-and-tan banded python tail, bronze waist sash."
+      },
+      {
+        "id": "naga_warrior",
+        "name": "Naga Warrior",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Heavily armored green-scaled naga fighter wearing ornate curved bronze-and-steel lamellar breastplate, crested crested helm, coiled armored tail, wielding a sharp broad scimitar and kite shield."
+      },
+      {
+        "id": "naga_mage",
+        "name": "Naga Mage",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Sleek jade-scaled naga arcane caster draped in layered violet-and-gold trimmed sleeveless robes, coiled dark-green striped serpent tail, holding a carved bronze cobra-headed wooden staff."
+      },
+      {
+        "id": "naga_sharpshooter",
+        "name": "Naga Sharpshooter",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Alert emerald-scaled naga marksman wearing fitted brown leather torso harness with bolt quiver, sleek dark-patterned coiled tail, holding a heavy riveted steel arbalest crossbow."
+      },
+      {
+        "id": "nagaraja",
+        "name": "Nagaraja",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Regal towering cobra-hooded golden-jade naga lord, grand ornate flared royal cobra neck hood etched in gold stripes, jeweled bronze crown, ornate armored waist kilt, massive thick coil, wielding a gilded glaive."
+      },
+      {
+        "id": "guardian_serpent",
+        "name": "Guardian Serpent",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Graceful heavily-armored mythical winged cobalt-and-gold guardian snake coiled upright, sleek iridescent sapphire scales accented with golden chevron bands, small gilded flared hood crest, glowing eyes."
+      },
+      {
+        "id": "shock_serpent",
+        "name": "Shock Serpent",
+        "subcategory": "Snake Pit",
+        "prompt_3d": "Sleek sinuous deep-teal and electric-blue viper snake, bright golden-cyan jagged zigzag lightning scales crackling along its dorsal spine, swept sharp fins around its raised triangular head."
+      }
+    ],
+    "shoals": [
+      {
+        "id": "merfolk",
+        "name": "Merfolk",
+        "subcategory": "Shoals",
+        "prompt_3d": "Athletic aquatic amphibious merfolk warrior standing on sturdy webbed scaled legs or sleek tail stance, pale sea-green tinted skin, finned ears, coral-leather harness, holding a bronze trident."
+      },
+      {
+        "id": "merfolk_siren",
+        "name": "Merfolk Siren",
+        "subcategory": "Shoals",
+        "prompt_3d": "Alluring ethereal teal-skinned merfolk siren with flowing sea-foam aquamarine hair, delicate iridescent shell-and-pearl shoulder ornament, sleek shimmering fishtail scales, finned forearm webs."
+      },
+      {
+        "id": "merfolk_avatar",
+        "name": "Merfolk Avatar",
+        "subcategory": "Shoals",
+        "prompt_3d": "Regal radiant pearl-and-turquoise crowned merfolk enchantress clad in draped translucent iridescent kelp silk vestments, ornate coral tiara, holding a sleek golden harp-framed pearl staff."
+      },
+      {
+        "id": "merfolk_aquamancer",
+        "name": "Merfolk Aquamancer",
+        "subcategory": "Shoals",
+        "prompt_3d": "Mystical sea-blue scaled merfolk spellcaster wearing flowing barnacle-rimmed navy robes with pale shell shoulder guards, gripping a twisted driftwood staff cradling a glowing turquoise water sphere."
+      },
+      {
+        "id": "merfolk_impaler",
+        "name": "Merfolk Impaler",
+        "subcategory": "Shoals",
+        "prompt_3d": "Heavy imposing dark-teal merfolk shock trooper wearing weathered bronze scale cuirass and sharp spiked crustacean pauldrons, wielding a long heavy barbed steel-and-bronze trident."
+      },
+      {
+        "id": "merfolk_javelineer",
+        "name": "Merfolk Javelineer",
+        "subcategory": "Shoals",
+        "prompt_3d": "Lean agile sea-green merfolk skirmisher wearing strapped shell-leather chest harness, back quiver packed with sleek throwing javelins, holding a raised barbed metal-tipped hunting javelin."
+      },
+      {
+        "id": "manticore",
+        "name": "Manticore",
+        "subcategory": "Shoals",
+        "prompt_3d": "Mythical tawny golden-furred winged lion monster, grim bearded horned human-like face with fangs, swept leathery bronze-brown bat wings, long segmented scorpion tail ending in barbed ivory spike cluster."
+      },
+      {
+        "id": "water_elemental",
+        "name": "Water Elemental",
+        "subcategory": "Shoals",
+        "prompt_3d": "Fluid dynamic humanoid vortex elemental sculpted entirely from swirling translucent turquoise-blue churning ocean water, cresting white seafoam shoulders and curling wave arms."
+      },
+      {
+        "id": "snapping_turtle",
+        "name": "Snapping Turtle",
+        "subcategory": "Shoals",
+        "prompt_3d": "Oversized stout armored river snapping turtle quadruped, dark mossy ridged jagged carapace shell, thick scaly slate-olive legs with sturdy claws, hooked sharp beak snapping head, spined thick tail."
+      },
+      {
+        "id": "alligator_snapping_turtle",
+        "name": "Alligator Snapping Turtle",
+        "subcategory": "Shoals",
+        "prompt_3d": "Colossal prehistoric spiked snapping turtle monster, towering dark rocky shell crowned with three tall rows of jagged pyramidal dorsal ridges, heavy clawed legs, massive armored hooked-beak jaws."
+      },
+      {
+        "id": "kraken",
+        "name": "Kraken",
+        "subcategory": "Shoals",
+        "prompt_3d": "Massive terrifying deep-sea cephalopod kraken monster, broad bulbous mottled crimson-and-teal squid mantle with glaring pale-yellow eyes, eight thick powerful coiling sucker-lined barbed tentacles."
+      },
+      {
+        "id": "harpy",
+        "name": "Harpy",
+        "subcategory": "Shoals",
+        "prompt_3d": "Fierce winged avian-humanoid harpy in neutral hovering stance, sweeping dark slate-brown feathered bird wings, gaunt windswept human upper torso, sharp curved golden raptor talon legs and claws."
+      },
+      {
+        "id": "satyr",
+        "name": "Satyr",
+        "subcategory": "Shoals",
+        "prompt_3d": "Sturdy horned woodland satyr humanoid, shaggy dark-brown goat hindquarters with cloven hooves, tanned muscular upper torso wearing leather shoulder strap, curved ram horns, holding small wooden panpipes."
+      },
+      {
+        "id": "faun",
+        "name": "Faun",
+        "subcategory": "Shoals",
+        "prompt_3d": "Nimble slender spotted reddish-brown woodland faun archer, agile cloven-hooved deer legs, short nubbed antlers sprouting from curly hair, simple woven moss tunic, clutching a light curved bow."
+      },
+      {
+        "id": "sea_snake",
+        "name": "Sea Snake",
+        "subcategory": "Shoals",
+        "prompt_3d": "Sleek sinuous aquatic banded sea serpent snake, crisp alternating rings of glossy cerulean-blue and ivory scales, vertically flattened oar-like rudder tail fin, calm bright golden eyes."
+      },
+      {
+        "id": "frost_giant",
+        "name": "Frost Giant",
+        "subcategory": "Shoals",
+        "prompt_3d": "Towering broad pale ice-blue skinned frost giant humanoid, thick braided frost-crusted white beard, heavy snow-wolf fur cloak with iron clasps, wielding a massive jagged frosty iron battleaxe."
+      },
+      {
+        "id": "fire_giant",
+        "name": "Fire Giant",
+        "subcategory": "Shoals",
+        "prompt_3d": "Colossal dark-charcoal-skinned muscular fire giant humanoid, blazing copper-orange beard, blackened bronze heavy armor plates veined with faint molten orange heat cracks, holding a massive glowing greatsword."
+      }
+    ]
+  }
+}

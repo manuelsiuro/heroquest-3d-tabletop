@@ -1,0 +1,564 @@
+{
+  "game": "Dungeon Crawl Stone Soup",
+  "version": "0.35",
+  "batch": "5 of 6 - Monsters (Spider, Slime, Vaults/Depths, Crypt/Tomb, Realm of Zot)",
+  "global_3d_style_hint": "Stylized dark fantasy 3D game creature asset, full body visible, neutral A-pose or resting stance, balanced proportions, clean PBR materials, neutral studio lighting, plain light-gray background, watertight mesh, no base, no text.",
+  "categories": {
+    "spider_nest": [
+      {
+        "id": "redback",
+        "name": "Redback",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Oversized venomous dungeon widow spider in balanced eight-legged stance, glossy jet-black rounded bulbous abdomen featuring a stark vivid crimson-red dorsal stripe, sleek pointed dark chitinous legs and fangs."
+      },
+      {
+        "id": "tarantella",
+        "name": "Tarantella",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Large furry mottled dusty-brown and ochre wolf tarantula spider monster, thick bristled segmented legs, amber band striping across its elongated abdomen, clustered gleaming dark eyes."
+      },
+      {
+        "id": "jumping_spider",
+        "name": "Jumping Spider",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Compact stocky agile dungeon jumping spider, vibrant teal-and-black iridescent fuzzy carapace, two oversized forward-facing glossy obsidian eyes, thick muscular spring-loaded front legs."
+      },
+      {
+        "id": "wolf_spider",
+        "name": "Wolf Spider",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Large ferocious dark-brown and charcoal hairy hunting spider, broad muscular thorax, heavy tapered legs lined with tiny coarse spines, fierce clustered golden-brown eyes, curved fangs."
+      },
+      {
+        "id": "orb_spider",
+        "name": "Orb Spider",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Slender arched cave spider carrying a glowing translucent cobalt-blue crystalline silk sphere fused within its patterned white-and-slate patterned abdomen, graceful thin hooked legs."
+      },
+      {
+        "id": "broodmother",
+        "name": "Broodmother",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Colossal bloated grotesque matriarch cave spider, massive pale ivory-and-slate translucent swollen abdomen clustered with dim pearlescent egg bumps, thick dark armored chitin legs, sharp hooked mandibles."
+      },
+      {
+        "id": "ghost_moth",
+        "name": "Ghost Moth",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Eerie large spectral fantasy moth hovering with broad spread pale lavender-gray translucent tattered wings patterned with haunting dark violet eye-spots, fuzzy ghostly white thorax, feathery antennae."
+      },
+      {
+        "id": "emperor_scorpion",
+        "name": "Emperor Scorpion",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Massive armored obsidian-black giant scorpion quadruped, glossy overlapping segmented carapace plates, huge heavy blunt pincer claws, thick arched segmented tail tipped with a sharp amber-red stinger."
+      },
+      {
+        "id": "spark_wasp",
+        "name": "Spark Wasp",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Large aggressive hovering electric wasp insectoid, stark glossy black and vivid electric-yellow striped abdomen, crackling translucent pale-cyan veined wings, slender curved sharp stinger."
+      },
+      {
+        "id": "entropy_weaver",
+        "name": "Entropy Weaver",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Bizarre gaunt mutated violet-and-obsidian weaver spider monster, elongated spiny asymmetric legs, corroded rust-purple glowing hourglass abdomen oozing faint neon-green acidic threads."
+      },
+      {
+        "id": "demonic_crawler",
+        "name": "Demonic Crawler",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Horrific six-legged hellish chitinous spider-centipede hybrid, jagged blackened crimson armored plates, horned skull-like fanged head, barbed glowing orange-ember spike tips along its back."
+      },
+      {
+        "id": "meliai",
+        "name": "Meliai",
+        "subcategory": "Spider Nest",
+        "prompt_3d": "Tall regal winged wasp-folk nymph humanoid, sleek slender dark-bronze and golden-yellow striped chitinous torso, ornate folded amber translucent insect wings, curved golden javelin spear."
+      }
+    ],
+    "slime_pits": [
+      {
+        "id": "acid_blob",
+        "name": "Acid Blob",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Large rounded translucent neon-lime-green gelatinous acid slime mass, glossy wet surface dotted with tiny rising corrosive bubbles and faint bright yellow-green glowing inner core."
+      },
+      {
+        "id": "azure_jelly",
+        "name": "Azure Jelly",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Tall smooth quivering translucent deep sapphire-blue crystalline slime dome, ultra-glossy cold wet surface swirling with frosty cyan ribbons inside and soft wavy base edges."
+      },
+      {
+        "id": "rockslime",
+        "name": "Rockslime",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Dense heavy lumpy mottled slate-gray mineral slime blob embedding jagged dark granite gravel chunks and rough quartz shards within thick glossy charcoal mud-like ooze."
+      },
+      {
+        "id": "star_jelly",
+        "name": "Star Jelly",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Eerie hovering translucent dark midnight-indigo cosmic gelatinous ooze sphere packed with glittering golden-white starlight specks and faint swirling magenta nebula clouds inside."
+      },
+      {
+        "id": "shining_eye",
+        "name": "Shining Eye",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Floating spherical aberrant eyeball monster encased in glossy shimmering pale silver-pink iridescent membrane, oversized luminous glowing pastel-rainbow iris radiating subtle soft light."
+      },
+      {
+        "id": "eye_of_devastation",
+        "name": "Eye of Devastation",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Menacing hovering large dark crimson-veined floating eyeball monster ringed with jagged dark violet fleshy lid ridges, blazing bright orange-gold furious vertical slit pupil."
+      },
+      {
+        "id": "golden_eye",
+        "name": "Golden Eye",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Compact hovering spherical ornate eyeball monster framed by sculpted metallic antique gold cornea ridges, brilliant glowing gleaming amber-gold hypnotic iris staring forward."
+      },
+      {
+        "id": "great_orb_of_eyes",
+        "name": "Great Orb of Eyes",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Massive hovering grotesque sphere of pale fleshy slate-lavender tissue covered across every angle in dozens of blinking staring mismatched eyeballs framing one huge glaring central emerald eye."
+      },
+      {
+        "id": "dissolving_slime",
+        "name": "Dissolving Slime",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Sinister churning dark olive-and-toxic-green sprawling corrosive ooze creature, bubbling oily glossy folds oozing faintly smoking pale-yellow acid pools around its ragged undulating base."
+      },
+      {
+        "id": "titanic_slime",
+        "name": "Titanic Slime",
+        "subcategory": "Slime Pits",
+        "prompt_3d": "Colossal towering translucent emerald-teal giant slime mountain blob, heavy cascading glossy gelatinous lobes holding suspended ancient bones and rusted steel weapons within its depths."
+      },
+      {
+        "id": "royal_jelly",
+        "name": "Royal Jelly",
+        "subcategory": "Slime Pits (Boss)",
+        "prompt_3d": "Massive majestic translucent golden-amber and iridescent turquoise boss slime monarch blob, vast rippled domed body topped naturally with a shimmering crystallized amber crown formation."
+      }
+    ],
+    "vaults_and_depths": [
+      {
+        "id": "vault_guard",
+        "name": "Vault Guard",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Stalwart heavily armored human vault guard in crisp burnished steel-and-silver full plate armour, deep navy tabard, closed visored helm, tower shield, holding a sturdy steel halberd."
+      },
+      {
+        "id": "vault_warden",
+        "name": "Vault Warden",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Imposing elite vault knight clad in ornate heavy gilded silver-and-steel bastion plate armour, broad winged pauldrons, royal-blue cape, wielding a massive engraved broadsword and iron greatshield."
+      },
+      {
+        "id": "vault_sentinel",
+        "name": "Vault Sentinel",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Sharp vigilant armored vault marksman wearing sleek brushed silver half-plate over teal surcoat, open steel sallet helm, carrying a heavy mechanical gilded arbalest crossbow."
+      },
+      {
+        "id": "ironbrand_convoker",
+        "name": "Ironbrand Convoker",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Austere grim human vault priest-summoner clad in dark steel-plated crimson-and-iron robes, branded glowing iron mask visor, heavy spiked bronze mantle, raising a tall iron brazier-staff."
+      },
+      {
+        "id": "ironbound_preserver",
+        "name": "Ironbound Preserver",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Broad armored vault ironbound defender wearing thick riveted slate-iron plate layered over heavy fur-lined slate cloak, flat-topped iron kettle helm, wielding a heavy flanged iron war mace."
+      },
+      {
+        "id": "ironbound_thunderhulk",
+        "name": "Ironbound Thunderhulk",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Large towering broad-shouldered ironbound storm giant-soldier clad in heavy riveted dark steel chestplate ringed with crackling brass coil pauldrons, bearded grim helm, glowing cyan lightning gauntlets."
+      },
+      {
+        "id": "yaktaur",
+        "name": "Yaktaur",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Massive fantasy centaur-yak hybrid warrior, shaggy dark-brown curly yak lower body with four heavy hooves and curved thick ivory bull horns, muscular bearded upper torso wielding a sturdy crossbow."
+      },
+      {
+        "id": "yaktaur_captain",
+        "name": "Yaktaur Captain",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Towering armored yaktaur commander, dense black-brown shaggy yak hindquarters clad in iron scale barding, heavy scarred plate chestplate, brass-tipped horns, clutching a massive heavy arbalest."
+      },
+      {
+        "id": "tengu_conjurer",
+        "name": "Tengu Conjurer",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Nimble feathered avian tengu humanoid spellcaster with sleek glossy raven-black feathers, sharp yellow crow beak, fluttering feathered wings, crimson-and-indigo layered robes, glowing violet orb staff."
+      },
+      {
+        "id": "tengu_reaver",
+        "name": "Tengu Reaver",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Fierce armored feathered tengu warrior-mage, dark glossy slate-black plumage, stern raptor beak, lightweight bronze-trimmed leather armor, crimson waist sash, holding a gleaming curved steel scimitar."
+      },
+      {
+        "id": "sphinx",
+        "name": "Sphinx",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Majestic mythical desert sphinx sitting regally on muscular golden lion paws, serene sculpted golden-skinned human face framed by royal blue-and-gold striped pharaoh headdress, broad folded eagle wings."
+      },
+      {
+        "id": "titan",
+        "name": "Titan",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Colossal heroic mythic storm titan giant, sculpted marble-tan muscular physique, flowing windswept silver hair and beard, ornate bronze-and-azure storm armor skirts, gripping a glowing crackling lightning bolt spear."
+      },
+      {
+        "id": "storm_dragon",
+        "name": "Storm Dragon",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Massive quadrupedal winged storm dragon, sharp overlapping dark slate-indigo metallic scales illuminated by glowing sky-blue lightning cracks, jagged ribbed tempest wings, sweeping forked storm horns."
+      },
+      {
+        "id": "shadow_dragon",
+        "name": "Shadow Dragon",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Sleek sinister winged shadow dragon quadruped, matte obsidian-black and smoky deep-violet sharp scales, tattered shadowy billowing bat wings, gaunt swept horns, dimly glowing pale-lavender eyes."
+      },
+      {
+        "id": "iron_dragon",
+        "name": "Iron Dragon",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Colossal heavy armored metallic iron dragon quadruped, thick riveted dark gunmetal steel scales resembling forged fortress plates, heavy jagged steel-ribbed wing frames, blunt armored snout horns."
+      },
+      {
+        "id": "quicksilver_dragon",
+        "name": "Quicksilver Dragon",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Graceful sinuous winged quicksilver dragon quadruped, sleek mirror-chrome liquid silver overlapping metallic scales catching crisp bright reflections, delicate swept silvery wings, sharp radiant pearl eyes."
+      },
+      {
+        "id": "caustic_shrike",
+        "name": "Caustic Shrike",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Oversized menacing predatory fantasy shrike bird hovering with wide swept black-and-toxic-lime banded wings, sharp hooked obsidian raptor beak dripping bright corrosive green acid, gleaming talons."
+      },
+      {
+        "id": "lich",
+        "name": "Lich",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Gaunt undead skeletal sorcerer floating slightly above the ground, bleached ivory skull grinning under a battered golden circlet, tattered royal-purple and antique gold robes, glowing cyan eye sockets, crooked bone staff."
+      },
+      {
+        "id": "ancient_lich",
+        "name": "Ancient Lich",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Towering regal decayed elder lich monarch, ornate tarnished gold horned crown atop weathered dark ivory skull, heavy gilded blackened crimson burial vestments, blazing sickly violet eye glow, grand ornate runic staff."
+      },
+      {
+        "id": "dread_lich",
+        "name": "Dread Lich",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Nightmarish floating obsidian-armored arch-lich horror, cracked bleached skull wreathed in sharp dark iron halo spikes, shredded midnight-black shadow cloak trailing ghostly mist, searing pale-emerald eyes."
+      },
+      {
+        "id": "rakshasa",
+        "name": "Rakshasa",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Exotic tiger-headed demonic shapeshifter humanoid dressed in opulent crimson, amber, and gold embroidered silk robes, curved golden shoulder armor, jeweled turban band, sharp curved golden scimitar."
+      },
+      {
+        "id": "jiangshi",
+        "name": "Jiangshi",
+        "subcategory": "Vaults & Depths",
+        "prompt_3d": "Stiff upright pale greenish-gray undead hopping vampire scholar clad in dark indigo-and-gold antique silk official robes, wide brimmed dark hat with hanging yellow paper talisman covering forehead, long sharp black fingernails."
+      }
+    ],
+    "crypt_and_tomb": [
+      {
+        "id": "skeleton",
+        "name": "Skeleton",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Classic dungeon animated human skeleton in neutral standing pose, clean slightly yellowed aged ivory bones, hollow dark eye sockets, weathered ribcage, simple cracked iron sword or bare bony hands."
+      },
+      {
+        "id": "zombie",
+        "name": "Zombie",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Hunched shambling decayed fantasy dungeon zombie humanoid, sunken pale olive-gray rotting skin, torn muddy medieval peasant rags, exposed dark collarbone, slack dull glazed eyes."
+      },
+      {
+        "id": "wight",
+        "name": "Wight",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Gaunt ancient undead tomb warrior, shriveled pale slate-brown mummified skin, corroded dark iron mail and rusted horned helmet, tattered cloak, pale cold blue eye glow, notched ancient broadsword."
+      },
+      {
+        "id": "wraith",
+        "name": "Wraith",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Floating translucent shadowy hooded phantom reaper, swirling tattered dark charcoal-and-mist ghostly cloak fading cleanly at the base, gaunt pale smoky claws, blazing hollow icy-blue eyes."
+      },
+      {
+        "id": "spectral_thing",
+        "name": "Spectral Thing",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Eerie hovering glowing pale-teal ectoplasmic ghost creature shaped like a distorted hunched beast outline dissolving softly at edges into curling translucent smoky spirit tendrils."
+      },
+      {
+        "id": "simulacrum",
+        "name": "Simulacrum",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Creepy sculpted translucent pale-cyan glacial ice copy of a hunched humanoid monster, rough jagged frosted crystalline limbs, crisp snow-dusted shoulders, dim glassy blue inner shimmer."
+      },
+      {
+        "id": "ghoul",
+        "name": "Ghoul",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Hunched feral hairless grave-eater undead humanoid, gaunt pale bruised-gray sinewy body, oversized sharp yellowing curved claws, long grimacing fanged jaw, ragged soiled loincloth."
+      },
+      {
+        "id": "necrophage",
+        "name": "Necrophage",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Heavy bloated pale-green rotting corpse-eater ghoul brute, mottled sickly flesh stitched with mossy dark bruises, hunched wide shoulders, gnarled thick claws, grimacing wide yellow-toothed grin."
+      },
+      {
+        "id": "skeletal_warrior",
+        "name": "Skeletal Warrior",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Sturdy upright animated skeleton knight clad in weathered tarnished steel chainmail and battered pauldrons, cracked steel open helm, battered kite shield, wielding a heavy pitted steel long sword."
+      },
+      {
+        "id": "vampire",
+        "name": "Vampire",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Aristocratic pale alabaster-skinned gothic vampire humanoid, sharp gleaming fangs, slicked dark raven hair, high-collared deep crimson and charcoal velvet nobleman coat, swept dark cloak."
+      },
+      {
+        "id": "vampire_knight",
+        "name": "Vampire Knight",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Imposing pale vampire warrior clad in ornate fluted blackened crimson-trimmed gothic full plate armour, winged dark bat-crest helm shoulders, flowing blood-red cape, gleaming dark broadsword."
+      },
+      {
+        "id": "vampire_mage",
+        "name": "Vampire Mage",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Tall sinister pale aristocratic vampire sorcerer draped in sleek obsidian-and-burgundy high-collared embroidered silk robes, ruby chest brooch, fierce red eyes, wielding a gnarled silver-ruby wand."
+      },
+      {
+        "id": "pharaoh",
+        "name": "Pharaoh",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Regal ancient undead Egyptian pharaoh mummy lord, dry dark-bandaged wrapped frame adorned with opulent antique gold pectoral collar, blue lapis striped royal nemes headdress, golden crook and flail."
+      },
+      {
+        "id": "mummy",
+        "name": "Mummy",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Classic slow-moving tomb mummy undead humanoid tightly wrapped head-to-toe in layered frayed dusty beige-ochre antique linen bandages, dim dark amber eye glint peering cleanly between cloth gaps."
+      },
+      {
+        "id": "mummy_priest",
+        "name": "Mummy Priest",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Gaunt wrapped dusty-linen undead Egyptian priest adorned with faded turquoise beaded collar, bronze solar disc headpiece, tattered woven ochre sash, clutching a carved antique bronze ankh staff."
+      },
+      {
+        "id": "guardian_mummy",
+        "name": "Guardian Mummy",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Sturdy broad-shouldered tomb-guard mummy wrapped in tight dark-stained linen strips, heavy corroded bronze chestplate and forearm bracers, ancient golden collar band, sturdy bronze spear."
+      },
+      {
+        "id": "greater_mummy",
+        "name": "Greater Mummy",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Towering imposing undead mummy sorcerer wrapped in inscribed pale-gold hieroglyphic linen strips, heavy gilded cobra collar, flaring ornate golden-lapis mask crown, glowing pale emerald eyes."
+      },
+      {
+        "id": "royal_mummy",
+        "name": "Royal Mummy",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Colossal resplendent ancient undead desert god-king mummy, intricately wrapped fine cream-and-gold bandages, gleaming massive lapis-inlaid golden burial mask, towering winged crown, regal golden scepter."
+      },
+      {
+        "id": "ushabti",
+        "name": "Ushabti",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Compact blocky animated ancient Egyptian funerary statue construct carved from glazed vivid turquoise faience ceramic veined with fine golden hieroglyph lines and folded stony arms."
+      },
+      {
+        "id": "bennu",
+        "name": "Bennu",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Majestic radiant undead-phoenix heron sacred bird hovering with grand glowing golden-white feathered wings, sleek royal-blue plumed neck, twin slender feathered head crests, burning soft orange wingtips."
+      },
+      {
+        "id": "curse_skull",
+        "name": "Curse Skull",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Floating oversized fractured ancient yellowed human skull monster inscribed across its brow with carved glowing sickly purple-red necromantic runes, blazing dark magenta eye sockets and hinged bone jaw."
+      },
+      {
+        "id": "ancient_champion",
+        "name": "Ancient Champion",
+        "subcategory": "Crypt & Tomb",
+        "prompt_3d": "Towering undead skeletal tomb hero clad in massive ornate corroded gilded bronze and tarnished dark iron plate armour, tattered crimson funeral cape, crested bronze helm, wielding a huge glowing rusted greatsword."
+      }
+    ],
+    "realm_of_zot": [
+      {
+        "id": "black_draconian",
+        "name": "Black Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Athletic wingless bipedal dragon-folk humanoid, sleek glossy obsidian-black overlapping scales, swept jagged dark horns, faint electric cyan-blue throat glow, simple dark leather belt, muscular clawed tail."
+      },
+      {
+        "id": "white_draconian",
+        "name": "White Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Sturdy wingless bipedal dragon-folk humanoid, crisp pearlescent frost-white and pale sky-blue icy scales, frosted angular crest horns, thick sturdy reptilian tail, simple dark cloth waist wrap."
+      },
+      {
+        "id": "red_draconian",
+        "name": "Red Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Muscular wingless bipedal dragon-folk humanoid, bold volcanic crimson-red thick scales with warm orange belly ridges, sweeping black horns, fierce amber eyes, thick spiked reptilian tail."
+      },
+      {
+        "id": "green_draconian",
+        "name": "Green Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Lean wingless bipedal dragon-folk humanoid, rich emerald-green and mossy-olive glossy scales, sharp swept bronze-toned horns, subtle toxic-lime throat vents, agile clawed tail."
+      },
+      {
+        "id": "purple_draconian",
+        "name": "Purple Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Regal wingless bipedal dragon-folk humanoid, vivid royal-purple and dark plum smooth shimmering scales, curved ivory crown-like head ridges, glowing violet eyes, sleek tapered tail."
+      },
+      {
+        "id": "grey_draconian",
+        "name": "Grey Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Heavy broad wingless bipedal dragon-folk humanoid, thick rocky slate-gray stone-textured armored scales, blunt rugged brow horns, sturdy massive muscular build, stout heavy tail."
+      },
+      {
+        "id": "yellow_draconian",
+        "name": "Yellow Draconian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Agile wingless bipedal dragon-folk humanoid, glossy bright amber-yellow and ochre spotted scales, curved swept dark-brown horns, subtle corrosive lime-yellow neck glands, tapered reptilian tail."
+      },
+      {
+        "id": "draconian_knight",
+        "name": "Draconian Knight",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Heavily armored scaled draconian warrior clad in ornate dark slate-and-gold forged plate armour tailored around swept horns and tail, tall plumed crest, holding a broad heavy steel greatsword and tower shield."
+      },
+      {
+        "id": "draconian_scorcher",
+        "name": "Draconian Scorcher",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Scaled draconian pyromancer wearing scorched crimson-and-black layered armor-robes inlaid with bronze flame trim, ember-lit circlet horns, clutching a charred bronze staff topped with blazing orange gem."
+      },
+      {
+        "id": "draconian_stormcaller",
+        "name": "Draconian Stormcaller",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Scaled draconian storm mage draped in windswept deep indigo-and-silver flowing lightning-patterned robes, glowing pale-blue horned circlet, wielding a sleek silver trident-tipped arcane staff."
+      },
+      {
+        "id": "draconian_shifter",
+        "name": "Draconian Shifter",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Slender arcane scaled draconian translocator clad in shimmering teal-and-violet patterned asymmetrical hooded robes, glowing golden rune rings floating loosely around wrists and curved staff."
+      },
+      {
+        "id": "draconian_annihilator",
+        "name": "Draconian Annihilator",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Elite tall scaled draconian arch-mage wearing armored midnight-blue and gleaming gold high-collared battle robes, radiant glowing bright white eyes, raising a heavy crystalline purple-blazing rod."
+      },
+      {
+        "id": "draconian_monk",
+        "name": "Draconian Monk",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Disciplined muscular wingless scaled draconian martial artist dressed in minimalist saffron-and-crimson wrapped sleeveless monk gi, braided cloth hand wraps, focused upright martial stance."
+      },
+      {
+        "id": "orb_guardian",
+        "name": "Orb Guardian",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Hulking savage pale-gold-and-tan gargoyle-like guardian beast-man with broad hunched shoulders, curled black ram horns, jagged heavy bronze wrist shackles, fierce bright glowing orange eyes, stout clawed fists."
+      },
+      {
+        "id": "orb_of_fire",
+        "name": "Orb of Fire",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Dreaded floating blazing spherical elemental orb monster, churning incandescent white-yellow-to-crimson molten plasma core encased in curling sculpted stylized flame rings radiating fierce fiery heat."
+      },
+      {
+        "id": "orb_of_winter",
+        "name": "Orb of Winter",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Dreaded floating crystalline glacial spherical elemental orb monster, blinding pale-cyan frozen star core framed by razor-sharp rotating jagged translucent icicle rings and frosted vapor aura."
+      },
+      {
+        "id": "orb_of_entropy",
+        "name": "Orb of Entropy",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Dreaded floating corrupted necrotic spherical orb monster, cracked dark obsidian-violet sphere pulsing from deep inside with sickly glowing neon-green acid and ghostly dark negative-energy plasma fissures."
+      },
+      {
+        "id": "boundless_tesseract",
+        "name": "Boundless Tesseract",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Surreal hovering impossible four-dimensional hypercube geometric monster, interlocking translucent glowing violet-and-cyan crystal cubes nested inside rotating gleaming antique gold lattice frames."
+      },
+      {
+        "id": "electric_golem",
+        "name": "Electric Golem",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Towering sleek humanoid construct golem forged from sculpted brushed bronze-and-cobalt insulating plates fused over a blazing crackling electric-cyan lightning core visibly arcing between floating torso joints."
+      },
+      {
+        "id": "killer_klown",
+        "name": "Killer Klown",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Creepy exaggerated dark fantasy harlequin jester humanoid, stark white painted grinning skull-like face with red nose, flamboyant mismatched crimson-gold-and-purple ruffled diamond costume, spiked floppy jester cap."
+      },
+      {
+        "id": "curse_toe",
+        "name": "Curse Toe",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Bizarre grotesque floating oversized severed rotting grayish-purple giant human toe monster, thick cracked yellowed dark toenail inscribed with glowing purple necromantic curse rune symbols."
+      },
+      {
+        "id": "death_cob",
+        "name": "Death Cob",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Absurd eerie hovering undead cursed giant corn cob monster, blackened withered olive-brown tattered husk leaves peeling back to expose rows of rotten pale bone-white and sickly glowing yellow-green kernels."
+      },
+      {
+        "id": "tentacled_monstrosity",
+        "name": "Tentacled Monstrosity",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Colossal grotesque eldritch flesh horror monster, twisted bloated crimson-and-violet bulbous fleshy torso erupting in a writhing crown of thick slick tapering tentacles, jagged gaping fang-lined maws."
+      },
+      {
+        "id": "golden_dragon",
+        "name": "Golden Dragon",
+        "subcategory": "Realm of Zot",
+        "prompt_3d": "Massive majestic legendary winged golden dragon quadruped, thick gleaming burnished antique gold overlapping armored scales, grand sweeping dragon wings, regal ridged gold horn crown, glowing fierce amber eyes."
+      }
+    ]
+  }
+}

@@ -26,7 +26,8 @@ const assets = new Map<string, Asset>();
 const pending = new Map<string, Promise<void>>();
 let loader: GLTFLoader | null = null;
 
-const urlOf = (id: string) => `${import.meta.env.BASE_URL}models/${id}.glb`;
+/** A plain id is one of FIGURE_IDS; a catalogue creature's comes with its folder (modelPath in content/catalogue). */
+const urlOf = (id: string) => `${import.meta.env.BASE_URL}${id.includes('/') ? id : `models/${id}`}.glb`;
 
 /** Clips come as absolute poses; the rig layers them, so store each as an offset from the rest pose. */
 function toAdditive(clip: THREE.AnimationClip, root: THREE.Object3D): THREE.AnimationClip {

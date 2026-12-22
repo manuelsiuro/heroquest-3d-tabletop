@@ -1,0 +1,185 @@
+/* The catalogue: a wall of cards over the stage, and the sheet beside a model looked at alone. */
+
+.cat-wall {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  overflow-y: auto;
+  padding: 0 20px 40px;
+  background: #100e0c;
+}
+
+.cat-wall[hidden],
+.cat-sheet[hidden] {
+  display: none;
+}
+
+.cat-bar {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -20px 14px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgb(14 13 12 / 0.94);
+}
+
+.cat-bar .input {
+  width: 200px;
+}
+
+.cat-bar .select {
+  width: auto;
+  max-width: 190px;
+}
+
+.cat-count {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 10px;
+}
+
+.cat-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cat-card:hover,
+.cat-card:focus-visible {
+  border-color: var(--text-3);
+}
+
+.cat-card.good {
+  border-color: #5f9a5a;
+}
+
+.cat-card.redo {
+  border-color: #c46a3a;
+}
+
+.cat-pic {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 50% 45%, #37302a, #1a1613 75%);
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.cat-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cat-label {
+  padding: 8px 10px 10px;
+}
+
+.cat-label b {
+  display: block;
+  font-weight: 600;
+}
+
+.cat-label span {
+  color: var(--text-3);
+  font-size: 11.5px;
+}
+
+.cat-card.empty {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.cat-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+  color: var(--text-2);
+}
+
+.cat-sheet {
+  position: fixed;
+  z-index: 10;
+  top: 10px;
+  right: 10px;
+  overflow-y: auto;
+  width: 300px;
+  max-height: calc(100% - 70px);
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgb(22 20 18 / 0.9);
+  color: var(--text-2);
+}
+
+.cat-sheet h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+}
+
+.cat-sheet p {
+  margin: 6px 0;
+}
+
+.cat-sheet dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 10px 0;
+  font-size: 12px;
+}
+
+.cat-sheet dt {
+  color: var(--text-3);
+}
+
+.cat-sheet dd {
+  margin: 0;
+}
+
+.cat-sheet textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 58px;
+  margin-top: 8px;
+  resize: vertical;
+}
+
+.cat-marks {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .cat-sheet {
+    top: auto;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    width: auto;
+    max-height: 38%;
+  }
+}

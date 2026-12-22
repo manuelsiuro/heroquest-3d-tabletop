@@ -1,0 +1,552 @@
+{
+  "game": "Dungeon Crawl Stone Soup",
+  "version": "0.35",
+  "batch": "6 of 6 - Monsters (Abyss, Hells, Pandemonium, Gulch/Portals & Uniques)",
+  "global_3d_style_hint": "Stylized dark fantasy 3D game creature asset, full body visible, neutral A-pose or resting stance, balanced proportions, clean PBR materials, neutral studio lighting, plain light-gray background, watertight mesh, no base, no text.",
+  "categories": {
+    "the_abyss": [
+      {
+        "id": "wretched_star",
+        "name": "Wretched Star",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Floating grotesque corrupted pale star-shaped eldritch organism radiating asymmetrical curled bulbous fleshy spikes tipped with dim sickly neon-magenta glowing pores and dark translucent membrane."
+      },
+      {
+        "id": "thrashing_horror",
+        "name": "Thrashing Horror",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Bizarre hunched multi-limbed abyssal aberration blending violet-and-crimson raw muscle ridges, asymmetrically bent jagged claws, twisting spinal fins, and a gaping jagged eyeless fang maw."
+      },
+      {
+        "id": "tentacled_starspawn",
+        "name": "Tentacled Starspawn",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Towering eldritch humanoid-cephalopod abyssal horror, slick indigo-purple armored carapace torso, ragged swept leathery dragon wings, head dissolved into a sweeping beard of thick curled tentacles."
+      },
+      {
+        "id": "lurking_horror",
+        "name": "Lurking Horror",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Unsettling hovering shadowed dark-violet amorphous phantom monster resembling a hunched wispy shroud dotted sparsely with sharp faint ghostly pale-white staring eyes and bony curled tendrils."
+      },
+      {
+        "id": "worldbinder",
+        "name": "Worldbinder",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Tall sinister robed abyssal cultist entity wearing tattered floating dark-indigo and gilded astral vestments, featureless glowing cracked obsidian mask, raising a curved staff wrapped in glowing violet spatial rings."
+      },
+      {
+        "id": "apocalypse_crab",
+        "name": "Apocalypse Crab",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Colossal mutated giant deep-abyss crab monster, jagged cracked crimson-and-violet rocky shell glowing along deep seams with eerie chaotic neon-pink light, massive asymmetric spiked pincer claws."
+      },
+      {
+        "id": "spatial_maelstrom",
+        "name": "Spatial Maelstrom",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Swirling violent hovering elemental rift vortex formed of concentric rotating translucent cyan, magenta, and deep-void energy ribbons pulling tiny floating cracked stone shards inward."
+      },
+      {
+        "id": "spatial_vortex",
+        "name": "Spatial Vortex",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Compact hovering twisting funnel whirlwind of glowing iridescent pale-violet and icy-blue arcane ribbons curving tightly around a glossy pitch-black hollow center core."
+      },
+      {
+        "id": "shadowghast",
+        "name": "Shadowghast",
+        "subcategory": "The Abyss",
+        "prompt_3d": "Gaunt floating dark abyssal spectral predator, ragged charcoal-and-plum smoky humanoid torso dissolving into curling wispy claws, hunched winged silhouette, piercing sharp pale-amber eyes."
+      },
+      {
+        "id": "abyssal_acolyte",
+        "name": "Abyssal Acolyte",
+        "subcategory": "The Abyss (0.35)",
+        "prompt_3d": "Lean eerie abyssal spell-acolyte humanoid draped in jagged floating deep-magenta and slate-black hooded robes marked with fractured silver spatial runes, clutching a twisting glowing cyan rift rod."
+      },
+      {
+        "id": "herald_of_the_abyss",
+        "name": "Herald of the Abyss",
+        "subcategory": "The Abyss (0.35)",
+        "prompt_3d": "Imposing towering warped abyssal sentinel herald wrapped in ornate torn indigo-and-crimson ceremonial vestments, floating fractured golden halo shards behind horned masked head, raising a tall glowing portal-ring staff."
+      }
+    ],
+    "the_hells": [
+      {
+        "id": "brimstone_fiend",
+        "name": "Brimstone Fiend",
+        "subcategory": "The Hells",
+        "prompt_3d": "Colossal towering winged hellfire arch-fiend demon, armored charcoal-and-crimson cracked volcanic hide glowing with molten orange veins, grand swept jagged ram horns, massive torn bat wings, blazing ember eyes."
+      },
+      {
+        "id": "ice_fiend",
+        "name": "Ice Fiend",
+        "subcategory": "The Hells",
+        "prompt_3d": "Colossal towering winged frost arch-fiend demon, jagged pale glacial-blue and slate-white crystalline carapace, sweeping frozen jagged crown horns, frost-rimmed leathery wings, piercing icy cyan eyes."
+      },
+      {
+        "id": "tzitzimitl",
+        "name": "Tzitzimitl",
+        "subcategory": "The Hells",
+        "prompt_3d": "Tall terrifying skeletal star-demon fiend, yellowed ancient ribcage and horned grinning skull wearing ornate dark obsidian-and-bone feathered collar, tattered smoky cloak, gleaming hollow purple eye pits."
+      },
+      {
+        "id": "hell_sentinel",
+        "name": "Hell Sentinel",
+        "subcategory": "The Hells",
+        "prompt_3d": "Imposing towering demonic guardian clad in brutal spiked blackened hell-iron plate armour forged with glowing orange furnace vents, tall horned helm visor, gripping a massive glowing infernal halberd."
+      },
+      {
+        "id": "iron_golem",
+        "name": "Iron Golem",
+        "subcategory": "The Hells",
+        "prompt_3d": "Heavy massive blocky humanoid iron automaton golem constructed from thick riveted dark cast-iron fortress plates, sturdy cylindrical iron joints, slit-visored featureless metal head, colossal crushing gauntlets."
+      },
+      {
+        "id": "hellion",
+        "name": "Hellion",
+        "subcategory": "The Hells",
+        "prompt_3d": "Sleek agile glowing crimson-orange lesser fire fiend humanoid in hunched stance, charred cracked soot-black horn ridges, blazing yellow slit eyes, curled ember flames along forearms and back."
+      },
+      {
+        "id": "tormentor",
+        "name": "Tormentor",
+        "subcategory": "The Hells",
+        "prompt_3d": "Sinister gaunt tall obsidian-skinned hell demon draped in rusted chains and barbed dark iron harnesses, elongated curved swept horns, menacing pale-yellow eyes, long jagged clawed fingers."
+      },
+      {
+        "id": "hell_knight",
+        "name": "Hell Knight",
+        "subcategory": "The Hells",
+        "prompt_3d": "Heavily armored demonic knight in dark blackened bronze-and-steel spiky plate armour with tattered blood-red cape, horned closed visor helm, wielding a long fiery rune-etched broadsword."
+      },
+      {
+        "id": "hell_hound",
+        "name": "Hell Hound",
+        "subcategory": "The Hells",
+        "prompt_3d": "Muscular fierce infernal hound quadruped, charred matte coal-black muscular hide cracked across chest and shoulders with faint molten orange heat glow, jagged ridge spine, fiery amber eyes, fangs."
+      },
+      {
+        "id": "hell_rat",
+        "name": "Hell Rat",
+        "subcategory": "The Hells",
+        "prompt_3d": "Oversized vicious hairless-backed charred crimson-and-black demonic rat quadruped, coarse singed dark fur tufts, small sharp obsidian horns, glowing orange eyes, long serrated spiked tail."
+      },
+      {
+        "id": "bone_dragon",
+        "name": "Bone Dragon",
+        "subcategory": "The Hells",
+        "prompt_3d": "Colossal undead skeletal dragon quadruped, weathered yellowed fossilized giant ribcage, horned skull jaw, arched bony vertebrae tail, massive skeletal bat-wing bone frames trailing sparse dry membrane shreds."
+      },
+      {
+        "id": "dispater",
+        "name": "Dispater",
+        "subcategory": "Hell Lord (Dis)",
+        "prompt_3d": "Regal towering Iron Lord archdevil clad in austere sculpted fortress-gray and blackened steel gothic plate armour, tall spiked iron crown, stern pale horned face, carrying a massive ornate glowing iron scepter."
+      },
+      {
+        "id": "asmodeus",
+        "name": "Asmodeus",
+        "subcategory": "Hell Lord (Gehenna)",
+        "prompt_3d": "Majestic towering crimson-robed Hell Lord monarch, dark bronze-and-obsidian sweeping demonic horns, ornate gold-trimmed royal burning crimson vestments, folded grand dark bat wings, blazing obsidian flame scepter."
+      },
+      {
+        "id": "antaeus",
+        "name": "Antaeus",
+        "subcategory": "Hell Lord (Cocytus)",
+        "prompt_3d": "Colossal terrifying pale frost-giant Hell Lord towering with massive muscular blue-gray cracked ice-plated torso, tangled frozen beard, jagged icy crown horns, dragging a huge frost-encrusted spiked iron club."
+      },
+      {
+        "id": "ereshkigal",
+        "name": "Ereshkigal",
+        "subcategory": "Hell Lord (Tartarus)",
+        "prompt_3d": "Haunting towering skeletal-crowned dark underworld queen, gaunt pale ash-gray regal figure clad in shredding blackened obsidian burial robes laced with bone jewels, horned gilded funerary headdress, ghostly green aura."
+      },
+      {
+        "id": "geryon",
+        "name": "Geryon",
+        "subcategory": "Hell Lord (Vestibule)",
+        "prompt_3d": "Massive grotesque three-headed horned demonic giant bull-lord, hulking heavily muscled armored crimson-bronze body, massive curving brass bull horns, wielding a heavy bronze warhorn and massive iron polearm."
+      }
+    ],
+    "pandemonium": [
+      {
+        "id": "orange_demon",
+        "name": "Orange Demon",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Compact hunched spiny burnt-orange skinned Pandemonium demon, ridged bulging back plates, wide gaping fanged maw, thick stubby curved black horns, clawed forearms, venomous amber eyes."
+      },
+      {
+        "id": "green_demon",
+        "name": "Green Demon",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Lean sinuous bright moss-and-toxic-green lesser Pandemonium demon humanoid, gaunt slick reptilian hide, sharp swept hooked ears, long spindly grasping claws, jagged dorsal spine crest."
+      },
+      {
+        "id": "shadow_demon",
+        "name": "Shadow Demon",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Sleek stalking pitch-black matte smoky shadow demon humanoid, razor-thin elongated curved claws, sweeping dark swept horns, smooth featureless face save two narrow glowing pale-purple eye slits."
+      },
+      {
+        "id": "ynoxinul",
+        "name": "Ynoxinul",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Stocky winged mottled bronze-brown lesser Pandemonium fiend, stout muscular horned body, ragged bat wings, sharp tusks, wearing crude iron wrist cuffs, gleaming cruel pale eyes."
+      },
+      {
+        "id": "executioner",
+        "name": "Executioner",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Tall terrifying lean crimson-and-black scythe-armed demon fiend, swept skeletal curved horns, tattered dark leather harness, long wicked twin curving serrated blade-arms fused cleanly from elbows."
+      },
+      {
+        "id": "balrug",
+        "name": "Balrug",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Bulky brutal muscular dark charred-crimson volcanic demon brute, heavy cracked soot-black stone hide radiating warm ember fissures, wide curled bull horns, folded scorched bat wings, fierce fiery eyes."
+      },
+      {
+        "id": "blizzard_demon",
+        "name": "Blizzard Demon",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Lean menacing translucent pale-blue frosted Pandemonium ice demon, sharp spiky icicle shoulder crests, slender crystalline winged silhouette, jagged clawed hands crusted with dense white frost."
+      },
+      {
+        "id": "cacodemon",
+        "name": "Cacodemon",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Floating grotesque spherical crimson-and-violet horned demon orb monster, bristling curved bone spikes ringing its rounded body, single glaring bright yellow-green eye above a wide grin of serrated ivory fangs."
+      },
+      {
+        "id": "lorocyproca",
+        "name": "Lorocyproca",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Bizarre gaunt multi-limbed lavender-gray twisted Pandemonium demon, elongated spindly arms ending in razor bone blades, eyeless ridged dome head, ragged dark chitin plates along spine."
+      },
+      {
+        "id": "neqoxec",
+        "name": "Neqoxec",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Squat surreal chaotic pinkish-purple bulbous brain-like Pandemonium demon with short splayed legs, protruding staring mismatched eyes across its hunched back, curled fleshy antennae, weird toothy snout."
+      },
+      {
+        "id": "sin_beast",
+        "name": "Sin Beast",
+        "subcategory": "Pandemonium",
+        "prompt_3d": "Heavy ferocious quadrupedal crimson-scaled spiked demonic panther-hound monster, broad plated hunched back, sweeping curved ram horns, razor fangs, long barbed dark tail."
+      },
+      {
+        "id": "mnoleg",
+        "name": "Mnoleg",
+        "subcategory": "Pandemonium Lord",
+        "prompt_3d": "Surreal towering chaotic Pandemonium Lord of Chaos, shifting grotesque golden-green-and-magenta asymmetrical hunched body studded with dozens of bulging mismatched eyes, waving tentacles, twisted horn crown, crooked golden staff."
+      },
+      {
+        "id": "lom_lobon",
+        "name": "Lom Lobon",
+        "subcategory": "Pandemonium Lord",
+        "prompt_3d": "Eerie floating regal sky-blue and frost-white Pandemonium ice-mage lord, elongated sleek crowned crystalline head, sweeping pale storm-blue layered ceremonial cloak, glowing bright cyan arcane orb floating before clawed hands."
+      },
+      {
+        "id": "cerebov",
+        "name": "Cerebov",
+        "subcategory": "Pandemonium Lord",
+        "prompt_3d": "Colossal terrifying fiery Pandemonium warrior lord clad in jagged scorched blackened-gold volcanic demonic plate armour, sweeping flaming obsidian crown horns, blazing winged cape, wielding an enormous glowing greatsword."
+      },
+      {
+        "id": "gloorx_vloq",
+        "name": "Gloorx Vloq",
+        "subcategory": "Pandemonium Lord",
+        "prompt_3d": "Massive looming pitch-black shadowy Pandemonium plague lord, skeletal horned reaper face wreathed in dim sickly pale-green smoke wisps, ragged midnight-black tattered shroud, wielding a rusted barbed shadow scythe."
+      }
+    ],
+    "portal_branches_and_035_gulch": [
+      {
+        "id": "fungal_shambler",
+        "name": "Fungal Shambler",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Medium grotesque hunched walking parasitic fungus creature, bloated damp pale-cream mycelium body sprouting vibrant mottled purple-and-orange bulbous mushroom caps across its back, clutching scavenged rusted gear scraps."
+      },
+      {
+        "id": "mongrel_wurm",
+        "name": "Mongrel Wurm",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Large grotesque hybrid wingless lesser-dragon wyrm beast, thick segmented olive-ochre scaly wormlike torso, stunted clawed forelimbs, fierce scarred jaw dripping green venom, charred ember vents along neck."
+      },
+      {
+        "id": "roaming_sludgefish",
+        "name": "Roaming Sludgefish",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Large repulsive amphibious sewer mudfish monster on stout stubby clawed pectoral fins, broad flattened mottled slate-olive slippery body, bulging yellow eyes, wide barbels around gaping toothed catfish mouth."
+      },
+      {
+        "id": "rusted_inspector",
+        "name": "Rusted Inspector",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Medium nonliving corroded antique iron sewer automaton construct, heavily oxidized orange-brown rusted cylindrical steel torso, riveted brass gauge eye lenses, articulated pincer crane arms, clunky armored legs."
+      },
+      {
+        "id": "scrapshell_chimera",
+        "name": "Scrapshell Chimera",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Giant amphibious junk-armored chimera beast blending scaly crocodile torso and crab-like legs beneath an overlapping domed shell forged from rusted bent iron plates, broken gears, rivets, and scrap pipes."
+      },
+      {
+        "id": "sewage_sovereign",
+        "name": "Sewage Sovereign",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Large colossal mutated sewer war-boar pig boss, thick muddy pale-gray bristled bloated hide sprouting clumps of bright glowing purple-amber shelf fungi across back, massive curving yellowed tusks, heavy hooves."
+      },
+      {
+        "id": "telencephalon",
+        "name": "Telencephalon",
+        "subcategory": "Gulch (0.35 Portal)",
+        "prompt_3d": "Medium bizarre discarded arcane experiment monster shaped like a giant hovering exposed pink-lavender convoluted cerebral brain ringed by floating corroded brass electrode hoops crackling with pale blue lightning arcs."
+      },
+      {
+        "id": "minotaur",
+        "name": "Minotaur",
+        "subcategory": "Gauntlet Portal",
+        "prompt_3d": "Massive broad-shouldered muscular dark-brown bull-headed minotaur warrior, thick curving brass-ringed ivory bull horns, snorting snout, heavy leather gladiator belt and pauldrons, wielding a huge double-bladed steel battleaxe."
+      }
+    ],
+    "notable_uniques": [
+      {
+        "id": "sigmund",
+        "name": "Sigmund",
+        "subcategory": "Unique",
+        "prompt_3d": "Lanky wild-eyed eccentric human dungeon wizard dressed in tattered wide-brimmed dark indigo hat and ragged patched cloak, scraggly gray beard, menacingly wielding a long curved steel peasant scythe."
+      },
+      {
+        "id": "grinder",
+        "name": "Grinder",
+        "subcategory": "Unique",
+        "prompt_3d": "Creepy small grinning hunched pale-blue lesser shadow imp demon wearing jagged torn dark loincloth scraps, twisted sharp little horns, manic glowing yellow eyes, holding a rusted meat-hook dagger."
+      },
+      {
+        "id": "crazy_yiuf",
+        "name": "Crazy Yiuf",
+        "subcategory": "Unique",
+        "prompt_3d": "Wild scraggly hunched brown-furred gnoll hermit wearing absurdly bright colorful patchwork beggar cloak, messy feathered belt trinkets, wide grinning crazed hyena face, brandishing a gnarled rune-carved quarterstaff."
+      },
+      {
+        "id": "sonja",
+        "name": "Sonja",
+        "subcategory": "Unique",
+        "prompt_3d": "Agile nimble young human kobold-styled acrobat rogue girl wearing fitted crimson-and-black patched leather jerkin, braided dark hair, sleek mischievous smile, carrying a curved dagger and tiny ornate wand."
+      },
+      {
+        "id": "robin",
+        "name": "Robin",
+        "subcategory": "Unique",
+        "prompt_3d": "Plucky charismatic small olive-green goblin chieftain wearing makeshift dented steel breastplate, oversized fluttering feathered captain hat, tattered scarlet cape, proudly waving a notched short sword."
+      },
+      {
+        "id": "jessica",
+        "name": "Jessica",
+        "subcategory": "Unique",
+        "prompt_3d": "Young scrappy human apprentice hedge-wizard girl wearing slightly oversized patched dark-green hooded robes, belt hung with corked glass potion vials, holding a slender beginner wooden wand."
+      },
+      {
+        "id": "terence",
+        "name": "Terence",
+        "subcategory": "Unique",
+        "prompt_3d": "Burly scowling scarred bald human dungeon thug wearing crude stained leather harness, iron-studded bracers, torn trousers, carrying a rough wooden cudgel club."
+      },
+      {
+        "id": "menkaure",
+        "name": "Menkaure",
+        "subcategory": "Unique",
+        "prompt_3d": "Gaunt ancient wrapped dusty-linen undead Egyptian prince mummy wearing tarnished gilded collar band and faded turquoise headband, tattered desert sash, gripping a chipped bronze khopesh blade."
+      },
+      {
+        "id": "edmund",
+        "name": "Edmund",
+        "subcategory": "Unique",
+        "prompt_3d": "Stocky grim bearded human mercenary fighter clad in battered scratched ring mail and dark fur shoulder wrap, scarred brow, resting a heavy spiked steel flail casually upright."
+      },
+      {
+        "id": "pikel",
+        "name": "Pikel",
+        "subcategory": "Unique",
+        "prompt_3d": "Bulky brutal scarred human slaver wearing dark stitched leather apron over rusted chainmail, heavy iron shoulder pads, coiled dark leather bullwhip in one hand and notched club in other."
+      },
+      {
+        "id": "harold",
+        "name": "Harold",
+        "subcategory": "Unique",
+        "prompt_3d": "Weathered veteran human bounty hunter wearing rugged wide-brimmed leather hat, patched oiled trench coat over breastplate, coiled rope and throwing net strapped across back, steel halberd."
+      },
+      {
+        "id": "prince_ribbit",
+        "name": "Prince Ribbit",
+        "subcategory": "Unique",
+        "prompt_3d": "Charmed plump emerald-green giant fantasy bullfrog sitting regally upright wearing a crooked miniature polished gold royal crown perched cleanly between large solemn golden eyes."
+      },
+      {
+        "id": "maurice",
+        "name": "Maurice",
+        "subcategory": "Unique",
+        "prompt_3d": "Wily lean grinning medieval human master thief wearing fitted dark charcoal-and-plum hood cloak, overflowing leather coin pouch belt, nimble stance holding a sleek gleaming steel rapier."
+      },
+      {
+        "id": "eustachio",
+        "name": "Eustachio",
+        "subcategory": "Unique",
+        "prompt_3d": "Flamboyant dramatic human conjurer nobleman boasting a huge curled waxed handlebar mustache, ornate crimson-and-gold feathered musketeer hat, puffed embroidered doublet, sparkling arcane wand."
+      },
+      {
+        "id": "rupert",
+        "name": "Rupert",
+        "subcategory": "Unique",
+        "prompt_3d": "Massive furious wild-eyed bearded human berserker warrior wearing rugged thick wolf-pelt mantle over scarred iron plate pieces, crimson warpaint stripes across brow, hoisting a huge steel great sword."
+      },
+      {
+        "id": "erolcha",
+        "name": "Erolcha",
+        "subcategory": "Unique",
+        "prompt_3d": "Towering imposing scarred pale-tan female ogre mage wearing layered tattered deep-violet arcane robes belted with bone fetishes, heavy silver earrings, gripping a thick brass-tipped twisted oaken staff."
+      },
+      {
+        "id": "erica",
+        "name": "Erica",
+        "subcategory": "Unique",
+        "prompt_3d": "Fierce red-haired human battle-witch dressed in fitted charred crimson-and-black leather-trimmed flame robes, brass scorched shoulder plates, wielding a sleek gleaming curved fire-etched scimitar."
+      },
+      {
+        "id": "donald",
+        "name": "Donald",
+        "subcategory": "Unique",
+        "prompt_3d": "Grumpy heavily-built veteran human adventurer wearing dented mismatch steel full plate armour, scruffy chin beard, thick worn kite shield, wielding a heavy sturdy iron battleaxe."
+      },
+      {
+        "id": "roxanne",
+        "name": "Roxanne",
+        "subcategory": "Unique",
+        "prompt_3d": "Imposing stern female human-like earth-mage statue formed of warm carved alabaster and polished gray granite stone, draped flowing sculpted stone robes, crowned hands holding a glowing amber earth crystal staff."
+      },
+      {
+        "id": "aizul",
+        "name": "Aizul",
+        "subcategory": "Unique",
+        "prompt_3d": "Sinister gleaming jade-scaled naga assassin archer wearing sleek dark-green and silver fitted scale armor, sharp hooded serpent crest, coiled muscular striped tail, aiming a dark poisoned heavy crossbow."
+      },
+      {
+        "id": "kirke",
+        "name": "Kirke",
+        "subcategory": "Unique",
+        "prompt_3d": "Alluring enigmatic ancient Greek-inspired human sorceress wearing draped royal amethyst-and-gold pleated silk chiton robes, sweeping dark hair framed by golden laurel tiara, carrying a slim emerald-tipped wand."
+      },
+      {
+        "id": "nessos",
+        "name": "Nessos",
+        "subcategory": "Unique",
+        "prompt_3d": "Fierce battle-scarred dark-bay centaur warlord warrior, muscular horse hindquarters strapped with notched leather barding, horned scarred bearded human torso, iron pauldrons, drawing a dark poisoned recurve bow."
+      },
+      {
+        "id": "jorgrun",
+        "name": "Jorgrun",
+        "subcategory": "Unique",
+        "prompt_3d": "Stout ancient broad-bearded deep-dwarf geomancer wizard wearing slate-gray engraved rune stone-plate shoulder armor over earthy brown robes, heavy gold-rimmed braided beard, wielding a chunky bronze hammer-staff."
+      },
+      {
+        "id": "azrael",
+        "name": "Azrael",
+        "subcategory": "Unique",
+        "prompt_3d": "Imposing fiery horned efreeti-like desert warlock wearing dark obsidian-and-gold armored robes, glowing ember-orange swirling smoky lower sash, curved bronze horns, clutching a blazing curved brass scimitar."
+      },
+      {
+        "id": "mara",
+        "name": "Mara",
+        "subcategory": "Unique",
+        "prompt_3d": "Exotic ominous tiger-headed rakshasa lord wearing ornate layered deep crimson, black, and gold embroidered eastern silk robes, jeweled forehead band, razor curved shimmering dark steel illusion blade."
+      },
+      {
+        "id": "agony",
+        "name": "Agony",
+        "subcategory": "Unique",
+        "prompt_3d": "Menacing hovering skeletal-horned crimson-and-black agony demon draped in tattered iron-chained robes, jagged crowned brow horns, grim fanged visage, gaunt clawed hands channeling faint violet sparks."
+      },
+      {
+        "id": "vashnia",
+        "name": "Vashnia",
+        "subcategory": "Unique",
+        "prompt_3d": "Lethal regal armored cobra-naga sharpshooter queen wearing sleek dark silver-and-teal ornate plate torso, flared dark jeweled hood, gleaming coiled tail, clutching a masterwork gilded triple crossbow."
+      },
+      {
+        "id": "polyphemus",
+        "name": "Polyphemus",
+        "subcategory": "Unique",
+        "prompt_3d": "Colossal hulking weathered cyclops shepherd brute, huge glaring single amber eye framed by ragged shaggy eyebrows, heavy sheepskin fur cloak draped over scarred shoulders, lugging a massive jagged timber club."
+      },
+      {
+        "id": "frederick",
+        "name": "Frederick",
+        "subcategory": "Unique",
+        "prompt_3d": "Stern balding regal veteran human arch-battle-mage wearing crisp tailored steel-blue and silver armored greatcoat over dark chainmail, pointed iron pauldron trim, carrying an ornate sapphire-topped battle staff."
+      },
+      {
+        "id": "margery",
+        "name": "Margery",
+        "subcategory": "Unique",
+        "prompt_3d": "Noble fierce human dragon-knight lady wearing gleaming burnished fire-dragon crimson scale plate armour, flowing burnt-gold half-cape, swept crest open helm, wielding a crisp polished long sword and round shield."
+      },
+      {
+        "id": "nikola",
+        "name": "Nikola",
+        "subcategory": "Unique",
+        "prompt_3d": "Eccentric gaunt sharp-featured storm inventor human wearing brass-buckled slate leather lab coat, glowing cyan glass magnifying goggles perched on brow, braided copper shoulder coils, crackling lightning sword."
+      },
+      {
+        "id": "khufu",
+        "name": "Khufu",
+        "subcategory": "Unique",
+        "prompt_3d": "Colossal majestic ancient undead Egyptian royal pharaoh mummy wrapped in pristine ornate ivory-gold bandages, massive gleaming solid gold lapis-striped burial mask, tall double crown, glowing royal golden crook staff."
+      },
+      {
+        "id": "mennas",
+        "name": "Mennas",
+        "subcategory": "Unique",
+        "prompt_3d": "Radiant awe-inspiring angelic silent paladin warrior standing tall with broad pure snow-white feathered wings, polished gilded pearl-white full plate armour, glowing golden blindfold helm, holding sacred gleaming eudemon blade and shield."
+      },
+      {
+        "id": "sojobo",
+        "name": "Sojobo",
+        "subcategory": "Unique",
+        "prompt_3d": "Grand elder crimson-faced feathered tengu sword-master lord, sweeping glossy black-and-white bird wings, long flowing white beard, ornate scarlet yamabushi robes, fierce wide brow, gripping a gleaming katana-like broadblade."
+      },
+      {
+        "id": "tiamat",
+        "name": "Tiamat",
+        "subcategory": "Unique",
+        "prompt_3d": "Majestic towering winged draconian empress queen, sleek shifting iridescent prismatic chromatic scales blending crimson, sapphire, emerald, and gold, grand jeweled horned crown, massive swept wings, ornate gilded dragon-halberd."
+      },
+      {
+        "id": "seraph",
+        "name": "Seraph",
+        "subcategory": "Unique",
+        "prompt_3d": "Transcendent radiant celestial angel hovering gracefully, six massive symmetrical dazzling pure white-and-gold feathered wings glowing warmly along wingtips, gilded radiant solar halo mask, sleek white-gold armored vestments."
+      },
+      {
+        "id": "lernaean_hydra",
+        "name": "Lernaean Hydra",
+        "subcategory": "Unique",
+        "prompt_3d": "Colossal legendary twenty-seven-headed swamp hydra monster simplified cleanly into a massive thick mossy olive-green reptilian body supporting a towering dense fanning crown of twisting snapping fanged serpent heads."
+      },
+      {
+        "id": "boreas",
+        "name": "Boreas",
+        "subcategory": "Unique (0.35)",
+        "prompt_3d": "Regal heroic Gale Centaur scion of the North Wind, sleek frosted pearl-white and pale-blue equine lower body with sweeping crystalline windswept tail, broad muscular bearded warrior torso, small icy-feathered wind wings, wielding a gleaming glacial spear."
+      },
+      {
+        "id": "goji",
+        "name": "Goji",
+        "subcategory": "Unique (0.35)",
+        "prompt_3d": "Dynamic paired creature mount: a scrappy armored olive-green goblin warrior rider wearing a tiny plumed leather cap and brandishing a sharp wooden-shafted steel spear, riding cleanly atop a large hovering pale-lavender patterned ghost moth."
+      }
+    ]
+  }
+}

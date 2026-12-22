@@ -47,6 +47,15 @@ export const TOOLS: Tool[] = [
     handles: ['__rigs', '__scrub(anim, t)', '__resume()'],
   },
   {
+    id: 'catalogue',
+    title: 'Catalogue',
+    group: '3D previews',
+    path: '/dev/catalogue.html',
+    icon: 'book',
+    summary: 'All 526 prompts of the json folder and the models made for them: filter and search, turn one, play its clips, compare it with a hero, and mark it good or to redo.',
+    handles: ['__show(id)', '__scrub(anim, t)'],
+  },
+  {
     id: 'props',
     title: 'Props',
     group: '3D previews',

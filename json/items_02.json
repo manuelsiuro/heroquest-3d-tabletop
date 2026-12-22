@@ -1,0 +1,416 @@
+{
+  "game": "Dungeon Crawl Stone Soup",
+  "version": "0.35",
+  "batch": "2 of 6 - Magical Staves, Orbs, Jewellery, Wands & Evokers",
+  "global_3d_style_hint": "Stylized dark fantasy 3D game asset, single isolated object, full silhouette visible, neutral studio lighting, clean PBR materials, plain light-gray background, watertight mesh, no text, no hands, no pedestal.",
+  "categories": {
+    "magical_staves": [
+      {
+        "id": "staff_of_alchemy",
+        "name": "Staff of Alchemy",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Tall gnarled dark oak wizard staff wrapped with oxidized copper coils, crowned by a brass claw cradle holding a glowing bubbling emerald-green glass alembic vial."
+      },
+      {
+        "id": "staff_of_air",
+        "name": "Staff of Air",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Slender pale polished ash magical staff banded with silver rings, topped with swirling sculpted silver wind-vane spirals floating closely around a translucent sky-blue crystal core."
+      },
+      {
+        "id": "staff_of_cold",
+        "name": "Staff of Cold",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Tall frost-rimmed pale birch wizard staff, upper half encased in jagged crystalline glacial ice formations spiraling up to a sharp glowing pale-cyan icicle finial."
+      },
+      {
+        "id": "staff_of_conjuration",
+        "name": "Staff of Conjuration",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Ornate carved ebony arcane staff inlaid with bright brass geometric bands, topped by concentric gilded rings framing a radiant pulsing violet-magenta faceted arcane prism."
+      },
+      {
+        "id": "staff_of_earth",
+        "name": "Staff of Earth",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Heavy sturdy ironwood magical staff banded in hammered bronze, crowned with rough jagged floating slate and amber sandstone chunks bound tightly around a warm ochre crystal."
+      },
+      {
+        "id": "staff_of_fire",
+        "name": "Staff of Fire",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Charred dark hardwood wizard staff cracked with glowing ember lines, topped with forged blackened iron flame-shaped prongs clutching a bright blazing orange-red magma gem."
+      },
+      {
+        "id": "staff_of_necromancy",
+        "name": "Staff of Necromancy",
+        "subcategory": "Magical Staves",
+        "prompt_3d": "Twisted bleached bone-and-obsidian magical staff bound in frayed dark linen, crowned by a miniature weathered horned skull cradling a dim ghostly sickly-green soul orb."
+      }
+    ],
+    "off_hand_orbs": [
+      {
+        "id": "orb_of_attunement",
+        "name": "Orb of Attunement",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Smooth floating spherical arcane glass orb surrounded by two thin intersecting engraved brass astrolabe rings, glowing soft teal-blue inner harmonic resonance core."
+      },
+      {
+        "id": "orb_of_energy",
+        "name": "Orb of Energy",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Translucent cobalt-blue arcane crystal sphere containing swirling luminous electric-cyan plasma ribbons, cradled at the equator by sleek notched polished silver bands."
+      },
+      {
+        "id": "orb_of_glass",
+        "name": "Orb of Glass",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Hollow fragile-looking clear faceted blown-glass sphere crossed by sharp delicate rainbow-refracting crystalline fracture seams inside, thin minimalist silver collar rim."
+      },
+      {
+        "id": "orb_of_guile",
+        "name": "Orb of Guile",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Smooth glossy deep violet-indigo magical crystal orb veined with hypnotic swirling silver smoke tendrils, clasped by sharp curling dark-pewter serpent-like prongs."
+      },
+      {
+        "id": "orb_of_light",
+        "name": "Orb of Light",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Radiant warm golden-white alabaster glass sphere glowing brightly from within, framed by delicate sunburst-shaped gilded bronze filigree rays forming an ornate halo."
+      },
+      {
+        "id": "orb_of_mayhem",
+        "name": "Orb of Mayhem",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Volatile jagged crimson-and-black cracked arcane sphere glowing fiercely with erratic orange-pink chaos fissures, bound tightly by spiked hammered dark iron cage bands."
+      },
+      {
+        "id": "orb_of_mesmerism",
+        "name": "Orb of Mesmerism",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Smooth iridescent opalescent crystal orb displaying deep concentric swirling hypnotic turquoise, pink, and gold spiral bands inside, sleek curved antique gold rim."
+      },
+      {
+        "id": "orb_of_pyromania",
+        "name": "Orb of Pyromania",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Glowing molten glass sphere trapped inside dark volcanic basalt cracks, flickering bright yellow-orange fiery core visible through sculpted jagged blackened brass vents."
+      },
+      {
+        "id": "orb_of_stardust",
+        "name": "Orb of Stardust",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Deep midnight-blue translucent celestial glass sphere filled with dense glittering golden and white miniature starburst specks and wispy nebula dust, thin silver crescent frame."
+      },
+      {
+        "id": "orb_of_wrath",
+        "name": "Orb of Wrath",
+        "subcategory": "Off-Hand Orbs",
+        "prompt_3d": "Heavy blood-red veined obsidian magical sphere pulsing with fierce scarlet magma energy, gripped by thick brutal curved blackened steel claw spikes."
+      }
+    ],
+    "rings": [
+      {
+        "id": "ring_of_protection_from_fire",
+        "name": "Ring of Protection from Fire",
+        "subcategory": "Rings",
+        "prompt_3d": "Heavy hammered brass fantasy signet ring set with a smooth cabochon glowing sky-blue frosted aquamarine gem flanked by etched cooling wave motifs."
+      },
+      {
+        "id": "ring_of_protection_from_cold",
+        "name": "Ring of Protection from Cold",
+        "subcategory": "Rings",
+        "prompt_3d": "Polished warm rose-gold fantasy ring engraved with subtle flame filigree, set with a radiant deep orange-red warm amber gemstone glowing softly inside."
+      },
+      {
+        "id": "ring_of_fire",
+        "name": "Ring of Fire",
+        "subcategory": "Rings",
+        "prompt_3d": "Ornate forged crimson-bronze ring sculpted like intertwined curling tongues of flame encircling a blazing faceted ruby gemstone."
+      },
+      {
+        "id": "ring_of_ice",
+        "name": "Ring of Ice",
+        "subcategory": "Rings",
+        "prompt_3d": "Sleek frost-white platinum band shaped with sharp crystalline snowflake prongs cradling a clear pale-cyan diamond-cut glacial sapphire gem."
+      },
+      {
+        "id": "ring_of_poison_resistance",
+        "name": "Ring of Poison Resistance",
+        "subcategory": "Rings",
+        "prompt_3d": "Sturdy antique silver band sculpted like two coiled protective leaf vines wrapping cleanly around a vivid glossy emerald-green oval cabochon stone."
+      },
+      {
+        "id": "ring_of_resist_corrosion",
+        "name": "Ring of Resist Corrosion",
+        "subcategory": "Rings",
+        "prompt_3d": "Clean pristine mirror-bright thick titanium-silver ring with beveled industrial edge bands and an inlaid polished yellow-gold octagonal acid-proof seal."
+      },
+      {
+        "id": "ring_of_positive_energy",
+        "name": "Ring of Positive Energy",
+        "subcategory": "Rings",
+        "prompt_3d": "Radiant polished yellow-gold sacred ring adorned with tiny carved sunburst rays holding a luminous milky-white pearl-like opal stone."
+      },
+      {
+        "id": "ring_of_willpower",
+        "name": "Ring of Willpower",
+        "subcategory": "Rings",
+        "prompt_3d": "Heavy solid brushed iron-and-gold armored signet band crowned with a strong square-cut deep royal-purple amethyst gemstone set deep into raised protective walls."
+      },
+      {
+        "id": "ring_of_see_invisible",
+        "name": "Ring of See Invisible",
+        "subcategory": "Rings",
+        "prompt_3d": "Intricate antique silver fantasy ring shaped like stylized open eyelids framing a sharp cat-eye translucent turquoise-green gemstone gazing straight outward."
+      },
+      {
+        "id": "ring_of_flight",
+        "name": "Ring of Flight",
+        "subcategory": "Rings",
+        "prompt_3d": "Lightweight polished white-gold ring sculpted with swept delicate feathered bird wings flanking a clear airy pale-blue teardrop crystal."
+      },
+      {
+        "id": "ring_of_stealth",
+        "name": "Ring of Stealth",
+        "subcategory": "Rings",
+        "prompt_3d": "Minimalist slim matte blackened obsidian-and-gunmetal band with subtle faceted dark facets absorbing light, inset flush with a tiny smoky-gray moonstone sliver."
+      },
+      {
+        "id": "ring_of_wizardry",
+        "name": "Ring of Wizardry",
+        "subcategory": "Rings",
+        "prompt_3d": "Ornate gold-trimmed cobalt enamel wizard ring inlaid with miniature silver arcane rune marks, crowned by a glowing bright sapphire star-cut crystal."
+      },
+      {
+        "id": "ring_of_magical_power",
+        "name": "Ring of Magical Power",
+        "subcategory": "Rings",
+        "prompt_3d": "Sleek polished silver arcane band splitting into graceful twin curves around a radiant glowing bright azure-blue spherical mana crystal."
+      },
+      {
+        "id": "ring_of_protection",
+        "name": "Ring of Protection",
+        "subcategory": "Rings",
+        "prompt_3d": "Chunky solid forged steel-and-bronze armored shield-shaped signet ring featuring a raised embossed miniature heater shield crest in gleaming polished metal."
+      },
+      {
+        "id": "ring_of_evasion",
+        "name": "Ring of Evasion",
+        "subcategory": "Rings",
+        "prompt_3d": "Fluid twisted double-ribbon pale silver ring forming light breezy loops around a small sparkling pale-emerald faceted oval gem."
+      },
+      {
+        "id": "ring_of_slaying",
+        "name": "Ring of Slaying",
+        "subcategory": "Rings",
+        "prompt_3d": "Aggressive forged dark steel signet ring edged with fine sharp bronze bevel spikes, set with a dark polished blood-red garnet cabochon stone."
+      },
+      {
+        "id": "ring_of_strength",
+        "name": "Ring of Strength",
+        "subcategory": "Rings",
+        "prompt_3d": "Thick heavy square-shouldered hammered bronze and iron band inlaid with strong geometric bands and a flat dark red jasper slab crest."
+      },
+      {
+        "id": "ring_of_dexterity",
+        "name": "Ring of Dexterity",
+        "subcategory": "Rings",
+        "prompt_3d": "Slender nimble braided antique brass and silver band with delicate interwoven vine grooves holding a bright polished citrine yellow oval gem."
+      },
+      {
+        "id": "ring_of_intelligence",
+        "name": "Ring of Intelligence",
+        "subcategory": "Rings",
+        "prompt_3d": "Refined delicate polished gold ring engraved with fine spiral scholarly markings, crowned by a crisp octagonal deep-blue lapis and sapphire stone."
+      }
+    ],
+    "amulets": [
+      {
+        "id": "amulet_of_the_acrobat",
+        "name": "Amulet of the Acrobat",
+        "subcategory": "Amulets",
+        "prompt_3d": "Light silver pendant necklace on a fine linked chain, central open medallion sculpted like graceful swirling wind ribbons framing a pale sky-green jade disc."
+      },
+      {
+        "id": "amulet_of_chemistry",
+        "name": "Amulet of Chemistry",
+        "subcategory": "Amulets",
+        "prompt_3d": "Alchemical bronze amulet hanging from a sturdy dark chain, featuring a miniature sculpted hexagonal brass frame cradling a tiny glowing emerald-lime bubbling potion flask."
+      },
+      {
+        "id": "amulet_of_dissipation",
+        "name": "Amulet of Dissipation",
+        "subcategory": "Amulets",
+        "prompt_3d": "Arcane silver ward amulet on a fine chain, flat matte slate medallion etched with outward-radiating geometric dispersing lines around a pale misty quartz center."
+      },
+      {
+        "id": "amulet_of_faith",
+        "name": "Amulet of Faith",
+        "subcategory": "Amulets",
+        "prompt_3d": "Ornate revered gold religious medallion hanging on a braided golden chain, symmetrical scalloped halo frame surrounding a bright ivory solar star emblem."
+      },
+      {
+        "id": "amulet_of_guardian_spirit",
+        "name": "Amulet of Guardian Spirit",
+        "subcategory": "Amulets",
+        "prompt_3d": "Mystical silver-and-azure amulet pendant on a beaded silver chain, delicate protective arched frame cradling a softly glowing translucent pale-blue ethereal tear gem."
+      },
+      {
+        "id": "amulet_of_magic_regeneration",
+        "name": "Amulet of Magic Regeneration",
+        "subcategory": "Amulets",
+        "prompt_3d": "Flowing sculpted polished platinum amulet on a thin chain, two interlocking crescent waves encircling a radiant vivid electric-blue sapphire mana drop."
+      },
+      {
+        "id": "amulet_of_reflection",
+        "name": "Amulet of Reflection",
+        "subcategory": "Amulets",
+        "prompt_3d": "Polished mirror-like chrome-silver shield-shaped amulet hanging from a sturdy steel chain, ultra-reflective beveled glass-metal mirror face bordered with engraved bronze edges."
+      },
+      {
+        "id": "amulet_of_regeneration",
+        "name": "Amulet of Regeneration",
+        "subcategory": "Amulets",
+        "prompt_3d": "Warm antique gold botanical amulet on a linked bronze chain, stylized intertwined oak leaf wreath framing a glossy vibrant crimson-red pulsing heart-cut ruby."
+      }
+    ],
+    "wands": [
+      {
+        "id": "wand_of_acid",
+        "name": "Wand of Acid",
+        "subcategory": "Wands",
+        "prompt_3d": "Short dark corroded bronze magical wand etched with bubbling grooves, capped with a vivid glossy neon-green translucent glass tip dripping faintly."
+      },
+      {
+        "id": "wand_of_charming",
+        "name": "Wand of Charming",
+        "subcategory": "Wands",
+        "prompt_3d": "Graceful polished rosewood wand wrapped with curled delicate silver filigree ribbons, crowned with a sparkling heart-cut magenta-pink crystal gem."
+      },
+      {
+        "id": "wand_of_digging",
+        "name": "Wand of Digging",
+        "subcategory": "Wands",
+        "prompt_3d": "Sturdy utilitarian iron-banded stone-gray wand with spiral auger-like bronze fluting along the shaft, capped by a blunt faceted metallic drill tip."
+      },
+      {
+        "id": "wand_of_flame",
+        "name": "Wand of Flame",
+        "subcategory": "Wands",
+        "prompt_3d": "Scorched reddish-mahogany wand wrapped in thin copper bands, glowing ember cracks near the tip holding a sharp flame-shaped orange-yellow crystal."
+      },
+      {
+        "id": "wand_of_iceblast",
+        "name": "Wand of Iceblast",
+        "subcategory": "Wands",
+        "prompt_3d": "Sleek pale frosted-silver magical wand coated in jagged light-blue rime facets, crowned with a sharp glowing crystalline glacial snowflake star tip."
+      },
+      {
+        "id": "wand_of_light",
+        "name": "Wand of Light",
+        "subcategory": "Wands",
+        "prompt_3d": "Polished pale ivory and gilded brass wand lined with tiny sunburst rings, tipped with a bright glowing warm white diamond-cut prism."
+      },
+      {
+        "id": "wand_of_mindburst",
+        "name": "Wand of Mindburst",
+        "subcategory": "Wands",
+        "prompt_3d": "Contorted brushed steel and dark walnut arcane wand, tipped with concentric vibrating purple-pink psychic crystal rings suspended around a glowing magenta orb."
+      },
+      {
+        "id": "wand_of_paralysis",
+        "name": "Wand of Paralysis",
+        "subcategory": "Wands",
+        "prompt_3d": "Rigid geometric matte slate-gray metal wand bound with pale bronze locking clasps, crowned with a dull amber hexagonal binding crystal."
+      },
+      {
+        "id": "wand_of_polymorph",
+        "name": "Wand of Polymorph",
+        "subcategory": "Wands",
+        "prompt_3d": "Eccentric warped spiraling multicolored painted hardwood wand shifting cleanly from purple to teal to gold, topped with an irregular shifting iridescent prism."
+      },
+      {
+        "id": "wand_of_quicksilver",
+        "name": "Wand of Quicksilver",
+        "subcategory": "Wands",
+        "prompt_3d": "Ultra-sleek liquid-chrome silver wand shaped like smoothly flowing metallic ripples converging to a crisp bright pearl-white mirror-smooth spherical tip."
+      },
+      {
+        "id": "wand_of_roots",
+        "name": "Wand of Roots",
+        "subcategory": "Wands",
+        "prompt_3d": "Gnarled twisted living dark-bark wooden wand with tiny mossy crevices and miniature green sprouting thorns coiled around a smooth river-green stone tip."
+      },
+      {
+        "id": "wand_of_warping",
+        "name": "Wand of Warping",
+        "subcategory": "Wands",
+        "prompt_3d": "Strange asymmetric floating-segmented dark indigo wand with two tiny misaligned metallic bands hovering tightly around a shimmering teal-violet rift crystal."
+      }
+    ],
+    "evokers": [
+      {
+        "id": "box_of_beasts",
+        "name": "Box of Beasts",
+        "subcategory": "Evokers",
+        "prompt_3d": "Compact ornate carved dark walnut puzzle box reinforced with riveted brass corner plates, stamped claw-like metal relief motifs, slight seam crack on hinged lid."
+      },
+      {
+        "id": "condenser_vane",
+        "name": "Condenser Vane",
+        "subcategory": "Evokers",
+        "prompt_3d": "Intricate handheld brass-and-copper steampunk elemental turbine vane, miniature cylindrical pressure chamber wired to swirling curved fan fins and frosty blue glass dial."
+      },
+      {
+        "id": "fan_of_gales",
+        "name": "Fan of Gales",
+        "subcategory": "Evokers",
+        "prompt_3d": "Open ornate folding silk-and-bamboo ceremonial wind fan, slender lacquered wooden ribs holding painted pale-blue cloud and swirling storm-wind patterns, silver tassel."
+      },
+      {
+        "id": "figurine_of_a_ziggurat",
+        "name": "Figurine of a Ziggurat",
+        "subcategory": "Evokers",
+        "prompt_3d": "Palm-sized miniature stepped stone pyramid figurine carved from dark sandstone and gleaming gold leaf inlays, tiny stairway grooves and mysterious glowing cyan doorway."
+      },
+      {
+        "id": "lamp_of_fire",
+        "name": "Lamp of Fire",
+        "subcategory": "Evokers",
+        "prompt_3d": "Classic ornate engraved antique brass genie-style oil lamp, curved tapered spout, scrolled handle, domed lid finial, warm flickering orange glow gleaming faintly inside spout."
+      },
+      {
+        "id": "lightning_rod",
+        "name": "Lightning Rod",
+        "subcategory": "Evokers",
+        "prompt_3d": "Handheld insulated copper-and-ceramic arc rod, ribbed dark rubber grip, stacked brass Tesla-coil rings ascending toward a forked blue-glowing electric steel prong."
+      },
+      {
+        "id": "phantom_mirror",
+        "name": "Phantom Mirror",
+        "subcategory": "Evokers",
+        "prompt_3d": "Vintage ornate silver oval hand mirror with twisted vine handle and gothic leaf frame, polished swirling silvery-violet misty reflective glass face."
+      },
+      {
+        "id": "phial_of_floods",
+        "name": "Phial of Floods",
+        "subcategory": "Evokers",
+        "prompt_3d": "Bulky spherical thick sea-green glass flask strapped in braided rope netting and bronze collar, cork stopper sealing vivid churning miniature dark-blue ocean water inside."
+      },
+      {
+        "id": "sack_of_spiders",
+        "name": "Sack of Spiders",
+        "subcategory": "Evokers",
+        "prompt_3d": "Bulging tied coarse dark burlap cloth pouch cinched tight with thick hemp twine, faintly embossed embroidered spider silhouette patch and thin silky white web strands clinging to folds."
+      },
+      {
+        "id": "tin_of_tremorstones",
+        "name": "Tin of Tremorstones",
+        "subcategory": "Evokers",
+        "prompt_3d": "Sturdy cylindrical riveted pewter-and-iron apothecary tin box with slightly ajar lid revealing tightly packed rough glowing-cracked dark granite pebble stones inside."
+      }
+    ]
+  }
+}

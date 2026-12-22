@@ -1,0 +1,582 @@
+{
+  "game": "Dungeon Crawl Stone Soup",
+  "version": "0.35",
+  "batch": "3 of 6 - Consumables, Talismans & Quest Items",
+  "global_3d_style_hint": "Stylized dark fantasy 3D game asset, single isolated object, full silhouette visible, neutral studio lighting, clean PBR materials, plain light-gray background, watertight mesh, no text, no hands, no pedestal.",
+  "categories": {
+    "potions": [
+      {
+        "id": "potion_of_agility",
+        "name": "Potion of Agility",
+        "subcategory": "Potions",
+        "prompt_3d": "Slender tapered blown-glass alchemical vial sealed with a pale wax-dipped cork, filled with bright luminous lime-green translucent liquid, subtle feather-etched pewter collar."
+      },
+      {
+        "id": "potion_of_ambrosia",
+        "name": "Potion of Ambrosia",
+        "subcategory": "Potions",
+        "prompt_3d": "Ornate rounded amphora-shaped golden-tinted glass potion flask with twin curved brass handles and cork stopper, glowing rich shimmering honey-gold nectar inside."
+      },
+      {
+        "id": "potion_of_attraction",
+        "name": "Potion of Attraction",
+        "subcategory": "Potions",
+        "prompt_3d": "Bulbous thick glass alchemical bottle ringed by a copper spiral wire cage, filled with swirling glossy magenta-violet magnetic liquid pulsing faintly."
+      },
+      {
+        "id": "potion_of_berserk_rage",
+        "name": "Potion of Berserk Rage",
+        "subcategory": "Potions",
+        "prompt_3d": "Chunky rugged square-shouldered glass flask bound in coarse leather straps and iron rivets, cork stopper, boiling vivid blood-crimson opaque liquid."
+      },
+      {
+        "id": "potion_of_brilliance",
+        "name": "Potion of Brilliance",
+        "subcategory": "Potions",
+        "prompt_3d": "Faceted diamond-cut clear crystal potion bottle with delicate gold filigree neck collar and glass stopper, glowing bright sapphire-blue luminous elixir."
+      },
+      {
+        "id": "potion_of_cancellation",
+        "name": "Potion of Cancellation",
+        "subcategory": "Potions",
+        "prompt_3d": "Clean cylindrical heavy frosted-glass apothecary phial with flat brushed steel cap, filled with perfectly still pure milky pearl-white neutral liquid."
+      },
+      {
+        "id": "potion_of_curing",
+        "name": "Potion of Curing",
+        "subcategory": "Potions",
+        "prompt_3d": "Classic plump round glass adventurer potion bottle with worn cork stopper and twine neck tie, bright soothing sky-blue translucent healing liquid."
+      },
+      {
+        "id": "potion_of_enlightenment",
+        "name": "Potion of Enlightenment",
+        "subcategory": "Potions",
+        "prompt_3d": "Graceful tall teardrop glass vial suspended inside a minimalist antique silver crescent ring, filled with radiant pale iridescent opalescent amber-white liquid."
+      },
+      {
+        "id": "potion_of_experience",
+        "name": "Potion of Experience",
+        "subcategory": "Potions",
+        "prompt_3d": "Rare regal ornate star-faceted thick crystal decanter with golden crown stopper, filled with dazzling swirling deep golden-violet starry luminous elixir."
+      },
+      {
+        "id": "potion_of_haste",
+        "name": "Potion of Haste",
+        "subcategory": "Potions",
+        "prompt_3d": "Sleek aerodynamic angled teardrop glass vial with polished silver wing collar and tight cork, bright electric golden-yellow glowing liquid with rising bubbles."
+      },
+      {
+        "id": "potion_of_heal_wounds",
+        "name": "Potion of Heal Wounds",
+        "subcategory": "Potions",
+        "prompt_3d": "Iconic large heart-rounded thick glass potion flask with ornate bronze shoulder collar and dark cork stopper, vibrant glowing emerald-cyan restorative elixir."
+      },
+      {
+        "id": "potion_of_invisibility",
+        "name": "Potion of Invisibility",
+        "subcategory": "Potions",
+        "prompt_3d": "Ultra-clear ghostly thin blown-glass oval flask sealed with silver wax, containing nearly invisible shimmering pale mist-gray liquid catching faint rainbow edges."
+      },
+      {
+        "id": "potion_of_lignification",
+        "name": "Potion of Lignification",
+        "subcategory": "Potions",
+        "prompt_3d": "Sturdy thick green-tinted glass bottle partly wrapped in gnarled bark-like woven wooden roots, cork stopper, dense earthy mossy-brown thick sap liquid."
+      },
+      {
+        "id": "potion_of_magic",
+        "name": "Potion of Magic",
+        "subcategory": "Potions",
+        "prompt_3d": "Elegant spherical glass mana flask with engraved silver arcane band around the neck and sapphire crystal stopper, radiant glowing bright cobalt-blue liquid."
+      },
+      {
+        "id": "potion_of_might",
+        "name": "Potion of Might",
+        "subcategory": "Potions",
+        "prompt_3d": "Heavy broad squat octagonal dark glass potion bottle clamped with hammered bronze shoulder plates, cork stopper, rich glowing fiery orange-red robust elixir."
+      },
+      {
+        "id": "potion_of_mutation",
+        "name": "Potion of Mutation",
+        "subcategory": "Potions",
+        "prompt_3d": "Warped asymmetric twisted glass alchemical flask with crooked brass neck, filled with chaotic swirling marbled neon purple, chartreuse green, and pink liquid."
+      },
+      {
+        "id": "potion_of_resistance",
+        "name": "Potion of Resistance",
+        "subcategory": "Potions",
+        "prompt_3d": "Sturdy armored hexagonal glass flask encased in slender forged iron corner ribs, cork stopper, layered shimmering bronze, teal, and crimson elemental liquid."
+      }
+    ],
+    "scrolls": [
+      {
+        "id": "scroll_of_acquirement",
+        "name": "Scroll of Acquirement",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Luxurious rolled thick ivory vellum parchment scroll with gilded golden wooden end spindles, tied with rich crimson silk ribbon and embossed sunburst gold wax seal."
+      },
+      {
+        "id": "scroll_of_amnesia",
+        "name": "Scroll of Amnesia",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Rolled pale dusty-gray parchment scroll tied with thin faded slate twine, frayed worn edges and a blank featureless smooth silver-gray wax seal."
+      },
+      {
+        "id": "scroll_of_blinking",
+        "name": "Scroll of Blinking",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Crisp rolled bright cream parchment scroll bound by glowing electric-cyan silk cord, tiny twin silver chevron end caps and translucent blue faceted wax seal."
+      },
+      {
+        "id": "scroll_of_brand_weapon",
+        "name": "Scroll of Brand Weapon",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Heavy rolled tan sheepskin scroll tied with braided black leather thong, scorched metallic-rimmed paper edges, stamped fiery bronze anvil wax seal."
+      },
+      {
+        "id": "scroll_of_butterflies",
+        "name": "Scroll of Butterflies",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Rolled warm sunlit cream parchment scroll tied with pastel lavender and gold silk ribbon, delicate tiny embossed butterfly wings flanking a pink-amber wax seal."
+      },
+      {
+        "id": "scroll_of_enchant_armour",
+        "name": "Scroll of Enchant Armour",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Neat rolled sturdy pale parchment scroll reinforced with polished steel roller caps, tied in royal-blue cord with an embossed shield-shaped metallic silver wax seal."
+      },
+      {
+        "id": "scroll_of_enchant_weapon",
+        "name": "Scroll of Enchant Weapon",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Crisp rolled parchment scroll fitted with pointed bronze spear-tip end caps, bound with bright scarlet cord and an embossed crossed-blades bronze wax seal."
+      },
+      {
+        "id": "scroll_of_fear",
+        "name": "Scroll of Fear",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Crinkled dark ash-stained parchment scroll rolled tightly, bound with frayed purple cloth and sealed with a brooding dark violet wax skull-eye stamp."
+      },
+      {
+        "id": "scroll_of_fog",
+        "name": "Scroll of Fog",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Soft rolled misty-white parchment scroll tied with silver-gray wool twine, slightly curled damp edges, opaque pale pewter swirling-cloud wax seal."
+      },
+      {
+        "id": "scroll_of_identify",
+        "name": "Scroll of Identify",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Classic neat scholar rolled parchment scroll tied with deep teal linen ribbon, wooden dowel ends, polished brass-toned wax seal shaped like an open eye."
+      },
+      {
+        "id": "scroll_of_immolation",
+        "name": "Scroll of Immolation",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Rolled parchment scroll with blackened singed charred edges glowing faintly amber along inner creases, cinched with scorched cord and bright molten orange flame seal."
+      },
+      {
+        "id": "scroll_of_noise",
+        "name": "Scroll of Noise",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Bulky slightly messy rolled parchment scroll tied with brass-belled red cord, bold radiating wavy sound-ring grooves pressed into a bright copper wax seal."
+      },
+      {
+        "id": "scroll_of_poison",
+        "name": "Scroll of Poison",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Rolled sickly olive-tinted weathered parchment scroll stained along the rim with dark moss spots, tied in hemp twine with dripping glossy emerald-green wax seal."
+      },
+      {
+        "id": "scroll_of_revelation",
+        "name": "Scroll of Revelation",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Partially unfurled crisp antique parchment map scroll revealing faint geometric blue dungeon grid lines, tied with golden cord and glowing sky-blue compass wax seal."
+      },
+      {
+        "id": "scroll_of_silence",
+        "name": "Scroll of Silence",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Tightly rolled heavy matte slate-blue parchment scroll wrapped in thick dark felt cloth band, sealed with an austere muted silver closed-line wax stamp."
+      },
+      {
+        "id": "scroll_of_summoning",
+        "name": "Scroll of Summoning",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Ornate rolled warm parchment scroll with carved obsidian end rods, tied with emerald-and-gold braided cord and an embossed arcane pentagram amber wax seal."
+      },
+      {
+        "id": "scroll_of_teleportation",
+        "name": "Scroll of Teleportation",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Sleek rolled crisp cream parchment scroll bound in glowing indigo ribbon, brass spiral end caps, deep starry blue swirl-patterned glowing wax seal."
+      },
+      {
+        "id": "scroll_of_torment",
+        "name": "Scroll of Torment",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Tattered darkened bone-colored parchment scroll bound with spiky barbed iron wire ribbon, sinister jagged cracked dark-crimson skull wax seal."
+      },
+      {
+        "id": "scroll_of_vulnerability",
+        "name": "Scroll of Vulnerability",
+        "subcategory": "Scrolls",
+        "prompt_3d": "Fragile thin rolled pale rose-tinted parchment scroll tied with crossed silver threads, stamped with a fractured hollow purple crystal wax seal."
+      }
+    ],
+    "talismans": [
+      {
+        "id": "quill_talisman",
+        "name": "Quill Talisman",
+        "subcategory": "Talismans (Tier 1)",
+        "prompt_3d": "Small primitive bone-and-stone cactus-like charm bristling with radiating sharp ivory porcupine quills bound tightly to a braided brown leather neck cord."
+      },
+      {
+        "id": "inkwell_talisman",
+        "name": "Inkwell Talisman",
+        "subcategory": "Talismans (Tier 1)",
+        "prompt_3d": "Miniature wearable dark obsidian glass inkwell pendant capped with engraved brass rim and leather loop, stained faintly with glossy deep indigo arcane ink."
+      },
+      {
+        "id": "gecko_talisman",
+        "name": "Gecko Talisman",
+        "subcategory": "Talismans (Tier 1)",
+        "prompt_3d": "Small carved translucent emerald-jade gecko lizard charm clinging gracefully in a curved pose, its smooth curled tail shifting into hypnotic iridescent pink-gold."
+      },
+      {
+        "id": "vision_talisman",
+        "name": "Vision Talisman",
+        "subcategory": "Talismans (Tier 1)",
+        "prompt_3d": "Small mystical bronze medallion sculpted like an open vertical third eye framing a luminous glowing sky-cyan cat-eye opal iris with delicate silver rays."
+      },
+      {
+        "id": "flux_bauble",
+        "name": "Flux Bauble",
+        "subcategory": "Talismans (Tier 1.5)",
+        "prompt_3d": "Small spherical volatile glass charm suspended inside twisted brass wire loops, packed with swirling unstable glowing turquoise and magenta plasma ribbons."
+      },
+      {
+        "id": "centipede_bauble",
+        "name": "Centipede Bauble",
+        "subcategory": "Talismans (Tier 1.5)",
+        "prompt_3d": "Small domed amber-and-bronze pendant bauble cradling a coiled segmented glossy crimson-brown chitinous centipede curling tightly around its polished brass rim."
+      },
+      {
+        "id": "medusa_talisman",
+        "name": "Medusa Talisman",
+        "subcategory": "Talismans (Tier 2)",
+        "prompt_3d": "Fossilized pale stony jellyfish polyp charm inscribed with dark teal arcane sigils, dangling slender curved petrifying stony tendrils beneath its scalloped dome."
+      },
+      {
+        "id": "rimehorn_talisman",
+        "name": "Rimehorn Talisman",
+        "subcategory": "Talismans (Tier 2)",
+        "prompt_3d": "Curved sculpted glacial-blue ice yak horn pendant encrusted with jagged translucent frost crystals, wrapped at the base with silver wire and thick hide cord."
+      },
+      {
+        "id": "scarab_talisman",
+        "name": "Scarab Talisman",
+        "subcategory": "Talismans (Tier 2)",
+        "prompt_3d": "Ornate antique gold and vivid turquoise sculpted Egyptian winged scarab beetle amulet, sleek geometric carved wing grooves and crisp lapis head crest."
+      },
+      {
+        "id": "spore_talisman",
+        "name": "Spore Talisman",
+        "subcategory": "Talismans (Tier 2)",
+        "prompt_3d": "Small organic amulet sculpted from living cluster of vibrant purple, coral, and cyan glowing miniature mushrooms intertwined with pale fibrous mycelium roots."
+      },
+      {
+        "id": "mist_talisman",
+        "name": "Mist Talisman",
+        "subcategory": "Talismans (Tier 2)",
+        "prompt_3d": "Delicate hollow silver teardrop cage pendant holding swirling sculpted translucent pale-gray cloud mist tendrils fading gently into soft pearlescent glass."
+      },
+      {
+        "id": "jade_talisman",
+        "name": "Jade Talisman",
+        "subcategory": "Talismans (Tier 2)",
+        "prompt_3d": "Polished deep imperial-green carved jade central crest pendant flanked symmetrically by four sharp detached-looking floating diamond jade crystal shards set on fine gold pins."
+      },
+      {
+        "id": "maw_talisman",
+        "name": "Maw Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Grotesque tarnished bronze and bleached bone pendant sculpted like a wide gaping monstrous mouth bristling with sharp curved white fangs and dark crimson inner gums."
+      },
+      {
+        "id": "serpent_talisman",
+        "name": "Serpent Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Coiled sculpted emerald-green and aged bronze hooded cobra amulet with raised flared hood scales, tiny forked copper tongue, and gleaming amber eyes."
+      },
+      {
+        "id": "eel_talisman",
+        "name": "Eel Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Curved sleek dark teal-blue metallic eel figurine charm coiled into an S-shape, ridged with translucent electric golden-cyan dorsal fins and crackling sparks."
+      },
+      {
+        "id": "fortress_talisman",
+        "name": "Fortress Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Chunky miniature carved gray slate castle-bastion tower amulet reinforced with heavy hammered iron corner bands, tiny crenelated battlements and arched gate."
+      },
+      {
+        "id": "lupine_talisman",
+        "name": "Lupine Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Rugged oxidized silver and carved bone medallion shaped like a fierce snarling howling wolf head with thick jagged sculpted fur mane and bright pale-yellow eyes."
+      },
+      {
+        "id": "wellspring_talisman",
+        "name": "Wellspring Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Luminous translucent ocean-blue sculpted water-droplet gem pendant framed in graceful curled polished silver wave-splash tendrils."
+      },
+      {
+        "id": "spider_talisman",
+        "name": "Spider Talisman",
+        "subcategory": "Talismans (Tier 3)",
+        "prompt_3d": "Sinister glossy obsidian-black sculpted widow spider pendant marked with a vivid crimson hourglass back, suspended cleanly inside a delicate braided silver web hoop."
+      },
+      {
+        "id": "granite_talisman",
+        "name": "Granite Talisman",
+        "subcategory": "Talismans (Tier 4)",
+        "prompt_3d": "Heavy monolithic square-cut rough carved gray granite charm incised with clean geometric ancient rune lines glowing faintly warm golden-stone inside crevices."
+      },
+      {
+        "id": "blade_talisman",
+        "name": "Blade Talisman",
+        "subcategory": "Talismans (Tier 4)",
+        "prompt_3d": "Sharp articulated forged-steel charm shaped like a menacing fanned gauntlet claw radiating five razor-thin polished silver tapered blades from a riveted dark iron hub."
+      },
+      {
+        "id": "dragon_talisman",
+        "name": "Dragon Talisman",
+        "subcategory": "Talismans (Tier 4)",
+        "prompt_3d": "Ornate hammered burnished gold-and-crimson curled dragon medallion, horned scaly beast coiled fiercely around a glowing faceted fiery orange ember gem."
+      },
+      {
+        "id": "hive_talisman",
+        "name": "Hive Talisman",
+        "subcategory": "Talismans (Tier 4)",
+        "prompt_3d": "Hexagonal carved golden beeswax honeycomb pendant glistening with translucent amber resin cells and decorated with two tiny sculpted brass-and-black bees."
+      },
+      {
+        "id": "sanguine_talisman",
+        "name": "Sanguine Talisman",
+        "subcategory": "Talismans (Tier 4)",
+        "prompt_3d": "Gothic antique silver vampire amulet shaped like symmetrical swept leather-like bat wings cradling a sharp gleaming deep blood-red faceted teardrop ruby."
+      },
+      {
+        "id": "riddle_talisman",
+        "name": "Riddle Talisman",
+        "subcategory": "Talismans (Tier 4)",
+        "prompt_3d": "Regal ancient gilded desert sphinx medallion carved from warm sandstone and hammered gold, striped deep lapis lazuli headdress and fanned feathered bronze wings."
+      },
+      {
+        "id": "death_talisman",
+        "name": "Death Talisman",
+        "subcategory": "Talismans (Tier 5)",
+        "prompt_3d": "Ominous bleached ivory sculpted human skull amulet framed by a thin rusted iron halo ring, hollow dark eye sockets gleaming with dim ghostly pale-violet mist."
+      },
+      {
+        "id": "storm_talisman",
+        "name": "Storm Talisman",
+        "subcategory": "Talismans (Tier 5)",
+        "prompt_3d": "Dramatic carved dark indigo-slate tempest cloud pendant split by jagged radiant bright electric cyan-gold forked lightning bolt fins radiating sharply outward."
+      }
+    ],
+    "orb_and_runes": [
+      {
+        "id": "orb_of_zot",
+        "name": "Orb of Zot",
+        "subcategory": "Primary Objective",
+        "prompt_3d": "Legendary radiant spherical artifact crafted from swirling translucent rainbow-gold cosmic glass pulsing with intense inner white-violet core light, embraced by intricate floating gilded rune arcs."
+      },
+      {
+        "id": "decaying_rune",
+        "name": "Decaying Rune of Zot",
+        "subcategory": "Runes of Zot (Swamp)",
+        "prompt_3d": "Thick rough-carved ancient slate stone tablet medallion inscribed with a glowing mossy olive-green swamp rune glyph, crusted with dark bark edges and damp lichen."
+      },
+      {
+        "id": "serpentine_rune",
+        "name": "Serpentine Rune of Zot",
+        "subcategory": "Runes of Zot (Snake Pit)",
+        "prompt_3d": "Sleek polished deep jade-green coiled stone rune tablet bordered with miniature sculpted bronze snake scales and glowing vivid venom-yellow serpentine glyph."
+      },
+      {
+        "id": "barnacled_rune",
+        "name": "Barnacled Rune of Zot",
+        "subcategory": "Runes of Zot (Shoals)",
+        "prompt_3d": "Weathered wave-worn pale turquoise coral and limestone rune tablet encrusted with tiny sculpted gray sea barnacles, glowing deep oceanic aquamarine symbol."
+      },
+      {
+        "id": "gossamer_rune",
+        "name": "Gossamer Rune of Zot",
+        "subcategory": "Runes of Zot (Spider Nest)",
+        "prompt_3d": "Delicate dark obsidian octagonal rune tablet wrapped lightly in crisscrossing silvery-white silk web filaments, pulsing softly with ghostly pearlescent pale-violet glyph."
+      },
+      {
+        "id": "slimy_rune",
+        "name": "Slimy Rune of Zot",
+        "subcategory": "Runes of Zot (Slime Pits)",
+        "prompt_3d": "Smooth rounded corroded green-gray stone rune tablet coated in thick glossy translucent acidic chartreuse slime glaze, glowing vivid neon lime symbol."
+      },
+      {
+        "id": "silver_rune",
+        "name": "Silver Rune of Zot",
+        "subcategory": "Runes of Zot (Vaults)",
+        "prompt_3d": "Crisp forged solid sterling-silver armored octagonal rune plate with sharp beveled vault-door rivets and radiant icy-white engraved geometric rune emblem."
+      },
+      {
+        "id": "golden_rune",
+        "name": "Golden Rune of Zot",
+        "subcategory": "Runes of Zot (Tomb)",
+        "prompt_3d": "Ornate heavy burnished antique gold Egyptian cartouche rune tablet inlaid with deep blue lapis stripes and glowing warm solar-amber hieroglyphic rune."
+      },
+      {
+        "id": "abyssal_rune",
+        "name": "Abyssal Rune of Zot",
+        "subcategory": "Runes of Zot (Abyss)",
+        "prompt_3d": "Warped shifting asymmetrical dark magenta-indigo crystalline rune shard fractured into subtly misaligned planes, pulsing with eerie neon-pink chaotic alien rune light."
+      },
+      {
+        "id": "iron_rune",
+        "name": "Iron Rune of Zot",
+        "subcategory": "Runes of Zot (Dis)",
+        "prompt_3d": "Brutal heavy industrial blackened cast-iron hexagonal rune slab braced with sharp bolts and steel ribs, searing pale blue-gray metallic glyph glow."
+      },
+      {
+        "id": "obsidian_rune",
+        "name": "Obsidian Rune of Zot",
+        "subcategory": "Runes of Zot (Gehenna)",
+        "prompt_3d": "Sharp fractured volcanic glossy black obsidian glass rune tablet cracked cleanly across the face with glowing blazing molten orange-red hellfire glyph lines."
+      },
+      {
+        "id": "icy_rune",
+        "name": "Icy Rune of Zot",
+        "subcategory": "Runes of Zot (Cocytus)",
+        "prompt_3d": "Jagged crystalline solid pale-cyan glacial ice rune shard encrusted with sharp white frost spikes, emanating vivid bright pale-blue frozen glyph glow."
+      },
+      {
+        "id": "bone_rune",
+        "name": "Bone Rune of Zot",
+        "subcategory": "Runes of Zot (Tartarus)",
+        "prompt_3d": "Carved ancient yellowed stacked-bone and ivory rune medallion bound in rusted iron staples, etched with hollow glowing ghostly pale-teal necromantic glyph."
+      },
+      {
+        "id": "demonic_rune",
+        "name": "Demonic Rune of Zot",
+        "subcategory": "Runes of Zot (Pandemonium)",
+        "prompt_3d": "Spiky horned crimson-black infernal bronze rune slab with twisted organic ridges and vivid pulsing blood-red glowing demonic sigil."
+      },
+      {
+        "id": "glowing_rune",
+        "name": "Glowing Rune of Zot",
+        "subcategory": "Runes of Zot (Pandemonium)",
+        "prompt_3d": "Smooth floating rounded pale porcelain-like rune disk radiating blinding luminous radioactive pastel-green and golden geometric light rings."
+      },
+      {
+        "id": "magical_rune",
+        "name": "Magical Rune of Zot",
+        "subcategory": "Runes of Zot (Pandemonium)",
+        "prompt_3d": "Polished deep royal-blue arcane sapphire rune tablet surrounded by delicate engraved brass orbital lines, glowing vivid bright electric-cyan swirling spell glyph."
+      },
+      {
+        "id": "fiery_rune",
+        "name": "Fiery Rune of Zot",
+        "subcategory": "Runes of Zot (Pandemonium)",
+        "prompt_3d": "Sculpted jagged volcanic amber-and-charcoal rune plate framed by upturned stylized metal flames, glowing intensely bright orange-yellow incandescent sigil."
+      },
+      {
+        "id": "dark_rune",
+        "name": "Dark Rune of Zot",
+        "subcategory": "Runes of Zot (Pandemonium)",
+        "prompt_3d": "Sleek light-absorbing matte pitch-black voidstone diamond rune tablet edged with thin razor-sharp smoky dark-purple aura outline and faint silver starlike glyph."
+      }
+    ],
+    "gems": [
+      {
+        "id": "smoky_gem",
+        "name": "Smoky Gem",
+        "subcategory": "Gems (Dungeon)",
+        "prompt_3d": "Faceted oval dark smoky-quartz gemstone showing subtle hazy gray-brown drifting smoke swirls trapped inside translucent polished facets."
+      },
+      {
+        "id": "earthy_gem",
+        "name": "Earthy Gem",
+        "subcategory": "Gems (Lair)",
+        "prompt_3d": "Rugged cushion-cut warm ochre-amber and terracotta-brown mineral gemstone with layered natural sandstone banding and soft polished glow."
+      },
+      {
+        "id": "mossy_gem",
+        "name": "Mossy Gem",
+        "subcategory": "Gems (Swamp)",
+        "prompt_3d": "Rough-faceted translucent forest-green moss-agate gemstone suspending tiny delicate feathery dark-green botanical inclusions inside glassy depths."
+      },
+      {
+        "id": "azure_gem",
+        "name": "Azure Gem",
+        "subcategory": "Gems (Shoals)",
+        "prompt_3d": "Brilliant faceted deep Mediterranean azure-blue aquamarine gemstone gleaming cleanly with bright pale-aqua internal wave reflections."
+      },
+      {
+        "id": "jade_gem",
+        "name": "Jade Gem",
+        "subcategory": "Gems (Snake Pit)",
+        "prompt_3d": "Sleek hexagonal-cut lustrous translucent imperial jade-green stone gem crossed by fine silky pale-emerald veins."
+      },
+      {
+        "id": "milky_white_gem",
+        "name": "Milky-White Gem",
+        "subcategory": "Gems (Spider Nest)",
+        "prompt_3d": "Smooth teardrop-faceted translucent milky-white moonstone gem displaying faint silky silver-lavender shimmering spiderweb light streaks inside."
+      },
+      {
+        "id": "shining_gem",
+        "name": "Shining Gem",
+        "subcategory": "Gems (Vaults)",
+        "prompt_3d": "Crisp brilliant-cut regal yellow-white diamond gemstone radiating ultra-sharp pure golden-white specular sparkles across crisp symmetrical facets."
+      },
+      {
+        "id": "shimmering_gem",
+        "name": "Shimmering Gem",
+        "subcategory": "Gems (Elven Halls)",
+        "prompt_3d": "Delicate elven leaf-cut opalescent crystal gemstone shimmering gracefully between pale silver, lavender, turquoise, and soft mint hues."
+      },
+      {
+        "id": "ivory_gem",
+        "name": "Ivory Gem",
+        "subcategory": "Gems (Crypt)",
+        "prompt_3d": "Polished austere octagonal warm bone-ivory alabaster gemstone displaying subtle concentric pale cream rings and faint cool ghostly silver sheen."
+      },
+      {
+        "id": "starry_gem",
+        "name": "Starry Gem",
+        "subcategory": "Gems (Slime Pits)",
+        "prompt_3d": "Round cabochon deep translucent midnight-teal sapphire gemstone illuminating a crisp six-pointed glowing silvery-white internal star reflection."
+      },
+      {
+        "id": "midnight_gem",
+        "name": "Midnight Gem",
+        "subcategory": "Gems (Depths)",
+        "prompt_3d": "Heavy sharp-faceted ultra-dark indigo-violet tanzanite gemstone gleaming along razor edges with deep brooding royal-purple luminescence."
+      },
+      {
+        "id": "prismatic_gem",
+        "name": "Prismatic Gem",
+        "subcategory": "Gems (Realm of Zot)",
+        "prompt_3d": "Dazzling multi-tiered crystal prism gemstone refracting vivid radiant rainbow spectrum stripes across sharp mirror-like geometric facets."
+      },
+      {
+        "id": "sanguine_gem",
+        "name": "Sanguine Gem",
+        "subcategory": "Gems (Tomb)",
+        "prompt_3d": "Regal emerald-cut deep blood-crimson ruby gemstone gleaming with dark velvety garnet shadows and fiery bright scarlet inner core flash."
+      }
+    ]
+  }
+}

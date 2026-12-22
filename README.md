@@ -44,6 +44,7 @@ npm run rules:hash # fingerprint of the rules (the bot plays every quest; compar
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
 npm run icons      # redraw the PNG icons from public/*.svg (needs rsvg-convert)
+npm run catalogue  # build the catalogue's missing models with Blender (see Catalogue)
 npm run models     # rebuild the figures with Blender, then pack them (see Figures)
 npm run items      # re-render the Armory item pictures with Blender (see Figures)
 ```
@@ -60,6 +61,8 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 | `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `delveLoot`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
+| `public/bestiary`, `public/relics` | The catalogue's packed creatures and items (see Catalogue). |
+| `json` | The 526 prompts the catalogue is modelled from. |
 | `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
 | `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
@@ -140,6 +143,22 @@ modelled with the figure kit, painted with the same materials, and rendered with
 `npm run items` renders all of them in a few seconds, `npm run items -- helm buckler` some;
 `blender/src/items.blend` keeps every item side by side for hand edits. A test checks that
 each Armory item has its picture.
+
+## Catalogue
+
+New items and creatures for the Deep Vaults, modelled before they get rules. `json/` holds 526
+prompts, whose list of names comes from Dungeon Crawl Stone Soup 0.35 (crawl.develz.org); the
+models, and the names players will see, are original. Nothing in the game uses them yet.
+
+- `src/content/catalogue/` has one row per model (id, family, tier, EN and FR names) and the size
+  limits. `dev/catalogueSource.ts` says which prompt each one answers: it stays out of the build.
+- `blender/recipes/` has one short recipe per model, made from the builders in `blender/families/`.
+- `npm run catalogue` builds the entries that have no model yet, `npm run catalogue -- <id>` some
+  of them, `-- --all` every one. An item takes a few seconds, a creature one to two minutes; three
+  run at once. No `.blend` is kept: to change a model, change its recipe.
+- The dev dashboard's Catalogue page shows all 526, plays the clips, and keeps Good / Redo marks.
+- `tests/catalogue.test.ts` checks the links, the names and every file.
+- The files are copied into a build, but the service worker leaves them out of the offline game.
 
 ## Settings and rooms
 
