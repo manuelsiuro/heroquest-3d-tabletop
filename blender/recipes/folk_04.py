@@ -414,13 +414,13 @@ def quarrelling_ogre():
 def one_eyed_shepherd():
     f = Folk('one_eyed_shepherd', 1.12, 0.43, '#8d6a50', pose='hurl', broad=1.5, legs=0.92, hunch=0.02, stance=0.045, headY=1.03, neckY=0.93, tall=1.38, upper=0.2, fore=0.2, flare='#ffc04a', motion=dict(attack='overhead'))
     f.body(arm=1.55, leg=1.35, belly=0.95, muscle=1.15, neck=1.6, hands=('open', 'fist'))
-    f.head(r=0.098, ears='round', nose=0.7, nose_w=1.7, brow=0.5, jaw=1.35, chin=1.3, mouth=0.9, cheek=1.1, eyes='#8d6a50', eye_r=0.3, age=0.6, skull=(0.95, 0.95, 0.95))
+    f.head(r=0.098, ears='round', nose=0.5, nose_w=1.8, brow=0.5, jaw=1.35, chin=1.3, mouth=0.9, cheek=1.1, eyes='#8d6a50', eye_r=0.3, age=0.6, skull=(0.95, 0.95, 0.95))
     P, r = f.P, f.r
     hide = f.skin
     f.fig.add(kit.fuse([tube([P(-0.62, 0.42, 0.62), P(-0.3, 0.62, 0.82), P(0, 0.66, 0.88), P(0.3, 0.62, 0.82), P(0.62, 0.42, 0.62)], [r * 0.13, r * 0.2, r * 0.22, r * 0.2, r * 0.13], seg=9), tube([P(-0.42, 0.18, 0.72), P(-0.2, -0.02, 0.84), P(0.2, -0.02, 0.84), P(0.42, 0.18, 0.72)], [r * 0.07, r * 0.1, r * 0.1, r * 0.07], seg=8)], r * 0.05, 2), hide, 'head', detail=1.0)
-    f.fig.add(ball(P(0, 0.28, 0.72), r * 0.31, sub=3), paint('#efe2bd', 'skin', rough=0.15, wash=0.3, edge=0), 'head', detail=1.0)
-    f.fig.add(ball(P(0, 0.28, 0.95), r * 0.17, sq=(1, 1, 0.55), sub=3), paint('#ff9a1a', 'glow', emit=2.0), 'head', detail=0.9)
-    f.fig.add(ball(P(0, 0.28, 1.03), r * 0.08, sq=(1, 1, 0.4), sub=2), paint('#080504', 'paint', edge=0), 'head', detail=0.7)
+    f.fig.add(ball(P(0, 0.32, 0.76), r * 0.4, sub=4), paint('#efe2bd', 'skin', rough=0.15, wash=0.3, edge=0), 'head', detail=1.0)
+    f.fig.add(ball(P(0, 0.32, 1.05), r * 0.235, sq=(1, 1, 0.55), sub=3), paint('#ff9a1a', 'glow', emit=1.2), 'head', detail=0.9)
+    f.fig.add(ball(P(0, 0.32, 1.16), r * 0.105, sq=(1, 1, 0.4), sub=2), paint('#080504', 'paint', edge=0), 'head', detail=0.7)
     f.beard('#3a2618', 0.6)
     fleece(f)
     f.straps('#4e321d', cross=False)
