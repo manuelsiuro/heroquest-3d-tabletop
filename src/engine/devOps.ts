@@ -22,7 +22,7 @@ import { withConsumable } from './party';
 import { openChest } from './chests';
 import { runStep, startRound } from './reducer';
 import { questDepth } from '../content/depth';
-import { chestFind } from '../content/delve/finds';
+import { chestFind } from '../content/finds/placing';
 import { fillChest } from '../content/delve/loot';
 import { rng as rngOf } from '../lib/math';
 import { applyElite, nearestFree, spawnNear } from './spawn';

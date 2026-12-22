@@ -53,12 +53,12 @@ npm run items      # re-render the Armory item pictures with Blender (see Figure
 
 | Folder | What it holds |
 | --- | --- |
-| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `delveFoes` (the depths monsters' ways), `valuables` hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps); the Deep Vaults' numbers (`delveLoot`, `doors`, `growth`, `sidequests`, `deepFoes`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
+| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
+| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `delveLoot`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's packed creatures and items (see Catalogue). |
@@ -91,9 +91,9 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A delve room shape | `ROOM_SHAPES` (`engine/types.ts`), its mask, size and weights in `content/delve/roomShapes.ts` (tested in `tests/roomShapes.test.ts`) | its colour in the drawer (`dev/roomsSection.tsx`) |
 | Delve-only furniture or decor | `FurnitureType`, the theme rows of `FURNITURE_OF` (`content/delve/generate.ts`) | `models/furnitureMore.ts` or `models/decorMore.ts`, listed in `FURNITURE` or `DECOR`'s delve part, and `scene/delveDecor.ts` for decor by room theme |
 | Delve doors (locks, seals, secrets) | how many a floor tries for in `DOOR_WORKS` (`content/delve/doors.ts`), rule numbers in `DOORS` (`content/doors.ts`), rules in `engine/doors.ts`; a key colour in `KEY_COLORS` (`engine/types.ts`) | `render/models/doorworks.ts`, `render/anim/doors.ts`, `key.<colour>` texts |
-| A delve chest kind or a loot table | `CHEST_KINDS` (`engine/types.ts`), `CHEST_LOOT`, `CHEST_KINDS_OF` and the depth tables (`content/delveLoot.ts`), its opening in `engine/chests.ts` | `render/models/delveLoot.ts`, `log.open.<kind>` texts |
-| A delve-only belt item, valuable or trinket | `DELVE_BELT` / `VALUABLE_GOLD` / `DELVE_TRINKETS` (`content/delveLoot.ts`), the item rows as for any belt item or trinket | `DELVE_ITEM_MODELS` (`render/models/delveLoot.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
-| A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/delveFoes.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/deepFoes.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
+| A delve chest kind or a loot table | `CHEST_KINDS` (`engine/types.ts`), `CHEST_LOOT`, `CHEST_KINDS_OF` and the depth tables (`content/chests.ts`), its opening in `engine/chests.ts` | `render/models/treasure.ts`, `log.open.<kind>` texts |
+| A rarer belt item or a valuable | as any belt item, and `RARE_BELT_ITEMS` (`content/items.ts`); `VALUABLE_GOLD` (`content/chests.ts`) | `RARE_ITEM_MODELS` (`render/models/treasure.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
+| A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/foeWays.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/delve/upgrades.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`); `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
@@ -367,11 +367,11 @@ The catalogue's rules live in `content/bestiary/` (creatures: stats, traits, sig
 `content/finds/`; a test fails if two entries share a rule. Where they turn up:
 
 - **Habitats** (`content/bestiary/habitats.ts`): 21 groups. A floor draws one or two by setting and
-  depth, and `hauntFloor` (`content/delve/creatures.ts`, numbers in `HAUNT`) gives them some of its
+  depth, and `hauntFloor` (`content/bestiary/haunting.ts`, numbers in `HAUNT`) gives them some of its
   rooms at about the strength the room had (`threatOf`, `bestiary/threat.ts`), with a limit on the
   figures a floor loads. **Named foes** are rare and always leave a find; the **lords** take turns
   with the four older masters on the last floor, eased to a like strength (`LORD`, `delve/spec.ts`).
-- **Finds** (`content/delve/finds.ts`, numbers in `FIND_LOOT`) lie in chests, drop from named foes
+- **Finds** (`content/finds/placing.ts`, numbers in `FIND_LOOT`) lie in chests, drop from named foes
   and some elites, and are sold by the merchant between floors. They last for the delve only.
 - **Runes**: one on every floor but the last, in the farthest chest when the goal is the stair, else
   won with the goal. The briefing names it, and the habitats.
@@ -379,7 +379,7 @@ The catalogue's rules live in `content/bestiary/` (creatures: stats, traits, sig
 
 ### Treasure of the Deep Vaults
 
-Only a floor carries it (`content/delveLoot.ts` holds every number; `content/delve/loot.ts`
+Only a floor carries it (`content/chests.ts` holds every number; `content/delve/loot.ts`
 dresses a floor with its own seeded stream, called once from `build()`); a written quest's
 chests, drops and trinket offers are as they were.
 
@@ -412,16 +412,16 @@ page shows each chest kind, the valuables and the new belt items; `npm run items
 their inventory pictures.
 
 The depths have monsters of their own (placed by `content/delve/enemies.ts` with the chances in
-`content/deepFoes.ts`, with dice of its own, so the
+`content/delve/upgrades.ts`, with dice of its own, so the
 rest of a floor comes out the same): a gloom weaver webs a hero in sight (no movement on their
 next turn), a murk wraith drifts through closed doors and its touch takes Mind, a stonehide hulk
 throws a wounded hero back (or slams them into what is behind, or short of a tile where a step
-would set something off: `eventful` in `engine/delveFoes.ts` lists what a step does, beside
+would set something off: `eventful` in `engine/foeWays.ts` lists what a step does, beside
 `doMove`). Some ordinary monsters come as
 variants: a goblin hexer and a bone archer shoot, an orc crusher's blow lands heavier, a bone
 knight wears more iron, a cinder alpha makes the hounds near it bite harder. A variant wears its
 kind's figure with a look of its own (tint, size, gear on its bones: `render/models/variants.ts`);
-the rules are in `engine/delveFoes.ts`, and `validateQuest` refuses these kinds in a written
+the rules are in `engine/foeWays.ts`, and `validateQuest` refuses these kinds in a written
 quest. The chance grows with depth, and is halved on the last floor. The dev
 drawer's **Spawn a monster** puts any monster type next to the selected hero.
 

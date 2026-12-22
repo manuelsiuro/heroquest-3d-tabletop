@@ -20,7 +20,7 @@ import {
   loadFigures,
   monsterFigures,
 } from '../../src/render/models';
-import { createChestKind } from '../../src/render/models/delveLoot';
+import { createChestKind } from '../../src/render/models/treasure';
 import {
   createKey,
   createRunestone,

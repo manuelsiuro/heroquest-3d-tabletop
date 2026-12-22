@@ -2,11 +2,11 @@
 // delve floor's chests are filled here, with one rune for the whole company on every floor but the
 // last (dice of its own, STREAM.finds); a written quest's are, game by game, in engine/casting.ts.
 
-import { FINDS, FIND_IDS, type FindId } from '../finds/finds';
+import { FINDS, FIND_IDS, type FindId } from './finds';
 import type { ChestKind, QuestDef } from '../../engine/types';
-import { tierOf, tierWeight } from './creatures';
-import { pick } from './grid';
-import { delveObjective, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
+import { tierOf, tierWeight } from '../bestiary/haunting';
+import { pick } from '../delve/grid';
+import { delveObjective, floorRand, isLastFloor, STREAM, type DelveSpec } from '../delve/spec';
 
 export const FIND_LOOT = {
   /** Chance a chest of each kind holds a find, and what each floor deeper adds. */

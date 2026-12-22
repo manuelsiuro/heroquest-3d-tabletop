@@ -3,7 +3,7 @@
 // spells and active effects. Opened by tapping the selected hero's card again, the bag button
 // or the I key. Gear itself is bought from a trader: at the camp, or on the quest's map.
 import type { ReactNode } from 'react';
-import { DELVE_BELT_ITEMS } from '../../content/delveLoot';
+import { RARE_BELT_ITEMS } from '../../content/items';
 import type { FindId } from '../../content/finds/finds';
 import { spellsOfSchool } from '../../content/spells';
 import { canUseFind } from '../../engine/finds/targets';
@@ -131,7 +131,7 @@ export function Inventory(props: {
     },
     // fire flasks, smoke bombs, ember scrolls, lantern oil: any hero's action, with the engine's own checks
     // (the rarer ones only once carried)
-    ...BELT_ITEMS.filter((id) => !(DELVE_BELT_ITEMS as readonly BeltItem[]).includes(id) || beltCount(h, id) > 0).map((id) => ({
+    ...BELT_ITEMS.filter((id) => !(RARE_BELT_ITEMS as readonly BeltItem[]).includes(id) || beltCount(h, id) > 0).map((id) => ({
       id,
       n: beltCount(h, id),
       use: id,

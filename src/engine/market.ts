@@ -1,9 +1,9 @@
 // Buying and selling: the camp's traders between quests, and those standing on a quest's map. What
 // is for sale is drawn from a seed; prices and shares are in content/traders.ts.
 
-import { VALUABLE_GOLD } from '../content/delveLoot';
-import { tierOf } from '../content/delve/creatures';
-import { findTable } from '../content/delve/finds';
+import { VALUABLE_GOLD } from '../content/chests';
+import { tierOf } from '../content/bestiary/haunting';
+import { findTable } from '../content/finds/placing';
 import { pick, type Rand } from '../content/delve/grid';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { ITEMS } from '../content/items';

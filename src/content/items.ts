@@ -31,6 +31,9 @@ export const DRAUGHT_HEAL = 4;
 /** Holy water: the damage it does to a boss (any other undead foe is destroyed). */
 export const HOLY_WATER_BOSS_DAMAGE = 3;
 
+/** The rarer belt items (their pictures and models are listed apart). */
+export const RARE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const satisfies readonly BeltItem[];
+
 /** What each belt item is aimed at, as a spell is (a tile, the hero themselves, a foe). */
 export const BELT_TARGET: Record<BeltItem, SpellTarget> = {
   fire_flask: 'tile',
@@ -55,4 +58,18 @@ export const BELT_NUMBERS = {
   smokeRadius: 2,
   /** Ember scroll: a bolt of this many attack dice. */
   scrollDice: 4,
+  /** Poultice: Body healed, on the hero and each ally next to them (Chebyshev). */
+  poulticeHeal: 2,
+  poulticeReach: 1,
+  /** Glare powder: foes within this reach (not a boss) are dazzled: they lose their next turn. */
+  glareReach: 1,
+  /** Warding salt: defence dice for the hero and allies within reach, until the next round. */
+  saltWard: 2,
+  saltReach: 1,
+  /** Cave flare: lights the ground within this reach (the hero's room, in sight), finding hidden traps there. */
+  flareReach: 5,
+  /** Snare net: thrown at a foe this far away (in sight, not a boss): it loses its next turn. */
+  netRange: 3,
+  /** Bull tonic: attack dice added to the hero's next attack. */
+  tonicDice: 2,
 };

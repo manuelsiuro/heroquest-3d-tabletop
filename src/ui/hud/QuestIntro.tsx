@@ -1,7 +1,7 @@
 import { t, useLang } from '../../i18n';
 import { questT } from '../text';
 import { questById } from '../../content/quests';
-import { runeInChest } from '../../content/delve/finds';
+import { runeInChest } from '../../content/finds/placing';
 import { isDelve } from '../../content/delve/spec';
 import { isRune } from '../../engine/finds/carry';
 import { findText } from '../findText';

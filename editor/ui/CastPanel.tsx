@@ -2,7 +2,7 @@
 // shown on the map too, and what turns up over fifty games.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { HAUNT } from '../../src/content/delve/creatures';
+import { HAUNT } from '../../src/content/bestiary/haunting';
 import type { FindId } from '../../src/content/finds/finds';
 import { questDepth } from '../../src/content/depth';
 import type { Cast } from '../../src/engine/casting';

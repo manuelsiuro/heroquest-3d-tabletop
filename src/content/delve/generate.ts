@@ -11,8 +11,8 @@ import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
 import { addSidequests } from './sidequests';
-import { hauntFloor } from './creatures';
-import { placeFinds } from './finds';
+import { hauntFloor } from '../bestiary/haunting';
+import { placeFinds } from '../finds/placing';
 import { DELVE, DELVE_SIZES, delveBossFor, delveId, delveObjective, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
@@ -507,7 +507,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   }
   // the depths' own monsters and variants (content/delve/enemies.ts, with dice of its own)
   deepenFoes(monsters, spec, attempt, depth);
-  // the catalogue's creatures (content/delve/creatures.ts, with dice of its own)
+  // the catalogue's creatures (content/bestiary/haunting.ts, with dice of its own)
   const habitats = hauntFloor(monsters, spec, attempt, depth, biome, (m) => { const g = grid[m.y * W + m.x]; return g >= 0 ? rooms[g].ch : '.'; });
 
   // traps in the corridors and a few rooms

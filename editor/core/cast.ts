@@ -1,7 +1,7 @@
 // What a game of the quest would draw (engine/casting.ts): one seed to look at, and what turns up over many.
 // The dice come from the quest's id and the seed, so a playtest or a simulation of that seed meets the same.
 
-import { companyOf, HAUNT } from '../../src/content/delve/creatures';
+import { companyOf, HAUNT } from '../../src/content/bestiary/haunting';
 import type { FindId } from '../../src/content/finds/finds';
 import { figureKind, isCreature } from '../../src/content/monsters';
 import { castQuest, type Cast } from '../../src/engine/casting';

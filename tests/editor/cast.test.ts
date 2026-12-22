@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAUNT } from '../../src/content/delve/creatures';
+import { HAUNT } from '../../src/content/bestiary/haunting';
 import { FINDS } from '../../src/content/finds/finds';
 import { isCreature, MONSTERS } from '../../src/content/monsters';
 import { TRADER_IDS } from '../../src/content/traders';

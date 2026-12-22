@@ -7,7 +7,6 @@ import { HEROES } from '../content/heroes';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
 import { BELT_NUMBERS, ITEMS } from '../content/items';
-import { DELVE_BELT } from '../content/delveLoot';
 import { MONSTERS } from '../content/monsters';
 import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
 import { PIECE, SOLID_PIECE } from '../content/pieces';
@@ -702,7 +701,7 @@ const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> =
 };
 
 /** The hero and the allies a poultice reaches (Chebyshev, in sight). */
-export function poulticeAllies(s: GameState, h: HeroState, reach = DELVE_BELT.poulticeReach): HeroState[] {
+export function poulticeAllies(s: GameState, h: HeroState, reach = BELT_NUMBERS.poulticeReach): HeroState[] {
   const b = boardOfState(s);
   return s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= reach && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y));
 }
@@ -712,7 +711,7 @@ export function glareVictims(s: GameState, h: HeroState): MonsterState[] {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters.filter(
-    (m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= DELVE_BELT.glareReach && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
+    (m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= BELT_NUMBERS.glareReach && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
   );
 }
 
@@ -721,7 +720,7 @@ function netTargets(s: GameState, h: HeroState): string[] {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters
-    .filter((m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= DELVE_BELT.netRange && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
+    .filter((m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= BELT_NUMBERS.netRange && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
     .map((m) => m.id);
 }
 

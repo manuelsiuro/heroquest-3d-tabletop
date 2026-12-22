@@ -2,7 +2,7 @@
 // rack's gear, an ornate chest's trinket offer. Also the cache of gear a treasure card or a rack holds.
 
 import { ITEMS } from '../content/items';
-import { LOCK } from '../content/delveLoot';
+import { LOCK } from '../content/chests';
 import { CACHE_GOLD, cachePoolFor } from '../content/treasure';
 import { foundGold } from '../content/trinkets';
 import { canBuy, wearFree } from './gear';

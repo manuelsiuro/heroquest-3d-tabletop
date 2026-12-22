@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { type AnimCtx, type Handlers, TEXT } from './context';
 import { chestOf } from './mirror';
 
-export const delveLoot = {
+export const treasure = {
   lockpick: async (e, cx) => {
     const { world, hooks, sh, pause } = cx;
     const c = chestOf(sh, e.id);
@@ -58,7 +58,7 @@ export const delveLoot = {
 } satisfies Partial<Handlers>;
 
 /** A rarer belt item used (the `use` handler's own items come first): its moment before its effects. */
-export async function delveUse(e: Extract<GameEvent, { t: 'use' }>, cx: AnimCtx) {
+export async function rareUse(e: Extract<GameEvent, { t: 'use' }>, cx: AnimCtx) {
   const { world, hooks, pause } = cx;
   const hero = `hero:${e.hero}` as const;
   const at = world.chest(hero);

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { DX, DY, type ChestState, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
-import { createChestKind } from '../models/delveLoot';
+import { createChestKind } from '../models/treasure';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
 import { createFurniture, warmFurniture } from '../models/furniture';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';

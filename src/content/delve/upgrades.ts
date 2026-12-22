@@ -2,7 +2,7 @@
 // chance a placed monster becomes one of the depths' own kinds or a variant of its kind, by depth.
 // Every number is here.
 
-import type { MonsterType } from '../engine/types';
+import type { MonsterType } from '../../engine/types';
 
 /** A kind a placed monster may become: its chance at depth `from`, and how much it grows a floor deeper. */
 export interface Upgrade {
@@ -30,7 +30,7 @@ export const VARIANTS: Partial<Record<MonsterType, Upgrade[]>> = {
   hound: [{ kind: 'hound_alpha', chance: 0.12, from: 1, perDepth: 0.03 }],
 };
 
-export const DEEP_FOES = {
+export const UPGRADE = {
   /** No more than this share of a floor's monsters becomes something else (so a floor stays winnable). */
   cap: 0.45,
   /** The last floor already holds the Deep Warden: its chances are scaled by this. */

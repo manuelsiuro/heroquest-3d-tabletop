@@ -1,5 +1,5 @@
 // How hard a monster or a band is to beat, as one plain number: what the generator weighs the
-// catalogue's creatures by (content/delve/creatures.ts), and the lords (content/delve/spec.ts).
+// catalogue's creatures by (content/bestiary/haunting.ts), and the lords (content/delve/spec.ts).
 
 import type { MonsterPlacement } from '../../engine/types';
 import { MONSTERS } from '../monsters';

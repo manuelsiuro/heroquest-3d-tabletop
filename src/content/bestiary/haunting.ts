@@ -5,13 +5,13 @@
 // A floor is dressed once (hauntFloor), a written quest anew for each game (engine/casting.ts).
 
 import { CATALOGUE } from '../catalogue';
-import type { CreatureId } from '../bestiary/creatures';
-import { HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from '../bestiary/habitats';
-import { threatOf } from '../bestiary/threat';
+import type { CreatureId } from './creatures';
+import { HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from './habitats';
+import { threatOf } from './threat';
 import { MONSTERS } from '../monsters';
 import type { Biome, MonsterPlacement, MonsterType } from '../../engine/types';
-import { pick, type Rand } from './grid';
-import { floorRand, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../delve/grid';
+import { floorRand, STREAM, type DelveSpec } from '../delve/spec';
 
 export const HAUNT = {
   /** The share of a floor's bands handed to its habitats. */

@@ -7,7 +7,7 @@ import { AIL_ROUNDS, type SigStep } from '../../content/bestiary/traits';
 import { MONSTERS } from '../../content/monsters';
 import { damageHero, mindResist, resolveAttack } from '../combat';
 import { heroActor, monsterActor, type Ctx } from '../ctx';
-import { eventful, knockBack } from '../delveFoes';
+import { eventful, knockBack } from '../foeWays';
 import { lineOfSight, passable } from '../los';
 import { hazardous, inSmoke, isFree, onBoard, terrainAt, terrainRule } from '../queries';
 import { spawnNear } from '../spawn';

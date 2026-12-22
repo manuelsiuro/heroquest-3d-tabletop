@@ -4,7 +4,7 @@ import { FINDS, type FindId } from '../../content/finds/finds';
 import type { UseRule } from '../../content/finds/powers';
 import { questById } from '../../content/quests';
 import { cheb } from '../board';
-import { eventful } from '../delveFoes';
+import { eventful } from '../foeWays';
 import { lineOfSight } from '../los';
 import { boardOfState, canTakeAction, hazardous, isFree, monsterVisible, visibleOf } from '../queries';
 import type { GameState, HeroState, MonsterState } from '../types';

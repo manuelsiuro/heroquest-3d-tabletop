@@ -1,11 +1,11 @@
 // Loot piles on the board: what a slain monster leaves, and heroes gathering it.
 
-import { consumableTable } from '../content/delveLoot';
+import { consumableTable } from '../content/chests';
 import { questDepth } from '../content/depth';
 import { LOOT, dropChance } from '../content/loot';
 import type { CreatureId } from '../content/bestiary/creatures';
 import { NAMED } from '../content/bestiary/habitats';
-import { FIND_LOOT, findTable } from '../content/delve/finds';
+import { FIND_LOOT, findTable } from '../content/finds/placing';
 import type { FindId } from '../content/finds/finds';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';

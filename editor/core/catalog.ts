@@ -3,7 +3,7 @@
 import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED, type Habitat, type HabitatId } from '../../src/content/bestiary/habitats';
 import { threatOf } from '../../src/content/bestiary/threat';
 import { CATALOGUE } from '../../src/content/catalogue';
-import { tierOf, tierWeight } from '../../src/content/delve/creatures';
+import { tierOf, tierWeight } from '../../src/content/bestiary/haunting';
 import { questDepth } from '../../src/content/depth';
 import { FINDS, FIND_IDS, type FindId } from '../../src/content/finds/finds';
 import { slotOf, type FindSlot } from '../../src/content/finds/powers';

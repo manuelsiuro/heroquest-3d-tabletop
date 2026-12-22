@@ -2,7 +2,7 @@
 // spawn a chest of each kind next to the hero, open every chest, and roll a loot table many times.
 import { useEffect, useState } from 'react';
 import { ITEMS } from '../content/items';
-import { VALUABLE_GOLD } from '../content/delveLoot';
+import { VALUABLE_GOLD } from '../content/chests';
 import { questDepth } from '../content/depth';
 import { questById } from '../content/quests';
 import { rollLootTable } from '../content/delve/loot';

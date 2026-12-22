@@ -1,6 +1,6 @@
 // 0.6: the richer treasure deck, monster loot, belt items, smoke, critical hits and kill streaks.
 import { describe, expect, it } from 'vitest';
-import { FIND_LOOT } from '../src/content/delve/finds';
+import { FIND_LOOT } from '../src/content/finds/placing';
 import { ITEMS } from '../src/content/items';
 import { LOOT, dropChance } from '../src/content/loot';
 import { ASHGATE, BOARDS } from './fixtures/quests';

@@ -1,13 +1,10 @@
-import { BeltItem, ChestKind, ConsumableId, Theme, ValuableId } from '../engine/types';
+import { ChestKind, ConsumableId, Theme, ValuableId } from '../engine/types';
 
 /**
  * Treasure: what valuables sell for, the loot tables by depth (content/depth.ts; deeper: rarer and
  * better), what each kind of chest holds on a generated floor, the lock of a strongbox, and the
  * chest kinds each kind of room favours. Every number the rules and the texts use is here.
  */
-
-/** The rarer belt items (their pictures and models are listed apart). */
-export const DELVE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const satisfies readonly BeltItem[];
 
 /** Gold a trader pays for each valuable. */
 export const VALUABLE_GOLD: Record<ValuableId, number> = {
@@ -161,22 +158,4 @@ export const DELVE_TREASURE = {
   vaultsMax: 4,
   /** Chests in a vault: min and max. */
   vaultChests: [3, 5] as [number, number],
-};
-
-/** Numbers of the rarer belt items, quoted by their texts. */
-export const DELVE_BELT = {
-  /** Poultice: Body healed, on the hero and each ally next to them (Chebyshev). */
-  poulticeHeal: 2,
-  poulticeReach: 1,
-  /** Glare powder: foes within this reach (not a boss) are dazzled: they lose their next turn. */
-  glareReach: 1,
-  /** Warding salt: defence dice for the hero and allies within reach, until the next round. */
-  saltWard: 2,
-  saltReach: 1,
-  /** Cave flare: lights the ground within this reach (the hero's room, in sight), finding hidden traps there. */
-  flareReach: 5,
-  /** Snare net: thrown at a foe this far away (in sight, not a boss): it loses its next turn. */
-  netRange: 3,
-  /** Bull tonic: attack dice added to the hero's next attack. */
-  tonicDice: 2,
 };

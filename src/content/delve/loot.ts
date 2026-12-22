@@ -4,7 +4,7 @@
 // It reads the finished floor (map letters, furniture, doors…), so it works whatever shape the rooms
 // have, and draws from its own random stream, so the rest of the floor stays as it was.
 
-import { CHEST_DEPTH_SHIFT, CHEST_KINDS_OF, CHEST_LOOT, DELVE_TREASURE, RACK_ITEMS, consumableTable, valuableTable } from '../delveLoot';
+import { CHEST_DEPTH_SHIFT, CHEST_KINDS_OF, CHEST_LOOT, DELVE_TREASURE, RACK_ITEMS, consumableTable, valuableTable } from '../chests';
 import { DX, DY, type ChestDef, type ChestKind, type ConsumableId, type QuestDef, type Theme, type ValuableId } from '../../engine/types';
 import { rng } from '../../lib/math';
 import { doorTiles, occupancy, pick, roomStaysOpen, type Rand } from './grid';

@@ -1,9 +1,9 @@
 // The traders (content/traders.ts): what they sell and pay (engine/market.ts), at the camp between
 // quests and on a quest's map (engine/trade.ts).
 import { describe, expect, it } from 'vitest';
-import { VALUABLE_GOLD } from '../src/content/delveLoot';
-import { tierOf } from '../src/content/delve/creatures';
-import { findTable } from '../src/content/delve/finds';
+import { VALUABLE_GOLD } from '../src/content/chests';
+import { tierOf } from '../src/content/bestiary/haunting';
+import { findTable } from '../src/content/finds/placing';
 import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import { ITEMS } from '../src/content/items';
 import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, TRADER_IDS, type TraderId } from '../src/content/traders';

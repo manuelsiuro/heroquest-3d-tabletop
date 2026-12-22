@@ -1,6 +1,6 @@
 // Async AI balance simulator powered by the game's real bot (tests/bot.ts).
 
-import { findTable } from '../../src/content/delve/finds';
+import { findTable } from '../../src/content/finds/placing';
 import { pick } from '../../src/content/delve/grid';
 import { questDepth } from '../../src/content/depth';
 import { FINDS, type FindId } from '../../src/content/finds/finds';

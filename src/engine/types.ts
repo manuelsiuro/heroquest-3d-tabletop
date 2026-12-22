@@ -117,7 +117,7 @@ export type TrinketId = (typeof TRINKETS)[number];
 
 /**
  * Valuables: gems, idols and purses found in chests, that a trader pays gold for (VALUABLE_GOLD in
- * content/delveLoot.ts). A hero who falls loses those they carried.
+ * content/chests.ts). A hero who falls loses those they carried.
  */
 export const VALUABLES = ['garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire'] as const;
 export type ValuableId = (typeof VALUABLES)[number];

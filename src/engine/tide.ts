@@ -4,7 +4,7 @@
 import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
-import { consumableTable } from '../content/delveLoot';
+import { consumableTable } from '../content/chests';
 import { questDepth } from '../content/depth';
 import { damageHero, heal, makeOffer, mindResist, strikeTiles } from './combat';
 import type { Ctx } from './ctx';

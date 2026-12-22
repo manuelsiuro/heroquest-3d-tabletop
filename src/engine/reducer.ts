@@ -27,7 +27,7 @@ import { damageHero, damageMonster, explodeBarrel, heal, mindResist, resolveAtta
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
-import { stuckInWeb } from './delveFoes';
+import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
 import { echoes, fleetfoot, gainXp, grow, matchFoes, talentDice } from './growth';
 import { ailRound } from './traits/active';
@@ -297,7 +297,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
 
 /**
  * A walk, step by step. What a step does besides moving the hero (a relic, loot or a key picked
- * up, embers, the exit, a new room, a trap, a lurking ghoul) is listed again in delveFoes.ts
+ * up, embers, the exit, a new room, a trap, a lurking ghoul) is listed again in foeWays.ts
  * eventful, for a hulk's throw, which is no step: a new on-step effect goes in both.
  */
 function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {

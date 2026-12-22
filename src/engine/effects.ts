@@ -2,7 +2,6 @@
 // what). One handler per id: a new spell or belt item does not compile until it has one.
 
 import { DREAD } from '../content/dread';
-import { DELVE_BELT } from '../content/delveLoot';
 import { BELT_NUMBERS } from '../content/items';
 import { herbHeal } from '../content/trinkets';
 import { SPELL_NUMBERS } from '../content/spells';
@@ -201,7 +200,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
   // ---- the rarer items
   poultice: (ctx, h) => {
     for (const a of poulticeAllies(ctx.s, h)) {
-      const amount = heal(a, herbHeal(a, DELVE_BELT.poulticeHeal));
+      const amount = heal(a, herbHeal(a, BELT_NUMBERS.poulticeHeal));
       if (amount > 0) ctx.ev.push({ t: 'heal', to: a.id, amount, cause: 'item' });
     }
   },
@@ -209,16 +208,16 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
     for (const m of glareVictims(ctx.s, h)) freeze(ctx, m);
   },
   warding_salt: (ctx, h) => {
-    for (const a of poulticeAllies(ctx.s, h, DELVE_BELT.saltReach)) {
-      a.ward = Math.max(a.ward, DELVE_BELT.saltWard);
-      ctx.ev.push({ t: 'buff', to: a.id, buff: 'ward', amount: DELVE_BELT.saltWard });
+    for (const a of poulticeAllies(ctx.s, h, BELT_NUMBERS.saltReach)) {
+      a.ward = Math.max(a.ward, BELT_NUMBERS.saltWard);
+      ctx.ev.push({ t: 'buff', to: a.id, buff: 'ward', amount: BELT_NUMBERS.saltWard });
     }
   },
   cave_flare: (ctx, h) => flare(ctx, h),
   snare_net: (ctx, _h, target) => freeze(ctx, monsterById(ctx.s, target!)!),
   bull_tonic: (ctx, h) => {
-    h.might = DELVE_BELT.tonicDice;
-    ctx.ev.push({ t: 'buff', to: h.id, buff: 'might', amount: DELVE_BELT.tonicDice });
+    h.might = BELT_NUMBERS.tonicDice;
+    ctx.ev.push({ t: 'buff', to: h.id, buff: 'might', amount: BELT_NUMBERS.tonicDice });
   },
 };
 
@@ -228,7 +227,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
  */
 export function flare(ctx: Ctx, h: HeroState) {
   const { s, b } = ctx;
-  const r = DELVE_BELT.flareReach;
+  const r = BELT_NUMBERS.flareReach;
   const room = b.region[h.y * b.w + h.x];
   const lit = new Set<number>();
   for (let y = Math.max(0, h.y - r); y <= Math.min(b.h - 1, h.y + r); y++)

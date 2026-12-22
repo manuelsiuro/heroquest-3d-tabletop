@@ -5,7 +5,7 @@ import type { FindId } from '../../content/finds/finds';
 import type { UseStep } from '../../content/finds/powers';
 import { damageMonster, heal, igniteBarrels, resolveAttack } from '../combat';
 import { heroActor, monsterActor, type Ctx } from '../ctx';
-import { eventful } from '../delveFoes';
+import { eventful } from '../foeWays';
 import { flare, freeze, push } from '../effects';
 import { gainXp } from '../growth';
 import { passable } from '../los';

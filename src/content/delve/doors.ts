@@ -379,7 +379,7 @@ function addSecretRooms(q: QuestDef, r: Rand, want: number, depth: number, occ: 
           far = y * W + x;
         }
       }
-    // an ornate chest (the loot track's kinds, content/delveLoot.ts) holding the cache
+    // an ornate chest (the loot track's kinds, content/chests.ts) holding the cache
     const chest: ChestDef = { x: far % W, y: Math.floor(far / W), gold: 50 + depth * 20 + Math.floor(r() * 40), kind: 'ornate' };
     if (r() < 0.6) chest.items = [CACHE_ITEMS[Math.floor(r() * CACHE_ITEMS.length)]];
     q.chests.push(chest);

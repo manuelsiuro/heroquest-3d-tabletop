@@ -6,7 +6,7 @@
 // Some kinds have their ways (flags in content/monsters.ts, numbers in its BEHAVIOUR): a skeleton's bones rise once at
 // the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
 // such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
-// unless wounded; a swift elite walks further. The later kinds have theirs in delveFoes.ts
+// unless wounded; a swift elite walks further. The later kinds have theirs in foeWays.ts
 // (a weaver's web, a wraith drifting through doors, a hulk's throw, a pack leader).
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
@@ -33,7 +33,7 @@ import {
 } from './queries';
 import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
-import { afterBlow, castWeb, ghostDoors, leaderDice } from './delveFoes';
+import { afterBlow, castWeb, ghostDoors, leaderDice } from './foeWays';
 import { gatherAt } from './loot';
 import { afterWound, leaveTrail, skims, traitTurn } from './traits/active';
 import { foeDice, traitsOf } from './traits/passive';

@@ -4,7 +4,7 @@
 // parts and materials, like every other prop.
 
 import * as THREE from 'three';
-import type { DELVE_BELT_ITEMS } from '../../content/delveLoot';
+import type { RARE_BELT_ITEMS } from '../../content/items';
 import type { ChestKind, ValuableId } from '../../engine/types';
 import { rng, smooth01 } from '../../lib/math';
 import type { ChestProp, LightAnchor, Quality } from '../types';
@@ -16,7 +16,7 @@ import { createChest } from './props';
 type ItemBuild = (k: Kit, s: number) => void;
 
 /** The rarer belt items, base at y = 0, about 0.15 tall (as the other belt items). */
-export const DELVE_ITEM_MODELS: Record<(typeof DELVE_BELT_ITEMS)[number], ItemBuild> = {
+export const RARE_ITEM_MODELS: Record<(typeof RARE_BELT_ITEMS)[number], ItemBuild> = {
   poultice: (k, s) => {
     // a linen bundle of herbs tied with twine, green leaves showing at the top
     k.add('cloth|#d6c8a4', T(sphere(0.05, s, s - 4), 0, 0.045, 0, 0, 0, 0, 1.25, 0.85, 1));
@@ -107,8 +107,8 @@ export const DELVE_ITEM_MODELS: Record<(typeof DELVE_BELT_ITEMS)[number], ItemBu
 };
 
 /** A rarer belt item's model on its own (the props page; the loot layer builds its own copies). */
-export function createDelveItem(id: keyof typeof DELVE_ITEM_MODELS, q: Quality): THREE.Object3D {
-  return instance(cached(`loot:${id}`, q, (k) => DELVE_ITEM_MODELS[id](k, k.seg(8, 12, 16))).parts);
+export function createRareItem(id: keyof typeof RARE_ITEM_MODELS, q: Quality): THREE.Object3D {
+  return instance(cached(`loot:${id}`, q, (k) => RARE_ITEM_MODELS[id](k, k.seg(8, 12, 16))).parts);
 }
 
 /** The valuables, base at y = 0, about 0.1 across (the props page; in play an opened chest only bursts a glint). */

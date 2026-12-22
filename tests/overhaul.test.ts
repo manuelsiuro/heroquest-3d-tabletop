@@ -8,7 +8,7 @@ import { KEYS, loadQuest } from '../src/game/storage';
 import { t } from '../src/i18n';
 import { damageMonster, mindResist, resolveAttack } from '../src/engine/combat';
 import { attackOdds, blastTiles, previewAttack, previewSpell } from '../src/engine/combatPreview';
-import { afterBlow, castWeb } from '../src/engine/delveFoes';
+import { afterBlow, castWeb } from '../src/engine/foeWays';
 import { canUseSkill, inSmoke } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';

@@ -2,7 +2,7 @@
 // its chill, a hulk's throw, a crusher's heavy blow, a pack leader), and where the generator puts them.
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../src/content/delve/generate';
-import { DEEP_KINDS, VARIANTS } from '../src/content/deepFoes';
+import { DEEP_KINDS, VARIANTS } from '../src/content/delve/upgrades';
 import { DELVE_SIZE_IDS } from '../src/content/delve/spec';
 import { MONSTERS, figureKind } from '../src/content/monsters';
 import { BEHAVIOUR } from '../src/content/monsters';
@@ -10,7 +10,7 @@ import { ASHGATE } from './fixtures/quests';
 import { lineOfSight, passable } from '../src/engine/los';
 import { resolveAttack } from '../src/engine/combat';
 import type { Ctx } from '../src/engine/ctx';
-import { afterBlow, leaderDice } from '../src/engine/delveFoes';
+import { afterBlow, leaderDice } from '../src/engine/foeWays';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, isFree } from '../src/engine/queries';
 import { DX, DY, GameState, MonsterType } from '../src/engine/types';

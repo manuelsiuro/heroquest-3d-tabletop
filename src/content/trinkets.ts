@@ -29,7 +29,7 @@ export const TRINKET = {
   shardTide: -1,
   /** quickdraw_glove: ranged dice (only with a bow or crossbow). */
   gloveDice: 1,
-  // (the picklock ring's lock bonus is LOCK.ringBonus, content/delveLoot.ts)
+  // (the picklock ring's lock bonus is LOCK.ringBonus, content/chests.ts)
   /** magpie_charm: extra gold when the wearer's valuables are sold, as a share of their worth. */
   magpieShare: 0.5,
   /** herb_pouch: Body added to each draught and poultice the wearer takes. */

@@ -1,6 +1,6 @@
 // Where the catalogue's creatures live. A delve floor draws one or two habitats that suit its setting
 // and depth, a written quest one or two of its own each game (engine/casting.ts), and some of the
-// rooms are held by their kinds (content/delve/creatures.ts).
+// rooms are held by their kinds (content/bestiary/haunting.ts).
 // Named foes are met alone and rarely; lords only as the last floor's master (LORDS).
 // Every creature is in exactly one of the three: tests/habitats.test.ts checks it.
 

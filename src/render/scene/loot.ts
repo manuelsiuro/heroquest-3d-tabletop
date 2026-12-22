@@ -10,7 +10,7 @@ import { clamp01, easeInQuad, easeOutCubic, hashStr, rng } from '../../lib/math'
 import { Tasks } from '../tasks';
 import { cached, cyl, instance, lathe, sphere, T, torus, tube, type Kit } from '../models/kit';
 import { glowTex } from '../models/kitMaterials';
-import { DELVE_ITEM_MODELS } from '../models/delveLoot';
+import { RARE_ITEM_MODELS } from '../models/treasure';
 
 /** Coins a heap can show; more gold just makes the heap fuller up to this. */
 const MAX_COINS = 24;
@@ -658,7 +658,7 @@ const ITEM_MODELS: Record<ConsumableId, (k: Kit, s: number) => void> = {
     k.add('glow|#f0a030|1.3', T(cyl(0.018, 0.018, 0.004, s), 0, 0.041, 0.049, Math.PI / 2));
     k.add('bronze', T(torus(0.019, 0.003, 4, s), 0, 0.041, 0.051));
   },
-  ...DELVE_ITEM_MODELS,
+  ...RARE_ITEM_MODELS,
 };
 
 function buildItem(k: Kit, item: ConsumableId) {

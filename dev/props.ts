@@ -3,8 +3,8 @@
 import { panel, readout } from './kit/page';
 import * as THREE from 'three';
 import { CHEST_KINDS, VALUABLES, type FurnitureType } from '../src/engine/types';
-import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
-import { createChestKind, createDelveItem, createValuable } from '../src/render/models/delveLoot';
+import { RARE_BELT_ITEMS } from '../src/content/items';
+import { createChestKind, createRareItem, createValuable } from '../src/render/models/treasure';
 import { createDecor, DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap } from '../src/render/models/props';
 import { createFurniture } from '../src/render/models/furniture';
@@ -144,7 +144,7 @@ function build() {
     place({ root: g, dispose: () => g.removeFromParent() }, px, pz);
   };
   VALUABLES.forEach((v, i) => small(createValuable(v, q), 0.6 + i * 0.5, 7.4));
-  DELVE_BELT_ITEMS.forEach((id, i) => small(createDelveItem(id, q), 0.6 + i * 0.5, 8.3));
+  RARE_BELT_ITEMS.forEach((id, i) => small(createRareItem(id, q), 0.6 + i * 0.5, 8.3));
 }
 build();
 

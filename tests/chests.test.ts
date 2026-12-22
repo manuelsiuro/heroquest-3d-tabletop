@@ -1,6 +1,7 @@
 // Treasure: kinds of chest, valuables, the rarer belt items and trinkets, loot by depth.
 import { describe, expect, it } from 'vitest';
-import { CHEST_LOOT, DELVE_BELT, DELVE_BELT_ITEMS, LOCK, VALUABLE_GOLD, consumableTable } from '../src/content/delveLoot';
+import { CHEST_LOOT, LOCK, VALUABLE_GOLD, consumableTable } from '../src/content/chests';
+import { BELT_NUMBERS, RARE_BELT_ITEMS } from '../src/content/items';
 import { rollLootTable } from '../src/content/delve/loot';
 import { generateFloor } from '../src/content/delve/generate';
 import { DELVE_SIZES, delveId, type DelveSize } from '../src/content/delve/spec';
@@ -259,7 +260,7 @@ describe('valuables', () => {
 });
 
 describe('the new belt items', () => {
-  const give = (s: GameState, id: HeroClass, item: (typeof DELVE_BELT_ITEMS)[number]) => (hero(s, id).belt = { ...hero(s, id).belt, [item]: 1 });
+  const give = (s: GameState, id: HeroClass, item: (typeof RARE_BELT_ITEMS)[number]) => (hero(s, id).belt = { ...hero(s, id).belt, [item]: 1 });
 
   it('a poultice heals the hero and each ally next to them', () => {
     const s = delve();
@@ -272,8 +273,8 @@ describe('the new belt items', () => {
     give(s, 'sellsword', 'poultice');
     const r = ok(s, { a: 'use', item: 'poultice' });
     expect(of(r.events, 'heal').map((e) => [e.to, e.amount])).toEqual([
-      ['sellsword', DELVE_BELT.poulticeHeal],
-      ['ranger', DELVE_BELT.poulticeHeal],
+      ['sellsword', BELT_NUMBERS.poulticeHeal],
+      ['ranger', BELT_NUMBERS.poulticeHeal],
     ]);
     expect(hero(r.state, 'arcanist').body).toBe(1);
     expect(hero(r.state, 'sellsword').belt?.poultice ?? 0).toBe(0);
@@ -309,8 +310,8 @@ describe('the new belt items', () => {
     [ally.x, ally.y] = [x, y + 1];
     give(s, 'sellsword', 'warding_salt');
     const r = ok(s, { a: 'use', item: 'warding_salt' });
-    expect(hero(r.state, 'sellsword').ward).toBe(DELVE_BELT.saltWard);
-    expect(hero(r.state, 'runesmith').ward).toBe(DELVE_BELT.saltWard);
+    expect(hero(r.state, 'sellsword').ward).toBe(BELT_NUMBERS.saltWard);
+    expect(hero(r.state, 'runesmith').ward).toBe(BELT_NUMBERS.saltWard);
   });
 
   it('a cave flare finds hidden traps within its reach', () => {
@@ -342,7 +343,7 @@ describe('the new belt items', () => {
     const base = heroAtk(hero(s, 'sellsword'));
     give(s, 'sellsword', 'bull_tonic');
     let r = ok(s, { a: 'use', item: 'bull_tonic' });
-    expect(heroAtk(hero(r.state, 'sellsword'))).toBe(base + DELVE_BELT.tonicDice);
+    expect(heroAtk(hero(r.state, 'sellsword'))).toBe(base + BELT_NUMBERS.tonicDice);
     hero(r.state, 'sellsword').turn.acted = false;
     r = ok(r.state, { a: 'attack', target: m.id });
     expect(hero(r.state, 'sellsword').might).toBeUndefined();
@@ -358,7 +359,7 @@ describe('the new trinkets', () => {
     h.body = 1;
     h.belt = { poultice: 1 };
     const r = ok(s, { a: 'use', item: 'poultice' });
-    expect(of(r.events, 'heal')[0].amount).toBe(DELVE_BELT.poulticeHeal + TRINKET.herbHeal);
+    expect(of(r.events, 'heal')[0].amount).toBe(BELT_NUMBERS.poulticeHeal + TRINKET.herbHeal);
   });
 
   it('the thorn band bites a foe whose blow wounds the wearer', () => {

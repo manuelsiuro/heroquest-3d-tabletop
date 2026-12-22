@@ -6,8 +6,8 @@
 import type { CreatureId } from '../content/bestiary/creatures';
 import type { HabitatId } from '../content/bestiary/habitats';
 import { threatOf } from '../content/bestiary/threat';
-import { hauntRooms } from '../content/delve/creatures';
-import { chestFind, drawFind } from '../content/delve/finds';
+import { hauntRooms } from '../content/bestiary/haunting';
+import { chestFind, drawFind } from '../content/finds/placing';
 import { questDepth } from '../content/depth';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';

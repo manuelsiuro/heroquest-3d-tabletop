@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DREAD } from '../src/content/dread';
 import { EVENT_CARDS, EVENTS, ROOM, deckFor } from '../src/content/events';
 import { ITEMS } from '../src/content/items';
-import { consumableTable } from '../src/content/delveLoot';
+import { consumableTable } from '../src/content/chests';
 import { MONSTERS } from '../src/content/monsters';
 import { ARCHIVE, ASHGATE, BOARDS, LANTERNS } from './fixtures/quests';
 import * as dev from '../src/engine/devOps';

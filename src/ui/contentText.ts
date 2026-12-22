@@ -6,7 +6,7 @@ import { HEROES } from '../content/heroes';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
-import { DELVE_BELT, LOCK } from '../content/delveLoot';
+import { LOCK } from '../content/chests';
 import { TALENT } from '../content/growth';
 import { ELITE } from '../content/elites';
 import { PIECE } from '../content/pieces';
@@ -68,12 +68,12 @@ export const BELT_UI: Record<BeltItem, BeltUi> = {
   lantern_oil: { verb: 'inv.burn', aim: 'self', tone: 'magic', rule: () => t('tip.belt.lantern_oil', { n: -DREAD.oil }), noTarget: 'err.noTide' },
   ember_scroll: { verb: 'inv.read', aim: 'foe', tone: 'magic', rule: () => t('tip.belt.ember_scroll', { n: BELT_NUMBERS.scrollDice }) },
   // the Deep Vaults' items
-  poultice: { verb: 'inv.apply', aim: 'self', tone: 'treasure', rule: () => t('tip.belt.poultice', { n: DELVE_BELT.poulticeHeal }), noTarget: 'err.noWounded' },
+  poultice: { verb: 'inv.apply', aim: 'self', tone: 'treasure', rule: () => t('tip.belt.poultice', { n: BELT_NUMBERS.poulticeHeal }), noTarget: 'err.noWounded' },
   glare_powder: { verb: 'inv.throw', aim: 'self', tone: 'magic', rule: () => t('tip.belt.glare_powder'), noTarget: 'err.noFoeNear' },
-  warding_salt: { verb: 'inv.scatter', aim: 'self', tone: 'magic', rule: () => t('tip.belt.warding_salt', { n: DELVE_BELT.saltWard }) },
-  cave_flare: { verb: 'inv.light', aim: 'self', tone: 'info', rule: () => t('tip.belt.cave_flare', { n: DELVE_BELT.flareReach }) },
-  snare_net: { verb: 'inv.throw', aim: 'foe', tone: 'combat', rule: () => t('tip.belt.snare_net', { n: DELVE_BELT.netRange }) },
-  bull_tonic: { verb: 'inv.drink', aim: 'self', tone: 'combat', rule: () => t('tip.belt.bull_tonic', { n: DELVE_BELT.tonicDice }), noTarget: 'err.tonicTaken' },
+  warding_salt: { verb: 'inv.scatter', aim: 'self', tone: 'magic', rule: () => t('tip.belt.warding_salt', { n: BELT_NUMBERS.saltWard }) },
+  cave_flare: { verb: 'inv.light', aim: 'self', tone: 'info', rule: () => t('tip.belt.cave_flare', { n: BELT_NUMBERS.flareReach }) },
+  snare_net: { verb: 'inv.throw', aim: 'foe', tone: 'combat', rule: () => t('tip.belt.snare_net', { n: BELT_NUMBERS.netRange }) },
+  bull_tonic: { verb: 'inv.drink', aim: 'self', tone: 'combat', rule: () => t('tip.belt.bull_tonic', { n: BELT_NUMBERS.tonicDice }), noTarget: 'err.tonicTaken' },
 };
 
 export const beltRule = (id: BeltItem) => BELT_UI[id].rule();

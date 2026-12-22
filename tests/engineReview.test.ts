@@ -6,7 +6,7 @@ import { questById } from '../src/content/quests';
 import { CHAMPION_TRAITS, captiveKey, captiveOf, companionFigure } from '../src/content/sidequests';
 import { runEnemyPhase } from '../src/engine/ai';
 import { damageMonster, strikeTiles } from '../src/engine/combat';
-import { afterBlow } from '../src/engine/delveFoes';
+import { afterBlow } from '../src/engine/foeWays';
 import { holdingWin } from '../src/engine/outcome';
 import { killAll } from '../src/engine/devOps';
 import { prisonerPeril } from '../src/engine/sidequest';

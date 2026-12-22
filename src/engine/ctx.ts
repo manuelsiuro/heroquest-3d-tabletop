@@ -2,7 +2,7 @@
 // quest, and the events it emits. The rule modules are layered, from the bottom up, each importing
 // only those before it (no import cycles; `npm run cycles` checks):
 //   ctx, party, growth, valuables → world → doors, loot → spawn → sidequest → outcome → combat
-//   → chests, delveFoes, effects, tide, collapse → ai → reducer → devOps
+//   → chests, foeWays, effects, tide, collapse → ai → reducer → devOps
 // (board, los, path, rng and dice sit under all of them, queries over growth and under world;
 // state, a quest's first state, over sidequest and under tide; campaign over state, under chests).
 
