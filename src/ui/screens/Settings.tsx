@@ -173,6 +173,9 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.plans')} id="set-plans">
         <Toggle id="set-plans" on={s.plans} set={(v) => set({ plans: v })} />
       </Row>
+      <Row label={t('settings.voices')} id="set-voices">
+        <Toggle id="set-voices" on={s.voices} set={(v) => set({ voices: v })} />
+      </Row>
       <Row label={t('settings.tapToConfirm')} id="set-tap-confirm">
         <Toggle id="set-tap-confirm" on={s.tapToConfirm} set={(v) => set({ tapToConfirm: v })} />
       </Row>

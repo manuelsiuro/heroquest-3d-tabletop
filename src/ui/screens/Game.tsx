@@ -44,6 +44,8 @@ import { ActionBar, interactKind, type ActId, type Menu } from '../hud/ActionBar
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
+import { createBarker, type Bark } from '../barks';
+import { Bubble } from '../hud/Bubble';
 import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coach';
 import { Banner, BannerState } from '../hud/Banner';
 import { QuestIntro } from '../hud/QuestIntro';
@@ -129,6 +131,8 @@ export function Game(props: {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
+  const [bark, setBark] = useTransient<Bark>(3600);
+  const [barker] = useState(() => createBarker((b) => settingsRef.current.voices && setBark(b)));
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
@@ -310,6 +314,7 @@ export function Game(props: {
         }
         if (e.t === 'gather') lootGold.current += e.gold;
         if (e.t === 'dread') setLiveDread(e.value);
+        barker.hear(e, res.state);
         // an event card (a quiet one only makes a chronicle line) and a room's surprise
         if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });
         if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
@@ -906,6 +911,7 @@ export function Game(props: {
       )}
 
       {banner && <Banner banner={banner} />}
+      {bark && <Bubble bark={bark} world={world} />}
       {eventCard && <EventCard card={eventCard} />}
       {groundTip && !busy && (
         <GroundTip
@@ -923,6 +929,7 @@ export function Game(props: {
           state={s}
           onBegin={() => {
             setIntro(false);
+            barker.speak('start', s.active);
             audio.play('select');
           }}
         />

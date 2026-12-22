@@ -19,6 +19,8 @@ export interface Settings {
   tapToConfirm: boolean;
   /** The foes' plans show over their heads. */
   plans: boolean;
+  /** The heroes say a line at the big moments. */
+  voices: boolean;
 }
 
 const prefersReduced = () =>
@@ -37,6 +39,7 @@ export const DEFAULTS: Settings = {
   coach: true,
   tapToConfirm: false,
   plans: true,
+  voices: true,
 };
 
 /** The settings with a fixed set of values: a saved value outside it is dropped. */

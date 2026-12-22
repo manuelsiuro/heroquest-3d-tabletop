@@ -87,6 +87,13 @@ export class CameraRig {
     if (this.opts.reducedMotion) this.moveTarget(c);
   }
 
+  /** Where a point of the board is in the canvas, in CSS pixels (null: behind the camera or off the screen). */
+  screenOf(p: THREE.Vector3, w: number, h: number): { x: number; y: number } | null {
+    FRAME_P.copy(p).project(this.camera);
+    if (FRAME_P.z > 1 || Math.abs(FRAME_P.x) > 1 || Math.abs(FRAME_P.y) > 1) return null;
+    return { x: ((FRAME_P.x + 1) / 2) * w, y: ((1 - FRAME_P.y) / 2) * h };
+  }
+
   keepInView(p: THREE.Vector3) {
     if (this.controls.target.distanceTo(p) > 3.2) {
       this.follow.copy(p);

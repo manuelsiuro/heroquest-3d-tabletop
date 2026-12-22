@@ -993,6 +993,14 @@ export class World {
     this.plans.set(plans);
   }
 
+  /** Just over a figure's head, in the canvas's CSS pixels (null: not in view). */
+  screenOf(key: FigureKey): { x: number; y: number } | null {
+    const f = this.figs.get(key);
+    if (!f || !this.alive) return null;
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    return this.cam.screenOf(TMP.copy(f.rig.root.position).setY(f.rig.root.position.y + f.rig.height + 0.12), clientWidth, clientHeight);
+  }
+
   // ---------------------------------------------------------------- floating text
 
   floatText(at: THREE.Vector3, text: string, color: string, big = false, style: FloatStyle = {}) {

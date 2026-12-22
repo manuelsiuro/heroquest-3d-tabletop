@@ -1,0 +1,35 @@
+// A hero's line over their head (ui/barks.ts); it follows them until it fades.
+import { useEffect, useRef, type RefObject } from 'react';
+import type { World } from '../../render/scene/world';
+import { t } from '../../i18n';
+import type { Bark } from '../barks';
+
+export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | null> }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    const follow = () => {
+      frame = requestAnimationFrame(follow);
+      const el = ref.current;
+      const at = world.current?.screenOf(`hero:${bark.hero}`);
+      if (!el) return;
+      el.style.visibility = at ? 'visible' : 'hidden';
+      if (!at) return;
+      // within the screen, clear of the edges
+      const half = el.offsetWidth / 2 + 8;
+      const box = el.offsetParent!.getBoundingClientRect();
+      const x = Math.max(half, Math.min(box.width - half, at.x));
+      el.style.transform = `translate(${x}px, ${Math.max(el.offsetHeight + 70, at.y)}px) translate(-50%, -100%)`;
+      el.style.setProperty('--tail', `${at.x - x}px`);
+    };
+    follow();
+    return () => cancelAnimationFrame(frame);
+  }, [bark, world]);
+  return (
+    <div ref={ref} className="pointer-events-none absolute top-0 left-0 z-20 w-max max-w-[min(250px,64vw)]" style={{ visibility: 'hidden' }} role="status">
+      <div key={bark.id} className="hero-bubble">
+        {t(bark.key)}
+      </div>
+    </div>
+  );
+}

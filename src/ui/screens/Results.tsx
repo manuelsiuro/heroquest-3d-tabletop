@@ -88,121 +88,128 @@ export function Results({
     { icon: 'skull', label: t('result.fallen'), value: end.stats.fallen },
   ];
   const moments = bestMoments(end.tally);
+  // a phone on its side: what happened on the left, what it brought on the right
+  const sideways = short && !tall;
+  const half = sideways ? 'flex min-w-0 flex-col items-center gap-1.5' : 'contents';
   return (
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col items-center justify-end">
       <div className={`absolute inset-0 ${end.won ? 'bg-[radial-gradient(ellipse_at_50%_30%,transparent_30%,rgba(8,6,5,0.7)_85%)]' : 'bg-[radial-gradient(ellipse_at_50%_30%,rgba(40,8,6,0.35)_20%,rgba(8,6,5,0.85)_85%)]'}`} />
       <div className="f-wash-b absolute inset-x-0 bottom-0 h-[60%]" />
       <section
-        className="anim-rise relative flex w-full max-w-xl flex-col items-center gap-3 px-4 text-center [@media(max-height:520px)]:gap-1.5"
+        className={`anim-rise relative w-full px-4 text-center ${sideways ? 'grid max-w-4xl grid-cols-2 items-center gap-x-4 gap-y-2' : 'flex max-w-xl flex-col items-center gap-3'}`}
         style={{ paddingBottom: `calc(var(--safe-bottom) + ${tall || short ? 14 : 28}px)` }}
         aria-live="polite"
       >
-        <p className="f-kicker">{questT(q.id, 'title')}</p>
-        <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
-        <div className="f-rule w-64" aria-hidden="true" />
-        <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-          {day ? t(end.won ? 'daily.won' : 'daily.lost') : finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
-        </p>
-        <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
-          {stats.map((s) => (
-            <StatSocket
-              key={s.label}
-              label={s.label}
-              value={
-                <span className="flex items-center gap-1">
-                  <Icon name={s.icon} size={14} className="text-[#d9a35a]" />
-                  {s.value}
-                </span>
-              }
-            />
-          ))}
-        </dl>
-        {written?.score !== undefined && (
-          <p className="f-plate anim-rise flex items-center gap-3 px-5 py-1.5">
-            <span className="f-kicker">{t('daily.scored')}</span>
-            <span className="f-num text-[1.6rem] leading-none font-bold text-[#ffcf7a]">{written.score}</span>
-            <span className="text-[0.82rem] text-[#cdbb98]">{written.records.includes('day') ? t('daily.newBest') : t('daily.bestIs', { n: written.book.days[day!].best })}</span>
+        <div className={half}>
+          <p className="f-kicker">{questT(q.id, 'title')}</p>
+          <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
+          <div className="f-rule w-64" aria-hidden="true" />
+          <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
+            {day ? t(end.won ? 'daily.won' : 'daily.lost') : finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
           </p>
-        )}
-        {written && (written.deeds.length > 0 || written.records.length > 0 || written.newFoes.length > 0) && (
-          <ul className="scroll-y pointer-events-auto flex max-h-[17vh] flex-wrap justify-center gap-1.5">
-            {written.deeds.map((id) => (
-              <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
-                <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
-                <span>
-                  <span className="f-kicker block !text-[0.56rem]">{t('result.deed')}</span>
-                  <span className="block font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
-                </span>
-              </li>
+          <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
+            {stats.map((s) => (
+              <StatSocket
+                key={s.label}
+                label={s.label}
+                value={
+                  <span className="flex items-center gap-1">
+                    <Icon name={s.icon} size={14} className="text-[#d9a35a]" />
+                    {s.value}
+                  </span>
+                }
+              />
             ))}
-            {written.records.filter((r) => r !== 'day').map((r) => (
-              <li key={r} className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#e8c27a]">
-                <Icon name="crown" size={15} />
-                {t(`result.record.${r}`)}
-              </li>
-            ))}
-            {written.newFoes.length > 0 && (
-              <li className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#cdbb98]" title={written.newFoes.map((m) => t(`monster.${m}`)).join(', ')}>
-                <Icon name="book" size={15} />
-                {t('result.newFoes', { n: written.newFoes.length })}
-              </li>
-            )}
-          </ul>
-        )}
-        {end.stats.loot > 0 && (
-          <p className="-mt-1 flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
-            <Icon name="coin" size={12} className="text-[#d9a35a]" />
-            {t('result.lootGold', { n: end.stats.loot })}
-          </p>
-        )}
-        {finds.length > 0 && (
-          <div className="pointer-events-auto w-full">
-            <h2 className="f-kicker mb-1">{t('result.finds')}</h2>
-            <ul className="scroll-y flex max-h-[19vh] flex-wrap justify-center gap-1.5">
-              {finds.map((id, i) => (
-                <li key={`${id}${i}`} className="f-socket flex items-center gap-1.5 py-1 pr-2.5 pl-1 text-left" title={findText(id)}>
-                  <FindArt id={id} size={34} />
-                  <span className="font-display text-[0.78rem] leading-tight font-bold text-[#f0dcb4]">
-                    {t(`item.${id}.name`)}
-                    {i === 0 && id === prize && <span className="block text-[0.66rem] text-[#e8c27a]">{t('result.prize')}</span>}
+          </dl>
+          {written?.score !== undefined && (
+            <p className="f-plate anim-rise flex items-center gap-3 px-5 py-1.5">
+              <span className="f-kicker">{t('daily.scored')}</span>
+              <span className="f-num text-[1.6rem] leading-none font-bold text-[#ffcf7a]">{written.score}</span>
+              <span className="text-[0.82rem] text-[#cdbb98]">{written.records.includes('day') ? t('daily.newBest') : t('daily.bestIs', { n: written.book.days[day!].best })}</span>
+            </p>
+          )}
+        </div>
+        <div className={half}>
+          {written && (written.deeds.length > 0 || written.records.length > 0 || written.newFoes.length > 0) && (
+            <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,76px)] flex-wrap justify-center gap-1.5">
+              {written.deeds.map((id) => (
+                <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
+                  <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
+                  <span>
+                    <span className="f-kicker block !text-[0.56rem]">{t('result.deed')}</span>
+                    <span className="block font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
                   </span>
                 </li>
               ))}
+              {written.records.filter((r) => r !== 'day').map((r) => (
+                <li key={r} className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#e8c27a]">
+                  <Icon name="crown" size={15} />
+                  {t(`result.record.${r}`)}
+                </li>
+              ))}
+              {written.newFoes.length > 0 && (
+                <li className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#cdbb98]" title={written.newFoes.map((m) => t(`monster.${m}`)).join(', ')}>
+                  <Icon name="book" size={15} />
+                  {t('result.newFoes', { n: written.newFoes.length })}
+                </li>
+              )}
             </ul>
-          </div>
-        )}
-        {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
-        {end.state.sidequests?.length ? (
-          <>
-            <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
-              <SidequestList state={end.state} dark heading />
+          )}
+          {end.stats.loot > 0 && (
+            <p className="-mt-1 flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
+              <Icon name="coin" size={12} className="text-[#d9a35a]" />
+              {t('result.lootGold', { n: end.stats.loot })}
+            </p>
+          )}
+          {finds.length > 0 && (
+            <div className="pointer-events-auto w-full">
+              <h2 className="f-kicker mb-1">{t('result.finds')}</h2>
+              <ul className="scroll-y flex max-h-[19vh] flex-wrap justify-center gap-1.5">
+                {finds.map((id, i) => (
+                  <li key={`${id}${i}`} className="f-socket flex items-center gap-1.5 py-1 pr-2.5 pl-1 text-left" title={findText(id)}>
+                    <FindArt id={id} size={34} />
+                    <span className="font-display text-[0.78rem] leading-tight font-bold text-[#f0dcb4]">
+                      {t(`item.${id}.name`)}
+                      {i === 0 && id === prize && <span className="block text-[0.66rem] text-[#e8c27a]">{t('result.prize')}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="hidden max-w-full justify-center [@media(max-height:520px)]:flex">
-              <SidequestChips state={end.state} />
-            </div>
-          </>
-        ) : null}
-        <ul className="flex gap-2 sm:gap-3">
-          {campaign.party.map((p) => {
-            const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
-            return (
-              <li key={p.cls} className="flex w-[76px] flex-col items-center gap-0.5 sm:w-[104px]">
-                <span className="relative flex">
-                  <FramedPortrait cls={p.cls} size={tall ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
-                  {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}
-                </span>
-                <span className="f-num flex items-center gap-1 text-[0.8rem] text-[#e8c27a]">
-                  <Icon name="coin" size={11} />
-                  {p.gold}
-                </span>
-                {moments[p.cls] && <span className="text-[0.72rem] leading-tight text-balance text-[#e3d3b4] [text-shadow:0_1px_4px_#000] sm:text-[0.8rem]">{t(`feat.${moments[p.cls]!.feat}`, { n: moments[p.cls]!.n })}</span>}
-                {/* a delve hero's level, carried down the stair */}
-                {h.growth && <span className="f-num text-[0.72rem] leading-none text-[#cdbb98]">{t('xp.levelShort', { n: h.growth.level })}</span>}
-              </li>
-            );
-          })}
-        </ul>
-        <div className="pointer-events-auto flex flex-wrap justify-center gap-2 pt-1">
+          )}
+          {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
+          {end.state.sidequests?.length ? (
+            <>
+              <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
+                <SidequestList state={end.state} dark heading />
+              </div>
+              <div className="hidden max-w-full justify-center [@media(max-height:520px)]:flex">
+                <SidequestChips state={end.state} />
+              </div>
+            </>
+          ) : null}
+          <ul className={`flex ${sideways ? 'gap-1' : 'gap-2 sm:gap-3'}`}>
+            {campaign.party.map((p) => {
+              const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
+              return (
+                <li key={p.cls} className={`flex w-[76px] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[104px]'}`}>
+                  <span className="relative flex">
+                    <FramedPortrait cls={p.cls} size={tall || sideways ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
+                    {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}
+                  </span>
+                  <span className="f-num flex items-center gap-1 text-[0.8rem] text-[#e8c27a]">
+                    <Icon name="coin" size={11} />
+                    {day ? h.gold : p.gold}
+                  </span>
+                  {moments[p.cls] && <span className="text-[0.72rem] leading-tight text-balance text-[#e3d3b4] [text-shadow:0_1px_4px_#000] sm:text-[0.8rem]">{t(`feat.${moments[p.cls]!.feat}`, { n: moments[p.cls]!.n })}</span>}
+                  {/* a delve hero's level, carried down the stair */}
+                  {h.growth && <span className="f-num text-[0.72rem] leading-none text-[#cdbb98]">{t('xp.levelShort', { n: h.growth.level })}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div className="pointer-events-auto col-span-2 flex flex-wrap justify-center gap-2 pt-1">
           {(!end.won || day) && (
             <button className="f-btn" onClick={onRetry}>
               {t('result.retry')}

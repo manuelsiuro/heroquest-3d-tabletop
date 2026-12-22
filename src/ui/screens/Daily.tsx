@@ -30,7 +30,7 @@ export function DailyScreen({ onPlay, onResume, onBack }: { onPlay(day: string):
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pt-2" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full min-h-0 w-full max-w-2xl flex-col [--fw:20px]">
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-2">
-            <p className="text-[0.98rem] leading-relaxed text-[#e3d3b4]">{t('daily.intro')}</p>
+            <p className="px-2 text-[0.98rem] leading-relaxed text-[#e3d3b4]">{t('daily.intro')}</p>
             {daily.mutators.map((m) => (
               <div key={m} className="f-socket flex items-center gap-3 px-3 py-2">
                 <Icon name="flame" size={22} className="shrink-0 text-[#ff9a4a]" />
