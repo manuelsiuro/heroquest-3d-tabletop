@@ -33,6 +33,8 @@ export default defineConfig(({ command }) => ({
   },
   test: {
     include: ['tests/**/*.test.ts'],
+    // the generator sweeps take a second or two here, several times that on a busy CI machine
+    testTimeout: 60_000,
     setupFiles: ['tests/setup.ts'],
     environment: 'node',
   },
