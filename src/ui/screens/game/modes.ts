@@ -4,13 +4,16 @@
 // bar's prompt all read it.
 import type { FindId } from '../../../content/finds/finds';
 import { findTargets, useRule } from '../../../engine/finds/targets';
+import { HEROES } from '../../../content/heroes';
+import { SKILLS } from '../../../content/skills';
 import { SPELLS } from '../../../content/spells';
 import { attackTargets, beltTargets, holyWaterTargets, pieceTargets } from '../../../engine/queries';
+import { skillTargets } from '../../../engine/skills';
 import { spellTargets } from '../../../engine/spells';
-import type { Action, BeltItem, GameState, HeroState, SpellId } from '../../../engine/types';
+import type { Action, BeltItem, GameState, HeroSkillId, HeroState, SpellId } from '../../../engine/types';
 import { BELT_UI } from '../../contentText';
 
-export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' } | { kind: 'belt'; item: BeltItem } | { kind: 'find'; find: FindId };
+export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' } | { kind: 'belt'; item: BeltItem } | { kind: 'find'; find: FindId } | { kind: 'skill'; skill: HeroSkillId };
 type Picking = NonNullable<Mode>;
 type ModeOf<K extends Picking['kind']> = Extract<Picking, { kind: K }>;
 
@@ -45,6 +48,11 @@ const MODES: { [K in Picking['kind']]: ModeRule<ModeOf<K>> } = {
     targets: (s, h, m) => spellTargets(s, h, m.spell),
     tile: (m) => SPELLS[m.spell].target === 'tile',
     action: (m, target, w) => (isTileTarget(target) ? { a: 'cast', spell: m.spell, ...tileXY(target, w) } : { a: 'cast', spell: m.spell, target }),
+  },
+  skill: {
+    targets: (s, h, m) => (HEROES[h.cls].skill === m.skill ? skillTargets(s, h) : []),
+    tile: (m) => SKILLS[m.skill].target === 'tile',
+    action: (_, target, w) => (isTileTarget(target) ? { a: 'skill', ...tileXY(target, w) } : { a: 'skill', target }),
   },
   belt: {
     targets: (s, h, m) => beltTargets(s, h, m.item),

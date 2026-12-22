@@ -1,8 +1,9 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, interactTargets, pieceById, pieceTargets, reachable, touching, type InteractKind } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, heroById, interactTargets, onBoard, pieceById, pieceTargets, reachable, touching, type InteractKind } from '../../../engine/queries';
+import { canTravel, travelPath } from '../../../engine/travel';
 import { tradersNear } from '../../../engine/trade';
-import type { Action, GameState, HeroClass, HeroState, PieceState, TraderState } from '../../../engine/types';
+import { DX, DY, type Action, type DoorState, type GameState, type HeroClass, type HeroState, type PieceState, type TraderState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
 import { modeAction, modePicksTile, type Mode } from './modes';
 
@@ -46,7 +47,21 @@ function traderPick(s: GameState, h: HeroState, t: TraderState): PickOutcome {
     const y = (i - x) / b.w;
     if ((!best || path.length < best.steps) && touching(s, b, x, y, t.x, t.y)) best = { x, y, steps: path.length };
   }
-  return best ? { dispatch: { a: 'move', x: best.x, y: best.y }, trade: t.id } : { tip: t.y * b.w + t.x };
+  return best ? { dispatch: { a: 'move', x: best.x, y: best.y }, trade: t.id } : (travelPick(s, h, t.y * b.w + t.x) ?? { tip: t.y * b.w + t.x });
+}
+
+/** With no foe in sight, a tap on known ground out of this turn's reach sends the whole company there. */
+function travelPick(s: GameState, h: HeroState, i: number): PickOutcome {
+  if (!canTravel(s) || !onBoard(h) || !travelPath(s, h, i)?.length) return null;
+  const w = boardOfState(s).w;
+  return { dispatch: { a: 'travel', hero: h.id, x: i % w, y: Math.floor(i / w) } };
+}
+
+/** The same to a door, on whichever side of it the company can reach sooner. */
+function travelToDoor(s: GameState, h: HeroState, d: DoorState): PickOutcome {
+  const w = boardOfState(s).w;
+  const ways = [d.y * w + d.x, (d.y + DY[d.d]) * w + d.x + DX[d.d]].map((i) => ({ i, n: travelPath(s, h, i)?.length ?? 0 })).filter((o) => o.n);
+  return ways.length ? travelPick(s, h, ways.sort((a, c) => a.n - c.n)[0].i) : null;
 }
 
 /** `targets`: what the current mode can pick (see modes.ts). */
@@ -66,6 +81,10 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   }
   if (p.figure?.startsWith('hero:')) {
     const id = p.figure.slice(5) as HeroClass;
+    if (heroById(s, id).downed !== undefined) {
+      if (interactTargets(s, hh).some((t) => t.id === id)) return { dispatch: { a: 'interact', id } };
+      return tileId != null ? (travelPick(s, hh, tileId) ?? { toast: 'hud.reachFallen' }) : null;
+    }
     if (id !== s.active) return { dispatch: { a: 'select', hero: id } };
   }
   if (p.figure?.startsWith('monster:')) {
@@ -87,6 +106,8 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
     // a locked, stuck or sealed door right there says what it wants
     const block = door && atDoor(door, hh) ? doorBlock(door, hh) : null;
     if (block) return { toast: block, error: true };
+    const way = door && !door.open && !atDoor(door, hh) && travelToDoor(s, hh, door);
+    if (way) return way;
   }
   if (tileId == null) return null;
   const trader = s.explored[tileId] === 1 && s.traders.find((t) => t.y * b.w + t.x === tileId);
@@ -103,7 +124,9 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   const over = there.find((t) => OVER_FLOOR[t.kind]);
   const piece = over && pieceById(s, over.id);
   if (piece && !here) return { confirm: piece, action: { a: 'interact', id: piece.id } };
-  if (hh.turn.rolled == null && !here) return { toast: 'err.rollFirst' };
-  return null;
+  if (here) return null;
+  const way = travelPick(s, hh, tileId);
+  if (way) return way;
+  return hh.turn.rolled == null ? { toast: 'err.rollFirst' } : null;
 }
 

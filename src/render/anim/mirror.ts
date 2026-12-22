@@ -12,7 +12,7 @@
 // played through it, the copy matches the state each step leads to. Pure: no Three.js, no World.
 
 import { heroById, monsterById, pieceById, terrainCode } from '../../engine/queries';
-import type { Actor, GameEvent, GameState } from '../../engine/types';
+import type { Actor, GameEvent, GameState, HeroClass } from '../../engine/types';
 
 /** What one event changes in the copy: `next` is the state after the whole batch (what a spawn, a shrine or a search takes from it). */
 type Mirror<K extends GameEvent['t']> = ((sh: GameState, e: Extract<GameEvent, { t: K }>, next: GameState) => void) | null;
@@ -32,6 +32,15 @@ function moveTo(sh: GameState, a: Actor, x: number, y: number) {
     f.x = x;
     f.y = y;
   }
+}
+
+/** A hero falls: their keys drop (keyDrop events), and the prisoner they led stays put. */
+function fallen(sh: GameState, id: HeroClass) {
+  const h = heroById(sh, id);
+  if (!h) return;
+  h.alive = false;
+  delete h.keys;
+  if (sh.companion?.leader === h.id) sh.companion.leader = null;
 }
 
 /** The free and lead events: the companion follows the hero. */
@@ -91,17 +100,11 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     if (e.to.kind === 'monster') unhide(sh, e.to.id);
   },
   heal: null,
-  // a fallen hero's keys drop (keyDrop events) and the prisoner they led stays put; a monster's
-  // ritual ends; the slain prisoner leaves the board
+  // a monster's ritual ends; the slain prisoner leaves the board
   death: (sh, e) => {
     const who = e.who;
-    if (who.kind === 'hero') {
-      const h = heroById(sh, who.id);
-      if (!h) return;
-      h.alive = false;
-      delete h.keys;
-      if (sh.companion?.leader === h.id) sh.companion.leader = null;
-    } else if (who.kind === 'monster') {
+    if (who.kind === 'hero') fallen(sh, who.id);
+    else if (who.kind === 'monster') {
       const m = monsterById(sh, who.id);
       if (!m) return;
       m.alive = false;
@@ -110,6 +113,14 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
       sh.companion.escaped = true;
       sh.companion.leader = null;
     }
+  },
+  down: (sh, e) => fallen(sh, e.hero),
+  raise: (sh, e) => {
+    const h = heroById(sh, e.hero);
+    if (!h) return;
+    h.alive = true;
+    delete h.webbed;
+    moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y);
   },
   cast: null,
   resist: null,
@@ -122,6 +133,8 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
       if (o.alive && !o.escaped && Math.max(Math.abs(o.x - h.x), Math.abs(o.y - h.y)) <= 1) delete o.webbed;
     }
   },
+  pinned: null,
+  travel: null,
   frozen: null,
   thaw: null,
   pushed: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),

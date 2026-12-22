@@ -35,8 +35,10 @@ function doorTile(d: DoorState, h: HeroState, w: number): { x: number; y: number
   return { x, y, tile: y * w + x };
 }
 
-function interactLabel(kind: InteractKind): string {
+function interactLabel(kind: InteractKind, id: string): string {
   switch (kind) {
+    case 'fallen':
+      return t('hud.helpUp', { hero: t(`hero.${id}.name`) });
     case 'chest':
       return t('hud.obj.chest');
     case 'altar':
@@ -99,7 +101,7 @@ export function useChoices(s: GameState, h: HeroState): DisambigOption[] {
     const ty = (tile - tx) / w;
     out.push({
       id: tgt.id,
-      label: interactLabel(tgt.kind),
+      label: interactLabel(tgt.kind, tgt.id),
       dir: compassDir(h.x, h.y, tx, ty),
       tile,
       action: { a: 'interact', id: tgt.id },

@@ -22,7 +22,7 @@ describe('rules regressions', () => {
     s = step(s, { a: 'door', id: 'd1' }).state;
     s = step(s, { a: 'roll' }).state;
     const r = step(s, { a: 'move', x: 6, y: 2 });
-    expect(r.events.map((e) => e.t)).toContain('death');
+    expect(r.events.map((e) => e.t)).toContain('down');
     expect(r.state.phase).toBe('heroes');
     expect(r.state.round).toBe(2);
     expect(activeHero(r.state).alive).toBe(true);
@@ -125,7 +125,7 @@ describe('rules regressions', () => {
       const s = structuredClone(base);
       s.rng = seed;
       const r = step(s, { a: 'end' });
-      if (!r.events.some((e) => e.t === 'death')) continue;
+      if (!r.events.some((e) => e.t === 'down')) continue;
       checked++;
       const hb = r.state.monsters[1];
       expect([hb.x, hb.y]).not.toEqual([10, 9]);

@@ -33,6 +33,8 @@ import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
 import { KeyMarks } from './keys';
+import { PlanMarks } from './planMarks';
+import type { FoePlan } from '../../engine/ai';
 import { isDelve } from '../../content/delve/spec';
 import { LightRig } from './lights';
 import { CameraRig, type CameraView } from './camera';
@@ -146,6 +148,7 @@ export class World {
   private hoverRaf = 0;
   private contextLost = false;
   private floaters = new Floaters(this.scene);
+  private plans = new PlanMarks((id) => this.figs.get(`monster:${id}`));
   private raf = 0;
   private last = 0;
   private time = 0;
@@ -374,7 +377,7 @@ export class World {
 
     for (const h of s.heroes) {
       const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
-      this.figs.add(`hero:${h.id}`, rig, h.x, h.y, h.alive && !h.escaped);
+      this.figs.add(`hero:${h.id}`, rig, h.x, h.y, (h.alive || h.downed !== undefined) && !h.escaped);
     }
     for (const m of s.monsters) this.figs.addMonster(m, this.sees(s, visible, m));
     if (s.companion) {
@@ -437,6 +440,7 @@ export class World {
     this.ownedMat = [];
     this.level.clear();
     this.floaters.clear();
+    this.plans.set([]);
     this.loot.clear();
     this.finds.clear();
     this.smoke.clear();
@@ -482,6 +486,9 @@ export class World {
   }
   setShown(key: FigureKey, shown: boolean) {
     this.figs.setShown(key, shown);
+  }
+  setDown(key: FigureKey, down: boolean) {
+    this.figs.setDown(key, down);
   }
   face(key: FigureKey, x: number, y: number) {
     this.figs.face(key, x, y);
@@ -980,6 +987,12 @@ export class World {
     this.overlay?.set(h, this.usable);
   }
 
+  /** What the foes in sight mean to do, over their heads (none: an empty list). */
+  setPlans(plans: readonly FoePlan[]) {
+    if (!this.plans.root.parent) this.scene.add(this.plans.root);
+    this.plans.set(plans);
+  }
+
   // ---------------------------------------------------------------- floating text
 
   floatText(at: THREE.Vector3, text: string, color: string, big = false, style: FloatStyle = {}) {
@@ -1321,6 +1334,7 @@ export class World {
     this.furnish?.update(dt, this.time, reduced);
     this.pieces?.update(dt, this.time);
     this.keyMarks?.update(dt, this.time);
+    this.plans.update(this.time, reduced);
     this.terrain?.update(dt, this.time);
     this.hazards?.update(dt, this.time);
     this.mood.update(dt, this.time, reduced);
@@ -1454,6 +1468,7 @@ export class World {
     this.tasks.cancel();
     this.realTasks.cancel();
     this.floaters.dispose();
+    this.plans.dispose();
     this.clearLevel();
     this.loot.dispose();
     this.finds.dispose();

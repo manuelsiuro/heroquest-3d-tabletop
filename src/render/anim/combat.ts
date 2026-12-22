@@ -1,12 +1,13 @@
 // Blows, spells and what follows them: attacks with their dice, damage, healing, deaths, casts and their effects on figures.
 
 import type * as THREE from 'three';
-import type { Actor, GameEvent, GameState, MonsterType, WeaponId } from '../../engine/types';
+import type { Actor, GameEvent, GameState, HeroSkillId, MonsterType, WeaponId } from '../../engine/types';
 import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
 import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spellTable';
 import { t } from '../../i18n';
+import type { BurstKind, RigAnim } from '../types';
 import { findBolt } from './finds';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
 
@@ -72,6 +73,15 @@ async function showAttackDice({ hooks }: AnimCtx, e: Extract<GameEvent, { t: 'at
   // blocks only count up to the number of hits
   await hooks.dice(req, { hits, blocks: blocks.slice(0, Math.max(0, hits.length)), damage: e.damage, crit: e.crit });
 }
+
+/** How each class skill looks and sounds. */
+const SKILL_SHOWS: Record<HeroSkillId, { anim: RigAnim; sound: string; burst?: BurstKind; shot?: 'arrow'; shake: number }> = {
+  battle_cry: { anim: 'cheer', sound: 'battle_cry', burst: 'crit', shake: 0.12 },
+  rune_aegis: { anim: 'cast', sound: 'rune_aegis', burst: 'seal', shake: 0.08 },
+  pinning_shot: { anim: 'shoot', sound: 'bow', shot: 'arrow', shake: 0.1 },
+  // (the step itself is the warp event's)
+  ash_step: { anim: 'cast', sound: 'spell_ember', burst: 'ash', shake: 0 },
+};
 
 export const combat = {
   attack: async (e, cx) => {
@@ -216,6 +226,49 @@ export const combat = {
     refreshVision();
   },
 
+  // a hero goes down: they lie there, and the company has a few rounds to reach them
+  down: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `hero:${e.hero}` as const;
+    hooks.sound('heroDown');
+    cx.mirror(e);
+    world.setWard(key, false);
+    world.setWebbed(key, false);
+    world.setDown(key, true);
+    world.fx.burst('dust', world.chest(key));
+    world.shake(0.2);
+    world.floatText(world.head(key), t('fx.down'), TEXT.alert, true, { dur: 2 });
+    await pause(1);
+    cx.refreshVision();
+  },
+
+  raise: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `hero:${e.hero}` as const;
+    const at = world.tileOf(key);
+    if (e.by) {
+      if (at) world.face(`hero:${e.by}`, at[0], at[1]);
+      world.anim(`hero:${e.by}`, 'cast');
+      await pause(0.35);
+    }
+    cx.mirror(e);
+    hooks.sound('raise');
+    world.setDown(key, false);
+    if (at && (at[0] !== e.x || at[1] !== e.y)) void world.slide(key, e.x, e.y, 0.3 * cx.speed);
+    world.fx.burst('mend', world.chest(key));
+    world.floatText(world.head(key), t('fx.raise'), TEXT.heal, true);
+    await pause(0.8);
+    cx.refreshVision();
+  },
+
+  pinned: async (e, cx) => {
+    const { world, pause } = cx;
+    const key = `monster:${e.id}` as const;
+    world.fx.burst('dust', world.chest(key));
+    world.floatText(cx.nameAt(key, 1), t('fx.pinned'), TEXT.web, true);
+    await pause(0.35);
+  },
+
   cast: async (e, cx) => {
     const { world, hooks, pause } = cx;
     const caster = `hero:${e.hero}`;
@@ -254,11 +307,20 @@ export const combat = {
   skill: async (e, cx) => {
     const { world, hooks, pause } = cx;
     const key = `hero:${e.hero}`;
-    world.anim(key, e.skill === 'battle_cry' ? 'cheer' : 'cast');
-    hooks.sound(e.skill === 'battle_cry' ? 'battle_cry' : 'rune_aegis');
-    world.fx.burst(e.skill === 'battle_cry' ? 'crit' : 'seal', world.chest(key));
+    const show = SKILL_SHOWS[e.skill];
+    if (e.target) {
+      const at = world.tileOf(figureOf(e.target));
+      if (at) world.face(key, at[0], at[1]);
+    }
+    const dur = world.anim(key, show.anim);
+    hooks.sound(show.sound);
+    if (show.burst) world.fx.burst(show.burst, world.chest(key));
     world.floatText(world.head(key), t(`skill.${e.skill}.name`), TEXT.buff, true);
-    world.shake(e.skill === 'battle_cry' ? 0.12 : 0.08);
+    if (show.shot && e.target) {
+      await pause(dur * 0.42);
+      await pause(world.fx.bolt(show.shot, world.chest(key), world.chest(figureOf(e.target))) * 0.85);
+    }
+    world.shake(show.shake);
     await pause(0.45);
   },
 

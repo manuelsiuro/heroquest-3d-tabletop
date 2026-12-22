@@ -3,7 +3,7 @@
 import { DREAD } from '../content/dread';
 import type { FindId } from '../content/finds/finds';
 import type { EventCardId } from '../content/events';
-import { MONSTERS } from '../content/monsters';
+import { moveKey } from '../content/bosses';
 import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
@@ -462,9 +462,9 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'signature': {
         const m = s.monsters.find((mm) => mm.id === e.id);
-        const move = m && MONSTERS[m.type].signature;
+        const move = m && moveKey(m);
         // the move's name is the creature's own: read in both languages when shown
-        if (m && move) push(ref('log.signature', { monster: mon(e.id), move: ref(`sig.${m.type}`) }), 'danger');
+        if (move) push(ref('log.signature', { monster: mon(e.id), move: ref(move) }), 'danger');
         break;
       }
       case 'blink':
@@ -481,6 +481,15 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'skill':
         push(ref('log.skill', { hero: heroName(e.hero), skill: ref(`skill.${e.skill}.name`) }), 'magic');
+        break;
+      case 'down':
+        push(ref('log.down', { hero: heroName(e.hero), n: e.rounds }), 'danger');
+        break;
+      case 'raise':
+        push(e.by ? ref('log.raise', { hero: heroName(e.hero), by: heroName(e.by) }) : ref('log.carried', { hero: heroName(e.hero) }), 'victory');
+        break;
+      case 'pinned':
+        push(ref('log.pinned', { monster: mon(e.id) }), 'combat');
         break;
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line
@@ -504,6 +513,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'findStep':
       case 'findPower':
       case 'step':
+      case 'travel':
       case 'monsterRoll':
       case 'lever':
       case 'xp':

@@ -4,6 +4,7 @@ import { useEffect, type RefObject } from 'react';
 import { SPELLS } from '../../../content/spells';
 import { blastTiles } from '../../../engine/combatPreview';
 import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, pieceTargets } from '../../../engine/queries';
+import { canTravel, travelPath } from '../../../engine/travel';
 import { HERO_ORDER, type GameState, type HeroClass, type HeroState } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
 import { isTileTarget, modePicksTile, type Mode } from './modes';
@@ -74,7 +75,8 @@ export function useBoardHighlights(
       return;
     }
     w.setTargets(canAct(s, h) ? attackTargets(s, h).map((m) => `monster:${m.id}`) : []);
-    const path = hover != null && reach?.get(hover);
+    // out of this turn's reach, with no foe in sight: the way the company would walk together
+    const path = hover != null && (reach?.get(hover) ?? (canTravel(s) ? travelPath(s, h, hover) : null));
     const barrels = targetTiles(s, pieceTargets(s, h));
     const hoveredBarrel =
       hover != null && canAct(s, h)
@@ -82,7 +84,7 @@ export function useBoardHighlights(
         : undefined;
     w.setHighlights({
       reach: reach ? reach.keys() : [],
-      path: path ? path : undefined,
+      path: path || undefined,
       aoe: hoveredBarrel ? blastTiles(s, hoveredBarrel.x, hoveredBarrel.y, 1) : undefined,
       targets: barrels.length ? barrels : undefined,
       hover,

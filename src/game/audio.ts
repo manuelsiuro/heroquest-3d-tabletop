@@ -358,6 +358,14 @@ class AudioEngine {
         this.duckFor(2);
         [392, 349, 311, 262].forEach((f, i) => this.tone(f, 0.9, { type: 'triangle', vol: 0.1, delay: i * 0.28, rev: 0.6 }));
         break;
+      case 'heroDown':
+        this.duckFor(1.2);
+        this.tone(98, 0.5, { type: 'sine', vol: 0.2, slide: 0.55 });
+        [349, 262].forEach((f, i) => this.tone(f, 0.8, { type: 'triangle', vol: 0.09, delay: 0.12 + i * 0.3, rev: 0.6 }));
+        break;
+      case 'raise':
+        [262, 330, 392, 523].forEach((f, i) => this.tone(f, 0.55, { type: 'triangle', vol: 0.07, delay: i * 0.09, rev: 0.5 }));
+        break;
       case 'spell_ember':
         this.hiss(0.8, { freq: 400, sweep: 4, q: 0.8, vol: 0.22, rev: 0.3 });
         this.tone(90, 0.6, { type: 'sawtooth', vol: 0.1, slide: 1.6, filter: 900 });

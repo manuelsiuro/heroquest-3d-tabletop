@@ -7,7 +7,7 @@ import { campBuy, campSellValuables, campStock, sellable, sellGoods, valuablesWo
 import type { GameState } from '../src/engine/types';
 import { linesFor } from '../src/ui/chronicle';
 import { pickOutcome } from '../src/ui/screens/game/pick';
-import { hero, ok, sandbox, tile } from './helpers';
+import { hero, ok, revive, sandbox, tile } from './helpers';
 
 const rich = (): Campaign => {
   const c = newCampaign();
@@ -109,9 +109,12 @@ describe('a trader on the map', () => {
     expect(tap(s)).toEqual({ trade: 'v1' });
   });
 
-  it('further away, says who they are; within reach, is walked to', () => {
+  it('further away, the company walks there; with a foe in sight, says who they are; within reach, is walked to', () => {
     const s = at(1, 4);
-    expect(tap(s)).toEqual({ tip: tile(s, 1, 4) });
+    expect(tap(s)).toEqual({ dispatch: { a: 'travel', hero: 'sellsword', x: 1, y: 4 } });
+    const watched = structuredClone(s);
+    revive(watched, watched.monsters[0].id, 3, 2);
+    expect(tap(watched)).toEqual({ tip: tile(s, 1, 4) });
     const rolled = ok(s, { a: 'roll' }).state;
     hero(rolled, 'sellsword').turn.moveLeft = 6;
     const out = tap(rolled);

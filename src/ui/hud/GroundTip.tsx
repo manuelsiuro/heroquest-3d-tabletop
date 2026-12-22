@@ -1,11 +1,15 @@
 import { COLLAPSE } from '../../content/collapse';
+import { moveOf } from '../../content/bosses';
 import { EVENTS } from '../../content/events';
+import type { FoePlan } from '../../engine/ai';
 import { MONSTERS, isCreature } from '../../content/monsters';
 import { previewAttack, previewSpell } from '../../engine/combatPreview';
 import { attackTargets, boardOfState, canAct, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
 import { lootList } from '../chronicle';
+import { signatureText } from '../creatureText';
+import { Icon } from '../forge/icons';
 import { eliteRule, foeBehaviour, pieceRule } from '../contentText';
 import { cap, monsterName, tr } from '../text';
 
@@ -54,17 +58,22 @@ export function GroundTip({
   state: s,
   tip,
   spell,
+  plans,
   onDismiss,
 }: {
   state: GameState;
   tip: { tile: number; x: number; y: number; touch?: boolean };
   spell?: SpellId;
+  /** What the foes in sight mean to do (none: not shown). */
+  plans: readonly FoePlan[];
   onDismiss?(): void;
 }) {
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
   const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader } = at;
   const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
+  const move = foe?.boss && !isCreature(foe.type) ? moveOf(foe) : undefined;
+  const plan = foe && plans.find((p) => p.id === foe.id);
   const active = s.phase === 'heroes' ? s.heroes.find((h) => h.id === s.active) : undefined;
   const spellPrev = foe && active && spell ? previewSpell(s, active.id, spell, foe.id) : null;
   const atkPrev =
@@ -114,6 +123,12 @@ export function GroundTip({
               )}
             </span>
           )}
+          {plan && (
+            <span className="mt-1 flex items-center gap-1.5 text-[#ffb08c]">
+              <Icon name="eye" size={13} className="shrink-0" />
+              {t(plan.kind === 'power' && !plan.hero ? 'plan.powerAll' : `plan.${plan.kind}`, { hero: plan.hero ? t(`hero.${plan.hero}.name`) : '' })}
+            </span>
+          )}
           {foe.elite && (
             <span className="mt-1 block">
               <span className="mr-1.5 inline-block rounded-sm bg-[#5a1e0c] px-1.5 py-px font-display text-[0.6875rem] font-bold tracking-[0.08em] text-[#ffd29a] uppercase shadow-[0_0_0_1px_#a0522d]">
@@ -122,6 +137,7 @@ export function GroundTip({
               {eliteRule(foe.elite)}
             </span>
           )}
+          {move && <span className="mt-0.5 block text-[#d6c6a8] italic">{signatureText(move)}</span>}
           {ways && <span className="mt-0.5 block text-[#d6c6a8] italic">{ways}</span>}
         </span>
       )}

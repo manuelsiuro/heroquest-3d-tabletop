@@ -6,6 +6,7 @@ export const KEYS = {
   heroes: ['Digit1', 'Digit2', 'Digit3', 'Digit4'],
   roll: ['KeyR'],
   attack: ['KeyF'],
+  skill: ['KeyQ'],
   spells: ['KeyC'],
   treasure: ['KeyT'],
   traps: ['KeyP'],

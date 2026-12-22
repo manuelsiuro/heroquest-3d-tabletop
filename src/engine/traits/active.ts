@@ -4,12 +4,12 @@
 
 import { findHas } from '../../content/finds/sum';
 import { AIL_ROUNDS, type SigStep } from '../../content/bestiary/traits';
-import { MONSTERS } from '../../content/monsters';
+import { moveOf } from '../../content/bosses';
 import { damageHero, mindResist, resolveAttack } from '../combat';
 import { heroActor, monsterActor, type Ctx } from '../ctx';
 import { eventful, knockBack } from '../foeWays';
 import { lineOfSight, passable } from '../los';
-import { hazardous, inSmoke, isFree, onBoard, terrainAt, terrainRule } from '../queries';
+import { hazardous, inSmoke, isFree, onBoard, pinned, terrainAt, terrainRule } from '../queries';
 import { spawnNear } from '../spawn';
 import { DX, DY, type HeroState, type MonsterState, type MonsterType } from '../types';
 import { changeDread, setTerrainTiles, updateVision } from '../world';
@@ -64,7 +64,7 @@ function drag(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
 
 /** m vanishes and appears next to hero h. */
 function leap(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
-  if (gap(m, h) <= 1) return false;
+  if (gap(m, h) <= 1 || pinned(ctx.s, m)) return false;
   const at = besides(ctx, h.x, h.y, m.x, m.y, false);
   if (!at) return false;
   [m.x, m.y] = at;
@@ -164,16 +164,22 @@ function onSelf(ctx: Ctx, m: MonsterState, first: HeroState, step: SigStep): boo
 const CALL_MAX = 4;
 const allies = (ctx: Ctx, kind: string) => ctx.s.monsters.filter((o) => o.alive && o.type === kind).length;
 
-function signature(ctx: Ctx, m: MonsterState): boolean {
-  const sg = MONSTERS[m.type].signature;
-  if (!sg || !ready(ctx, m, 'signature', sg.every)) return false;
+/** The heroes foe m's own move would reach now, or null while it rests or nobody is in reach. */
+function signatureTargets(ctx: Ctx, m: MonsterState): HeroState[] | null {
+  const sg = moveOf(m);
+  if (!sg || !ready(ctx, m, 'signature', sg.every)) return null;
   const seen = inReach(ctx, m, sg.range);
-  if (!seen.length) return false;
-  const weakest = () => seen.slice().sort((a, c) => a.body - c.body)[0];
-  const targets = sg.aim === 'all' ? seen : [sg.aim === 'nearest' ? seen[0] : sg.aim === 'farthest' ? seen[seen.length - 1] : weakest()];
+  if (!seen.length) return null;
+  if (sg.aim === 'all') return seen;
+  return [sg.aim === 'nearest' ? seen[0] : sg.aim === 'farthest' ? seen[seen.length - 1] : seen.slice().sort((a, c) => a.body - c.body)[0]];
+}
+
+function signature(ctx: Ctx, m: MonsterState): boolean {
+  const targets = signatureTargets(ctx, m);
+  if (!targets) return false;
   mark(m, 'signature', ctx.s.round);
   ctx.ev.push({ t: 'signature', id: m.id });
-  for (const step of sg.steps) {
+  for (const step of moveOf(m)!.steps) {
     if (!m.alive || ctx.s.phase !== 'enemies') break;
     if (onSelf(ctx, m, targets[0], step)) continue;
     for (const h of targets) if (onBoard(h) && m.alive) onHero(ctx, m, h, step);
@@ -181,15 +187,54 @@ function signature(ctx: Ctx, m: MonsterState): boolean {
   return true;
 }
 
+/** The move foe m would spend its next turn on, if any, and the one hero it is aimed at, if one (traitTurn below plays them in this order). */
+export function plannedPower(ctx: Ctx, m: MonsterState): { hero?: HeroState } | null {
+  const move = signatureTargets(ctx, m);
+  if (move) return moveOf(m)!.aim === 'all' ? {} : { hero: move[0] };
+  const t = traitsOf(m);
+  if (!t) return null;
+  if (t.breath && ready(ctx, m, 'breath', t.breath[2]) && inReach(ctx, m, t.breath[1]).length) return {};
+  if (t.summon && canSummon(ctx, m)) return {};
+  if (t.mend && mendTarget(ctx, m)) return {};
+  const hexed = t.hex && hexTarget(ctx, m);
+  if (hexed) return { hero: hexed };
+  const held = t.gaze && gazeTarget(ctx, m);
+  return held ? { hero: held } : null;
+}
+
+const canSummon = (ctx: Ctx, m: MonsterState): boolean => {
+  const { summon } = traitsOf(m)!;
+  return (did(m, 'summoned') ?? 0) < summon![2] && ready(ctx, m, 'summon', summon![1]) && inReach(ctx, m, 8).length > 0;
+};
+
+/** The most hurt foe a mender would tend. */
+const mendTarget = (ctx: Ctx, m: MonsterState): MonsterState | undefined => {
+  const [, range, every] = traitsOf(m)!.mend!;
+  if (!ready(ctx, m, 'mend', every)) return undefined;
+  return ctx.s.monsters
+    .filter((o) => o !== m && o.alive && o.aware && o.body < o.maxBody && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) <= range)
+    .sort((a, c) => c.maxBody - c.body - (a.maxBody - a.body))[0];
+};
+
+const hexTarget = (ctx: Ctx, m: MonsterState): HeroState | undefined => {
+  const [ail, , , range, every] = traitsOf(m)!.hex!;
+  return ready(ctx, m, 'hex', every) ? inReach(ctx, m, range).find((o) => !o.ails?.[ail]) : undefined;
+};
+
+const gazeTarget = (ctx: Ctx, m: MonsterState): HeroState | undefined => {
+  const [range, every] = traitsOf(m)!.gaze!;
+  return ready(ctx, m, 'gaze', every) ? inReach(ctx, m, range).find((o) => o.webbed === undefined || o.webbed < ctx.s.round) : undefined;
+};
+
 // ---------------------------------------------------------------- on its turn
 
 /** The start of a creature's turn. True when it used its turn. */
 export function traitTurn(ctx: Ctx, m: MonsterState): boolean {
   const { s } = ctx;
   const t = traitsOf(m);
-  if (!t) return false;
-  if (t.regen) restore(ctx, m, t.regen, 'regen');
+  if (t?.regen) restore(ctx, m, t.regen, 'regen');
   if (signature(ctx, m)) return true;
+  if (!t) return false;
 
   if (t.breath && ready(ctx, m, 'breath', t.breath[2])) {
     const seen = inReach(ctx, m, t.breath[1]);
@@ -200,40 +245,31 @@ export function traitTurn(ctx: Ctx, m: MonsterState): boolean {
       return true;
     }
   }
-  if (t.summon && (did(m, 'summoned') ?? 0) < t.summon[2] && ready(ctx, m, 'summon', t.summon[1]) && inReach(ctx, m, 8).length) {
+  if (t.summon && canSummon(ctx, m)) {
     mark(m, 'summon', s.round);
     mark(m, 'summoned', (did(m, 'summoned') ?? 0) + 1);
     if (spawnNear(ctx, t.summon[0] as MonsterType, m.x, m.y, 'ritual')) return true;
   }
-  if (t.mend && ready(ctx, m, 'mend', t.mend[2])) {
-    const [n, range] = t.mend;
-    const hurt = s.monsters
-      .filter((o) => o !== m && o.alive && o.aware && o.body < o.maxBody && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) <= range)
-      .sort((a, c) => c.maxBody - c.body - (a.maxBody - a.body))[0];
-    if (hurt) {
-      mark(m, 'mend', s.round);
-      restore(ctx, hurt, n, 'mend');
-      return true;
-    }
+  const hurt = t.mend && mendTarget(ctx, m);
+  if (hurt) {
+    mark(m, 'mend', s.round);
+    restore(ctx, hurt, t.mend![0], 'mend');
+    return true;
   }
-  if (t.hex && ready(ctx, m, 'hex', t.hex[4])) {
-    const [ail, n, rounds, range] = t.hex;
-    const h = inReach(ctx, m, range).find((o) => !o.ails?.[ail]);
-    if (h) {
-      mark(m, 'hex', s.round);
-      ctx.ev.push({ t: 'trait', id: m.id, trait: 'hex', hero: h.id });
-      if (!mindResist(ctx, h, 'hex')) setAil(ctx, h, ail, n, rounds);
-      return true;
-    }
+  const hexed = t.hex && hexTarget(ctx, m);
+  if (hexed) {
+    const [ail, n, rounds] = t.hex!;
+    mark(m, 'hex', s.round);
+    ctx.ev.push({ t: 'trait', id: m.id, trait: 'hex', hero: hexed.id });
+    if (!mindResist(ctx, hexed, 'hex')) setAil(ctx, hexed, ail, n, rounds);
+    return true;
   }
-  if (t.gaze && ready(ctx, m, 'gaze', t.gaze[1])) {
-    const h = inReach(ctx, m, t.gaze[0]).find((o) => o.webbed === undefined || o.webbed < s.round);
-    if (h) {
-      mark(m, 'gaze', s.round);
-      ctx.ev.push({ t: 'trait', id: m.id, trait: 'gaze', hero: h.id });
-      if (!mindResist(ctx, h, 'gaze')) root(ctx, m, h);
-      return true;
-    }
+  const held = t.gaze && gazeTarget(ctx, m);
+  if (held) {
+    mark(m, 'gaze', s.round);
+    ctx.ev.push({ t: 'trait', id: m.id, trait: 'gaze', hero: held.id });
+    if (!mindResist(ctx, held, 'gaze')) root(ctx, m, held);
+    return true;
   }
   // these two leave it its turn
   if (t.pull && ready(ctx, m, 'pull', t.pull[1])) {

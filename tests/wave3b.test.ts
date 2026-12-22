@@ -19,7 +19,6 @@ import { canHealWound, finishQuest, forgeUpgrade, healWound, newCampaign } from 
 import { FOCUS_FORGE_COST, RUNE_FORGE_COST, buy, canForge, tradeInRefund } from '../src/engine/gear';
 import { spellDice } from '../src/engine/growth';
 import { heroAtk, heroDef } from '../src/engine/queries';
-import { runEnemyPhase } from '../src/engine/ai';
 import { playEvent, tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
@@ -271,29 +270,6 @@ describe('Wave 3B-3: gold sinks, treasure scaling, boss signatures, mini-bosses 
     expect(cachePoolFor(4)).toEqual(CACHE_POOL);
     expect(cachePoolFor(5)).toContain('war_axe');
     expect(cachePoolFor(5)).toContain('plate');
-  });
-
-  it('triggers telegraphed boss signature ability on cooldown without skipping boss turn', () => {
-    const q = questById('bellfield');
-    const s = createGame(q, newCampaign().party, 3);
-    const boss = s.monsters.find((m) => m.boss)!;
-    boss.aware = true;
-    boss.phase = 2;
-    s.round = 4;
-    // Place hero within 4 tiles and in sight of boss
-    const h = s.heroes[0];
-    h.x = boss.x - 1;
-    h.y = boss.y;
-    const ev: any[] = [];
-    runEnemyPhase({ s, b: boardOf(q), q, ev });
-    expect(boss.sigRound).toBe(4);
-    expect(ev.some((e) => e.t === 'vents' || e.t === 'masonry')).toBe(true);
-
-    // Next round (round 5) should still be on 3-round cooldown
-    s.round = 5;
-    const ev2: any[] = [];
-    runEnemyPhase({ s, b: boardOf(q), q, ev: ev2 });
-    expect(boss.sigRound).toBe(4);
   });
 
   it('applies distinct secondary effects for biome event cards', () => {

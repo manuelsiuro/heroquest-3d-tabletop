@@ -21,8 +21,8 @@ export interface HeroClassDef {
   startDraughts?: number;
   /** A free extra strike after a kill, once per turn. */
   cleave?: boolean;
-  /** Once-per-quest free active martial skill. */
-  skill?: HeroSkillId;
+  /** The class skill: free, once a quest (content/skills.ts). */
+  skill: HeroSkillId;
   color: string;
 }
 
@@ -64,6 +64,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     schools: 1,
     defaultSchools: ['grove'],
     bow: 2,
+    skill: 'pinning_shot',
     color: '#2e8b57',
   },
   arcanist: {
@@ -76,6 +77,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     schools: 2,
     defaultSchools: ['ember', 'frost'],
     startDraughts: 1,
+    skill: 'ash_step',
     color: '#3b6fd8',
   },
 };

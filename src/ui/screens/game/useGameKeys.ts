@@ -48,6 +48,7 @@ export function useGameKeys(o: {
     const map: Record<string, () => void> = {
       [KEYS.roll[0]]: () => o.act('roll'),
       [KEYS.attack[0]]: () => o.act('attack'),
+      [KEYS.skill[0]]: () => o.act('skill'),
       [KEYS.treasure[0]]: () => o.act('treasure'),
       [KEYS.traps[0]]: () => o.act('traps'),
       [KEYS.use[0]]: () => o.act('use'),

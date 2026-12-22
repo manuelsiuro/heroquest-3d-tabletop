@@ -55,6 +55,8 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
+import { MONSTERS } from '../src/content/monsters';
+import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
 import { createGame } from '../src/engine/state';
@@ -580,6 +582,8 @@ function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
   const keep = relicKept(s, h);
   const hold = keep && q.objective.kind === 'slay' ? q.objective.target : heldWarden(s)?.id;
   const foes = s.monsters.filter((m) => monsterVisible(s, vis, m) && m.id !== hold);
+  const down = rescueGoal(s, h);
+  if (down) return down;
   // the place is collapsing: everyone runs for the exit
   if (s.collapse) return q.exit!;
   if (foes.length) {
@@ -626,6 +630,9 @@ function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
     }
   }
 }
+
+/** Steps a round the bot counts on to reach a friend on the ground. */
+const RESCUE_PACE = 7;
 
 /** The bot kindles a brazier it touches once dread is at least this. */
 const KINDLE_AT = 5;
@@ -755,12 +762,36 @@ function unbar(run: BotRun, h: HeroState, door: DoorState, depth = 0): number[] 
   return bash() ?? toDoor();
 }
 
+/** An arcanist in reach of a blade vanishes to the tile farthest from every foe. */
+function stepAway(run: BotRun, h: HeroState) {
+  const s = run.state;
+  if (!meleeTargets(s, h).length || (h.body > h.maxBody / 2 && meleeTargets(s, h).length < 2)) return;
+  const { w } = boardOfState(s);
+  const vis = visibleOf(s);
+  const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
+  const far = (i: number) => Math.min(...foes.map((m) => Math.abs(m.x - (i % w)) + Math.abs(m.y - Math.floor(i / w))));
+  const to = skillTargets(s, h).map(Number).sort((a, c) => far(c) - far(a))[0];
+  if (to !== undefined && far(to) > 2) act(run, { a: 'skill', x: to % w, y: Math.floor(to / w) });
+}
+
+/** A friend on the ground whom hero h can still reach in time. */
+function rescueGoal(s: GameState, h: HeroState): [number, number] | null {
+  const down = s.heroes.filter((x) => x.downed !== undefined);
+  if (!down.length) return null;
+  const near = nearestByPlan(s, h, down.map((x): [number, number] => [x.x, x.y]));
+  const left = Math.max(...down.map((x) => x.downed! - s.round + 1));
+  return near && near.len <= left * RESCUE_PACE ? near.at : null;
+}
+
 function tryAction(run: BotRun): void {
   const s = run.state;
   const h = activeHero(s);
   if (useSome(run)) return;
-  // objective interactions first
   const inter = interactables(s, h);
+  // a friend on the ground before anything else
+  const fallen = s.heroes.find((x) => x.downed !== undefined && inter.includes(x.id));
+  if (fallen && act(run, { a: 'interact', id: fallen.id })) return;
+  // objective interactions first
   const o = questOf(s).objective;
   const priority = inter.find(
     (id) =>
@@ -833,6 +864,10 @@ function tryAction(run: BotRun): void {
   // Martial hero active class skills (free action, once per quest)
   if (canUseSkill(s, h)) {
     if (h.cls === 'sellsword' && (melee.some((m) => m.body >= 2 || m.boss) || melee.length >= 2)) act(run, { a: 'skill' });
+    else if (h.cls === 'ranger') {
+      const t = s.monsters.filter((m) => m.id !== spare && !MONSTERS[m.type].ranged && (m.boss || m.body >= 3) && skillTargets(s, h).includes(m.id)).sort((a, c) => Number(c.boss) - Number(a.boss) || c.atk - a.atk)[0];
+      if (t) act(run, { a: 'skill', target: t.id });
+    } else if (h.cls === 'arcanist') stepAway(run, h);
     else if (h.cls === 'runesmith' && (h.webbed !== undefined || melee.length >= 2 || melee.some((m) => m.boss) || h.body <= h.maxBody * 0.5)) act(run, { a: 'skill' });
   }
   const pick = (list: typeof targets) =>

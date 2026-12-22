@@ -15,6 +15,8 @@ export interface DifficultyDef {
   rewardMult: number;
   /** Grimdark: fallen heroes return wounded (-1 maxBody per wound, capped at MAX_WOUNDS). */
   woundsOnFall: boolean;
+  /** Rounds an ally has to help up a hero who goes down (one less for each fall before it, never none). */
+  downRounds: number;
   /** Whether safe undo-last-move is permitted. */
   allowUndo: boolean;
 }
@@ -28,6 +30,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
     startDread: 0,
     rewardMult: 0.85,
     woundsOnFall: false,
+    downRounds: 4,
     allowUndo: true,
   },
   standard: {
@@ -38,6 +41,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
     startDread: 0,
     rewardMult: 1,
     woundsOnFall: false,
+    downRounds: 3,
     allowUndo: true,
   },
   grimdark: {
@@ -48,6 +52,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
     startDread: 2,
     rewardMult: 1.25,
     woundsOnFall: true,
+    downRounds: 2,
     allowUndo: false,
   },
 };

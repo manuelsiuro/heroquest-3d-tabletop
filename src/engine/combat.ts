@@ -14,11 +14,12 @@ import { cheb } from './board';
 import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { dropHeroKeys, dropMonsterKey } from './doors';
+import { goDown } from './downed';
 import { awardKill, rushHeal } from './growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
-import { hazardous, heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard, monsterVisible, visibleOf } from './queries';
+import { hazardous, heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, visibleOf } from './queries';
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
 import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
@@ -173,8 +174,7 @@ export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDa
     ctx.ev.push({ t: 'findSave', hero: h.id, id: saver.id });
     return;
   }
-  h.alive = false;
-  ctx.ev.push({ t: 'death', who: heroActor(h.id) });
+  goDown(ctx, h);
   if (h.relic) {
     ctx.s.dropped.push({ x: h.x, y: h.y, relic: h.relic });
     ctx.ev.push({ t: 'drop', hero: h.id, relic: h.relic });
@@ -320,7 +320,7 @@ function whenHurt(ctx: Ctx, m: MonsterState) {
       ctx.ev.push({ t: 'trait', id: m.id, trait: 'split' });
     }
   }
-  if (t.slip && did(m, 'slip') !== s.round && heroGap(s, m.x, m.y) <= 1) {
+  if (t.slip && !pinned(s, m) && did(m, 'slip') !== s.round && heroGap(s, m.x, m.y) <= 1) {
     const here = heroGap(s, m.x, m.y);
     const at = nearestFree(ctx, m.x, m.y, false, (i) => {
       const x = i % b.w;

@@ -11,7 +11,6 @@ import {
   canSearchTraps,
   canSearchTreasure,
   canUse,
-  canUseSkill,
   disarmable,
   holyWaterTargets,
   interactTargets,
@@ -20,12 +19,13 @@ import {
   pieceTargets,
   boardOfState,
 } from '../../engine/queries';
+import { skillTargets } from '../../engine/skills';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
 import { tradersNear } from '../../engine/trade';
-import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
+import { BELT_ITEMS, type BeltItem, type GameState, type HeroSkillId, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
 import { useCssVarHeight } from '../components/hooks';
-import { beltError, beltRule, interactTip, spellDesc } from '../contentText';
+import { beltError, beltRule, interactTip, skillDesc, spellDesc } from '../contentText';
 import { Icon, IconName } from '../forge/icons';
 import { ItemArt } from '../forge/itemArt';
 import { SpellArt } from '../forge/spellArt';
@@ -55,10 +55,11 @@ interface Btn {
   badge?: number;
 }
 
-export type UseKind = 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock';
+export type UseKind = 'helpUp' | 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock';
 
 /** What the Use action is called for each kind of thing the engine lets a hero use (interactTargets). */
 const USE_OF: Record<InteractKind, UseKind> = {
+  fallen: 'helpUp',
   chest: 'interact',
   altar: 'interact',
   shrine: 'pray',
@@ -83,7 +84,9 @@ export function interactKind(s: GameState, target: Pick<InteractTarget, 'id' | '
   return USE_OF[target.kind];
 }
 
-const USE_ICON: Record<UseKind, IconName> = { kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
+const USE_ICON: Record<UseKind, IconName> = { helpUp: 'hand', kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
+
+const SKILL_ICON: Record<HeroSkillId, IconName> = { battle_cry: 'flame', rune_aegis: 'shield', pinning_shot: 'bow', ash_step: 'boots' };
 
 export const ActionBar = memo(function ActionBar(props: {
   state: GameState;
@@ -131,7 +134,7 @@ export const ActionBar = memo(function ActionBar(props: {
   const unlock = doorsNear.length > 0 && s.doors.some((d) => d.id === doorsNear[0] && d.lock !== undefined);
   const bash = h ? bashTargets(s, h) : [];
   const skill = h ? HEROES[h.cls].skill : undefined;
-  const skillReady = h ? canUseSkill(s, h) : false;
+  const skillReady = h ? skillTargets(s, h).length > 0 : false;
   const btns: Btn[] = h
     ? [
         {
@@ -169,14 +172,14 @@ export const ActionBar = memo(function ActionBar(props: {
           ? [
               {
                 id: 'skill' as const,
-                icon: skill === 'battle_cry' ? ('flame' as const) : ('shield' as const),
+                icon: SKILL_ICON[skill],
                 label: t(`skill.${skill}.name`),
                 short: t(`skill.${skill}.name`),
-                tip: t(`skill.${skill}.desc`),
+                tip: skillDesc(skill),
+                code: keyOf('skill'),
                 enabled: skillReady,
-                reason: h.usedSkill ? 'inv.used' : null,
+                reason: h.usedSkill ? 'inv.used' : 'err.noTarget',
                 show: true,
-                primary: false,
               },
             ]
           : []),
@@ -409,7 +412,7 @@ export const ActionBar = memo(function ActionBar(props: {
             const on = live && b.enabled;
             const reason = !on && b.reason ? t(b.reason) : '';
             const pressed =
-              (b.id === 'attack' && props.mode?.kind === 'attack') || (b.id === 'spells' && spellsOpen) || (b.id === 'belt' && (beltOpen || props.mode?.kind === 'belt'));
+              (b.id === 'attack' && props.mode?.kind === 'attack') || (b.id === 'skill' && props.mode?.kind === 'skill') || (b.id === 'spells' && spellsOpen) || (b.id === 'belt' && (beltOpen || props.mode?.kind === 'belt'));
             return (
               <button
                 key={b.id}

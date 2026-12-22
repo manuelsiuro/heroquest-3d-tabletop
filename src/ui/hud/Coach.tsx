@@ -1,4 +1,5 @@
 import { activeHero, adjacentDoors, boardOfState, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
+import { canTravel } from '../../engine/travel';
 import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
@@ -18,6 +19,8 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
   switch (e.t) {
     case 'roll':
       return coachDone(c, 'roll');
+    case 'travel':
+      return coachDone(c, 'travel');
     case 'door':
       return coachDone(c, 'move');
     case 'attack':
@@ -53,6 +56,7 @@ export function coachTip(s: GameState, c: CoachState): string | null {
     (k === 'treasure' && s.searchedRooms.length > 0) ||
     // the tide tip has its moment in rounds 3 and 4, or until the meter is opened
     (k === 'tide' && s.round > 4);
+  if (s.heroes.some((x) => x.downed !== undefined)) return 'fallen';
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';
@@ -61,6 +65,8 @@ export function coachTip(s: GameState, c: CoachState): string | null {
   if (s.round >= 3 && !foes && !done('tide') && h.turn.rolled == null) return 'tide';
   if (done('attack') && !foes && !done('treasure') && canSearchTreasure(s, h) == null) return 'treasure';
   if ((h.turn.acted || (h.turn.rolled != null && h.turn.moveLeft === 0)) && !done('end')) return 'end';
+  // the fight over and the room searched: the company can walk on as one
+  if (done('treasure') && !done('travel') && canTravel(s) && h.turn.rolled == null) return 'travel';
   if (done('treasure') && !done('traps') && canSearchTraps(s, h) == null && b.region[h.y * b.w + h.x] === 0) return 'traps';
   if (done('treasure')) return 'stair';
   return null;

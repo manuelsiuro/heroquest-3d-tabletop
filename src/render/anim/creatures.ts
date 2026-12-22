@@ -2,7 +2,7 @@
 // lord's signature move, a leap from nowhere, a hero dragged or rooted.
 
 import { t } from '../../i18n';
-import { MONSTERS } from '../../content/monsters';
+import { moveOf } from '../../content/bosses';
 import { getLang } from '../../i18n';
 import { monsterById } from '../../engine/queries';
 import type { GameEvent } from '../../engine/types';
@@ -54,7 +54,7 @@ export const creatures = {
     const { world, hooks, pause } = cx;
     const key = `monster:${e.id}` as const;
     const m = monsterById(cx.sh, e.id);
-    const sg = m && MONSTERS[m.type].signature;
+    const sg = m && moveOf(m);
     if (!sg) return;
     hooks.sound('slam');
     world.floatText(world.head(key), sg.name[getLang()], TEXT.crit, true);

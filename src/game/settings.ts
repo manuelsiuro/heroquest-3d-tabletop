@@ -17,6 +17,8 @@ export interface Settings {
   fast: boolean;
   coach: boolean;
   tapToConfirm: boolean;
+  /** The foes' plans show over their heads. */
+  plans: boolean;
 }
 
 const prefersReduced = () =>
@@ -34,6 +36,7 @@ export const DEFAULTS: Settings = {
   fast: false,
   coach: true,
   tapToConfirm: false,
+  plans: true,
 };
 
 /** The settings with a fixed set of values: a saved value outside it is dropped. */

@@ -78,6 +78,7 @@ export const healFull = (who: Who) => (ctx: Ctx) => {
     if (h.escaped) continue;
     h.body = h.maxBody;
     h.alive = true;
+    delete h.downed;
   }
 };
 

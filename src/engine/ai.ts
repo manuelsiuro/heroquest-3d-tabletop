@@ -15,8 +15,9 @@
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { lineOfSight } from './los';
-import { cheapest, costed, stepsTo } from './path';
+import { cheapest, costed, stepsTo, type BfsResult } from './path';
 import {
+  boardOfState,
   companionAt,
   heroAt,
   monsterById,
@@ -27,6 +28,8 @@ import {
   monsterWalkBonus,
   moveCost,
   onBoard,
+  pinned,
+  questOf,
   standable,
   terrainRule,
   touching,
@@ -34,16 +37,16 @@ import {
 } from './queries';
 import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
-import { afterBlow, castWeb, ghostDoors, leaderDice } from './foeWays';
+import { afterBlow, castWeb, ghostDoors, leaderDice, webTarget } from './foeWays';
 import { gatherAt } from './loot';
-import { afterWound, leaveTrail, skims, traitTurn } from './traits/active';
+import { afterWound, leaveTrail, plannedPower, skims, traitTurn } from './traits/active';
 import { foeDice, traitsOf } from './traits/passive';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
 import { prisonerPeril } from './sidequest';
 import { spawnNear } from './spawn';
 import { eruptVents, fallMasonry } from './tide';
-import { DoorState, GameState, HeroState, MonsterState } from './types';
+import { DoorState, GameState, HeroClass, HeroState, MonsterState } from './types';
 import { changeDread } from './world';
 
 export function runEnemyPhase(ctx: Ctx) {
@@ -242,55 +245,26 @@ function shoot(ctx: Ctx, m: MonsterState): boolean {
   return true;
 }
 
-/** Telegraphed signature ability for aware, visible Phase 2 bosses on cooldown. */
-function bossSignature(ctx: Ctx, m: MonsterState) {
-  const { s, b } = ctx;
-  if (!m.boss || m.phase !== 2 || !monsterVisible(s, visibleOf(s), m)) return;
-  if (s.round - (m.sigRound ?? -99) < 4) return;
-  const near = s.heroes.filter((h) => exposed(ctx, h) && Math.abs(h.x - m.x) + Math.abs(h.y - m.y) <= 4);
-  if (!near.length) return;
-  const useVent = m.type === 'hollow_king' || m.type === 'revenant' || m.type === 'ghoul' || m.type === 'cultist' || m.type === 'wraith' || m.type === 'weaver';
-  const list = useVent ? s.vents : s.masonry;
-  const under = near.map((h) => h.y * b.w + h.x).find((i) => !list.includes(i));
-  if (under === undefined) return;
-  const combined = [...list, under];
-  if (useVent) {
-    s.vents = combined;
-    ctx.ev.push({ t: 'vents', tiles: combined.slice() });
-  } else {
-    s.masonry = combined;
-    ctx.ev.push({ t: 'masonry', tiles: combined.slice() });
-  }
-  m.sigRound = s.round;
-}
+/** How far a foe walks with a roll of `die`: nowhere while it is pinned. */
+const stepsOf = (s: GameState, m: MonsterState, die: number) =>
+  pinned(s, m) ? 0 : MONSTERS[m.type].speed + die + monsterWalkBonus(s) + (m.elite === 'swift' ? ELITE.swiftMove : 0);
 
-function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
+/** The way to the heroes as foe m sees it: through the doors it opens or drifts through, or to hidden heroes when none shows. */
+const fieldOf = (ctx: Ctx, m: MonsterState, field: () => Int16Array): Int16Array => {
+  const hidden = !ctx.s.heroes.some((h) => exposed(ctx, h));
+  return hidden || (!MONSTERS[m.type].phases && opensDoors(m)) ? heroDistance(ctx, monsterDoors(ctx.s, m), hidden) : field();
+};
+
+/** Where foe m ends a walk of at most `steps`, and the walk (it moves nobody: the enemy phase and the forecast of plans.ts both ask). */
+function destination(ctx: Ctx, m: MonsterState, useField: Int16Array, steps: number): { best: number; walk: BfsResult } {
   const { s, b } = ctx;
-  if (!s.heroes.some(onBoard)) return;
-  bossSignature(ctx, m);
-  if (traitTurn(ctx, m) || !m.alive || !s.heroes.some(onBoard)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
   const phases = Boolean(MONSTERS[m.type].phases);
   const canOpen = !phases && opensDoors(m);
-  const mDoors = monsterDoors(s, m);
   const hasExposed = s.heroes.some((h) => exposed(ctx, h));
-  const useField = !hasExposed ? heroDistance(ctx, mDoors, true) : canOpen ? heroDistance(ctx, mDoors, false) : field;
-  const meleeNear = touchingHeroes(ctx, m, true);
-  // Ranged monsters try to kite away and shoot instead of poking for 1 die in melee
-  if (!(ranged && meleeNear.length > 0 && hasExposed)) {
-    if (strike(ctx, m, true)) return;
-  }
-  if (!meleeNear.length && ritual(ctx, m)) return;
-  if (castWeb(ctx, m)) return;
-  if (ranged && shoot(ctx, m)) return;
-
-  const die = d6(s);
-  const steps = MONSTERS[m.type].speed + die + monsterWalkBonus(s) + (m.elite === 'swift' ? ELITE.swiftMove : 0);
-  ctx.ev.push({ t: 'monsterRoll', id: m.id, die, total: steps });
-
   const walk = costed(
     b,
-    mDoors,
+    monsterDoors(s, m),
     m.x,
     m.y,
     (i) => {
@@ -301,7 +275,6 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     (i) => (skims(ctx, m, i) ? 1 : moveCost(s, i)),
     steps
   );
-
   const start = m.y * b.w + m.x;
   let best = start;
   let bestScore = score(start);
@@ -331,6 +304,31 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     if ((phases || canOpen) && d === 1 && !s.heroes.some((h) => exposed(ctx, h) && touching(s, b, x, y, h.x, h.y))) return 1.5 + hazardPen + smokePen;
     return d + hazardPen + smokePen;
   }
+  return { best, walk };
+}
+
+function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
+  const { s, b } = ctx;
+  if (!s.heroes.some(onBoard)) return;
+  if (traitTurn(ctx, m) || !m.alive || !s.heroes.some(onBoard)) return;
+  const ranged = Boolean(MONSTERS[m.type].ranged);
+  const canOpen = !MONSTERS[m.type].phases && opensDoors(m);
+  const hasExposed = s.heroes.some((h) => exposed(ctx, h));
+  const useField = fieldOf(ctx, m, () => field);
+  const meleeNear = touchingHeroes(ctx, m, true);
+  // Ranged monsters try to kite away and shoot instead of poking for 1 die in melee
+  if (!(ranged && meleeNear.length > 0 && hasExposed)) {
+    if (strike(ctx, m, true)) return;
+  }
+  if (!meleeNear.length && ritual(ctx, m)) return;
+  if (castWeb(ctx, m)) return;
+  if (ranged && shoot(ctx, m)) return;
+
+  const die = d6(s);
+  const steps = stepsOf(s, m, die);
+  ctx.ev.push({ t: 'monsterRoll', id: m.id, die, total: steps });
+  const start = m.y * b.w + m.x;
+  const { best, walk } = destination(ctx, m, useField, steps);
 
   if (best !== start) {
     let px = m.x;
@@ -360,4 +358,53 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
 
   if (ranged && shoot(ctx, m)) return;
   strike(ctx, m, best === start && meleeNear.length > 0, best === start ? 0 : walk.dist[best]);
+}
+
+// ---------------------------------------------------------------- what they mean to do
+
+/**
+ * What a foe the party sees is about to do, as the board stands now: a forecast, not a promise (the
+ * heroes will have moved, and its walk is rolled). `hero`: whom it means to reach; none for a move
+ * that is not aimed at one hero.
+ */
+export interface FoePlan {
+  id: string;
+  kind: 'strike' | 'shoot' | 'power' | 'ritual' | 'approach' | 'held';
+  hero?: HeroClass;
+}
+
+/** An average roll of the movement die. */
+const LIKELY_DIE = 4;
+
+export function foePlans(s: GameState): FoePlan[] {
+  if (s.phase !== 'heroes' || !s.heroes.some(onBoard)) return [];
+  const ctx: Ctx = { s, b: boardOfState(s), q: questOf(s), ev: [] };
+  const vis = visibleOf(s);
+  let field: Int16Array | null = null;
+  let ghost: Int16Array | null = null;
+  return s.monsters.filter((m) => m.aware && monsterVisible(s, vis, m)).map((m): FoePlan => {
+    const { id } = m;
+    if (m.frozen) return { id, kind: 'held' };
+    const power = plannedPower(ctx, m);
+    if (power) return { id, kind: 'power', ...(power.hero ? { hero: power.hero.id } : {}) };
+    const ranged = Boolean(MONSTERS[m.type].ranged);
+    const near = touchingHeroes(ctx, m, true);
+    const hasExposed = s.heroes.some((h) => exposed(ctx, h));
+    if (near.length && !(ranged && hasExposed)) return { id, kind: 'strike', hero: weakest(near).id };
+    if (!near.length && m.ritual !== undefined) return { id, kind: 'ritual' };
+    const caught = webTarget(ctx, m);
+    if (caught) return { id, kind: 'power', hero: caught.id };
+    const shot = shootTargets(ctx, m);
+    if (shot.length) return { id, kind: 'shoot', hero: weakest(shot).id };
+    const useField = fieldOf(ctx, m, () => (MONSTERS[m.type].phases ? (ghost ??= heroDistance(ctx, ghostDoors(s))) : (field ??= heroDistance(ctx))));
+    const { best } = destination(ctx, m, useField, stepsOf(s, m, LIKELY_DIE));
+    const x = best % ctx.b.w;
+    const there = { x, y: (best - x) / ctx.b.w };
+    const shots = shootTargets(ctx, m, there.x, there.y);
+    if (shots.length) return { id, kind: 'shoot', hero: weakest(shots).id };
+    const stays = there.x === m.x && there.y === m.y;
+    const reached = s.heroes.filter((h) => (stays ? onBoard(h) : exposed(ctx, h)) && touching(s, ctx.b, there.x, there.y, h.x, h.y));
+    if (reached.length) return { id, kind: 'strike', hero: weakest(reached).id };
+    return pinned(s, m) ? { id, kind: 'held' } : { id, kind: 'approach' };
+  });
 }

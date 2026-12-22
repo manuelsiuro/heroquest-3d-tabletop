@@ -282,6 +282,9 @@ class GltfRig implements Rig {
   private walkW = 0;
   private moving = false;
   private dead = false;
+  /** Lying down, not dead: the death clip held at its end. */
+  private down = false;
+  private fall: THREE.AnimationAction | null = null;
   private highlight: 0 | 1 | 2 = 0;
   private hlMat: THREE.ShaderMaterial;
   private hlMesh: THREE.Mesh;
@@ -492,8 +495,31 @@ class GltfRig implements Rig {
     this.opts = { ...this.opts, reducedMotion: v };
   }
 
+  setDown(down: boolean) {
+    if (this.dead || this.down === down) return;
+    this.down = down;
+    this.fall?.fadeOut(0.45);
+    this.fall = null;
+    if (!down) return;
+    this.shot?.stop();
+    this.shot = this.anim = null;
+    this.moving = false;
+    this.fall = this.mixer.clipAction(this.asset.clips.death);
+    this.fall.reset();
+    this.fall.setLoop(THREE.LoopOnce, 1);
+    this.fall.clampWhenFinished = true;
+    this.fall.play();
+  }
+
   play(anim: RigAnim): number {
-    if (this.dead) return 0;
+    if (this.dead || (this.down && anim !== 'death')) return 0;
+    if (this.down) {
+      // already on the ground: only the ash is left
+      this.dead = true;
+      this.anim = 'death';
+      this.animT = this.animDur = 0.01;
+      return DISSOLVE;
+    }
     const clip = this.asset.clips[anim];
     let dur = clip.duration;
     if (this.opts.reducedMotion && anim === 'cheer') dur *= 0.75;
@@ -567,7 +593,7 @@ class GltfRig implements Rig {
     const target = this.moving ? 1 : 0;
     this.walkW += (target - this.walkW) * Math.min(1, dt * 8);
     if (this.walkW < 0.001) this.walkW = 0;
-    this.idle.setEffectiveWeight(reduced || this.dead ? 0 : 1 - this.walkW * 0.6);
+    this.idle.setEffectiveWeight(reduced || this.dead || this.down ? 0 : 1 - this.walkW * 0.6);
     this.walk.setEffectiveWeight(this.walkW);
     this.walk.timeScale = 0.4 + 0.6 * this.walkW;
     this.mixer.update(dt);

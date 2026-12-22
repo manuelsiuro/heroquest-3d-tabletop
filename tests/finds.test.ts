@@ -13,6 +13,7 @@ import { ASHGATE, THRONE } from './fixtures/quests';
 import { foundGold, herbHeal } from '../src/content/trinkets';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { damageHero, resolveAttack, slay } from '../src/engine/combat';
+import { downRound } from '../src/engine/downed';
 import { previewAttack } from '../src/engine/combatPreview';
 import type { Ctx } from '../src/engine/ctx';
 import { findDice } from '../src/engine/finds/blow';
@@ -530,6 +531,9 @@ describe('carrying them', () => {
     Object.assign(hero(s, 'arcanist'), { gold: 40, valuables: ['jade_idol'] });
     damageHero(ctx, h, 99, 'hazard');
     expect(h.alive).toBe(false);
+    // nobody helped them up in time
+    ctx.s.round += 9;
+    downRound(ctx);
     win(ctx);
     const next = finishQuest(newCampaign(), s, 0).party;
     expect(next.find((p) => p.cls === 'ranger')).toMatchObject({

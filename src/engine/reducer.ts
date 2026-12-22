@@ -3,7 +3,6 @@
 // Here: the actions and the turn flow. The rules they share sit below, in combat, spawn, outcome,
 // loot and world (see ctx.ts for the layers).
 
-import { findSum } from '../content/finds/sum';
 import { dawnWard, findRound, giveFind, recalls, shedFind, wearFind } from './finds/carry';
 import { findDice } from './finds/blow';
 import { canUseFind, findTargets, useRule } from './finds/targets';
@@ -13,28 +12,30 @@ import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { PIECE } from '../content/pieces';
+import { SKILL, SKILLS } from '../content/skills';
 import { SPELL_NUMBERS, SPELLS } from '../content/spells';
-import { TRAPS } from '../content/traps';
 import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
-import { TRINKET, foundGold, herbHeal } from '../content/trinkets';
+import { foundGold, herbHeal } from '../content/trinkets';
 import { XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
 import { openChest, takeCache } from './chests';
 import { collapseRound, floodRise } from './collapse';
-import { damageHero, damageMonster, explodeBarrel, heal, mindResist, resolveAttack, slay, strikeTiles } from './combat';
+import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
-import { countHits, rollRunes } from './dice';
 import { stuckInWeb } from './foeWays';
 import { aim, castSpell, coolCoals, useBeltItem } from './effects';
 import { echoes, fleetfoot, gainXp, grow, matchFoes, talentDice } from './growth';
 import { ailRound } from './traits/active';
-import { gatherAt } from './loot';
 import { cloneState } from './clone';
-import { bashDoor, pickUpKeys, revealHidden, unlockDoor, workSwitch } from './doors';
-import { lineOfSight } from './los';
-import { atExit, holdingWin, pickNextHero, tryEscape, win } from './outcome';
+import { bashDoor, revealHidden, unlockDoor, workSwitch } from './doors';
+import { downRound, helpUp } from './downed';
+import { leap } from './leap';
+import { holdingWin, pickNextHero, win } from './outcome';
+import { skillTargets } from './skills';
+import { travelLeg } from './travel';
+import { walk } from './walk';
 import { addConsumable } from './party';
 import {
   activeHero,
@@ -62,9 +63,7 @@ import {
   InteractKind,
   isConstruct,
   meleeTargets,
-  monsterAt,
   monsterById,
-  moveCost,
   onBoard,
   pieceById,
   pieceTargets,
@@ -74,21 +73,22 @@ import {
   sealProgress,
   setWorking,
   statueDestination,
-  terrainRule,
   visibleOf,
 } from './queries';
 import { canCast, spellTargets } from './spells';
 import { d6 } from './rng';
-import { brazierLit, prisonerAtStair } from './sidequest';
+import { brazierLit } from './sidequest';
 import { spawnNear } from './spawn';
 import { treasureDeck } from './state';
 import { buyFrom, sellTo } from './trade';
-import { enterRoom, kindleBrazier, tideRound } from './tide';
+import { kindleBrazier, tideRound } from './tide';
 import {
   Action,
   BeltItem,
   ConsumableId,
   GameState,
+  HeroClass,
+  HeroSkillId,
   HeroState,
   SpellId,
   StepResult,
@@ -178,6 +178,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     }
     case 'move':
       return doMove(ctx, h, act.x, act.y);
+    case 'travel':
+      return doTravel(ctx, act.hero, act.x, act.y);
     case 'door': {
       if (s.doors.some((d) => d.id === act.id && d.portcullis)) return 'err.gate';
       // the Deep Vaults' doors: locked without its key, stuck, or sealed
@@ -235,7 +237,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     case 'cast':
       return doCast(ctx, h, act.spell, act.target, act.x, act.y);
     case 'skill':
-      return doSkill(ctx, h);
+      return doSkill(ctx, h, act.target, act.x, act.y);
     case 'searchTreasure': {
       const e = canSearchTreasure(s, h);
       if (e) return e;
@@ -291,147 +293,33 @@ function dispatch(ctx: Ctx, act: Action): string | null {
 
 // ---------------------------------------------------------------- movement
 
-/**
- * A walk, step by step. What a step does besides moving the hero (a relic, loot or a key picked
- * up, embers, the exit, a new room, a trap, a lurking ghoul) is listed again in foeWays.ts
- * eventful, for a hulk's throw, which is no step: a new on-step effect goes in both.
- */
 function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
-  const { s, b } = ctx;
   if (h.turn.rolled === null) return 'err.rollFirst';
   if (h.turn.moveLeft <= 0) return 'err.noSteps';
-  const path = reachable(s, h.id).get(y * b.w + x);
+  const path = reachable(ctx.s, h.id).get(y * ctx.b.w + x);
   if (!path) return 'err.unreachable';
-  // a tile nobody else stands on: where the hero falls back to if the walk stops on an ally or a foe
-  const shared = (tx: number, ty: number) =>
-    Boolean(monsterAt(s, tx, ty)) || s.heroes.some((o) => o !== h && onBoard(o) && o.x === tx && o.y === ty);
-  let lastFree = { x: h.x, y: h.y };
-  for (const i of path) {
-    const nx = i % b.w;
-    const ny = (i - nx) / b.w;
-    const hidden = monsterAt(s, nx, ny);
-    // a veiled hero slips past unseen foes, but cannot end the walk on one
-    if (hidden && (!h.veil || i === path[path.length - 1])) {
-      hidden.aware = true;
-      hidden.lurking = false;
-      ctx.ev.push({ t: 'ambush', hero: h.id, id: hidden.id });
-      break;
-    }
-    const px = h.x;
-    const py = h.y;
-    h.x = nx;
-    h.y = ny;
-    h.turn.moveLeft = Math.max(0, h.turn.moveLeft - moveCost(s, i));
-    ctx.ev.push({ t: 'step', who: heroActor(h.id), x: nx, y: ny });
-    const comp = s.companion;
-    if (comp && comp.freed && !comp.escaped && comp.leader === h.id && !(comp.x === nx && comp.y === ny)) {
-      // follow into the tile just left, unless an ally or a foe stands there (it catches up later)
-      if (!shared(px, py)) {
-        comp.x = px;
-        comp.y = py;
-        ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
-      }
-    } else if (comp && comp.leader === h.id && comp.x === nx && comp.y === ny) {
-      // passing through the companion: swap places
-      comp.x = px;
-      comp.y = py;
-      ctx.ev.push({ t: 'step', who: { kind: 'companion' }, x: px, y: py });
-    }
-    // a delve floor's prisoner who reached the stair is safe (engine/sidequest.ts)
-    if (s.sidequests) prisonerAtStair(ctx);
-    const drop = s.dropped.findIndex((d) => d.x === nx && d.y === ny);
-    if (drop >= 0 && !h.relic) {
-      h.relic = s.dropped[drop].relic;
-      s.dropped.splice(drop, 1);
-      ctx.ev.push({ t: 'pickup', hero: h.id, relic: h.relic });
-    }
-    gatherAt(ctx, h, nx, ny);
-    if (s.keys) pickUpKeys(ctx, h, nx, ny);
-    if (!shared(nx, ny)) lastFree = { x: nx, y: ny };
-    // embers burn whoever walks onto them
-    const burn = terrainRule(s, i).burns;
-    if (burn) {
-      damageHero(ctx, h, burn, 'fire');
-      if (!onBoard(h)) break;
-    }
-    if (atExit(ctx, h) && tryEscape(ctx, h)) return null;
-    // the first step into a room may meet what it holds
-    const ambushed = enterRoom(ctx, h, b.region[i]);
-    const trap = s.traps.find((t) => t.x === nx && t.y === ny && !t.spent);
-    let stop = false;
-    if (trap) {
-      springTrap(ctx, h, trap.id);
-      stop = true;
-    }
-    // the owl lens spots traps ahead (the walk stops so the hero can go round), a ghoul bursts out
-    if (onBoard(h) && owlLens(ctx, h)) stop = true;
-    if (onBoard(h) && burstLurkers(ctx, h)) stop = true;
-    if (stop) {
-      updateVision(ctx);
-      break;
-    }
-    if (updateVision(ctx).length || ambushed) break;
-  }
-  // stopped early (ambush, spotted foe, trap) on a tile someone else holds: step back
-  if (onBoard(h) && shared(h.x, h.y)) {
-    h.x = lastFree.x;
-    h.y = lastFree.y;
-    ctx.ev.push({ t: 'step', who: heroActor(h.id), x: h.x, y: h.y });
-  }
+  walk(ctx, h, path);
   return null;
 }
 
-/** Owl lens: hidden traps within reach and in sight are found. Returns true when one was. */
-function owlLens(ctx: Ctx, h: HeroState): boolean {
-  const { s, b } = ctx;
-  const range = Math.max(h.trinket === 'owl_lens' ? TRINKET.owlRange : 0, findSum(h, 'eyes'));
-  if (!range) return false;
-  let traps = 0;
-  for (const t of s.traps) {
-    if (t.found || t.spent || cheb(t.x, t.y, h.x, h.y) > range) continue;
-    if (!lineOfSight(b, s.doors, h.x, h.y, t.x, t.y)) continue;
-    t.found = true;
-    traps++;
-  }
-  if (traps) ctx.ev.push({ t: 'found', traps, secrets: 0, hero: h.id });
-  return traps > 0;
-}
-
-/** Lurking ghouls next to the hero burst out and strike at once. Returns true when one did. */
-function burstLurkers(ctx: Ctx, h: HeroState): boolean {
-  const lurkers = ctx.s.monsters.filter((m) => m.alive && m.lurking && cheb(m.x, m.y, h.x, h.y) <= 1);
-  for (const m of lurkers) {
-    m.lurking = false;
-    m.aware = true;
-    ctx.ev.push({ t: 'lurk', id: m.id, hero: h.id });
-    if (onBoard(h)) resolveAttack(ctx, monsterActor(m.id), heroActor(h.id), m.atk);
-  }
-  return lurkers.length > 0;
-}
-
-function springTrap(ctx: Ctx, h: HeroState, trapId: string) {
+/** One leg of the company's journey behind hero `who` (engine/travel.ts); a leg that falls short is a whole round. */
+function doTravel(ctx: Ctx, who: HeroClass, x: number, y: number): string | null {
   const { s } = ctx;
-  const trap = s.traps.find((t) => t.id === trapId)!;
-  trap.found = true;
-  trap.spent = true;
-  h.turn.moveLeft = 0;
-  changeDread(ctx, DREAD.trap, 'trap');
-  const def = TRAPS[trap.type];
-  if (def.dice) {
-    const dice = rollRunes(s, def.dice);
-    const dmg = countHits(dice);
-    ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg, dice });
-    if (dmg) damageHero(ctx, h, dmg, def.cause);
-    return;
+  const leg = travelLeg(ctx, who, y * ctx.b.w + x);
+  if (typeof leg === 'object') return leg.err;
+  if (leg !== 'onward') return null;
+  for (const h of s.heroes) {
+    h.turn.done = true;
+    h.turn.moveLeft = 0;
   }
-  const dmg = def.damage ?? 0;
-  ctx.ev.push({ t: 'trap', hero: h.id, trap: trap.type, damage: dmg });
-  // a splashing trap (the glyph) strikes the hero and every hero next to them (Mind save halves arcane glyph damage)
-  const struck = def.splash ? s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= 1) : [h];
-  for (const o of struck) {
-    const taken = trap.type === 'glyph' && mindResist(ctx, o, 'glyph') ? Math.floor(dmg / 2) : dmg;
-    if (taken > 0) damageHero(ctx, o, taken, def.cause);
+  runEnemyPhase(ctx);
+  if (s.phase === 'enemies') startRound(ctx);
+  // the same hero goes on in front
+  if (s.phase === 'heroes' && s.active !== who && onBoard(heroById(s, who))) {
+    s.active = who;
+    ctx.ev.push({ t: 'select', hero: who });
   }
+  return null;
 }
 
 // ---------------------------------------------------------------- belt items
@@ -448,26 +336,47 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   return null;
 }
 
-function doSkill(ctx: Ctx, h: HeroState): string | null {
+function doSkill(ctx: Ctx, h: HeroState, target?: string, x?: number, y?: number): string | null {
+  const { s } = ctx;
   const skill = HEROES[h.cls].skill;
-  if (!skill || !canUseSkill(ctx.s, h)) return 'err.acted';
+  if (!canUseSkill(s, h)) return 'err.acted';
+  const aimed = aim(SKILLS[skill].target, skillTargets(s, h), h, ctx.b.w, { target, x, y });
+  if ('err' in aimed) return aimed.err;
   h.usedSkill = true;
-  ctx.ev.push({ t: 'skill', hero: h.id, skill });
-  if (skill === 'battle_cry') {
-    h.kindled = true;
-    h.ward = Math.max(h.ward, 1);
-    ctx.ev.push({ t: 'buff', to: h.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
-    ctx.ev.push({ t: 'buff', to: h.id, buff: 'ward', amount: 1 });
-  } else if (skill === 'rune_aegis') {
-    for (const o of ctx.s.heroes) {
-      if (!onBoard(o) || cheb(o.x, o.y, h.x, h.y) > 1) continue;
-      o.ward = Math.max(o.ward, 2);
-      if (o.webbed !== undefined) delete o.webbed;
-      ctx.ev.push({ t: 'buff', to: o.id, buff: 'ward', amount: 2 });
-    }
-  }
+  ctx.ev.push({ t: 'skill', hero: h.id, skill, ...(SKILLS[skill].target === 'foe' ? { target: aimed.target } : {}) });
+  SKILL_DOES[skill](ctx, h, aimed.target, x!, y!);
   return null;
 }
+
+const warded = (ctx: Ctx, o: HeroState, n: number) => {
+  o.ward = Math.max(o.ward, n);
+  ctx.ev.push({ t: 'buff', to: o.id, buff: 'ward', amount: n });
+};
+
+const SKILL_DOES: Record<HeroSkillId, (ctx: Ctx, h: HeroState, target: string | undefined, x: number, y: number) => void> = {
+  battle_cry: (ctx, h) => {
+    h.kindled = true;
+    ctx.ev.push({ t: 'buff', to: h.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
+    warded(ctx, h, SKILL.cryWard);
+  },
+  rune_aegis: (ctx, h) => {
+    for (const o of ctx.s.heroes) {
+      if (!onBoard(o) || cheb(o.x, o.y, h.x, h.y) > 1) continue;
+      if (o.webbed !== undefined) delete o.webbed;
+      warded(ctx, o, SKILL.aegisWard);
+    }
+  },
+  pinning_shot: (ctx, h, target) => {
+    const m = monsterById(ctx.s, target!)!;
+    m.pinned = ctx.s.round + SKILL.pinRounds - 1;
+    ctx.ev.push({ t: 'pinned', id: m.id });
+    damageMonster(ctx, m, SKILL.pinDamage, 'hazard', h.id);
+  },
+  ash_step: (ctx, h, _target, x, y) => {
+    leap(ctx, h, x, y);
+    warded(ctx, h, SKILL.stepWard);
+  },
+};
 
 // ---------------------------------------------------------------- spells
 
@@ -540,6 +449,11 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
 
 /** What using each kind of thing does (`id`: an interactTargets id the hero may use). An error refuses it. */
 const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => string | null> = {
+  fallen: (ctx, h, id) => {
+    if (!helpUp(ctx, h, heroById(ctx.s, id as HeroClass))) return 'err.cannotInteract';
+    h.turn.acted = true;
+    return null;
+  },
   chest: (ctx, h, id) => {
     openChest(ctx, h, ctx.s.chests.find((c) => c.id === id)!);
     return null;
@@ -719,6 +633,8 @@ export function startRound(ctx: Ctx) {
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
   coolCoals(ctx);
+  // those nobody helped up in time
+  downRound(ctx);
   // what the creatures left on the heroes
   ailRound(ctx);
   findRound(ctx);

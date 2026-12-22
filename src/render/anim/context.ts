@@ -64,6 +64,8 @@ export interface AnimCtx {
   speed: number;
   /** Seconds per walked tile. */
   stepDur: number;
+  /** The company walks together: all at once, quicker, with no banners between the rounds. */
+  travelling: boolean;
   /** Monsters that fell into a chasm: their death plays no second animation. */
   fallen: Set<string>;
   /** Tiles cracked by the collapse, this batch or before (their fall plays as slabs dropping away). */
@@ -137,6 +139,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
   // a hand copy: structuredClone costs several times more on a big floor (one entry a tile)
   const sh: GameState = cloneState(prev);
   const speed = o.fast ? 0.55 : 1;
+  const travelling = events.some((e) => e.t === 'travel');
   const explored = Uint8Array.from(sh.explored);
   const pause = (s: number) => world.wait(s * speed);
   const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
@@ -152,7 +155,8 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
     events,
     i: 0,
     speed,
-    stepDur: (o.reducedMotion ? 0.12 : 0.2) * speed,
+    stepDur: (travelling ? 0.11 : o.reducedMotion ? 0.12 : 0.2) * speed,
+    travelling,
     fallen: new Set<string>(),
     prevCracks: new Set<number>(prev.cracks),
     scrollBolt: false,

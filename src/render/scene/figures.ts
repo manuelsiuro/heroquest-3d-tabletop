@@ -184,6 +184,13 @@ export class FigureLayer {
     if (shown) f.rig.root.visible = true;
   }
 
+  /** A hero lies where they fell until somebody helps them up. */
+  setDown(key: FigureKey, down: boolean) {
+    const f = this.figures.get(key);
+    f?.rig.setDown?.(down);
+    if (f && down) f.rig.setHighlight(0);
+  }
+
   face(key: FigureKey, x: number, y: number) {
     const f = this.figures.get(key);
     if (!f) return;
@@ -478,9 +485,11 @@ export class FigureLayer {
       const f = this.figures.get(key);
       if (!f) continue;
       this.place(f, h.x, h.y);
-      this.setShown(key, h.alive && !h.escaped);
-      this.setWard(key, h.ward > 0 || h.veil);
-      this.setWebbed(key, h.webbed !== undefined && h.webbed >= s.round);
+      const down = h.downed !== undefined;
+      this.setShown(key, (h.alive || down) && !h.escaped);
+      this.setDown(key, down);
+      this.setWard(key, h.alive && (h.ward > 0 || h.veil));
+      this.setWebbed(key, h.alive && h.webbed !== undefined && h.webbed >= s.round);
       const isDone = s.phase === 'heroes' && h.turn.done;
       if (f.done !== isDone) {
         f.done = isDone;

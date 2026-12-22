@@ -5,6 +5,8 @@ import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/i
 import { HEROES } from '../content/heroes';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { SPELLS, SPELL_NUMBERS } from '../content/spells';
+import { SKILL } from '../content/skills';
+import { DOWNED } from '../content/downed';
 import { TRINKET } from '../content/trinkets';
 import { LOCK } from '../content/chests';
 import { TALENT } from '../content/growth';
@@ -14,7 +16,7 @@ import { COLLAPSE } from '../content/collapse';
 import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
 import { TERRAIN } from '../content/terrain';
-import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type ItemId, type MonsterType, type PieceType, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
+import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
 import { getLang, t, type Lang } from '../i18n';
 import type { Tone } from './chronicle';
 import type { UseKind } from './hud/ActionBar';
@@ -209,10 +211,22 @@ export function foeBehaviour(type: MonsterType): string | null {
   return rules.length ? rules.join(' ') : null;
 }
 
+/** A class skill's rule, its numbers from SKILL. */
+export function skillDesc(id: HeroSkillId): string {
+  const n: Record<HeroSkillId, Record<string, number>> = {
+    battle_cry: { n: SPELL_NUMBERS.kindleDice, ward: SKILL.cryWard },
+    rune_aegis: { ward: SKILL.aegisWard },
+    pinning_shot: { n: SKILL.pinDamage, r: SKILL.pinRange, rounds: SKILL.pinRounds },
+    ash_step: { r: SKILL.stepRange, ward: SKILL.stepWard },
+  };
+  return t(`skill.${id}.desc`, n[id]);
+}
+
 /** The Use button's rule for what it would do. */
 export function interactTip(use: UseKind): string {
   if (use === 'kindle') return t('tip.kindle', { n: -DREAD.kindle, r: DREAD.kindleLight });
   if (use === 'pray') return t('tip.pray', { heal: ROOM.shrineHeal, n: -DREAD.shrine });
+  if (use === 'helpUp') return t('tip.helpUp', { n: DOWNED.body });
   if (use === 'chandelier') return t('tip.chandelier', { n: PIECE.chandelierDamage });
   if (use === 'interact') return t('tip.interact');
   if (use === 'picklock') return t('tip.picklock', { need: LOCK.need });

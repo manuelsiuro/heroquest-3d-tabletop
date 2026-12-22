@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
 import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
 import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/habitats';
@@ -24,7 +25,7 @@ import { FramedPortrait } from '../forge/parts';
 import { TraderPortrait, tradesOf } from '../market/Trader';
 import { ItemArt } from '../forge/itemArt';
 import { SpellArt } from '../forge/spellArt';
-import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
+import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
@@ -145,6 +146,7 @@ export function Help({ onClose }: { onClose(): void }) {
           <>
             <Section title={t('help.turn.title')} body={t('help.turn.body')} />
             <Section title={t('help.move.title')} body={t('help.move.body')} />
+            <Section title={t('help.travel.title')} body={t('help.travel.body')} />
             <Section title={t('help.doors.title')} body={t('help.doors.body')} />
             <Section title={t('help.search.title')} body={t('help.search.body')} />
             <Section title={t('help.camp.title')} body={t('help.camp.body')} />
@@ -167,7 +169,8 @@ export function Help({ onClose }: { onClose(): void }) {
               ))}
             </div>
             <Section title={t('help.melee.title')} body={t('help.melee.body')} />
-            <Section title={t('help.body.title')} body={t('help.body.body')} />
+            <Section title={t('help.plans.title')} body={t('help.plans.body')} />
+            <Section title={t('help.body.title')} body={t('help.body.body', { n: DOWNED.body })} />
             <Section title={t('help.crit.title')} body={t('help.crit.body', { n: CRIT_BONUS })} />
           </>
         )}
@@ -191,11 +194,9 @@ export function Help({ onClose }: { onClose(): void }) {
                       ))}
                     </p>
                     <p className="mt-1 text-[0.92rem] text-[#e3d3b4]">{heroAbility(cls)}</p>
-                    {h.skill && (
-                      <p className="mt-1 text-[0.84rem] text-[#ffd9a0]">
-                        <span className="font-bold">{t(`skill.${h.skill}.name`)}:</span> {t(`skill.${h.skill}.desc`)}
-                      </p>
-                    )}
+                    <p className="mt-1 text-[0.84rem] text-[#ffd9a0]">
+                      <span className="font-bold">{t(`skill.${h.skill}.name`)}:</span> {skillDesc(h.skill)}
+                    </p>
                   </div>
                 </li>
               );

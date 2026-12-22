@@ -23,6 +23,8 @@ export interface Rig {
   height: number;
   /** Starts a one-shot animation and returns its length in seconds. 'death' ends lying down / dissolved. */
   play(anim: RigAnim): number;
+  /** A hero lies where they fell (not dissolved), or gets up again. */
+  setDown?(down: boolean): void;
   /** True while walking between tiles (drives the walk cycle). */
   setMoving(moving: boolean): void;
   /** Highlight for selection / targeting (0 = none, 1 = selected hero, 2 = valid target). */

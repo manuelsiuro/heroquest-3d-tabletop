@@ -3,7 +3,9 @@ import { canUseFind, findTargets, useRule } from '../../engine/finds/targets';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTY_DEFS, difficultyOf } from '../../content/difficulty';
 import type { EventCardId } from '../../content/events';
+import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
+import { SKILLS } from '../../content/skills';
 import { Campaign, finishQuest } from '../../engine/campaign';
 import {
   activeHero,
@@ -21,7 +23,10 @@ import {
   boardOfState,
 } from '../../engine/queries';
 import { heroSpells, spellTargets } from '../../engine/spells';
+import { foePlans, type FoePlan } from '../../engine/ai';
 import { step } from '../../engine/reducer';
+import { skillTargets } from '../../engine/skills';
+import { travelGoesOn } from '../../engine/travel';
 import { Action, BELT_ITEMS, BeltItem, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
@@ -54,6 +59,7 @@ import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
+import { leftUndone } from './game/leftUndone';
 import { pickOutcome } from './game/pick';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
@@ -67,6 +73,7 @@ export interface QuestEnd {
   stats: { rounds: number; gold: number; slain: number; fallen: number; loot: number };
 }
 
+const NO_PLANS: readonly FoePlan[] = [];
 const VIEWS: CameraView[] = ['table', 'iso', 'top', 'hero'];
 
 /** 2 if a visible alive boss is in Phase 2, 1 if engaged, else 0. */
@@ -101,7 +108,7 @@ export function Game(props: {
   const sRef = useRef(s);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
   const startGold = useRef(props.resume?.startGold ?? props.campaign.party.reduce((a, h) => a + h.gold, 0));
-  const [busy, setBusy] = useState(false);
+  const [playing, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [mode, setMode] = useState<Mode>(null);
   /** The action bar's open list (spellbook, belt). */
@@ -129,10 +136,15 @@ export function Game(props: {
   const [toast, setToast] = useTransient<{ text: string; id: number }>(2600);
   const [undoState, setUndoState] = useState<GameState | null>(null);
   const undoRef = useRef<GameState | null>(null);
-  const [endConfirm, setEndConfirm] = useState(false);
+  /** Ending the turn waits for a yes: what the hero could still do (an i18n key). */
+  const [endConfirm, setEndConfirm] = useState<string | null>(null);
   const [choices, setChoices] = useState<DisambigOption[] | null>(null);
   /** Tap to confirm: the walk (its tile) waiting for a yes, and the trader at its end. */
-  const [pendingMove, setPendingMove] = useState<{ tile: number; trade?: string } | null>(null);
+  const [pendingMove, setPendingMove] = useState<{ tile: number; action: Action; trade?: string } | null>(null);
+  /** The company walks together to a far place, round after round, until something happens or the player stops it. */
+  const [travelling, setTravelling] = useState(false);
+  const travelRef = useRef(false);
+  const busy = playing || travelling;
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
@@ -187,6 +199,10 @@ export function Game(props: {
   const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
   const grower = waiting.find((x) => x.id === growFor) ?? (growLater !== s.round ? (waiting.find((x) => x.id === s.active) ?? waiting[0]) : undefined);
   useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove?.tile ?? hover, busy });
+
+  // what the foes in sight mean to do, over their heads and on the hero cards
+  const plans = useMemo(() => (settings.plans && !busy ? foePlans(s) : NO_PLANS), [s, busy, settings.plans]);
+  useEffect(() => world.current?.setPlans(plans), [world, plans]);
 
   const dealer = h && trade ? tradersNear(s, boardOfState(s), h).find((x) => x.id === trade) : undefined;
 
@@ -327,10 +343,11 @@ export function Game(props: {
     [hooks, finish, setDiceCaption, setEventCard, tray, world]
   );
 
+  /** Carries out an action; its events (null: refused, or a step still plays). */
   const dispatch = useCallback(
-    async (a: Action) => {
-      if (busyRef.current) return;
-      setEndConfirm(false);
+    async (a: Action): Promise<GameEvent[] | null> => {
+      if (busyRef.current) return null;
+      setEndConfirm(null);
       setChoices(null);
       setPendingMove(null);
       setGroundTip(null);
@@ -339,7 +356,7 @@ export function Game(props: {
       if (res.error) {
         showToast(t(res.error));
         audio.play('error');
-        return;
+        return null;
       }
       // Safe Undo Last Move: allow stepping back only after a pure movement with no discovery/events (disabled in Grimdark)
       if (DIFFICULTY_DEFS[difficultyOf(prev.difficulty)].allowUndo && a.a === 'move' && res.events.length > 0 && res.events.every((e) => e.t === 'step')) {
@@ -350,9 +367,31 @@ export function Game(props: {
         setUndoState(null);
       }
       await play(prev, res);
+      return res.events;
     },
     [play, showToast]
   );
+
+  /** The company walks to a far place: leg after leg until it is there, something happens or the player stops it. */
+  const travel = useCallback(
+    async (a: Extract<Action, { a: 'travel' }>) => {
+      if (travelRef.current || busyRef.current) return;
+      travelRef.current = true;
+      setTravelling(true);
+      const goal = a.y * boardOfState(sRef.current).w + a.x;
+      for (let more = true; more && travelRef.current; ) {
+        const events = await dispatch(a);
+        more = events !== null && !busyRef.current && travelGoesOn(events, sRef.current, a.hero, goal);
+      }
+      travelRef.current = false;
+      setTravelling(false);
+    },
+    [dispatch]
+  );
+  const stopTravel = useCallback(() => {
+    travelRef.current = false;
+  }, []);
+  useEffect(() => stopTravel, [stopTravel]);
 
   const undoMove = useCallback(() => {
     const prev = undoRef.current;
@@ -420,7 +459,8 @@ export function Game(props: {
 
   /** Carries out a tap's action; a walk to a trader's side ends at their counter. */
   const walk = async (a: Action, met?: string) => {
-    await dispatch(a);
+    if (a.a === 'travel') await travel(a);
+    else await dispatch(a);
     if (met) openTrade(met);
   };
 
@@ -452,6 +492,7 @@ export function Game(props: {
       return;
     }
     if (import.meta.env.DEV && devBridge.pick?.(p)) return;
+    if (travelRef.current) return stopTravel();
     if (busyRef.current || cur.phase !== 'heroes' || intro || menu) return;
     const out = pickOutcome(cur, mode, targets, p);
     if (!out) {
@@ -464,11 +505,11 @@ export function Game(props: {
       return;
     }
     if ('dispatch' in out) {
-      if (out.dispatch.a === 'move' && settingsRef.current.tapToConfirm) {
+      if ((out.dispatch.a === 'move' || out.dispatch.a === 'travel') && settingsRef.current.tapToConfirm) {
         const w = boardOfState(cur).w;
         const ti = out.dispatch.y * w + out.dispatch.x;
         if (pendingMove?.tile !== ti) {
-          setPendingMove({ tile: ti, trade: out.trade });
+          setPendingMove({ tile: ti, action: out.dispatch, trade: out.trade });
           audio.play('click');
           return;
         }
@@ -514,7 +555,11 @@ export function Game(props: {
           break;
         }
         case 'skill':
-          void dispatch({ a: 'skill' });
+          if (SKILLS[HEROES[hh.cls].skill].target === 'self') void dispatch({ a: 'skill' });
+          else {
+            const { skill } = HEROES[hh.cls];
+            setMode((m) => (m?.kind === 'skill' || !skillTargets(cur, hh).length ? null : { kind: 'skill', skill }));
+          }
           break;
         case 'undo':
           undoMove();
@@ -556,12 +601,12 @@ export function Game(props: {
           break;
         }
         case 'end': {
-          const unused = !hh.turn.acted && (hh.turn.rolled == null || hh.turn.moveLeft > 0);
-          if (unused && !endConfirm) {
-            setEndConfirm(true);
+          const left = leftUndone(cur, hh);
+          if (left && !endConfirm) {
+            setEndConfirm(left);
             return;
           }
-          setEndConfirm(false);
+          setEndConfirm(null);
           void dispatch({ a: 'end' });
           break;
         }
@@ -692,6 +737,7 @@ export function Game(props: {
       setBarMenu((v) => (v === list ? null : list));
     },
     escape: () => {
+      if (travelRef.current) return stopTravel();
       if (choices) setChoices(null);
       else if (pendingMove != null) setPendingMove(null);
       else if (listShown) setBarMenu(null);
@@ -747,7 +793,7 @@ export function Game(props: {
         view={VIEWS[view]}
       />
 
-      <HeroCards state={s} busy={busy} onSelect={selectHero} />
+      <HeroCards state={s} busy={busy} plans={plans} onSelect={selectHero} />
 
       {chronicleOpen && <Chronicle lines={log} onClose={() => setChronicleOpen(false)} />}
 
@@ -811,22 +857,29 @@ export function Game(props: {
           no={t('hud.cancel')}
           onNo={() => setPendingMove(null)}
           onYes={() => {
-            const { tile, trade: met } = pendingMove;
-            const w = boardOfState(sRef.current).w;
-            void walk({ a: 'move', x: tile % w, y: Math.floor(tile / w) }, met);
+            void walk(pendingMove.action, pendingMove.trade);
           }}
         />
+      )}
+
+      {travelling && (
+        <AskBar label={t('hud.travelling')}>
+          <span>{t('hud.travelling')}</span>
+          <button className="f-btn !min-h-11 !px-3 !text-[0.8rem] whitespace-nowrap" onClick={stopTravel}>
+            {t('hud.travelStop')}
+          </button>
+        </AskBar>
       )}
 
       {endConfirm && h && !busy && (
         <ConfirmBar
           alert
-          text={t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}
+          text={t(endConfirm, { hero: t(`hero.${h.id}.name`) })}
           yes={t('hud.endConfirmYes')}
           no={t('hud.endConfirmNo')}
-          onNo={() => setEndConfirm(false)}
+          onNo={() => setEndConfirm(null)}
           onYes={() => {
-            setEndConfirm(false);
+            setEndConfirm(null);
             void dispatch({ a: 'end' });
           }}
         />
@@ -851,6 +904,7 @@ export function Game(props: {
         <GroundTip
           state={s}
           tip={groundTip}
+          plans={plans}
           spell={mode?.kind === 'spell' ? mode.spell : undefined}
           onDismiss={() => setGroundTip(null)}
         />

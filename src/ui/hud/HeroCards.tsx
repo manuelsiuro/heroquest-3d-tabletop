@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import type { FoePlan } from '../../engine/ai';
 import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
@@ -7,7 +8,7 @@ import { heroEffects } from './effects';
 import { growthLabel, LevelBadge, XpBar } from './Growth';
 import { pendingPicks } from '../../engine/growth';
 
-export const HeroCards = memo(function HeroCards({ state: s, busy, onSelect }: { state: GameState; busy: boolean; onSelect(id: HeroClass): void }) {
+export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSelect }: { state: GameState; busy: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
   return (
     <nav
@@ -19,7 +20,11 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, onSelect }: {
         const active = s.phase === 'heroes' && s.active === h.id;
         const gone = !h.alive || h.escaped;
         const effects = heroEffects(h);
-        const status = !h.alive
+        const threats = plans.filter((p) => p.hero === h.id).length;
+        const left = h.downed === undefined ? 0 : h.downed - s.round + 1;
+        const status = left
+          ? t('hud.down', { n: left })
+          : !h.alive
           ? t('hud.fallen')
           : h.escaped
             ? t('hud.escaped')
@@ -34,12 +39,26 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, onSelect }: {
             className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${h.turn.done && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
-            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
+            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
             aria-current={active}
           >
             <span className="relative">
               <FramedPortrait cls={h.id} size={54} hot={active} dim={gone} />
               <span className="hero-kbd f-key absolute -right-1 -bottom-0.5 hidden sm:inline-flex">{i + 1}</span>
+              {/* down: the rounds left to reach them */}
+              {left > 0 && (
+                <span className="f-num absolute inset-0 z-[2] flex animate-pulse items-center justify-center gap-0.5 text-[1.25rem] text-[#ff8a6a] [text-shadow:0_0_6px_#000,0_0_12px_#a01208]" aria-hidden="true">
+                  <Icon name="hand" size={17} />
+                  {left}
+                </span>
+              )}
+              {/* how many foes mean to strike them */}
+              {threats > 0 && (
+                <span className="f-num absolute top-[38%] -right-1.5 z-[2] flex items-center gap-px rounded-sm bg-[#6e1509]/95 px-1 text-[0.7rem] leading-[1.15rem] text-[#ffd9c4] shadow-[0_0_0_1px_#2a0804,0_0_7px_rgba(255,70,30,0.5)]" title={t('hud.threats', { n: threats })} aria-hidden="true">
+                  <Icon name="swords" size={9} />
+                  {threats}
+                </span>
+              )}
               {/* a delve hero's level (a + while a level's choice waits) */}
               {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
               {/* the selected hero: a second tap opens the inventory */}

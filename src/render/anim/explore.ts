@@ -44,6 +44,33 @@ const freeOrLead = async (e: Extract<GameEvent, { t: 'free' | 'lead' }>, cx: Ani
   await pause(0.6);
 };
 
+/** The company on the march: every hero's run of steps at once, each a pace behind the one before. */
+async function marchTogether(cx: AnimCtx) {
+  const { world, hooks, events, stepDur } = cx;
+  const walks = new Map<string, Array<Extract<GameEvent, { t: 'step' }>>>();
+  let j = cx.i;
+  for (; j < events.length; j++) {
+    const e = events[j];
+    if (e.t !== 'step' || e.who.kind === 'monster') break;
+    const key = keyOf(e.who);
+    walks.set(key, [...(walks.get(key) ?? []), e]);
+  }
+  await Promise.all(
+    [...walks].map(async ([key, steps], k) => {
+      if (k) await world.wait(k * stepDur);
+      for (const [n, e] of steps.entries()) {
+        if (!world.alive) return;
+        cx.mirror(e);
+        if (k === 0 && n % 2 === 0) hooks.sound(stepSoundFor(cx.sh, e.x, e.y, false));
+        await world.stepTo(key, e.x, e.y, stepDur);
+        cx.refreshVision();
+      }
+      world.stopMoving(key);
+    }),
+  );
+  cx.i = j - 1;
+}
+
 export const explore = {
   select: (e, cx) => {
     const { world, hooks } = cx;
@@ -59,8 +86,14 @@ export const explore = {
     world.floatText(world.head(`hero:${e.hero}`), `${e.total}`, TEXT.gold);
   },
 
+  // the company sets out: the one in front is lit, the others fall in behind
+  travel: (e, cx) => {
+    cx.world.setActive(`hero:${e.hero}`);
+  },
+
   step: async (e, cx) => {
     const { world, hooks, events, stepDur, refreshVision } = cx;
+    if (cx.travelling && e.who.kind === 'hero') return marchTogether(cx);
     // a run of steps by the same figure plays as one walk
     const key = keyOf(e.who);
     let j = cx.i;

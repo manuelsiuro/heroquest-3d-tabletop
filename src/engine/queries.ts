@@ -195,11 +195,14 @@ export const heroSpeed = (h: StatHero): number => sumParts(heroStatParts(h).spee
 /** Ranged dice: the Ranger's bow or a ranged weapon, whichever is better (0 = none); with `foe`, against it. */
 export const heroRanged = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).ranged, against(foe));
 
-/** Strikes diagonally too (a staff). */
 /** Whether a foe is up and after the company. */
 export const foesAwake = (s: GameState): boolean => s.monsters.some((m) => m.alive && m.aware && !m.lurking);
 
+/** Strikes diagonally too (a staff). */
 const heroReach = (h: StatHero) => findHas(h, 'reach') || Boolean(!h.finds.worn.weapon && h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
+
+/** A foe that cannot leave its tile this round. */
+export const pinned = (s: GameState, m: MonsterState): boolean => m.pinned !== undefined && m.pinned >= s.round;
 
 export const isConstruct = (m: MonsterState) => Boolean(MONSTERS[m.type].construct);
 export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
@@ -407,9 +410,9 @@ export function attackTargets(s: GameState, h: HeroState): MonsterState[] {
   return [...meleeTargets(s, h), ...rangedTargets(s, h)];
 }
 
-/** Whether a martial hero may activate their free once-per-quest class skill right now. */
+/** Whether a hero may use their free once-per-quest class skill right now (what it may be aimed at: skills.ts). */
 export function canUseSkill(s: GameState, h: HeroState): boolean {
-  return Boolean(HEROES[h.cls].skill && !h.usedSkill && onBoard(h) && s.phase === 'heroes' && !h.turn.done);
+  return Boolean(!h.usedSkill && onBoard(h) && s.phase === 'heroes' && !h.turn.done);
 }
 
 // ---------------------------------------------------------------- doors, search, interact
@@ -454,7 +457,8 @@ export function bashTargets(s: GameState, h: HeroState): string[] {
 /** The switch (a rune stone or a sconce) that opens sealed door `doorId`, if any. */
 export const switchOf = (s: GameState, doorId: string) => s.pieces.find((p) => (p.type === 'runestone' || p.type === 'sconce') && p.door === doorId);
 
-function foesInSight(s: GameState): boolean {
+/** Whether the party sees a foe. */
+export function foesInSight(s: GameState): boolean {
   const vis = visibleOf(s);
   return s.monsters.some((m) => monsterVisible(s, vis, m));
 }
@@ -488,7 +492,7 @@ export function disarmable(s: GameState, h: HeroState): string[] {
 }
 
 /** What the `interact` action does with a target: its handler in the reducer, the Use button's icon. */
-export type InteractKind = 'chest' | 'altar' | 'shrine' | 'brazier' | 'companion' | Exclude<PieceType, 'barrel'>;
+export type InteractKind = 'fallen' | 'chest' | 'altar' | 'shrine' | 'brazier' | 'companion' | Exclude<PieceType, 'barrel'>;
 
 /** Something the hero can use now: its id (the `interact` action's), what it is, and the tiles it covers. */
 export interface InteractTarget {
@@ -511,7 +515,7 @@ const PIECE_USE: Record<PieceType, ((s: GameState, b: Board, h: HeroState, p: Pi
 };
 
 /**
- * Chests, altars, shrines, unlit braziers (`f<index>`), the companion, and pieces (`s<n>`: a lever
+ * Downed allies (their class), chests, altars, shrines, unlit braziers (`f<index>`), the companion, and pieces (`s<n>`: a lever
  * or a statue it can push, touched; a chandelier in sight within range; a bridge it touches) the
  * hero can use right now, in this order (the test bot takes them in order).
  */
@@ -521,6 +525,7 @@ export function interactTargets(s: GameState, h: HeroState): InteractTarget[] {
   const near = (o: { x: number; y: number }) => touching(s, b, h.x, h.y, o.x, o.y);
   const tile = (o: { x: number; y: number }) => [o.y * b.w + o.x];
   const out: InteractTarget[] = [];
+  for (const o of s.heroes) if (o.downed !== undefined && (near(o) || (o.x === h.x && o.y === h.y))) out.push({ id: o.id, kind: 'fallen', tiles: tile(o) });
   for (const c of s.chests) if (!c.opened && near(c)) out.push({ id: c.id, kind: 'chest', tiles: tile(c) });
   for (const p of s.props) if (!p.sealed && near(p)) out.push({ id: p.id, kind: p.type === 'shrine' ? 'shrine' : 'altar', tiles: tile(p) });
   questOf(s).furniture.forEach((f, i) => {

@@ -18,27 +18,28 @@ import { updateVision } from './world';
 /** The doors as a monster that drifts through them sees them: all open. */
 export const ghostDoors = (s: GameState): DoorState[] => s.doors.map((d) => (d.open ? d : { ...d, open: true }));
 
-/**
- * A weaver with no hero next to it casts its web over the nearest hero in sight within reach (not
- * one already caught), at most once every few rounds. True when it did (that is its turn).
- */
-export function castWeb(ctx: Ctx, m: MonsterState): boolean {
+/** The hero a weaver would cast its web over now: the nearest in sight within reach, not next to it nor already caught; none while it rests. */
+export function webTarget(ctx: Ctx, m: MonsterState): HeroState | undefined {
   const { s, b } = ctx;
-  if (!MONSTERS[m.type].webs) return false;
-  if (m.webAt !== undefined && s.round - m.webAt < BEHAVIOUR.webEvery) return false;
-  const caught = s.round + 1;
+  if (!MONSTERS[m.type].webs || (m.webAt !== undefined && s.round - m.webAt < BEHAVIOUR.webEvery)) return undefined;
   const dist = (h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
   const targets = s.heroes.filter(
-    (h) => onBoard(h) && !inSmoke(s, h) && h.webbed !== caught && dist(h) > 1 && dist(h) <= BEHAVIOUR.webRange && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y),
+    (h) => onBoard(h) && !inSmoke(s, h) && h.webbed !== s.round + 1 && dist(h) > 1 && dist(h) <= BEHAVIOUR.webRange && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y),
   );
-  if (!targets.length) return false;
-  const h = targets.reduce((a, c) => (dist(c) < dist(a) ? c : a));
+  return targets.length ? targets.reduce((a, c) => (dist(c) < dist(a) ? c : a)) : undefined;
+}
+
+/** A weaver casts its web (webTarget), at most once every few rounds. True when it did (that is its turn). */
+export function castWeb(ctx: Ctx, m: MonsterState): boolean {
+  const { s } = ctx;
+  const h = webTarget(ctx, m);
+  if (!h) return false;
   m.webAt = s.round;
   if (mindResist(ctx, h, 'web')) return true;
   // the enemies act at the end of a round: the web holds through the next one
   // some finds slip every bond
   if (findHas(h, 'free')) return true;
-  h.webbed = caught;
+  h.webbed = s.round + 1;
   ctx.ev.push({ t: 'web', id: m.id, hero: h.id });
   return true;
 }

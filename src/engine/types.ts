@@ -47,7 +47,7 @@ export type MonsterType = BaseMonster | CreatureId;
 
 export type School = 'ember' | 'frost' | 'storm' | 'grove';
 
-export type HeroSkillId = 'battle_cry' | 'rune_aegis';
+export type HeroSkillId = 'battle_cry' | 'rune_aegis' | 'pinning_shot' | 'ash_step';
 
 export type SpellId =
   | 'cinder_bolt'
@@ -568,13 +568,17 @@ export interface HeroState extends PartyHero {
   maxBody: number;
   mind: number;
   usedSpells: SpellId[];
-  /** Martial hero's once-per-quest active skill already spent in this quest. */
+  /** The once-per-quest class skill is spent. */
   usedSkill?: boolean;
   turn: HeroTurn;
   kindled: boolean;
   ward: number;
   veil: boolean;
   alive: boolean;
+  /** Down but not dead (`alive` is false): the last round in which an ally may help them up. */
+  downed?: number;
+  /** How often this hero went down in this quest (each fall leaves a round less for help). */
+  falls?: number;
   escaped: boolean;
   relic?: string;
   /** The ward sigil already saved this hero in this quest. */
@@ -629,8 +633,8 @@ export interface MonsterState {
   matched?: number;
   /** A catalogue creature: the round it last used each of its ways, and how often it used up the limited ones. */
   did?: Record<string, number>;
-  /** Last round this boss used its signature telegraphed ability. */
-  sigRound?: number;
+  /** The last round in which it cannot leave its tile (a ranger's pinning shot). */
+  pinned?: number;
 }
 
 export interface DoorState {
@@ -874,6 +878,12 @@ export type Action =
   | { a: 'select'; hero: HeroClass }
   | { a: 'roll' }
   | { a: 'move'; x: number; y: number }
+  /**
+   * With no foe in sight the company walks together, `hero` in front, towards (x, y): known ground,
+   * or something to use there. No die: each covers their pace. One leg; if it falls short the round
+   * ends, and the same action goes on from there (engine/travel.ts travelGoesOn).
+   */
+  | { a: 'travel'; hero: HeroClass; x: number; y: number }
   | { a: 'door'; id: string }
   | { a: 'attack'; target: string }
   | { a: 'cast'; spell: SpellId; target?: string; x?: number; y?: number }
@@ -890,8 +900,8 @@ export type Action =
   | { a: 'pick'; trinket: TrinketId | null }
   /** A delve hero spends a level's choice (costs no action). */
   | { a: 'grow'; hero: HeroClass; gain: Gain }
-  /** A martial hero activates their once-per-quest class skill (costs no action). */
-  | { a: 'skill' }
+  /** A hero uses their once-per-quest class skill (costs no action). */
+  | { a: 'skill'; target?: string; x?: number; y?: number }
   /** Finds: wear one carried, take off a slot, hand one over (these cost no action), use one. */
   | { a: 'wearFind'; hero: HeroClass; find: FindId }
   | { a: 'shedFind'; hero: HeroClass; slot: FindSlot }
@@ -928,12 +938,20 @@ export type GameEvent =
     }
   | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
   | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' | 'item' | 'talent' }
-  /** `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
+  /** A hero's death: nobody helped them up in time. `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
   | { t: 'resist'; id: string; spell: SpellId; dice: Face[] }
   | { t: 'mindSave'; hero: HeroClass; cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss' | 'grave_mist' | 'hex' | 'gaze'; dice: Face[] }
-  | { t: 'skill'; hero: HeroClass; skill: HeroSkillId }
+  | { t: 'skill'; hero: HeroClass; skill: HeroSkillId; target?: string }
+  /** A foe is pinned to its tile. */
+  | { t: 'pinned'; id: string }
+  /** A hero goes down; allies have `rounds` more rounds to help them up. */
+  | { t: 'down'; hero: HeroClass; rounds: number }
+  /** A downed hero stands again on (x, y), with `body` Body: helped up `by` an ally, or carried out of a won quest. */
+  | { t: 'raise'; hero: HeroClass; by?: HeroClass; body: number; x: number; y: number }
+  /** The company sets out together behind `hero`. */
+  | { t: 'travel'; hero: HeroClass }
   | { t: 'frozen'; id: string }
   | { t: 'thaw'; id: string }
   | { t: 'pushed'; id: string; x: number; y: number }

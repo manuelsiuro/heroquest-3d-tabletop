@@ -19,12 +19,14 @@ export const flow = {
     cx.mirror(e);
     if (e.phase === 'enemies') {
       world.setActive(null, false);
+      if (cx.travelling) return;
       hooks.sound('enemyTurn');
       await hooks.banner(t('hud.enemyTurn'), 'danger');
     } else {
       for (const h of next.heroes) world.setWard(`hero:${h.id}`, false);
       // rituals under way glow brighter: they complete on the cultist's next turn
       for (const m of sh.monsters) if (m.alive && m.ritual !== undefined) world.ritualProgress(m.id, ritualProgress(e.round, m.ritual));
+      if (cx.travelling) return;
       hooks.sound('round');
       await hooks.banner(t('hud.round', { n: e.round }), 'info');
     }

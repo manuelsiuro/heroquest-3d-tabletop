@@ -3,6 +3,7 @@
 
 import { heroActor } from './ctx';
 import type { Ctx } from './ctx';
+import { carryOut } from './downed';
 import { gainFind } from './finds/carry';
 import { gatherAll } from './loot';
 import { onBoard } from './queries';
@@ -13,6 +14,8 @@ export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
   // a delve floor's side quests are settled as it is left (engine/sidequest.ts)
   if (ctx.s.sidequests) closeSidequests(ctx);
+  // those still down are carried home, but nobody goes back into a falling hall
+  if (!ctx.s.collapse) carryOut(ctx);
   ctx.s.phase = 'won';
   gatherAll(ctx);
   const bearer = ctx.s.heroes.find((h) => h.alive);
