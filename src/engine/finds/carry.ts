@@ -68,7 +68,39 @@ export function findRound(ctx: Ctx) {
   }
 }
 
-/** Hero `who` gains find `id`. A worn kind goes on at once if its slot is empty; a rune blesses the whole company. */
+/** Puts a find in its owner's bags. */
+function pack(f: HeroFinds, id: FindId) {
+  const rule = FINDS[id];
+  if (rule.kind === 'rune') f.runes.push(id);
+  else if (rule.kind === 'gem') f.gems.push(id);
+  else if (rule.kind === 'use') {
+    const had = f.pack.find((p) => p.id === id);
+    if (!had) f.pack.push({ id, left: rule.use.uses ?? 1 });
+    else if (rule.use.uses) had.left += rule.use.uses;
+  } else f.spare.push(id);
+}
+
+/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no Armory piece's place. */
+function wearsAtOnce(h: Pick<PartyHero, 'cls' | 'equipment' | 'finds'>, id: FindId): boolean {
+  const rule = FINDS[id];
+  if (rule.kind !== 'worn' || h.finds?.worn[rule.slot] || !wearable(h.cls, id)) return false;
+  const e = h.equipment;
+  return !((rule.slot === 'weapon' && e.weapon) || (rule.slot === 'armour' && e.body) || (rule.slot === 'offhand' && e.shield));
+}
+
+/** A hero between two floors gains a find (the merchant's): what it does starts with the floor `questId`. */
+export function withFind(p: PartyHero, questId: string, id: FindId): PartyHero {
+  const d = parseDelveId(questId);
+  if (!d) return p;
+  const h = structuredClone(p);
+  const f = (h.finds ??= fresh(delveRun(d)));
+  const rule = FINDS[id];
+  if (rule.kind === 'worn' && wearsAtOnce(h, id)) f.worn[rule.slot] = id;
+  else pack(f, id);
+  return h;
+}
+
+/** Hero `who` gains find `id`. A worn kind may go on at once (wearsAtOnce); a rune blesses the whole company. */
 export function gainFind(ctx: Ctx, who: HeroClass, id: FindId): string | null {
   const d = parseDelveId(ctx.s.questId);
   const h = heroOf(ctx, who);
@@ -76,21 +108,12 @@ export function gainFind(ctx: Ctx, who: HeroClass, id: FindId): string | null {
   const rule = FINDS[id];
   for (const o of rule.kind === 'rune' ? ctx.s.heroes : [h]) {
     const f = (o.finds ??= fresh(delveRun(d)));
-    if (rule.kind === 'rune') {
-      if (f.runes.includes(id)) continue;
-      f.runes.push(id);
-      apply(o, rule.powers, 1);
-    } else if (rule.kind === 'gem') {
-      f.gems.push(id);
-      apply(o, rule.powers, 1);
-    } else if (rule.kind === 'use') {
-      const had = f.pack.find((p) => p.id === id);
-      if (!had) f.pack.push({ id, left: rule.use.uses ?? 1 });
-      else if (rule.use.uses) had.left += rule.use.uses;
-    } else f.spare.push(id);
+    if (f.runes.includes(id)) continue;
+    pack(f, id);
+    if (rule.kind === 'rune' || rule.kind === 'gem') apply(o, rule.powers, 1);
   }
   ctx.ev.push({ t: 'findGain', hero: h.id, id });
-  if (rule.kind === 'worn' && !h.finds!.worn[rule.slot] && wearable(h.cls, id)) wearFind(ctx, who, id);
+  if (wearsAtOnce(h, id)) wearFind(ctx, who, id);
   return null;
 }
 

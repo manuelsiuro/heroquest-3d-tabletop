@@ -1,7 +1,10 @@
 import { t, useLang } from '../../i18n';
 import { questT } from '../text';
 import { questById } from '../../content/quests';
+import { runeInChest } from '../../content/delve/finds';
 import { isDelve } from '../../content/delve/spec';
+import { findText } from '../findText';
+import { FindArt } from '../forge/itemArt';
 import { Modal } from '../components/Modal';
 import type { GameState } from '../../engine/types';
 import { SidequestList } from './Sidequests';
@@ -31,6 +34,21 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
             {questT(questId, 'goal')}
           </span>
         </p>
+        {q.habitats?.length ? (
+          <p className="mt-2 text-[0.95rem]">
+            <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('delve.signs')} · </span>
+            {q.habitats.map((h) => t(`habitat.${h}`)).join(', ')}
+          </p>
+        ) : null}
+        {q.rune ? (
+          <div className="mt-3 flex items-start gap-2.5">
+            <FindArt id={q.rune} size={44} />
+            <p className="min-w-0 flex-1 text-[0.95rem]">
+              <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('delve.rune')} · </span>
+              {t(`item.${q.rune}.name`)}, {t(runeInChest(q) ? 'delve.rune.chest' : 'delve.rune.goal')}. {findText(q.rune)}
+            </p>
+          </div>
+        ) : null}
         {/* a delve floor's side quests */}
         {state.sidequests?.length ? (
           <div className="mt-3">

@@ -2,6 +2,9 @@
 // The quest id spells all of it out, so a saved game regenerates the same floor.
 
 import type { MonsterType } from '../../engine/types';
+import { LORDS, LORD_IDS } from '../bestiary/habitats';
+import { CREATURE_RULES } from '../bestiary/creatures';
+import { threatOf } from '../bestiary/threat';
 import { rng } from '../../lib/math';
 
 /**
@@ -10,7 +13,7 @@ import { rng } from '../../lib/math';
  * and explored tiles. A save remembers this number and is dropped when it differs (storage.ts).
  * Bump DELVE_GEN when a floor's output changes (the delve-gen lines of `npm run rules:hash` move).
  */
-export const DELVE_GEN = 3;
+export const DELVE_GEN = 4;
 
 export const DELVE_SIZE_IDS = ['long', 'vast', 'huge', 'stress', 'colossal', 'shapes'] as const;
 export type DelveSize = (typeof DELVE_SIZE_IDS)[number];
@@ -53,12 +56,29 @@ export interface DelveBossDef {
   phase2Summon: MonsterType[];
 }
 
+/**
+ * A lord as a floor's master: its own numbers, held to what a company can face at the end of a
+ * delve, then lowered (Body and attack in turn) until it is no harder than `threat`: its ways and
+ * its own move count too, so a hydra of many mouths bites with fewer dice than a slow giant.
+ */
+const LORD = { body: 6, atk: 4, def: 3, minBody: 4, minAtk: 2, threat: 35, phase2At: 2 };
+const lord = (id: (typeof LORD_IDS)[number]): DelveBossDef => {
+  const r = CREATURE_RULES[id];
+  const m = { type: id, body: Math.min(r.body, LORD.body), atk: Math.min(r.atk, LORD.atk), def: Math.min(r.def, LORD.def) };
+  for (let turn = 0; threatOf([m]) > LORD.threat && (m.body > LORD.minBody || m.atk > LORD.minAtk); turn++) {
+    if ((turn % 2 && m.atk > LORD.minAtk) || m.body <= LORD.minBody) m.atk--;
+    else m.body--;
+  }
+  return { name: `monster.${id}`, ...m, phase2At: LORD.phase2At, phase2Summon: [LORDS[id]] };
+};
+
 /** Rotating final-floor masters (all placed with id 'deep_warden' for objective/UI compatibility). */
 export const DELVE_BOSSES: readonly DelveBossDef[] = [
   { name: 'boss.deepWarden', type: 'revenant', body: 5, atk: 4, def: 3, phase2At: 2, phase2Summon: ['skeleton'] },
   { name: 'boss.ashTyrant', type: 'sentinel', body: 6, atk: 4, def: 4, phase2At: 3, phase2Summon: ['goblin_hexer'] },
   { name: 'boss.boneSovereign', type: 'bone_knight', body: 6, atk: 5, def: 3, phase2At: 3, phase2Summon: ['bone_archer'] },
   { name: 'boss.hollowRegent', type: 'hollow_king', body: 6, atk: 4, def: 3, phase2At: 2, phase2Summon: ['wraith'] },
+  ...LORD_IDS.map(lord),
 ];
 
 /** The rule numbers a delve floor is built with. */
@@ -110,6 +130,11 @@ export const STREAM = {
   foes: 7177,
   /** Side quests (sidequests.ts). */
   sidequests: 8209,
+  /** The catalogue's creatures (creatures.ts). */
+  creatures: 9311,
+  /** Finds in chests (finds.ts), and a run's runes. */
+  finds: 10007,
+  runes: 11003,
 } as const;
 
 /** The random stream `salt` (STREAM) of a floor's try number `attempt`. */

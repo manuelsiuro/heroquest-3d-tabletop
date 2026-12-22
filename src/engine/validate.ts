@@ -1,3 +1,4 @@
+import { FINDS } from '../content/finds/finds';
 import { isDelve } from '../content/delve/spec';
 import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
@@ -405,11 +406,12 @@ function chestErrors(c: ChestDef, what: string): string[] {
   if (!Number.isInteger(c.gold) || c.gold < 0) errs.push(`${what} holds ${c.gold} gold`);
   if (c.trap !== undefined && (!Number.isInteger(c.trap) || c.trap < 0)) errs.push(`${what} has a trap of ${c.trap}`);
   if (c.kind === undefined) {
-    if (c.valuables || c.locked || c.gear || c.trinket) errs.push(`${what} has Deep Vaults loot but no kind`);
+    if (c.valuables || c.locked || c.gear || c.trinket || c.finds) errs.push(`${what} has Deep Vaults loot but no kind`);
     return errs;
   }
   if (!CHEST_KINDS.includes(c.kind)) errs.push(`${what} is of unknown kind ${String(c.kind)}`);
   for (const v of c.valuables ?? []) if (!VALUABLES.includes(v)) errs.push(`${what} holds an unknown valuable ${String(v)}`);
+  for (const id of c.finds ?? []) if (!FINDS[id]) errs.push(`${what} holds an unknown find ${String(id)}`);
   if (Boolean(c.locked) !== (c.kind === 'strongbox')) errs.push(`${what}: only a strongbox is locked, and it always is`);
   if (c.gear && c.kind !== 'rack') errs.push(`${what}: only a weapon rack holds gear`);
   if (c.relic) errs.push(`${what}: a relic chest has no kind`);

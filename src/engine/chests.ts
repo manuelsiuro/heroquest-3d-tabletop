@@ -12,6 +12,7 @@ import type { Ctx } from './ctx';
 import { addConsumable } from './party';
 import { d6, int } from './rng';
 import { takeChestKey } from './doors';
+import { gainFind } from './finds/carry';
 import { gainXp } from './growth';
 import { XP } from '../content/growth';
 import { ChestState, HeroState, ItemId, KeyColor, ValuableId } from './types';
@@ -73,6 +74,9 @@ export function openDelveChest(ctx: Ctx, h: HeroState, c: ChestState): string | 
   // a trap found by a search, or a picklock ring's wearer, opens it safely
   const trap = c.trapFound || h.trinket === 'picklock_ring' ? 0 : c.trap;
   emptyChest(ctx, h, c, gold, trap, { ...(valuables.length ? { valuables: valuables.slice() } : {}), ...(gear ? { gear } : {}) });
+  // the trap may have felled the opener: the find then goes to a companion
+  const taker = h.alive ? h : s.heroes.find((o) => o.alive);
+  if (taker) for (const id of c.finds ?? []) gainFind(ctx, taker.id, id);
   if (c.trinket && h.alive) makeOffer(ctx, h.id, 'reliquary');
   return null;
 }

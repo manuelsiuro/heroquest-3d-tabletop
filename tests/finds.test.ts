@@ -120,7 +120,9 @@ describe('powers', () => {
     h.equipment.weapon = 'broadsword';
     const bare = heroAtk({ ...h, equipment: { ...h.equipment, weapon: undefined } });
     gainFind(ctx, h.id, id);
-    // it stands in for the broadsword
+    // it does not take the broadsword's place unasked; worn, it stands in for it
+    expect(h.finds!.worn.weapon).toBeUndefined();
+    wearFind(ctx, h.id, id);
     expect(heroAtk(h)).toBe(bare + 4);
     expect(heroSpeed(h)).toBe(Math.max(1, base.speed - 2));
     expect(h.maxBody).toBe(base.max + 1);

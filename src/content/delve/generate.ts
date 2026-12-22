@@ -11,6 +11,8 @@ import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
 import { deepenFoes } from './enemies';
 import { addSidequests } from './sidequests';
+import { hauntFloor } from './creatures';
+import { placeFinds } from './finds';
 import { DELVE, DELVE_SIZES, delveBossFor, delveId, delveObjective, depthOf, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
 
 /** A room: its bounding box, and the tiles of its shape inside it (the rest of the box is rock). */
@@ -505,6 +507,8 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   }
   // the depths' own monsters and variants (content/delve/enemies.ts, with dice of its own)
   deepenFoes(monsters, spec, attempt, depth);
+  // the catalogue's creatures (content/delve/creatures.ts, with dice of its own)
+  const habitats = hauntFloor(monsters, spec, attempt, depth, biome, (m) => { const g = grid[m.y * W + m.x]; return g >= 0 ? rooms[g].ch : '.'; });
 
   // traps in the corridors and a few rooms
   const trapTypes: TrapDef['type'][] = ['pit', 'spear', 'glyph'];
@@ -604,12 +608,15 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     wanderer: depth >= 2 ? 'orc' : 'goblin',
     reward: last ? DELVE.reward.last + DELVE.reward.lastPerFloor * spec.floors : DELVE.reward.floor + DELVE.reward.floorPerDepth * depth,
     roomShapes,
+    ...(habitats.length ? { habitats } : {}),
   };
   // ---- side quests (content/delve/sidequests.ts): placed on the floor first, from their own random stream;
   // the treasure and the doors below only append chests, doors and pieces, so its references hold
   addSidequests(quest, spec, attempt);
   // ---- treasure: chest kinds and their loot by depth, heaps, weapon racks, vaults (./loot.ts, its own random stream)
   const vaults = dressLoot(quest, spec, attempt, depth);
+  // ---- finds in the chests, and the floor's rune (./finds.ts, its own random stream)
+  placeFinds(quest, spec, attempt, depth);
   // ---- the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts;
   // a treasure vault's one door is the first a lock is tried on
   return withDoorWorks(quest, spec, attempt, vaults);

@@ -1,4 +1,5 @@
 // The Armory items' (and the Deep Vaults' valuables') pictures, rendered in Blender (blender/items.py) to public/items/<id>.webp.
+import { catalogueUrl } from '../../lib/catalogueUrl';
 import type { FindId } from '../../content/finds/finds';
 import type { ItemId, TrinketId, ValuableId } from '../../engine/types';
 
@@ -6,7 +7,7 @@ const BASE = import.meta.env.BASE_URL;
 
 export const itemPicture = (id: ItemId | TrinketId | ValuableId) => `${BASE}items/${id}.webp`;
 
-const findPicture = (id: FindId) => `${BASE}relics/${id}.webp`;
+const findPicture = (id: FindId) => catalogueUrl(`relics/${id}.webp`);
 
 /** A Deep Vaults find's picture in a socket. */
 export function FindArt({ id, size = 56 }: { id: FindId; size?: number }) {

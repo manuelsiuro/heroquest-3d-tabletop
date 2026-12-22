@@ -2,15 +2,20 @@
 
 import { consumableTable, delveDepth } from '../content/delveLoot';
 import { DROP_ITEMS, LOOT, dropChance } from '../content/loot';
+import type { CreatureId } from '../content/bestiary/creatures';
+import { NAMED } from '../content/bestiary/habitats';
+import { FIND_LOOT, findTable } from '../content/delve/finds';
+import type { FindId } from '../content/finds/finds';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';
+import { gainFind } from './finds/carry';
 import { addConsumable } from './party';
 import { nearestHero } from './queries';
 import { int, next, weighted } from './rng';
 import { ConsumableId, HeroState, MonsterState } from './types';
 
 /** Leaves a pile of loot on a tile (merged into one already there). */
-export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string) {
+export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId[], from: string, finds: FindId[] = []) {
   const { s, b } = ctx;
   const x = i % b.w;
   const y = (i - x) / b.w;
@@ -22,6 +27,7 @@ export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId
     pile = { id: `l${s.nextId++}`, x, y, gold, items: items.slice() };
     s.loot.push(pile);
   }
+  if (finds.length) pile.finds = [...(pile.finds ?? []), ...finds];
   ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from });
 }
 
@@ -40,7 +46,9 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   // on a Deep Vaults floor the foes carry what its depth holds (content/delveLoot.ts)
   const depth = delveDepth(s.questId);
   if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, depth === null ? DROP_ITEMS : consumableTable(depth)));
-  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id);
+  // a named foe always leaves a find, an elite sometimes (a floor's master ends the delve: no use for one)
+  const leaves = depth !== null && !m.boss && (NAMED.includes(m.type as CreatureId) || (m.elite && next(s) < FIND_LOOT.elite));
+  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, findTable(depth))] : []);
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);
 }
@@ -52,6 +60,7 @@ function takeLoot(ctx: Ctx, h: HeroState, index: number, end: boolean) {
   h.gold += gold;
   for (const it of pile.items) addConsumable(h, it);
   ctx.ev.push({ t: 'gather', hero: h.id, id: pile.id, gold, items: pile.items, ...(end ? { end: true } : {}) });
+  for (const id of pile.finds ?? []) gainFind(ctx, h.id, id);
 }
 
 /** A hero stepping on a loot pile gathers it. */

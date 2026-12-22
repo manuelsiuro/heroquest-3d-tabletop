@@ -7,7 +7,7 @@ import type { BaseMonster, HeroClass, MonsterType, QuestDef } from '../../engine
 import type { Rig, RigOptions } from '../types';
 import { disposeFlameMaterials } from './flame';
 import type { FigureId } from './figureList';
-import { createGltfRig, disposeFigureCache, preloadFigures } from './gltfRig';
+import { createGltfRig, disposeFigureCache, forgetCreatures, preloadFigures } from './gltfRig';
 import { disposeKitCaches } from './kitCache';
 import { CAPTIVE_LOOK } from './captive';
 import { VARIANT_LOOKS } from './variants';
@@ -24,6 +24,12 @@ export function disposeModelCaches() {
 
 /** Loads the models a quest needs. Rejects if one cannot be fetched. */
 export const loadFigures = (ids: readonly string[]) => preloadFigures(ids);
+
+/** The same before a new quest: the creatures of the last one that it does not need are let go. */
+export function loadQuestFigures(ids: readonly string[]) {
+  forgetCreatures(ids);
+  return preloadFigures(ids);
+}
 
 /** The model a monster wears: one of FIGURE_IDS, or a catalogue creature's own (public/bestiary). */
 const figureId = (type: MonsterType): FigureId | `bestiary/${string}` =>

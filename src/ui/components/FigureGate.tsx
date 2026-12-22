@@ -2,7 +2,7 @@
 // retry when the download fails (first visit on a bad connection).
 import { ReactNode, useEffect, useState } from 'react';
 import { t, useLang } from '../../i18n';
-import { loadFigures } from '../../render/models';
+import { loadQuestFigures } from '../../render/models';
 
 export function FigureGate({ ids, onBack, children }: { ids: readonly string[]; onBack(): void; children: ReactNode }) {
   useLang();
@@ -16,7 +16,7 @@ export function FigureGate({ ids, onBack, children }: { ids: readonly string[]; 
     const timer = window.setTimeout(() => {
       if (live) setState((s) => (s === 'loading' ? 'failed' : s));
     }, 30000);
-    loadFigures(key ? key.split(',') : []).then(
+    loadQuestFigures(key ? key.split(',') : []).then(
       () => live && setState('ready'),
       (e) => {
         console.error(e);

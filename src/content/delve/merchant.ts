@@ -1,7 +1,13 @@
 // Between-floor traveling merchant for multi-floor Deep Vaults runs.
 // Offers a deterministic discounted selection of consumables seeded by the next floor's questId.
 
+import { withFind } from '../../engine/finds/carry';
+import { FINDS, type FindId } from '../finds/finds';
 import { ITEMS } from '../items';
+import { tierOf } from './creatures';
+import { FIND_LOOT, findTable } from './finds';
+import { pick } from './grid';
+import { depthOf, parseDelveId } from './spec';
 import type { Campaign } from '../../engine/campaign';
 import { addConsumable } from '../../engine/party';
 import type { ConsumableId, HeroClass } from '../../engine/types';
@@ -42,6 +48,31 @@ export function merchantStock(questId: string): MerchantOffer[] {
     const basePrice = ITEMS[item].price;
     return { item, basePrice, price: discounted(basePrice) };
   });
+}
+
+export interface FindOffer {
+  find: FindId;
+  price: number;
+}
+
+/** The merchant's finds before floor `questId`: of its depth, no gem (it would be sold at the stair for less). */
+export function merchantFinds(questId: string): FindOffer[] {
+  const spec = parseDelveId(questId);
+  if (!spec) return [];
+  const r = rng(hashStr(`${questId}:finds`));
+  const table = findTable(depthOf(spec)).filter(([id]) => FINDS[id].kind !== 'gem');
+  const out: FindOffer[] = [];
+  while (out.length < FIND_LOOT.offers) {
+    const find = pick(r, table);
+    if (!out.some((o) => o.find === find)) out.push({ find, price: FIND_LOOT.price[tierOf(find)] });
+  }
+  return out;
+}
+
+/** Hero `cls` buys one of the merchant's finds before floor `questId`. */
+export function buyFind(c: Campaign, cls: HeroClass, questId: string, offer: FindOffer): Campaign {
+  const party = c.party.map((h) => (h.cls === cls && h.gold >= offer.price ? { ...withFind(h, questId, offer.find), gold: h.gold - offer.price } : h));
+  return { ...c, party };
 }
 
 /** Purchases one offer from the traveling merchant using hero `cls`'s gold. */

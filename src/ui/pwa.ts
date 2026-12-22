@@ -52,8 +52,8 @@ export interface OfflineProgress {
   failed: number;
 }
 
-/** Asks the active service worker to cache all 3D models & music tracks for full offline play. */
-export async function downloadOfflinePack(onProgress: (p: OfflineProgress) => void): Promise<boolean> {
+/** Asks the active service worker to keep all models and music for offline play (`deep`: the Deep Vaults' creatures and finds instead). */
+export async function downloadOfflinePack(deep: boolean, onProgress: (p: OfflineProgress) => void): Promise<boolean> {
   if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
   return new Promise<boolean>((resolve) => {
     const onMsg = (e: MessageEvent) => {
@@ -69,11 +69,11 @@ export async function downloadOfflinePack(onProgress: (p: OfflineProgress) => vo
       }
     };
     navigator.serviceWorker.addEventListener('message', onMsg);
-    navigator.serviceWorker.controller!.postMessage({ type: 'CACHE_ALL_OFFLINE' });
+    navigator.serviceWorker.controller!.postMessage({ type: 'CACHE_ALL_OFFLINE', deep });
     // Safety timeout if SW doesn't respond
     setTimeout(() => {
       navigator.serviceWorker.removeEventListener('message', onMsg);
       resolve(false);
-    }, 120_000);
+    }, deep ? 900_000 : 120_000);
   });
 }

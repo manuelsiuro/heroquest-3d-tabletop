@@ -4,6 +4,7 @@ import { exportSaveData, importSaveData, resetProgress } from '../../game/storag
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
+import { CATALOGUE_MB } from '../../lib/catalogueUrl';
 import { downloadOfflinePack } from '../pwa';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
@@ -74,7 +75,6 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
-  const [offline, setOffline] = useState<{ state: 'idle' | 'busy' | 'done' | 'fail'; done: number; total: number }>({ state: 'idle', done: 0, total: 0 });
   const fileRef = useRef<HTMLInputElement>(null);
   const set = (p: Partial<Settings>) => {
     updateSettings(p);
@@ -104,13 +104,6 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       setSaveMsg(t('settings.importFail'));
       audio.play('error');
     }
-  };
-  const onDownloadOffline = async () => {
-    setOffline({ state: 'busy', done: 0, total: 0 });
-    const ok = await downloadOfflinePack((p) => {
-      setOffline({ state: p.done >= p.total ? (p.failed > 0 ? 'fail' : 'done') : 'busy', done: p.done, total: p.total });
-    });
-    if (!ok) setOffline((prev) => (prev.state === 'done' ? prev : { ...prev, state: 'fail' }));
   };
   if (confirm)
     return (
@@ -182,14 +175,9 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       </Row>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <p className="f-kicker mb-2 !text-[0.62rem]">{t('settings.offline')}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" disabled={offline.state === 'busy'} onClick={onDownloadOffline}>
-            {offline.state === 'busy'
-              ? t('settings.offlineBusy', { done: offline.done, total: offline.total })
-              : t('settings.offlineBtn')}
-          </button>
-          {offline.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
-          {offline.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
+        <div className="flex flex-col items-start gap-2">
+          <OfflinePack label={t('settings.offlineBtn')} deep={false} />
+          <OfflinePack label={t('settings.offlineDeep', { mb: CATALOGUE_MB })} deep />
         </div>
       </div>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
@@ -215,5 +203,24 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         {done && <span className="text-[0.92rem] text-[#9fd08a]">{t('settings.resetDone')}</span>}
       </div>
     </Modal>
+  );
+}
+
+/** A button that keeps a set of files on the device, with its progress. */
+function OfflinePack({ label, deep }: { label: string; deep: boolean }) {
+  const [at, setAt] = useState<{ state: 'idle' | 'busy' | 'done' | 'fail'; done: number; total: number }>({ state: 'idle', done: 0, total: 0 });
+  const start = async () => {
+    setAt({ state: 'busy', done: 0, total: 0 });
+    const ok = await downloadOfflinePack(deep, (p) => setAt({ state: p.done >= p.total ? (p.failed > 0 ? 'fail' : 'done') : 'busy', done: p.done, total: p.total }));
+    if (!ok) setAt((prev) => (prev.state === 'done' ? prev : { ...prev, state: 'fail' }));
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
+        {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : label}
+      </button>
+      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
+      {at.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
+    </div>
   );
 }

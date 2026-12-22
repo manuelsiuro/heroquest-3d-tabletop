@@ -3,6 +3,8 @@
 
 import { heroActor } from './ctx';
 import type { Ctx } from './ctx';
+import { runeInChest } from '../content/delve/finds';
+import { gainFind } from './finds/carry';
 import { gatherAll } from './loot';
 import { onBoard } from './queries';
 import { sellValuables } from './valuables';
@@ -15,6 +17,10 @@ export function win(ctx: Ctx) {
   if (ctx.s.sidequests) closeSidequests(ctx);
   ctx.s.phase = 'won';
   gatherAll(ctx);
+  // the floor's rune, when its goal was the prize (otherwise it lay in a chest)
+  const { rune } = ctx.q;
+  const bearer = ctx.s.heroes.find((h) => h.alive);
+  if (rune && bearer && !runeInChest(ctx.q)) gainFind(ctx, bearer.id, rune);
   sellValuables(ctx);
   ctx.ev.push({ t: 'won' });
 }

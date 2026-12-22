@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 
@@ -7,6 +7,22 @@ import type { Plugin, ResolvedConfig } from 'vite';
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
 }
+
+/**
+ * The catalogue's files the game loads (creatures' models, finds' pictures), each with a short hash
+ * of its content. The game puts it in the address (`?v=`, src/lib/catalogueUrl.ts), so a rebuilt
+ * file is fetched again although the service worker keeps every model it has seen.
+ */
+export function catalogueFiles(root: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [dir, ext] of [['bestiary', '.glb'], ['relics', '.webp']])
+    for (const f of readdirSync(join(root, dir)).sort())
+      if (f.endsWith(ext)) out[`${dir}/${f}`] = createHash('sha256').update(readFileSync(join(root, dir, f))).digest('hex').slice(0, 8);
+  return out;
+}
+
+/** What they weigh together, in megabytes. */
+export const catalogueMb = (root: string): number => Math.round(Object.keys(catalogueFiles(root)).reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1e6);
 
 /**
  * Writes `sw.js` after the build: a service worker that stores the whole
@@ -26,7 +42,7 @@ export function serviceWorker(): Plugin {
       const files = walk(out)
         .map((f) => relative(out, f).split('\\').join('/'))
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('dev/') && !f.startsWith('editor/'))
-        // the catalogue's models and pictures are not part of the installed game yet
+        // the catalogue's models and pictures are kept as they are met, or all at once from Settings
         .filter((f) => !f.startsWith('bestiary/') && !f.startsWith('relics/'))
         .sort();
       const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
@@ -37,11 +53,13 @@ export function serviceWorker(): Plugin {
       const version = hash.digest('hex').slice(0, 12);
       const shellAssets = ['./', ...shellFiles.map((f) => `./${f}`)];
       const mediaAssets = mediaFiles.map((f) => `./${f}`);
+      const deepAssets = Object.entries(catalogueFiles(out)).map(([f, v]) => `./${f}?v=${v}`);
       writeFileSync(
         join(out, 'sw.js'),
         SW.replace('__VERSION__', version)
           .replace('__SHELL_ASSETS__', JSON.stringify(shellAssets))
-          .replace('__MEDIA_ASSETS__', JSON.stringify(mediaAssets)),
+          .replace('__MEDIA_ASSETS__', JSON.stringify(mediaAssets))
+          .replace('__DEEP_ASSETS__', JSON.stringify(deepAssets)),
       );
     },
   };
@@ -53,8 +71,18 @@ const CACHE = 'ashen-__VERSION__';
 const MEDIA_CACHE = 'ashen-media-v1';
 const SHELL_ASSETS = __SHELL_ASSETS__;
 const MEDIA_ASSETS = __MEDIA_ASSETS__;
+// the Deep Vaults' creatures and finds, each address with a hash of its content
+const DEEP_ASSETS = __DEEP_ASSETS__;
 
-const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg');
+const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
+const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
+
+/** Keeps a media file, and drops an older version of the same one. */
+async function keep(media, req, res) {
+  const url = new URL(typeof req === 'string' ? req : req.url, location.href);
+  if (isDeep(url.pathname)) await media.delete(url.pathname, { ignoreSearch: true, ignoreVary: true });
+  await media.put(req, res);
+}
 
 /** The files a stored index.html loads (./assets/…), which must be stored with it. */
 const refsOf = (html) => [...html.matchAll(/(?:src|href)="\\.\\/(assets\\/[^"]+)"/g)].map((m) => './' + m[1]);
@@ -112,20 +140,20 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-async function cacheAllOffline(source) {
+async function cacheAllOffline(source, assets) {
   const media = await caches.open(MEDIA_CACHE);
-  const total = MEDIA_ASSETS.length;
+  const total = assets.length;
   let done = 0;
   let failed = 0;
   const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', done, total, failed });
   post();
-  await pool(MEDIA_ASSETS, 4, async (url) => {
+  await pool(assets, 4, async (url) => {
     try {
       const hit = await media.match(url, { ignoreVary: true });
       if (!hit) {
         const res = await fetch(url);
         if (!res.ok) throw new Error(String(res.status));
-        await media.put(url, res);
+        await keep(media, url, res);
       }
     } catch {
       failed++;
@@ -138,7 +166,7 @@ async function cacheAllOffline(source) {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
-  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source));
+  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.deep ? DEEP_ASSETS : MEDIA_ASSETS));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -153,7 +181,7 @@ self.addEventListener('fetch', (e) => {
         const hit = await c.match(req, { ignoreVary: true });
         if (hit) return hit;
         const res = await fetch(req);
-        if (res.ok) void c.put(req, res.clone());
+        if (res.ok) void keep(c, req, res.clone());
         return res;
       }),
     );

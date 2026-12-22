@@ -33,6 +33,9 @@ import {
   hazardous,
   heroAt,
   heroAtk,
+  heroDef,
+  heroRanged,
+  heroSpeed,
   heroSpells,
   holyWaterTargets,
   interactables,
@@ -53,6 +56,9 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
+import { FINDS, type FindId } from '../src/content/finds/finds';
+import { wearable } from '../src/engine/finds/carry';
+import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
 import { createGame, freshParty } from '../src/engine/state';
 import { gainOptions, pendingPicks, statPicks } from '../src/engine/growth';
 import type { Board } from '../src/engine/board';
@@ -62,6 +68,8 @@ import { Action, DoorState, DX, DY, Gain, GameEvent, GameState, GROWTH_STATS, Gr
 const dirTo = (b: Board, from: number, to: number) => [0, 1, 2, 3].find((d) => from + DY[d] * b.w + DX[d] === to)!;
 
 export interface BotRun {
+  /** Finds tried on, by hero (Deep Vaults). */
+  tried?: Set<string>;
   state: GameState;
   events: GameEvent[];
   actions: Action[];
@@ -734,6 +742,7 @@ function unbar(run: BotRun, h: HeroState, door: DoorState, depth = 0): number[] 
 function tryAction(run: BotRun): void {
   const s = run.state;
   const h = activeHero(s);
+  if (useSome(run)) return;
   // objective interactions first
   const inter = interactables(s, h);
   const o = questOf(s).objective;
@@ -945,9 +954,79 @@ function unblockPrisoner(s: GameState, h: HeroState, tile: number, held: number)
   return best;
 }
 
+/** How much a hero is worth as equipped, roughly: what the bot compares two finds by. */
+function worth(h: HeroState): number {
+  const others = Object.values(h.finds?.worn ?? {}).flatMap((id) => {
+    const r = FINDS[id as FindId];
+    return r.kind === 'worn' ? Object.entries(r.powers) : [];
+  });
+  const extra = others.reduce((t, [k, v]) => t + (['atk', 'def', 'body', 'move', 'shot'].includes(k) ? 0 : typeof v === 'number' ? Math.sign(v) * 0.6 : 0.4), 0);
+  const strikes = h.cls === 'ranger' ? Math.max(heroRanged(h), heroAtk(h)) : heroAtk(h);
+  return strikes * 2 + heroDef(h) * 2 + h.maxBody + heroSpeed(h) * 0.3 + extra;
+}
+
+/** Tries on every find not worn yet, on whoever it makes stronger (each find once a hero; changing costs no action). */
+function dressUp(run: BotRun) {
+  const tried = (run.tried ??= new Set<string>());
+  for (const { id: owner } of run.state.heroes) {
+    const bag = heroOf(run.state, owner).finds?.spare.slice() ?? [];
+    for (const find of bag) {
+      let at = owner;
+      for (const who of [owner, ...run.state.heroes.map((h) => h.id).filter((o) => o !== owner)]) {
+        const key = `${who}:${find}`;
+        const rule = FINDS[find];
+        if (tried.has(key) || rule.kind !== 'worn' || !wearable(who, find) || !heroOf(run.state, who).alive) continue;
+        tried.add(key);
+        if (at !== who && !act(run, { a: 'giveFind', hero: at, to: who, find })) continue;
+        at = who;
+        const before = heroOf(run.state, who);
+        const was = before.finds?.worn[rule.slot];
+        if (!act(run, { a: 'wearFind', hero: who, find })) continue;
+        if (worth(heroOf(run.state, who)) > worth(before)) break;
+        act(run, was ? { a: 'wearFind', hero: who, find: was } : { a: 'shedFind', hero: who, slot: rule.slot });
+      }
+    }
+  }
+}
+const heroOf = (s: GameState, id: HeroClass) => s.heroes.find((h) => h.id === id)!;
+
+/** Uses a find that helps now (true: the hero acted). */
+function useSome(run: BotRun): boolean {
+  const s = run.state;
+  const h = activeHero(s);
+  if (!h.finds?.pack.length) return false;
+  const vis = visibleOf(s);
+  const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
+  const hurt = s.heroes.filter((o) => onBoard(o) && o.body <= o.maxBody / 2).length;
+  for (const p of h.finds.pack) {
+    const rule = useRule(p.id);
+    if (!rule || canUseFind(s, h, p.id)) continue;
+    const does = (k: string) => rule.steps.some((st) => st[0] === k);
+    if (rule.aim === 'self') {
+      const good =
+        (does('heal') && h.body <= h.maxBody - 3) ||
+        (does('healAll') && hurt >= 2) ||
+        (does('cure') && Object.keys(h.ails ?? {}).length > 0) ||
+        (foes.length >= 2 && ['hurtAll', 'freezeAll', 'cowAll', 'wardAll', 'mightAll', 'banish', 'ward', 'might'].some(does) && !does('cost')) ||
+        does('gold') ||
+        does('lore') ||
+        (does('tide') && s.dread >= 6);
+      if (good && act(run, { a: 'useFind', find: p.id })) return true;
+    } else if (foes.length && !does('blink')) {
+      const w = boardOfState(s).w;
+      const targets = findTargets(s, h, p.id);
+      const foe = foes.filter((m) => targets.includes(rule.aim === 'foe' ? m.id : String(m.y * w + m.x))).sort((a, b) => b.body - a.body)[0];
+      // a charge is kept for a foe worth it; an evoker only rests
+      if (foe && (foe.body >= 2 || rule.every) && act(run, { a: 'useFind', find: p.id, ...(rule.aim === 'foe' ? { target: foe.id } : { x: foe.x, y: foe.y }) })) return true;
+    }
+  }
+  return false;
+}
+
 function heroTurn(run: BotRun) {
   takeOffer(run);
   takeGrowth(run);
+  if (run.state.heroes.some((h) => h.finds?.spare.length)) dressUp(run);
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
   if (meleeTargets(run.state, h).length) tryAction(run);

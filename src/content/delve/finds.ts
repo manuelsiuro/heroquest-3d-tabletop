@@ -1,0 +1,83 @@
+// The finds a floor holds (content/finds): some in its chests, by the kind of chest and the depth;
+// one rune for the whole company on every floor but the last; what a slain foe may leave; and the
+// merchant's. Dice of its own (STREAM.finds).
+
+import { FINDS, FIND_IDS, type FindId } from '../finds/finds';
+import type { ChestKind, QuestDef } from '../../engine/types';
+import { tierOf, tierWeight } from './creatures';
+import { pick } from './grid';
+import { delveObjective, floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
+
+export const FIND_LOOT = {
+  /** Chance a chest of each kind holds a find, and what each floor deeper adds. */
+  chest: { small: 0.12, ornate: 0.5, strongbox: 0.45, trapped: 0.3, pile: 0.12, rack: 0.4 } satisfies Record<ChestKind, number>,
+  perDepth: 0.05,
+  /** Chance an elite foe leaves one (a named foe and a floor's master always do). */
+  elite: 0.25,
+  /** The merchant's: how many, and their price by tier (1 to 5). */
+  offers: 2,
+  price: [0, 60, 100, 160, 240, 340],
+};
+
+type Group = 'arms' | 'jewels' | 'used' | 'gem';
+const groupOf = (id: FindId): Group | 'rune' => {
+  const r = FINDS[id];
+  if (r.kind === 'worn') return r.slot === 'weapon' || r.slot === 'armour' || r.slot === 'offhand' ? 'arms' : 'jewels';
+  return r.kind === 'use' ? 'used' : r.kind;
+};
+
+/** What each kind of chest tends to hold. */
+const FAVOURS: Record<ChestKind | 'any', Record<Group, number>> = {
+  any: { arms: 1, jewels: 1, used: 1.4, gem: 0.8 },
+  small: { arms: 0.4, jewels: 1, used: 2, gem: 0.6 },
+  ornate: { arms: 0.6, jewels: 2, used: 0.7, gem: 1 },
+  strongbox: { arms: 1.2, jewels: 1, used: 0.5, gem: 1.5 },
+  trapped: { arms: 0.8, jewels: 1.2, used: 1, gem: 1 },
+  pile: { arms: 0.4, jewels: 0.4, used: 1.5, gem: 1.5 },
+  rack: { arms: 3, jewels: 0, used: 0.3, gem: 0 },
+};
+
+/** The finds of a depth with their whole-number weights (the seeded draws take integers). No runes: those are a floor's prize. */
+export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array<[FindId, number]> {
+  const out: Array<[FindId, number]> = [];
+  for (const id of FIND_IDS) {
+    const g = groupOf(id);
+    if (g === 'rune') continue;
+    const w = Math.round(tierWeight(tierOf(id), depth) * FAVOURS[from][g] * 10);
+    if (w > 0) out.push([id, w]);
+  }
+  return out;
+}
+
+const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
+
+/**
+ * Puts the floor's finds in its chests (in place) and picks its rune: won with a floor's goal (the
+ * altars, the reliquary, the captive), or, where the goal is only the stair, in the chest farthest
+ * from the start.
+ */
+export function placeFinds(q: QuestDef, spec: DelveSpec, attempt: number, depth: number) {
+  const r = floorRand(spec, attempt, STREAM.finds);
+  const met = new Set<FindId>();
+  for (const c of q.chests) {
+    if (!c.kind || r() >= FIND_LOOT.chest[c.kind] + FIND_LOOT.perDepth * depth) continue;
+    const id = pick(r, findTable(depth, c.kind).filter(([k]) => !met.has(k)));
+    met.add(id);
+    c.finds = [id];
+  }
+  if (isLastFloor(spec)) return;
+  // a run never meets the same rune twice: its floors walk one shuffled list (drawn from the seed alone)
+  const list = floorRand({ ...spec, floor: 0 }, 0, STREAM.runes);
+  const order = RUNES.map((id) => [list(), id] as const).sort((a, b) => a[0] - b[0]);
+  q.rune = order[spec.floor % order.length][1];
+  if (delveObjective(spec) !== 'escape' && q.objective.kind !== 'escape') return;
+  const [x, y] = q.start[0];
+  const far = (c: { x: number; y: number }) => Math.abs(c.x - x) + Math.abs(c.y - y);
+  const chests = q.chests.filter((c) => c.kind && !c.locked);
+  if (!chests.length) return;
+  const c = chests.reduce((a, b) => (far(b) > far(a) ? b : a));
+  c.finds = [...(c.finds ?? []), q.rune];
+}
+
+/** Whether the floor's rune waits in a chest (otherwise it is won with the floor). */
+export const runeInChest = (q: Pick<QuestDef, 'rune' | 'chests'>): boolean => Boolean(q.rune && q.chests.some((c) => c.finds?.includes(q.rune!)));

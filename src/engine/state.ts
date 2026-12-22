@@ -307,5 +307,6 @@ function delveChest(c: ChestDef): Partial<ChestState> {
     ...(c.locked ? { locked: true } : {}),
     ...(c.gear ? { gear: true } : {}),
     ...(c.trinket ? { trinket: true } : {}),
+    ...(c.finds?.length ? { finds: c.finds.slice() } : {}),
   };
 }

@@ -3,6 +3,7 @@
 
 import type { CreatureId } from '../content/bestiary/creatures';
 import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
+import type { HabitatId } from '../content/bestiary/habitats';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import type { HeroFinds } from '../content/finds/sum';
@@ -339,6 +340,8 @@ export interface ChestDef {
   locked?: boolean;
   gear?: boolean;
   trinket?: boolean;
+  /** Finds (content/finds) inside. */
+  finds?: FindId[];
 }
 
 export interface FurnitureDef {
@@ -467,6 +470,9 @@ export interface QuestDef {
   roomShapes?: Record<string, RoomShape>;
   /** Delve floors only: their side quests (absent on written quests). */
   sidequests?: SidequestDef[];
+  /** Delve floors only: the habitats whose creatures hold some of its rooms, and the rune the floor offers. */
+  habitats?: HabitatId[];
+  rune?: FindId;
 }
 
 // ---------------------------------------------------------------- state
@@ -674,6 +680,7 @@ export interface ChestState {
   locked?: boolean;
   gear?: boolean;
   trinket?: boolean;
+  finds?: FindId[];
   /** Failed tries at its lock: each makes the next easier. */
   picks?: number;
   /** Its trap was found by a search: opening it is safe. */
@@ -703,6 +710,8 @@ export interface LootState {
   y: number;
   gold: number;
   items: ConsumableId[];
+  /** Deep Vaults only: finds a named foe or an elite left. */
+  finds?: FindId[];
 }
 
 /** Where a side quest stands (the quest's SidequestDef of the same id). */

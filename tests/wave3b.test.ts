@@ -172,8 +172,8 @@ describe('Wave 3B: delve mutators', () => {
 });
 
 describe('Wave 3B-2: Deep Vaults expansion', () => {
-  it('bumps DELVE_GEN to 3 and includes graveyard, sunken, and ruin biomes', () => {
-    expect(DELVE_GEN).toBe(3);
+  it('has moved DELVE_GEN on and includes graveyard, sunken, and ruin biomes', () => {
+    expect(DELVE_GEN).toBeGreaterThanOrEqual(4);
     const seen = new Set<string>();
     for (let seed = 1; seed <= 12; seed++) {
       const q = questById(delveId({ size: 'long', floors: 3, floor: 0, seed }));
@@ -187,7 +187,8 @@ describe('Wave 3B-2: Deep Vaults expansion', () => {
 
   it('rotates Delve final-floor bosses while keeping id deep_warden', () => {
     const bossNames = new Set<string>();
-    for (let seed = 1; seed <= 8; seed++) {
+    // one seed after the other walks the whole list
+    for (let seed = 1; seed <= DELVE_BOSSES.length; seed++) {
       const q = questById(delveId({ size: 'long', floors: 2, floor: 1, seed }));
       const boss = q.monsters.find((m) => m.boss)!;
       expect(boss.id).toBe('deep_warden');

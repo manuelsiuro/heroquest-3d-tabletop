@@ -10,6 +10,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { FigureLook, Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
+import { catalogueUrl } from '../../lib/catalogueUrl';
 import { clamp01, rng } from '../../lib/math';
 import { canvasTexture, radialCanvas } from '../canvas';
 
@@ -27,7 +28,7 @@ const pending = new Map<string, Promise<void>>();
 let loader: GLTFLoader | null = null;
 
 /** A plain id is one of FIGURE_IDS; a catalogue creature's comes with its folder (modelPath in content/catalogue). */
-const urlOf = (id: string) => `${import.meta.env.BASE_URL}${id.includes('/') ? id : `models/${id}`}.glb`;
+const urlOf = (id: string) => (id.includes('/') ? catalogueUrl(`${id}.glb`) : `${import.meta.env.BASE_URL}models/${id}.glb`);
 
 /** Clips come as absolute poses; the rig layers them, so store each as an offset from the rest pose. */
 function toAdditive(clip: THREE.AnimationClip, root: THREE.Object3D): THREE.AnimationClip {
@@ -135,15 +136,31 @@ export function disposeFigureCache() {
   planeGeo?.dispose();
   softTex = shadowTex = null;
   planeGeo = null;
-  for (const a of assets.values())
-    a.scene.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      m.geometry.dispose();
-      const mat = m.material as THREE.MeshStandardMaterial;
-      for (const t of [mat.map, mat.normalMap, mat.aoMap, mat.emissiveMap]) t?.dispose();
-      mat.dispose();
-    });
+  for (const a of assets.values()) freeAsset(a);
+}
+
+function freeAsset(a: Asset) {
+  a.scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry.dispose();
+    const mat = m.material as THREE.MeshStandardMaterial;
+    for (const t of [mat.map, mat.normalMap, mat.aoMap, mat.emissiveMap]) t?.dispose();
+    mat.dispose();
+  });
+}
+
+/**
+ * Forgets the catalogue creatures a new quest does not need (`ids`: what it does): every floor of the
+ * Deep Vaults brings others, and a phone cannot hold them all. Called before a world is built, never during one.
+ */
+export function forgetCreatures(ids: readonly string[]) {
+  for (const [id, a] of assets) {
+    if (!id.includes('/') || ids.includes(id)) continue;
+    freeAsset(a);
+    assets.delete(id);
+    pending.delete(id);
+  }
 }
 
 // ---------------------------------------------------------------- shader patch: flash, rim, ash dissolve
