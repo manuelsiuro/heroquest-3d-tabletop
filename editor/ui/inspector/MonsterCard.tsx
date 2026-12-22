@@ -24,19 +24,15 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
       {meta.habitat && <div className="ed-hint">Lives in: {HABITAT_LABELS[meta.habitat]}</div>}
       <CheckField label="Story foe" checked={isStoryFoe(m)} disabled={isStoryFoe(m) && !m.fixed} onChange={(on) => edit((q) => updateMonster(q, index, { fixed: on || undefined }))} />
       <div className="ed-hint">
-        {m.boss
-          ? 'A boss is always kept.'
-          : m.key
-            ? 'A key carrier is always kept.'
-            : m.id
-              ? 'A monster with an ID is always kept.'
-              : m.fixed
-                ? 'The same in every game.'
-                : !q.habitats?.length
-                  ? 'The quest has no habitats, so every foe stays as placed. Set them in the Quest tab to redraw the others each game.'
-                  : (q.map[m.y]?.[m.x] ?? '.') === '.'
-                    ? 'Alone in a corridor: a game may put one of the creatures met in the rooms here instead, if it is not much harder. Tick this to keep it.'
-                    : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
+        {isStoryFoe(m) && !m.fixed
+          ? 'Always kept: a boss, a key carrier, or a foe with an ID or a name.'
+          : m.fixed
+            ? 'The same in every game.'
+            : !q.habitats?.length
+              ? 'The quest has no habitats, so every foe stays as placed. Set them in the Quest tab to redraw the others each game.'
+              : (q.map[m.y]?.[m.x] ?? '.') === '.'
+                ? 'Alone in a corridor: a game may put one of the creatures met in the rooms here instead, if it is not much harder. Tick this to keep it.'
+                : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
       </div>
       <div className="ed-field-row">
         <TextField label="Unique ID" value={m.id} placeholder="auto" onChange={(text) => edit((q) => updateMonster(q, index, { id: text || undefined }), `mon:${index}:id`)} />
