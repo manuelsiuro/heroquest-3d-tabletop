@@ -35,7 +35,7 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
           {packs.length === 0 && <p className="p-3 text-[0.9rem] text-[#cdbb98] italic">{t('custom.empty')}</p>}
           {packs.map((p) => {
             const ch = p.chapters[0];
-            const title = (lang === 'fr' ? p.title.fr : p.title.en) || p.title.en;
+            const title = p.title[lang] || p.title.en;
             const on = sel?.id === p.id;
             return (
               <button
@@ -45,12 +45,7 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
                 onClick={() => pick(p.id)}
               >
                 <span className="font-display text-[0.9rem] font-bold text-[#f0dcb4]">{title}</span>
-                {ch && (
-                  <span className="flex flex-wrap gap-x-2 text-[0.75rem] text-[#b8a585]">
-                    <span>{ch.quest.biome}</span>
-                    <span>· {ch.quest.objective.kind}</span>
-                  </span>
-                )}
+                {ch && <span className="text-[0.75rem] text-[#b8a585]">{ch.i18n.goal[lang] || ch.i18n.goal.en}</span>}
               </button>
             );
           })}
@@ -59,19 +54,16 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
         {sel && sel.chapters[0] && (
           <article key={sel.id} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-1 flex-col [--fw:20px]">
             <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-6 pt-7 pb-3">
-              <p className="f-kicker">{sel.author || 'Custom'} · {sel.chapters[0].quest.biome}</p>
+              {sel.author && <p className="f-kicker">{sel.author}</p>}
               <h2 className="f-title text-[1.7rem] leading-tight">
-                {(lang === 'fr' ? sel.title.fr : sel.title.en) || sel.title.en}
+                {sel.title[lang] || sel.title.en}
               </h2>
               <div className="f-sheet px-4 py-3">
                 <p className="text-[0.98rem] leading-relaxed">
-                  {(lang === 'fr' ? sel.chapters[0].i18n.brief.fr : sel.chapters[0].i18n.brief.en) || sel.description.en}
+                  {sel.chapters[0].i18n.brief[lang] || sel.description.en}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2 text-[0.84rem] text-[#e8cf9f]">
-                <span className="rounded-sm border border-[#c9a66b]/35 bg-[#1a1410]/85 px-2.5 py-1">
-                  {t('custom.objective', { obj: sel.chapters[0].quest.objective.kind })}
-                </span>
                 <span className="f-num rounded-sm border border-[#c9a66b]/35 bg-[#1a1410]/85 px-2.5 py-1">
                   {t('custom.size', {
                     w: Math.max(...sel.chapters[0].quest.map.map((r) => r.length)),

@@ -27,6 +27,7 @@ export function Results({
   end,
   campaign,
   before,
+  custom,
   onCamp,
   onRetry,
   onMarket,
@@ -37,6 +38,8 @@ export function Results({
   campaign: Campaign;
   /** The campaign as the quest began: what the heroes have since is what they gained. */
   before: Campaign;
+  /** A scenario of the library: nothing of it goes to the campaign. */
+  custom?: boolean;
   onCamp(): void;
   onRetry(): void;
   onMarket?(): void;
@@ -45,11 +48,11 @@ export function Results({
   onDescend?(): void;
 }) {
   useLang();
-  const offer = pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
+  const offer = custom ? null : pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
-  const finale = end.won && !delve && q.order === QUESTS.length - 1;
+  const finale = end.won && !delve && !custom && q.order === QUESTS.length - 1;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
@@ -66,7 +69,7 @@ export function Results({
 
   // the quest's prize first (a rune the company knew already is no gain)
   const { prize } = end.state;
-  const gained = end.won ? findsGained(before.party, end.state.heroes) : [];
+  const gained = end.won && !custom ? findsGained(before.party, end.state.heroes) : [];
   const finds = prize && gained.includes(prize) ? [prize, ...gained.filter((_, i) => i !== gained.indexOf(prize))] : gained;
 
   const stats: Array<{ icon: IconName; label: string; value: number }> = [
@@ -88,7 +91,7 @@ export function Results({
         <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
         <div className="f-rule w-64" aria-hidden="true" />
         <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-          {finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
+          {finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
         </p>
         <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
           {stats.map((s) => (
@@ -180,7 +183,7 @@ export function Results({
             </>
           ) : (
             <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
-              {t('result.toCampaign')}
+              {t(custom ? 'menu.customScenarios' : 'result.toCampaign')}
             </button>
           )}
         </div>

@@ -49,6 +49,7 @@ import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { LevelUpChoice } from '../hud/Growth';
 import { tradersNear } from '../../engine/trade';
+import { AskBar, ConfirmBar } from '../hud/ConfirmBar';
 import { TradePanel } from '../hud/TradePanel';
 import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
@@ -777,15 +778,10 @@ export function Game(props: {
       />
 
       {choices && !busy && (
-        <div
-          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex max-w-[min(34rem,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 px-4 py-3 text-[0.9rem] text-[#f0dcb4]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
-          role="dialog"
-          aria-label={t('hud.chooseTarget')}
-        >
+        <AskBar label={t('hud.chooseTarget')} column>
           <div className="flex items-center justify-between gap-3">
             <span className="f-kicker !text-[0.62rem]">{t('hud.chooseTarget')}</span>
-            <button className="f-ghost !h-6 !w-6 text-[0.9rem]" aria-label={t('hud.endConfirmNo')} onClick={() => setChoices(null)}>
+            <button className="f-ghost !h-6 !w-6 text-[0.9rem]" aria-label={t('hud.cancel')} onClick={() => setChoices(null)}>
               ×
             </button>
           </div>
@@ -793,7 +789,7 @@ export function Game(props: {
             {choices.map((opt) => (
               <button
                 key={opt.id}
-                className="f-btn !min-h-9 !px-3 !text-[0.8rem]"
+                className="f-btn !min-h-11 !px-3 !text-[0.8rem]"
                 onMouseEnter={() => setHover(opt.tile)}
                 onMouseLeave={() => setHover(null)}
                 onClick={() => {
@@ -806,58 +802,35 @@ export function Game(props: {
               </button>
             ))}
           </div>
-        </div>
+        </AskBar>
       )}
 
       {pendingMove != null && h && !busy && (
-        <div
-          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-[0.9rem] text-[#f0dcb4]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
-          role="dialog"
-          aria-label={t('hud.confirmMove')}
-        >
-          <span>{t('hud.confirmMove')}</span>
-          <div className="flex gap-2">
-            <button className="f-btn !min-h-9 !px-3 !text-[0.8rem]" onClick={() => setPendingMove(null)}>
-              {t('hud.endConfirmNo')}
-            </button>
-            <button
-              className="f-btn f-btn-ember !min-h-9 !px-3 !text-[0.8rem]"
-              onClick={() => {
-                const { tile, trade: met } = pendingMove;
-                const w = boardOfState(sRef.current).w;
-                void walk({ a: 'move', x: tile % w, y: Math.floor(tile / w) }, met);
-              }}
-            >
-              {t('hud.confirmMove')}
-            </button>
-          </div>
-        </div>
+        <ConfirmBar
+          text={t('hud.confirmMove')}
+          yes={t('hud.confirmMoveYes')}
+          no={t('hud.cancel')}
+          onNo={() => setPendingMove(null)}
+          onYes={() => {
+            const { tile, trade: met } = pendingMove;
+            const w = boardOfState(sRef.current).w;
+            void walk({ a: 'move', x: tile % w, y: Math.floor(tile / w) }, met);
+          }}
+        />
       )}
 
       {endConfirm && h && !busy && (
-        <div
-          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-[0.9rem] text-[#f0dcb4]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
-          role="alertdialog"
-          aria-label={t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}
-        >
-          <span>{t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}</span>
-          <div className="flex gap-2">
-            <button className="f-btn !min-h-9 !px-3 !text-[0.8rem]" onClick={() => setEndConfirm(false)}>
-              {t('hud.endConfirmNo')}
-            </button>
-            <button
-              className="f-btn f-btn-ember !min-h-9 !px-3 !text-[0.8rem]"
-              onClick={() => {
-                setEndConfirm(false);
-                void dispatch({ a: 'end' });
-              }}
-            >
-              {t('hud.endConfirmYes')}
-            </button>
-          </div>
-        </div>
+        <ConfirmBar
+          alert
+          text={t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}
+          yes={t('hud.endConfirmYes')}
+          no={t('hud.endConfirmNo')}
+          onNo={() => setEndConfirm(false)}
+          onYes={() => {
+            setEndConfirm(false);
+            void dispatch({ a: 'end' });
+          }}
+        />
       )}
 
       {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}

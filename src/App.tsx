@@ -354,6 +354,7 @@ export default function App() {
           }}
           onMarket={!screen.custom ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}
+          custom={screen.custom}
           onDescend={screen.custom ? undefined : descendFrom(screen.end)}
           onPick={(pick) => {
             if (screen.custom) return;
