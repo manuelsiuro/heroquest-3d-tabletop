@@ -239,11 +239,10 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref(e.key), 'danger');
         break;
       case 'free':
-        // a delve floor's companion is a side quest's prisoner
-        push(ref(s.sidequests ? 'log.side.free' : 'log.free', { hero: heroName(e.hero), ...(s.sidequests ? { name: captiveName(s) } : {}) }), 'victory');
+        push(ref('log.free', { hero: heroName(e.hero), name: captiveName(s) }), 'victory');
         break;
       case 'lead':
-        push(ref(s.sidequests ? 'log.side.lead' : 'log.lead', { hero: heroName(e.hero), ...(s.sidequests ? { name: captiveName(s) } : {}) }), 'info');
+        push(ref('log.lead', { hero: heroName(e.hero), name: captiveName(s) }), 'info');
         break;
       case 'seal':
         push(ref('log.seal', { hero: heroName(e.hero), n: e.sealed, total: e.total }), 'victory');
@@ -377,7 +376,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'shove':
         push(ref(e.filled ? 'log.shoveFill' : 'log.shove'), e.filled ? 'treasure' : 'info');
         break;
-      // the Deep Vaults' doors: keys, locks, blows, rune seals
+      // keys on the floor, and worked doors: keys, locks, blows, rune seals
       case 'key':
         push(ref(e.chest ? 'log.keyChest' : 'log.key', { hero: heroName(e.hero), key: ref(`key.${e.key}`) }), 'treasure');
         break;
@@ -418,7 +417,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'ritual':
         push(ref(`log.ritual.${e.stage}`, { monster: mon(e.id) }), e.stage === 'broken' ? 'combat' : 'danger');
         break;
-      // the Deep Vaults' own monsters
+      // the later monsters' ways
       case 'web':
         push(ref('log.web', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
         break;

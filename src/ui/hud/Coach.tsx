@@ -10,7 +10,6 @@ export interface CoachState {
   hidden: boolean;
 }
 
-/** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
 /** The tip `k` retires: the player has done the thing. */
 export const coachDone = (c: CoachState, k: string): CoachState => (c.done.includes(k) ? c : { ...c, done: [...c.done, k] });
 
@@ -35,6 +34,7 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
   }
 }
 
+/** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
 export function coachTip(s: GameState, c: CoachState): string | null {
   if (s.phase !== 'heroes') return null;
   const h = activeHero(s);

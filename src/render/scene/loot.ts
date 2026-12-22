@@ -621,7 +621,7 @@ const ITEM_MODELS: Record<ConsumableId, (k: Kit, s: number) => void> = {
   },
   trap_kit: toolPouch,
   lantern_oil: (k, s) => {
-    // a small tin oil can, as in the Armory picture: an amber sight window, a brass cap and spout, a loop handle
+    // a small tin oil can, as in its picture: an amber sight window, a brass cap and spout, a loop handle
     k.add('iron', lathe([[0, 0.002], [0.046, 0.002], [0.05, 0.006], [0.05, 0.075], [0.046, 0.08], [0.023, 0.097], [0.014, 0.1], [0, 0.1]], s));
     for (const y of [0.006, 0.076]) k.add('bronze', T(torus(0.05, 0.003, 4, s), 0, y, 0, Math.PI / 2));
     k.add('bronze', lathe([[0, 0.116], [0.011, 0.114], [0.014, 0.107], [0.014, 0.095], [0, 0.095]], s));

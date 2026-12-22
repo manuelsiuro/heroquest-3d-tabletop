@@ -1,4 +1,4 @@
-// The Deep Vaults' doors: keys picked up and dropped, a lock turned, blows at a door and its
+// Worked doors: keys picked up and dropped, a lock turned, blows at a door and its
 // fall, a rune stone or a sconce worked and the seal it breaks.
 
 import { t } from '../../i18n';

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { paidReward } from '../../content/difficulty';
 import { QUESTS } from '../../content/quests';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { heroDef, heroSpeed } from '../../engine/queries';
@@ -192,7 +193,7 @@ export function CampaignScreen(props: {
           {t(`quest.${q.id}.goal`)}
         </p>
         <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
-          <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: q.reward })}</span>
+          <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: paidReward(q.reward, c.difficulty) })}</span>
         </p>
       </div>
       <div className="px-5 pt-1 pb-4">

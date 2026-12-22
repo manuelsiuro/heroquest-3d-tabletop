@@ -1,6 +1,6 @@
 import { t, useLang } from '../../i18n';
 import { questT } from '../text';
-import { questById } from '../../content/quests';
+import { QUESTS, questById } from '../../content/quests';
 import { runeInChest } from '../../content/finds/placing';
 import { isDelve } from '../../content/delve/spec';
 import { isRune } from '../../engine/finds/carry';
@@ -20,7 +20,7 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   return (
     <Modal
       title={questT(questId, 'title')}
-      kicker={isDelve(questId) ? t('delve.kicker') : q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order })}
+      kicker={isDelve(questId) ? t('delve.kicker') : !QUESTS.includes(q) ? t('menu.customScenarios') : q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order })}
       footer={
         <button className="f-btn f-btn-ember min-h-14 w-full px-6 text-[1.05rem] sm:w-auto sm:px-10" onClick={onBegin} data-autofocus>
           {t('menu.pressStart')}

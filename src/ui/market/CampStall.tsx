@@ -3,6 +3,7 @@ import { TRADERS, type TraderId } from '../../content/traders';
 import type { Campaign } from '../../engine/campaign';
 import { campBuy, campSell, campSellValuables, campStock, type CampOffer } from '../../engine/market';
 import type { HeroClass } from '../../engine/types';
+import { audio } from '../../game/audio';
 import { Services, type Service } from './Services';
 import { Wares } from './Wares';
 
@@ -24,6 +25,11 @@ export function CampStall({
   scroll?: boolean;
   onChange(c: Campaign): void;
 }) {
+  // (in a quest the board's animation plays the sound of a deal)
+  const deal = (next: Campaign) => {
+    audio.play('buy');
+    onChange(next);
+  };
   return (
     <Wares
       key={trader}
@@ -32,9 +38,9 @@ export function CampStall({
       stock={campStock(campaign, trader, depth)}
       scroll={scroll}
       deals={{
-        buy: (o) => onChange(campBuy(campaign, who, o as CampOffer)),
-        sell: (goods) => onChange(campSell(campaign, who, trader, goods)),
-        sellValuables: () => onChange(campSellValuables(campaign, who, trader)),
+        buy: (o) => deal(campBuy(campaign, who, o as CampOffer)),
+        sell: (goods) => deal(campSell(campaign, who, trader, goods)),
+        sellValuables: () => deal(campSellValuables(campaign, who, trader)),
       }}
       services={services?.length ? <Services campaign={campaign} who={who} services={services} onChange={onChange} /> : undefined}
     />

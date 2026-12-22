@@ -1029,7 +1029,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'Ashfall Bastion', fr: 'Le Bastion de Cendre' },
           brief: {
             en: 'Ash drifts over the broken keep. Captain Vorak holds it with a burning blade, and Garrick Furshoulder holds the hall for Vorak’s gold. Raise the portcullis, claim the bone key to the armory, where a smith is hiding, fell the captain, and escape.',
-            fr: 'La cendre tombe sur le donjon brisé. Le capitaine Vorak le tient, l’épée en flammes, et Garrick l’Épaulé tient la salle pour l’or de Vorak. Lève la herse, prends la clé d’os de l’armurerie, où se cache un forgeron, abats le capitaine et fuis.',
+            fr: 'La cendre tombe sur le donjon brisé. Le capitaine Vorak le tient, l’épée en flammes, et Garrick l’Épaulé tient la salle pour l’or de Vorak. Lève la herse, prends la clé d’os de l’armurerie, où se cache une forgeronne, abats le capitaine et fuis.',
           },
           goal: {
             en: 'Slay the Ash Captain and escape by the eastern stair.',

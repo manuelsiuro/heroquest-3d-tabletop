@@ -111,7 +111,6 @@ export const ActionBar = memo(function ActionBar(props: {
   const h = heroesTurn ? activeHero(s) : null;
   const live = Boolean(h && h.alive && !h.escaped && !props.busy);
 
-
   // publish the bar height so the dice tray, toasts and chronicle sit above it.
   // --actionbar-h: the whole bar, spell list included; --toolbar-h: the row of actions alone,
   // which is what the spell list measures its own room against (no feedback loop)
@@ -129,7 +128,7 @@ export const ActionBar = memo(function ActionBar(props: {
   const use = interactKind(s, inter[0]);
   // foes and the powder barrels the hero could strike or shoot
   const strikes = h ? attackTargets(s, h).length + pieceTargets(s, h).length : 0;
-  // a door next to the hero: unlocked with a key carried, or one to break down (the Deep Vaults)
+  // a door next to the hero: unlocked with a key carried, or one to break down
   const doorsNear = h ? adjacentDoors(s, h) : [];
   const unlock = doorsNear.length > 0 && s.doors.some((d) => d.id === doorsNear[0] && d.lock !== undefined);
   const bash = h ? bashTargets(s, h) : [];

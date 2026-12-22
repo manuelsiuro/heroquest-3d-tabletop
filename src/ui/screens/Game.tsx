@@ -49,6 +49,7 @@ import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { LevelUpChoice } from '../hud/Growth';
 import { tradersNear } from '../../engine/trade';
+import { AskBar, ConfirmBar } from '../hud/ConfirmBar';
 import { TradePanel } from '../hud/TradePanel';
 import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
@@ -131,7 +132,8 @@ export function Game(props: {
   const undoRef = useRef<GameState | null>(null);
   const [endConfirm, setEndConfirm] = useState(false);
   const [choices, setChoices] = useState<DisambigOption[] | null>(null);
-  const [pendingMove, setPendingMove] = useState<number | null>(null);
+  /** Tap to confirm: the walk (its tile) waiting for a yes, and the trader at its end. */
+  const [pendingMove, setPendingMove] = useState<{ tile: number; trade?: string } | null>(null);
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
@@ -185,7 +187,7 @@ export function Game(props: {
   // a level's choice waits: the hero it was opened for, else (unless put off this round) the active hero, else the first
   const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
   const grower = waiting.find((x) => x.id === growFor) ?? (growLater !== s.round ? (waiting.find((x) => x.id === s.active) ?? waiting[0]) : undefined);
-  useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove ?? hover, busy });
+  useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove?.tile ?? hover, busy });
 
   const dealer = h && trade ? tradersNear(s, boardOfState(s), h).find((x) => x.id === trade) : undefined;
 
@@ -417,6 +419,12 @@ export function Game(props: {
     if (met) setTrade(met.id);
   }, []);
 
+  /** Carries out a tap's action; a walk to a trader's side ends at their counter. */
+  const walk = async (a: Action, met?: string) => {
+    await dispatch(a);
+    if (met) openTrade(met);
+  };
+
   /**
    * A tap that could hurt or strand the company (a chandelier, a bridge, a barrel with a hero in its
    * blast): the first tap says what a second one would do.
@@ -460,17 +468,14 @@ export function Game(props: {
       if (out.dispatch.a === 'move' && settingsRef.current.tapToConfirm) {
         const w = boardOfState(cur).w;
         const ti = out.dispatch.y * w + out.dispatch.x;
-        if (pendingMove !== ti) {
-          setPendingMove(ti);
+        if (pendingMove?.tile !== ti) {
+          setPendingMove({ tile: ti, trade: out.trade });
           audio.play('click');
           return;
         }
         setPendingMove(null);
       }
-      const walkTo = out.trade;
-      void dispatch(out.dispatch).then(() => {
-        if (walkTo) openTrade(walkTo);
-      });
+      void walk(out.dispatch, out.trade);
     } else if ('trade' in out) {
       audio.play('click');
       openTrade(out.trade);
@@ -657,6 +662,19 @@ export function Game(props: {
     });
   }, [world]);
 
+  // the same functions at every render: a pointer crossing the board leaves the bars alone (memo)
+  const leaveMode = useCallback(() => setMode(null), []);
+  const bar = useMemo(
+    () => ({
+      onTide: () => setCoach((c) => coachDone(c, 'tide')),
+      onMenu: () => setMenu(true),
+      onInventory: () => setInventory(sRef.current.active),
+      onMap: () => setLevelMap(true),
+      onChronicle: () => setChronicleOpen((v) => !v),
+    }),
+    []
+  );
+
   // ---------------------------------------------------------------- keyboard
   // the open list as the player sees it (the belt shows only with something in it)
   const listShown = h != null && (barMenu === 'spells' || (barMenu === 'belt' && BELT_ITEMS.some((it) => beltCount(h, it) > 0)));
@@ -667,8 +685,8 @@ export function Game(props: {
     selectHero,
     nextView,
     undo: undoMove,
-    inventory: () => setInventory(sRef.current.active),
-    levelMap: () => setLevelMap(true),
+    inventory: bar.onInventory,
+    levelMap: bar.onMap,
     toggle: (list) => {
       if (busyRef.current) return;
       setMode(null);
@@ -724,11 +742,7 @@ export function Game(props: {
       <TopBar
         state={s}
         dread={liveDread ?? s.dread ?? 0}
-        onTide={() => setCoach((c) => coachDone(c, 'tide'))}
-        onMenu={() => setMenu(true)}
-        onInventory={() => setInventory(sRef.current.active)}
-        onMap={() => setLevelMap(true)}
-        onChronicle={() => setChronicleOpen((v) => !v)}
+        {...bar}
         chronicleOpen={chronicleOpen}
         onView={nextView}
         view={VIEWS[view]}
@@ -758,21 +772,16 @@ export function Game(props: {
         onAct={act}
         onCast={cast}
         onBelt={applyBelt}
-        onCancel={() => setMode(null)}
+        onCancel={leaveMode}
         menu={barMenu}
         setMenu={setBarMenu}
       />
 
       {choices && !busy && (
-        <div
-          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex max-w-[min(34rem,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 px-4 py-3 text-[0.9rem] text-[#f0dcb4]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
-          role="dialog"
-          aria-label={t('hud.chooseTarget')}
-        >
+        <AskBar label={t('hud.chooseTarget')} column>
           <div className="flex items-center justify-between gap-3">
             <span className="f-kicker !text-[0.62rem]">{t('hud.chooseTarget')}</span>
-            <button className="f-ghost !h-6 !w-6 text-[0.9rem]" aria-label={t('hud.endConfirmNo')} onClick={() => setChoices(null)}>
+            <button className="f-ghost !h-6 !w-6 text-[0.9rem]" aria-label={t('hud.cancel')} onClick={() => setChoices(null)}>
               ×
             </button>
           </div>
@@ -780,7 +789,7 @@ export function Game(props: {
             {choices.map((opt) => (
               <button
                 key={opt.id}
-                className="f-btn !min-h-9 !px-3 !text-[0.8rem]"
+                className="f-btn !min-h-11 !px-3 !text-[0.8rem]"
                 onMouseEnter={() => setHover(opt.tile)}
                 onMouseLeave={() => setHover(null)}
                 onClick={() => {
@@ -793,59 +802,35 @@ export function Game(props: {
               </button>
             ))}
           </div>
-        </div>
+        </AskBar>
       )}
 
       {pendingMove != null && h && !busy && (
-        <div
-          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-[0.9rem] text-[#f0dcb4]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
-          role="dialog"
-          aria-label={t('hud.confirmMove')}
-        >
-          <span>{t('hud.confirmMove')}</span>
-          <div className="flex gap-2">
-            <button className="f-btn !min-h-9 !px-3 !text-[0.8rem]" onClick={() => setPendingMove(null)}>
-              {t('hud.endConfirmNo')}
-            </button>
-            <button
-              className="f-btn f-btn-ember !min-h-9 !px-3 !text-[0.8rem]"
-              onClick={() => {
-                const ti = pendingMove;
-                const w = boardOfState(sRef.current).w;
-                setPendingMove(null);
-                void dispatch({ a: 'move', x: ti % w, y: Math.floor(ti / w) });
-              }}
-            >
-              {t('hud.confirmMove')}
-            </button>
-          </div>
-        </div>
+        <ConfirmBar
+          text={t('hud.confirmMove')}
+          yes={t('hud.confirmMoveYes')}
+          no={t('hud.cancel')}
+          onNo={() => setPendingMove(null)}
+          onYes={() => {
+            const { tile, trade: met } = pendingMove;
+            const w = boardOfState(sRef.current).w;
+            void walk({ a: 'move', x: tile % w, y: Math.floor(tile / w) }, met);
+          }}
+        />
       )}
 
       {endConfirm && h && !busy && (
-        <div
-          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-[0.9rem] text-[#f0dcb4]"
-          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
-          role="alertdialog"
-          aria-label={t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}
-        >
-          <span>{t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}</span>
-          <div className="flex gap-2">
-            <button className="f-btn !min-h-9 !px-3 !text-[0.8rem]" onClick={() => setEndConfirm(false)}>
-              {t('hud.endConfirmNo')}
-            </button>
-            <button
-              className="f-btn f-btn-ember !min-h-9 !px-3 !text-[0.8rem]"
-              onClick={() => {
-                setEndConfirm(false);
-                void dispatch({ a: 'end' });
-              }}
-            >
-              {t('hud.endConfirmYes')}
-            </button>
-          </div>
-        </div>
+        <ConfirmBar
+          alert
+          text={t('hud.endConfirm', { hero: t(`hero.${h.id}.name`) })}
+          yes={t('hud.endConfirmYes')}
+          no={t('hud.endConfirmNo')}
+          onNo={() => setEndConfirm(false)}
+          onYes={() => {
+            setEndConfirm(false);
+            void dispatch({ a: 'end' });
+          }}
+        />
       )}
 
       {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}

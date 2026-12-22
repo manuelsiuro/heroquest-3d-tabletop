@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { questDepth } from '../../content/depth';
 import { MUTATOR_DEFS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
@@ -146,7 +146,7 @@ export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMu
 }
 
 /**
- * The camp on the stair between two delve floors: the next floor is generated meanwhile, and the
+ * The camp on the stair between two delve floors: the
  * company trades with the peddler, stocked for the depth below, and tends its wounds.
  */
 export function DescendScreen(props: {
@@ -161,9 +161,6 @@ export function DescendScreen(props: {
   const { questId, campaign, onCampaign, onReady } = props;
   const [who, setWho] = useState<HeroClass>('sellsword');
   const [pack, setPack] = useState(false);
-  useEffect(() => {
-    questById(questId);
-  }, [questId]);
   const hero = campaign?.party.find((h) => h.cls === who);
   return (
     <div className="forge-ui relative flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,rgba(22,15,11,0.92)_10%,#050405_85%)] px-3 py-6">

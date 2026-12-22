@@ -178,11 +178,13 @@ export function Wares({
   /** The list scrolls by itself, in the room the parent leaves it (else it scrolls with the page). */
   scroll?: boolean;
 }) {
-  const [side, setSide] = useState<Side>('buy');
+  const [picked, setSide] = useState<Side>('buy');
   const [said, setSaid] = useState('');
   const panel = useRef<HTMLDivElement>(null);
   const dealt = useRef(false);
   const sides: Side[] = services ? ['buy', 'sell', 'services'] : ['buy', 'sell'];
+  // the services may go while they are shown (the last wound tended)
+  const side = sides.includes(picked) ? picked : 'buy';
   const goods = sellable(h);
   const worth = valuablesWorth(h, trader);
   const trades = tradesOf(trader);
@@ -196,7 +198,6 @@ export function Wares({
 
   const deal = (key: string, item: string, gold: number, go: () => void) => {
     dealt.current = true;
-    audio.play('buy');
     setSaid(t(gold < 0 ? 'market.swapped' : key, { item, gold: Math.abs(gold) }));
     go();
   };

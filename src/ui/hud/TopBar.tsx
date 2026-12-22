@@ -11,8 +11,6 @@ import { keyOf } from './keys';
 import { SidequestChips } from './Sidequests';
 import { TideGauge } from './TideGauge';
 
-// tests/chronicle.test.ts imports these from here
-
 /** A thin strip under the bar while the place collapses: it is falling, and how far the exit is. */
 function CollapseStrip({ state: s }: { state: GameState }) {
   const steps = exitDistance(s);

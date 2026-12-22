@@ -266,6 +266,7 @@ export default function App() {
       body = campaign ? (
         <Market
           campaign={campaign}
+          away={loadQuest() !== null}
           onChange={updateCampaign}
           onDone={() => setScreen({ id: "camp" })}
         />
@@ -350,10 +351,11 @@ export default function App() {
           }}
           onRetry={() => {
             if (screen.custom) newGame(screen.end.state.questId, undefined, true);
-            else startQuest(screen.end.state.questId);
+            else startQuest(screen.end.state.questId, screen.end.state.mutators);
           }}
           onMarket={!screen.custom ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}
+          custom={screen.custom}
           onDescend={screen.custom ? undefined : descendFrom(screen.end)}
           onPick={(pick) => {
             if (screen.custom) return;

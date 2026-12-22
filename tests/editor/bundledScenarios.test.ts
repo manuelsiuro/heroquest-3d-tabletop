@@ -10,6 +10,12 @@ import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 import { partyForPreset } from '../../editor/runtime/simulator';
 
 describe('editor/core/bundledScenarios', () => {
+  it('speak French to the player as the game does ("tu")', () => {
+    const french = [JSON.stringify(BUNDLED_SCENARIOS)].flatMap((s) => [...s.matchAll(/"fr":"([^"]*)"/g)].map((m) => m[1]));
+    expect(french.length).toBeGreaterThan(50);
+    expect(french.filter((s) => /\b(vous|votre|vos)\b|[a-z]{2}ez\b/i.test(s))).toEqual([]);
+  });
+
   it('provides 10 unique scenario packs covering all 10 biomes and all 6 objectives', () => {
     expect(BUNDLED_SCENARIOS).toHaveLength(10);
     const campaignIds = new Set(QUESTS.map((q) => q.id));

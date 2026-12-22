@@ -14,7 +14,8 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
 
 /** The camp's market: the company in the vault, the hero who buys in the light; the traders and their goods on an iron board. */
-export function Market({ campaign, onChange, onDone }: { campaign: Campaign; onChange(c: Campaign): void; onDone(): void }) {
+/** `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here. */
+export function Market({ campaign, away, onChange, onDone }: { campaign: Campaign; away: boolean; onChange(c: Campaign): void; onDone(): void }) {
   useLang();
   const [who, setWho] = useState<HeroClass>('sellsword');
   const [trader, setTrader] = useState<TraderId>('smith');
@@ -35,8 +36,14 @@ export function Market({ campaign, onChange, onDone }: { campaign: Campaign; onC
       <div className={`flex min-h-0 flex-1 flex-col gap-2 px-6 pt-7 pb-5 ${short ? 'scroll-y' : ''}`}>
         <TraderTabs ids={CAMP} value={trader} onPick={setTrader} />
         <TraderWords id={trader} />
-        <HeroStats h={h} onPack={() => setPack(true)} />
-        <CampStall campaign={campaign} who={who} trader={trader} depth={campDepth(campaign)} scroll={!short} onChange={change} />
+        {away ? (
+          <p className="px-1 py-3 text-[0.95rem] leading-relaxed text-[#e8d8b8]">{t('market.away')}</p>
+        ) : (
+          <>
+            <HeroStats h={h} onPack={() => setPack(true)} />
+            <CampStall campaign={campaign} who={who} trader={trader} depth={campDepth(campaign)} scroll={!short} onChange={change} />
+          </>
+        )}
       </div>
     </section>
   );

@@ -91,7 +91,7 @@ export function Title(props: {
                 >
                   <button
                     type="button"
-                    className="flex w-full flex-col items-start text-left"
+                    className="flex w-full flex-col items-start text-left before:absolute before:inset-0"
                     aria-pressed={active}
                     onClick={click(() => props.onSelectSlot(sl.slot))}
                   >
@@ -107,7 +107,7 @@ export function Title(props: {
                   {occupied && (
                     <button
                       type="button"
-                      className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-sm text-[0.78rem] leading-none text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
+                      className="absolute top-0 right-0 flex size-9 items-start justify-end rounded-sm p-2 text-[0.78rem] leading-none text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
                       aria-label={t('slots.delete', { n: sl.slot + 1 })}
                       onClick={(e) => {
                         e.stopPropagation();

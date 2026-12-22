@@ -337,7 +337,7 @@ describe('side quests: texts', () => {
     beside(s, 'sellsword', c.x, c.y);
     const r = ok(s, { a: 'interact', id: 'companion' });
     s = r.state;
-    const told = linesFor(r.events, s).find((l) => l.text.k === 'log.side.free')!;
+    const told = linesFor(r.events, s).find((l) => l.text.k === 'log.free')!;
     expect(tr(told.text)).toContain(name);
     // the floors' captives differ: eight floors have more than one name among them
     const names = new Set<string | undefined>();

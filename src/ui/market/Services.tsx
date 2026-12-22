@@ -31,7 +31,7 @@ function ServiceRow({ title, rule, cost, why, onBuy }: { title: string; rule: st
           {t('shop.owned')}
         </span>
       ) : (
-        <button className={`f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`} disabled={Boolean(why)} aria-label={t('market.buyFor', { item: title, gold: cost })} onClick={onBuy}>
+        <button className={`f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`} disabled={Boolean(why)} aria-label={t('market.serviceFor', { service: title, gold: cost })} onClick={onBuy}>
           <Icon name="coin" size={13} />
           <span className="f-num">{cost}</span>
         </button>

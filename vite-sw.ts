@@ -71,7 +71,7 @@ const CACHE = 'ashen-__VERSION__';
 const MEDIA_CACHE = 'ashen-media-v1';
 const SHELL_ASSETS = __SHELL_ASSETS__;
 const MEDIA_ASSETS = __MEDIA_ASSETS__;
-// the Deep Vaults' creatures and finds, each address with a hash of its content
+// the catalogue's creatures and finds, each address with a hash of its content
 const DEEP_ASSETS = __DEEP_ASSETS__;
 
 const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
