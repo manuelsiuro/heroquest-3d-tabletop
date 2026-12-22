@@ -1,6 +1,6 @@
 # Ashen Vaults · Level Editor & Scenario Studio
 
-A standalone level editor and multi-chapter scenario creator for **Ashen Vaults**, running directly on the existing Vite dev server (`npm run dev` → `http://localhost:5291/editor/`) with zero modifications to game code or configuration.
+A standalone level editor and multi-chapter scenario creator for **Ashen Vaults**, running directly on the existing Vite dev server (`npm run dev` → `http://localhost:5291/editor/`).
 
 ## Quick Start
 
@@ -9,7 +9,7 @@ npm run dev
 # Open http://localhost:5291/editor/
 ```
 
-The editor auto-saves your active scenario pack to `localStorage` under `asheneditor.*` (it never reads or writes `ashenvaults.*` game saves).
+The editor auto-saves your active scenario pack to `localStorage` under `asheneditor.*` (it never writes the game's `ashenvaults.*` saves). A saved scenario it cannot read is kept aside under `asheneditor.refused` and said, not lost.
 
 ## Features
 
@@ -30,7 +30,7 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 - **Validation & Quick Fixes**: Runs the game's real `validateQuest` engine with clickable jump-to-tile diagnostics and 1-click quick fixes (prune unused themes, fix FR typography, sync strongbox locks, fill missing start tiles, link boss target id, move badly placed traders, drop habitats that draw nothing).
 - **AI Balance Simulator**: Runs the official AI bot (`tests/bot.ts`) headlessly across 5, 10, or 20 seeds with configurable party kits, which may include finds.
 - **Live Playtest Sandbox**: Mounts the real `<Game>` screen in sandbox mode (`setSandbox(true)`) with party kit selector, optional finds, seed control, restart, and victory/defeat results overlay.
-- **Import / Export**: Generates idiomatic TypeScript quest files (`src/content/quests/*.ts`), EN/FR i18n snippets, full ScenarioPack JSON, ASCII overviews, and imports ScenarioPack v1 or standalone QuestDef JSON. An imported file that names a monster, find, trader or habitat the game does not know is refused, with the place of the fault.
+- **Import / Export**: Generates idiomatic TypeScript quest files (`src/content/quests/*.ts`), EN/FR i18n snippets, full ScenarioPack JSON, ASCII overviews, and imports ScenarioPack v1 or standalone QuestDef JSON. An imported file is checked whole first (`core/questSchema.ts`: every name, number and tile, maps up to 256 × 256); one that is broken or names something the game does not know is refused, with the place of the fault.
 
 ## Keyboard Shortcuts
 
@@ -65,7 +65,7 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 
 ## Architecture
 
-- `editor/core/` — Pure, deterministic data layer (no DOM, React, or Three.js): `types.ts`, `catalog.ts`, `grid.ts`, `terrain.ts`, `ops.ts`, `cast.ts` (what a seed draws, and the report), `validate.ts`, `history.ts`, `codec.ts`, `parseScenario.ts`, `storage.ts`.
+- `editor/core/` — Pure, deterministic data layer (no DOM, React, or Three.js): `types.ts`, `catalog.ts`, `grid.ts`, `terrain.ts`, `ops.ts`, `cast.ts` (what a seed draws, and the report), `validate.ts`, `history.ts`, `codec.ts`, `eyedropper.ts`, `parseScenario.ts` and `questSchema.ts` (the checks on a file), `storage.ts`. The game imports `bundledScenarios`, `parseScenario`, `questSchema`, `storage` and `types`: keep them light.
 - `editor/runtime/` — Ephemeral registration bridge (`questRegistry.ts`; a quest is registered under its own id, since a game's draw depends on the id and the seed) and async AI bot runner (`simulator.ts`). Always restores the registered quests, `en` and `fr` on dispose.
-- `editor/ui/` — Scoped studio React UI (`.ed-*` classes, isolated from `<Game>` styles). `Pickers.tsx` holds the monster and find pickers, which build only the rows in view; `CastPanel.tsx` the Cast tab.
-- `tests/editor/` — Vitest unit test suites covering grid ops, entity CRUD, terrain compaction, undo/redo, codecs, validation, quick fixes, reachability, the cast preview, and registry teardown.
+- `editor/ui/` — Scoped studio React UI (`.ed-*` classes, isolated from `<Game>` styles). `Pickers.tsx` holds the monster and find pickers, which build only the rows in view; `CastPanel.tsx` the Cast tab, `usePackHistory.ts` every edit and its undo step, `inspector/` one file per card of the inspector, `previewModels.ts` the models of the 3D preview.
+- `tests/editor/` — Vitest unit test suites covering grid ops, entity CRUD, terrain compaction, undo/redo, codecs, validation, quick fixes, hostile files, storage, reachability, the cast preview, and registry teardown.

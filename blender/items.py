@@ -1,6 +1,6 @@
-"""Armory item and trinket pictures: Blender --background --python blender/items.py -- [<id> …]
+"""Plain item and trinket pictures: Blender --background --python blender/items.py -- [<id> …]
 
-Each Armory item (ITEMS), each trinket (TRINKETS) and each find of the Deep Vaults (DELVE: belt items,
+Each plain item (ITEMS), each trinket (TRINKETS) and each find of the Deep Vaults (DELVE: belt items,
 trinkets and valuables) is modelled here with the figure kit (the
 same shapes and painted-miniature materials as the heroes' own gear), then rendered by Cycles on a
 transparent background to public/items/<id>.webp. All are kept side by side in src/items.blend.
