@@ -361,27 +361,32 @@ opened by a **sconce** a search finds; some secret doors show cracks or a draugh
 `render/models/doorworks.ts` (on the Set pieces page); the developer drawer's doors section gives
 keys, opens every door, reveals every secret and lists which switch opens which door.
 
-### Creatures and finds of the Deep Vaults
+### Creatures, finds and traders
 
 The catalogue's rules live in `content/bestiary/` (creatures: stats, traits, signature moves) and
 `content/finds/`; a test fails if two entries share a rule. Where they turn up:
 
-- **Habitats** (`content/bestiary/habitats.ts`): 21 groups. A floor draws one or two by setting and
+- **Habitats** (`content/bestiary/habitats.ts`): 21 groups. A written quest names its own and draws
+  its foes from them each game, all but its story foes (`engine/casting.ts`). A delve floor draws one or two by setting and
   depth, and `hauntFloor` (`content/bestiary/haunting.ts`, numbers in `HAUNT`) gives them some of its
   rooms at about the strength the room had (`threatOf`, `bestiary/threat.ts`), with a limit on the
   figures a floor loads. **Named foes** are rare and always leave a find; the **lords** take turns
   with the four older masters on the last floor, eased to a like strength (`LORD`, `delve/spec.ts`).
 - **Finds** (`content/finds/placing.ts`, numbers in `FIND_LOOT`) lie in chests, drop from named foes
-  and some elites, and are sold by the merchant between floors. They last for the delve only.
-- **Runes**: one on every floor but the last, in the farthest chest when the goal is the stair, else
+  and some elites, and are sold by the traders. They are kept from quest to quest and from delve to
+  delve (`HeroFinds`, `engine/finds/carry.ts`), a fallen hero's too. One that gives Body or Mind takes
+  as much away when it comes off, and stays on a hero it alone keeps standing.
+- **Traders** (`content/traders.ts`, `engine/market.ts`, `engine/trade.ts`) wait at the camp and stand
+  on some quests' maps. They pay half of a price for the goods they deal in, a forged rune counted
+  with its gear; gear taken in part payment fetches the same.
+- **Runes**: a written quest's prize, for most; in the Deep Vaults one on every floor but the last, in the farthest chest when the goal is the stair, else
   won with the goal. The briefing names it, and the habitats.
 - A creature needs exactly one place: a habitat, `NAMED` or `LORDS` (`tests/habitats.test.ts`).
 
 ### Treasure of the Deep Vaults
 
-Only a floor carries it (`content/chests.ts` holds every number; `content/delve/loot.ts`
-dresses a floor with its own seeded stream, called once from `build()`); a written quest's
-chests, drops and trinket offers are as they were.
+`content/chests.ts` holds every number; `content/delve/loot.ts` dresses a floor with its own seeded
+stream, called once from `build()`. A written quest places the same kinds of chests by hand.
 
 - **Chest kinds** (`ChestDef.kind`): a small chest, an ornate one (gilt, often valuables, now
   and then a trinket offer from the whole pool), a locked **strongbox** (a d6 against 5: +1 for the
@@ -394,12 +399,11 @@ chests, drops and trinket offers are as they were.
   doors try a lock on (its key then lies on the company's side). A key the doors put in a chest
   is handed over when the chest opens, whatever its kind; a secret room's cache is an ornate chest.
 - **Loot by depth**: depth is the floor's number plus its size's bonus; chests pay more gold
-  deeper down, and the rarer belt items and valuables only appear there. Slain foes drop from the
+  deeper down. Slain foes drop from the
   same consumable table.
 - **Valuables** (garnet, coin purse, moonstone, jade idol, gilt chalice, star sapphire) are
-  carried in the inventory and sold when the floor is won (`engine/valuables.ts`); a hero who fell
-  loses theirs.
-- **Belt items** found only there: healing poultice (heals the hero and allies beside them),
+  carried in the inventory until a trader buys them; a hero who fell loses theirs.
+- **Rarer belt items**, found there or bought from the traders: healing poultice (heals the hero and allies beside them),
   glare powder (dazzles the foes next to the hero), warding salt (defence dice for the hero and
   allies beside them), cave flare (lights the room, finds hidden traps and doors), snare net (pins
   a foe up to 3 tiles away), bull tonic (+2 dice on the next attack).
