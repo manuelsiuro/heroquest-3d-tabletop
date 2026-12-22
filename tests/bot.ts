@@ -435,9 +435,9 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
   }
   // leading the prisoner: straight to the stair (the last floor's: the one the company came by, which anyone may tread)
   if (rescue?.freed && rescue.leader === h.id) {
-    if (q.objective.kind !== 'escape') return q.start[0];
+    if (!q.exit) return q.start[0];
     // a floor left by its stair: to a tile next to it (stepping on it would leave the floor, failing the other side quests)
-    return nearestByPlan(s, h, stairRing(s, h))?.at ?? q.exit!;
+    return nearestByPlan(s, h, stairRing(s, h))?.at ?? q.exit;
   }
   const tile = (x: number, y: number) => y * b.w + x;
   const here = tile(h.x, h.y);
@@ -448,7 +448,7 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
     if (def.kind === 'rescue' && rescue && (!rescue.freed || rescue.leader === null)) {
       const at = tile(rescue.x, rescue.y);
       // freed last on a floor left by its stair (led there with the company); the last floor's to the stair up and back
-      tasks.push({ key: def.id, stops: [q.objective.kind === 'escape' ? stop(at, { last: true }) : stop(at, { out: tile(...q.start[0]) })], budget });
+      tasks.push({ key: def.id, stops: [q.exit ? stop(at, { last: true }) : stop(at, { out: tile(...q.start[0]) })], budget });
     }
     if (def.kind === 'relic' && !s.heroes.some((x) => onBoard(x) && x.relic === def.relic)) {
       const drop = s.dropped.find((d) => d.relic === def.relic);
@@ -543,6 +543,9 @@ function escortGoal(s: GameState, h: HeroState, led: HeroState): [number, number
   const [ex, ey] = q.exit ?? q.start[0];
   if (plan(s, led, ex, ey).length) return [led.x, led.y];
   const bar = gateOn(s, led, plan(s, led, ex, ey, true));
+  // a portcullis whose lever the leader cannot reach: somebody else goes and pulls it
+  const lever = bar?.portcullis ? leverOf(s, bar.id) : undefined;
+  if (lever && !plan(s, led, lever.x, lever.y).length) return [lever.x, lever.y];
   if (!bar || bar.portcullis || bar.rune) return [led.x, led.y];
   const sides = doorSides(bar);
   // the side the leader cannot reach (an escort with the key walks there, opening it on the way)
@@ -605,13 +608,12 @@ function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
       const c = s.companion!;
       if (!c.freed || c.leader === null) return [c.x, c.y];
       if (c.leader === h.id) return q.exit!;
-      const l = leaderOf((x) => x.id === c.leader)!;
-      return [l.x, l.y];
+      return escortGoal(s, h, leaderOf((x) => x.id === c.leader)!);
     }
     case 'retrieve': {
       const carrier = leaderOf((x) => x.relic === o.relic);
       if (carrier?.id === h.id) return q.exit!;
-      if (carrier) return [carrier.x, carrier.y];
+      if (carrier) return escortGoal(s, h, carrier);
       const drop = s.dropped.find((d) => d.relic === o.relic);
       if (drop) return [drop.x, drop.y];
       const c = s.chests.find((cc) => cc.relic === o.relic)!;
@@ -619,7 +621,9 @@ function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
     }
     case 'seal': {
       const left = s.props.filter((p) => !p.sealed && p.type === 'ward_altar');
-      return nearestByPlan(s, h, left.map((p): [number, number] => [p.x, p.y]))?.at ?? null;
+      const altars = left.map((p): [number, number] => [p.x, p.y]);
+      // (behind a barred door: the nearest through it, the doors' own logic opens the way)
+      return (nearestByPlan(s, h, altars) ?? nearestByPlan(s, h, altars, true))?.at ?? null;
     }
   }
 }
@@ -1129,6 +1133,8 @@ function heroTurn(run: BotRun) {
     if (s.sidequests) run.tideHigh = tideHighNow(s, run.tideHigh ?? false);
     const goal = goalFor(run, h);
     if (!goal) break;
+    const pull = s.pieces.find((o) => o.type === 'lever' && !o.on && o.x === goal[0] && o.y === goal[1]);
+    if (pull && interactables(s, h).includes(pull.id) && act(run, { a: 'interact', id: pull.id })) continue;
     let p = plan(s, h, goal[0], goal[1]);
     const bar = p.length ? undefined : gateOn(s, h, plan(s, h, goal[0], goal[1], true));
     if (bar && !bar.portcullis) {
@@ -1153,7 +1159,14 @@ function heroTurn(run: BotRun) {
         break;
       }
       p = plan(s, h, lever.x, lever.y);
-      if (!p.length) break;
+      if (!p.length) {
+        // the lever itself stands behind a barred door
+        const next = gateOn(s, h, plan(s, h, lever.x, lever.y, true));
+        const way = next && !next.portcullis ? unbar(run, h, next) : null;
+        if (way === 'acted') continue;
+        if (!way?.length) break;
+        p = way;
+      }
     }
     const b = boardOfState(s);
     // a closed door on the next edge: open it
