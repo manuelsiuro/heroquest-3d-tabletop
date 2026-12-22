@@ -20,6 +20,7 @@ export const ASHGATE: QuestDef = {
   ],
   themes: { A: 'hall', B: 'cell', C: 'crypt' },
   biome: 'gate',
+  habitats: ['warrens', 'crypts'],
   start: [
     [2, 2],
     [3, 2],
@@ -33,11 +34,12 @@ export const ASHGATE: QuestDef = {
     { x: 9, y: 7, d: 'E' },
   ],
   monsters: [
-    { type: 'goblin', x: 7, y: 2 },
-    { type: 'goblin', x: 12, y: 3 },
+    // the first fights are always goblins, as the tips say
+    { type: 'mudcreek_goblin', x: 7, y: 2, fixed: true },
+    { type: 'mudcreek_goblin', x: 12, y: 3, fixed: true },
     { type: 'skeleton', x: 12, y: 8 },
   ],
-  chests: [{ x: 14, y: 1, gold: 30, items: ['draught'] }],
+  chests: [{ x: 14, y: 1, gold: 30, items: ['draught'], finds: ['watchmans_helm'] }],
   furniture: [
     { type: 'table', x: 11, y: 1, w: 2 },
     { type: 'brazier', x: 1, y: 1 },
@@ -54,6 +56,6 @@ export const ASHGATE: QuestDef = {
   // a powder barrel beside the cell's guard: a lesson in striking from afar
   pieces: [{ type: 'barrel', x: 13, y: 4 }],
   objective: { kind: 'escape' },
-  wanderer: 'goblin',
+  wanderer: 'mudcreek_goblin',
   reward: 100,
 };

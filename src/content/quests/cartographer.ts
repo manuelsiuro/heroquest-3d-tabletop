@@ -26,6 +26,7 @@ export const CARTOGRAPHER: QuestDef = {
   ],
   themes: { A: 'hall', B: 'cell', C: 'forge', D: 'crypt', E: 'library', F: 'shrine', G: 'crypt', H: 'cell', I: 'hall' },
   biome: 'mine',
+  habitats: ['orcholds', 'giants', 'warrens'],
   start: [
     [2, 2],
     [3, 2],
@@ -57,16 +58,16 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'goblin', x: 19, y: 10 },
     { type: 'goblin', x: 21, y: 8 },
     { type: 'ghoul', x: 4, y: 8 },
-    { type: 'revenant', x: 9, y: 14 },
-    { id: 'vaultkeeper', type: 'revenant', name: 'boss.vaultkeeper', boss: true, x: 14, y: 14, body: 4, atk: 3, def: 2 },
-    { type: 'hound', x: 20, y: 12 },
-    { type: 'cultist', x: 12, y: 14 },
+    // Dorgan Hidewhip, who bought the prisoners
+    { type: 'leatherapron_slaver', x: 9, y: 14, fixed: true, body: 3, def: 1 },
+    { id: 'vaultkeeper', type: 'bastion_keybearer', name: 'boss.vaultkeeper', boss: true, x: 14, y: 14, body: 4, atk: 3, def: 2 },
+    { type: 'brindle_hound', x: 20, y: 12 },
     { type: 'ghoul', x: 19, y: 14 },
   ],
   chests: [
-    { x: 22, y: 1, gold: 80 },
-    { x: 20, y: 16, gold: 120, items: ['draught'] },
-    { x: 8, y: 8, gold: 50, trap: 1 },
+    { x: 22, y: 1, gold: 60, kind: 'rack', gear: true },
+    { x: 20, y: 16, gold: 120, items: ['draught'], finds: ['surveyors_chart'] },
+    { x: 8, y: 8, gold: 50, trap: 1, kind: 'trapped' },
   ],
   furniture: [
     { type: 'weapon_rack', x: 16, y: 1, w: 2 },
@@ -103,7 +104,7 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'statue', x: 19, y: 3 },
   ],
   objective: { kind: 'rescue' },
-  wanderer: 'orc',
+  wanderer: 'hatchet_orc',
   triggers: [
     {
       id: 'hounds',
@@ -116,5 +117,8 @@ export const CARTOGRAPHER: QuestDef = {
       message: 'msg.hounds',
     },
   ],
+  prize: 'orrery_rune',
+  // kept alive in the cells to mend the orcs' blades
+  traders: [{ trader: 'smith', x: 3, y: 15 }],
   reward: 250,
 };

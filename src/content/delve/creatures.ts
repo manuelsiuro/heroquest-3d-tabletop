@@ -71,6 +71,8 @@ interface Haunting {
   /** The share of the rooms they hold, and the chance of a named foe. */
   share: number;
   named: number;
+  /** Kinds that come later (a quest's wanderer, its triggers), whose models count too. */
+  later?: readonly MonsterType[];
   /** Tells the bands apart: a room's letter, or '.' for a monster left as it is (a corridor's). */
   roomOf(m: MonsterPlacement): string;
 }
@@ -80,7 +82,7 @@ export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attemp
   hauntRooms(monsters, { r: floorRand(spec, attempt, STREAM.creatures), depth, homes: habitatsFor(biome, depth), share: HAUNT.share, named: HAUNT.named, roomOf });
 
 /** Hands some of the bands to habitats (in place) and returns the names of those drawn. */
-export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, roomOf }: Haunting): HabitatId[] {
+export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, later = [], roomOf }: Haunting): HabitatId[] {
   const drawn: HabitatId[] = [];
   const homes = [...suited];
   const wanted = r() < HAUNT.second ? 2 : 1;
@@ -95,6 +97,7 @@ export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suit
   }
   const rooms = [...bands.values()];
   const figures = new Set<MonsterType>();
+  for (const k of later) if (TIER.has(k)) companyOf(k, figures);
   for (const m of monsters) if (m.boss || roomOf(m) === '.') for (const k of [m.type, ...(m.phase2Summon ?? [])]) if (TIER.has(k)) companyOf(k, figures);
   const fits = (k: CreatureId) => new Set([...figures, ...companyOf(k)]).size <= HAUNT.figures;
   const gone = new Set<MonsterPlacement>();

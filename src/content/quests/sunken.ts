@@ -24,6 +24,7 @@ export const SUNKEN: QuestDef = {
   // the dry quay, a chandler's, the guildhall, the tannery, the counting house and its vault, a cellar
   themes: { A: 'hall', B: 'cell', C: 'hall', D: 'flooded', E: 'library', F: 'cell', G: 'flooded' },
   biome: 'sunken',
+  habitats: ['shoals', 'swamp', 'slimes'],
   start: [
     [2, 2],
     [3, 2],
@@ -42,22 +43,21 @@ export const SUNKEN: QuestDef = {
     { x: 21, y: 8, d: 'N' },
   ],
   monsters: [
-    { type: 'skeleton', x: 9, y: 7 },
+    { type: 'foamhair_siren', x: 9, y: 7 },
     { type: 'ghoul', x: 13, y: 3 },
-    { type: 'skeleton', x: 9, y: 2 },
-    { type: 'ghoul', x: 17, y: 3 },
-    { type: 'skeleton', x: 21, y: 3 },
-    { type: 'skeleton', x: 13, y: 11 },
-    { type: 'ghoul', x: 8, y: 11 },
-    { type: 'skeleton', x: 16, y: 12 },
+    { type: 'spitgland_slug', x: 9, y: 2 },
+    // Prince Gulliver Croak, holding court in the guildhall
+    { type: 'crownlet_bullfrog', x: 20, y: 3, fixed: true },
+    { type: 'spitgland_slug', x: 8, y: 11 },
+    { type: 'spitgland_slug', x: 16, y: 12 },
     { type: 'ghoul', x: 21, y: 6 },
-    { id: 'reeve', type: 'revenant', x: 20, y: 11, name: 'boss.reeve', body: 4, boss: true },
-    { type: 'skeleton', x: 3, y: 11 },
+    { id: 'reeve', type: 'peatbound_dead', x: 20, y: 11, name: 'boss.reeve', body: 4, atk: 3, def: 2, boss: true },
+    { type: 'spitgland_slug', x: 3, y: 11 },
   ],
   chests: [
     { id: 'ledger_chest', x: 22, y: 13, gold: 120, relic: 'drowned_ledger' },
-    { x: 10, y: 1, gold: 70, items: ['draught'] },
-    { x: 1, y: 13, gold: 90, items: ['holy_water'] },
+    { x: 10, y: 1, gold: 70, items: ['draught'], finds: ['tidefork'] },
+    { x: 1, y: 13, gold: 60, items: ['holy_water'], kind: 'strongbox', locked: true, valuables: ['coin_purse', 'moonstone'] },
   ],
   furniture: [
     { type: 'table', x: 16, y: 10, w: 2 },
@@ -91,7 +91,7 @@ export const SUNKEN: QuestDef = {
     { type: 'chandelier', x: 16, y: 11 },
   ],
   objective: { kind: 'retrieve', relic: 'drowned_ledger' },
-  wanderer: 'skeleton',
+  wanderer: 'rattling_bones',
   triggers: [
     {
       id: 'rising',
@@ -104,11 +104,14 @@ export const SUNKEN: QuestDef = {
       id: 'bells',
       when: { kind: 'round', n: 8 },
       spawn: [
-        { type: 'skeleton', x: 22, y: 7 },
-        { type: 'skeleton', x: 22, y: 6 },
+        { type: 'rattling_bones', x: 22, y: 7 },
+        { type: 'rattling_bones', x: 22, y: 6 },
       ],
       message: 'msg.sunken.bells',
     },
   ],
+  prize: 'strongbox_rune',
+  // still trading on the dry quay
+  traders: [{ trader: 'peddler', x: 1, y: 4 }],
   reward: 325,
 };

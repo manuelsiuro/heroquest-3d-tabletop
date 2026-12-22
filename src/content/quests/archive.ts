@@ -26,6 +26,7 @@ export const ARCHIVE: QuestDef = {
   ],
   themes: { A: 'hall', B: 'library', C: 'flooded', D: 'flooded', E: 'library', F: 'crypt', G: 'flooded' },
   biome: 'flooded',
+  habitats: ['abyss', 'slimes', 'shoals'],
   start: [
     [2, 2],
     [3, 2],
@@ -49,22 +50,20 @@ export const ARCHIVE: QuestDef = {
     { type: 'skeleton', x: 14, y: 1 },
     { type: 'skeleton', x: 17, y: 3 },
     { type: 'ghoul', x: 18, y: 2 },
-    { type: 'ghoul', x: 12, y: 13 },
-    { type: 'skeleton', x: 3, y: 7 },
+    { type: 'smoking_mire', x: 3, y: 7 },
     { type: 'orc', x: 12, y: 8 },
     { type: 'orc', x: 17, y: 10 },
     { type: 'cultist', x: 19, y: 7 },
-    { type: 'hound', x: 15, y: 11 },
     { type: 'goblin', x: 4, y: 14 },
     { type: 'goblin', x: 7, y: 14 },
-    { type: 'revenant', x: 13, y: 14 },
+    // Dolorath the Chained, whom the altars hold down
+    { type: 'chainrobe_anguish', x: 13, y: 14, fixed: true, body: 3 },
     { type: 'skeleton', x: 18, y: 15 },
-    { type: 'hound', x: 16, y: 5 },
   ],
   chests: [
-    { x: 19, y: 12, gold: 80, items: ['holy_water'] },
-    { x: 3, y: 15, gold: 60 },
-    { x: 6, y: 1, gold: 40, items: ['draught'] },
+    { x: 19, y: 12, gold: 80, items: ['holy_water'], kind: 'ornate', bounty: true },
+    { x: 3, y: 15, gold: 60, valuables: ['garnet'] },
+    { x: 6, y: 1, gold: 40, items: ['draught'], finds: ['nullwater_phial'] },
   ],
   props: [
     { id: 'altar_east', type: 'ward_altar', x: 16, y: 2 },
@@ -99,14 +98,14 @@ export const ARCHIVE: QuestDef = {
   // a drowned scholar's statue by the well
   pieces: [{ type: 'statue', x: 15, y: 9 }],
   objective: { kind: 'seal' },
-  wanderer: 'skeleton',
+  wanderer: 'rattling_bones',
   triggers: [
     {
       id: 'first_seal',
       when: { kind: 'sealed', count: 1 },
       spawn: [
-        { type: 'skeleton', x: 14, y: 10 },
-        { type: 'skeleton', x: 15, y: 10 },
+        { type: 'rattling_bones', x: 14, y: 10 },
+        { type: 'rattling_bones', x: 15, y: 10 },
       ],
       message: 'msg.waters1',
     },
@@ -114,8 +113,7 @@ export const ARCHIVE: QuestDef = {
       id: 'second_seal',
       when: { kind: 'sealed', count: 2 },
       spawn: [
-        { type: 'ghoul', x: 21, y: 10 },
-        { type: 'hound', x: 21, y: 11 },
+        { type: 'eyeless_thrasher', x: 21, y: 10, body: 2 },
       ],
       message: 'msg.waters2',
     },
@@ -123,8 +121,8 @@ export const ARCHIVE: QuestDef = {
       id: 'tide',
       when: { kind: 'round', n: 6 },
       spawn: [
-        { type: 'skeleton', x: 1, y: 16 },
-        { type: 'skeleton', x: 2, y: 16 },
+        { type: 'rattling_bones', x: 1, y: 16 },
+        { type: 'rattling_bones', x: 2, y: 16 },
       ],
       message: 'msg.tide',
     },
@@ -135,5 +133,8 @@ export const ARCHIVE: QuestDef = {
       message: 'msg.revenant',
     },
   ],
+  prize: 'sunken_cartouche',
+  // the last scribe, hiding among the shelves
+  traders: [{ trader: 'scribe', x: 11, y: 3 }],
   reward: 350,
 };

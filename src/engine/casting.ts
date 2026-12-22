@@ -26,8 +26,11 @@ export interface Cast {
   traders: TraderState[];
 }
 
-/** How often a written quest's rooms are held by its habitats, and how much harder a wanderer drawn there may be. */
-const CASTING = { share: 0.85, wanderer: 1.4 };
+/**
+ * How often a written quest's rooms are held by its habitats, and how much harder than the monster it
+ * replaces one alone in a corridor may be, and a wanderer (less: they keep coming).
+ */
+const CASTING = { share: 0.85, corridor: 1.4, wanderer: 1.1 };
 
 /** A monster every game of the quest has. */
 const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id);
@@ -49,7 +52,16 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   let habitats = q.habitats ?? [];
   if (written && habitats.length) {
     const room = (m: MonsterPlacement) => (story(m) ? '.' : q.map[m.y][m.x]);
-    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, roomOf: room });
+    const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
+    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, later, roomOf: room });
+    // the corridors are walked by the kinds the rooms hold
+    for (const m of monsters) {
+      if (room(m) !== '.' || story(m) || r() >= CASTING.share) continue;
+      m.type = localOf(m.type, CASTING.corridor, monsters, r);
+      delete m.body;
+      delete m.atk;
+      delete m.def;
+    }
   }
 
   const chests = q.chests.map((c): ChestDef => {
@@ -61,14 +73,14 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   });
 
   const prize = q.prize === 'random' ? draw() : q.prize ? fresh(q.prize) : null;
-  return { monsters, chests, habitats, wanderer: written ? wandererOf(q, monsters, r) : q.wanderer, prize, traders: tradersOf(q, depth, r) };
+  return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, depth, r) };
 }
 
-/** A wanderer comes from the same habitats: one of the kinds met in the rooms, if it is weak enough. */
-function wandererOf(q: QuestDef, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {
-  const most = threatOf([{ type: q.wanderer }]) * CASTING.wanderer;
-  const kinds = [...new Set(monsters.filter((m) => !story(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((type) => threatOf([{ type }]) <= most);
-  return kinds.length ? kinds[Math.floor(r() * kinds.length)] : q.wanderer;
+/** One of the habitats' kinds met in the rooms, to stand in for a lone `type`: `type` itself when none is weak enough. */
+function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {
+  const most = threatOf([{ type }]) * harder;
+  const kinds = [...new Set(monsters.filter((m) => !story(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((k) => threatOf([{ type: k }]) <= most);
+  return kinds.length ? kinds[Math.floor(r() * kinds.length)] : type;
 }
 
 const tradersOf = (q: QuestDef, depth: number, r: () => number): TraderState[] =>
