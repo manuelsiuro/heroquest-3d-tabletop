@@ -172,7 +172,7 @@ class Figure:
         from . import bake
 
         ground = [p['obj'] for p in self.parts if p['bone'] == 'base' and not p['weights']]
-        images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name, ground)
+        images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name, ground, careful=not OUTPUT['blend'])
         bake.final_material(low, images, self.name)
         log(f'baked ({time.time() - t0:.1f}s)')
 
@@ -207,7 +207,7 @@ class Figure:
         if export:
             bake.export_glb(arm, meshes, os.path.join(ROOT, OUTPUT['glb'], self.name + '.glb'))
         if preview:
-            bake.preview(arm, low, os.path.join(ROOT, OUTPUT['previews'], self.name + '.jpg'), self.height + PLINTH)
+            bake.preview(arm, low, os.path.join(ROOT, OUTPUT['previews'], self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), head=self.height)
         log(f'done in {time.time() - t0:.1f}s')
 
     def _draft(self, objs):
@@ -220,7 +220,7 @@ class Figure:
             o.parent = arm
             o.modifiers.new('rig', 'ARMATURE').object = arm
         anim.build_actions(self.rig, self.motion, self.height)
-        bake.preview(arm, objs[0], os.path.join(ROOT, 'out/draft', self.name + '.jpg'), self.height + PLINTH, samples=10)
+        bake.preview(arm, objs[0], os.path.join(ROOT, 'out/draft', self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), samples=10, head=self.height)
 
     def _fuse(self, s, names):
         objs = [o for o, _ in s.members]

@@ -357,6 +357,10 @@ def flyer_clips(m, H, biped):
     rear = {**_beat(0.7), **legs(-0.2), 'hips': (-0.35, 0, 0), 'head': (0.2, 0, 0), '$pos': P(0, 0.08, -0.08)}
     dive = {**_beat(-0.5), **legs(-1.1, 0.2), 'hips': (0.25, 0, 0), 'head': (-0.3, 0, 0), 'jaw': (0.6, 0, 0), '$pos': P(0, -0.06, 0.14)}
     call = {**_beat(0.5), 'hips': (-0.15, 0, 0), 'head': (-0.35, 0, 0), 'jaw': (0.7, 0, 0), '$pos': P(0, 0.05, 0)}
+    if m.get('rider'):  # someone in the saddle: the lance goes back, then in
+        rear.update({'torso': (0.05, -0.35, 0), 'armR': (0.5, 0, 0), 'foreR': (-0.3, 0, 0)})
+        dive.update({'torso': (0.3, 0.3, 0), 'armR': (-0.45, 0, 0), 'foreR': (0.45, 0, 0)})
+        call.update({'armR': (-1.1, 0, 0)})
     fall = {**_beat(-0.7), **legs(0.5, 0.8), 'hips': (0.9, 0.2, 0.3), 'head': (0.4, 0.3, 0), 'jaw': (0.3, 0, 0), 'armL': (0.3, 0, 0.4), 'armR': (0.3, 0, -0.4), '$pos': P(0, -m.get('drop', 0.2), 0)}
     return dict(
         attack=[(0, {}), (0.42, rear, 'out'), (0.6, dive, 'in'), (0.74, dive), (1, {})],

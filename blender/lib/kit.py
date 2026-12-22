@@ -61,12 +61,25 @@ def norm(a):
 # ---------------------------------------------------------------- objects
 
 
+_state = {}
+
+
 def reset_scene():
+    """An empty scene. One that has no object yet is kept, with the paints a recipe may already have made."""
+    if _state.get('ready') and not bpy.data.objects:
+        return bpy.context.scene
+    _state['ready'] = True
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = 'METRIC'
     scene.render.fps = 30
     return scene
+
+
+def start():
+    """A new scene, whatever is in this one."""
+    _state.clear()
+    return reset_scene()
 
 
 def obj_from_bm(bm, name):

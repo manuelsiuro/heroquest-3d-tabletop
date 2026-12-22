@@ -19,7 +19,7 @@ def spiral(R0, R1, turns, y0, y1, start=0.0, n=60, centre=(0, 0)):
     return out
 
 
-def snake_head(fig, at, r, mat, belly, eye, fang=True, bone='head', jaw_bone='jaw', open_=0.35, brow=1.0, flat=0.72):
+def snake_head(fig, at, r, mat, belly, eye, fang=True, bone='head', jaw_bone='jaw', open_=0.35, brow=1.0, flat=0.72, inside='#8c3b42'):
     """A viper's wedge of a head facing +z; `at` is the back of the skull."""
     P = lambda x, y, z: add(at, (x * r, y * r, z * r))
     h = fig.skin('head', mat, voxel=max(0.0026, r * 0.05), relax=2, detail=2.2, weight_passes=0)
@@ -40,7 +40,7 @@ def snake_head(fig, at, r, mat, belly, eye, fang=True, bone='head', jaw_bone='ja
         fig.add(ball(P(k * 0.695, 0.27, 1.31), r * 0.1, sq=(0.42, 1.35, 0.34), rot=(0, k * 0.35, 0), sub=2), paint('#080605', 'paint', edge=0), bone, detail=0.9)
     jaw = kit.fuse([limb(P(0, -0.32, 0.55), P(0, -0.35 - open_, 2.05), r * 0.56, r * 0.4, sq=0.42, hint=(0, 1, 0)), ball(P(0, -0.33 - open_, 1.95), r * 0.44, sq=(1, 0.42, 1))], voxel=r * 0.05, relax=2)
     fig.add(jaw, belly, jaw_bone, detail=1.3)
-    mouth = paint('#8c3b42', 'skin', rough=0.35)
+    mouth = paint(inside, 'skin', rough=0.35)
     fig.add(ball(P(0, -0.2, 1.05), r * 0.5, sq=(1.0, 0.5, 1.5)), mouth, bone, detail=0.6)
     fig.add(limb(P(0, -0.24, 0.9), P(0, -0.23 - open_, 1.9), r * 0.4, r * 0.28, sq=0.3, hint=(0, 1, 0)), mouth, jaw_bone, detail=0.5)
     if fang:

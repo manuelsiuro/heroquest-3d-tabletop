@@ -38,7 +38,7 @@ def _image(name, size, srgb):
     return im
 
 
-def _emit_swap(materials, socket):
+def _emit_swap(materials, socket, faint=False):
     """Routes what feeds `socket` of each material's Principled shader into an emission shader,
     so an EMIT bake captures that channel. Returns an undo function."""
     undo = []
@@ -46,10 +46,22 @@ def _emit_swap(materials, socket):
         t = m.node_tree
         out = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL')
         bsdf = mats.principled(m)
-        em = t.nodes.new('ShaderNodeEmission')
-        if socket == 'Emission':
+        em, extra = t.nodes.new('ShaderNodeEmission'), ()
+        if socket == 'Open':  # white where the sculpt lies open; black where a ray began inside a scale or a tuft
+            ao, geo = t.nodes.new('ShaderNodeAmbientOcclusion'), t.nodes.new('ShaderNodeNewGeometry')
+            ao.samples = 8
+            ao.inputs['Distance'].default_value = 0.02
+            t.links.new(ao.outputs['AO'], em.inputs['Color'])
+            back = t.nodes.new('ShaderNodeMath')
+            back.operation = 'SUBTRACT'
+            back.inputs[0].default_value = 1
+            t.links.new(geo.outputs['Backfacing'], back.inputs[1])
+            t.links.new(back.outputs[0], em.inputs['Strength'])
+            extra = (ao, geo, back)
+        elif socket == 'Emission':
             strength = bsdf.inputs['Emission Strength'].default_value
-            em.inputs['Color'].default_value = bsdf.inputs['Emission Color'].default_value if strength > 0 else (0, 0, 0, 1)
+            weak = min(1.0, strength) if faint else float(strength > 0)  # a texture cannot be brighter than its colour, but a faint glow must stay faint
+            em.inputs['Color'].default_value = tuple(c * weak for c in bsdf.inputs['Emission Color'].default_value[:3]) + (1,)
         else:
             s = bsdf.inputs[socket]
             if s.is_linked:
@@ -59,17 +71,43 @@ def _emit_swap(materials, socket):
                 em.inputs['Color'].default_value = (v, v, v, 1) if isinstance(v, float) else tuple(v)
         old = out.inputs['Surface'].links[0].from_socket
         t.links.new(em.outputs[0], out.inputs['Surface'])
-        undo.append((t, out, old, em))
+        undo.append((t, out, old, (em,) + extra))
 
     def restore():
         for t, out, old, em in undo:
             t.links.new(old, out.inputs['Surface'])
-            t.nodes.remove(em)
+            for n in em:
+                t.nodes.remove(n)
 
     return restore
 
 
 LIFT = 0.25
+
+
+def _heal(image, found, rounds=24):
+    """Texels whose rays missed the sculpt, or began inside a scale or a tuft, come out black: they take the
+    colour of their neighbours, ring by ring."""
+    n = image.size[0]
+    a = np.empty(n * n * 4, dtype=np.float32)
+    image.pixels.foreach_get(a)
+    a = a.reshape(n, n, 4)
+    step = found.shape[0] // n
+    ok = found.reshape(n, step, n, step).min(axis=(1, 3))
+    print(f'[bake] {image.name}: {100 * (1 - ok.mean()):.1f}% of the texture filled in')
+    for _ in range(rounds):
+        if ok.all():
+            break
+        total, count = np.zeros_like(a), np.zeros((n, n, 1), dtype=np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            near = np.roll(ok, (dy, dx), (0, 1))[..., None]
+            total += np.roll(a, (dy, dx), (0, 1)) * near
+            count += near
+        new = ~ok & (count[..., 0] > 0)
+        a[new] = total[new] / count[new]
+        ok = ok | new
+    image.pixels.foreach_set(a.ravel())
+    image.update()
 
 
 def _lift(high, low, ground, dz):
@@ -89,26 +127,28 @@ def _lift(high, low, ground, dz):
     kit.set_coords(low, a)
 
 
-def bake_all(high, low, size, name, ground=(), reach=1.0):
+def bake_all(high, low, size, name, ground=(), reach=1.0, careful=False):
     """Bakes the sculpt into the game mesh's textures. `ground` lists the sculpt parts of the
     base: the figure is lifted off it while baking, so feet, hems and staff ends do not print
     themselves (or their shadow) onto the flagstones they stand on. `reach` < 1 for thin layers lying
-    close together (a rolled scroll): how far the sculpt is searched from the game mesh."""
+    close together (a rolled scroll): how far the sculpt is searched from the game mesh. `careful`: black
+    spots under scales and tufts are filled in and faint glows stay faint (the catalogue's creatures; the first eighteen figures
+    and the items were made and approved without)."""
     if ground:
         _lift(high, low, ground, LIFT)
     try:
-        return _bake_all(high, low, size, name, reach)
+        return _bake_all(high, low, size, name, reach, careful)
     finally:
         if ground:
             _lift(high, low, ground, -LIFT)
 
 
-def _bake_all(high, low, size, name, reach):
+def _bake_all(high, low, size, name, reach, careful):
     scene = cycles_scene(48)
     bake = scene.render.bake
     bake.use_selected_to_active = True
-    bake.cage_extrusion = 0.012 * reach
-    bake.max_ray_distance = 0.03 * reach
+    bake.cage_extrusion = (0.018 if careful else 0.012) * reach  # from outside the scales and tufts
+    bake.max_ray_distance = (0.038 if careful else 0.03) * reach
     bake.margin = 10
     bake.margin_type = 'EXTEND'
     bake.use_clear = True
@@ -149,12 +189,12 @@ def _bake_all(high, low, size, name, reach):
     run('NORMAL', images['normal'], normal_space='TANGENT')
 
     images['albedo'] = _image(name + '_albedo', size, True)
-    scene.cycles.samples = 64
+    scene.cycles.samples = 32 if careful else 64
     undo = _emit_swap(used, 'Base Color')
     run('EMIT', images['albedo'])
     undo()
 
-    scene.cycles.samples = 64
+    scene.cycles.samples = 40 if careful else 64
     ao = _image(name + '_ao', small, False)
     run('AO', ao)
     scene.cycles.samples = 8
@@ -183,12 +223,28 @@ def _bake_all(high, low, size, name, reach):
     for im in (ao, rough, metal):
         bpy.data.images.remove(im)
 
+    found = None
+    if careful:
+        seen = _image(name + '_seen', size, False)
+        scene.cycles.samples = 8
+        undo = _emit_swap(used, 'Open')
+        run('EMIT', seen)
+        undo()
+        found = px(seen)[:, 0].reshape(size, size) > 0.16
+        for axis in (0, 1):  # their rims are dirty too
+            found &= np.roll(found, 1, axis) & np.roll(found, -1, axis)
+        bpy.data.images.remove(seen)
+
     images['emit'] = None
     if has_glow:
         images['emit'] = _image(name + '_emit', small, True)
-        undo = _emit_swap(used, 'Emission')
+        undo = _emit_swap(used, 'Emission', careful)
         run('EMIT', images['emit'])
         undo()
+    if found is not None:
+        for im in images.values():
+            if im:
+                _heal(im, found)
     low.data.materials.clear()
     bpy.data.materials.remove(bm)
     return images
@@ -282,7 +338,7 @@ def export_static(meshes, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_vertex_color='MATERIAL', export_extras=False)
 
 
-def preview(arm, low, path, height, samples=48):
+def preview(arm, low, path, height, samples=48, head=None):
     """A sheet of four views of the finished game model: front, three-quarter, back, and mid-attack."""
     scene = cycles_scene(samples)
     scene.cycles.use_denoising = True
@@ -332,7 +388,11 @@ def preview(arm, low, path, height, samples=48):
     for yaw, pitch, clip, zoom in shots:
         a = math.radians(yaw)
         # the last shot is a close-up of the head and shoulders
-        target = Vector((0, 0, height * (0.5 if zoom == 1.0 else 0.8)))
+        target = Vector((0, 0, height * 0.5 if zoom == 1.0 else (head or height) * 0.8))
+        if zoom != 1.0:
+            low_head = arm.data.bones.get('head')
+            if low_head:
+                target = arm.matrix_world @ low_head.head_local
         dist = max(1.0, height * 3.3) * zoom
         cam.location = target + Vector((math.sin(a) * dist * math.cos(pitch), -math.cos(a) * dist * math.cos(pitch), dist * math.sin(pitch)))
         cam.rotation_euler = (target - cam.location).to_track_quat('-Z', 'Y').to_euler()

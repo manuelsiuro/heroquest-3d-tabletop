@@ -223,7 +223,7 @@ def circlet(P, r, points=7, rise=0.3, R=1.02, y=0.38, tilt=0.0, broken=0):
     return kit.join(out, 'crown')
 
 
-def skull_head(fig, J, r, bone, socket_glow=None, jaw_open=0.14):
+def skull_head(fig, J, r, bone, socket_glow=None, jaw_open=0.14, jaw_bone='head'):
     """A bare skull: deep sockets, a nose hole, teeth in both jaws."""
     P = on_head(J, r)
     s = fig.skin('skull', bone, voxel=max(0.0022, r * 0.036), relax=2, detail=2.6, weight_passes=0)
@@ -252,9 +252,9 @@ def skull_head(fig, J, r, bone, socket_glow=None, jaw_open=0.14):
     fig.add(kit.join(teeth, 'teeth'), bone, 'head', detail=1.0)
     y = -0.86 - jaw_open
     jaw = kit.fuse([tube([P(-0.62, -0.3, 0.16), P(-0.55, y + 0.1, 0.36), P(-0.25, y - 0.02, 0.76), P(0, y - 0.03, 0.84), P(0.25, y - 0.02, 0.76), P(0.55, y + 0.1, 0.36), P(0.62, -0.3, 0.16)], [r * 0.09, r * 0.13, r * 0.14, r * 0.17, r * 0.14, r * 0.13, r * 0.09], seg=10)], voxel=r * 0.045, relax=1)
-    fig.add(jaw, bone, 'head', detail=1.4)
+    fig.add(jaw, bone, jaw_bone, detail=1.4)
     low = [limb(P(x * 0.08, y + 0.08, 0.82 - abs(x) * 0.045), P(x * 0.08, y + 0.2, 0.83 - abs(x) * 0.045), r * 0.04, r * 0.036, seg=8) for x in range(-3, 4)]
-    fig.add(kit.join(low, 'lowteeth'), bone, 'head', detail=0.8)
+    fig.add(kit.join(low, 'lowteeth'), bone, jaw_bone, detail=0.8)
     fig.add(ball(P(0, -0.3, 0.05), r * 0.55), dark, 'head', detail=0.4)
     return P
 
