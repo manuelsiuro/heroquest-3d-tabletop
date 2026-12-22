@@ -3,7 +3,7 @@
 // or the player's campaign save. Pure data imports only (no editor/ui or src/dev leaks).
 
 import { getBundledScenarios } from '../../editor/core/bundledScenarios';
-import { parseScenarioObject } from '../../editor/core/codec';
+import { parseScenarioObject } from '../../editor/core/parseScenario';
 import { EDITOR_KEYS } from '../../editor/core/storage';
 import type { ScenarioPack } from '../../editor/core/types';
 import { removeI18nOverlayKeys, setI18nOverlay } from '../i18n';

@@ -6,11 +6,14 @@ import { getSettings, useSettings } from "./game/settings";
 import { renderPortraits } from "./render/portraits";
 import {
   clearQuest,
+  deleteSaveSlot,
+  getActiveSlot,
   loadCampaign,
   loadQuest,
   onStorageError,
   QuestSave,
   saveCampaign,
+  setActiveSlot,
 } from "./game/storage";
 import { activateCustomScenario, deactivateCustomScenario } from "./content/customScenarios";
 import type { DelveMutator } from "./engine/types";
@@ -56,6 +59,7 @@ export default function App() {
   useLang();
   const settings = useSettings();
   const [screen, setScreen] = useState<Screen>({ id: "title" });
+  const [slot, setSlot] = useState(() => getActiveSlot());
   const [campaign, setCampaign] = useState<Campaign | null>(() =>
     loadCampaign(),
   );
@@ -198,6 +202,16 @@ export default function App() {
       body = (
         <Title
           campaign={campaign}
+          slot={slot}
+          onSelectSlot={(n) => {
+            const next = setActiveSlot(n);
+            setSlot(next);
+            setCampaign(loadCampaign(next));
+          }}
+          onDeleteSlot={(n) => {
+            deleteSaveSlot(n);
+            if (n === slot) setCampaign(null);
+          }}
           onContinue={() => {
             const q = loadQuest();
             if (q) startQuest(q.state.questId, q);

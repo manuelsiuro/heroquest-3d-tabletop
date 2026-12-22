@@ -55,6 +55,7 @@ export class TileOverlay {
   private geo: THREE.PlaneGeometry;
   private mat: THREE.ShaderMaterial;
   private dirAttr: THREE.InstancedBufferAttribute;
+  private patAttr: THREE.InstancedBufferAttribute;
 
   constructor(private b: { w: number; h: number }) {
     const n = b.w * b.h;
@@ -62,19 +63,24 @@ export class TileOverlay {
     this.geo.rotateX(-Math.PI / 2);
     this.dirAttr = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     this.geo.setAttribute('aDir', this.dirAttr);
+    this.patAttr = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+    this.geo.setAttribute('aPat', this.patAttr);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
+      uniforms: { uTime: { value: 0 }, uColorblind: { value: 0 } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
         attribute vec4 aDir;
+        attribute float aPat;
         varying vec2 vUv;
         varying vec3 vCol;
         varying vec4 vDir;
+        varying float vPat;
         void main() {
           vUv = uv;
           vDir = aDir;
+          vPat = aPat;
           vCol = vec3(1.0);
           #ifdef USE_INSTANCING_COLOR
           vCol = instanceColor;
@@ -83,9 +89,11 @@ export class TileOverlay {
         }`,
       fragmentShader: /* glsl */ `
         uniform float uTime;
+        uniform float uColorblind;
         varying vec2 vUv;
         varying vec3 vCol;
         varying vec4 vDir;
+        varying float vPat;
         void main() {
           vec2 q = abs(vUv - 0.5) * 2.0;
           float box = max(q.x, q.y);
@@ -116,6 +124,33 @@ export class TileOverlay {
             float core = 1.0 - smoothstep(0.12, 0.24, dm);
             float beat = 0.8 + 0.25 * sin(uTime * 4.5);
             alpha = (edge * 0.7 + fill + (ring * 0.95 + core * 0.65) * beat) * pulse;
+          } else if (uColorblind > 0.5 && vPat > 0.5) {
+            // Colorblind geometric patterns: 1=reach(dots), 2=tiles(dashed ring), 3=aoe(crosshatch), 4=targets(stripes), 5=usable(corners), 6=selected(double frame)
+            vec2 p = vUv - 0.5;
+            float pat = 0.0;
+            if (vPat < 1.5) {
+              vec2 g = abs(fract(vUv * 4.0) - 0.5);
+              pat = (1.0 - smoothstep(0.12, 0.24, g.x + g.y)) * 0.55;
+            } else if (vPat < 2.5) {
+              float r = length(p) * 2.0;
+              float ang = atan(p.y, p.x);
+              float dash = step(0.0, sin(ang * 6.0));
+              pat = smoothstep(0.42, 0.52, r) * (1.0 - smoothstep(0.58, 0.68, r)) * dash * 0.85;
+            } else if (vPat < 3.5) {
+              float d1 = abs(fract((vUv.x + vUv.y) * 3.5) - 0.5);
+              float d2 = abs(fract((vUv.x - vUv.y) * 3.5) - 0.5);
+              pat = max(1.0 - smoothstep(0.06, 0.14, d1), 1.0 - smoothstep(0.06, 0.14, d2)) * 0.55;
+            } else if (vPat < 4.5) {
+              float d1 = abs(fract((vUv.x + vUv.y) * 3.0) - 0.5);
+              pat = (1.0 - smoothstep(0.08, 0.18, d1)) * 0.7;
+            } else if (vPat < 5.5) {
+              float c = step(0.52, min(q.x, q.y)) * step(box, 0.92);
+              pat = c * 0.85;
+            } else {
+              float inner = smoothstep(0.42, 0.52, box) * (1.0 - smoothstep(0.52, 0.62, box));
+              pat = inner * 0.9;
+            }
+            alpha = (edge * 0.78 + fill * 0.65 + pat) * pulse;
           }
           gl_FragColor = vec4(vCol * alpha, 1.0);
         }`,
@@ -131,19 +166,24 @@ export class TileOverlay {
   /** `usable`: braziers and shrines within reach of the active hero (a soft ring while a hero is selected). */
   set(h: Highlights, usable: number[]) {
     const colors = new Map<number, THREE.Color>();
-    const set = (i: number, c: number, mul = 1) => colors.set(i, new THREE.Color(c).multiplyScalar(mul));
-    for (const i of h.reach ?? []) set(i, 0xd9a54a, 0.45);
-    for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8);
-    for (const i of h.aoe ?? []) set(i, 0xff6b2b, 0.92);
-    for (const i of h.path ?? []) set(i, 0xffd27a, 1.1);
-    for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1);
+    const pats = new Map<number, number>();
+    const set = (i: number, c: number, mul = 1, pat = 0) => {
+      colors.set(i, new THREE.Color(c).multiplyScalar(mul));
+      pats.set(i, pat);
+    };
+    for (const i of h.reach ?? []) set(i, 0xd9a54a, 0.45, 1);
+    for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8, 2);
+    for (const i of h.aoe ?? []) set(i, 0xff6b2b, 0.92, 3);
+    for (const i of h.path ?? []) set(i, 0xffd27a, 1.1, 0);
+    for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1, 4);
     // braziers and shrines within reach of the active hero, when nothing else is asked
-    if (h.selected != null) for (const i of usable) if (!colors.has(i)) set(i, 0xff9a3a, 0.5);
-    if (h.selected != null) set(h.selected, 0xffe2a0, 0.9);
-    if (h.hover != null && !colors.has(h.hover)) set(h.hover, 0xffffff, 0.35);
+    if (h.selected != null) for (const i of usable) if (!colors.has(i)) set(i, 0xff9a3a, 0.5, 5);
+    if (h.selected != null) set(h.selected, 0xffe2a0, 0.9, 6);
+    if (h.hover != null && !colors.has(h.hover)) set(h.hover, 0xffffff, 0.35, 0);
     const pathDirs = computePathDirs(this.b.w, h.path);
     const m = new THREE.Matrix4();
     const dirs = this.dirAttr.array as Float32Array;
+    const patArr = this.patAttr.array as Float32Array;
     let k = 0;
     colors.forEach((c, i) => {
       const x = i % this.b.w;
@@ -166,12 +206,18 @@ export class TileOverlay {
         dirs[o + 2] = 0;
         dirs[o + 3] = 0;
       }
+      patArr[k] = pats.get(i) ?? 0;
       k++;
     });
     this.mesh.count = k;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.dirAttr.needsUpdate = true;
+    this.patAttr.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  setColorblind(on: boolean) {
+    this.mat.uniforms.uColorblind.value = on ? 1 : 0;
   }
 
   update(time: number, reduced: boolean) {

@@ -16,4 +16,11 @@ describe('production build', () => {
     const markers = ['Developer tool', 'dev-xray', 'Reload the real save', 'takeSeed', 'nextSeed', 'no collapse in this quest', 'tile is not free floor'];
     for (const marker of markers) expect(js.includes(marker), marker).toBe(false);
   });
+
+  it.skipIf(!built)('ships only woff2 fonts and lazy-loads the French locale chunk', () => {
+    const files = readdirSync(assets);
+    expect(files.filter((f) => f.endsWith('.woff'))).toEqual([]);
+    expect(files.some((f) => f.endsWith('.woff2'))).toBe(true);
+    expect(files.some((f) => /^fr-.*\.js$/.test(f))).toBe(true);
+  });
 });

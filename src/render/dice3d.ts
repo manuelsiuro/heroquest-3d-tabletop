@@ -357,8 +357,28 @@ function airborne(u: number, drop: number) {
 
 // ---------------------------------------------------------------- the tray
 
+export interface DiceViewport {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fullW: number;
+  fullH: number;
+}
+
+export interface SharedDiceTarget {
+  renderer: THREE.WebGLRenderer;
+  env: THREE.Texture;
+  getViewport: () => DiceViewport | null;
+}
+
 export class DiceTray {
   private renderer: THREE.WebGLRenderer;
+  private ownsRenderer: boolean;
+  private canvas: HTMLCanvasElement | null = null;
+  private getViewport: (() => DiceViewport | null) | null = null;
+  private lastVpW = 0;
+  private lastVpH = 0;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 2, 0.1, 100);
   private geometry: RoundedBoxGeometry;
@@ -380,28 +400,47 @@ export class DiceTray {
   private disposed = false;
   private count = 0;
   private fadeTimer = 0;
+  private fadeStart = 0;
+  private fadeDur = 0;
   private highlighted = false;
   private dimStart = 0;
   private onBounce?: (intensity: number, pan: number, kind: 'hero' | 'foe' | 'd6') => void;
 
-  constructor(private canvas: HTMLCanvasElement, opts?: { onBounce?: (intensity: number, pan: number, kind: 'hero' | 'foe' | 'd6') => void }) {
-    this.onBounce = opts?.onBounce;
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
-    this.renderer.setClearColor(0x000000, 0);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+  /** True when the tray owns its own WebGLRenderer (standalone preview), false when sharing World's context. */
+  get hasOwnRenderer(): boolean {
+    return this.ownsRenderer;
+  }
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const room = new RoomEnvironment();
-    this.env = pmrem.fromScene(room, 0.04).texture;
-    room.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        o.geometry.dispose();
-        (o.material as THREE.Material).dispose();
-      }
-    });
-    pmrem.dispose();
+  constructor(
+    target: HTMLCanvasElement | SharedDiceTarget,
+    opts?: { onBounce?: (intensity: number, pan: number, kind: 'hero' | 'foe' | 'd6') => void }
+  ) {
+    this.onBounce = opts?.onBounce;
+    if ('renderer' in target) {
+      this.ownsRenderer = false;
+      this.renderer = target.renderer;
+      this.env = target.env;
+      this.getViewport = target.getViewport;
+    } else {
+      this.ownsRenderer = true;
+      this.canvas = target;
+      this.renderer = new THREE.WebGLRenderer({ canvas: target, alpha: true, antialias: true, powerPreference: 'low-power' });
+      this.renderer.setClearColor(0x000000, 0);
+      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+      this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.05;
+
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      const room = new RoomEnvironment();
+      this.env = pmrem.fromScene(room, 0.04).texture;
+      room.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.geometry.dispose();
+          (o.material as THREE.Material).dispose();
+        }
+      });
+      pmrem.dispose();
+    }
     this.scene.environment = this.env;
     this.scene.environmentIntensity = 0.32;
 
@@ -434,8 +473,18 @@ export class DiceTray {
   /** Re-reads the canvas CSS size (call from a ResizeObserver). */
   resize() {
     if (this.disposed) return;
-    const w = Math.max(1, this.canvas.clientWidth || this.canvas.width || 260);
-    const h = Math.max(1, this.canvas.clientHeight || this.canvas.height || 120);
+    if (!this.ownsRenderer) {
+      const vp = this.getViewport?.();
+      if (vp && vp.w >= 2 && vp.h >= 2) {
+        this.lastVpW = vp.w;
+        this.lastVpH = vp.h;
+        this.camera.aspect = vp.w / vp.h;
+        this.frame(this.count);
+      }
+      return;
+    }
+    const w = Math.max(1, this.canvas!.clientWidth || this.canvas!.width || 260);
+    const h = Math.max(1, this.canvas!.clientHeight || this.canvas!.height || 120);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
@@ -595,13 +644,18 @@ export class DiceTray {
    * cancels the fade and shows normally. `ms` 0 empties it at once (reduced motion).
    */
   fadeOut(ms = 450) {
-    if (this.disposed || !this.dice.length || this.fadeTimer) return;
+    if (this.disposed || !this.dice.length || this.fadeTimer || this.fadeStart) return;
     if (ms <= 0) {
       this.clear();
       return;
     }
-    this.canvas.style.transition = `opacity ${ms}ms ease-out`;
-    this.canvas.style.opacity = '0';
+    if (!this.ownsRenderer) {
+      this.fadeStart = performance.now() / 1000;
+      this.fadeDur = ms / 1000;
+      return;
+    }
+    this.canvas!.style.transition = `opacity ${ms}ms ease-out`;
+    this.canvas!.style.opacity = '0';
     this.fadeTimer = window.setTimeout(() => {
       this.fadeTimer = 0;
       this.clear();
@@ -611,8 +665,12 @@ export class DiceTray {
   private cancelFade() {
     if (this.fadeTimer) clearTimeout(this.fadeTimer);
     this.fadeTimer = 0;
-    this.canvas.style.transition = '';
-    this.canvas.style.opacity = '';
+    this.fadeStart = 0;
+    this.fadeDur = 0;
+    if (this.canvas) {
+      this.canvas.style.transition = '';
+      this.canvas.style.opacity = '';
+    }
   }
 
   dispose() {
@@ -626,17 +684,19 @@ export class DiceTray {
     this.shadowMat.dispose();
     this.shadowTex.dispose();
     this.haloTex.dispose();
-    this.env.dispose();
     this.templates.forEach((m) => m.dispose());
     this.templates.clear();
     this.textures.forEach((t) => t.dispose());
     this.textures.length = 0;
-    const gl = this.renderer.getContext();
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-    this.renderer.dispose();
-    // a canvas that stays on the page is reused (hot reload): keep its context alive
-    if (!this.canvas.isConnected) this.renderer.forceContextLoss();
+    if (this.ownsRenderer) {
+      this.env.dispose();
+      const gl = this.renderer.getContext();
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      this.renderer.dispose();
+      // a canvas that stays on the page is reused (hot reload): keep its context alive
+      if (this.canvas && !this.canvas.isConnected) this.renderer.forceContextLoss();
+    }
   }
 
   // ------------------------------------------------------------ internals
@@ -799,15 +859,28 @@ export class DiceTray {
   }
 
   private kick() {
-    if (this.raf || this.disposed) return;
+    if (!this.ownsRenderer || this.raf || this.disposed) return;
     this.raf = requestAnimationFrame(this.tick);
   }
 
-  private tick = () => {
-    this.raf = 0;
-    if (this.disposed) return;
-    const now = performance.now() / 1000;
+  private stepSimulation(now: number): boolean {
     let busy = false;
+
+    if (this.fadeStart > 0 && this.fadeDur > 0) {
+      const k = Math.min(1, (now - this.fadeStart) / this.fadeDur);
+      if (k >= 1) {
+        this.clear();
+        return false;
+      }
+      const s = 1 - k * k;
+      for (const d of this.dice) {
+        d.mesh.scale.setScalar(s);
+        d.halo.scale.setScalar(2.1 * s);
+        (d.shadow.material as THREE.MeshBasicMaterial).opacity = s;
+        d.haloMat.opacity *= s;
+      }
+      busy = true;
+    }
 
     if (this.pending) {
       const BOUNCE_U = [0.36, 0.6, 0.75];
@@ -848,15 +921,58 @@ export class DiceTray {
       const pulse = t < 1.3 && !this.steady ? 0.35 * Math.sin((t / 1.3) * Math.PI * 4) * (1 - t / 1.3) : 0;
       d.topMat.emissiveIntensity = (2.6 + pulse * 3) * ramp;
       d.haloMat.opacity = (0.75 + pulse) * ramp;
-      d.halo.scale.setScalar(2.1 + pulse * 0.4);
+      if (this.fadeStart <= 0) d.halo.scale.setScalar(2.1 + pulse * 0.4);
       if (t < 1.3) busy = true;
     }
 
+    return busy;
+  }
+
+  /** Called by World.frame when sharing the main WebGL context. No-op when idle. */
+  stepAndRender(nowSec: number) {
+    if (this.disposed || this.ownsRenderer || this.dice.length === 0) return;
+    this.stepSimulation(nowSec);
+    if (this.dice.length === 0) return;
+    const vp = this.getViewport?.();
+    if (!vp || vp.w < 2 || vp.h < 2) return;
+    if (Math.abs(vp.w - this.lastVpW) > 0.5 || Math.abs(vp.h - this.lastVpH) > 0.5) {
+      this.lastVpW = vp.w;
+      this.lastVpH = vp.h;
+      this.camera.aspect = vp.w / vp.h;
+      this.frame(this.count);
+    }
+    const r = this.renderer;
+    const prevAutoClear = r.autoClear;
+    const prevExposure = r.toneMappingExposure;
+    const prevShadow = r.shadowMap.enabled;
+    const prevScissor = r.getScissorTest();
+    r.setRenderTarget(null);
+    r.autoClear = false;
+    r.shadowMap.enabled = false;
+    r.toneMappingExposure = 1.05;
+    r.setScissorTest(true);
+    const vy = Math.max(0, vp.fullH - (vp.y + vp.h));
+    r.setViewport(vp.x, vy, vp.w, vp.h);
+    r.setScissor(vp.x, vy, vp.w, vp.h);
+    r.clearDepth();
+    r.render(this.scene, this.camera);
+    r.setScissorTest(prevScissor);
+    r.setViewport(0, 0, vp.fullW, vp.fullH);
+    r.autoClear = prevAutoClear;
+    r.toneMappingExposure = prevExposure;
+    r.shadowMap.enabled = prevShadow;
+  }
+
+  private tick = () => {
+    this.raf = 0;
+    if (this.disposed || !this.ownsRenderer) return;
+    const busy = this.stepSimulation(performance.now() / 1000);
     this.render();
     if (busy) this.kick();
   };
 
   private render() {
+    if (!this.ownsRenderer) return;
     this.renderer.render(this.scene, this.camera);
   }
 }

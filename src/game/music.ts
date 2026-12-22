@@ -60,7 +60,10 @@ export class MusicTracks {
       b = this.fetcher(`${this.base}music/${id}.ogg`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
         .then((bytes) => this.ctx.decodeAudioData(bytes))
-        .catch(() => null);
+        .catch(() => {
+          this.buffers.delete(id);
+          return null;
+        });
       this.buffers.set(id, b);
     }
     return b;
@@ -104,6 +107,11 @@ export class MusicTracks {
     return this.combat != null;
   }
 
+  /** Ids of decoded AudioBuffers currently retained in memory. */
+  get cachedBufferIds(): string[] {
+    return [...this.buffers.keys()];
+  }
+
   /**
    * Cross-fades to the track of a setting. Resolves true once it plays, false when the setting has
    * no track, its file cannot be loaded or decoded, or another call came in meanwhile.
@@ -116,7 +124,10 @@ export class MusicTracks {
     const loops = await this.loops();
     const info = loops[id];
     if (!info) {
-      if (ticket === this.ticket) this.fadeOut();
+      if (ticket === this.ticket) {
+        this.fadeOut();
+        this.buffers.clear();
+      }
       return false;
     }
     const [buf] = await Promise.all([this.buffer(id), loops[COMBAT] ? this.buffer(COMBAT) : null]);
@@ -187,5 +198,6 @@ export class MusicTracks {
   stop() {
     this.ticket++;
     this.fadeOut();
+    this.buffers.clear();
   }
 }

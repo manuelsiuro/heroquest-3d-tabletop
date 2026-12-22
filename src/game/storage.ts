@@ -9,15 +9,39 @@ import type { Settings } from './settings';
 
 /** Every key the game keeps in localStorage starts with this. */
 export const PREFIX = 'ashenvaults.';
+export const SAVE_SLOTS = 3;
 export const KEYS = {
   version: `${PREFIX}saveVersion`,
   settings: `${PREFIX}settings`,
+  activeSlot: `${PREFIX}slot`,
   campaign: `${PREFIX}campaign`,
   quest: `${PREFIX}quest`,
 } as const;
 
-/** What "Reset progress" wipes; settings survive it. */
-const PROGRESS_KEYS = [KEYS.campaign, KEYS.quest];
+export interface SaveSlotSummary {
+  slot: number;
+  campaign: Campaign | null;
+  quest: QuestSave | null;
+}
+
+const clampSlot = (slot: number) => Math.max(0, Math.min(SAVE_SLOTS - 1, Math.floor(Number.isFinite(slot) ? slot : 0)));
+
+/** Storage keys for one save slot (slot 0 preserves the legacy campaign/quest keys). */
+export function slotKeys(slot: number): { campaign: string; quest: string } {
+  const s = clampSlot(slot);
+  return s === 0
+    ? { campaign: KEYS.campaign, quest: KEYS.quest }
+    : { campaign: `${PREFIX}slot${s}.campaign`, quest: `${PREFIX}slot${s}.quest` };
+}
+
+/** What "Reset progress" wipes for the active slot; settings survive it. */
+const ALL_PROGRESS_KEYS = [
+  KEYS.activeSlot,
+  ...Array.from({ length: SAVE_SLOTS }, (_, i) => {
+    const k = slotKeys(i);
+    return [k.campaign, k.quest];
+  }).flat(),
+];
 
 /**
  * Developer tool (dev server only): once a cheat is used the session becomes a sandbox and
@@ -28,7 +52,7 @@ export function setSandbox(on: boolean) {
   sandbox = on;
 }
 export const inSandbox = () => import.meta.env.DEV && sandbox;
-const held = (key: string) => inSandbox() && (PROGRESS_KEYS as readonly string[]).includes(key);
+const held = (key: string) => inSandbox() && ALL_PROGRESS_KEYS.includes(key);
 
 export const SAVE_VERSION = 2;
 const MIGRATIONS: Array<() => boolean> = [
@@ -116,14 +140,22 @@ export interface QuestSave {
   delveGen?: number;
 }
 
-export const loadCampaign = (): Campaign | null => {
-  const c = readJSON<Campaign | null>(KEYS.campaign, null);
+export const getActiveSlot = (): number => clampSlot(readJSON<number>(KEYS.activeSlot, 0));
+
+export const setActiveSlot = (slot: number): number => {
+  const s = clampSlot(slot);
+  writeJSON(KEYS.activeSlot, s);
+  return s;
+};
+
+export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
+  const c = readJSON<Campaign | null>(slotKeys(slot).campaign, null);
   return c && Array.isArray(c.party) && Array.isArray(c.completed) ? c : null;
 };
-export const saveCampaign = (c: Campaign) => writeJSON(KEYS.campaign, c);
+export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(slotKeys(slot).campaign, c);
 
-export const loadQuest = (): QuestSave | null => {
-  const q = readJSON<QuestSave | null>(KEYS.quest, null);
+export const loadQuest = (slot = getActiveSlot()): QuestSave | null => {
+  const q = readJSON<QuestSave | null>(slotKeys(slot).quest, null);
   if (!(q && q.state && typeof q.state.questId === 'string' && q.state.v === 1)) return null;
   // a delve floor saved by another generator would come back as another map under the saved doors,
   // chests and explored tiles (door indices and all): treated as no save
@@ -135,8 +167,22 @@ export const loadQuest = (): QuestSave | null => {
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
   return q;
 };
-export const saveQuest = (q: QuestSave) => writeJSON(KEYS.quest, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
-export const clearQuest = () => remove(KEYS.quest);
+export const saveQuest = (q: QuestSave, slot = getActiveSlot()) =>
+  writeJSON(slotKeys(slot).quest, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
+export const clearQuest = (slot = getActiveSlot()) => remove(slotKeys(slot).quest);
+
+export const deleteSaveSlot = (slot: number) => {
+  const k = slotKeys(slot);
+  remove(k.campaign);
+  remove(k.quest);
+};
+
+export const listSaveSlots = (): SaveSlotSummary[] =>
+  Array.from({ length: SAVE_SLOTS }, (_, slot) => ({
+    slot,
+    campaign: loadCampaign(slot),
+    quest: loadQuest(slot),
+  }));
 
 export const loadSettingsRaw = () => readJSON<Partial<Settings>>(KEYS.settings, {});
 export const saveSettingsRaw = (s: Partial<Settings>) => writeJSON(KEYS.settings, s);
@@ -177,5 +223,5 @@ export function importSaveData(raw: string): boolean {
 
 
 export function resetProgress() {
-  PROGRESS_KEYS.forEach(remove);
+  deleteSaveSlot(getActiveSlot());
 }
