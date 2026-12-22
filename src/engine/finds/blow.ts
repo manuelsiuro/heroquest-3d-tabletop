@@ -42,6 +42,7 @@ export function findWound(ctx: Ctx, h: HeroState, m: MonsterState) {
   const pct = findSum(h, 'stun');
   if (pct > 0 && !m.frozen && next(ctx.s) * 100 < pct) {
     m.frozen = true;
+    ctx.ev.push({ t: 'findPower', hero: h.id, power: 'stun', foe: m.id });
     ctx.ev.push({ t: 'frozen', id: m.id });
   }
   for (const [key, stat, floor] of [['rend', 'def', 0], ['cow', 'atk', 1]] as const) {

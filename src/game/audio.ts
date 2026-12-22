@@ -821,6 +821,68 @@ class AudioEngine {
         [659, 880, 1109, 1319].forEach((f, i) => this.tone(f, 1.0, { type: 'sine', vol: 0.045, attack: 0.05, delay: i * 0.12, rev: 0.8 }));
         this.hiss(1.2, { freq: 5000, q: 2, vol: 0.03, attack: 0.4, rev: 0.6 });
         break;
+      // ---- used finds (render/fx/findLooks.ts)
+      case 'item_drink':
+        // three swallows, then warmth
+        for (let i = 0; i < 3; i++) this.tone(210 + i * 40, 0.09, { type: 'sine', vol: 0.16, slide: 1.7, delay: i * 0.12 });
+        this.tone(520, 0.5, { type: 'triangle', vol: 0.05, delay: 0.38, rev: 0.5 });
+        break;
+      case 'item_raise':
+        this.tone(392, 0.4, { type: 'triangle', vol: 0.07, slide: 1.5, rev: 0.5 });
+        this.hiss(0.4, { freq: 3000, sweep: 1.8, q: 3, vol: 0.05, attack: 0.1, rev: 0.4 });
+        break;
+      case 'item_cleanse':
+        [1319, 1760, 2217].forEach((f, i) => this.tone(f, 0.5, { type: 'sine', vol: 0.045, delay: i * 0.06, rev: 0.7 }));
+        this.hiss(0.5, { freq: 5200, sweep: 0.5, q: 1.5, vol: 0.05, rev: 0.4 });
+        break;
+      case 'item_might':
+        this.tone(82, 0.5, { type: 'sawtooth', vol: 0.12, slide: 1.6, filter: 600 });
+        this.hiss(0.35, { freq: 500, sweep: 3, q: 1, vol: 0.13, attack: 0.05 });
+        break;
+      case 'item_insight':
+        [988, 1480, 1976].forEach((f, i) => this.tone(f, 0.6, { type: 'sine', vol: 0.045, delay: i * 0.1, rev: 0.8 }));
+        break;
+      case 'item_vanish':
+        this.hiss(0.32, { freq: 700, sweep: 5, q: 3, vol: 0.14, attack: 0.08, rev: 0.4 });
+        this.tone(330, 0.3, { type: 'sine', vol: 0.08, slide: 3, rev: 0.5 });
+        break;
+      case 'item_lock':
+        for (let i = 0; i < 3; i++) this.tone(620 + i * 130, 0.12, { type: 'square', vol: 0.05, delay: i * 0.09, filter: 2600, rev: 0.3 });
+        this.tone(130, 0.3, { type: 'triangle', vol: 0.14, delay: 0.28 });
+        break;
+      case 'item_curse':
+        this.tone(185, 0.7, { type: 'sawtooth', vol: 0.07, slide: 0.5, filter: 700, rev: 0.6 });
+        this.tone(196, 0.7, { type: 'sine', vol: 0.08, slide: 0.5, rev: 0.6 });
+        this.hiss(0.6, { freq: 900, sweep: 0.4, q: 3, vol: 0.08, rev: 0.5 });
+        break;
+      case 'item_sunder':
+        this.hiss(0.12, { freq: 2600, sweep: 0.5, q: 1.4, vol: 0.24 });
+        for (let i = 0; i < 4; i++) this.tone(1100 + r() * 900, 0.1, { type: 'triangle', vol: 0.05, delay: 0.05 + i * 0.05 });
+        break;
+      case 'item_pull':
+        this.hiss(0.4, { freq: 1800, sweep: 0.3, q: 2.5, vol: 0.13, attack: 0.05 });
+        this.tone(440, 0.38, { type: 'sine', vol: 0.09, slide: 0.4, rev: 0.4 });
+        break;
+      case 'item_charm':
+        [622, 740, 932, 740].forEach((f, i) => this.tone(f, 0.35, { type: 'sine', vol: 0.055, slide: 1.06, delay: i * 0.1, rev: 0.7 }));
+        break;
+      case 'item_acid':
+        this.tone(260, 0.2, { type: 'sine', vol: 0.12, slide: 0.5 });
+        this.hiss(0.9, { freq: 4600, sweep: 0.6, q: 1.2, vol: 0.12, delay: 0.1 });
+        break;
+      case 'item_thorns':
+        for (let i = 0; i < 5; i++) this.hiss(0.06, { freq: 2200 + r() * 1200, q: 4, vol: 0.13, delay: i * 0.05 });
+        this.tone(110, 0.3, { type: 'sawtooth', vol: 0.05, slide: 1.4, filter: 500 });
+        break;
+      case 'item_force':
+        this.tone(190, 0.3, { type: 'square', vol: 0.08, slide: 0.4, filter: 1100, rev: 0.3 });
+        this.hiss(0.16, { freq: 1200, sweep: 2.4, q: 1.6, vol: 0.17 });
+        break;
+      case 'item_quake':
+        this.tone(48, 0.9, { type: 'sine', vol: 0.4, slide: 0.6 });
+        this.hiss(0.9, { freq: 220, type: 'lowpass', vol: 0.32, rev: 0.4 });
+        for (let i = 0; i < 5; i++) this.hiss(0.07, { freq: 900 + r() * 900, q: 2, vol: 0.12, delay: 0.1 + r() * 0.5 });
+        break;
       default:
         break;
     }

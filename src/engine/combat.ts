@@ -118,7 +118,10 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     // the thorn band bites back at a foe whose blow wounds its wearer
     if (damage > 0 && beast?.alive && !opts.ranged && h.trinket === 'thorn_band') damageMonster(ctx, beast, TRINKET.thornDamage, 'hazard', h.id);
     const thorns = findSum(h, 'spikes');
-    if (thorns && damage > 0 && beast?.alive && !opts.ranged) damageMonster(ctx, beast, thorns, 'hazard', h.id);
+    if (thorns && damage > 0 && beast?.alive && !opts.ranged) {
+      ctx.ev.push({ t: 'findPower', hero: h.id, power: 'spikes', foe: beast.id });
+      damageMonster(ctx, beast, thorns, 'hazard', h.id);
+    }
     return !h.alive;
   }
   const m = monsterById(s, to.id)!;
@@ -136,10 +139,13 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
 function heroWound(ctx: Ctx, h: HeroState, m: MonsterState, swept: boolean) {
   const { s, b } = ctx;
   const sear = findSum(h, 'sear');
-  if (sear > 0 && m.alive) damageMonster(ctx, m, sear, 'fire', h.id);
+  if (sear > 0 && m.alive) {
+    ctx.ev.push({ t: 'findPower', hero: h.id, power: 'sear', foe: m.id });
+    damageMonster(ctx, m, sear, 'fire', h.id);
+  }
   findWound(ctx, h, m);
   const leech = onBoard(h) ? heal(h, findSum(h, 'leech')) : 0;
-  if (leech > 0) ctx.ev.push({ t: 'heal', to: h.id, amount: leech, cause: 'item' });
+  if (leech > 0) ctx.ev.push({ t: 'findPower', hero: h.id, power: 'leech', foe: m.id }, { t: 'heal', to: h.id, amount: leech, cause: 'item' });
   const cleave = findSum(h, 'cleave');
   if (swept || cleave <= 0 || !onBoard(h) || s.phase === 'won' || s.phase === 'lost') return;
   const vis = visibleOf(s);
@@ -283,7 +289,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
 /** What the killer's finds give for a foe felled. */
 function findKill(ctx: Ctx, h: HeroState) {
   const amount = onBoard(h) ? heal(h, findSum(h, 'feast')) : 0;
-  if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'item' });
+  if (amount > 0) ctx.ev.push({ t: 'findPower', hero: h.id, power: 'feast' }, { t: 'heal', to: h.id, amount, cause: 'item' });
   h.gold += findSum(h, 'spoils');
   const hush = findSum(h, 'hush');
   if (hush) changeDread(ctx, -hush, 'kill');

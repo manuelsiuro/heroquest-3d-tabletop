@@ -8,13 +8,13 @@
 //  - a few small owned meshes (fireball core, ice crystals, ice dome, veil, arrows, spears),
 // plus a pool of at most three point lights for flashes (none at 'low').
 // The effects themselves are tables of functions: SPELL_FX (spells.ts), BOLTS and the
-// blows (strikes.ts), TRAP_FX (traps.ts) and BURSTS (bursts.ts).
+// blows (strikes.ts), TRAP_FX (traps.ts), BURSTS (bursts.ts) and ITEM_FX (items.ts).
 //
 // Every public call returns the length of its main moment in seconds (for projectiles:
 // travel time plus a short impact beat); smoke and embers may linger a little longer.
 
 import * as THREE from 'three';
-import type { BurstKind, FxSystem, Quality, SpellVisual } from '../types';
+import type { BurstKind, FxSystem, ItemFx, ItemFxOptions, Quality, SpellVisual } from '../types';
 import type { TrapType } from '../../engine/types';
 import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
 import { clamp01, easeOutCubic, pickRandom, rand } from '../../lib/math';
@@ -26,6 +26,8 @@ import { SPELL_FX } from './spells';
 import { BOLTS, drain, eliteFlare, impact } from './strikes';
 import { TRAP_FX } from './traps';
 import { BURSTS } from './bursts';
+import { ITEM_FX } from './items';
+import { TINTS, type TintId } from './tints';
 
 /** Per quality tier: the particle multiplier, and whether flashes light the scene. */
 const TIER: Record<Quality, { particles: number; flashes: boolean }> = {
@@ -715,6 +717,10 @@ class Fx implements FxSystem, FxKit {
 
   bolt(kind: keyof typeof BOLTS, from: V3, to: V3): number {
     return BOLTS[kind](this, from, to);
+  }
+
+  item(kind: ItemFx, from: V3, to: V3, tint: TintId, o: ItemFxOptions = {}): number {
+    return ITEM_FX[kind].play({ k: this, from, to, tint: TINTS[tint], reach: o.reach ?? 1, size: o.size ?? 1, arc: o.arc ?? 0, time: o.time ?? 0.3 });
   }
 
   impact(at: V3, damaged: boolean): number {

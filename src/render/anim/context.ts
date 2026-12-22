@@ -15,6 +15,9 @@ import type { FigureKey, World } from '../scene/world';
 import type { DieSpec } from '../dice3d';
 import { t } from '../../i18n';
 import { mirrorEvent } from './mirror';
+import type { FindId } from '../../content/finds/finds';
+import type { UseStep } from '../../content/finds/powers';
+import type { FindLook } from '../fx/findLooks';
 
 export type DiceRequest = DieSpec[];
 
@@ -67,6 +70,8 @@ export interface AnimCtx {
   prevCracks: Set<number>;
   /** An ember scroll just burnt: the next spell attack plays its own bolt (no cast event comes before it). */
   scrollBolt: boolean;
+  /** The find being used, until the batch ends (`step`: the step under way; `bolt`: its attack is still to draw its missile). */
+  using: { id: FindId; hero: FigureKey; target: FigureKey | null; tile: [number, number] | null; look: FindLook; step: UseStep | null; bolt: boolean } | null;
   /** A room's ambush was announced: the monster that follows drops in from above. */
   ambushRoom: boolean;
   /** Stones just fell: the rubble they leave settles quietly (the crash was the sound). */
@@ -151,6 +156,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
     fallen: new Set<string>(),
     prevCracks: new Set<number>(prev.cracks),
     scrollBolt: false,
+    using: null,
     ambushRoom: false,
     masonryFell: false,
     lastWounded: null,

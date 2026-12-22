@@ -7,6 +7,7 @@ import { SPELLS } from '../../content/spells';
 import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spells';
 import { t } from '../../i18n';
+import { findBolt } from './finds';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
 
 export type WeaponFoley = 'blade' | 'heavy' | 'blunt' | 'pierce';
@@ -84,7 +85,8 @@ export const combat = {
       if (world.isElite(from)) world.eliteFlare(from);
     }
     if (tt) world.face(from, tt[0], tt[1]);
-    if (e.spell === 'chain_lightning') {
+    const thrown = e.from.kind === 'hero' && cx.using?.bolt ? cx.using : null;
+    if (e.spell === 'chain_lightning' && !thrown) {
       // the first strike is the cast's own bolt; the jump to the next foe plays here
       if (cx.chainFrom) {
         const flight = world.fx.bolt('lightning', cx.chainFrom, world.chest(to));
@@ -101,7 +103,11 @@ export const combat = {
       await pause(Math.min(1.1, fxDur * 0.75));
     }
     const foley = weaponFoleyClass(cx.sh, e.from, Boolean(e.ranged));
-    if (!e.spell) {
+    if (thrown) {
+      // a find's own missile, once the dice have settled
+      await showAttackDice(cx, e);
+      await findBolt(cx, thrown);
+    } else if (!e.spell) {
       if (ft && !e.ranged) world.face(to, ft[0], ft[1]);
       // Wind up visually as dice roll, then unleash swing/shot and impact cleanly as dice resolve
       const isBow = e.from.kind === 'hero' && e.ranged;

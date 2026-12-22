@@ -8,11 +8,16 @@ import type { SpellId } from '../src/engine/types';
 import { createFx } from '../src/render/fx/fx';
 import { floorMaterial, paintMaterial } from '../src/render/materials';
 import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/post';
-import type { BurstKind, Quality, SpellVisual } from '../src/render/types';
+import type { BurstKind, ItemFx, Quality, SpellVisual } from '../src/render/types';
 import { SPELL_FX } from '../src/render/fx/spells';
 import { BOLTS } from '../src/render/fx/strikes';
 import { TRAP_FX } from '../src/render/fx/traps';
 import { BURSTS } from '../src/render/fx/bursts';
+import { ITEM_FX } from '../src/render/fx/items';
+import { findLook, missileOf, stepLook, stepReach } from '../src/render/fx/findLooks';
+import { TINTS, type TintId } from '../src/render/fx/tints';
+import { FindModels } from '../src/render/scene/findModels';
+import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import { qualitySelect, startQuality } from './stage';
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -109,6 +114,67 @@ fire(render, 'All spells in turn', () => {
 });
 const spellSec = ui.section('Spells');
 for (const s of spells) fire(spellSec, s, () => fx.spell(s, caster, self.has(s) ? caster : target));
+
+// every usable item: its model held or thrown, then the effect of each of its steps, as in the game
+const models = new FindModels();
+scene.add(models.root);
+const usable = FIND_IDS.filter((id) => FINDS[id].kind === 'use');
+function playItem(id: FindId): number {
+  const rule = FINDS[id];
+  if (rule.kind !== 'use') return 0;
+  const look = findLook(id);
+  const throws = look.handling === 'throw';
+  const bolt = rule.use.steps[0][0] === 'bolt';
+  let at = 0;
+  const later = (s: number, fn: () => void) => setTimeout(fn, s * 1000);
+  const toss = () => {
+    const T = fx.item('wake', caster, target, look.tint, models.fly(id, caster, target, look.returns));
+    later(T, () => fx.item('thrown', caster, target, look.tint, { size: look.size }));
+    return T + 0.1;
+  };
+  if (!throws) {
+    const hand = caster.clone().add(new THREE.Vector3(0.42, 0.1, 0.1));
+    models.hold(id, hand, 0.4, 0.8, look.handling === 'drink');
+    if (look.size > 1) fx.eliteFlare(caster, TINTS[look.tint].light);
+    later(0.35, () => (look.handling === 'drink' ? fx.item('swirl', caster, caster, look.tint, { size: look.size }) : fx.item('jab', hand, hand, look.tint)));
+    at = 0.65;
+  } else if (!bolt) at = toss();
+  for (const step of rule.use.steps) {
+    const o = { reach: Math.max(1, stepReach(step)), size: look.size };
+    if (step[0] === 'bolt') {
+      const { fx: kind } = missileOf(id, step[2]);
+      later(at, () => (kind === 'thrown' ? toss() : fx.item(kind, caster, target, look.tint, o)));
+      at += 0.6;
+    } else if (step[0] === 'blink') {
+      later(at, () => fx.item('vanish', caster, caster, look.tint));
+      later(at + 0.4, () => fx.item('appear', target, target, look.tint));
+      at += 0.8;
+    } else {
+      const { fx: kind, on } = stepLook(id, step);
+      if (!kind || (kind === 'swirl' && on === 'user' && look.handling === 'drink')) continue;
+      later(at, () => fx.item(kind, caster, on === 'foe' || on === 'tile' ? target : caster, look.tint, o));
+      at += 0.5;
+    }
+  }
+  return at;
+}
+const items = ui.section('Items');
+const picked = query.get('item') as FindId | null;
+let item: FindId = picked && usable.includes(picked) ? picked : usable[0];
+models.want([item]);
+items.select('Item', usable, item, (id) => {
+  item = id;
+  query.set('item', id);
+  models.want([item]);
+});
+fire(items, 'Use it', () => playItem(item));
+const itemFx = ui.section('Item effects');
+let tint: TintId = 'violet';
+itemFx.select('Tint', Object.keys(TINTS) as TintId[], tint, (id) => (tint = id));
+/** Effects that play round their user or on a hero. */
+const onSelf = new Set<ItemFx>(['frostWave', 'tempest', 'fear', 'holy', 'lightwave', 'swirl', 'cleanse', 'shield', 'strength', 'haste', 'insight', 'coins', 'smoke']);
+const playFx = (k: ItemFx, c: TintId) => fx.item(k, caster, onSelf.has(k) ? caster : target, c, { reach: k === 'quake' || k === 'blast' ? 1 : 3 });
+for (const k of Object.keys(ITEM_FX) as ItemFx[]) fire(itemFx, k, () => playFx(k, tint));
 const strikes = ui.section('Bolts and blows');
 for (const k of Object.keys(BOLTS) as Array<keyof typeof BOLTS>) fire(strikes, `bolt: ${k}`, () => fx.bolt(k, caster, target));
 fire(strikes, 'hit', () => fx.impact(target, true));
@@ -131,6 +197,10 @@ let simT = 0;
 // Debug hook for screenshots: fxDebug.shoot('spell', 'cinder_bolt', 0.3) freezes the effect 0.3 s in.
 const fxDebug = {
   fx,
+  models,
+  playItem,
+  playFx,
+  usable,
   caster,
   target,
   view(x: number, y: number, z: number, tx = 0, ty = 0.4, tz = 0) {
@@ -202,6 +272,7 @@ const fxDebug = {
           else if (kind === 'trap' || kind === 'burst') f[kind].call(fx, id, p);
           else if (kind === 'bolt') f.bolt.call(fx, id, caster, target);
           else if (kind === 'impact') fx.impact(target, id === 'hit');
+          else if (kind === 'item') playFx(id as ItemFx, tint);
           else if (kind === 'drain') fx.drain(target, caster);
           else if (kind === 'elite') fx.eliteFlare(target, '#ff4020');
           for (let t = 0; t < at; t += step) {
@@ -230,6 +301,7 @@ const fxDebug = {
       ['impact', 'block'],
       ...Object.keys(TRAP_FX).map((k): [string, string] => ['trap', k]),
       ...Object.keys(BURSTS).map((b): [string, string] => ['burst', b]),
+      ...Object.keys(ITEM_FX).map((k): [string, string] => ['item', k]),
       ['drain', 'x'],
       ['elite', 'x'],
     ];
@@ -251,6 +323,7 @@ renderer.setAnimationLoop(() => {
   }
   simT += dt;
   fx.update(dt, simT);
+  models.update(dt);
   renderer.info.reset();
   post.render(dt);
   frames++;

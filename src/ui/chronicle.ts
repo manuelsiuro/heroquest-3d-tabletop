@@ -501,6 +501,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       // told by other lines (a roll's move, the step's arrival, the attack's dice), or not worth a line
       case 'select':
+      case 'findStep':
+      case 'findPower':
       case 'step':
       case 'monsterRoll':
       case 'lever':

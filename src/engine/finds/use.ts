@@ -186,8 +186,10 @@ export function useFind(ctx: Ctx, h: HeroState, id: FindId, target: string | und
   h.turn.acted = true;
   const m = use.aim === 'foe' ? monsterById(s, target!) : undefined;
   ctx.ev.push({ t: 'findUse', hero: h.id, id, ...(use.aim === 'foe' ? { target } : use.aim === 'tile' ? { x, y } : {}) });
-  for (const step of use.steps) {
+  for (const [i, step] of use.steps.entries()) {
     if (s.phase !== 'heroes' || !h.alive) return;
+    // a foe already fallen takes no more steps (what turns on those around it still does)
+    if (!m || m.alive || step[0] === 'betray') ctx.ev.push({ t: 'findStep', hero: h.id, id, i });
     run(ctx, h, step, m, x ?? h.x, y ?? h.y);
   }
 }

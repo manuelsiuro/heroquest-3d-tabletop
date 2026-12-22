@@ -325,6 +325,8 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   findWear: (sh, _e, next) => syncMind(sh, next),
   findUse: (sh, _e, next) => syncMind(sh, next),
   findGive: null,
+  findStep: null,
+  findPower: null,
   findFoe: null,
   findSave: null,
   warp: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),

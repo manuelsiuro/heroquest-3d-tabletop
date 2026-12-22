@@ -4,6 +4,7 @@
 
 import type * as THREE from 'three';
 import type { SpellId, TrapType } from '../engine/types';
+import type { TintId } from './fx/tints';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -163,6 +164,28 @@ export type BurstKind =
   /** Bones knitting back into a figure: pale motes spiralling up. */
   | 'rise';
 
+/** What a used item, or a worn one in a fight, shows (ITEM_FX in fx/items.ts; which item shows which: fx/findLooks.ts). */
+export type ItemFx =
+  // missiles
+  | 'ember' | 'fireball' | 'rime' | 'bolt' | 'acid' | 'thorns' | 'force' | 'thrown' | 'wake'
+  // on a foe
+  | 'jab' | 'pull' | 'push' | 'curse' | 'sunder' | 'charm' | 'drain' | 'roots' | 'net' | 'ice' | 'stasis'
+  // on every foe around
+  | 'frostWave' | 'tempest' | 'fear' | 'holy' | 'lightwave'
+  // on a hero
+  | 'swirl' | 'cleanse' | 'shield' | 'strength' | 'haste' | 'insight' | 'vanish' | 'appear' | 'coins' | 'smoke'
+  // on the ground
+  | 'blast' | 'quake'
+  // worn finds: quick
+  | 'sear' | 'prick' | 'stars' | 'sip' | 'dodge';
+
+export interface ItemFxOptions {
+  reach?: number;
+  size?: number;
+  arc?: number;
+  time?: number;
+}
+
 /**
  * What a board layer (terrain, room pieces, hazards) may ask of the scene that owns it. The World
  * builds one; each layer takes the `Pick` of it that it needs.
@@ -198,6 +221,8 @@ export interface FxSystem {
   trap(kind: TrapType, at: THREE.Vector3): number;
   /** Generic bursts. */
   burst(kind: BurstKind, at: THREE.Vector3): number;
+  /** A used item's effect, in the item's tint: from its user's chest to the foe, tile or hero it works on. `reach`: tiles it spreads over; `arc`, `time`: the path of a thrown item. */
+  item(kind: ItemFx, from: THREE.Vector3, to: THREE.Vector3, tint: TintId, o?: ItemFxOptions): number;
   /** A red mist drawn out of `from` into `to` (a vampiric elite drinking); returns its length. */
   drain(from: THREE.Vector3, to: THREE.Vector3): number;
   /** A short ring of an elite's colour at its feet as it acts. */

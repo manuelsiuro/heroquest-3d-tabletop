@@ -1033,6 +1033,10 @@ export type GameEvent =
   | { t: 'findWear'; hero: HeroClass; id?: FindId; slot: FindSlot }
   | { t: 'findGive'; hero: HeroClass; to: HeroClass; id: FindId }
   | { t: 'findUse'; hero: HeroClass; id: FindId; target?: string; x?: number; y?: number }
+  /** Step `i` of the find just used takes effect (shown only; what it does follows as events of their own). */
+  | { t: 'findStep'; hero: HeroClass; id: FindId; i: number }
+  /** A worn find's power shows in a fight, on foe `foe` if any; what it does follows. */
+  | { t: 'findPower'; hero: HeroClass; power: 'sear' | 'stun' | 'spikes' | 'leech' | 'feast'; foe?: string }
   /** A foe loses attack or defence dice for good. */
   | { t: 'findFoe'; id: string; stat: 'atk' | 'def'; n: number }
   /** A find turns the blow that would fell its wearer, or makes it miss. */

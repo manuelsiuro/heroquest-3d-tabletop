@@ -26,6 +26,9 @@ import { disposeEnviron, setEnvironAnisotropy } from './environ';
 import { BIOME_DEFS, BiomeDef, BUILDINGS } from '../biomes';
 import { FogOfWar } from './fog';
 import { NightSky } from './sky';
+import type { TintId } from '../fx/tints';
+import { FindModels } from './findModels';
+import type { FindId } from '../../content/finds/finds';
 import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
@@ -154,6 +157,8 @@ export class World {
   private envMap: THREE.Texture;
   /** Coin heaps and belt items on the floor. */
   private loot: LootLayer;
+  /** The finds held up and thrown. */
+  private finds = new FindModels();
   private smoke: SmokeLayer;
   /** Follow, view presets, shake and the time effects of a big hit. */
   private cam: CameraRig;
@@ -237,7 +242,7 @@ export class World {
     this.smoke = new SmokeLayer(toWorld);
     this.smoke.setQuality(this.quality);
     this.smoke.setReducedMotion(this.opts.reducedMotion);
-    this.scene.add(this.loot.root, this.smoke.root);
+    this.scene.add(this.loot.root, this.smoke.root, this.finds.root);
     this.post = createPost(this.renderer, this.scene, this.camera, this.quality);
     this.applyQuality();
 
@@ -433,6 +438,7 @@ export class World {
     this.level.clear();
     this.floaters.clear();
     this.loot.clear();
+    this.finds.clear();
     this.smoke.clear();
   }
 
@@ -571,6 +577,7 @@ export class World {
     this.setKindled(s.kindled);
     // loot first, so the gates below see the heaps
     this.loot.sync(s.loot);
+    for (const h of s.heroes) this.finds.want(h.finds.pack.map((p) => p.id));
     this.smoke.sync(s.smoke, true);
     this.applyGates();
     this.pieces?.sync(s);
@@ -1012,14 +1019,34 @@ export class World {
     return this.loot.throwItem(item, from, to, arc);
   }
 
+  /** The point a figure holds something up at, in front of it, and the way it faces. */
+  private hand(key: FigureKey): { at: THREE.Vector3; yaw: number } | null {
+    const f = this.figs.get(key);
+    if (!f) return null;
+    const yaw = f.rig.root.rotation.y;
+    return { yaw, at: f.rig.root.position.clone().add(TMP.set(Math.sin(yaw) * 0.42, Math.max(0.5, f.rig.height * 0.62), Math.cos(yaw) * 0.42)) };
+  }
+
   /** An ember scroll held up in front of a hero flares and burns to ash. Returns its length. */
   burnScroll(hero: FigureKey): number {
-    const f = this.figs.get(hero);
-    if (!f) return 0;
-    const yaw = f.rig.root.rotation.y;
-    const at = f.rig.root.position.clone().add(TMP.set(Math.sin(yaw) * 0.42, Math.max(0.5, f.rig.height * 0.62), Math.cos(yaw) * 0.42));
-    this.fx.burst('scroll', at);
-    return this.loot.burnItem('ember_scroll', at, yaw + Math.PI / 2);
+    const hand = this.hand(hero);
+    if (!hand) return 0;
+    this.fx.burst('scroll', hand.at);
+    return this.loot.burnItem('ember_scroll', hand.at, hand.yaw + Math.PI / 2);
+  }
+
+  /** A find held up by a hero for `dur` seconds (`tip`: drunk). Returns the point it is held at. */
+  holdFind(id: FindId, hero: FigureKey, dur: number, tip: boolean): THREE.Vector3 {
+    const hand = this.hand(hero);
+    if (!hand) return this.chest(hero);
+    this.finds.hold(id, hand.at, hand.yaw, dur, tip);
+    return hand.at;
+  }
+
+  /** A find thrown from a point to another, and back when `returns`. Returns the seconds until it strikes. */
+  throwFind(id: FindId, from: THREE.Vector3, to: THREE.Vector3, tint: TintId, returns: boolean): number {
+    const flight = this.finds.fly(id, from, to, returns);
+    return this.fx.item('wake', from, to, tint, flight);
   }
 
   addSmoke(x: number, y: number, r: number) {
@@ -1240,6 +1267,7 @@ export class World {
     this.terrain?.setQuality(q);
     this.pieces?.setQuality(q);
     this.loot.setQuality(q);
+    this.finds.quality = q;
     if (this.air) this.air.points.visible = q !== 'low';
     this.mood.setAsh(q === 'low' ? null : this.ash);
     this.resize();
@@ -1299,6 +1327,7 @@ export class World {
     this.lights.updateFlames(dt, this.mood.gutter);
     this.fx.update(dt, this.time);
     this.loot.update(dt);
+    this.finds.update(dt);
     this.smoke.update(dt);
     this.fog?.update(dt, reduced, this.time);
     this.overlay?.update(this.time, reduced);
@@ -1427,6 +1456,7 @@ export class World {
     this.floaters.dispose();
     this.clearLevel();
     this.loot.dispose();
+    this.finds.dispose();
     this.smoke.dispose();
     this.mood.dispose();
     this.fx.dispose();

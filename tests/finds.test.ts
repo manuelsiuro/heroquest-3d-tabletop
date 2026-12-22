@@ -290,6 +290,33 @@ describe('powers', () => {
     expect(saver.h.alive).toBe(false);
   });
 
+  it('a power that strikes, drinks or feeds is announced just before what it does', () => {
+    const next = (d: ReturnType<typeof withPower>, power: string) => {
+      const i = d.ctx.ev.findIndex((e) => e.t === 'findPower' && e.power === power);
+      expect(i, power).toBeGreaterThanOrEqual(0);
+      return d.ctx.ev[i + 1];
+    };
+    const hits = (d: ReturnType<typeof withPower>) => resolveAttack(d.ctx, { kind: 'hero', id: d.h.id }, { kind: 'monster', id: d.m.id }, 14);
+    const sear = withPower('sear');
+    hits(sear);
+    expect(next(sear, 'sear')).toMatchObject({ t: 'damage', cause: 'fire' });
+    const leech = withPower('leech');
+    leech.h.body = 10;
+    hits(leech);
+    expect(next(leech, 'leech')).toMatchObject({ t: 'heal', cause: 'item' });
+    const spikes = withPower('spikes');
+    resolveAttack(spikes.ctx, { kind: 'monster', id: spikes.m.id }, { kind: 'hero', id: spikes.h.id }, 14);
+    expect(next(spikes, 'spikes')).toMatchObject({ t: 'damage', to: { kind: 'monster' } });
+    const feast = withPower('feast');
+    feast.h.body = 5;
+    slay(feast.ctx, feast.m, feast.h.id, false);
+    expect(next(feast, 'feast')).toMatchObject({ t: 'heal' });
+    // a hero who needs no healing drinks nothing, and nothing shows
+    const full = withPower('leech');
+    hits(full);
+    expect(of(full.ctx.ev, 'findPower')).toHaveLength(0);
+  });
+
   it('always: ward, proof, free, regen, purse, herbs, lore', () => {
     const ward = withPower('ward');
     expect(dawnWard(ward.h)).toBe(ward.powers.ward);
@@ -392,6 +419,20 @@ describe('used finds', () => {
     const shoved = go('squall_fan', undefined, 1, 1);
     expect(shoved.m.x === shoved.was.m.x && shoved.m.y === shoved.was.m.y ? of(shoved.ev, 'pushed').length : 1).toBe(shoved.m.x === shoved.was.m.x && shoved.m.y === shoved.was.m.y ? 0 : 1);
     expect(terrainAt(go('wishless_lamp').s, blast.m.x, blast.m.y)).toBe('embers');
+  });
+
+  it('each step that takes effect is announced, in order', () => {
+    const run = (id: FindId, body: number) => {
+      const d = duel('sellsword', 2, 2, 'skeleton');
+      gainFind(d.ctx, d.h.id, id);
+      d.m.body = body;
+      return of(step(d.s, { a: 'useFind', find: id, target: d.m.id }).events, 'findStep').map((e) => e.i);
+    };
+    expect(run('crawling_sack', 30)).toEqual([0, 1, 2]);
+    // the foe fell to the first step: nothing is left to weaken
+    expect(run('crawling_sack', 1)).toEqual([0]);
+    // but what turns on its neighbours still does
+    expect(run('menagerie_box', 30)).toEqual([0, 1]);
   });
 
   it('every step of the vocabulary is held by a find', () => {
