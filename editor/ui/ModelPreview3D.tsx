@@ -7,7 +7,6 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { shapeMask } from '../../src/content/delve/roomShapes';
-import { figureKind } from '../../src/content/monsters';
 import { ELITE_TRAITS, KEY_COLORS, type EliteTrait } from '../../src/engine/types';
 import { BIOME_DEFS, ROOM_THEMES, floorKindOf, wallScaleOf, wallStyleOf, type RoomTheme } from '../../src/render/biomes';
 import { wallMaterial } from '../../src/render/materials';
@@ -18,6 +17,7 @@ import {
   createHeroRig,
   createMonsterRig,
   loadFigures,
+  monsterFigures,
 } from '../../src/render/models';
 import { createChestKind } from '../../src/render/models/delveLoot';
 import {
@@ -728,8 +728,8 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
 
         case 'monster': {
           setLoading(true);
-          const figId = figureKind(spec.type);
-          void loadFigures([figId])
+          // its own figure comes first; those of whatever it calls are not needed here
+          void loadFigures(monsterFigures(spec.type).slice(0, 1))
             .then(() => {
               if (ticket !== ticketRef.current) return;
               const root = new THREE.Group();
@@ -781,13 +781,16 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           break;
         }
 
+        // the traders have no figure of their own in render/models: the companion stands in
+        case 'trader':
         case 'companion': {
           setLoading(true);
-          void loadFigures([npcKind])
+          const npc = spec.kind === 'trader' ? 'companion' : npcKind;
+          void loadFigures([npc])
             .then(() => {
               if (ticket !== ticketRef.current) return;
               const root = new THREE.Group();
-              const rig = npcKind === 'captive' ? createCaptiveRig({ seed: 1, quality }) : createCompanionRig({ seed: 1, quality });
+              const rig = npc === 'captive' ? createCaptiveRig({ seed: 1, quality }) : createCompanionRig({ seed: 1, quality });
               root.add(rig.root);
               mountBuilt({
                 root,

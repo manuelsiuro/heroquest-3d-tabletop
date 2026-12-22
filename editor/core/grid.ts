@@ -456,6 +456,7 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
   if (keptStarts.length < q.start.length) {
     const occ = new Set<string>(startTaken);
     for (const f of furniture) for (const [tx, ty] of furnitureTiles(f)) occ.add(`${tx},${ty}`);
+    for (const t of q.traders ?? []) occ.add(`${t.x + dx},${t.y + dy}`);
     for (let y = 0; y < newH && keptStarts.length < q.start.length; y++) {
       for (let x = 0; x < newW && keptStarts.length < q.start.length; x++) {
         if (!isFloorChar(q.map[y]?.[x] ?? '#')) continue;
@@ -478,6 +479,7 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
     doors: mappedDoors,
     monsters: q.monsters.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })).filter((m) => inBounds(m.x, m.y)),
     chests: q.chests.map((c) => ({ ...c, x: c.x + dx, y: c.y + dy })).filter((c) => inBounds(c.x, c.y)),
+    ...(q.traders ? { traders: q.traders.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })).filter((t) => inBounds(t.x, t.y)) } : {}),
     furniture,
     traps: q.traps.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })).filter((t) => inBounds(t.x, t.y)),
     props: q.props?.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })).filter((p) => inBounds(p.x, p.y)),

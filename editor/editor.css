@@ -672,6 +672,123 @@
   text-overflow: ellipsis;
 }
 
+/* ---------------------------------------------------------- Pickers (monsters, finds) */
+
+.ed-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ed-picker .ed-input,
+.ed-picker .ed-select {
+  min-height: 26px;
+  font-size: 11px;
+}
+
+.ed-windowed {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-line-strong) transparent;
+}
+
+/* a creature's sheet holds five views side by side: the first one shows */
+.ed-picture {
+  flex: none;
+  border-radius: 5px;
+  border: 1px solid var(--ed-line-strong);
+  background: #1a1714 no-repeat 0 30% / 500% auto;
+  object-fit: contain;
+}
+
+.ed-row-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.ed-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-tier {
+  flex: none;
+  font: 700 9px/13px var(--ed-mono);
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--ed-surface-3);
+  color: var(--ed-brass);
+}
+
+.ed-badge-xs {
+  flex: none;
+  height: 14px;
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+.ed-find-rule {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 10px;
+  line-height: 1.25;
+  color: var(--ed-text-3);
+}
+
+.ed-hint {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ed-text-3);
+}
+
+.ed-cast-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 2px 3px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--ed-text-2);
+  font-size: 11.5px;
+  text-align: left;
+}
+
+.ed-cast-banner {
+  position: absolute;
+  z-index: 30;
+  bottom: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ed-accent);
+  background: rgba(24, 18, 12, 0.94);
+  color: var(--ed-accent-hi);
+  font: 600 11.5px/1.2 var(--ed-ui);
+  cursor: pointer;
+}
+
+button.ed-cast-row {
+  cursor: pointer;
+}
+
+button.ed-cast-row:hover {
+  background: var(--ed-surface-3);
+}
+
 /* ---------------------------------------------------------- Center Viewport */
 
 .ed-center {
@@ -894,7 +1011,7 @@
 
 .ed-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: 1px solid var(--ed-line);
   background: #100f0d;
   flex: none;
@@ -906,8 +1023,9 @@
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ed-text-3);
-  font: 600 11px/1 var(--ed-ui);
-  letter-spacing: 0.04em;
+  font: 600 10px/1 var(--ed-ui);
+  letter-spacing: 0.02em;
+  padding: 0;
   text-transform: uppercase;
   cursor: pointer;
   transition: color 0.12s, background 0.12s, border-color 0.12s;

@@ -1,11 +1,15 @@
 // Validation diagnostics, quick fixes, French typography checks, and reachability overlay.
 
 import { isDelve } from '../../src/content/delve/spec';
+import type { HabitatId } from '../../src/content/bestiary/habitats';
+import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { buildBoard, furnitureTiles } from '../../src/engine/board';
 import type { QuestDef } from '../../src/engine/types';
 import { progressReach, questGround, validateQuest } from '../../src/engine/validate';
 import { isFloorChar, mapSize, pruneUnusedThemes, usedRoomLetters } from './grid';
+import { habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
+import { entityAtTile, isStoryFoe, updateQuestSettings, updateTrader } from './ops';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import type { EditorIssue, QuickFixId, ScenarioChapter, Selection } from './types';
 
@@ -16,6 +20,7 @@ const DOOR_RE = /\b(?:door|portcullis|illusory\s+wall|rune\s+door)\s+(?:d)?(\d+)
 const MONSTER_RE = /\bmonster\s+(?:m(?=\d))?([^\s:]+)/i;
 const CHEST_RE = /\bchest\s+([^\s:]+)/i;
 const FURNITURE_RE = /\bfurniture\s+(\d+)\b/i;
+const TRADER_RE = /^trader\s+(\S+)/i;
 const TRAP_RE = /\btrap\s+(\d+)\b/i;
 const PIECE_RE = /\bpiece\s+s(\d+)\b/i;
 const START_RE = /\bstart\s+(\d+)\b/i;
@@ -56,6 +61,15 @@ function locateWithoutChasm(
   message: string,
   tile?: [number, number]
 ): { tile?: [number, number]; selection?: Selection; fixId?: QuickFixId; fixLabel?: string } {
+  const traderM = TRADER_RE.exec(message);
+  if (traderM && q.traders?.length) {
+    const at = tile && q.traders.findIndex((t) => t.x === tile[0] && t.y === tile[1]);
+    const idx = at !== undefined && at >= 0 ? at : q.traders.findIndex((t) => t.trader === traderM[1]);
+    if (idx >= 0) {
+      const t = q.traders[idx];
+      return { tile: tile ?? [t.x, t.y], selection: { kind: 'trader', index: idx }, fixId: 'move-traders', fixLabel: 'Move trader' };
+    }
+  }
   const doorM = DOOR_RE.exec(message);
   if (doorM) {
     const idx = Number(doorM[1]) - 1;
@@ -310,6 +324,37 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
     });
   }
 
+  // What each game draws (engine/casting.ts)
+  if (q.habitats?.length) {
+    if (isDelve(q.id)) {
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: 'Habitats draw nothing here: a quest id starting with "delve-" plays as a generated floor, whose foes stay as placed.',
+      });
+    }
+    const unfit = unfitHabitats(q);
+    if (unfit.length) {
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: `Too few creatures of the right strength at depth ${questDepth(q)}: ${unfit.map((id) => HABITAT_LABELS[id]).join(', ')}`,
+        // dropping them all would leave the quest without any
+        ...(unfit.length < q.habitats.length ? { fixId: 'drop-unfit-habitats' as const, fixLabel: 'Drop them' } : {}),
+      });
+    }
+    if (q.monsters.length && !q.monsters.some((m) => !isStoryFoe(m) && (q.map[m.y]?.[m.x] ?? '.') !== '.')) {
+      issues.push({
+        id: `w-${seq++}`,
+        severity: 'warning',
+        source: 'design',
+        message: 'Habitats are set, but every foe is a story foe or stands in a corridor: no room is drawn anew.',
+      });
+    }
+  }
+
   // Design warnings
   const usedRooms = new Set(usedRoomLetters(q));
   const unusedThemes = Object.keys(q.themes).filter((k) => !usedRooms.has(k));
@@ -429,6 +474,43 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
   return issues;
 }
 
+const unfitHabitats = (q: QuestDef): HabitatId[] => {
+  const few = new Set(habitatFits(q).filter((f) => f.kinds < HABITAT_MIN_KINDS).map((f) => f.id));
+  return (q.habitats ?? []).filter((h) => few.has(h));
+};
+
+/** Moves every trader the engine complains about to the nearest free tile the heroes can walk to. */
+function moveBadTraders(q: QuestDef): QuestDef {
+  let next = q;
+  (q.traders ?? []).forEach((_, i) => {
+    const t = next.traders![i];
+    const rest = { ...next, traders: next.traders!.filter((__, j) => j !== i) };
+    const walk = computeReachability(rest);
+    if (!walk) return;
+    // on a free tile of its own that the heroes reach without it, blocking nothing
+    const fine = (x: number, y: number) => {
+      const hit = entityAtTile(rest, x, y);
+      if (hit.kind !== 'tile' || !walk.strictReach[y * walk.w + x]) return false;
+      const moved = { ...next, traders: next.traders!.map((o, j) => (j === i ? { ...o, x, y } : o)) };
+      return !validateQuest(moved).some((m) => m.includes(`trader ${t.trader}`) || m.includes('unreachable') || m.includes('cannot be reached'));
+    };
+    if (fine(t.x, t.y)) return;
+    let best: [number, number] | null = null;
+    let bestDist = Infinity;
+    for (let y = 0; y < walk.h; y++) {
+      for (let x = 0; x < walk.w; x++) {
+        const dist = Math.abs(x - t.x) + Math.abs(y - t.y);
+        if (dist < bestDist && fine(x, y)) {
+          best = [x, y];
+          bestDist = dist;
+        }
+      }
+    }
+    if (best) next = updateTrader(next, i, { x: best[0], y: best[1] });
+  });
+  return next;
+}
+
 export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): ScenarioChapter {
   const q = chapter.quest;
   switch (fixId) {
@@ -473,6 +555,7 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
       if (q.companion) taken.add(`${q.companion.x},${q.companion.y}`);
       for (const m of q.monsters) taken.add(`${m.x},${m.y}`);
       for (const c of q.chests) taken.add(`${c.x},${c.y}`);
+      for (const t of q.traders ?? []) taken.add(`${t.x},${t.y}`);
       for (const f of q.furniture) for (const [tx, ty] of furnitureTiles(f)) taken.add(`${tx},${ty}`);
       for (const t of q.traps) taken.add(`${t.x},${t.y}`);
       for (const p of q.props ?? []) taken.add(`${p.x},${p.y}`);
@@ -525,6 +608,7 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
       if (q.exit) check(q.exit[0], q.exit[1]);
       if (q.companion) check(q.companion.x, q.companion.y);
       for (const c of q.chests) check(c.x, c.y);
+      for (const t of q.traders ?? []) check(t.x, t.y);
       for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) check(x, y);
       for (const p of q.props ?? []) check(p.x, p.y);
       for (const t of q.traps) check(t.x, t.y);
@@ -535,6 +619,14 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
       }
       if (!conflictCoords.length) return chapter;
       return { ...chapter, quest: clearTerrainOnTiles(q, conflictCoords) };
+    }
+
+    case 'move-traders':
+      return { ...chapter, quest: moveBadTraders(q) };
+
+    case 'drop-unfit-habitats': {
+      const unfit = new Set(unfitHabitats(q));
+      return { ...chapter, quest: updateQuestSettings(q, { habitats: q.habitats?.filter((h) => !unfit.has(h)) }) };
     }
   }
 }

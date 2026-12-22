@@ -461,10 +461,11 @@ export function BalanceModal({
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
-  onPlaytestSeed?(seed: number, preset: PartyPreset): void;
+  onPlaytestSeed?(seed: number, preset: PartyPreset, finds: boolean): void;
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
+  const [finds, setFinds] = useState(false);
   const [runs, setRuns] = useState(10);
   const [startSeed, setStartSeed] = useState(1);
   const [maxRounds, setMaxRounds] = useState(60);
@@ -486,6 +487,7 @@ export function BalanceModal({
     try {
       const res = await runBalanceSimulation(chapter, {
         preset,
+        finds,
         runs,
         startSeed,
         maxRounds,
@@ -553,6 +555,10 @@ export function BalanceModal({
           <input className="ed-input ed-mono" type="number" min={10} max={200} value={maxRounds} onChange={(e) => setMaxRounds(Math.max(10, Math.min(200, Number(e.target.value) || 60)))} />
         </label>
       </div>
+      <label className="ed-check" style={{ justifyContent: 'flex-start' }}>
+        <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
+        <span>The heroes also own finds of the kit’s depth (other ones each run)</span>
+      </label>
 
       {running && (
         <div className="ed-card">
@@ -633,7 +639,7 @@ export function BalanceModal({
                           type="button"
                           className="ed-btn ed-btn-sm"
                           style={{ height: 20, fontSize: 10, padding: '0 6px' }}
-                          onClick={() => onPlaytestSeed(s.seed, preset)}
+                          onClick={() => onPlaytestSeed(s.seed, preset, finds)}
                         >
                           Playtest
                         </button>

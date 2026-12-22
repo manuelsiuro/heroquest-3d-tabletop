@@ -2,12 +2,14 @@
 
 import { generateFloor } from '../../src/content/delve/generate';
 import type { DelveSpec } from '../../src/content/delve/spec';
+import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { buildBoard, DIR_OF, furnitureTiles } from '../../src/engine/board';
 import type { MonsterType, PieceType, QuestDef, Terrain } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
+import { isStoryFoe } from './ops';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
 
 function str(v: string): string {
@@ -96,6 +98,11 @@ export function exportQuestTs(chapter: ScenarioChapter): string {
   }
   lines.push(`  objective: ${fmtObject(q.objective)},`);
   lines.push(`  wanderer: ${tsStr(q.wanderer)},`);
+  if (q.habitats?.length) lines.push(`  habitats: ${fmtObject(q.habitats)},`);
+  if (q.depth !== undefined) lines.push(`  depth: ${q.depth},`);
+  if (q.prize) lines.push(`  prize: ${tsStr(q.prize)},`);
+  if (q.rune) lines.push(`  rune: ${tsStr(q.rune)},`);
+  if (q.traders?.length) lines.push(`  traders: ${fmtObject(q.traders)},`);
   if (q.triggers?.length) {
     lines.push(`  triggers: [\n${q.triggers.map((tr) => `    ${fmtObject(tr)},`).join('\n')}\n  ],`);
   }
@@ -184,6 +191,7 @@ export function exportAsciiOverview(q: QuestDef): string {
   for (const t of q.traps) if (grid[t.y]?.[t.x] !== undefined) grid[t.y][t.x] = '^';
   for (const k of q.keys ?? []) if (grid[k.y]?.[k.x] !== undefined) grid[k.y][k.x] = 'k';
   for (const c of q.chests) if (grid[c.y]?.[c.x] !== undefined) grid[c.y][c.x] = c.relic ? '$' : '¢';
+  for (const t of q.traders ?? []) if (grid[t.y]?.[t.x] !== undefined) grid[t.y][t.x] = 'T';
   for (const p of q.props ?? []) if (grid[p.y]?.[p.x] !== undefined) grid[p.y][p.x] = p.type === 'ward_altar' ? 'A' : 'Ω';
   for (const m of q.monsters) if (grid[m.y]?.[m.x] !== undefined) grid[m.y][m.x] = m.boss ? '!' : (MON_GLYPH[m.type] ?? 'm');
   q.start.forEach(([x, y], i) => {
@@ -207,6 +215,15 @@ export function exportAsciiOverview(q: QuestDef): string {
   out.push(
     `${q.monsters.length} monsters, ${q.chests.length} chests, ${q.furniture.length} furniture, ${q.traps.length} traps, ${(q.keys ?? []).length} keys, wanderer ${q.wanderer}`
   );
+  const story = q.monsters.filter(isStoryFoe).map((m) => `${m.type}@${m.x},${m.y}`);
+  if (q.habitats?.length) {
+    out.push(`habitats: ${q.habitats.join(', ')} (the other foes change every game)`);
+    out.push('story foes: ' + (story.length ? story.join('  ') : '(none)'));
+  }
+  out.push(`depth ${questDepth(q)}${q.depth === undefined ? ' (from the order)' : ''}, prize ${q.prize ?? 'none'}`);
+  const holds = q.chests.flatMap((c) => (c.finds?.length || c.bounty ? [`${c.finds?.join('+') ?? 'bounty'}@${c.x},${c.y}`] : []));
+  if (holds.length) out.push('chest finds: ' + holds.join('  '));
+  if (q.traders?.length) out.push('traders: ' + q.traders.map((t) => `${t.trader}@${t.x},${t.y}`).join('  '));
   if (q.start.length === 0) {
     out.push('PROBLEMS:\n  a quest needs 4 start tiles');
   } else {

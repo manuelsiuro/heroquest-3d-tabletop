@@ -1,8 +1,7 @@
 // Ephemeral registration bridge so the real 3D World, <Game> screen, and AI bot
 // can load, translate, and simulate editor-authored quests without touching src/.
 
-import { delveId, isDelve, parseDelveId } from '../../src/content/delve/spec';
-import { QUESTS } from '../../src/content/quests';
+import { registerCustomQuest, unregisterCustomQuest } from '../../src/content/quests';
 import type { QuestDef } from '../../src/engine/types';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
@@ -14,8 +13,8 @@ export interface RegisteredQuest {
   dispose(): void;
 }
 
-const originalQuestIds = new Set(QUESTS.map((q) => q.id));
-let delveSeq = 0;
+/** The quests registered now, in order: of those with the same id, the last one is played. */
+const active: QuestDef[] = [];
 
 interface ActiveOverlay {
   en: Map<string, string>;
@@ -57,32 +56,18 @@ function applyOverlays() {
   }
 }
 
-export function isOriginalQuestId(id: string): boolean {
-  return originalQuestIds.has(id);
-}
-
 /**
- * Registers a chapter temporarily into `QUESTS` and the `en`/`fr` i18n tables.
- * Uses a stacked overlay so concurrent 3D viewport / Playtest / Simulator registrations
- * never leak i18n keys when disposed out of order.
+ * Registers a chapter temporarily under its own id, and its texts in the `en`/`fr` tables. The id is
+ * the author's because a game's dice come from it (engine/casting.ts): the cast preview, the 3D view,
+ * the simulator, a playtest and the published quest all draw the same for a seed.
+ * Registrations are stacked, so the 3D view, a playtest and the simulator may hold the same quest and
+ * let go of it in any order.
  */
-export function registerEditorQuest(chapter: ScenarioChapter, runtimeId?: string): RegisteredQuest {
-  const srcQuest = chapter.quest;
-  let id: string;
-  if (isDelve(srcQuest.id)) {
-    const parsed = parseDelveId(srcQuest.id) ?? { size: 'long' as const, floors: 3, floor: 0, seed: 1 };
-    id = delveId({ size: parsed.size, floors: parsed.floors, floor: parsed.floor, seed: 900000 + ++delveSeq });
-  } else {
-    const safeSuffix = (runtimeId ?? srcQuest.id).replace(/[^a-zA-Z0-9_-]/g, '_') || 'preview';
-    id = safeSuffix;
-  }
-  const quest: QuestDef = { ...structuredClone(srcQuest), id };
-
-  // Snapshot any existing slot in QUESTS
-  const existingIdx = QUESTS.findIndex((q) => q.id === id);
-  const previousQuest = existingIdx >= 0 ? QUESTS[existingIdx] : undefined;
-  if (existingIdx >= 0) QUESTS[existingIdx] = quest;
-  else QUESTS.push(quest);
+export function registerEditorQuest(chapter: ScenarioChapter): RegisteredQuest {
+  const quest: QuestDef = structuredClone(chapter.quest);
+  const { id } = quest;
+  active.push(quest);
+  registerCustomQuest(quest);
 
   // Inject i18n keys cleanly through the stacked overlay
   const enRec = en as unknown as Record<string, string>;
@@ -131,13 +116,10 @@ export function registerEditorQuest(chapter: ScenarioChapter, runtimeId?: string
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    const idx = QUESTS.findIndex((q) => q.id === id);
-    if (previousQuest !== undefined) {
-      if (idx >= 0) QUESTS[idx] = previousQuest;
-      else QUESTS.push(previousQuest);
-    } else if (idx >= 0) {
-      QUESTS.splice(idx, 1);
-    }
+    active.splice(active.indexOf(quest), 1);
+    const left = active.filter((q) => q.id === id).pop();
+    if (left) registerCustomQuest(left);
+    else unregisterCustomQuest(id);
     const ovIdx = activeOverlays.indexOf(overlay);
     if (ovIdx >= 0) activeOverlays.splice(ovIdx, 1);
     applyOverlays();

@@ -1,5 +1,6 @@
 // Pure editor data types (no DOM, React, or Three.js).
 
+import type { TraderId } from '../../src/content/traders';
 import type {
   Biome,
   ChestKind,
@@ -69,6 +70,7 @@ export type ToolId =
   | 'door'
   | 'monster'
   | 'chest'
+  | 'trader'
   | 'furniture'
   | 'trap'
   | 'prop'
@@ -95,9 +97,13 @@ export interface ToolOptions {
   doorLock: KeyColor;
   monsterType: MonsterType;
   monsterBoss: boolean;
+  /** A story foe: the same in every game. */
+  monsterFixed: boolean;
   monsterKey?: KeyColor;
   chestGold: number;
   chestKind?: ChestKind;
+  chestBounty: boolean;
+  traderType: TraderId;
   furnitureType: FurnitureType;
   furnitureW: number;
   furnitureH: number;
@@ -120,6 +126,7 @@ export type Selection =
   | { kind: 'door'; index: number }
   | { kind: 'monster'; index: number }
   | { kind: 'chest'; index: number }
+  | { kind: 'trader'; index: number }
   | { kind: 'furniture'; index: number }
   | { kind: 'trap'; index: number }
   | { kind: 'prop'; index: number }
@@ -167,7 +174,9 @@ export type QuickFixId =
   | 'sync-strongbox-locks'
   | 'fill-missing-starts'
   | 'assign-missing-boss-id'
-  | 'clear-chasm-conflicts';
+  | 'clear-chasm-conflicts'
+  | 'move-traders'
+  | 'drop-unfit-habitats';
 
 export interface EditorIssue {
   id: string;

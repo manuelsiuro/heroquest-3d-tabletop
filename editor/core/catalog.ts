@@ -1,15 +1,22 @@
 // Static metadata sourced from the game's content tables for palettes, swatches, and labels.
 
+import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED, type Habitat, type HabitatId } from '../../src/content/bestiary/habitats';
+import { threatOf } from '../../src/content/bestiary/threat';
+import { CATALOGUE } from '../../src/content/catalogue';
+import { tierOf, tierWeight } from '../../src/content/delve/creatures';
+import { questDepth } from '../../src/content/depth';
+import { FINDS, FIND_IDS, type FindId } from '../../src/content/finds/finds';
+import { slotOf, type FindSlot } from '../../src/content/finds/powers';
 import { ITEMS } from '../../src/content/items';
 import { MONSTERS, type MonsterDef } from '../../src/content/monsters';
 import { SOLID_PIECE } from '../../src/content/pieces';
 import { CAPTIVES, CHAMPIONS, SIDE_RELICS } from '../../src/content/sidequests';
+import { TRADERS, TRADER_IDS, type Trade, type TraderId } from '../../src/content/traders';
 import {
   BELT_ITEMS,
   CHEST_KINDS,
   ELITE_TRAITS,
   KEY_COLORS,
-  MONSTER_TYPES,
   PIECE_TYPES,
   ROOM_SHAPES,
   SIDEQUEST_KINDS,
@@ -18,12 +25,14 @@ import {
   type ChestKind,
   type ConsumableId,
   type FurnitureType,
+  type Goods,
   type KeyColor,
   type BaseMonster,
   type MonsterType,
   type Objective,
   type PieceType,
   type PropType,
+  type QuestDef,
   type RoomShape,
   type SidequestKind,
   type Terrain,
@@ -31,7 +40,9 @@ import {
   type TrapType,
 } from '../../src/engine/types';
 import { BIOME_DEFS } from '../../src/render/biomes';
-import type { DoorPreset } from './types';
+import { en } from '../../src/i18n/en';
+import { fr } from '../../src/i18n/fr';
+import type { DoorPreset, LocaleText } from './types';
 
 export interface BiomeMeta {
   id: Biome;
@@ -76,46 +87,221 @@ export const THEME_CATALOG: Record<Theme, ThemeMeta> = {
 
 export interface MonsterMeta {
   id: MonsterType;
+  /** The English name: the editor's own language. */
+  label: string;
+  labelFr: string;
+  short: string;
+  color: string;
+  /** 1 (the first quests) to 5; 0 for a base kind, which has none. */
+  tier: number;
+  /** Where it lives; none for a base kind, a named foe or a lord. */
+  habitat: HabitatId | null;
+  rank: 'base' | 'common' | 'named' | 'lord';
+  /** How hard one of them is to beat (content/bestiary/threat.ts). */
+  threat: number;
+  stats: MonsterDef;
+  /** What the search box looks in: both names and the id, folded. */
+  search: string;
+}
+
+const MONSTER_LABELS: Record<BaseMonster, { short: string; color: string }> = {
+  goblin: { short: 'G', color: '#7ea850' },
+  orc: { short: 'O', color: '#5b8c47' },
+  skeleton: { short: 'S', color: '#d8d0be' },
+  ghoul: { short: 'Gh', color: '#8f9c88' },
+  hound: { short: 'H', color: '#b86843' },
+  cultist: { short: 'Cu', color: '#a06cd5' },
+  revenant: { short: 'Rv', color: '#c4835f' },
+  sentinel: { short: 'Sn', color: '#9ca8b8' },
+  hollow_king: { short: 'K', color: '#ff6e40' },
+  weaver: { short: 'Wv', color: '#7b5cb8' },
+  wraith: { short: 'Wr', color: '#61c2c9' },
+  hulk: { short: 'Hk', color: '#8a8275' },
+  goblin_hexer: { short: 'Hx', color: '#a2c25b' },
+  orc_crusher: { short: 'Cr', color: '#45753d' },
+  bone_archer: { short: 'Ba', color: '#e6dcc8' },
+  bone_knight: { short: 'Bk', color: '#b9b1a3' },
+  hound_alpha: { short: 'Ha', color: '#d95b38' },
+};
+
+/** Text as the search boxes compare it: no case, no accents, plain apostrophes. */
+export const foldText = (s: string): string =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/’/g, "'")
+    .toLowerCase();
+
+const EN = en as unknown as Record<string, string>;
+const FR = fr as unknown as Record<string, string>;
+const NAMES = new Map(CATALOGUE.map((e) => [e.id, { en: e.name.en.replace(/'/g, '’'), fr: e.name.fr.replace(/'/g, '’') }]));
+const nameOf = (id: string, key: string): LocaleText => NAMES.get(id) ?? { en: EN[key] ?? id, fr: FR[key] ?? id };
+
+export const HABITAT_LABELS = Object.fromEntries(HABITAT_IDS.map((id) => [id, EN[`habitat.${id}`]])) as Record<HabitatId, string>;
+
+const HOME = new Map<string, HabitatId>(HABITAT_IDS.flatMap((h) => (HABITATS[h] as Habitat).kinds.map((k): [string, HabitatId] => [k, h])));
+const NAMED_SET = new Set<string>(NAMED);
+const LORD_SET = new Set<string>(LORD_IDS);
+
+/** A colour for each habitat (evenly spread hues), violet for named foes, gold for lords. */
+export const habitatColor = (id: HabitatId): string => `hsl(${Math.round((HABITAT_IDS.indexOf(id) * 360) / HABITAT_IDS.length)}, 42%, 60%)`;
+
+/** "Mudcreek Goblin": MG. */
+const initials = (label: string): string => {
+  const words = label.split(/[^A-Za-z]+/).filter(Boolean);
+  return words.length > 1 ? words[0][0] + words[words.length - 1][0] : label.slice(0, 2);
+};
+
+function monsterMeta(id: MonsterType): MonsterMeta {
+  const name = nameOf(id, `monster.${id}`);
+  const base = (MONSTER_LABELS as Partial<Record<MonsterType, { short: string; color: string }>>)[id];
+  const habitat = HOME.get(id) ?? null;
+  const rank = base ? 'base' : LORD_SET.has(id) ? 'lord' : NAMED_SET.has(id) ? 'named' : 'common';
+  return {
+    id,
+    label: name.en,
+    labelFr: name.fr,
+    short: base?.short ?? initials(name.en),
+    color: base?.color ?? (habitat ? habitatColor(habitat) : rank === 'lord' ? '#e8c35a' : '#b48cff'),
+    tier: base ? 0 : tierOf(id),
+    habitat,
+    rank,
+    threat: threatOf([{ type: id }]),
+    stats: MONSTERS[id],
+    search: foldText(`${name.en} ${name.fr} ${id.replace(/_/g, ' ')}`),
+  };
+}
+
+/** Every kind: the base ones first, then the catalogue's creatures by tier. */
+export const MONSTER_LIST: readonly MonsterMeta[] = (Object.keys(MONSTERS) as MonsterType[])
+  .map(monsterMeta)
+  .sort((a, b) => a.tier - b.tier || (a.tier ? a.threat - b.threat : 0));
+
+export const MONSTER_CATALOG = Object.fromEntries(MONSTER_LIST.map((m) => [m.id, m])) as Record<MonsterType, MonsterMeta>;
+
+export interface MonsterFilter {
+  text: string;
+  habitat: HabitatId | '';
+  /** 1 to 5; 0 for any. */
+  tier: number;
+  rank: MonsterMeta['rank'] | '';
+}
+
+/** Every word typed must be in the name (either language) or the id. */
+const matchesText = (search: string, text: string) => foldText(text).split(/\s+/).every((w) => search.includes(w));
+
+export const filterMonsters = (f: MonsterFilter): MonsterMeta[] =>
+  MONSTER_LIST.filter(
+    (m) => (!f.habitat || m.habitat === f.habitat) && (!f.tier || m.tier === f.tier) && (!f.rank || m.rank === f.rank) && matchesText(m.search, f.text)
+  );
+
+// ---------------------------------------------------------------- habitats
+
+/** The kinds of a habitat a quest of this depth may draw. */
+const kindsAt = (id: HabitatId, depth: number) => (HABITATS[id] as Habitat).kinds.filter((k) => tierWeight(tierOf(k), depth) >= 1).length;
+
+export interface HabitatFit {
+  id: HabitatId;
+  label: string;
+  /** Whether it belongs in the quest's setting (the throne hall takes any). */
+  biome: boolean;
+  /** How many of its kinds are of the right strength for the quest's depth, out of all of them. */
+  kinds: number;
+  total: number;
+}
+
+/** Below this many kinds of the right strength a habitat has too little to draw from (the generator's own rule). */
+export const HABITAT_MIN_KINDS = 3;
+
+/** How every habitat suits a quest, the best ones first. */
+export function habitatFits(q: Pick<QuestDef, 'id' | 'order' | 'depth' | 'biome'>): HabitatFit[] {
+  const depth = questDepth(q);
+  const score = (f: HabitatFit) => (f.biome ? 2 : 0) + (f.kinds >= HABITAT_MIN_KINDS ? 1 : 0);
+  return HABITAT_IDS.map((id): HabitatFit => {
+    const h: Habitat = HABITATS[id];
+    return { id, label: HABITAT_LABELS[id], biome: q.biome === 'throne' || h.biomes.includes(q.biome), kinds: kindsAt(id, depth), total: h.kinds.length };
+  }).sort((a, b) => score(b) - score(a));
+}
+
+// ---------------------------------------------------------------- finds
+
+export type FindCategory = FindSlot | 'use';
+
+export const FIND_CATEGORY_LABELS: Record<FindCategory, string> = {
+  weapon: 'Weapon',
+  armour: 'Armour',
+  offhand: 'Other hand',
+  garb: 'Clothing',
+  ring: 'Ring',
+  amulet: 'Amulet',
+  talisman: 'Talisman',
+  gem: 'Gem',
+  rune: 'Rune',
+  use: 'To use',
+};
+
+export interface FindMeta {
+  id: FindId;
+  label: string;
+  labelFr: string;
+  tier: number;
+  category: FindCategory;
+  search: string;
+}
+
+export const FIND_LIST: readonly FindMeta[] = FIND_IDS.map((id): FindMeta => {
+  const name = nameOf(id, id);
+  return {
+    id,
+    label: name.en,
+    labelFr: name.fr,
+    tier: tierOf(id),
+    category: slotOf(FINDS[id]) ?? 'use',
+    search: foldText(`${name.en} ${name.fr} ${id.replace(/_/g, ' ')}`),
+  };
+}).sort((a, b) => a.tier - b.tier || a.label.localeCompare(b.label));
+
+export const FIND_CATALOG = Object.fromEntries(FIND_LIST.map((f) => [f.id, f])) as Record<FindId, FindMeta>;
+
+export const filterFinds = (text: string, category: FindCategory | '', tier: number): FindMeta[] =>
+  FIND_LIST.filter((f) => (!category || f.category === category) && (!tier || f.tier === tier) && matchesText(f.search, text));
+
+// ---------------------------------------------------------------- traders
+
+export interface TraderMeta {
+  id: TraderId;
   label: string;
   short: string;
   color: string;
-  deep: boolean;
-  stats: MonsterDef;
 }
 
-const MONSTER_LABELS: Record<BaseMonster, { label: string; short: string; color: string }> = {
-  goblin: { label: 'Goblin', short: 'G', color: '#7ea850' },
-  orc: { label: 'Orc', short: 'O', color: '#5b8c47' },
-  skeleton: { label: 'Skeleton', short: 'S', color: '#d8d0be' },
-  ghoul: { label: 'Ghoul', short: 'Gh', color: '#8f9c88' },
-  hound: { label: 'Hound', short: 'H', color: '#b86843' },
-  cultist: { label: 'Cultist', short: 'Cu', color: '#a06cd5' },
-  revenant: { label: 'Revenant', short: 'Rv', color: '#c4835f' },
-  sentinel: { label: 'Sentinel', short: 'Sn', color: '#9ca8b8' },
-  hollow_king: { label: 'Hollow King', short: 'K', color: '#ff6e40' },
-  weaver: { label: 'Gloom Weaver', short: 'Wv', color: '#7b5cb8' },
-  wraith: { label: 'Murk Wraith', short: 'Wr', color: '#61c2c9' },
-  hulk: { label: 'Stonehide Hulk', short: 'Hk', color: '#8a8275' },
-  goblin_hexer: { label: 'Goblin Hexer', short: 'Hx', color: '#a2c25b' },
-  orc_crusher: { label: 'Orc Crusher', short: 'Cr', color: '#45753d' },
-  bone_archer: { label: 'Bone Archer', short: 'Ba', color: '#e6dcc8' },
-  bone_knight: { label: 'Bone Knight', short: 'Bk', color: '#b9b1a3' },
-  hound_alpha: { label: 'Hound Alpha', short: 'Ha', color: '#d95b38' },
+export const TRADER_CATALOG: Record<TraderId, TraderMeta> = {
+  smith: { id: 'smith', label: 'Smith', short: 'Sm', color: '#c98a4b' },
+  apothecary: { id: 'apothecary', label: 'Apothecary', short: 'Ap', color: '#6fb58a' },
+  jeweller: { id: 'jeweller', label: 'Jeweller', short: 'Jw', color: '#7fb0e6' },
+  scribe: { id: 'scribe', label: 'Scribe', short: 'Sc', color: '#b79be0' },
+  peddler: { id: 'peddler', label: 'Peddler', short: 'Pe', color: '#d9c07a' },
 };
 
-/** A catalogue creature's label: no written quest holds one, and the pickers list MONSTER_TYPES only. */
-const creatureLabel = (id: MonsterType) => ({ label: id.replace(/_/g, ' '), short: id.slice(0, 2), color: '#8d93a1' });
+const TRADE_LABELS: Record<Trade, string> = {
+  arms: 'weapons, armour and clothing',
+  remedies: 'potions and throwables',
+  jewels: 'rings, amulets, talismans and gems',
+  arcana: 'staves, wands, orbs and scrolls',
+};
 
-export const MONSTER_CATALOG: Record<MonsterType, MonsterMeta> = Object.fromEntries(
-  (Object.keys(MONSTERS) as MonsterType[]).map((id) => [
-    id,
-    {
-      id,
-      ...((MONSTER_LABELS as Partial<Record<MonsterType, (typeof MONSTER_LABELS)['goblin']>>)[id] ?? creatureLabel(id)),
-      stats: MONSTERS[id],
-    },
-  ])
-) as Record<MonsterType, MonsterMeta>;
+/** What a trader deals in, in one line. */
+export const traderDeals = (id: TraderId): string => {
+  const { trades } = TRADERS[id];
+  const goods = trades.length === Object.keys(TRADE_LABELS).length ? 'a little of everything' : trades.map((t) => TRADE_LABELS[t]).join(', ');
+  return `Deals in ${goods}.`;
+};
+
+/** An offer's or a chest's thing, by name. */
+export function goodsLabel(g: Goods): string {
+  if ('find' in g) return FIND_CATALOG[g.find].label;
+  return EN[`${'item' in g ? `item.${g.item}` : `valuable.${g.valuable}`}.name`] ?? '?';
+}
 
 export interface FurnitureMeta {
   id: FurnitureType;
@@ -124,7 +310,6 @@ export interface FurnitureMeta {
   defaultW: number;
   defaultH: number;
   color: string;
-  deep?: boolean;
 }
 
 export const FURNITURE_CATALOG: Record<FurnitureType, FurnitureMeta> = {
@@ -140,10 +325,10 @@ export const FURNITURE_CATALOG: Record<FurnitureType, FurnitureMeta> = {
   pillar: { id: 'pillar', label: 'Pillar', short: 'PIL', defaultW: 1, defaultH: 1, color: '#9c9589' },
   rubble: { id: 'rubble', label: 'Rubble Pile', short: 'RBL', defaultW: 1, defaultH: 1, color: '#756e65' },
   well: { id: 'well', label: 'Well', short: 'WLL', defaultW: 1, defaultH: 1, color: '#5b8294' },
-  fountain: { id: 'fountain', label: 'Fountain', short: 'FNT', defaultW: 1, defaultH: 1, color: '#5fa0b8', deep: true },
-  broken_statue: { id: 'broken_statue', label: 'Broken Statue', short: 'BST', defaultW: 1, defaultH: 1, color: '#8f897e', deep: true },
-  candelabrum: { id: 'candelabrum', label: 'Candelabrum', short: 'CND', defaultW: 1, defaultH: 1, color: '#e0b35e', deep: true },
-  crate_stack: { id: 'crate_stack', label: 'Crate Stack', short: 'CRT', defaultW: 1, defaultH: 1, color: '#8c6943', deep: true },
+  fountain: { id: 'fountain', label: 'Fountain', short: 'FNT', defaultW: 1, defaultH: 1, color: '#5fa0b8' },
+  broken_statue: { id: 'broken_statue', label: 'Broken Statue', short: 'BST', defaultW: 1, defaultH: 1, color: '#8f897e' },
+  candelabrum: { id: 'candelabrum', label: 'Candelabrum', short: 'CND', defaultW: 1, defaultH: 1, color: '#e0b35e' },
+  crate_stack: { id: 'crate_stack', label: 'Crate Stack', short: 'CRT', defaultW: 1, defaultH: 1, color: '#8c6943' },
 };
 
 export const TERRAIN_CATALOG: Record<Terrain, { label: string; color: string; stroke: string; short: string; desc: string }> = {
@@ -172,8 +357,8 @@ export const PIECE_CATALOG: Record<PieceType, { label: string; short: string; co
   lever: { label: 'Lever', short: '/', color: '#c9a66b', solid: SOLID_PIECE.lever, desc: 'Operates a portcullis (d<n>)' },
   statue: { label: 'Statue', short: '&', color: '#b0a695', solid: SOLID_PIECE.statue, desc: 'Topples into room or rift' },
   bridge: { label: 'Bridge', short: '=', color: '#a87d4e', solid: SOLID_PIECE.bridge, desc: 'Spans chasm tiles (click tiles)' },
-  runestone: { label: 'Rune Stone', short: 'ᚱ', color: '#6fd4d4', solid: SOLID_PIECE.runestone, desc: 'Unseals a rune door (Delve)' },
-  sconce: { label: 'Sconce', short: 'ı', color: '#e8a258', solid: SOLID_PIECE.sconce, desc: 'Wall switch for rune door (Delve)' },
+  runestone: { label: 'Rune Stone', short: 'ᚱ', color: '#6fd4d4', solid: SOLID_PIECE.runestone, desc: 'Unseals a rune door' },
+  sconce: { label: 'Sconce', short: 'ı', color: '#e8a258', solid: SOLID_PIECE.sconce, desc: 'Wall switch for rune door' },
 };
 
 export const KEY_CATALOG: Record<KeyColor, { label: string; color: string; short: string }> = {
@@ -185,12 +370,12 @@ export const KEY_CATALOG: Record<KeyColor, { label: string; color: string; short
 export const DOOR_PRESET_CATALOG: Record<DoorPreset, { label: string; color: string; desc: string }> = {
   wood: { label: 'Wooden Door', color: '#b58450', desc: 'Standard doorway' },
   secret: { label: 'Secret Door', color: '#c9a66b', desc: 'Hidden until searched' },
-  illusory: { label: 'Illusory Wall', color: '#b48cff', desc: 'Secret walk-through wall (Delve)' },
+  illusory: { label: 'Illusory Wall', color: '#b48cff', desc: 'Secret walk-through wall' },
   portcullis: { label: 'Portcullis', color: '#8fa0b3', desc: 'Iron grille opened by a lever' },
-  locked: { label: 'Locked Door', color: '#e3b552', desc: 'Needs matching key or bash (Delve)' },
-  stuck: { label: 'Stuck Door', color: '#c47451', desc: 'Must be broken down (Delve)' },
-  rune: { label: 'Rune Sealed', color: '#62d4d4', desc: 'Opened by rune stone (Delve)' },
-  runeSecret: { label: 'Hidden Passage', color: '#8a9fe8', desc: 'Secret rune door + sconce (Delve)' },
+  locked: { label: 'Locked Door', color: '#e3b552', desc: 'Needs matching key or bash' },
+  stuck: { label: 'Stuck Door', color: '#c47451', desc: 'Must be broken down' },
+  rune: { label: 'Rune Sealed', color: '#62d4d4', desc: 'Opened by rune stone' },
+  runeSecret: { label: 'Hidden Passage', color: '#8a9fe8', desc: 'Secret rune door + sconce' },
 };
 
 export const OBJECTIVE_CATALOG: Record<Objective['kind'], { label: string; desc: string }> = {
@@ -208,7 +393,7 @@ export const CHEST_KIND_LABELS: Record<ChestKind, string> = {
   strongbox: 'Strongbox (Locked)',
   trapped: 'Trapped Chest',
   pile: 'Loot Pile',
-  rack: 'Weapon Rack',
+  rack: 'Weapon Rack Cache',
 };
 
 export const SIDEQUEST_LABELS: Record<SidequestKind, string> = {
@@ -232,7 +417,6 @@ export {
   CHEST_KINDS,
   ELITE_TRAITS,
   KEY_COLORS,
-  MONSTER_TYPES,
   PIECE_TYPES,
   ROOM_SHAPES,
   SIDEQUEST_KINDS,
@@ -240,6 +424,9 @@ export {
   SIDE_RELICS,
   CAPTIVES,
   CHAMPIONS,
+  FIND_IDS,
+  HABITAT_IDS,
+  TRADER_IDS,
 };
 export type { RoomShape };
 

@@ -1,5 +1,7 @@
 // Pure immutable CRUD & hit-testing operations for all quest entities.
 
+import type { HabitatId } from '../../src/content/bestiary/habitats';
+import type { TraderId } from '../../src/content/traders';
 import { DIR_OF, furnitureTiles } from '../../src/engine/board';
 import {
   DX,
@@ -20,6 +22,7 @@ import {
   type QuestDef,
   type SidequestDef,
   type SidequestKind,
+  type TraderDef,
   type TrapDef,
   type TrapType,
   type TriggerDef,
@@ -183,7 +186,7 @@ export function placeMonster(
   x: number,
   y: number,
   type: MonsterType,
-  opts: { boss?: boolean; key?: KeyColor } = {}
+  opts: { boss?: boolean; key?: KeyColor; fixed?: boolean } = {}
 ): { quest: QuestDef; index: number } {
   const existing = q.monsters.findIndex((m) => m.x === x && m.y === y);
   const entry: MonsterPlacement = { type, x, y };
@@ -192,6 +195,7 @@ export function placeMonster(
     entry.id = ensureUniqueId(`boss_${type}`, q.monsters.map((m) => m.id ?? '').filter(Boolean));
   }
   if (opts.key) entry.key = opts.key;
+  if (opts.fixed) entry.fixed = true;
   if (existing >= 0) {
     const monsters = q.monsters.slice();
     monsters[existing] = entry;
@@ -213,6 +217,7 @@ export function updateMonster(q: QuestDef, index: number, patch: Partial<Monster
   if (next.phase2At === undefined) delete next.phase2At;
   if (!next.phase2Summon?.length) delete next.phase2Summon;
   if (!next.key) delete next.key;
+  if (!next.fixed) delete next.fixed;
   monsters[index] = next;
   return { ...q, monsters };
 }
@@ -227,13 +232,16 @@ export function moveMonster(q: QuestDef, index: number, x: number, y: number): Q
   return updateMonster(q, index, { x, y });
 }
 
+/** Whether every game has this monster as it is (engine/casting.ts draws the others anew from the quest's habitats). */
+export const isStoryFoe = (m: MonsterPlacement): boolean => Boolean(m.fixed || m.boss || m.key || m.id);
+
 // ---------------------------------------------------------------- chests
 
 export function placeChest(
   q: QuestDef,
   x: number,
   y: number,
-  opts: { gold?: number; kind?: ChestKind } = {}
+  opts: { gold?: number; kind?: ChestKind; bounty?: boolean } = {}
 ): { quest: QuestDef; index: number } {
   const existing = q.chests.findIndex((c) => c.x === x && c.y === y);
   const entry: ChestDef = { x, y, gold: opts.gold ?? 50 };
@@ -242,6 +250,7 @@ export function placeChest(
     if (opts.kind === 'strongbox') entry.locked = true;
     if (opts.kind === 'rack') entry.gear = true;
   }
+  if (opts.bounty) entry.bounty = true;
   if (existing >= 0) {
     const chests = q.chests.slice();
     chests[existing] = entry;
@@ -259,9 +268,13 @@ export function updateChest(q: QuestDef, index: number, patch: Partial<ChestDef>
   if (!next.relic) delete next.relic;
   if (!next.trap) delete next.trap;
   if (!next.key) delete next.key;
+  if (!next.valuables?.length) delete next.valuables;
+  // chosen finds are always there, so nothing is drawn
+  if (!next.finds?.length) delete next.finds;
+  else delete next.bounty;
+  if (!next.bounty) delete next.bounty;
   if (!next.kind) {
     delete next.kind;
-    delete next.valuables;
     delete next.locked;
     delete next.gear;
     delete next.trinket;
@@ -274,7 +287,6 @@ export function updateChest(q: QuestDef, index: number, patch: Partial<ChestDef>
     } else {
       delete next.gear;
     }
-    if (!next.valuables?.length) delete next.valuables;
     if (!next.trinket) delete next.trinket;
   }
   chests[index] = next;
@@ -297,6 +309,54 @@ export function moveChest(q: QuestDef, index: number, x: number, y: number): Que
   );
   return { ...next, sidequests };
 }
+
+// ---------------------------------------------------------------- traders
+
+export function placeTrader(q: QuestDef, x: number, y: number, trader: TraderId): { quest: QuestDef; index: number } {
+  const traders = q.traders ?? [];
+  const existing = traders.findIndex((t) => t.x === x && t.y === y);
+  const entry: TraderDef = { trader, x, y };
+  if (existing >= 0) return { quest: updateTrader(q, existing, entry), index: existing };
+  return { quest: { ...q, traders: [...traders, entry] }, index: traders.length };
+}
+
+export function updateTrader(q: QuestDef, index: number, patch: Partial<TraderDef>): QuestDef {
+  const traders = q.traders ?? [];
+  if (index < 0 || index >= traders.length) return q;
+  const next = traders.slice();
+  next[index] = { ...next[index], ...patch };
+  return { ...q, traders: next };
+}
+
+export function moveTrader(q: QuestDef, index: number, x: number, y: number): QuestDef {
+  if (!isValidFloorTile(q, x, y)) return q;
+  return updateTrader(q, index, { x, y });
+}
+
+export function removeTrader(q: QuestDef, index: number): QuestDef {
+  const traders = q.traders ?? [];
+  if (index < 0 || index >= traders.length) return q;
+  const next = traders.filter((_, i) => i !== index);
+  return { ...q, traders: next.length ? next : undefined };
+}
+
+// ---------------------------------------------------------------- quest settings
+
+type QuestSettings = Pick<QuestDef, 'habitats' | 'depth' | 'prize' | 'wanderer'>;
+
+/** Sets what each game draws from; what is empty or automatic is left out of the quest. */
+export function updateQuestSettings(q: QuestDef, patch: Partial<QuestSettings>): QuestDef {
+  const next: QuestDef = { ...q, ...patch };
+  if (!next.habitats?.length) delete next.habitats;
+  if (next.depth === undefined) delete next.depth;
+  if (!next.prize) delete next.prize;
+  return next;
+}
+
+export const toggleHabitat = (q: QuestDef, id: HabitatId): QuestDef => {
+  const cur = q.habitats ?? [];
+  return updateQuestSettings(q, { habitats: cur.includes(id) ? cur.filter((h) => h !== id) : [...cur, id] });
+};
 
 // ---------------------------------------------------------------- furniture
 
@@ -723,6 +783,16 @@ export function duplicateSelection(q: QuestDef, sel: Selection): { quest: QuestD
         selection: { kind: 'chest', index: q.chests.length },
       };
     }
+    case 'trader': {
+      const traders = q.traders ?? [];
+      const t = traders[sel.index];
+      if (!t) return { quest: q, selection: sel };
+      const pos = findNearbyFreeTile(q, t.x, t.y) ?? [t.x, t.y];
+      return {
+        quest: { ...q, traders: [...traders, { ...t, x: pos[0], y: pos[1] }] },
+        selection: { kind: 'trader', index: traders.length },
+      };
+    }
     case 'furniture': {
       const f = q.furniture[sel.index];
       if (!f) return { quest: q, selection: sel };
@@ -797,6 +867,9 @@ export function entitiesAtTile(q: QuestDef, x: number, y: number): Selection[] {
   q.chests.forEach((c, i) => {
     if (c.x === x && c.y === y) out.push({ kind: 'chest', index: i });
   });
+  (q.traders ?? []).forEach((t, i) => {
+    if (t.x === x && t.y === y) out.push({ kind: 'trader', index: i });
+  });
   (q.keys ?? []).forEach((k, i) => {
     if (k.x === x && k.y === y) out.push({ kind: 'key', index: i });
   });
@@ -839,6 +912,8 @@ export function eraseAtTile(q: QuestDef, x: number, y: number): QuestDef {
         return removeMonster(q, hit.index);
       case 'chest':
         return removeChest(q, hit.index);
+      case 'trader':
+        return removeTrader(q, hit.index);
       case 'key':
         return removeKey(q, hit.index);
       case 'prop':
@@ -878,6 +953,8 @@ export function removeSelection(q: QuestDef, sel: Selection): QuestDef {
       return removeMonster(q, sel.index);
     case 'chest':
       return removeChest(q, sel.index);
+    case 'trader':
+      return removeTrader(q, sel.index);
     case 'furniture':
       return removeFurniture(q, sel.index);
     case 'trap':

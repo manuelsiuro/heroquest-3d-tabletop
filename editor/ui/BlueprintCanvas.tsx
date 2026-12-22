@@ -4,20 +4,24 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
 import { buildBoard, DIR_OF, EDGE_WALL } from '../../src/engine/board';
+import type { Cast } from '../../src/engine/casting';
 import { DX, DY, type QuestDef } from '../../src/engine/types';
+import { castAt } from '../core/cast';
 import {
   DOOR_PRESET_CATALOG,
   FURNITURE_CATALOG,
   KEY_CATALOG,
   MONSTER_CATALOG,
   PIECE_CATALOG,
+  FIND_CATALOG,
   PROP_CATALOG,
+  TRADER_CATALOG,
   TERRAIN_CATALOG,
   THEME_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
 import { isFloorChar, isRoomChar, mapSize, resolveChar } from '../core/grid';
-import { doorAtEdge, doorDefFromPreset, entitiesAtTile } from '../core/ops';
+import { doorAtEdge, doorDefFromPreset, entitiesAtTile, isStoryFoe } from '../core/ops';
 import { terrainMapFromQuest } from '../core/terrain';
 import type { DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
 import type { ReachabilityMap } from '../core/validate';
@@ -36,6 +40,8 @@ interface BlueprintProps {
   selection: Selection;
   layers: LayerFlags;
   reachability: ReachabilityMap | null;
+  /** What one game would draw, shown instead of what was placed. */
+  cast: Cast | null;
   pickMode?: 'door' | 'tile' | null;
   ref?: Ref<BlueprintHandle>;
   onToggleLayer(k: keyof LayerFlags): void;
@@ -152,7 +158,7 @@ function drawCurvedLink(
 }
 
 export function BlueprintCanvas(props: BlueprintProps) {
-  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, pickMode } = props;
+  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, pickMode } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layersWrapRef = useRef<HTMLDivElement>(null);
@@ -637,6 +643,51 @@ export function BlueprintCanvas(props: BlueprintProps) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(c.relic ? '★' : c.key ? 'K' : '¢', cx, cy + 0.5);
+        // a find inside: a full gem when it is known, a hollow one when it is drawn each game
+        const known = Boolean((cast ? cast.chests[idx] : c)?.finds?.length);
+        if (known || (!cast && c.bounty)) {
+          const gx = cx + z * 0.28;
+          const gy = cy - z * 0.24;
+          const gr = Math.max(3.5, z * 0.13);
+          ctx.fillStyle = known ? '#7fe0d0' : '#120f0c';
+          ctx.strokeStyle = known ? '#120f0c' : '#7fe0d0';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(gx, gy - gr);
+          ctx.lineTo(gx + gr, gy);
+          ctx.lineTo(gx, gy + gr);
+          ctx.lineTo(gx - gr, gy);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      });
+
+      quest.traders?.forEach((t, idx) => {
+        const meta = TRADER_CATALOG[t.trader];
+        const cx = (t.x + 0.5) * z;
+        const cy = (t.y + 0.5) * z;
+        const selected = selection.kind === 'trader' && selection.index === idx;
+        const s = z * 0.36;
+        ctx.fillStyle = meta.color;
+        ctx.strokeStyle = selected ? '#f5a05c' : '#120f0c';
+        ctx.lineWidth = selected ? 3 : 1.6;
+        ctx.beginPath();
+        // a purse: narrow at the neck
+        ctx.moveTo(cx - s * 0.5, cy - s);
+        ctx.lineTo(cx + s * 0.5, cy - s);
+        ctx.lineTo(cx + s, cy + s * 0.5);
+        ctx.quadraticCurveTo(cx + s, cy + s, cx + s * 0.6, cy + s);
+        ctx.lineTo(cx - s * 0.6, cy + s);
+        ctx.quadraticCurveTo(cx - s, cy + s, cx - s, cy + s * 0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = contrastText(meta.color);
+        ctx.font = `800 ${Math.max(8, z * 0.27)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(meta.short, cx, cy + z * 0.06);
       });
 
       (quest.keys ?? []).forEach((k, idx) => {
@@ -782,12 +833,24 @@ export function BlueprintCanvas(props: BlueprintProps) {
     // 15. Monsters
     if (layers.entities) {
       quest.monsters.forEach((m, idx) => {
-        const meta = MONSTER_CATALOG[m.type];
+        const drawn = cast ? castAt(cast, m) : m;
+        const meta = MONSTER_CATALOG[(drawn ?? m).type];
         const cx = (m.x + 0.5) * z;
         const cy = (m.y + 0.5) * z;
         const r = z * (m.boss ? 0.42 : 0.34);
         const selected = selection.kind === 'monster' && selection.index === idx;
 
+        if (!drawn) {
+          // the band that took the room is smaller: nobody stands here in this game
+          ctx.strokeStyle = selected ? '#f5a05c' : 'rgba(245, 239, 229, 0.4)';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.8, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          return;
+        }
         ctx.fillStyle = meta.color;
         ctx.strokeStyle = selected ? '#f5a05c' : m.boss ? '#ffca4f' : '#110f0d';
         ctx.lineWidth = selected ? 3 : m.boss ? 2.4 : 1.4;
@@ -806,6 +869,26 @@ export function BlueprintCanvas(props: BlueprintProps) {
           ctx.fillStyle = '#ffca4f';
           ctx.font = `${Math.max(9, z * 0.26)}px sans-serif`;
           ctx.fillText('♛', cx, cy - r - z * 0.08);
+        }
+        if (drawn.type !== m.type) {
+          // drawn anew in this game
+          ctx.strokeStyle = '#7fe0d0';
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        if (isStoryFoe(m) && !m.boss) {
+          // a pin: the same in every game
+          ctx.fillStyle = '#ffca4f';
+          ctx.strokeStyle = '#120f0c';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(cx - r * 0.72, cy - r * 0.72, Math.max(3, z * 0.1), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
         }
         if (m.key) {
           ctx.fillStyle = KEY_CATALOG[m.key].color;
@@ -1086,6 +1169,13 @@ export function BlueprintCanvas(props: BlueprintProps) {
             ctx.beginPath();
             ctx.arc(gcx, gcy, z * 0.22, 0, Math.PI * 2);
             ctx.fill();
+          } else if (tool === 'trader') {
+            const t = TRADER_CATALOG[toolOpts.traderType];
+            ctx.fillStyle = t.color;
+            ctx.fillRect(gcx - z * 0.3, gcy - z * 0.3, z * 0.6, z * 0.6);
+            ctx.fillStyle = contrastText(t.color);
+            ctx.font = `800 ${Math.max(8, z * 0.25)}px system-ui, sans-serif`;
+            ctx.fillText(t.short, gcx, gcy + 0.5);
           } else if (tool === 'chest') {
             ctx.fillStyle = '#d49d46';
             ctx.fillRect(gcx - z * 0.26, gcy - z * 0.2, z * 0.52, z * 0.4);
@@ -1128,7 +1218,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     }
 
     ctx.restore();
-  }, [quest, board, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH]);
+  }, [quest, cast, board, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH]);
 
   drawRef.current = draw;
 
@@ -1334,6 +1424,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       if (
         hit.kind === 'monster' ||
         hit.kind === 'chest' ||
+        hit.kind === 'trader' ||
         hit.kind === 'furniture' ||
         hit.kind === 'trap' ||
         hit.kind === 'prop' ||
@@ -1424,6 +1515,20 @@ export function BlueprintCanvas(props: BlueprintProps) {
     drawRef.current();
   };
 
+  /** Who stands or what lies on a tile (in the cast shown, if any). */
+  const nameAt = (x: number, y: number): string | null => {
+    const m = quest.monsters.find((o) => o.x === x && o.y === y);
+    if (m) {
+      const drawn = cast ? castAt(cast, m) : m;
+      return drawn ? MONSTER_CATALOG[drawn.type].label : 'empty in this game';
+    }
+    const t = quest.traders?.find((o) => o.x === x && o.y === y);
+    if (t) return TRADER_CATALOG[t.trader].label;
+    const c = (cast?.chests ?? quest.chests).find((o) => o.x === x && o.y === y);
+    if (c) return ['Chest', ...(c.finds ?? []).map((id) => FIND_CATALOG[id].label)].join(', ');
+    return null;
+  };
+
   const hoverTileInfo = hoverTile
     ? (() => {
         const [hx, hy] = hoverTile;
@@ -1434,7 +1539,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
             : ch === '.'
               ? 'Corridor'
               : `Room ${ch} (${quest.themes[ch] ?? 'hall'})`;
-        return `(${hx}, ${hy}) · ${label}`;
+        const who = nameAt(hx, hy);
+        return `(${hx}, ${hy}) · ${label}${who ? ` · ${who}` : ''}`;
       })()
     : 'Space: pan · Alt: pick';
 
@@ -1555,7 +1661,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         <div className="ed-status-pill">
           <span>{mapW}×{mapH}</span>
           <span>·</span>
-          <span>{quest.monsters.length} foes</span>
+          <span>{(cast ?? quest).monsters.length} foes</span>
           <span>·</span>
           <span>{quest.doors.length} doors</span>
         </div>
