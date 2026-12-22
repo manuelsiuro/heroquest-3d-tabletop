@@ -1,8 +1,9 @@
-// A hero's plain gear (content/items.ts; finds: finds/carry.ts): what may be bought, forged, worn or taken off. Pure, on a hero between
-// quests or in one.
+// A hero's plain gear (content/items.ts; the finds are in finds/carry.ts): what it is worth, and
+// what may be bought, forged, worn or taken off. Pure, on a hero between quests or in one.
 
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
+import { TRADE } from '../content/traders';
 import { addConsumable } from './party';
 import type { ConsumableId, ItemId, PartyHero } from './types';
 
@@ -12,20 +13,19 @@ export const RUNE_FORGE_COST = 400;
 export const FOCUS_FORGE_COST = 350;
 export type ForgeKind = 'weaponRune' | 'armorRune' | 'focus';
 
-/** Gold refunded (50%) when replacing gear or dropping a buckler for a two-handed weapon (including forged runes). */
+/** An item's price, with the rune forged on it when it is the weapon or the armour the hero wears. */
+export function gearWorth({ equipment: e }: Pick<PartyHero, 'equipment'>, item: ItemId): number {
+  const runes = item === e.weapon ? (e.weaponRune ?? 0) : item === e.body ? (e.armorRune ?? 0) : 0;
+  return ITEMS[item].price + runes * RUNE_FORGE_COST;
+}
+
+/** Gold given back for the gear a new item replaces (a two-handed weapon the buckler too): what its trader would pay for it. */
 export function tradeInRefund(p: PartyHero, item: ItemId): number {
   const def = ITEMS[item];
   const e = p.equipment;
-  let refund = 0;
-  if (def.slot === 'weapon') {
-    if (e.weapon) refund += Math.floor(ITEMS[e.weapon].price / 2);
-    if (e.weaponRune) refund += Math.floor((e.weaponRune * RUNE_FORGE_COST) / 2);
-    if (def.twoHanded && e.shield) refund += Math.floor(ITEMS.buckler.price / 2);
-  } else if (def.slot === 'body' && e.body) {
-    refund += Math.floor(ITEMS[e.body].price / 2);
-    if (e.armorRune) refund += Math.floor((e.armorRune * RUNE_FORGE_COST) / 2);
-  }
-  return refund;
+  const back = (old: ItemId | undefined) => (old ? Math.floor(gearWorth(p, old) * TRADE.known) : 0);
+  if (def.slot === 'weapon') return back(e.weapon) + (def.twoHanded && e.shield ? back('buckler') : 0);
+  return def.slot === 'body' ? back(e.body) : 0;
 }
 
 /** Checks whether a hero may purchase a +1 weapon/armour rune or caster arcane focus. */
@@ -62,7 +62,7 @@ export function canBuy(p: PartyHero, item: ItemId): string | null {
   return null;
 }
 
-/** Buys an item. Replacing weapon/body armour (or dropping a buckler for a two-handed weapon) refunds 50% trade-in gold. */
+/** Buys an item, the gear it replaces traded in (tradeInRefund). */
 export function buy(p: PartyHero, item: ItemId): PartyHero {
   if (canBuy(p, item)) return p;
   const def = ITEMS[item];
@@ -107,8 +107,8 @@ export function unequip<T extends PartyHero>(h: T, slot: GearSlot): T {
  */
 export function wearFree<T extends PartyHero>(h: T, item: ItemId): T {
   const def = ITEMS[item];
-  const clean = def.slot === 'consumable' ? h : unequip(h, def.slot);
-  if (def.slot === 'shield' && clean.equipment.weapon && ITEMS[clean.equipment.weapon].twoHanded) clean.equipment.weapon = undefined;
+  let clean = def.slot === 'consumable' ? h : unequip(h, def.slot);
+  if (def.slot === 'shield' && clean.equipment.weapon && ITEMS[clean.equipment.weapon].twoHanded) clean = unequip(clean, 'weapon');
   const bought = buy({ ...clean, gold: def.price }, item);
   return { ...bought, gold: h.gold } as T;
 }

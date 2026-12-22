@@ -65,7 +65,7 @@ export function Finds({ h, others, free, on, use }: { h: PartyHero; others: Hero
     const r = FINDS[id];
     if (r.kind !== 'use' || !r.use.every) return `×${left}`;
     const wait = use ? Math.max(0, ready - use.round) : 0;
-    return wait ? t('find.resting', { n: wait }) : t('find.ready');
+    return `${left > 1 ? `×${left} · ` : ''}${wait ? t('find.resting', { n: wait }) : t('find.ready')}`;
   };
   const worn = FIND_SLOTS.filter((slot) => f.worn[slot]);
   return (

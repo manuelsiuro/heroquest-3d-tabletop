@@ -7,7 +7,7 @@ import { HEROES } from '../content/heroes';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
-import { boardOfState, heroAtk, heroById, heroRanged, isConstruct, isUndead, monsterById, rangedTargets } from './queries';
+import { boardOfState, heroAtk, heroById, heroRanged, isConstruct, isUndead, meleeTargets, monsterById, rangedTargets } from './queries';
 import { spellDice, talentDice } from './growth';
 import { foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
 import type { GameState, HeroClass, SpellId } from './types';
@@ -118,7 +118,8 @@ export function previewAttack(s: GameState, heroId: HeroClass, targetId: string)
   const h = heroById(s, heroId);
   const m = monsterById(s, targetId);
   if (!h || !m || !m.alive) return null;
-  const ranged = rangedTargets(s, h).some((t) => t.id === m.id) && !(Math.abs(h.x - m.x) <= 1 && Math.abs(h.y - m.y) <= 1);
+  // as the attack itself chooses (reducer.ts): a blow when one reaches
+  const ranged = !meleeTargets(s, h).some((t) => t.id === m.id) && rangedTargets(s, h).some((t) => t.id === m.id);
   let atkDice = ranged ? heroRanged(h, m) : heroAtk(h, m);
   if (isConstruct(m)) atkDice += HEROES[h.cls].constructDice ?? 0;
   atkDice += talentDice(h, m) + findDice(s, h, m);

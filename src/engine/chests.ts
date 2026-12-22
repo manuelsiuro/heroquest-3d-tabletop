@@ -5,7 +5,7 @@ import { ITEMS } from '../content/items';
 import { LOCK } from '../content/chests';
 import { CACHE_GOLD, cachePoolFor } from '../content/treasure';
 import { foundGold } from '../content/trinkets';
-import { canBuy, wearFree } from './gear';
+import { canBuy, gearWorth, wearFree } from './gear';
 import { damageHero, makeOffer } from './combat';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
@@ -22,8 +22,8 @@ export function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
   const fits = cachePoolFor(ctx.q.order).filter((item) => {
     const def = ITEMS[item];
     if (canBuy({ ...h, gold: 1e9 }, item)) return false;
-    // a better blade, or a crossbow only for empty hands (it would take a melee weapon's dice away)
-    if (def.slot === 'weapon') return !e.weapon || (!def.ranged && !ITEMS[e.weapon].ranged && ITEMS[e.weapon].price < def.price);
+    // a better blade (a forged rune counts), or a crossbow only for empty hands (it would take a melee weapon's dice away)
+    if (def.slot === 'weapon') return !e.weapon || (!def.ranged && !ITEMS[e.weapon].ranged && gearWorth(h, e.weapon) < def.price);
     if (def.slot === 'body') return !e.body;
     if (def.slot === 'helm') return !e.helm;
     if (def.slot === 'shield') return !e.shield;

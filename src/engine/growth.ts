@@ -66,7 +66,8 @@ export function startGrowth(heroes: HeroState[], questId: string) {
     const run = delveRun(d);
     const g = d.floor > 0 && h.growth?.run === run ? h.growth : freshGrowth(run);
     h.growth = { ...g, picks: g.picks.slice() };
-    h.maxBody = HEROES[h.cls].body + (g.level - 1) * LEVEL_BODY;
+    // (on top of the difficulty's bonus and the wounds: state.ts createGame)
+    h.maxBody += (g.level - 1) * LEVEL_BODY;
     h.body = h.maxBody;
     h.mind = HEROES[h.cls].mind + statPicks(g, 'mind');
     h.ward = roundWard(h);

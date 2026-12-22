@@ -13,11 +13,14 @@ type Owner = Pick<PartyHero, 'cls' | 'equipment' | 'finds'>;
 
 export const isRune = (id: FindId): boolean => FINDS[id].kind === 'rune';
 
-/** Whether one use spends a find: several of them make a pile (engine/market.ts sells them one at a time). */
-export const usedOnce = (id: FindId): boolean => {
+/** The uses one of a find holds (an evoker, never used up, counts as one). */
+const usesOf = (id: FindId): number => {
   const r = FINDS[id];
-  return r.kind === 'use' && r.use.uses === 1;
+  return r.kind === 'use' ? (r.use.uses ?? 1) : 1;
 };
+
+/** How many of a find a pile holds: two wands are kept as one pile of uses, the last of them perhaps begun. */
+export const piled = (p: PackedFind): number => Math.ceil(p.left / usesOf(p.id));
 
 export const wearable = (cls: HeroClass, id: FindId): boolean => {
   const r = FINDS[id];
@@ -36,15 +39,15 @@ export function stowFind({ finds }: Owner, id: FindId, packed?: PackedFind) {
     return;
   }
   const had = finds.pack.find((p) => p.id === id);
-  const got = packed ?? { id, left: rule.use.uses ?? 1 };
+  const got = packed ?? { id, left: usesOf(id) };
   if (!had) finds.pack.push(got);
   else {
-    if (rule.use.uses) had.left += got.left;
+    had.left += got.left;
     if (got.ready !== undefined) had.ready = Math.max(had.ready ?? 0, got.ready);
   }
 }
 
-/** Takes a find that is not worn out of the bags: what is left of it, or null when it is not there. */
+/** Takes a find that is not worn out of the bags (the whole pile of one that is used), or null when it is not there. */
 export function takeFind({ finds }: Owner, id: FindId): PackedFind | null {
   const at = finds.spare.indexOf(id);
   if (at >= 0) {
@@ -53,6 +56,14 @@ export function takeFind({ finds }: Owner, id: FindId): PackedFind | null {
   }
   const packed = finds.pack.findIndex((p) => p.id === id);
   return packed < 0 ? null : finds.pack.splice(packed, 1)[0];
+}
+
+/** Takes a single one out of the bags, of a pile the one begun. False when it is not there. */
+export function takeOne(h: Owner, id: FindId): boolean {
+  const p = h.finds.pack.find((x) => x.id === id);
+  if (!p || piled(p) === 1) return takeFind(h, id) !== null;
+  p.left = (piled(p) - 1) * usesOf(id);
+  return true;
 }
 
 /** Wears a find the hero carries; what was in the slot goes to the bags. */
@@ -93,16 +104,25 @@ export function receiveFind(h: Owner, id: FindId) {
 
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
 
-/** Changes what a hero wears, their Body and Mind following at once (a fallen hero, who still learns a rune, stays down). */
+/**
+ * Changes what a hero wears, their Body and Mind going up or down by as much at once: what is taken
+ * off and put on again heals nothing. Refused to a hero whom it would leave without Body or Mind.
+ * (A fallen hero, who still learns a rune, stays down.)
+ */
 function changing(h: HeroState, change: () => string | null): string | null {
-  const body = findSum(h, 'body');
-  const mind = findSum(h, 'mind');
+  const was = structuredClone(h.finds);
   const err = change();
   if (err) return err;
-  const more = findSum(h, 'body') - body;
-  h.maxBody = Math.max(1, h.maxBody + more);
-  if (h.alive) h.body = Math.max(1, Math.min(h.maxBody, h.body + Math.max(0, more)));
-  h.mind = Math.max(0, h.mind + findSum(h, 'mind') - mind);
+  const gain = (key: 'body' | 'mind') => findSum(h, key) - findSum({ finds: was }, key);
+  const body = gain('body');
+  const mind = gain('mind');
+  if (h.alive && ((body < 0 && h.body + body < 1) || (mind < 0 && h.mind + mind < 0))) {
+    h.finds = was;
+    return 'err.findNeeded';
+  }
+  h.maxBody = Math.max(1, h.maxBody + body);
+  if (h.alive) h.body += body;
+  h.mind = Math.max(0, h.mind + mind);
   return null;
 }
 
@@ -172,6 +192,8 @@ export function giveFind(ctx: Ctx, from: HeroClass, to: HeroClass, id: FindId): 
   const given = takeFind(a, id);
   if (!given) return 'err.noFind';
   stowFind(b, id, given);
+  // what it did once this quest is done, whoever wears it
+  if (a.finds.saved?.includes(id)) (b.finds.saved ??= []).push(id);
   ctx.ev.push({ t: 'findGive', hero: from, to, id });
   return null;
 }

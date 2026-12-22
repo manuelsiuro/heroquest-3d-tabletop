@@ -5,7 +5,7 @@ import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import { QUESTS } from '../content/quests';
 import { isDelve } from '../content/delve/spec';
-import { isRune, putOnFind, stowFind, takeFind, takeOffFind, usedOnce } from './finds/carry';
+import { isRune, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { carriedGrowth } from './growth';
 import { withHero } from './party';
 import { freshParty } from './state';
@@ -189,7 +189,7 @@ function findCounts(party: readonly PartyHero[]): Map<FindId, number> {
   const add = (id: FindId, n: number) => out.set(id, isRune(id) ? 1 : (out.get(id) ?? 0) + n);
   for (const { finds } of party) {
     for (const id of [...Object.values(finds.worn), ...finds.spare]) add(id, 1);
-    for (const p of finds.pack) add(p.id, usedOnce(p.id) ? p.left : 1);
+    for (const p of finds.pack) add(p.id, piled(p));
   }
   return out;
 }
