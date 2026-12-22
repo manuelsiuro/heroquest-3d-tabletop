@@ -61,7 +61,7 @@ export interface DelveBossDef {
  * delve, then lowered (Body and attack in turn) until it is no harder than `threat`: its ways and
  * its own move count too, so a hydra of many mouths bites with fewer dice than a slow giant.
  */
-const LORD = { body: 6, atk: 4, def: 3, minBody: 4, minAtk: 2, threat: 35, phase2At: 2 };
+const LORD = { body: 6, atk: 4, def: 3, minBody: 4, minAtk: 2, threat: 30, phase2At: 2 };
 const lord = (id: (typeof LORD_IDS)[number]): DelveBossDef => {
   const r = CREATURE_RULES[id];
   const m = { type: id, body: Math.min(r.body, LORD.body), atk: Math.min(r.atk, LORD.atk), def: Math.min(r.def, LORD.def) };
