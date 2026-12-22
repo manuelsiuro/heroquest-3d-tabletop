@@ -2,14 +2,24 @@
 // saved under `asheneditor.library`) into the runtime quest registry without touching QUESTS
 // or the player's campaign save. Pure data imports only (no editor/ui or src/dev leaks).
 
-import { getBundledScenarios } from '../../editor/core/bundledScenarios';
+import { getBundledScenarios, isBundledCopy } from '../../editor/core/bundledScenarios';
 import { parseScenarioObject } from '../../editor/core/parseScenario';
 import { EDITOR_KEYS } from '../../editor/core/storage';
 import type { ScenarioPack } from '../../editor/core/types';
 import { removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
+import { validateQuest } from '../engine/validate';
 import { registerCustomQuest, unregisterCustomQuest } from './quests';
 
-/** Returns bundled scenarios plus any valid user scenarios stored by the Level Editor. */
+/** The library holds unfinished scenarios too: only a chapter the engine finds no fault with is played. */
+function playable(pack: ScenarioPack): boolean {
+  try {
+    return validateQuest(pack.chapters[0].quest).length === 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Returns bundled scenarios plus any playable user scenarios stored by the Level Editor. */
 export function listCustomScenarios(): ScenarioPack[] {
   const bundled = getBundledScenarios();
   const byId = new Map<string, ScenarioPack>();
@@ -20,10 +30,8 @@ export function listCustomScenarios(): ScenarioPack[] {
       const arr = JSON.parse(raw) as unknown;
       if (Array.isArray(arr)) {
         for (const item of arr) {
-          const parsed = parseScenarioObject(item);
-          if (parsed.pack && parsed.pack.chapters.length > 0) {
-            byId.set(parsed.pack.id, parsed.pack);
-          }
+          const { pack } = parseScenarioObject(item);
+          if (pack && !isBundledCopy(pack) && playable(pack)) byId.set(pack.id, pack);
         }
       }
     }

@@ -1195,3 +1195,6 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
 export function getBundledScenarios(): ScenarioPack[] {
   return structuredClone(BUNDLED_SCENARIOS) as ScenarioPack[];
 }
+
+/** Whether a stored pack is a bundled one nobody edited (saving a pack stamps it anew), maybe from an older version of the game. */
+export const isBundledCopy = (p: ScenarioPack) => BUNDLED_SCENARIOS.some((b) => b.id === p.id && b.updatedAt === p.updatedAt);
