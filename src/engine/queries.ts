@@ -78,13 +78,13 @@ export function nearestHero(s: GameState, x: number, y: number): HeroState | und
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody' | 'ails'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
-export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | 'forge_rune' | ItemId | TrinketId | TalentId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
@@ -106,6 +106,9 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const atkUp = statPicks(g, 'atk');
   if (atkUp) attack.push({ from: 'level', n: atkUp });
 
+  // a weakened hero (a Deep Vaults creature's doing) keeps at least one die
+  ailPart(attack, h, 'weak', 1);
+
   // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
   const defence: StatPart[] = [{ from: 'base', n: base.def }];
   if (h.equipment.helm) defence.push({ from: 'helm', n: ITEMS.helm.def! });
@@ -118,10 +121,13 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (defUp) defence.push({ from: 'level', n: defUp });
   if (g && hasTalent(h, 'iron_hide')) defence.push({ from: 'iron_hide', n: TALENT.hideDice, when: 'wounded' });
 
+  ailPart(defence, h, 'sunder', 0);
+
   const speed: StatPart[] = [{ from: 'base', n: base.speed }];
   if (body && ITEMS[body].move) speed.push({ from: body, n: ITEMS[body].move! });
   const moveUp = statPicks(g, 'move');
   if (moveUp) speed.push({ from: 'level', n: moveUp });
+  ailPart(speed, h, 'slow', 1);
   const sum = speed.reduce((a, p) => a + p.n, 0);
   if (sum < 1) speed.push({ from: 'floor', n: 1 - sum });
   if (h.trinket === 'wayfarer_buckle') speed.push({ from: 'wayfarer_buckle', n: TRINKET.buckleMove });
@@ -139,8 +145,18 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
     if (h.might) ranged.push({ from: 'bull_tonic', n: h.might });
     if (atkUp) ranged.push({ from: 'level', n: atkUp });
     if (g && hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
+    ailPart(ranged, h, 'weak', 1);
   }
   return { attack, defence, speed, ranged };
+}
+
+/** An ailment's share of a stat: it never takes the parts that always count below `floor`. */
+function ailPart(parts: StatPart[], h: StatHero, ail: 'weak' | 'sunder' | 'slow', floor: number) {
+  const a = h.ails?.[ail];
+  if (!a) return;
+  const sum = parts.reduce((t, p) => t + (p.when ? 0 : p.n), 0);
+  const n = Math.min(a.n, sum - floor);
+  if (n > 0) parts.push({ from: `ail.${ail}`, n: -n });
 }
 
 /** Adds up a stat's parts: those without `when`, and those whose case holds. */

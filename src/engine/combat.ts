@@ -16,11 +16,12 @@ import { awardKill, rushHeal } from './growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
-import { heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard } from './queries';
-import { shuffle } from './rng';
-import { spawnNear } from './spawn';
-import { Actor, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, PieceState, SpellId } from './types';
-import { changeDread } from './world';
+import { hazardous, heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard } from './queries';
+import { next, shuffle } from './rng';
+import { nearestFree, spawnNear } from './spawn';
+import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
+import { Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
+import { changeDread, setTerrainTiles } from './world';
 
 interface AttackOpts {
   ranged?: boolean;
@@ -32,7 +33,7 @@ interface AttackOpts {
 }
 
 /** A hero tests their Mind against a dread, hex, trap, or boss effect (1+ Sun or Star saves). */
-export function mindResist(ctx: Ctx, h: HeroState, cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss' | 'grave_mist'): boolean {
+export function mindResist(ctx: Ctx, h: HeroState, cause: Extract<GameEvent, { t: 'mindSave' }>['cause']): boolean {
   const dice = rollRunes(ctx.s, Math.max(0, h.mind));
   const ok = countBlocks(dice, 'hero') > 0;
   if (ok) ctx.ev.push({ t: 'mindSave', hero: h.id, cause, dice });
@@ -42,6 +43,8 @@ export function mindResist(ctx: Ctx, h: HeroState, cause: 'web' | 'chill' | 'gly
 /** Rolls an attack and applies damage. Returns true when the target died. */
 export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, opts: AttackOpts = {}): boolean {
   const { s } = ctx;
+  // a creature's gloom takes the heart out of a hero's blow (never its last die)
+  if (from.kind === 'hero' && !opts.spell) dice = Math.max(Math.min(1, dice), dice - gloomOn(s, heroById(s, from.id)));
   const atk = rollRunes(s, dice);
   const hits = countHits(atk);
   let def: ReturnType<typeof rollRunes>;
@@ -52,7 +55,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     blocks = countBlocks(def, 'hero');
   } else if (to.kind === 'monster') {
     const m = monsterById(s, to.id)!;
-    def = rollRunes(s, m.def);
+    def = rollRunes(s, foeDefence(s, m, Boolean(opts.ranged)));
     blocks = countBlocks(def, 'foe');
   } else {
     return false;
@@ -63,11 +66,19 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   const ring = attacker?.trinket === 'cinder_ring' && to.kind === 'monster' && isUndead(monsterById(s, to.id)!) ? TRINKET.ringPierce : 0;
   const effective = Math.max(0, blocks - (opts.pierce ?? 0) - ring);
   // a hero's critical: 3+ dice and 3+ Blades (either all Blades or paired with a Star) — scales up with stronger weapons
-  const crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 3 && hits >= 3 && (hits === atk.length || atk.includes('star'));
+  let crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 3 && hits >= 3 && (hits === atk.length || atk.includes('star'));
   let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
   if (damage > 0 && beast?.elite === 'burning') damage += ELITE.burningDamage;
   // a crusher's blow (the Deep Vaults) lands heavier
   if (damage > 0 && beast && MONSTERS[beast.type].heavy) damage += BEHAVIOUR.heavyDamage;
+  // a Deep Vaults creature: the blow it slips, its hide, its bond with a school
+  const struck = to.kind === 'monster' ? monsterById(s, to.id)! : undefined;
+  let dodged = false;
+  if (struck && damage > 0 && traitsOf(struck)) {
+    dodged = next(s) * 100 < (traitsOf(struck)!.dodge ?? 0);
+    if (dodged) crit = false;
+    damage = dodged ? 0 : soak(struck, damage, opts.spell ? SPELLS[opts.spell].school : opts.fire ? 'ember' : undefined, true);
+  }
   // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
   if (to.kind === 'hero' && s.dev?.invulnerable) damage = 0;
   ctx.ev.push({
@@ -83,6 +94,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     damage,
     ...(crit ? { crit: true } : {}),
   });
+  if (dodged) ctx.ev.push({ t: 'trait', id: struck!.id, trait: 'dodge' });
   if (to.kind === 'hero') {
     const h = heroById(s, to.id);
     if (damage > 0) damageHero(ctx, h, damage, null);
@@ -102,6 +114,9 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   // a fire spell (and the ember scroll's bolt, a cinder bolt) burns too
   const fire = Boolean(opts.fire) || (opts.spell !== undefined && Boolean(SPELLS[opts.spell].fire));
   if (damage > 0) damageMonster(ctx, m, damage, null, from.kind === 'hero' ? from.id : undefined, fire);
+  // spines bite the hand that wounds it (a reach weapon's too: it is hand to hand)
+  const spines = traitsOf(m)?.thorns;
+  if (spines && damage > 0 && m.alive && attacker && !opts.ranged && !opts.spell) damageHero(ctx, attacker, spines, 'hazard');
   return !m.alive;
 }
 
@@ -146,8 +161,19 @@ export function damageMonster(
   if (!m.alive || amount <= 0) return;
   m.aware = true;
   m.lurking = false;
+  // fire that is not a blow (a flask, a blast, embers): a creature's bond with the ember school counts
+  if (cause === 'fire') amount = soak(m, amount, 'ember', false);
+  if (amount <= 0) return;
   m.body = Math.max(0, m.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
+  // a creature that gets up once more
+  const second = traitsOf(m)?.second;
+  if (m.body <= 0 && second && !did(m, 'second')) {
+    mark(m, 'second', 1);
+    m.body = Math.min(m.maxBody, second);
+    ctx.ev.push({ t: 'trait', id: m.id, trait: 'second', n: m.body });
+    return;
+  }
   if (m.body <= 0) {
     slay(ctx, m, by, true, final || cause === 'fire');
     return;
@@ -157,6 +183,7 @@ export function damageMonster(
     m.ritual = undefined;
     ctx.ev.push({ t: 'ritual', id: m.id, stage: 'broken' });
   }
+  whenHurt(ctx, m);
   if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
     m.phase = 2;
     m.atk += BEHAVIOUR.bossPhaseAtk;
@@ -214,6 +241,56 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
     if (to) makeOffer(ctx, to.id, 'boss');
   }
   onSlain(ctx, m, killer?.id);
+  deathThroes(ctx, m, killer);
+}
+
+/** A wounded creature splits, or slips away from whoever stands next to it (once a round). */
+function whenHurt(ctx: Ctx, m: MonsterState) {
+  const t = traitsOf(m);
+  if (!t) return;
+  const { s, b } = ctx;
+  if (t.split && m.body >= t.split && (did(m, 'split') ?? 0) < SPLITS_MAX) {
+    const half = Math.max(1, Math.floor(m.body / 2));
+    const twin = spawnNear(ctx, m.type, m.x, m.y, 'ritual');
+    if (twin) {
+      mark(m, 'split', (did(m, 'split') ?? 0) + 1);
+      m.body = Math.max(1, m.body - half);
+      twin.body = half;
+      twin.maxBody = half;
+      // it splits no further, and is not worth its slayer's lesson twice
+      mark(twin, 'split', SPLITS_MAX);
+      twin.risen = true;
+      ctx.ev.push({ t: 'trait', id: m.id, trait: 'split' });
+    }
+  }
+  if (t.slip && did(m, 'slip') !== s.round && heroGap(s, m.x, m.y) <= 1) {
+    const here = heroGap(s, m.x, m.y);
+    const at = nearestFree(ctx, m.x, m.y, false, (i) => {
+      const x = i % b.w;
+      const y = (i - x) / b.w;
+      return cheb(x, y, m.x, m.y) <= t.slip! && heroGap(s, x, y) > here && !hazardous(s, i);
+    });
+    if (at) {
+      mark(m, 'slip', s.round);
+      [m.x, m.y] = at;
+      ctx.ev.push({ t: 'blink', id: m.id, x: m.x, y: m.y });
+    }
+  }
+}
+const SPLITS_MAX = 2;
+
+/** What a creature's death does: a blast, a curse on its slayer, what crawls out of it, the ground it leaves. */
+function deathThroes(ctx: Ctx, m: MonsterState, killer: HeroState | undefined) {
+  const t = traitsOf(m);
+  const { s, b } = ctx;
+  if (!t || s.phase === 'won' || s.phase === 'lost') return;
+  if (t.leaves && !s.terrain[m.y * b.w + m.x]) setTerrainTiles(ctx, [m.y * b.w + m.x], t.leaves);
+  if (t.brood) for (let i = 0; i < t.brood[1]; i++) spawnNear(ctx, t.brood[0] as MonsterType, m.x, m.y, 'ritual');
+  if (t.curse && killer) setAil(ctx, killer, ...t.curse);
+  if (t.burst) {
+    ctx.ev.push({ t: 'trait', id: m.id, trait: 'burst' });
+    for (const h of s.heroes) if (onBoard(h) && cheb(h.x, h.y, m.x, m.y) <= t.burst[1] && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y)) damageHero(ctx, h, t.burst[0], 'hazard');
+  }
 }
 
 /** What a monster leaves when it is gone for good: an elite lowers the tide; its loot. */

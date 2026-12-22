@@ -1,7 +1,7 @@
 // Loot piles on the board: what a slain monster leaves, and heroes gathering it.
 
 import { consumableTable, delveDepth } from '../content/delveLoot';
-import { DROP_CHANCE, DROP_ITEMS, LOOT } from '../content/loot';
+import { DROP_ITEMS, LOOT, dropChance } from '../content/loot';
 import { foundGold } from '../content/trinkets';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
@@ -29,7 +29,7 @@ export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId
 export function rollDrop(ctx: Ctx, m: MonsterState) {
   const { s } = ctx;
   const sure = m.boss || Boolean(m.elite);
-  const drops = sure || s.dry >= LOOT.pity || next(s) < DROP_CHANCE[m.type];
+  const drops = sure || s.dry >= LOOT.pity || next(s) < dropChance(m.type, m.maxBody);
   if (!drops) {
     s.dry += 1;
     return;

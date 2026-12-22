@@ -1,4 +1,5 @@
 // Text for content entries whose numbers come from the data (never hard-coded in a translation).
+import { signatureText, traitLines } from './creatureText';
 import { DREAD } from '../content/dread';
 import { BELT_NUMBERS, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { HEROES } from '../content/heroes';
@@ -203,6 +204,9 @@ export function foeBehaviour(type: MonsterType): string | null {
     m.knocks && t('help.foe.knocks', { n: BEHAVIOUR.slamDamage }),
     m.heavy && t('help.foe.heavy', { n: BEHAVIOUR.heavyDamage }),
     m.leads && t('help.foe.leads', { n: BEHAVIOUR.alphaDice, r: BEHAVIOUR.alphaRange }),
+    // a catalogue creature's traits, and a lord's own move
+    ...(m.traits ? traitLines(m.traits) : []),
+    m.signature && signatureText(m.signature),
   ].filter(Boolean);
   return rules.length ? rules.join(' ') : null;
 }

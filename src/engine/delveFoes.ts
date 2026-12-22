@@ -79,7 +79,7 @@ export function afterBlow(ctx: Ctx, m: MonsterState, h: HeroState, before: numbe
  * Whether stepping onto (x, y) would do something besides moving the hero there (see knockBack).
  * The same list as what a step does in reducer.ts doMove: a new on-step effect goes in both.
  */
-function eventful(ctx: Ctx, x: number, y: number): boolean {
+export function eventful(ctx: Ctx, x: number, y: number): boolean {
   const { s, b, q } = ctx;
   const at = (p: { x: number; y: number }) => p.x === x && p.y === y;
   const room = b.region[y * b.w + x];
@@ -102,7 +102,7 @@ function eventful(ctx: Ctx, x: number, y: number): boolean {
  * relic, the exit, a room nobody has entered yet, a lurking ghoul next to it) stops the hero the
  * same way.
  */
-function knockBack(ctx: Ctx, m: MonsterState, h: HeroState) {
+export function knockBack(ctx: Ctx, m: MonsterState, h: HeroState) {
   const { s, b } = ctx;
   const d = dirBetween(m.x, m.y, h.x, h.y);
   if (d < 0) return;

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { MONSTERS, figureKind } from '../content/monsters';
 import * as dev from '../engine/devOps';
 import { ELITE_TRAITS, type EliteTrait, type MonsterType } from '../engine/types';
-import { loadFigures } from '../render/models';
+import { loadFigures, monsterFigures } from '../render/models';
 import { monsterName, tr } from '../ui/text';
 import { Btn, heroName, Row, Section, selectCls } from './controls';
 import type { QuestDrawer } from './sections';
@@ -27,7 +27,7 @@ export function EnemiesSection({ d }: { d: QuestDrawer }) {
     setLoading(true);
     try {
       // the World builds the figure as the spawn plays: it must be loaded by then
-      await loadFigures([figureKind(type)]);
+      await loadFigures(monsterFigures(type));
       await cheat(dev.spawnFoe(sel, type, elite || undefined));
     } finally {
       setLoading(false);

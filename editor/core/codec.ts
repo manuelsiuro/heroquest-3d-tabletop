@@ -149,7 +149,7 @@ export function exportI18nSnippets(chapter: ScenarioChapter): { en: string; fr: 
   };
 }
 
-const MON_GLYPH: Record<MonsterType, string> = {
+const MON_GLYPH: Partial<Record<MonsterType, string>> = {
   goblin: 'g', orc: 'o', skeleton: 's', ghoul: 'u', hound: 'h', cultist: 'c', revenant: 'R', sentinel: 'S', hollow_king: 'K',
   weaver: 'w', wraith: 'W', hulk: 'H', goblin_hexer: 'x', orc_crusher: 'O', bone_archer: 'a', bone_knight: 'k', hound_alpha: 'A',
 };
@@ -185,7 +185,7 @@ export function exportAsciiOverview(q: QuestDef): string {
   for (const k of q.keys ?? []) if (grid[k.y]?.[k.x] !== undefined) grid[k.y][k.x] = 'k';
   for (const c of q.chests) if (grid[c.y]?.[c.x] !== undefined) grid[c.y][c.x] = c.relic ? '$' : '¢';
   for (const p of q.props ?? []) if (grid[p.y]?.[p.x] !== undefined) grid[p.y][p.x] = p.type === 'ward_altar' ? 'A' : 'Ω';
-  for (const m of q.monsters) if (grid[m.y]?.[m.x] !== undefined) grid[m.y][m.x] = m.boss ? '!' : MON_GLYPH[m.type];
+  for (const m of q.monsters) if (grid[m.y]?.[m.x] !== undefined) grid[m.y][m.x] = m.boss ? '!' : (MON_GLYPH[m.type] ?? 'm');
   q.start.forEach(([x, y], i) => {
     if (grid[y]?.[x] !== undefined) grid[y][x] = String(i + 1);
   });

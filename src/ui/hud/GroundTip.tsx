@@ -1,6 +1,6 @@
 import { COLLAPSE } from '../../content/collapse';
 import { EVENTS } from '../../content/events';
-import { MONSTERS } from '../../content/monsters';
+import { MONSTERS, isCreature } from '../../content/monsters';
 import { previewAttack, previewSpell } from '../../engine/combatPreview';
 import { attackTargets, boardOfState, canAct, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
@@ -52,7 +52,7 @@ export function GroundTip({
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
   const { terrain, vent, cracked, masonry, foe, piece } = at;
-  const ways = foe && !foe.boss ? foeBehaviour(foe.type) : null;
+  const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
   const active = s.phase === 'heroes' ? s.heroes.find((h) => h.id === s.active) : undefined;
   const spellPrev = foe && active && spell ? previewSpell(s, active.id, spell, foe.id) : null;
   const atkPrev =

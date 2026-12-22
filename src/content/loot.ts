@@ -1,4 +1,4 @@
-import { ConsumableId, MonsterType } from '../engine/types';
+import type { BaseMonster, ConsumableId, MonsterType } from '../engine/types';
 
 /**
  * What slain monsters leave behind. Every number the rules and the help text use is here.
@@ -6,7 +6,7 @@ import { ConsumableId, MonsterType } from '../engine/types';
  */
 
 /** Chance that a slain monster of each type drops loot. A boss always drops. */
-export const DROP_CHANCE: Record<MonsterType, number> = {
+const DROP_CHANCE: Record<BaseMonster, number> = {
   goblin: 0.3,
   orc: 0.35,
   skeleton: 0.3,
@@ -25,6 +25,9 @@ export const DROP_CHANCE: Record<MonsterType, number> = {
   bone_knight: 0.5,
   hound_alpha: 0.45,
 };
+
+/** The same for any kind: a catalogue creature's comes from its Body. */
+export const dropChance = (type: MonsterType, body: number): number => (DROP_CHANCE as Partial<Record<MonsterType, number>>)[type] ?? Math.min(0.75, 0.22 + 0.09 * body);
 
 /** Consumables a drop may hold, with their weights. */
 export const DROP_ITEMS: Array<[ConsumableId, number]> = [

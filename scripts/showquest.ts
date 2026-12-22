@@ -6,7 +6,7 @@ import { buildBoard, DIR_OF, furnitureTiles } from '../src/engine/board';
 import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 
-const MON: Record<MonsterType, string> = {
+const MON: Partial<Record<MonsterType, string>> = {
   goblin: 'g', orc: 'o', skeleton: 's', ghoul: 'u', hound: 'h', cultist: 'c', revenant: 'R', sentinel: 'S', hollow_king: 'K',
   // the Deep Vaults' own (generated floors only)
   weaver: 'w', wraith: 'W', hulk: 'H', goblin_hexer: 'x', orc_crusher: 'O', bone_archer: 'a', bone_knight: 'k', hound_alpha: 'A',
@@ -30,7 +30,7 @@ for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process
   for (const t of q.traps) grid[t.y][t.x] = '^';
   for (const c of q.chests) grid[c.y][c.x] = c.relic ? '$' : '¢';
   for (const p of q.props ?? []) grid[p.y][p.x] = 'Ω';
-  for (const m of q.monsters) grid[m.y][m.x] = m.boss ? '!' : MON[m.type];
+  for (const m of q.monsters) grid[m.y][m.x] = m.boss ? '!' : (MON[m.type] ?? 'm');
   q.start.forEach(([x, y], i) => (grid[y][x] = String(i + 1)));
   if (q.exit) grid[q.exit[1]][q.exit[0]] = '>';
   if (q.companion) grid[q.companion.y][q.companion.x] = '@';

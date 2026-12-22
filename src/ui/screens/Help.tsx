@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { HEROES } from '../../content/heroes';
-import { CRIT_BONUS, DROP_CHANCE, LOOT } from '../../content/loot';
+import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
 import { MONSTERS } from '../../content/monsters';
+import { MONSTER_TYPES } from '../../engine/types';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
 import { DREAD } from '../../content/dread';
@@ -50,7 +51,7 @@ function Section({ title, body }: { title: string; body: string }) {
 /** The kinds of place beyond the vaults (0.9), each with a rule of its own. */
 export const PLACES: Biome[] = ['graveyard', 'cavern', 'sunken', 'ruin'];
 
-const FOES = Object.keys(MONSTERS) as MonsterType[];
+const FOES: readonly MonsterType[] = MONSTER_TYPES;
 
 /** Things to use in a room (a new kind must be listed); a portcullis comes with its lever. */
 const PIECES = PIECE_TYPES;
@@ -179,7 +180,7 @@ export function Help({ onClose }: { onClose(): void }) {
             <ul className="mb-5 flex flex-wrap gap-1.5">
               {FOES.map((m) => (
                 <li key={m} className="rounded-sm bg-black/35 px-2 py-1 text-[0.8rem] text-[#e3d3b4] shadow-[inset_0_1px_2px_#000]">
-                  {t(`monster.${m}`)} <span className="f-num text-[#e8c27a]">{pct(DROP_CHANCE[m])}</span>
+                  {t(`monster.${m}`)} <span className="f-num text-[#e8c27a]">{pct(dropChance(m, MONSTERS[m].body))}</span>
                 </li>
               ))}
             </ul>

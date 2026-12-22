@@ -25,6 +25,7 @@ import { countHits, rollRunes } from './dice';
 import { stuckInWeb } from './delveFoes';
 import { aim, castSpell, useBeltItem } from './effects';
 import { echoes, fleetfoot, gainXp, grow, matchFoes, roundWard, talentDice } from './growth';
+import { ailRound } from './traits/active';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
 import { bashDoor, pickUpKeys, revealHidden, unlockDoor, workSwitch } from './doors';
@@ -246,6 +247,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       if (!canDrink(s, h)) return h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody';
       h.draughts -= 1;
       const amount = heal(h, herbHeal(h, DRAUGHT_HEAL));
+      // a draught washes poison out
+      if (h.ails?.poison) delete h.ails.poison;
       ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'draught' });
       return null;
     }
@@ -703,6 +706,9 @@ export function startRound(ctx: Ctx) {
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
+  // what the Deep Vaults' creatures left on the heroes
+  ailRound(ctx);
+  if (s.phase !== 'heroes') return;
   // the collapse goes first: the marked ground falls, the next band cracks
   collapseRound(ctx);
   if (s.phase !== 'heroes') return;

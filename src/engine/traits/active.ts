@@ -1,0 +1,308 @@
+// What the catalogue creatures do on their turn and with their blows (content/bestiary): breath,
+// summons, curses, leaps, and the signature moves of lords and named foes. Also the ailments'
+// toll at the start of a round. Runs only for kinds with traits, in the Deep Vaults.
+
+import { AIL_ROUNDS, type SigStep } from '../../content/bestiary/traits';
+import { MONSTERS } from '../../content/monsters';
+import { damageHero, mindResist, resolveAttack } from '../combat';
+import { heroActor, monsterActor, type Ctx } from '../ctx';
+import { eventful, knockBack } from '../delveFoes';
+import { lineOfSight, passable } from '../los';
+import { hazardous, inSmoke, isFree, onBoard, terrainAt, terrainRule } from '../queries';
+import { spawnNear } from '../spawn';
+import { DX, DY, type HeroState, type MonsterState, type MonsterType } from '../types';
+import { changeDread, setTerrainTiles, updateVision } from '../world';
+import { did, mark, setAil, traitsOf } from './passive';
+
+const gap = (m: MonsterState, h: HeroState) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y);
+
+/** Heroes m can see within `range` tiles, nearest first (smoke hides them). */
+function inReach(ctx: Ctx, m: MonsterState, range: number): HeroState[] {
+  const { s, b } = ctx;
+  return s.heroes.filter((h) => onBoard(h) && !inSmoke(s, h) && gap(m, h) <= range && lineOfSight(b, s.doors, m.x, m.y, h.x, h.y)).sort((a, c) => gap(m, a) - gap(m, c));
+}
+
+const ready = (ctx: Ctx, m: MonsterState, key: string, every: number) => ctx.s.round - (did(m, key) ?? -99) >= every;
+
+/** Roots a hero through the next round, unless a root or a web already holds them in this one. */
+function root(ctx: Ctx, m: MonsterState, h: HeroState) {
+  const { s } = ctx;
+  if (!onBoard(h) || (h.webbed !== undefined && h.webbed >= s.round)) return;
+  h.webbed = s.round + 1;
+  ctx.ev.push({ t: 'root', id: m.id, hero: h.id });
+}
+
+/** The free, harmless tile next to (x, y), with nothing between, nearest to (tx, ty). */
+function besides(ctx: Ctx, x: number, y: number, tx: number, ty: number, quiet: boolean): [number, number] | null {
+  const { s, b } = ctx;
+  let best: [number, number] | null = null;
+  let bd = Infinity;
+  for (let d = 0; d < 4; d++) {
+    const nx = x + DX[d];
+    const ny = y + DY[d];
+    if (!passable(b, s.doors, x, y, d) || !isFree(s, b, nx, ny) || hazardous(s, ny * b.w + nx) || (quiet && eventful(ctx, nx, ny))) continue;
+    const dist = Math.abs(nx - tx) + Math.abs(ny - ty);
+    if (dist < bd) {
+      best = [nx, ny];
+      bd = dist;
+    }
+  }
+  return best;
+}
+
+/** Drags hero h to m's side. A drag is no step: like a throw, it never lands where a step would do something. */
+function drag(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
+  if (gap(m, h) <= 1) return false;
+  const at = besides(ctx, m.x, m.y, h.x, h.y, true);
+  if (!at) return false;
+  [h.x, h.y] = at;
+  ctx.ev.push({ t: 'drag', id: m.id, hero: h.id, x: h.x, y: h.y });
+  updateVision(ctx);
+  return true;
+}
+
+/** m vanishes and appears next to hero h. */
+function leap(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
+  if (gap(m, h) <= 1) return false;
+  const at = besides(ctx, h.x, h.y, m.x, m.y, false);
+  if (!at) return false;
+  [m.x, m.y] = at;
+  ctx.ev.push({ t: 'blink', id: m.id, x: m.x, y: m.y });
+  return true;
+}
+
+function restore(ctx: Ctx, m: MonsterState, n: number, trait: 'regen' | 'mend' | 'leech') {
+  const amount = Math.min(n, m.maxBody - m.body);
+  if (amount <= 0) return;
+  m.body += amount;
+  ctx.ev.push(trait === 'leech' ? { t: 'drain', id: m.id, amount } : { t: 'trait', id: m.id, trait, n: amount });
+}
+
+const pilfer = (ctx: Ctx, m: MonsterState, h: HeroState) => {
+  if (h.draughts <= 0) return;
+  h.draughts -= 1;
+  ctx.ev.push({ t: 'trait', id: m.id, trait: 'pilfer', hero: h.id, n: 1 });
+};
+
+// ---------------------------------------------------------------- signature moves
+
+/** The steps that touch a hero. */
+function onHero(ctx: Ctx, m: MonsterState, h: HeroState, step: SigStep) {
+  const { s, b } = ctx;
+  switch (step[0]) {
+    case 'strike':
+      resolveAttack(ctx, monsterActor(m.id), heroActor(h.id), step[1], { ranged: true });
+      return;
+    case 'hurt':
+      damageHero(ctx, h, step[1], 'hazard');
+      return;
+    case 'ail':
+      setAil(ctx, h, step[1], step[2], step[3]);
+      return;
+    case 'root':
+      root(ctx, m, h);
+      return;
+    case 'push':
+      if (gap(m, h) > 0) knockBack(ctx, m, h);
+      return;
+    case 'pull':
+      drag(ctx, m, h);
+      return;
+    case 'strip':
+      h.ward = 0;
+      h.veil = false;
+      h.kindled = false;
+      delete h.might;
+      return;
+    case 'pilfer':
+      pilfer(ctx, m, h);
+      return;
+    case 'mind': {
+      const amount = Math.min(step[1], h.mind - 1);
+      if (amount > 0 && !mindResist(ctx, h, 'boss')) {
+        h.mind -= amount;
+        ctx.ev.push({ t: 'chill', id: m.id, hero: h.id, amount });
+      }
+      return;
+    }
+    case 'stones':
+    case 'fires': {
+      const i = h.y * b.w + h.x;
+      const list = step[0] === 'stones' ? s.masonry : s.vents;
+      if (list.includes(i)) return;
+      list.push(i);
+      ctx.ev.push(step[0] === 'stones' ? { t: 'masonry', tiles: list.slice() } : { t: 'vents', tiles: list.slice() });
+    }
+  }
+}
+
+/** The steps the foe does once, whoever the move reaches. Returns false for a step on the heroes. */
+function onSelf(ctx: Ctx, m: MonsterState, first: HeroState, step: SigStep): boolean {
+  switch (step[0]) {
+    case 'call':
+      for (let i = 0; i < step[2]; i++) if (allies(ctx, step[1]) < CALL_MAX) spawnNear(ctx, step[1] as MonsterType, m.x, m.y, 'ritual');
+      return true;
+    case 'heal':
+      restore(ctx, m, step[1], 'regen');
+      return true;
+    case 'tide':
+      changeDread(ctx, step[1], 'event');
+      return true;
+    case 'fury':
+      ctx.s.empowered = ctx.s.round + 1;
+      return true;
+    case 'blink':
+      leap(ctx, m, first);
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** A signature never keeps more than this many of the kind it calls on the board. */
+const CALL_MAX = 4;
+const allies = (ctx: Ctx, kind: string) => ctx.s.monsters.filter((o) => o.alive && o.type === kind).length;
+
+function signature(ctx: Ctx, m: MonsterState): boolean {
+  const sg = MONSTERS[m.type].signature;
+  if (!sg || !ready(ctx, m, 'signature', sg.every)) return false;
+  const seen = inReach(ctx, m, sg.range);
+  if (!seen.length) return false;
+  const weakest = () => seen.slice().sort((a, c) => a.body - c.body)[0];
+  const targets = sg.aim === 'all' ? seen : [sg.aim === 'nearest' ? seen[0] : sg.aim === 'farthest' ? seen[seen.length - 1] : weakest()];
+  mark(m, 'signature', ctx.s.round);
+  ctx.ev.push({ t: 'signature', id: m.id });
+  for (const step of sg.steps) {
+    if (!m.alive || ctx.s.phase !== 'enemies') break;
+    if (onSelf(ctx, m, targets[0], step)) continue;
+    for (const h of targets) if (onBoard(h) && m.alive) onHero(ctx, m, h, step);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- on its turn
+
+/** The start of a creature's turn. True when it used its turn. */
+export function traitTurn(ctx: Ctx, m: MonsterState): boolean {
+  const { s } = ctx;
+  const t = traitsOf(m);
+  if (!t) return false;
+  if (t.regen) restore(ctx, m, t.regen, 'regen');
+  if (signature(ctx, m)) return true;
+
+  if (t.breath && ready(ctx, m, 'breath', t.breath[2])) {
+    const seen = inReach(ctx, m, t.breath[1]);
+    if (seen.length) {
+      mark(m, 'breath', s.round);
+      ctx.ev.push({ t: 'trait', id: m.id, trait: 'breath' });
+      for (const h of seen) if (onBoard(h) && m.alive) resolveAttack(ctx, monsterActor(m.id), heroActor(h.id), t.breath[0], { ranged: true });
+      return true;
+    }
+  }
+  if (t.summon && (did(m, 'summoned') ?? 0) < t.summon[2] && ready(ctx, m, 'summon', t.summon[1]) && inReach(ctx, m, 8).length) {
+    mark(m, 'summon', s.round);
+    mark(m, 'summoned', (did(m, 'summoned') ?? 0) + 1);
+    if (spawnNear(ctx, t.summon[0] as MonsterType, m.x, m.y, 'ritual')) return true;
+  }
+  if (t.mend && ready(ctx, m, 'mend', t.mend[2])) {
+    const [n, range] = t.mend;
+    const hurt = s.monsters
+      .filter((o) => o !== m && o.alive && o.aware && o.body < o.maxBody && Math.abs(o.x - m.x) + Math.abs(o.y - m.y) <= range)
+      .sort((a, c) => c.maxBody - c.body - (a.maxBody - a.body))[0];
+    if (hurt) {
+      mark(m, 'mend', s.round);
+      restore(ctx, hurt, n, 'mend');
+      return true;
+    }
+  }
+  if (t.hex && ready(ctx, m, 'hex', t.hex[4])) {
+    const [ail, n, rounds, range] = t.hex;
+    const h = inReach(ctx, m, range).find((o) => !o.ails?.[ail]);
+    if (h) {
+      mark(m, 'hex', s.round);
+      ctx.ev.push({ t: 'trait', id: m.id, trait: 'hex', hero: h.id });
+      if (!mindResist(ctx, h, 'hex')) setAil(ctx, h, ail, n, rounds);
+      return true;
+    }
+  }
+  if (t.gaze && ready(ctx, m, 'gaze', t.gaze[1])) {
+    const h = inReach(ctx, m, t.gaze[0]).find((o) => o.webbed === undefined || o.webbed < s.round);
+    if (h) {
+      mark(m, 'gaze', s.round);
+      ctx.ev.push({ t: 'trait', id: m.id, trait: 'gaze', hero: h.id });
+      if (!mindResist(ctx, h, 'gaze')) root(ctx, m, h);
+      return true;
+    }
+  }
+  // these two leave it its turn
+  if (t.pull && ready(ctx, m, 'pull', t.pull[1])) {
+    const near = inReach(ctx, m, t.pull[0]);
+    if (near.length && gap(m, near[0]) > 1 && drag(ctx, m, near[0])) mark(m, 'pull', s.round);
+  }
+  if (t.blink && ready(ctx, m, 'blink', t.blink[1])) {
+    const near = inReach(ctx, m, t.blink[0]);
+    if (near.length && gap(m, near[0]) > 1 && leap(ctx, m, near[0])) mark(m, 'blink', s.round);
+  }
+  return false;
+}
+
+/** After a walk: the ground it leaves on the tile it started from. */
+export function leaveTrail(ctx: Ctx, m: MonsterState, start: number) {
+  const { s, b, q } = ctx;
+  const t = traitsOf(m)?.trail;
+  if (!t || s.terrain[start] || b.region[start] < 0 || s.monsters.some((o) => o.alive && o.y * b.w + o.x === start)) return;
+  if (q.exit && q.exit[1] * b.w + q.exit[0] === start) return;
+  setTerrainTiles(ctx, [start], t);
+}
+
+/** After foe m's blow or shot at hero h (`before`: h's Body before it), when it wounded. */
+export function afterWound(ctx: Ctx, m: MonsterState, h: HeroState, before: number) {
+  const t = traitsOf(m);
+  if (!t || !m.alive || h.body >= before) return;
+  if (t.leech) restore(ctx, m, t.leech, 'leech');
+  if (t.tide) changeDread(ctx, t.tide, 'event');
+  if (!onBoard(h)) return;
+  if (t.poison) setAil(ctx, h, 'poison', 1, t.poison);
+  if (t.burn) setAil(ctx, h, 'burn', 1, t.burn);
+  if (t.slow) setAil(ctx, h, 'slow', t.slow, AIL_ROUNDS);
+  if (t.weaken) setAil(ctx, h, 'weak', t.weaken, AIL_ROUNDS);
+  if (t.sunder) setAil(ctx, h, 'sunder', t.sunder, AIL_ROUNDS);
+  if (t.root) root(ctx, m, h);
+  if (t.rob && h.gold > 0) {
+    const n = Math.min(t.rob, h.gold);
+    h.gold -= n;
+    ctx.ev.push({ t: 'trait', id: m.id, trait: 'rob', hero: h.id, n });
+  }
+  if (t.pilfer) pilfer(ctx, m, h);
+  if (t.finish && h.body <= t.finish[0]) {
+    ctx.ev.push({ t: 'trait', id: m.id, trait: 'finish', hero: h.id });
+    damageHero(ctx, h, t.finish[1], 'hazard');
+  }
+}
+
+// ---------------------------------------------------------------- the round start
+
+/** Ailments take their toll and wear off. Poison and fire bite; water puts a burning hero out. */
+export function ailRound(ctx: Ctx) {
+  const { s } = ctx;
+  for (const h of s.heroes) {
+    if (!h.ails) continue;
+    if (onBoard(h) && h.ails.burn && terrainAt(s, h.x, h.y) === 'water') delete h.ails.burn;
+    for (const ail of ['poison', 'burn'] as const) {
+      const a = h.ails[ail];
+      if (!a || !onBoard(h)) continue;
+      damageHero(ctx, h, a.n, ail === 'burn' ? 'fire' : 'poison');
+      if (--a.left <= 0) delete h.ails[ail];
+    }
+    // the others hold through the round that starts, and are gone at the next one
+    for (const ail of ['slow', 'weak', 'sunder'] as const) {
+      const a = h.ails[ail];
+      if (a && a.left-- <= 0) delete h.ails[ail];
+    }
+    if (!Object.keys(h.ails).length) delete h.ails;
+    if (s.phase !== 'heroes') return;
+  }
+}
+
+/** Whether m walks over tile i as if it were plain ground. */
+export const skims = (ctx: Ctx, m: MonsterState, i: number) => Boolean(traitsOf(m)?.flies) && !terrainRule(ctx.s, i).pit;

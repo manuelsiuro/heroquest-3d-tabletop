@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { CREATURE_RULES } from '../content/bestiary/creatures';
+import { CATALOGUE } from '../content/catalogue';
 import { en, Key } from './en';
 
 export type Lang = 'en' | 'fr';
@@ -10,7 +12,10 @@ const LOADERS: Partial<Record<Lang, () => Promise<Record<Key, string>>>> = {
   fr: () => import('./fr').then((m) => m.fr),
 };
 const loading = new Map<Lang, Promise<void>>();
-const OVERLAY: Record<Lang, Record<string, string>> = { en: {}, fr: {} };
+/** The catalogue creatures' names live with their entries (typographic apostrophes added here). */
+const creatureNames = (l: Lang) => Object.fromEntries(CATALOGUE.filter((e) => e.kind === 'creature').map((e) => [`monster.${e.id}`, e.name[l].replace(/'/g, '’')]));
+const moveNames = (l: Lang) => Object.fromEntries(Object.entries(CREATURE_RULES).flatMap(([id, r]) => (r.signature ? [[`sig.${id}`, r.signature.name[l]]] : [])));
+const OVERLAY: Record<Lang, Record<string, string>> = { en: { ...creatureNames('en'), ...moveNames('en') }, fr: { ...creatureNames('fr'), ...moveNames('fr') } };
 
 export function setI18nOverlay(entries: Record<string, string>, l?: Lang) {
   if (l) Object.assign(OVERLAY[l], entries);

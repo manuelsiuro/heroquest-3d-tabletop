@@ -315,6 +315,15 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     d.open = true;
     d.found = true;
   },
+  ail: null,
+  trait: null,
+  signature: null,
+  blink: (sh, e) => moveTo(sh, { kind: 'monster', id: e.id }, e.x, e.y),
+  drag: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
+  root: (sh, e) => {
+    const h = heroById(sh, e.hero);
+    if (h) h.webbed = sh.round + 1;
+  },
   xp: null,
   levelUp: null,
   grow: null,

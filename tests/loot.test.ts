@@ -1,7 +1,7 @@
 // 0.6: the richer treasure deck, monster loot, belt items, smoke, critical hits and kill streaks.
 import { describe, expect, it } from 'vitest';
 import { ITEMS, SHOP_ORDER } from '../src/content/items';
-import { DROP_CHANCE, LOOT } from '../src/content/loot';
+import { LOOT, dropChance } from '../src/content/loot';
 import { QUESTS } from '../src/content/quests';
 import { ASHGATE } from '../src/content/quests/ashgate';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
@@ -137,7 +137,7 @@ describe('monster drops', () => {
         expect(r.state.loot).toEqual([]);
       }
     }
-    expect(Math.abs(drops / n - DROP_CHANCE.goblin)).toBeLessThan(0.05);
+    expect(Math.abs(drops / n - dropChance('goblin', 1))).toBeLessThan(0.05);
   });
 
   it('three dry kills in a row make the next drop certain', () => {

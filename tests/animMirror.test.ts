@@ -6,17 +6,21 @@
 // for each step the copy advanced through the table must match the state the step led to in
 // everything the copy tracks. A difference is a fog or a sighting wrong mid-animation.
 import { describe, expect, it } from 'vitest';
+import { CREATURE_IDS } from '../src/content/bestiary/creatures';
+import { MONSTERS } from '../src/content/monsters';
+import { ASHGATE } from '../src/content/quests/ashgate';
 import { forceSidequests } from '../src/content/delve/sidequests';
 import { delveId } from '../src/content/delve/spec';
 import { QUESTS, questById } from '../src/content/quests';
 import { cloneState } from '../src/engine/clone';
 import * as dev from '../src/engine/devOps';
-import { activeHero, attackTargets, bashTargets, beltTargets, boardOfState, disarmable, heroSpells, holyWaterTargets, interactTargets, spellTargets } from '../src/engine/queries';
+import { activeHero, attackTargets, bashTargets, beltTargets, boardOfState, disarmable, heroSpells, holyWaterTargets, interactTargets, isFree, spellTargets } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';
 import { BELT_ITEMS, type Action, type GameEvent, type GameState, type SidequestKind, type StepResult } from '../src/engine/types';
 import { MIRROR, mirrorEvent } from '../src/render/anim/mirror';
 import { kitFor, playQuest } from './bot';
+import { sandbox } from './helpers';
 
 /**
  * What the copy tracks: what the fog, the sightings and the handlers read, and what the table
@@ -124,6 +128,8 @@ function playChecked(id: string, seed: number, rounds: number): string[] {
   return drift;
 }
 
+const away = (i: number, h: { x: number; y: number }, w: number) => Math.abs((i % w) - h.x) + Math.abs(Math.floor(i / w) - h.y);
+
 describe("the animator's copy of the state follows the rules", () => {
   it('in the written quests', () => {
     for (const q of QUESTS) for (const seed of [1, 2]) expect(playChecked(q.id, seed, 60).slice(0, 5)).toEqual([]);
@@ -142,6 +148,33 @@ describe("the animator's copy of the state follows the rules", () => {
 
   it('deep on big floors (keys, sealed and secret doors, the depths monsters)', () => {
     for (let n = 0; n < 4; n++) expect(playChecked(delveId({ size: 'vast', floors: 4, floor: 3, seed: 300 + n }), n + 1, 80).slice(0, 5)).toEqual([]);
+  }, 120_000);
+
+  it('against every catalogue creature (leaps, drags, roots, signature moves)', () => {
+    const PER_GAME = 6;
+    for (let n = 0; n < CREATURE_IDS.length; n += PER_GAME) {
+      let s = sandbox(ASHGATE, n + 1, { quietEvents: true });
+      const b = boardOfState(s);
+      const h = s.heroes[0];
+      const free = [...Array(b.w * b.h).keys()].filter((i) => isFree(s, b, i % b.w, Math.floor(i / b.w))).sort((i, j) => away(i, h, b.w) - away(j, h, b.w));
+      CREATURE_IDS.slice(n, n + PER_GAME).forEach((type, k) => {
+        const m = s.monsters[k] ?? (s.monsters[k] = { ...cloneState(s).monsters[0], id: `x${k}` });
+        const { body, mind, atk, def } = MONSTERS[type];
+        Object.assign(m, { type, body, maxBody: body, mind, atk, def, alive: true, aware: true, lurking: false, boss: false, x: free[k * 3] % b.w, y: Math.floor(free[k * 3] / b.w) });
+      });
+      for (const o of s.heroes) Object.assign(o, { body: 60, maxBody: 60, gold: 90, draughts: 3 });
+      for (let turn = 0; turn < 60 && s.phase === 'heroes'; turn++) {
+        // a blow at whoever is in reach, then the turn ends
+        const foe = attackTargets(s, activeHero(s))[0];
+        for (const act of [...(foe ? [{ a: 'attack', target: foe.id } as const] : []), { a: 'end' } as const]) {
+          const res = step(s, act);
+          if (res.error) continue;
+          expect(check(`${CREATURE_IDS[n]}… turn ${turn}`, s, res).slice(0, 5)).toEqual([]);
+          s = res.state;
+          if (s.phase !== 'heroes') break;
+        }
+      }
+    }
   }, 120_000);
 
   it('over most kinds of event', () => {

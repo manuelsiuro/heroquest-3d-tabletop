@@ -2,6 +2,7 @@
 
 import { DREAD } from '../content/dread';
 import type { EventCardId } from '../content/events';
+import { MONSTERS } from '../content/monsters';
 import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
@@ -115,6 +116,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else if (e.cause === 'fire') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         else if (e.cause === 'spell' && e.to.kind === 'monster') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), 'combat');
         // a runaway cart, an erupting vent, the whispers, the cold water
+        else if (e.cause === 'poison' && e.to.kind === 'hero') push(ref('log.poison', { hero: heroName(e.to.id), n: e.amount }), 'danger');
         else if (e.cause === 'hazard') push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
         break;
       case 'heal':
@@ -421,6 +423,28 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'chill':
         push(ref('log.chill', { monster: mon(e.id), hero: heroName(e.hero), n: e.amount }), 'danger');
+        break;
+      case 'ail':
+        push(ref(`log.ail.${e.ail}`, { hero: heroName(e.hero) }), 'danger');
+        break;
+      case 'trait':
+        push(ref(`log.trait.${e.trait}`, { monster: mon(e.id), n: e.n ?? 1, ...(e.hero ? { hero: heroName(e.hero) } : {}) }), e.trait === 'dodge' || e.trait === 'split' ? 'combat' : 'danger');
+        break;
+      case 'signature': {
+        const m = s.monsters.find((mm) => mm.id === e.id);
+        const move = m && MONSTERS[m.type].signature;
+        // the move's name is the creature's own: read in both languages when shown
+        if (m && move) push(ref('log.signature', { monster: mon(e.id), move: ref(`sig.${m.type}`) }), 'danger');
+        break;
+      }
+      case 'blink':
+        push(ref('log.blink', { monster: mon(e.id) }), 'danger');
+        break;
+      case 'drag':
+        push(ref('log.drag', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
+        break;
+      case 'root':
+        push(ref('log.root', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger');
         break;
       case 'mindSave':
         push(ref('log.mindSave', { hero: heroName(e.hero) }), 'magic');

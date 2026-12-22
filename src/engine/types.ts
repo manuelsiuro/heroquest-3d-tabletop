@@ -1,6 +1,9 @@
 // Pure data types shared by the engine, the content and the UI.
 // Nothing in src/engine may import React, Three.js or the DOM.
 
+import type { CreatureId } from '../content/bestiary/creatures';
+import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
+
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
 export const DY = [-1, 0, 1, 0] as const;
@@ -32,7 +35,10 @@ export const MONSTER_TYPES = [
   'bone_knight',
   'hound_alpha',
 ] as const;
-export type MonsterType = (typeof MONSTER_TYPES)[number];
+/** The kinds with rules written one by one (the written quests' and the Deep Vaults' first ones). */
+export type BaseMonster = (typeof MONSTER_TYPES)[number];
+/** Any kind: those, and the catalogue's creatures (content/bestiary), met only in the Deep Vaults. */
+export type MonsterType = BaseMonster | CreatureId;
 
 export type School = 'ember' | 'frost' | 'storm' | 'grove';
 
@@ -219,7 +225,7 @@ export type Terrain = (typeof TERRAINS)[number];
 export type RoomKind = 'ambush' | 'omen' | 'shrine' | 'cache' | 'reliquary';
 
 export type DreadCause = 'round' | 'search' | 'trap' | 'kindle' | 'seal' | 'oil' | 'shrine' | 'event' | 'kill' | 'bash' | 'rune';
-export type HeroDamageCause = 'trap' | 'chest' | 'card' | 'spell' | 'fire' | 'hazard';
+export type HeroDamageCause = 'trap' | 'chest' | 'card' | 'spell' | 'fire' | 'hazard' | 'poison';
 export type MonsterDamageCause = 'spell' | 'fire' | 'hazard';
 export type SpawnCause = 'card' | 'trigger' | 'boss' | 'tide' | 'event' | 'room' | 'ritual';
 
@@ -533,6 +539,8 @@ export interface HeroState extends PartyHero {
   might?: number;
   /** Caught in a gloom weaver's web: the round in which this hero cannot move (Deep Vaults only). */
   webbed?: number;
+  /** Ailments a Deep Vaults creature left (content/bestiary/traits.ts): their strength and the rounds left. */
+  ails?: Partial<Record<Ail, AilState>>;
   /** The echo talent kept a spell already on this floor. */
   echoed?: boolean;
 }
@@ -571,6 +579,8 @@ export interface MonsterState {
   webAt?: number;
   /** Deep Vaults: the tiers of Body it gained, unmet, as the company's levels rose (engine/growth.ts matchFoes). */
   matched?: number;
+  /** A catalogue creature: the round it last used each of its ways, and how often it used up the limited ones. */
+  did?: Record<string, number>;
   /** Last round this boss used its signature telegraphed ability. */
   sigRound?: number;
 }
@@ -837,7 +847,7 @@ export type GameEvent =
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
   | { t: 'resist'; id: string; spell: SpellId; dice: Face[] }
-  | { t: 'mindSave'; hero: HeroClass; cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss' | 'grave_mist'; dice: Face[] }
+  | { t: 'mindSave'; hero: HeroClass; cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss' | 'grave_mist' | 'hex' | 'gaze'; dice: Face[] }
   | { t: 'skill'; hero: HeroClass; skill: HeroSkillId }
   | { t: 'frozen'; id: string }
   | { t: 'thaw'; id: string }
@@ -939,6 +949,19 @@ export type GameEvent =
   | { t: 'knock'; id: string; hero: HeroClass; x: number; y: number; slam?: boolean }
   /** A wraith's touch chills a hero: `amount` Mind lost for this quest. */
   | { t: 'chill'; id: string; hero: HeroClass; amount: number }
+  // ---- the catalogue's creatures (engine/traits)
+  /** An ailment takes hold of a hero: its strength, and the rounds it lasts. */
+  | { t: 'ail'; hero: HeroClass; ail: Ail; n: number; rounds: number }
+  /** A trait shows itself (its other effects follow as events of their own); `n`: Body healed, gold taken. */
+  | { t: 'trait'; id: string; trait: TraitId; hero?: HeroClass; n?: number }
+  /** A lord or a named foe uses its signature move; what it does follows. */
+  | { t: 'signature'; id: string }
+  /** A creature vanishes and appears on (x, y). */
+  | { t: 'blink'; id: string; x: number; y: number }
+  /** A creature drags a hero to its side. */
+  | { t: 'drag'; id: string; hero: HeroClass; x: number; y: number }
+  /** A creature roots a hero, who cannot move on their next turn. */
+  | { t: 'root'; id: string; hero: HeroClass }
   /** The target of a `slayEscape` quest fell: the place begins to collapse; every hero must reach the exit. */
   | { t: 'collapse' }
   /** Tiles (y*w+x) that crack: they fall into the chasm at the start of the next round. */

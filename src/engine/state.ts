@@ -226,6 +226,8 @@ function questPieces(q: QuestDef, b: Board): PieceState[] {
 
 /** A lurker (a ghoul) placed next to a sarcophagus lurks in it. */
 function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
+  // an ambusher of the Deep Vaults waits anywhere, a ghoul only by a sarcophagus
+  if (MONSTERS[mp.type].traits?.ambush && !mp.boss) return true;
   if (!MONSTERS[mp.type].lurks || mp.boss) return false;
   for (let d = 0; d < 4; d++) {
     const x = mp.x + DX[d];

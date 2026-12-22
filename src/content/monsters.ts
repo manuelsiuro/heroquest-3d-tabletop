@@ -1,4 +1,6 @@
-import { MonsterType } from '../engine/types';
+import type { BaseMonster, MonsterType } from '../engine/types';
+import { CREATURE_RULES, type CreatureId } from './bestiary/creatures';
+import type { Signature, Traits } from './bestiary/traits';
 
 export interface MonsterDef {
   type: MonsterType;
@@ -38,9 +40,12 @@ export interface MonsterDef {
   heavy?: boolean;
   /** Leads the pack: pack hunters near it bite with one more die. */
   leads?: boolean;
+  /** A catalogue creature's ways (content/bestiary), and a lord's own move. */
+  traits?: Traits;
+  signature?: Signature;
 }
 
-export const MONSTERS: Record<MonsterType, MonsterDef> = {
+const BASE: Record<BaseMonster, MonsterDef> = {
   goblin: { type: 'goblin', body: 1, mind: 1, atk: 2, def: 1, speed: 4 },
   orc: { type: 'orc', body: 1, mind: 2, atk: 3, def: 1, speed: 3 },
   skeleton: { type: 'skeleton', body: 1, mind: 0, atk: 2, def: 2, speed: 2, undead: true, rises: true },
@@ -61,6 +66,15 @@ export const MONSTERS: Record<MonsterType, MonsterDef> = {
   bone_knight: { type: 'bone_knight', deep: true, base: 'skeleton', body: 2, mind: 1, atk: 3, def: 3, speed: 2, undead: true, rises: true },
   hound_alpha: { type: 'hound_alpha', deep: true, base: 'hound', body: 2, mind: 1, atk: 3, def: 2, speed: 6, pack: true, leads: true },
 };
+
+/** Every kind: the ones above, then the catalogue's creatures. */
+export const MONSTERS: Record<MonsterType, MonsterDef> = {
+  ...BASE,
+  ...(Object.fromEntries(Object.entries(CREATURE_RULES).map(([id, r]) => [id, { type: id, deep: true, ...r }])) as Record<CreatureId, MonsterDef>),
+};
+
+/** Whether a kind is one of the catalogue's creatures. */
+export const isCreature = (type: MonsterType): type is CreatureId => type in CREATURE_RULES;
 
 /** The kind whose figure a monster wears: its own, or a variant's base. */
 export const figureKind = (type: MonsterType): MonsterType => MONSTERS[type].base ?? type;

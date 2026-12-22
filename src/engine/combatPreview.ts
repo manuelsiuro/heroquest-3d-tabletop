@@ -7,6 +7,7 @@ import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { boardOfState, heroAtk, heroById, heroRanged, isConstruct, isUndead, monsterById, rangedTargets } from './queries';
 import { spellDice, talentDice } from './growth';
+import { foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
 import type { GameState, HeroClass, SpellId } from './types';
 
 export interface AttackPreview {
@@ -48,7 +49,10 @@ function binom(n: number, k: number, p: number): number {
  * Matches resolveAttack() in src/engine/combat.ts including the monotonic crit rule:
  * dice >= 3 && hits >= 3 && (hits === dice || at least one Star rolled).
  */
-export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0): Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance' | 'minDamage' | 'maxDamage'> {
+export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0, foe: { take?: (damage: number) => number; dodge?: number } = {}): Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance' | 'minDamage' | 'maxDamage'> {
+  // what a Deep Vaults creature's hide leaves of a blow, and the chance it slips it altogether
+  const take = foe.take ?? ((x: number) => x);
+  const lands = 1 - (foe.dodge ?? 0) / 100;
   const n = Math.max(0, atkDice);
   const d = Math.max(0, defDice);
   const hp = Math.max(1, targetBody);
@@ -59,7 +63,7 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
   let avgDamage = 0;
   let critChance = 0;
   let killChance = 0;
-  let minDamage = Infinity;
+  let minDamage = lands < 1 ? 0 : Infinity;
   let maxDamage = 0;
 
   for (let hits = 0; hits <= n; hits++) {
@@ -80,16 +84,16 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
       const pairProb = pHits * pBlocks;
 
       if (pCritGivenHits < 1) {
-        const dmg = Math.max(0, hits - effective);
-        const p = pairProb * (1 - pCritGivenHits);
+        const dmg = take(Math.max(0, hits - effective));
+        const p = pairProb * (1 - pCritGivenHits) * lands;
         avgDamage += p * dmg;
         if (dmg >= hp) killChance += p;
         if (dmg < minDamage) minDamage = dmg;
         if (dmg > maxDamage) maxDamage = dmg;
       }
       if (pCritGivenHits > 0) {
-        const dmg = Math.max(1, hits - effective) + CRIT_BONUS;
-        const p = pairProb * pCritGivenHits;
+        const dmg = take(Math.max(1, hits - effective) + CRIT_BONUS);
+        const p = pairProb * pCritGivenHits * lands;
         avgDamage += p * dmg;
         if (dmg >= hp) killChance += p;
         if (dmg < minDamage) minDamage = dmg;
@@ -100,7 +104,7 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
 
   return {
     avgDamage,
-    critChance,
+    critChance: critChance * lands,
     killChance,
     minDamage: minDamage === Infinity ? 0 : minDamage,
     maxDamage,
@@ -116,10 +120,12 @@ export function previewAttack(s: GameState, heroId: HeroClass, targetId: string)
   let atkDice = ranged ? heroRanged(h, m) : heroAtk(h, m);
   if (isConstruct(m)) atkDice += HEROES[h.cls].constructDice ?? 0;
   atkDice += talentDice(h, m);
+  atkDice = Math.max(Math.min(1, atkDice), atkDice - gloomOn(s, h));
   const pierce = h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0;
   const fire = h.kindled;
-  const odds = attackOdds(atkDice, m.def, m.body, pierce);
-  return { atkDice, defDice: m.def, pierce, fire, ranged, ...odds };
+  const defDice = foeDefence(s, m, ranged);
+  const odds = attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, fire ? 'ember' : undefined, true), dodge: traitsOf(m)?.dodge });
+  return { atkDice, defDice, pierce, fire, ranged, ...odds };
 }
 
 /** Square Chebyshev AoE tile indices inside the board around (cx, cy). */
@@ -155,7 +161,8 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   if (def.dice) {
     const atkDice = spellDice(h, def);
     const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0);
-    return { spell: spellId, atkDice, defDice: m.def, pierce, ...attackOdds(atkDice, m.def, m.body, pierce), aoeTiles };
+    const defDice = foeDefence(s, m);
+    return { spell: spellId, atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, def.school, true), dodge: traitsOf(m)?.dodge }), aoeTiles };
   }
   return { spell: spellId, aoeTiles };
 }

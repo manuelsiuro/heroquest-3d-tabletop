@@ -35,6 +35,8 @@ import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
 import { afterBlow, castWeb, ghostDoors, leaderDice } from './delveFoes';
 import { gatherAt } from './loot';
+import { afterWound, leaveTrail, skims, traitTurn } from './traits/active';
+import { foeDice, traitsOf } from './traits/passive';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
 import { prisonerPeril } from './sidequest';
@@ -174,14 +176,23 @@ function packmate(ctx: Ctx, m: MonsterState, h: HeroState): boolean {
   return s.monsters.some((o) => o !== m && o.alive && touching(s, b, o.x, o.y, h.x, h.y));
 }
 
-function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean): boolean {
+function strike(ctx: Ctx, m: MonsterState, hiddenToo: boolean, walked = 0): boolean {
   const near = touchingHeroes(ctx, m, hiddenToo);
   if (!near.length) return false;
-  const target = weakest(near);
-  const pack = (MONSTERS[m.type].pack && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0) + leaderDice(ctx, m);
-  const before = target.body;
-  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s) + pack);
-  afterBlow(ctx, m, target, before);
+  const first = weakest(near);
+  // a creature's sweep reaches the others next to it too, its flurry strikes again
+  const t = traitsOf(m);
+  const targets = t?.sweep ? [first, ...near.filter((h) => h !== first)] : [first];
+  for (let blow = 0; blow <= (t?.flurry ?? 0); blow++) {
+    for (const target of targets) {
+      if (!m.alive || (blow > 0 && !touching(ctx.s, ctx.b, m.x, m.y, target.x, target.y)) || !onBoard(target)) continue;
+      const pack = (MONSTERS[m.type].pack && packmate(ctx, m, target) ? BEHAVIOUR.packDice : 0) + leaderDice(ctx, m);
+      const before = target.body;
+      resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: target.id }, m.atk + monsterAttackBonus(ctx.s) + pack + foeDice(ctx.s, m, target, walked));
+      afterWound(ctx, m, target, before);
+      afterBlow(ctx, m, target, before);
+    }
+  }
   return true;
 }
 
@@ -224,7 +235,9 @@ function shoot(ctx: Ctx, m: MonsterState): boolean {
   const targets = shootTargets(ctx, m);
   if (!r || !targets.length) return false;
   const t = weakest(targets);
-  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: t.id }, r.dice + monsterAttackBonus(ctx.s), { ranged: true });
+  const before = t.body;
+  resolveAttack(ctx, { kind: 'monster', id: m.id }, { kind: 'hero', id: t.id }, r.dice + monsterAttackBonus(ctx.s) + foeDice(ctx.s, m, t), { ranged: true });
+  afterWound(ctx, m, t, before);
   return true;
 }
 
@@ -260,6 +273,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
   bossSignature(ctx, m);
+  if (traitTurn(ctx, m) || !m.alive || !s.heroes.some(onBoard)) return;
   const ranged = Boolean(MONSTERS[m.type].ranged);
   const phases = Boolean(MONSTERS[m.type].phases);
   const canOpen = !phases && opensDoors(m);
@@ -287,9 +301,9 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     (i) => {
       const x = i % b.w;
       const y = (i - x) / b.w;
-      return walkable(ctx, i) && !heroAt(s, x, y) && !companionAt(s, x, y);
+      return (walkable(ctx, i) || (skims(ctx, m, i) && standable(s, b, i))) && !heroAt(s, x, y) && !companionAt(s, x, y);
     },
-    (i) => moveCost(s, i),
+    (i) => (skims(ctx, m, i) ? 1 : moveCost(s, i)),
     steps
   );
 
@@ -346,8 +360,9 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
     }
     m.x = best % b.w;
     m.y = (best - m.x) / b.w;
+    leaveTrail(ctx, m, start);
   }
 
   if (ranged && shoot(ctx, m)) return;
-  strike(ctx, m, best === start && meleeNear.length > 0);
+  strike(ctx, m, best === start && meleeNear.length > 0, best === start ? 0 : walk.dist[best]);
 }

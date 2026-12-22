@@ -19,6 +19,7 @@ import {
   type ConsumableId,
   type FurnitureType,
   type KeyColor,
+  type BaseMonster,
   type MonsterType,
   type Objective,
   type PieceType,
@@ -82,7 +83,7 @@ export interface MonsterMeta {
   stats: MonsterDef;
 }
 
-const MONSTER_LABELS: Record<MonsterType, { label: string; short: string; color: string }> = {
+const MONSTER_LABELS: Record<BaseMonster, { label: string; short: string; color: string }> = {
   goblin: { label: 'Goblin', short: 'G', color: '#7ea850' },
   orc: { label: 'Orc', short: 'O', color: '#5b8c47' },
   skeleton: { label: 'Skeleton', short: 'S', color: '#d8d0be' },
@@ -102,12 +103,15 @@ const MONSTER_LABELS: Record<MonsterType, { label: string; short: string; color:
   hound_alpha: { label: 'Hound Alpha', short: 'Ha', color: '#d95b38' },
 };
 
+/** A catalogue creature's label: no written quest holds one, and the pickers list MONSTER_TYPES only. */
+const creatureLabel = (id: MonsterType) => ({ label: id.replace(/_/g, ' '), short: id.slice(0, 2), color: '#8d93a1' });
+
 export const MONSTER_CATALOG: Record<MonsterType, MonsterMeta> = Object.fromEntries(
-  MONSTER_TYPES.map((id) => [
+  (Object.keys(MONSTERS) as MonsterType[]).map((id) => [
     id,
     {
       id,
-      ...MONSTER_LABELS[id],
+      ...((MONSTER_LABELS as Partial<Record<MonsterType, (typeof MONSTER_LABELS)['goblin']>>)[id] ?? creatureLabel(id)),
       deep: Boolean(MONSTERS[id].deep),
       stats: MONSTERS[id],
     },

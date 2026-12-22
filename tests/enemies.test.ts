@@ -15,14 +15,15 @@ import type { Ctx } from '../src/engine/ctx';
 import { afterBlow, leaderDice } from '../src/engine/delveFoes';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, isFree } from '../src/engine/queries';
-import { DX, DY, GameState, MonsterType, QuestDef } from '../src/engine/types';
+import { DX, DY, GameState, MONSTER_TYPES, MonsterType, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { questFigures } from '../src/render/models';
 import { FIGURE_IDS } from '../src/render/models/figureList';
 import { VARIANT_LOOKS } from '../src/render/models/variants';
 import { endRound, hero, of, ok, place, revive, sandbox } from './helpers';
 
-const DEEP = (Object.keys(MONSTERS) as MonsterType[]).filter((k) => MONSTERS[k].deep);
+// the catalogue's creatures have their own tests (bestiary.test.ts)
+const DEEP = MONSTER_TYPES.filter((k) => MONSTERS[k].deep);
 
 /** Runs `fn` inside a step on a copy of `s` (as a developer cheat would), returning the new state and events. */
 function within(s: GameState, fn: (ctx: Ctx) => void) {

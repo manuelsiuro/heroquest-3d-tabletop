@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ENTRY_OF, PROMPTS } from '../dev/catalogueSource';
 import { CATALOGUE, CATALOGUE_BUDGET, modelPath } from '../src/content/catalogue';
-import { MONSTERS } from '../src/content/monsters';
+import { MONSTER_TYPES } from '../src/engine/types';
 import { ITEMS } from '../src/content/items';
 import { BONES, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
@@ -26,7 +26,7 @@ describe('catalogue', () => {
   });
 
   it('has its own ids and names, in both languages', () => {
-    const taken = new Set<string>([...FIGURE_IDS, ...Object.keys(MONSTERS), ...Object.keys(ITEMS)]);
+    const taken = new Set<string>([...FIGURE_IDS, ...MONSTER_TYPES, ...Object.keys(ITEMS)]);
     for (const e of CATALOGUE) expect(taken.has(e.id), e.id).toBe(false);
     for (const lang of ['en', 'fr'] as const) {
       const names = CATALOGUE.map((e) => e.name[lang]);
