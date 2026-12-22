@@ -787,7 +787,7 @@ def faience_servant():
 
 @recipe('dawnfire_heron')
 def dawnfire_heron():
-    fig, S = hanging('dawnfire_heron', y=0.5, k=1.15, height=1.05, base=0.31, tris=8300, flare='#ffb84a', motion=dict(flutter=False, cadence=1.5, attack='bite'))
+    fig, S = hanging('dawnfire_heron', y=0.5, k=1.15, height=1.05, base=0.31, tris=7600, flare='#ffb84a', motion=dict(flutter=False, cadence=1.5, attack='bite'))
     gold, white, blue, ember = paint('#f0c04a', 'cloth', edge=0.6, emit=0.12), paint('#fff4d8', 'cloth', edge=0.4, emit=0.15), paint('#1f46c0', 'cloth', edge=0.7), paint('#ff7a1e', 'glow', emit=1.1)
     fig.rig.defs[:] = [d for d in fig.rig.defs if d[0] not in ('head', 'jaw', 'focus')]
     fig.bone('neck1', 'torso', S(0, 0.03, 0.09), S(0, 0.12, 0.14))

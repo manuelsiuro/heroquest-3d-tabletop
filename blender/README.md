@@ -145,9 +145,17 @@ white. `npm run items -- trinkets` (or `items`) renders one list only.
 | `families/shapes.py` | blades, crystals, cut stones, chains, rivets; `hold()` puts an item's gear in a creature's hand |
 | `families/weapons.py`, `armour.py`, `magic.py` | items, by kind |
 | `families/humanoid.py`, `quadruped.py`, `serpent.py`, `scorpion.py`, `ooze.py`, `dragon.py` | creatures, by body |
+| `families/folk.py` | `Folk`: a person put together step by step (body, head, clothes, plate, gear); most creatures start here |
+| `families/beast.py`, `creepers.py`, `arachnid.py`, `wings.py` | beasts, frogs and snakes, spiders and insects, membrane and feathered wings |
+| `families/heads.py`, `gear.py`, `tomb.py` | muzzles and horns; hats, halos, helmets, vials; bandages and burial gold |
 | `lib/prop.py` | `Prop`: an item without a skeleton, and its picture |
 | `lib/plans.py` | clips for the bodies that are not bipeds, quadrupeds or spiders |
 | `lib/surface.py` | rays onto a sculpt, grooves, glowing veins, scales |
 
+- `DRAFT=1` in front of the Blender command renders the sculpt only (`out/draft/<id>.jpg`, about 20 s
+  against two minutes for a bake). Parts with `detail=0` float off moving limbs there; the bake holds them.
+- A paint belongs inside a recipe, never at module level: every recipe starts with an empty scene.
+- Creature bakes (`careful` in `lib/bake.py`) fill in the dark spots under scales and tufts, and keep a
+  faint glow faint.
 - A part added with `detail=0` is only baked: scales, rivets and fur cost no triangles.
 - `ghost()` and `ghost_skin()` make a see-through layer (slime, water, glass), drawn as a second mesh.

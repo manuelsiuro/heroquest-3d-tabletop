@@ -773,7 +773,8 @@ def manymaw_abomination():
     rnd = random.Random(11)
     flesh, violet = paint('#8a1f2c', 'skin', rough=0.2, wash=0.95, edge=0.5, vary=0.2), paint('#5a2a6a', 'skin', rough=0.22, wash=0.9, edge=0.5)
     fig.bone('hips', None, (0, 0.06, 0), (0, 0.2, 0))
-    fig.bone('head', 'hips', (0, 0.26, 0), (0, 0.62, 0))
+    fig.bone('torso', 'hips', (0, 0.2, 0), (0, 0.26, 0), deform=False)
+    fig.bone('head', 'torso', (0, 0.26, 0), (0, 0.62, 0))
     fig.socket('head', (0, 0.4, 0.28))
     b = fig.skin('mass', flesh, voxel=0.0078, relax=3, detail=2.2)
     for p, r, bone in (((0, 0.16, 0), 0.225, 'hips'), ((0.13, 0.12, 0.1), 0.13, 'hips'), ((-0.15, 0.11, 0.05), 0.135, 'hips'), ((0.02, 0.1, -0.15), 0.14, 'hips'), ((0.03, 0.36, 0.0), 0.185, 'head'), ((-0.1, 0.42, 0.03), 0.12, 'head'), ((0.12, 0.45, -0.02), 0.11, 'head'), ((0, 0.54, 0), 0.135, 'head')):

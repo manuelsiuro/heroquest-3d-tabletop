@@ -26,6 +26,8 @@ from . import anim, gamemesh, kit, mats, rig as rigmod
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLINTH = 0.06
+# what a catalogue creature may measure (tests/catalogue.test.ts): height with its stand, triangles, a boss's triangles
+TALLEST, TRIS, BOSS_TRIS = 1.24, 8400, 12400
 
 # where finish() writes: the catalogue build (build_catalogue.py) sends its models elsewhere and keeps no .blend
 OUTPUT = dict(glb='out', previews='previews', pictures='../public/items', blend=True)
@@ -160,13 +162,21 @@ class Figure:
         rig.obj.location.z = PLINTH
         kit.activate(rig.obj)
         bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
+        if not OUTPUT['blend'] and self.height + PLINTH > TALLEST:
+            self._shrink(TALLEST / (self.height + PLINTH), [o for o, _, _ in high] + [g['obj'] for g in self.ghosts])
         for b in rig.obj.data.bones:
             rig.rest[b.name] = b.matrix_local.to_3x3()
 
         if os.environ.get('DRAFT'):  # a quick look at the sculpt: no game mesh, no bake, no export
             return self._draft([o for o, _, _ in high])
 
-        low = gamemesh.lowpoly(high, int(self.tris * (1 - self.ghost_share)) if self.ghosts else self.tris, self.name)
+        want = int(self.tris * (1 - self.ghost_share)) if self.ghosts else self.tris
+        low = gamemesh.lowpoly(high, want, self.name)
+        most = (BOSS_TRIS if self.boss else TRIS) - (int(self.tris * self.ghost_share) if self.ghosts else 0)
+        while not OUTPUT['blend'] and kit.tri_count(low) > most and want > most / 2:  # many small parts: each keeps a minimum
+            want = int(want * 0.99 * most / kit.tri_count(low))
+            kit.delete(low)
+            low = gamemesh.lowpoly(high, want, self.name)
         log(f'game mesh: {kit.tri_count(low)} tris, {len(low.data.vertices)} verts')
         gamemesh.unwrap(low)
         from . import bake
@@ -209,6 +219,17 @@ class Figure:
         if preview:
             bake.preview(arm, low, os.path.join(ROOT, OUTPUT['previews'], self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), head=self.height)
         log(f'done in {time.time() - t0:.1f}s')
+
+    def _shrink(self, k, objs):
+        """The whole figure, k times its size: a giant's crown or staff must fit the height limit too."""
+        for o in objs:
+            kit.set_coords(o, kit.coords(o) * k)
+        self.rig.obj.scale = (k, k, k)
+        kit.activate(self.rig.obj)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        self.height = (self.height + PLINTH) * k - PLINTH
+        self.base_r *= k
+        log(f'shrunk to {k:.2f}')
 
     def _draft(self, objs):
         from . import bake, gamemesh
