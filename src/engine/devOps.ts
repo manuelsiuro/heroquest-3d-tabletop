@@ -20,6 +20,7 @@ import { devSettleSidequest, sidequestSpot } from './sidequest';
 import { withConsumable } from './party';
 import { openChestAs, runStep, startRound } from './reducer';
 import { delveDepth } from '../content/delveLoot';
+import { chestFind } from '../content/delve/finds';
 import { fillChest } from '../content/delve/loot';
 import { rng as rngOf } from '../lib/math';
 import { applyElite, nearestFree, spawnNear } from './spawn';
@@ -429,9 +430,14 @@ export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_
   if (chosen.length < kinds.length) return 'not enough free tiles near the hero';
   const r = rngOf(seed * 7919 + s.nextId);
   const depth = delveDepth(s.questId) ?? 1;
+  // only a delve floor has finds (dice of their own)
+  const found = rngOf(seed * 6101 + s.nextId);
+  const met = new Set<FindId>();
   kinds.forEach((kind, k) => {
     const i = chosen[k];
     const def = fillChest(kind, i % b.w, Math.floor(i / b.w), depth, r);
+    const find = delveDepth(s.questId) === null ? null : chestFind(kind, depth, found, met);
+    if (find) met.add(find);
     s.chests.push({
       id: `dc${s.nextId++}`,
       x: def.x,
@@ -441,6 +447,7 @@ export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_
       trap: def.trap ?? 0,
       opened: false,
       kind,
+      ...(find ? { finds: [find] } : {}),
       ...(def.valuables ? { valuables: def.valuables } : {}),
       ...(def.locked ? { locked: true } : {}),
       ...(def.gear ? { gear: true } : {}),

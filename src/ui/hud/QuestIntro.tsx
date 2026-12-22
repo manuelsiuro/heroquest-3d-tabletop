@@ -37,7 +37,7 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
         {q.habitats?.length ? (
           <p className="mt-2 text-[0.95rem]">
             <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('delve.signs')} · </span>
-            {q.habitats.map((h) => t(`habitat.${h}`)).join(', ')}
+            {q.habitats.map((h) => t(`habitat.${h}`)).join(' · ')}
           </p>
         ) : null}
         {q.rune ? (

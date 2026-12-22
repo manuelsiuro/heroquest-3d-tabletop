@@ -146,9 +146,9 @@ each Armory item has its picture.
 
 ## Catalogue
 
-New items and creatures for the Deep Vaults, modelled before they get rules. `json/` holds 526
+The Deep Vaults' 243 finds and 283 creatures. `json/` holds 526
 prompts, whose list of names comes from Dungeon Crawl Stone Soup 0.35 (crawl.develz.org); the
-models, and the names players will see, are original. Nothing in the game uses them yet.
+models, and the names players will see, are original.
 
 - `src/content/catalogue/` has one row per model (id, family, tier, EN and FR names) and the size
   limits. `dev/catalogueSource.ts` says which prompt each one answers: it stays out of the build.
@@ -158,7 +158,9 @@ models, and the names players will see, are original. Nothing in the game uses t
   run at once. No `.blend` is kept: to change a model, change its recipe.
 - The dev dashboard's Catalogue page shows all 526, plays the clips, and keeps Good / Redo marks.
 - `tests/catalogue.test.ts` checks the links, the names and every file.
-- The files are copied into a build, but the service worker leaves them out of the offline game.
+- `catalogueUrl` (`src/lib/catalogueUrl.ts`) gives a file's address, with a hash of its content in
+  a build, so a rebuilt model is fetched again. A floor loads only its own creatures, and those the
+  next floor does not use are freed (`forgetCreatures`, `models/gltfRig.ts`, from `FigureGate`).
 
 ## Settings and rooms
 
@@ -317,9 +319,9 @@ saved game resumes without storing the map. Each floor but the last ends at a st
 farthest room, or on the biggest floors about 110 steps from the start, `exitWalk`, so the Ash
 Tide leaves time to reach it; the rest of the floor is there for its treasure); a
 win shows Results with **Descend**, a short stair screen, then the next floor with the company
-as it is. The last floor (a one-floor delve's only floor too, `isLastFloor`) holds the Deep
-Warden, and no lock or seal stands across the way to it; its numbers, and a floor's reward, are
-in `DELVE` (`content/delve/spec.ts`). On a delve floor the warden's win waits for the end of the
+as it is. The last floor (a one-floor delve's only floor too, `isLastFloor`) holds one of
+`DELVE_BOSSES`, and no lock or seal stands across the way to it; its numbers, and a floor's reward, are
+in `DELVE` (`content/delve/spec.ts`). On a delve floor the master's win waits for the end of the
 blast, spell or item that felled it (`holdingWin`, `engine/outcome.ts`), so a champion felled by
 the same effect still counts. A floor pays its reward like a quest but leaves
 the campaign's chapters alone (`finishQuest`). Quest titles, briefings and goals go through
@@ -358,6 +360,22 @@ opened by a **sconce** a search finds; some secret doors show cracks or a draugh
 (`tests/bot.ts`) fetches keys, works switches and breaks doors down. Models in
 `render/models/doorworks.ts` (on the Set pieces page); the developer drawer's doors section gives
 keys, opens every door, reveals every secret and lists which switch opens which door.
+
+### Creatures and finds of the Deep Vaults
+
+The catalogue's rules live in `content/bestiary/` (creatures: stats, traits, signature moves) and
+`content/finds/`; a test fails if two entries share a rule. Where they turn up:
+
+- **Habitats** (`content/bestiary/habitats.ts`): 21 groups. A floor draws one or two by setting and
+  depth, and `hauntFloor` (`content/delve/creatures.ts`, numbers in `HAUNT`) gives them some of its
+  rooms at about the strength the room had (`threatOf`, `bestiary/threat.ts`), with a limit on the
+  figures a floor loads. **Named foes** are rare and always leave a find; the **lords** take turns
+  with the four older masters on the last floor, eased to a like strength (`LORD`, `delve/spec.ts`).
+- **Finds** (`content/delve/finds.ts`, numbers in `FIND_LOOT`) lie in chests, drop from named foes
+  and some elites, and are sold by the merchant between floors. They last for the delve only.
+- **Runes**: one on every floor but the last, in the farthest chest when the goal is the stair, else
+  won with the goal. The briefing names it, and the habitats.
+- A creature needs exactly one place: a habitat, `NAMED` or `LORDS` (`tests/habitats.test.ts`).
 
 ### Treasure of the Deep Vaults
 
@@ -404,7 +422,7 @@ variants: a goblin hexer and a bone archer shoot, an orc crusher's blow lands he
 knight wears more iron, a cinder alpha makes the hounds near it bite harder. A variant wears its
 kind's figure with a look of its own (tint, size, gear on its bones: `render/models/variants.ts`);
 the rules are in `engine/delveFoes.ts`, and `validateQuest` refuses these kinds in a written
-quest. The chance grows with depth, and is halved on the floor with the Deep Warden. The dev
+quest. The chance grows with depth, and is halved on the last floor. The dev
 drawer's **Spawn a monster** puts any monster type next to the selected hero.
 
 A floor may also carry side quests (none to two, more on deeper and bigger floors), never in the
@@ -426,7 +444,7 @@ and Results tell them, and the developer drawer's *Side quests* section complete
 a hero next to it, or starts a new floor carrying the kinds asked for.
 
 The bot (`tests/bot.ts`, `sideGoal`) plans the open side quests as one route on to the main goal
-(the stair, or the last floor's warden): every place to go (the captive, the relic's chest or the
+(the stair, or the last floor's master): every place to go (the captive, the relic's chest or the
 secret door to search by, each brazier still dark, the vault's chest, the champion) is ordered by
 walking distance (`tour`: planning costs from each place, kept a few rounds while no door changes),
 and a side quest is taken by how many steps it adds to the way. While the company is fit and the Ash
@@ -479,7 +497,7 @@ bot's win rate per floor (floors lost and run out of rounds apart) and the side 
 offered, the bot did and failed, in all and by kind (`npm run delve:wins` and the Checks page: long
 floors, 10 seeds). How many foes a room's band holds is `foes` per size in `DELVE_SIZES` (a vast
 floor's stair is a long walk away: 0.95; a huge floor's is near: 1.5, also in its corridors) and
-0.85 of that on the last floor beside the warden (`LAST_FLOOR_BANDS`, `generate.ts`). With the bot
+0.85 of that on the last floor beside the master (`LAST_FLOOR_BANDS`, `generate.ts`). With the bot
 after side quests, a floor alone is won about 85-95% on long floors and 75-90% on vast and
 huge ones, the last floor the hardest, and it does about 70% of the side quests on long floors and
 about half on vast and huge ones (most of the failures on the last floor, where the captive is led
@@ -648,6 +666,9 @@ also listens on the network for phones, and those requests are refused.
   banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
   update under way until the page reloads, and reloads at once when another tab has already
   switched to the new version.
+- The Deep Vaults' creatures and finds are not part of the installed game: each is kept the first
+  time it is loaded, or all together from Settings (a second download, its size on the button).
+  Keeping a file drops the older version of it.
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
   other apps on `manuelsiuro.github.io` must not share it, or Chrome treats them as one app.
 - Icons are drawn from `public/icon.svg` and `public/icon-maskable.svg` (`npm run icons`).

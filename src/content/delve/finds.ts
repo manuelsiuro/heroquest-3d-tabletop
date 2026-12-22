@@ -12,7 +12,7 @@ export const FIND_LOOT = {
   /** Chance a chest of each kind holds a find, and what each floor deeper adds. */
   chest: { small: 0.12, ornate: 0.5, strongbox: 0.45, trapped: 0.3, pile: 0.12, rack: 0.4 } satisfies Record<ChestKind, number>,
   perDepth: 0.05,
-  /** Chance an elite foe leaves one (a named foe and a floor's master always do). */
+  /** Chance an elite foe leaves one (a named foe always does; the last master ends the delve, so leaves none). */
   elite: 0.25,
   /** The merchant's: how many, and their price by tier (1 to 5). */
   offers: 2,
@@ -49,6 +49,12 @@ export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array
   return out;
 }
 
+/** The find a chest of this kind holds at a depth, if any (none of those `met`). */
+export function chestFind(kind: ChestKind, depth: number, r: () => number, met: ReadonlySet<FindId>): FindId | null {
+  if (r() >= FIND_LOOT.chest[kind] + FIND_LOOT.perDepth * depth) return null;
+  return pick(r, findTable(depth, kind).filter(([k]) => !met.has(k)));
+}
+
 const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
 
 /**
@@ -60,8 +66,8 @@ export function placeFinds(q: QuestDef, spec: DelveSpec, attempt: number, depth:
   const r = floorRand(spec, attempt, STREAM.finds);
   const met = new Set<FindId>();
   for (const c of q.chests) {
-    if (!c.kind || r() >= FIND_LOOT.chest[c.kind] + FIND_LOOT.perDepth * depth) continue;
-    const id = pick(r, findTable(depth, c.kind).filter(([k]) => !met.has(k)));
+    const id = c.kind && chestFind(c.kind, depth, r, met);
+    if (!id) continue;
     met.add(id);
     c.finds = [id];
   }
