@@ -6,7 +6,7 @@ import { FINDS, type FindId } from '../src/content/finds/finds';
 import { questById } from '../src/content/quests';
 import { TRADE } from '../src/content/traders';
 import { campBuy, campSell, offerCost, sellable, sellGoods, sellPrice } from '../src/engine/market';
-import { cacheGear } from '../src/engine/chests';
+import { takeCache } from '../src/engine/chests';
 import { type Campaign, campGive, findsGained, newCampaign } from '../src/engine/campaign';
 import { damageHero } from '../src/engine/combat';
 import { previewAttack } from '../src/engine/combatPreview';
@@ -14,6 +14,8 @@ import { findSaver } from '../src/engine/finds/blow';
 import { gainFind, giveFind, receiveFind, shedFind, stowFind, wearFind } from '../src/engine/finds/carry';
 import { RUNE_FORGE_COST, buy, tradeInRefund, wearFree } from '../src/engine/gear';
 import { heroRanged, isFree, boardOfState, touching } from '../src/engine/queries';
+import { rollDrop } from '../src/engine/loot';
+import { addMonster } from '../src/engine/spawn';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import type { Offer, PartyHero } from '../src/engine/types';
@@ -170,9 +172,33 @@ describe('a rune forged on gear', () => {
     const h = hero(s, 'sellsword');
     h.equipment = { weapon: 'short_sword', helm: true, shield: true, body: 'chain_mail' };
     const ctx = ctxOf(s);
-    expect(cacheGear(ctx, h)).toBe('broadsword');
-    h.equipment.weaponRune = 1;
-    expect(cacheGear(ctx, h)).toBeNull();
+    const forged = structuredClone(h);
+    forged.equipment.weaponRune = 1;
+    expect(takeCache(ctx, forged)).toBeNull();
+    // the blade it replaces is paid for
+    expect(takeCache(ctx, h)).toEqual({ gear: 'broadsword', gold: tradeInRefund({ ...h, equipment: { weapon: 'short_sword' } }, 'broadsword') });
+    expect(h.equipment.weapon).toBe('broadsword');
+  });
+
+  it('nothing changes hands while foes are awake', () => {
+    const s = sandbox(undefined, 1);
+    const ctx = ctxOf(s);
+    stowFind(hero(s, 'sellsword'), 'kindred_tear');
+    const foe = s.monsters[0];
+    Object.assign(foe, { alive: true, aware: true });
+    expect(giveFind(ctx, 'sellsword', 'ranger', 'kindred_tear')).toBe('err.findFight');
+    foe.aware = false;
+    expect(giveFind(ctx, 'sellsword', 'ranger', 'kindred_tear')).toBeNull();
+  });
+
+  it('a foe called up by another leaves nothing, not even a named one', () => {
+    const s = sandbox(undefined, 1);
+    const ctx = ctxOf(s);
+    s.dry = 99;
+    rollDrop(ctx, addMonster(ctx, 'goblin', 5, 5, 'ritual'));
+    expect(s.loot).toEqual([]);
+    rollDrop(ctx, addMonster(ctx, 'goblin', 5, 5, 'tide'));
+    expect(s.loot.length).toBe(1);
   });
 });
 

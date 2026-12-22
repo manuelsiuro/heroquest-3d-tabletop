@@ -6,7 +6,7 @@ import { XP } from '../content/growth';
 import { ITEMS } from '../content/items';
 import { CACHE_GOLD, cachePoolFor } from '../content/treasure';
 import { foundGold } from '../content/trinkets';
-import { canBuy, gearWorth, wearFree } from './gear';
+import { canBuy, gearWorth, tradeInRefund, wearFree } from './gear';
 import { damageHero, makeOffer } from './combat';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
@@ -17,7 +17,7 @@ import { gainXp } from './growth';
 import { ChestState, HeroState, ItemId, KeyColor } from './types';
 
 /** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
-export function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
+function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
   const e = h.equipment;
   const fits = cachePoolFor(ctx.q.order).filter((item) => {
     const def = ITEMS[item];
@@ -30,6 +30,15 @@ export function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
     return false;
   });
   return fits.length ? fits[int(ctx.s, fits.length)] : null;
+}
+
+/** The hero puts on a cache's gear, and is paid what a trader would give for the gear it replaces. Null: nothing in it is an upgrade. */
+export function takeCache(ctx: Ctx, h: HeroState): { gear: ItemId; gold: number } | null {
+  const gear = cacheGear(ctx, h);
+  if (!gear) return null;
+  const gold = tradeInRefund(h, gear);
+  h.equipment = wearFree(h, gear).equipment;
+  return { gear, gold };
 }
 
 /** What the hero adds to the d6 against a strongbox's lock (the tries already made count too). */
@@ -64,9 +73,9 @@ export function openChest(ctx: Ctx, h: HeroState, c: ChestState) {
   // a rack's cache: gear the hero may wear, or its gold when nothing in it is an upgrade
   let gear: ItemId | undefined;
   if (c.gear) {
-    gear = cacheGear(ctx, h) ?? undefined;
-    if (gear) h.equipment = wearFree(h, gear).equipment;
-    else gold += foundGold(h, CACHE_GOLD);
+    const cache = takeCache(ctx, h);
+    gear = cache?.gear;
+    gold += cache ? cache.gold : foundGold(h, CACHE_GOLD);
   }
   const valuables = c.valuables ?? [];
   h.valuables.push(...valuables);

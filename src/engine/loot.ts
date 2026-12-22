@@ -32,9 +32,10 @@ export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId
   ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from, ...(pile.finds ? { finds: pile.finds.slice() } : {}) });
 }
 
-/** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss, a named foe or an elite always leaves something. */
+/** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss, a named foe or an elite always leaves something; a foe called up by another, nothing. */
 export function rollDrop(ctx: Ctx, m: MonsterState) {
   const { s } = ctx;
+  if (m.called) return;
   const named = NAMED.includes(m.type as CreatureId);
   const sure = m.boss || named || Boolean(m.elite);
   const drops = sure || s.dry >= LOOT.pity || next(s) < dropChance(m.type, m.maxBody);

@@ -192,7 +192,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         const hero = heroName(e.hero);
         const card = ref(`card.${e.card}`, { n: e.gold ?? e.damage ?? 0 });
         // a cache of gear: what the hero now wears, or its gold when nothing in it was better
-        if (e.gear) push(ref('log.cardGear', { hero, card, item: ref(`item.${e.gear}.name`) }), 'treasure');
+        if (e.gear) push(ref(e.gold ? 'log.cardGearGold' : 'log.cardGear', { hero, card, item: ref(`item.${e.gear}.name`), ...(e.gold ? { gold: e.gold } : {}) }), 'treasure');
         else if (e.card === 'cache') push(ref('log.cardCacheGold', { hero, card, n: e.gold ?? 0 }), 'treasure');
         else if (BELT_ITEMS.includes(e.card as BeltItem)) push(ref('log.cardItem', { hero, card, item: ref(`item.${e.card}.name`) }), 'treasure');
         else push(ref('log.card', { hero, card }), e.damage || e.card === 'wanderer' ? 'danger' : 'treasure');

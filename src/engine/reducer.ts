@@ -20,8 +20,7 @@ import { TRINKET, foundGold, herbHeal } from '../content/trinkets';
 import { XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
-import { wearFree } from './gear';
-import { cacheGear, openChest } from './chests';
+import { openChest, takeCache } from './chests';
 import { collapseRound, floodRise } from './collapse';
 import { damageHero, damageMonster, explodeBarrel, heal, mindResist, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
@@ -502,10 +501,10 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
     return;
   }
   if (card.gear) {
-    const gear = cacheGear(ctx, h);
-    if (gear) {
-      h.equipment = wearFree(h, gear).equipment;
-      ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gear });
+    const cache = takeCache(ctx, h);
+    if (cache) {
+      h.gold += cache.gold;
+      ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gear: cache.gear, ...(cache.gold ? { gold: cache.gold } : {}) });
     } else {
       const gold = foundGold(h, scaleTreasureGold(CACHE_GOLD, ctx.q.order));
       h.gold += gold;

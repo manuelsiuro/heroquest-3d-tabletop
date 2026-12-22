@@ -46,8 +46,8 @@ function Row({ id, note, why, children }: { id: FindId; note?: string; why?: str
 
 const Kicker = ({ children }: { children: string }) => <h4 className="f-kicker mt-3 mb-1.5 !text-[0.62rem]">{children}</h4>;
 
-/** `others`: who a find may be handed to; `free`: whether anything may change now; `use`: in a quest only. */
-export function Finds({ h, others, free, on, use }: { h: PartyHero; others: HeroClass[]; free: boolean; on: FindActions; use?: FindUse }) {
+/** `others`: who a find may be handed to; `free`: whether anything may change now; `hint`: a line about them all; `use`: in a quest only. */
+export function Finds({ h, others, free, hint, on, use }: { h: PartyHero; others: HeroClass[]; free: boolean; hint?: string; on: FindActions; use?: FindUse }) {
   if (!hasFinds(h)) return null;
   const f = h.finds;
   // one portrait a companion: a tap hands it over
@@ -71,6 +71,7 @@ export function Finds({ h, others, free, on, use }: { h: PartyHero; others: Hero
   return (
     <section className="mt-4 first:mt-0">
       <h3 className="f-kicker mb-2">{t('find.title')}</h3>
+      {hint && <p className="mb-2 text-[0.74rem] leading-snug text-[#a8977a] italic">{hint}</p>}
       {worn.length > 0 && (
         <ul className="grid gap-2.5">
           {worn.map((slot) => (

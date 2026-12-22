@@ -404,6 +404,7 @@ describe('carrying them', () => {
   it('a first ring goes on, a second waits; what a class may not wear is handed over', () => {
     const { ctx, s } = duel();
     for (const h of s.heroes) h.escaped = false;
+    for (const m of s.monsters) m.aware = false;
     gainFind(ctx, 'arcanist', 'oxblood_band');
     gainFind(ctx, 'arcanist', 'pyre_band');
     gainFind(ctx, 'arcanist', 'towerfall');

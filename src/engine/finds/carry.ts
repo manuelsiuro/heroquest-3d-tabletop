@@ -5,6 +5,7 @@
 import { FINDS, type FindId } from '../../content/finds/finds';
 import { slotOf, type FindSlot } from '../../content/finds/powers';
 import { findRegen, findSum, type PackedFind } from '../../content/finds/sum';
+import { foesAwake } from '../queries';
 import type { Ctx } from '../ctx';
 import { roundWard } from '../growth';
 import type { HeroClass, HeroState, PartyHero } from '../types';
@@ -184,11 +185,12 @@ export function shedFind(ctx: Ctx, who: HeroClass, slot: FindSlot): string | nul
   return err;
 }
 
-/** Hands a find that is not worn (nor a rune, which each hero knows) to another hero, wherever they stand (costs no action). */
+/** Hands a find that is not worn (nor a rune, which each hero knows) to another hero, wherever they stand (costs no action). Not while foes are awake. */
 export function giveFind(ctx: Ctx, from: HeroClass, to: HeroClass, id: FindId): string | null {
   const a = heroOf(ctx, from);
   const b = heroOf(ctx, to);
   if (from === to || !a?.alive || !b?.alive || !FINDS[id] || isRune(id)) return 'err.noFind';
+  if (foesAwake(ctx.s)) return 'err.findFight';
   const given = takeFind(a, id);
   if (!given) return 'err.noFind';
   stowFind(b, id, given);

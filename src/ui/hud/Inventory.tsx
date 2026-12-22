@@ -8,7 +8,7 @@ import type { FindId } from '../../content/finds/finds';
 import { spellsOfSchool } from '../../content/spells';
 import { canUseFind } from '../../engine/finds/targets';
 import { valuablesWorth } from '../../engine/market';
-import { beltCount, canAct, canDrink, canUse, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
+import { beltCount, canAct, canDrink, canUse, foesAwake, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
 import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameState, type HeroClass, type ItemId, type TrinketId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -296,7 +296,8 @@ export function Inventory(props: {
           </Section>
           <Finds
             h={h}
-            others={s.heroes.filter((o) => o.id !== h.id && o.alive).map((o) => o.id)}
+            others={foesAwake(s) ? [] : s.heroes.filter((o) => o.id !== h.id && o.alive).map((o) => o.id)}
+            hint={foesAwake(s) ? t('err.findFight') : undefined}
             free={s.phase === 'heroes' && h.alive && !props.busy}
             on={props.finds}
             use={{ round: s.round, mine: s.phase === 'heroes' && h.alive && !props.busy && s.active === h.id, error: (id) => canUseFind(s, h, id), use: props.finds.use }}

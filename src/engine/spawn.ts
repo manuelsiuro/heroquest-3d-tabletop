@@ -44,6 +44,7 @@ export function addMonster(ctx: Ctx, type: MonsterType, x: number, y: number, ca
     phase: 1,
   };
   if (elite) applyElite(m, elite);
+  if (cause === 'boss' || cause === 'ritual') m.called = true;
   s.monsters.push(m);
   ctx.ev.push({ t: 'spawn', id: m.id, type, cause, ...(elite ? { elite } : {}) });
   return m;

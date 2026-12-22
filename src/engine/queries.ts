@@ -198,6 +198,9 @@ export const heroSpeed = (h: StatHero): number => sumParts(heroStatParts(h).spee
 export const heroRanged = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).ranged, against(foe));
 
 /** Strikes diagonally too (a staff). */
+/** Whether a foe is up and after the company. */
+export const foesAwake = (s: GameState): boolean => s.monsters.some((m) => m.alive && m.aware && !m.lurking);
+
 const heroReach = (h: StatHero) => findHas(h, 'reach') || Boolean(!h.finds.worn.weapon && h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
 
 export function heroSpells(h: HeroState): SpellDef[] {

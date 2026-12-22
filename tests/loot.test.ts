@@ -6,7 +6,7 @@ import { LOOT, dropChance } from '../src/content/loot';
 import { ASHGATE, BOARDS } from './fixtures/quests';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
-import { buy, canBuy } from '../src/engine/gear';
+import { buy, canBuy, tradeInRefund } from '../src/engine/gear';
 import * as dev from '../src/engine/devOps';
 import { beltTargets, boardOfState, canUse, inSmoke, spellTargets } from '../src/engine/queries';
 import { damageMonster, resolveAttack } from '../src/engine/combat';
@@ -99,7 +99,7 @@ describe('treasure deck', () => {
             expect(before.equipment.shield).toBeFalsy();
             expect(after.equipment.shield).toBe(true);
           }
-          expect(after.gold).toBe(before.gold);
+          expect(after.gold).toBe(before.gold + tradeInRefund(before, ev.gear));
         } else {
           expect(ev.gold).toBe(CACHE_GOLD);
           expect(after.gold).toBe(before.gold + CACHE_GOLD);

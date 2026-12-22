@@ -595,6 +595,8 @@ export interface MonsterState {
   elite?: EliteTrait;
   /** A skeleton that already rose from its bones once: its next death is final. */
   risen?: boolean;
+  /** Called up by another foe: it leaves no loot. */
+  called?: true;
   /** A ghoul hidden by a sarcophagus: unseen and unaware until a hero comes next to it. */
   lurking?: boolean;
   /** A cultist's ritual under way: the round it began. */
