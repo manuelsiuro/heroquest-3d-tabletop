@@ -1,5 +1,5 @@
 // Stat icons: one engraved glyph and one colour per stat, used wherever a stat is shown
-// (party setup, help, armory, inventory). Colours are picked to stay apart for colour-blind
+// (party setup, help, market, inventory). Colours are picked to stay apart for colour-blind
 // players too: the glyph shapes differ, the colour only helps.
 import type { CSSProperties } from 'react';
 import type { HeroClassDef } from '../../content/heroes';

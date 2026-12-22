@@ -10,7 +10,8 @@ export const TRADER_IDS = ['smith', 'apothecary', 'jeweller', 'scribe', 'peddler
 export type TraderId = (typeof TRADER_IDS)[number];
 
 /** The kinds of goods a trader deals in. */
-export type Trade = 'arms' | 'remedies' | 'jewels' | 'arcana';
+export const TRADES = ['arms', 'remedies', 'jewels', 'arcana'] as const;
+export type Trade = (typeof TRADES)[number];
 
 export interface TraderRule {
   trades: Trade[];

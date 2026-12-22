@@ -4,7 +4,8 @@ import { MONSTERS, isCreature } from '../../content/monsters';
 import { previewAttack, previewSpell } from '../../engine/combatPreview';
 import { attackTargets, boardOfState, canAct, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
-import { t } from '../../i18n';
+import { hasKey, t } from '../../i18n';
+import { lootList } from '../chronicle';
 import { eliteRule, foeBehaviour, pieceRule } from '../contentText';
 import { cap, monsterName, tr } from '../text';
 
@@ -21,8 +22,16 @@ function tipPiece(s: GameState, i: number): PieceState | null {
   return s.pieces?.find((p) => !p.gone && (p.y * w + p.x === i || p.tiles?.includes(i))) ?? null;
 }
 
+/** What lies on tile `i` for the taking, by name. */
+function tipLoot(s: GameState, i: number): string | null {
+  const w = boardOfState(s).w;
+  const pile = s.loot.find((l) => l.y * w + l.x === i);
+  return pile ? tr(lootList(pile)) : null;
+}
+
 /** What the ground tip would tell about tile `i`, or null when there is nothing to tell. */
 export function groundTipAt(s: GameState, i: number) {
+  const w = boardOfState(s).w;
   const tip = {
     terrain: terrainOf(s, i),
     vent: s.vents?.includes(i),
@@ -30,13 +39,16 @@ export function groundTipAt(s: GameState, i: number) {
     masonry: s.masonry?.includes(i),
     foe: tipFoe(s, i),
     piece: tipPiece(s, i),
+    loot: tipLoot(s, i),
+    chest: s.chests.find((c) => !c.opened && c.y * w + c.x === i),
+    trader: s.traders.find((x) => x.y * w + x.x === i),
   };
-  return tip.terrain || tip.vent || tip.cracked || tip.masonry || tip.foe || tip.piece ? tip : null;
+  return Object.values(tip).some(Boolean) ? tip : null;
 }
 
 /**
  * Hover or touch-tap inspector: the name, full stats, analytical Combat Preview, and rules of
- * what is on the tile (a foe, a thing to use, terrain, vent, crack, falling stones).
+ * what is on the tile (a foe, a trader, a chest, loot, a thing to use, terrain, vent, crack, falling stones).
  */
 export function GroundTip({
   state: s,
@@ -51,7 +63,7 @@ export function GroundTip({
 }) {
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
-  const { terrain, vent, cracked, masonry, foe, piece } = at;
+  const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader } = at;
   const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
   const active = s.phase === 'heroes' ? s.heroes.find((h) => h.id === s.active) : undefined;
   const spellPrev = foe && active && spell ? previewSpell(s, active.id, spell, foe.id) : null;
@@ -118,6 +130,25 @@ export function GroundTip({
           <span className="f-title block text-[0.82rem]">{t(`piece.${piece.type}`)}</span>
           <span className="block">{pieceRule(piece.type)}</span>
           {piece.type === 'lever' && <span className="block text-[#d6c6a8] italic">{t(piece.on ? 'hud.lever.on' : 'hud.lever.off')}</span>}
+        </span>
+      )}
+      {trader && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem]">{t(`trader.${trader.trader}.name`)}</span>
+          <span className="block">{t('tip.trader', { title: t(`trader.${trader.trader}.title`) })}</span>
+        </span>
+      )}
+      {/* a trapped chest looks like a plain one: it has no name of its own */}
+      {chest && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem]">{t(hasKey(`chest.${chest.kind}`) ? `chest.${chest.kind}` : 'hud.obj.chest')}</span>
+          <span className="block">{t(chest.locked ? 'tip.chest.locked' : 'tip.chest')}</span>
+        </span>
+      )}
+      {loot && !foe && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem]">{t('tip.loot')}</span>
+          <span className="block">{cap(loot)}</span>
         </span>
       )}
       {vent && (

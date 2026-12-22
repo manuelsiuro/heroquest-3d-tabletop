@@ -51,6 +51,7 @@ export function useGameKeys(o: {
       [KEYS.treasure[0]]: () => o.act('treasure'),
       [KEYS.traps[0]]: () => o.act('traps'),
       [KEYS.use[0]]: () => o.act('use'),
+      [KEYS.trade[0]]: () => o.act('trade'),
       [KEYS.door[0]]: () => o.act('door'),
       [KEYS.bash[0]]: () => o.act('bash'),
       [KEYS.drink[0]]: () => o.act('drink'),

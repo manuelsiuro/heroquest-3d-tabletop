@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
+import { findText } from '../findText';
 import { questT } from '../text';
 import { QUESTS, questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
-import { pendingOffer, type Campaign } from '../../engine/campaign';
+import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import type { TrinketId } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Icon, IconName } from '../forge/icons';
+import { FindArt } from '../forge/itemArt';
 import { FramedPortrait } from '../forge/parts';
 import { StatSocket } from '../forge/screen';
 import { TrinketBadge } from '../forge/trinket';
@@ -23,17 +25,20 @@ import type { QuestEnd } from './Game';
 export function Results({
   end,
   campaign,
+  before,
   onCamp,
   onRetry,
-  onArmory,
+  onMarket,
   onPick,
   onDescend,
 }: {
   end: QuestEnd;
   campaign: Campaign;
+  /** The campaign as the quest began: what the heroes have since is what they gained. */
+  before: Campaign;
   onCamp(): void;
   onRetry(): void;
-  onArmory?(): void;
+  onMarket?(): void;
   onPick(trinket: TrinketId | null): void;
   /** A delve floor won with more below: go down the stair. */
   onDescend?(): void;
@@ -56,6 +61,11 @@ export function Results({
     const timers = alive.map((p, i) => window.setTimeout(() => menuStage.play(p.cls, 'cheer'), 700 + i * 260));
     return () => timers.forEach(clearTimeout);
   }, [end, campaign.party]);
+
+  // the quest's prize first (a rune the company knew already is no gain)
+  const { prize } = end.state;
+  const gained = end.won ? findsGained(before.party, end.state.heroes) : [];
+  const finds = prize && gained.includes(prize) ? [prize, ...gained.filter((_, i) => i !== gained.indexOf(prize))] : gained;
 
   const stats: Array<{ icon: IconName; label: string; value: number }> = [
     { icon: 'hourglass', label: t('result.rounds'), value: end.stats.rounds },
@@ -98,6 +108,22 @@ export function Results({
             {t('result.lootGold', { n: end.stats.loot })}
           </p>
         )}
+        {finds.length > 0 && (
+          <div className="pointer-events-auto w-full">
+            <h2 className="f-kicker mb-1">{t('result.finds')}</h2>
+            <ul className="scroll-y flex max-h-[19vh] flex-wrap justify-center gap-1.5">
+              {finds.map((id, i) => (
+                <li key={`${id}${i}`} className="f-socket flex items-center gap-1.5 py-1 pr-2.5 pl-1 text-left" title={findText(id)}>
+                  <FindArt id={id} size={34} />
+                  <span className="font-display text-[0.78rem] leading-tight font-bold text-[#f0dcb4]">
+                    {t(`item.${id}.name`)}
+                    {i === 0 && id === prize && <span className="block text-[0.66rem] text-[#e8c27a]">{t('result.prize')}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
         {end.state.sidequests?.length ? (
           <>
@@ -134,10 +160,10 @@ export function Results({
               {t('result.retry')}
             </button>
           )}
-          {end.won && onArmory && (
-            <button className="f-btn" onClick={onArmory}>
-              <Icon name="shield" size={16} />
-              {t('campaign.armory')}
+          {end.won && onMarket && (
+            <button className="f-btn" onClick={onMarket}>
+              <Icon name="coin" size={16} />
+              {t('campaign.market')}
             </button>
           )}
           {onDescend && delve ? (

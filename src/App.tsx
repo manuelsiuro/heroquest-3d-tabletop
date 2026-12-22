@@ -23,7 +23,7 @@ import { SettingsPanel } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
 import { PartySetup } from "./ui/screens/PartySetup";
 import { CampaignScreen } from "./ui/screens/Campaign";
-import { Armory } from "./ui/screens/Armory";
+import { Market } from "./ui/screens/Market";
 import type { QuestEnd } from "./ui/screens/Game";
 import { Results } from "./ui/screens/Results";
 import { FigureGate } from "./ui/components/FigureGate";
@@ -48,7 +48,7 @@ export type Screen =
   | { id: "title" }
   | { id: "party" }
   | { id: "camp" }
-  | { id: "armory" }
+  | { id: "market" }
   | { id: "delve" }
   | { id: "custom" }
   | { id: "descend"; questId: string; mutators?: DelveMutator[] }
@@ -247,7 +247,7 @@ export default function App() {
           <CampaignScreen
             campaign={campaign}
             onStart={(id) => startQuest(id)}
-            onArmory={() => setScreen({ id: "armory" })}
+            onMarket={() => setScreen({ id: "market" })}
             onBack={() => setScreen({ id: "title" })}
             onHelp={openHelp}
             onSettings={openSettings}
@@ -262,9 +262,9 @@ export default function App() {
         </>
       ) : null;
       break;
-    case "armory":
+    case "market":
       body = campaign ? (
-        <Armory
+        <Market
           campaign={campaign}
           onChange={updateCampaign}
           onDone={() => setScreen({ id: "camp" })}
@@ -275,7 +275,7 @@ export default function App() {
       body = (
         <DelveScreen
           onBegin={(id, mutators) => startQuest(id, mutators)}
-          onArmory={campaign ? () => setScreen({ id: "armory" }) : undefined}
+          onMarket={campaign ? () => setScreen({ id: "market" }) : undefined}
           onBack={() => setScreen({ id: "title" })}
         />
       );
@@ -352,7 +352,8 @@ export default function App() {
             if (screen.custom) newGame(screen.end.state.questId, undefined, true);
             else startQuest(screen.end.state.questId);
           }}
-          onArmory={!screen.custom ? () => setScreen({ id: "armory" }) : undefined}
+          onMarket={!screen.custom ? () => setScreen({ id: "market" }) : undefined}
+          before={screen.before}
           onDescend={screen.custom ? undefined : descendFrom(screen.end)}
           onPick={(pick) => {
             if (screen.custom) return;

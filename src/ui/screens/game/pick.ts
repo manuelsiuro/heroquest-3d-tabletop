@@ -1,12 +1,18 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, interactTargets, pieceById, pieceTargets, reachable, type InteractKind } from '../../../engine/queries';
-import type { Action, GameState, HeroClass, PieceState } from '../../../engine/types';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, interactTargets, pieceById, pieceTargets, reachable, touching, type InteractKind } from '../../../engine/queries';
+import { tradersNear } from '../../../engine/trade';
+import type { Action, GameState, HeroClass, HeroState, PieceState, TraderState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
 import { modeAction, modePicksTile, type Mode } from './modes';
 
 export type PickOutcome =
-  | { dispatch: Action }
+  /** `trade`: a walk to a trader's side, to deal with them on arrival. */
+  | { dispatch: Action; trade?: string }
+  /** A trader (their id) beside the hero. */
+  | { trade: string }
+  /** Says what stands on this tile. */
+  | { tip: number }
   /** A tap that could hurt or strand the company: the first tap only says what a second would do. */
   | { confirm: PieceState; action: Action }
   /** Multiple interactables share the tapped tile: ask the player which one to use. */
@@ -28,6 +34,19 @@ const OVER_FLOOR: Partial<Record<InteractKind, true>> = { chandelier: true, brid
 function barrelAt(s: GameState, i: number): PieceState | undefined {
   const w = boardOfState(s).w;
   return s.pieces?.find((p) => p.type === 'barrel' && !p.gone && p.y * w + p.x === i);
+}
+
+/** A trader deals with a hero beside them; the hero walks there by the shortest way when they can. */
+function traderPick(s: GameState, h: HeroState, t: TraderState): PickOutcome {
+  const b = boardOfState(s);
+  if (tradersNear(s, b, h).includes(t)) return { trade: t.id };
+  let best: { x: number; y: number; steps: number } | null = null;
+  for (const [i, path] of reachable(s, h.id)) {
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    if ((!best || path.length < best.steps) && touching(s, b, x, y, t.x, t.y)) best = { x, y, steps: path.length };
+  }
+  return best ? { dispatch: { a: 'move', x: best.x, y: best.y }, trade: t.id } : { tip: t.y * b.w + t.x };
 }
 
 /** `targets`: what the current mode can pick (see modes.ts). */
@@ -70,6 +89,8 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
     if (block) return { toast: block, error: true };
   }
   if (tileId == null) return null;
+  const trader = s.explored[tileId] === 1 && s.traders.find((t) => t.y * b.w + t.x === tileId);
+  if (trader) return traderPick(s, hh, trader);
   const x = tileId % b.w;
   const y = Math.floor(tileId / b.w);
   // what the hero can use on the tapped tile (any tile of its footprint), as the engine lists it

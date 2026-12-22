@@ -29,7 +29,7 @@ export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId
     s.loot.push(pile);
   }
   if (finds.length) pile.finds = [...(pile.finds ?? []), ...finds];
-  ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from });
+  ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from, ...(pile.finds ? { finds: pile.finds.slice() } : {}) });
 }
 
 /** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss or an elite always leaves something. */
@@ -58,7 +58,7 @@ function takeLoot(ctx: Ctx, h: HeroState, index: number, end: boolean) {
   const gold = foundGold(h, pile.gold);
   h.gold += gold;
   for (const it of pile.items) addConsumable(h, it);
-  ctx.ev.push({ t: 'gather', hero: h.id, id: pile.id, gold, items: pile.items, ...(end ? { end: true } : {}) });
+  ctx.ev.push({ t: 'gather', hero: h.id, id: pile.id, gold, items: pile.items, ...(pile.finds ? { finds: pile.finds } : {}), ...(end ? { end: true } : {}) });
   for (const id of pile.finds ?? []) gainFind(ctx, h.id, id);
 }
 

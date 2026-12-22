@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { HEROES } from '../../content/heroes';
 import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
+import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/habitats';
+import { FIND_IDS } from '../../content/finds/finds';
 import { MONSTERS } from '../../content/monsters';
+import { TRADER_IDS } from '../../content/traders';
 import { MONSTER_TYPES } from '../../engine/types';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
@@ -16,7 +19,9 @@ import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { RuneFace, SchoolIcon } from '../components/art';
 import { heroBaseStats, StatIcon } from '../forge/stats';
+import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
+import { TraderPortrait, tradesOf } from '../market/Trader';
 import { ItemArt } from '../forge/itemArt';
 import { SpellArt } from '../forge/spellArt';
 import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, spellDesc, terrainRule, trinketRule } from '../contentText';
@@ -24,7 +29,7 @@ import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
-const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'foes', 'dungeon', 'controls'] as const;
+const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'finds', 'foes', 'dungeon', 'controls'] as const;
 type Tab = (typeof TABS)[number];
 
 /** One event card in a list: its name and copies (a boon's name in gold), then what it does. */
@@ -55,6 +60,63 @@ const FOES: readonly MonsterType[] = MONSTER_TYPES;
 
 /** Things to use in a room (a new kind must be listed); a portcullis comes with its lever. */
 const PIECES = PIECE_TYPES;
+
+/** A table of foes: their dice, and how each fights. `lore`: a line on each (the catalogue's creatures have none). */
+function FoeTable({ types, lore }: { types: readonly MonsterType[]; lore?: boolean }) {
+  return (
+    <table className="w-full text-left text-[0.9rem] text-[#e3d3b4]">
+      <thead className="f-kicker !text-[0.58rem] !tracking-[0.08em]">
+        <tr>
+          <th className="py-1 font-normal">{t('help.foe')}</th>
+          {(['body', 'attack', 'defence', 'mind', 'speed'] as const).map((k) => (
+            <th key={k} className="px-1 py-1 text-center font-normal" title={t(`stat.${k}`)}>
+              <StatIcon stat={k} size={15} label={t(`stat.${k}`)} className="justify-center" />
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {types.map((m) => {
+          const d = MONSTERS[m];
+          const ways = foeBehaviour(m);
+          return (
+            <tr key={m} className="border-t border-[rgba(200,160,110,0.14)]">
+              <td className="py-1.5">
+                <span className="font-bold text-[#f0dcb4]">{t(`monster.${m}`)}</span>
+                {lore && <span className="block text-[0.75rem] text-[#a8977a]">{t(`monster.${m}.lore`)}</span>}
+                {ways && <span className="mt-0.5 block text-[0.8rem] leading-snug text-[#d9b277]">{ways}</span>}
+              </td>
+              <td className="f-num text-center">{d.body}</td>
+              <td className="f-num text-center">{d.atk}</td>
+              <td className="f-num text-center">{d.def}</td>
+              <td className="f-num text-center">{d.mind}</td>
+              <td className="f-num text-center">{d.speed}+</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+/** Creatures that live together, folded away until asked for (their table is made only then). */
+function FoeGroup({ title, types }: { title: string; types: readonly MonsterType[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="border-t border-[rgba(200,160,110,0.14)]" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-bold text-[#f0dcb4]">
+        <Icon name="forward" size={14} className={`shrink-0 text-[#d9a35a] transition-transform ${open ? 'rotate-90' : ''}`} />
+        <span className="min-w-0 flex-1">{title}</span>
+        <span className="f-num text-[0.8rem] font-normal text-[#a8977a]">{types.length}</span>
+      </summary>
+      {open && (
+        <div className="pb-3">
+          <FoeTable types={types} />
+        </div>
+      )}
+    </details>
+  );
+}
 
 export function Help({ onClose }: { onClose(): void }) {
   const lang = useLang();
@@ -211,51 +273,42 @@ export function Help({ onClose }: { onClose(): void }) {
             <Section title={t('help.deck.title')} body={t('help.deck.body', { cards: CARDS.length, gold: CACHE_GOLD })} />
           </>
         )}
+        {tab === 'finds' && (
+          <>
+            <Section title={t('help.finds.title')} body={t('help.finds.body', { n: FIND_IDS.length })} />
+            <Section title={t('help.wear.title')} body={t('help.wear.body')} />
+            <Section title={t('help.gems.title')} body={t('help.gems.body')} />
+            <Section title={t('help.traders.title')} body={t('help.traders.body')} />
+            <ul className="grid gap-2.5 sm:grid-cols-2">
+              {TRADER_IDS.map((id) => {
+                const trades = tradesOf(id);
+                return (
+                  <li key={id} className="flex items-start gap-2.5">
+                    <TraderPortrait id={id} size={48} />
+                    <p className="min-w-0 text-[0.88rem] leading-snug text-[#cdbb98]">
+                      <span className="block font-bold text-[#f0dcb4]">
+                        {t(`trader.${id}.title`)} <span className="font-normal text-[#a8977a]">· {t(`trader.${id}.name`)}</span>
+                      </span>
+                      {trades ? t('help.trader.deals', { trades }) : t('help.trader.all')}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
         {tab === 'foes' && (
           <>
             <p className="mb-3 text-[0.95rem] text-[#e3d3b4]">{t('help.foes.body')}</p>
-            <table className="w-full text-left text-[0.9rem] text-[#e3d3b4]">
-              <thead className="f-kicker !text-[0.58rem] !tracking-[0.08em]">
-                <tr>
-                  <th className="py-1 font-normal">{t('help.foe')}</th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.body')}>
-                    <StatIcon stat="body" size={15} label={t('stat.body')} className="justify-center" />
-                  </th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.attack')}>
-                    <StatIcon stat="attack" size={15} label={t('stat.attack')} className="justify-center" />
-                  </th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.defence')}>
-                    <StatIcon stat="defence" size={15} label={t('stat.defence')} className="justify-center" />
-                  </th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.mind')}>
-                    <StatIcon stat="mind" size={15} label={t('stat.mind')} className="justify-center" />
-                  </th>
-                  <th className="px-1 py-1 text-center font-normal" title={t('stat.speed')}>
-                    <StatIcon stat="speed" size={15} label={t('stat.speed')} className="justify-center" />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {FOES.map((m) => {
-                  const d = MONSTERS[m];
-                  const ways = foeBehaviour(m);
-                  return (
-                    <tr key={m} className="border-t border-[rgba(200,160,110,0.14)]">
-                      <td className="py-1.5">
-                        <span className="font-bold text-[#f0dcb4]">{t(`monster.${m}`)}</span>
-                        <span className="block text-[0.75rem] text-[#a8977a]">{t(`monster.${m}.lore`)}</span>
-                        {ways && <span className="mt-0.5 block text-[0.8rem] leading-snug text-[#d9b277]">{ways}</span>}
-                      </td>
-                      <td className="f-num text-center">{d.body}</td>
-                      <td className="f-num text-center">{d.atk}</td>
-                      <td className="f-num text-center">{d.def}</td>
-                      <td className="f-num text-center">{d.mind}</td>
-                      <td className="f-num text-center">{d.speed}+</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <FoeTable types={FOES} lore />
+            <h3 className="f-title mt-6 mb-2 text-[1.02rem]">{t('help.foes.habitats')}</h3>
+            {HABITAT_IDS.map((id) => (
+              <FoeGroup key={id} title={t(`habitat.${id}`)} types={HABITATS[id].kinds} />
+            ))}
+            <div className="mt-4">
+              <FoeGroup title={t('help.foes.named')} types={NAMED} />
+              <FoeGroup title={t('help.foes.lords')} types={LORD_IDS} />
+            </div>
             <div className="mt-5">
               <Section
                 title={t('help.elites.title')}

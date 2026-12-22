@@ -21,7 +21,9 @@ import {
   type InteractTarget,
   pieceTargets,
   spellTargets,
+  boardOfState,
 } from '../../engine/queries';
+import { tradersNear } from '../../engine/trade';
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
 import { useCssVarHeight } from '../components/hooks';
@@ -36,7 +38,7 @@ import { keyOf } from './keys';
 export type Menu = null | 'spells' | 'belt';
 
 /** The actions the bar asks the game to do (the spellbook and the belt open its own lists). */
-export type ActId = 'roll' | 'attack' | 'skill' | 'undo' | 'door' | 'bash' | 'use' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
+export type ActId = 'roll' | 'attack' | 'skill' | 'undo' | 'door' | 'bash' | 'use' | 'trade' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
 
 interface Btn {
   id: ActId | NonNullable<Menu>;
@@ -220,6 +222,16 @@ export const ActionBar = memo(function ActionBar(props: {
           code: keyOf('use'),
           enabled: acting && (inter.length > 0 || disarmable(s, h).length > 0),
           show: inter.length > 0 || disarmable(s, h).length > 0,
+          primary: true,
+        },
+        {
+          id: 'trade',
+          icon: 'coin',
+          label: t('act.trade'),
+          tip: t('tip.trade'),
+          code: keyOf('trade'),
+          enabled: true,
+          show: tradersNear(s, boardOfState(s), h).length > 0,
           primary: true,
         },
         {

@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
-import { MUTATOR_DEFS, WOUND_HEAL_COST } from '../../content/difficulty';
+import { questDepth } from '../../content/depth';
+import { MUTATOR_DEFS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
-import { canHealWound, healWound, type Campaign } from '../../engine/campaign';
-import { DELVE_MUTATORS, HERO_ORDER, type DelveMutator, type HeroClass } from '../../engine/types';
+import type { Campaign } from '../../engine/campaign';
+import { DELVE_MUTATORS, type DelveMutator, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
-import { FramedPortrait } from '../forge/parts';
 import { ScreenHeader } from '../forge/screen';
+import { CampStall } from '../market/CampStall';
+import { HeroStats, HeroTabs } from '../market/HeroBar';
+import { HeroPack } from '../market/HeroPack';
+import { TraderWords } from '../market/Trader';
 import { useMenuStage } from '../stage/menuStage';
 
 /** The sizes a player may choose (the stress maps and the shape gallery only on the developer's server). */
@@ -43,7 +47,7 @@ function Choice<T extends string | number>({ label, value, options, set }: { lab
 }
 
 /** The Deep Vaults: generated floors beside the campaign. Size, number of floors and seed, then down the stair. */
-export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onArmory?(): void }) {
+export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onMarket?(): void }) {
   useLang();
   useMenuStage('gate');
   const [size, setSize] = useState<DelveSize>('long');
@@ -120,10 +124,10 @@ export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMu
             </fieldset>
           </div>
           <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4">
-            {props.onArmory && (
-              <button className="f-btn !min-h-[52px]" onClick={props.onArmory}>
-                <Icon name="shield" size={18} />
-                {t('campaign.armory')}
+            {props.onMarket && (
+              <button className="f-btn !min-h-[52px]" onClick={props.onMarket}>
+                <Icon name="coin" size={18} />
+                {t('campaign.market')}
               </button>
             )}
             <button
@@ -142,20 +146,21 @@ export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMu
 }
 
 /**
- * The wayfarer camp between two delve floors: pre-generates the next floor and lets the party
- * buy discounted consumables (or tend Grimdark wounds) from the traveling merchant before descending.
+ * The camp on the stair between two delve floors: the next floor is generated meanwhile, and the
+ * company trades with the peddler, stocked for the depth below, and tends its wounds.
  */
 export function DescendScreen(props: {
   questId: string;
   floor: number;
   floors: number;
   campaign?: Campaign;
-  onCampaign?(c: Campaign): void;
+  onCampaign(c: Campaign): void;
   onReady(): void;
 }) {
   useLang();
   const { questId, campaign, onCampaign, onReady } = props;
   const [who, setWho] = useState<HeroClass>('sellsword');
+  const [pack, setPack] = useState(false);
   useEffect(() => {
     questById(questId);
   }, [questId]);
@@ -166,49 +171,22 @@ export function DescendScreen(props: {
         <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-3">
           <div className="text-center">
             <p className="f-kicker">{t('merchant.kicker')}</p>
-            <h1 className="f-title text-[1.7rem] leading-tight sm:text-[2rem]">{t('delve.loading', { floor: props.floor, floors: props.floors })}</h1>
+            <h1 className="f-title text-[1.5rem] leading-tight sm:text-[2rem]">{t('delve.loading', { floor: props.floor, floors: props.floors })}</h1>
             <p className="mt-1 text-[0.9rem] text-[#cdbb98] italic">{t('merchant.intro')}</p>
           </div>
-          {campaign && onCampaign && hero && (
+          {campaign && hero && (
             <>
-              <div className="flex justify-center gap-2" role="tablist" aria-label={t('campaign.party')}>
-                {HERO_ORDER.map((c) => {
-                  const h = campaign.party.find((x) => x.cls === c)!;
-                  return (
-                    <button
-                      key={c}
-                      role="tab"
-                      aria-selected={c === who}
-                      className={`f-tab ${c === who ? 'is-on' : ''}`}
-                      onClick={() => {
-                        audio.play('click');
-                        setWho(c);
-                      }}
-                    >
-                      <FramedPortrait cls={c} size={42} hot={c === who} dim={c !== who} />
-                      <span className="f-num flex items-center gap-0.5 text-[0.75rem] text-[#e8c27a]">
-                        <Icon name="coin" size={11} />
-                        {h.gold}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              {(hero.wounds ?? 0) > 0 && (
-                <div className="flex items-center justify-between gap-2 rounded-sm border border-[rgba(255,122,106,0.45)] bg-[rgba(70,18,14,0.5)] px-3 py-1.5">
-                  <span className="text-[0.8rem] font-semibold text-[#ffd5ce]">{t('wound.badge', { n: hero.wounds! })}</span>
-                  <button
-                    className={`f-btn !min-h-8 !px-2.5 !text-[0.76rem] ${canHealWound(hero) ? '' : 'f-btn-ember'}`}
-                    disabled={Boolean(canHealWound(hero))}
-                    onClick={() => {
-                      audio.play('heal');
-                      onCampaign(healWound(campaign, who));
-                    }}
-                  >
-                    {t('wound.heal', { cost: WOUND_HEAL_COST })}
-                  </button>
-                </div>
-              )}
+              <TraderWords id="peddler" portrait={56} />
+              <HeroTabs party={campaign.party} who={who} onPick={setWho} size={44} />
+              <HeroStats h={hero} onPack={() => setPack(true)} />
+              <CampStall
+                campaign={campaign}
+                who={who}
+                trader="peddler"
+                depth={questDepth(questById(questId))}
+                services={campaign.party.some((h) => h.wounds) ? ['heal'] : undefined}
+                onChange={onCampaign}
+              />
             </>
           )}
         </div>
@@ -226,6 +204,7 @@ export function DescendScreen(props: {
           </button>
         </div>
       </article>
+      {campaign && pack && <HeroPack campaign={campaign} who={who} onWho={setWho} onChange={onCampaign} onClose={() => setPack(false)} />}
     </div>
   );
 }

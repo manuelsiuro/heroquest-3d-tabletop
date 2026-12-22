@@ -1,7 +1,7 @@
-// The Armory items' (and the Deep Vaults' valuables') pictures, rendered in Blender (blender/items.py) to public/items/<id>.webp.
+// The items' and valuables' pictures, rendered in Blender (blender/items.py) to public/items/<id>.webp.
 import { catalogueUrl } from '../../lib/catalogueUrl';
 import type { FindId } from '../../content/finds/finds';
-import type { ItemId, TrinketId, ValuableId } from '../../engine/types';
+import type { Goods, ItemId, TrinketId, ValuableId } from '../../engine/types';
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -9,7 +9,7 @@ export const itemPicture = (id: ItemId | TrinketId | ValuableId) => `${BASE}item
 
 const findPicture = (id: FindId) => catalogueUrl(`relics/${id}.webp`);
 
-/** A Deep Vaults find's picture in a socket. */
+/** A find's picture in a socket. */
 export function FindArt({ id, size = 56 }: { id: FindId; size?: number }) {
   return (
     <span className="f-socket f-item relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
@@ -26,3 +26,7 @@ export function ItemArt({ id, size = 56, className = '' }: { id: ItemId | Trinke
     </span>
   );
 }
+
+/** The picture of anything a trader deals in. */
+export const GoodsArt = ({ goods, size }: { goods: Goods; size: number }) =>
+  'find' in goods ? <FindArt id={goods.find} size={size} /> : <ItemArt id={'item' in goods ? goods.item : goods.valuable} size={size} />;

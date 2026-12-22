@@ -16,7 +16,7 @@ import { useMenuStage, useShort } from '../stage/menuStage';
 export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
-  onArmory(): void;
+  onMarket(): void;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -68,9 +68,9 @@ export function CampaignScreen(props: {
   const tools = (
     <div className="pointer-events-auto flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {short && !tall && (
-        <button className="f-btn" onClick={props.onArmory}>
-          <Icon name="shield" size={18} />
-          {t('campaign.armory')}
+        <button className="f-btn" onClick={props.onMarket}>
+          <Icon name="coin" size={18} />
+          {t('campaign.market')}
         </button>
       )}
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
@@ -117,13 +117,13 @@ export function CampaignScreen(props: {
         })}
       </ul>
       {tall ? (
-        <button className="f-btn f-btn-icon mb-5 ml-1" onClick={props.onArmory} aria-label={t('campaign.armory')} title={t('campaign.armory')}>
-          <Icon name="shield" size={20} />
+        <button className="f-btn f-btn-icon mb-5 ml-1" onClick={props.onMarket} aria-label={t('campaign.market')} title={t('campaign.market')}>
+          <Icon name="coin" size={20} />
         </button>
       ) : (
-        <button className="f-btn mb-5 ml-1" onClick={props.onArmory}>
-          <Icon name="shield" size={18} />
-          {t('campaign.armory')}
+        <button className="f-btn mb-5 ml-1" onClick={props.onMarket}>
+          <Icon name="coin" size={18} />
+          {t('campaign.market')}
         </button>
       )}
     </div>

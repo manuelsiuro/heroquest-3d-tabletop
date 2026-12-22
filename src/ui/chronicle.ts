@@ -1,15 +1,17 @@
 // Engine events → chronicle lines (translated on display).
 
 import { DREAD } from '../content/dread';
+import type { FindId } from '../content/finds/finds';
 import type { EventCardId } from '../content/events';
 import { MONSTERS } from '../content/monsters';
 import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
 import { monsterVisible, visibleOf } from '../engine/queries';
-import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, Goods, type HeroClass, type ValuableId } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
+import { goodsKey } from './goodsText';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
 
@@ -25,15 +27,12 @@ export interface LogLine {
 // unique across reloads (saved logs keep their ids)
 let nextId = Date.now() * 1000;
 
-/** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held (a Deep Vaults chest: valuables, gear). */
-/** What changed hands in a trade. */
-const goodsName = (g: Goods): TextRef => ref(`item.${Object.values(g)[0]}.name`);
-
-function lootList(gold: number, items: ConsumableId[], relic?: string, valuables: ValuableId[] = [], gear?: string): TextRef {
+/** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held. */
+export function lootList({ gold, items, finds = [], valuables = [], gear, relic }: { gold: number; items: ConsumableId[]; finds?: FindId[]; valuables?: ValuableId[]; gear?: ItemId; relic?: string }): TextRef {
   const parts: TextRef[] = [];
   if (gold) parts.push(ref('log.gold', { n: gold }));
   if (gear) parts.push(ref(`item.${gear}.name`));
-  for (const it of items) parts.push(ref(`item.${it}.name`));
+  for (const it of [...items, ...finds]) parts.push(ref(`item.${it}.name`));
   for (const v of valuables) parts.push(ref(`valuable.${v}.name`));
   if (relic) parts.push(ref('log.relic', { relic: ref(`relic.${relic}`) }));
   return parts.length ? parts.reduce((acc, p, i) => (i === 0 ? p : ref('{a}{sep}{b}', { a: acc, sep: ', ', b: p }))) : ref('misc.none');
@@ -49,13 +48,15 @@ export function lootGoldOf(lines: LogLine[]): number {
 /**
  * What the chronicle remembers between the events of one step (the game screen narrates them one
  * at a time): the dungeon event card being played, whether an unseen arrival was told already,
- * and the hero who just took a step (traps found then are the owl lens's, not a search's).
+ * the hero who just took a step (traps found then are the owl lens's, not a search's), and the finds
+ * a line has just named with whoever takes them (their own event then needs no line).
  */
 export interface Narration {
   card: string | null;
   erupted: boolean;
   hiddenSpawn: boolean;
   stepped?: HeroClass | null;
+  named?: { hero: HeroClass; finds: FindId[] };
 }
 export const newNarration = (): Narration => ({ card: null, erupted: false, hiddenSpawn: false, stepped: null });
 
@@ -171,8 +172,9 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'chest': {
         // a Deep Vaults chest says what kind it was (a heap is searched, a strongbox opened)
-        const kind = s.chests.find((c) => c.id === e.id)?.kind;
-        push(ref(kind ? `log.open.${kind}` : 'log.chest', { hero: heroName(e.hero), loot: lootList(e.gold, e.items, e.relic, e.valuables, e.gear) }), 'treasure');
+        const { kind, finds } = s.chests.find((c) => c.id === e.id) ?? {};
+        push(ref(kind ? `log.open.${kind}` : 'log.chest', { hero: heroName(e.hero), loot: lootList({ ...e, finds }) }), 'treasure');
+        nar.named = { hero: e.hero, finds: finds?.slice() ?? [] };
         break;
       }
       case 'lockpick':
@@ -180,7 +182,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else push(ref(e.ok ? 'log.lockpick' : 'log.lockpickFail', { hero: heroName(e.hero), die: e.die, bonus: e.bonus, need: e.need }), e.ok ? 'treasure' : 'info');
         break;
       case 'trade':
-        push(ref(e.sold ? 'log.sell' : 'log.buy', { hero: heroName(e.hero), what: goodsName(e.goods), gold: e.gold }), 'treasure');
+        push(ref(e.sold ? 'log.sell' : 'log.buy', { hero: heroName(e.hero), what: ref(goodsKey(e.goods)), gold: e.gold }), 'treasure');
+        if (!e.sold && 'find' in e.goods) nar.named = { hero: e.hero, finds: [e.goods.find] };
         break;
       case 'flare':
         push(ref('log.flare', { hero: heroName(e.hero) }), 'info');
@@ -210,12 +213,13 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'loot': {
         // `from` is the slain monster (a developer cheat drops loot from nobody)
         const m = s.monsters.find((mm) => mm.id === e.from);
-        const loot = lootList(e.gold, e.items);
+        const loot = lootList(e);
         push(m ? ref('log.loot', { monster: monsterName(m), loot }) : ref('log.lootFound', { loot }), 'treasure');
         break;
       }
       case 'gather':
-        push(ref(e.end ? 'log.gatherEnd' : 'log.gather', { hero: heroName(e.hero), loot: lootList(e.gold, e.items), gold: e.gold }), 'treasure');
+        push(ref(e.end ? 'log.gatherEnd' : 'log.gather', { hero: heroName(e.hero), loot: lootList(e), gold: e.gold }), 'treasure');
+        nar.named = { hero: e.hero, finds: e.finds?.slice() ?? [] };
         break;
       case 'empty':
         push(ref('log.empty', { hero: heroName(e.hero) }));
@@ -427,9 +431,12 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'chill':
         push(ref('log.chill', { monster: mon(e.id), hero: heroName(e.hero), n: e.amount }), 'danger');
         break;
-      case 'findGain':
-        push(ref('log.find.gain', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
+      case 'findGain': {
+        const at = nar.named?.hero === e.hero ? nar.named.finds.indexOf(e.id) : -1;
+        if (at >= 0) nar.named!.finds.splice(at, 1);
+        else push(ref('log.find.gain', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
         break;
+      }
       case 'findWear':
         if (e.id) push(ref('log.find.wear', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
         break;

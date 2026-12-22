@@ -958,9 +958,9 @@ export type GameEvent =
    * A slain monster (`from`, a monster id) dropped loot; merged into a pile already there (same id,
    * new totals). `from` is 'event' for a pile a dungeon event left, 'room' for a room's cache.
    */
-  | { t: 'loot'; id: string; x: number; y: number; gold: number; items: ConsumableId[]; from: string }
+  | { t: 'loot'; id: string; x: number; y: number; gold: number; items: ConsumableId[]; from: string; finds?: FindId[] }
   /** A hero picked loot up; `end` when it was gathered at victory. */
-  | { t: 'gather'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; end?: boolean }
+  | { t: 'gather'; hero: HeroClass; id: string; gold: number; items: ConsumableId[]; finds?: FindId[]; end?: boolean }
   | { t: 'smoke'; x: number; y: number; r: number }
   | { t: 'smokeFade'; x: number; y: number }
   /** Tiles (y*w+x) whose terrain changed to `terrain` (null: plain again). */

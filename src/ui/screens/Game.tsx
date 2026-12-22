@@ -48,6 +48,8 @@ import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { LevelUpChoice } from '../hud/Growth';
+import { tradersNear } from '../../engine/trade';
+import { TradePanel } from '../hud/TradePanel';
 import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
@@ -135,6 +137,8 @@ export function Game(props: {
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
   const [inventory, setInventory] = useState<HeroClass | null>(null);
   const [levelMap, setLevelMap] = useState(false);
+  /** The trader (their id) the active hero is dealing with. */
+  const [trade, setTrade] = useState<string | null>(null);
   /** A delve hero's level choice: the hero it was opened for (the inventory, the developer tool), and the round it was put off in. */
   const [growFor, setGrowFor] = useState<HeroClass | null>(null);
   const [growLater, setGrowLater] = useState(0);
@@ -182,6 +186,8 @@ export function Game(props: {
   const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
   const grower = waiting.find((x) => x.id === growFor) ?? (growLater !== s.round ? (waiting.find((x) => x.id === s.active) ?? waiting[0]) : undefined);
   useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove ?? hover, busy });
+
+  const dealer = h && trade ? tradersNear(s, boardOfState(s), h).find((x) => x.id === trade) : undefined;
 
   // ---------------------------------------------------------------- feedback
   const showToast = useCallback(
@@ -402,6 +408,15 @@ export function Game(props: {
   }, [s, busy]);
 
   // ---------------------------------------------------------------- picking
+  /** Opens a trader's counter, if the active hero stands beside them. */
+  const openTrade = useCallback((id?: string) => {
+    const cur = sRef.current;
+    if (busyRef.current || cur.phase !== 'heroes') return;
+    const near = tradersNear(cur, boardOfState(cur), activeHero(cur));
+    const met = id ? near.find((x) => x.id === id) : near[0];
+    if (met) setTrade(met.id);
+  }, []);
+
   /**
    * A tap that could hurt or strand the company (a chandelier, a bridge, a barrel with a hero in its
    * blast): the first tap says what a second one would do.
@@ -452,8 +467,15 @@ export function Game(props: {
         }
         setPendingMove(null);
       }
-      void dispatch(out.dispatch);
-    } else if ('choose' in out) {
+      const walkTo = out.trade;
+      void dispatch(out.dispatch).then(() => {
+        if (walkTo) openTrade(walkTo);
+      });
+    } else if ('trade' in out) {
+      audio.play('click');
+      openTrade(out.trade);
+    } else if ('tip' in out) setGroundTip({ tile: out.tip, ...pointer.current, touch: true });
+    else if ('choose' in out) {
       const hh = activeHero(cur);
       const list = useChoices(cur, hh).filter((c) => out.choose.includes(c.id));
       if (list.length === 1) void dispatch(list[0].action);
@@ -492,6 +514,9 @@ export function Game(props: {
           break;
         case 'undo':
           undoMove();
+          break;
+        case 'trade':
+          openTrade();
           break;
         case 'treasure':
           void dispatch({ a: 'searchTreasure' });
@@ -538,7 +563,7 @@ export function Game(props: {
         }
       }
     },
-    [dispatch, endConfirm, undoMove]
+    [dispatch, endConfirm, openTrade, undoMove]
   );
 
   const cast = useCallback(
@@ -895,8 +920,22 @@ export function Game(props: {
         />
       )}
 
-      {/* a trinket offer waits for the step's animation, and for the menu, the inventory and the map to close */}
-      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && !levelMap && (
+      {dealer && h && !intro && !menu && (
+        <TradePanel
+          state={s}
+          hero={h.id}
+          trader={dealer}
+          busy={busy}
+          onBuy={(offer) => void dispatch({ a: 'buy', hero: h.id, trader: dealer.id, offer })}
+          onSell={async (list) => {
+            for (const goods of list) await dispatch({ a: 'sell', hero: h.id, trader: dealer.id, goods });
+          }}
+          onClose={() => setTrade(null)}
+        />
+      )}
+
+      {/* a trinket offer waits for the step's animation, and for the menu, the panels and the map to close */}
+      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && !levelMap && !dealer && (
         <TrinketOffer
           key={s.offer.options.join()}
           offer={s.offer}
@@ -909,7 +948,7 @@ export function Game(props: {
       )}
 
       {/* a delve hero's level choice, at a calm moment: after the step, with no trinket offer or panel open */}
-      {grower && !s.offer && !busy && !intro && !menu && !inventory && !levelMap && (
+      {grower && !s.offer && !busy && !intro && !menu && !inventory && !levelMap && !dealer && (
         <LevelUpChoice
           key={`${grower.id}-${grower.growth!.picks.length}`}
           hero={grower}

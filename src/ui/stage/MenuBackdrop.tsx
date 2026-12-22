@@ -4,7 +4,7 @@ import { createTitleScene } from '../../render/title';
 import { menuStage } from './menuStage';
 
 /**
- * The 3D menu scene behind the title, company, campaign, armory and results screens. It
+ * The 3D menu scene behind the title, company, campaign, market and results screens. It
  * stays mounted while the player moves between them, so the camera glides from stage to
  * stage instead of cutting. A fresh canvas per quality, because the old scene releases its
  * WebGL context.

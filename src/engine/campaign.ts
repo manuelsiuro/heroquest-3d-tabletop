@@ -1,8 +1,13 @@
 import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, rewardMultiplier, WOUND_HEAL_COST } from '../content/difficulty';
 import { HEROES } from '../content/heroes';
+import { questDepth } from '../content/depth';
+import type { FindId } from '../content/finds/finds';
+import type { FindSlot } from '../content/finds/powers';
 import { QUESTS } from '../content/quests';
 import { isDelve } from '../content/delve/spec';
+import { isRune, putOnFind, stowFind, takeFind, takeOffFind, usedOnce } from './finds/carry';
 import { carriedGrowth } from './growth';
+import { withHero } from './party';
 import { freshParty } from './state';
 import { canForge, FOCUS_FORGE_COST, RUNE_FORGE_COST, type ForgeKind } from './gear';
 import { Difficulty, GameState, HeroClass, PartyHero, School, TrinketId, TrinketOffer } from './types';
@@ -35,6 +40,9 @@ export function unlockedQuests(c: Campaign): string[] {
   const next = QUESTS.find((q) => !c.completed.includes(q.id));
   return QUESTS.filter((q) => q === next || c.completed.includes(q.id)).map((q) => q.id);
 }
+
+/** How deep the camp's traders are stocked: as the deepest quest the company may start. */
+export const campDepth = (c: Campaign): number => Math.max(...unlockedQuests(c).map((id) => questDepth(QUESTS.find((q) => q.id === id)!)));
 
 /**
  * A trinket offer still waiting at the end of a won quest (a boss's often ends the quest at
@@ -113,7 +121,7 @@ export function forgeUpgrade(c: Campaign, cls: HeroClass, kind: ForgeKind): Camp
   return { ...c, party };
 }
 
-/** Checks whether a hero can pay to tend one Grimdark wound in the Armory. */
+/** Checks whether a hero can pay to tend one Grimdark wound. */
 export function canHealWound(p: PartyHero): string | null {
   if ((p.wounds ?? 0) <= 0) return 'shop.noWounds';
   if (p.gold < WOUND_HEAL_COST) return 'shop.tooPoor';
@@ -155,4 +163,39 @@ export function setHeroSchools(c: Campaign, cls: HeroClass, schools: School[]): 
   if (unique.length !== limit) return c;
   const party = c.party.map((h) => (h.cls === cls ? { ...h, schools: unique } : h));
   return { ...c, party };
+}
+
+// ---------------------------------------------------------------- finds between quests
+
+/** A hero wears a find they carry. */
+export const campWear = (c: Campaign, cls: HeroClass, id: FindId): Campaign => withHero(c, cls, (h) => putOnFind(h, id));
+
+/** A hero takes off what a slot holds. */
+export const campShed = (c: Campaign, cls: HeroClass, slot: FindSlot): Campaign => withHero(c, cls, (h) => takeOffFind(h, slot));
+
+/** A hero hands a find that is not worn to another (never a rune: each hero knows it). */
+export function campGive(c: Campaign, from: HeroClass, to: HeroClass, id: FindId): Campaign {
+  if (from === to || isRune(id)) return c;
+  let given: ReturnType<typeof takeFind> = null;
+  const next = withHero(c, from, (h) => {
+    given = takeFind(h, id);
+  });
+  return given ? withHero(next, to, (h) => stowFind(h, id, given!)) : c;
+}
+
+/** How many of each find a company has; a rune counts once, however many heroes learned it. */
+function findCounts(party: readonly PartyHero[]): Map<FindId, number> {
+  const out = new Map<FindId, number>();
+  const add = (id: FindId, n: number) => out.set(id, isRune(id) ? 1 : (out.get(id) ?? 0) + n);
+  for (const { finds } of party) {
+    for (const id of [...Object.values(finds.worn), ...finds.spare]) add(id, 1);
+    for (const p of finds.pack) add(p.id, usedOnce(p.id) ? p.left : 1);
+  }
+  return out;
+}
+
+/** The finds a company has and had not before (what a quest brought), one entry each. */
+export function findsGained(before: readonly PartyHero[], after: readonly PartyHero[]): FindId[] {
+  const had = findCounts(before);
+  return [...findCounts(after)].flatMap(([id, n]) => new Array<FindId>(Math.max(0, n - (had.get(id) ?? 0))).fill(id));
 }

@@ -108,20 +108,27 @@ export async function uiSweep(): Promise<Record<string, Finding[] | string>> {
     quests()[0].click();
     await wait(400);
   });
-  await step('armory', async () => {
-    button(t('campaign.armory')).click();
+  await step('market', async () => {
+    button(t('campaign.market')).click();
     await wait(2500);
-    const heroes = () => [...document.querySelectorAll<HTMLElement>('nav[role=tablist] [role=tab]')];
-    const groups = () => [...document.querySelectorAll<HTMLElement>('div[role=tablist] [role=tab]')];
-    for (let h = 0; h < heroes().length; h++) {
-      heroes()[h].click();
-      await wait(350);
-      for (let g = 0; g < groups().length; g++) {
-        groups()[g].click();
+    const tabs = (label: string) => [...document.querySelectorAll<HTMLElement>(`[role=tablist][aria-label="${t(label)}"] [role=tab]`)];
+    for (const id of ['smith', 'apothecary', 'jeweller', 'scribe']) {
+      button(t(`trader.${id}.title`)).click();
+      await wait(300);
+      for (let h = 0; h < 4; h++) {
+        tabs('campaign.party')[h].click();
         await wait(250);
-        audit(`armory: hero ${h} group ${g}`);
+        for (let side = 0; side < tabs(`trader.${id}.name`).length; side++) {
+          tabs(`trader.${id}.name`)[side].click();
+          await wait(200);
+          audit(`market: ${id}, hero ${h}, tab ${side}`);
+        }
       }
     }
+    button(t('market.pack')).click();
+    await wait(400);
+    audit('market: finds');
+    await closeDialog();
     button(t('menu.back')).click();
     await wait(2000);
   });

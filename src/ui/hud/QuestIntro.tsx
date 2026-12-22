@@ -3,15 +3,20 @@ import { questT } from '../text';
 import { questById } from '../../content/quests';
 import { runeInChest } from '../../content/delve/finds';
 import { isDelve } from '../../content/delve/spec';
+import { isRune } from '../../engine/finds/carry';
 import { findText } from '../findText';
 import { FindArt } from '../forge/itemArt';
 import { Modal } from '../components/Modal';
 import type { GameState } from '../../engine/types';
+import { TraderPortrait } from '../market/Trader';
 import { SidequestList } from './Sidequests';
 
 export function QuestIntro({ questId, state, onBegin }: { questId: string; state: GameState; onBegin(): void }) {
   useLang();
   const q = questById(questId);
+  // a delve floor's rune, unless the company knew it and something else took its place
+  const inChest = runeInChest({ rune: q.rune, chests: state.chests }) ? q.rune! : null;
+  const prize = inChest ?? state.prize;
   return (
     <Modal
       title={questT(questId, 'title')}
@@ -34,21 +39,30 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
             {questT(questId, 'goal')}
           </span>
         </p>
-        {q.habitats?.length ? (
+        {state.habitats.length > 0 && (
           <p className="mt-2 text-[0.95rem]">
             <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('delve.signs')} · </span>
-            {q.habitats.map((h) => t(`habitat.${h}`)).join(' · ')}
+            {state.habitats.map((h) => t(`habitat.${h}`)).join(' · ')}
           </p>
-        ) : null}
-        {q.rune ? (
+        )}
+        {prize && (
           <div className="mt-3 flex items-start gap-2.5">
-            <FindArt id={q.rune} size={44} />
+            <FindArt id={prize} size={44} />
             <p className="min-w-0 flex-1 text-[0.95rem]">
-              <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('delve.rune')} · </span>
-              {t(`item.${q.rune}.name`)}, {t(runeInChest(q) ? 'delve.rune.chest' : 'delve.rune.goal')}. {findText(q.rune)}
+              <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t(isRune(prize) ? 'find.slot.rune' : 'result.prize')} · </span>
+              {t(`item.${prize}.name`)}, {t(inChest ? 'intro.prize.chest' : 'intro.prize.goal')}. {findText(prize)}
             </p>
           </div>
-        ) : null}
+        )}
+        {state.traders.length > 0 && (
+          <div className="mt-3 flex items-center gap-2.5">
+            <TraderPortrait id={state.traders[0].trader} size={44} />
+            <p className="min-w-0 flex-1 text-[0.95rem]">
+              <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('intro.trader')} · </span>
+              {t('intro.trader.desc', { n: state.traders.length, who: state.traders.map((x) => `${t(`trader.${x.trader}.name`)} (${t(`trader.${x.trader}.title`).toLowerCase()})`).join(', ') })}
+            </p>
+          </div>
+        )}
         {/* a delve floor's side quests */}
         {state.sidequests?.length ? (
           <div className="mt-3">

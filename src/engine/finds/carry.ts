@@ -13,6 +13,12 @@ type Owner = Pick<PartyHero, 'cls' | 'equipment' | 'finds'>;
 
 export const isRune = (id: FindId): boolean => FINDS[id].kind === 'rune';
 
+/** Whether one use spends a find: several of them make a pile (engine/market.ts sells them one at a time). */
+export const usedOnce = (id: FindId): boolean => {
+  const r = FINDS[id];
+  return r.kind === 'use' && r.use.uses === 1;
+};
+
 export const wearable = (cls: HeroClass, id: FindId): boolean => {
   const r = FINDS[id];
   return r.kind !== 'use' && !(r.kind === 'worn' && r.forbidden?.includes(cls));

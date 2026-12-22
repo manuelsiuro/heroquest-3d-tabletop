@@ -11,8 +11,10 @@ import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '.
 import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
 import type { Campaign } from './campaign';
-import { receiveFind, stowFind, takeFind } from './finds/carry';
-import { buy, canBuy, tradeInRefund, unequip } from './gear';
+import { putOnFind, receiveFind, stowFind, takeFind, usedOnce } from './finds/carry';
+import { buy, canBuy, tradeInRefund, unequip, wearFree } from './gear';
+import { withHero } from './party';
+import { heroAtk, heroDef, heroSpeed } from './queries';
 import { BELT_ITEMS, type BeltItem, type Goods, type HeroClass, type ItemId, type Offer, type PartyHero } from './types';
 
 const findPrice = (id: FindId): number => TRADE.price[tierOf(id)];
@@ -53,7 +55,7 @@ export function sellable(h: PartyHero): Array<{ goods: Goods; n: number }> {
   for (const [item, key] of Object.entries(COUNTED)) if (h[key]) out.push({ goods: { item: item as ItemId }, n: h[key] });
   for (const item of BELT_ITEMS) if (h.belt?.[item]) out.push({ goods: { item }, n: h.belt[item]! });
   for (const id of new Set(h.finds.spare)) if (tradable(id)) out.push({ goods: { find: id }, n: h.finds.spare.filter((x) => x === id).length });
-  for (const p of h.finds.pack) out.push({ goods: { find: p.id }, n: 1 });
+  for (const p of h.finds.pack) out.push({ goods: { find: p.id }, n: usedOnce(p.id) ? p.left : 1 });
   for (const v of new Set(h.valuables)) out.push({ goods: { valuable: v }, n: h.valuables.filter((x) => x === v).length });
   return out;
 }
@@ -62,6 +64,23 @@ export const sameGoods = (a: Goods, b: Goods): boolean => JSON.stringify(a) === 
 
 /** What an offer costs this hero: Armory gear takes what it replaces in part payment. */
 export const offerCost = (h: PartyHero, o: Offer): number => ('item' in o.goods ? Math.max(0, o.price - tradeInRefund(h, o.goods.item)) : o.price);
+
+/** What the hero's dice and speed gain or lose with something bought and worn, or null when they do not wear it. */
+export function wornChange(h: PartyHero, g: Goods): { attack: number; defence: number; speed: number } | null {
+  let n = structuredClone(h);
+  if ('valuable' in g) return null;
+  if ('item' in g) {
+    if (ITEMS[g.item].slot === 'consumable' || ITEMS[g.item].forbidden?.includes(h.cls)) return null;
+    n = wearFree(n, g.item);
+  } else {
+    stowFind(n, g.find);
+    if (putOnFind(n, g.find)) return null;
+  }
+  return { attack: heroAtk(n) - heroAtk(h), defence: heroDef(n) - heroDef(h), speed: heroSpeed(n) - heroSpeed(h) };
+}
+
+/** What this trader pays for all the valuables a hero carries. */
+export const valuablesWorth = (h: PartyHero, trader: TraderId): number => h.valuables.reduce((n, valuable) => n + sellPrice(h, trader, { valuable }), 0);
 
 /** Why the hero cannot buy an offer (a text key), or null. */
 export function buyError(h: PartyHero, o: Offer): string | null {
@@ -77,8 +96,7 @@ export function sellGoods(h: PartyHero, trader: TraderId, goods: Goods): number 
   else if ('find' in goods) {
     // a find with several uses is sold whole; a pile of single ones, one at a time
     const p = takeFind(h, goods.find)!;
-    const rule = FINDS[goods.find];
-    if (rule.kind === 'use' && rule.use.uses === 1 && p.left > 1) stowFind(h, goods.find, { ...p, left: p.left - 1 });
+    if (usedOnce(goods.find) && p.left > 1) stowFind(h, goods.find, { ...p, left: p.left - 1 });
   } else {
     const { slot } = ITEMS[goods.item];
     if (slot !== 'consumable') h.equipment = unequip(h, slot).equipment;
@@ -104,16 +122,6 @@ export function campStock(c: Campaign, trader: TraderId, depth: number): CampOff
     .filter((o) => !c.market.sold.includes(o.key));
 }
 
-const withHero = (c: Campaign, cls: HeroClass, change: (h: PartyHero) => void): Campaign => ({
-  ...c,
-  party: c.party.map((p) => {
-    if (p.cls !== cls) return p;
-    const h = structuredClone(p);
-    change(h);
-    return h;
-  }),
-});
-
 /** Pays for an offer: Armory items are taken at once, a find is left to the caller. */
 export function payOffer(h: PartyHero, o: Offer) {
   if ('item' in o.goods) Object.assign(h, buy(h, o.goods.item));
@@ -131,3 +139,8 @@ export function campBuy(c: Campaign, cls: HeroClass, o: CampOffer): Campaign {
 }
 
 export const campSell = (c: Campaign, cls: HeroClass, trader: TraderId, goods: Goods): Campaign => withHero(c, cls, (h) => sellGoods(h, trader, goods));
+
+export const campSellValuables = (c: Campaign, cls: HeroClass, trader: TraderId): Campaign =>
+  withHero(c, cls, (h) => {
+    for (const valuable of h.valuables.slice()) sellGoods(h, trader, { valuable });
+  });

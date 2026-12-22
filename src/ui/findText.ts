@@ -1,4 +1,4 @@
-// A Deep Vaults find's rule in words, every number taken from the rule itself (content/finds).
+// A find's rule in words, every number taken from the rule itself (content/finds).
 import { FINDS, type FindId } from '../content/finds/finds';
 import type { PowerId, Powers, UseRule, UseStep } from '../content/finds/powers';
 import { t } from '../i18n';

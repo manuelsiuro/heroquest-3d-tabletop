@@ -1,11 +1,13 @@
 // A hero's inventory: vitals, fighting stats with where each point comes from, the gear worn
-// (with its Armory picture), the trinket, the belt of consumables (usable on the hero's own turn), relic,
+// (with its picture), the trinket, the belt of consumables (usable on the hero's own turn), relic,
 // spells and active effects. Opened by tapping the selected hero's card again, the bag button
-// or the I key. Gear itself is changed only in the Armory, between quests.
-import { Finds, type FindActions } from './Finds';
+// or the I key. Gear itself is bought from a trader: at the camp, or on the quest's map.
 import type { ReactNode } from 'react';
 import { DELVE_BELT_ITEMS } from '../../content/delveLoot';
+import type { FindId } from '../../content/finds/finds';
 import { spellsOfSchool } from '../../content/spells';
+import { canUseFind } from '../../engine/finds/targets';
+import { valuablesWorth } from '../../engine/market';
 import { beltCount, canAct, canDrink, canUse, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
 import { BELT_ITEMS, HERO_ORDER, type BeltItem, type ConsumableId, type GameState, type HeroClass, type ItemId, type TrinketId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
@@ -19,7 +21,7 @@ import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
 import { heroEffects } from './effects';
-import { sellPrice } from '../../engine/market';
+import { Finds, type FindActions } from './Finds';
 import { GrowthSocket } from './Growth';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
@@ -94,7 +96,7 @@ export function Inventory(props: {
   onUse(what: InventoryUse): void;
   onClose(): void;
   /** What can be done with the finds. */
-  finds: FindActions;
+  finds: FindActions & { use(id: FindId): void };
   /** A delve hero's level choice waits: open it. */
   onGrow?(id: HeroClass): void;
 }) {
@@ -128,7 +130,7 @@ export function Inventory(props: {
       verb: t('inv.throw'),
     },
     // fire flasks, smoke bombs, ember scrolls, lantern oil: any hero's action, with the engine's own checks
-    // (the Deep Vaults' own items only once carried)
+    // (the rarer ones only once carried)
     ...BELT_ITEMS.filter((id) => !(DELVE_BELT_ITEMS as readonly BeltItem[]).includes(id) || beltCount(h, id) > 0).map((id) => ({
       id,
       n: beltCount(h, id),
@@ -171,7 +173,7 @@ export function Inventory(props: {
         {heroAbility(h.cls)}
       </p>
 
-      {/* the purse, first: what the hero can spend in the Armory between quests */}
+      {/* the purse, first: what the hero can spend at a trader's */}
       <div className="f-socket mb-4 flex items-center gap-2.5 px-3 py-2">
         <StatIcon stat="gold" size={24} />
         <span className="font-display text-[0.95rem] font-bold text-[#e8d6b2]">{t('stat.gold')}</span>
@@ -292,7 +294,13 @@ export function Inventory(props: {
             </ul>
             {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
           </Section>
-          <Finds s={s} h={h} busy={props.busy} on={props.finds} />
+          <Finds
+            h={h}
+            others={s.heroes.filter((o) => o.id !== h.id && o.alive).map((o) => o.id)}
+            free={s.phase === 'heroes' && h.alive && !props.busy}
+            on={props.finds}
+            use={{ round: s.round, mine: s.phase === 'heroes' && h.alive && !props.busy && s.active === h.id, error: (id) => canUseFind(s, h, id), use: props.finds.use }}
+          />
           {h.valuables.length > 0 && (
             <Section title={t('inv.valuables')}>
               <ul className="flex flex-wrap gap-2">
@@ -303,7 +311,7 @@ export function Inventory(props: {
                   </li>
                 ))}
               </ul>
-              <p className="mt-1.5 text-[0.74rem] leading-snug text-[#a8977a]">{t('inv.valuablesWorth', { gold: h.valuables.reduce((n, valuable) => n + sellPrice(h, 'jeweller', { valuable }), 0) })}</p>
+              <p className="mt-1.5 text-[0.74rem] leading-snug text-[#a8977a]">{t('inv.valuablesWorth', { gold: valuablesWorth(h, 'jeweller') })}</p>
             </Section>
           )}
           {effects.length > 0 && (
@@ -331,7 +339,7 @@ export function Inventory(props: {
         </div>
       </div>
 
-      <p className="mt-4 border-t border-[#3a3029] pt-3 text-[0.74rem] text-[#8f8068] italic">{t('inv.armoryNote')}</p>
+      <p className="mt-4 border-t border-[#3a3029] pt-3 text-[0.74rem] text-[#8f8068] italic">{t('inv.gearNote')}</p>
     </Modal>
   );
 }
