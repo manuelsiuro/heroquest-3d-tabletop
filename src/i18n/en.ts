@@ -101,7 +101,7 @@ export const en = {
   'trader.smith.name': 'Hale Cinderhand',
   'trader.smith.title': 'Smith',
   'trader.smith.greet': 'Steel remembers every blow. Show me what yours has forgotten.',
-  'trader.apothecary.name': 'Oda Vetch',
+  'trader.apothecary.name': 'Marn Vetch',
   'trader.apothecary.title': 'Apothecary',
   'trader.apothecary.greet': 'Drink first, ask what is in it after. Nobody has complained twice.',
   'trader.jeweller.name': 'Silvane Orr',

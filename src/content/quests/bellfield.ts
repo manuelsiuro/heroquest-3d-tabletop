@@ -24,7 +24,7 @@ export const BELLFIELD: QuestDef = {
   // the lychgate yard, the chapel, the north and south grave yards, the east yard, the mausoleum
   themes: { A: 'hall', B: 'shrine', C: 'crypt', D: 'crypt', E: 'crypt', F: 'hall' },
   biome: 'graveyard',
-  habitats: ['tombs', 'swamp', 'wilds'],
+  habitats: ['swamp', 'crypts', 'lair'],
   start: [
     [2, 11],
     [3, 11],

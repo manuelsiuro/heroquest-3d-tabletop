@@ -26,7 +26,7 @@ export const CINDERS: QuestDef = {
   ],
   themes: { A: 'hall', C: 'cell', D: 'library', E: 'cell', F: 'crypt', G: 'forge', H: 'throne', I: 'crypt', J: 'forge', K: 'shrine' },
   biome: 'forge',
-  habitats: ['foundry', 'hells', 'drakehold'],
+  habitats: ['strongrooms', 'hells', 'drakehold'],
   start: [
     [2, 2],
     [3, 2],

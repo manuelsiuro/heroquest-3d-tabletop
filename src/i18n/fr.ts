@@ -98,7 +98,7 @@ const raw: Record<Key, string> = {
   'trader.smith.name': 'Hale Cinderhand',
   'trader.smith.title': 'Forgeronne',
   'trader.smith.greet': 'L’acier se souvient de chaque coup. Montre-moi ce que le tien a oublié.',
-  'trader.apothecary.name': 'Oda Vetch',
+  'trader.apothecary.name': 'Marn Vetch',
   'trader.apothecary.title': 'Apothicaire',
   'trader.apothecary.greet': 'Bois d’abord, demande ensuite ce qu’il y a dedans. Personne ne s’est plaint deux fois.',
   'trader.jeweller.name': 'Silvane Orr',

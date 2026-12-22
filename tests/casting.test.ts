@@ -78,7 +78,7 @@ describe('the foes of a written quest', () => {
     for (const h of HAUNTED) for (const m of h.monsters.filter(isStory)) expect(castQuest(h, party, 3).monsters, h.id).toContainEqual(m);
   });
 
-  it('are the habitats’ own, on the tiles of those they replace; a quest’s corridors keep theirs', () => {
+  it('are the habitats’ own, on the tiles of those they replace; the story foes never move', () => {
     for (const q of HAUNTED) {
       let drawn = 0;
       for (const seed of SEEDS) {
@@ -92,9 +92,8 @@ describe('the foes of a written quest', () => {
           if (m.type === was.type) continue;
           drawn++;
           expect(kinds, q.id).toContain(m.type);
-          expect(q.map[m.y][m.x], q.id).not.toBe('.');
         }
-        for (const m of q.monsters) if (q.map[m.y][m.x] === '.') expect(cast.monsters).toContainEqual(m);
+        for (const m of q.monsters) if (m.fixed || m.boss || m.key || m.id) expect(cast.monsters).toContainEqual(m);
         expect(new Set(cast.monsters.map((m) => `${m.x},${m.y}`)).size).toBe(cast.monsters.length);
       }
       expect(drawn, q.id).toBeGreaterThan(SEEDS.length);

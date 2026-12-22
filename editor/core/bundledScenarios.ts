@@ -123,7 +123,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           id: 'sv_ossuary_choir',
           order: 1,
           biome: 'catacomb',
-          habitats: ['tombs', 'crypts'],
+          habitats: ['crypts', 'webs'],
           map: [
             //0123456789012345678901
             '######################', // 0
@@ -223,7 +223,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           id: 'sv_shattered_seam',
           order: 2,
           biome: 'mine',
-          habitats: ['orcholds', 'giants', 'webs'],
+          habitats: ['orcholds', 'warrens', 'webs'],
           map: [
             //01234567890123456789012
             '#######################', // 0
@@ -339,7 +339,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           id: 'sv_cinder_foundry',
           order: 3,
           biome: 'forge',
-          habitats: ['foundry', 'hells', 'strongrooms'],
+          habitats: ['hells', 'strongrooms', 'drakehold'],
           map: [
             //01234567890123456789012
             '#######################', // 0

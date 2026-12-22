@@ -1,3 +1,4 @@
+import { HABITAT_MIN_KINDS, habitatFits } from '../editor/core/catalog';
 import { describe, expect, it } from 'vitest';
 import { FINDS } from '../src/content/finds/finds';
 import { HEROES } from '../src/content/heroes';
@@ -48,6 +49,11 @@ describe('quest content', () => {
 
   it('rewards grow with the campaign', () => {
     for (let i = 1; i < QUESTS.length; i++) expect(QUESTS[i].reward).toBeGreaterThan(QUESTS[i - 1].reward);
+  });
+
+  it('every habitat a quest names has creatures of its strength', () => {
+    for (const q of QUESTS)
+      for (const f of habitatFits(q)) if (q.habitats?.includes(f.id)) expect(f.kinds, `${q.id} ${f.id}`).toBeGreaterThanOrEqual(HABITAT_MIN_KINDS);
   });
 
   it('each table entry names its own key', () => {
