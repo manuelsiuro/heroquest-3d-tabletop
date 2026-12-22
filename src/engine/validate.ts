@@ -21,7 +21,7 @@ import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_
  * company can reach from its side. Triggers: unique ids; a repeating one (`every`) first fires in
  * round 2 or later; rising water floods a whole number of tiles, in a quest that has water.
  * Room shapes (delve floors): one known shape for each room on the map, and no other.
- * The Deep Vaults' doors (see checkDoorWorks): a locked door's key, and a rune seal's switch (a
+ * Doors that need work (see checkDoorWorks): a locked door's key, and a rune seal's switch (a
  * secret passage's sconce too, once the secret doors are found), can be reached without passing
  * that door; a key lies on a tile of its own, never on terrain.
  * Chests hold known consumables, valuables and finds, gold and traps of whole numbers, a lock only
@@ -342,7 +342,7 @@ export function progressReach(q: QuestDef, b: Board, ground: Ground, allowSecret
 }
 
 /**
- * The Deep Vaults' doors: a locked door is neither secret nor sealed, and one key of its colour
+ * Doors that need work: a locked door is neither secret nor sealed, and one key of its colour
  * (one door a colour) lies on open floor, in a chest or on a monster, where the company reaches it
  * without passing the door; a stuck door is an ordinary one; a rune-sealed door has exactly one
  * switch (a rune stone; a hidden sconce for a secret passage) the company can reach without passing

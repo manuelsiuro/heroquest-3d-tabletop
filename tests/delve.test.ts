@@ -121,20 +121,21 @@ describe('delve floors (the Deep Vaults)', () => {
   });
 
   it('the bot goes after side quests: frees and leads the prisoner, fetches the relic, slays the champion, lights the braziers', () => {
-    for (const kind of SIDEQUEST_KINDS) {
+    // each kind on floors of its own: a floor is made once, with the first kind asked of it
+    SIDEQUEST_KINDS.forEach((kind, k) => {
       let done = 0;
       let wins = 0;
-      for (let seed = 901; seed <= 906; seed++) {
+      for (let seed = 901 + k * 24; seed < 911 + k * 24; seed++) {
         const id = delveId({ size: 'long', floors: 3, floor: 0, seed });
         forceSidequests(id, [kind]);
         const run = playQuest(id, kitFor(questById(id).order), seed, 80);
         if (run.state.sidequests?.[0]?.status === 'done') done++;
         if (run.state.phase === 'won') wins++;
       }
-      // the bot of old did one of each in six (when it happened to pass by)
-      expect(done, kind).toBeGreaterThanOrEqual(4);
-      expect(wins, kind).toBeGreaterThanOrEqual(4);
-    }
-    // 24 floors played: more than the default 5 s on a busy machine
+      // (over 24 floors of each: 70 to 95% done, 75 to 90% won)
+      expect(done, kind).toBeGreaterThanOrEqual(5);
+      expect(wins, kind).toBeGreaterThanOrEqual(6);
+    });
+    // 40 floors played: more than the default 5 s on a busy machine
   }, 60_000);
 });

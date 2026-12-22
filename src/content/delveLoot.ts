@@ -6,7 +6,7 @@ import { BeltItem, ChestKind, ConsumableId, Theme, ValuableId } from '../engine/
  * chest kinds each kind of room favours. Every number the rules and the texts use is here.
  */
 
-/** The belt items found only in the Deep Vaults (never sold in the Armory). */
+/** The rarer belt items (their pictures and models are listed apart). */
 export const DELVE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const satisfies readonly BeltItem[];
 
 /** Gold a trader pays for each valuable. */
@@ -26,7 +26,7 @@ type Row<T> = [T, number, number, number?];
 const weigh = <T>(rows: Array<Row<T>>, depth: number): Array<[T, number]> =>
   rows.map(([id, base, per, from]) => [id, depth >= (from ?? 0) ? Math.max(0, Math.round((base + per * depth) * 10)) : 0] as [T, number]).filter((r) => r[1] > 0);
 
-/** Consumables a chest or a slain foe may hold on a floor, by depth. */
+/** Consumables a chest or a slain foe may hold, by depth. */
 const CONSUMABLE_ROWS: Array<Row<ConsumableId>> = [
   ['draught', 8, -1],
   ['poultice', 6, 0],
@@ -163,7 +163,7 @@ export const DELVE_TREASURE = {
   vaultChests: [3, 5] as [number, number],
 };
 
-/** Numbers of the Deep Vaults' belt items, quoted by their texts. */
+/** Numbers of the rarer belt items, quoted by their texts. */
 export const DELVE_BELT = {
   /** Poultice: Body healed, on the hero and each ally next to them (Chebyshev). */
   poulticeHeal: 2,

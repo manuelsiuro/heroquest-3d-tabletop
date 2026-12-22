@@ -1,25 +1,25 @@
 // The catalogue on the Deep Vaults' floors: every creature has one place, every habitat a floor to
-// be met on, a floor stays within what a phone holds and about as hard as it was; finds in chests,
-// from named foes, at the merchant's; a rune a floor; and the lords as masters.
+// be met on, a floor stays within what a phone holds and about as hard as it was; finds in chests
+// and from the slain; a rune a floor; and the lords as masters. Written quests: casting.test.ts.
 import { describe, expect, it } from 'vitest';
 import { CREATURE_IDS, type CreatureId } from '../src/content/bestiary/creatures';
 import { HABITATS, HABITAT_IDS, LORD_IDS, LORDS, NAMED, type Habitat } from '../src/content/bestiary/habitats';
 import { threatOf } from '../src/content/bestiary/threat';
 import { companyOf, HAUNT, tierOf, tierWeight } from '../src/content/delve/creatures';
 import { FIND_LOOT, findTable, runeInChest } from '../src/content/delve/finds';
-import { buyFind, merchantFinds } from '../src/content/delve/merchant';
 import { DELVE_BOSSES, delveId } from '../src/content/delve/spec';
 import { FINDS, FIND_IDS } from '../src/content/finds/finds';
 import { isCreature } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
-import { newCampaign } from '../src/engine/campaign';
+import { THRONE } from './fixtures/quests';
+import { LOOT } from '../src/content/loot';
+import { ownsFind } from '../src/engine/finds/carry';
 import { rollDrop, gatherAll } from '../src/engine/loot';
 import { win } from '../src/engine/outcome';
 import { createGame, freshParty } from '../src/engine/state';
-import type { MonsterType } from '../src/engine/types';
+import type { MonsterState, MonsterType } from '../src/engine/types';
 import { hasKey, setLang, t } from '../src/i18n';
-import { ctxOf, hero } from './helpers';
+import { ctxOf, of } from './helpers';
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
 const floorOf = (floor: number, seed: number) => questById(delveId({ size: 'long', floors: 3, floor, seed }));
@@ -103,50 +103,45 @@ describe('finds on the floors', () => {
     const q = FLOORS.find((f) => f.q.rune && !runeInChest(f.q))!.q;
     const s = createGame(q, freshParty(), 3);
     win(ctxOf(s));
-    for (const h of s.heroes) expect(h.finds?.runes).toEqual([q.rune]);
+    for (const h of s.heroes) expect(h.finds.worn.rune).toBe(q.rune);
   });
 
-  it('a named foe leaves one, gathered with its gold', () => {
+  it('lie where a boss or a named foe fell, always; where an elite or another foe fell, now and then', () => {
+    for (const q of [floorOf(1, 2), THRONE]) {
+      const share = (change: (m: MonsterState) => void, sure = true) => {
+        let drops = 0;
+        let finds = 0;
+        for (let seed = 1; seed <= 400; seed++) {
+          const s = createGame(q, freshParty(), 3);
+          s.rng = seed * 7919;
+          // an ordinary foe drops for sure; a boss, a named foe or an elite always does
+          s.dry = sure ? 0 : LOOT.pity;
+          const m = s.monsters.find((x) => !x.boss)!;
+          delete m.elite;
+          change(m);
+          rollDrop(ctxOf(s), m);
+          drops += s.loot.length;
+          finds += s.loot.flatMap((l) => l.finds ?? []).length;
+        }
+        expect(drops).toBe(400);
+        return finds / drops;
+      };
+      expect(share((m) => (m.type = 'scythe_wizard'))).toBe(1);
+      expect(share((m) => (m.boss = true))).toBe(1);
+      expect(Math.abs(share((m) => (m.elite = 'swift')) - FIND_LOOT.elite)).toBeLessThan(0.08);
+      expect(Math.abs(share((m) => (m.type = 'goblin'), false) - FIND_LOOT.foe)).toBeLessThan(0.05);
+    }
+  });
+
+  it('are gathered with the gold beside them', () => {
     const s = createGame(floorOf(1, 2), freshParty(), 3);
     const ctx = ctxOf(s);
     const m = s.monsters.find((x) => !x.boss)!;
     m.type = 'scythe_wizard';
     rollDrop(ctx, m);
-    expect(s.loot[0].finds).toHaveLength(1);
+    const [id] = s.loot[0].finds!;
     gatherAll(ctx);
-    expect(ctx.ev.filter((e) => e.t === 'findGain')).toHaveLength(1);
-  });
-
-  it('nothing of it in a written quest', () => {
-    expect(ASHGATE.habitats ?? ASHGATE.rune).toBeUndefined();
-    const s = createGame(ASHGATE, freshParty(), 3);
-    for (const m of s.monsters) rollDrop(ctxOf(s), m);
-    expect(s.loot.every((l) => !l.finds)).toBe(true);
-  });
-});
-
-describe('the merchant’s finds', () => {
-  it('are bought for the floor to come, worn or carried', () => {
-    const id = delveId({ size: 'long', floors: 3, floor: 1, seed: 7 });
-    const offers = merchantFinds(id);
-    expect(offers).toHaveLength(FIND_LOOT.offers);
-    expect(merchantFinds(id)).toEqual(offers);
-    const c = newCampaign();
-    const poor = buyFind({ ...c, party: c.party.map((h) => ({ ...h, gold: 0 })) }, 'sellsword', id, offers[0]);
-    expect(poor.party[0].finds).toBeUndefined();
-    const rich = buyFind({ ...c, party: c.party.map((h) => ({ ...h, gold: 500 })) }, 'sellsword', id, { find: 'oxblood_band', price: 60 });
-    expect(rich.party.find((h) => h.cls === 'sellsword')).toMatchObject({ gold: 440, finds: { worn: { ring: 'oxblood_band' } } });
-    const s = createGame(questById(id), rich.party, 3);
-    const bare = createGame(questById(id), freshParty(), 3);
-    expect(hero(s, 'sellsword').maxBody).toBe(hero(bare, 'sellsword').maxBody + 1);
-    expect(merchantFinds('ashgate')).toEqual([]);
-  });
-
-  it('never take an Armory piece’s place unasked', () => {
-    const id = delveId({ size: 'long', floors: 3, floor: 1, seed: 7 });
-    const c = newCampaign();
-    const armed = c.party.map((h) => ({ ...h, gold: 500, equipment: { ...h.equipment, weapon: 'broadsword' as const } }));
-    const h = buyFind({ ...c, party: armed }, 'sellsword', id, { find: 'cellar_fang', price: 60 }).party.find((p) => p.cls === 'sellsword')!;
-    expect(h.finds).toMatchObject({ worn: {}, spare: ['cellar_fang'] });
+    expect(of(ctx.ev, 'findGain')).toMatchObject([{ id }]);
+    expect(s.heroes.filter((h) => ownsFind(h, id))).toHaveLength(1);
   });
 });

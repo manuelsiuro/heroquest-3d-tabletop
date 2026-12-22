@@ -75,7 +75,7 @@ export function takeOffFind(h: Owner, slot: FindSlot): string | null {
   return null;
 }
 
-/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no Armory piece's place. */
+/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no plain gear's place. */
 function wearsAtOnce(h: Owner, id: FindId): boolean {
   const slot = slotOf(FINDS[id]);
   if (!slot || h.finds.worn[slot] || !wearable(h.cls, id)) return false;
@@ -93,7 +93,7 @@ export function receiveFind(h: Owner, id: FindId) {
 
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
 
-/** Changes what a hero wears, their Body and Mind following at once. */
+/** Changes what a hero wears, their Body and Mind following at once (a fallen hero, who still learns a rune, stays down). */
 function changing(h: HeroState, change: () => string | null): string | null {
   const body = findSum(h, 'body');
   const mind = findSum(h, 'mind');
@@ -101,7 +101,7 @@ function changing(h: HeroState, change: () => string | null): string | null {
   if (err) return err;
   const more = findSum(h, 'body') - body;
   h.maxBody = Math.max(1, h.maxBody + more);
-  h.body = Math.max(1, Math.min(h.maxBody, h.body + Math.max(0, more)));
+  if (h.alive) h.body = Math.max(1, Math.min(h.maxBody, h.body + Math.max(0, more)));
   h.mind = Math.max(0, h.mind + findSum(h, 'mind') - mind);
   return null;
 }

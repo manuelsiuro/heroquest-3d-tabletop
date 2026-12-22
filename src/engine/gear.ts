@@ -1,4 +1,4 @@
-// A hero's Armory gear: what may be bought, forged, worn or taken off. Pure, on a hero between
+// A hero's plain gear (content/items.ts; finds: finds/carry.ts): what may be bought, forged, worn or taken off. Pure, on a hero between
 // quests or in one.
 
 import { HEROES } from '../content/heroes';
@@ -101,7 +101,7 @@ export function unequip<T extends PartyHero>(h: T, slot: GearSlot): T {
 }
 
 /**
- * A copy of the hero wearing `item` for free (found gear, the developer tool), with the Armory's
+ * A copy of the hero wearing `item` for free (found gear, the developer tool), with the smith's
  * rules: it replaces what the slot held (even a better body armour); a two-handed weapon drops
  * the buckler, a buckler drops a two-handed weapon. The caller checks the class may wear it.
  */

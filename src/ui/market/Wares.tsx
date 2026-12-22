@@ -104,9 +104,9 @@ function BuyRow({ h, offer, busy, onBuy }: { h: PartyHero; offer: Offer; busy: b
             {t('shop.owned')}
           </span>
         ) : (
-          <button className={`f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`} disabled={busy || Boolean(why)} aria-label={t('market.buyFor', { item: name, gold: cost })} onClick={onBuy}>
+          <button className={`f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem] ${why ? '' : 'f-btn-ember'}`} disabled={busy || Boolean(why)} aria-label={t(cost < 0 ? 'market.swapFor' : 'market.buyFor', { item: name, gold: Math.abs(cost) })} onClick={onBuy}>
             <Icon name="coin" size={13} />
-            <span className="f-num">{cost}</span>
+            <span className="f-num">{cost < 0 ? `+${-cost}` : cost}</span>
           </button>
         )
       }
@@ -197,7 +197,7 @@ export function Wares({
   const deal = (key: string, item: string, gold: number, go: () => void) => {
     dealt.current = true;
     audio.play('buy');
-    setSaid(t(key, { item, gold }));
+    setSaid(t(gold < 0 ? 'market.swapped' : key, { item, gold: Math.abs(gold) }));
     go();
   };
   const offers = (list: readonly Offer[], title: string) =>

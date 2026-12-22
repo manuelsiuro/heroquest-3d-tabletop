@@ -1,18 +1,18 @@
-// Treasure of the Deep Vaults: kinds of chest, valuables, the new belt items and trinkets, loot by depth.
+// Treasure: kinds of chest, valuables, the rarer belt items and trinkets, loot by depth.
 import { describe, expect, it } from 'vitest';
-import { CHEST_LOOT, DELVE_BELT, DELVE_BELT_ITEMS, DELVE_TRINKETS, LOCK, VALUABLE_GOLD, consumableTable, delveDepth } from '../src/content/delveLoot';
+import { CHEST_LOOT, DELVE_BELT, DELVE_BELT_ITEMS, LOCK, VALUABLE_GOLD, consumableTable } from '../src/content/delveLoot';
 import { rollLootTable } from '../src/content/delve/loot';
 import { generateFloor } from '../src/content/delve/generate';
 import { DELVE_SIZES, delveId, type DelveSize } from '../src/content/delve/spec';
-import { QUESTS, questById } from '../src/content/quests';
-import { TRINKET, offerPool } from '../src/content/trinkets';
+import { questById, registerCustomQuest } from '../src/content/quests';
+import { LANTERNS } from './fixtures/quests';
+import { openChest } from '../src/engine/chests';
+import { TRINKET } from '../src/content/trinkets';
 import { resolveAttack } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
-import { win } from '../src/engine/outcome';
 import { beltTargets, heroAtk, boardOfState, isFree, standable } from '../src/engine/queries';
-import { openChestAs } from '../src/engine/reducer';
 import { validateQuest } from '../src/engine/validate';
-import { CHEST_KINDS, GameState, HeroClass, MonsterState, TRINKETS, VALUABLES } from '../src/engine/types';
+import { CHEST_KINDS, ChestDef, GameState, HeroClass, MonsterState, QuestDef, VALUABLES } from '../src/engine/types';
 import { hero, of, ok, place, revive, run, sandbox } from './helpers';
 
 const FLOOR = delveId({ size: 'long', floors: 3, floor: 1, seed: 7 });
@@ -46,33 +46,7 @@ const foe = (s: GameState, x: number, y: number, k = 0): MonsterState => {
   return revive(s, m.id, x, y);
 };
 
-describe('only on Deep Vaults floors', () => {
-  it('no written quest has a chest with a kind, valuables, or a lock', () => {
-    for (const q of QUESTS) for (const c of q.chests) expect([c.kind, c.valuables, c.locked, c.gear, c.trinket]).toEqual([undefined, undefined, undefined, undefined, undefined]);
-  });
-
-  it('a written quest offers only the first ten trinkets; a delve floor offers all', () => {
-    expect(offerPool(QUESTS[0].id).some((t) => DELVE_TRINKETS.includes(t))).toBe(false);
-    expect(offerPool(QUESTS[0].id).length).toBe(TRINKETS.length - DELVE_TRINKETS.length);
-    expect(offerPool(FLOOR)).toEqual(TRINKETS);
-    expect(delveDepth(QUESTS[0].id)).toBeNull();
-    expect(delveDepth(FLOOR)).toBe(1 + DELVE_SIZES.long.depthBonus);
-  });
-
-  it('a slain foe on a written quest never drops a Deep Vaults item', () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      const s = sandbox(QUESTS[1], seed);
-      const r = run(s, (ctx) => {
-        for (const m of ctx.s.monsters) {
-          m.alive = true;
-          m.elite = 'swift';
-        }
-        for (const m of ctx.s.monsters) dev.killMonster(m.id)(ctx);
-      });
-      for (const e of of(r.events, 'loot')) for (const it of e.items ?? []) expect(DELVE_BELT_ITEMS).not.toContain(it);
-    }
-  });
-
+describe('the floors’ chests', () => {
   it('every floor of every size dresses its chests by kind, holds valuables and stays valid', () => {
     for (const size of Object.keys(DELVE_SIZES) as DelveSize[]) {
       if (size === 'colossal') continue;
@@ -249,26 +223,34 @@ describe('chests open and pay', () => {
   });
 });
 
-describe('valuables turn into gold at the end of the floor', () => {
-  it('each living hero sells what they carry; the magpie charm adds half', () => {
-    const s = delve();
-    hero(s, 'sellsword').valuables = ['garnet', 'star_sapphire'];
-    hero(s, 'ranger').valuables = ['jade_idol'];
-    hero(s, 'ranger').trinket = 'magpie_charm';
-    hero(s, 'arcanist').valuables = ['moonstone'];
-    hero(s, 'arcanist').alive = false;
-    const gold = s.heroes.map((h) => h.gold);
-    const r = run(s, (ctx) => win(ctx));
-    const sold = of(r.events, 'appraise');
-    expect(sold.map((e) => [e.hero, e.gold])).toEqual([
-      ['sellsword', VALUABLE_GOLD.garnet + VALUABLE_GOLD.star_sapphire],
-      ['ranger', VALUABLE_GOLD.jade_idol + Math.floor(VALUABLE_GOLD.jade_idol * TRINKET.magpieShare)],
-    ]);
-    expect(hero(r.state, 'sellsword').gold).toBe(gold[0] + VALUABLE_GOLD.garnet + VALUABLE_GOLD.star_sapphire);
-    expect(hero(r.state, 'sellsword').valuables).toEqual([]);
-    expect(hero(r.state, 'arcanist').valuables).toEqual(['moonstone']);
+describe('a written quest’s chests', () => {
+  it('may be of any kind, and open as on a floor: a lock, valuables, gear, a find', () => {
+    const q: QuestDef = {
+      ...LANTERNS,
+      id: 'chest_test',
+      chests: LANTERNS.chests.map((c, i): ChestDef => (i === 0 ? { x: c.x, y: c.y, gold: 20, kind: 'strongbox', locked: true, valuables: ['jade_idol'], finds: ['oxblood_band'] } : i === 1 ? { x: c.x, y: c.y, gold: 0, kind: 'rack', gear: true } : c)),
+    };
+    registerCustomQuest(q);
+    expect(validateQuest(q)).toEqual([]);
+    let s = sandbox(q);
+    const box = s.chests[0];
+    let r = run(s, (ctx) => {
+      ctx.s.chests[0].picks = LOCK.need;
+      openChest(ctx, hero(ctx.s, 'sellsword'), ctx.s.chests[0]);
+    });
+    expect(of(r.events, 'lockpick')[0].ok).toBe(true);
+    expect(of(r.events, 'chest')[0]).toMatchObject({ id: box.id, gold: 20, valuables: ['jade_idol'] });
+    s = r.state;
+    expect(hero(s, 'sellsword')).toMatchObject({ gold: 20, valuables: ['jade_idol'], finds: { worn: { ring: 'oxblood_band' } } });
+    r = run(s, (ctx) => openChest(ctx, hero(ctx.s, 'sellsword'), ctx.s.chests[1]));
+    expect(of(r.events, 'chest')[0].gear).toBeDefined();
+    // a plain one still says nothing of valuables
+    r = run(sandbox(LANTERNS), (ctx) => openChest(ctx, hero(ctx.s, 'sellsword'), ctx.s.chests[0]));
+    expect(of(r.events, 'chest')[0]).not.toHaveProperty('valuables');
   });
+});
 
+describe('valuables', () => {
   it('every valuable has a price, rising from the garnet to the star sapphire', () => {
     const prices = VALUABLES.map((v) => VALUABLE_GOLD[v]);
     expect(prices.every((p) => p > 0)).toBe(true);
@@ -401,7 +383,7 @@ describe('the new trinkets', () => {
 });
 
 describe('validation and the developer tool', () => {
-  it('the validator refuses Deep Vaults loot that does not fit its chest', () => {
+  it('the validator refuses loot that does not fit its chest', () => {
     const q = structuredClone(questById(FLOOR));
     const c = q.chests.find((cc) => !cc.relic)!;
     c.kind = 'small';
@@ -412,8 +394,6 @@ describe('validation and the developer tool', () => {
     expect(errs).toMatch(/only a strongbox is locked/);
     expect(errs).toMatch(/unknown valuable ruby/);
     expect(errs).toMatch(/only a weapon rack holds gear/);
-    delete c.kind;
-    expect(validateQuest(q).join('\n')).toMatch(/Deep Vaults loot but no kind/);
   });
 
   it('spawns a chest of each kind by the hero, solid until opened; opens them all at once', () => {
@@ -448,13 +428,4 @@ describe('validation and the developer tool', () => {
     expect(dev.devStep(s, dev.giveValuable('ranger', 'ruby' as never)).error).toBeTruthy();
   });
 
-  it('opening a written chest through the shared path still pays the old way', () => {
-    const s = sandbox(QUESTS[1]);
-    const c = s.chests[0];
-    if (!c) return;
-    const h = hero(s, 'sellsword');
-    const r = run(s, (ctx) => openChestAs(ctx, h, c.id));
-    const e = of(r.events, 'chest')[0];
-    expect(e && 'valuables' in e).toBe(false);
-  });
 });

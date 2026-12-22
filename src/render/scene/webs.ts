@@ -1,4 +1,4 @@
-// A gloom weaver's web on a hero (the Deep Vaults): strands wound round the legs and a sheet of
+// A gloom weaver's web on a hero: strands wound round the legs and a sheet of
 // web on the ground, shown while the hero is held. One texture and material for every web.
 
 import * as THREE from 'three';

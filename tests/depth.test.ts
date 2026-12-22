@@ -5,13 +5,8 @@ import { ROOM_WEIGHTS } from '../src/content/events';
 import { LOOT } from '../src/content/loot';
 import { BEHAVIOUR, MONSTERS } from '../src/content/monsters';
 import { PIECE } from '../src/content/pieces';
-import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
-import { LANTERNS } from '../src/content/quests/lanterns';
-import { CARTOGRAPHER } from '../src/content/quests/cartographer';
-import { CINDERS } from '../src/content/quests/cinders';
-import { ARCHIVE } from '../src/content/quests/archive';
-import { THRONE } from '../src/content/quests/throne';
+import { ARCHIVE, ASHGATE, CARTOGRAPHER, CINDERS, LANTERNS, THRONE } from './fixtures/quests';
+import { noFinds } from '../src/content/finds/sum';
 import { TRINKET, foundGold } from '../src/content/trinkets';
 import { finishQuest, newCampaign, pendingOffer } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
@@ -38,7 +33,7 @@ import {
 } from '../src/engine/queries';
 import { damageHero, damageMonster, resolveAttack } from '../src/engine/combat';
 import { step } from '../src/engine/reducer';
-import { createGame, freshParty, upgradeState } from '../src/engine/state';
+import { createGame, freshParty } from '../src/engine/state';
 import { spawnOutOfSight } from '../src/engine/spawn';
 import { ELITE_TRAITS, EliteTrait, GameState, HeroClass, QuestDef, TRINKETS, TrinketId } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
@@ -77,7 +72,7 @@ describe('trinkets', () => {
     const roll = of(ok(s, { a: 'roll' }).events, 'roll')[0];
     expect(roll.base).toBe(base + 1);
     expect(roll.total).toBe(base + 1 + roll.die);
-    expect(heroSpeed({ cls: 'sellsword', equipment: {}, trinket: 'wayfarer_buckle' })).toBe(base + 1);
+    expect(heroSpeed({ cls: 'sellsword', equipment: {}, finds: noFinds(), trinket: 'wayfarer_buckle' })).toBe(base + 1);
   });
 
   it('bloodstone: heals the wearer when they fell a foe', () => {
@@ -146,8 +141,8 @@ describe('trinkets', () => {
   });
 
   it('gambler’s coin: half as much gold again from chests, cards and loot', () => {
-    expect(foundGold({ trinket: 'gamblers_coin' }, 25)).toBe(37);
-    expect(foundGold({}, 25)).toBe(25);
+    expect(foundGold({ trinket: 'gamblers_coin', finds: noFinds() }, 25)).toBe(37);
+    expect(foundGold({ finds: noFinds() }, 25)).toBe(25);
     // the gatehouse cell's chest holds 30
     const s = sandbox();
     wear(s, 'ranger', 'gamblers_coin');
@@ -336,7 +331,7 @@ describe('trinket offers', () => {
 describe('elite monsters', () => {
   it('appear by chance after the tutorial, never as bosses, with one more Body', () => {
     expect(eliteChance(0)).toBe(0);
-    for (let i = 1; i < QUESTS.length; i++) expect(eliteChance(i)).toBeGreaterThanOrEqual(eliteChance(i - 1));
+    for (let i = 1; i < 10; i++) expect(eliteChance(i)).toBeGreaterThanOrEqual(eliteChance(i - 1));
     let elites = 0;
     for (let seed = 1; seed <= 30; seed++) {
       expect(createGame(ASHGATE, freshParty(), seed).monsters.some((m) => m.elite)).toBe(false);
@@ -677,20 +672,6 @@ describe('bridges', () => {
 });
 
 describe('pieces in the quests', () => {
-  it('every quest has one to four, of the kinds its setting calls for', () => {
-    const types = (q: QuestDef) => (q.pieces ?? []).map((p) => p.type).sort();
-    for (const q of QUESTS) expect((q.pieces ?? []).length, q.id).toBeGreaterThanOrEqual(1);
-    for (const q of QUESTS) expect((q.pieces ?? []).length, q.id).toBeLessThanOrEqual(4);
-    expect(types(ASHGATE)).toEqual(['barrel']);
-    expect(types(LANTERNS)).toContain('chandelier');
-    expect(types(CARTOGRAPHER)).toEqual(['barrel', 'bridge', 'lever', 'statue']);
-    expect(types(CINDERS)).toContain('barrel');
-    expect(types(ARCHIVE)).toContain('statue');
-    expect(types(THRONE)).toEqual(['chandelier', 'chandelier', 'lever']);
-    expect(CARTOGRAPHER.doors.filter((d) => d.portcullis).length).toBe(1);
-    expect(THRONE.doors.filter((d) => d.portcullis).length).toBe(1);
-  });
-
   const bad = (patch: (q: QuestDef) => void) => {
     const q = structuredClone(CARTOGRAPHER);
     patch(q);
@@ -926,38 +907,7 @@ describe('cultists perform rituals', () => {
 
 // ---------------------------------------------------------------- saves, cheats, determinism
 
-describe('0.8 saves, cheats and determinism', () => {
-  it('upgradeState fills the 0.8 fields of an older save', () => {
-    const s = createGame(CARTOGRAPHER, freshParty(), 1);
-    s.doors[7].open = true;
-    s.terrain[tile(s, 20, 2)] = 0;
-    hero(s, 'sellsword').x = 11;
-    hero(s, 'sellsword').y = 5;
-    const raw = s as Partial<GameState>;
-    delete raw.offer;
-    delete raw.pieces;
-    delete raw.bones;
-    for (const d of s.doors) delete (d as Partial<typeof d>).portcullis;
-    for (const h of s.heroes) delete h.sigilUsed;
-    const up = upgradeState(s);
-    expect(up.offer).toBeNull();
-    expect(up.bones).toEqual([]);
-    expect(up.doors.map((d) => d.portcullis)).toEqual(CARTOGRAPHER.doors.map((d) => Boolean(d.portcullis)));
-    expect(up.heroes.every((h) => h.sigilUsed === false)).toBe(true);
-    expect(up.pieces.map((p) => p.id)).toEqual(['s1', 's2', 's3', 's4']);
-    // the barrel would have landed on the Sellsword: left out; the lever matches its open gate
-    expect(up.pieces[0].gone).toBe(true);
-    expect(up.pieces[1].on).toBe(true);
-    expect(terrainAt(up, 20, 2)).toBe('bridge');
-    expect(step(up, { a: 'roll' }).error).toBeUndefined();
-  });
-
-  it('a save without the new door gets it back', () => {
-    const s = createGame(THRONE, freshParty(), 1);
-    s.doors.pop();
-    expect(upgradeState(s).doors.length).toBe(THRONE.doors.length);
-  });
-
+describe('cheats and determinism', () => {
   it('developer cheats: trinkets, offers, elites, the campaign', () => {
     const s = sandbox();
     let r = dev.devStep(s, dev.giveTrinket('ranger', 'owl_lens'));

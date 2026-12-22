@@ -95,7 +95,7 @@ export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | '
  */
 export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed' | 'ranged', StatPart[]> {
   const base = HEROES[h.cls];
-  // a find worn in a slot stands in for the Armory's piece there
+  // a find worn in a slot stands in for the plain piece there
   const slots = h.finds.worn;
   const w = slots.weapon ? undefined : h.equipment.weapon;
   const body = slots.armour ? undefined : h.equipment.body;
@@ -116,7 +116,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   add(attack, 'atk');
   add(attack, 'fresh', 'fullBody');
 
-  // a weakened hero (a Deep Vaults creature's doing) keeps at least one die
+  // a weakened hero (a creature's doing) keeps at least one die
   ailPart(attack, h, 'weak', 1);
 
   // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
@@ -684,7 +684,7 @@ export function canDrink(s: GameState, h: HeroState): boolean {
 
 // ---------------------------------------------------------------- belt items
 
-export const beltCount = (h: { belt?: Partial<Record<BeltItem, number>> }, item: BeltItem) => h.belt?.[item] ?? 0;
+export const beltCount = (h: Pick<HeroState, 'belt'>, item: BeltItem) => h.belt[item] ?? 0;
 
 const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> = {
   fire_flask: flaskTiles,
@@ -692,7 +692,7 @@ const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> =
   ember_scroll: (s, h) => spellTargets(s, h, 'cinder_bolt'),
   // lantern oil only helps while the tide is up
   lantern_oil: (s, h) => (s.dread > 0 ? [h.id] : []),
-  // the Deep Vaults' items: each only when it would do something
+  // these, each only when it would do something
   poultice: (s, h) => (poulticeAllies(s, h).some((o) => o.body < o.maxBody) ? [h.id] : []),
   glare_powder: (s, h) => (glareVictims(s, h).length ? [h.id] : []),
   warding_salt: (_s, h) => [h.id],

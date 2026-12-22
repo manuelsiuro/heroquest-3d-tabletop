@@ -45,7 +45,6 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     const maxBody = Math.max(2, def.body + diffDef.heroBodyBonus - wounds);
     return {
       ...structuredClone(p),
-      belt: { ...p.belt },
       id: cls,
       x,
       y,
@@ -146,7 +145,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     habitats: cast.habitats,
     prize: cast.prize,
     traders: cast.traders,
-    // the Deep Vaults' keys lying on the floor (a written quest has no locked door, and no list)
+    // keys lying on the floor, for locked doors
     ...(quest.doors.some((d) => d.lock !== undefined) ? { keys: (quest.keys ?? []).map((k) => ({ ...k })) } : {}),
     ...(diff !== 'standard' ? { difficulty: diff } : {}),
     ...(muts ? { mutators: muts } : {}),
@@ -155,14 +154,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
   s.events = shuffledEvents(s, quest);
   // some of the quest's monsters are elites (never in the tutorial, never a boss)
   const elitePatrols = hasMutator(muts, 'elite_patrols');
-  const baseChance = eliteChance(quest.order);
-  if (diff === 'standard' && !muts) {
-    // preserve exact baseline RNG consumption when running standard rules with no mutators
-    if (baseChance > 0) {
-      for (const m of s.monsters) if (!m.boss && next(s) < baseChance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
-    }
-  } else if (!quest.tutorial) {
-    let chance = baseChance * diffDef.eliteMult;
+  if (!quest.tutorial) {
+    let chance = eliteChance(quest.order) * diffDef.eliteMult;
     if (elitePatrols) chance = Math.min(0.75, Math.max(MUTATOR_DEFS.elite_patrols.minEliteChance ?? 0.35, chance * 2));
     if (chance > 0) {
       for (const m of s.monsters) if (!m.boss && next(s) < chance) applyElite(m, ELITE_TRAITS[int(s, ELITE_TRAITS.length)]);
@@ -183,7 +176,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
       }
     }
   }
-  // a delve floor's side quests (engine/sidequest.ts; nothing on a written quest)
+  // a delve floor's side quests (engine/sidequest.ts)
   initSidequests(s, quest);
   updateVision({ s, b, q: quest, ev: [] });
   return s;
@@ -211,7 +204,7 @@ const doorState = (d: QuestDef['doors'][number], i: number): DoorState => ({
   found: false,
   open: false,
   portcullis: Boolean(d.portcullis),
-  // the Deep Vaults' doors only: a written quest's doors keep exactly the fields above
+  // what only some doors have
   ...(d.lock !== undefined ? { lock: d.lock, toughness: d.toughness ?? DOORS.lockToughness } : {}),
   ...(d.stuck ? { stuck: true, toughness: d.toughness ?? DOORS.stuckToughness } : {}),
   ...(d.rune ? { rune: true } : {}),
@@ -234,7 +227,7 @@ function questPieces(q: QuestDef, b: Board): PieceState[] {
 
 /** A lurker (a ghoul) placed next to a sarcophagus lurks in it. */
 function lurks(q: QuestDef, b: Board, mp: MonsterPlacement): boolean {
-  // an ambusher of the Deep Vaults waits anywhere, a ghoul only by a sarcophagus
+  // an ambusher waits anywhere, a ghoul only by a sarcophagus
   if (MONSTERS[mp.type].traits?.ambush && !mp.boss) return true;
   if (!MONSTERS[mp.type].lurks || mp.boss) return false;
   for (let d = 0; d < 4; d++) {

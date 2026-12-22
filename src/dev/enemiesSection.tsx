@@ -1,5 +1,5 @@
-// The drawer's monster spawner: any monster type, the Deep Vaults' own kinds and variants too,
-// next to the selected hero, maybe an elite. A figure the quest did not load is fetched first.
+// The drawer's monster spawner: any monster type, variants too, next to the
+// selected hero, maybe an elite. A figure the quest did not load is fetched first.
 import { useState } from 'react';
 import { MONSTERS, figureKind, isCreature } from '../content/monsters';
 import * as dev from '../engine/devOps';
@@ -12,7 +12,7 @@ import type { QuestDrawer } from './sections';
 /** The base kinds, then the catalogue's creatures by name. */
 const creatures = () => (Object.keys(MONSTERS) as MonsterType[]).filter(isCreature).sort((a, b) => label(a).localeCompare(label(b)));
 
-/** A type's name, its figure when it is a variant, and whether it belongs to the Deep Vaults. */
+/** A type's name, and its figure when it is a variant. */
 const label = (type: MonsterType) => {
   const name = tr(monsterName({ type }));
   const kind = figureKind(type);

@@ -1,4 +1,4 @@
-// The developer drawer's treasure section (Deep Vaults loot): give any item, valuable or trinket,
+// The developer drawer's treasure section: give any item, valuable or trinket,
 // spawn a chest of each kind next to the hero, open every chest, and roll a loot table many times.
 import { useEffect, useState } from 'react';
 import { ITEMS } from '../content/items';
@@ -59,7 +59,7 @@ export function LootSection({ d }: { d: QuestDrawer }) {
   };
 
   return (
-    <Section title="Treasure (Deep Vaults loot)" open={false}>
+    <Section title="Treasure" open={false}>
       <Row label="Give">
         <select className={selectCls} value={gift} onChange={(e) => setGift(e.target.value as Gift)} aria-label="What to give">
           <optgroup label="Belt items">

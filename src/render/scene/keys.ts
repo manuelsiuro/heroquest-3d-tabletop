@@ -1,4 +1,4 @@
-// Keys lying on the floor of a Deep Vaults floor (GameState.keys): a small glowing key in its
+// Keys lying on the floor of a level (GameState.keys): a small glowing key in its
 // colour on each, shown once its tile is explored. Kept in step by `sync`; the animator plays
 // a key picked up (it rises and fades) and a key dropped (it falls and bounces).
 

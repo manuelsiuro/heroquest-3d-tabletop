@@ -10,10 +10,10 @@ import { findTargets } from '../src/engine/finds/targets';
 import { describe, expect, it } from 'vitest';
 import { CREATURE_IDS } from '../src/content/bestiary/creatures';
 import { MONSTERS } from '../src/content/monsters';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE, BOARDS } from './fixtures/quests';
 import { forceSidequests } from '../src/content/delve/sidequests';
 import { delveId } from '../src/content/delve/spec';
-import { QUESTS, questById } from '../src/content/quests';
+import { questById } from '../src/content/quests';
 import { cloneState } from '../src/engine/clone';
 import * as dev from '../src/engine/devOps';
 import { activeHero, attackTargets, bashTargets, beltTargets, boardOfState, disarmable, heroSpells, holyWaterTargets, interactTargets, isFree, spellTargets } from '../src/engine/queries';
@@ -134,7 +134,7 @@ const away = (i: number, h: { x: number; y: number }, w: number) => Math.abs((i 
 
 describe("the animator's copy of the state follows the rules", () => {
   it('in the written quests', () => {
-    for (const q of QUESTS) for (const seed of [1, 2]) expect(playChecked(q.id, seed, 60).slice(0, 5)).toEqual([]);
+    for (const q of BOARDS) for (const seed of [1, 2]) expect(playChecked(q.id, seed, 60).slice(0, 5)).toEqual([]);
   }, 120_000);
 
   it('on delve floors with side quests (the prisoner, the relic, the champion, the braziers)', () => {

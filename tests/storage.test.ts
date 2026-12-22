@@ -36,13 +36,60 @@ describe('storage', () => {
     expect(s.muted).toBe(true);
   });
 
-  it('migrates v1 settings so reduced motion follows the system again', async () => {
+  it('drops the progress another version saved, in every slot, and keeps the settings', async () => {
     const st = await import('../src/game/storage');
-    localStorage.setItem(st.KEYS.version, '1');
-    localStorage.setItem('ashenvaults.settings', JSON.stringify({ lang: 'fr', reducedMotion: false, music: 0.4 }));
-    st.migrate();
-    expect(JSON.parse(localStorage.getItem('ashenvaults.settings')!)).toEqual({ lang: 'fr', music: 0.4 });
-    expect(localStorage.getItem(st.KEYS.version)).toBe(String(st.SAVE_VERSION));
+    const { newCampaign } = await import('../src/engine/campaign');
+    const fill = () => {
+      for (const slot of [0, 1, 2]) st.saveCampaign(newCampaign(), slot);
+      localStorage.setItem(st.slotKeys(1).quest, '{}');
+      st.writeJSON(st.KEYS.settings, { lang: 'fr' });
+    };
+    // no version at all, then an older one
+    for (const version of [null, String(st.SAVE_VERSION - 1)]) {
+      fill();
+      if (version) localStorage.setItem(st.KEYS.version, version);
+      st.dropOldSaves();
+      for (const slot of [0, 1, 2]) for (const key of Object.values(st.slotKeys(slot))) expect(localStorage.getItem(key), key).toBeNull();
+      expect(st.loadSettingsRaw()).toEqual({ lang: 'fr' });
+      expect(st.readJSON(st.KEYS.version, 0)).toBe(st.SAVE_VERSION);
+    }
+    // this version's own stay
+    fill();
+    st.dropOldSaves();
+    expect(st.loadCampaign(2)).not.toBeNull();
+  });
+
+  it('an exported save comes back whole; one from another version, or broken, changes nothing', async () => {
+    const st = await import('../src/game/storage');
+    const { newCampaign } = await import('../src/engine/campaign');
+    const { createGame, freshParty } = await import('../src/engine/state');
+    const { questById } = await import('../src/content/quests');
+    const mine = { ...newCampaign(), completed: ['ashgate'] };
+    st.saveCampaign(mine);
+    st.saveQuest({ state: createGame(questById('delve-long-1-0-1'), freshParty(), 1), log: [], savedAt: 1 });
+    st.saveSettingsRaw({ muted: true });
+    const raw = st.exportSaveData();
+    const quest = st.loadQuest();
+    st.resetProgress();
+    st.saveSettingsRaw({});
+    expect(st.importSaveData(raw)).toBe(true);
+    expect(st.loadCampaign()).toEqual(mine);
+    expect(st.loadQuest()).toEqual(quest);
+    expect(st.loadSettingsRaw()).toEqual({ muted: true });
+    const data = JSON.parse(raw);
+    const other = { ...newCampaign(), completed: ['lanterns'] };
+    for (const bad of [
+      { ...data, version: st.SAVE_VERSION - 1, campaign: other },
+      { ...data, version: undefined, campaign: other },
+      { ...data, campaign: { ...other, party: undefined } },
+      { ...data, campaign: other, quest: { state: { v: 1 } } },
+      // a floor of another generator
+      { ...data, campaign: other, quest: { ...data.quest, delveGen: 0 } },
+    ])
+      expect(st.importSaveData(JSON.stringify(bad))).toBe(false);
+    expect(st.importSaveData('{not json')).toBe(false);
+    expect(st.loadCampaign()).toEqual(mine);
+    expect(st.loadQuest()).toEqual(quest);
   });
 
   it('keeps the real save untouched while the developer sandbox is on', async () => {

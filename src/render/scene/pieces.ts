@@ -190,7 +190,7 @@ export class PieceLayer {
   /** Makes every piece, bone pile and ritual circle match the state (no animation). */
   sync(s: GameState) {
     const seen = new Set<string>();
-    for (const p of s.pieces ?? []) {
+    for (const p of s.pieces) {
       seen.add(p.id);
       let e = this.entries.get(p.id);
       if (e?.busy) continue;
@@ -229,7 +229,7 @@ export class PieceLayer {
 
     // skeleton bones waiting to rise
     const bones = new Set<string>();
-    for (const bn of s.bones ?? []) {
+    for (const bn of s.bones) {
       bones.add(bn.id);
       if (!this.bones.has(bn.id)) this.addBones(bn.id, bn.x, bn.y, false);
     }

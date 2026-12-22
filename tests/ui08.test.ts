@@ -5,7 +5,7 @@ import { BEHAVIOUR } from '../src/content/monsters';
 import { PIECE } from '../src/content/pieces';
 import { ELITE } from '../src/content/elites';
 import { TRINKET } from '../src/content/trinkets';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import { ELITE_TRAITS, PIECE_TYPES, TRINKETS, type HeroState } from '../src/engine/types';

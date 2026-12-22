@@ -112,7 +112,7 @@ export class World {
   private figs: FigureLayer;
   /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
   private pieces: PieceLayer | null = null;
-  /** Keys lying on the floor (the Deep Vaults' locked doors). */
+  /** Keys lying on the floor. */
   private keyMarks: KeyMarks | null = null;
   /** Furniture, doors, chests, altars, shrines, torches, decor, traps, relics, light shafts (built per quest). */
   private furnish: Furnishings | null = null;
@@ -285,19 +285,16 @@ export class World {
       this.level.add(this.ash.points);
     }
     this.mood.setBase(biome, this.ash);
-    this.mood.set(s.dread ?? 0, true);
+    this.mood.set(s.dread, true);
     setDecorQuality(this.quality);
     setModelsReducedMotion(this.opts.reducedMotion);
-    this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.host, s.terrain ?? []);
+    this.terrain = new TerrainScene(b, this.fog, this.quality, this.q.biome, this.host, s.terrain);
     this.level.add(this.terrain.root);
-    this.terrain.setVents(s.vents ?? []);
+    this.terrain.setVents(s.vents);
     this.pieces = new PieceLayer(b, this.quality, this.host);
     this.level.add(this.pieces.root);
-    // keys lie about only in the Deep Vaults (a written quest's scene stays as it was)
-    if (isDelve(this.q.id)) {
-      this.keyMarks = new KeyMarks(b, this.quality, this.host.explored);
-      this.level.add(this.keyMarks.root);
-    }
+    this.keyMarks = new KeyMarks(b, this.quality, this.host.explored);
+    this.level.add(this.keyMarks.root);
     this.hazards = new HazardLayer(
       this.host,
       this.quality,
@@ -305,8 +302,8 @@ export class World {
       this.q.exit ? this.world(this.q.exit[0], this.q.exit[1]) : null,
     );
     this.level.add(this.hazards.root);
-    this.hazards.setCracks(s.cracks ?? []);
-    this.hazards.setMasonry(s.masonry ?? []);
+    this.hazards.setCracks(s.cracks);
+    this.hazards.setMasonry(s.masonry);
     this.hazards.setCollapse(Boolean(s.collapse));
     // the open sky over a churchyard; pale shafts of light into a ruined hall
     if (biome.night) {
@@ -556,17 +553,17 @@ export class World {
     const visible = this.reveal ? this.everything() : seen;
     this.fog.set(visible, this.reveal ? visible : s.explored);
     this.boardMeshes?.setExplored((i) => this.reveal || this.fog.explored(i));
-    this.terrain?.setAll(s.terrain ?? []);
+    this.terrain?.setAll(s.terrain);
     this.terrain?.refresh();
-    this.terrain?.setVents(s.vents ?? []);
-    this.hazards?.setCracks(s.cracks ?? []);
-    this.hazards?.setMasonry(s.masonry ?? []);
+    this.terrain?.setVents(s.vents);
+    this.hazards?.setCracks(s.cracks);
+    this.hazards?.setMasonry(s.masonry);
     this.hazards?.setCollapse(Boolean(s.collapse));
-    this.mood.set(s.dread ?? 0);
-    this.setKindled(s.kindled ?? []);
+    this.mood.set(s.dread);
+    this.setKindled(s.kindled);
     // loot first, so the gates below see the heaps
-    this.loot.sync(s.loot ?? []);
-    this.smoke.sync(s.smoke ?? [], true);
+    this.loot.sync(s.loot);
+    this.smoke.sync(s.smoke, true);
     this.applyGates();
     this.pieces?.sync(s);
     this.keyMarks?.sync(s);

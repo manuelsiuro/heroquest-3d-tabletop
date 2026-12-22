@@ -1,21 +1,16 @@
-// 0.9: new kinds of place: rising water (repeating triggers), the collapse after a slayEscape
-// quest's target falls, the new biomes' event cards, the campaign of ten.
+// Kinds of place: rising water (repeating triggers), the collapse after a slayEscape quest's target
+// falls, the event cards of their biomes.
 import { describe, expect, it } from 'vitest';
 import { COLLAPSE } from '../src/content/collapse';
 import { EVENT_CARDS, EVENTS, deckFor } from '../src/content/events';
-import { QUESTS } from '../src/content/quests';
-import { BELLFIELD } from '../src/content/quests/bellfield';
-import { FALLINGHALL } from '../src/content/quests/fallinghall';
-import { GALLERIES } from '../src/content/quests/galleries';
-import { SUNKEN } from '../src/content/quests/sunken';
-import { newCampaign, unlockedQuests } from '../src/engine/campaign';
+import { BELLFIELD, BOARDS, FALLINGHALL, GALLERIES, SUNKEN } from './fixtures/quests';
 import { exitSteps, floodRise } from '../src/engine/collapse';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, heroById, standable, terrainAt, terrainOf } from '../src/engine/queries';
 import { damageHero } from '../src/engine/combat';
-import { firesAtRound, step } from '../src/engine/reducer';
-import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { BIOMES, GameState, QuestDef } from '../src/engine/types';
+import { firesAtRound } from '../src/engine/reducer';
+import { createGame } from '../src/engine/state';
+import { GameState, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
@@ -25,43 +20,10 @@ import { sandbox as board, endRound, hero, of, ok, place, revive, run, tile } fr
 const sandbox = (q: QuestDef, seed = 1) => board(q, seed, { quietEvents: true });
 const wet = (s: GameState) => s.terrain.map((_, i) => i).filter((i) => terrainOf(s, i) === 'water');
 
-// ---------------------------------------------------------------- the campaign of ten
+// ---------------------------------------------------------------- the ledges
 
-describe('the campaign of ten', () => {
-  it('weaves four new quests between the old ones, every reward larger than the last', () => {
-    // each 0.9 place comes right after an older quest (new quests may be added later anywhere)
-    const at = (id: string) => QUESTS.findIndex((q) => q.id === id);
-    for (const [before, place] of [['lanterns', 'bellfield'], ['cartographer', 'galleries'], ['cinders', 'sunken'], ['archive', 'fallinghall']]) {
-      expect(at(place), place).toBe(at(before) + 1);
-    }
-    expect([BELLFIELD.biome, GALLERIES.biome, SUNKEN.biome, FALLINGHALL.biome]).toEqual(['graveyard', 'cavern', 'sunken', 'ruin']);
-    for (const b of ['graveyard', 'cavern', 'sunken', 'ruin'] as const) expect(BIOMES).toContain(b);
-  });
-
-  it('each new quest is sized like the others, with its own wanderer, pieces and chests', () => {
-    for (const q of [BELLFIELD, GALLERIES, SUNKEN, FALLINGHALL]) {
-      expect(validateQuest(q), q.id).toEqual([]);
-      expect(q.map.length, q.id).toBe(15);
-      expect(q.map[0].length, q.id).toBe(24);
-      expect(q.monsters.length, q.id).toBeGreaterThanOrEqual(8);
-      expect(q.monsters.length, q.id).toBeLessThanOrEqual(14);
-      expect(q.chests.length, q.id).toBeGreaterThanOrEqual(2);
-      expect(q.chests.length, q.id).toBeLessThanOrEqual(4);
-      expect(q.wanderer, q.id).toBeTruthy();
-    }
-    expect(BELLFIELD.objective).toEqual({ kind: 'retrieve', relic: 'silver_clapper' });
-    expect(SUNKEN.objective).toEqual({ kind: 'retrieve', relic: 'drowned_ledger' });
-    expect(GALLERIES.objective.kind).toBe('escape');
-    expect(FALLINGHALL.objective).toEqual({ kind: 'slayEscape', target: 'seneschal' });
-    // the galleries: a rope bridge and a statue to fill a rift; the hall: chandeliers and a grille with its lever
-    expect((GALLERIES.pieces ?? []).map((p) => p.type).sort()).toEqual(['bridge', 'statue']);
-    expect((FALLINGHALL.pieces ?? []).map((p) => p.type).sort()).toEqual(['chandelier', 'chandelier', 'lever']);
-    expect(FALLINGHALL.doors.filter((d) => d.portcullis).length).toBe(1);
-    expect(FALLINGHALL.monsters.find((m) => m.boss)).toMatchObject({ name: 'boss.seneschal', phase2Summon: expect.any(Array) });
-    expect(SUNKEN.triggers!.some((tr) => tr.when.kind === 'every' && tr.flood)).toBe(true);
-  });
-
-  it('the galleries can be crossed without the bridge (by the ledges), but the bridge is the short way', () => {
+describe('the galleries', () => {
+  it('can be crossed without the bridge (by the ledges), but the bridge is the short way', () => {
     const q = structuredClone(GALLERIES);
     q.pieces = q.pieces!.filter((p) => p.type !== 'bridge');
     q.terrain!.push({ type: 'chasm', x: 10, y: 4, w: 2 });
@@ -73,23 +35,6 @@ describe('the campaign of ten', () => {
     expect(from(cut)).toBeGreaterThan(from(s) + 4);
   });
 
-  it('unlocks every completed quest and the first one not completed yet', () => {
-    const c = newCampaign();
-    expect(unlockedQuests(c)).toEqual(['ashgate']);
-    expect(unlockedQuests({ ...c, completed: ['ashgate', 'lanterns'] })).toEqual(['ashgate', 'lanterns', 'bellfield']);
-  });
-
-  it('an old save that won the six old quests keeps them all and opens the first new one', () => {
-    const old = { ...newCampaign(), completed: ['ashgate', 'lanterns', 'cartographer', 'cinders', 'archive', 'throne'] };
-    expect(unlockedQuests(old)).toEqual(['ashgate', 'lanterns', 'bellfield', 'cartographer', 'cinders', 'archive', 'throne']);
-    // an old save stopped half way: its quests stay open, the next new one opens
-    const half = { ...newCampaign(), completed: ['ashgate', 'lanterns', 'cartographer'] };
-    expect(unlockedQuests(half)).toEqual(['ashgate', 'lanterns', 'bellfield', 'cartographer']);
-    // once the new one is won, the next quest not yet won opens
-    expect(unlockedQuests({ ...half, completed: [...half.completed, 'bellfield'] })).toEqual(['ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries']);
-    const all = { ...newCampaign(), completed: QUESTS.map((q) => q.id) };
-    expect(unlockedQuests(all)).toEqual(QUESTS.map((q) => q.id));
-  });
 });
 
 // ---------------------------------------------------------------- repeating triggers and rising water
@@ -195,6 +140,8 @@ describe('slay, then escape the collapse', () => {
     place(s, 'ranger', 17, 4);
     place(s, 'arcanist', 16, 5);
     s.active = 'sellsword';
+    // no room holds a surprise
+    s.entered = [...new Set(boardOfState(s).region.filter((r) => r > 0))];
     return s;
   }
   const fell = (s: GameState) => dev.devStep(s, dev.killMonster('seneschal'));
@@ -408,22 +355,11 @@ describe('the new places’ event cards', () => {
   });
 });
 
-// ---------------------------------------------------------------- saves and determinism
+// ---------------------------------------------------------------- determinism
 
-describe('0.9 saves and determinism', () => {
-  it('upgradeState fills the collapse, the cracks and the masonry of an older save', () => {
-    const s = createGame(FALLINGHALL, freshParty(), 1);
-    const raw = s as Partial<GameState>;
-    delete raw.collapse;
-    delete raw.cracks;
-    delete raw.masonry;
-    const up = upgradeState(s);
-    expect([up.collapse, up.cracks, up.masonry]).toEqual([null, [], []]);
-    expect(step(up, { a: 'roll' }).error).toBeUndefined();
-  });
-
+describe('determinism', () => {
   it.each(['bellfield', 'galleries', 'sunken'])('%s plays the same from the same seed', (id) => {
-    const q = QUESTS.find((qq) => qq.id === id)!;
+    const q = BOARDS.find((qq) => qq.id === id)!;
     const a = playQuest(id, kitFor(q.order), 4);
     const b = playQuest(id, kitFor(q.order), 4);
     expect(JSON.stringify(b.events)).toBe(JSON.stringify(a.events));
@@ -438,7 +374,7 @@ describe('0.9 saves and determinism', () => {
   });
 });
 
-describe('0.9 developer cheats', () => {
+describe('developer cheats', () => {
   it('begin the collapse, raise the water', () => {
     const s = sandbox(FALLINGHALL);
     const r = dev.devStep(s, dev.beginCollapse());

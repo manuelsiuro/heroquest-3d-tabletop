@@ -47,23 +47,23 @@ export function sellPrice(h: Pick<PartyHero, 'trinket'>, trader: TraderId, goods
 
 const COUNTED = { draught: 'draughts', holy_water: 'holyWater', trap_kit: 'trapKits' } as const;
 
-/** Everything a hero may sell, one entry a kind: what is carried, and the Armory gear worn. */
+/** Everything a hero may sell, one entry a kind: what is carried, and the gear worn. */
 export function sellable(h: PartyHero): Array<{ goods: Goods; n: number }> {
   const e = h.equipment;
   const gear = [e.weapon, e.helm && 'helm', e.shield && 'buckler', e.body].filter((i): i is ItemId => Boolean(i));
   const out: Array<{ goods: Goods; n: number }> = gear.map((item) => ({ goods: { item }, n: 1 }));
   for (const [item, key] of Object.entries(COUNTED)) if (h[key]) out.push({ goods: { item: item as ItemId }, n: h[key] });
-  for (const item of BELT_ITEMS) if (h.belt?.[item]) out.push({ goods: { item }, n: h.belt[item]! });
+  for (const item of BELT_ITEMS) if (h.belt[item]) out.push({ goods: { item }, n: h.belt[item]! });
   for (const id of new Set(h.finds.spare)) if (tradable(id)) out.push({ goods: { find: id }, n: h.finds.spare.filter((x) => x === id).length });
   for (const p of h.finds.pack) out.push({ goods: { find: p.id }, n: usedOnce(p.id) ? p.left : 1 });
   for (const v of new Set(h.valuables)) out.push({ goods: { valuable: v }, n: h.valuables.filter((x) => x === v).length });
   return out;
 }
 
-const sameGoods = (a: Goods, b: Goods): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const sameGoods = (a: Goods, b: Goods): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** What an offer costs this hero: Armory gear takes what it replaces in part payment. */
-export const offerCost = (h: PartyHero, o: Offer): number => ('item' in o.goods ? Math.max(0, o.price - tradeInRefund(h, o.goods.item)) : o.price);
+/** What an offer costs this hero: gear takes what it replaces in part payment (below zero, the hero gets the difference back). */
+export const offerCost = (h: PartyHero, o: Offer): number => ('item' in o.goods ? o.price - tradeInRefund(h, o.goods.item) : o.price);
 
 /** What the hero's dice and speed gain or lose with something bought and worn, or null when they do not wear it. */
 export function wornChange(h: PartyHero, g: Goods): { attack: number; defence: number; speed: number } | null {
@@ -101,7 +101,7 @@ export function sellGoods(h: PartyHero, trader: TraderId, goods: Goods): number 
     const { slot } = ITEMS[goods.item];
     if (slot !== 'consumable') h.equipment = unequip(h, slot).equipment;
     else if (goods.item in COUNTED) h[COUNTED[goods.item as keyof typeof COUNTED]] -= 1;
-    else h.belt![goods.item as BeltItem]! -= 1;
+    else h.belt[goods.item as BeltItem]! -= 1;
   }
   h.gold += gold;
   return gold;
@@ -122,7 +122,7 @@ export function campStock(c: Campaign, trader: TraderId, depth: number): CampOff
     .filter((o) => !c.market.sold.includes(o.key));
 }
 
-/** Pays for an offer: Armory items are taken at once, a find is left to the caller. */
+/** Pays for an offer: items are taken at once, a find is left to the caller. */
 export function payOffer(h: PartyHero, o: Offer) {
   if ('item' in o.goods) Object.assign(h, buy(h, o.goods.item));
   else h.gold -= o.price;

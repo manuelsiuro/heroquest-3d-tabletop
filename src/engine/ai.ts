@@ -6,7 +6,7 @@
 // Some kinds have their ways (flags in content/monsters.ts, numbers in its BEHAVIOUR): a skeleton's bones rise once at
 // the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
 // such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
-// unless wounded; a swift elite walks further. The Deep Vaults' own kinds have theirs in delveFoes.ts
+// unless wounded; a swift elite walks further. The later kinds have theirs in delveFoes.ts
 // (a weaver's web, a wraith drifting through doors, a hulk's throw, a pack leader).
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
@@ -138,10 +138,10 @@ const monsterDoors = (s: GameState, m: MonsterState): DoorState[] =>
 
 /** True when standing on tile `i` exposes a monster to a telegraphed hazard or barrel blast. */
 function riskyTile(s: GameState, w: number, i: number): boolean {
-  if (s.vents?.includes(i) || s.masonry?.includes(i) || s.cracks?.includes(i)) return true;
+  if (s.vents.includes(i) || s.masonry.includes(i) || s.cracks.includes(i)) return true;
   const x = i % w;
   const y = (i - x) / w;
-  return Boolean(s.pieces?.some((p) => !p.gone && p.type === 'barrel' && Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1));
+  return s.pieces.some((p) => !p.gone && p.type === 'barrel' && Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1);
 }
 
 /**

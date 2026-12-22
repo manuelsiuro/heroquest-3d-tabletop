@@ -1,7 +1,7 @@
-// Models for the Deep Vaults' treasure: the small belt items found there (lying on a loot heap or
+// Models for treasure: the rarer belt items (lying on a loot heap or
 // thrown), the valuables (gems, idols, purses), and the kinds of chest (small, ornate, strongbox,
 // a heap of loot, a weapon rack; a trapped chest looks like a plain one). Built from the shared kit
-// parts and materials, like every other prop; a written quest uses none of them.
+// parts and materials, like every other prop.
 
 import * as THREE from 'three';
 import type { DELVE_BELT_ITEMS } from '../../content/delveLoot';
@@ -15,7 +15,7 @@ import { createChest } from './props';
 
 type ItemBuild = (k: Kit, s: number) => void;
 
-/** The Deep Vaults' belt items, base at y = 0, about 0.15 tall (as the other belt items). */
+/** The rarer belt items, base at y = 0, about 0.15 tall (as the other belt items). */
 export const DELVE_ITEM_MODELS: Record<(typeof DELVE_BELT_ITEMS)[number], ItemBuild> = {
   poultice: (k, s) => {
     // a linen bundle of herbs tied with twine, green leaves showing at the top
@@ -106,7 +106,7 @@ export const DELVE_ITEM_MODELS: Record<(typeof DELVE_BELT_ITEMS)[number], ItemBu
   },
 };
 
-/** A Deep Vaults belt item's model on its own (the props page; the loot layer builds its own copies). */
+/** A rarer belt item's model on its own (the props page; the loot layer builds its own copies). */
 export function createDelveItem(id: keyof typeof DELVE_ITEM_MODELS, q: Quality): THREE.Object3D {
   return instance(cached(`loot:${id}`, q, (k) => DELVE_ITEM_MODELS[id](k, k.seg(8, 12, 16))).parts);
 }
@@ -315,7 +315,7 @@ const KINDS: Record<Exclude<ChestKind, 'trapped'>, KindParts> = {
   },
 };
 
-/** A chest of a Deep Vaults kind; it opens (a box), is picked over (a heap) or emptied (a rack). */
+/** A chest of some kind; it opens (a box), is picked over (a heap) or emptied (a rack). */
 export function createChestKind(kind: ChestKind, quality: Quality): ChestProp & { light: LightAnchor } {
   // a trapped chest looks like any chest: that is the trap
   if (kind === 'trapped') return createChest(false, quality);

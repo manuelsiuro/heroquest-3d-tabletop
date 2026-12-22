@@ -32,10 +32,11 @@ export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId
   ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from, ...(pile.finds ? { finds: pile.finds.slice() } : {}) });
 }
 
-/** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss or an elite always leaves something. */
+/** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss, a named foe or an elite always leaves something. */
 export function rollDrop(ctx: Ctx, m: MonsterState) {
   const { s } = ctx;
-  const sure = m.boss || Boolean(m.elite);
+  const named = NAMED.includes(m.type as CreatureId);
+  const sure = m.boss || named || Boolean(m.elite);
   const drops = sure || s.dry >= LOOT.pity || next(s) < dropChance(m.type, m.maxBody);
   if (!drops) {
     s.dry += 1;
@@ -46,7 +47,7 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   const items: ConsumableId[] = [];
   const depth = questDepth(ctx.q);
   if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, consumableTable(depth)));
-  const leaves = m.boss || NAMED.includes(m.type as CreatureId) || next(s) < (m.elite ? FIND_LOOT.elite : FIND_LOOT.foe);
+  const leaves = m.boss || named || next(s) < (m.elite ? FIND_LOOT.elite : FIND_LOOT.foe);
   placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, findTable(depth))] : []);
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);

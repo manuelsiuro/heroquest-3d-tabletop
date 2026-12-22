@@ -1,29 +1,28 @@
-// The Deep Vaults' own monsters and variants: their rules (a weaver's web, a wraith drifting
-// through doors and its chill, a hulk's throw, a crusher's heavy blow, a pack leader), where the
-// generator puts them, and that no written quest ever meets one.
+// The later monsters and variants: their rules (a weaver's web, a wraith drifting through doors and
+// its chill, a hulk's throw, a crusher's heavy blow, a pack leader), and where the generator puts them.
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../src/content/delve/generate';
 import { DEEP_KINDS, VARIANTS } from '../src/content/deepFoes';
 import { DELVE_SIZE_IDS } from '../src/content/delve/spec';
 import { MONSTERS, figureKind } from '../src/content/monsters';
 import { BEHAVIOUR } from '../src/content/monsters';
-import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import { lineOfSight, passable } from '../src/engine/los';
 import { resolveAttack } from '../src/engine/combat';
 import type { Ctx } from '../src/engine/ctx';
 import { afterBlow, leaderDice } from '../src/engine/delveFoes';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, isFree } from '../src/engine/queries';
-import { DX, DY, GameState, MONSTER_TYPES, MonsterType, QuestDef } from '../src/engine/types';
+import { DX, DY, GameState, MonsterType } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
-import { questFigures } from '../src/render/models';
+import { gameFigures } from '../src/render/models';
+import { createGame, freshParty } from '../src/engine/state';
 import { FIGURE_IDS } from '../src/render/models/figureList';
 import { VARIANT_LOOKS } from '../src/render/models/variants';
 import { endRound, hero, of, ok, place, revive, sandbox } from './helpers';
 
-// the catalogue's creatures have their own tests (bestiary.test.ts)
-const DEEP = MONSTER_TYPES.filter((k) => MONSTERS[k].deep);
+// (the catalogue's creatures have their own tests: bestiary.test.ts)
+const DEEP = [...DEEP_KINDS, ...Object.values(VARIANTS).flat()].map((u) => u.kind);
 
 /** Runs `fn` inside a step on a copy of `s` (as a developer cheat would), returning the new state and events. */
 function within(s: GameState, fn: (ctx: Ctx) => void) {
@@ -229,17 +228,6 @@ describe('where they stand', () => {
   it('generated floors hold every one of the depths’ kinds and variants', () => {
     const seen = kindsOn(['long', 'vast'], 12);
     for (const k of DEEP) expect(seen.has(k), k).toBe(true);
-    // the generator only offers kinds the content knows as deep
-    for (const u of [...DEEP_KINDS, ...Object.values(VARIANTS).flat()]) expect(MONSTERS[u!.kind].deep).toBe(true);
-  });
-
-  it('no written quest meets one, and the rules refuse one there', () => {
-    for (const q of QUESTS) {
-      const kinds = [...q.monsters.map((m) => m.type), q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
-      for (const k of kinds) expect(MONSTERS[k].deep, `${q.id}: ${k}`).toBeFalsy();
-    }
-    const bad: QuestDef = { ...ASHGATE, monsters: ASHGATE.monsters.map((m, i) => (i === 0 ? { ...m, type: 'weaver' as const } : m)) };
-    expect(validateQuest(bad)).toContain('weaver belongs to the Deep Vaults');
   });
 
   it('a variant wears its kind’s figure with a look of its own; a new kind has a figure', () => {
@@ -253,6 +241,6 @@ describe('where they stand', () => {
     // a floor loads the borrowed figures, never a variant's id
     const q = generateFloor({ size: 'vast', floors: 3, floor: 2, seed: 5 });
     // (a catalogue creature's comes with its folder: tests/catalogue.test.ts checks the files)
-    for (const id of questFigures(q, ['sellsword'])) if (!id.startsWith('bestiary/')) expect(FIGURE_IDS).toContain(id);
+    for (const id of gameFigures(createGame(q, freshParty(), 1))) if (!id.startsWith('bestiary/')) expect(FIGURE_IDS).toContain(id);
   });
 });

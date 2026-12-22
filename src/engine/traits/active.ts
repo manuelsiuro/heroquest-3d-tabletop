@@ -1,6 +1,6 @@
 // What the catalogue creatures do on their turn and with their blows (content/bestiary): breath,
 // summons, curses, leaps, and the signature moves of lords and named foes. Also the ailments'
-// toll at the start of a round. Runs only for kinds with traits, in the Deep Vaults.
+// toll at the start of a round. Runs only for kinds with traits.
 
 import { findHas } from '../../content/finds/sum';
 import { AIL_ROUNDS, type SigStep } from '../../content/bestiary/traits';

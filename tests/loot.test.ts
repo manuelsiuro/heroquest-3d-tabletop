@@ -1,9 +1,9 @@
 // 0.6: the richer treasure deck, monster loot, belt items, smoke, critical hits and kill streaks.
 import { describe, expect, it } from 'vitest';
-import { ITEMS, SHOP_ORDER } from '../src/content/items';
+import { FIND_LOOT } from '../src/content/delve/finds';
+import { ITEMS } from '../src/content/items';
 import { LOOT, dropChance } from '../src/content/loot';
-import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE, BOARDS } from './fixtures/quests';
 import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { buy, canBuy } from '../src/engine/gear';
@@ -11,8 +11,8 @@ import * as dev from '../src/engine/devOps';
 import { beltTargets, boardOfState, canUse, inSmoke, spellTargets } from '../src/engine/queries';
 import { damageMonster, resolveAttack } from '../src/engine/combat';
 import { step } from '../src/engine/reducer';
-import { createGame, freshParty, upgradeState } from '../src/engine/state';
-import { BeltItem, GameState, HeroClass, HeroTurn, ItemId, MonsterType } from '../src/engine/types';
+import { createGame, freshParty } from '../src/engine/state';
+import { BeltItem, GameState, HeroClass, ItemId, MonsterType } from '../src/engine/types';
 
 /** The tutorial with everything explored, the first door open, and only the first goblin left standing. */
 function sandbox(): GameState {
@@ -24,7 +24,7 @@ function sandbox(): GameState {
   return s;
 }
 
-import { endRound, hero, kinds, memoryStorage, ok } from './helpers';
+import { endRound, hero, kinds, ok } from './helpers';
 
 const give = (s: GameState, id: HeroClass, item: BeltItem, n = 1) => (hero(s, id).belt = { ...hero(s, id).belt, [item]: n });
 /** Kills a monster outside any action (no hero gets the kill), like the developer tool. */
@@ -122,6 +122,7 @@ describe('treasure deck', () => {
 describe('monster drops', () => {
   it('drop with the chance of their type, and gold by their size', () => {
     let drops = 0;
+    let found = 0;
     const n = 1500;
     for (let seed = 1; seed <= n; seed++) {
       const r = kill(sandbox(), 'm1', (s) => (s.rng = seed * 7919));
@@ -132,13 +133,17 @@ describe('monster drops', () => {
         expect(ev.gold).toBeLessThanOrEqual(LOOT.goldPerBody * 2 + LOOT.goldStep * LOOT.goldSteps);
         expect(ev.items.length).toBeLessThanOrEqual(1);
         expect(r.state.dry).toBe(0);
-        expect(r.state.loot).toEqual([{ id: ev.id, x: 7, y: 2, gold: ev.gold, items: ev.items }]);
+        const finds = r.state.loot[0].finds;
+        if (finds) found++;
+        expect(r.state.loot).toEqual([{ id: ev.id, x: 7, y: 2, gold: ev.gold, items: ev.items, ...(finds ? { finds } : {}) }]);
       } else {
         expect(r.state.dry).toBe(1);
         expect(r.state.loot).toEqual([]);
       }
     }
     expect(Math.abs(drops / n - dropChance('goblin', 1))).toBeLessThan(0.05);
+    // some of them with a find
+    expect(Math.abs(found / drops - FIND_LOOT.foe)).toBeLessThan(0.05);
   });
 
   it('three dry kills in a row make the next drop certain', () => {
@@ -216,7 +221,7 @@ describe('monster drops', () => {
   });
 
   it('the killing blow of a slay quest leaves nothing behind', () => {
-    const throne = QUESTS[QUESTS.length - 1];
+    const throne = BOARDS[BOARDS.length - 1];
     const s = createGame(throne, freshParty(), 3);
     const boss = s.monsters.find((m) => m.boss)!;
     const r = dev.devStep(s, dev.killMonster(boss.id));
@@ -402,56 +407,13 @@ describe('critical hits and streaks', () => {
   });
 });
 
-describe('saves and the campaign', () => {
-  it('upgradeState fills what an older save lacks', () => {
-    const s = createGame(ASHGATE, freshParty(), 1);
-    const raw = s as Partial<GameState>;
-    delete raw.loot;
-    delete raw.dry;
-    delete raw.smoke;
-    for (const h of s.heroes) {
-      delete h.belt;
-      delete (h.turn as Partial<HeroTurn>).kills;
-    }
-    const up = upgradeState(s);
-    expect(up).toBe(s);
-    expect([up.loot, up.dry, up.smoke]).toEqual([[], 0, []]);
-    for (const h of up.heroes) {
-      expect(h.belt).toEqual({});
-      expect(h.turn.kills).toBe(0);
-    }
-    // and the game goes on
-    expect(step(up, { a: 'roll' }).error).toBeUndefined();
-  });
-
-  it('a quest save without the new fields loads upgraded', async () => {
-    const mem = memoryStorage();
-    const st = await import('../src/game/storage');
-    const old = JSON.parse(JSON.stringify(createGame(ASHGATE, freshParty(), 1)));
-    delete old.loot;
-    delete old.dry;
-    delete old.smoke;
-    for (const h of old.heroes) {
-      delete h.belt;
-      delete h.turn.kills;
-    }
-    mem.set(st.KEYS.quest, JSON.stringify({ state: old, log: [], savedAt: 1 }));
-    const loaded = st.loadQuest()!;
-    expect(loaded.state.loot).toEqual([]);
-    expect(loaded.state.smoke).toEqual([]);
-    expect(loaded.state.dry).toBe(0);
-    expect(loaded.state.heroes[0].belt).toEqual({});
-  });
-
+describe('belt items and the campaign', () => {
   it('the Armory sells belt items to any class, and they carry over', () => {
     for (const item of ['fire_flask', 'smoke_bomb', 'ember_scroll'] as ItemId[]) {
-      expect(SHOP_ORDER.indexOf(item)).toBeGreaterThan(SHOP_ORDER.indexOf('holy_water'));
       expect(ITEMS[item].slot).toBe('consumable');
     }
     const c = newCampaign();
-    const old = { ...c.party[3], gold: 500 };
-    delete old.belt; // a campaign saved before 0.6
-    let p = buy(old, 'fire_flask');
+    let p = buy({ ...c.party[3], gold: 500 }, 'fire_flask');
     p = buy(p, 'fire_flask');
     p = buy(p, 'ember_scroll');
     expect(p.gold).toBe(500 - 2 * ITEMS.fire_flask.price - ITEMS.ember_scroll.price);
@@ -460,8 +422,6 @@ describe('saves and the campaign', () => {
     const party = c.party.map((q, i) => (i === 3 ? p : q));
     const s = createGame(ASHGATE, party, 1);
     expect(hero(s, 'arcanist').belt).toEqual({ fire_flask: 2, ember_scroll: 1 });
-    const legacy = createGame(ASHGATE, [{ ...c.party[0], belt: undefined }], 1);
-    expect(hero(legacy, 'sellsword').belt).toEqual({});
 
     s.phase = 'won';
     hero(s, 'arcanist').belt!.smoke_bomb = 1;

@@ -17,7 +17,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   smoke_bomb: { id: 'smoke_bomb', slot: 'consumable', price: 90 },
   ember_scroll: { id: 'ember_scroll', slot: 'consumable', price: 160 },
   lantern_oil: { id: 'lantern_oil', slot: 'consumable', price: 80 },
-  // found only in the Deep Vaults (not in SHOP_ORDER): the price is what the dev tools and texts show
+  // the rarer ones: found, or bought from the traders who have them (content/traders.ts)
   poultice: { id: 'poultice', slot: 'consumable', price: 90 },
   glare_powder: { id: 'glare_powder', slot: 'consumable', price: 110 },
   warding_salt: { id: 'warding_salt', slot: 'consumable', price: 110 },
@@ -25,25 +25,6 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   snare_net: { id: 'snare_net', slot: 'consumable', price: 100 },
   bull_tonic: { id: 'bull_tonic', slot: 'consumable', price: 120 },
 };
-
-export const SHOP_ORDER: ItemId[] = [
-  'short_sword',
-  'staff',
-  'broadsword',
-  'war_axe',
-  'crossbow',
-  'helm',
-  'buckler',
-  'chain_mail',
-  'plate',
-  'draught',
-  'holy_water',
-  'fire_flask',
-  'smoke_bomb',
-  'ember_scroll',
-  'lantern_oil',
-  'trap_kit',
-];
 
 export const DRAUGHT_HEAL = 4;
 

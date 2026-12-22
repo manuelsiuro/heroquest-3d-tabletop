@@ -313,17 +313,6 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
     }
   });
 
-  if (q.keys?.length && !isDelve(q.id)) {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: 'Floor keys are only rendered in 3D for Deep Vaults quests (quest id starting with "delve-").',
-      tile: [q.keys[0].x, q.keys[0].y],
-      selection: { kind: 'key', index: 0 },
-    });
-  }
-
   // What each game draws (engine/casting.ts)
   if (q.habitats?.length) {
     if (isDelve(q.id)) {

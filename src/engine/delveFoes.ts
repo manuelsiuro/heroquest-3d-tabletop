@@ -1,6 +1,5 @@
-// The ways of the Deep Vaults' own monsters (flags in content/monsters.ts, numbers in
-// content/monsters.ts BEHAVIOUR). They only ever stand on generated floors, so none of this runs in
-// a written quest: each rule first checks its monster's flag, and draws nothing from the dice.
+// The ways of the later monsters (flags in content/monsters.ts, numbers in its BEHAVIOUR). Each
+// rule first checks its monster's flag; for any other monster it draws nothing from the dice.
 //   - a gloom weaver casts its web over a hero in sight, who cannot move on their next turn;
 //   - a murk wraith drifts through closed doors, and its touch chills (Mind lost);
 //   - a stonehide hulk's blow throws a hero back, or slams them into what stands behind;

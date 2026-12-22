@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASHGATE } from '../src/content/quests/ashgate';
-import { SUNKEN } from '../src/content/quests/sunken';
+import { ASHGATE, SUNKEN } from './fixtures/quests';
 import { SPELL_NUMBERS } from '../src/content/spells';
 import { activateCustomScenario, deactivateCustomScenario, listCustomScenarios } from '../src/content/customScenarios';
 import { finishQuest, newCampaign, resolvePendingTrinket, setHeroSchools, transferGold } from '../src/engine/campaign';

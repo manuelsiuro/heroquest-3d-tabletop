@@ -1,11 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { DELVE_BELT_ITEMS } from '../src/content/delveLoot';
 import { describe, expect, it } from 'vitest';
 import { HEROES } from '../src/content/heroes';
-import { ITEMS, SHOP_ORDER } from '../src/content/items';
+import { ITEMS } from '../src/content/items';
 import { SPELL_NUMBERS } from '../src/content/spells';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import { TRINKETS, VALUABLES, type Equipment, type HeroState, type ItemDef, type ItemId, type WeaponId } from '../src/engine/types';
@@ -13,8 +12,8 @@ import { TRINKETS, VALUABLES, type Equipment, type HeroState, type ItemDef, type
 const sum = (parts: { n: number }[]) => parts.reduce((a, p) => a + p.n, 0);
 
 // every combination the Armory can sell, worn by every class, with and without spell effects
-const weapons: Equipment['weapon'][] = [undefined, ...SHOP_ORDER.filter((i): i is WeaponId => ITEMS[i].slot === 'weapon')];
-const bodies: Equipment['body'][] = [undefined, ...SHOP_ORDER.filter((i): i is 'chain_mail' | 'plate' => ITEMS[i].slot === 'body')];
+const weapons: Equipment['weapon'][] = [undefined, ...(Object.keys(ITEMS) as ItemId[]).filter((i): i is WeaponId => ITEMS[i].slot === 'weapon')];
+const bodies: Equipment['body'][] = [undefined, ...(Object.keys(ITEMS) as ItemId[]).filter((i): i is 'chain_mail' | 'plate' => ITEMS[i].slot === 'body')];
 const gear = (id: ItemId | undefined) => (id ? ITEMS[id] : {}) as Partial<ItemDef>;
 
 describe('inventory stat breakdown', () => {
@@ -52,7 +51,7 @@ describe('inventory stat breakdown', () => {
 
 describe('item pictures', () => {
   it('exist for every Armory item and trinket', () => {
-    for (const id of [...SHOP_ORDER, ...TRINKETS, ...DELVE_BELT_ITEMS, ...VALUABLES]) {
+    for (const id of [...(Object.keys(ITEMS) as ItemId[]), ...TRINKETS, ...VALUABLES]) {
       expect(existsSync(join(__dirname, '..', 'public', 'items', `${id}.webp`)), id).toBe(true);
     }
   });

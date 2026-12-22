@@ -1,8 +1,7 @@
-// The developer drawer's finds section: gives the selected hero any find of the Deep Vaults.
+// The developer drawer's finds section: gives the selected hero any find.
 import { useState } from 'react';
 import { FINDS, FIND_IDS, type FindId } from '../content/finds/finds';
 import * as dev from '../engine/devOps';
-import { parseDelveId } from '../content/delve/spec';
 import { t } from '../i18n';
 import { findText } from '../ui/findText';
 import { Btn, heroName, Row, Section, selectCls } from './controls';
@@ -16,7 +15,6 @@ const GROUPS = [...new Set(FIND_IDS.map(groupOf))];
 
 export function FindsSection({ d }: { d: QuestDrawer }) {
   const [id, setId] = useState<FindId>(FIND_IDS[0]);
-  if (!parseDelveId(d.s.questId)) return null;
   return (
     <Section title="Finds (243 items)" open={false}>
       <Row>

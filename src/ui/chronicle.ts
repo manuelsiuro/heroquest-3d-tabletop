@@ -182,7 +182,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else push(ref(e.ok ? 'log.lockpick' : 'log.lockpickFail', { hero: heroName(e.hero), die: e.die, bonus: e.bonus, need: e.need }), e.ok ? 'treasure' : 'info');
         break;
       case 'trade':
-        push(ref(e.sold ? 'log.sell' : 'log.buy', { hero: heroName(e.hero), what: ref(goodsKey(e.goods)), gold: e.gold }), 'treasure');
+        push(ref(e.sold ? 'log.sell' : e.gold < 0 ? 'log.swap' : 'log.buy', { hero: heroName(e.hero), what: ref(goodsKey(e.goods)), gold: Math.abs(e.gold) }), 'treasure');
         if (!e.sold && 'find' in e.goods) nar.named = { hero: e.hero, finds: [e.goods.find] };
         break;
       case 'flare':

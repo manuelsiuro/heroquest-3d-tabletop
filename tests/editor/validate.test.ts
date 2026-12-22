@@ -103,7 +103,7 @@ describe('editor/core/validate & runtime registry', () => {
     reg.dispose();
   });
 
-  it('detects chasm conflicts, seal-altar errors, delve keys warning, and fixes strongbox locks', () => {
+  it('detects chasm conflicts, seal-altar errors, and fixes strongbox locks', () => {
     const ch = createBlankChapter();
     ch.quest.chests = [{ x: 14, y: 9, gold: 50, kind: 'ornate', locked: true }];
     const lockIssues = diagnoseChapter(ch);
@@ -123,9 +123,6 @@ describe('editor/core/validate & runtime registry', () => {
     chSeal.quest.props = [{ id: 's1', type: 'shrine', x: 7, y: 2 }];
     expect(diagnoseChapter(chSeal).some((i) => i.message.includes('ward_altar'))).toBe(true);
 
-    const chKey = createBlankChapter();
-    chKey.quest.keys = [{ key: 'brass', x: 7, y: 2 }];
-    expect(diagnoseChapter(chKey).some((i) => i.message.includes('Floor keys are only rendered'))).toBe(true);
 
     const reach = computeReachability(ch.quest);
     expect(reach?.foundReach).toBeDefined();

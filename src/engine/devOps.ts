@@ -19,7 +19,8 @@ import { passable } from './los';
 import { holdingWin, startCollapse, win } from './outcome';
 import { devSettleSidequest, sidequestSpot } from './sidequest';
 import { withConsumable } from './party';
-import { openChestAs, runStep, startRound } from './reducer';
+import { openChest } from './chests';
+import { runStep, startRound } from './reducer';
 import { questDepth } from '../content/depth';
 import { chestFind } from '../content/delve/finds';
 import { fillChest } from '../content/delve/loot';
@@ -89,7 +90,7 @@ export const giveConsumable = (who: Who, item: ConsumableId, n: number) => (ctx:
   ctx.s.heroes = ctx.s.heroes.map((h) => (who === 'all' || h.id === who ? withConsumable(h, item, n) : h));
 };
 
-/** Items this class may wear (the Armory's rules, without the price). */
+/** Items this class may wear (the smith's rules, without the price). */
 export const allowedGear = (cls: HeroClass): ItemId[] => (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot !== 'consumable' && !ITEMS[id].forbidden?.includes(cls));
 
 /** Wears an item for free if the class may (a two-handed weapon drops the buckler). */
@@ -250,7 +251,7 @@ export const makeElite = (monsterId: string, trait: EliteTrait) => (ctx: Ctx) =>
   applyElite(m, trait);
 };
 
-/** Puts a new, aware monster of any type (a Deep Vaults kind or variant too) on the free tile nearest the hero, maybe an elite. */
+/** Puts a new, aware monster of any type on the free tile nearest the hero, maybe an elite. */
 export const spawnFoe = (who: HeroClass, type: MonsterType, elite?: EliteTrait) => (ctx: Ctx) => {
   const h = heroById(ctx.s, who);
   if (!onBoard(h)) return 'the hero is not on the board';
@@ -262,7 +263,7 @@ export const spawnFoe = (who: HeroClass, type: MonsterType, elite?: EliteTrait) 
 
 // ---------------------------------------------------------------- finds
 
-/** The hero gains any find of the Deep Vaults (a delve floor only). */
+/** The hero gains any find. */
 export const giveAnyFind = (who: HeroClass, id: FindId) => (ctx: Ctx) => gainFind(ctx, who, id) ?? undefined;
 
 // ---------------------------------------------------------------- trinkets
@@ -378,9 +379,9 @@ export const campaignConsumable = (c: Campaign, cls: HeroClass | 'all', item: Co
   party: c.party.map((p) => (cls === 'all' || p.cls === cls ? withConsumable(p, item, n) : p)),
 });
 
-// ---------------------------------------------------------------- the Deep Vaults' treasure
+// ---------------------------------------------------------------- treasure
 
-/** Puts a valuable in the hero's pack (sold at the end of a floor; in a written quest too, for testing). */
+/** Puts a valuable in the hero's pack (for a trader). */
 export const giveValuable = (who: HeroClass, id: ValuableId) => (ctx: Ctx) => {
   if (!VALUABLES.includes(id)) return 'no such valuable';
   const h = heroById(ctx.s, who);
@@ -468,7 +469,7 @@ export const openAllChests = (who: HeroClass) => (ctx: Ctx) => {
   for (const c of ctx.s.chests) {
     if (c.opened || (c.trinket && ctx.s.offer)) continue;
     if (c.locked) c.locked = false;
-    openChestAs(ctx, h, c.id);
+    openChest(ctx, h, c);
     if (!onBoard(h) || ctx.s.phase !== 'heroes') break;
   }
   h.turn.acted = acted;
