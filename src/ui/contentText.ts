@@ -163,6 +163,14 @@ const TALENT_N: Record<TalentId, number> = {
   fleetfoot: 0,
   deep_well: TALENT.wellDice,
   echo: 0,
+  last_stand: TALENT.standBody,
+  vanguard: TALENT.vanguardWard,
+  field_medic: TALENT.medicBody,
+  wide_aegis: TALENT.aegisReach,
+  pathfinder: TALENT.pathRange,
+  barbed_shot: TALENT.barbDamage,
+  ash_robe: TALENT.robeDice,
+  cinder_step: TALENT.cinderDamage,
 };
 
 export const isTalent = (g: Gain): g is TalentId => (TALENTS as readonly string[]).includes(g);

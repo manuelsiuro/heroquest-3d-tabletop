@@ -242,6 +242,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   offer: null,
   pick: null,
   sigil: null,
+  lastStand: null,
   drain: null,
   explode: pieceGone,
   chandelier: pieceGone,

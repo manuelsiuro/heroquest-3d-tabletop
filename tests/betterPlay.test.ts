@@ -10,6 +10,7 @@ import { QUESTS } from '../src/content/quests';
 import { foePlans, runEnemyPhase } from '../src/engine/ai';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { damageHero } from '../src/engine/combat';
+import { roundsLeft } from '../src/engine/downed';
 import { win } from '../src/engine/outcome';
 import { boardOfState, foesInSight, interactTargets, onBoard, questOf, visibleOf } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
@@ -107,7 +108,7 @@ describe('a hero at 0 Body', () => {
     expect(kinds(ctx.ev)).toContain('down');
     expect(kinds(ctx.ev)).not.toContain('death');
     expect(onBoard(h)).toBe(false);
-    expect(h.downed).toBe(s.round + DIFFICULTY_DEFS.standard.downRounds);
+    expect(roundsLeft(s, h)).toBe(DIFFICULTY_DEFS.standard.downRounds);
     expect(s.phase).toBe('heroes');
   });
 
@@ -129,7 +130,7 @@ describe('a hero at 0 Body', () => {
   it('dies when nobody came in time, and a second fall leaves less', () => {
     let { s } = felled();
     const ev: GameEvent[] = [];
-    for (let k = 0; k <= DIFFICULTY_DEFS.standard.downRounds; k++) {
+    for (let k = 0; k < DIFFICULTY_DEFS.standard.downRounds; k++) {
       expect(hero(s, 'ranger').downed).toBeDefined();
       const r = endRound(s);
       s = r.state;

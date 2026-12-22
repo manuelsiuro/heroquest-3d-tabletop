@@ -2,6 +2,8 @@
 // exit. The reducer's `move` and the company's journey (travel.ts) both walk through here.
 
 import { DREAD } from '../content/dread';
+import { TALENT } from '../content/growth';
+import { hasTalent } from './growth';
 import { findSum } from '../content/finds/sum';
 import { TRAPS } from '../content/traps';
 import { TRINKET } from '../content/trinkets';
@@ -105,10 +107,10 @@ export function walk(ctx: Ctx, h: HeroState, path: number[]) {
   }
 }
 
-/** Owl lens: hidden traps within reach and in sight are found. Returns true when one was. */
+/** Owl lens, a find's eyes, the Pathfinder: hidden traps within reach and in sight are found. Returns true when one was. */
 function owlLens(ctx: Ctx, h: HeroState): boolean {
   const { s, b } = ctx;
-  const range = Math.max(h.trinket === 'owl_lens' ? TRINKET.owlRange : 0, findSum(h, 'eyes'));
+  const range = Math.max(h.trinket === 'owl_lens' ? TRINKET.owlRange : 0, findSum(h, 'eyes'), hasTalent(h, 'pathfinder') ? TALENT.pathRange : 0);
   if (!range) return false;
   let traps = 0;
   for (const t of s.traps) {

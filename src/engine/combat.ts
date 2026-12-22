@@ -15,7 +15,8 @@ import type { Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { dropHeroKeys, dropMonsterKey } from './doors';
 import { goDown } from './downed';
-import { awardKill, rushHeal } from './growth';
+import { awardKill, hasTalent, rushHeal } from './growth';
+import { TALENT } from '../content/growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
@@ -164,6 +165,12 @@ export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDa
     h.sigilUsed = true;
     h.body = TRINKET.sigilBody;
     ctx.ev.push({ t: 'sigil', hero: h.id });
+    return;
+  }
+  if (hasTalent(h, 'last_stand') && !h.stood) {
+    h.stood = true;
+    h.body = TALENT.standBody;
+    ctx.ev.push({ t: 'lastStand', hero: h.id });
     return;
   }
   // a find that does the same, once a quest

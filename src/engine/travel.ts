@@ -61,7 +61,7 @@ const HALTS: ReadonlySet<GameEvent['t']> = new Set([
   'spotted', 'ambush', 'attack', 'damage', 'trap', 'found', 'down', 'death', 'lurk', 'spawn', 'message', 'dungeon', 'room', 'offer', 'levelUp', 'web', 'stuck', 'vents',
   'masonry', 'collapse', 'cracks', 'tumble', 'pickup', 'sidequest', 'warp', 'ail', 'won', 'lost',
 ]);
-const halted = (ev: readonly GameEvent[]) => ev.some((e) => HALTS.has(e.t));
+const halted = (ev: readonly GameEvent[]) => ev.some((e) => HALTS.has(e.t) && !(e.t === 'dungeon' && e.card === 'quiet'));
 
 /** After a leg (its events, and the state it led to): whether the company walks on to `goal` by itself. */
 export function travelGoesOn(events: readonly GameEvent[], s: GameState, who: HeroClass, goal: number): boolean {

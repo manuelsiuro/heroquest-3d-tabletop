@@ -1,0 +1,133 @@
+// A scene on the road to the next quest (content/road.ts): what is seen, what may be done and what
+// it costs or risks, then what came of it.
+import { useState } from 'react';
+import { BLESSING_N, type BlessingId } from '../../content/blessings';
+import { ROAD_OPTIONS, roadOption, type RoadChoice, type RoadEffect } from '../../content/road';
+import type { Campaign } from '../../engine/campaign';
+import { cannotChoose, chooseRoad, roadGold, type RoadGain } from '../../engine/road';
+import { audio } from '../../game/audio';
+import { t, useLang } from '../../i18n';
+import { Modal } from '../components/Modal';
+import { Icon, type IconName } from '../forge/icons';
+import { FindArt, ItemArt } from '../forge/itemArt';
+
+export const blessingRule = (id: BlessingId): string => t(`blessing.${id}.desc`, { n: BLESSING_N[id] });
+
+const EFFECT_ICON: Record<RoadEffect[0], IconName> = { gold: 'coin', item: 'flask', find: 'chest', wound: 'droplet', rest: 'heart', blessing: 'candle' };
+
+/** What an option may bring, in a few words: "about 60 gold", "a wound". */
+const effectText = (c: Campaign, e: RoadEffect): string =>
+  e[0] === 'gold' ? t('road.gain.gold', { n: roadGold(c, e[1]) }) : e[0] === 'item' ? t('road.gain.item', { n: e[2], item: t(`item.${e[1]}.name`) }) : e[0] === 'blessing' ? t(`blessing.${e[1]}`) : t(`road.gain.${e[0]}`);
+
+function Chance({ c, label, effects, bad }: { c: Campaign; label?: string; effects: readonly RoadEffect[]; bad?: boolean }) {
+  return (
+    <span className={`flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[0.78rem] ${bad ? 'text-[#ff9c86]' : 'text-[#e8c27a]'}`}>
+      {label && <b className="f-num">{label}</b>}
+      {effects.length ? (
+        effects.map((e, i) => (
+          <span key={i} className="flex items-center gap-1">
+            <Icon name={EFFECT_ICON[e[0]]} size={12} />
+            {effectText(c, e)}
+          </span>
+        ))
+      ) : (
+        <span>{t('road.gain.nothing')}</span>
+      )}
+    </span>
+  );
+}
+
+function Gain({ g }: { g: RoadGain }) {
+  const hero = 'hero' in g ? t(`hero.${g.hero}.name`) : '';
+  const art = g.t === 'find' ? <FindArt id={g.id} size={44} /> : g.t === 'item' ? <ItemArt id={g.id} size={44} /> : <Icon name={g.t === 'averted' ? 'shield' : EFFECT_ICON[g.t]} size={26} className={g.t === 'wound' || (g.t === 'blessing' && g.id === 'omen') ? 'text-[#ff7a6a]' : 'text-[#ffcf7a]'} />;
+  const words =
+    g.t === 'gold' ? t('road.got.gold', { n: g.n })
+    : g.t === 'item' || g.t === 'find' ? t('road.got.item', { hero, item: t(`item.${g.id}.name`) })
+    : g.t === 'wound' ? t('road.got.wound', { hero })
+    : g.t === 'rest' || g.t === 'averted' ? t(`road.got.${g.t}`)
+    : `${t(`blessing.${g.id}`)} · ${blessingRule(g.id)}`;
+  return (
+    <li className="f-socket flex items-center gap-3 px-3 py-2">
+      <span className="flex size-11 shrink-0 items-center justify-center">{art}</span>
+      <span className="min-w-0 text-[0.9rem] leading-snug text-[#e8d6b2]">{words}</span>
+    </li>
+  );
+}
+
+export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; onChange(c: Campaign): void; onDone(): void }) {
+  useLang();
+  // the scene as it was met: the campaign moves on as soon as something is chosen
+  const [met] = useState(campaign);
+  const [done, setDone] = useState<{ choice: RoadChoice; ok: boolean; gains: RoadGain[] } | null>(null);
+  const id = met.road!;
+  const pick = (choice: RoadChoice | null) => {
+    const r = chooseRoad(met, choice);
+    onChange(r.campaign);
+    if (!choice) {
+      audio.play('page');
+      onDone();
+      return;
+    }
+    audio.play(!r.ok ? 'trap_pit' : r.gains.some((g) => g.t === 'gold') ? 'coins' : r.gains.some((g) => g.t === 'blessing') ? 'ward' : 'chest');
+    setDone({ choice, ok: r.ok, gains: r.gains });
+  };
+  return (
+    <Modal
+      title={t(`road.${id}`)}
+      kicker={t('road.kicker')}
+      wide
+      footer={
+        done ? (
+          <button className="f-btn f-btn-ember" onClick={onDone} data-autofocus>
+            {t('road.on')}
+          </button>
+        ) : (
+          <button className="f-btn" onClick={() => pick(null)}>
+            {t('road.leave')}
+          </button>
+        )
+      }
+    >
+      <div className="f-sheet mb-3 px-4 py-3" aria-live="polite">
+        <p className="text-[1rem] leading-relaxed first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
+          {done ? t(`road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}`) : t(`road.${id}.text`)}
+        </p>
+      </div>
+      {done ? (
+        <ul className="flex flex-col gap-2">
+          {done.gains.map((g, i) => (
+            <Gain key={i} g={g} />
+          ))}
+        </ul>
+      ) : (
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {ROAD_OPTIONS.map((o, i) => {
+            const opt = roadOption(id, o);
+            const why = cannotChoose(met, id, o);
+            const pct = opt.odds === undefined ? undefined : Math.round(opt.odds * 100);
+            return (
+              <li key={o} className="min-w-0">
+                <button
+                  className="f-socket f-slot h-full w-full !items-start !justify-start !gap-1.5 px-3.5 py-3 text-left disabled:opacity-55"
+                  disabled={Boolean(why)}
+                  onClick={() => pick(o)}
+                  data-autofocus={i === 0 && !why ? true : undefined}
+                >
+                  <span className="block text-[0.95rem] leading-tight text-[#f0dcb4]">{t(`road.${id}.${o}`)}</span>
+                  <span className="flex flex-col gap-0.5 font-[family-name:var(--font-book)] font-normal tracking-normal normal-case">
+                    {(opt.gold || opt.draught) && (
+                      <span className="text-[0.78rem] text-[#cdbb98]">{opt.gold ? t('road.cost.gold', { n: roadGold(met, opt.gold) }) : t('road.cost.draught')}</span>
+                    )}
+                    <Chance c={met} effects={opt.ok} label={pct === undefined ? undefined : t('road.chance', { n: pct })} />
+                    {pct !== undefined && <Chance c={met} effects={opt.bad ?? []} bad label={t('road.chance', { n: 100 - pct })} />}
+                    {why && <span className="text-[0.76rem] text-[#ff9c86] italic">{t(why)}</span>}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Modal>
+  );
+}

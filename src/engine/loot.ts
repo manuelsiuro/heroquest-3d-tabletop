@@ -1,5 +1,6 @@
 // Loot piles on the board: what a slain monster leaves, and heroes gathering it.
 
+import { BLESSING } from '../content/blessings';
 import { consumableTable } from '../content/chests';
 import { questDepth } from '../content/depth';
 import { LOOT, dropChance } from '../content/loot';
@@ -44,7 +45,8 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
     return;
   }
   s.dry = 0;
-  const gold = LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0);
+  const luck = s.blessing === 'fortune' ? BLESSING.gold : 1;
+  const gold = Math.round((LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0)) * luck);
   const items: ConsumableId[] = [];
   const depth = questDepth(ctx.q);
   if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, consumableTable(depth)));

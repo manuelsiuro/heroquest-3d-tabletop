@@ -77,13 +77,16 @@ export function nearestHero(s: GameState, x: number, y: number): HeroState | und
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody' | 'ails'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'talents' | 'honed' | 'body' | 'maxBody' | 'ails'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
 export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'might' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
+
+/** Runes on the find worn in a slot (honed for this hero's hand: engine/gear.ts). */
+export const honedOn = (h: Pick<StatHero, 'finds' | 'honed'>, slot: 'weapon' | 'armour'): number => (h.finds.worn[slot] && h.honed?.[h.finds.worn[slot]]) || 0;
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
@@ -103,6 +106,8 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const attack: StatPart[] = [{ from: 'base', n: base.atk }];
   if (w && ITEMS[w].atk) attack.push({ from: w, n: ITEMS[w].atk! });
   if (w && h.equipment.weaponRune) attack.push({ from: 'forge_rune', n: h.equipment.weaponRune });
+  const edge = honedOn(h, 'weapon');
+  if (edge) attack.push({ from: 'forge_rune', n: edge });
   if (h.kindled) attack.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
   if (h.trinket === 'hunters_fang') attack.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
   if (h.might) attack.push({ from: 'might', n: h.might });
@@ -122,11 +127,14 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (h.equipment.shield && !slots.offhand) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
   if (body) defence.push({ from: body, n: ITEMS[body].def! });
   if (body && h.equipment.armorRune) defence.push({ from: 'forge_rune', n: h.equipment.armorRune });
+  const plates = honedOn(h, 'armour');
+  if (plates) defence.push({ from: 'forge_rune', n: plates });
   if (h.ward) defence.push({ from: 'ward', n: h.ward });
   if (h.trinket === 'iron_knot') defence.push({ from: 'iron_knot', n: TRINKET.knotDice, when: 'ranged' });
   const defUp = statPicks(g, 'def');
   if (defUp) defence.push({ from: 'level', n: defUp });
-  if (g && hasTalent(h, 'iron_hide')) defence.push({ from: 'iron_hide', n: TALENT.hideDice, when: 'wounded' });
+  if (hasTalent(h, 'ash_robe')) defence.push({ from: 'ash_robe', n: TALENT.robeDice });
+  if (hasTalent(h, 'iron_hide')) defence.push({ from: 'iron_hide', n: TALENT.hideDice, when: 'wounded' });
 
   add(defence, 'def');
   add(defence, 'guard', 'ranged');
@@ -151,12 +159,13 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (bow || shot || found) {
     ranged.push(found ? { from: found.id, n: found.powers.shot! } : shot > bow ? { from: w!, n: shot } : { from: 'bow', n: bow });
     if (!found && shot > bow && h.equipment.weaponRune) ranged.push({ from: 'forge_rune', n: h.equipment.weaponRune });
+    if (edge) ranged.push({ from: 'forge_rune', n: edge });
     if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
     if (h.might) ranged.push({ from: 'might', n: h.might });
     if (atkUp) ranged.push({ from: 'level', n: atkUp });
-    if (g && hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
+    if (hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
     add(ranged, 'aim');
     add(ranged, 'fresh', 'fullBody');
     ailPart(ranged, h, 'weak', 1);

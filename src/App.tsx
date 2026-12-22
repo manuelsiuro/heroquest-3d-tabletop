@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { finishQuest, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
+import { finishQuest, learners, learnTalent, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
 import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
 import { getSettings, useSettings } from "./game/settings";
@@ -21,6 +21,9 @@ import { setLang, t, useLang } from "./i18n";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { SettingsPanel } from "./ui/screens/Settings";
 import { Title } from "./ui/screens/Title";
+import { RoadScene } from "./ui/camp/Road";
+import { TalentChoice } from "./ui/camp/Talents";
+import { menuStage } from "./ui/stage/menuStage";
 import { PartySetup } from "./ui/screens/PartySetup";
 import { CampaignScreen } from "./ui/screens/Campaign";
 import { Market } from "./ui/screens/Market";
@@ -68,6 +71,10 @@ export default function App() {
   /** The player tapped Reload: the banner shows the update under way until the page reloads. */
   const [updating, setUpdating] = useState(false);
   const [storageWarn, setStorageWarn] = useState(false);
+  /** A road scene's outcome is on screen (the campaign has moved on already). */
+  const [onRoad, setOnRoad] = useState(false);
+  /** The talent choice was put off: the war table's button opens it again. */
+  const [talentsLater, setTalentsLater] = useState(false);
 
   useEffect(() => {
     return onStorageError(() => {
@@ -154,7 +161,7 @@ export default function App() {
   const newGame = (questId: string, mutators?: DelveMutator[], custom?: boolean) => {
     const c = campaign ?? newCampaign();
     const seed = (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995;
-    const start = createGame(questById(questId), c.party, seed, { difficulty: c.difficulty, mutators });
+    const start = createGame(questById(questId), c.party, seed, { difficulty: c.difficulty, mutators, blessing: custom ? undefined : c.blessing });
     setScreen({ id: "game", start, resume: null, key: Date.now(), custom });
   };
 
@@ -249,10 +256,34 @@ export default function App() {
             onStart={(id) => startQuest(id)}
             onMarket={() => setScreen({ id: "market" })}
             onCampaign={updateCampaign}
+            onTalents={learners(campaign).length ? () => setTalentsLater(false) : undefined}
             onBack={() => setScreen({ id: "title" })}
             onHelp={openHelp}
             onSettings={openSettings}
           />
+          {!campaign.pendingTrinket && (campaign.road || onRoad) && (
+            <RoadScene
+              campaign={campaign}
+              onChange={(c) => {
+                setOnRoad(true);
+                updateCampaign(c);
+              }}
+              onDone={() => setOnRoad(false)}
+            />
+          )}
+          {!campaign.pendingTrinket && !campaign.road && !onRoad && !talentsLater && learners(campaign)[0] && (
+            <TalentChoice
+              key={`${learners(campaign)[0]}${campaign.party.find((p) => p.cls === learners(campaign)[0])!.talents?.length ?? 0}`}
+              hero={campaign.party.find((p) => p.cls === learners(campaign)[0])!}
+              won={campaign.completed.length}
+              onPick={(cls, id) => {
+                audio.play("raise");
+                menuStage.play(cls, "cheer");
+                updateCampaign(learnTalent(campaign, cls, id));
+              }}
+              onLater={() => setTalentsLater(true)}
+            />
+          )}
           {campaign.pendingTrinket && (
             <TrinketOffer
               offer={campaign.pendingTrinket}

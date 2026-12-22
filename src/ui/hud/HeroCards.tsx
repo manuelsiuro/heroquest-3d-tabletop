@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { roundsLeft } from '../../engine/downed';
 import type { FoePlan } from '../../engine/ai';
 import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
@@ -21,7 +22,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSele
         const gone = !h.alive || h.escaped;
         const effects = heroEffects(h);
         const threats = plans.filter((p) => p.hero === h.id).length;
-        const left = h.downed === undefined ? 0 : h.downed - s.round + 1;
+        const left = roundsLeft(s, h);
         const status = left
           ? t('hud.down', { n: left })
           : !h.alive

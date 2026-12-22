@@ -22,6 +22,7 @@ import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
 import { heroEffects } from './effects';
 import { Finds, type FindActions } from './Finds';
+import { TalentLines } from '../camp/Talents';
 import { GrowthSocket } from './Growth';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
@@ -181,6 +182,7 @@ export function Inventory(props: {
       </div>
 
       {/* a delve hero's level and experience */}
+      <TalentLines talents={h.talents} />
       {h.growth && <GrowthSocket h={h} onChoose={props.onGrow && s.phase === 'heroes' && !props.busy ? () => props.onGrow!(h.id) : undefined} />}
 
       <div className="grid gap-4 md:grid-cols-2">

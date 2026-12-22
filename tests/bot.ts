@@ -56,6 +56,8 @@ import {
   visibleOf,
 } from '../src/engine/queries';
 import { MONSTERS } from '../src/content/monsters';
+import type { BlessingId } from '../src/content/blessings';
+import { roundsLeft } from '../src/engine/downed';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
@@ -779,7 +781,7 @@ function rescueGoal(s: GameState, h: HeroState): [number, number] | null {
   const down = s.heroes.filter((x) => x.downed !== undefined);
   if (!down.length) return null;
   const near = nearestByPlan(s, h, down.map((x): [number, number] => [x.x, x.y]));
-  const left = Math.max(...down.map((x) => x.downed! - s.round + 1));
+  const left = Math.max(...down.map((x) => roundsLeft(s, x)));
   return near && near.len <= left * RESCUE_PACE ? near.at : null;
 }
 
@@ -1257,9 +1259,9 @@ function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
-export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60): BotRun {
+export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId): BotRun {
   const q = questById(questId);
-  const run: BotRun = { state: createGame(q, party, seed), events: [], actions: [] };
+  const run: BotRun = { state: createGame(q, party, seed, { blessing }), events: [], actions: [] };
   let guard = 0;
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;

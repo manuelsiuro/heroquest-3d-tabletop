@@ -401,4 +401,15 @@ export const combat = {
     if (!o.reducedMotion) world.hitStop(0.1);
     await pause(0.9);
   },
+
+  lastStand: async (e, cx) => {
+    const { world, hooks, o, pause, nameAt } = cx;
+    const hero = `hero:${e.hero}`;
+    hooks.sound('raise');
+    world.fx.burst('ember', world.chest(hero));
+    world.floatText(nameAt(hero, 1), t('fx.lastStand'), TEXT.sigil, true, { stroke: '#3a1206', scale: 1.2, dur: 1.8 });
+    world.shake(0.16);
+    if (!o.reducedMotion) world.hitStop(0.12);
+    await pause(0.9);
+  },
 } satisfies Partial<Handlers>;

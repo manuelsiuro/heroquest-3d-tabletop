@@ -8,7 +8,7 @@ import { tierOf } from '../src/content/bestiary/haunting';
 import { QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
 import type { PartyHero } from '../src/engine/types';
-import { campTurn, findsOf, noLog } from '../tests/botCamp';
+import { betweenQuests, findsOf, noLog } from '../tests/botCamp';
 import { playQuest } from '../tests/bot';
 
 /** Tries at one quest before a campaign is given up. */
@@ -43,7 +43,7 @@ for (let k = 1; k <= n; k++) {
     kits.push(c.party);
     hold(holdings[i], c.party);
     for (let attempt = 1; attempt <= TRIES; attempt++) {
-      const end = playQuest(q.id, c.party, k * 100 + attempt).state;
+      const end = playQuest(q.id, c.party, k * 100 + attempt, 60, c.blessing).state;
       row.tries++;
       if (attempt === 1) {
         row.deaths += end.heroes.filter((h) => !h.alive).length;
@@ -58,7 +58,7 @@ for (let k = 1; k <= n; k++) {
       row.found += findsOf(c.party).all.length - before;
       row.earned += purse(c.party) - gold;
       const log = noLog();
-      c = campTurn(c, log);
+      c = betweenQuests(c, log);
       for (const key of ['sold', 'gear', 'finds', 'supplies'] as const) row[key] += log[key];
       return true;
     }

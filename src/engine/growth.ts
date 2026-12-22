@@ -5,7 +5,7 @@
 // Layering: this module sits beside ctx and party (it imports only content and types), so the
 // queries, combat, the reducer and state may all call it.
 
-import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../content/growth';
+import { CAMPAIGN_TALENTS, CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../content/growth';
 import { findSpellDice, findSum } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
@@ -24,7 +24,14 @@ const freshGrowth = (run: string): HeroGrowth => ({ run, xp: 0, level: 1, picks:
 /** How many of a stat the hero chose. */
 export const statPicks = (g: HeroGrowth | undefined, stat: Gain): number => (g ? g.picks.filter((p) => p === stat).length : 0);
 
-export const hasTalent = (h: Pick<PartyHero, 'growth'>, id: TalentId): boolean => Boolean(h.growth?.picks.includes(id));
+type Learner = Pick<PartyHero, 'growth' | 'talents'>;
+
+/** Learnt in the campaign, or on this delve. */
+export const hasTalent = (h: Learner, id: TalentId): boolean => Boolean(h.talents?.includes(id) || h.growth?.picks.includes(id));
+
+/** Talents a campaign hero may learn now, `won` quests in (none: no choice waits). */
+export const campaignTalents = (h: Pick<PartyHero, 'cls' | 'talents'>, won: number): TalentId[] =>
+  CAMPAIGN_TALENTS.filter((n) => won >= n).length > (h.talents?.length ?? 0) ? CLASS_TALENTS[h.cls].filter((tl) => !h.talents?.includes(tl)) : [];
 
 /** Choices waiting: one a level from 2 up, less those made. */
 export const pendingPicks = (h: Pick<PartyHero, 'growth'>): number => (h.growth ? Math.max(0, h.growth.level - 1 - h.growth.picks.length) : 0);
@@ -33,12 +40,12 @@ export const pendingPicks = (h: Pick<PartyHero, 'growth'>): number => (h.growth 
  * What the hero's next choice offers: the four stats not yet at their cap, and at a talent level
  * the class's talents not yet learnt. Empty when no choice waits.
  */
-export function gainOptions(h: Pick<PartyHero, 'cls' | 'growth'>): Gain[] {
+export function gainOptions(h: Pick<PartyHero, 'cls' | 'growth' | 'talents'>): Gain[] {
   const g = h.growth;
   if (!g || !pendingPicks(h)) return [];
   const level = g.picks.length + 2;
   const stats = GROWTH_STATS.filter((st) => statPicks(g, st) < STAT_CAP[st]);
-  const talents = TALENT_LEVELS.includes(level) ? CLASS_TALENTS[h.cls].filter((tl) => !g.picks.includes(tl)) : [];
+  const talents = TALENT_LEVELS.includes(level) ? CLASS_TALENTS[h.cls].filter((tl) => !hasTalent(h, tl)) : [];
   return [...talents, ...stats];
 }
 
@@ -61,6 +68,7 @@ export function startGrowth(heroes: HeroState[], questId: string) {
   for (const h of heroes) {
     if (!d) {
       delete h.growth;
+      h.ward = roundWard(h);
       continue;
     }
     const run = delveRun(d);
@@ -75,7 +83,7 @@ export function startGrowth(heroes: HeroState[], questId: string) {
 }
 
 /** The ward a hero starts each round with (Stoneward), else 0. */
-export const roundWard = (h: Pick<PartyHero, 'growth'>): number => (hasTalent(h, 'stoneward') ? TALENT.stoneWard : 0);
+export const roundWard = (h: Learner): number => (hasTalent(h, 'stoneward') ? TALENT.stoneWard : 0);
 
 /** The growth a hero takes to the next floor of the run (none after the last floor, or outside a delve). */
 export function carriedGrowth(questId: string, h: Pick<PartyHero, 'growth'>): HeroGrowth | undefined {

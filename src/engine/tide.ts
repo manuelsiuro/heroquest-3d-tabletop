@@ -2,6 +2,7 @@
 // time a hero steps in. Called by the reducer and the enemy phase; pure like them.
 
 import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
+import { BLESSING } from '../content/blessings';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
 import { consumableTable } from '../content/chests';
@@ -302,7 +303,8 @@ export function tideRound(ctx: Ctx) {
   const { s } = ctx;
   const diff = DIFFICULTY_DEFS[difficultyOf(s.difficulty)];
   const rising = hasMutator(s.mutators, 'rising_tide');
-  if (s.round >= DREAD.roundFrom && (s.round - DREAD.roundFrom) % diff.dreadEvery === 0) {
+  const calm = s.blessing === 'calm' && s.round <= BLESSING.calmRounds;
+  if (!calm && s.round >= DREAD.roundFrom && (s.round - DREAD.roundFrom) % diff.dreadEvery === 0) {
     changeDread(ctx, DREAD.round + (rising ? (MUTATOR_DEFS.rising_tide.dreadBonus ?? 1) : 0), 'round');
   }
   const tideEvery = rising ? (MUTATOR_DEFS.rising_tide.tideEvery ?? 4) : DREAD.tideEvery;

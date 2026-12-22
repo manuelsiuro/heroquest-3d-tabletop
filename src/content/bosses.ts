@@ -11,7 +11,7 @@ const move = (en: string, fr: string, every: number, range: number, aim: SigAim,
 /** By the boss's name (its i18n key). */
 export const BOSS_MOVES: Record<string, Signature> = {
   // the graveclaw ghoul under the lanterns: her brood answers
-  'boss.matron': move('Brood Wail', 'La plainte de la couvée', 4, 5, 'nearest', ['ail', 'weak', 1, 2], ['call', 'ghoul', 1]),
+  'boss.matron': move('Brood Wail', 'La plainte de la couvée', 4, 5, 'nearest', ['ail', 'weak', 1, 2], ['call', 'graveclaw_ghoul', 1]),
   // the bell shakes the wits and rouses the dead
   'boss.bellringer': move('The Drowned Bell', 'La cloche noyée', 4, 7, 'all', ['mind', 1], ['fury']),
   // a chain thrown at whoever hangs back

@@ -1,17 +1,20 @@
+import { BLESSING_COST, type BlessingId } from '../content/blessings';
 import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, paidReward, WOUND_HEAL_COST } from '../content/difficulty';
 import { HEROES } from '../content/heroes';
 import { questDepth } from '../content/depth';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import { QUESTS } from '../content/quests';
+import { ROAD_IDS, type RoadId } from '../content/road';
 import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
 import { isRune, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
-import { carriedGrowth } from './growth';
+import { campaignTalents, carriedGrowth } from './growth';
 import { withHero } from './party';
+import { hash, int } from './rng';
 import { freshParty } from './state';
-import { canForge, FOCUS_FORGE_COST, RUNE_FORGE_COST, type ForgeKind } from './gear';
-import { Difficulty, GameState, HeroClass, PartyHero, School, SpellId, TrinketId, TrinketOffer } from './types';
+import { canForge, forgeCost, forged, type ForgeKind } from './gear';
+import { Difficulty, GameState, HeroClass, PartyHero, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 2;
@@ -25,6 +28,11 @@ export interface Campaign {
   difficulty?: Difficulty;
   /** Boss trinket offer waiting on Results so a reload never drops it. */
   pendingTrinket?: TrinketOffer;
+  /** What rests on the company until its next victory (content/blessings.ts). */
+  blessing?: BlessingId;
+  /** The scene waiting on the road (engine/road.ts), and those met so far. */
+  road?: RoadId;
+  roads?: RoadId[];
 }
 
 export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard'): Campaign {
@@ -96,13 +104,28 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
       ...(spellsOf(c, h.cls) ? { spells: spellsOf(c, h.cls) } : {}),
       ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
       ...(wounds > 0 ? { wounds } : {}),
+      ...(h.talents?.length ? { talents: h.talents.slice() } : {}),
+      ...(h.honed ? { honed: { ...h.honed } } : {}),
       // a delve's experience goes down the stair with the hero (never into the campaign)
       ...withGrowth(end.questId, h),
     };
   });
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
-  return { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined };
+  const next: Campaign = { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined };
+  return completed === c.completed ? next : meetRoad(next);
+}
+
+/** The road's luck at this point of the campaign: the same however often a save is loaded. */
+export const roadRng = (c: Campaign, what: string) => ({ rng: hash(`road:${c.started}:${c.completed.length}:${what}`) });
+
+/** The scene that waits on the road to the next quest, one not met yet (none after the last quest). */
+function meetRoad(c: Campaign): Campaign {
+  const met = c.roads ?? [];
+  const left = ROAD_IDS.filter((id) => !met.includes(id));
+  if (!left.length || QUESTS.every((q) => c.completed.includes(q.id))) return c;
+  const road = left[int(roadRng(c, 'scene'), left.length)];
+  return { ...c, road, roads: [...met, road] };
 }
 
 /** What a hero carries of each school is chosen between quests: the campaign's word counts, not the quest's. */
@@ -113,15 +136,35 @@ const withGrowth = (questId: string, h: PartyHero) => {
   return growth ? { growth } : {};
 };
 
-/** Purchases a forged rune or arcane focus for a hero in the campaign. */
+/** A hero pays for a rune on their weapon, armour or focus. */
 export function forgeUpgrade(c: Campaign, cls: HeroClass, kind: ForgeKind): Campaign {
   const hero = c.party.find((h) => h.cls === cls);
   if (!hero || canForge(hero, kind)) return c;
-  const cost = kind === 'focus' ? FOCUS_FORGE_COST : RUNE_FORGE_COST;
-  const party = c.party.map((h) =>
-    h.cls !== cls ? h : { ...h, gold: h.gold - cost, equipment: { ...h.equipment, [kind]: 1 } }
-  );
-  return { ...c, party };
+  return { ...c, party: c.party.map((h) => (h === hero ? { ...forged(h, kind), gold: h.gold - forgeCost(h, kind) } : h)) };
+}
+
+/** Why the company cannot buy this blessing, or null. */
+export const canBless = (c: Campaign, id: BlessingId): string | null =>
+  c.blessing === id ? 'shop.owned' : companyGold(c) < BLESSING_COST ? 'shop.tooPoor' : null;
+
+/** The company pays together for a blessing on its next quest (it takes the place of the last, an omen too). */
+export const bless = (c: Campaign, id: BlessingId): Campaign => (canBless(c, id) ? c : { ...companyPays(c, BLESSING_COST), blessing: id });
+
+/** The heroes with a talent to learn, in the party's order. */
+export const learners = (c: Campaign): HeroClass[] => c.party.filter((h) => campaignTalents(h, c.completed.length).length).map((h) => h.cls);
+
+export const learnTalent = (c: Campaign, cls: HeroClass, id: TalentId): Campaign =>
+  withHero(c, cls, (h) => {
+    if (campaignTalents(h, c.completed.length).includes(id)) h.talents = [...(h.talents ?? []), id];
+  });
+
+export const companyGold = (c: Campaign): number => c.party.reduce((n, h) => n + h.gold, 0);
+
+/** Takes gold from the company, evenly as far as the purses allow. */
+export function companyPays(c: Campaign, cost: number): Campaign {
+  const left = c.party.map((h) => h.gold);
+  for (let k = cost; k > 0; k--) left[left.indexOf(Math.max(...left))] -= 1;
+  return { ...c, party: c.party.map((h, i) => ({ ...h, gold: left[i] })) };
 }
 
 /** Checks whether a hero can pay to tend one Grimdark wound at the camp. */

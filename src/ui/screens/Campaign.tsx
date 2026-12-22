@@ -11,6 +11,7 @@ import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
 import { ScreenHeader } from '../forge/screen';
+import { blessingRule } from '../camp/Road';
 import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
@@ -20,6 +21,8 @@ export function CampaignScreen(props: {
   onStart(id: string): void;
   onMarket(): void;
   onCampaign(c: Campaign): void;
+  /** Opens the talent choice, while one waits. */
+  onTalents?(): void;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -83,6 +86,23 @@ export function CampaignScreen(props: {
       <button className="f-btn f-btn-icon" onClick={props.onSettings} aria-label={t('menu.settings')}>
         <Icon name="cog" size={20} />
       </button>
+    </div>
+  );
+
+  const waiting = (
+    <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
+      {props.onTalents && (
+        <button className="f-btn f-btn-ember !min-h-10 !px-3 !text-[0.84rem]" onClick={props.onTalents}>
+          <Icon name="crown" size={16} />
+          {t('campaign.talents')}
+        </button>
+      )}
+      {c.blessing && (
+        <span className={`f-plate flex min-h-10 items-center gap-1.5 px-3 text-[0.84rem] ${c.blessing === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffe2ac]'}`} title={blessingRule(c.blessing)}>
+          <Icon name="candle" size={15} />
+          {t(`blessing.${c.blessing}`)}
+        </span>
+      )}
     </div>
   );
 
@@ -221,6 +241,7 @@ export function CampaignScreen(props: {
         <div className="relative flex max-h-[66%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           {chips}
           {detail}
+          {(props.onTalents || c.blessing) && waiting}
           <div className="flex justify-center">{company}</div>
         </div>
       </div>
@@ -239,11 +260,15 @@ export function CampaignScreen(props: {
       </div>
       {!short && (
         <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
-          <div className="mr-[min(440px,36%)] ml-[min(330px,28%)]">{company}</div>
+          <div className="mr-[min(440px,36%)] ml-[min(330px,28%)] flex flex-col items-center gap-3">
+            {(props.onTalents || c.blessing) && waiting}
+            {company}
+          </div>
         </div>
       )}
       <div className="absolute top-0 right-0 bottom-0 flex w-[min(440px,36%)] flex-col gap-3 pr-5" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
         <div className="flex justify-end">{tools}</div>
+        {short && (props.onTalents || c.blessing) && waiting}
         <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>
       </div>
     </div>

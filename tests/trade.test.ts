@@ -10,7 +10,8 @@ import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, TRADER_IDS, type Trader
 import { TRINKET } from '../src/content/trinkets';
 import { finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
 import { receiveFind, stowFind, takeOffFind } from '../src/engine/finds/carry';
-import { RUNE_FORGE_COST } from '../src/engine/gear';
+/** What a rune on plain gear costs. */
+const RUNE_FORGE_COST = 400;
 import { buyError, campBuy, campSell, campStock, offerCost, payOffer, sameGoods, sellable, sellGoods, sellPrice, traderStock } from '../src/engine/market';
 import { boardOfState, isFree, reachable, standable, touching } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';

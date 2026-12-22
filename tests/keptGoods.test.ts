@@ -12,7 +12,7 @@ import { damageHero } from '../src/engine/combat';
 import { previewAttack } from '../src/engine/combatPreview';
 import { findSaver } from '../src/engine/finds/blow';
 import { gainFind, giveFind, receiveFind, shedFind, stowFind, wearFind } from '../src/engine/finds/carry';
-import { RUNE_FORGE_COST, buy, tradeInRefund, wearFree } from '../src/engine/gear';
+import { buy, tradeInRefund, wearFree } from '../src/engine/gear';
 import { heroRanged, isFree, boardOfState, touching } from '../src/engine/queries';
 import { rollDrop } from '../src/engine/loot';
 import { addMonster } from '../src/engine/spawn';
@@ -20,6 +20,9 @@ import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import type { Offer, PartyHero } from '../src/engine/types';
 import { ctxOf, hero, of, ok, place, revive, sandbox } from './helpers';
+
+/** What a rune on plain gear costs. */
+const RUNE_FORGE_COST = 400;
 
 const DELVE = delveId({ size: 'long', floors: 3, floor: 0, seed: 5 });
 const company = (change: (h: PartyHero) => void): Campaign => {

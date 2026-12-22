@@ -16,7 +16,7 @@ import { SKILL, SKILLS } from '../content/skills';
 import { SPELL_NUMBERS, SPELLS } from '../content/spells';
 import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
 import { foundGold, herbHeal } from '../content/trinkets';
-import { XP } from '../content/growth';
+import { TALENT, XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
 import { openChest, takeCache } from './chests';
@@ -26,7 +26,7 @@ import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { aim, castSpell, coolCoals, useBeltItem } from './effects';
-import { echoes, fleetfoot, gainXp, grow, matchFoes, talentDice } from './growth';
+import { echoes, fleetfoot, gainXp, grow, hasTalent, matchFoes, talentDice } from './growth';
 import { ailRound } from './traits/active';
 import { cloneState } from './clone';
 import { bashDoor, revealHidden, unlockDoor, workSwitch } from './doors';
@@ -358,10 +358,18 @@ const SKILL_DOES: Record<HeroSkillId, (ctx: Ctx, h: HeroState, target: string | 
     h.kindled = true;
     ctx.ev.push({ t: 'buff', to: h.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
     warded(ctx, h, SKILL.cryWard);
+    if (!hasTalent(h, 'vanguard')) return;
+    for (const o of ctx.s.heroes) {
+      if (o === h || !onBoard(o) || cheb(o.x, o.y, h.x, h.y) > 1) continue;
+      o.kindled = true;
+      ctx.ev.push({ t: 'buff', to: o.id, buff: 'kindle', amount: SPELL_NUMBERS.kindleDice });
+      warded(ctx, o, TALENT.vanguardWard);
+    }
   },
   rune_aegis: (ctx, h) => {
+    const reach = hasTalent(h, 'wide_aegis') ? TALENT.aegisReach : 1;
     for (const o of ctx.s.heroes) {
-      if (!onBoard(o) || cheb(o.x, o.y, h.x, h.y) > 1) continue;
+      if (!onBoard(o) || cheb(o.x, o.y, h.x, h.y) > reach) continue;
       if (o.webbed !== undefined) delete o.webbed;
       warded(ctx, o, SKILL.aegisWard);
     }
@@ -370,11 +378,13 @@ const SKILL_DOES: Record<HeroSkillId, (ctx: Ctx, h: HeroState, target: string | 
     const m = monsterById(ctx.s, target!)!;
     m.pinned = ctx.s.round + SKILL.pinRounds - 1;
     ctx.ev.push({ t: 'pinned', id: m.id });
-    damageMonster(ctx, m, SKILL.pinDamage, 'hazard', h.id);
+    damageMonster(ctx, m, SKILL.pinDamage + (hasTalent(h, 'barbed_shot') ? TALENT.barbDamage : 0), 'hazard', h.id);
   },
   ash_step: (ctx, h, _target, x, y) => {
+    const left = hasTalent(h, 'cinder_step') ? ctx.s.monsters.filter((m) => m.alive && !m.lurking && cheb(m.x, m.y, h.x, h.y) <= 1) : [];
     leap(ctx, h, x, y);
     warded(ctx, h, SKILL.stepWard);
+    for (const m of left) damageMonster(ctx, m, TALENT.cinderDamage, 'fire', h.id);
   },
 };
 

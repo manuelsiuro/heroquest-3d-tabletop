@@ -7,12 +7,15 @@ import { FIND_SLOTS, slotOf, type PowerId, type UseStep } from '../src/content/f
 import { activePowers } from '../src/content/finds/sum';
 import { ITEMS } from '../src/content/items';
 import { TRADER_IDS, TRADERS, type TraderId } from '../src/content/traders';
-import { campDepth, campGive, campWear, forgeUpgrade, transferGold, type Campaign } from '../src/engine/campaign';
+import { WOUND_HEAL_COST } from '../src/content/difficulty';
+import { ROAD_OPTIONS } from '../src/content/road';
+import { bless, campDepth, campGive, campWear, forgeUpgrade, healWound, learners, learnTalent, transferGold, type Campaign } from '../src/engine/campaign';
+import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, putOnFind, wearable } from '../src/engine/finds/carry';
-import { canForge, FOCUS_FORGE_COST, RUNE_FORGE_COST, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
+import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
 import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/queries';
-import type { Goods, HeroClass, PartyHero } from '../src/engine/types';
+import type { Goods, HeroClass, PartyHero, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
@@ -154,8 +157,8 @@ function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
     }
     for (const kind of !forge ? [] : (['weaponRune', 'armorRune', 'focus'] as ForgeKind[])) {
       if (canForge({ ...h, gold: 1e6 }, kind)) continue;
-      const gain = worth({ ...h, equipment: { ...h.equipment, [kind]: 1 } }) - worth(h);
-      out.push({ cls: h.cls, gain, cost: kind === 'focus' ? FOCUS_FORGE_COST : RUNE_FORGE_COST, kind: 'gear', make: (cc) => forgeUpgrade(cc, h.cls, kind) });
+      const gain = worth(forged(h, kind)) - worth(h);
+      out.push({ cls: h.cls, gain, cost: forgeCost(h, kind), kind: 'gear', make: (cc) => forgeUpgrade(cc, h.cls, kind) });
     }
   }
   return out;
@@ -196,6 +199,25 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
       log.supplies += draught.price;
     }
   return c;
+}
+
+/** The talents the bot takes, best first. */
+const TALENT_TASTE: Record<HeroClass, TalentId[]> = {
+  sellsword: ['last_stand', 'blood_rush', 'iron_hide', 'vanguard'],
+  runesmith: ['stoneward', 'field_medic', 'rune_breaker', 'wide_aegis'],
+  ranger: ['keen_eye', 'fleetfoot', 'barbed_shot', 'pathfinder'],
+  arcanist: ['deep_well', 'ash_robe', 'echo', 'cinder_step'],
+};
+/** A blessing is bought once the company has this much left over. */
+const BLESSING_PURSE = 500;
+
+/** Between two quests: the road (the first thing the company can afford), the talents, the market, and a blessing with gold to spare. */
+export function betweenQuests(c: Campaign, log: CampLog = noLog()): Campaign {
+  if (c.road) c = chooseRoad(c, ROAD_OPTIONS.find((o) => !cannotChoose(c, c.road!, o)) ?? null).campaign;
+  for (const cls of learners(c)) c = learnTalent(c, cls, TALENT_TASTE[cls].find((id) => !heroOf(c, cls).talents?.includes(id))!);
+  for (const h of c.party) while (heroOf(c, h.cls).wounds && gold(c) >= WOUND_HEAL_COST) c = healWound(lend(c, h.cls, WOUND_HEAL_COST), h.cls);
+  c = campTurn(c, log);
+  return !c.blessing && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;
 }
 
 /** Every find the company has, worn or carried (a rune once), and how many it wears. */

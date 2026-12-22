@@ -16,7 +16,7 @@ import { SPELLS } from '../src/content/spells';
 import { validateQuest } from '../src/engine/validate';
 import { boardOf } from '../src/engine/board';
 import { canHealWound, finishQuest, forgeUpgrade, healWound, newCampaign } from '../src/engine/campaign';
-import { FOCUS_FORGE_COST, RUNE_FORGE_COST, buy, canForge, tradeInRefund } from '../src/engine/gear';
+import { buy, canForge, forgeCost, tradeInRefund } from '../src/engine/gear';
 import { spellDice } from '../src/engine/growth';
 import { heroAtk, heroDef } from '../src/engine/queries';
 import { playEvent, tideRound } from '../src/engine/tide';
@@ -243,18 +243,18 @@ describe('Wave 3B-3: gold sinks, treasure scaling, boss signatures, mini-bosses 
     let next = forgeUpgrade(funded, 'sellsword', 'weaponRune');
     next = forgeUpgrade(next, 'sellsword', 'armorRune');
     const ss1 = next.party.find((h) => h.cls === 'sellsword')!;
-    expect(ss1.gold).toBe(1200 - 2 * RUNE_FORGE_COST);
+    expect(ss1.gold).toBe(1200 - forgeCost(ss0, 'weaponRune') - forgeCost(ss0, 'armorRune'));
     expect(heroAtk(ss1)).toBe(baseAtk + 1);
     expect(heroDef(ss1)).toBe(baseDef + 1);
     expect(canForge(ss1, 'weaponRune')).toBe('shop.owned');
-    expect(tradeInRefund(ss1, 'war_axe')).toBeGreaterThanOrEqual(Math.floor(RUNE_FORGE_COST / 2));
+    expect(tradeInRefund(ss1, 'war_axe')).toBeGreaterThanOrEqual(Math.floor(forgeCost(ss0, 'weaponRune') / 2));
 
     const replaced = buy({ ...ss1, gold: 1000 }, 'war_axe');
     expect(replaced.equipment.weaponRune).toBeUndefined();
 
     const arcCamp = forgeUpgrade(next, 'arcanist', 'focus');
     const arc = arcCamp.party.find((h) => h.cls === 'arcanist')!;
-    expect(arc.gold).toBe(500 - FOCUS_FORGE_COST);
+    expect(arc.gold).toBe(500 - forgeCost(next.party.find((h) => h.cls === 'arcanist')!, 'focus'));
     const s = createGame(questById('lanterns'), arcCamp.party, 1);
     const hArc = s.heroes.find((h) => h.id === 'arcanist')!;
     expect(spellDice(hArc, SPELLS.cinder_bolt)).toBe(SPELLS.cinder_bolt.dice! + 1);

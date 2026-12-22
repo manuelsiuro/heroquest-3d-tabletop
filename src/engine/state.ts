@@ -1,3 +1,4 @@
+import { BLESSING, type BlessingId } from '../content/blessings';
 import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { eliteChance } from '../content/elites';
 import { deckFor } from '../content/events';
@@ -32,7 +33,7 @@ export function freshParty(): PartyHero[] {
 }
 
 /** A new game of `quest` for `party`, fully determined by `seed`. */
-export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[] }): GameState {
+export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId }): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
@@ -42,7 +43,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     const def = HEROES[cls];
     const [x, y] = quest.start[i];
     const wounds = p.wounds ?? 0;
-    const maxBody = Math.max(2, def.body + diffDef.heroBodyBonus - wounds);
+    const maxBody = Math.max(2, def.body + diffDef.heroBodyBonus - wounds + (opts?.blessing === 'vigour' ? BLESSING.body : 0));
     return {
       ...structuredClone(p),
       id: cls,
@@ -129,7 +130,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     dry: 0,
     smoke: [],
     terrain: questTerrain(quest, b.w, b.h),
-    dread: quest.tutorial ? 0 : diffDef.startDread,
+    dread: quest.tutorial ? 0 : diffDef.startDread + (opts?.blessing === 'omen' ? BLESSING.dread : 0),
     kindled: [],
     events: [],
     vents: [],
@@ -149,6 +150,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     ...(quest.doors.some((d) => d.lock !== undefined) ? { keys: (quest.keys ?? []).map((k) => ({ ...k })) } : {}),
     ...(diff !== 'standard' ? { difficulty: diff } : {}),
     ...(muts ? { mutators: muts } : {}),
+    ...(opts?.blessing ? { blessing: opts.blessing } : {}),
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);

@@ -2,20 +2,28 @@
 // sight, no foe strikes them), while `downed` says how long help may still come. An ally helps
 // them up, a won quest carries them out, or they die.
 
+import { BLESSING } from '../content/blessings';
+import { TALENT } from '../content/growth';
 import { DIFFICULTY_DEFS, difficultyOf } from '../content/difficulty';
 import { DOWNED } from '../content/downed';
 import { heroActor } from './ctx';
 import type { Ctx } from './ctx';
+import { hasTalent } from './growth';
 import { hazardous } from './queries';
 import { nearestFree } from './spawn';
-import type { HeroState } from './types';
+import type { GameState, HeroState } from './types';
 import { updateVision } from './world';
 
+/** The rounds left in which help may still come, the one under way included on the heroes' turn (0: not down). */
+export const roundsLeft = (s: GameState, h: HeroState): number => (h.downed === undefined ? 0 : h.downed - s.round + (s.phase === 'heroes' ? 1 : 0));
+
 export function goDown(ctx: Ctx, h: HeroState) {
-  const rounds = Math.max(1, DIFFICULTY_DEFS[difficultyOf(ctx.s.difficulty)].downRounds - (h.falls ?? 0));
+  const mercy = ctx.s.blessing === 'mercy' ? BLESSING.mercyRounds : 0;
+  const rounds = Math.max(1, DIFFICULTY_DEFS[difficultyOf(ctx.s.difficulty)].downRounds + mercy - (h.falls ?? 0));
   h.falls = (h.falls ?? 0) + 1;
   h.alive = false;
-  h.downed = ctx.s.round + rounds;
+  // (on the heroes' turn the round under way is the first of them)
+  h.downed = ctx.s.round + rounds - (ctx.s.phase === 'heroes' ? 1 : 0);
   ctx.ev.push({ t: 'down', hero: h.id, rounds });
 }
 
@@ -34,7 +42,7 @@ export function helpUp(ctx: Ctx, by: HeroState, h: HeroState): boolean {
   const at = nearestFree(ctx, h.x, h.y, true, (i) => !hazardous(s, i));
   if (!at) return false;
   [h.x, h.y] = at;
-  stand(h, DOWNED.body);
+  stand(h, DOWNED.body + (hasTalent(by, 'field_medic') ? TALENT.medicBody : 0) + (s.blessing === 'mercy' ? BLESSING.mercyBody : 0));
   h.ward = Math.max(h.ward, DOWNED.ward);
   h.turn.done = true;
   h.turn.moveLeft = 0;

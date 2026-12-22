@@ -5,9 +5,10 @@ import type { FindId } from '../content/finds/finds';
 import type { EventCardId } from '../content/events';
 import { moveKey } from '../content/bosses';
 import { questById } from '../content/quests';
+import { TALENT } from '../content/growth';
 import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
-import { monsterVisible, visibleOf } from '../engine/queries';
+import { foesAwake, monsterVisible, visibleOf } from '../engine/queries';
 import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
@@ -348,6 +349,9 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'pick':
         push(e.trinket ? ref('log.pick', { hero: heroName(e.hero), item: ref(`item.${e.trinket}.name`) }) : ref('log.pickNone', { hero: heroName(e.hero) }), e.trinket ? 'treasure' : 'info');
         break;
+      case 'lastStand':
+        push(ref('log.lastStand', { hero: heroName(e.hero), n: TALENT.standBody }), 'magic');
+        break;
       case 'sigil':
         push(ref('log.sigil', { hero: heroName(e.hero), n: TRINKET.sigilBody }), 'magic');
         break;
@@ -493,7 +497,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'phase':
         // a new round shows as a heading in the chronicle, not as a line
-        if (e.phase === 'enemies') push(ref('log.enemies'), 'danger');
+        if (e.phase === 'enemies' && foesAwake(s)) push(ref('log.enemies'), 'danger');
         break;
       // a delve hero's experience: the points only float over the board, a new level and a gain are told
       case 'levelUp':

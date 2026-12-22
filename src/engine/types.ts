@@ -4,6 +4,7 @@
 import type { CreatureId } from '../content/bestiary/creatures';
 import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
 import type { HabitatId } from '../content/bestiary/habitats';
+import type { BlessingId } from '../content/blessings';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import type { TraderId } from '../content/traders';
@@ -154,8 +155,13 @@ export type EliteTrait = (typeof ELITE_TRAITS)[number];
  */
 export const GROWTH_STATS = ['atk', 'def', 'mind', 'move'] as const;
 export type GrowthStat = (typeof GROWTH_STATS)[number];
-/** Class talents, two a class (see content/growth.ts). */
-export const TALENTS = ['blood_rush', 'iron_hide', 'rune_breaker', 'stoneward', 'keen_eye', 'fleetfoot', 'deep_well', 'echo'] as const;
+/** Class talents, four a class (see content/growth.ts). */
+export const TALENTS = [
+  'blood_rush', 'iron_hide', 'last_stand', 'vanguard',
+  'rune_breaker', 'stoneward', 'field_medic', 'wide_aegis',
+  'keen_eye', 'fleetfoot', 'pathfinder', 'barbed_shot',
+  'deep_well', 'echo', 'ash_robe', 'cinder_step',
+] as const;
 export type TalentId = (typeof TALENTS)[number];
 export type Gain = GrowthStat | TalentId;
 
@@ -540,6 +546,10 @@ export interface PartyHero {
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
   growth?: HeroGrowth;
+  /** Talents learnt in the campaign (content/growth.ts CAMPAIGN_TALENTS); they count everywhere. */
+  talents?: TalentId[];
+  /** Finds the hero had honed for their hand, and how often (engine/gear.ts). */
+  honed?: Partial<Record<FindId, number>>;
   /** Finds, worn and carried (content/finds). */
   finds: HeroFinds;
   /** Valuables carried, to sell to a trader. */
@@ -593,6 +603,8 @@ export interface HeroState extends PartyHero {
   ails?: Partial<Record<Ail, AilState>>;
   /** The echo talent kept a spell already on this floor. */
   echoed?: boolean;
+  /** Last Stand has kept this hero up once. */
+  stood?: boolean;
 }
 
 export interface MonsterState {
@@ -861,6 +873,8 @@ export interface GameState {
   difficulty?: Difficulty;
   /** Optional Deep Vaults mutators active on this run. */
   mutators?: DelveMutator[];
+  /** What rests on the company in this quest (content/blessings.ts). */
+  blessing?: BlessingId;
   /** The kind that wanders in, drawn with the quest's creatures. */
   wanderer: MonsterType;
   /** The habitats holding this game's rooms. */
@@ -1022,6 +1036,8 @@ export type GameEvent =
   | { t: 'pick'; hero: HeroClass; trinket: TrinketId | null }
   /** The ward sigil kept a hero standing at 1 Body (in place of their death). */
   | { t: 'sigil'; hero: HeroClass }
+  /** Last Stand: the blow that should have felled the hero left them standing. */
+  | { t: 'lastStand'; hero: HeroClass }
   /** A vampiric elite drank `amount` Body back from the blow it dealt. */
   | { t: 'drain'; id: string; amount: number }
   /** A barrel blows up; its blast damage follows. */
