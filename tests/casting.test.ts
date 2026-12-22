@@ -1,6 +1,7 @@
 // What changes from one game of a quest to the next (engine/casting.ts): its rooms' foes, drawn from
 // its habitats about as hard as they were; the finds in its chests; its prize, its wanderer and its
-// traders' stock. Its story foes, and a delve floor, never change.
+// traders' stock. Its story foes never change, and a delve floor only for a company
+// that brings finds.
 import { describe, expect, it } from 'vitest';
 import type { HabitatId } from '../src/content/bestiary/habitats';
 import { HABITATS, HABITAT_IDS, type Habitat } from '../src/content/bestiary/habitats';
@@ -10,7 +11,8 @@ import { FIND_LOOT } from '../src/content/finds/placing';
 import { delveId } from '../src/content/delve/spec';
 import { MAX_DEPTH, questDepth } from '../src/content/depth';
 import { FINDS, FIND_IDS } from '../src/content/finds/finds';
-import { isCreature } from '../src/content/monsters';
+import { DELVE_ANSWER, findsBorne, HARDENED } from '../src/content/elites';
+import { isCreature, MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
 import { castQuest } from '../src/engine/casting';
 import { receiveFind, stowFind } from '../src/engine/finds/carry';
@@ -108,7 +110,10 @@ describe('the foes of a written quest', () => {
       }
   });
 
-  it('are about as hard to beat as those they replace, game after game', () => {
+  it('are about as hard to beat as those they replace at first, and harder the deeper the campaign goes', () => {
+    /** At most so many times as hard, in any game and on average, by depth. */
+    const MOST = [[1.5, 1.3], [3.2, 2.6], [5, 4.2]];
+    const means = [0, 1, 2].map((): number[] => []);
     const loose = (q: QuestDef, ms: MonsterPlacement[]) => {
       const rooms = new Map<string, MonsterPlacement[]>();
       for (const m of ms) if (!isStory(m) && q.map[m.y][m.x] !== '.') rooms.set(q.map[m.y][m.x], [...(rooms.get(q.map[m.y][m.x]) ?? []), m]);
@@ -117,12 +122,26 @@ describe('the foes of a written quest', () => {
     for (const q of HAUNTED) {
       const was = loose(q, q.monsters);
       const now = SEEDS.map((seed) => loose(q, castQuest(q, party, seed).monsters) / was);
-      expect(Math.max(...now), q.id).toBeLessThan(1.5);
-      expect(Math.min(...now), q.id).toBeGreaterThan(0.4);
+      const [any, average] = MOST[questDepth(q)];
+      expect(Math.max(...now), q.id).toBeLessThan(any);
+      expect(Math.min(...now), q.id).toBeGreaterThan(0.35);
       const mean = now.reduce((a, b) => a + b, 0) / now.length;
       expect(mean, q.id).toBeGreaterThan(0.65);
-      expect(mean, q.id).toBeLessThan(1.2);
+      expect(mean, q.id).toBeLessThan(average);
+      means[questDepth(q)].push(mean);
     }
+    expect(Math.min(...means[1])).toBeGreaterThan(Math.max(...means[0]));
+    expect(Math.min(...means[2])).toBeGreaterThan(Math.min(...means[1]));
+  });
+
+  it('hit harder and last longer in later quests, up to a point; the tutorial’s never do', () => {
+    const plus = (q: QuestDef, order: number) =>
+      SEEDS.reduce((n, seed) => n + castQuest({ ...q, order }, party, seed).monsters.reduce((k, m) => (isStory(m) ? k : k + (m.atk ?? MONSTERS[m.type].atk) - MONSTERS[m.type].atk), 0), 0);
+    const q = HAUNTED[BOARDS.indexOf(CINDERS)];
+    expect(plus(q, 0)).toBe(0);
+    expect(plus(q, 5)).toBeGreaterThan(plus(q, 3));
+    expect(plus(q, 9)).toBeGreaterThan(plus(q, 5));
+    for (const seed of SEEDS) for (const m of castQuest({ ...q, order: 9 }, party, seed).monsters) if (!isStory(m)) expect(m.atk ?? 0).toBeLessThanOrEqual(Math.max(HARDENED.maxAtk, MONSTERS[m.type].atk));
   });
 
   it('need no more models than a phone can hold', () => {
@@ -245,6 +264,30 @@ describe('a delve floor', () => {
         const a = castQuest(q, party, 1);
         expect([a.monsters, a.chests, a.wanderer, a.habitats, a.prize]).toEqual([q.monsters, q.chests, q.wanderer, q.habitats, q.prize ?? null]);
         expect(castQuest(q, party, 2)).toEqual(a);
+      }
+  });
+
+  it('answers the finds a company brings, worn or in the bags: more foes, on free tiles, and harder ones', () => {
+    const rich = freshParty();
+    for (const h of rich) for (const id of ['watchmans_helm', 'oxblood_band', 'porcupine_charm', 'oakheart_amulet', 'lagoon_stone'] as const) receiveFind(h, id);
+    const packed = rich.map((h) => ({ ...h, finds: { ...h.finds, worn: {}, spare: Object.values(h.finds.worn) } }));
+    expect(findsBorne(party)).toBe(0);
+    expect(findsBorne(rich)).toBe(5);
+    expect(findsBorne(packed)).toBe(5);
+    for (const floor of [0, 2])
+      for (const seed of [1, 2, 3, 4]) {
+        const q = questById(delveId({ size: 'long', floors: 3, floor, seed }));
+        const { monsters, chests } = castQuest(q, rich, 1);
+        expect(castQuest(q, packed, 1).monsters).toEqual(monsters);
+        expect(monsters.length, q.id).toBeGreaterThan(q.monsters.length);
+        expect(monsters.length, q.id).toBeLessThanOrEqual(2 * q.monsters.length);
+        expect(validateQuest({ ...q, monsters, chests }), q.id).toEqual([]);
+        // the first ones are the floor's own, harder; the others join them
+        q.monsters.forEach((m, i) => {
+          expect(monsters[i]).toMatchObject({ type: m.type, x: m.x, y: m.y });
+          expect(monsters[i].atk!, m.type).toBeGreaterThan(m.atk ?? MONSTERS[m.type].atk);
+          expect(monsters[i].atk!).toBeLessThanOrEqual(DELVE_ANSWER.maxAtk);
+        });
       }
   });
 

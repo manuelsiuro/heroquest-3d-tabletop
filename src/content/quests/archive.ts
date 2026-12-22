@@ -59,6 +59,12 @@ export const ARCHIVE: QuestDef = {
     // Dolorath the Chained, whom the altars hold down
     { type: 'chainrobe_anguish', x: 13, y: 14, fixed: true, body: 3 },
     { type: 'skeleton', x: 18, y: 15 },
+    { type: 'skeleton', x: 7, y: 1 },
+    { type: 'ghoul', x: 13, y: 4 },
+    { type: 'skeleton', x: 7, y: 7 },
+    { type: 'orc', x: 11, y: 11 },
+    { type: 'skeleton', x: 10, y: 14 },
+    { type: 'ghoul', x: 17, y: 13 },
   ],
   chests: [
     { x: 19, y: 12, gold: 80, items: ['holy_water'], kind: 'ornate', bounty: true },

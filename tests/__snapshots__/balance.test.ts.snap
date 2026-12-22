@@ -54,7 +54,69 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   {
     "a": "move",
     "x": 9,
-    "y": 4,
+    "y": 3,
+  },
+  {
+    "a": "door",
+    "id": "d2",
+  },
+  {
+    "a": "move",
+    "x": 10,
+    "y": 3,
+  },
+  {
+    "a": "cast",
+    "spell": "ember_burst",
+    "x": 11,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 3,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 8,
+    "y": 2,
+  },
+  {
+    "a": "attack",
+    "target": "m2",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 13,
+    "y": 1,
+  },
+  {
+    "a": "interact",
+    "id": "c1",
   },
   {
     "a": "end",
@@ -66,6 +128,17 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
     "a": "move",
     "x": 9,
     "y": 7,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 6,
   },
   {
     "a": "end",
@@ -84,18 +157,7 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 11,
-    "y": 7,
-  },
-  {
-    "a": "end",
-  },
-  {
-    "a": "roll",
-  },
-  {
-    "a": "move",
-    "x": 10,
+    "x": 12,
     "y": 7,
   },
   {
@@ -111,11 +173,16 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   {
     "a": "move",
     "x": 9,
-    "y": 7,
+    "y": 3,
   },
   {
-    "a": "cast",
-    "spell": "ember_burst",
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
     "x": 11,
     "y": 7,
   },
@@ -127,7 +194,33 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 15,
+    "x": 10,
+    "y": 7,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "attack",
+    "target": "m3",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 12,
+    "y": 8,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 12,
     "y": 7,
   },
   {

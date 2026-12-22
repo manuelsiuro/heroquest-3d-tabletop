@@ -11,8 +11,10 @@ import { chestFind, drawFind } from '../content/finds/placing';
 import { questDepth } from '../content/depth';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
+import { DELVE_ANSWER, findsBorne, hardenFloor, hardenQuest } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import { hashStr, rng } from '../lib/math';
+import { boardOf } from './board';
 import { isRune, ownsFind } from './finds/carry';
 import { traderStock } from './market';
 import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
@@ -27,10 +29,11 @@ export interface Cast {
 }
 
 /**
- * How often a written quest's rooms are held by its habitats, and how much harder than the monster it
- * replaces one alone in a corridor may be, and a wanderer (less: they keep coming).
+ * How often a written quest's rooms are held by its habitats; how much harder than the band it
+ * replaces theirs may be, by depth (more and more: the company wears more finds); and the same for
+ * one alone in a corridor, and for a wanderer (less: they keep coming).
  */
-const CASTING = { share: 0.85, corridor: 1.4, wanderer: 1.1 };
+const CASTING = { share: 0.85, room: [1.2, 1.8, 2.5], corridor: 1.4, wanderer: 1.1 };
 
 /** A monster every game of the quest has. */
 const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id || m.name);
@@ -54,7 +57,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   if (written && habitats.length) {
     const room = (m: MonsterPlacement) => (story(m) ? '.' : q.map[m.y][m.x]);
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
-    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, later, roomOf: room });
+    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, room: CASTING.room[depth], later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
     for (const m of monsters) {
       if (room(m) !== '.' || story(m) || r() >= CASTING.share) continue;
@@ -65,6 +68,14 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
       delete m.atk;
       delete m.def;
     }
+  }
+
+  // (a quest without habitats stays as its author wrote it)
+  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !story(m)), q.order, r);
+  if (!written) {
+    const borne = findsBorne(party);
+    reinforce(q, monsters, borne * DELVE_ANSWER.more, r);
+    hardenFloor(monsters, borne, r);
   }
 
   const chests = q.chests.map((c): ChestDef => {
@@ -78,6 +89,23 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const prize = q.prize === 'random' ? draw() : q.prize ? fresh(q.prize) : null;
   return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, depth, r) };
 }
+
+/** Some foes of a delve floor's rooms (`share` of them) are joined by another of their kind, on a free tile next to them. */
+function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: () => number) {
+  const b = boardOf(q);
+  const taken = new Set([...monsters, ...q.chests, ...q.traps, ...(q.props ?? []), ...(q.pieces ?? []), ...(q.keys ?? []), ...(q.companion ? [q.companion] : [])].map((o) => o.y * b.w + o.x));
+  if (q.exit) taken.add(q.exit[1] * b.w + q.exit[0]);
+  for (const m of monsters.slice()) {
+    if (story(m) || r() >= share) continue;
+    const at = m.y * b.w + m.x;
+    const free = NEAR.map(([dx, dy]) => at + dy * b.w + dx).filter((i) => b.region[i] > 0 && b.region[i] === b.region[at] && !b.solid[i] && !taken.has(i));
+    if (!free.length) continue;
+    const i = free[Math.floor(r() * free.length)];
+    taken.add(i);
+    monsters.push({ ...m, x: i % b.w, y: Math.floor(i / b.w) });
+  }
+}
+const NEAR = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy] as const));
 
 /** One of the habitats' kinds met in the rooms, to stand in for a lone `type`: `type` itself when none is weak enough. */
 function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {

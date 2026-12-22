@@ -1,3 +1,5 @@
+import { TRADE } from '../src/content/traders';
+import { ITEMS } from '../src/content/items';
 import { describe, expect, it } from 'vitest';
 import { ASHGATE, SUNKEN } from './fixtures/quests';
 import { SPELL_NUMBERS } from '../src/content/spells';
@@ -167,18 +169,18 @@ describe('Wave 1 & 2 overhaul rules', () => {
   });
 
   describe('Armory upgrades, gold transfer, school respec & pendingTrinket', () => {
-    it('refunds 50% trade-in on replacing weapon/body and dropping buckler for war_axe', () => {
+    it('pays the smith’s price in trade-in on replacing weapon/body and dropping buckler for war_axe', () => {
       const c = newCampaign();
       const ss = { ...c.party[0], gold: 1000 };
       const withBroad = buy(ss, 'broadsword');
       const withShield = buy(withBroad, 'buckler');
-      // war_axe replaces broadsword (300/2=150) and drops buckler (150/2=75) => 225 refund
-      expect(tradeInRefund(withShield, 'war_axe')).toBe(225);
+      const refund = Math.floor(ITEMS.broadsword.price * TRADE.known) + Math.floor(ITEMS.buckler.price * TRADE.known);
+      expect(tradeInRefund(withShield, 'war_axe')).toBe(refund);
       const beforeGold = withShield.gold;
       const withAxe = buy(withShield, 'war_axe');
       expect(withAxe.equipment.weapon).toBe('war_axe');
       expect(withAxe.equipment.shield).toBe(false);
-      expect(beforeGold - withAxe.gold).toBe(450 - 225);
+      expect(beforeGold - withAxe.gold).toBe(ITEMS.war_axe.price - refund);
     });
 
     it('blocks trap_kit for Runesmith, transfers gold, and respecs caster schools', () => {

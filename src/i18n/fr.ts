@@ -831,7 +831,7 @@ const raw: Record<Key, string> = {
   'delve.title': 'Les Caveaux profonds',
   'delve.kicker': 'Plongée',
   'delve.menuSub': 'Des étages générés, jamais deux fois les mêmes',
-  'delve.intro': 'Sous les salles de la campagne, les caveaux continuent, jamais deux fois les mêmes. Choisis jusqu’où descendre : chaque étage franchi rapporte sa récompense comme une quête, et le plus profond a son gardien.',
+  'delve.intro': 'Sous les salles de la campagne, les caveaux continuent, jamais deux fois les mêmes. Choisis jusqu’où descendre : chaque étage franchi rapporte sa récompense comme une quête, et le plus profond a son gardien. Les caveaux répondent aux trouvailles que portent tes héros : mieux ils sont équipés, plus les ennemis sont nombreux, et plus ils frappent fort.',
   'delve.size': 'Taille de chaque étage',
   'delve.size.long': 'Long',
   'delve.size.long.desc': 'Environ 16 salles par étage.',

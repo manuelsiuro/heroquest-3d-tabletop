@@ -466,7 +466,7 @@ export function BalanceModal({
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
-  const [finds, setFinds] = useState(false);
+  const [finds, setFinds] = useState(true);
   const [runs, setRuns] = useState(10);
   const [startSeed, setStartSeed] = useState(1);
   const [maxRounds, setMaxRounds] = useState(60);
@@ -558,7 +558,7 @@ export function BalanceModal({
       </div>
       <label className="ed-check" style={{ justifyContent: 'flex-start' }}>
         <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
-        <span>The heroes also own finds of the kit’s depth (other ones each run)</span>
+        <span>The heroes keep the finds of their kit (another company’s each run)</span>
       </label>
 
       {running && (

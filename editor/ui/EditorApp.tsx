@@ -712,7 +712,7 @@ export function EditorApp() {
   const { w: mapW, h: mapH } = mapSize(chapter.quest);
   const fitKey = `${pack.id}:${safeChapterIndex}:${mapW}x${mapH}`;
 
-  const tryOpenPlaytest = (seed = 42, preset: PartyPreset = pack.partyPreset, finds = false) => {
+  const tryOpenPlaytest = (seed = 42, preset: PartyPreset = pack.partyPreset, finds = true) => {
     if (errorCount > 0) {
       setDrawerOpen(true);
       showToast(`Fix ${errorCount} validation error(s) before playtesting.`);
@@ -1018,7 +1018,7 @@ export function EditorApp() {
           chapter={chapter}
           defaultPreset={playtestCfg?.preset ?? pack.partyPreset}
           initialSeed={playtestCfg?.seed ?? 42}
-          initialFinds={playtestCfg?.finds ?? false}
+          initialFinds={playtestCfg?.finds ?? true}
           onClose={() => setModal(null)}
         />
       )}

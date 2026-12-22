@@ -79,7 +79,7 @@ describe('editor/core/bundledScenarios', () => {
         let totalDeaths = 0;
         const seeds = 5;
         for (let seed = 1; seed <= seeds; seed++) {
-          const party = partyForPreset(pack.partyPreset, ch.quest.order);
+          const party = partyForPreset(pack.partyPreset, ch.quest.order, seed);
           const run = playQuest(reg.questId, party, seed, 60);
           const s = run.state;
           if (s.phase === 'won') wins++;

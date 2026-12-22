@@ -196,11 +196,12 @@ describe('editor cast preview', () => {
     // monsters called in the fight may add to those of the cast
     expect(run.seeds[0].totalMonsters).toBeGreaterThanOrEqual(cast.monsters.length);
 
-    const kit = partyForPreset('veteran', 0, { seed: 3 });
+    const kit = partyForPreset('veteran', 0, 3);
     expect(kit.every((h) => Object.keys(h.finds.worn).length + h.finds.spare.length + h.finds.pack.length > 0)).toBe(true);
-    expect(partyForPreset('veteran', 0, { seed: 3 })).toEqual(kit);
-    expect(partyForPreset('veteran', 0, { seed: 4 })).not.toEqual(kit);
-    expect(partyForPreset('fresh', 0)).toEqual(freshParty());
+    expect(partyForPreset('veteran', 0, 3)).toEqual(kit);
+    expect(partyForPreset('veteran', 0, 4)).not.toEqual(kit);
+    expect(partyForPreset('veteran', 0, 3, false).every((h) => !Object.keys(h.finds.worn).length)).toBe(true);
+    expect(partyForPreset('fresh', 9, 3)).toEqual(freshParty());
   });
 
   it('registers a quest under its own id, whatever the order of release', () => {

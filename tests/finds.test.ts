@@ -443,7 +443,7 @@ describe('carrying them', () => {
     expect(ctx.ev.filter((e) => e.t === 'findGain')).toHaveLength(1);
     for (const o of s.heroes) {
       expect(o.finds.worn.rune, o.id).toBe('forgewall_rune');
-      expect(findSum(o, 'def'), o.id).toBe(1);
+      expect(findSum(o, 'brace'), o.id).toBe(1);
     }
     // bearing it does not raise the dead
     expect(dead).toMatchObject({ alive: false, body: 0 });

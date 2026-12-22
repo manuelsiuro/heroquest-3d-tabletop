@@ -391,7 +391,7 @@ The catalogue's rules live in `content/bestiary/` (creatures: stats, traits, sig
   delve (`HeroFinds`, `engine/finds/carry.ts`), a fallen hero's too. One that gives Body or Mind takes
   as much away when it comes off, and stays on a hero it alone keeps standing.
 - **Traders** (`content/traders.ts`, `engine/market.ts`, `engine/trade.ts`) wait at the camp and stand
-  on some quests' maps. They pay half of a price for the goods they deal in, a forged rune counted
+  on some quests' maps. They pay 40% of a price for the goods they deal in, a forged rune counted
   with its gear, and about a third for other goods; gems and valuables fetch their gold from the
   jeweller and the peddler, a fifth less elsewhere. Gear taken in part payment fetches half.
 - **Runes**: a written quest's prize, for most; in the Deep Vaults one on every floor but the last, in the farthest chest when the goal is the stair, else
@@ -549,8 +549,11 @@ company's strength (`matchFoes`, at the start of every round, `FOE_MATCH`): a fo
 (unaware, on ground nobody has seen) gains 1 Body for each level of the living heroes' mean level
 above 1, at most 2; a foe already met never changes. The bot takes a talent when one
 is offered, else its class's stats in turn (`botGain`, `tests/bot.ts`).
-`npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds]` plays whole runs with the company
-carried from floor to floor and prints the levels reached (vast, three floors: about level 5 to 6).
+The depths also answer the finds a company brings (`DELVE_ANSWER`, `content/elites.ts`, applied by
+`castQuest`): the more slots its heroes can fill, worn or carried, the more foes and the harder.
+`npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds] [quests won] [rounds]` plays whole runs with
+the kit of a company that has won so many quests, carried from floor to floor, and prints wins,
+deaths and the levels reached.
 
 ## Content checks
 
@@ -559,8 +562,12 @@ carried from floor to floor and prints the levels reached (vast, three floors: a
 objective, reward and validation result.
 `npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
 `tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
-of the time) and checks that difficulty rises across the ten, with the kit a company
-would own by then (`kitFor` in `tests/bot.ts`).
+of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
+`tests/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
+[campaigns] [--kits]` plays the whole campaign with one kept company, finds and trade included,
+prints a table per quest, and with `--kits` writes `tests/kits.json` anew (do so after changing
+rewards, prices or foes). The ordinary foes harden with the quest's order (`HARDENED`,
+`content/elites.ts`).
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 

@@ -1,7 +1,11 @@
 // A scripted party that plays quests through the real rules, used to prove
 // every quest can be won and to measure the difficulty curve.
 
-import { buy } from '../src/engine/gear';
+import { TRADERS, tradeOf } from '../src/content/traders';
+import { offerCost } from '../src/engine/market';
+import { tradersNear } from '../src/engine/trade';
+import { bestWear, offerGain, useless, worthIt } from './botCamp';
+import kits from './kits.json';
 import { BELT_NUMBERS } from '../src/content/items';
 import { SPELLS } from '../src/content/spells';
 import { SIDEQUEST } from '../src/content/sidequests';
@@ -33,9 +37,6 @@ import {
   hazardous,
   heroAt,
   heroAtk,
-  heroDef,
-  heroRanged,
-  heroSpeed,
   heroSpells,
   holyWaterTargets,
   interactables,
@@ -56,20 +57,22 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
-import { FINDS, type FindId } from '../src/content/finds/finds';
-import { wearable } from '../src/engine/finds/carry';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
-import { createGame, freshParty } from '../src/engine/state';
+import { createGame } from '../src/engine/state';
 import { gainOptions, pendingPicks, statPicks } from '../src/engine/growth';
 import type { Board } from '../src/engine/board';
-import { Action, DoorState, DX, DY, Gain, GameEvent, GameState, GROWTH_STATS, GrowthStat, HeroClass, HeroState, ItemId, MonsterState, PartyHero, QuestDef, SidequestDef, SidequestState, TrinketId } from '../src/engine/types';
+import { Action, DoorState, DX, DY, Gain, GameEvent, GameState, GROWTH_STATS, GrowthStat, HeroClass, HeroState, MonsterState, PartyHero, QuestDef, SidequestDef, SidequestState } from '../src/engine/types';
 
 /** The direction (0-3) from tile `from` to the neighbouring tile `to`. */
 const dirTo = (b: Board, from: number, to: number) => [0, 1, 2, 3].find((d) => from + DY[d] * b.w + DX[d] === to)!;
 
 export interface BotRun {
-  /** Finds tried on, by hero (Deep Vaults). */
-  tried?: Set<string>;
+  /** The finds carried and not worn when the company last dressed: nothing to try on until they change. */
+  bags?: string;
+  /** Tiles a blocked hero needs: whoever stands there steps aside. */
+  wanted?: ReadonlySet<number>;
+  /** Traders visited, by hero. */
+  met?: Set<string>;
   state: GameState;
   events: GameEvent[];
   actions: Action[];
@@ -77,6 +80,8 @@ export interface BotRun {
   tideHigh?: boolean;
   /** Planning costs from side quests' places (`floodOf`), while `key` (the doors, the round) holds. */
   floods?: { key: string; at: Map<number, Int32Array> };
+  /** The hero goes for a foe in sight, not for the quest's goal. */
+  hunting?: boolean;
   /** The side quests the party set out for (`Task` keys), and the place each hero walks to (a tile). */
   route?: { tasks: Set<string>; goal: Map<string, number> };
 }
@@ -94,7 +99,7 @@ function act(run: BotRun, a: Action): boolean {
 const HAZARD_COST = 6;
 /** What a cracked tile (it falls at the next round start) weighs when planning. */
 const CRACK_COST = 3;
-/** What a trap found where the bot searched weighs (a delve floor with side quests: else never walked over). */
+/** What a found trap weighs: it may lie in the only way on. */
 const TRAP_COST = 12;
 /** What wading weighs on top of its movement where rising water chills (a flood trigger with `chill`). */
 const WADE_COST = 1;
@@ -142,8 +147,6 @@ function search(s: GameState, h: HeroState, start: number, goal: number, gates: 
   const chill = (questOf(s).triggers ?? []).some((tr) => tr.flood?.chill) ? WADE_COST : 0;
   // a delve floor's exit, while side quests are open, only when it is where the hero goes
   const held = heldExit(s);
-  // on a floor with side quests a search may have found a trap in the only way on: over it, at a cost
-  const trapWay = s.sidequests !== undefined;
   // the last floor's warden left alone: its room walked round
   const warden = heldWarden(s);
   const ward = warden ? b.region[warden.y * b.w + warden.x] : -1;
@@ -165,9 +168,9 @@ function search(s: GameState, h: HeroState, start: number, goal: number, gates: 
           if (!gates && barred(door, h)) continue;
         }
         const ni = (y + DY[d]) * b.w + x + DX[d];
-        if (ni !== goal && (!standable(s, b, ni) || (found.has(ni) && !trapWay) || ni === held)) continue;
+        if (ni !== goal && (!standable(s, b, ni) || ni === held)) continue;
         const c =
-          k + moveCost(s, ni) + (trapWay && found.has(ni) ? TRAP_COST : 0) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0) + (ward >= 0 && b.region[ni] === ward ? WARDEN_COST : 0);
+          k + moveCost(s, ni) + (found.has(ni) ? TRAP_COST : 0) + (hazardous(s, ni) ? HAZARD_COST : 0) + (s.cracks.includes(ni) ? CRACK_COST : 0) + (chill && terrainAt(s, ni % b.w, Math.floor(ni / b.w)) === 'water' ? chill : 0) + (ward >= 0 && b.region[ni] === ward ? WARDEN_COST : 0);
         if (cost[ni] !== -1 && cost[ni] <= c) continue;
         cost[ni] = c;
         prev[ni] = cur;
@@ -432,9 +435,9 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
   }
   // leading the prisoner: straight to the stair (the last floor's: the one the company came by, which anyone may tread)
   if (rescue?.freed && rescue.leader === h.id) {
-    if (q.objective.kind !== 'escape') return q.start[0];
+    if (!q.exit) return q.start[0];
     // a floor left by its stair: to a tile next to it (stepping on it would leave the floor, failing the other side quests)
-    return nearestByPlan(s, h, stairRing(s, h))?.at ?? q.exit!;
+    return nearestByPlan(s, h, stairRing(s, h))?.at ?? q.exit;
   }
   const tile = (x: number, y: number) => y * b.w + x;
   const here = tile(h.x, h.y);
@@ -445,7 +448,7 @@ function sideGoal(run: BotRun, h: HeroState): [number, number] | null {
     if (def.kind === 'rescue' && rescue && (!rescue.freed || rescue.leader === null)) {
       const at = tile(rescue.x, rescue.y);
       // freed last on a floor left by its stair (led there with the company); the last floor's to the stair up and back
-      tasks.push({ key: def.id, stops: [q.objective.kind === 'escape' ? stop(at, { last: true }) : stop(at, { out: tile(...q.start[0]) })], budget });
+      tasks.push({ key: def.id, stops: [q.exit ? stop(at, { last: true }) : stop(at, { out: tile(...q.start[0]) })], budget });
     }
     if (def.kind === 'relic' && !s.heroes.some((x) => onBoard(x) && x.relic === def.relic)) {
       const drop = s.dropped.find((d) => d.relic === def.relic);
@@ -540,6 +543,9 @@ function escortGoal(s: GameState, h: HeroState, led: HeroState): [number, number
   const [ex, ey] = q.exit ?? q.start[0];
   if (plan(s, led, ex, ey).length) return [led.x, led.y];
   const bar = gateOn(s, led, plan(s, led, ex, ey, true));
+  // a portcullis whose lever the leader cannot reach: somebody else goes and pulls it
+  const lever = bar?.portcullis ? leverOf(s, bar.id) : undefined;
+  if (lever && !plan(s, led, lever.x, lever.y).length) return [lever.x, lever.y];
   if (!bar || bar.portcullis || bar.rune) return [led.x, led.y];
   const sides = doorSides(bar);
   // the side the leader cannot reach (an escort with the key walks there, opening it on the way)
@@ -560,8 +566,15 @@ function searchForRelic(run: BotRun, h: HeroState): boolean {
   return false;
 }
 
+/** Where the hero walks: a foe near by, a side quest, a chest or a trader on the way, else the quest's goal. */
 function goalFor(run: BotRun, h: HeroState): [number, number] | null {
+  const main = mainGoal(run, h);
+  return main && !run.hunting ? (errand(run, h, main) ?? main) : main;
+}
+
+function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
   const s = run.state;
+  run.hunting = false;
   const vis = visibleOf(s);
   const q = questOf(s);
   // the last floor's warden left alone while the company is after side quests (and by the relic's carrier)
@@ -572,7 +585,10 @@ function goalFor(run: BotRun, h: HeroState): [number, number] | null {
   if (s.collapse) return q.exit!;
   if (foes.length) {
     const near = nearestByPlan(s, h, foes.map((m): [number, number] => [m.x, m.y]));
-    if (near && near.len < 14) return near.at;
+    if (near && near.len < 14) {
+      run.hunting = true;
+      return near.at;
+    }
   }
   // a delve floor's side quests before its main goal (as far as the party's state allows)
   const side = sideGoal(run, h);
@@ -592,13 +608,12 @@ function goalFor(run: BotRun, h: HeroState): [number, number] | null {
       const c = s.companion!;
       if (!c.freed || c.leader === null) return [c.x, c.y];
       if (c.leader === h.id) return q.exit!;
-      const l = leaderOf((x) => x.id === c.leader)!;
-      return [l.x, l.y];
+      return escortGoal(s, h, leaderOf((x) => x.id === c.leader)!);
     }
     case 'retrieve': {
       const carrier = leaderOf((x) => x.relic === o.relic);
       if (carrier?.id === h.id) return q.exit!;
-      if (carrier) return [carrier.x, carrier.y];
+      if (carrier) return escortGoal(s, h, carrier);
       const drop = s.dropped.find((d) => d.relic === o.relic);
       if (drop) return [drop.x, drop.y];
       const c = s.chests.find((cc) => cc.relic === o.relic)!;
@@ -606,7 +621,9 @@ function goalFor(run: BotRun, h: HeroState): [number, number] | null {
     }
     case 'seal': {
       const left = s.props.filter((p) => !p.sealed && p.type === 'ward_altar');
-      return nearestByPlan(s, h, left.map((p): [number, number] => [p.x, p.y]))?.at ?? null;
+      const altars = left.map((p): [number, number] => [p.x, p.y]);
+      // (behind a barred door: the nearest through it, the doors' own logic opens the way)
+      return (nearestByPlan(s, h, altars) ?? nearestByPlan(s, h, altars, true))?.at ?? null;
     }
   }
 }
@@ -954,41 +971,81 @@ function unblockPrisoner(s: GameState, h: HeroState, tile: number, held: number)
   return best;
 }
 
-/** How much a hero is worth as equipped, roughly: what the bot compares two finds by. */
-function worth(h: HeroState): number {
-  const others = Object.values(h.finds.worn).flatMap((id) => {
-    const r = FINDS[id as FindId];
-    return r.kind === 'worn' ? Object.entries(r.powers) : [];
-  });
-  const extra = others.reduce((t, [k, v]) => t + (['atk', 'def', 'body', 'move', 'shot'].includes(k) ? 0 : typeof v === 'number' ? Math.sign(v) * 0.6 : 0.4), 0);
-  const strikes = h.cls === 'ranger' ? Math.max(heroRanged(h), heroAtk(h)) : heroAtk(h);
-  return strikes * 2 + heroDef(h) * 2 + h.maxBody + heroSpeed(h) * 0.3 + extra;
+/** Everybody wears what suits them best of all the company carries (changing costs no action). */
+function dressUp(run: BotRun) {
+  const bags = run.state.heroes.map((h) => (h.alive ? h.finds.spare.join() : '')).join('|');
+  if (bags === run.bags) return;
+  for (let w = bestWear(run.state.heroes.filter((h) => h.alive)); w; w = bestWear(run.state.heroes.filter((h) => h.alive))) {
+    if (w.from !== w.to && !act(run, { a: 'giveFind', hero: w.from, to: w.to, find: w.find })) break;
+    if (!act(run, { a: 'wearFind', hero: w.to, find: w.find })) break;
+  }
+  run.bags = run.state.heroes.map((h) => (h.alive ? h.finds.spare.join() : '')).join('|');
 }
 
-/** Tries on every find not worn yet, on whoever it makes stronger (each find once a hero; changing costs no action). */
-function dressUp(run: BotRun) {
-  const tried = (run.tried ??= new Set<string>());
-  for (const { id: owner } of run.state.heroes) {
-    const bag = heroOf(run.state, owner).finds?.spare.slice() ?? [];
-    for (const find of bag) {
-      let at = owner;
-      for (const who of [owner, ...run.state.heroes.map((h) => h.id).filter((o) => o !== owner)]) {
-        const key = `${who}:${find}`;
-        const rule = FINDS[find];
-        if (tried.has(key) || rule.kind !== 'worn' || !wearable(who, find) || !heroOf(run.state, who).alive) continue;
-        tried.add(key);
-        if (at !== who && !act(run, { a: 'giveFind', hero: at, to: who, find })) continue;
-        at = who;
-        const before = heroOf(run.state, who);
-        const was = before.finds?.worn[rule.slot];
-        if (!act(run, { a: 'wearFind', hero: who, find })) continue;
-        if (worth(heroOf(run.state, who)) > worth(before)) break;
-        act(run, was ? { a: 'wearFind', hero: who, find: was } : { a: 'shedFind', hero: who, slot: rule.slot });
-      }
+/** Beside a trader: sells what is of no use, buys what helps for its price, a draught for who has none. */
+function trade(run: BotRun, who: HeroClass) {
+  const me = () => run.state.heroes.find((h) => h.id === who)!;
+  for (const { id } of tradersNear(run.state, boardOfState(run.state), me())) {
+    const t = () => run.state.traders.find((x) => x.id === id)!;
+    // a jeweller waits at the camp for the valuables a trader here pays less for
+    for (const goods of useless(me())) if (TRADERS[t().trader].trades.includes(tradeOf(goods))) act(run, { a: 'sell', hero: who, trader: id, goods });
+    for (;;) {
+      const h = me();
+      const best = t()
+        .stock.map((o, offer) => ({ offer, gain: offerGain(h, o.goods), cost: offerCost(h, o) }))
+        .filter((o) => o.cost <= h.gold && worthIt(o.gain, o.cost))
+        .sort((x, y) => y.gain - x.gain)[0];
+      if (!best || !act(run, { a: 'buy', hero: who, trader: id, offer: best.offer })) break;
+      dressUp(run);
     }
+    const draught = t().stock.findIndex((o) => 'item' in o.goods && o.goods.item === 'draught');
+    if (draught >= 0 && me().draughts === 0 && me().gold >= t().stock[draught].price) act(run, { a: 'buy', hero: who, trader: id, offer: draught });
   }
 }
-const heroOf = (s: GameState, id: HeroClass) => s.heroes.find((h) => h.id === id)!;
+
+/** The company goes out of its way to a chest or a trader only this fit (a share of its Body), ... */
+const ERRAND_FIT = 0.6;
+/** ...for so many steps more than the way to its goal... */
+const ERRAND_DETOUR = 40;
+/** ...and while the Ash Tide is under this level. */
+const ERRAND_TIDE = 2;
+/** Gold in one purse that makes a trader worth a visit. */
+const ERRAND_GOLD = 150;
+
+/** A written quest's chest or trader worth going to on the way to `goal`, from hero h's tile: the one that adds the fewest steps. */
+function errand(run: BotRun, h: HeroState, goal: [number, number]): [number, number] | null {
+  const s = run.state;
+  if (s.sidequests || s.collapse || h.relic || s.companion?.freed || dreadLevel(s) >= ERRAND_TIDE || !sideFit(s, ERRAND_FIT) || weak(h)) return null;
+  const w = boardOfState(s).w;
+  const places = [
+    ...s.chests.filter((c) => !c.opened && !c.relic),
+    ...s.traders.filter((t) => !run.met?.has(`${h.id}:${t.id}`) && s.explored[t.y * w + t.x] === 1 && h.gold >= ERRAND_GOLD),
+  ];
+  const at = h.y * w + h.x;
+  // steps between a place (nobody stands on a chest: from beside it) and a tile
+  const from = (flood: Int32Array, i: number) => {
+    if (flood[i] >= 0) return flood[i];
+    let best = Infinity;
+    for (let d = 0; d < 4; d++) {
+      const v = flood[i + DY[d] * w + DX[d]] ?? -1;
+      if (v >= 0) best = Math.min(best, v + 1);
+    }
+    return best;
+  };
+  const home = floodOf(run, h, goal[1] * w + goal[0]);
+  const straight = from(home, at);
+  let best: [number, number] | null = null;
+  let least = ERRAND_DETOUR;
+  for (const p of places) {
+    const i = p.y * w + p.x;
+    const more = from(floodOf(run, h, i), at) + from(home, i) - (straight === Infinity ? 0 : straight);
+    if (more < least) {
+      least = more;
+      best = [p.x, p.y];
+    }
+  }
+  return best;
+}
 
 /** Uses a find that helps now (true: the hero acted). */
 function useSome(run: BotRun): boolean {
@@ -1009,7 +1066,8 @@ function useSome(run: BotRun): boolean {
         (does('cure') && Object.keys(h.ails ?? {}).length > 0) ||
         (foes.length >= 2 && ['hurtAll', 'freezeAll', 'cowAll', 'wardAll', 'mightAll', 'banish', 'ward', 'might'].some(does) && !does('cost')) ||
         does('gold') ||
-        does('lore') ||
+        (does('lore') && !foes.length) ||
+        (does('recall') && h.usedSpells.length > 0) ||
         (does('tide') && s.dread >= 6);
       if (good && act(run, { a: 'useFind', find: p.id })) return true;
     } else if (foes.length && !does('blink')) {
@@ -1023,17 +1081,35 @@ function useSome(run: BotRun): boolean {
   return false;
 }
 
+/** How much of a blocked hero's way the others leave free. */
+const WANTED_STEPS = 5;
+
+/** Nobody did anything but roll and end their turn, two rounds long. */
+function stalled({ actions }: BotRun): boolean {
+  const last = actions.slice(-16);
+  return last.length === 16 && last.every((a) => a.a === 'roll' || a.a === 'end');
+}
+
+/** Steps off the tiles an ally needs, to the nearest other one. True when the hero moved. */
+function stepAside(run: BotRun, h: HeroState, wanted: ReadonlySet<number>): boolean {
+  const s = run.state;
+  const { w } = boardOfState(s);
+  const found = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * w + t.x));
+  const free = [...reachable(s, h.id)].filter(([i, walk]) => !wanted.has(i) && !found.has(i) && !hazardsOn(s, walk)).sort((a, b) => a[1].length - b[1].length)[0];
+  return Boolean(free) && act(run, { a: 'move', x: free[0] % w, y: Math.floor(free[0] / w) });
+}
+
 function heroTurn(run: BotRun) {
   takeOffer(run);
   takeGrowth(run);
-  if (run.state.heroes.some((h) => h.finds.spare.length)) dressUp(run);
+  dressUp(run);
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
   if (meleeTargets(run.state, h).length) tryAction(run);
   if (run.state.phase !== 'heroes') return;
   act(run, { a: 'roll' });
   for (let k = 0; k < 10 && run.state.phase === 'heroes'; k++) {
-    const s = run.state;
+    let s = run.state;
     h = activeHero(s);
     if (!onBoard(h) || h.turn.moveLeft <= 0) break;
     // fleeing a collapse, the hero does not stop to fight
@@ -1041,11 +1117,24 @@ function heroTurn(run: BotRun) {
     const b0 = boardOfState(s);
     // done fighting: end the turn on a skeleton's bones, so they are crushed when they stir
     if (h.turn.acted && !s.collapse && toBones(run)) break;
+    if (run.wanted?.has(h.y * b0.w + h.x)) {
+      const aside = stepAside(run, h, run.wanted);
+      run.wanted = undefined;
+      if (aside) break;
+    }
+    if (!s.collapse && tradersNear(s, b0, h).length) {
+      trade(run, h.id);
+      for (const t of tradersNear(run.state, b0, h)) (run.met ??= new Set()).add(`${h.id}:${t.id}`);
+      s = run.state;
+      h = activeHero(s);
+    }
     const loot = s.collapse ? -1 : lootStep(s, h);
     if (loot >= 0 && act(run, { a: 'move', x: loot % b0.w, y: Math.floor(loot / b0.w) })) continue;
     if (s.sidequests) run.tideHigh = tideHighNow(s, run.tideHigh ?? false);
     const goal = goalFor(run, h);
     if (!goal) break;
+    const pull = s.pieces.find((o) => o.type === 'lever' && !o.on && o.x === goal[0] && o.y === goal[1]);
+    if (pull && interactables(s, h).includes(pull.id) && act(run, { a: 'interact', id: pull.id })) continue;
     let p = plan(s, h, goal[0], goal[1]);
     const bar = p.length ? undefined : gateOn(s, h, plan(s, h, goal[0], goal[1], true));
     if (bar && !bar.portcullis) {
@@ -1070,7 +1159,14 @@ function heroTurn(run: BotRun) {
         break;
       }
       p = plan(s, h, lever.x, lever.y);
-      if (!p.length) break;
+      if (!p.length) {
+        // the lever itself stands behind a barred door
+        const next = gateOn(s, h, plan(s, h, lever.x, lever.y, true));
+        const way = next && !next.portcullis ? unbar(run, h, next) : null;
+        if (way === 'acted') continue;
+        if (!way?.length) break;
+        p = way;
+      }
     }
     const b = boardOfState(s);
     // a closed door on the next edge: open it
@@ -1098,7 +1194,11 @@ function heroTurn(run: BotRun) {
     }
     // a prisoner who followed into a nook stands in the way: further off first, so they fall in behind
     if (target < 0) target = unblockPrisoner(s, h, p[0], held);
-    if (target < 0) break;
+    if (target < 0) {
+      // allies stand in the way, and nobody has got anywhere for a while: they step off it on their turns
+      if (stalled(run)) run.wanted = new Set(p.slice(0, WANTED_STEPS));
+      break;
+    }
     if (!act(run, { a: 'move', x: target % b.w, y: Math.floor(target / b.w) })) break;
   }
   if (run.state.phase === 'heroes' && onBoard(activeHero(run.state)) && !activeHero(run.state).turn.acted) {
@@ -1123,45 +1223,17 @@ export function playQuest(questId: string, party: PartyHero[], seed: number, max
   return run;
 }
 
-/** Gold spent on gear on reaching the quest of each order (one per quest: tested). */
-export const KIT_BUDGET = [0, 300, 500, 700, 900, 1150, 1400, 1650, 1900, 2200];
+/**
+ * What the companies of a few played campaigns held as they set out for each quest, by its order (and
+ * after the last one): gear, finds, gold and all. Written by `npx tsx scripts/campaignRun.ts 20 --kits`,
+ * to run again when the traders, the loot or the quests change much.
+ */
+export const KITS = kits as unknown as PartyHero[][][];
 
-/** The kit a sensible player would own when reaching quest `order`. */
-export function kitFor(order: number): PartyHero[] {
-  const plan: Array<[HeroState['cls'], ItemId]> = [
-    ['sellsword', 'helm'],
-    ['runesmith', 'helm'],
-    ['sellsword', 'broadsword'],
-    ['runesmith', 'short_sword'],
-    ['ranger', 'helm'],
-    ['sellsword', 'chain_mail'],
-    ['arcanist', 'draught'],
-    ['runesmith', 'buckler'],
-    ['ranger', 'chain_mail'],
-    ['arcanist', 'helm'],
-    ['sellsword', 'buckler'],
-    ['runesmith', 'chain_mail'],
-  ];
-  // what the company has spent on gear by then: rewards and finds, less the gold of the fallen
-  // and what went on draughts (the quests before the 0.9 places kept the kits they were tuned with)
-  let budget = KIT_BUDGET[Math.max(0, Math.min(KIT_BUDGET.length - 1, order))];
-  let party = freshParty();
-  for (const [cls, item] of plan) {
-    const i = party.findIndex((p) => p.cls === cls);
-    const p = { ...party[i], gold: 10000 };
-    const after = buy(p, item);
-    const cost = 10000 - after.gold;
-    if (cost === 0 || cost > budget) continue;
-    budget -= cost;
-    party = party.map((pp, j) => (j === i ? { ...after, gold: 0 } : pp));
-  }
-  // a trinket from each boss felled on the way (the matron's in quest 1, the warden's in quest 5)
-  const trinkets: Array<[number, HeroState['cls'], TrinketId]> = [
-    [2, 'sellsword', 'bloodstone'],
-    [6, 'ranger', 'quickdraw_glove'],
-  ];
-  for (const [from, cls, t] of trinkets) if (order >= from) party = party.map((p) => (p.cls === cls ? { ...p, trinket: t } : p));
-  return party;
+/** The kit of a company reaching quest `order`; each seed's is that of one of the campaigns, in turn. */
+export function kitFor(order: number, seed = 0): PartyHero[] {
+  const held = KITS[Math.max(0, Math.min(KITS.length - 1, order))];
+  return structuredClone(held[seed % held.length]);
 }
 
 /** How the bot fares in quest q over seeds 1..n: win rate, heroes fallen per run, rounds per win. */
@@ -1170,7 +1242,7 @@ export function measureQuest(q: QuestDef, seeds: number): { win: number; deaths:
   let deaths = 0;
   let rounds = 0;
   for (let seed = 1; seed <= seeds; seed++) {
-    const run = playQuest(q.id, kitFor(q.order), seed);
+    const run = playQuest(q.id, kitFor(q.order, seed), seed);
     if (run.state.phase === 'won') {
       wins++;
       rounds += run.state.round;
