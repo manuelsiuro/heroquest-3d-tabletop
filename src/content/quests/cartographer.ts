@@ -58,7 +58,7 @@ export const CARTOGRAPHER: QuestDef = {
     { type: 'goblin', x: 21, y: 8 },
     { type: 'ghoul', x: 4, y: 8 },
     { type: 'revenant', x: 9, y: 14 },
-    { type: 'revenant', x: 14, y: 14 },
+    { id: 'vaultkeeper', type: 'revenant', name: 'boss.vaultkeeper', boss: true, x: 14, y: 14, body: 4, atk: 3, def: 2 },
     { type: 'hound', x: 20, y: 12 },
     { type: 'cultist', x: 12, y: 14 },
     { type: 'ghoul', x: 19, y: 14 },

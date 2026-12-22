@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { questT } from '../text';
+import { QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
-import { loadQuest } from '../../game/storage';
+import { listSaveSlots, loadQuest } from '../../game/storage';
 import { t, useLang } from '../../i18n';
 import { installWay, promptInstall, useInstall } from '../install';
 import { Confirm, Modal } from '../components/Modal';
@@ -22,6 +23,9 @@ function menuKeys(e: React.KeyboardEvent<HTMLElement>) {
 
 export function Title(props: {
   campaign: Campaign | null;
+  slot: number;
+  onSelectSlot(slot: number): void;
+  onDeleteSlot(slot: number): void;
   onContinue(): void;
   onCampaign(): void;
   /** The Deep Vaults: generated floors, played by the campaign's company. */
@@ -34,10 +38,13 @@ export function Title(props: {
 }) {
   useLang();
   const [confirmNew, setConfirmNew] = useState(false);
+  const [confirmDelSlot, setConfirmDelSlot] = useState<number | null>(null);
   const [installHelp, setInstallHelp] = useState<string | null>(null);
   const install = useInstall();
-  // read again only when the campaign changes (a reset wipes the save), not on every render
-  const save = useMemo(loadQuest, [props.campaign]);
+  // read again when the active slot or campaign changes
+  const [slotTick, setSlotTick] = useState(0);
+  const save = useMemo(() => loadQuest(props.slot), [props.slot, props.campaign, slotTick]);
+  const slots = useMemo(() => listSaveSlots(), [props.slot, props.campaign, slotTick]);
   useMenuStage('gate');
 
   const click = (fn: () => void) => () => {
@@ -69,6 +76,52 @@ export function Title(props: {
           <h1 className="title-logo f-logo text-[min(3.4rem,11.5vw,8vh)] sm:text-[5.4rem]">{t('game.title')}</h1>
           <div className="f-rule mt-4 mb-3 max-w-[340px]" aria-hidden="true" />
           <p className="max-w-sm text-base text-[#c9b897] italic sm:text-lg">{t('game.tagline')}</p>
+        </div>
+
+        <div className="anim-rise max-w-[380px]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
+          <p className="f-kicker mb-1.5 !text-[0.6rem]">{t('slots.title')}</p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {slots.map((sl) => {
+              const active = sl.slot === props.slot;
+              const occupied = Boolean(sl.campaign || sl.quest);
+              return (
+                <div
+                  key={sl.slot}
+                  className={`f-choice relative flex min-h-12 flex-col items-start justify-center px-2.5 py-1.5 text-left ${active ? 'is-on' : ''}`}
+                >
+                  <button
+                    type="button"
+                    className="flex w-full flex-col items-start text-left"
+                    aria-pressed={active}
+                    onClick={click(() => props.onSelectSlot(sl.slot))}
+                  >
+                    <span className="font-display text-[0.72rem] font-bold tracking-wide text-[#f0dcb4]">
+                      {t('slots.slot', { n: sl.slot + 1 })}
+                    </span>
+                    <span className="f-num text-[0.7rem] text-[#b8a582]">
+                      {sl.campaign
+                        ? t('slots.progress', { done: sl.campaign.completed.length, total: QUESTS.length })
+                        : t('slots.empty')}
+                    </span>
+                  </button>
+                  {occupied && (
+                    <button
+                      type="button"
+                      className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-sm text-[0.78rem] leading-none text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
+                      aria-label={t('slots.delete', { n: sl.slot + 1 })}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        audio.play('click');
+                        setConfirmDelSlot(sl.slot);
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <nav className="anim-rise flex max-w-[380px] flex-col gap-0.5" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
@@ -122,6 +175,21 @@ export function Title(props: {
 
       {confirmNew && (
         <Confirm title={t('menu.newCampaign')} text={t('menu.confirmNew')} yes={t('menu.confirm')} onNo={() => setConfirmNew(false)} onYes={click(props.onNew)} />
+      )}
+      {confirmDelSlot !== null && (
+        <Confirm
+          title={t('slots.delete', { n: confirmDelSlot + 1 })}
+          text={t('slots.deleteConfirm', { n: confirmDelSlot + 1 })}
+          yes={t('menu.confirm')}
+          onNo={() => setConfirmDelSlot(null)}
+          onYes={() => {
+            const target = confirmDelSlot;
+            setConfirmDelSlot(null);
+            audio.play('click');
+            props.onDeleteSlot(target);
+            setSlotTick((x) => x + 1);
+          }}
+        />
       )}
       {installHelp && (
         <Modal title={t('menu.install')} onClose={() => setInstallHelp(null)}>

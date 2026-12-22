@@ -10,7 +10,7 @@ import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/it
 import { PIECE } from '../content/pieces';
 import { SPELL_NUMBERS, SPELLS } from '../content/spells';
 import { TRAPS } from '../content/traps';
-import { CACHE_GOLD, CARDS } from '../content/treasure';
+import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
 import { TRINKET, foundGold, herbHeal } from '../content/trinkets';
 import { XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
@@ -481,7 +481,7 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
       h.equipment = wearFree(h, gear).equipment;
       ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gear });
     } else {
-      const gold = foundGold(h, CACHE_GOLD);
+      const gold = foundGold(h, scaleTreasureGold(CACHE_GOLD, ctx.q.order));
       h.gold += gold;
       ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gold });
     }
@@ -491,7 +491,7 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
   if (card.draught) items.push('draught');
   if (card.holyWater) items.push('holy_water');
   if (card.item) items.push(card.item);
-  const gold = card.gold ? foundGold(h, card.gold) : card.gold;
+  const gold = card.gold ? foundGold(h, scaleTreasureGold(card.gold, ctx.q.order)) : card.gold;
   ctx.ev.push({ t: 'card', hero: h.id, card: card.id, gold, damage: card.damage, ...(items.length ? { items } : {}) });
   if (gold) h.gold += gold;
   for (const it of items) addConsumable(h, it);

@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { en, Key } from './en';
-import { fr } from './fr';
 
 export type Lang = 'en' | 'fr';
 export type { Key };
 export const LANGS: Lang[] = ['en', 'fr'];
 
-const TABLES: Record<Lang, Record<Key, string>> = { en, fr };
+const TABLES: Partial<Record<Lang, Record<Key, string>>> = { en };
+const LOADERS: Partial<Record<Lang, () => Promise<Record<Key, string>>>> = {
+  fr: () => import('./fr').then((m) => m.fr),
+};
+const loading = new Map<Lang, Promise<void>>();
 const OVERLAY: Record<Lang, Record<string, string>> = { en: {}, fr: {} };
 
 export function setI18nOverlay(entries: Record<string, string>, l?: Lang) {
@@ -25,7 +28,13 @@ export function removeI18nOverlayKeys(keys: Iterable<string>) {
 }
 
 let lang: Lang = detectLang();
+let revision = 0;
 const listeners = new Set<() => void>();
+
+function notify() {
+  revision++;
+  listeners.forEach((f) => f());
+}
 
 function detectLang(): Lang {
   const nav = typeof navigator !== 'undefined' ? navigator.languages ?? [navigator.language] : [];
@@ -40,12 +49,36 @@ export function getLang(): Lang {
   return lang;
 }
 
+export function isLangLoaded(l: Lang): boolean {
+  return Boolean(TABLES[l]);
+}
+
+export function ensureLang(l: Lang = lang): Promise<void> {
+  if (TABLES[l]) return Promise.resolve();
+  const loader = LOADERS[l];
+  if (!loader) return Promise.resolve();
+  let p = loading.get(l);
+  if (!p) {
+    p = loader()
+      .then((table) => {
+        TABLES[l] = table;
+        notify();
+      })
+      .finally(() => {
+        loading.delete(l);
+      });
+    loading.set(l, p);
+  }
+  return p;
+}
+
 export function setLang(next: Lang | 'auto') {
   const l = LANGS.includes(next as Lang) ? (next as Lang) : detectLang();
-  if (l === lang) return;
+  const changed = l !== lang;
   lang = l;
   if (typeof document !== 'undefined') document.documentElement.lang = l;
-  listeners.forEach((f) => f());
+  if (!TABLES[l]) void ensureLang(l);
+  if (changed) notify();
 }
 
 function subscribeLang(f: () => void) {
@@ -53,16 +86,22 @@ function subscribeLang(f: () => void) {
   return () => listeners.delete(f);
 }
 
-/** Re-renders the component when the language changes. */
+/** Re-renders the component when the language or loaded locale table changes. */
 export function useLang(): Lang {
-  return useSyncExternalStore(subscribeLang, getLang, getLang);
+  useSyncExternalStore(subscribeLang, () => revision, () => revision);
+  return lang;
 }
 
 export type Params = Record<string, string | number>;
 
 /** Translate a key. "{x}" placeholders, "one|many" plurals by {n}, "%KeyR%" key labels. */
 export function t(key: Key | string, params?: Params, l: Lang = lang): string {
-  let s: string = OVERLAY[l][key] ?? (TABLES[l] as Record<string, string>)[key] ?? OVERLAY.en[key] ?? (en as Record<string, string>)[key] ?? key;
+  let s: string =
+    OVERLAY[l][key] ??
+    (TABLES[l] as Record<string, string> | undefined)?.[key] ??
+    OVERLAY.en[key] ??
+    (en as Record<string, string>)[key] ??
+    key;
   if (s.includes('|') && params && typeof params.n === 'number') {
     const [one, many] = s.split('|');
     const n = params.n;
@@ -86,7 +125,7 @@ export async function loadKeyboardLayout() {
     const kb = (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<Map<string, string>> } }).keyboard;
     if (kb?.getLayoutMap) {
       layout = await kb.getLayoutMap();
-      listeners.forEach((f) => f());
+      notify();
     }
   } catch {
     layout = null;

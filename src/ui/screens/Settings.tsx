@@ -177,6 +177,9 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.coach')} id="set-coach">
         <Toggle id="set-coach" on={s.coach} set={(v) => set({ coach: v })} />
       </Row>
+      <Row label={t('settings.tapToConfirm')} id="set-tap-confirm">
+        <Toggle id="set-tap-confirm" on={s.tapToConfirm} set={(v) => set({ tapToConfirm: v })} />
+      </Row>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <p className="f-kicker mb-2 !text-[0.62rem]">{t('settings.offline')}</p>
         <div className="flex flex-wrap items-center gap-2">

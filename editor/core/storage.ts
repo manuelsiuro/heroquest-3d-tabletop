@@ -1,7 +1,7 @@
 // Safe localStorage persistence strictly under `asheneditor.*` (never touches `ashenvaults.*`).
 
 import { getBundledScenarios } from './bundledScenarios';
-import { parseScenario, parseScenarioObject } from './codec';
+import { parseScenario, parseScenarioObject } from './parseScenario';
 import type { LayerFlags, ScenarioPack, ViewMode } from './types';
 
 export const EDITOR_KEYS = {

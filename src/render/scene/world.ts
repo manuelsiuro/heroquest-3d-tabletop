@@ -36,6 +36,7 @@ import { CameraRig, type CameraView } from './camera';
 import { disposeFigureCaches, FigureLayer, type FigureKey } from './figures';
 import { disposeFurnishCaches, facingIntoRoom, Furnishings } from './furnish';
 import { Floaters, TileOverlay, type FloatStyle, type Highlights } from './overlay';
+import { DiceTray, type DiceViewport } from '../dice3d';
 import { hashStr } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { isBig } from './chunks';
@@ -58,6 +59,7 @@ export interface WorldOptions {
   quality: Quality | 'auto';
   reducedMotion: boolean;
   shake: boolean;
+  colorblind?: boolean;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
   onQuality?(q: Quality): void;
   onContextLost?(lost: boolean): void;
@@ -129,6 +131,9 @@ export class World {
   private hemi = new THREE.HemisphereLight(0x8a7560, 0x120e14, 0.5);
   /** Tile highlights (built per quest). */
   private overlay: TileOverlay | null = null;
+  /** Shared-context 3D dice tray overlay (rendered right after post-processing). */
+  private diceTray: DiceTray | null = null;
+  private diceAnchor: (() => DOMRect | null) | null = null;
   private tasks = new Tasks();
   private realTasks = new Tasks();
   private canvasRect: DOMRect | null = null;
@@ -335,6 +340,7 @@ export class World {
     sc.updateProjectionMatrix();
 
     this.overlay = new TileOverlay(b);
+    this.overlay.setColorblind(Boolean(this.opts.colorblind));
     this.scene.add(this.overlay.mesh);
     this.furnish.build(s);
     if (this.chunked) {
@@ -1169,14 +1175,43 @@ export class World {
     }
   }
 
-  setOptions(o: Partial<Pick<WorldOptions, 'reducedMotion' | 'shake'>>) {
+  setOptions(o: Partial<Pick<WorldOptions, 'reducedMotion' | 'shake' | 'colorblind'>>) {
     Object.assign(this.opts, o);
     setModelsReducedMotion(this.opts.reducedMotion);
     this.figs.setReducedMotion(this.opts.reducedMotion);
     this.fx.setReducedMotion(this.opts.reducedMotion);
     this.loot.setReducedMotion(this.opts.reducedMotion);
     this.smoke.setReducedMotion(this.opts.reducedMotion);
+    if ('colorblind' in o) this.overlay?.setColorblind(Boolean(this.opts.colorblind));
     if (this.opts.reducedMotion) this.cam.stopTimeEffects();
+  }
+
+  /** Attaches a 3D dice tray sharing this World's WebGL context and environment map. */
+  attachDiceTray(
+    getRect: () => DOMRect | null,
+    opts?: { onBounce?: (intensity: number, pan: number, kind: 'hero' | 'foe' | 'd6') => void }
+  ): DiceTray {
+    this.diceTray?.dispose();
+    this.diceAnchor = getRect;
+    this.diceTray = new DiceTray(
+      { renderer: this.renderer, env: this.envMap, getViewport: () => this.diceViewport() },
+      opts
+    );
+    return this.diceTray;
+  }
+
+  private diceViewport(): DiceViewport | null {
+    const r = this.diceAnchor?.();
+    const cr = this.canvasRect ?? this.canvas.getBoundingClientRect();
+    if (!r || !cr || r.width < 2 || r.height < 2 || cr.width < 2 || cr.height < 2) return null;
+    return {
+      x: r.left - cr.left,
+      y: r.top - cr.top,
+      w: r.width,
+      h: r.height,
+      fullW: cr.width,
+      fullH: cr.height,
+    };
   }
 
   /** `manual` is a settings change; the FPS governor's steps keep the light count, so no shader recompiles. */
@@ -1290,6 +1325,7 @@ export class World {
     }
 
     this.post.render(dt);
+    this.diceTray?.stepAndRender(now / 1000);
 
     if (this.auto) {
       // the raw frame time, so the governor can skip hitches (shader compiles, tab switches)
@@ -1396,6 +1432,9 @@ export class World {
     this.dprQuery?.removeEventListener('change', this.onDpr);
     disposeFigureCaches();
     disposeFurnishCaches();
+    this.diceTray?.dispose();
+    this.diceTray = null;
+    this.diceAnchor = null;
     this.envMap.dispose();
     disposeModelCaches();
     disposeMaterials();

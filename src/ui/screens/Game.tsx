@@ -5,18 +5,14 @@ import { questById } from '../../content/quests';
 import { Campaign, finishQuest } from '../../engine/campaign';
 import {
   activeHero,
-  adjacentDoors,
-  bashTargets,
   attackTargets,
   beltCount,
   beltTargets,
   canUse,
-  disarmable,
   dreadLevel,
   heroById,
   heroSpells,
   holyWaterTargets,
-  interactables,
   pieceById,
   pieceTargets,
   reachable,
@@ -54,6 +50,7 @@ import { LevelUpChoice } from '../hud/Growth';
 import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
+import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
 import { pickOutcome } from './game/pick';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
@@ -139,6 +136,8 @@ export function Game(props: {
   const [undoState, setUndoState] = useState<GameState | null>(null);
   const undoRef = useRef<GameState | null>(null);
   const [endConfirm, setEndConfirm] = useState(false);
+  const [choices, setChoices] = useState<DisambigOption[] | null>(null);
+  const [pendingMove, setPendingMove] = useState<number | null>(null);
   const [intro, setIntro] = useState(!props.resume);
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
@@ -153,7 +152,7 @@ export function Game(props: {
   const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
   const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const trayRef = useRef<HTMLCanvasElement>(null);
+  const trayRef = useRef<HTMLDivElement>(null);
   const pickRef = useRef<(p: PickResult, kind: 'hover' | 'click') => void>(() => {});
 
   const showToastRef = useRef<(msg: string) => void>(() => {});
@@ -190,7 +189,7 @@ export function Game(props: {
   // a level's choice waits: the hero it was opened for, else (unless put off this round) the active hero, else the first
   const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
   const grower = waiting.find((x) => x.id === growFor) ?? (growLater !== s.round ? (waiting.find((x) => x.id === s.active) ?? waiting[0]) : undefined);
-  useBoardHighlights(world, { s, h, reach, mode, targets, hover, busy });
+  useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove ?? hover, busy });
 
   // ---------------------------------------------------------------- feedback
   const showToast = useCallback(
@@ -333,6 +332,8 @@ export function Game(props: {
     async (a: Action) => {
       if (busyRef.current) return;
       setEndConfirm(false);
+      setChoices(null);
+      setPendingMove(null);
       setGroundTip(null);
       const prev = sRef.current;
       const res = step(prev, a);
@@ -448,8 +449,27 @@ export function Game(props: {
       }
       return;
     }
-    if ('dispatch' in out) void dispatch(out.dispatch);
-    else if ('confirm' in out) confirmTap(out.confirm, out.action);
+    if ('dispatch' in out) {
+      if (out.dispatch.a === 'move' && settingsRef.current.tapToConfirm) {
+        const w = boardOfState(cur).w;
+        const ti = out.dispatch.y * w + out.dispatch.x;
+        if (pendingMove !== ti) {
+          setPendingMove(ti);
+          audio.play('click');
+          return;
+        }
+        setPendingMove(null);
+      }
+      void dispatch(out.dispatch);
+    } else if ('choose' in out) {
+      const hh = activeHero(cur);
+      const list = useChoices(cur, hh).filter((c) => out.choose.includes(c.id));
+      if (list.length === 1) void dispatch(list[0].action);
+      else if (list.length > 1) {
+        setChoices(list);
+        audio.play('click');
+      }
+    } else if ('confirm' in out) confirmTap(out.confirm, out.action);
     else if ('cancelMode' in out) setMode(null);
     else {
       showToast(t(out.toast));
@@ -488,22 +508,21 @@ export function Game(props: {
           void dispatch({ a: 'searchTraps' });
           break;
         case 'use': {
-          const i = interactables(cur, hh);
-          if (i.length) void dispatch({ a: 'interact', id: i[0] });
-          else {
-            const d = disarmable(cur, hh);
-            if (d.length) void dispatch({ a: 'disarm', trap: d[0] });
-          }
+          const opts = useChoices(cur, hh);
+          if (opts.length === 1) void dispatch(opts[0].action);
+          else if (opts.length > 1) setChoices(opts);
           break;
         }
         case 'door': {
-          const d = adjacentDoors(cur, hh);
-          if (d.length) void dispatch({ a: 'door', id: d[0] });
+          const opts = doorChoices(cur, hh);
+          if (opts.length === 1) void dispatch(opts[0].action);
+          else if (opts.length > 1) setChoices(opts);
           break;
         }
         case 'bash': {
-          const d = bashTargets(cur, hh);
-          if (d.length) void dispatch({ a: 'bash', id: d[0] });
+          const opts = bashChoices(cur, hh);
+          if (opts.length === 1) void dispatch(opts[0].action);
+          else if (opts.length > 1) setChoices(opts);
           break;
         }
         case 'drink':
@@ -617,7 +636,9 @@ export function Game(props: {
       setBarMenu((v) => (v === list ? null : list));
     },
     escape: () => {
-      if (listShown) setBarMenu(null);
+      if (choices) setChoices(null);
+      else if (pendingMove != null) setPendingMove(null);
+      else if (listShown) setBarMenu(null);
       else if (mode) setMode(null);
       else setMenu(true);
     },
@@ -682,7 +703,7 @@ export function Game(props: {
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
         style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
       >
-        <canvas ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
+        <div ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
         {diceCaption && (
           <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}
@@ -702,6 +723,66 @@ export function Game(props: {
         menu={barMenu}
         setMenu={setBarMenu}
       />
+
+      {choices && !busy && (
+        <div
+          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex max-w-[min(34rem,calc(100vw-24px))] -translate-x-1/2 flex-col gap-2 px-4 py-3 text-[0.9rem] text-[#f0dcb4]"
+          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
+          role="dialog"
+          aria-label={t('hud.chooseTarget')}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <span className="f-kicker !text-[0.62rem]">{t('hud.chooseTarget')}</span>
+            <button className="f-ghost !h-6 !w-6 text-[0.9rem]" aria-label={t('hud.endConfirmNo')} onClick={() => setChoices(null)}>
+              ×
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {choices.map((opt) => (
+              <button
+                key={opt.id}
+                className="f-btn !min-h-9 !px-3 !text-[0.8rem]"
+                onMouseEnter={() => setHover(opt.tile)}
+                onMouseLeave={() => setHover(null)}
+                onClick={() => {
+                  setChoices(null);
+                  void dispatch(opt.action);
+                }}
+              >
+                <span className="text-[#e8c27a]">{opt.dir}</span>
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {pendingMove != null && h && !busy && (
+        <div
+          className="forge-ui f-plate anim-rise pointer-events-auto absolute left-1/2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-3 px-4 py-2.5 text-[0.9rem] text-[#f0dcb4]"
+          style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 12px)' }}
+          role="dialog"
+          aria-label={t('hud.confirmMove')}
+        >
+          <span>{t('hud.confirmMove')}</span>
+          <div className="flex gap-2">
+            <button className="f-btn !min-h-9 !px-3 !text-[0.8rem]" onClick={() => setPendingMove(null)}>
+              {t('hud.endConfirmNo')}
+            </button>
+            <button
+              className="f-btn f-btn-ember !min-h-9 !px-3 !text-[0.8rem]"
+              onClick={() => {
+                const ti = pendingMove;
+                const w = boardOfState(sRef.current).w;
+                setPendingMove(null);
+                void dispatch({ a: 'move', x: ti % w, y: Math.floor(ti / w) });
+              }}
+            >
+              {t('hud.confirmMove')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {endConfirm && h && !busy && (
         <div

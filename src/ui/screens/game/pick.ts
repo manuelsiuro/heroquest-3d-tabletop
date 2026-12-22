@@ -9,6 +9,8 @@ export type PickOutcome =
   | { dispatch: Action }
   /** A tap that could hurt or strand the company: the first tap only says what a second would do. */
   | { confirm: PieceState; action: Action }
+  /** Multiple interactables share the tapped tile: ask the player which one to use. */
+  | { choose: string[] }
   /** A word for the player (an i18n key); `error` sounds the error. */
   | { toast: string; error?: boolean }
   /** A tap beside the targets of a mode: leave the mode. */
@@ -72,8 +74,9 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   const y = Math.floor(tileId / b.w);
   // what the hero can use on the tapped tile (any tile of its footprint), as the engine lists it
   const there = interactTargets(s, hh).filter((t) => t.tiles.includes(tileId));
-  const now = there.find((t) => !OVER_FLOOR[t.kind]);
-  if (now) return { dispatch: { a: 'interact', id: now.id } };
+  const nowAll = there.filter((t) => !OVER_FLOOR[t.kind]);
+  if (nowAll.length > 1) return { choose: nowAll.map((t) => t.id) };
+  if (nowAll.length === 1) return { dispatch: { a: 'interact', id: nowAll[0].id } };
   const here = x === hh.x && y === hh.y;
   if (reachable(s, hh.id).has(tileId) && !here) return { dispatch: { a: 'move', x, y } };
   const over = there.find((t) => OVER_FLOOR[t.kind]);

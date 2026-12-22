@@ -3,7 +3,7 @@ import { WOUND_HEAL_COST } from '../../content/difficulty';
 import { HEROES } from '../../content/heroes';
 import { ITEMS, SHOP_ORDER } from '../../content/items';
 import { SCHOOLS } from '../../content/spells';
-import { Campaign, buy, canBuy, canHealWound, healWound, setHeroSchools, tradeInRefund, transferGold } from '../../engine/campaign';
+import { Campaign, FOCUS_FORGE_COST, ForgeKind, RUNE_FORGE_COST, buy, canBuy, canForge, canHealWound, forgeUpgrade, healWound, setHeroSchools, tradeInRefund, transferGold } from '../../engine/campaign';
 import { beltCount, heroAtk, heroDef, heroSpeed } from '../../engine/queries';
 import { BELT_ITEMS, BeltItem, HERO_ORDER, HeroClass, ItemId, PartyHero, School } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -68,6 +68,12 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
   const dSpd = preview ? heroSpeed(preview) - curSpd : 0;
   const fmtD = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
+  const forge = (kind: ForgeKind) => {
+    if (canForge(p, kind)) return;
+    audio.play('buy');
+    menuStage.play(who, 'cheer');
+    onChange(forgeUpgrade(campaign, who, kind));
+  };
   const purchase = (id: ItemId) => {
     if (canBuy(p, id)) return;
     audio.play('buy');
@@ -230,6 +236,40 @@ export function Armory({ campaign, onChange, onDone }: { campaign: Campaign; onC
             </li>
           );
         })}
+        {/* Rune forging & caster arcane focus (late-game gold sinks) */}
+        <li className="f-socket mt-1 flex flex-col gap-2 px-3 py-2.5">
+          <span className="f-kicker !text-[0.6rem]">{t('shop.forging')}</span>
+          {(['weaponRune', 'armorRune', ...(schoolLimit > 0 ? ['focus'] : [])] as ForgeKind[]).map((kind) => {
+            const cost = kind === 'focus' ? FOCUS_FORGE_COST : RUNE_FORGE_COST;
+            const why = canForge(p, kind);
+            const owned = why === 'shop.owned';
+            return (
+              <div key={kind} className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[0.86rem] font-bold text-[#f0dcb4]">{t(`shop.${kind}`)}</p>
+                  <p className="text-[0.76rem] leading-snug text-[#cdbb98]">{t(`shop.${kind}.desc`)}</p>
+                  {why && !owned && <p className="text-[0.72rem] text-[#ff9c86] italic">{t(why)}</p>}
+                </div>
+                {owned ? (
+                  <span className="flex shrink-0 items-center gap-1 font-display text-[0.76rem] font-bold text-[#d9a35a]">
+                    <Icon name="check" size={13} />
+                    {t('shop.owned')}
+                  </span>
+                ) : (
+                  <button
+                    className={`f-btn shrink-0 !min-h-9 !px-2.5 !text-[0.78rem] ${why ? '' : 'f-btn-ember'}`}
+                    disabled={Boolean(why)}
+                    title={why ? t(why) : undefined}
+                    onClick={() => forge(kind)}
+                  >
+                    <Icon name="coin" size={12} />
+                    <span className="f-num">{cost}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </li>
         {/* Gold transfer between party members */}
         <li className="f-socket mt-1 flex flex-col gap-1.5 px-3 py-2.5">
           <span className="f-kicker !text-[0.6rem]">{t('shop.transfer')}</span>

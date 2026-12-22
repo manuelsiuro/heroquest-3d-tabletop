@@ -467,6 +467,12 @@ export interface Equipment {
   helm?: boolean;
   shield?: boolean;
   body?: 'chain_mail' | 'plate';
+  /** Forged +1 rune on equipped weapon (cleared when replaced/unequipped). */
+  weaponRune?: number;
+  /** Forged +1 rune on equipped body armour (cleared when replaced/unequipped). */
+  armorRune?: number;
+  /** Caster's forged arcane focus (+1 attack spell die). */
+  focus?: number;
 }
 
 /** What a hero carries between quests. */
@@ -565,6 +571,8 @@ export interface MonsterState {
   webAt?: number;
   /** Deep Vaults: the tiers of Body it gained, unmet, as the company's levels rose (engine/growth.ts matchFoes). */
   matched?: number;
+  /** Last round this boss used its signature telegraphed ability. */
+  sigRound?: number;
 }
 
 export interface DoorState {
@@ -829,7 +837,7 @@ export type GameEvent =
   | { t: 'death'; who: Actor; by?: HeroClass; streak?: number }
   | { t: 'cast'; hero: HeroClass; spell: SpellId; target?: string; x?: number; y?: number }
   | { t: 'resist'; id: string; spell: SpellId; dice: Face[] }
-  | { t: 'mindSave'; hero: HeroClass; cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss'; dice: Face[] }
+  | { t: 'mindSave'; hero: HeroClass; cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss' | 'grave_mist'; dice: Face[] }
   | { t: 'skill'; hero: HeroClass; skill: HeroSkillId }
   | { t: 'frozen'; id: string }
   | { t: 'thaw'; id: string }

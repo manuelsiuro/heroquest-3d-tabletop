@@ -16,6 +16,7 @@ export interface Settings {
   shapes: boolean;
   fast: boolean;
   coach: boolean;
+  tapToConfirm: boolean;
 }
 
 const prefersReduced = () =>
@@ -32,6 +33,7 @@ export const DEFAULTS: Settings = {
   shapes: false,
   fast: false,
   coach: true,
+  tapToConfirm: false,
 };
 
 /** The settings with a fixed set of values: a saved value outside it is dropped. */

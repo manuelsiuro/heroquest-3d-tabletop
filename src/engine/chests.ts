@@ -4,7 +4,7 @@
 
 import { ITEMS } from '../content/items';
 import { LOCK } from '../content/delveLoot';
-import { CACHE_GOLD, CACHE_POOL } from '../content/treasure';
+import { CACHE_GOLD, cachePoolFor } from '../content/treasure';
 import { foundGold } from '../content/trinkets';
 import { canBuy, wearFree } from './campaign';
 import { damageHero, makeOffer } from './combat';
@@ -19,7 +19,7 @@ import { ChestState, HeroState, ItemId, KeyColor, ValuableId } from './types';
 /** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
 export function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
   const e = h.equipment;
-  const fits = CACHE_POOL.filter((item) => {
+  const fits = cachePoolFor(ctx.q.order).filter((item) => {
     const def = ITEMS[item];
     if (canBuy({ ...h, gold: 1e9 }, item)) return false;
     // a better blade, or a crossbow only for empty hands (it would take a melee weapon's dice away)

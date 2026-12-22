@@ -99,18 +99,55 @@ const withGrowth = (questId: string, h: PartyHero) => {
   return growth ? { growth } : {};
 };
 
-/** Gold refunded (50%) when replacing gear or dropping a buckler for a two-handed weapon. */
+/** Gold cost to forge a +1 rune onto equipped weapon or body armour. */
+export const RUNE_FORGE_COST = 400;
+/** Gold cost to forge a caster's arcane focus (+1 attack spell die). */
+export const FOCUS_FORGE_COST = 350;
+export type ForgeKind = 'weaponRune' | 'armorRune' | 'focus';
+
+/** Gold refunded (50%) when replacing gear or dropping a buckler for a two-handed weapon (including forged runes). */
 export function tradeInRefund(p: PartyHero, item: ItemId): number {
   const def = ITEMS[item];
   const e = p.equipment;
   let refund = 0;
   if (def.slot === 'weapon') {
     if (e.weapon) refund += Math.floor(ITEMS[e.weapon].price / 2);
+    if (e.weaponRune) refund += Math.floor((e.weaponRune * RUNE_FORGE_COST) / 2);
     if (def.twoHanded && e.shield) refund += Math.floor(ITEMS.buckler.price / 2);
   } else if (def.slot === 'body' && e.body) {
     refund += Math.floor(ITEMS[e.body].price / 2);
+    if (e.armorRune) refund += Math.floor((e.armorRune * RUNE_FORGE_COST) / 2);
   }
   return refund;
+}
+
+/** Checks whether a hero may purchase a +1 weapon/armour rune or caster arcane focus. */
+export function canForge(p: PartyHero, kind: ForgeKind): string | null {
+  const e = p.equipment;
+  if (kind === 'weaponRune') {
+    if (!e.weapon) return 'shop.needWeapon';
+    if (e.weaponRune) return 'shop.owned';
+    return p.gold < RUNE_FORGE_COST ? 'shop.tooPoor' : null;
+  }
+  if (kind === 'armorRune') {
+    if (!e.body) return 'shop.needArmor';
+    if (e.armorRune) return 'shop.owned';
+    return p.gold < RUNE_FORGE_COST ? 'shop.tooPoor' : null;
+  }
+  if (HEROES[p.cls].schools <= 0) return 'shop.forbidden';
+  if (e.focus) return 'shop.owned';
+  return p.gold < FOCUS_FORGE_COST ? 'shop.tooPoor' : null;
+}
+
+/** Purchases a forged rune or arcane focus for a hero in the campaign. */
+export function forgeUpgrade(c: Campaign, cls: HeroClass, kind: ForgeKind): Campaign {
+  const hero = c.party.find((h) => h.cls === cls);
+  if (!hero || canForge(hero, kind)) return c;
+  const cost = kind === 'focus' ? FOCUS_FORGE_COST : RUNE_FORGE_COST;
+  const party = c.party.map((h) =>
+    h.cls !== cls ? h : { ...h, gold: h.gold - cost, equipment: { ...h.equipment, [kind]: 1 } }
+  );
+  return { ...c, party };
 }
 
 export function canBuy(p: PartyHero, item: ItemId): string | null {
@@ -138,11 +175,14 @@ export function buy(p: PartyHero, item: ItemId): PartyHero {
   n.gold = n.gold - def.price + refund;
   if (def.slot === 'weapon') {
     n.equipment.weapon = item as PartyHero['equipment']['weapon'];
+    delete n.equipment.weaponRune;
     if (def.twoHanded) n.equipment.shield = false;
   } else if (def.slot === 'helm') n.equipment.helm = true;
   else if (def.slot === 'shield') n.equipment.shield = true;
-  else if (def.slot === 'body') n.equipment.body = item as 'chain_mail' | 'plate';
-  else if (def.slot === 'consumable') addConsumable(n, item as ConsumableId);
+  else if (def.slot === 'body') {
+    n.equipment.body = item as 'chain_mail' | 'plate';
+    delete n.equipment.armorRune;
+  } else if (def.slot === 'consumable') addConsumable(n, item as ConsumableId);
   return n;
 }
 
@@ -195,10 +235,16 @@ export type GearSlot = 'weapon' | 'helm' | 'shield' | 'body';
 /** A copy of the hero with nothing in `slot`. */
 export function unequip<T extends PartyHero>(h: T, slot: GearSlot): T {
   const n = structuredClone(h);
-  if (slot === 'weapon') n.equipment.weapon = undefined;
+  if (slot === 'weapon') {
+    n.equipment.weapon = undefined;
+    delete n.equipment.weaponRune;
+  }
   if (slot === 'helm') n.equipment.helm = false;
   if (slot === 'shield') n.equipment.shield = false;
-  if (slot === 'body') n.equipment.body = undefined;
+  if (slot === 'body') {
+    n.equipment.body = undefined;
+    delete n.equipment.armorRune;
+  }
   return n;
 }
 

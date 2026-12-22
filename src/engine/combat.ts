@@ -32,7 +32,7 @@ interface AttackOpts {
 }
 
 /** A hero tests their Mind against a dread, hex, trap, or boss effect (1+ Sun or Star saves). */
-export function mindResist(ctx: Ctx, h: HeroState, cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss'): boolean {
+export function mindResist(ctx: Ctx, h: HeroState, cause: 'web' | 'chill' | 'glyph' | 'whispers' | 'boss' | 'grave_mist'): boolean {
   const dice = rollRunes(ctx.s, Math.max(0, h.mind));
   const ok = countBlocks(dice, 'hero') > 0;
   if (ok) ctx.ev.push({ t: 'mindSave', hero: h.id, cause, dice });

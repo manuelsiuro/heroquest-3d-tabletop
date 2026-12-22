@@ -102,13 +102,47 @@ const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
   quiet: () => {},
   gust: (ctx) => changeDread(ctx, EVENTS.gust, 'event'),
   omen_of_light: (ctx) => changeDread(ctx, EVENTS.omen, 'event'),
-  echoes: (ctx) => changeDread(ctx, EVENTS.echoes, 'event'),
+  echoes: (ctx) => {
+    changeDread(ctx, EVENTS.echoes, 'event');
+    const heroes = onBoardHeroes(ctx);
+    if (!heroes.length) return;
+    let best = null as (typeof ctx.s.monsters)[number] | null;
+    let bestD = Infinity;
+    for (const m of ctx.s.monsters) {
+      if (!m.alive || m.aware || m.lurking) continue;
+      const d = Math.min(...heroes.map((h) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y)));
+      if (d <= 10 && d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    if (best) best.aware = true;
+  },
   tremor: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.tremor, true), 'rubble'),
-  collapse: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.collapse, true), 'rubble'),
-  rockfall: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.rockfall, true), 'rubble'),
-  quake: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.quake, true), 'rubble'),
+  collapse: (ctx) => {
+    setTerrainTiles(ctx, groundNear(ctx, EVENTS.collapse, true), 'rubble');
+    changeDread(ctx, 1, 'event');
+  },
+  rockfall: (ctx) => {
+    setTerrainTiles(ctx, groundNear(ctx, EVENTS.rockfall, true), 'rubble');
+    const mark = groundNear(ctx, 1, true, false, EVENTS.ventNear);
+    if (mark.length && !ctx.s.masonry.includes(mark[0])) {
+      const combined = [...ctx.s.masonry, mark[0]];
+      ctx.s.masonry = combined;
+      ctx.ev.push({ t: 'masonry', tiles: combined.slice() });
+    }
+  },
+  quake: (ctx) => {
+    setTerrainTiles(ctx, groundNear(ctx, EVENTS.quake, true), 'rubble');
+    for (const h of onBoardHeroes(ctx)) if (h.ward > 0) h.ward -= 1;
+  },
   lights_out: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.lightsOut, false), 'dark'),
-  grave_mist: (ctx) => setTerrainTiles(ctx, groundNear(ctx, EVENTS.graveMist, false), 'dark'),
+  grave_mist: (ctx) => {
+    setTerrainTiles(ctx, groundNear(ctx, EVENTS.graveMist, false), 'dark');
+    for (const h of onBoardHeroes(ctx)) {
+      if (!mindResist(ctx, h, 'grave_mist') && h.turn.rolled === null) h.turn.moveBonus -= 1;
+    }
+  },
   bellows: (ctx) => {
     changeDread(ctx, EVENTS.bellowsDread, 'event');
     setTerrainTiles(ctx, groundNear(ctx, EVENTS.bellows, true, true), 'embers');
@@ -124,7 +158,19 @@ const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
   restless_dead: (ctx) => spawnAway(ctx, ctx.q.wanderer, 1),
   sentries: (ctx) => spawnAway(ctx, 'goblin', EVENTS.sentries),
   hollow_procession: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.procession),
-  restless_graves: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.restlessGraves),
+  restless_graves: (ctx) => {
+    spawnAway(ctx, 'skeleton', EVENTS.restlessGraves);
+    const heroes = onBoardHeroes(ctx);
+    if (!heroes.length) return;
+    for (const m of ctx.s.monsters) {
+      if (!m.alive || !m.lurking || m.type !== 'ghoul') continue;
+      if (heroes.some((h) => Math.abs(h.x - m.x) + Math.abs(h.y - m.y) <= 4)) {
+        m.lurking = false;
+        m.aware = true;
+        ctx.ev.push({ t: 'lurk', id: m.id, hero: heroes[0].id });
+      }
+    }
+  },
   whispers: (ctx) => {
     for (const h of onBoardHeroes(ctx)) {
       if (!mindResist(ctx, h, 'whispers')) damageHero(ctx, h, EVENTS.whispers, 'hazard');
@@ -145,7 +191,13 @@ const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
     ctx.ev.push({ t: 'masonry', tiles: tiles.slice() });
   },
   rising_water: (ctx) => floodNearParty(ctx, EVENTS.risingWater),
-  swell: (ctx) => floodNearParty(ctx, EVENTS.swell),
+  swell: (ctx) => {
+    floodNearParty(ctx, EVENTS.swell);
+    const { s, b } = ctx;
+    for (const h of onBoardHeroes(ctx)) {
+      if (terrainOf(s, h.y * b.w + h.x) === 'water' && h.turn.rolled === null) h.turn.moveBonus -= 1;
+    }
+  },
   // heroes caught in the water move less this round (the roll comes later)
   undertow: (ctx) => {
     const { s, b } = ctx;

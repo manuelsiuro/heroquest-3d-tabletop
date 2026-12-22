@@ -1,5 +1,5 @@
-// The quest's 3D table and dice tray: built once when the game screen mounts, kept in step with
-// the graphics settings, disposed when it leaves.
+// The quest's 3D table and shared-context dice tray: built once when the game screen mounts,
+// kept in step with the graphics settings, disposed when it leaves.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { visibleOf } from '../../../engine/queries';
 import type { GameState } from '../../../engine/types';
@@ -10,7 +10,7 @@ import { PickResult, World } from '../../../render/scene/world';
 
 export function useWorld(o: {
   canvas: RefObject<HTMLCanvasElement | null>;
-  tray: RefObject<HTMLCanvasElement | null>;
+  tray: RefObject<HTMLDivElement | null>;
   /** The state the table is built from. */
   state: RefObject<GameState>;
   settings: Settings;
@@ -33,6 +33,7 @@ export function useWorld(o: {
         quality: settings.quality,
         reducedMotion: settings.reducedMotion,
         shake: settings.shake,
+        colorblind: settings.shapes,
         onPick: (p, k) => onPick.current(p, k),
         onContextLost: (lost) => onContextLost.current?.(lost),
       });
@@ -46,10 +47,13 @@ export function useWorld(o: {
     world.current = w;
     let trayObs: ResizeObserver | null = null;
     if (o.tray.current) {
-      tray.current = new DiceTray(o.tray.current, {
+      tray.current = w.attachDiceTray(() => o.tray.current?.getBoundingClientRect() ?? null, {
         onBounce: (intensity, pan, kind) => audio.playDiceClack(intensity, pan, kind),
       });
-      trayObs = new ResizeObserver(() => tray.current?.resize());
+      trayObs = new ResizeObserver(() => {
+        w.resize();
+        tray.current?.resize();
+      });
       trayObs.observe(o.tray.current);
     }
     return () => {
@@ -64,8 +68,8 @@ export function useWorld(o: {
   }, []);
 
   useEffect(() => {
-    world.current?.setOptions({ reducedMotion: settings.reducedMotion, shake: settings.shake });
-  }, [settings.reducedMotion, settings.shake]);
+    world.current?.setOptions({ reducedMotion: settings.reducedMotion, shake: settings.shake, colorblind: settings.shapes });
+  }, [settings.reducedMotion, settings.shake, settings.shapes]);
   useEffect(() => {
     world.current?.setQuality(settings.quality);
   }, [settings.quality]);
