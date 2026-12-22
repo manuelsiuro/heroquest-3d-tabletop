@@ -113,7 +113,7 @@ export const ARCHIVE: QuestDef = {
       id: 'second_seal',
       when: { kind: 'sealed', count: 2 },
       spawn: [
-        { type: 'eyeless_thrasher', x: 21, y: 10, body: 2 },
+        { type: 'eyeless_thrasher', x: 21, y: 10 },
       ],
       message: 'msg.waters2',
     },
@@ -134,7 +134,7 @@ export const ARCHIVE: QuestDef = {
     },
   ],
   prize: 'sunken_cartouche',
-  // the last scribe, hiding among the shelves
+  // hiding among the shelves
   traders: [{ trader: 'scribe', x: 11, y: 3 }],
   reward: 350,
 };

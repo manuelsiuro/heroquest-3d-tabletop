@@ -118,7 +118,7 @@ export const CARTOGRAPHER: QuestDef = {
     },
   ],
   prize: 'orrery_rune',
-  // kept alive in the cells to mend the orcs' blades
+  // come down after a stolen anvil, hiding in an empty cell
   traders: [{ trader: 'smith', x: 3, y: 15 }],
   reward: 250,
 };

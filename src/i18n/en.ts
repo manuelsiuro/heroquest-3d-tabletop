@@ -76,27 +76,27 @@ export const en = {
   // ---------------------------------------------------------------- quests
   'quest.ashgate.title': 'The Ashgate',
   'quest.ashgate.brief':
-    'Beneath the ruined watchtower lies the Ashgate, the first door into Varnhold. Goblins have nested in its guard rooms. Learn the ways of the deep and find the stair that leads down.',
+    'Beneath the ruined watchtower lies the Ashgate, the first door into Varnhold. Goblins have nested in its guard rooms. Learn the ways of the deep, take the helm the last watchman left behind, and find the stair that leads down.',
   'quest.ashgate.goal': 'Reach the stair in the eastern crypt.',
   'quest.lanterns.title': 'Lanterns Below',
   'quest.lanterns.brief':
-    'Lights move in the old crypts where no lantern has burned for a century. The Ghoul Matron feeds there, and her brood guards every grave. End her before the dead learn to follow her.',
+    'Lights move in the old crypts where no lantern has burned for a century. One belongs to Pell Oversleeve, a runaway apprentice reading spells he cannot pronounce. The others light the Ghoul Matron’s table. End her before the dead learn to follow her.',
   'quest.lanterns.goal': 'Slay the Ghoul Matron.',
   'quest.cartographer.title': 'The Chained Cartographer',
   'quest.cartographer.brief':
-    'Odo Wren mapped half of Varnhold before the orcs dragged him to their cell block. Without his maps no one will find the throne. Break his chains and bring him back to the stair.',
+    'Odo Wren mapped half of Varnhold before the orcs sold him to Dorgan Hidewhip, who keeps his captives behind a grille at the far end of the cells. Without Odo’s maps no one will find the throne. Break his chains and bring him back to the stair. A smith who came down after a stolen anvil is hiding in an empty cell, and will trade with you there.',
   'quest.cartographer.goal': 'Free the cartographer and lead him to the stair.',
   'quest.cinders.title': 'Hall of Cinders',
   'quest.cinders.brief':
-    'The Ember Crown still glows in the forge where it was made, guarded by an iron warden that never sleeps. The Hollow King draws his fire from it. Take it, and carry it out.',
+    'The Ember Crown still glows in the forge where it was made, guarded by an iron warden with a furnace for a heart. The Hollow King draws his fire from it, and Isolde Scorchsilk has come to steal that fire for herself. Reach the crown first, and carry it out.',
   'quest.cinders.goal': 'Take the Ember Crown and carry it back to the stair.',
   'quest.archive.title': 'The Drowned Archive',
   'quest.archive.brief':
-    'Black water fills the archive, and three ward altars hold back what sleeps beneath it. Their seals are failing. Renew all three before the tide of the dead rises.',
+    'Black water fills the archive, and three ward altars bind Dolorath the Chained, who drowned its scholars one by one. Their seals are failing. Renew all three before the tide of the dead rises. A scribe hiding among the shelves will sell you what could be saved.',
   'quest.archive.goal': 'Seal the three ward altars.',
   'quest.throne.title': 'Throne of the Hollow King',
   'quest.throne.brief':
-    'Past the last gate sits the Hollow King, a crown of ash on an empty helm. His court will not let you pass easily. Break his hold on Varnhold for good.',
+    'Past the last gate sits the Hollow King, a crown of ash on an empty helm. Aldous Greatcoat, who once taught magic to princes, commands his court now and will not let you pass easily. A peddler who claims to have outlived three kings trades until the doors open. Break the Hollow King’s hold on Varnhold for good.',
   'quest.throne.goal': 'Destroy the Hollow King.',
 
   'objective.label': 'Objective',
@@ -122,7 +122,7 @@ export const en = {
 
   'msg.hounds': 'Howling echoes through the dark: cinder hounds have caught your scent!',
   'msg.waters1': 'The water churns. The dead rise from the flooded floor!',
-  'msg.waters2': 'The second seal holds, and something angry answers it.',
+  'msg.waters2': 'The second seal holds, and something blind and angry comes to answer it.',
   'msg.tide': 'The tide of the dead pours in from the lower stair!',
   'msg.revenant': 'Iron footsteps ring through the halls. A revenant has woken.',
 
@@ -725,19 +725,19 @@ export const en = {
   // ---------------------------------------------------------------- new places: quests, bosses, relics, dungeon events (0.9)
   'quest.bellfield.title': 'The Bellfield',
   'quest.bellfield.brief':
-    'Behind the ruined chapel lies the Bellfield, where Varnhold buried its dead beneath a bell that rang for every funeral. It has been silent since its silver clapper was sealed in the mausoleum, and the graves no longer keep their dead. Fetch the clapper and slip out by the sexton’s gate.',
+    'Behind the ruined chapel lies the Bellfield, where Varnhold buried its dead beneath a bell that rang for every funeral. It has been silent since its silver clapper was sealed in the mausoleum, and the graves no longer keep their dead. Old Wendle, the sexton, still mows the east yard, and no longer tells the living from the weeds. An apothecary is sheltering in the chapel. Fetch the clapper and slip out by the sexton’s gate.',
   'quest.bellfield.goal': 'Take the silver clapper from the mausoleum and leave by the sexton’s gate.',
   'quest.galleries.title': 'The Rope Galleries',
   'quest.galleries.brief':
-    'Beneath the city the old miners hung their bridges across caverns no lamp can light to the bottom. Goblins hold the crossings now, and their cultists shoot at anything on the ropes. Cross the galleries, by the bridge or along the ledges, and reach the far stair.',
+    'Beneath the city the old miners hung their bridges across caverns no lamp can light to the bottom. Gorgath the Scarred and his raiders hold the crossings now, and Nib the Mothrider dives on anything that sets foot on the ropes. Cross the galleries, by the bridge or along the ledges, and reach the far stair.',
   'quest.galleries.goal': 'Cross the caverns and reach the far stair.',
   'quest.sunken.title': 'The Sunken Quarter',
   'quest.sunken.brief':
-    'When the river broke its banks, the counting houses went under with their ledgers, and with them the name of everyone who owed the Hollow King a debt. The water is still rising. Wade to the drowned counting house, take its ledger and get back to the quay before the flood closes over it.',
+    'When the river broke its banks, the counting houses went under with their ledgers, and with them the name of everyone who owed the Hollow King a debt. The water is still rising. A peddler trades on the quay until his boots are wet, and in the old guildhall Prince Gulliver Croak holds court in a stolen crown. Wade to the drowned counting house, take its ledger and get back to the quay before the flood closes over it.',
   'quest.sunken.goal': 'Take the ledger from the counting house vault and bring it back to the quay.',
   'quest.fallinghall.title': 'The Falling Hall',
   'quest.fallinghall.brief':
-    'The great hall of the old stewards stands on nothing but habit. Its warden, a seneschal of carved stone, holds the vaults up by will alone. Break it and the hall comes down: run for the west stair, and wind the grille open on your way.',
+    'The great hall of the old stewards stands on nothing but habit. Its warden, a seneschal of carved stone, holds the vaults up by will alone, and Balgrun Runeshoulder, who carved it, buries trespassers under falling stone. Break the seneschal and the hall comes down: run for the west stair, and wind the grille open on your way.',
   'quest.fallinghall.goal': 'Destroy the Stone Seneschal, then escape by the west stair before the hall falls.',
   'relic.silver_clapper': 'Silver Clapper',
   'relic.drowned_ledger': 'Drowned Ledger',

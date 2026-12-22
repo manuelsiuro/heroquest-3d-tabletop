@@ -91,7 +91,7 @@ export const BELLFIELD: QuestDef = {
     { type: 'statue', x: 9, y: 8 },
   ],
   objective: { kind: 'retrieve', relic: 'silver_clapper' },
-  wanderer: 'rattling_bones',
+  wanderer: 'dusk_jackal',
   triggers: [
     {
       id: 'bell',
