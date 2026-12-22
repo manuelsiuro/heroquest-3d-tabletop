@@ -1,15 +1,16 @@
 // The drawer's monster spawner: any monster type, the Deep Vaults' own kinds and variants too,
 // next to the selected hero, maybe an elite. A figure the quest did not load is fetched first.
 import { useState } from 'react';
-import { MONSTERS, figureKind } from '../content/monsters';
+import { MONSTERS, figureKind, isCreature } from '../content/monsters';
 import * as dev from '../engine/devOps';
-import { ELITE_TRAITS, type EliteTrait, type MonsterType } from '../engine/types';
+import { ELITE_TRAITS, MONSTER_TYPES, type EliteTrait, type MonsterType } from '../engine/types';
 import { loadFigures, monsterFigures } from '../render/models';
 import { monsterName, tr } from '../ui/text';
 import { Btn, heroName, Row, Section, selectCls } from './controls';
 import type { QuestDrawer } from './sections';
 
-const TYPES = Object.keys(MONSTERS) as MonsterType[];
+/** The base kinds, then the catalogue's creatures by name. */
+const creatures = () => (Object.keys(MONSTERS) as MonsterType[]).filter(isCreature).sort((a, b) => label(a).localeCompare(label(b)));
 
 /** A type's name, its figure when it is a variant, and whether it belongs to the Deep Vaults. */
 const label = (type: MonsterType) => {
@@ -37,10 +38,14 @@ export function EnemiesSection({ d }: { d: QuestDrawer }) {
     <Section title="Spawn a monster" open={false}>
       <Row>
         <select className={selectCls} value={type} onChange={(e) => setType(e.target.value as MonsterType)} aria-label="Monster type">
-          {TYPES.map((k) => (
-            <option key={k} value={k}>
-              {label(k)}
-            </option>
+          {([['Base kinds', MONSTER_TYPES], ['Catalogue creatures', creatures()]] as const).map(([group, list]) => (
+            <optgroup key={group} label={group}>
+              {list.map((k) => (
+                <option key={k} value={k}>
+                  {label(k)}
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <select className={selectCls} value={elite} onChange={(e) => setElite(e.target.value as EliteTrait | '')} aria-label="Elite trait">
