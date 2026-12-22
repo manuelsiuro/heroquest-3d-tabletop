@@ -11,6 +11,7 @@ import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
 import { ScreenHeader } from '../forge/screen';
+import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
 /** The war table: the descent drawn on a map, one marker per quest. */
@@ -18,6 +19,7 @@ export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
   onMarket(): void;
+  onCampaign(c: Campaign): void;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -74,6 +76,7 @@ export function CampaignScreen(props: {
           {t('campaign.market')}
         </button>
       )}
+      {short && !tall && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
       </button>
@@ -127,6 +130,7 @@ export function CampaignScreen(props: {
           {t('campaign.market')}
         </button>
       )}
+      <SpellBookButton icon={tall} className="mb-5" campaign={c} onChange={props.onCampaign} />
     </div>
   );
 

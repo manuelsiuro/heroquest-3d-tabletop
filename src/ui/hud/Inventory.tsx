@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { RARE_BELT_ITEMS } from '../../content/items';
 import type { FindId } from '../../content/finds/finds';
-import { spellsOfSchool } from '../../content/spells';
+import { carriedSpells } from '../../content/spells';
 import { canUseFind } from '../../engine/finds/targets';
 import { valuablesWorth } from '../../engine/market';
 import { beltCount, canAct, canDrink, canUse, foesAwake, heroById, heroStatParts, holyWaterTargets, onBoard, type StatPart } from '../../engine/queries';
@@ -230,7 +230,7 @@ export function Inventory(props: {
                       {t(`school.${sc}`)}
                     </p>
                     <ul className="flex flex-wrap gap-1.5">
-                      {spellsOfSchool(sc).map((sp) => {
+                      {carriedSpells(h, sc).map((sp) => {
                         const used = h.usedSpells.includes(sp.id);
                         return (
                           <li

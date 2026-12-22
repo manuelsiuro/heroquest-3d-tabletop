@@ -9,7 +9,7 @@ import { type FxKit, type V3, UP, _d, envelope, ground, lift, randomDir } from '
 import { ASH, DUST, DUST_END, LEAF, LEAF2, MIST, SMOKE_DARK, SMOKE_GREY, STONE } from './palette';
 import { Rate, Shape } from './particles';
 import { explode, fireBloom, lightning, streak } from './shared';
-import { SPELL_FX } from './spells';
+import { OWN_SPELLS } from './spells';
 import { drain } from './strikes';
 import { byTier } from './tiers';
 import type { Tint } from './tints';
@@ -196,7 +196,10 @@ const halo = (s: ItemShot, at: V3, count: number, shape: Shape, vy: number) =>
   });
 
 /** Figures' own spells and bursts, for the steps that do the same. */
-const spell = (id: keyof typeof SPELL_FX): ItemEffect => ({ play: ({ k, from, to }) => SPELL_FX[id].play(k, from, to), shake: SPELL_FX[id].shake });
+const spell = (id: keyof typeof OWN_SPELLS): ItemEffect => {
+  const own: { play(k: FxKit, from: V3, to: V3): number; shake?: number } = OWN_SPELLS[id];
+  return { play: ({ k, from, to }) => own.play(k, from, to), shake: own.shake };
+};
 const burst = (id: keyof typeof BURSTS): ItemEffect => ({ play: ({ k, to }) => BURSTS[id](k, to, ground(to), floorOf(to)) });
 
 // ---------------------------------------------------------------- the table

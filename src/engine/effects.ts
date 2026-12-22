@@ -6,6 +6,7 @@ import { XP } from '../content/growth';
 import { BELT_NUMBERS } from '../content/items';
 import { herbHeal } from '../content/trinkets';
 import { SPELL_NUMBERS } from '../content/spells';
+import { TERRAIN } from '../content/terrain';
 import { cheb, inside } from './board';
 import { revealHidden } from './doors';
 import { damageMonster, heal, igniteBarrels, resolveAttack, slay } from './combat';
@@ -13,10 +14,14 @@ import { gainXp, spellDice } from './growth';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
+import { eventful } from './foeWays';
+import { leap } from './leap';
 import { lineOfSight, passable } from './los';
-import { flaskVictims, glareVictims, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainRule, visibleOf } from './queries';
+import { flaskVictims, foesNear, glareVictims, hazardous, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainOf, terrainRule, visibleOf } from './queries';
+import { coalTiles } from './spells';
+import { soak } from './traits/passive';
 import { BeltItem, DX, DY, HeroClass, HeroState, MonsterState, SpellDef, SpellId, SpellTarget } from './types';
-import { changeDread } from './world';
+import { changeDread, setTerrainTiles } from './world';
 
 /** Where a spell or a belt item lands: a foe's or a hero's id, or the tile (x, y). */
 interface Aim {
@@ -53,6 +58,42 @@ export const freeze = (ctx: Ctx, m: MonsterState) => {
   m.frozen = true;
   ctx.ev.push({ t: 'frozen', id: m.id });
 };
+
+/** Foe m loses attack or defence dice for good (never its last attack die). */
+export const weaken = (ctx: Ctx, m: MonsterState, stat: 'atk' | 'def', n: number) => {
+  const down = Math.min(n, m[stat] - (stat === 'atk' ? 1 : 0));
+  if (!m.alive || down <= 0) return;
+  m[stat] -= down;
+  ctx.ev.push({ t: 'findFoe', id: m.id, stat, n: down });
+};
+
+/** Drags foe m to a free tile beside hero h. */
+export function haul(ctx: Ctx, h: HeroState, m: MonsterState) {
+  const { s, b } = ctx;
+  const gap = (x: number, y: number) => Math.abs(x - m.x) + Math.abs(y - m.y);
+  if (Math.abs(h.x - m.x) + Math.abs(h.y - m.y) <= 1) return;
+  const at = [0, 1, 2, 3]
+    .filter((d) => passable(b, s.doors, h.x, h.y, d))
+    .map((d) => [h.x + DX[d], h.y + DY[d]] as const)
+    .filter(([x, y]) => isFree(s, b, x, y) && !hazardous(s, y * b.w + x) && !eventful(ctx, x, y))
+    .sort((p, q) => gap(...p) - gap(...q))[0];
+  if (!at) return;
+  [m.x, m.y] = at;
+  ctx.ev.push({ t: 'pushed', id: m.id, x: m.x, y: m.y });
+}
+
+/** Whether foe m shakes the spell off: any block on its Mind dice. */
+function resists(ctx: Ctx, m: MonsterState, spell: SpellDef): boolean {
+  const dice = rollRunes(ctx.s, m.mind);
+  if (countBlocks(dice, 'foe') === 0) return false;
+  ctx.ev.push({ t: 'resist', id: m.id, spell: spell.id, dice });
+  return true;
+}
+
+const cure = (ctx: Ctx, a: HeroState, amount: number) => ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, amount), cause: 'spell' });
+
+/** Heroes on the board whom h sees (h too). */
+const inSight = (ctx: Ctx, h: HeroState) => ctx.s.heroes.filter((a) => onBoard(a) && lineOfSight(ctx.b, ctx.s.doors, h.x, h.y, a.x, a.y));
 
 const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
   cinder_bolt: bolt,
@@ -108,34 +149,64 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
     else a.turn.moveLeft += SPELL_NUMBERS.tailwindSteps;
     ctx.ev.push({ t: 'buff', to: a.id, buff: 'haste', amount: SPELL_NUMBERS.tailwindSteps });
   },
-  mending_bloom: (ctx, _h, spell, target) => {
-    const a = heroById(ctx.s, target as HeroClass);
-    ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, spell.heal!), cause: 'spell' });
-  },
+  mending_bloom: (ctx, _h, spell, target) => cure(ctx, heroById(ctx.s, target as HeroClass), spell.heal!),
   verdant_veil: (ctx, h) => {
     h.veil = true;
     h.ward = Math.max(h.ward, SPELL_NUMBERS.veilWard);
     ctx.ev.push({ t: 'buff', to: h.id, buff: 'veil' });
   },
   renewal: (ctx, h, spell) => {
+    for (const a of inSight(ctx, h)) cure(ctx, a, spell.heal!);
+  },
+  coalfield: (ctx, h, spell, _target, tx, ty) => {
     const { s, b } = ctx;
-    for (const a of s.heroes) {
-      if (!onBoard(a) || !lineOfSight(b, s.doors, h.x, h.y, a.x, a.y)) continue;
-      ctx.ev.push({ t: 'heal', to: a.id, amount: heal(a, spell.heal!), cause: 'spell' });
+    const tiles = coalTiles(s, tx, ty, spell.radius!);
+    setTerrainTiles(ctx, tiles, 'embers');
+    (s.coals ??= []).push({ tiles, until: s.round + SPELL_NUMBERS.coalRounds });
+    for (const m of s.monsters.filter((o) => o.alive && tiles.includes(o.y * b.w + o.x))) damageMonster(ctx, m, TERRAIN.embersDamage, 'fire', h.id);
+    igniteBarrels(ctx, tx, ty, spell.radius!, h.id);
+  },
+  rallying_blaze: (ctx, h) => {
+    for (const a of inSight(ctx, h)) {
+      a.might = Math.max(a.might ?? 0, SPELL_NUMBERS.rallyDice);
+      ctx.ev.push({ t: 'buff', to: a.id, buff: 'might', amount: SPELL_NUMBERS.rallyDice });
     }
+  },
+  frost_wave: (ctx, h, spell) => {
+    for (const m of foesNear(ctx.s, h.x, h.y, spell.radius!)) if (!resists(ctx, m, spell)) freeze(ctx, m);
+  },
+  brittle: (ctx, _h, spell, target) => weaken(ctx, monsterById(ctx.s, target!)!, 'def', spell.rend!),
+  tempest: (ctx, h, spell) => {
+    for (const m of foesNear(ctx.s, h.x, h.y, spell.radius!)) damageMonster(ctx, m, soak(m, spell.hurt!, spell.school, false), 'hazard', h.id);
+  },
+  stormstep: (ctx, h, _spell, _target, tx, ty) => leap(ctx, h, tx, ty),
+  bramble_lash: (ctx, h, spell, target) => {
+    haul(ctx, h, monsterById(ctx.s, target!)!);
+    bolt(ctx, h, spell, target, 0, 0);
+  },
+  purify: (ctx, _h, spell, target) => {
+    const a = heroById(ctx.s, target as HeroClass);
+    delete a.ails;
+    delete a.webbed;
+    cure(ctx, a, spell.heal!);
   },
 };
 
+/** The coals of spells burnt out go cold (at the start of a round). */
+export function coolCoals(ctx: Ctx) {
+  const { s } = ctx;
+  if (!s.coals) return;
+  const lit = s.coals.filter((c) => c.until >= s.round);
+  const kept = new Set(lit.flatMap((c) => c.tiles));
+  const cold = s.coals.flatMap((c) => c.tiles).filter((i) => !kept.has(i) && terrainOf(s, i) === 'embers');
+  setTerrainTiles(ctx, cold, null);
+  if (lit.length) s.coals = lit;
+  else delete s.coals;
+}
+
 /** The spell takes effect. A foe may first resist one with a Mind save (any block on its Mind dice). */
 export function castSpell(ctx: Ctx, h: HeroState, spell: SpellDef, target: string | undefined, x?: number, y?: number) {
-  if (spell.mindSave) {
-    const m = monsterById(ctx.s, target!)!;
-    const save = rollRunes(ctx.s, m.mind);
-    if (countBlocks(save, 'foe') > 0) {
-      ctx.ev.push({ t: 'resist', id: m.id, spell: spell.id, dice: save });
-      return;
-    }
-  }
+  if (spell.mindSave && spell.target === 'foe' && resists(ctx, monsterById(ctx.s, target!)!, spell)) return;
   SPELL_EFFECTS[spell.id](ctx, h, spell, target, x!, y!);
 }
 

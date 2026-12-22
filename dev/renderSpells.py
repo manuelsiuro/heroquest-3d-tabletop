@@ -1,11 +1,12 @@
 """Spell icon renderer: Blender --background --factory-startup --python-exit-code 1 --python dev/renderSpells.py -- [<key> …]
 
-Renders all 12 Ashen Vaults spells in two native Blender Cycles styles matching public/items/*.webp:
+Renders the Ashen Vaults spells (the first 12 sculpted too) in two native Blender Cycles styles matching public/items/*.webp:
   - sigil:    forged blackened-iron circular medallion inlaid with glowing elemental runes
   - sculpted: 3D tabletop arcane relic / spell manifestation with metal, crystal & glow
 
 Outputs 512x512 transparent RGBA WebP files to dev/spells/<spell_id>-<style>.webp (dev-only, never
-bundled into dist/). Does not modify anything in src/, public/, or blender/.
+bundled into dist/). The game shows the sigils, at 384 px:
+public/spells/<spell_id>.webp.
 """
 
 import math
@@ -399,6 +400,129 @@ def sigil_renewal(m):
         it.add(ball((s * 0.018, -0.052, z + 0.002), 0.005, sq=(1.4, 0.6, 0.6)), m['grove_leaf'])
     it.add(ball((0, 0.036, z + 0.004), 0.016, sq=(1.15, 0.9, 0.65)), m['grove_leaf'])
     it.add(ball((0, 0.036, z + 0.006), 0.0085, sq=(1, 1, 0.6)), m['grove_gold'])
+    return it
+
+
+def sigil_coalfield(m):
+    it = SpellArt('coalfield-sigil')
+    medallion(it, m, m['bronze'], m['ember_deep'], seed=13)
+    z = 0.011
+    # a bed of split coals, the hottest in the middle
+    for i, (x, y, r, k) in enumerate((
+        (0.0, -0.022, 0.021, 'ember_core'), (-0.036, -0.03, 0.017, 'ember_glow'), (0.037, -0.028, 0.018, 'ember_glow'),
+        (-0.018, -0.052, 0.014, 'ember_amber'), (0.02, -0.053, 0.014, 'ember_amber'), (-0.058, -0.01, 0.011, 'ember_deep'), (0.058, -0.008, 0.011, 'ember_deep'),
+    )):
+        n = 5 + i % 2
+        pts = [(math.cos(a / n * math.tau + i) * r, math.sin(a / n * math.tau + i) * r * 0.8) for a in range(n)]
+        it.add(plate(pts, 0.007, at=(x, y, z), bevel=0.0025), m[k])
+    # three licks of flame over it
+    for x, h, k in ((-0.03, 0.04, 'ember_glow'), (0.0, 0.066, 'ember_amber'), (0.031, 0.036, 'ember_glow')):
+        it.add(tube([(x, 0.004, z), (x - 0.007, h * 0.45, z + 0.002), (x + 0.004, h, z + 0.001)], [0.0085, 0.0065, 0.0012], seg=8), m[k])
+    return it
+
+
+def sigil_rallying_blaze(m):
+    it = SpellArt('rallying_blaze-sigil')
+    medallion(it, m, m['gold'], m['ember_deep'], seed=14)
+    z = 0.011
+    # a war banner of flame on its pole
+    it.add(limb((-0.03, -0.068, z), (-0.03, 0.064, z), 0.0042, 0.0042, seg=8), m['bronze'])
+    it.add(ball((-0.03, 0.068, z + 0.001), 0.0075), m['gold'])
+    it.add(plate([(-0.026, 0.056), (0.012, 0.062), (0.056, 0.05), (0.036, 0.03), (0.058, 0.004), (0.014, 0.01), (-0.026, 0.0)], 0.005, at=(0, 0, z), bevel=0.0016), m['ember_glow'])
+    it.add(plate([(-0.024, 0.043), (0.008, 0.047), (0.03, 0.03), (0.008, 0.02), (-0.024, 0.014)], 0.005, at=(0, 0, z + 0.004), bevel=0.0014), m['ember_core'])
+    # the company's three sparks beneath
+    for x, y in ((-0.002, -0.034), (0.026, -0.026), (0.05, -0.03)):
+        it.add(ball((x, y, z + 0.001), 0.0068, sq=(1, 1, 0.65)), m['ember_amber'])
+    return it
+
+
+def sigil_frost_wave(m):
+    it = SpellArt('frost_wave-sigil')
+    medallion(it, m, m['silver'], m['frost_deep'], seed=15)
+    z = 0.011
+    it.add(ball((0, 0, z + 0.002), 0.012, sq=(1, 1, 0.6)), m['frost_core'])
+    it.add(ring((0, 0, z), 0.028, 0.0034, rot=(math.pi / 2, 0, 0), seg=40, rseg=6), m['frost_core'])
+    it.add(ring((0, 0, z), 0.048, 0.0028, rot=(math.pi / 2, 0, 0), seg=48, rseg=6), m['frost_glow'])
+    # a crown of ice thrown outwards
+    for i in range(10):
+        r = 0.076 if i % 2 == 0 else 0.066
+        it.add(plate([(-0.007, 0.05), (0.007, 0.05), (0.0, r)], 0.006, at=(0, 0, z + 0.001), rot=(0, 0, i / 10 * math.tau), bevel=0.0014), m['frost_glow'] if i % 2 else m['frost_core'])
+    return it
+
+
+def sigil_brittle(m):
+    it = SpellArt('brittle-sigil')
+    medallion(it, m, m['silver'], m['frost_deep'], seed=16)
+    z = 0.011
+    # a shield split in two by a jagged crack
+    left = [(-0.006, 0.056), (-0.048, 0.046), (-0.046, -0.004), (-0.012, -0.056), (-0.018, -0.03), (-0.004, -0.012), (-0.016, 0.012), (-0.002, 0.03)]
+    right = [(0.008, 0.052), (0.048, 0.042), (0.048, -0.008), (0.006, -0.062), (-0.004, -0.034), (0.012, -0.014), (0.0, 0.01), (0.014, 0.028)]
+    it.add(plate(left[::-1], 0.006, at=(-0.006, 0.002, z), rot=(0, 0, 0.07), bevel=0.0018), m['frost_deep'])
+    it.add(plate(right, 0.006, at=(0.006, -0.002, z), rot=(0, 0, -0.07), bevel=0.0018), m['frost_deep'])
+    crack = [(0.003, 0.072), (0.007, 0.03), (-0.008, 0.011), (0.004, -0.013), (-0.01, -0.032), (-0.002, -0.07)]
+    for a, b in zip(crack, crack[1:]):
+        it.add(limb((*a, z + 0.004), (*b, z + 0.004), 0.0036, 0.0036, seg=6), m['frost_core'])
+    for x, y in ((-0.062, 0.022), (0.064, 0.014), (0.036, -0.046)):
+        it.add(plate([(-0.006, 0), (0.002, 0.009), (0.006, -0.005)], 0.004, at=(x, y, z), bevel=0.001), m['frost_glow'])
+    return it
+
+
+def sigil_tempest(m):
+    it = SpellArt('tempest-sigil')
+    medallion(it, m, m['silver'], m['storm_blue'], seed=17)
+    z = 0.011
+    # a low cloud and the three bolts it lets fall
+    for x, y, r in ((-0.034, 0.034, 0.018), (-0.008, 0.044, 0.023), (0.022, 0.04, 0.02), (0.042, 0.03, 0.014)):
+        it.add(ball((x, y, z), r, sq=(1.15, 0.85, 0.35)), m['storm_glow'])
+    for x, l, k in ((-0.034, 0.05, 'storm_blue'), (0.002, 0.078, 'storm_core'), (0.036, 0.05, 'storm_blue')):
+        pts = [(x + 0.006, 0.018), (x - 0.008, 0.018 - l * 0.42), (x + 0.006, 0.018 - l * 0.5), (x - 0.006, 0.018 - l)]
+        for a, b in zip(pts, pts[1:]):
+            it.add(limb((*a, z + 0.003), (*b, z + 0.003), 0.0042, 0.0034, seg=6), m[k])
+    return it
+
+
+def sigil_stormstep(m):
+    it = SpellArt('stormstep-sigil')
+    medallion(it, m, m['silver'], m['storm_blue'], seed=18)
+    z = 0.011
+    # from the ring left behind, one jagged leap to the ring ahead
+    it.add(ring((-0.042, -0.036, z), 0.019, 0.0026, rot=(math.pi / 2, 0, 0), seg=28, rseg=6), m['storm_blue'])
+    it.add(ring((0.04, 0.036, z), 0.025, 0.0036, rot=(math.pi / 2, 0, 0), seg=32, rseg=6), m['storm_glow'])
+    it.add(ball((0.04, 0.036, z + 0.002), 0.0115, sq=(1, 1, 0.65)), m['storm_core'])
+    leap = [(-0.042, -0.036), (-0.03, 0.012), (-0.008, -0.004), (0.004, 0.046), (0.04, 0.036)]
+    for a, b in zip(leap, leap[1:]):
+        it.add(limb((*a, z + 0.003), (*b, z + 0.003), 0.0044, 0.0044, seg=6), m['storm_core'])
+    for x, y in ((0.012, -0.04), (0.034, -0.022), (-0.014, -0.058)):
+        it.add(ball((x, y, z + 0.001), 0.004, sq=(1, 1, 0.6)), m['storm_glow'])
+    return it
+
+
+def sigil_bramble_lash(m):
+    it = SpellArt('bramble_lash-sigil')
+    medallion(it, m, m['bronze'], m['grove_deep'], seed=19)
+    z = 0.011
+    # a thorned vine curling round on itself like a cracked whip
+    pts = [(-0.056, -0.052), (-0.012, -0.05), (0.038, -0.03), (0.05, 0.014), (0.022, 0.046), (-0.018, 0.04), (-0.028, 0.008), (-0.004, -0.008)]
+    it.add(tube([(*p, z + 0.002) for p in pts], [0.0085, 0.0082, 0.0076, 0.0068, 0.006, 0.005, 0.004, 0.0015], seg=8, samples=30), m['grove_glow'])
+    for x, y, a in ((-0.02, -0.056, 2.9), (0.02, -0.046, 3.5), (0.052, -0.012, 4.6), (0.044, 0.036, 5.4), (0.002, 0.052, 6.2), (-0.032, 0.028, 1.3), (0.028, -0.026, 0.4), (0.034, 0.014, 1.5)):
+        it.add(plate([(-0.0055, 0), (0.0055, 0), (0.0, 0.0165)], 0.005, at=(x, y, z + 0.001), rot=(0, 0, a), bevel=0.001), m['grove_leaf'])
+    it.add(ball((-0.056, -0.052, z + 0.002), 0.0105, sq=(1, 1, 0.65)), m['grove_gold'])
+    return it
+
+
+def sigil_purify(m):
+    it = SpellArt('purify-sigil')
+    medallion(it, m, m['gold'], m['grove_deep'], seed=20)
+    z = 0.011
+    # a clear drop between two leaves, light above it
+    drop = [(0, 0.05), (0.013, 0.022), (0.023, -0.002), (0.02, -0.022), (0, -0.032), (-0.02, -0.022), (-0.023, -0.002), (-0.013, 0.022)]
+    it.add(plate(drop, 0.008, at=(0, 0.004, z), bevel=0.003), m['grove_gold'])
+    for s in (-1, 1):
+        leaf = [(s * 0.004, -0.058), (s * 0.034, -0.05), (s * 0.06, -0.016), (s * 0.056, 0.012), (s * 0.034, -0.014)]
+        it.add(plate(leaf if s > 0 else leaf[::-1], 0.005, at=(0, 0, z), bevel=0.0018), m['grove_glow'])
+        it.add(limb((s * 0.034, 0.05, z), (s * 0.046, 0.062, z), 0.003, 0.0016, seg=6), m['grove_leaf'])
+        it.add(limb((s * 0.034, 0.034, z), (s * 0.052, 0.036, z), 0.003, 0.0016, seg=6), m['grove_leaf'])
+    it.add(limb((0, 0.062, z), (0, 0.077, z), 0.003, 0.0016, seg=6), m['grove_leaf'])
     return it
 
 
@@ -816,6 +940,14 @@ BUILD = {
     'mending_bloom-sigil': (sigil_mending_bloom, (0.08, -0.28, 0.0), 0.85),
     'verdant_veil-sigil': (sigil_verdant_veil, (0.08, -0.28, 0.0), 0.85),
     'renewal-sigil': (sigil_renewal, (0.08, -0.28, 0.0), 0.85),
+    'coalfield-sigil': (sigil_coalfield, (0.08, -0.28, 0.0), 0.85),
+    'rallying_blaze-sigil': (sigil_rallying_blaze, (0.08, -0.28, 0.0), 0.85),
+    'frost_wave-sigil': (sigil_frost_wave, (0.08, -0.28, 0.0), 0.85),
+    'brittle-sigil': (sigil_brittle, (0.08, -0.28, 0.0), 0.85),
+    'tempest-sigil': (sigil_tempest, (0.08, -0.28, 0.0), 0.85),
+    'stormstep-sigil': (sigil_stormstep, (0.08, -0.28, 0.0), 0.85),
+    'bramble_lash-sigil': (sigil_bramble_lash, (0.08, -0.28, 0.0), 0.85),
+    'purify-sigil': (sigil_purify, (0.08, -0.28, 0.0), 0.85),
     'cinder_bolt-sculpted': (sculpted_cinder_bolt, (0.12, -0.22, 0.0), 0.82),
     'ember_burst-sculpted': (sculpted_ember_burst, (0.14, 0.2, 0.0), 0.84),
     'kindle-sculpted': (sculpted_kindle, (0.08, 0.28, -0.32), 0.86),

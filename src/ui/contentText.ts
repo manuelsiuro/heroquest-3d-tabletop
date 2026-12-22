@@ -19,23 +19,21 @@ import { getLang, t, type Lang } from '../i18n';
 import type { Tone } from './chronicle';
 import type { UseKind } from './hud/ActionBar';
 
+/** The number a spell's text quotes, when it is neither its dice nor what it heals. */
+const SPELL_N: Partial<Record<SpellId, number>> = {
+  kindle: SPELL_NUMBERS.kindleDice,
+  glacial_ward: SPELL_NUMBERS.wardDice,
+  tailwind: SPELL_NUMBERS.tailwindSteps,
+  gale: SPELL_NUMBERS.galePush,
+  chain_lightning: SPELL_NUMBERS.chainJump,
+  verdant_veil: SPELL_NUMBERS.veilWard,
+  coalfield: TERRAIN.embersDamage,
+  rallying_blaze: SPELL_NUMBERS.rallyDice,
+};
+
 export function spellDesc(id: SpellId): string {
   const s = SPELLS[id];
-  const n =
-    id === 'kindle'
-      ? SPELL_NUMBERS.kindleDice
-      : id === 'glacial_ward'
-        ? SPELL_NUMBERS.wardDice
-        : id === 'tailwind'
-          ? SPELL_NUMBERS.tailwindSteps
-          : id === 'gale'
-            ? SPELL_NUMBERS.galePush
-            : id === 'chain_lightning'
-              ? SPELL_NUMBERS.chainJump
-              : id === 'verdant_veil'
-                ? SPELL_NUMBERS.veilWard
-                : (s.heal ?? 0);
-  return t(`spell.${id}.desc`, { dice: s.dice ?? 0, n });
+  return t(`spell.${id}.desc`, { dice: s.dice ?? 0, n: SPELL_N[id] ?? s.heal ?? s.hurt ?? s.rend ?? s.leap ?? s.radius ?? 0, reach: s.radius ?? 0 });
 }
 
 export function itemDesc(id: ItemId): string {

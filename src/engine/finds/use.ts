@@ -5,39 +5,16 @@ import type { FindId } from '../../content/finds/finds';
 import type { UseStep } from '../../content/finds/powers';
 import { damageMonster, heal, igniteBarrels, resolveAttack } from '../combat';
 import { heroActor, monsterActor, type Ctx } from '../ctx';
-import { eventful } from '../foeWays';
-import { flare, freeze, push } from '../effects';
+import { flare, freeze, haul, push, weaken } from '../effects';
 import { gainXp } from '../growth';
-import { passable } from '../los';
-import { hazardous, isFree, isUndead, monsterById, onBoard } from '../queries';
-import { DX, DY, type HeroState, type MonsterState, type School, type SpellId } from '../types';
-import { changeDread, setTerrainTiles, updateVision } from '../world';
-import { foesNear, useRule } from './targets';
+import { leap } from '../leap';
+import { foesNear, isUndead, monsterById, onBoard } from '../queries';
+import { type HeroState, type MonsterState, type School, type SpellId } from '../types';
+import { changeDread, setTerrainTiles } from '../world';
+import { useRule } from './targets';
 
 /** A bolt of a school looks, and burns or freezes, as that school's own bolt spell. */
 const BOLT: Partial<Record<School, SpellId>> = { ember: 'cinder_bolt', frost: 'rime_lance', storm: 'chain_lightning' };
-
-const weaken = (ctx: Ctx, m: MonsterState, stat: 'atk' | 'def', n: number) => {
-  const down = Math.min(n, m[stat] - (stat === 'atk' ? 1 : 0));
-  if (!m.alive || down <= 0) return;
-  m[stat] -= down;
-  ctx.ev.push({ t: 'findFoe', id: m.id, stat, n: down });
-};
-
-/** Drags foe m to a free tile beside hero h. */
-function haul(ctx: Ctx, h: HeroState, m: MonsterState) {
-  const { s, b } = ctx;
-  const gap = (x: number, y: number) => Math.abs(x - m.x) + Math.abs(y - m.y);
-  if (Math.abs(h.x - m.x) + Math.abs(h.y - m.y) <= 1) return;
-  const at = [0, 1, 2, 3]
-    .filter((d) => passable(b, s.doors, h.x, h.y, d))
-    .map((d) => [h.x + DX[d], h.y + DY[d]] as const)
-    .filter(([x, y]) => isFree(s, b, x, y) && !hazardous(s, y * b.w + x) && !eventful(ctx, x, y))
-    .sort((p, q) => gap(...p) - gap(...q))[0];
-  if (!at) return;
-  [m.x, m.y] = at;
-  ctx.ev.push({ t: 'pushed', id: m.id, x: m.x, y: m.y });
-}
 
 function run(ctx: Ctx, h: HeroState, step: UseStep, m: MonsterState | undefined, x: number, y: number) {
   const { s, b } = ctx;
@@ -168,10 +145,7 @@ function run(ctx: Ctx, h: HeroState, step: UseStep, m: MonsterState | undefined,
       return setTerrainTiles(ctx, tiles, step[1]);
     }
     case 'blink':
-      h.x = x;
-      h.y = y;
-      ctx.ev.push({ t: 'warp', hero: h.id, x, y });
-      return updateVision(ctx);
+      return leap(ctx, h, x, y);
   }
 }
 

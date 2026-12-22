@@ -1,7 +1,7 @@
 # Ashen Vaults
 
 A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de Cendre*).
-Four heroes, rune dice, twelve spells in four schools and a ten-quest campaign whose rooms are
+Four heroes, rune dice, twenty spells in four schools (a hero carries three of each school they know) and a ten-quest campaign whose rooms are
 held by other creatures in each game; 283 creatures to meet and 243 finds to win, wear and trade
 with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
 own rooms, locks, treasure, side quests and levels for the heroes. A level editor makes more. In English and French. Nothing is downloaded from an asset
@@ -63,7 +63,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 
 | To add | Rules | 3D and text |
 | --- | --- | --- |
-| A spell | `SPELLS`, `SPELL_NUMBERS` (`content/spells.ts`), its effect in `SPELL_EFFECTS` (`engine/effects.ts`) | `SPELL_FX` (`render/fx/spells.ts`), `spell.<id>.*` in `i18n/en.ts` and `fr.ts`, its number in `spellDesc` (`ui/contentText.ts`) |
+| A spell | `SPELLS`, `SPELL_NUMBERS` (`content/spells.ts`), its effect in `SPELL_EFFECTS` (`engine/effects.ts`), what it may be aimed at in `spellTargets` (`engine/spells.ts`) | `SPELL_FX` (`render/fx/spellTable.ts`), its picture `public/spells/<id>.webp` (`dev/renderSpells.py`), `spell.<id>.*` in `i18n/en.ts` and `fr.ts`, its number in `spellDesc` (`ui/contentText.ts`) |
 | A belt item | `ITEMS`, `BELT_NUMBERS` (`content/items.ts`), `BELT_EFFECTS` (`engine/effects.ts`) | `BELT_UI` (`ui/contentText.ts`), `ITEM_MODELS` (`render/scene/loot.ts`), texts |
 | A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`), its numbers in `BEHAVIOUR` (`content/monsters.ts`) | a figure (see Figures), `monster.<id>.*` texts, a `MONSTER_SHOT` row (`render/anim/combat.ts`) if it shoots (else ash darts); Help shows the flags' rules |
 | A dungeon event card | `EVENT_CARDS` (at the end: saves index it), its numbers in `EVENTS`, its play in `PLAY` (`engine/tide.ts`) | `event.<id>` and `.desc` texts with `{n}` placeholders, filled from `EVENT_NUMBERS` (`ui/contentText.ts`; a test fails on a missing one) |

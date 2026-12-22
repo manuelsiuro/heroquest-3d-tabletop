@@ -9,7 +9,7 @@ import { createFx } from '../src/render/fx/fx';
 import { floorMaterial, paintMaterial } from '../src/render/materials';
 import { createPost, FpsGovernor, gpuName, pickQuality } from '../src/render/post';
 import type { BurstKind, ItemFx, Quality, SpellVisual } from '../src/render/types';
-import { SPELL_FX } from '../src/render/fx/spells';
+import { SPELL_FX } from '../src/render/fx/spellTable';
 import { BOLTS } from '../src/render/fx/strikes';
 import { TRAP_FX } from '../src/render/fx/traps';
 import { BURSTS } from '../src/render/fx/bursts';

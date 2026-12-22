@@ -30,8 +30,10 @@ const STYLES: readonly { id: SpellArtStyle; label: string; note: string }[] = [
 ];
 
 const AVAILABLE_PAINTED = new Set<SpellId>(['cinder_bolt', 'chain_lightning', 'mending_bloom']);
+/** The spells that came later have their sigil only. */
+const SIGIL_ONLY = new Set<SpellId>(['coalfield', 'rallying_blaze', 'frost_wave', 'brittle', 'tempest', 'stormstep', 'bramble_lash', 'purify']);
 const hasArt = (id: SpellId, style: SpellArtStyle): boolean =>
-  (style !== 'painted' && style !== 'painted_medallion') || AVAILABLE_PAINTED.has(id);
+  style === 'sigil' || (style === 'sculpted' ? !SIGIL_ONLY.has(id) : AVAILABLE_PAINTED.has(id));
 
 const SCHOOL_COLORS: Record<School, string> = {
   ember: '#ff7a2a',
@@ -84,6 +86,14 @@ const SPELL_SUBJECTS: Record<SpellId, string> = {
   mending_bloom: 'Radiant opening emerald-and-gold magical flower blossom over dark roots, releasing floating warm golden healing motes.',
   verdant_veil: 'Swirling spectral cloak and shroud of luminous emerald leaves, soft forest mist, and protective green aura.',
   renewal: 'Intertwined living ancient-wood ring and sprouting tree-crown radiating concentric golden-emerald waves of restorative light.',
+  coalfield: 'A bed of split glowing coals under three low licks of flame.',
+  rallying_blaze: 'War banner of living flame on a bronze pole, three sparks beneath it.',
+  frost_wave: 'Expanding ring of frost bursting outward into a crown of ice shards.',
+  brittle: 'Frozen shield split in two by a jagged glowing crack, chips of ice falling.',
+  tempest: 'Low storm cloud letting three bolts of lightning fall at once.',
+  stormstep: 'Jagged leap of lightning from a fading ring to a bright one.',
+  bramble_lash: 'Thorned vine coiled and cracking like a whip.',
+  purify: 'Clear golden drop between two leaves, rays of clean light above it.',
 };
 
 const SPELL_PROMPTS: Record<SpellId, string> = Object.fromEntries(

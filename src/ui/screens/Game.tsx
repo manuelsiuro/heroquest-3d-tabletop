@@ -13,15 +13,14 @@ import {
   canUse,
   dreadLevel,
   heroById,
-  heroSpells,
   holyWaterTargets,
   pieceById,
   pieceTargets,
   reachable,
-  spellTargets,
   visibleOf,
   boardOfState,
 } from '../../engine/queries';
+import { heroSpells, spellTargets } from '../../engine/spells';
 import { step } from '../../engine/reducer';
 import { Action, BELT_ITEMS, BeltItem, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';

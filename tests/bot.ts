@@ -23,7 +23,6 @@ import {
   beltTargets,
   boardOfState,
   brazierIndex,
-  canCast,
   canDrink,
   canUseSkill,
   canSearchTraps,
@@ -33,11 +32,11 @@ import {
   chandelierVictims,
   dreadLevel,
   flaskVictims,
+  foesNear,
   glareVictims,
   hazardous,
   heroAt,
   heroAtk,
-  heroSpells,
   holyWaterTargets,
   interactables,
   meleeTargets,
@@ -52,11 +51,11 @@ import {
   questOf,
   reachable,
   standable,
-  spellTargets,
   switchOf,
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
+import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
 import { createGame } from '../src/engine/state';
 import { gainOptions, pendingPicks, statPicks } from '../src/engine/growth';
@@ -861,17 +860,25 @@ function tryAction(run: BotRun): void {
   if (brazier && s.dread >= KINDLE_AT && act(run, { a: 'interact', id: brazier })) return;
   if (dreadLevel(s) >= 2 && !canUse(s, h, 'lantern_oil') && act(run, { a: 'use', item: 'lantern_oil' })) return;
 
+  // the spells that spread round the caster, on two foes or more; a rally with a friend and a foe in sight
+  for (const sp of heroSpells(h)) {
+    if (sp.target !== 'self' || sp.heal || canCast(s, h, sp.id)) continue;
+    const foes = foesNear(s, h.x, h.y, sp.radius ?? Infinity);
+    if (sp.radius && foes.length >= 2 && !foes.some((m) => m.id === spare) && act(run, { a: 'cast', spell: sp.id })) return;
+    if (sp.id === 'rallying_blaze' && foes.length && s.heroes.filter(onBoard).length >= 2 && act(run, { a: 'cast', spell: sp.id })) return;
+  }
+
   // offensive spells at the toughest visible foe
   for (const sp of heroSpells(h)) {
     if (canCast(s, h, sp.id)) continue;
     const def = SPELLS[sp.id];
-    if (def.target === 'foe' && (def.dice || def.mindSave)) {
+    if (def.target === 'foe') {
       const ids = spellTargets(s, h, sp.id);
       const foes = s.monsters.filter((m) => ids.includes(m.id) && m.id !== spare);
       const t = foes.sort((a, c) => Number(c.boss) - Number(a.boss) || c.body - a.body)[0];
-      if (t && (t.body >= 2 || t.boss) && act(run, { a: 'cast', spell: sp.id, target: t.id })) return;
+      if (t && (t.body >= 2 || t.boss) && (!def.rend || t.def >= 3) && act(run, { a: 'cast', spell: sp.id, target: t.id })) return;
     }
-    if (def.target === 'tile') {
+    if (def.target === 'tile' && !def.leap) {
       const b = boardOfState(s);
       const vis = visibleOf(s);
       const r = def.radius ?? 0;

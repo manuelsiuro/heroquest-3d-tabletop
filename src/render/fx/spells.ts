@@ -1,4 +1,4 @@
-// The spells' visuals: one entry per spell in SPELL_FX, so a new spell fails to compile until it has one.
+// The first spells' own visuals (spellTable.ts has a line for every spell).
 
 import * as THREE from 'three';
 import { Rate, Shape } from './particles';
@@ -545,18 +545,18 @@ function renewal(k: FxKit, from: V3) {
   return 1.3;
 }
 
-/** How each spell looks (`play` returns its length in seconds) and how hard it jolts the camera as it lands. */
-export const SPELL_FX: Record<SpellVisual, { play(k: FxKit, from: V3, to: V3): number; shake?: number }> = {
+/** The spells with visuals of their own (`play` returns the length in seconds; every spell's line: spellTable.ts). */
+export const OWN_SPELLS = {
   cinder_bolt: { play: cinderBolt, shake: 0.08 },
   ember_burst: { play: emberBurst, shake: 0.08 },
-  kindle: { play: (k, _from, to) => kindle(k, to) },
-  rime_lance: { play: rimeLance },
+  kindle: { play: (k, _from, to) => kindle(k, to), sound: 'spell_kindle' },
+  rime_lance: { play: rimeLance, sound: 'spell_lance' },
   frostbind: { play: (k, _from, to) => frostbind(k, to) },
   glacial_ward: { play: (k, _from, to) => glacialWard(k, to) },
   chain_lightning: { play: chainLightning, shake: 0.08 },
-  gale: { play: gale },
-  tailwind: { play: (k, _from, to) => tailwind(k, to) },
+  gale: { play: gale, sound: 'spell_wind' },
+  tailwind: { play: (k, _from, to) => tailwind(k, to), sound: 'spell_wind' },
   mending_bloom: { play: (k, _from, to) => mendingBloom(k, to) },
   verdant_veil: { play: (k, _from, to) => verdantVeil(k, to) },
   renewal: { play: (k, from) => renewal(k, from) },
-};
+} satisfies Partial<Record<SpellVisual, { play(k: FxKit, from: V3, to: V3): number; shake?: number; sound?: string }>>;

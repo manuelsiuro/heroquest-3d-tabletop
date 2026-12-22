@@ -15,6 +15,8 @@ function partLabel(p: StatPart): string {
       return t('inv.bow');
     case 'kindled':
       return t('hud.kindled');
+    case 'might':
+      return t('hud.might');
     case 'ward':
       return t('hud.warded');
     case 'floor':

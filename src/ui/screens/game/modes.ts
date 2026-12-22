@@ -5,7 +5,8 @@
 import type { FindId } from '../../../content/finds/finds';
 import { findTargets, useRule } from '../../../engine/finds/targets';
 import { SPELLS } from '../../../content/spells';
-import { attackTargets, beltTargets, holyWaterTargets, pieceTargets, spellTargets } from '../../../engine/queries';
+import { attackTargets, beltTargets, holyWaterTargets, pieceTargets } from '../../../engine/queries';
+import { spellTargets } from '../../../engine/spells';
 import type { Action, BeltItem, GameState, HeroState, SpellId } from '../../../engine/types';
 import { BELT_UI } from '../../contentText';
 

@@ -248,6 +248,7 @@ export default function App() {
             campaign={campaign}
             onStart={(id) => startQuest(id)}
             onMarket={() => setScreen({ id: "market" })}
+            onCampaign={updateCampaign}
             onBack={() => setScreen({ id: "title" })}
             onHelp={openHelp}
             onSettings={openSettings}
@@ -275,6 +276,8 @@ export default function App() {
     case "delve":
       body = (
         <DelveScreen
+          campaign={campaign}
+          onCampaign={updateCampaign}
           onBegin={(id, mutators) => startQuest(id, mutators)}
           onMarket={campaign ? () => setScreen({ id: "market" }) : undefined}
           onBack={() => setScreen({ id: "title" })}

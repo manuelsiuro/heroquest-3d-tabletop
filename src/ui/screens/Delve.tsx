@@ -13,6 +13,7 @@ import { CampStall } from '../market/CampStall';
 import { HeroStats, HeroTabs } from '../market/HeroBar';
 import { HeroPack } from '../market/HeroPack';
 import { TraderWords } from '../market/Trader';
+import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage } from '../stage/menuStage';
 
 /** The sizes a player may choose (the stress maps and the shape gallery only on the developer's server). */
@@ -47,7 +48,7 @@ function Choice<T extends string | number>({ label, value, options, set }: { lab
 }
 
 /** The Deep Vaults: generated floors beside the campaign. Size, number of floors and seed, then down the stair. */
-export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onMarket?(): void }) {
+export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Campaign): void; onBegin(questId: string, mutators?: DelveMutator[]): void; onBack(): void; onMarket?(): void }) {
   useLang();
   useMenuStage('gate');
   const [size, setSize] = useState<DelveSize>('long');
@@ -124,6 +125,7 @@ export function DelveScreen(props: { onBegin(questId: string, mutators?: DelveMu
             </fieldset>
           </div>
           <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4">
+            {props.campaign && <SpellBookButton className="!min-h-[52px]" campaign={props.campaign} onChange={props.onCampaign} />}
             {props.onMarket && (
               <button className="f-btn !min-h-[52px]" onClick={props.onMarket}>
                 <Icon name="coin" size={18} />
@@ -187,9 +189,10 @@ export function DescendScreen(props: {
             </>
           )}
         </div>
-        <div className="px-5 pt-1 pb-4">
+        <div className="flex gap-2 px-5 pt-1 pb-4">
+          {campaign && <SpellBookButton className="!min-h-[52px]" campaign={campaign} onChange={onCampaign} />}
           <button
-            className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]"
+            className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[52px] text-[1.02rem]"
             onClick={() => {
               audio.play('select');
               onReady();

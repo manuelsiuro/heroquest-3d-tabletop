@@ -27,7 +27,7 @@ import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { stuckInWeb } from './foeWays';
-import { aim, castSpell, useBeltItem } from './effects';
+import { aim, castSpell, coolCoals, useBeltItem } from './effects';
 import { echoes, fleetfoot, gainXp, grow, matchFoes, talentDice } from './growth';
 import { ailRound } from './traits/active';
 import { gatherAt } from './loot';
@@ -45,7 +45,6 @@ import {
   beltTargets,
   boardOfState,
   canAct,
-  canCast,
   canUse,
   canUseSkill,
   canDrink,
@@ -74,11 +73,11 @@ import {
   reachable,
   sealProgress,
   setWorking,
-  spellTargets,
   statueDestination,
   terrainRule,
   visibleOf,
 } from './queries';
+import { canCast, spellTargets } from './spells';
 import { d6 } from './rng';
 import { brazierLit, prisonerAtStair } from './sidequest';
 import { spawnNear } from './spawn';
@@ -719,6 +718,7 @@ export function startRound(ctx: Ctx) {
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
+  coolCoals(ctx);
   // what the creatures left on the heroes
   ailRound(ctx);
   findRound(ctx);

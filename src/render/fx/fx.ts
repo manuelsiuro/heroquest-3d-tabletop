@@ -7,7 +7,7 @@
 //  - camera-facing ribbons (lightning, wind streaks),
 //  - a few small owned meshes (fireball core, ice crystals, ice dome, veil, arrows, spears),
 // plus a pool of at most three point lights for flashes (none at 'low').
-// The effects themselves are tables of functions: SPELL_FX (spells.ts), BOLTS and the
+// The effects themselves are tables of functions: SPELL_FX (spellTable.ts), BOLTS and the
 // blows (strikes.ts), TRAP_FX (traps.ts), BURSTS (bursts.ts) and ITEM_FX (items.ts).
 //
 // Every public call returns the length of its main moment in seconds (for projectiles:
@@ -22,7 +22,7 @@ import { L } from './palette';
 import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
 import { Ribbon } from './ribbon';
 import { AXIS_Z, UP, _d, envelope, ground, lift, randomDir, type BurstOpts, type FlashOpts, type FxKit, type RGB, type RingOpts, type RingStyle, type Tick, type V3 } from './kit';
-import { SPELL_FX } from './spells';
+import { SPELL_FX } from './spellTable';
 import { BOLTS, drain, eliteFlare, impact } from './strikes';
 import { TRAP_FX } from './traps';
 import { BURSTS } from './bursts';

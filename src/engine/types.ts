@@ -61,7 +61,15 @@ export type SpellId =
   | 'tailwind'
   | 'mending_bloom'
   | 'verdant_veil'
-  | 'renewal';
+  | 'renewal'
+  | 'coalfield'
+  | 'rallying_blaze'
+  | 'frost_wave'
+  | 'brittle'
+  | 'tempest'
+  | 'stormstep'
+  | 'bramble_lash'
+  | 'purify';
 
 export type SpellTarget = 'foe' | 'ally' | 'self' | 'tile';
 
@@ -71,8 +79,16 @@ export interface SpellDef {
   target: SpellTarget;
   /** Attack dice rolled against the target's defence. */
   dice?: number;
-  /** Dice rolled against each foe within `radius` of the target tile. */
+  /** How far it spreads: round the target tile, or round the caster for a `self` spell (which then needs a foe that near). */
   radius?: number;
+  /** Body every foe it reaches loses, without a roll. */
+  hurt?: number;
+  /** Defence dice its target loses for good (a foe with none left is no target). */
+  rend?: number;
+  /** The caster leaps to the target tile, at most this far. */
+  leap?: number;
+  /** Changes the ground of the tiles it spreads over: aimed at any tile with ground to change. */
+  ground?: boolean;
   heal?: number;
   /** Foe rolls its Mind in dice; any block resists. */
   mindSave?: boolean;
@@ -518,6 +534,8 @@ export interface PartyHero {
   /** Fire flasks, smoke bombs, ember scrolls and the like. */
   belt: Partial<Record<BeltItem, number>>;
   schools: School[];
+  /** Spells carried of a school, where the player changed them (content/spells.ts carriedSpells). */
+  spells?: Partial<Record<School, SpellId[]>>;
   /** The one trinket the hero wears. */
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
@@ -803,6 +821,8 @@ export interface GameState {
   /** Consecutive monster deaths that dropped nothing (the next drop is guaranteed after a few). */
   dry: number;
   smoke: SmokeState[];
+  /** Ground a spell set alight, until the end of round `until`. */
+  coals?: Array<{ tiles: number[]; until: number }>;
   /** Per tile: 0 plain, else 1 + index in TERRAINS. */
   terrain: number[];
   /** The Ash Tide, 0..DREAD.max (see content/dread.ts). */

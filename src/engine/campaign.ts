@@ -4,13 +4,14 @@ import { questDepth } from '../content/depth';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import { QUESTS } from '../content/quests';
+import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
 import { isRune, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { carriedGrowth } from './growth';
 import { withHero } from './party';
 import { freshParty } from './state';
 import { canForge, FOCUS_FORGE_COST, RUNE_FORGE_COST, type ForgeKind } from './gear';
-import { Difficulty, GameState, HeroClass, PartyHero, School, TrinketId, TrinketOffer } from './types';
+import { Difficulty, GameState, HeroClass, PartyHero, School, SpellId, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
   v: 2;
@@ -92,6 +93,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
       valuables: h.alive ? h.valuables.slice() : [],
       finds: structuredClone(h.finds),
       schools: h.schools.slice(),
+      ...(spellsOf(c, h.cls) ? { spells: spellsOf(c, h.cls) } : {}),
       ...(chosen && offer!.hero === h.id ? { trinket: chosen } : h.trinket ? { trinket: h.trinket } : {}),
       ...(wounds > 0 ? { wounds } : {}),
       // a delve's experience goes down the stair with the hero (never into the campaign)
@@ -102,6 +104,9 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
   return { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined };
 }
+
+/** What a hero carries of each school is chosen between quests: the campaign's word counts, not the quest's. */
+const spellsOf = (c: Campaign, cls: HeroClass) => c.party.find((h) => h.cls === cls)?.spells;
 
 const withGrowth = (questId: string, h: PartyHero) => {
   const growth = carriedGrowth(questId, h);
@@ -161,6 +166,15 @@ export function setHeroSchools(c: Campaign, cls: HeroClass, schools: School[]): 
   if (unique.length !== limit) return c;
   const party = c.party.map((h) => (h.cls === cls ? { ...h, schools: unique } : h));
   return { ...c, party };
+}
+
+/** Chooses the spells of a school a hero carries (refused unless as many as they carry, all of it). */
+export function setCarriedSpells(c: Campaign, cls: HeroClass, school: School, ids: SpellId[]): Campaign {
+  const chosen = spellsOfSchool(school).map((sp) => sp.id).filter((id) => ids.includes(id));
+  if (chosen.length !== SPELLS_CARRIED || ids.length !== SPELLS_CARRIED) return c;
+  return withHero(c, cls, (h) => {
+    h.spells = { ...h.spells, [school]: chosen };
+  });
 }
 
 // ---------------------------------------------------------------- finds between quests

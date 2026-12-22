@@ -103,7 +103,7 @@ export interface TorchProp extends Prop {
   light: LightAnchor;
 }
 
-/** Every spell has its visual (SPELL_FX in fx/spells.ts is a complete Record). */
+/** Every spell has its visual (SPELL_FX in fx/spellTable.ts is a complete Record). */
 export type SpellVisual = SpellId;
 
 export type BurstKind =

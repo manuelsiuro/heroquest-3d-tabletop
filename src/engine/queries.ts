@@ -13,7 +13,7 @@ import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { TRINKET } from '../content/trinkets';
 import { TALENT } from '../content/growth';
 import { hasTalent, statPicks } from './growth';
-import { SPELLS, SPELL_NUMBERS, spellsOfSchool } from '../content/spells';
+import { SPELL_NUMBERS } from '../content/spells';
 import { questById } from '../content/quests';
 import { Board, boardOf, cheb, dirBetween, EDGE_OPEN, furnitureTiles, inside } from './board';
 import { computeVisible, lineOfSight, passable } from './los';
@@ -31,8 +31,6 @@ import {
   PieceState,
   PieceType,
   QuestDef,
-  SpellDef,
-  SpellId,
   TalentId,
   Terrain,
   TERRAINS,
@@ -85,7 +83,7 @@ type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Par
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
-export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'might' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
@@ -107,7 +105,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (w && h.equipment.weaponRune) attack.push({ from: 'forge_rune', n: h.equipment.weaponRune });
   if (h.kindled) attack.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
   if (h.trinket === 'hunters_fang') attack.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
-  if (h.might) attack.push({ from: 'bull_tonic', n: h.might });
+  if (h.might) attack.push({ from: 'might', n: h.might });
   // a delve hero's levels (none elsewhere)
   const g = h.growth;
   const atkUp = statPicks(g, 'atk');
@@ -156,7 +154,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
     if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
-    if (h.might) ranged.push({ from: 'bull_tonic', n: h.might });
+    if (h.might) ranged.push({ from: 'might', n: h.might });
     if (atkUp) ranged.push({ from: 'level', n: atkUp });
     if (g && hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
     add(ranged, 'aim');
@@ -202,10 +200,6 @@ export const heroRanged = (h: StatHero, foe?: MonsterState): number => sumParts(
 export const foesAwake = (s: GameState): boolean => s.monsters.some((m) => m.alive && m.aware && !m.lurking);
 
 const heroReach = (h: StatHero) => findHas(h, 'reach') || Boolean(!h.finds.worn.weapon && h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
-
-export function heroSpells(h: HeroState): SpellDef[] {
-  return h.schools.flatMap((sc) => spellsOfSchool(sc));
-}
 
 export const isConstruct = (m: MonsterState) => Boolean(MONSTERS[m.type].construct);
 export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
@@ -390,6 +384,13 @@ export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
   });
 }
 
+/** Foes in sight of (x, y) within r tiles. */
+export function foesNear(s: GameState, x: number, y: number, r: number): MonsterState[] {
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  return s.monsters.filter((m) => monsterVisible(s, vis, m) && cheb(m.x, m.y, x, y) <= r && lineOfSight(b, s.doors, x, y, m.x, m.y));
+}
+
 export function rangedTargets(s: GameState, h: HeroState): MonsterState[] {
   if (!canTakeAction(s, h) || heroRanged(h) === 0) return [];
   const b = boardOfState(s);
@@ -406,50 +407,9 @@ export function attackTargets(s: GameState, h: HeroState): MonsterState[] {
   return [...meleeTargets(s, h), ...rangedTargets(s, h)];
 }
 
-export function canCast(s: GameState, h: HeroState, spell: SpellId): string | null {
-  if (!canTakeAction(s, h)) return 'err.acted';
-  if (!heroSpells(h).some((sp) => sp.id === spell)) return 'err.unknownSpell';
-  if (h.usedSpells.includes(spell)) return 'err.spellUsed';
-  return null;
-}
-
 /** Whether a martial hero may activate their free once-per-quest class skill right now. */
 export function canUseSkill(s: GameState, h: HeroState): boolean {
   return Boolean(HEROES[h.cls].skill && !h.usedSkill && onBoard(h) && s.phase === 'heroes' && !h.turn.done);
-}
-
-/** Monster ids, hero ids, or tile indices a spell may target. */
-export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string[] {
-  const def = SPELLS[spell];
-  const b = boardOfState(s);
-  const vis = visibleOf(s);
-  if (def.target === 'self') return [h.id];
-  if (def.target === 'foe') {
-    return s.monsters
-      .filter((m) => monsterVisible(s, vis, m) && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
-      .map((m) => m.id);
-  }
-  if (def.target === 'ally') {
-    // haste only helps a hero who still has a turn to move in
-    return s.heroes
-      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y) && (!def.needsTurn || !o.turn.done))
-      .map((o) => o.id);
-  }
-  // tile: any visible tile in sight that has at least one foe (or, for fire, a barrel) within the radius
-  const out: string[] = [];
-  const foes: Array<{ x: number; y: number }> = s.monsters.filter((m) => monsterVisible(s, vis, m));
-  if (def.fire) foes.push(...s.pieces.filter((p) => p.type === 'barrel' && !p.gone && vis[p.y * b.w + p.x]));
-  for (let i = 0; i < vis.length; i++) {
-    if (!vis[i]) continue;
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    if (!lineOfSight(b, s.doors, h.x, h.y, x, y)) continue;
-    const r = def.radius ?? 0;
-    // the blast does not go through walls
-    if (foes.some((m) => Math.abs(m.x - x) <= r && Math.abs(m.y - y) <= r && lineOfSight(b, s.doors, x, y, m.x, m.y)))
-      out.push(String(i));
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------- doors, search, interact
@@ -691,7 +651,7 @@ export const beltCount = (h: Pick<HeroState, 'belt'>, item: BeltItem) => h.belt[
 const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> = {
   fire_flask: flaskTiles,
   smoke_bomb: (_s, h) => [h.id],
-  ember_scroll: (s, h) => spellTargets(s, h, 'cinder_bolt'),
+  ember_scroll: (s, h) => foesNear(s, h.x, h.y, Infinity).map((m) => m.id),
   // lantern oil only helps while the tide is up
   lantern_oil: (s, h) => (s.dread > 0 ? [h.id] : []),
   // these, each only when it would do something

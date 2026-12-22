@@ -7,22 +7,20 @@ import {
   bashTargets,
   beltCount,
   canAct,
-  canCast,
   canDrink,
   canSearchTraps,
   canSearchTreasure,
   canUse,
   canUseSkill,
   disarmable,
-  heroSpells,
   holyWaterTargets,
   interactTargets,
   type InteractKind,
   type InteractTarget,
   pieceTargets,
-  spellTargets,
   boardOfState,
 } from '../../engine/queries';
+import { canCast, heroSpells, spellTargets } from '../../engine/spells';
 import { tradersNear } from '../../engine/trade';
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';

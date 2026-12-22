@@ -5,7 +5,7 @@ import type { Actor, GameEvent, GameState, MonsterType, WeaponId } from '../../e
 import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
 import { heroById, monsterById } from '../../engine/queries';
-import { SPELL_FX } from '../fx/spells';
+import { SPELL_FX } from '../fx/spellTable';
 import { t } from '../../i18n';
 import { findBolt } from './finds';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
@@ -224,15 +224,7 @@ export const combat = {
     const tp = e.target ? world.tileOf(figureOf(e.target)) : e.x != null ? [e.x, e.y!] : null;
     if (tp && e.target !== e.hero) world.face(caster, tp[0], tp[1]);
     const dur = world.anim(caster, 'cast');
-    const snd =
-      e.spell === 'gale' || e.spell === 'tailwind'
-        ? 'spell_wind'
-        : e.spell === 'kindle'
-          ? 'spell_kindle'
-          : e.spell === 'rime_lance'
-            ? 'spell_lance'
-            : `spell_${SPELLS[e.spell].school}`;
-    hooks.sound(snd);
+    hooks.sound(SPELL_FX[e.spell].sound ?? `spell_${SPELLS[e.spell].school}`);
     await pause(dur * 0.45);
     const fxDur = world.fx.spell(e.spell, world.chest(caster), to);
     // Wait until projectile/effect arrives before triggering impact shake
