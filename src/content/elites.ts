@@ -35,8 +35,8 @@ export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(
  * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
  */
 export const HARDENED = {
-  atk: [0, 0, 0.3, 0.6, 0.8, 1, 1.3, 1.5, 2.2, 2.4],
-  body: [0, 0, 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 1.05, 1.1],
+  atk: [0, 0, 0.3, 0.6, 0.8, 1, 1.3, 1.5, 2, 2.4],
+  body: [0, 0, 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 1, 1.1],
   /** No foe's attack is raised past this. */
   maxAtk: 6,
 };
