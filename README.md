@@ -531,8 +531,11 @@ company's strength (`matchFoes`, at the start of every round, `FOE_MATCH`): a fo
 (unaware, on ground nobody has seen) gains 1 Body for each level of the living heroes' mean level
 above 1, at most 2; a foe already met never changes. The bot takes a talent when one
 is offered, else its class's stats in turn (`botGain`, `tests/bot.ts`).
-`npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds]` plays whole runs with the company
-carried from floor to floor and prints the levels reached (vast, three floors: about level 5 to 6).
+The depths also answer the finds a company brings (`DELVE_ANSWER`, `content/elites.ts`, applied by
+`castQuest`): the more slots its heroes can fill, worn or carried, the more foes and the harder.
+`npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds] [quests won] [rounds]` plays whole runs with
+the kit of a company that has won so many quests, carried from floor to floor, and prints wins,
+deaths and the levels reached.
 
 ## Content checks
 
@@ -541,8 +544,12 @@ carried from floor to floor and prints the levels reached (vast, three floors: a
 validation result.
 `npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
 `tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
-of the time) and checks that difficulty rises across the ten; old quests keep the kits and
-rewards they were tuned with (`kitFor` in `tests/bot.ts`).
+of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
+`tests/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
+[campaigns] [--kits]` plays the whole campaign with one kept company, finds and trade included,
+prints a table per quest, and with `--kits` writes `tests/kits.json` anew (do so after changing
+rewards, prices or foes). The ordinary foes harden with the quest's order (`HARDENED`,
+`content/elites.ts`).
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 
