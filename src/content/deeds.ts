@@ -1,0 +1,64 @@
+// Deeds: things worth telling, earned once and written in the company's book. A picture and the
+// test each one takes; words: `deed.<id>` and `deed.<id>.desc` texts.
+
+import type { Tally } from '../engine/tally';
+import type { GameState } from '../engine/types';
+import type { Campaign } from '../engine/campaign';
+
+/** What a deed is judged on, once a quest is over and the book is written. */
+export interface DeedFacts {
+  won: boolean;
+  end: GameState;
+  tally: Tally;
+  campaign: Campaign;
+  /** A quest of the campaign's place in it (0: the prologue), or null in the Deep Vaults. */
+  order: number | null;
+  /** The delve's last floor was won. */
+  delveDone: boolean;
+  floors: number;
+  /** Today's vault: won now, and how many days have been. */
+  days: number;
+  /** Kinds of foes felled, foes felled and kinds of finds found, all in all. */
+  kinds: number;
+  slain: number;
+  finds: number;
+  bosses: number;
+}
+
+const heroes = (f: DeedFacts) => Object.values(f.tally.heroes);
+const falls = (f: DeedFacts) => heroes(f).reduce((n, h) => n + h.falls, 0);
+/** Past the prologue and the first quest, where everything is easy. */
+const real = (f: DeedFacts) => f.won && (f.order === null || f.order >= 2);
+
+export const DEEDS = {
+  first_light: (f) => f.won,
+  all_home: (f) => real(f) && falls(f) === 0,
+  untouched: (f) => real(f) && heroes(f).some((h) => h.taken === 0),
+  swift: (f) => real(f) && f.end.round <= 12,
+  still_waters: (f) => real(f) && f.end.dread <= 3,
+  high_tide: (f) => real(f) && f.end.dread >= 16,
+  shoulders: (f) => f.won && f.tally.carried >= 2,
+  lifeline: (f) => heroes(f).some((h) => h.raised >= 3),
+  whirlwind: (f) => f.tally.streak >= 3,
+  heavy_hand: (f) => heroes(f).some((h) => h.blow >= 7),
+  safe_steps: (f) => heroes(f).some((h) => h.traps >= 5),
+  mender: (f) => heroes(f).some((h) => h.healed >= 10),
+  lords: (f) => f.bosses >= 10,
+  king: (f) => f.won && f.order === 9,
+  grim_king: (f) => f.won && f.order === 9 && f.end.difficulty === 'grimdark',
+  wayfarers: (f) => (f.campaign.roads?.length ?? 0) >= 9,
+  masters: (f) => f.campaign.party.every((h) => (h.talents?.length ?? 0) >= 3),
+  purse: (f) => f.campaign.party.reduce((n, h) => n + h.gold, 0) >= 1500,
+  delvers: (f) => f.delveDone && f.floors >= 3,
+  daily_one: (f) => f.days >= 1,
+  daily_seven: (f) => f.days >= 7,
+  slain_100: (f) => f.slain >= 100,
+  slain_1000: (f) => f.slain >= 1000,
+  kinds_30: (f) => f.kinds >= 30,
+  kinds_100: (f) => f.kinds >= 100,
+  finds_30: (f) => f.finds >= 30,
+  finds_100: (f) => f.finds >= 100,
+} as const satisfies Record<string, (f: DeedFacts) => boolean>;
+
+export type DeedId = keyof typeof DEEDS;
+export const DEED_IDS = Object.keys(DEEDS) as DeedId[];

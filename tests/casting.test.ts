@@ -68,6 +68,9 @@ describe('the foes of a written quest', () => {
       }
   });
 
+  /** A story foe as a game has it: a boss with the Body it gains as the campaign goes on. */
+  const played = (q: QuestDef, m: MonsterPlacement): MonsterPlacement => (m.boss ? { ...m, body: (m.body ?? MONSTERS[m.type].body) + HARDENED.boss[q.order] } : m);
+
   it('keep the story’s: the fixed ones, bosses, key carriers and those with an id, stats and all', () => {
     const q = structuredClone(HAUNTED[BOARDS.indexOf(CINDERS)]);
     const plain = q.monsters.filter((m) => !isStory(m));
@@ -76,8 +79,8 @@ describe('the foes of a written quest', () => {
     Object.assign(plain[2], { id: 'the_guide' });
     const kept = q.monsters.filter(isStory);
     expect(kept.length).toBeGreaterThanOrEqual(3);
-    for (const seed of SEEDS) for (const m of kept) expect(castQuest(q, party, seed).monsters).toContainEqual(m);
-    for (const h of HAUNTED) for (const m of h.monsters.filter(isStory)) expect(castQuest(h, party, 3).monsters, h.id).toContainEqual(m);
+    for (const seed of SEEDS) for (const m of kept) expect(castQuest(q, party, seed).monsters).toContainEqual(played(q, m));
+    for (const h of HAUNTED) for (const m of h.monsters.filter(isStory)) expect(castQuest(h, party, 3).monsters, h.id).toContainEqual(played(h, m));
   });
 
   it('are the habitats’ own, on the tiles of those they replace; the story foes never move', () => {
@@ -95,7 +98,7 @@ describe('the foes of a written quest', () => {
           drawn++;
           expect(kinds, q.id).toContain(m.type);
         }
-        for (const m of q.monsters) if (m.fixed || m.boss || m.key || m.id) expect(cast.monsters).toContainEqual(m);
+        for (const m of q.monsters) if (isStory(m)) expect(cast.monsters).toContainEqual(played(q, m));
         expect(new Set(cast.monsters.map((m) => `${m.x},${m.y}`)).size).toBe(cast.monsters.length);
       }
       expect(drawn, q.id).toBeGreaterThan(SEEDS.length);
@@ -112,7 +115,7 @@ describe('the foes of a written quest', () => {
 
   it('are about as hard to beat as those they replace at first, and harder the deeper the campaign goes', () => {
     /** At most so many times as hard, in any game and on average, by depth. */
-    const MOST = [[1.5, 1.3], [3.2, 2.6], [5, 4.2]];
+    const MOST = [[1.8, 1.5], [4.2, 3.6], [7.5, 6.2]];
     const means = [0, 1, 2].map((): number[] => []);
     const loose = (q: QuestDef, ms: MonsterPlacement[]) => {
       const rooms = new Map<string, MonsterPlacement[]>();

@@ -3,6 +3,7 @@
 
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
 import type { Campaign } from '../engine/campaign';
+import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
 import type { Settings } from './settings';
 
@@ -15,6 +16,9 @@ export const KEYS = {
   activeSlot: `${PREFIX}slot`,
   campaign: `${PREFIX}campaign`,
   quest: `${PREFIX}quest`,
+  /** The company's book (game/book.ts) and today's vault under way: one for all the slots. */
+  book: `${PREFIX}book`,
+  daily: `${PREFIX}daily`,
 } as const;
 
 export interface SaveSlotSummary {
@@ -36,6 +40,8 @@ export function slotKeys(slot: number): { campaign: string; quest: string } {
 /** What "Reset progress" wipes for the active slot; settings survive it. */
 const ALL_PROGRESS_KEYS = [
   KEYS.activeSlot,
+  KEYS.book,
+  KEYS.daily,
   ...Array.from({ length: SAVE_SLOTS }, (_, i) => {
     const k = slotKeys(i);
     return [k.campaign, k.quest];
@@ -120,6 +126,10 @@ export interface QuestSave {
   savedAt: number;
   /** The party's gold when the quest began, for "gold found". */
   startGold?: number;
+  /** What the heroes did so far (engine/tally.ts). */
+  tally?: Tally;
+  /** Today's vault: the day it is of. */
+  day?: string;
   /** A delve floor's generator generation (content/delve/spec.ts DELVE_GEN): its map is made again from the id. */
   delveGen?: number;
 }
@@ -146,17 +156,32 @@ export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(s
 const playable = (q: QuestSave): boolean =>
   Boolean(q.state && typeof q.state.questId === 'string' && q.state.v === 2) && !(isDelve(q.state.questId) && q.delveGen !== DELVE_GEN);
 
-export const loadQuest = (slot = getActiveSlot()): QuestSave | null => {
-  const q = readJSON<QuestSave | null>(slotKeys(slot).quest, null);
+export const loadQuest = (slot = getActiveSlot()): QuestSave | null => readQuest(slotKeys(slot).quest);
+
+function readQuest(key: string): QuestSave | null {
+  const q = readJSON<QuestSave | null>(key, null);
   if (!q || !playable(q)) return null;
   // validate chronicle log array entries so corrupt saves never crash Chronicle
   if (!Array.isArray(q.log)) q.log = [];
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
   return q;
-};
-export const saveQuest = (q: QuestSave, slot = getActiveSlot()) =>
-  writeJSON(slotKeys(slot).quest, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
+}
+const writeQuest = (key: string, q: QuestSave) => writeJSON(key, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
+export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeQuest(slotKeys(slot).quest, q);
 export const clearQuest = (slot = getActiveSlot()) => remove(slotKeys(slot).quest);
+
+/** Where a game under way is kept: the slot's quest, or today's vault. */
+export interface QuestStore {
+  save(q: QuestSave): void;
+  clear(): void;
+}
+export const SLOT_STORE: QuestStore = { save: (q) => void saveQuest(q), clear: () => clearQuest() };
+export const dailyStore = (day: string): QuestStore => ({ save: (q) => void writeQuest(KEYS.daily, { ...q, day }), clear: () => remove(KEYS.daily) });
+/** Today's vault under way (another day's is over). */
+export const loadDaily = (day: string): QuestSave | null => {
+  const q = readQuest(KEYS.daily);
+  return q?.day === day ? q : null;
+};
 
 export const deleteSaveSlot = (slot: number) => {
   const k = slotKeys(slot);

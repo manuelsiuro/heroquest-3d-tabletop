@@ -32,7 +32,8 @@ import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
-import { clearQuest, QuestSave, saveQuest } from '../../game/storage';
+import { SLOT_STORE, type QuestSave, type QuestStore } from '../../game/storage';
+import { newTally, tally, type Tally } from '../../engine/tally';
 import { t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
 import { CameraView, PickResult } from '../../render/scene/world';
@@ -71,6 +72,7 @@ export interface QuestEnd {
   won: boolean;
   /** `loot`: gold the fallen foes dropped and the heroes gathered. */
   stats: { rounds: number; gold: number; slain: number; fallen: number; loot: number };
+  tally: Tally;
 }
 
 const NO_PLANS: readonly FoePlan[] = [];
@@ -95,7 +97,8 @@ export function Game(props: {
   start: GameState;
   campaign: Campaign;
   resume: QuestSave | null;
-  customMode?: boolean;
+  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). Only the slot's quest changes the campaign. */
+  store: QuestStore | null;
   onExit(): void;
   onEnd(end: QuestEnd, next: Campaign): void;
   onHelp(): void;
@@ -103,6 +106,7 @@ export function Game(props: {
 }) {
   useLang();
   const settings = useSettings();
+  const { store } = props;
   const quest = questById(props.start.questId);
   const [s, setS] = useState(props.start);
   const sRef = useRef(s);
@@ -251,6 +255,7 @@ export function Game(props: {
 
   // ---------------------------------------------------------------- dispatch
   // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
+  const tallyRef = useRef(props.resume?.tally ?? newTally());
   const lootGold = useRef(props.resume ? lootGoldOf(log) : 0);
   const finish = useCallback(
     (end: GameState) => {
@@ -266,13 +271,14 @@ export function Game(props: {
           fallen: end.heroes.filter((hh) => !hh.alive).length,
           loot: lootGold.current,
         },
+        tally: tallyRef.current,
       };
-      if (!props.customMode) clearQuest();
-      const baseCamp = props.customMode ? props.campaign : finishQuest(props.campaign, end, quest.reward);
-      const nextCamp = !props.customMode && won && end.offer ? { ...baseCamp, pendingTrinket: end.offer } : baseCamp;
+      store?.clear();
+      const baseCamp = store !== SLOT_STORE ? props.campaign : finishQuest(props.campaign, end, quest.reward);
+      const nextCamp = store === SLOT_STORE && won && end.offer ? { ...baseCamp, pendingTrinket: end.offer } : baseCamp;
       props.onEnd(result, nextCamp);
     },
-    [props, quest.reward]
+    [props, quest.reward, store]
   );
 
   const finishRef = useRef(finish);
@@ -291,6 +297,7 @@ export function Game(props: {
       setBarMenu(null);
       const st = settingsRef.current;
       let round = prev.round;
+      tally(tallyRef.current, res.events, res.state);
       // the chronicle's memory of this step (an event card and the lines it leads to)
       const nar = newNarration();
       const onEvent = (e: GameEvent) => {
@@ -338,7 +345,7 @@ export function Game(props: {
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
       if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
-      else if (!props.customMode) saveQuest({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current });
+      else store?.save({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current, tally: tallyRef.current });
     },
     [hooks, finish, setDiceCaption, setEventCard, tray, world]
   );
@@ -401,9 +408,9 @@ export function Game(props: {
     sRef.current = prev;
     setS(prev);
     world.current?.sync(prev, visibleOf(prev));
-    if (!props.customMode) saveQuest({ state: prev, log: logRef.current, savedAt: Date.now(), startGold: startGold.current });
+    store?.save({ state: prev, log: logRef.current, savedAt: Date.now(), startGold: startGold.current, tally: tallyRef.current });
     audio.play('click');
-  }, [props.customMode, world]);
+  }, [store, world]);
 
   // the developer drawer (dev server only) runs its cheats through the same path
   const playRef = useRef(play);

@@ -5,6 +5,9 @@ import { audio } from "./game/audio";
 import { getSettings, useSettings } from "./game/settings";
 import { renderPortraits } from "./render/portraits";
 import {
+  SLOT_STORE,
+  dailyStore,
+  loadDaily,
   clearQuest,
   deleteSaveSlot,
   getActiveSlot,
@@ -24,6 +27,8 @@ import { Title } from "./ui/screens/Title";
 import { RoadScene } from "./ui/camp/Road";
 import { TalentChoice } from "./ui/camp/Talents";
 import { menuStage } from "./ui/stage/menuStage";
+import { dailyOf } from "./engine/daily";
+import { loadBook, saveBook, writeQuest, type Written } from "./game/book";
 import { PartySetup } from "./ui/screens/PartySetup";
 import { CampaignScreen } from "./ui/screens/Campaign";
 import { Market } from "./ui/screens/Market";
@@ -42,6 +47,8 @@ const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Ga
 const Help = lazy(() => import("./ui/screens/Help").then((m) => ({ default: m.Help })));
 const DelveScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DelveScreen })));
 const DescendScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DescendScreen })));
+const JournalScreen = lazy(() => import("./ui/screens/Journal").then((m) => ({ default: m.JournalScreen })));
+const DailyScreen = lazy(() => import("./ui/screens/Daily").then((m) => ({ default: m.DailyScreen })));
 const CustomScenariosScreen = lazy(() => import("./ui/screens/CustomScenarios").then((m) => ({ default: m.CustomScenariosScreen })));
 
 // the developer drawer: dev server only, absent from the production build
@@ -55,8 +62,10 @@ export type Screen =
   | { id: "delve" }
   | { id: "custom" }
   | { id: "descend"; questId: string; mutators?: DelveMutator[] }
-  | { id: "game"; start: GameState; resume: QuestSave | null; key: number; custom?: boolean }
-  | { id: "results"; end: QuestEnd; before: Campaign; custom?: boolean };
+  | { id: "journal" }
+  | { id: "daily" }
+  | { id: "game"; start: GameState; resume: QuestSave | null; key: number; custom?: boolean; day?: string }
+  | { id: "results"; end: QuestEnd; before: Campaign; custom?: boolean; day?: string; written?: Written };
 
 export default function App() {
   useLang();
@@ -165,6 +174,13 @@ export default function App() {
     setScreen({ id: "game", start, resume: null, key: Date.now(), custom });
   };
 
+  /** Today's vault, from the start or where it was left. */
+  const playDaily = (day: string, resume: QuestSave | null = null) => {
+    const d = dailyOf(day);
+    if (!resume) dailyStore(day).clear();
+    setScreen({ id: "game", start: resume?.state ?? createGame(questById(d.questId), d.party, d.seed, { mutators: d.mutators }), resume, key: Date.now(), day });
+  };
+
   const startQuest = (questId: string, mutators?: DelveMutator[]) => {
     clearQuest();
     newGame(questId, mutators);
@@ -230,6 +246,8 @@ export default function App() {
           onCampaign={() => setScreen({ id: "camp" })}
           onDelve={() => setScreen({ id: "delve" })}
           onCustom={() => setScreen({ id: "custom" })}
+          onJournal={() => setScreen({ id: "journal" })}
+          onDaily={() => setScreen({ id: "daily" })}
           onNew={() => setScreen({ id: "party" })}
           onHelp={openHelp}
           onSettings={openSettings}
@@ -315,6 +333,12 @@ export default function App() {
         />
       );
       break;
+    case "journal":
+      body = <JournalScreen onBack={() => setScreen({ id: "title" })} />;
+      break;
+    case "daily":
+      body = <DailyScreen onPlay={(day) => playDaily(day)} onResume={(day) => playDaily(day, loadDaily(day))} onBack={() => setScreen({ id: "title" })} />;
+      break;
     case "custom":
       body = (
         <CustomScenariosScreen
@@ -340,14 +364,16 @@ export default function App() {
       break;
     }
     case "game": {
-      const party = campaign ?? newCampaign();
+      const { custom, day } = screen;
+      const party = day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign());
+      const home: Screen = { id: custom ? "custom" : day ? "daily" : "title" };
       body = (
         <FigureGate
           key={screen.key}
           ids={gameFigures(screen.start)}
           onBack={() => {
-            if (screen.custom) deactivateCustomScenario(screen.start.questId);
-            setScreen({ id: screen.custom ? "custom" : "title" });
+            if (custom) deactivateCustomScenario(screen.start.questId);
+            setScreen(home);
           }}
         >
           <Game
@@ -355,16 +381,19 @@ export default function App() {
             start={screen.start}
             campaign={party}
             resume={screen.resume}
-            customMode={screen.custom}
+            store={custom ? null : day ? dailyStore(day) : SLOT_STORE}
             onExit={() => {
-              if (screen.custom) deactivateCustomScenario(screen.start.questId);
-              setScreen({ id: screen.custom ? "custom" : "title" });
+              if (custom) deactivateCustomScenario(screen.start.questId);
+              setScreen(home);
             }}
             onHelp={openHelp}
             onSettings={openSettings}
             onEnd={(end, next) => {
-              if (!screen.custom) updateCampaign(next);
-              setScreen({ id: "results", end, before: party, custom: screen.custom });
+              if (!custom && !day) updateCampaign(next);
+              // a scenario of the library is not written in the company's book
+              const written = custom ? undefined : writeQuest(loadBook(), end.state, end.tally, next, { day, gold: end.stats.gold, now: Date.now() });
+              if (written) saveBook(written.book);
+              setScreen({ id: "results", end, before: party, custom, day, written });
             }}
           />
         </FigureGate>
@@ -372,7 +401,7 @@ export default function App() {
       break;
     }
     case "results": {
-      const activeCamp = campaign ?? screen.before;
+      const activeCamp = screen.day ? screen.before : (campaign ?? screen.before);
       body = (
         <Results
           end={screen.end}
@@ -381,18 +410,22 @@ export default function App() {
             if (screen.custom) {
               deactivateCustomScenario(screen.end.state.questId);
               setScreen({ id: "custom" });
-            } else setScreen({ id: "camp" });
+            } else if (screen.day) setScreen({ id: "daily" });
+            else setScreen({ id: "camp" });
           }}
           onRetry={() => {
-            if (screen.custom) newGame(screen.end.state.questId, undefined, true);
+            if (screen.day) playDaily(screen.day);
+            else if (screen.custom) newGame(screen.end.state.questId, undefined, true);
             else startQuest(screen.end.state.questId, screen.end.state.mutators);
           }}
-          onMarket={!screen.custom ? () => setScreen({ id: "market" }) : undefined}
+          onMarket={!screen.custom && !screen.day ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}
-          custom={screen.custom}
-          onDescend={screen.custom ? undefined : descendFrom(screen.end)}
+          custom={screen.custom || Boolean(screen.day)}
+          day={screen.day}
+          written={screen.written}
+          onDescend={screen.custom || screen.day ? undefined : descendFrom(screen.end)}
           onPick={(pick) => {
-            if (screen.custom) return;
+            if (screen.custom || screen.day) return;
             updateCampaign(
               finishQuest(
                 screen.before,

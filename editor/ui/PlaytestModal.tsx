@@ -234,6 +234,7 @@ export function PlaytestModal({
               start={start}
               campaign={campaign}
               resume={null}
+            store={null}
               onExit={exitToEditor}
               onEnd={(end) => setEnded(end)}
               onHelp={() => setShowHelp(true)}

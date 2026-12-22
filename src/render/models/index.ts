@@ -34,7 +34,7 @@ export function loadQuestFigures(ids: readonly string[]) {
 }
 
 /** The model a monster wears: one of FIGURE_IDS, or a catalogue creature's own (public/bestiary). */
-const figureId = (type: MonsterType): FigureId | `bestiary/${string}` =>
+export const monsterFigure = (type: MonsterType): FigureId | `bestiary/${string}` =>
   isCreature(type) ? (modelPath({ id: type, kind: 'creature' }) as `bestiary/${string}`) : (figureKind(type) as FigureKind);
 
 /** A monster's figure, and those of whatever it may call or leave behind (and what they call in turn). */
@@ -50,7 +50,7 @@ export function monsterFigures(type: MonsterType): string[] {
     for (const st of signature?.steps ?? []) if (st[0] === 'call') visit(st[1] as MonsterType);
   };
   visit(type);
-  return [...seen].map(figureId);
+  return [...seen].map(monsterFigure);
 }
 
 /**
@@ -79,7 +79,7 @@ export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('comp
 /** A Deep Vaults rescue's captive: a figure of its own, an old prisoner in rags and broken shackles (the written quest's companion is createCompanionRig). */
 export const createCaptiveRig = (opts: RigOptions): Rig => createGltfRig('captive', { ...opts, look: CAPTIVE_LOOK }, 'companion');
 export const createTraderRig = (id: TraderId, opts: RigOptions): Rig => createGltfRig(id, opts, 'companion');
-export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(figureId(type), VARIANT_LOOKS[type] ? { ...opts, look: VARIANT_LOOKS[type] } : opts, 'monster');
+export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(monsterFigure(type), VARIANT_LOOKS[type] ? { ...opts, look: VARIANT_LOOKS[type] } : opts, 'monster');
 
 /** The kinds that have a figure of their own (not variants): what figureKind gives. */
 type FigureKind = Exclude<BaseMonster, 'goblin_hexer' | 'orc_crusher' | 'bone_archer' | 'bone_knight' | 'hound_alpha'>;

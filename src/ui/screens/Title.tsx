@@ -4,6 +4,8 @@ import { QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
 import { listSaveSlots, loadQuest } from '../../game/storage';
+import { dayOf } from '../../engine/daily';
+import { loadBook } from '../../game/book';
 import { t, useLang } from '../../i18n';
 import { installWay, promptInstall, useInstall } from '../install';
 import { Confirm, Modal } from '../components/Modal';
@@ -32,6 +34,10 @@ export function Title(props: {
   onDelve(): void;
   /** Play standalone Level Editor scenarios without touching the campaign save. */
   onCustom(): void;
+  /** The creatures, finds, deeds and records of every company. */
+  onJournal(): void;
+  /** Today's vault: the same for everybody, no campaign needed. */
+  onDaily(): void;
   onNew(): void;
   onHelp(): void;
   onSettings(): void;
@@ -45,6 +51,7 @@ export function Title(props: {
   const [slotTick, setSlotTick] = useState(0);
   const save = useMemo(() => loadQuest(props.slot), [props.slot, props.campaign, slotTick]);
   const slots = useMemo(() => listSaveSlots(), [props.slot, props.campaign, slotTick]);
+  const [today] = useState(() => loadBook().days[dayOf(new Date())]);
   useMenuStage('gate');
 
   const click = (fn: () => void) => () => {
@@ -142,6 +149,12 @@ export function Title(props: {
               <small className="truncate">{t('delve.menuSub')}</small>
             </button>
           )}
+          {props.campaign && (
+            <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onDaily)}>
+              <span>{t('daily.title')}</span>
+              <small className="truncate">{today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')}</small>
+            </button>
+          )}
           {!props.campaign && (
             <button className="f-menu-item is-main" onClick={click(props.onNew)}>
               {t('menu.pressStart')}
@@ -152,6 +165,9 @@ export function Title(props: {
               {t('menu.newCampaign')}
             </button>
           )}
+          <button className="f-menu-item" onClick={click(props.onJournal)}>
+            {t('journal.title')}
+          </button>
           <button className="f-menu-item" onClick={click(props.onCustom)}>
             {t('menu.customScenarios')}
           </button>

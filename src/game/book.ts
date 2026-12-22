@@ -1,0 +1,125 @@
+// The company's book: every creature met, every find, the best of each quest, the deeds and the days
+// of the daily vault. One book for all the save slots; a new campaign does not empty it.
+
+import { DEED_IDS, DEEDS, type DeedFacts, type DeedId } from '../content/deeds';
+import { parseDelveId } from '../content/delve/spec';
+import type { FindId } from '../content/finds/finds';
+import { QUESTS } from '../content/quests';
+import type { Campaign } from '../engine/campaign';
+import { dailyScore } from '../engine/daily';
+import type { Tally } from '../engine/tally';
+import type { GameState, MonsterType, PartyHero } from '../engine/types';
+import { KEYS, readJSON, writeJSON } from './storage';
+
+export interface QuestRecord {
+  wins: number;
+  /** The fewest rounds, and the fewest falls, of a win. */
+  rounds?: number;
+  falls?: number;
+}
+
+export interface DayRecord {
+  /** The best score, how many tries, and whether one was won. */
+  best: number;
+  tries: number;
+  won: boolean;
+}
+
+export interface Book {
+  /** Creatures met, and how many of each the company felled. */
+  foes: Partial<Record<MonsterType, number>>;
+  finds: FindId[];
+  /** When each deed was earned. */
+  deeds: Partial<Record<DeedId, number>>;
+  quests: Record<string, QuestRecord>;
+  /** Delves finished, by their number of floors. */
+  delves: Record<string, number>;
+  days: Record<string, DayRecord>;
+  bosses: number;
+}
+
+const EMPTY: Book = { foes: {}, finds: [], deeds: {}, quests: {}, delves: {}, days: {}, bosses: 0 };
+
+/** The book as saved; a part that is missing or damaged is empty. */
+export function loadBook(): Book {
+  const b = readJSON<Partial<Book>>(KEYS.book, {});
+  const map = <T extends object>(v: unknown, or: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : { ...or });
+  return {
+    foes: map(b.foes, EMPTY.foes),
+    finds: Array.isArray(b.finds) ? b.finds : [],
+    deeds: map(b.deeds, EMPTY.deeds),
+    quests: map(b.quests, EMPTY.quests),
+    delves: map(b.delves, EMPTY.delves),
+    days: map(b.days, EMPTY.days),
+    bosses: typeof b.bosses === 'number' ? b.bosses : 0,
+  };
+}
+export const saveBook = (b: Book) => writeJSON(KEYS.book, b);
+
+const findsOf = (party: readonly PartyHero[]): FindId[] => party.flatMap(({ finds }) => [...Object.values(finds.worn), ...finds.spare, ...finds.pack.map((p) => p.id)]);
+export const slainIn = (b: Book): number => Object.values(b.foes).reduce((n, k) => n + k, 0);
+export const kindsIn = (b: Book): number => Object.values(b.foes).filter((n) => n > 0).length;
+
+export interface Written {
+  book: Book;
+  /** Deeds earned just now. */
+  deeds: DeedId[];
+  /** Creatures and finds the book did not know. */
+  newFoes: MonsterType[];
+  newFinds: FindId[];
+  /** Records beaten (never on a first win). */
+  records: Array<'rounds' | 'falls' | 'day'>;
+  score?: number;
+}
+
+/** Writes a finished quest into a copy of the book. `day`: it was that day's vault; `gold`: what the company brought back. */
+export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Campaign, opts: { day?: string; gold: number; now: number }): Written {
+  const b = structuredClone(book);
+  const won = end.phase === 'won';
+  const records: Written['records'] = [];
+  const newFoes: MonsterType[] = [];
+  for (const m of end.monsters) {
+    if ((!m.aware && m.alive) || b.foes[m.type] !== undefined) continue;
+    b.foes[m.type] = 0;
+    newFoes.push(m.type);
+  }
+  for (const [type, n] of Object.entries(tl.felled) as Array<[MonsterType, number]>) b.foes[type] = (b.foes[type] ?? 0) + n;
+  const newFinds = [...new Set(findsOf(end.heroes))].filter((id) => !b.finds.includes(id));
+  b.finds.push(...newFinds);
+  b.bosses += tl.bosses;
+
+  const falls = Object.values(tl.heroes).reduce((n, h) => n + h.falls, 0);
+  const delve = parseDelveId(end.questId);
+  let score: number | undefined;
+  if (opts.day) {
+    score = dailyScore(end, Object.values(tl.felled).reduce((n, k) => n + k, 0), opts.gold, falls);
+    const was = b.days[opts.day];
+    if (was && score > was.best) records.push('day');
+    b.days[opts.day] = { best: Math.max(score, was?.best ?? 0), tries: (was?.tries ?? 0) + 1, won: won || Boolean(was?.won) };
+  } else if (won && !delve) {
+    const was = b.quests[end.questId];
+    if (was?.rounds !== undefined && end.round < was.rounds) records.push('rounds');
+    if (was?.falls !== undefined && falls < was.falls) records.push('falls');
+    b.quests[end.questId] = { wins: (was?.wins ?? 0) + 1, rounds: Math.min(end.round, was?.rounds ?? Infinity), falls: Math.min(falls, was?.falls ?? Infinity) };
+  }
+  const delveDone = Boolean(won && delve && !opts.day && delve.floor === delve.floors - 1);
+  if (delveDone) b.delves[delve!.floors] = (b.delves[delve!.floors] ?? 0) + 1;
+
+  const facts: DeedFacts = {
+    won,
+    end,
+    tally: tl,
+    campaign,
+    order: delve ? null : (QUESTS.find((q) => q.id === end.questId)?.order ?? 0),
+    delveDone,
+    floors: delve?.floors ?? 0,
+    days: Object.values(b.days).filter((d) => d.won).length,
+    kinds: kindsIn(b),
+    slain: slainIn(b),
+    finds: b.finds.length,
+    bosses: b.bosses,
+  };
+  const deeds = DEED_IDS.filter((id) => b.deeds[id] === undefined && DEEDS[id](facts));
+  for (const id of deeds) b.deeds[id] = opts.now;
+  return { book: b, deeds, newFoes, newFinds, records, ...(score === undefined ? {} : { score }) };
+}

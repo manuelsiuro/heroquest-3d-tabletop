@@ -35,12 +35,12 @@ export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(
  * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
  */
 export const HARDENED = {
-  atk: [0, 0, 0.4, 0.9, 1.2, 1.6, 1.8, 2.2, 2.6, 3],
-  body: [0, 0, 0.3, 0.6, 0.8, 1.1, 1.2, 1.5, 1.7, 2],
+  atk: [0, 0, 0.4, 0.9, 1.2, 1.4, 1.8, 2.2, 2.6, 3],
+  body: [0, 0, 0.3, 0.6, 0.8, 0.9, 1.2, 1.5, 1.7, 2],
   /** No foe's attack is raised past this. */
   maxAtk: 7,
   /** Bosses answer the company's talents too: Body more, by quest order. */
-  boss: [0, 0, 1, 2, 2, 3, 3, 4, 4, 6],
+  boss: [0, 0, 1, 2, 2, 2, 3, 4, 4, 6],
 };
 
 /** A whole number out of `n`: its fraction is the chance of one more. */

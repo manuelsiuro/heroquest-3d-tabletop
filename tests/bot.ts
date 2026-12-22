@@ -1143,7 +1143,7 @@ function stepAside(run: BotRun, h: HeroState, wanted: ReadonlySet<number>): bool
   return Boolean(free) && act(run, { a: 'move', x: free[0] % w, y: Math.floor(free[0] / w) });
 }
 
-function heroTurn(run: BotRun) {
+export function heroTurn(run: BotRun) {
   takeOffer(run);
   takeGrowth(run);
   dressUp(run);

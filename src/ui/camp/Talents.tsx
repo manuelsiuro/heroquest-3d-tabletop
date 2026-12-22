@@ -8,7 +8,7 @@ import { gainName, gainRule } from '../contentText';
 import { Icon, type IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 
-const TALENT_ICON: Record<TalentId, IconName> = {
+export const TALENT_ICON: Record<TalentId, IconName> = {
   blood_rush: 'droplet', iron_hide: 'shield', last_stand: 'heart', vanguard: 'crown',
   rune_breaker: 'swords', stoneward: 'shield', field_medic: 'hand', wide_aegis: 'rune',
   keen_eye: 'eye', fleetfoot: 'boots', pathfinder: 'search', barbed_shot: 'bow',
