@@ -24,7 +24,8 @@ PICTURE = 256
 
 
 class Prop:
-    def __init__(self, name, size=None, tris=2400, tex=512, turn=(0, 0, 0.35), fill=0.88, ghost_share=0.25):
+    def __init__(self, name, size=None, tris=2400, tex=512, turn=(0, 0, 0.35), fill=0.88, ghost_share=0.25, reach=1.0):
+        self.reach = reach  # see bake.bake_all
         self.name, self.size, self.tris, self.tex, self.turn, self.fill = name, size, tris, tex, turn, fill
         self.ghost_share = ghost_share  # the see-through layer's part of the triangles
         self.parts, self.ghosts = [], []
@@ -32,6 +33,7 @@ class Prop:
         mats.clear_cache()
 
     def add(self, obj, mat, detail=1.0, uv=None):
+        """mat: a paint, or a list of paints picked by each face's material index."""
         self.parts.append((obj, mat, detail, detail if uv is None else uv))
         return obj
 
@@ -46,15 +48,20 @@ class Prop:
 
     def finish(self):
         t0 = time.time()
+        kit.clear_leftovers([p[0] for p in self.parts] + [g['obj'] for g in self.ghosts])
         high = []
         for o, mat, detail, uv in self.parts:
+            faces = [p.material_index for p in o.data.polygons] if isinstance(mat, (list, tuple)) else None
             o.data.materials.clear()
-            o.data.materials.append(mat)
+            for m in mat if faces else [mat]:
+                o.data.materials.append(m)
+            if faces:
+                o.data.polygons.foreach_set('material_index', faces)
             kit.curvature(o)
             high.append((o, detail, uv))
         low = gamemesh.lowpoly(high, self.tris if not self.ghosts else int(self.tris * (1 - self.ghost_share)), self.name)
         gamemesh.unwrap(low)
-        images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name)
+        images = bake.bake_all([o for o, _, _ in high], low, self.tex, self.name, reach=self.reach)
         bake.final_material(low, images, self.name)
         meshes = [low]
         if self.ghosts:

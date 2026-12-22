@@ -8,6 +8,11 @@ from lib import kit
 from lib.kit import add, lerp, mul, norm, sub
 
 
+def dim(color, k):
+    """A darker (k < 1) or lighter '#rrggbb'."""
+    return '#' + ''.join('%02x' % max(0, min(255, round(int(color[i:i + 2], 16) * k))) for i in (1, 3, 5))
+
+
 def blade(base, tip, width, thick, section='ridge', profile=None, curve=0.0, steps=36, name='blade'):
     """A blade standing from base to tip, flat side forward. profile(t) -> width factor (default: a straight
     blade with a point). section: 'ridge' (a lozenge), 'fuller' (a groove down two thirds), 'single' (one edge)."""
@@ -94,6 +99,17 @@ def cut_gem(c, r, depth=0.75, sides=8, rot=(0, 0, 0), name='gem'):
     """A brilliant-cut stone: flat table up, pointed below."""
     o = kit.lathe([(0, 0.42 * r), (0.55 * r, 0.42 * r), (0.98 * r, 0.12 * r), (r, 0.02 * r), (0.55 * r, -0.4 * depth * r), (0, -depth * r)], c=c, seg=sides, rot=rot, name=name)
     return kit.shade_flat(o)
+
+
+def hull(points, name='stone'):
+    """The convex, faceted solid round some points."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(kit.V(p)) for p in points]
+    r = bmesh.ops.convex_hull(bm, input=vs)
+    bmesh.ops.delete(bm, geom=[g for g in set(r['geom_interior'] + r['geom_unused']) if isinstance(g, bmesh.types.BMVert)], context='VERTS')
+    bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return kit.shade_flat(kit.obj_from_bm(bm, name))
 
 
 def spike(base, d, length, r, seg=8):

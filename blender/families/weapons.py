@@ -7,6 +7,7 @@ from lib import kit
 from lib.kit import ball, box, lathe, lerp, limb, ring, tube
 from lib.mats import paint
 
+from . import hilts
 from .shapes import band, blade, chain, coil, rivets, slab, spike
 
 
@@ -15,17 +16,21 @@ def steel(tone='steel', rough=0.28):
 
 
 def sword(length=0.42, width=0.05, thick=0.013, section='fuller', profile=None, curve=0.0, guard='flared', guard_w=0.15, pommel='wheel', grip=0.1,
-          metal=None, fit=None, wrap='#4a2c1a', cord=None):
-    """guard: flared (a cross whose arms widen), bar, disc. pommel: wheel, ball."""
+          metal=None, fit=None, wrap='#4a2c1a', cord=None, wrap_kind='leather', side_by_side=(0,)):
+    """guard: flared (a cross whose arms widen), bar, disc, or one of hilts.GUARDS. pommel: wheel, ball, or one of
+    hilts.POMMELS. side_by_side: where each blade stands across the guard."""
     metal = metal or steel()
     fit = fit or paint('iron', 'metal', rough=0.4)
-    leather = paint(wrap, 'leather', edge=0.5)
+    leather = paint(wrap, wrap_kind, edge=0.5)
     out = []
     g = grip / 2
-    out.append((blade((0, g + 0.012, 0), (0, g + 0.012 + length, 0), width, thick, section, profile, curve), metal, 1.7))
+    for x in side_by_side:
+        out.append((blade((x, g + 0.012, 0), (x, g + 0.012 + length * (1 if x == 0 else 0.93), 0), width, thick, section, profile, curve), metal, 1.7))
     out.append((limb((0, -g, 0), (0, g, 0), 0.0105, 0.0125, bulge=0.002, at=0.5, sq=0.8, name='grip'), leather, 0.8))
     out.append((coil((0, -g + 0.006, 0), (0, g - 0.004, 0), 0.0125, 7, 0.0022), paint(cord or wrap, 'leather', edge=0.8), 0))
-    if guard == 'flared':
+    if guard in hilts.GUARDS:
+        out += hilts.GUARDS[guard](g, guard_w, fit)
+    elif guard == 'flared':
         def arm(u, v):
             x = (u - 0.5) * guard_w
             a = abs(u - 0.5) * 2
@@ -41,7 +46,9 @@ def sword(length=0.42, width=0.05, thick=0.013, section='fuller', profile=None, 
             out.append((ball((k * guard_w / 2, g + 0.008, 0), 0.013), fit, 0.7))
     else:
         out.append((lathe([(0, 0.004), (guard_w / 2, 0.003), (guard_w / 2, -0.004), (0, -0.004)], c=(0, g + 0.006, 0), seg=32), fit, 1.0))
-    if pommel == 'wheel':
+    if pommel in hilts.POMMELS:
+        out += hilts.POMMELS[pommel](-g, fit)
+    elif pommel == 'wheel':
         o = lathe([(0, 0.015), (0.011, 0.015), (0.014, 0.0115), (0.021, 0.0105), (0.026, 0.005), (0.026, -0.005), (0.021, -0.0105), (0.014, -0.0115), (0.011, -0.015), (0, -0.015)], c=(0, -g - 0.022, 0), rot=(math.pi / 2, 0, 0), seg=12)
         out.append((kit.shade_flat(o), fit, 1.0))
         out.append((ball((0, -g - 0.05, 0), 0.0055), fit, 0.4))
@@ -50,7 +57,27 @@ def sword(length=0.42, width=0.05, thick=0.013, section='fuller', profile=None, 
     return out
 
 
-def axe(length=0.62, blades=2, reach=0.125, height=0.21, neck=0.05, metal=None, edge=None, wood='#5a3c24', fit=None, top='spike', grip_at=0.35, bands=(0.2, 0.42, 0.62)):
+def axehead(k, hy, reach, height, neck, metal, edge, fit, beard=0.0):
+    """One crescent blade beside a haft at height hy, towards k (-1 or 1). beard: how far its foot hangs."""
+    out = []
+    def crescent(u, v, lo=0.0, hi=1.0):
+        uu = lo + (hi - lo) * u
+        s = (v - 0.5) * 2
+        horn = 1.0
+        hh = neck / 2 + (height / 2 - neck / 2) * uu ** 1.7
+        x = 0.008 + reach * uu * (1 - 0.34 * abs(s) ** 2.2 * uu)
+        return (k * x, hy + s * hh * horn * (1 + beard * uu ** 2 if s < 0 else 1))
+    th = lambda u, v: 0.026 * (1 - u) ** 0.8 + 0.0075 * (1 - max(0, (u - 0.75) / 0.25)) + 0.0008
+    out.append((slab(crescent, th, nu=20, nv=28, name='axehead'), metal, 1.7))
+    lip = lambda u, v, c=crescent: c(u, v, lo=0.83, hi=1.004)
+    out.append((slab(lip, lambda u, v: 0.0105 * (1 - u) + 0.0008, nu=4, nv=28, name='edge'), edge, 1.2))
+    for s in (-1, 1):  # an engraved line following the edge
+        pts = [crescent(0.68, 0.12 + 0.76 * i / 10) for i in range(11)]
+        out.append((tube([(p[0], p[1], s * 0.0085) for p in pts], 0.0016, seg=5, samples=1), fit, 0))
+    return out
+
+
+def axe(length=0.62, blades=2, reach=0.125, height=0.21, neck=0.05, metal=None, edge=None, wood='#5a3c24', fit=None, top='spike', grip_at=0.35, bands=(0.2, 0.42, 0.62), beard=0.0, wrap='#3a2416'):
     """A crescent axe; the grip (origin) lies grip_at of the way up the haft."""
     metal = metal or paint('#8b9097', 'metal', rough=0.42)
     edge = edge or steel('#c4cad2', 0.24)
@@ -63,22 +90,9 @@ def axe(length=0.62, blades=2, reach=0.125, height=0.21, neck=0.05, metal=None, 
     for t in bands:
         y = y0 + (hy - height * 0.3 - y0) * t / max(bands)
         out.append((band((0, y - 0.008, 0), (0, y + 0.008, 0), 0, 1, 0.0148, 0.0148), fit, 0.4))
-    out.append((coil((0, -0.05, 0), (0, 0.05, 0), 0.0132, 8, 0.0024), paint('#3a2416', 'leather', edge=0.6), 0))
+    out.append((coil((0, -0.05, 0), (0, 0.05, 0), 0.0132, 8, 0.0024), paint(wrap, 'leather', edge=0.6), 0))
     for k in ((-1, 1) if blades == 2 else (1,)):
-        def crescent(u, v, k=k, lo=0.0, hi=1.0):
-            uu = lo + (hi - lo) * u
-            s = (v - 0.5) * 2
-            horn = 1.0
-            hh = neck / 2 + (height / 2 - neck / 2) * uu ** 1.7
-            x = 0.008 + reach * uu * (1 - 0.34 * abs(s) ** 2.2 * uu)
-            return (k * x, hy + s * hh * horn)
-        th = lambda u, v: 0.026 * (1 - u) ** 0.8 + 0.0075 * (1 - max(0, (u - 0.75) / 0.25)) + 0.0008
-        out.append((slab(crescent, th, nu=20, nv=28, name='axehead'), metal, 1.7))
-        lip = lambda u, v, c=crescent: c(u, v, lo=0.83, hi=1.004)
-        out.append((slab(lip, lambda u, v: 0.0105 * (1 - u) + 0.0008, nu=4, nv=28, name='edge'), edge, 1.2))
-        for s in (-1, 1):  # an engraved line following the edge
-            pts = [crescent(0.68, 0.12 + 0.76 * i / 10) for i in range(11)]
-            out.append((tube([(p[0], p[1], s * 0.0085) for p in pts], 0.0016, seg=5, samples=1), fit, 0))
+        out += axehead(k, hy, reach, height, neck, metal, edge, fit, beard)
     out.append((band((0, hy - neck * 0.62, 0), (0, hy + neck * 0.62, 0), 0, 1, 0.022, 0.022, seg=8), fit, 0.9))
     if blades == 1:
         out.append((spike((-0.015, hy, 0), (-1, 0, 0), 0.07, 0.013, 6), metal, 0.7))

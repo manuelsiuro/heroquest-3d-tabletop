@@ -57,6 +57,7 @@ def lowpoly(high, tris, name):
             m.use_collapse_triangulate = True
             kit.apply_mod(c, m)
         c.data.materials.clear()
+        c.data.polygons.foreach_set('material_index', [0] * len(c.data.polygons))
         at = c.data.attributes.new('uvk', 'FLOAT', 'FACE')
         at.data.foreach_set('value', np.full(len(c.data.polygons), uvk, dtype=np.float32))
         lows.append(c)
@@ -68,13 +69,46 @@ def lowpoly(high, tris, name):
     return low
 
 
+def _overlap(me, uv, size=512):
+    """The share of the used texture that more than one triangle claims."""
+    me.calc_loop_triangles()
+    tri = np.empty(len(me.loop_triangles) * 3, dtype=np.int32)
+    me.loop_triangles.foreach_get('loops', tri)
+    count = np.zeros((size, size), dtype=np.int32)
+    for t in uv[tri].reshape(-1, 3, 2) * size:
+        x0, y0 = np.clip(np.floor(t.min(axis=0)).astype(int), 0, size - 1)
+        x1, y1 = np.clip(np.ceil(t.max(axis=0)).astype(int), 0, size - 1)
+        x, y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        e = [(t[(i + 1) % 3][0] - t[i][0]) * (y - t[i][1]) - (t[(i + 1) % 3][1] - t[i][1]) * (x - t[i][0]) for i in range(3)]
+        inside = ((e[0] > 0) & (e[1] > 0) & (e[2] > 0)) | ((e[0] < 0) & (e[1] < 0) & (e[2] < 0))
+        count[y0:y1 + 1, x0:x1 + 1] += inside
+    return float((count > 1).sum()) / max(1, int((count > 0).sum()))
+
+
 def unwrap(low):
     from bpy_extras import mesh_utils
 
+    # big islands bake best, but a curled part (a rolled scroll, a tail) can fold over itself: its two
+    # layers would share texels. Then flatter, smaller islands are used.
+    best = None
+    for angle in (84, 70, 55, 40):
+        kit.activate(low)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0.003, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        uv = np.empty(len(low.data.loops) * 2, dtype=np.float32)
+        low.data.uv_layers.active.data.foreach_get('uv', uv)
+        share = _overlap(low.data, uv.reshape(-1, 2))
+        if best is None or share < best[0] * 0.5:
+            best = (share, uv)
+        if best[0] < 0.001:
+            break
+    low.data.uv_layers.active.data.foreach_set('uv', best[1])
     kit.activate(low)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(84), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action='SELECT')
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode='OBJECT')
     # more texture for the parts that deserve it (faces), less for the base

@@ -24,6 +24,31 @@ def nearest(tree, p):
     return kit.F(loc), kit.F(nor)
 
 
+def spread(o, gap, rnd, keep=None):
+    """Points scattered over a surface, no two nearer than `gap`: [(point, normal), ...]. keep(p, n) filters."""
+    a, n = kit.coords(o), kit.normals(o)
+    order = list(range(len(a)))
+    rnd.shuffle(order)
+    grid, out = {}, []
+    for i in order:
+        c = tuple(int(x // gap) for x in a[i])
+        near = (q for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for q in grid.get((c[0] + dx, c[1] + dy, c[2] + dz), ()))
+        if any(((a[i] - q) ** 2).sum() < gap * gap for q in near):
+            continue
+        p, nn = kit.F(a[i]), kit.F(n[i])
+        if keep and not keep(p, nn):
+            continue
+        grid.setdefault(c, []).append(a[i])
+        out.append((p, nn))
+    return out
+
+
+def along(d, n):
+    """Direction d laid flat on a surface with normal n."""
+    k = sum(d[i] * n[i] for i in range(3))
+    return kit.norm(kit.sub(d, kit.mul(n, k)))
+
+
 def groove(o, path, r, depth):
     """Cuts one groove along a polyline (its depth does not pile up where segments meet)."""
     a = kit.coords(o)

@@ -10,6 +10,10 @@ not have is ignored, so one plan serves figures with or without a jaw, wings or 
   scorpion  a spider whose claws are clawL/R (pinchL/R) and whose tail is tail1..5
   floater   hangs in the air: hips, head (the whole body), lidT/lidB, tail1.. hanging
   blob      a mound in three layers: hips, torso, head, and lobes lobe1..4
+  flyer     hangs on beating wings: hips, torso, head, wingL/R (tipL/R), legL/R, shinL/R, tail1..3, arms if any
+  kraken    a body ('hips', 'head') on eight arms spread over the ground: tent1..8 and their tips curl1..8
+
+Any figure may also have more heads (headB, headC on necks neckB, neckC…) or folded wings: the extras below move them.
 """
 
 import math
@@ -336,6 +340,162 @@ def blob_walk(A, m, H, ph):
     A('$pos', 0, max(0.0, math.sin(ph)) * 0.02 * H, math.sin(ph) * 0.02 * H)
 
 
+# ---------------------------------------------------------------- flyer
+
+
+def _beat(a):
+    p = {}
+    for s, k in SIDES:
+        p['wing' + s] = (0, 0, k * a)
+        p['tip' + s] = (0, 0, k * a * 0.7)
+    return p
+
+
+def flyer_clips(m, H, biped):
+    P = _pos(H, 0.8)
+    legs = lambda a, b=0.4: {'legL': (a, 0, 0), 'legR': (a, 0, 0), 'shinL': (b, 0, 0), 'shinR': (b, 0, 0)}
+    rear = {**_beat(0.7), **legs(-0.2), 'hips': (-0.35, 0, 0), 'head': (0.2, 0, 0), '$pos': P(0, 0.08, -0.08)}
+    dive = {**_beat(-0.5), **legs(-1.1, 0.2), 'hips': (0.25, 0, 0), 'head': (-0.3, 0, 0), 'jaw': (0.6, 0, 0), '$pos': P(0, -0.06, 0.14)}
+    call = {**_beat(0.5), 'hips': (-0.15, 0, 0), 'head': (-0.35, 0, 0), 'jaw': (0.7, 0, 0), '$pos': P(0, 0.05, 0)}
+    fall = {**_beat(-0.7), **legs(0.5, 0.8), 'hips': (0.9, 0.2, 0.3), 'head': (0.4, 0.3, 0), 'jaw': (0.3, 0, 0), 'armL': (0.3, 0, 0.4), 'armR': (0.3, 0, -0.4), '$pos': P(0, -m.get('drop', 0.2), 0)}
+    return dict(
+        attack=[(0, {}), (0.42, rear, 'out'), (0.6, dive, 'in'), (0.74, dive), (1, {})],
+        shoot=[(0, {}), (0.4, rear, 'out'), (0.56, {**dive, '$pos': P(0, 0.02, 0.04)}, 'in'), (0.75, dive), (1, {})],
+        cast=[(0, {}), (0.35, call, 'out'), (0.55, {**call, **_beat(-0.3)}), (0.75, call), (1, {})],
+        cheer=[(0, {}), (0.2, call, 'out'), (0.4, {**call, **_beat(-0.5), '$pos': P(0, 0, 0)}), (0.6, call), (0.8, {**call, **_beat(-0.5)}), (1, {})],
+        hit=[(0, {}), (0.28, {**_beat(0.5), 'hips': (-0.4, 0.2, 0.15), 'head': (-0.3, 0, 0), '$pos': P(0, 0.02, -0.1)}, 'out'), (1, {})],
+        death=[(0, {}), (0.2, {**call, 'hips': (-0.4, 0, 0)}, 'out'), (0.7, {**fall, **_beat(0.4)}, 'in'), (1, fall, 'io')],
+    )
+
+
+def flyer_idle(A, m, H, w, br, look):
+    f = 4 if m.get('flutter') else 2  # wing beats in a loop: small wings beat faster
+    for s, k in SIDES:
+        A('wing' + s, 0, 0, k * math.sin(w * f) * 0.42)
+        A('tip' + s, 0, 0, k * math.sin(w * f - 0.9) * 0.35)
+        A('leg' + s, math.sin(w * 2 + k) * 0.08)
+        A('arm' + s, br * 0.05, 0, k * br * 0.04)
+    A('head', math.sin(w) * 0.05, look * 0.15)
+    A('jaw', (0.5 + 0.5 * math.sin(3 * w)) * 0.1)
+    for i in (1, 2, 3):
+        A('tail%d' % i, math.sin(w * 2 - i) * 0.08, math.sin(w - i) * 0.08)
+    A('$pos', 0, -math.sin(w * f - 0.6) * 0.022 * H)
+
+
+def flyer_walk(A, m, H, ph):
+    for s, k in SIDES:
+        A('wing' + s, 0, 0, k * math.sin(ph * 2) * 0.5)
+        A('tip' + s, 0, 0, k * math.sin(ph * 2 - 0.9) * 0.4)
+        A('leg' + s, 0.35)
+    A('hips', 0.2)
+    A('head', -0.15)
+    for i in (1, 2, 3):
+        A('tail%d' % i, 0.1, math.sin(ph - i) * 0.12)
+    A('$pos', 0, -math.sin(ph * 2 - 0.6) * 0.03 * H)
+
+
+# ---------------------------------------------------------------- kraken
+
+
+def _arms(root, tip, side=0.0):
+    """Each arm turns up (root) and curls (tip) about its own axis, away from the body."""
+    p = {}
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        x, z = -math.cos(a), math.sin(a)  # the axis that lifts an arm lying along (sin a, cos a)
+        f = 1.0 if math.cos(a) > 0 else 0.45
+        p['tent%d' % (i + 1)] = (x * root * f, side, z * root * f)
+        p['curl%d' % (i + 1)] = (x * tip * f, side, z * tip * f)
+    return p
+
+
+def kraken_clips(m, H, biped):
+    P = _pos(H, 0.8)
+    up = {**_arms(0.75, 0.6), 'head': (-0.25, 0, 0), '$pos': P(0, 0.03, -0.05)}
+    slam = {**_arms(-0.08, -0.2), 'head': (0.35, 0, 0), '$pos': P(0, -0.02, 0.08)}
+    return dict(
+        attack=[(0, {}), (0.45, up, 'out'), (0.62, slam, 'in'), (0.78, slam), (1, {})],
+        shoot=[(0, {}), (0.4, {**_arms(0.2, 0.4), 'head': (-0.3, 0, 0)}, 'out'), (0.56, {**_arms(0.05, 0), 'head': (0.3, 0, 0), '$pos': P(0, 0, 0.04)}, 'in'), (1, {})],
+        cast=[(0, {}), (0.35, {**_arms(0.6, 0.7, 0.15), 'head': (-0.15, 0.2, 0)}, 'out'), (0.7, {**_arms(0.65, 0.4, -0.15), 'head': (-0.15, -0.2, 0)}), (1, {})],
+        cheer=[(0, {}), (0.25, up, 'out'), (0.5, {**_arms(0.3, 0.1, 0.2)}), (0.75, up), (1, {})],
+        hit=[(0, {}), (0.28, {**_arms(0.25, 0.4), 'head': (-0.3, 0.15, 0.1), '$pos': P(0, 0, -0.06)}, 'out'), (1, {})],
+        death=[(0, {}), (0.2, up, 'out'), (1, {**_arms(-0.03, 0.1, 0.12), 'head': (0.95, 0.2, 0.35), '$pos': P(0, -0.05, 0)}, 'io')],
+    )
+
+
+def kraken_idle(A, m, H, w, br, look):
+    A('head', br * 0.03, look * 0.08, math.sin(w) * 0.04)
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        t = 0.07 + 0.09 * math.sin(w * 2 + i * 1.7)
+        c = 0.16 * math.sin(w * 2 + i * 1.7 - 1)
+        A('tent%d' % (i + 1), -math.cos(a) * max(0, t), math.sin(w + i) * 0.05, math.sin(a) * max(0, t))
+        A('curl%d' % (i + 1), -math.cos(a) * c, math.sin(w + i * 1.3) * 0.1, math.sin(a) * c)
+
+
+def kraken_walk(A, m, H, ph):
+    A('head', 0.1, 0, math.sin(ph) * 0.05)
+    for i in range(8):
+        a = (i + 0.5) / 8 * 2 * math.pi
+        t = max(0.0, math.sin(ph + i * math.pi)) * 0.3
+        A('tent%d' % (i + 1), -math.cos(a) * t, math.cos(ph + i * math.pi) * 0.12, math.sin(a) * t)
+        A('curl%d' % (i + 1), -math.cos(a) * t, 0, math.sin(a) * t)
+    A('$pos', 0, math.sin(ph * 2) * 0.01 * H)
+
+
+# ---------------------------------------------------------------- extra heads, folded wings, a tail on two legs
+
+NECKS = ('B', 'C', 'D', 'E', 'F', 'G')
+
+
+def extras_clips(clips, plan):
+    """More heads follow the first a little out of step."""
+    out = {}
+    for name, keys in clips.items():
+        new = []
+        for k in keys:
+            pose, more = k[1], {}
+            for i, n in enumerate(NECKS):
+                f = (0.75, 1.15, 0.9, 1.05, 0.7, 1.1)[i]
+                for src, dst in (('head', 'head' + n), ('neck1', 'neck' + n), ('jaw', 'jaw' + n)):
+                    if src in pose:
+                        v = pose[src]
+                        more[dst] = (v[0] * f, v[1] + (0.12 if i % 2 else -0.12), v[2])
+            if plan == 'biped' and name in ('attack', 'cast', 'cheer') and pose:
+                for s, q in SIDES:
+                    more['wing' + s] = (0, 0, q * 0.4)
+                more['jaw'] = (0.4, 0, 0)
+            new.append((k[0], {**more, **pose}, *k[2:]))
+        out[name] = new
+    return out
+
+
+def extras_idle(pose, A, w, br, plan):
+    for i, n in enumerate(NECKS):
+        ph = 1.3 * (i + 1)
+        A('neck' + n, math.sin(w * 2 + ph) * 0.05, math.sin(w + ph) * 0.09, math.sin(w + ph * 2) * 0.05)
+        A('head' + n, math.sin(w + ph) * 0.06, math.sin(w + ph + 1) * 0.15)
+        A('jaw' + n, max(0.0, math.sin(w * 2 + ph)) ** 4 * 0.3)
+    if plan == 'biped':
+        for s, k in SIDES:
+            A('wing' + s, 0, 0, k * (0.05 * br + 0.05 * math.sin(w)))
+            A('tip' + s, 0, 0, k * 0.06 * math.sin(2 * w - 0.6))
+        for i in (1, 2, 3):
+            A('tail%d' % i, 0, math.sin(w * 2 - i * 0.8) * 0.13)
+        A('jaw', max(0.0, math.sin(w * 2)) ** 4 * 0.1)
+
+
+def extras_walk(pose, A, ph, plan):
+    for i, n in enumerate(NECKS):
+        A('neck' + n, math.sin(ph * 2 + i) * 0.05, math.sin(ph + i) * 0.08)
+        A('head' + n, -math.sin(ph * 2 + i) * 0.05)
+    if plan == 'biped':
+        for s, k in SIDES:
+            A('wing' + s, 0, 0, k * (0.08 + 0.08 * math.sin(ph * 2)))
+        for i in (1, 2, 3):
+            A('tail%d' % i, 0, math.sin(ph - i * 0.8) * 0.16)
+
+
 PLANS = {
     'legless': (legless_clips, legless_idle, legless_walk),
     'centaur': (centaur_clips, centaur_idle, centaur_walk),
@@ -343,4 +503,6 @@ PLANS = {
     'serpent': (serpent_clips, serpent_idle, serpent_walk),
     'floater': (floater_clips, floater_idle, floater_walk),
     'blob': (blob_clips, blob_idle, blob_walk),
+    'flyer': (flyer_clips, flyer_idle, flyer_walk),
+    'kraken': (kraken_clips, kraken_idle, kraken_walk),
 }

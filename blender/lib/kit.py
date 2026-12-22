@@ -125,6 +125,14 @@ def delete(o):
         bpy.data.meshes.remove(me)
 
 
+def clear_leftovers(keep):
+    """Deletes the meshes a recipe made on the way and did not add (a trial shape, a tool): anything left
+    in the scene would shade the bake and show in the pictures."""
+    names = {o.name for o in keep}
+    for o in [o for o in bpy.context.scene.objects if o.type == 'MESH' and o.name not in names]:
+        delete(o)
+
+
 def tri_count(o):
     return sum(len(p.vertices) - 2 for p in o.data.polygons)
 
@@ -586,9 +594,9 @@ def deform(o, fn):
 def aim(o, direction, at=(0, 0, 0), roll=0.0):
     """Points a shape built along +y (a spike, a tube, a blade) along `direction`, turned by
     `roll` about that direction, and moves it to `at`. Figure coordinates."""
-    d = Vector(F(direction)).normalized()
-    q = Vector(F((0, 1, 0))).rotation_difference(d)
-    m = Matrix.Translation(Vector(F(at))) @ (Matrix.Rotation(roll, 4, d) @ q.to_matrix().to_4x4())
+    d = V(direction).normalized()
+    q = V((0, 1, 0)).rotation_difference(d)
+    m = Matrix.Translation(V(at)) @ (Matrix.Rotation(roll, 4, d) @ q.to_matrix().to_4x4())
     o.data.transform(m)
     o.data.update()
     return o
@@ -631,7 +639,8 @@ def curvature(o):
     # world units, a narrow blur minus a wide one), so a thin limb does not count as a bulge.
     # The blur is counted in edges, so a finer mesh (a head) needs more passes to cover the
     # same distance; without that, remesh ripple on a smooth dome is painted as a rash of dots.
-    k = d * 0.02 / L
+    # (a few very short edges must not outweigh all others and whiten everything near them)
+    k = d * 0.02 / np.maximum(L, 0.35 * np.median(L))
     fine_mesh = float(np.clip(0.0055 / max(np.median(L), 1e-6), 1.0, 3.0))
     near = relax(k, int(round(5 * fine_mesh ** 2)))
     far = relax(near, int(round(36 * fine_mesh ** 2)))

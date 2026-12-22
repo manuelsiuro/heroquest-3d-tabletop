@@ -324,6 +324,7 @@ def idle_pose(m, H, u):
         A('tail1', 0, wag * 0.25)
         A('tail2', 0, wag * 0.3)
         A('tail3', 0, wag * 0.35)
+    plans.extras_idle(pose, A, w, br, m['plan'])
     if m['twitch'] > 0:
         tw = max(0.0, math.sin(w + 2.2)) ** 12
         A('head', 0, tw * 0.5 * m['twitch'], tw * 0.2 * m['twitch'])
@@ -380,6 +381,7 @@ def walk_pose(m, H, u):
         A('tail1', -0.2, math.sin(ph) * 0.2)
         A('tail2', 0, math.sin(ph + 0.6) * 0.25)
         A('$pos', 0, (abs(math.sin(ph * 2)) - 0.5) * 0.02 * H)
+    plans.extras_walk(pose, A, ph, m['plan'])
     return pose
 
 
@@ -397,6 +399,7 @@ def build_actions(rig, motion, H):
     else:
         clips = quad_clips(H) if plan == 'quad' else spider_clips(H) if plan == 'spider' else biped_clips(m, H)
     clips.update(m.get('clips') or {})
+    clips = plans.extras_clips(clips, plan)
     sp = 1 - m['heavy'] * 0.45
     todo = [('idle', 2 * (2 * math.pi) / (1.7 * sp), lambda u: idle_pose(m, H, u)), ('walk', 1 / m['cadence'], lambda u: walk_pose(m, H, u))]
     for name in ('attack', 'shoot', 'cast', 'hit', 'death', 'cheer'):

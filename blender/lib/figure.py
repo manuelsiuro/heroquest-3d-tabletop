@@ -137,6 +137,7 @@ class Figure:
             else:
                 rigmod.rigid(o, p['bone'] or 'root')
             high.append((o, p['detail'], p['uv']))
+        kit.clear_leftovers([o for o, _, _ in high] + [g['obj'] for g in self.ghosts])
         for o, _, _ in high:
             kit.curvature(o)
         log(f'high detail: {len(high)} objects, {sum(kit.tri_count(o) for o, _, _ in high)} tris ({time.time() - t0:.1f}s)')
@@ -161,6 +162,9 @@ class Figure:
         bpy.ops.object.transform_apply(location=True, rotation=False, scale=False)
         for b in rig.obj.data.bones:
             rig.rest[b.name] = b.matrix_local.to_3x3()
+
+        if os.environ.get('DRAFT'):  # a quick look at the sculpt: no game mesh, no bake, no export
+            return self._draft([o for o, _, _ in high])
 
         low = gamemesh.lowpoly(high, int(self.tris * (1 - self.ghost_share)) if self.ghosts else self.tris, self.name)
         log(f'game mesh: {kit.tri_count(low)} tris, {len(low.data.vertices)} verts')
@@ -205,6 +209,18 @@ class Figure:
         if preview:
             bake.preview(arm, low, os.path.join(ROOT, OUTPUT['previews'], self.name + '.jpg'), self.height + PLINTH)
         log(f'done in {time.time() - t0:.1f}s')
+
+    def _draft(self, objs):
+        from . import bake, gamemesh
+
+        arm = self.rig.obj
+        if self.ghosts:
+            objs.append(gamemesh.ghost_layer(self.ghosts, self.name, int(self.tris * self.ghost_share)))
+        for o in objs:
+            o.parent = arm
+            o.modifiers.new('rig', 'ARMATURE').object = arm
+        anim.build_actions(self.rig, self.motion, self.height)
+        bake.preview(arm, objs[0], os.path.join(ROOT, 'out/draft', self.name + '.jpg'), self.height + PLINTH, samples=10)
 
     def _fuse(self, s, names):
         objs = [o for o, _ in s.members]

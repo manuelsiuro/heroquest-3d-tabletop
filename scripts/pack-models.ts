@@ -2,14 +2,14 @@
 // (public/models/*.glb): WebP textures, quantised attributes, meshopt compression.
 //   npx tsx scripts/pack-models.ts [id…]
 //   npx tsx scripts/pack-models.ts --catalogue [id…]   blender/out/catalogue → public/bestiary and public/relics
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune, resample, textureCompress } from '@gltf-transform/functions';
+import { cloneDocument, dedup, meshopt, prune, resample, textureCompress } from '@gltf-transform/functions';
 import sharp from 'sharp';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { CATALOGUE, modelPath } from '../src/content/catalogue';
+import { CATALOGUE, CATALOGUE_BUDGET, modelPath } from '../src/content/catalogue';
 
 const args = process.argv.slice(2);
 const catalogue = args[0] === '--catalogue';
@@ -61,18 +61,28 @@ for (const f of files) {
     }
   }
   // keep bones the mesh does not deform (the casting socket) and the figure's custom properties
-  await doc.transform(
-    dedup(),
-    resample(),
-    prune({ keepLeaves: true, keepExtras: true }),
-    // one lossy encode per map: colour can take the most, the normal map the least
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^baseColor/, quality: Q.color, effort: 100, ...resize(0) }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^emissive/, quality: Q.glow, effort: 100, ...resize(1) }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^normal/, quality: Q.normal, effort: 100, ...resize(1) }),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(occlusion|metallicRoughness)/, quality: Q.orm, effort: 100, ...resize(1) }),
-    meshopt(catalogue ? { encoder: MeshoptEncoder, level: 'high', quantizePosition: 12, quantizeNormal: 8, quantizeTexcoord: 11, quantizeWeight: 8 } : { encoder: MeshoptEncoder, level: 'medium' })
-  );
-  await io.write(`${out(id)}.glb`, doc);
+  // a catalogue model over its limit is encoded again with less picture quality, never past 60 %
+  const limit = entry ? CATALOGUE_BUDGET[entry.boss ? 'boss' : entry.kind].bytes : Infinity;
+  let packed: Uint8Array;
+  let q = 1;
+  do {
+    const copy = cloneDocument(doc);
+    const quality = (n: number) => Math.round(n * q);
+    await copy.transform(
+      dedup(),
+      resample(),
+      prune({ keepLeaves: true, keepExtras: true }),
+      // one lossy encode per map: colour can take the most, the normal map the least
+      textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^baseColor/, quality: quality(Q.color), effort: 100, ...resize(0) }),
+      textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^emissive/, quality: quality(Q.glow), effort: 100, ...resize(1) }),
+      textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^normal/, quality: quality(Q.normal), effort: 100, ...resize(1) }),
+      textureCompress({ encoder: sharp, targetFormat: 'webp', slots: /^(occlusion|metallicRoughness)/, quality: quality(Q.orm), effort: 100, ...resize(1) }),
+      meshopt(catalogue ? { encoder: MeshoptEncoder, level: 'high', quantizePosition: 12, quantizeNormal: 8, quantizeTexcoord: 11, quantizeWeight: 8 } : { encoder: MeshoptEncoder, level: 'medium' })
+    );
+    packed = await io.writeBinary(copy);
+    q -= 0.1;
+  } while (packed.byteLength > limit && q > 0.55);
+  writeFileSync(`${out(id)}.glb`, packed);
   const picture = join(root, 'blender/out/pictures', `${id}.webp`);
   if (entry?.kind === 'item' && existsSync(picture)) copyFileSync(picture, `${out(id)}.webp`);
   const a = statSync(join(src, f)).size;

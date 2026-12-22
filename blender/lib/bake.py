@@ -89,25 +89,26 @@ def _lift(high, low, ground, dz):
     kit.set_coords(low, a)
 
 
-def bake_all(high, low, size, name, ground=()):
+def bake_all(high, low, size, name, ground=(), reach=1.0):
     """Bakes the sculpt into the game mesh's textures. `ground` lists the sculpt parts of the
     base: the figure is lifted off it while baking, so feet, hems and staff ends do not print
-    themselves (or their shadow) onto the flagstones they stand on."""
+    themselves (or their shadow) onto the flagstones they stand on. `reach` < 1 for thin layers lying
+    close together (a rolled scroll): how far the sculpt is searched from the game mesh."""
     if ground:
         _lift(high, low, ground, LIFT)
     try:
-        return _bake_all(high, low, size, name)
+        return _bake_all(high, low, size, name, reach)
     finally:
         if ground:
             _lift(high, low, ground, -LIFT)
 
 
-def _bake_all(high, low, size, name):
+def _bake_all(high, low, size, name, reach):
     scene = cycles_scene(48)
     bake = scene.render.bake
     bake.use_selected_to_active = True
-    bake.cage_extrusion = 0.012
-    bake.max_ray_distance = 0.03
+    bake.cage_extrusion = 0.012 * reach
+    bake.max_ray_distance = 0.03 * reach
     bake.margin = 10
     bake.margin_type = 'EXTEND'
     bake.use_clear = True
@@ -281,9 +282,9 @@ def export_static(meshes, path):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_animations=False, export_vertex_color='MATERIAL', export_extras=False)
 
 
-def preview(arm, low, path, height):
+def preview(arm, low, path, height, samples=48):
     """A sheet of four views of the finished game model: front, three-quarter, back, and mid-attack."""
-    scene = cycles_scene(48)
+    scene = cycles_scene(samples)
     scene.cycles.use_denoising = True
     scene.render.film_transparent = False
     w = scene.world
