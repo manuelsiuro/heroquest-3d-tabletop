@@ -4,7 +4,7 @@ import { shapeMask } from '../../src/content/delve/roomShapes';
 import { DIR_OF, furnitureTiles } from '../../src/engine/board';
 import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
-import type { PaintTarget, ResizeAnchorOpt, ScenarioChapter, ScenarioPack } from './types';
+import { MAP_MAX, type PaintTarget, type ResizeAnchorOpt, type ScenarioChapter, type ScenarioPack } from './types';
 
 const ROOM_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -64,8 +64,8 @@ export function createBlankQuest(opts: { id?: string; order?: number; w?: number
   const reqW = opts.w ?? 17;
   const reqH = opts.h ?? 11;
   if (reqW !== 17 || reqH !== 11) {
-    const w = Math.max(11, Math.min(256, reqW));
-    const h = Math.max(7, Math.min(256, reqH));
+    const w = Math.max(11, Math.min(MAP_MAX, reqW));
+    const h = Math.max(7, Math.min(MAP_MAX, reqH));
     const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
     const cy = Math.floor(h / 2);
     for (let y = Math.max(1, cy - 2); y <= Math.min(h - 2, cy + 2); y++) {
@@ -502,8 +502,8 @@ export function resizeMap(
   opts: ResizeAnchorOpt = { anchor: 'nw' }
 ): QuestDef {
   const { w, h } = mapSize(q);
-  const tw = Math.max(8, Math.min(256, Math.round(newW)));
-  const th = Math.max(6, Math.min(256, Math.round(newH)));
+  const tw = Math.max(8, Math.min(MAP_MAX, Math.round(newW)));
+  const th = Math.max(6, Math.min(MAP_MAX, Math.round(newH)));
   if (tw === w && th === h) return q;
 
   const dx = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? tw - w : Math.floor((tw - w) / 2);

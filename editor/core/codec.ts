@@ -12,10 +12,6 @@ import { fr } from '../../src/i18n/fr';
 import { isStoryFoe } from './ops';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
 
-function str(v: string): string {
-  return JSON.stringify(v);
-}
-
 const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
 function tsStr(v: string): string {
@@ -50,10 +46,6 @@ function fmtValue(val: unknown): string {
   return String(val);
 }
 
-function fmtObject(val: unknown): string {
-  return fmtValue(val);
-}
-
 export function exportQuestTs(chapter: ScenarioChapter): string {
   const q = chapter.quest;
   let constName = q.id.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'CUSTOM_QUEST';
@@ -70,90 +62,70 @@ export function exportQuestTs(chapter: ScenarioChapter): string {
   lines.push('  map: [');
   for (const row of q.map) lines.push(`    ${tsStr(row)},`);
   lines.push('  ],');
-  lines.push(`  themes: ${fmtObject(q.themes)},`);
+  lines.push(`  themes: ${fmtValue(q.themes)},`);
   lines.push(`  biome: ${tsStr(q.biome)},`);
   lines.push(`  start: [${q.start.map(([x, y]) => `[${x}, ${y}]`).join(', ')}],`);
   if (q.exit) lines.push(`  exit: [${q.exit[0]}, ${q.exit[1]}],`);
-  lines.push(`  doors: [${q.doors.length ? '\n' + q.doors.map((d) => `    ${fmtObject(d)},`).join('\n') + '\n  ' : ''}],`);
+  lines.push(`  doors: [${q.doors.length ? '\n' + q.doors.map((d) => `    ${fmtValue(d)},`).join('\n') + '\n  ' : ''}],`);
   lines.push(
-    `  monsters: [${q.monsters.length ? '\n' + q.monsters.map((m) => `    ${fmtObject(m)},`).join('\n') + '\n  ' : ''}],`
+    `  monsters: [${q.monsters.length ? '\n' + q.monsters.map((m) => `    ${fmtValue(m)},`).join('\n') + '\n  ' : ''}],`
   );
-  lines.push(`  chests: [${q.chests.length ? '\n' + q.chests.map((c) => `    ${fmtObject(c)},`).join('\n') + '\n  ' : ''}],`);
+  lines.push(`  chests: [${q.chests.length ? '\n' + q.chests.map((c) => `    ${fmtValue(c)},`).join('\n') + '\n  ' : ''}],`);
   lines.push(
-    `  furniture: [${q.furniture.length ? '\n' + q.furniture.map((f) => `    ${fmtObject(f)},`).join('\n') + '\n  ' : ''}],`
+    `  furniture: [${q.furniture.length ? '\n' + q.furniture.map((f) => `    ${fmtValue(f)},`).join('\n') + '\n  ' : ''}],`
   );
-  lines.push(`  traps: [${q.traps.length ? '\n' + q.traps.map((t) => `    ${fmtObject(t)},`).join('\n') + '\n  ' : ''}],`);
+  lines.push(`  traps: [${q.traps.length ? '\n' + q.traps.map((t) => `    ${fmtValue(t)},`).join('\n') + '\n  ' : ''}],`);
   if (q.props?.length) {
-    lines.push(`  props: [\n${q.props.map((p) => `    ${fmtObject(p)},`).join('\n')}\n  ],`);
+    lines.push(`  props: [\n${q.props.map((p) => `    ${fmtValue(p)},`).join('\n')}\n  ],`);
   }
   if (q.terrain?.length) {
-    lines.push(`  terrain: [\n${q.terrain.map((t) => `    ${fmtObject(t)},`).join('\n')}\n  ],`);
+    lines.push(`  terrain: [\n${q.terrain.map((t) => `    ${fmtValue(t)},`).join('\n')}\n  ],`);
   }
   if (q.pieces?.length) {
-    lines.push(`  pieces: [\n${q.pieces.map((p) => `    ${fmtObject(p)},`).join('\n')}\n  ],`);
+    lines.push(`  pieces: [\n${q.pieces.map((p) => `    ${fmtValue(p)},`).join('\n')}\n  ],`);
   }
   if (q.companion) lines.push(`  companion: { x: ${q.companion.x}, y: ${q.companion.y} },`);
   if (q.keys?.length) {
-    lines.push(`  keys: [\n${q.keys.map((k) => `    ${fmtObject(k)},`).join('\n')}\n  ],`);
+    lines.push(`  keys: [\n${q.keys.map((k) => `    ${fmtValue(k)},`).join('\n')}\n  ],`);
   }
-  lines.push(`  objective: ${fmtObject(q.objective)},`);
+  lines.push(`  objective: ${fmtValue(q.objective)},`);
   lines.push(`  wanderer: ${tsStr(q.wanderer)},`);
-  if (q.habitats?.length) lines.push(`  habitats: ${fmtObject(q.habitats)},`);
+  if (q.habitats?.length) lines.push(`  habitats: ${fmtValue(q.habitats)},`);
   if (q.depth !== undefined) lines.push(`  depth: ${q.depth},`);
   if (q.prize) lines.push(`  prize: ${tsStr(q.prize)},`);
   if (q.rune) lines.push(`  rune: ${tsStr(q.rune)},`);
-  if (q.traders?.length) lines.push(`  traders: ${fmtObject(q.traders)},`);
+  if (q.traders?.length) lines.push(`  traders: ${fmtValue(q.traders)},`);
   if (q.triggers?.length) {
-    lines.push(`  triggers: [\n${q.triggers.map((tr) => `    ${fmtObject(tr)},`).join('\n')}\n  ],`);
+    lines.push(`  triggers: [\n${q.triggers.map((tr) => `    ${fmtValue(tr)},`).join('\n')}\n  ],`);
   }
   if (q.roomShapes && Object.keys(q.roomShapes).length > 0) {
-    lines.push(`  roomShapes: ${fmtObject(q.roomShapes)},`);
+    lines.push(`  roomShapes: ${fmtValue(q.roomShapes)},`);
   }
   if (q.sidequests?.length) {
-    lines.push(`  sidequests: [\n${q.sidequests.map((sq) => `    ${fmtObject(sq)},`).join('\n')}\n  ],`);
+    lines.push(`  sidequests: [\n${q.sidequests.map((sq) => `    ${fmtValue(sq)},`).join('\n')}\n  ],`);
   }
   lines.push(`  reward: ${q.reward},`);
   lines.push('};');
   return lines.join('\n') + '\n';
 }
 
+/** The rows of `en.ts` and `fr.ts`. Keys and texts come from the author: both are escaped. */
 export function exportI18nSnippets(chapter: ScenarioChapter): { en: string; fr: string } {
-  const id = chapter.quest.id;
+  const { id } = chapter.quest;
   const { i18n } = chapter;
-  const enLines: string[] = [
-    `  'quest.${id}.title': ${str(i18n.title.en)},`,
-    `  'quest.${id}.brief': ${str(i18n.brief.en)},`,
-    `  'quest.${id}.goal': ${str(i18n.goal.en)},`,
+  const under = (prefix: string, rec: Record<string, LocaleText> = {}) => Object.entries(rec).map(([k, v]): [string, LocaleText] => [`${prefix}${k}`, v]);
+  const rows: Array<[string, LocaleText]> = [
+    [`quest.${id}.title`, i18n.title],
+    [`quest.${id}.brief`, i18n.brief],
+    [`quest.${id}.goal`, i18n.goal],
+    ...under('', i18n.bosses),
+    ...under('relic.', i18n.relics),
+    ...under('', i18n.messages),
+    ...under('captive.', i18n.captives),
+    ...under('champion.', i18n.champions),
   ];
-  const frLines: string[] = [
-    `  'quest.${id}.title': ${str(i18n.title.fr)},`,
-    `  'quest.${id}.brief': ${str(i18n.brief.fr)},`,
-    `  'quest.${id}.goal': ${str(i18n.goal.fr)},`,
-  ];
-  for (const [k, v] of Object.entries(i18n.bosses)) {
-    enLines.push(`  '${k}': ${str(v.en)},`);
-    frLines.push(`  '${k}': ${str(v.fr)},`);
-  }
-  for (const [k, v] of Object.entries(i18n.relics)) {
-    enLines.push(`  'relic.${k}': ${str(v.en)},`);
-    frLines.push(`  'relic.${k}': ${str(v.fr)},`);
-  }
-  for (const [k, v] of Object.entries(i18n.messages)) {
-    enLines.push(`  '${k}': ${str(v.en)},`);
-    frLines.push(`  '${k}': ${str(v.fr)},`);
-  }
-  for (const [k, v] of Object.entries(i18n.captives ?? {})) {
-    enLines.push(`  'captive.${k}': ${str(v.en)},`);
-    frLines.push(`  'captive.${k}': ${str(v.fr)},`);
-  }
-  for (const [k, v] of Object.entries(i18n.champions ?? {})) {
-    enLines.push(`  'champion.${k}': ${str(v.en)},`);
-    frLines.push(`  'champion.${k}': ${str(v.fr)},`);
-  }
-  return {
-    en: `// src/i18n/en.ts entries for ${id}\n${enLines.join('\n')}\n`,
-    fr: `// src/i18n/fr.ts entries for ${id}\n${frLines.join('\n')}\n`,
-  };
+  const file = (lang: 'en' | 'fr') => `// src/i18n/${lang}.ts entries for ${id}\n${rows.map(([k, v]) => `  ${tsStr(k)}: ${JSON.stringify(v[lang])},\n`).join('')}`;
+  return { en: file('en'), fr: file('fr') };
 }
 
 const MON_GLYPH: Partial<Record<MonsterType, string>> = {

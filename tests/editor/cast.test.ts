@@ -242,23 +242,23 @@ describe('editor codec and checks for what a game draws', () => {
 
   it('refuses untrusted JSON that names what the game does not know', () => {
     const broken: Array<[string, (q: Record<string, any>) => void]> = [
-      ['unknown kind "dragonlord"', (q) => (q.monsters[0].type = 'dragonlord')],
-      ['unknown kind "constructor"', (q) => (q.monsters[0].type = 'constructor')],
+      ['monster 1: type: unknown "dragonlord"', (q) => (q.monsters[0].type = 'dragonlord')],
+      ['monster 1: type: unknown "constructor"', (q) => (q.monsters[0].type = 'constructor')],
       ['fixed can only be true', (q) => (q.monsters[0].fixed = 'yes')],
-      ['no whole x and y', (q) => (q.monsters[0].x = '3')],
+      ['monster 1: x must be a whole number', (q) => (q.monsters[0].x = '3')],
       ['unknown "excalibur"', (q) => (q.chests.at(-1).finds = ['excalibur'])],
       ['valuables must be a list', (q) => (q.chests.at(-1).valuables = 'garnet')],
       ['unknown "plate"', (q) => (q.chests.at(-1).items = ['plate'])],
-      ['unknown kind "barrel"', (q) => (q.chests.at(-1).kind = 'barrel')],
+      ['kind: unknown "barrel"', (q) => (q.chests.at(-1).kind = 'barrel')],
       ['bounty can only be true', (q) => (q.chests.at(-1).bounty = 1)],
-      ['unknown trader "banker"', (q) => (q.traders[0].trader = 'banker')],
+      ['trader: unknown "banker"', (q) => (q.traders[0].trader = 'banker')],
       ['traders must be a list', (q) => (q.traders = {})],
       ['unknown "moon"', (q) => (q.habitats = ['moon'])],
-      ['depth must be 0 to 2', (q) => (q.depth = 3)],
-      ['unknown prize', (q) => (q.prize = 'gold')],
-      ['unknown rune', (q) => (q.rune = 'oathblade')],
-      ['unknown wanderer', (q) => (q.wanderer = 'cow')],
-      ['has no spawn list', (q) => (q.triggers = [{ id: 'a', when: { kind: 'round', n: 3 } }])],
+      ['depth must be a whole number, 0 to 2', (q) => (q.depth = 3)],
+      ['prize: unknown', (q) => (q.prize = 'gold')],
+      ['rune: unknown', (q) => (q.rune = 'oathblade')],
+      ['wanderer: unknown', (q) => (q.wanderer = 'cow')],
+      ['trigger 1: spawn must be a list', (q) => (q.triggers = [{ id: 'a', when: { kind: 'round', n: 3 } }])],
     ];
     for (const [message, breakIt] of broken) {
       const raw = JSON.parse(serializeScenario(pack()));
