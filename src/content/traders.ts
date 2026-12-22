@@ -27,26 +27,26 @@ export const TRADERS: Record<TraderId, TraderRule> = {
   smith: {
     trades: ['arms'],
     items: ['short_sword', 'staff', 'broadsword', 'war_axe', 'crossbow', 'helm', 'buckler', 'chain_mail', 'plate'],
-    finds: 4,
+    finds: 2,
     services: ['forge'],
   },
   apothecary: {
     trades: ['remedies'],
     items: ['draught', 'poultice', 'holy_water', 'fire_flask', 'smoke_bomb', 'glare_powder', 'warding_salt', 'bull_tonic'],
-    finds: 4,
+    finds: 2,
     services: ['heal'],
   },
-  jeweller: { trades: ['jewels'], items: [], finds: 5 },
-  scribe: { trades: ['arcana'], items: ['ember_scroll'], finds: 4, services: ['focus', 'schools'] },
-  peddler: { trades: ['arms', 'remedies', 'jewels', 'arcana'], items: ['draught', 'lantern_oil', 'trap_kit', 'cave_flare', 'snare_net'], finds: 4 },
+  jeweller: { trades: ['jewels'], items: [], finds: 3 },
+  scribe: { trades: ['arcana'], items: ['ember_scroll'], finds: 2, services: ['focus', 'schools'] },
+  peddler: { trades: ['arms', 'remedies', 'jewels', 'arcana'], items: ['draught', 'lantern_oil', 'trap_kit', 'cave_flare', 'snare_net'], finds: 2 },
 };
 
 export const TRADE = {
   /** A find's price by tier (1 to 5). */
-  price: [0, 80, 140, 220, 330, 480],
+  price: [0, 120, 220, 360, 560, 850],
   /** What a trader pays, as a share of the price: for the goods they deal in, and for any other. */
-  known: 0.5,
-  other: 0.35,
+  known: 0.4,
+  other: 0.25,
   /** The same for gems and valuables, as a share of their gold. */
   gold: 1,
   otherGold: 0.8,

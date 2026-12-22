@@ -33,7 +33,7 @@ for (let floor = 0; floor < floors; floor++) {
   for (let seed = 1; seed <= seeds; seed++) {
     const id = delveId({ size, floors, floor, seed });
     const q = questById(id);
-    const run = playQuest(id, kitFor(q.order), seed, maxRounds);
+    const run = playQuest(id, kitFor(q.order, seed), seed, maxRounds);
     if (run.state.phase === 'won') {
       wins++;
       rounds += run.state.round;
