@@ -1,4 +1,5 @@
-// The Deep Vaults' treasure on the table: a strongbox's lock tried, trade with a trader, a cave flare's light, and the belt items found down there being used.
+// Treasure on the table: a strongbox's lock tried, trade with a trader, a cave flare's light, and
+// the rarer belt items being used.
 
 import type { GameEvent } from '../../engine/types';
 import { t } from '../../i18n';
@@ -46,7 +47,7 @@ export const delveLoot = {
   },
 } satisfies Partial<Handlers>;
 
-/** A Deep Vaults belt item used (the `use` handler's own items come first): its moment before its effects. */
+/** A rarer belt item used (the `use` handler's own items come first): its moment before its effects. */
 export async function delveUse(e: Extract<GameEvent, { t: 'use' }>, cx: AnimCtx) {
   const { world, hooks, pause } = cx;
   const hero = `hero:${e.hero}` as const;

@@ -15,14 +15,14 @@ const counterOf = (id: ConsumableId) => (id in COUNTER ? COUNTER[id as keyof typ
 /** How many of consumable `id` the hero carries. */
 export function consumableCount(p: PartyHero, id: ConsumableId): number {
   const key = counterOf(id);
-  return key ? p[key] : (p.belt?.[id as BeltItem] ?? 0);
+  return key ? p[key] : (p.belt[id as BeltItem] ?? 0);
 }
 
 /** Puts n of a consumable in the hero's pack, in place (n may be negative: never below 0). */
 export function addConsumable(p: PartyHero, id: ConsumableId, n = 1) {
   const key = counterOf(id);
   if (key) p[key] = Math.max(0, p[key] + n);
-  else p.belt = { ...p.belt, [id]: Math.max(0, (p.belt?.[id as BeltItem] ?? 0) + n) };
+  else p.belt = { ...p.belt, [id]: Math.max(0, (p.belt[id as BeltItem] ?? 0) + n) };
 }
 
 /** A copy of the hero with n more (or fewer, never below 0) of a consumable. */

@@ -17,9 +17,9 @@ export const HERO_ORDER = ['sellsword', 'runesmith', 'ranger', 'arcanist'] as co
 export type HeroClass = (typeof HERO_ORDER)[number];
 
 /**
- * The monster kinds. After the Hollow King come the Deep Vaults' own (content/delve/enemies.ts places
- * them on generated floors only): three figures of their own, then variants drawn with another
- * kind's figure (`base` in content/monsters.ts). New kinds go at the end.
+ * The monster kinds. After the Hollow King come those a generated floor is spiced with
+ * (content/delve/enemies.ts): three figures of their own, then variants drawn with another kind's
+ * figure (`base` in content/monsters.ts). New kinds go at the end.
  */
 export const MONSTER_TYPES = [
   'goblin',
@@ -40,9 +40,9 @@ export const MONSTER_TYPES = [
   'bone_knight',
   'hound_alpha',
 ] as const;
-/** The kinds with rules written one by one (the written quests' and the Deep Vaults' first ones). */
+/** The kinds with rules written one by one. */
 export type BaseMonster = (typeof MONSTER_TYPES)[number];
-/** Any kind: those, and the catalogue's creatures (content/bestiary), met only in the Deep Vaults. */
+/** Any kind: those, and the catalogue's creatures (content/bestiary). */
 export type MonsterType = BaseMonster | CreatureId;
 
 export type School = 'ember' | 'frost' | 'storm' | 'grove';
@@ -89,8 +89,7 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
 /**
- * Consumables any hero may carry on the belt and use as their action. The last six are found only
- * in the Deep Vaults (DELVE_BELT_ITEMS; never sold in the Armory).
+ * Consumables any hero may carry on the belt and use as their action.
  */
 export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil', 'poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const;
 export type BeltItem = (typeof BELT_ITEMS)[number];
@@ -109,7 +108,6 @@ export const TRINKETS = [
   'hunters_fang',
   'lantern_shard',
   'quickdraw_glove',
-  // found only in the Deep Vaults (DELVE_TRINKETS): never offered in a written quest
   'magpie_charm',
   'picklock_ring',
   'herb_pouch',
@@ -118,14 +116,14 @@ export const TRINKETS = [
 export type TrinketId = (typeof TRINKETS)[number];
 
 /**
- * Valuables: gems, idols and purses found in the Deep Vaults. A hero carries them through the
- * floor; they are sold for gold at its end (see content/delveLoot.ts). A hero who falls loses them.
+ * Valuables: gems, idols and purses found in chests, that a trader pays gold for (VALUABLE_GOLD in
+ * content/delveLoot.ts). A hero who falls loses those they carried.
  */
 export const VALUABLES = ['garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire'] as const;
 export type ValuableId = (typeof VALUABLES)[number];
 
 /**
- * Kinds of chest on a Deep Vaults floor (a written quest's chests have none): a small chest, an
+ * Kinds of chest (a written quest's may have none: a plain one): a small chest, an
  * ornate one (better loot), a locked strongbox (a lock to pick), a trapped chest (looks plain), a
  * heap of loot and a weapon rack to search.
  */
@@ -155,7 +153,7 @@ export type XpReason = 'kill' | 'assist' | 'secret' | 'chest' | 'door' | 'seal' 
  * floor to floor of the run and starts again with a new delve.
  */
 export interface HeroGrowth {
-  /** The run it belongs to (see delveRun in engine/growth.ts). */
+  /** The run it belongs to (delveRun in engine/growth.ts). */
   run: string;
   xp: number;
   /** 1 to MAX_LEVEL. */
@@ -192,7 +190,7 @@ export type FurnitureType =
   | 'pillar'
   | 'rubble'
   | 'well'
-  // delve floors only (the written quests use none of these)
+  // scattered by the generator
   | 'fountain'
   | 'broken_statue'
   | 'candelabrum'
@@ -210,7 +208,7 @@ export type RoomShape = (typeof ROOM_SHAPES)[number];
 
 /**
  * The setting of a whole quest: its stone, light, air and background sound. No effect on the rules
- * (but for its dungeon event cards). From 0.9: a churchyard at night (no ceiling, low broken walls),
+ * (but for its dungeon event cards). Among them a churchyard at night (no ceiling, low broken walls),
  * raw caves with chasms and ledges, a drowned town quarter, a vast collapsing hall.
  */
 export const BIOMES = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'] as const;
@@ -520,9 +518,9 @@ export interface PartyHero {
   holyWater: number;
   trapKits: number;
   /** Fire flasks, smoke bombs, ember scrolls and the like. */
-  belt?: Partial<Record<BeltItem, number>>;
+  belt: Partial<Record<BeltItem, number>>;
   schools: School[];
-  /** The one trinket the hero wears (from 0.8). */
+  /** The one trinket the hero wears. */
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
   growth?: HeroGrowth;
@@ -569,9 +567,9 @@ export interface HeroState extends PartyHero {
   keys?: KeyColor[];
   /** A bull tonic drunk: attack dice added to the hero's next attack. */
   might?: number;
-  /** Caught in a gloom weaver's web: the round in which this hero cannot move (Deep Vaults only). */
+  /** Caught in a gloom weaver's web: the round in which this hero cannot move. */
   webbed?: number;
-  /** Ailments a Deep Vaults creature left (content/bestiary/traits.ts): their strength and the rounds left. */
+  /** Ailments a catalogue creature left (content/bestiary/traits.ts): their strength and the rounds left. */
   ails?: Partial<Record<Ail, AilState>>;
   /** The echo talent kept a spell already on this floor. */
   echoed?: boolean;
@@ -695,7 +693,7 @@ export interface ChestState {
   trap: number;
   opened: boolean;
   key?: KeyColor;
-  /** Deep Vaults only (see ChestDef). */
+  /** See ChestDef. */
   kind?: ChestKind;
   valuables?: ValuableId[];
   locked?: boolean;
@@ -731,7 +729,7 @@ export interface LootState {
   y: number;
   gold: number;
   items: ConsumableId[];
-  /** Deep Vaults only: finds a named foe or an elite left. */
+  /** Finds it left (always one from a boss or a named foe). */
   finds?: FindId[];
 }
 
@@ -835,7 +833,7 @@ export interface GameState {
   keys?: KeyDef[];
   /** A delve floor's side quests (absent on written quests and on floors without any). */
   sidequests?: SidequestState[];
-  /** Difficulty mode (omitted when 'standard' so baseline saves/states stay unchanged). */
+  /** Difficulty mode (absent: 'standard'). */
   difficulty?: Difficulty;
   /** Optional Deep Vaults mutators active on this run. */
   mutators?: DelveMutator[];
@@ -931,7 +929,7 @@ export type GameEvent =
       items: ConsumableId[];
       relic?: string;
       trap: number;
-      /** Deep Vaults: valuables found, gear worn from a rack. */
+      /** Valuables found, gear worn from a rack. */
       valuables?: ValuableId[];
       gear?: ItemId;
     }

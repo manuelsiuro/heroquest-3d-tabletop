@@ -193,7 +193,7 @@ export const explore = {
       hooks.sound('gold');
     }
     if (e.relic) world.fx.burst('confetti', at);
-    // a Deep Vaults chest: the gear worn from a rack, the valuables found
+    // the gear worn from a rack, the valuables found
     const finds = [...(e.gear ? [t(`item.${e.gear}.name`)] : []), ...(e.valuables ?? []).map((v) => t(`valuable.${v}.name`))];
     finds.forEach((name, i) => world.floatText(at.clone().setY(1.25 + i * 0.22), name, TEXT.item));
     if (e.valuables?.length) world.fx.burst('glint', at);

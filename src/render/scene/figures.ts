@@ -34,7 +34,7 @@ export interface Figure {
   fade: number;
   ice?: THREE.Mesh;
   ward?: THREE.Mesh;
-  /** A hero held by a gloom weaver's web (the Deep Vaults). */
+  /** A hero held by a gloom weaver's web. */
   web?: THREE.Group;
   /** An elite's trait: its aura at the base and a faint rim of its colour. */
   elite?: EliteTrait;

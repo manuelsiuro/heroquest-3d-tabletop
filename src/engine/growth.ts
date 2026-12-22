@@ -16,7 +16,7 @@ import { GROWTH_STATS, Gain, HeroClass, HeroGrowth, HeroState, MonsterState, Par
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
 
 /** A delve run: the same size, floor count and seed (the floors of one delve). */
-export const delveRun = (d: DelveSpec) => `${d.size}-${d.floors}-${d.seed}`;
+const delveRun = (d: DelveSpec) => `${d.size}-${d.floors}-${d.seed}`;
 
 /** A fresh hero's growth in run `run`. */
 const freshGrowth = (run: string): HeroGrowth => ({ run, xp: 0, level: 1, picks: [] });

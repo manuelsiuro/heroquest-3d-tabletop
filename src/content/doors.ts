@@ -1,4 +1,4 @@
-// The Deep Vaults' doors: how hard a door is to break down and how far the noise carries.
+// Doors that need work: how hard a door is to break down and how far the noise carries.
 // Every number the rules and the help texts quote is here.
 
 export const DOORS = {

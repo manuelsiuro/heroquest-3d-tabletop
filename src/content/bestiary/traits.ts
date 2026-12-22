@@ -1,4 +1,4 @@
-// The vocabulary of the catalogue creatures' rules (the Deep Vaults only). A creature's rule is a
+// The vocabulary of the catalogue creatures' rules. A creature's rule is a
 // handful of traits with their numbers (./creatures.ts), and for lords and named foes a signature
 // move made of steps. The rules live in engine/traits/, the texts in i18n (`trait.*`, `step.*`).
 // Types and small numbers only: no imports but types.

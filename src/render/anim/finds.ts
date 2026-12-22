@@ -1,4 +1,4 @@
-// The Deep Vaults' finds on the table (engine/finds): one found, worn, handed over or used, a foe
+// The finds on the table (engine/finds): one found, worn, handed over or used, a foe
 // worn down, a blow turned, a hero who vanishes and appears.
 
 import { FINDS } from '../../content/finds/finds';

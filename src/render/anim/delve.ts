@@ -1,4 +1,4 @@
-// The Deep Vaults' own monsters: a gloom weaver's web and the hero it holds, a stonehide hulk
+// The later monsters' ways: a gloom weaver's web and the hero it holds, a stonehide hulk
 // throwing a hero back, a murk wraith's chill.
 
 import { t } from '../../i18n';

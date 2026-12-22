@@ -1,4 +1,4 @@
-// The catalogue: items and creatures modelled by blender/recipes/, waiting for their rules in the Deep Vaults.
+// The catalogue: items and creatures modelled by blender/recipes/. Their rules: content/finds, content/bestiary.
 // One row per entry. Creatures load from public/bestiary, items (with their picture) from public/relics.
 // No imports: the tests and scripts read this too.
 

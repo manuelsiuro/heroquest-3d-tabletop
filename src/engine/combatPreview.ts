@@ -52,7 +52,7 @@ function binom(n: number, k: number, p: number): number {
  * dice >= 3 && hits >= 3 && (hits === dice || at least one Star rolled).
  */
 export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0, foe: { take?: (damage: number) => number; dodge?: number } = {}): Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance' | 'minDamage' | 'maxDamage'> {
-  // what a Deep Vaults creature's hide leaves of a blow, and the chance it slips it altogether
+  // what a creature's hide leaves of a blow, and the chance it slips it altogether
   const take = foe.take ?? ((x: number) => x);
   const lands = 1 - (foe.dodge ?? 0) / 100;
   const n = Math.max(0, atkDice);

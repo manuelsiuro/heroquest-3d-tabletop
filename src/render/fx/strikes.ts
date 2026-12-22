@@ -327,7 +327,7 @@ export const BOLTS: Record<Parameters<FxSystem['bolt']>[0], (k: FxKit, from: V3,
   ash: (k, from, to) => ashDart(k, from, k.front(to, from, 0.22)),
   arrow: (k, from, to) => shot(k, 'arrow', from, k.front(to, from, 0.22)),
   bolt: (k, from, to) => shot(k, 'bolt', from, k.front(to, from, 0.22)),
-  // the Deep Vaults' own: a weaver's web, a hexer's curse
+  // the later monsters': a weaver's web, a hexer's curse
   web: (k, from, to) => webShot(k, from, k.front(to, from, 0.22)),
   hex: (k, from, to) => hexBolt(k, from, k.front(to, from, 0.22)),
 };

@@ -166,7 +166,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
     case 'roll': {
       if (!onBoard(h) || h.turn.done) return 'err.cannotSelect';
       if (h.turn.rolled !== null) return 'err.rolled';
-      // caught in a gloom weaver's web (the Deep Vaults): no movement this turn
+      // caught in a gloom weaver's web: no movement this turn
       if (h.webbed === s.round) return stuckInWeb(ctx, h);
       let die = d6(s);
       // a delve ranger's Fleetfoot: the better of two
@@ -445,7 +445,7 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   if (err) return err;
   const aimed = aim(BELT_TARGET[item], beltTargets(ctx.s, h, item), h, ctx.b.w, { target, x: tx, y: ty });
   if ('err' in aimed) return aimed.err;
-  h.belt = { ...h.belt, [item]: (h.belt?.[item] ?? 0) - 1 };
+  h.belt = { ...h.belt, [item]: (h.belt[item] ?? 0) - 1 };
   h.turn.acted = true;
   ctx.ev.push({ t: 'use', hero: h.id, item, target: aimed.target, x: tx, y: ty });
   holdingWin(ctx, () => useBeltItem(ctx, h, item, aimed.target, tx, ty));
@@ -663,9 +663,6 @@ const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => str
   },
 };
 
-/** Opens chest `id` as hero `h` would (the developer tool's "open all chests"; the hero need not stand next to it). */
-export const openChestAs = (ctx: Ctx, h: HeroState, id: string) => INTERACT.chest(ctx, h, id);
-
 // ---------------------------------------------------------------- triggers
 /** Whether a trigger's condition holds at the start of `round` (`every`: r ≥ from, (r - from) % n === 0). */
 export function firesAtRound(w: TriggerWhen, round: number): boolean {
@@ -726,7 +723,7 @@ export function startRound(ctx: Ctx) {
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
-  // what the Deep Vaults' creatures left on the heroes
+  // what the creatures left on the heroes
   ailRound(ctx);
   findRound(ctx);
   if (s.phase !== 'heroes') return;

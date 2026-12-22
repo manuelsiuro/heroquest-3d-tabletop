@@ -4,13 +4,15 @@ import { CHEST_LOOT, DELVE_BELT, DELVE_BELT_ITEMS, LOCK, VALUABLE_GOLD, consumab
 import { rollLootTable } from '../src/content/delve/loot';
 import { generateFloor } from '../src/content/delve/generate';
 import { DELVE_SIZES, delveId, type DelveSize } from '../src/content/delve/spec';
-import { questById } from '../src/content/quests';
+import { questById, registerCustomQuest } from '../src/content/quests';
+import { LANTERNS } from './fixtures/quests';
+import { openChest } from '../src/engine/chests';
 import { TRINKET } from '../src/content/trinkets';
 import { resolveAttack } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
 import { beltTargets, heroAtk, boardOfState, isFree, standable } from '../src/engine/queries';
 import { validateQuest } from '../src/engine/validate';
-import { CHEST_KINDS, GameState, HeroClass, MonsterState, VALUABLES } from '../src/engine/types';
+import { CHEST_KINDS, ChestDef, GameState, HeroClass, MonsterState, QuestDef, VALUABLES } from '../src/engine/types';
 import { hero, of, ok, place, revive, run, sandbox } from './helpers';
 
 const FLOOR = delveId({ size: 'long', floors: 3, floor: 1, seed: 7 });
@@ -218,6 +220,33 @@ describe('chests open and pay', () => {
       return;
     }
     throw new Error('no ornate chest with a trinket in 30 seeds');
+  });
+});
+
+describe('a written quest’s chests', () => {
+  it('may be of any kind, and open as on a floor: a lock, valuables, gear, a find', () => {
+    const q: QuestDef = {
+      ...LANTERNS,
+      id: 'chest_test',
+      chests: LANTERNS.chests.map((c, i): ChestDef => (i === 0 ? { x: c.x, y: c.y, gold: 20, kind: 'strongbox', locked: true, valuables: ['jade_idol'], finds: ['oxblood_band'] } : i === 1 ? { x: c.x, y: c.y, gold: 0, kind: 'rack', gear: true } : c)),
+    };
+    registerCustomQuest(q);
+    expect(validateQuest(q)).toEqual([]);
+    let s = sandbox(q);
+    const box = s.chests[0];
+    let r = run(s, (ctx) => {
+      ctx.s.chests[0].picks = LOCK.need;
+      openChest(ctx, hero(ctx.s, 'sellsword'), ctx.s.chests[0]);
+    });
+    expect(of(r.events, 'lockpick')[0].ok).toBe(true);
+    expect(of(r.events, 'chest')[0]).toMatchObject({ id: box.id, gold: 20, valuables: ['jade_idol'] });
+    s = r.state;
+    expect(hero(s, 'sellsword')).toMatchObject({ gold: 20, valuables: ['jade_idol'], finds: { worn: { ring: 'oxblood_band' } } });
+    r = run(s, (ctx) => openChest(ctx, hero(ctx.s, 'sellsword'), ctx.s.chests[1]));
+    expect(of(r.events, 'chest')[0].gear).toBeDefined();
+    // a plain one still says nothing of valuables
+    r = run(sandbox(LANTERNS), (ctx) => openChest(ctx, hero(ctx.s, 'sellsword'), ctx.s.chests[0]));
+    expect(of(r.events, 'chest')[0]).not.toHaveProperty('valuables');
   });
 });
 

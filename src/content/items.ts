@@ -17,7 +17,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   smoke_bomb: { id: 'smoke_bomb', slot: 'consumable', price: 90 },
   ember_scroll: { id: 'ember_scroll', slot: 'consumable', price: 160 },
   lantern_oil: { id: 'lantern_oil', slot: 'consumable', price: 80 },
-  // found only in the Deep Vaults (not in SHOP_ORDER): the price is what the dev tools and texts show
+  // the rarer ones: found, or bought from the traders who have them (content/traders.ts)
   poultice: { id: 'poultice', slot: 'consumable', price: 90 },
   glare_powder: { id: 'glare_powder', slot: 'consumable', price: 110 },
   warding_salt: { id: 'warding_salt', slot: 'consumable', price: 110 },

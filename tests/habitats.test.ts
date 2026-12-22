@@ -11,6 +11,7 @@ import { DELVE_BOSSES, delveId } from '../src/content/delve/spec';
 import { FINDS, FIND_IDS } from '../src/content/finds/finds';
 import { isCreature } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
+import { THRONE } from './fixtures/quests';
 import { LOOT } from '../src/content/loot';
 import { ownsFind } from '../src/engine/finds/carry';
 import { rollDrop, gatherAll } from '../src/engine/loot';
@@ -106,29 +107,30 @@ describe('finds on the floors', () => {
   });
 
   it('lie where a boss or a named foe fell, always; where an elite or another foe fell, now and then', () => {
-    const q = floorOf(1, 2);
-    const share = (change: (m: MonsterState) => void) => {
-      let drops = 0;
-      let finds = 0;
-      for (let seed = 1; seed <= 400; seed++) {
-        const s = createGame(q, freshParty(), 3);
-        s.rng = seed * 7919;
-        // a drop for sure
-        s.dry = LOOT.pity;
-        const m = s.monsters.find((x) => !x.boss)!;
-        delete m.elite;
-        change(m);
-        rollDrop(ctxOf(s), m);
-        drops += s.loot.length;
-        finds += s.loot.flatMap((l) => l.finds ?? []).length;
-      }
-      expect(drops).toBe(400);
-      return finds / drops;
-    };
-    expect(share((m) => (m.type = 'scythe_wizard'))).toBe(1);
-    expect(share((m) => (m.boss = true))).toBe(1);
-    expect(Math.abs(share((m) => (m.elite = 'swift')) - FIND_LOOT.elite)).toBeLessThan(0.08);
-    expect(Math.abs(share((m) => (m.type = 'goblin')) - FIND_LOOT.foe)).toBeLessThan(0.05);
+    for (const q of [floorOf(1, 2), THRONE]) {
+      const share = (change: (m: MonsterState) => void, sure = true) => {
+        let drops = 0;
+        let finds = 0;
+        for (let seed = 1; seed <= 400; seed++) {
+          const s = createGame(q, freshParty(), 3);
+          s.rng = seed * 7919;
+          // an ordinary foe drops for sure; a boss, a named foe or an elite always does
+          s.dry = sure ? 0 : LOOT.pity;
+          const m = s.monsters.find((x) => !x.boss)!;
+          delete m.elite;
+          change(m);
+          rollDrop(ctxOf(s), m);
+          drops += s.loot.length;
+          finds += s.loot.flatMap((l) => l.finds ?? []).length;
+        }
+        expect(drops).toBe(400);
+        return finds / drops;
+      };
+      expect(share((m) => (m.type = 'scythe_wizard'))).toBe(1);
+      expect(share((m) => (m.boss = true))).toBe(1);
+      expect(Math.abs(share((m) => (m.elite = 'swift')) - FIND_LOOT.elite)).toBeLessThan(0.08);
+      expect(Math.abs(share((m) => (m.type = 'goblin'), false) - FIND_LOOT.foe)).toBeLessThan(0.05);
+    }
   });
 
   it('are gathered with the gold beside them', () => {

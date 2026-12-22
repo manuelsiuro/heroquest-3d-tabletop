@@ -73,7 +73,7 @@ export const MUTATOR_DEFS: Record<DelveMutator, MutatorDef> = {
   elite_patrols: { rewardBonus: 0.2, minEliteChance: 0.35, minElites: 2 },
 };
 
-/** Gold cost in the Armory to tend one Grimdark battle wound. */
+/** Gold cost at the camp to tend one Grimdark battle wound. */
 export const WOUND_HEAL_COST = 150;
 /** Maximum accumulated Grimdark wounds per hero. */
 export const MAX_WOUNDS = 2;

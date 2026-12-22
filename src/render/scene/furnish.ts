@@ -223,7 +223,7 @@ export class Furnishings {
     this.gate(prop.root, ft);
     if (prop.light) {
       const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
-      if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, Boolean(s.kindled?.includes(`f${i}`)));
+      if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, s.kindled.includes(`f${i}`));
     }
   }
 
@@ -412,8 +412,8 @@ export class Furnishings {
       s.chests.forEach((c) => mark(c.x, c.y));
       s.traps.forEach((t) => mark(t.x, t.y));
       s.props.forEach((p) => mark(p.x, p.y));
-      (s.pieces ?? []).forEach((p) => (p.tiles ?? [p.y * b.w + p.x]).forEach((i) => busy.add(i)));
-      s.bones?.forEach((bn) => mark(bn.x, bn.y));
+      s.pieces.forEach((p) => (p.tiles ?? [p.y * b.w + p.x]).forEach((i) => busy.add(i)));
+      s.bones.forEach((bn) => mark(bn.x, bn.y));
     }
     q.start.forEach(([x, y]) => mark(x, y));
     if (q.exit) mark(q.exit[0], q.exit[1]);
@@ -422,7 +422,7 @@ export class Furnishings {
     if (area) {
       for (let y = area.y0; y < area.y1; y++) for (let x = area.x0; x < area.x1; x++) tiles.push(y * b.w + x);
     } else {
-      for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain?.[i]) busy.add(i);
+      for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain[i]) busy.add(i);
       for (let i = 0; i < b.w * b.h; i++) tiles.push(i);
     }
     for (const i of tiles) {
@@ -546,7 +546,7 @@ export class Furnishings {
     }
   }
 
-  /** A chest (built once; a developer's spawned chest appears at the next sync). A Deep Vaults chest is drawn by its kind. */
+  /** A chest (built once; a developer's spawned chest appears at the next sync). One of a kind is drawn by it. */
   private chest(c: ChestState): ChestProp {
     const have = this.chests.get(c.id);
     if (have) return have;

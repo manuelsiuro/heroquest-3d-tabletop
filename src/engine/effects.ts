@@ -198,7 +198,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
   ember_scroll: (ctx, h, target) => {
     resolveAttack(ctx, heroActor(h.id), monsterActor(target!), BELT_NUMBERS.scrollDice, { spell: 'cinder_bolt' });
   },
-  // ---- the Deep Vaults' items
+  // ---- the rarer items
   poultice: (ctx, h) => {
     for (const a of poulticeAllies(ctx.s, h)) {
       const amount = heal(a, herbHeal(a, DELVE_BELT.poulticeHeal));

@@ -758,7 +758,7 @@ class AudioEngine {
         this.tone(38, 1.0, { type: 'sine', vol: 0.3, slide: 0.7, delay: 1.1, rev: 1.2 });
         this.hiss(0.4, { freq: 150, type: 'lowpass', vol: 0.18, delay: 1.1, rev: 1.2 });
         break;
-      // the Deep Vaults' own monsters
+      // the later monsters
       case 'web':
         // a gloom weaver's web: a wet, sticky spit and a soft tearing of threads
         this.hiss(0.25, { freq: 2400, sweep: 0.4, q: 2, vol: 0.12 });

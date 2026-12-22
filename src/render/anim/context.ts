@@ -149,7 +149,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
     speed,
     stepDur: (o.reducedMotion ? 0.12 : 0.2) * speed,
     fallen: new Set<string>(),
-    prevCracks: new Set<number>(prev.cracks ?? []),
+    prevCracks: new Set<number>(prev.cracks),
     scrollBolt: false,
     ambushRoom: false,
     masonryFell: false,

@@ -113,7 +113,7 @@ export function forgeUpgrade(c: Campaign, cls: HeroClass, kind: ForgeKind): Camp
   return { ...c, party };
 }
 
-/** Checks whether a hero can pay to tend one Grimdark wound in the Armory. */
+/** Checks whether a hero can pay to tend one Grimdark wound at the camp. */
 export function canHealWound(p: PartyHero): string | null {
   if ((p.wounds ?? 0) <= 0) return 'shop.noWounds';
   if (p.gold < WOUND_HEAL_COST) return 'shop.tooPoor';

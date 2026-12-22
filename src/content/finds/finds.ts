@@ -1,4 +1,4 @@
-// The rule of every find of the Deep Vaults. No two share theirs: tests/finds.test.ts checks it.
+// The rule of every find. No two share theirs: tests/finds.test.ts checks it.
 
 import type { HeroClass } from '../../engine/types';
 import type { FindRule, FindSlot, Powers, UseRule, UseStep } from './powers';

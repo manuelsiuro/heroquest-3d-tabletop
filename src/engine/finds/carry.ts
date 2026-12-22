@@ -69,7 +69,7 @@ export function takeOffFind(h: Owner, slot: FindSlot): string | null {
   return null;
 }
 
-/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no Armory piece's place. */
+/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no plain gear's place. */
 function wearsAtOnce(h: Owner, id: FindId): boolean {
   const slot = slotOf(FINDS[id]);
   if (!slot || h.finds.worn[slot] || !wearable(h.cls, id)) return false;

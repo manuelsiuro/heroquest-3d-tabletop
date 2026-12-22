@@ -73,9 +73,9 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   let crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 3 && hits >= 3 && (hits === atk.length || atk.includes('star'));
   let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
   if (damage > 0 && beast?.elite === 'burning') damage += ELITE.burningDamage;
-  // a crusher's blow (the Deep Vaults) lands heavier
+  // a crusher's blow lands heavier
   if (damage > 0 && beast && MONSTERS[beast.type].heavy) damage += BEHAVIOUR.heavyDamage;
-  // a Deep Vaults creature: the blow it slips, its hide, its bond with a school
+  // a catalogue creature: the blow it slips, its hide, its bond with a school
   const struck = to.kind === 'monster' ? monsterById(s, to.id)! : undefined;
   let dodged = false;
   if (struck && damage > 0 && traitsOf(struck)) {

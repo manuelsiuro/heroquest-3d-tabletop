@@ -11,7 +11,7 @@ export const SOLID_PIECE: Record<PieceType, boolean> = {
   lever: true,
   statue: true,
   bridge: false,
-  // the Deep Vaults' switches: a standing rune stone fills its tile, a sconce hangs on the wall
+  // the switches of sealed doors: a standing rune stone fills its tile, a sconce hangs on the wall
   runestone: true,
   sconce: false,
 };

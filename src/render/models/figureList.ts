@@ -17,7 +17,7 @@ export const FIGURE_IDS = [
   'revenant',
   'sentinel',
   'hollow_king',
-  // the Deep Vaults' own
+  // the later monsters
   'weaver',
   'wraith',
   'hulk',

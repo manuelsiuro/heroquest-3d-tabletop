@@ -1,8 +1,7 @@
-// The Deep Vaults' doors: keys picked up, carried, dropped and turned in their lock; doors broken
+// Doors that need work: keys picked up, carried, dropped and turned in their lock; doors broken
 // down (loud: the tide rises, sleepers wake); rune seals opened by their switch; secret ways
 // found by a search or a cave flare (an illusory wall then stands open, a hidden sconce can be
-// used). A written quest has none of these, so none of this runs there, except the search's
-// finding of ordinary traps and secret doors (revealHidden), which it shares.
+// used), and what any search finds: traps and secret doors (revealHidden).
 
 import { DOORS } from '../content/doors';
 import { XP } from '../content/growth';

@@ -1,6 +1,6 @@
 // What the catalogue creatures' traits change in a fight without a move of their own: the dice a
 // foe rolls, the harm it shrugs off, the ailments it leaves. Reads MONSTERS[type].traits; a kind
-// without traits (every monster of the written quests) changes nothing and draws nothing.
+// without traits changes nothing and draws nothing.
 
 import { findProof } from '../../content/finds/sum';
 import { MONSTERS } from '../../content/monsters';

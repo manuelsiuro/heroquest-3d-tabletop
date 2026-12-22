@@ -10,7 +10,7 @@ export const FIND_SLOTS = ['weapon', 'armour', 'offhand', 'garb', 'ring', 'amule
 export type FindSlot = (typeof FIND_SLOTS)[number];
 
 export interface Powers {
-  // ---- the four stats, Mind and Body (a worn weapon or armour stands in for the Armory's)
+  // ---- the four stats, Mind and Body (a worn weapon or armour stands in for the plain one)
   atk?: number;
   /** A bow's own ranged dice (the better of the hero's bows counts). */
   shot?: number;
@@ -44,7 +44,7 @@ export interface Powers {
   // ---- spells
   spell?: number;
   school?: [School, number];
-  /** The first spells of each floor are kept. */
+  /** The first spells of each quest are kept. */
   recall?: number;
   // ---- when a blow or a shot wounds
   pierce?: number;
@@ -69,7 +69,7 @@ export interface Powers {
   grit?: number;
   /** Chance (per cent) that a wounding blow misses. */
   slip?: number;
-  /** Once a floor, the blow that would fell the wearer leaves this much Body. */
+  /** Once a quest, the blow that would fell the wearer leaves this much Body. */
   saver?: number;
   // ---- always
   /** Starts every round warded. */

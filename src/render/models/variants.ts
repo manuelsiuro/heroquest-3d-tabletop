@@ -1,4 +1,4 @@
-// The looks of the Deep Vaults' variants: each borrows its kind's figure (MONSTERS[type].base)
+// The looks of the variants: each borrows its kind's figure (MONSTERS[type].base)
 // and changes its colour and size, and adds gear made from the shared kit parts on its bones
 // (a goblin hexer's staff, a crusher's helm, a bone knight's crest...). The kinds the written
 // quests use have no entry, so they look exactly as before.
