@@ -155,11 +155,11 @@ export function createBlankChapter(id = 'custom_quest', order = 0): ScenarioChap
       title: { en: 'Untitled Vault', fr: 'Caveau sans titre' },
       brief: {
         en: 'Torchlight catches damp ash on the threshold. Ready your steel and step below.',
-        fr: 'La lueur des torches éclaire la cendre humide sur le seuil. Préparez vos armes et descendez.',
+        fr: 'La lueur des torches éclaire la cendre humide sur le seuil. Prépare tes armes et descends.',
       },
       goal: {
         en: 'Reach the stair in the eastern crypt.',
-        fr: 'Atteignez l’escalier dans la crypte orientale.',
+        fr: 'Atteins l’escalier dans la crypte orientale.',
       },
       bosses: {},
       relics: {},

@@ -320,7 +320,7 @@ export function importGeneratedDelve(spec: DelveSpec): ScenarioChapter {
       },
       goal: {
         en: quest.exit ? 'Find the stair down.' : 'Slay the Deep Warden.',
-        fr: quest.exit ? 'Trouvez l’escalier vers le bas.' : 'Terrassez le Gardien des Profondeurs.',
+        fr: quest.exit ? 'Trouve l’escalier vers le bas.' : 'Terrasse le Gardien des Profondeurs.',
       },
       ...extracted,
     },
