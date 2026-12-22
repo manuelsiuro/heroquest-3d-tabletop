@@ -149,7 +149,9 @@ describe('editor operations on what a game draws', () => {
 
 describe('editor cast preview', () => {
   it('shows what the game of that seed draws, story foes unchanged', () => {
-    const q = livelyQuest();
+    const ch = createBlankChapter();
+    const q = (ch.quest = livelyQuest());
+    const reg = registerEditorQuest(ch);
     expect(validateQuest(q)).toEqual([]);
     const ooze = q.monsters.find((m) => m.fixed)!;
     const seen = new Set<string>();
@@ -159,11 +161,12 @@ describe('editor cast preview', () => {
       expect(cast.chests.at(-1)!.finds).toHaveLength(1);
       expect(cast.prize).not.toBeNull();
       expect(cast.traders[0].stock.length).toBeGreaterThan(0);
-      const s = createGame(q, freshParty(), seed);
+      const s = createGame(reg.quest, freshParty(), seed);
       expect(s.monsters.map((m) => m.type)).toEqual(cast.monsters.map((m) => m.type));
       expect(s.prize).toBe(cast.prize);
       seen.add(cast.monsters.map((m) => m.type).join());
     }
+    reg.dispose();
     expect(seen.size).toBeGreaterThan(3);
     expect(castOf(asWritten(q), 3)!.monsters).toEqual(q.monsters);
     expect(castOf({ ...q, monsters: [{ type: 'orc', x: 999, y: 0 }] }, 1)).toBeNull();
