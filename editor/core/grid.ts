@@ -14,13 +14,6 @@ export function mapSize(q: QuestDef): { w: number; h: number } {
   return { w, h };
 }
 
-export function charAt(q: QuestDef, x: number, y: number): string {
-  if (y < 0 || y >= q.map.length) return '#';
-  const row = q.map[y];
-  if (x < 0 || x >= row.length) return '#';
-  return row[x];
-}
-
 export function isRoomChar(c: string): boolean {
   return c.length === 1 && c.charCodeAt(0) > 32 && !'#.\'"\\'.includes(c);
 }

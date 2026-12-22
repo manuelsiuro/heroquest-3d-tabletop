@@ -81,7 +81,7 @@ function basePartyFor(preset: PartyPreset, questOrder: number): PartyHero[] {
   }
 }
 
-export function classifyDifficulty(winRate: number): SimulationReport['difficulty'] {
+function classifyDifficulty(winRate: number): SimulationReport['difficulty'] {
   if (winRate >= 0.95) return 'Trivial';
   if (winRate >= 0.72) return 'Fair';
   if (winRate >= 0.45) return 'Challenging';

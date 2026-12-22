@@ -50,7 +50,7 @@ export function doorAtEdge(q: QuestDef, x: number, y: number, d: DoorSide): numb
   return q.doors.findIndex((door) => edgeKey(door.x, door.y, door.d) === k);
 }
 
-export function doorDefFromPreset(x: number, y: number, d: DoorSide, preset: DoorPreset, lockColor: KeyColor = 'iron'): DoorDef {
+function doorDefFromPreset(x: number, y: number, d: DoorSide, preset: DoorPreset, lockColor: KeyColor = 'iron'): DoorDef {
   switch (preset) {
     case 'wood':
       return { x, y, d };
@@ -250,7 +250,7 @@ export function updateChest(q: QuestDef, index: number, patch: Partial<ChestDef>
   return { ...q, chests };
 }
 
-export function removeChest(q: QuestDef, index: number): QuestDef {
+function removeChest(q: QuestDef, index: number): QuestDef {
   if (index < 0 || index >= q.chests.length) return q;
   return { ...q, chests: q.chests.filter((_, i) => i !== index) };
 }
@@ -290,7 +290,7 @@ export function moveTrader(q: QuestDef, index: number, x: number, y: number): Qu
   return updateTrader(q, index, { x, y });
 }
 
-export function removeTrader(q: QuestDef, index: number): QuestDef {
+function removeTrader(q: QuestDef, index: number): QuestDef {
   const traders = q.traders ?? [];
   if (index < 0 || index >= traders.length) return q;
   const next = traders.filter((_, i) => i !== index);
@@ -423,7 +423,7 @@ export function updateTrap(q: QuestDef, index: number, patch: Partial<TrapDef>):
   return { ...q, traps };
 }
 
-export function removeTrap(q: QuestDef, index: number): QuestDef {
+function removeTrap(q: QuestDef, index: number): QuestDef {
   if (index < 0 || index >= q.traps.length) return q;
   return { ...q, traps: q.traps.filter((_, i) => i !== index) };
 }
@@ -451,7 +451,7 @@ export function updateProp(q: QuestDef, index: number, patch: Partial<PropDef>):
   return { ...q, props: next };
 }
 
-export function removeProp(q: QuestDef, index: number): QuestDef {
+function removeProp(q: QuestDef, index: number): QuestDef {
   const props = q.props ?? [];
   if (index < 0 || index >= props.length) return q;
   const next = props.filter((_, i) => i !== index);
@@ -542,7 +542,7 @@ export function movePiece(q: QuestDef, index: number, x: number, y: number): Que
   return updatePiece(q, index, { x, y });
 }
 
-export function removePiece(q: QuestDef, index: number): QuestDef {
+function removePiece(q: QuestDef, index: number): QuestDef {
   const pieces = q.pieces ?? [];
   if (index < 0 || index >= pieces.length) return q;
   const next = pieces.filter((_, i) => i !== index);
@@ -576,7 +576,7 @@ export function moveKey(q: QuestDef, index: number, x: number, y: number): Quest
   return updateKey(q, index, { x, y });
 }
 
-export function removeKey(q: QuestDef, index: number): QuestDef {
+function removeKey(q: QuestDef, index: number): QuestDef {
   const keys = q.keys ?? [];
   if (index < 0 || index >= keys.length) return q;
   const next = keys.filter((_, i) => i !== index);
