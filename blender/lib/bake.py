@@ -430,3 +430,44 @@ def preview(arm, low, path, height, samples=48, head=None):
     os.remove(tmp)
     arm.animation_data.action = None
     print('[bake] preview', path)
+
+
+def portrait(arm, path, height, look, show, turn, samples=96):
+    """A bust on a clear ground, lit like the game's hero portraits: a warm key, a cold rim, the glow of a lamp.
+    look, show: the height of its middle and how much it shows, as shares of the figure's height; turn in degrees.
+    Runs after preview(), whose lights, ground and pose it replaces."""
+    scene = cycles_scene(samples)
+    scene.cycles.use_denoising = True
+    scene.render.film_transparent = True
+    for o in [o for o in scene.collection.objects if o.type in ('LIGHT', 'CAMERA') or (o.type == 'MESH' and o.parent is not arm)]:
+        bpy.data.objects.remove(o, do_unlink=True)
+    mid = Vector((0, 0, height * look))
+    for loc, energy, size, color in (
+        ((-1.1, -1.9, 1.5), 62, 0.7, (1.0, 0.8, 0.58)),
+        ((1.6, 1.3, 1.2), 70, 0.5, (0.5, 0.66, 1.0)),
+        ((1.3, -1.4, 0.1), 16, 0.9, (1.0, 0.62, 0.34)),
+    ):
+        d = bpy.data.lights.new('l', 'AREA')
+        d.energy, d.size, d.color = energy, size, color
+        o = bpy.data.objects.new('l', d)
+        o.location = mid + Vector(loc)
+        o.rotation_euler = Vector(loc).to_track_quat('Z', 'Y').to_euler()
+        scene.collection.objects.link(o)
+    cam_d = bpy.data.cameras.new('cam')
+    cam_d.angle = math.radians(24)
+    cam = bpy.data.objects.new('cam', cam_d)
+    scene.collection.objects.link(cam)
+    scene.camera = cam
+    dist, a = height * show / (2 * math.tan(math.radians(12))), math.radians(turn)
+    cam.location = mid + Vector((math.sin(a) * dist, -math.cos(a) * dist, dist * 0.12))
+    cam.rotation_euler = (mid - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    arm.animation_data.action = None
+    for pb in arm.pose.bones:
+        pb.rotation_quaternion, pb.location = (1, 0, 0, 0), (0, 0, 0)
+    scene.render.resolution_x = scene.render.resolution_y = 512
+    scene.render.image_settings.file_format = 'PNG'
+    scene.render.image_settings.color_mode = 'RGBA'
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print('[bake] portrait', path)

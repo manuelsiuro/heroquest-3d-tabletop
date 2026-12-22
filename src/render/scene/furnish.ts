@@ -685,6 +685,18 @@ export function facingIntoRoom(b: { w: number; h: number; region: ArrayLike<numb
   return Math.atan2(DX[best], DY[best]);
 }
 
+/** The heading of someone who stands and waits: down the longest open run of their own room or corridor, towards the camera when equal. */
+export function facingIntoRegion(b: { w: number; h: number; region: ArrayLike<number> }, x: number, y: number) {
+  const own = b.region[y * b.w + x];
+  const run = (d: number) => {
+    let n = 0;
+    for (let cx = x + DX[d], cy = y + DY[d]; n < 3 && cx >= 0 && cy >= 0 && cx < b.w && cy < b.h && b.region[cy * b.w + cx] === own; cx += DX[d], cy += DY[d]) n++;
+    return n;
+  };
+  const d = [2, 1, 3, 0].reduce((best, k) => (run(k) > run(best) ? k : best));
+  return Math.atan2(DX[d], DY[d]);
+}
+
 function disposeRelic(o: THREE.Object3D) {
   o.traverse((c) => {
     if (c instanceof THREE.Sprite) c.material.dispose();

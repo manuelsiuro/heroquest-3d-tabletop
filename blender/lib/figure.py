@@ -78,6 +78,7 @@ class Figure:
         self.parts = []  # dict(obj, mat, bone, weights, detail)
         self.skins = []
         self.focus = None
+        self.portrait = None  # (look at, show, turn): a draft also renders a bust of the sculpt for the menus (bake.portrait)
         self.ghost_share = 1 / 3  # the see-through layer's part of the triangles
         self.ghosts = []  # the see-through layer: dict(obj, bone, weights, color, top, alpha, glow, rough, detail)
 
@@ -242,6 +243,8 @@ class Figure:
             o.modifiers.new('rig', 'ARMATURE').object = arm
         anim.build_actions(self.rig, self.motion, self.height)
         bake.preview(arm, objs[0], os.path.join(ROOT, 'out/draft', self.name + '.jpg'), max(self.height + PLINTH, 1.75 * self.base_r), samples=10, head=self.height)
+        if self.portrait:
+            bake.portrait(arm, os.path.join(ROOT, 'out/portraits', self.name + '.png'), self.height, *self.portrait)
 
     def _fuse(self, s, names):
         objs = [o for o, _ in s.members]

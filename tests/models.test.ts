@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { BONES, BOSS_FIGURES, BUDGET, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
+import { BONES, BOSS_FIGURES, BUDGET, CLIPS, FIGURE_IDS, LIGHT_FIGURES } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
 
 const dir = join(__dirname, '../public/models');
@@ -23,6 +23,7 @@ describe('figure models', () => {
       const buf = readFileSync(file(id));
       const { json, bin } = readGlb(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength));
       const boss = BOSS_FIGURES.includes(id);
+      const light = LIGHT_FIGURES.includes(id);
 
       // only what the loader is set up to decode
       for (const ext of json.extensionsRequired ?? []) expect(['EXT_meshopt_compression', 'KHR_mesh_quantization', 'EXT_texture_webp']).toContain(ext);
@@ -51,7 +52,7 @@ describe('figure models', () => {
 
       let tris = 0;
       for (const m of json.meshes) for (const p of m.primitives) tris += json.accessors[p.indices].count / 3;
-      expect(tris).toBeLessThanOrEqual(boss ? BUDGET.bossTris : BUDGET.tris);
+      expect(tris).toBeLessThanOrEqual(boss ? BUDGET.bossTris : light ? BUDGET.lightTris : BUDGET.tris);
       expect(json.meshes.reduce((n: number, m: { primitives: unknown[] }) => n + m.primitives.length, 0), 'one draw call').toBe(1);
 
       const extras = json.nodes.find((n: { extras?: { height?: number } }) => typeof n.extras?.height === 'number')?.extras;
@@ -60,7 +61,7 @@ describe('figure models', () => {
       expect(extras.baseR).toBeGreaterThan(0.2);
       expect(extras.flare).toMatch(/^#[0-9a-f]{6}$/i);
 
-      expect(statSync(file(id)).size).toBeLessThanOrEqual(boss ? BUDGET.bossBytes : BUDGET.bytes);
+      expect(statSync(file(id)).size).toBeLessThanOrEqual(boss ? BUDGET.bossBytes : light ? BUDGET.lightBytes : BUDGET.bytes);
     });
   }
 

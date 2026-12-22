@@ -15,6 +15,7 @@ const WALL = '#e2cfa5';
 const DOOR = '#ff9a4a';
 const FOE = '#e0482c';
 const EXIT = '#8fd0ff';
+const TRADER = '#f2e8cf';
 const SIDE = '#ffd36a';
 const BRAZIER_LIT = '#ff9a3a';
 const BRAZIER_COLD = '#8a7a62';
@@ -132,6 +133,13 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
     const [ex, ey] = q.exit;
     g.fillStyle = EXIT;
     g.fillRect((ex + 0.18) * cell, (ey + 0.18) * cell, cell * 0.64, cell * 0.64);
+  }
+  // the traders, once seen: a purse, round with a tied neck
+  for (const m of s.traders) {
+    if (!seen(m.y * b.w + m.x)) continue;
+    g.fillStyle = TRADER;
+    g.fillRect((m.x + 0.34) * cell, (m.y + 0.1) * cell, cell * 0.32, cell * 0.3);
+    dot(m.x, m.y + 0.1, cell * 0.32, TRADER, '#1a120c');
   }
   // a delve floor's side quests, once their place is seen: a gold mark on the prisoner, the relic,
   // the champion in sight and the vault; a small fire on each of the vault's braziers

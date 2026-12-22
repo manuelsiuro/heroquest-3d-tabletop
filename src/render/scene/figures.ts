@@ -4,17 +4,19 @@
 // floor). The World owns this layer and plays the moves the animator asks for.
 
 import * as THREE from 'three';
-import type { EliteTrait, GameState, MonsterState } from '../../engine/types';
-import { createMonsterRig } from '../models';
+import type { EliteTrait, GameState, MonsterState, TraderState } from '../../engine/types';
+import { createMonsterRig, createTraderRig } from '../models';
 import { createEliteAura, type AuraProp } from '../models/eliteAura';
+import type { SetPiece } from '../models/pieceKit';
+import { createTraderStall } from '../models/traderStall';
 import type { Quality, Rig, RigAnim, SceneHost } from '../types';
 import { easeOutCubic, hashStr } from '../../lib/math';
 import { disposeWeb, disposeWebCache, webMesh } from './webs';
 
-export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion'
+export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion' | 'trader:<id>'
 
 /** What the figures need from the scene that owns them. */
-export type FigureHost = Pick<SceneHost, 'fx' | 'shake' | 'reduced' | 'facing'> & {
+export type FigureHost = Pick<SceneHost, 'fx' | 'shake' | 'reduced' | 'facing' | 'addLight'> & {
   /** World position of a tile's centre on the floor. */
   world(x: number, y: number): THREE.Vector3;
   tween(dur: number, fn: (k: number) => void): Promise<void>;
@@ -39,6 +41,8 @@ export interface Figure {
   /** An elite's trait: its aura at the base and a faint rim of its colour. */
   elite?: EliteTrait;
   aura?: AuraProp;
+  /** A trader's rug, crate and candle. */
+  stall?: SetPiece;
   /** A flare of the aura as the elite acts, decaying from 1. */
   flare?: number;
   /** A cultist chanting a ritual: a pulsing red rim. */
@@ -98,6 +102,18 @@ export class FigureLayer {
     });
     this.add(`monster:${m.id}`, rig, m.x, m.y, shown);
     this.setElite(`monster:${m.id}`, m.elite);
+  }
+
+  /** A trader on the map, on their rug, turned to the room; hidden until their tile is seen. */
+  addTrader(t: TraderState, tile: number, facing: number) {
+    const key = `trader:${t.id}`;
+    const rig = createTraderRig(t.trader, { seed: hashStr(t.id + t.trader), quality: this.rigQuality, reducedMotion: this.host.reduced() });
+    this.add(key, rig, t.x, t.y, false);
+    rig.root.rotation.y = facing;
+    const f = this.figures.get(key)!;
+    f.stall = createTraderStall(t.trader, this.rigQuality);
+    rig.root.add(f.stall.root);
+    if (f.stall.light) this.host.addLight(f.stall.light, tile, rig.root);
   }
 
   /** An elite's aura at its base and a faint rim of its trait's colour (undefined: none). */
@@ -518,6 +534,7 @@ export class FigureLayer {
         }
         f.aura.update(dt, time);
       }
+      if (f.stall && f.rig.root.visible) f.stall.update(dt, time);
       // a chanting cultist's rim breathes red
       if (f.chant && f.rig.root.visible) f.rig.setTint?.('#ff3a1a', reduced ? 0.45 : 0.4 + 0.3 * Math.sin(time * 5.5));
     }
@@ -531,6 +548,7 @@ export class FigureLayer {
   clear() {
     for (const f of this.figures.values()) {
       f.aura?.dispose();
+      f.stall?.dispose();
       f.rig.dispose();
       f.ice?.geometry.dispose();
       f.ward?.geometry.dispose();
