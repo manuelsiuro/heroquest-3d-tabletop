@@ -88,11 +88,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'Watchfire Gate', fr: 'La Porte du Guet' },
           brief: {
             en: 'Goblin scouts have seized the outer gatehouse, and Tikka Quickgrin is already counting the garrison’s silver. Pull the guardroom lever to lift the iron portcullis and reach the eastern stair.',
-            fr: 'Des éclaireurs gobelins ont pris la barbacane, et Tikka Vif-sourire compte déjà l’argent de la garnison. Actionnez le levier du corps de garde pour lever la herse et rejoindre l’escalier oriental.',
+            fr: 'Des éclaireurs gobelins ont pris la barbacane, et Tikka Vif-sourire compte déjà l’argent de la garnison. Actionne le levier du corps de garde pour lever la herse et rejoindre l’escalier oriental.',
           },
           goal: {
             en: 'Raise the portcullis and reach the exit stair.',
-            fr: 'Levez la herse et atteignez l’escalier de sortie.',
+            fr: 'Lève la herse et atteins l’escalier de sortie.',
           },
           bosses: {},
           relics: {},
@@ -186,11 +186,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Ossuary Choir', fr: 'Le Chœur des Ossements' },
           brief: {
             en: 'Silence hangs beneath the catacomb arches. The wight that leads the choir wears the iron key at its belt. Take it and claim the Ossuary Bell.',
-            fr: 'Le silence pèse sous les arches des catacombes. Le spectre qui mène le chœur porte la clé de fer à sa ceinture. Prenez-la-lui et reprenez la Cloche de l’Ossuaire.',
+            fr: 'Le silence pèse sous les arches des catacombes. Le spectre qui mène le chœur porte la clé de fer à sa ceinture. Prends-la-lui et reprends la Cloche de l’Ossuaire.',
           },
           goal: {
             en: 'Unlock the reliquary and retrieve the Ossuary Bell.',
-            fr: 'Ouvrez le reliquaire et récupérez la Cloche de l’Ossuaire.',
+            fr: 'Ouvre le reliquaire et récupère la Cloche de l’Ossuaire.',
           },
           bosses: {},
           relics: {
@@ -302,11 +302,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Shattered Seam', fr: 'La Veine Brisée' },
           brief: {
             en: 'Foreman Grusk drives his raiders through the deep mine, and Brod the Scowler thumps whoever slows down. Topple Grusk, seize the bonus cache across the fissure, and escape.',
-            fr: 'Le contremaître Grusk mène ses pillards dans la mine, et Brod le Renfrogné cogne sur les traînards. Terrassez Grusk, pillez la réserve au-delà de la crevasse et fuyez.',
+            fr: 'Le contremaître Grusk mène ses pillards dans la mine, et Brod le Renfrogné cogne sur les traînards. Terrasse Grusk, pille la réserve au-delà de la crevasse et fuis.',
           },
           goal: {
             en: 'Slay Foreman Grusk and reach the exit stair.',
-            fr: 'Terrassez le Contremaître Grusk et atteignez l’escalier de sortie.',
+            fr: 'Terrasse le Contremaître Grusk et atteins l’escalier de sortie.',
           },
           bosses: {
             'boss.foreman': { en: 'Foreman Grusk', fr: 'Contremaître Grusk' },
@@ -420,11 +420,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Cinder Foundry', fr: 'La Fonderie des Cendres' },
           brief: {
             en: 'Roaring furnaces feed dark wards deep inside the forge, and Hobb Dentplate still guards them for a master long dead. Touch the rune stone to loot the archive and seal both ward altars.',
-            fr: 'Les fourneaux rugissants alimentent des sceaux noirs, et Hobb Cuirasse-bosselée les garde encore pour un maître mort depuis longtemps. Activez la pierre runique pour piller l’archive et sceller les deux autels.',
+            fr: 'Les fourneaux rugissants alimentent des sceaux noirs, et Hobb Cuirasse-bosselée les garde encore pour un maître mort depuis longtemps. Active la pierre runique pour piller l’archive et sceller les deux autels.',
           },
           goal: {
             en: 'Seal both ward altars inside the foundry.',
-            fr: 'Scellez les deux autels de garde dans la fonderie.',
+            fr: 'Scelle les deux autels de garde dans la fonderie.',
           },
           bosses: {},
           relics: {},
@@ -450,7 +450,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
     author: 'Ashen Vaults Studio',
     description: {
       en: 'A rising-water rescue mission through flooded aqueducts to pull the sluice lever and free a trapped emissary.',
-      fr: 'Un sauvetage dans des aqueducs inondés\u202f: actionnez le levier de l’écluse pour libérer l’émissaire avant la montée des eaux.',
+      fr: 'Un sauvetage dans des aqueducs inondés\u202f: actionne le levier de l’écluse pour libérer l’émissaire avant la montée des eaux.',
     },
     partyPreset: 'chapter',
     updatedAt: BASE_TS + 4,
@@ -533,11 +533,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Drowned Cistern', fr: 'La Citerne Engloutie' },
           brief: {
             en: 'Cold black water rises through the vaulted cistern. Skrimp Meathook fishes for travellers in the central basin, and something long and scaled sleeps under the sluice lever. Throw it, free the prisoner, and flee. The apothecary by the shrine is stranded, but still selling.',
-            fr: 'Une eau noire et glaciale monte dans la citerne. Skrimp Croc-à-viande pêche le voyageur dans le bassin central, et une longue bête à écailles dort sous le levier de l’écluse. Actionnez-le, libérez le captif et fuyez. L’apothicaire, coincé près du sanctuaire, vend encore ses remèdes.',
+            fr: 'Une eau noire et glaciale monte dans la citerne. Skrimp Croc-à-viande pêche le voyageur dans le bassin central, et une longue bête à écailles dort sous le levier de l’écluse. Actionne-le, libère le captif et fuis. L’apothicaire, coincé près du sanctuaire, vend encore ses remèdes.',
           },
           goal: {
             en: 'Free the prisoner from the western cell and escape.',
-            fr: 'Libérez le prisonnier de la cellule ouest et fuyez.',
+            fr: 'Libère le prisonnier de la cellule ouest et fuis.',
           },
           bosses: {},
           relics: {},
@@ -642,11 +642,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Weeping Barrow', fr: 'Le Tertre Éploré' },
           brief: {
             en: 'Mist curls over broken headstones. Yarrup Motley, a grave robber who finds everything funny, has broken into the western tomb, where the brass key lies. Claim it, breach the mausoleum, and banish the Gravewarden.',
-            fr: 'La brume s’enroule autour des stèles brisées. Yarrup le Bariolé, un pilleur de tombes que tout fait rire, a forcé la tombe ouest, où repose la clé de laiton. Prenez-la, forcez le mausolée et bannissez le Gardien des Tombes.',
+            fr: 'La brume s’enroule autour des stèles brisées. Yarrup le Bariolé, un pilleur de tombes que tout fait rire, a forcé la tombe ouest, où repose la clé de laiton. Prends-la, force le mausolée et bannis le Gardien des Tombes.',
           },
           goal: {
             en: 'Slay the Gravewarden inside the eastern mausoleum.',
-            fr: 'Terrassez le Gardien des Tombes dans le mausolée oriental.',
+            fr: 'Terrasse le Gardien des Tombes dans le mausolée oriental.',
           },
           bosses: {
             'boss.gravewarden': { en: 'Lord Malcor, Gravewarden', fr: 'Seigneur Malcor, Gardien des Tombes' },
@@ -760,11 +760,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Whispering Rift', fr: 'La Faille Murmurante' },
           brief: {
             en: 'Deep beneath the ridge, darkness clings to the cavern walls and Szethis Hoodcrest hunts by the warmth of your blood. The peddler camped at the entrance will go no further. Find the hidden sconce to unseal the western sanctum and recover the Rift Astrolabe.',
-            fr: 'Sous la crête, l’ombre s’accroche aux parois et Szethis à la crête chasse à la chaleur du sang. Le colporteur qui campe à l’entrée n’ira pas plus loin. Trouvez le chandelier caché pour desceller le sanctuaire ouest et reprendre l’Astrolabe.',
+            fr: 'Sous la crête, l’ombre s’accroche aux parois et Szethis à la crête chasse à la chaleur du sang. Le colporteur qui campe à l’entrée n’ira pas plus loin. Trouve le chandelier caché pour desceller le sanctuaire ouest et reprendre l’Astrolabe.',
           },
           goal: {
             en: 'Recover the Rift Astrolabe from the sealed cavern vault.',
-            fr: 'Récupérez l’Astrolabe de la Faille dans la salle scellée.',
+            fr: 'Récupère l’Astrolabe de la Faille dans la salle scellée.',
           },
           bosses: {},
           relics: {
@@ -895,11 +895,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Sunken Basilica', fr: 'La Basilique Engloutie' },
           brief: {
             en: 'Three flooded chapels still sing beneath the sea, and Marmora the Unmoved, a saint of living alabaster, watches over the drowned nave. Fight your way past her and seal all three ward altars. In the far chapel, a jeweller dives for offerings.',
-            fr: 'Trois chapelles noyées résonnent encore sous la mer, et Marmora l’Immuable, une sainte d’albâtre vivant, veille sur la nef engloutie. Forcez le passage et scellez les trois autels de garde. Dans la chapelle du fond, quelqu’un plonge pour les offrandes et vend des joyaux.',
+            fr: 'Trois chapelles noyées résonnent encore sous la mer, et Marmora l’Immuable, une sainte d’albâtre vivant, veille sur la nef engloutie. Force le passage et scelle les trois autels de garde. Dans la chapelle du fond, quelqu’un plonge pour les offrandes et vend des joyaux.',
           },
           goal: {
             en: 'Seal all three ward altars in the basilica.',
-            fr: 'Scellez les trois autels de garde dans la basilique.',
+            fr: 'Scelle les trois autels de garde dans la basilique.',
           },
           bosses: {},
           relics: {},
@@ -1029,11 +1029,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'Ashfall Bastion', fr: 'Le Bastion de Cendre' },
           brief: {
             en: 'Ash drifts over the broken keep. Captain Vorak holds it with a burning blade, and Garrick Furshoulder holds the hall for Vorak’s gold. Raise the portcullis, claim the bone key to the armory, where a smith is hiding, fell the captain, and escape.',
-            fr: 'La cendre tombe sur le donjon brisé. Le capitaine Vorak le tient, l’épée en flammes, et Garrick l’Épaulé tient la salle pour l’or de Vorak. Levez la herse, prenez la clé d’os de l’armurerie, où se cache un forgeron, abattez le capitaine et fuyez.',
+            fr: 'La cendre tombe sur le donjon brisé. Le capitaine Vorak le tient, l’épée en flammes, et Garrick l’Épaulé tient la salle pour l’or de Vorak. Lève la herse, prends la clé d’os de l’armurerie, où se cache un forgeron, abats le capitaine et fuis.',
           },
           goal: {
             en: 'Slay the Ash Captain and escape by the eastern stair.',
-            fr: 'Terrassez le Capitaine des Cendres et fuyez par l’escalier oriental.',
+            fr: 'Terrasse le Capitaine des Cendres et fuis par l’escalier oriental.',
           },
           bosses: {
             'boss.ash_captain': { en: 'Captain Vorak', fr: 'Capitaine Vorak' },
@@ -1169,11 +1169,11 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           title: { en: 'The Crown of Embers', fr: 'La Couronne de Braise' },
           brief: {
             en: 'Before the imperial dais awaits the Hollow King. Unseal the royal archive, where a scribe still keeps the books, get past Zahir Emberskirt and the honour guard, and extinguish the Crown of Embers.',
-            fr: 'Devant l’estrade impériale vous attend le Roi Creux. Descellez l’archive royale, où un scribe tient encore les comptes, passez Zahir Robe-de-braise et la garde d’honneur, puis éteignez la Couronne de Braise.',
+            fr: 'Devant l’estrade impériale t’attend le Roi Creux. Descelle l’archive royale, où un scribe tient encore les comptes, passe Zahir Robe-de-braise et la garde d’honneur, puis éteins la Couronne de Braise.',
           },
           goal: {
             en: 'Defeat the Cinder Monarch on the throne dais.',
-            fr: 'Vainquez le Monarque de Braise sur l’estrade du trône.',
+            fr: 'Vaincs le Monarque de Braise sur l’estrade du trône.',
           },
           bosses: {
             'boss.cinder_monarch': { en: 'The Cinder Monarch', fr: 'Le Monarque de Braise' },
