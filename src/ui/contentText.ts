@@ -226,7 +226,7 @@ export function terrainRule(k: Terrain): string {
   if (k === 'water' || k === 'rubble') return t('help.terrain.rough', { n: TERRAIN.roughCost });
   if (k === 'embers') return t('help.terrain.embers', { n: TERRAIN.embersDamage });
   if (k === 'dark') return t('help.terrain.dark', { n: TERRAIN.darkSight, r: DREAD.kindleLight });
-  return t('help.terrain.chasm');
+  return t(k === 'bridge' ? 'terrain.bridge.desc' : 'help.terrain.chasm');
 }
 
 /** A room surprise's outcome, its numbers from content/events.ts and content/dread.ts. */
