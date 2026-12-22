@@ -21,22 +21,12 @@ export interface AttackPreview {
   avgDamage: number;
   critChance: number;
   killChance: number;
-  minDamage: number;
-  maxDamage: number;
 }
 
-export interface SpellPreview {
-  spell: SpellId;
-  atkDice?: number;
-  defDice?: number;
-  pierce?: number;
-  heal?: number;
-  saveChance?: number;
-  avgDamage?: number;
-  critChance?: number;
-  killChance?: number;
-  aoeTiles: number[];
-}
+/** A spell on a foe: its dice and odds, or the chance the foe does not shake it off. */
+export type SpellPreview = ({ landChance?: undefined; atkDice: number; defDice: number; pierce: number } & Odds) | { landChance: number; atkDice?: undefined };
+
+type Odds = Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance'>;
 
 /** Binomial distribution P(X = k) for n fair trials with success probability p. */
 function binom(n: number, k: number, p: number): number {
@@ -51,7 +41,7 @@ function binom(n: number, k: number, p: number): number {
  * Matches resolveAttack() in src/engine/combat.ts including the monotonic crit rule:
  * dice >= 3 && hits >= 3 && (hits === dice || at least one Star rolled).
  */
-export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0, foe: { take?: (damage: number) => number; dodge?: number } = {}): Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance' | 'minDamage' | 'maxDamage'> {
+export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0, foe: { take?: (damage: number) => number; dodge?: number } = {}): Odds {
   // what a creature's hide leaves of a blow, and the chance it slips it altogether
   const take = foe.take ?? ((x: number) => x);
   const lands = 1 - (foe.dodge ?? 0) / 100;
@@ -65,8 +55,6 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
   let avgDamage = 0;
   let critChance = 0;
   let killChance = 0;
-  let minDamage = lands < 1 ? 0 : Infinity;
-  let maxDamage = 0;
 
   for (let hits = 0; hits <= n; hits++) {
     const pHits = binom(n, hits, pBlade);
@@ -90,27 +78,17 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
         const p = pairProb * (1 - pCritGivenHits) * lands;
         avgDamage += p * dmg;
         if (dmg >= hp) killChance += p;
-        if (dmg < minDamage) minDamage = dmg;
-        if (dmg > maxDamage) maxDamage = dmg;
       }
       if (pCritGivenHits > 0) {
         const dmg = take(Math.max(1, hits - effective) + CRIT_BONUS);
         const p = pairProb * pCritGivenHits * lands;
         avgDamage += p * dmg;
         if (dmg >= hp) killChance += p;
-        if (dmg < minDamage) minDamage = dmg;
-        if (dmg > maxDamage) maxDamage = dmg;
       }
     }
   }
 
-  return {
-    avgDamage,
-    critChance: critChance * lands,
-    killChance,
-    minDamage: minDamage === Infinity ? 0 : minDamage,
-    maxDamage,
-  };
+  return { avgDamage, critChance: critChance * lands, killChance };
 }
 
 /** Exact preview for a hero's weapon/bow attack against monster `targetId`. */
@@ -148,24 +126,16 @@ export function blastTiles(s: GameState, cx: number, cy: number, radius = 1): nu
   return out;
 }
 
-/** Preview for casting a spell on a foe or tile. */
-export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, targetId?: string, tx?: number, ty?: number): SpellPreview {
+/** What a spell cast on foe `targetId` may do; null when it neither rolls dice nor leaves the foe a Mind test. */
+export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, targetId: string): SpellPreview | null {
   const h = heroById(s, heroId);
+  const m = monsterById(s, targetId);
   const def = SPELLS[spellId];
-  const aoeTiles = def.target === 'tile' && tx !== undefined && ty !== undefined ? blastTiles(s, tx, ty, def.radius ?? 1) : [];
-  if (def.heal) return { spell: spellId, heal: def.heal, aoeTiles };
-  const m = targetId ? monsterById(s, targetId) : undefined;
-  if (!m) return { spell: spellId, aoeTiles };
-  if (def.mindSave) {
-    // Monster resists if it rolls >= 1 Moon or Star (2/6 per die)
-    const resistProb = 1 - (4 / 6) ** Math.max(0, m.mind);
-    return { spell: spellId, saveChance: 1 - resistProb, aoeTiles };
-  }
-  if (def.dice) {
-    const atkDice = spellDice(h, def);
-    const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
-    const defDice = foeDefence(s, m);
-    return { spell: spellId, atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, def.school, true), dodge: traitsOf(m)?.dodge }), aoeTiles };
-  }
-  return { spell: spellId, aoeTiles };
+  // a foe resists on any Moon or Star, one die for each Mind (2 faces in 6)
+  if (m && def.mindSave) return { landChance: (4 / 6) ** Math.max(0, m.mind) };
+  if (!m || !def.dice) return null;
+  const atkDice = spellDice(h, def);
+  const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
+  const defDice = foeDefence(s, m);
+  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, def.school, true), dodge: traitsOf(m)?.dodge }) };
 }

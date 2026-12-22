@@ -249,13 +249,10 @@ describe('Wave 1 & 2 overhaul rules', () => {
       const two = attackOdds(2, 1, 2);
       expect(two.critChance).toBe(0);
       expect(two.avgDamage).toBeGreaterThan(0);
-      expect(two.minDamage).toBe(0);
-      expect(two.maxDamage).toBe(2);
 
       const three = attackOdds(3, 0, 2);
       expect(three.critChance).toBeCloseTo((1 / 2) ** 3, 6);
       expect(three.killChance).toBeGreaterThan(0.4);
-      expect(three.maxDamage).toBe(4); // 3 blades + CRIT_BONUS (1)
     });
 
     it('computes attack preview, AoE blastTiles, and spell preview without mutating RNG', () => {
@@ -270,12 +267,9 @@ describe('Wave 1 & 2 overhaul rules', () => {
       const blast = blastTiles(s, 4, 2, 1);
       expect(blast.length).toBeGreaterThan(1);
 
-      const sp = previewSpell(s, 'arcanist', 'ember_burst', undefined, 4, 2);
-      expect(sp.aoeTiles.length).toBe(blast.length);
-
-      const freeze = previewSpell(s, 'arcanist', 'frostbind', m.id);
-      expect(freeze.saveChance).toBeGreaterThan(0);
-      expect(freeze.saveChance).toBeLessThanOrEqual(1);
+      const freeze = previewSpell(s, 'arcanist', 'frostbind', m.id)!;
+      expect(freeze.landChance).toBeGreaterThan(0);
+      expect(freeze.landChance).toBeLessThanOrEqual(1);
       expect(s.rng).toBe(rngBefore);
     });
   });

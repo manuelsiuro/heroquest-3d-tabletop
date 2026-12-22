@@ -101,16 +101,16 @@ export function GroundTip({
               <span>{t('preview.kill', { n: Math.round(atkPrev.killChance * 100) })}</span>
             </span>
           )}
-          {spellPrev && (spellPrev.atkDice != null || spellPrev.saveChance != null) && (
+          {spellPrev && (
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-[#1b1530]/90 px-2 py-1 text-[0.74rem] text-[#e2d4ff] shadow-[0_0_0_1px_rgba(180,140,255,0.4)]">
               {spellPrev.atkDice != null ? (
                 <>
-                  <span className="font-bold">{spellPrev.atkDice}⚔ vs {spellPrev.defDice ?? foe.def}⛨</span>
-                  {spellPrev.avgDamage != null && <span>{t('preview.avg', { n: spellPrev.avgDamage.toFixed(1) })}</span>}
-                  {spellPrev.killChance != null && <span>{t('preview.kill', { n: Math.round(spellPrev.killChance * 100) })}</span>}
+                  <span className="font-bold">{spellPrev.atkDice}⚔ vs {spellPrev.defDice}⛨</span>
+                  <span>{t('preview.avg', { n: spellPrev.avgDamage.toFixed(1) })}</span>
+                  <span>{t('preview.kill', { n: Math.round(spellPrev.killChance * 100) })}</span>
                 </>
               ) : (
-                <span>{t('preview.save', { n: Math.round((spellPrev.saveChance ?? 0) * 100) })}</span>
+                <span>{t('preview.save', { n: Math.round(spellPrev.landChance * 100) })}</span>
               )}
             </span>
           )}

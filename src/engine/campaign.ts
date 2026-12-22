@@ -150,7 +150,7 @@ export function transferGold(c: Campaign, from: HeroClass, to: HeroClass, amount
   const dst = c.party.find((h) => h.cls === to);
   if (!src || !dst) return c;
   const moved = Math.min(src.gold, Math.floor(amount));
-  if (moved <= 0) return c;
+  if (!(moved > 0)) return c;
   const party = c.party.map((h) => (h.cls === from ? { ...h, gold: h.gold - moved } : h.cls === to ? { ...h, gold: h.gold + moved } : h));
   return { ...c, party };
 }
