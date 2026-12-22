@@ -24,6 +24,7 @@ export const GALLERIES: QuestDef = {
   // the landing, the great gallery, the east hollow, the lower gallery, the stair cave
   themes: { A: 'hall', B: 'hall', C: 'cell', D: 'hall', E: 'shrine' },
   biome: 'cavern',
+  habitats: ['warrens', 'wilds', 'webs'],
   start: [
     [2, 2],
     [3, 2],
@@ -48,23 +49,22 @@ export const GALLERIES: QuestDef = {
   monsters: [
     { type: 'goblin', x: 8, y: 2 },
     { type: 'cultist', x: 14, y: 2 },
-    { type: 'cultist', x: 13, y: 6 },
+    // Nib the Mothrider, over the chasm
+    { type: 'mothback_lancer', x: 13, y: 6, fixed: true, body: 2 },
     { type: 'orc', x: 12, y: 3 },
     { type: 'orc', x: 18, y: 2 },
     { type: 'orc', x: 21, y: 5 },
-    { type: 'cultist', x: 15, y: 1 },
     { type: 'cultist', x: 15, y: 9 },
     { type: 'goblin', x: 14, y: 11 },
-    { type: 'hound', x: 1, y: 11 },
-    { type: 'hound', x: 10, y: 13 },
-    { id: 'gorgath', type: 'orc', name: 'boss.gorgath', boss: true, x: 20, y: 8, body: 3, atk: 3, def: 2 },
-    { type: 'orc', x: 14, y: 5 },
+    { type: 'dusk_jackal', x: 1, y: 11 },
+    { type: 'dusk_jackal', x: 10, y: 13 },
+    { id: 'gorgath', type: 'scarhide_orc', name: 'boss.gorgath', boss: true, x: 20, y: 8, body: 3, atk: 3, def: 2 },
     { type: 'hound', x: 19, y: 3 },
   ],
   chests: [
-    { x: 22, y: 1, gold: 90, items: ['draught'] },
-    { x: 4, y: 11, gold: 60 },
-    { x: 17, y: 8, gold: 80, items: ['fire_flask'], trap: 1 },
+    { x: 22, y: 1, gold: 60, items: ['draught'], valuables: ['jade_idol'] },
+    { x: 4, y: 11, gold: 60, kind: 'pile' },
+    { x: 17, y: 8, gold: 80, items: ['fire_flask'], trap: 1, kind: 'trapped', bounty: true },
   ],
   furniture: [
     { type: 'rubble', x: 7, y: 5 },
@@ -104,7 +104,7 @@ export const GALLERIES: QuestDef = {
     { type: 'statue', x: 11, y: 10 },
   ],
   objective: { kind: 'escape' },
-  wanderer: 'goblin',
+  wanderer: 'mudcreek_goblin',
   triggers: [
     {
       id: 'hounds',
@@ -120,11 +120,12 @@ export const GALLERIES: QuestDef = {
       id: 'climbers',
       when: { kind: 'round', n: 9 },
       spawn: [
-        { type: 'orc', x: 17, y: 13 },
-        { type: 'goblin', x: 15, y: 13 },
+        { type: 'hatchet_orc', x: 17, y: 13 },
+        { type: 'mudcreek_goblin', x: 15, y: 13 },
       ],
       message: 'msg.galleries.climbers',
     },
   ],
+  prize: 'random',
   reward: 275,
 };

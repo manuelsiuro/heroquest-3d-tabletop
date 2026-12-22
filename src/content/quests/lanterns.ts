@@ -23,6 +23,7 @@ export const LANTERNS: QuestDef = {
   ],
   themes: { A: 'hall', B: 'shrine', C: 'crypt', D: 'crypt', E: 'library', F: 'shrine' },
   biome: 'catacomb',
+  habitats: ['crypts', 'serpents', 'slimes'],
   start: [
     [2, 2],
     [3, 2],
@@ -43,18 +44,19 @@ export const LANTERNS: QuestDef = {
     { type: 'skeleton', x: 4, y: 9 },
     { type: 'skeleton', x: 6, y: 10 },
     { type: 'ghoul', x: 6, y: 9 },
-    { type: 'hound', x: 11, y: 8 },
+    // Pell Oversleeve, lost among the books
+    { type: 'oversleeve_apprentice', x: 11, y: 9, fixed: true },
     { type: 'cultist', x: 17, y: 9 },
     { type: 'orc', x: 16, y: 10 },
     { type: 'hound', x: 3, y: 13 },
-    { id: 'matron', type: 'ghoul', x: 17, y: 2, name: 'boss.matron', boss: true, body: 5, atk: 3, def: 2 },
-    { type: 'ghoul', x: 15, y: 3 },
+    { id: 'matron', type: 'graveclaw_ghoul', x: 17, y: 2, name: 'boss.matron', boss: true, body: 4, atk: 3, def: 1 },
+    { type: 'ghoul', x: 15, y: 3, fixed: true },
     { type: 'skeleton', x: 19, y: 4 },
   ],
   chests: [
-    { x: 9, y: 4, gold: 120, items: ['draught'] },
+    { x: 9, y: 4, gold: 80, items: ['draught'], kind: 'ornate', valuables: ['moonstone'], bounty: true },
     { x: 3, y: 8, gold: 40 },
-    { x: 19, y: 8, gold: 60, items: ['holy_water'] },
+    { x: 19, y: 8, gold: 60, items: ['holy_water'], finds: ['blank_page'] },
   ],
   furniture: [
     { type: 'sarcophagus', x: 19, y: 1, h: 2 },
@@ -80,6 +82,7 @@ export const LANTERNS: QuestDef = {
   // a crown of candles over the matron's crypt
   pieces: [{ type: 'chandelier', x: 17, y: 4 }],
   objective: { kind: 'slay', target: 'matron' },
-  wanderer: 'skeleton',
+  wanderer: 'rattling_bones',
+  prize: 'wickfire_rune',
   reward: 200,
 };

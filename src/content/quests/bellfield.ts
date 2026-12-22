@@ -24,6 +24,7 @@ export const BELLFIELD: QuestDef = {
   // the lychgate yard, the chapel, the north and south grave yards, the east yard, the mausoleum
   themes: { A: 'hall', B: 'shrine', C: 'crypt', D: 'crypt', E: 'crypt', F: 'hall' },
   biome: 'graveyard',
+  habitats: ['tombs', 'swamp', 'wilds'],
   start: [
     [2, 11],
     [3, 11],
@@ -49,17 +50,16 @@ export const BELLFIELD: QuestDef = {
     { type: 'skeleton', x: 13, y: 2 },
     { type: 'ghoul', x: 11, y: 10 },
     { type: 'skeleton', x: 14, y: 12 },
-    { type: 'hound', x: 22, y: 11 },
-    { type: 'hound', x: 22, y: 12 },
-    { type: 'cultist', x: 20, y: 11 },
-    { type: 'skeleton', x: 18, y: 8 },
-    { id: 'bellringer', type: 'ghoul', name: 'boss.bellringer', boss: true, x: 19, y: 2, body: 3, atk: 2, def: 1 },
-    { type: 'skeleton', x: 21, y: 4 },
+    { type: 'dapplehide_faun', x: 22, y: 12 },
+    // the sexton, Old Wendle of the Scythe
+    { type: 'scythe_wizard', x: 20, y: 11, fixed: true },
+    { id: 'bellringer', type: 'barrowguard_wight', name: 'boss.bellringer', boss: true, x: 19, y: 2, body: 3, atk: 2, def: 1 },
+    { type: 'linen_walker', x: 21, y: 4 },
   ],
   chests: [
     { id: 'clapper_chest', x: 22, y: 2, gold: 60, relic: 'silver_clapper' },
     { x: 4, y: 4, gold: 50, items: ['draught'] },
-    { x: 15, y: 8, gold: 70, items: ['holy_water'] },
+    { x: 15, y: 8, gold: 40, items: ['holy_water'], kind: 'ornate', valuables: ['garnet'] },
   ],
   furniture: [
     { type: 'altar', x: 3, y: 1 },
@@ -91,17 +91,20 @@ export const BELLFIELD: QuestDef = {
     { type: 'statue', x: 9, y: 8 },
   ],
   objective: { kind: 'retrieve', relic: 'silver_clapper' },
-  wanderer: 'skeleton',
+  wanderer: 'dusk_jackal',
   triggers: [
     {
       id: 'bell',
       when: { kind: 'round', n: 7 },
       spawn: [
-        { type: 'skeleton', x: 1, y: 6 },
-        { type: 'skeleton', x: 1, y: 7 },
+        { type: 'rattling_bones', x: 1, y: 6 },
+        { type: 'rattling_bones', x: 1, y: 7 },
       ],
       message: 'msg.bellfield.bell',
     },
   ],
+  prize: 'sidelong_rune',
+  // sheltering in the chapel
+  traders: [{ trader: 'apothecary', x: 1, y: 3 }],
   reward: 225,
 };

@@ -113,27 +113,27 @@ const raw: Record<Key, string> = {
 
   'quest.ashgate.title': 'La Porte de Cendre',
   'quest.ashgate.brief':
-    'Sous la tour de guet en ruine se trouve la Porte de Cendre, première entrée de Varnhold. Des gobelins ont envahi ses salles de garde. Apprends les règles des profondeurs et trouve l’escalier qui descend.',
+    'Sous la tour de guet en ruine se trouve la Porte de Cendre, première entrée de Varnhold. Des gobelins ont envahi ses salles de garde. Apprends les règles des profondeurs, prends le casque laissé par le dernier guetteur et trouve l’escalier qui descend.',
   'quest.ashgate.goal': 'Atteins l’escalier de la crypte est.',
   'quest.lanterns.title': 'Les Lanternes d’en bas',
   'quest.lanterns.brief':
-    'Des lueurs bougent dans les vieilles cryptes où aucune lanterne n’a brûlé depuis un siècle. La Matrone des goules s’y nourrit, et sa couvée garde chaque tombe. Abats-la avant que les morts n’apprennent à la suivre.',
+    'Des lueurs bougent dans les vieilles cryptes où aucune lanterne n’a brûlé depuis un siècle. L’une d’elles est celle de Pell Longues-manches, un apprenti en fuite qui lit des sorts qu’il ne sait pas prononcer. Les autres éclairent la table de la Matrone des goules. Abats-la avant que les morts n’apprennent à la suivre.',
   'quest.lanterns.goal': 'Abats la Matrone des goules.',
   'quest.cartographer.title': 'Le Cartographe enchaîné',
   'quest.cartographer.brief':
-    'Odo Wren a cartographié la moitié de Varnhold avant que les orques ne le traînent dans leurs cachots. Sans ses cartes, personne ne trouvera le trône. Brise ses chaînes et ramène-le jusqu’à l’escalier.',
+    'Odo Wren a cartographié la moitié de Varnhold avant que les orques ne le vendent à Dorgan Fouet-de-cuir, qui garde ses captifs derrière une herse au fond des cachots. Sans les cartes d’Odo, personne ne trouvera le trône. Brise ses chaînes et ramène-le jusqu’à l’escalier. Un forgeron descendu chercher une enclume volée se cache dans une cellule vide, et commercera avec toi.',
   'quest.cartographer.goal': 'Libère le cartographe et conduis-le jusqu’à l’escalier.',
   'quest.cinders.title': 'La Salle des Braises',
   'quest.cinders.brief':
-    'La Couronne de Braise rougeoie encore dans la forge qui l’a vue naître, gardée par un gardien de fer qui ne dort jamais. Le Roi Creux y puise son feu. Prends-la et rapporte-la.',
+    'La Couronne de Braise rougeoie encore dans la forge qui l’a vue naître, sous la garde d’un gardien de fer au cœur de fournaise. Le Roi Creux y puise son feu, et Isolde Soie-brûlée est venue voler ce feu pour elle-même. Prends la couronne avant elle et rapporte-la.',
   'quest.cinders.goal': 'Prends la Couronne de Braise et rapporte-la jusqu’à l’escalier.',
   'quest.archive.title': 'Les Archives noyées',
   'quest.archive.brief':
-    'Une eau noire envahit les archives, et trois autels de garde retiennent ce qui dort dessous. Leurs sceaux faiblissent. Renouvelle-les tous les trois avant que la marée des morts ne monte.',
+    'Une eau noire envahit les archives, et trois autels de garde lient Dolorath l’Enchaîné, qui en a noyé les érudits un par un. Leurs sceaux faiblissent. Renouvelle-les tous les trois avant que la marée des morts ne monte. Un scribe caché entre les rayonnages te vendra ce qui a pu être sauvé.',
   'quest.archive.goal': 'Scelle les trois autels de garde.',
   'quest.throne.title': 'Le Trône du Roi Creux',
   'quest.throne.brief':
-    'Derrière la dernière porte siège le Roi Creux, une couronne de cendre sur un heaume vide. Sa cour ne te laissera pas passer sans combat. Brise pour de bon son emprise sur Varnhold.',
+    'Derrière la dernière porte siège le Roi Creux, une couronne de cendre sur un heaume vide. Aldous Grand-manteau, qui enseignait jadis la magie aux princes, commande désormais sa cour et ne te laissera pas passer sans combat. Un colporteur qui prétend avoir survécu à trois rois commerce jusqu’à l’ouverture des portes. Brise pour de bon l’emprise du Roi Creux sur Varnhold.',
   'quest.throne.goal': 'Détruis le Roi Creux.',
 
   'objective.label': 'Objectif',
@@ -159,7 +159,7 @@ const raw: Record<Key, string> = {
 
   'msg.hounds': 'Des hurlements résonnent dans le noir : les molosses de braise ont flairé ta piste !',
   'msg.waters1': 'L’eau bouillonne. Les morts se lèvent du sol inondé !',
-  'msg.waters2': 'Le deuxième sceau tient, et quelque chose de furieux lui répond.',
+  'msg.waters2': 'Le deuxième sceau tient, et quelque chose d’aveugle et de furieux vient lui répondre.',
   'msg.tide': 'La marée des morts déferle par l’escalier du bas !',
   'msg.revenant': 'Des pas de fer résonnent dans les salles. Un revenant s’est éveillé.',
 
@@ -764,19 +764,19 @@ const raw: Record<Key, string> = {
   // ---------------------------------------------------------------- new places: quests, bosses, relics, dungeon events (0.9)
   'quest.bellfield.title': 'Le Clos de la Cloche',
   'quest.bellfield.brief':
-    'Derrière la chapelle en ruine s’étend le Clos de la Cloche, où Varnhold enterrait ses morts sous une cloche qui sonnait à chaque convoi. Elle s’est tue depuis qu’on a scellé son battant d’argent dans le mausolée, et les tombes ne gardent plus leurs morts. Rapporte le battant et file par la porte du fossoyeur.',
+    'Derrière la chapelle en ruine s’étend le Clos de la Cloche, où Varnhold enterrait ses morts sous une cloche qui sonnait à chaque convoi. Elle s’est tue depuis qu’on a scellé son battant d’argent dans le mausolée, et les tombes ne gardent plus leurs morts. Le vieux Wendle, le fossoyeur, fauche encore l’enclos est et ne distingue plus les vivants des mauvaises herbes. Un apothicaire s’abrite dans la chapelle. Rapporte le battant et file par la porte du fossoyeur.',
   'quest.bellfield.goal': 'Prends le battant d’argent dans le mausolée et sors par la porte du fossoyeur.',
   'quest.galleries.title': 'Les Galeries suspendues',
   'quest.galleries.brief':
-    'Sous la cité, les anciens mineurs ont tendu leurs ponts au-dessus de cavernes dont aucune lampe n’atteint le fond. Les gobelins tiennent désormais les passages, et leurs cultistes tirent sur tout ce qui s’aventure sur les cordes. Traverse les galeries, par le pont ou par les corniches, et gagne l’escalier du fond.',
+    'Sous la cité, les anciens mineurs ont tendu leurs ponts au-dessus de cavernes dont aucune lampe n’atteint le fond. Gorgath le Balafré et ses pillards tiennent désormais les passages, et Nib, chevaucheur de phalène, fond sur tout ce qui s’aventure sur les cordes. Traverse les galeries, par le pont ou par les corniches, et gagne l’escalier du fond.',
   'quest.galleries.goal': 'Traverse les cavernes et gagne l’escalier du fond.',
   'quest.sunken.title': 'Le Quartier englouti',
   'quest.sunken.brief':
-    'Quand le fleuve a rompu ses digues, les comptoirs ont sombré avec leurs registres, et avec eux le nom de tous ceux qui devaient quelque chose au Roi Creux. L’eau monte encore. Patauge jusqu’au comptoir noyé, prends son registre et regagne le quai avant que la crue ne le recouvre.',
+    'Quand le fleuve a rompu ses digues, les comptoirs ont sombré avec leurs registres, et avec eux le nom de tous ceux qui devaient quelque chose au Roi Creux. L’eau monte encore. Un colporteur commerce sur le quai tant que ses bottes sont sèches, et dans l’ancienne maison des guildes, le prince Gulliver Coasse tient sa cour sous une couronne volée. Patauge jusqu’au comptoir noyé, prends son registre et regagne le quai avant que la crue ne le recouvre.',
   'quest.sunken.goal': 'Prends le registre dans la chambre forte du comptoir et rapporte-le au quai.',
   'quest.fallinghall.title': 'La Salle qui s’écroule',
   'quest.fallinghall.brief':
-    'La grande salle des anciens intendants ne tient plus debout que par habitude. Son gardien, un sénéchal de pierre sculptée, soutient les voûtes par sa seule volonté. Brise-le et la salle s’effondre : cours jusqu’à l’escalier ouest, et relève la herse au passage.',
+    'La grande salle des anciens intendants ne tient plus debout que par habitude. Son gardien, un sénéchal de pierre sculptée, soutient les voûtes par sa seule volonté, et Balgrun Épaules-de-runes, qui l’a sculpté, ensevelit les intrus sous les pierres. Brise le sénéchal et la salle s’effondre : cours jusqu’à l’escalier ouest, et relève la herse au passage.',
   'quest.fallinghall.goal': 'Détruis le Sénéchal de pierre, puis fuis par l’escalier ouest avant que la salle ne s’écroule.',
   'relic.silver_clapper': 'Battant d’argent',
   'relic.drowned_ledger': 'Registre noyé',
