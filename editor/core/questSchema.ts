@@ -28,8 +28,8 @@ const optional = (check: Check): Check => (v, what) => (v === undefined ? null :
 const whole = (min: number, max = 1e6): Check => (v, what) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? null : `${what} must be a whole number, ${min} to ${max}`);
 const flag: Check = (v, what) => (typeof v === 'boolean' ? null : `${what} must be true or false`);
 const onlyTrue: Check = (v, what) => (v === true ? null : `${what} can only be true`);
-/** An id or a text key: one line, not a story. */
-const name: Check = (v, what) => (typeof v === 'string' && v.length <= 200 && !/[\u0000-\u001f\u007f\u2028\u2029]/.test(v) ? null : `${what} must be one short line of text`);
+/** An id or a text key: one line, for the exported files put some in a comment. */
+const name: Check = (v, what) => (typeof v === 'string' && !/[\n\r\u2028\u2029]/.test(v) ? null : `${what} must be one line of text`);
 const among = (list: readonly unknown[]): Check => (v, what) => (list.includes(v) ? null : `${what}: unknown ${shown(v)}`);
 /** An id of a table (an own key: "constructor" is no monster). */
 const keyOf = (table: object, but: (id: never) => boolean = () => true): Check => (v, what) =>

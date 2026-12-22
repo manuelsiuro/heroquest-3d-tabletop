@@ -71,6 +71,36 @@ export function doorDefFromPreset(x: number, y: number, d: DoorSide, preset: Doo
   }
 }
 
+/** Whether a door is just what the door tool would place: a click then removes it. */
+export function doorIsPreset(d: DoorDef, preset: DoorPreset, lockColor: KeyColor): boolean {
+  const n = doorDefFromPreset(d.x, d.y, d.d, preset, lockColor);
+  return d.lock === n.lock && (['secret', 'illusory', 'portcullis', 'stuck', 'rune'] as const).every((k) => Boolean(d[k]) === Boolean(n[k]));
+}
+
+/** Puts a door in the list. One that nothing opens from afar loses its lever, rune stone, sconce or vault. */
+function setDoor(q: QuestDef, index: number, door: DoorDef): QuestDef {
+  const doors = q.doors.slice();
+  doors[index] = door;
+  const next = { ...q, doors };
+  return door.portcullis || door.rune ? next : relinkDoors(next, (ref) => (ref === `d${index + 1}` ? undefined : ref));
+}
+
+/** Renames the doors the pieces and side quests point at; `undefined` unlinks. */
+function relinkDoors(q: QuestDef, rename: (ref: string) => string | undefined): QuestDef {
+  const relink = <K extends string, T extends { [k in K]?: string }>(list: T[] | undefined, key: K): T[] | undefined =>
+    list?.map((o) => {
+      const ref: string | undefined = o[key];
+      const to = ref && rename(ref);
+      if (to === ref) return o;
+      const copy = { ...o, [key]: to };
+      if (!to) delete copy[key];
+      return copy;
+    });
+  const pieces = relink(q.pieces, 'door');
+  const sidequests = relink(q.sidequests, 'vault');
+  return { ...q, ...(pieces ? { pieces } : {}), ...(sidequests ? { sidequests } : {}) };
+}
+
 export function toggleOrPlaceDoor(
   q: QuestDef,
   x: number,
@@ -80,55 +110,14 @@ export function toggleOrPlaceDoor(
   lockColor: KeyColor = 'iron'
 ): { quest: QuestDef; index: number | null } {
   const existing = doorAtEdge(q, x, y, d);
-  const nextDef = doorDefFromPreset(x, y, d, preset, lockColor);
-  if (existing >= 0) {
-    const cur = q.doors[existing];
-    const sameKind =
-      Boolean(cur.secret) === Boolean(nextDef.secret) &&
-      Boolean(cur.illusory) === Boolean(nextDef.illusory) &&
-      Boolean(cur.portcullis) === Boolean(nextDef.portcullis) &&
-      cur.lock === nextDef.lock &&
-      Boolean(cur.stuck) === Boolean(nextDef.stuck) &&
-      Boolean(cur.rune) === Boolean(nextDef.rune);
-    if (sameKind) {
-      return { quest: removeDoor(q, existing), index: null };
-    }
-    const doors = q.doors.slice();
-    doors[existing] = nextDef;
-    const doorId = `d${existing + 1}`;
-    const canLink = Boolean(nextDef.portcullis || nextDef.rune);
-    let pieces = q.pieces;
-    let sidequests = q.sidequests;
-    if (!canLink) {
-      if (pieces?.some((p) => p.door === doorId)) {
-        pieces = pieces.map((p) => {
-          if (p.door !== doorId) return p;
-          const copy = { ...p };
-          delete copy.door;
-          return copy;
-        });
-      }
-      if (sidequests?.some((sq) => sq.vault === doorId)) {
-        sidequests = sidequests.map((sq) => {
-          if (sq.vault !== doorId) return sq;
-          const copy = { ...sq };
-          delete copy.vault;
-          return copy;
-        });
-      }
-    }
-    return {
-      quest: { ...q, doors, ...(pieces ? { pieces } : {}), ...(sidequests ? { sidequests } : {}) },
-      index: existing,
-    };
-  }
-  return { quest: { ...q, doors: [...q.doors, nextDef] }, index: q.doors.length };
+  if (existing < 0) return { quest: { ...q, doors: [...q.doors, doorDefFromPreset(x, y, d, preset, lockColor)] }, index: q.doors.length };
+  if (doorIsPreset(q.doors[existing], preset, lockColor)) return { quest: removeDoor(q, existing), index: null };
+  return { quest: setDoor(q, existing, doorDefFromPreset(x, y, d, preset, lockColor)), index: existing };
 }
 
 export function updateDoor(q: QuestDef, index: number, patch: Partial<DoorDef>): QuestDef {
   if (index < 0 || index >= q.doors.length) return q;
-  const doors = q.doors.slice();
-  const merged: DoorDef = { ...doors[index], ...patch };
+  const merged: DoorDef = { ...q.doors[index], ...patch };
   // Clean undefined / false optional flags for tidy TS output
   if (!merged.secret) delete merged.secret;
   if (!merged.portcullis) delete merged.portcullis;
@@ -138,45 +127,16 @@ export function updateDoor(q: QuestDef, index: number, patch: Partial<DoorDef>):
   if (!merged.rune) delete merged.rune;
   if (!merged.illusory) delete merged.illusory;
   if (!merged.hint) delete merged.hint;
-  doors[index] = merged;
-  return { ...q, doors };
+  return setDoor(q, index, merged);
 }
 
 /** Removes a door and shifts `d<n>` references in pieces & sidequests so links stay accurate. */
 export function removeDoor(q: QuestDef, index: number): QuestDef {
   if (index < 0 || index >= q.doors.length) return q;
-  const doors = q.doors.filter((_, i) => i !== index);
-  const removedId = `d${index + 1}`;
-  const remapDoor = (ref?: string): string | undefined => {
-    if (!ref || !/^d\d+$/.test(ref)) return ref;
-    if (ref === removedId) return undefined;
-    const n = Number(ref.slice(1));
-    return n > index + 1 ? `d${n - 1}` : ref;
-  };
-  const pieces = q.pieces?.map((p) => {
-    if (!p.door) return p;
-    const nextDoor = remapDoor(p.door);
-    if (nextDoor === p.door) return p;
-    const copy = { ...p };
-    if (nextDoor) copy.door = nextDoor;
-    else delete copy.door;
-    return copy;
+  return relinkDoors({ ...q, doors: q.doors.filter((_, i) => i !== index) }, (ref) => {
+    const n = /^d\d+$/.test(ref) ? Number(ref.slice(1)) - 1 : -1;
+    return n === index ? undefined : n > index ? `d${n}` : ref;
   });
-  const sidequests = q.sidequests?.map((sq) => {
-    if (!sq.vault) return sq;
-    const nextVault = remapDoor(sq.vault);
-    if (nextVault === sq.vault) return sq;
-    const copy = { ...sq };
-    if (nextVault) copy.vault = nextVault;
-    else delete copy.vault;
-    return copy;
-  });
-  return {
-    ...q,
-    doors,
-    ...(pieces ? { pieces } : {}),
-    ...(sidequests ? { sidequests } : {}),
-  };
 }
 
 // ---------------------------------------------------------------- monsters
@@ -231,9 +191,6 @@ export function moveMonster(q: QuestDef, index: number, x: number, y: number): Q
   if (!isValidFloorTile(q, x, y)) return q;
   return updateMonster(q, index, { x, y });
 }
-
-/** Whether every game has this monster as it is (engine/casting.ts draws the others anew from the quest's habitats). */
-export const isStoryFoe = (m: MonsterPlacement): boolean => Boolean(m.fixed || m.boss || m.key || m.id);
 
 // ---------------------------------------------------------------- chests
 
@@ -419,9 +376,12 @@ export function removeFurniture(q: QuestDef, index: number): QuestDef {
     const n = Number(b.slice(1));
     return n > index ? `f${n - 1}` : b;
   };
-  const sidequests = q.sidequests?.map((sq) =>
-    sq.braziers ? { ...sq, braziers: sq.braziers.filter((b) => b !== removedRef).map(remap) } : sq
-  );
+  const sidequests = q.sidequests?.map((sq) => {
+    if (!sq.braziers) return sq;
+    const copy: SidequestDef = { ...sq, braziers: sq.braziers.filter((b) => b !== removedRef).map(remap) };
+    if (!copy.braziers?.length) delete copy.braziers;
+    return copy;
+  });
   return { ...q, furniture, ...(sidequests ? { sidequests } : {}) };
 }
 
@@ -630,18 +590,29 @@ export function setStartTile(q: QuestDef, slot: 0 | 1 | 2 | 3, x: number, y: num
   return { ...q, start };
 }
 
+export function moveStart(q: QuestDef, index: number, x: number, y: number): QuestDef {
+  if (!q.start[index] || !isValidFloorTile(q, x, y)) return q;
+  return { ...q, start: q.start.map((at, i) => (i === index ? [x, y] : at)) };
+}
+
+export const moveExit = (q: QuestDef, x: number, y: number): QuestDef => (isValidFloorTile(q, x, y) ? { ...q, exit: [x, y] } : q);
+
+/** Moves the companion; a rescue side quest is about the same prisoner. */
+export function moveCompanion(q: QuestDef, x: number, y: number): QuestDef {
+  if (!isValidFloorTile(q, x, y)) return q;
+  const sidequests = q.sidequests?.map((sq) => (sq.kind === 'rescue' ? { ...sq, x, y } : sq));
+  return { ...q, companion: { x, y }, ...(sidequests ? { sidequests } : {}) };
+}
+
+/** Places the exit, or removes it when it is there already. */
 export function setExitTile(q: QuestDef, x: number, y: number): QuestDef {
   if (q.exit && q.exit[0] === x && q.exit[1] === y) return { ...q, exit: undefined };
   return { ...q, exit: [x, y] };
 }
 
-export function setCompanionTile(q: QuestDef, x: number, y: number): QuestDef {
-  if (q.companion && q.companion.x === x && q.companion.y === y) return { ...q, companion: undefined };
-  const next: QuestDef = { ...q, companion: { x, y } };
-  if (!q.sidequests?.length) return next;
-  const sidequests = q.sidequests.map((sq) => (sq.kind === 'rescue' ? { ...sq, x, y } : sq));
-  return { ...next, sidequests };
-}
+/** Places the companion, or removes them when they are there already. */
+export const setCompanionTile = (q: QuestDef, x: number, y: number): QuestDef =>
+  q.companion?.x === x && q.companion.y === y ? { ...q, companion: undefined } : moveCompanion(q, x, y);
 
 // ---------------------------------------------------------------- triggers & sidequests
 

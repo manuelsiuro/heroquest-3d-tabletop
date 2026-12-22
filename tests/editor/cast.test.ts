@@ -3,6 +3,7 @@ import { HAUNT } from '../../src/content/delve/creatures';
 import { FINDS } from '../../src/content/finds/finds';
 import { isCreature, MONSTERS } from '../../src/content/monsters';
 import { TRADER_IDS } from '../../src/content/traders';
+import { isStoryFoe } from '../../src/engine/casting';
 import { createGame, freshParty } from '../../src/engine/state';
 import type { QuestDef } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
@@ -24,7 +25,6 @@ import {
   duplicateSelection,
   entityAtTile,
   eraseAtTile,
-  isStoryFoe,
   moveTrader,
   placeChest,
   placeMonster,
@@ -120,7 +120,7 @@ describe('editor operations on what a game draws', () => {
     const cropped = autoCropMap(big, 1);
     const t = cropped.traders![0];
     expect(cropped.map[t.y][t.x]).toBe(q.map[3][6]);
-    expect(resizeMap(q, 8, 6, { anchor: 'se' }).traders).toEqual([]);
+    expect(resizeMap(q, 8, 6, { anchor: 'se' }).traders).toBeUndefined();
   });
 
   it('keeps story flags, chest contents and quest settings tidy', () => {

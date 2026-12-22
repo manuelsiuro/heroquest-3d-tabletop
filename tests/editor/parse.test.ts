@@ -101,7 +101,7 @@ describe('scenario JSON', () => {
       ['monster 1: x must be', (q) => (q.monsters[0].x = 99)],
       ['monster 1: body must be', (q) => (q.monsters[0].body = null)],
       ['chest 1: gold must be', (q) => (q.chests[0].gold = 1.5)],
-      ['id must be one short line', (q) => (q.id = 'a\nalert(1)')],
+      ['id must be one line', (q) => (q.id = 'a\nalert(1)')],
       ['the map is empty', (q) => (q.map = [])],
       ['map must be a list of rows', (q) => (q.map = [1])],
       ['the map is larger than', (q) => (q.map = Array.from({ length: 300 }, () => '...'))],

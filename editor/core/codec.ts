@@ -5,11 +5,11 @@ import type { DelveSpec } from '../../src/content/delve/spec';
 import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { buildBoard, DIR_OF, furnitureTiles } from '../../src/engine/board';
+import { isStoryFoe } from '../../src/engine/casting';
 import type { MonsterType, PieceType, QuestDef, Terrain } from '../../src/engine/types';
 import { validateQuest } from '../../src/engine/validate';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
-import { isStoryFoe } from './ops';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
 
 const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;

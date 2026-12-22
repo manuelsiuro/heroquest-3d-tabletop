@@ -5,11 +5,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { HAUNT } from '../../src/content/delve/creatures';
 import type { FindId } from '../../src/content/finds/finds';
 import { questDepth } from '../../src/content/depth';
-import type { Cast } from '../../src/engine/casting';
+import { isStoryFoe, type Cast } from '../../src/engine/casting';
 import type { MonsterType, QuestDef } from '../../src/engine/types';
 import { FIND_CATALOG, goodsLabel, HABITAT_LABELS, MONSTER_CATALOG, TRADER_CATALOG } from '../core/catalog';
 import { castReport, catalogueModels, type CastReport, type Tally } from '../core/cast';
-import { isStoryFoe } from '../core/ops';
 import { CreaturePicture, FindPicture, TierBadge } from './Pickers';
 import { EdIcon } from './icons';
 

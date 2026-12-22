@@ -5,11 +5,12 @@ import type { HabitatId } from '../../src/content/bestiary/habitats';
 import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { buildBoard, furnitureTiles } from '../../src/engine/board';
+import { isStoryFoe } from '../../src/engine/casting';
 import type { QuestDef } from '../../src/engine/types';
 import { progressReach, questGround, validateQuest } from '../../src/engine/validate';
-import { isFloorChar, mapSize, pruneUnusedThemes, usedRoomLetters } from './grid';
+import { fillStarts, pruneUnusedThemes, usedRoomLetters } from './grid';
 import { habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
-import { entityAtTile, isStoryFoe, updateQuestSettings, updateTrader } from './ops';
+import { entityAtTile, updateQuestSettings, updateTrader } from './ops';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import type { EditorIssue, QuickFixId, ScenarioChapter, Selection } from './types';
 
@@ -471,40 +472,30 @@ const unfitHabitats = (q: QuestDef): HabitatId[] => {
 /** Moves every trader the engine complains about to the nearest free tile the heroes can walk to. */
 function moveBadTraders(q: QuestDef): QuestDef {
   let next = q;
-  (q.traders ?? []).forEach((_, i) => {
-    const t = next.traders![i];
-    const rest = { ...next, traders: next.traders!.filter((__, j) => j !== i) };
+  (q.traders ?? []).forEach((t, i) => {
+    const rest = { ...next, traders: next.traders!.filter((_, j) => j !== i) };
     const walk = computeReachability(rest);
     if (!walk) return;
-    // on a free tile of its own that the heroes reach without it, blocking nothing
-    const fine = (x: number, y: number) => {
-      const hit = entityAtTile(rest, x, y);
-      if (hit.kind !== 'tile' || !walk.strictReach[y * walk.w + x]) return false;
-      const moved = { ...next, traders: next.traders!.map((o, j) => (j === i ? { ...o, x, y } : o)) };
-      return !validateQuest(moved).some((m) => m.includes(`trader ${t.trader}`) || m.includes('unreachable') || m.includes('cannot be reached'));
-    };
-    if (fine(t.x, t.y)) return;
-    let best: [number, number] | null = null;
-    let bestDist = Infinity;
-    for (let y = 0; y < walk.h; y++) {
-      for (let x = 0; x < walk.w; x++) {
-        const dist = Math.abs(x - t.x) + Math.abs(y - t.y);
-        if (dist < bestDist && fine(x, y)) {
-          best = [x, y];
-          bestDist = dist;
-        }
-      }
-    }
-    if (best) next = updateTrader(next, i, { x: best[0], y: best[1] });
+    // the quest may have other faults: the trader must add none
+    const faults = new Set(validateQuest(rest));
+    const fine = ([x, y]: readonly [number, number]) =>
+      walk.strictReach[y * walk.w + x] === 1 && entityAtTile(rest, x, y).kind === 'tile' && validateQuest(updateTrader(next, i, { x, y })).every((m) => faults.has(m));
+    if (t.x < walk.w && t.y < walk.h && fine([t.x, t.y])) return;
+    const far = ([x, y]: readonly [number, number]) => Math.abs(x - t.x) + Math.abs(y - t.y);
+    const tiles = Array.from({ length: walk.w * walk.h }, (_, k) => [k % walk.w, Math.floor(k / walk.w)] as const).sort((a, b) => far(a) - far(b));
+    const to = tiles.find(fine);
+    if (to) next = updateTrader(next, i, { x: to[0], y: to[1] });
   });
   return next;
 }
 
+/** The chapter repaired, or the same one when this fix can do nothing for it. */
 export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): ScenarioChapter {
   const q = chapter.quest;
+  const withQuest = (quest: QuestDef) => (quest === q ? chapter : { ...chapter, quest });
   switch (fixId) {
     case 'prune-unused-themes':
-      return { ...chapter, quest: pruneUnusedThemes(q) };
+      return withQuest(pruneUnusedThemes(q));
 
     case 'fix-fr-typography': {
       const fixMap = (rec: Record<string, { en: string; fr: string }>) =>
@@ -537,37 +528,8 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
       return { ...chapter, quest: { ...q, chests } };
     }
 
-    case 'fill-missing-starts': {
-      const { w, h } = mapSize(q);
-      const taken = new Set<string>(q.start.map(([x, y]) => `${x},${y}`));
-      if (q.exit) taken.add(`${q.exit[0]},${q.exit[1]}`);
-      if (q.companion) taken.add(`${q.companion.x},${q.companion.y}`);
-      for (const m of q.monsters) taken.add(`${m.x},${m.y}`);
-      for (const c of q.chests) taken.add(`${c.x},${c.y}`);
-      for (const t of q.traders ?? []) taken.add(`${t.x},${t.y}`);
-      for (const f of q.furniture) for (const [tx, ty] of furnitureTiles(f)) taken.add(`${tx},${ty}`);
-      for (const t of q.traps) taken.add(`${t.x},${t.y}`);
-      for (const p of q.props ?? []) taken.add(`${p.x},${p.y}`);
-      for (const pc of q.pieces ?? []) {
-        const tiles = pc.type === 'bridge' ? (pc.tiles ?? [[pc.x, pc.y]]) : [[pc.x, pc.y]];
-        for (const [tx, ty] of tiles) taken.add(`${tx},${ty}`);
-      }
-      for (const k of q.keys ?? []) taken.add(`${k.x},${k.y}`);
-      const tMap = terrainMapFromQuest(q);
-      const start = q.start.slice(0, 4);
-      for (let y = 0; y < h && start.length < 4; y++) {
-        for (let x = 0; x < w && start.length < 4; x++) {
-          const c = q.map[y]?.[x] ?? '#';
-          if (!isFloorChar(c)) continue;
-          const k = `${x},${y}`;
-          if (taken.has(k)) continue;
-          if (tMap.get(k) === 'chasm') continue;
-          taken.add(k);
-          start.push([x, y]);
-        }
-      }
-      return { ...chapter, quest: { ...q, start } };
-    }
+    case 'fill-missing-starts':
+      return withQuest(fillStarts(q));
 
     case 'assign-missing-boss-id': {
       if (q.objective.kind !== 'slay' && q.objective.kind !== 'slayEscape') return chapter;
@@ -611,7 +573,7 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     }
 
     case 'move-traders':
-      return { ...chapter, quest: moveBadTraders(q) };
+      return withQuest(moveBadTraders(q));
 
     case 'drop-unfit-habitats': {
       const unfit = new Set(unfitHabitats(q));

@@ -33,7 +33,7 @@ export interface Cast {
 const CASTING = { share: 0.85, corridor: 1.4, wanderer: 1.1 };
 
 /** A monster every game of the quest has. */
-const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id);
+export const isStoryFoe = (m: MonsterPlacement): boolean => Boolean(m.fixed || m.boss || m.key || m.id);
 
 export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number): Cast {
   const r = rng(hashStr(`${q.id}:${seed}:cast`));
@@ -51,12 +51,12 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const monsters = q.monsters.map((m) => ({ ...m }));
   let habitats = q.habitats ?? [];
   if (written && habitats.length) {
-    const room = (m: MonsterPlacement) => (story(m) ? '.' : q.map[m.y][m.x]);
+    const room = (m: MonsterPlacement) => (isStoryFoe(m) ? '.' : q.map[m.y][m.x]);
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
     habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
     for (const m of monsters) {
-      if (room(m) !== '.' || story(m) || r() >= CASTING.share) continue;
+      if (room(m) !== '.' || isStoryFoe(m) || r() >= CASTING.share) continue;
       m.type = localOf(m.type, CASTING.corridor, monsters, r);
       delete m.body;
       delete m.atk;
@@ -79,7 +79,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
 /** One of the habitats' kinds met in the rooms, to stand in for a lone `type`: `type` itself when none is weak enough. */
 function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {
   const most = threatOf([{ type }]) * harder;
-  const kinds = [...new Set(monsters.filter((m) => !story(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((k) => threatOf([{ type: k }]) <= most);
+  const kinds = [...new Set(monsters.filter((m) => !isStoryFoe(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((k) => threatOf([{ type: k }]) <= most);
   return kinds.length ? kinds[Math.floor(r() * kinds.length)] : type;
 }
 

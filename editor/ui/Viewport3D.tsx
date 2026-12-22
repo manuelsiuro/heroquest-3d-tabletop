@@ -10,7 +10,7 @@ import { visibleOf } from '../../src/engine/queries';
 import { loadFigures, gameFigures } from '../../src/render/models';
 import { World, type CameraView } from '../../src/render/scene/world';
 import type { Quality } from '../../src/render/types';
-import { isFloorChar, mapSize } from '../core/grid';
+import { fillStarts, mapSize } from '../core/grid';
 import { tileToWorld } from '../../src/render/scene/tiles';
 import { TRADER_CATALOG } from '../core/catalog';
 import { asWritten } from '../core/cast';
@@ -38,26 +38,6 @@ interface Viewport3DProps {
   onWorkLight(v: boolean): void;
   onShowFog(v: boolean): void;
   onPickTile(sel: Selection, tile: [number, number]): void;
-}
-
-function buildPreviewQuestWithTempStarts(q: QuestDef): { quest: QuestDef; usedTempStarts: number } {
-  if (q.start.length >= 4) return { quest: q, usedTempStarts: 0 };
-  const { w, h } = mapSize(q);
-  const taken = new Set<string>(q.start.map(([x, y]) => `${x},${y}`));
-  const start = q.start.slice();
-  for (let y = 0; y < h && start.length < 4; y++) {
-    for (let x = 0; x < w && start.length < 4; x++) {
-      if (!isFloorChar(q.map[y]?.[x] ?? '#')) continue;
-      const k = `${x},${y}`;
-      if (taken.has(k)) continue;
-      taken.add(k);
-      start.push([x, y]);
-    }
-  }
-  return {
-    quest: { ...q, start },
-    usedTempStarts: Math.max(0, start.length - q.start.length),
-  };
 }
 
 function computeSelectionHighlights(
@@ -434,13 +414,13 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       setLoading(false);
       return;
     }
-    const { quest: previewQuest, usedTempStarts } = buildPreviewQuestWithTempStarts(q);
+    const previewQuest = fillStarts(q); // the engine needs four heroes
     if (previewQuest.start.length < 4) {
       setError(`Place floor tiles or 4 hero start tiles to preview in 3D (${q.start.length}/4 placed).`);
       setLoading(false);
       return;
     }
-    setTempStartNote(usedTempStarts > 0 ? `Temp starts (${q.start.length}/4)` : null);
+    setTempStartNote(previewQuest !== q ? `Temp starts (${q.start.length}/4)` : null);
     setError(null);
     if (!hasLoadedOnce.current) setLoading(true);
 
