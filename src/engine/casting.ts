@@ -71,7 +71,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   }
 
   // (a quest without habitats stays as its author wrote it)
-  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !story(m)), q.order, r);
+  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !story(m)), q.order, r, monsters.filter((m) => m.boss));
   if (!written) {
     const borne = findsBorne(party);
     reinforce(q, monsters, borne * DELVE_ANSWER.more, r);

@@ -35,10 +35,12 @@ export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(
  * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
  */
 export const HARDENED = {
-  atk: [0, 0, 0.3, 0.6, 0.8, 1, 1.3, 1.5, 2, 2.4],
-  body: [0, 0, 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 1, 1.1],
+  atk: [0, 0, 0.4, 0.9, 1.2, 1.6, 1.8, 2.2, 2.6, 3],
+  body: [0, 0, 0.3, 0.6, 0.8, 1.1, 1.2, 1.5, 1.7, 2],
   /** No foe's attack is raised past this. */
-  maxAtk: 6,
+  maxAtk: 7,
+  /** Bosses answer the company's talents too: Body more, by quest order. */
+  boss: [0, 0, 1, 2, 2, 3, 3, 4, 4, 6],
 };
 
 /** A whole number out of `n`: its fraction is the chance of one more. */
@@ -56,9 +58,10 @@ function harden(foes: readonly MonsterPlacement[], atk: number, body: number, ma
 }
 
 /** Hardens the ordinary foes of a campaign quest of this order (in place). */
-export function hardenQuest(foes: readonly MonsterPlacement[], order: number, r: () => number) {
+export function hardenQuest(foes: readonly MonsterPlacement[], order: number, r: () => number, bosses: readonly MonsterPlacement[] = []) {
   const at = Math.max(0, Math.min(HARDENED.atk.length - 1, order));
   harden(foes, HARDENED.atk[at], HARDENED.body[at], HARDENED.maxAtk, r);
+  for (const m of bosses) m.body = (m.body ?? MONSTERS[m.type].body) + HARDENED.boss[at];
 }
 
 /**
