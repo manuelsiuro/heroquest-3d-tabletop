@@ -350,7 +350,7 @@ export default function App() {
           }}
           onRetry={() => {
             if (screen.custom) newGame(screen.end.state.questId, undefined, true);
-            else startQuest(screen.end.state.questId);
+            else startQuest(screen.end.state.questId, screen.end.state.mutators);
           }}
           onMarket={!screen.custom ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}

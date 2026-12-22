@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { findText } from '../findText';
 import { questT } from '../text';
+import { paidReward } from '../../content/difficulty';
 import { QUESTS, questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
@@ -50,6 +51,7 @@ export function Results({
   const delve = parseDelveId(q.id);
   const finale = end.won && !delve && q.order === QUESTS.length - 1;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
+  const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
   useEffect(() => {
@@ -86,7 +88,7 @@ export function Results({
         <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
         <div className="f-rule w-64" aria-hidden="true" />
         <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-          {finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: q.reward }) : end.won ? t('result.wonText', { n: q.reward }) : t('result.lostText')}
+          {finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
         </p>
         <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
           {stats.map((s) => (

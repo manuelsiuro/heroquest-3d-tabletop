@@ -1,4 +1,4 @@
-import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, rewardMultiplier, WOUND_HEAL_COST } from '../content/difficulty';
+import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, paidReward, WOUND_HEAL_COST } from '../content/difficulty';
 import { HEROES } from '../content/heroes';
 import { questDepth } from '../content/depth';
 import type { FindId } from '../content/finds/finds';
@@ -76,10 +76,8 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   const chosen = offer && pick && offer.options.includes(pick) ? pick : null;
   const effDiff = difficultyOf(end.difficulty ?? c.difficulty);
   const diffDef = DIFFICULTY_DEFS[effDiff];
-  const mult = rewardMultiplier(effDiff, end.mutators);
-  const scaledReward = mult === 1 ? reward : Math.round(reward * mult);
   const survivors = end.heroes.filter((h) => h.alive);
-  const share = survivors.length ? Math.floor(scaledReward / survivors.length) : 0;
+  const share = survivors.length ? Math.floor(paidReward(reward, effDiff, end.mutators) / survivors.length) : 0;
   const party: PartyHero[] = end.heroes.map((h) => {
     const prevWounds = h.wounds ?? 0;
     const wounds = diffDef.woundsOnFall && !h.alive ? Math.min(MAX_WOUNDS, prevWounds + 1) : prevWounds;

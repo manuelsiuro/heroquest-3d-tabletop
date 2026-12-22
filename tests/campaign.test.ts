@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { paidReward } from '../src/content/difficulty';
 import { QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, unlockedQuests } from '../src/engine/campaign';
 import { buy, canBuy } from '../src/engine/gear';
+import { createGame } from '../src/engine/state';
 import { SITES } from '../src/render/menuStages';
 import { playQuest } from './bot';
 
@@ -22,6 +24,15 @@ describe('campaign', () => {
     expect(next.completed).toEqual(['ashgate']);
     const found = run.state.heroes.reduce((t, h) => t + h.gold, 0);
     expect(next.party.reduce((t, p) => t + p.gold, 0)).toBe(found + 100);
+  });
+
+  it('the reward told is the one paid, with the difficulty and the mutators', () => {
+    const c = newCampaign(undefined, 'grimdark');
+    const end = createGame(QUESTS[1], c.party, 3, { difficulty: 'grimdark', mutators: ['rising_tide'] });
+    end.phase = 'won';
+    const paid = paidReward(200, 'grimdark', ['rising_tide']);
+    expect(paid).toBe(280);
+    expect(finishQuest(c, end, 200).party.reduce((n, h) => n + h.gold, 0)).toBe(paid);
   });
 
   it('the shop respects gold, classes and slots', () => {

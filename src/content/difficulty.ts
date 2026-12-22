@@ -91,3 +91,6 @@ export function rewardMultiplier(difficulty?: Difficulty, mutators?: readonly De
   }
   return mult;
 }
+
+/** The gold a won quest really pays, shared between the survivors. */
+export const paidReward = (reward: number, difficulty?: Difficulty, mutators?: readonly DelveMutator[]): number => Math.round(reward * rewardMultiplier(difficulty, mutators));
