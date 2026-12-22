@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import { buildBoard, EDGE_OPEN, EDGE_WALL } from '../src/engine/board';
 import { countBlocks, countHits, rollRunes } from '../src/engine/dice';
 import { lineOfSight } from '../src/engine/los';

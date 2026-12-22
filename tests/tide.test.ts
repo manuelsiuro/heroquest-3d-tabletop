@@ -3,12 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { DREAD } from '../src/content/dread';
 import { EVENT_CARDS, EVENTS, ROOM, deckFor } from '../src/content/events';
 import { ITEMS, SHOP_ORDER } from '../src/content/items';
-import { DROP_ITEMS } from '../src/content/loot';
+import { consumableTable } from '../src/content/delveLoot';
 import { MONSTERS } from '../src/content/monsters';
-import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
-import { LANTERNS } from '../src/content/quests/lanterns';
-import { ARCHIVE } from '../src/content/quests/archive';
+import { ARCHIVE, ASHGATE, BOARDS, LANTERNS } from './fixtures/quests';
 import * as dev from '../src/engine/devOps';
 import { costed } from '../src/engine/path';
 import {
@@ -27,13 +24,13 @@ import {
   visibleOf,
 } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
-import { createGame, freshParty, upgradeState } from '../src/engine/state';
+import { createGame, freshParty } from '../src/engine/state';
 import { stepsFrom } from '../src/engine/world';
 import { GameEvent, GameState, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from './bot';
 
-import { sandbox as board, ctxOf, endRound, hero, memoryStorage, of, ok, place, revive, tile } from './helpers';
+import { sandbox as board, ctxOf, endRound, hero, of, ok, place, revive, tile } from './helpers';
 
 const setT = (s: GameState, x: number, y: number, t: Terrain | null) => (s.terrain[tile(s, x, y)] = terrainCode(t));
 /** Everything explored, every door open (portcullises too), every monster gone (revive the ones a test needs). */
@@ -209,16 +206,6 @@ describe('terrain validation', () => {
     change?.(q);
     return validateQuest(q);
   };
-  it('every quest has terrain and braziers, and is valid', () => {
-    for (const q of QUESTS) {
-      expect(q.terrain?.length, q.id).toBeGreaterThan(0);
-      const braziers = q.furniture.filter((f) => f.type === 'brazier').length;
-      expect(braziers, q.id).toBeGreaterThanOrEqual(2);
-      expect(braziers, q.id).toBeLessThanOrEqual(4);
-      expect(validateQuest(q)).toEqual([]);
-    }
-    expect(QUESTS.find((q) => q.id === 'cartographer')!.terrain!.some((t) => t.type === 'chasm')).toBe(true);
-  });
   it('terrain lies on open floor only', () => {
     expect(variant([{ type: 'water', x: 0, y: 0 }])).toContain('terrain water at (0,0) is not on a floor tile');
     expect(variant([{ type: 'rubble', x: 2, y: 2 }]).join()).toMatch(/terrain rubble at \(2,2\) is on start 1/);
@@ -300,7 +287,7 @@ describe('the Ash Tide', () => {
   it('lantern oil is sold, dropped and carried like the other belt items', () => {
     expect(ITEMS.lantern_oil).toEqual({ id: 'lantern_oil', slot: 'consumable', price: 80 });
     expect(SHOP_ORDER.indexOf('lantern_oil')).toBe(SHOP_ORDER.indexOf('ember_scroll') + 1);
-    expect(DROP_ITEMS).toContainEqual(['lantern_oil', 10]);
+    for (const depth of [0, 1, 2]) expect(consumableTable(depth).map(([id]) => id)).toContain('lantern_oil');
   });
 
   it('falls when a ward altar is sealed', () => {
@@ -359,7 +346,7 @@ describe('the dungeon event deck', () => {
   it('holds the shared cards and the biome’s, nothing else', () => {
     const shared = EVENT_CARDS.filter((c) => !c.biome).reduce((t, c) => t + c.copies, 0);
     expect(shared).toBe(13);
-    for (const q of QUESTS) {
+    for (const q of BOARDS) {
       const deck = deckFor(q.biome);
       expect(deck.length).toBe(shared + 4);
       for (const i of deck) expect([undefined, q.biome]).toContain(EVENT_CARDS[i].biome);
@@ -679,37 +666,9 @@ describe('entering a room for the first time', () => {
   });
 });
 
-// ---------------------------------------------------------------- saves, cheats, determinism
+// ---------------------------------------------------------------- cheats, determinism
 
-describe('old saves, cheats and determinism', () => {
-  it('upgradeState fills the 0.7 fields of an older save', () => {
-    const s = createGame(LANTERNS, freshParty(), 1);
-    const b = boardOfState(s);
-    const roomB = b.region[tile(s, 9, 5)];
-    for (const i of b.roomTiles[roomB]) s.explored[i] = 1;
-    const raw = s as Partial<GameState>;
-    for (const k of ['terrain', 'dread', 'kindled', 'events', 'vents', 'empowered', 'entered'] as const) delete raw[k];
-    const up = upgradeState(s);
-    expect(up.terrain).toEqual(createGame(LANTERNS, freshParty(), 1).terrain);
-    expect([up.dread, up.kindled, up.vents, up.empowered]).toEqual([0, [], [], 0]);
-    expect(up.events.slice().sort((a, c) => a - c)).toEqual(deckFor('catacomb'));
-    expect(up.entered).toContain(b.region[tile(s, 2, 2)]);
-    expect(up.entered).toContain(roomB);
-    expect(step(up, { a: 'roll' }).error).toBeUndefined();
-  });
-
-  it('a quest save from 0.6 loads upgraded', async () => {
-    const mem = memoryStorage();
-    const st = await import('../src/game/storage');
-    const old = JSON.parse(JSON.stringify(createGame(ARCHIVE, freshParty(), 2)));
-    for (const k of ['terrain', 'dread', 'kindled', 'events', 'vents', 'empowered', 'entered']) delete old[k];
-    mem.set(st.KEYS.quest, JSON.stringify({ state: old, log: [], savedAt: 1 }));
-    const loaded = st.loadQuest()!.state;
-    expect(terrainAt(loaded, 13, 3)).toBe('water');
-    expect(loaded.dread).toBe(0);
-    expect(loaded.events.length).toBe(deckFor('flooded').length);
-  });
-
+describe('cheats and determinism', () => {
   it('developer cheats: set dread, play a card, change terrain (both call styles)', () => {
     let s = sandbox(LANTERNS);
     let r = dev.devStep(s, dev.setDread(12));
@@ -740,7 +699,7 @@ describe('old saves, cheats and determinism', () => {
     expect(a.events.some((e) => e.t === 'dungeon')).toBe(true);
     // replaying the actions from the start gives the same final state
     let s = createGame(
-      QUESTS.find((q) => q.id === 'cartographer')!,
+      BOARDS.find((q) => q.id === 'cartographer')!,
       kitFor(2),
       5,
     );

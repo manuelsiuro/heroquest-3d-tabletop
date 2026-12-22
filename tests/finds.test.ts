@@ -1,6 +1,6 @@
-// The Deep Vaults' finds (content/finds, engine/finds): every one its own rule, told in both
-// languages; every power and every step of a use doing what its text says; worn, handed over,
-// carried down the stair and left behind at the end of the delve; nothing of it in a written quest.
+// The finds (content/finds, engine/finds): every one its own rule, told in both languages; every
+// power and every step of a use doing what its text says; worn, set, borne, handed over, and kept
+// from quest to quest, by the fallen too.
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE } from '../src/content/catalogue';
 import { delveId } from '../src/content/delve/spec';
@@ -9,23 +9,23 @@ import type { PowerId, Powers, UseStep } from '../src/content/finds/powers';
 import { findSum } from '../src/content/finds/sum';
 import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE, THRONE } from './fixtures/quests';
 import { foundGold, herbHeal } from '../src/content/trinkets';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { damageHero, resolveAttack, slay } from '../src/engine/combat';
 import { previewAttack } from '../src/engine/combatPreview';
 import type { Ctx } from '../src/engine/ctx';
 import { findDice } from '../src/engine/finds/blow';
-import { carriedFinds, dawnWard, findRound, gainFind, giveFind, recalls, shedFind, wearFind, wearable } from '../src/engine/finds/carry';
+import { dawnWard, findRound, gainFind, giveFind, isRune, ownsFind, recalls, shedFind, wearFind, wearable } from '../src/engine/finds/carry';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
 import { gainXp, spellDice } from '../src/engine/growth';
 import { SPELLS } from '../src/content/spells';
-import { boardOfState, heroAtk, heroDef, heroRanged, heroSpeed, isFree, meleeTargets, terrainAt } from '../src/engine/queries';
+import { boardOfState, heroAtk, heroDef, heroRanged, heroSpeed, isFree, meleeTargets, terrainAt, touching } from '../src/engine/queries';
 import { passable } from '../src/engine/los';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { setAil } from '../src/engine/traits/passive';
-import { sellValuables } from '../src/engine/valuables';
+import { win } from '../src/engine/outcome';
 import { DX, DY, HERO_ORDER, type GameState, type HeroClass, type MonsterType } from '../src/engine/types';
 import { updateVision } from '../src/engine/world';
 import { findText } from '../src/ui/findText';
@@ -121,7 +121,7 @@ describe('powers', () => {
     const bare = heroAtk({ ...h, equipment: { ...h.equipment, weapon: undefined } });
     gainFind(ctx, h.id, id);
     // it does not take the broadsword's place unasked; worn, it stands in for it
-    expect(h.finds!.worn.weapon).toBeUndefined();
+    expect(h.finds.worn.weapon).toBeUndefined();
     wearFind(ctx, h.id, id);
     expect(heroAtk(h)).toBe(bare + 4);
     expect(heroSpeed(h)).toBe(Math.max(1, base.speed - 2));
@@ -156,7 +156,7 @@ describe('powers', () => {
 
   it('dice against a foe or in a case, in the blow and in the preview', () => {
     const { ctx, s, h, m } = duel();
-    const gain = (id: FindId) => (h.finds && (h.finds.worn = {}), gainFind(ctx, h.id, id), findDice(s, h, m));
+    const gain = (id: FindId) => ((h.finds.worn = {}), gainFind(ctx, h.id, id), findDice(s, h, m));
     expect(gain('cutthroat_ring')).toBe(0);
     m.body = 5;
     expect(gain('cutthroat_ring')).toBe(1);
@@ -350,7 +350,7 @@ describe('used finds', () => {
     const plain = (x: GameState) => JSON.stringify({ ...x, rng: 0, heroes: x.heroes.map((o) => ({ ...o, finds: 0, turn: { ...o.turn, acted: false } })) });
     // a throw may miss: then only its dice tell
     if (!of(r.events, 'attack').length) expect(plain(r.state)).not.toBe(plain(s));
-    const left = hero(r.state, 'arcanist').finds!.pack.find((p) => p.id === id);
+    const left = hero(r.state, 'arcanist').finds.pack.find((p) => p.id === id);
     if (rule.every) {
       expect(canUseFind(r.state, { ...hero(r.state, 'arcanist'), turn: h.turn }, id)).toBe('err.findResting');
       r.state.round += rule.every;
@@ -407,7 +407,7 @@ describe('carrying them', () => {
     gainFind(ctx, 'arcanist', 'oxblood_band');
     gainFind(ctx, 'arcanist', 'pyre_band');
     gainFind(ctx, 'arcanist', 'towerfall');
-    const f = hero(s, 'arcanist').finds!;
+    const f = hero(s, 'arcanist').finds;
     expect(f.worn).toEqual({ ring: 'oxblood_band' });
     expect(f.spare).toEqual(['pyre_band', 'towerfall']);
     expect(wearFind(ctx, 'arcanist', 'towerfall')).toBe('err.findForbidden');
@@ -419,40 +419,104 @@ describe('carrying them', () => {
     expect(f.spare).toEqual(['oxblood_band']);
   });
 
-  it('gems work while carried and are sold; a rune blesses all', () => {
-    const { ctx, s, h } = duel();
+  it('a gem works once set, one at a time; the next waits in the bags', () => {
+    const { ctx, h } = duel();
     gainFind(ctx, h.id, 'sevenlight_prism');
-    gainFind(ctx, h.id, 'forgewall_rune');
+    expect(h.finds.worn.gem).toBe('sevenlight_prism');
     expect(findSum(h, 'spell')).toBe(1);
-    for (const o of s.heroes) expect(findSum(o, 'def')).toBe(1);
-    const gold = h.gold;
-    sellValuables(ctx);
-    expect(h.gold).toBe(gold + 180);
+    const other = FIND_IDS.find((id) => FINDS[id].kind === 'gem' && id !== 'sevenlight_prism')!;
+    gainFind(ctx, h.id, other);
+    expect(h.finds).toMatchObject({ worn: { gem: 'sevenlight_prism' }, spare: [other] });
+    expect(shedFind(ctx, h.id, 'gem')).toBeNull();
     expect(findSum(h, 'spell')).toBe(0);
+    expect(wearFind(ctx, h.id, other)).toBeNull();
+    expect(h.finds).toMatchObject({ worn: { gem: other }, spare: ['sevenlight_prism'] });
   });
 
-  it('go down the stair with their hero, rested, and end with the delve', () => {
+  it('a rune is learned by the whole company, the fallen too; each hero bears one, and hands none over', () => {
+    const { ctx, s, h } = duel();
+    const dead = s.heroes.find((o) => o.id !== h.id)!;
+    dead.alive = false;
+    dead.body = 0;
+    gainFind(ctx, h.id, 'forgewall_rune');
+    expect(ctx.ev.filter((e) => e.t === 'findGain')).toHaveLength(1);
+    for (const o of s.heroes) {
+      expect(o.finds.worn.rune, o.id).toBe('forgewall_rune');
+      expect(findSum(o, 'def'), o.id).toBe(1);
+    }
+    // bearing it does not raise the dead
+    expect(dead).toMatchObject({ alive: false, body: 0 });
+    const second = FIND_IDS.find((id) => isRune(id) && id !== 'forgewall_rune')!;
+    gainFind(ctx, h.id, second);
+    for (const o of s.heroes) expect(o.finds).toMatchObject({ worn: { rune: 'forgewall_rune' }, spare: [second] });
+    // won once more, it is not learned twice
+    gainFind(ctx, h.id, second);
+    for (const o of s.heroes) expect(o.finds.spare).toEqual([second]);
+    expect(giveFind(ctx, h.id, s.heroes.find((o) => o.alive && o !== h)!.id, second)).toBe('err.noFind');
+  });
+
+  it('are kept from quest to quest, rested: in the campaign, from delve to delve, and between the two', () => {
     const { ctx, h } = duel();
     gainFind(ctx, h.id, 'oxblood_band');
     gainFind(ctx, h.id, 'squall_fan');
-    h.finds!.pack[0].ready = 40;
-    h.finds!.saved = ['kindred_tear'];
+    h.finds.pack[0].ready = 40;
+    h.finds.saved = ['kindred_tear'];
+    h.finds.recalled = 1;
     const won = finishQuest(newCampaign(), { ...ctx.s, phase: 'won' }, 0);
-    const next = createGame(questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 5 })), won.party, 3);
-    const o = hero(next, h.id);
-    const bare = createGame(questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 5 })), freshParty(), 3);
-    expect(o.finds!.worn.ring).toBe('oxblood_band');
-    expect(o.finds!.pack).toEqual([{ id: 'squall_fan', left: 1 }]);
-    expect(o.finds!.saved).toBeUndefined();
-    expect(o.maxBody).toBe(hero(bare, h.id).maxBody + 1);
-    // another run, a written quest and the last floor leave them behind
-    for (const q of [questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 6 })), ASHGATE]) expect(hero(createGame(q, won.party, 3), h.id).finds).toBeUndefined();
-    expect(carriedFinds(delveId({ size: 'long', floors: 3, floor: 2, seed: 5 }), h)).toBeUndefined();
+    const kept = won.party.find((p) => p.cls === h.id)!;
+    expect(kept.finds).not.toBe(h.finds);
+    for (const q of [ASHGATE, THRONE, questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 5 })), questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 6 }))]) {
+      const o = hero(createGame(q, won.party, 3), h.id);
+      expect(o.finds, q.id).toEqual({ worn: { ring: 'oxblood_band' }, spare: [], pack: [{ id: 'squall_fan', left: 1 }] });
+      const bare = hero(createGame(q, freshParty(), 3), h.id).maxBody;
+      expect([o.maxBody, o.body], q.id).toEqual([bare + 1, bare + 1]);
+    }
+    // the campaign's own copy is not the game's
+    const s = createGame(ASHGATE, won.party, 3);
+    hero(s, h.id).finds.spare.push('pyre_band');
+    expect(kept.finds.spare).toEqual([]);
   });
 
-  it('a written quest gives none', () => {
+  it('a fallen hero keeps their finds and gear, and loses the gold and valuables they carried', () => {
     const s = sandbox();
-    expect(gainFind(ctxOf(s), 'sellsword', 'oxblood_band')).toBe('err.noFind');
-    expect(s.heroes.every((h) => !h.finds)).toBe(true);
+    const h = hero(s, 'ranger');
+    const ctx = ctxOf(s);
+    gainFind(ctx, 'ranger', 'oxblood_band');
+    gainFind(ctx, 'ranger', 'pyre_band');
+    Object.assign(h, { gold: 300, valuables: ['garnet', 'moonstone'], draughts: 2, trinket: 'owl_lens' });
+    h.equipment.helm = true;
+    Object.assign(hero(s, 'arcanist'), { gold: 40, valuables: ['jade_idol'] });
+    damageHero(ctx, h, 99, 'hazard');
+    expect(h.alive).toBe(false);
+    win(ctx);
+    const next = finishQuest(newCampaign(), s, 0).party;
+    expect(next.find((p) => p.cls === 'ranger')).toMatchObject({
+      gold: 0,
+      valuables: [],
+      draughts: 2,
+      trinket: 'owl_lens',
+      equipment: { helm: true },
+      finds: { worn: { ring: 'oxblood_band' }, spare: ['pyre_band'], pack: [] },
+    });
+    expect(next.find((p) => p.cls === 'arcanist')).toMatchObject({ gold: 40, valuables: ['jade_idol'] });
+  });
+
+  it('a quest lost gives nothing, and takes nothing', () => {
+    const s = sandbox();
+    gainFind(ctxOf(s), 'ranger', 'oxblood_band');
+    const c = newCampaign();
+    expect(finishQuest(c, { ...s, phase: 'lost' }, 100)).toBe(c);
+  });
+
+  it('go to a companion when the chest’s trap fells who opened it', () => {
+    const s = sandbox();
+    const chest = s.chests[0];
+    Object.assign(chest, { trap: 99, finds: ['oxblood_band'] });
+    const [x, y] = [0, 1, 2, 3].map((d) => [chest.x + DX[d], chest.y + DY[d]]).find(([tx, ty]) => isFree(s, boardOfState(s), tx, ty) && touching(s, boardOfState(s), tx, ty, chest.x, chest.y))!;
+    place(s, 'ranger', x, y);
+    const r = step(s, { a: 'interact', id: chest.id });
+    expect(r.error).toBeUndefined();
+    expect(hero(r.state, 'ranger').alive).toBe(false);
+    expect(r.state.heroes.filter((h) => ownsFind(h, 'oxblood_band')).map((h) => h.alive)).toEqual([true]);
   });
 });

@@ -87,7 +87,7 @@ export function receiveFind(h: Owner, id: FindId) {
 
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
 
-/** Changes what a hero wears, their Body and Mind following at once. */
+/** Changes what a hero wears, their Body and Mind following at once (a fallen hero, who still learns a rune, stays down). */
 function changing(h: HeroState, change: () => string | null): string | null {
   const body = findSum(h, 'body');
   const mind = findSum(h, 'mind');
@@ -95,7 +95,7 @@ function changing(h: HeroState, change: () => string | null): string | null {
   if (err) return err;
   const more = findSum(h, 'body') - body;
   h.maxBody = Math.max(1, h.maxBody + more);
-  h.body = Math.max(1, Math.min(h.maxBody, h.body + Math.max(0, more)));
+  if (h.alive) h.body = Math.max(1, Math.min(h.maxBody, h.body + Math.max(0, more)));
   h.mind = Math.max(0, h.mind + findSum(h, 'mind') - mind);
   return null;
 }

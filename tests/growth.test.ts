@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../src/content/growth';
 import { HEROES } from '../src/content/heroes';
 import { MONSTERS } from '../src/content/monsters';
-import { QUESTS, questById } from '../src/content/quests';
+import { questById } from '../src/content/quests';
+import { BOARDS } from './fixtures/quests';
 import { SPELLS } from '../src/content/spells';
 import { delveId } from '../src/content/delve/spec';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
@@ -54,7 +55,7 @@ describe('experience (the Deep Vaults)', () => {
 
   it('a delve floor starts every hero at level 1; a written quest gives none', () => {
     for (const h of delve().heroes) expect(h.growth).toEqual({ run: 'long-3-3', xp: 0, level: 1, picks: [] });
-    for (const h of createGame(QUESTS[0], freshParty(), 1).heroes) expect('growth' in h).toBe(false);
+    for (const h of createGame(BOARDS[0], freshParty(), 1).heroes) expect('growth' in h).toBe(false);
   });
 
   it('the slayer gains the foe’s worth, the others half; a level gives Body and a choice', () => {
@@ -85,7 +86,7 @@ describe('experience (the Deep Vaults)', () => {
   });
 
   it('a written quest gains nothing from the same calls', () => {
-    const s = createGame(QUESTS[1], freshParty(), 1);
+    const s = createGame(BOARDS[1], freshParty(), 1);
     const r = run(s, (ctx) => {
       gainXp(ctx, 'party', 500, 'dev');
       slay(ctx, ctx.s.monsters[0], 'sellsword', false);
@@ -156,7 +157,7 @@ describe('experience (the Deep Vaults)', () => {
       expect(a.maxBody).toBe(HEROES.arcanist.body);
     }
     // a written quest: no growth, the class's own numbers
-    const w = createGame(QUESTS[2], party, 1);
+    const w = createGame(BOARDS[2], party, 1);
     expect(w.heroes.every((h) => !('growth' in h))).toBe(true);
     expect(hero(w, 'arcanist').maxBody).toBe(HEROES.arcanist.body);
     expect(finishQuest(newCampaign(), { ...w, phase: 'won' }, 0).party.every((p) => !('growth' in p))).toBe(true);
@@ -170,7 +171,7 @@ describe('experience (the Deep Vaults)', () => {
     const carried = finishQuest(newCampaign(), won, 0).party;
     expect(carried.some((p) => p.growth)).toBe(true);
     const plain = carried.map(({ growth: _g, ...p }) => p);
-    for (const q of QUESTS) expect(JSON.stringify(createGame(q, carried, 7))).toBe(JSON.stringify(createGame(q, plain, 7)));
+    for (const q of BOARDS) expect(JSON.stringify(createGame(q, carried, 7))).toBe(JSON.stringify(createGame(q, plain, 7)));
   });
 });
 
@@ -262,7 +263,7 @@ describe('the bot and the developer tool', () => {
     const r = hero(s, 'ranger');
     expect(r.growth).toMatchObject({ level: 2, xp: XP_FOR_LEVEL[1], picks: ['mind'] });
     expect(r.maxBody).toBe(HEROES.ranger.body + LEVEL_BODY);
-    expect(dev.devStep(createGame(QUESTS[0], freshParty(), 1), dev.giveXp('all', 10)).error).toMatch(/Deep Vaults/);
+    expect(dev.devStep(createGame(BOARDS[0], freshParty(), 1), dev.giveXp('all', 10)).error).toMatch(/Deep Vaults/);
   });
 });
 
@@ -286,7 +287,7 @@ describe('the depths answer the company’s levels', () => {
     expect(s.monsters.find((m) => m.id === unseen.id)!.maxBody).toBe(body + tiers * FOE_MATCH.body);
     if (seen) expect(s.monsters.find((m) => m.id === seen.id)!.matched).toBeUndefined();
     // a written quest has no growth: nothing changes
-    const written = createGame(QUESTS[0], freshParty(), 1);
+    const written = createGame(BOARDS[0], freshParty(), 1);
     expect(run(written, matchFoes).state.monsters).toEqual(written.monsters);
   });
 });

@@ -8,7 +8,6 @@ import {
 } from '../src/content/difficulty';
 import { DREAD } from '../src/content/dread';
 import { HEROES } from '../src/content/heroes';
-import { buyMerchantOffer, merchantStock } from '../src/content/delve/merchant';
 import { DELVE_BOSSES, DELVE_GEN, delveId, delveObjective } from '../src/content/delve/spec';
 import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
@@ -24,6 +23,7 @@ import { runEnemyPhase } from '../src/engine/ai';
 import { playEvent, tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
+import './fixtures/quests';
 
 describe('Wave 3B: difficulty modes', () => {
   it('story mode boosts maxBody, gives a free draught when empty, slows dread, and reduces reward', () => {
@@ -221,27 +221,6 @@ describe('Wave 3B-2: Deep Vaults expansion', () => {
     expect(levers).toBeGreaterThan(0);
   });
 
-  it('merchantStock is deterministic, discounted, includes draught, and buyMerchantOffer updates gold & inventory', () => {
-    const id = delveId({ size: 'long', floors: 3, floor: 1, seed: 42 });
-    const stockA = merchantStock(id);
-    const stockB = merchantStock(id);
-    expect(stockA).toEqual(stockB);
-    expect(stockA.length).toBe(4);
-    expect(stockA[0].item).toBe('draught');
-    for (const offer of stockA) {
-      expect(offer.price).toBeLessThan(offer.basePrice);
-    }
-
-    const camp = newCampaign();
-    const rich = {
-      ...camp,
-      party: camp.party.map((h) => (h.cls === 'sellsword' ? { ...h, gold: 200, draughts: 0 } : h)),
-    };
-    const after = buyMerchantOffer(rich, 'sellsword', stockA[0]);
-    const ss = after.party.find((h) => h.cls === 'sellsword')!;
-    expect(ss.gold).toBe(200 - stockA[0].price);
-    expect(ss.draughts).toBe(1);
-  });
 });
 
 describe('Wave 3B-3: gold sinks, treasure scaling, boss signatures, mini-bosses & biome events', () => {
@@ -292,19 +271,6 @@ describe('Wave 3B-3: gold sinks, treasure scaling, boss signatures, mini-bosses 
     expect(cachePoolFor(4)).toEqual(CACHE_POOL);
     expect(cachePoolFor(5)).toContain('war_axe');
     expect(cachePoolFor(5)).toContain('plate');
-  });
-
-  it('adds valid mini-bosses to Quests 2-4', () => {
-    for (const [qid, bossId] of [
-      ['bellfield', 'bellringer'],
-      ['cartographer', 'vaultkeeper'],
-      ['galleries', 'gorgath'],
-    ] as const) {
-      const q = questById(qid);
-      expect(validateQuest(q), qid).toEqual([]);
-      const boss = q.monsters.find((m) => m.id === bossId);
-      expect(boss?.boss).toBe(true);
-    }
   });
 
   it('triggers telegraphed boss signature ability on cooldown without skipping boss turn', () => {

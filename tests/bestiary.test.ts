@@ -5,8 +5,7 @@ import { CREATURE_IDS, CREATURE_RULES } from '../src/content/bestiary/creatures'
 import { AIL_ROUNDS, type TraitId, type Traits } from '../src/content/bestiary/traits';
 import { CATALOGUE } from '../src/content/catalogue';
 import { MONSTERS } from '../src/content/monsters';
-import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import { damageMonster, resolveAttack, slay } from '../src/engine/combat';
 import { previewAttack } from '../src/engine/combatPreview';
 import type { Ctx } from '../src/engine/ctx';
@@ -14,7 +13,7 @@ import { boardOfState, heroAtk, heroDef, heroSpeed, isFree, onBoard, terrainAt, 
 import { passable } from '../src/engine/los';
 import { afterWound, ailRound, leaveTrail, skims, traitTurn } from '../src/engine/traits/active';
 import { foeDefence, foeDice, gloomOn, setAil, soak } from '../src/engine/traits/passive';
-import { DX, DY, MONSTER_TYPES, type GameState, type MonsterState, type MonsterType } from '../src/engine/types';
+import { DX, DY, type GameState, type MonsterState, type MonsterType } from '../src/engine/types';
 import { foeBehaviour } from '../src/ui/contentText';
 import { setLang } from '../src/i18n';
 import { monsterFigures } from '../src/render/models';
@@ -85,10 +84,6 @@ describe('the creatures’ rules', () => {
       expect(monsterFigures(id)).toContain(`bestiary/${id}`);
     }
     for (const e of CATALOGUE) if (e.kind === 'creature' && e.boss) expect(MONSTERS[e.id as MonsterType].signature, e.id).toBeDefined();
-  });
-
-  it('never reach a written quest', () => {
-    for (const q of QUESTS) for (const k of [q.wanderer, ...q.monsters.map((m) => m.type)]) expect(MONSTER_TYPES).toContain(k);
   });
 
   it('are told in full in both languages', () => {

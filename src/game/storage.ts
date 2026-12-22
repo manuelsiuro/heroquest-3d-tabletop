@@ -138,12 +138,17 @@ export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
 };
 export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(slotKeys(slot).campaign, c);
 
+/**
+ * Whether a quest save holds a game this version can go on with. A delve floor saved by another
+ * generator would come back as another map under the saved doors, chests and explored tiles (door
+ * indices and all): treated as no save.
+ */
+const playable = (q: QuestSave): boolean =>
+  Boolean(q.state && typeof q.state.questId === 'string' && q.state.v === 2) && !(isDelve(q.state.questId) && q.delveGen !== DELVE_GEN);
+
 export const loadQuest = (slot = getActiveSlot()): QuestSave | null => {
   const q = readJSON<QuestSave | null>(slotKeys(slot).quest, null);
-  if (!(q && q.state && typeof q.state.questId === 'string' && q.state.v === 2)) return null;
-  // a delve floor saved by another generator would come back as another map under the saved doors,
-  // chests and explored tiles (door indices and all): treated as no save
-  if (isDelve(q.state.questId) && q.delveGen !== DELVE_GEN) return null;
+  if (!q || !playable(q)) return null;
   // validate chronicle log array entries so corrupt saves never crash Chronicle
   if (!Array.isArray(q.log)) q.log = [];
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
@@ -183,26 +188,23 @@ export function exportSaveData(): string {
   );
 }
 
+/** Reads an exported save into the active slot; false, and nothing changed, for one that is broken or from another version. */
 export function importSaveData(raw: string): boolean {
   try {
-    const data = JSON.parse(raw) as { campaign?: Campaign | null; quest?: QuestSave | null; settings?: Partial<Settings> };
-    if (!data || typeof data !== 'object') return false;
-    if (data.campaign !== undefined && data.campaign !== null) {
-      if (data.campaign.v !== 2 || !Array.isArray(data.campaign.party) || !Array.isArray(data.campaign.completed)) return false;
-      saveCampaign(data.campaign);
-    }
-    if (data.quest !== undefined) {
-      if (data.quest === null) clearQuest();
-      else if (data.quest.state && typeof data.quest.state.questId === 'string' && data.quest.state.v === 2) saveQuest(data.quest);
-      else return false;
-    }
+    const data = JSON.parse(raw) as { version?: number; campaign?: Campaign | null; quest?: QuestSave | null; settings?: Partial<Settings> };
+    if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return false;
+    const { campaign, quest } = data;
+    if (campaign && !(campaign.v === 2 && Array.isArray(campaign.party) && Array.isArray(campaign.completed))) return false;
+    if (quest && !playable(quest)) return false;
+    if (campaign) saveCampaign(campaign);
+    if (quest) saveQuest(quest);
+    else if (quest === null) clearQuest();
     if (data.settings && typeof data.settings === 'object') saveSettingsRaw(data.settings);
     return true;
   } catch {
     return false;
   }
 }
-
 
 export function resetProgress() {
   deleteSaveSlot(getActiveSlot());

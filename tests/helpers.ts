@@ -4,7 +4,7 @@ import { eventCardIndex } from '../src/content/events';
 import { forceSidequests } from '../src/content/delve/sidequests';
 import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import * as dev from '../src/engine/devOps';
 import type { Ctx } from '../src/engine/ctx';
 import { boardOfState, heroById } from '../src/engine/queries';

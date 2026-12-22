@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { HEROES } from '../src/content/heroes';
 import { ITEMS, SHOP_ORDER } from '../src/content/items';
 import { SPELL_NUMBERS } from '../src/content/spells';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE } from './fixtures/quests';
 import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import { TRINKETS, VALUABLES, type Equipment, type HeroState, type ItemDef, type ItemId, type WeaponId } from '../src/engine/types';

@@ -3,7 +3,7 @@
 // things to use in a room, monsters' own ways) and 0.9 ones (new places: the collapse, falling masonry,
 // rising water) give known keys, and read without a missing key or placeholder in both languages.
 import { describe, expect, it } from 'vitest';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE, BELLFIELD, CINDERS, FALLINGHALL, SUNKEN } from './fixtures/quests';
 import { createGame, freshParty } from '../src/engine/state';
 import { BELT_ITEMS, GameEvent, TERRAINS } from '../src/engine/types';
 import { BELT_NUMBERS } from '../src/content/items';
@@ -17,10 +17,6 @@ import { TextRef } from '../src/ui/text';
 import { TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../src/ui/tide';
 import { TRINKET } from '../src/content/trinkets';
 import { monsterName } from '../src/ui/text';
-import { BELLFIELD } from '../src/content/quests/bellfield';
-import { FALLINGHALL } from '../src/content/quests/fallinghall';
-import { SUNKEN } from '../src/content/quests/sunken';
-import { CINDERS } from '../src/content/quests/cinders';
 import { COLLAPSE } from '../src/content/collapse';
 import { EVENTS } from '../src/content/events';
 import { beginCollapse, devStep, raiseWater } from '../src/engine/devOps';

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTS } from '../src/content/quests';
-import { ASHGATE } from '../src/content/quests/ashgate';
+import { ASHGATE, BOARDS } from './fixtures/quests';
 import { newCampaign, unlockedQuests } from '../src/engine/campaign';
 import * as dev from '../src/engine/devOps';
 import { boardOfState, heroById, isFree, visibleOf } from '../src/engine/queries';
@@ -10,7 +9,7 @@ import { createGame, freshParty } from '../src/engine/state';
 import { step } from '../src/engine/reducer';
 import { ITEMS } from '../src/content/items';
 import { DX, DY, GameState, HERO_ORDER, type QuestDef } from '../src/engine/types';
-import { questById } from '../src/content/quests';
+import { QUESTS, questById } from '../src/content/quests';
 import { delveId } from '../src/content/delve/spec';
 import { BEHAVIOUR } from '../src/content/monsters';
 import { stepsFrom } from '../src/engine/world';
@@ -134,7 +133,7 @@ describe('developer cheats', () => {
   });
 
   it('kills a monster, and a boss through its second phase, winning a slay quest', () => {
-    const throne = QUESTS[QUESTS.length - 1];
+    const throne = BOARDS[BOARDS.length - 1];
     const s = game(throne);
     const boss = s.monsters.find((m) => m.boss)!;
     const r = run(s, dev.killMonster(boss.id));

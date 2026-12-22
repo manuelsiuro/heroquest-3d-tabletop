@@ -10,6 +10,8 @@ describe('campaign', () => {
     const c = newCampaign();
     expect(unlockedQuests(c)).toEqual([QUESTS[0].id]);
     expect(unlockedQuests({ ...c, completed: [QUESTS[0].id] })).toEqual([QUESTS[0].id, QUESTS[1].id]);
+    const all = QUESTS.map((q) => q.id);
+    expect(unlockedQuests({ ...c, completed: all })).toEqual(all);
   });
 
   it('a won quest pays the reward to survivors and keeps their finds', () => {

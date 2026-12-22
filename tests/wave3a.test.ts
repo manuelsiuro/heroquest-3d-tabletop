@@ -9,6 +9,7 @@ import { newCampaign } from '../src/engine/campaign';
 import { createGame } from '../src/engine/state';
 import { boardOf } from '../src/engine/board';
 import { questById } from '../src/content/quests';
+import './fixtures/quests';
 import { terrainOf } from '../src/engine/queries';
 
 describe('Wave 3A: bespoke biome exteriors', () => {

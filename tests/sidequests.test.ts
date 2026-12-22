@@ -6,7 +6,8 @@ import { generateFloor } from '../src/content/delve/generate';
 import { delveId, type DelveSpec } from '../src/content/delve/spec';
 import { XP } from '../src/content/growth';
 import { MONSTERS } from '../src/content/monsters';
-import { QUESTS, questById } from '../src/content/quests';
+import { questById } from '../src/content/quests';
+import { BOARDS } from './fixtures/quests';
 import { CAPTIVES, CHAMPIONS, SIDE_RELICS, SIDEQUEST, SIDEQUEST_REWARD, SIDEQUEST_XP } from '../src/content/sidequests';
 import { boardOf } from '../src/engine/board';
 import { damageMonster } from '../src/engine/combat';
@@ -19,7 +20,7 @@ import { validateQuest } from '../src/engine/validate';
 import { DX, DY, GameState, SIDEQUEST_KINDS, type HeroClass, type SidequestDef, type SidequestKind } from '../src/engine/types';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
-import { questFigures } from '../src/render/models';
+import { gameFigures } from '../src/render/models';
 import { linesFor } from '../src/ui/chronicle';
 import { sidequestLines } from '../src/ui/sidequests';
 import { actorName, tr } from '../src/ui/text';
@@ -129,7 +130,7 @@ describe('side quests: the generator', () => {
 
 describe('side quests: the rules', () => {
   it('a written quest has none, and its game state has no side quest field', () => {
-    for (const q of QUESTS) {
+    for (const q of BOARDS) {
       expect(q.sidequests, q.id).toBeUndefined();
       expect('sidequests' in createGame(q, freshParty(), 1), q.id).toBe(false);
     }
@@ -183,12 +184,12 @@ describe('side quests: the rules', () => {
   });
 
   it("rescue: the captive has a figure of its own, the written quest's cartographer keeps the companion's", () => {
-    const rescue = questFigures(questById(floorWith(['rescue'])), ['sellsword']);
+    const rescue = gameFigures(createGame(questById(floorWith(['rescue'])), freshParty(), 1));
     expect(rescue).toContain('captive');
     expect(rescue).not.toContain('companion');
-    const written = QUESTS.find((q) => q.companion)!;
-    expect(questFigures(written, ['sellsword'])).toContain('companion');
-    expect(questFigures(written, ['sellsword'])).not.toContain('captive');
+    const written = gameFigures(createGame(BOARDS.find((q) => q.companion)!, freshParty(), 1));
+    expect(written).toContain('companion');
+    expect(written).not.toContain('captive');
   });
 
   it('rescue: foes next to the freed prisoner strike them; slain, the side quest fails', () => {
