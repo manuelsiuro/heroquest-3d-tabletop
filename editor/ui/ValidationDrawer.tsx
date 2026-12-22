@@ -27,7 +27,8 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
         tabIndex={0}
         aria-expanded={open}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          // A key pressed on a button inside is for that button
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault();
             onToggle();
           }
@@ -89,7 +90,7 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
                   tabIndex={clickable ? 0 : undefined}
                   onClick={() => clickable && onJump(issue)}
                   onKeyDown={(e) => {
-                    if (clickable && (e.key === 'Enter' || e.key === ' ')) {
+                    if (clickable && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
                       e.preventDefault();
                       onJump(issue);
                     }
