@@ -36,6 +36,7 @@ import type { Quality } from '../../src/render/types';
 import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon, type EdIconName } from './icons';
 import { ModelPreview3D } from './ModelPreview3D';
+import { NumberField } from './inspector/fields';
 import { MonsterPicker } from './Pickers';
 
 const TOOLS: Array<{ id: ToolId; icon: EdIconName; label: string; key: string; sepAfter?: boolean }> = [
@@ -374,17 +375,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
 
           {tool === 'chest' && (
             <>
-              <label className="ed-field">
-                <span className="ed-label">Gold</span>
-                <input
-                  className="ed-input ed-mono"
-                  type="number"
-                  min={0}
-                  step={10}
-                  value={opts.chestGold}
-                  onChange={(e) => onOpts({ chestGold: Math.max(0, Number(e.target.value) || 0) })}
-                />
-              </label>
+              <NumberField label="Gold" min={0} step={10} value={opts.chestGold} onChange={(chestGold) => onOpts({ chestGold })} />
               <label className="ed-field">
                 <span className="ed-label">Kind</span>
                 <select
@@ -429,28 +420,8 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
           {tool === 'furniture' && (
             <>
               <div className="ed-field-row-3">
-                <label className="ed-field">
-                  <span className="ed-label">W</span>
-                  <input
-                    className="ed-input ed-mono"
-                    type="number"
-                    min={1}
-                    max={4}
-                    value={opts.furnitureW}
-                    onChange={(e) => onOpts({ furnitureW: Math.max(1, Math.min(4, Number(e.target.value) || 1)) })}
-                  />
-                </label>
-                <label className="ed-field">
-                  <span className="ed-label">H</span>
-                  <input
-                    className="ed-input ed-mono"
-                    type="number"
-                    min={1}
-                    max={4}
-                    value={opts.furnitureH}
-                    onChange={(e) => onOpts({ furnitureH: Math.max(1, Math.min(4, Number(e.target.value) || 1)) })}
-                  />
-                </label>
+                <NumberField label="W" min={1} max={4} value={opts.furnitureW} onChange={(furnitureW) => onOpts({ furnitureW })} />
+                <NumberField label="H" min={1} max={4} value={opts.furnitureH} onChange={(furnitureH) => onOpts({ furnitureH })} />
                 <div className="ed-field">
                   <span className="ed-label">Rot (Q)</span>
                   <button

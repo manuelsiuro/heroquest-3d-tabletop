@@ -3,40 +3,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
 import { castOf } from '../core/cast';
-import { MONSTER_CATALOG, TRADER_CATALOG } from '../core/catalog';
+import { MONSTER_CATALOG } from '../core/catalog';
 import {
   createBlankChapter,
   createBlankScenario,
   ensureUniqueId,
   floodFillTile,
-  isRoomChar,
   mapSize,
   paintRect,
   paintTile,
   resolveChar,
   stampRoomShape,
 } from '../core/grid';
-import {
-  canRedo,
-  canUndo,
-  createHistory,
-  pushHistory,
-  redoHistory,
-  resetCoalesce,
-  undoHistory,
-} from '../core/history';
+import { sampleTile } from '../core/eyedropper';
+import { canRedo, canUndo } from '../core/history';
 import {
   addTriggerSpawn,
   duplicateSelection,
   entitiesAtTile,
   eraseAtTile,
   moveChest,
+  moveCompanion,
+  moveExit,
   moveFurniture,
   moveKey,
   moveMonster,
   movePiece,
   moveProp,
   moveSidequest,
+  moveStart,
   moveTrader,
   moveTrap,
   placeChest,
@@ -63,9 +58,9 @@ import {
   restoreBundledLibrary,
   saveActiveScenario,
   savePrefs,
-  tryUpsertLibraryPack,
+  upsertLibraryPack,
 } from '../core/storage';
-import { paintTerrainTile, terrainMapFromQuest } from '../core/terrain';
+import { paintTerrainTile } from '../core/terrain';
 import {
   DEFAULT_LAYERS,
   type DoorSide,
@@ -88,6 +83,7 @@ import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
 import { PlaytestModal } from './PlaytestModal';
 import { ToolPalette } from './ToolPalette';
+import { usePackHistory } from './usePackHistory';
 import { ValidationDrawer } from './ValidationDrawer';
 import { Viewport3D, type Viewport3DHandle } from './Viewport3D';
 
@@ -122,6 +118,8 @@ const INITIAL_OPTS: ToolOptions = {
   startIndex: 0,
   activeTriggerId: null,
 };
+
+const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
 type ActiveModal = null | 'io' | 'templates' | 'library' | 'balance' | 'playtest';
 
@@ -164,7 +162,8 @@ function isSelectionValid(q: QuestDef, sel: Selection): boolean {
 
 export function EditorApp() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
-  const [hist, setHist] = useState(() => createHistory<ScenarioPack>(loadActiveScenario() ?? createBlankScenario()));
+  const [loaded] = useState(loadActiveScenario);
+  const { hist, editPack, editChapter, undo, redo, endStroke } = usePackHistory(() => loaded.pack ?? createBlankScenario());
   const pack = hist.present;
   const [chapterIndex, setChapterIndex] = useState(0);
   const safeChapterIndex = Math.min(Math.max(0, chapterIndex), pack.chapters.length - 1);
@@ -200,8 +199,11 @@ export function EditorApp() {
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2400);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2400 + 40 * Math.max(0, msg.length - 60));
   }, []);
+  useEffect(() => {
+    if (loaded.error) showToast(loaded.error);
+  }, [loaded, showToast]);
 
   // Bump cacheEpoch when Viewport3D or PlaytestModal unmounts so ModelPreview3D reloads shared caches
   const is3dActive = (viewMode === '3d' || viewMode === 'split') && modal !== 'playtest';
@@ -246,7 +248,7 @@ export function EditorApp() {
       const ok = saveActiveScenario(pack);
       savePendingRef.current = false;
       setSaveState(ok ? 'saved' : 'error');
-      if (!ok) showToast('Autosave failed: browser storage quota exceeded.');
+      if (!ok) showToast(STORAGE_FULL);
     }, 350);
     return () => clearTimeout(t);
   }, [pack, showToast]);
@@ -266,85 +268,35 @@ export function EditorApp() {
     savePrefs({ viewMode, layers, quality, workLight, showFog });
   }, [viewMode, layers, quality, workLight, showFog]);
 
-  // State commit helpers (avoid stomping updatedAt before Object.is no-op guard)
-  const commitPack = useCallback((next: ScenarioPack, coalesceKey?: string) => {
-    setHist((h) => {
-      if (Object.is(h.present, next)) return h;
-      return pushHistory(h, { ...next, updatedAt: Date.now() }, { coalesceKey });
-    });
+  const editThisChapter = useCallback(
+    (change: (c: ScenarioChapter) => ScenarioChapter, coalesceKey?: string) => editChapter(safeChapterIndex, change, coalesceKey),
+    [editChapter, safeChapterIndex]
+  );
+  const editQuest = useCallback(
+    (change: (q: QuestDef) => QuestDef, coalesceKey?: string) =>
+      editThisChapter((c) => {
+        const quest = change(c.quest);
+        return quest === c.quest ? c : { ...c, quest };
+      }, coalesceKey),
+    [editThisChapter]
+  );
+  /** Another pack, or another chapter, comes on screen. */
+  const show = useCallback((idx: number) => {
+    setChapterIndex(idx);
+    setSelection({ kind: 'none' });
+    setPickMode(null);
+    pickCbRef.current = null;
   }, []);
-
-  const commitChapter = useCallback(
-    (nextChapter: ScenarioChapter, coalesceKey?: string) => {
-      setHist((h) => {
-        const idx = Math.min(Math.max(0, safeChapterIndex), h.present.chapters.length - 1);
-        if (h.present.chapters[idx] === nextChapter) return h;
-        const chapters = h.present.chapters.slice();
-        chapters[idx] = nextChapter;
-        return pushHistory(h, { ...h.present, chapters, updatedAt: Date.now() }, { coalesceKey });
-      });
-    },
-    [safeChapterIndex]
-  );
-
-  const commitQuest = useCallback(
-    (nextQuest: QuestDef, coalesceKey?: string) => {
-      setHist((h) => {
-        const idx = Math.min(Math.max(0, safeChapterIndex), h.present.chapters.length - 1);
-        const cur = h.present.chapters[idx];
-        if (cur.quest === nextQuest) return h;
-        const chapters = h.present.chapters.slice();
-        chapters[idx] = { ...cur, quest: nextQuest };
-        return pushHistory(h, { ...h.present, chapters, updatedAt: Date.now() }, { coalesceKey });
-      });
-    },
-    [safeChapterIndex]
-  );
-
-  const mutateQuest = useCallback(
-    (fn: (q: QuestDef) => QuestDef, coalesceKey?: string) => {
-      setHist((h) => {
-        const idx = Math.min(Math.max(0, safeChapterIndex), h.present.chapters.length - 1);
-        const cur = h.present.chapters[idx];
-        const nextQuest = fn(cur.quest);
-        if (nextQuest === cur.quest) return h;
-        const chapters = h.present.chapters.slice();
-        chapters[idx] = { ...cur, quest: nextQuest };
-        return pushHistory(h, { ...h.present, chapters, updatedAt: Date.now() }, { coalesceKey });
-      });
-    },
-    [safeChapterIndex]
-  );
 
   const patchOpts = useCallback((p: Partial<ToolOptions>) => {
     setOpts((prev) => ({ ...prev, ...p }));
   }, []);
 
-  const undo = useCallback(() => {
-    let changed = false;
-    setHist((h) => {
-      if (!canUndo(h)) return h;
-      changed = true;
-      return undoHistory(h);
-    });
-    if (changed) showToast('Undo');
-  }, [showToast]);
-
-  const redo = useCallback(() => {
-    let changed = false;
-    setHist((h) => {
-      if (!canRedo(h)) return h;
-      changed = true;
-      return redoHistory(h);
-    });
-    if (changed) showToast('Redo');
-  }, [showToast]);
-
   const savePackToLibrary = useCallback(() => {
-    const res = tryUpsertLibraryPack(pack);
+    const res = upsertLibraryPack(pack);
     setLibrary(res.packs);
     if (res.ok) showToast(`Saved "${pack.title.en || pack.id}" to Library`);
-    else showToast('Failed to save: browser storage quota exceeded.');
+    else showToast(STORAGE_FULL);
   }, [pack, showToast]);
 
   const selectAndInspect = useCallback((sel: Selection) => {
@@ -353,23 +305,27 @@ export function EditorApp() {
   }, []);
 
   const handleDuplicateSelection = useCallback(() => {
-    let nextSel: Selection | null = null;
-    mutateQuest((q) => {
+    let copy: Selection = selection;
+    const done = editQuest((q) => {
       const res = duplicateSelection(q, selection);
-      if (res.quest !== q) nextSel = res.selection;
+      copy = res.selection;
       return res.quest;
     });
-    if (nextSel) {
-      selectAndInspect(nextSel);
-      showToast('Duplicated');
-    }
-  }, [mutateQuest, selection, selectAndInspect, showToast]);
+    if (!done) return;
+    selectAndInspect(copy);
+    showToast('Duplicated');
+  }, [editQuest, selection, selectAndInspect, showToast]);
 
-  // Tile & Edge interactions (computed inside functional setHist so fast drags never drop updates)
+  const deleteSelection = useCallback(() => {
+    if (selection.kind === 'none' || selection.kind === 'tile' || selection.kind === 'room') return;
+    editQuest((q) => removeSelection(q, selection));
+    setSelection({ kind: 'none' });
+  }, [editQuest, selection]);
+
   const handlePickEdge = useCallback(
     (x: number, y: number, d: DoorSide) => {
       let placedIdx: number | null = null;
-      mutateQuest((q) => {
+      editQuest((q) => {
         const res = toggleOrPlaceDoor(q, x, y, d, opts.doorPreset, opts.doorLock);
         placedIdx = res.index;
         return res.quest;
@@ -377,143 +333,90 @@ export function EditorApp() {
       if (placedIdx !== null) selectAndInspect({ kind: 'door', index: placedIdx });
       else setSelection({ kind: 'none' });
     },
-    [opts.doorPreset, opts.doorLock, mutateQuest, selectAndInspect]
+    [opts.doorPreset, opts.doorLock, editQuest, selectAndInspect]
   );
 
   const applyToolAt = useCallback(
     (x: number, y: number, coalesceKey?: string, rightClick = false) => {
       if (rightClick || tool === 'erase') {
         if (tool === 'terrain' && rightClick) {
-          mutateQuest((q) => paintTerrainTile(q, x, y, null, opts.brushSize), coalesceKey);
+          editQuest((q) => paintTerrainTile(q, x, y, null, opts.brushSize), coalesceKey);
           return;
         }
-        mutateQuest((q) => eraseAtTile(q, x, y), coalesceKey);
+        editQuest((q) => eraseAtTile(q, x, y), coalesceKey);
         return;
       }
+      const place = (kind: 'monster' | 'chest' | 'trader' | 'furniture' | 'trap' | 'prop' | 'piece' | 'key', put: (q: QuestDef) => { quest: QuestDef; index: number }) => {
+        let index = -1;
+        editQuest((q) => {
+          const res = put(q);
+          index = res.index;
+          return res.quest;
+        });
+        if (index >= 0) selectAndInspect({ kind, index });
+      };
       switch (tool) {
         case 'paint': {
           const ch = resolveChar(opts.paintTarget, opts.roomLetter);
-          mutateQuest(
+          editQuest(
             (q) => paintTile(q, x, y, ch, opts.brushSize, opts.paintTarget === 'room' ? opts.roomTheme : undefined),
             coalesceKey
           );
           break;
         }
         case 'shape': {
-          mutateQuest((q) =>
+          editQuest((q) =>
             stampRoomShape(q, x, y, opts.shape, opts.shapeW, opts.shapeH, opts.shapeVariant, opts.roomLetter, opts.roomTheme)
           );
           break;
         }
         case 'fill': {
           const ch = resolveChar(opts.paintTarget, opts.roomLetter);
-          mutateQuest((q) => floodFillTile(q, x, y, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
+          editQuest((q) => floodFillTile(q, x, y, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
           break;
         }
-        case 'monster': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed });
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'monster', index: idx });
+        case 'monster':
+          place('monster', (q) => placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed }));
           break;
-        }
-        case 'chest': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind, bounty: opts.chestBounty });
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'chest', index: idx });
+        case 'chest':
+          place('chest', (q) => placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind, bounty: opts.chestBounty }));
           break;
-        }
-        case 'trader': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeTrader(q, x, y, opts.traderType);
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'trader', index: idx });
+        case 'trader':
+          place('trader', (q) => placeTrader(q, x, y, opts.traderType));
           break;
-        }
-        case 'furniture': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeFurniture(q, x, y, opts.furnitureType, {
-              w: opts.furnitureW,
-              h: opts.furnitureH,
-              rot: opts.furnitureRot,
-            });
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'furniture', index: idx });
+        case 'furniture':
+          place('furniture', (q) => placeFurniture(q, x, y, opts.furnitureType, { w: opts.furnitureW, h: opts.furnitureH, rot: opts.furnitureRot }));
           break;
-        }
-        case 'trap': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeTrap(q, x, y, opts.trapType);
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'trap', index: idx });
+        case 'trap':
+          place('trap', (q) => placeTrap(q, x, y, opts.trapType));
           break;
-        }
-        case 'prop': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeProp(q, x, y, opts.propType);
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'prop', index: idx });
+        case 'prop':
+          place('prop', (q) => placeProp(q, x, y, opts.propType));
           break;
-        }
         case 'terrain': {
-          mutateQuest((q) => paintTerrainTile(q, x, y, opts.terrainType, opts.brushSize), coalesceKey);
+          editQuest((q) => paintTerrainTile(q, x, y, opts.terrainType, opts.brushSize), coalesceKey);
           break;
         }
         case 'piece': {
           if (opts.pieceType === 'bridge' && selection.kind === 'piece' && chapter.quest.pieces?.[selection.index]?.type === 'bridge') {
-            mutateQuest((q) => toggleBridgeTile(q, selection.index, x, y));
+            editQuest((q) => toggleBridgeTile(q, selection.index, x, y));
             break;
           }
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placePiece(q, x, y, opts.pieceType, {
-              door: opts.pieceDoor || undefined,
-              hidden: opts.pieceHidden || undefined,
-            });
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'piece', index: idx });
+          place('piece', (q) => placePiece(q, x, y, opts.pieceType, { door: opts.pieceDoor || undefined, hidden: opts.pieceHidden || undefined }));
           break;
         }
-        case 'key': {
-          let idx = 0;
-          mutateQuest((q) => {
-            const r = placeKey(q, x, y, opts.keyColor);
-            idx = r.index;
-            return r.quest;
-          });
-          selectAndInspect({ kind: 'key', index: idx });
+        case 'key':
+          place('key', (q) => placeKey(q, x, y, opts.keyColor));
           break;
-        }
         case 'start': {
-          mutateQuest((q) => setStartTile(q, opts.startIndex, x, y));
+          editQuest((q) => setStartTile(q, opts.startIndex, x, y));
           selectAndInspect({ kind: 'start', index: opts.startIndex });
           patchOpts({ startIndex: ((opts.startIndex + 1) % 4) as 0 | 1 | 2 | 3 });
           break;
         }
         case 'exit': {
           let placed = false;
-          mutateQuest((q) => {
+          editQuest((q) => {
             const next = setExitTile(q, x, y);
             placed = Boolean(next.exit);
             return next;
@@ -523,7 +426,7 @@ export function EditorApp() {
         }
         case 'companion': {
           let placed = false;
-          mutateQuest((q) => {
+          editQuest((q) => {
             const next = setCompanionTile(q, x, y);
             placed = Boolean(next.companion);
             return next;
@@ -537,27 +440,27 @@ export function EditorApp() {
             showToast('Add a trigger in the Events tab first.');
             return;
           }
-          mutateQuest((q) => addTriggerSpawn(q, trId, opts.monsterType, x, y));
+          editQuest((q) => addTriggerSpawn(q, trId, opts.monsterType, x, y));
           showToast(`Added ${MONSTER_CATALOG[opts.monsterType].label} spawn to "${trId}"`);
           break;
         }
       }
     },
-    [tool, opts, selection, chapter.quest, mutateQuest, selectAndInspect, patchOpts, showToast]
+    [tool, opts, selection, chapter.quest, editQuest, selectAndInspect, patchOpts, showToast]
   );
 
   const handleRectCommit = useCallback(
     (x0: number, y0: number, x1: number, y1: number) => {
       const ch = resolveChar(opts.paintTarget, opts.roomLetter);
-      mutateQuest((q) => paintRect(q, x0, y0, x1, y1, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
+      editQuest((q) => paintRect(q, x0, y0, x1, y1, ch, opts.paintTarget === 'room' ? opts.roomTheme : undefined));
     },
-    [opts, mutateQuest]
+    [opts, editQuest]
   );
 
   const handleMoveEntity = useCallback(
     (sel: Selection, x: number, y: number, moveOpts?: { coalesceKey?: string }) => {
       const ck = moveOpts?.coalesceKey ?? `move:${sel.kind}:${'index' in sel ? sel.index : 0}`;
-      mutateQuest((q) => {
+      editQuest((q) => {
         switch (sel.kind) {
           case 'monster':
             return moveMonster(q, sel.index, x, y);
@@ -578,114 +481,35 @@ export function EditorApp() {
           case 'sidequest':
             return moveSidequest(q, sel.index, x, y);
           case 'start':
-            return setStartTile(q, sel.index as 0 | 1 | 2 | 3, x, y);
+            return moveStart(q, sel.index, x, y);
           case 'exit':
-            return { ...q, exit: [x, y] };
+            return moveExit(q, x, y);
           case 'companion':
-            return { ...q, companion: { x, y } };
+            return moveCompanion(q, x, y);
           default:
             return q;
         }
       }, ck);
     },
-    [mutateQuest]
+    [editQuest]
   );
 
-  // Complete Eyedropper for all entity types + terrain + tiles
   const handleEyedrop = useCallback(
     (x: number, y: number) => {
-      const q = chapter.quest;
-      const hits = entitiesAtTile(q, x, y);
-      const hit = hits[0];
-      if (hit) {
-        switch (hit.kind) {
-          case 'monster': {
-            const m = q.monsters[hit.index];
-            patchOpts({ monsterType: m.type, monsterBoss: Boolean(m.boss), monsterFixed: Boolean(m.fixed), monsterKey: m.key });
-            setTool('monster');
-            showToast(`Sampled ${MONSTER_CATALOG[m.type].label}`);
-            return;
-          }
-          case 'furniture': {
-            const f = q.furniture[hit.index];
-            patchOpts({ furnitureType: f.type, furnitureW: f.w ?? 1, furnitureH: f.h ?? 1, furnitureRot: f.rot ?? 0 });
-            setTool('furniture');
-            showToast(`Sampled ${f.type}`);
-            return;
-          }
-          case 'chest': {
-            const c = q.chests[hit.index];
-            patchOpts({ chestGold: c.gold, chestKind: c.kind, chestBounty: Boolean(c.bounty) });
-            setTool('chest');
-            showToast(`Sampled chest (${c.gold}g)`);
-            return;
-          }
-          case 'trader': {
-            const { trader } = q.traders![hit.index];
-            patchOpts({ traderType: trader });
-            setTool('trader');
-            showToast(`Sampled ${TRADER_CATALOG[trader].label}`);
-            return;
-          }
-          case 'trap': {
-            const t = q.traps[hit.index];
-            patchOpts({ trapType: t.type });
-            setTool('trap');
-            showToast(`Sampled ${t.type} trap`);
-            return;
-          }
-          case 'prop': {
-            const p = q.props![hit.index];
-            patchOpts({ propType: p.type });
-            setTool('prop');
-            showToast(`Sampled ${p.type}`);
-            return;
-          }
-          case 'piece': {
-            const p = q.pieces![hit.index];
-            patchOpts({ pieceType: p.type, pieceDoor: p.door ?? '', pieceHidden: Boolean(p.hidden) });
-            setTool('piece');
-            showToast(`Sampled ${p.type}`);
-            return;
-          }
-          case 'key': {
-            const k = q.keys![hit.index];
-            patchOpts({ keyColor: k.key });
-            setTool('key');
-            showToast(`Sampled ${k.key} key`);
-            return;
-          }
-          case 'exit':
-            setTool('exit');
-            showToast('Sampled Exit Stair');
-            return;
-          case 'companion':
-            setTool('companion');
-            showToast('Sampled Companion');
-            return;
-          case 'start':
-            setTool('start');
-            patchOpts({ startIndex: Math.min(3, hit.index) as 0 | 1 | 2 | 3 });
-            showToast(`Sampled Start #${hit.index + 1}`);
-            return;
-        }
-      }
-      const tType = terrainMapFromQuest(q).get(`${x},${y}`);
-      if (tType) {
-        patchOpts({ terrainType: tType });
-        setTool('terrain');
-        showToast(`Sampled ${tType} terrain`);
-        return;
-      }
-      const ch = q.map[y]?.[x] ?? '#';
-      if (ch === '#' || ch === ' ') patchOpts({ paintTarget: 'rock' });
-      else if (ch === '.') patchOpts({ paintTarget: 'corridor' });
-      else if (isRoomChar(ch)) patchOpts({ paintTarget: 'room', roomLetter: ch, roomTheme: q.themes[ch] ?? 'hall' });
-      setTool('paint');
-      showToast(`Sampled tile "${ch}"`);
+      const sample = sampleTile(chapter.quest, x, y);
+      setTool(sample.tool);
+      patchOpts(sample.opts);
+      showToast(`Sampled ${sample.label}`);
     },
     [chapter.quest, patchOpts, showToast]
   );
+
+  const undoStep = useCallback(() => {
+    if (undo()) showToast('Undo');
+  }, [undo, showToast]);
+  const redoStep = useCallback(() => {
+    if (redo()) showToast('Redo');
+  }, [redo, showToast]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -708,13 +532,13 @@ export function EditorApp() {
 
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyZ') {
         e.preventDefault();
-        if (e.shiftKey) redo();
-        else undo();
+        if (e.shiftKey) redoStep();
+        else undoStep();
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyY') {
         e.preventDefault();
-        redo();
+        redoStep();
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
@@ -762,21 +586,11 @@ export function EditorApp() {
         Digit3: () => { setTool('start'); patchOpts({ startIndex: 2 }); },
         Digit4: () => { setTool('start'); patchOpts({ startIndex: 3 }); },
         KeyQ: () => {
-          if (selection.kind === 'furniture') mutateQuest((q) => rotateFurniture(q, selection.index));
+          if (selection.kind === 'furniture') editQuest((q) => rotateFurniture(q, selection.index));
           else patchOpts({ furnitureW: opts.furnitureH, furnitureH: opts.furnitureW, furnitureRot: ((opts.furnitureRot + 1) % 4) as 0 | 1 | 2 | 3 });
         },
-        Delete: () => {
-          if (selection.kind !== 'none' && selection.kind !== 'tile' && selection.kind !== 'room') {
-            mutateQuest((q) => removeSelection(q, selection));
-            setSelection({ kind: 'none' });
-          }
-        },
-        Backspace: () => {
-          if (selection.kind !== 'none' && selection.kind !== 'tile' && selection.kind !== 'room') {
-            mutateQuest((q) => removeSelection(q, selection));
-            setSelection({ kind: 'none' });
-          }
-        },
+        Delete: deleteSelection,
+        Backspace: deleteSelection,
       };
       const fn = map[e.code];
       if (fn) {
@@ -786,7 +600,7 @@ export function EditorApp() {
     };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
-  }, [modal, pickMode, undo, redo, savePackToLibrary, handleDuplicateSelection, patchOpts, selection, opts.brushSize, opts.furnitureW, opts.furnitureH, opts.furnitureRot, mutateQuest, showToast]);
+  }, [modal, pickMode, undoStep, redoStep, savePackToLibrary, handleDuplicateSelection, deleteSelection, patchOpts, selection, opts.brushSize, opts.furnitureW, opts.furnitureH, opts.furnitureRot, editQuest, showToast]);
 
   // Debug handle
   useEffect(() => {
@@ -824,12 +638,17 @@ export function EditorApp() {
     window.addEventListener('pointerup', onUp);
   };
 
+  const openPack = (next: ScenarioPack) => {
+    editPack(() => next);
+    show(0);
+  };
+
   // Chapter management
   const addChapter = () => {
     const id = ensureUniqueId(`chapter_${pack.chapters.length + 1}`, pack.chapters.map((c) => c.quest.id));
     const ch = createBlankChapter(id, pack.chapters.length);
-    commitPack({ ...pack, chapters: [...pack.chapters, ch] });
-    setChapterIndex(pack.chapters.length);
+    editPack((p) => ({ ...p, chapters: [...pack.chapters, ch] }));
+    show(pack.chapters.length);
     showToast(`Added chapter "${id}"`);
   };
 
@@ -842,16 +661,15 @@ export function EditorApp() {
     const chapters = pack.chapters.slice();
     chapters.splice(idx + 1, 0, copy);
     const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    commitPack({ ...pack, chapters: normalized });
-    setChapterIndex(idx + 1);
+    editPack((p) => ({ ...p, chapters: normalized }));
+    show(idx + 1);
   };
 
   const deleteChapter = (idx: number) => {
     if (pack.chapters.length <= 1) return;
     const chapters = pack.chapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    commitPack({ ...pack, chapters });
-    setChapterIndex(Math.max(0, Math.min(idx, chapters.length - 1)));
-    setSelection({ kind: 'none' });
+    editPack((p) => ({ ...p, chapters }));
+    show(Math.min(idx, chapters.length - 1));
     showToast('Deleted chapter');
   };
 
@@ -862,35 +680,32 @@ export function EditorApp() {
     const [item] = chapters.splice(idx, 1);
     chapters.splice(target, 0, item);
     const normalized = chapters.map((c, i) => ({ ...c, quest: { ...c.quest, order: i } }));
-    commitPack({ ...pack, chapters: normalized });
-    setChapterIndex(target);
+    editPack((p) => ({ ...p, chapters: normalized }));
+    show(target);
   };
 
   const handleLoadTemplate = (ch: ScenarioChapter, mode: 'replace' | 'add') => {
-    if (mode === 'add') {
-      const id = ensureUniqueId(ch.quest.id, pack.chapters.map((c) => c.quest.id));
-      const added: ScenarioChapter = { ...ch, quest: { ...ch.quest, id, order: pack.chapters.length } };
-      commitPack({ ...pack, chapters: [...pack.chapters, added] });
-      setChapterIndex(pack.chapters.length);
-      showToast(`Added "${id}"`);
-    } else {
-      commitChapter(ch);
-      showToast(`Loaded "${ch.quest.id}"`);
-    }
-    setSelection({ kind: 'none' });
+    const at = mode === 'add' ? pack.chapters.length : safeChapterIndex;
+    const id = ensureUniqueId(ch.quest.id, pack.chapters.filter((_, i) => i !== at).map((c) => c.quest.id));
+    const loaded: ScenarioChapter = { ...ch, quest: { ...ch.quest, id, order: mode === 'add' ? at : ch.quest.order } };
+    editPack((p) => ({ ...p, chapters: [...p.chapters.slice(0, at), loaded, ...p.chapters.slice(at + 1)] }));
+    show(at);
+    showToast(`${mode === 'add' ? 'Added' : 'Loaded'} "${id}"`);
   };
 
   const handleQuickFix = (fixId: QuickFixId) => {
-    commitChapter(applyQuickFix(chapter, fixId));
-    showToast('Applied quick fix');
+    const done = editThisChapter((c) => applyQuickFix(c, fixId));
+    showToast(done ? 'Applied quick fix' : 'Nothing here can be fixed automatically: please change it by hand.');
+  };
+
+  const focusTile = (x: number, y: number) => {
+    blueprintRef.current?.focusTile(x, y);
+    viewport3dRef.current?.focusTile(x, y);
   };
 
   const handleJump = (issue: EditorIssue) => {
     if (issue.selection) selectAndInspect(issue.selection);
-    if (issue.tile) {
-      blueprintRef.current?.focusTile(issue.tile[0], issue.tile[1]);
-      viewport3dRef.current?.focusTile(issue.tile[0], issue.tile[1]);
-    }
+    if (issue.tile) focusTile(...issue.tile);
   };
 
   const errorCount = issues.filter((i) => i.severity === 'error').length;
@@ -951,10 +766,10 @@ export function EditorApp() {
         <div className="ed-divider" />
 
         <div className="ed-topbar-group">
-          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canUndo(hist)} onClick={undo} title={`Undo (${hist.past.length}) · Ctrl/Cmd+Z`}>
+          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canUndo(hist)} onClick={undoStep} title={`Undo (${hist.past.length}) · Ctrl/Cmd+Z`}>
             <EdIcon name="undo" size={13} />
           </button>
-          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canRedo(hist)} onClick={redo} title={`Redo (${hist.future.length}) · Ctrl/Cmd+Shift+Z`}>
+          <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" disabled={!canRedo(hist)} onClick={redoStep} title={`Redo (${hist.future.length}) · Ctrl/Cmd+Shift+Z`}>
             <EdIcon name="redo" size={13} />
           </button>
         </div>
@@ -1044,7 +859,7 @@ export function EditorApp() {
                   onTileDrag={(x, y, o) => applyToolAt(x, y, o.coalesceKey, Boolean(o.rightClick))}
                   onRectCommit={handleRectCommit}
                   onMoveEntity={handleMoveEntity}
-                  onStrokeEnd={() => setHist((h) => resetCoalesce(h))}
+                  onStrokeEnd={endStroke}
                   onEyedrop={handleEyedrop}
                 />
               </div>
@@ -1104,7 +919,6 @@ export function EditorApp() {
         <InspectorPanel
           pack={pack}
           chapterIndex={safeChapterIndex}
-          chapter={chapter}
           selection={selection}
           tab={inspectorTab}
           castPanel={
@@ -1116,48 +930,35 @@ export function EditorApp() {
               onSeed={setCastSeed}
               onShown={setCastShown}
               onPlaytest={(seed) => tryOpenPlaytest(seed)}
-              onFocusTile={(x, y) => {
-                blueprintRef.current?.focusTile(x, y);
-                viewport3dRef.current?.focusTile(x, y);
-              }}
+              onFocusTile={focusTile}
             />
           }
           onTab={setInspectorTab}
-          onUpdateQuest={(q, ck) => commitQuest(q, ck)}
-          onUpdateChapter={(c, ck) => commitChapter(c, ck)}
-          onUpdatePack={(p, ck) => commitPack(p, ck)}
-          onSelectChapter={(idx) => {
-            setChapterIndex(idx);
-            setSelection({ kind: 'none' });
-          }}
-          onAddChapter={addChapter}
-          onDuplicateChapter={duplicateChapter}
-          onDeleteChapter={deleteChapter}
-          onMoveChapter={moveChapter}
-          onSelect={selectAndInspect}
-          onDuplicateSelection={handleDuplicateSelection}
-          onPickTriggerSpawn={(trId) => {
-            patchOpts({ activeTriggerId: trId });
-            setTool('triggerSpawn');
-            showToast(`Click tiles to add spawns for "${trId}"`);
-          }}
-          onStartPickDoor={(cb) => {
-            pickCbRef.current = (target) => {
-              if (target.kind === 'door') cb(target.doorId);
-            };
-            setPickMode('door');
-            showToast('Click any door on the 2D blueprint to link it');
-          }}
-          onStartPickTile={(cb) => {
-            pickCbRef.current = (target) => {
-              if (target.kind === 'tile') cb(target.x, target.y);
-            };
-            setPickMode('tile');
-            showToast('Click a floor tile on the 2D blueprint');
-          }}
-          onFocusTile={(x, y) => {
-            blueprintRef.current?.focusTile(x, y);
-            viewport3dRef.current?.focusTile(x, y);
+          edit={editQuest}
+          editChapter={editThisChapter}
+          editPack={editPack}
+          chapters={{ onSelect: show, onAdd: addChapter, onDuplicate: duplicateChapter, onDelete: deleteChapter, onMove: moveChapter }}
+          tools={{
+            onSelect: selectAndInspect,
+            onDuplicate: handleDuplicateSelection,
+            onDelete: deleteSelection,
+            onShowEvents: () => setInspectorTab('events'),
+            onFocusTile: focusTile,
+            onPickTriggerSpawn: (id) => {
+              patchOpts({ activeTriggerId: id });
+              setTool('triggerSpawn');
+              showToast(`Click tiles to add spawns for "${id}"`);
+            },
+            onPickDoor: (picked) => {
+              pickCbRef.current = (target) => target.kind === 'door' && picked(target.doorId);
+              setPickMode('door');
+              showToast('Click any door on the 2D blueprint to link it');
+            },
+            onPickTile: (picked) => {
+              pickCbRef.current = (target) => target.kind === 'tile' && picked(target.x, target.y);
+              setPickMode('tile');
+              showToast('Click a floor tile on the 2D blueprint');
+            },
           }}
         />
       </div>
@@ -1168,9 +969,7 @@ export function EditorApp() {
           pack={pack}
           chapter={chapter}
           onImportPack={(imported) => {
-            commitPack(imported);
-            setChapterIndex(0);
-            setSelection({ kind: 'none' });
+            openPack(imported);
           }}
           onToast={showToast}
           onClose={() => setModal(null)}
@@ -1185,26 +984,23 @@ export function EditorApp() {
           activeId={pack.id}
           onSaveCurrent={savePackToLibrary}
           onOpen={(p) => {
-            commitPack(p);
-            setChapterIndex(0);
-            setSelection({ kind: 'none' });
+            openPack(p);
             showToast(`Opened "${p.title.en}"`);
           }}
           onDelete={(id) => {
-            setLibrary(deleteLibraryPack(id));
-            showToast('Deleted pack');
+            const res = deleteLibraryPack(id);
+            setLibrary(res.packs);
+            showToast(res.ok ? 'Deleted pack' : STORAGE_FULL);
           }}
           onNew={() => {
-            commitPack(createBlankScenario());
-            setChapterIndex(0);
-            setSelection({ kind: 'none' });
+            openPack(createBlankScenario());
             setModal(null);
             showToast('Created new scenario pack');
           }}
           onRestoreBundled={() => {
             const res = restoreBundledLibrary();
             setLibrary(res.packs);
-            showToast(res.added > 0 ? `Restored ${res.added} starter pack(s)` : 'All starter packs are already in the library');
+            showToast(!res.ok ? STORAGE_FULL : res.added > 0 ? `Restored ${res.added} starter pack(s)` : 'All starter packs are already in the library');
           }}
           onClose={() => setModal(null)}
         />
