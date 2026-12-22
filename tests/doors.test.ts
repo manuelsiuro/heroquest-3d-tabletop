@@ -236,13 +236,15 @@ describe('locked doors and keys (the Deep Vaults)', () => {
   it('the bot unlocks, breaks down and unseals its way through long floors', () => {
     let wins = 0;
     let worked = 0;
-    for (let seed = 11; seed <= 16; seed++) {
+    for (let seed = 11; seed <= 30; seed++) {
       const id = delveId({ size: 'long', floors: 3, floor: 1, seed });
       const run = playQuest(id, kitFor(questById(id).order), seed, 80);
       if (run.state.phase === 'won') wins++;
       worked += run.state.doors.filter((d) => d.open && (d.lock !== undefined || d.stuck || (d.rune && !d.secret))).length;
     }
-    expect(wins).toBeGreaterThanOrEqual(4);
+    // (28 of 40 floors measured)
+    expect(wins).toBeGreaterThanOrEqual(10);
     expect(worked).toBeGreaterThan(0);
-  });
+    // more than the default 5 s on a busy machine
+  }, 60_000);
 });

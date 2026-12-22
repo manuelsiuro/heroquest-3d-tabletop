@@ -1,4 +1,5 @@
-// The drawer's monster spawner: any monster type, variants too, next to the selected hero, maybe an elite. A figure the quest did not load is fetched first.
+// The drawer's monster spawner: any monster type, variants too, next to the
+// selected hero, maybe an elite. A figure the quest did not load is fetched first.
 import { useState } from 'react';
 import { MONSTERS, figureKind, isCreature } from '../content/monsters';
 import * as dev from '../engine/devOps';
