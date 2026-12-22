@@ -96,7 +96,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
         boss: Boolean(mp.boss),
         phase: 1,
         phase2At: mp.phase2At,
-        phase2Summon: mp.phase2Summon,
+        phase2Summon: mp.phase2Summon?.slice(),
         ...(lurks(quest, b, mp) ? { lurking: true } : {}),
         ...(mp.key ? { key: mp.key } : {}),
       };
@@ -108,7 +108,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
       x: c.x,
       y: c.y,
       gold: c.gold,
-      items: c.items ?? [],
+      items: (c.items ?? []).slice(),
       relic: c.relic,
       trap: c.trap ?? 0,
       opened: false,

@@ -1,7 +1,7 @@
 // The developer drawer's treasure section: give any item, valuable or trinket,
 // spawn a chest of each kind next to the hero, open every chest, and roll a loot table many times.
 import { useEffect, useState } from 'react';
-import { ITEMS } from '../content/items';
+import { CONSUMABLES } from '../content/items';
 import { VALUABLE_GOLD } from '../content/chests';
 import { questDepth } from '../content/depth';
 import { questById } from '../content/quests';
@@ -12,7 +12,6 @@ import { t } from '../i18n';
 import { Btn, heroName, itemName, Row, Section, SeedInput, selectCls } from './controls';
 import type { QuestDrawer } from './sections';
 
-const CONSUMABLES = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === 'consumable') as ConsumableId[];
 type Gift = `item:${ConsumableId}` | `valuable:${ValuableId}` | `trinket:${TrinketId}`;
 
 /** The developer tool's names for the chest kinds (it speaks English only). */

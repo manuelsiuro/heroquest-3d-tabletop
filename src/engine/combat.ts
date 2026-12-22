@@ -128,7 +128,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   // spines bite the hand that wounds it (a reach weapon's too: it is hand to hand)
   const spines = traitsOf(m)?.thorns;
   if (spines && damage > 0 && m.alive && attacker && !opts.ranged && !opts.spell) damageHero(ctx, attacker, spines, 'hazard');
-  if (attacker?.finds && damage > 0) heroWound(ctx, attacker, m, Boolean(opts.swept));
+  if (attacker && damage > 0) heroWound(ctx, attacker, m, Boolean(opts.swept));
   return !m.alive;
 }
 
@@ -159,10 +159,10 @@ export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDa
     ctx.ev.push({ t: 'sigil', hero: h.id });
     return;
   }
-  // a find that does the same, once a floor
+  // a find that does the same, once a quest
   const saver = findSaver(h);
   if (saver) {
-    (h.finds!.saved ??= []).push(saver.id);
+    (h.finds.saved ??= []).push(saver.id);
     h.body = Math.min(h.maxBody, saver.body);
     ctx.ev.push({ t: 'findSave', hero: h.id, id: saver.id });
     return;

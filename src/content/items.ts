@@ -1,4 +1,4 @@
-import { BeltItem, ItemDef, ItemId, SpellTarget } from '../engine/types';
+import { BeltItem, ConsumableId, ItemDef, ItemId, SpellTarget } from '../engine/types';
 
 export const ITEMS: Record<ItemId, ItemDef> = {
   short_sword: { id: 'short_sword', slot: 'weapon', price: 150, atk: 1 },
@@ -25,6 +25,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   snare_net: { id: 'snare_net', slot: 'consumable', price: 100 },
   bull_tonic: { id: 'bull_tonic', slot: 'consumable', price: 120 },
 };
+
+/** What is used up when used, the draughts and all the belt holds (ITEMS order). */
+export const CONSUMABLES = (Object.keys(ITEMS) as ItemId[]).filter((id): id is ConsumableId => ITEMS[id].slot === 'consumable');
 
 export const DRAUGHT_HEAL = 4;
 

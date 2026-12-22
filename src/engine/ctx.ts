@@ -1,10 +1,12 @@
 // The working context every rule receives: the step's own copy of the state, its board and
 // quest, and the events it emits. The rule modules are layered, from the bottom up, each importing
 // only those before it (no import cycles; `npm run cycles` checks):
-//   ctx, party, growth, valuables → world → doors, loot → spawn → sidequest → outcome → combat
-//   → chests, foeWays, effects, tide, collapse → ai → reducer → devOps
-// (board, los, path, rng and dice sit under all of them, queries over growth and under world;
-// state, a quest's first state, over sidequest and under tide; campaign over state, under chests).
+//   ctx, growth → queries → world, loot, traits/passive → doors, spawn, finds/blow → sidequest
+//   → outcome → combat → chests, collapse, effects, foeWays, tide → traits/active, finds/targets
+//   → finds/use, ai → reducer → devOps
+// (board, clone, los, path, rng and dice sit under all of them; combatPreview over finds/blow).
+// What a hero owns has layers of its own, also used between quests:
+//   party → gear, finds/carry → market → trade (in a quest), casting → state → campaign
 
 import type { Board } from './board';
 import type { Actor, GameEvent, GameState, HeroClass, QuestDef } from './types';

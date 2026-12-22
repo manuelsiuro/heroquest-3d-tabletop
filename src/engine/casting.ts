@@ -1,5 +1,5 @@
 // What changes from one game of a quest to the next. A written quest keeps its map, its story foes
-// (`fixed`, bosses, key carriers) and what its author put in the chests; the other foes are drawn
+// (`fixed`, named, bosses, key carriers) and what its author put in the chests; the other foes are drawn
 // from its habitats, room by room and about as hard, and the other chests may hold a find. The
 // traders' stock and an open prize are drawn too. Dice of its own, from the game's seed.
 
@@ -33,13 +33,14 @@ export interface Cast {
 const CASTING = { share: 0.85, corridor: 1.4, wanderer: 1.1 };
 
 /** A monster every game of the quest has. */
-const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id);
+const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id || m.name);
 
 export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number): Cast {
   const r = rng(hashStr(`${q.id}:${seed}:cast`));
   const depth = questDepth(q);
   const written = !isDelve(q.id);
   const met = new Set<FindId>(q.chests.flatMap((c) => c.finds ?? []));
+  if (q.prize && q.prize !== 'random') met.add(q.prize);
   const draw = () => {
     const id = drawFind(depth, r, met);
     met.add(id);
@@ -57,7 +58,9 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
     // the corridors are walked by the kinds the rooms hold
     for (const m of monsters) {
       if (room(m) !== '.' || story(m) || r() >= CASTING.share) continue;
-      m.type = localOf(m.type, CASTING.corridor, monsters, r);
+      const type = localOf(m.type, CASTING.corridor, monsters, r);
+      if (type === m.type) continue;
+      m.type = type;
       delete m.body;
       delete m.atk;
       delete m.def;

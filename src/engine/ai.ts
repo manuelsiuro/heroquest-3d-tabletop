@@ -3,11 +3,12 @@
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
 // Water and rubble cost 2 to enter, monsters never walk over embers or into a chasm,
 // and the Ash Tide makes them walk further and strike harder (content/dread.ts).
-// Some kinds have their ways (flags in content/monsters.ts, numbers in its BEHAVIOUR): a skeleton's bones rise once at
-// the start of the phase, a hound bites harder when a packmate also touches its prey and seeks
-// such a place, a cultist with no hero next to it may begin a ritual and completes it next turn
-// unless wounded; a swift elite walks further. The later kinds have theirs in foeWays.ts
-// (a weaver's web, a wraith drifting through doors, a hulk's throw, a pack leader).
+// Some kinds have their ways (flags in content/monsters.ts, numbers in its BEHAVIOUR): a
+// skeleton's bones rise once at the start of the phase, a hound bites harder when a packmate also
+// touches its prey and seeks such a place, a cultist with no hero next to it may begin a ritual
+// and completes it next turn unless wounded; a swift elite walks further. The later kinds have
+// theirs in foeWays.ts (a weaver's web, a wraith drifting through doors, a hulk's throw, a pack
+// leader), the catalogue's creatures in traits/.
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
 
@@ -250,15 +251,9 @@ function bossSignature(ctx: Ctx, m: MonsterState) {
   if (!near.length) return;
   const useVent = m.type === 'hollow_king' || m.type === 'revenant' || m.type === 'ghoul' || m.type === 'cultist' || m.type === 'wraith' || m.type === 'weaver';
   const list = useVent ? s.vents : s.masonry;
-  const maxTiles = 1;
-  const picked: number[] = [];
-  for (const h of near) {
-    const ti = h.y * b.w + h.x;
-    if (!list.includes(ti) && !picked.includes(ti)) picked.push(ti);
-    if (picked.length >= maxTiles) break;
-  }
-  if (!picked.length) return;
-  const combined = [...list, ...picked];
+  const under = near.map((h) => h.y * b.w + h.x).find((i) => !list.includes(i));
+  if (under === undefined) return;
+  const combined = [...list, under];
   if (useVent) {
     s.vents = combined;
     ctx.ev.push({ t: 'vents', tiles: combined.slice() });

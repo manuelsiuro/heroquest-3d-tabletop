@@ -42,5 +42,6 @@ export const LOOT = {
   itemChance: 0.3,
 };
 
-/** A critical hit (every attack die a hit, with two dice or more) deals this much more damage. */
+/** A critical hit (combat.ts) deals this much more damage. */
 export const CRIT_BONUS = 1;
+

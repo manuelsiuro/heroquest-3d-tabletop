@@ -3,7 +3,6 @@
 // session into a sandbox: progress is no longer saved, and a reload restores the real save.
 // English only: players never see it.
 
-import { FindsSection } from './findsSection';
 import { useEffect, useRef, useState } from 'react';
 import { EVENT_CARDS } from '../content/events';
 import { newCampaign, type Campaign } from '../engine/campaign';
@@ -17,6 +16,7 @@ import { Btn, heroName, narrow } from './controls';
 import { CampaignSection, HeroSection, MapSection, type Picking, type QuestDrawer, TideSection, TurnSection } from './sections';
 import { DoorsSection } from './doorsSection';
 import { EnemiesSection } from './enemiesSection';
+import { FindsSection } from './findsSection';
 import { SidequestSection } from './sidequestSection';
 import { XRay } from './xray';
 import { RoomsSection, ShapeTint } from './roomsSection';

@@ -1,6 +1,6 @@
 // Experience and levels in the Deep Vaults. A delve hero carries a HeroGrowth (xp, level, the gains
 // chosen); every other hero has none, and then nothing here does anything: gainXp is a no-op, the
-// talents never apply. The written quests and the campaign are never touched.
+// talents never apply.
 //
 // Layering: this module sits beside ctx and party (it imports only content and types), so the
 // queries, combat, the reducer and state may all call it.

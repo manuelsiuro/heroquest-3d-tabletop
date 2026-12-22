@@ -3,14 +3,14 @@
 import type { Dispatch, SetStateAction } from 'react';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
-import { ITEMS } from '../content/items';
+import { CONSUMABLES } from '../content/items';
 import { QUESTS, questById } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { dreadLevel, onBoard, terrainAt } from '../engine/queries';
 import type { Ctx } from '../engine/ctx';
 import { consumableCount } from '../engine/party';
-import { ConsumableId, ELITE_TRAITS, EliteTrait, GameState, HeroClass, HeroState, ItemId, Terrain, TERRAINS } from '../engine/types';
+import { ELITE_TRAITS, EliteTrait, GameState, HeroClass, HeroState, Terrain, TERRAINS } from '../engine/types';
 import { t } from '../i18n';
 import type { World } from '../render/scene/world';
 import { monsterName, tr } from '../ui/text';
@@ -35,8 +35,6 @@ export interface QuestDrawer {
   hideOnNarrow(): void;
 }
 
-/** Every consumable (ITEMS order), with how many a hero carries. */
-const BELT = (Object.keys(ITEMS) as ItemId[]).filter((id) => ITEMS[id].slot === 'consumable') as ConsumableId[];
 export function MapSection({ d, reveal: [reveal, setReveal], xray: [xray, setXray] }: { d: QuestDrawer; reveal: State<boolean>; xray: State<boolean> }) {
   const { s, world, busy, cheat, look, hideOnNarrow } = d;
   return (
@@ -188,7 +186,7 @@ export function HeroSection({ d, h }: { d: QuestDrawer; h: HeroState }) {
             <Btn onClick={() => void cheat(dev.healFull(sel))}>{onBoard(h) ? 'Full' : 'Revive'}</Btn>
             <Btn onClick={() => void cheat(dev.healFull('all'))}>All full</Btn>
           </Row>
-          {BELT.map((id) => (
+          {CONSUMABLES.map((id) => (
             <Row key={id} label={`${itemName(id)} ${consumableCount(h, id)}`}>
               <Btn onClick={() => void cheat(dev.giveConsumable(sel, id, -1))}>−1</Btn>
               <Btn onClick={() => void cheat(dev.giveConsumable(sel, id, 1))}>+1</Btn>
@@ -270,7 +268,7 @@ export function TurnSection(props: { d: QuestDrawer; picking: State<Picking>; se
               Restart quest
             </Btn>
           </Row>
-          <p className="text-[0.74rem] text-[#8f8068]">The seed sets the dice and the treasure deck; the map itself is fixed per quest.</p>
+          <p className="text-[0.74rem] text-[#8f8068]">The seed sets the dice, the treasure deck, and the creatures and finds met; the map itself is fixed per quest.</p>
         </Section>
   );
 }
@@ -399,7 +397,7 @@ export function CampaignSection(props: {
                 <Btn onClick={() => camp((c) => dev.campaignGold(c, 1000))}>+1000 each</Btn>
               </Row>
               <Row label="Belt, all">
-                {BELT.map((id) => (
+                {CONSUMABLES.map((id) => (
                   <Btn key={id} onClick={() => camp((c) => dev.campaignConsumable(c, 'all', id, 1))}>
                     +1 {itemName(id)}
                   </Btn>

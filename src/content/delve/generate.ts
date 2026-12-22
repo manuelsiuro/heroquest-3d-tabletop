@@ -615,7 +615,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   addSidequests(quest, spec, attempt);
   // ---- treasure: chest kinds and their loot by depth, heaps, weapon racks, vaults (./loot.ts, its own random stream)
   const vaults = dressLoot(quest, spec, attempt, depth);
-  // ---- finds in the chests, and the floor's rune (./finds.ts, its own random stream)
+  // ---- finds in the chests, and the floor's rune (content/finds/placing.ts, its own random stream)
   placeFinds(quest, spec, attempt, depth);
   // ---- the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts;
   // a treasure vault's one door is the first a lock is tried on

@@ -179,7 +179,7 @@ function run(ctx: Ctx, h: HeroState, step: UseStep, m: MonsterState | undefined,
 export function useFind(ctx: Ctx, h: HeroState, id: FindId, target: string | undefined, x?: number, y?: number) {
   const { s } = ctx;
   const use = useRule(id)!;
-  const pack = h.finds!.pack;
+  const pack = h.finds.pack;
   const p = pack.find((o) => o.id === id)!;
   if (use.every) p.ready = s.round + use.every;
   else if (--p.left <= 0) pack.splice(pack.indexOf(p), 1);

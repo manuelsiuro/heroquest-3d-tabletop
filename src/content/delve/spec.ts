@@ -130,9 +130,9 @@ export const STREAM = {
   foes: 7177,
   /** Side quests (sidequests.ts). */
   sidequests: 8209,
-  /** The catalogue's creatures (creatures.ts). */
+  /** The catalogue's creatures (bestiary/haunting.ts). */
   creatures: 9311,
-  /** Finds in chests (finds.ts), and a run's runes. */
+  /** Finds in chests (finds/placing.ts), and a run's runes. */
   finds: 10007,
   runes: 11003,
 } as const;

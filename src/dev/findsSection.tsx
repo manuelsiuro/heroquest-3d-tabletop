@@ -16,7 +16,7 @@ const GROUPS = [...new Set(FIND_IDS.map(groupOf))];
 export function FindsSection({ d }: { d: QuestDrawer }) {
   const [id, setId] = useState<FindId>(FIND_IDS[0]);
   return (
-    <Section title="Finds (243 items)" open={false}>
+    <Section title={`Finds (${FIND_IDS.length} items)`} open={false}>
       <Row>
         <select className={selectCls} value={id} onChange={(e) => setId(e.target.value as FindId)} aria-label="Find">
           {GROUPS.map((g) => (

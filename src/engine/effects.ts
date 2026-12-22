@@ -2,6 +2,7 @@
 // what). One handler per id: a new spell or belt item does not compile until it has one.
 
 import { DREAD } from '../content/dread';
+import { XP } from '../content/growth';
 import { BELT_NUMBERS } from '../content/items';
 import { herbHeal } from '../content/trinkets';
 import { SPELL_NUMBERS } from '../content/spells';
@@ -9,7 +10,6 @@ import { cheb, inside } from './board';
 import { revealHidden } from './doors';
 import { damageMonster, heal, igniteBarrels, resolveAttack, slay } from './combat';
 import { gainXp, spellDice } from './growth';
-import { XP } from '../content/growth';
 import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';

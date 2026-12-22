@@ -6,7 +6,7 @@ import { tierOf } from '../content/bestiary/haunting';
 import { findTable } from '../content/finds/placing';
 import { pick, type Rand } from '../content/delve/grid';
 import { FINDS, type FindId } from '../content/finds/finds';
-import { ITEMS } from '../content/items';
+import { CONSUMABLES, ITEMS } from '../content/items';
 import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '../content/traders';
 import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
@@ -44,8 +44,6 @@ export function sellPrice(h: Pick<PartyHero, 'trinket' | 'equipment'>, trader: T
   const price = 'item' in goods ? gearWorth(h, goods.item) : findPrice((goods as { find: FindId }).find);
   return Math.floor(price * (known ? TRADE.known : TRADE.other));
 }
-
-const CONSUMABLES = (Object.keys(ITEMS) as ItemId[]).filter((id): id is ConsumableId => ITEMS[id].slot === 'consumable');
 
 /** Everything a hero may sell, one entry a kind: what is carried, and the gear worn. */
 export function sellable(h: PartyHero): Array<{ goods: Goods; n: number }> {

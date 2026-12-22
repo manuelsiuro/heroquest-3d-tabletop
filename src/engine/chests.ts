@@ -1,8 +1,9 @@
 // Opening a chest: a strongbox's lock, a trap, gold, belt items, valuables and finds, a weapon
 // rack's gear, an ornate chest's trinket offer. Also the cache of gear a treasure card or a rack holds.
 
-import { ITEMS } from '../content/items';
 import { LOCK } from '../content/chests';
+import { XP } from '../content/growth';
+import { ITEMS } from '../content/items';
 import { CACHE_GOLD, cachePoolFor } from '../content/treasure';
 import { foundGold } from '../content/trinkets';
 import { canBuy, gearWorth, wearFree } from './gear';
@@ -13,7 +14,6 @@ import { d6, int } from './rng';
 import { takeChestKey } from './doors';
 import { gainFind } from './finds/carry';
 import { gainXp } from './growth';
-import { XP } from '../content/growth';
 import { ChestState, HeroState, ItemId, KeyColor } from './types';
 
 /** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */

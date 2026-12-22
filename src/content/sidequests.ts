@@ -61,7 +61,7 @@ export const CAPTIVES = ['corwen', 'aldous', 'tobin', 'emeric', 'harl', 'jory', 
 /** The captive of a floor's rescue (its id), if it has one. */
 export const captiveOf = (q: Pick<QuestDef, 'sidequests'>): string | undefined => q.sidequests?.find((d) => d.kind === 'rescue')?.captive;
 
-/** The text key of a floor's captive's name (`captive.<id>`), or "the captive" on a floor made before they had one. */
+/** The text key of a floor's captive's name (`captive.<id>`), or "the captive" on a floor whose goal is a rescue. */
 export const captiveKey = (q: Pick<QuestDef, 'sidequests'>): string => {
   const id = captiveOf(q);
   return id ? `captive.${id}` : 'side.prisoner.name';
@@ -78,7 +78,7 @@ export const CHAMPION_TRAITS: readonly EliteTrait[] = ELITE_TRAITS;
 
 /**
  * The kinds a champion may be, with weights, by depth (0: the first floor): the old kinds and the
- * depths' own (content/monsters.ts, `deep`). Never one that rises from its bones (a skeleton, a bone
+ * depths' own (content/delve/upgrades.ts). Never one that rises from its bones (a skeleton, a bone
  * archer, a bone knight): the quest asks for it slain for good.
  */
 export function championTypes(depth: number): Array<[MonsterType, number]> {

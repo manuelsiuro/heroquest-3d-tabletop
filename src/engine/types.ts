@@ -88,9 +88,7 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
-/**
- * Consumables any hero may carry on the belt and use as their action.
- */
+/** Consumables any hero may carry on the belt and use as their action. */
 export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil', 'poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const;
 export type BeltItem = (typeof BELT_ITEMS)[number];
 export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
@@ -291,7 +289,7 @@ export interface DoorDef {
   lock?: KeyColor;
   /** Swollen in its frame: it does not open; a hero must break it down. */
   stuck?: boolean;
-  /** Hits that break a locked or stuck door down (default DOORS.toughness). */
+  /** Hits that break a locked or stuck door down (default DOORS.lockToughness or stuckToughness). */
   toughness?: number;
   /**
    * Sealed by runes: only its switch opens it (a rune stone, or a hidden sconce for a secret one),
@@ -341,9 +339,9 @@ export interface ChestDef {
   locked?: boolean;
   gear?: boolean;
   trinket?: boolean;
-  /** Finds (content/finds) inside, always the same. A written quest's other chests may hold one drawn anew each game (engine/casting.ts), */
+  /** Finds (content/finds) inside, always the same. */
   finds?: FindId[];
-  /** and this one always does. */
+  /** Always holds a find, drawn anew each game (a written quest's other chests may: engine/casting.ts). */
   bounty?: true;
 }
 
@@ -436,12 +434,6 @@ export interface TriggerDef {
   message?: string;
 }
 
-/**
- * A quest. A game saved mid-quest refers to its doors (`d<n>`, and by index), traps (`t<n>`),
- * chests and monsters without an id (`c<n>`, `m<n>`), furniture (`f<index>`: kindled braziers) and
- * pieces (`s<n>`) by their place in these lists: once a quest has shipped, add to the end of a list,
- * never reorder or remove an entry.
- */
 /** A key lying on a tile. */
 export interface KeyDef {
   key: KeyColor;
@@ -449,6 +441,12 @@ export interface KeyDef {
   y: number;
 }
 
+/**
+ * A quest. A game saved mid-quest refers to its doors (`d<n>`, and by index), traps (`t<n>`),
+ * chests and monsters without an id (`c<n>`, `m<n>`), furniture (`f<index>`: kindled braziers) and
+ * pieces (`s<n>`) by their place in these lists: once a quest has shipped, add to the end of a list,
+ * never reorder or remove an entry.
+ */
 export interface QuestDef {
   id: string;
   order: number;
@@ -758,7 +756,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export const DELVE_MUTATORS = ['darker_vaults', 'rising_tide', 'elite_patrols'] as const;
 export type DelveMutator = (typeof DELVE_MUTATORS)[number];
 
-/** Something bought or sold: an Armory item, a find, a valuable. */
+/** Something bought or sold: a plain item, a find, a valuable. */
 export type Goods = { item: ItemId } | { find: FindId } | { valuable: ValuableId };
 
 /** What a trader sells: once, or as often as asked. */
@@ -903,7 +901,7 @@ export type GameEvent =
       hits: number;
       blocks: number;
       damage: number;
-      /** Every attack die hit: one extra damage. */
+      /** A hero's critical: it always wounds, and deals CRIT_BONUS more (combat.ts). */
       crit?: boolean;
     }
   | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
@@ -1025,8 +1023,7 @@ export type GameEvent =
   | { t: 'drag'; id: string; hero: HeroClass; x: number; y: number }
   /** A creature roots a hero, who cannot move on their next turn. */
   | { t: 'root'; id: string; hero: HeroClass }
-  /** A hero bought from a trader (or, with `sold`, sold to them). */
-  /** Gold paid, or received when `sold`; a purchase below zero gave gold back (trade-in worth more). */
+  /** A hero bought from a trader (or, with `sold`, sold to them). `gold`: paid, or received when `sold`; a purchase below zero gave gold back (trade-in worth more). */
   | { t: 'trade'; hero: HeroClass; trader: string; goods: Goods; gold: number; sold?: true }
   // ---- finds (engine/finds)
   | { t: 'findGain'; hero: HeroClass; id: FindId }

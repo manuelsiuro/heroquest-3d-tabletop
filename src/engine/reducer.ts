@@ -98,8 +98,6 @@ import {
 } from './types';
 import { changeDread, setTerrainTiles, updateVision } from './world';
 
-/** The working context's type, for the developer tool (src/dev), which imports it from here. */
-
 export function step(state: GameState, action: Action): StepResult {
   if (state.phase === 'won' || state.phase === 'lost') return { state, events: [], error: 'err.over' };
   return runStep(state, (ctx) => dispatch(ctx, action));
@@ -542,7 +540,6 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
   gainXp(ctx, h.id, secrets * XP.secret, 'secret');
 }
 
-
 /** What using each kind of thing does (`id`: an interactTargets id the hero may use). An error refuses it. */
 const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => string | null> = {
   chest: (ctx, h, id) => {
@@ -734,7 +731,7 @@ export function startRound(ctx: Ctx) {
   if (s.phase !== 'heroes') return;
   tideRound(ctx);
   updateVision(ctx);
-  // the Deep Vaults: foes not met yet grow with the company's levels (engine/growth.ts)
+  // foes not met yet grow with the company's levels, which only a delve gives (growth.ts)
   matchFoes(ctx);
   const first = s.heroes.find(onBoard);
   if (first) {

@@ -1,8 +1,7 @@
 import { Face } from './types';
 import { RngHolder, int } from './rng';
 
-/** The rune die: Blade ×3, Sun, Moon, Star. */
-/** The six faces of a rune die. */
+/** The six faces of a rune die: Blade ×3, Sun, Moon, Star. */
 export const RUNE_FACES: readonly Face[] = ['blade', 'blade', 'blade', 'sun', 'moon', 'star'];
 
 export function rollRunes(h: RngHolder, count: number): Face[] {
