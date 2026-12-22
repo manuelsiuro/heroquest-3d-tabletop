@@ -781,13 +781,16 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           break;
         }
 
+        // the traders have no figure of their own in render/models: the companion stands in
+        case 'trader':
         case 'companion': {
           setLoading(true);
-          void loadFigures([npcKind])
+          const npc = spec.kind === 'trader' ? 'companion' : npcKind;
+          void loadFigures([npc])
             .then(() => {
               if (ticket !== ticketRef.current) return;
               const root = new THREE.Group();
-              const rig = npcKind === 'captive' ? createCaptiveRig({ seed: 1, quality }) : createCompanionRig({ seed: 1, quality });
+              const rig = npc === 'captive' ? createCaptiveRig({ seed: 1, quality }) : createCompanionRig({ seed: 1, quality });
               root.add(rig.root);
               mountBuilt({
                 root,

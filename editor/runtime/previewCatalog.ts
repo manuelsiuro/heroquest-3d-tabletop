@@ -1,6 +1,7 @@
 // Pure specification mapping editor (tool, opts, biome) to the exact 3D model preview descriptor.
 // No DOM, React, or Three.js imports so it stays unit-testable in Node.
 
+import type { TraderId } from '../../src/content/traders';
 import {
   HERO_ORDER,
   type Biome,
@@ -29,6 +30,7 @@ import {
   ROOM_SHAPE_LABELS,
   TERRAIN_CATALOG,
   THEME_CATALOG,
+  TRADER_CATALOG,
   TRAP_CATALOG,
 } from '../core/catalog';
 import type { DoorPreset, PaintTarget, Selection, ToolId, ToolOptions } from '../core/types';
@@ -41,6 +43,7 @@ export const MODEL_PREVIEW_TOOLS: readonly ToolId[] = [
   'door',
   'monster',
   'chest',
+  'trader',
   'furniture',
   'trap',
   'prop',
@@ -91,6 +94,7 @@ export type PreviewSpec =
   | { kind: 'door'; preset: DoorPreset; lock: KeyColor; title: string; badge: string }
   | { kind: 'monster'; type: MonsterType; boss: boolean; title: string; badge: string }
   | { kind: 'chest'; chestKind?: ChestKind; title: string; badge: string }
+  | { kind: 'trader'; trader: TraderId; title: string; badge: string }
   | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3; title: string; badge: string }
   | { kind: 'trap'; type: TrapType; title: string; badge: string }
   | { kind: 'prop'; type: PropType; title: string; badge: string }
@@ -100,6 +104,8 @@ export type PreviewSpec =
   | { kind: 'start'; hero: HeroClass; slot: 0 | 1 | 2 | 3; title: string; badge: string }
   | { kind: 'exit'; title: string; badge: string }
   | { kind: 'companion'; title: string; badge: string };
+
+const traderSpec = (trader: TraderId): PreviewSpec => ({ kind: 'trader', trader, title: TRADER_CATALOG[trader].label, badge: 'trader' });
 
 export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome = 'gate'): PreviewSpec | null {
   switch (tool) {
@@ -159,7 +165,7 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
         type: opts.monsterType,
         boss: opts.monsterBoss,
         title: m.label,
-        badge: opts.monsterBoss ? 'BOSS' : m.deep ? 'DELVE' : `HP ${m.stats.body}`,
+        badge: opts.monsterBoss ? 'BOSS' : m.tier ? `TIER ${m.tier}` : `HP ${m.stats.body}`,
       };
     }
     case 'chest':
@@ -169,6 +175,8 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
         title: opts.chestKind ? CHEST_KIND_LABELS[opts.chestKind] : 'Standard Chest',
         badge: opts.chestKind ?? 'chest',
       };
+    case 'trader':
+      return traderSpec(opts.traderType);
     case 'furniture': {
       const f = FURNITURE_CATALOG[opts.furnitureType];
       return {
@@ -306,7 +314,7 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
         type: m.type,
         boss: Boolean(m.boss),
         title: meta.label,
-        badge: m.boss ? 'BOSS' : meta.deep ? 'DELVE' : `HP ${m.body ?? meta.stats.body}`,
+        badge: m.boss ? 'BOSS' : meta.tier ? `TIER ${meta.tier}` : `HP ${m.body ?? meta.stats.body}`,
       };
     }
     case 'chest': {
@@ -318,6 +326,10 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
         title: c.kind ? CHEST_KIND_LABELS[c.kind] : 'Standard Chest',
         badge: c.relic ? 'RELIC' : `${c.gold}g`,
       };
+    }
+    case 'trader': {
+      const t = quest.traders?.[sel.index];
+      return t ? traderSpec(t.trader) : null;
     }
     case 'furniture': {
       const f = quest.furniture[sel.index];
@@ -418,6 +430,8 @@ export function previewSpecKey(spec: PreviewSpec): string {
       return `monster:${spec.type}:${spec.boss ? 1 : 0}`;
     case 'chest':
       return `chest:${spec.chestKind ?? 'plain'}`;
+    case 'trader':
+      return `trader:${spec.trader}`;
     case 'furniture':
       return `furniture:${spec.type}:${spec.w}x${spec.h}:${spec.rot}`;
     case 'trap':

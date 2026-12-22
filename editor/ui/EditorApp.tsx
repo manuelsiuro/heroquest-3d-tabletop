@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
+import { castOf } from '../core/cast';
+import { MONSTER_CATALOG, TRADER_CATALOG } from '../core/catalog';
 import {
   createBlankChapter,
   createBlankScenario,
@@ -35,6 +37,7 @@ import {
   movePiece,
   moveProp,
   moveSidequest,
+  moveTrader,
   moveTrap,
   placeChest,
   placeFurniture,
@@ -42,6 +45,7 @@ import {
   placeMonster,
   placePiece,
   placeProp,
+  placeTrader,
   placeTrap,
   removeSelection,
   rotateFurniture,
@@ -78,6 +82,7 @@ import {
 } from '../core/types';
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../core/validate';
 import { BlueprintCanvas, type BlueprintHandle } from './BlueprintCanvas';
+import { CastPanel } from './CastPanel';
 import { EdIcon } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
@@ -99,7 +104,10 @@ const INITIAL_OPTS: ToolOptions = {
   doorLock: 'iron',
   monsterType: 'goblin',
   monsterBoss: false,
+  monsterFixed: false,
   chestGold: 50,
+  chestBounty: false,
+  traderType: 'smith',
   furnitureType: 'table',
   furnitureW: 2,
   furnitureH: 1,
@@ -129,6 +137,8 @@ function isSelectionValid(q: QuestDef, sel: Selection): boolean {
       return sel.index >= 0 && sel.index < q.monsters.length;
     case 'chest':
       return sel.index >= 0 && sel.index < q.chests.length;
+    case 'trader':
+      return sel.index >= 0 && sel.index < (q.traders?.length ?? 0);
     case 'furniture':
       return sel.index >= 0 && sel.index < q.furniture.length;
     case 'trap':
@@ -172,7 +182,9 @@ export function EditorApp() {
   const [showFog, setShowFog] = useState<boolean>(initialPrefs.showFog ?? false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState<ActiveModal>(null);
-  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset } | null>(null);
+  const [playtestCfg, setPlaytestCfg] = useState<{ seed: number; preset: PartyPreset; finds: boolean } | null>(null);
+  const [castSeed, setCastSeed] = useState(1);
+  const [castShown, setCastShown] = useState(false);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [pickMode, setPickMode] = useState<'door' | 'tile' | null>(null);
   const pickCbRef = useRef<((target: { kind: 'door'; doorId: string } | { kind: 'tile'; x: number; y: number }) => void) | null>(null);
@@ -218,6 +230,8 @@ export function EditorApp() {
   }, [chapter.quest.triggers, opts.activeTriggerId]);
 
   const issues = useMemo(() => diagnoseChapter(chapter), [chapter]);
+  const cast = useMemo(() => (castShown || inspectorTab === 'cast' ? castOf(chapter.quest, castSeed) : null), [chapter.quest, castSeed, castShown, inspectorTab]);
+  const mapCast = castShown ? cast : null;
   const reachability = useMemo(
     () => (layers.reachability ? computeReachability(chapter.quest) : null),
     [chapter.quest, layers.reachability]
@@ -399,7 +413,7 @@ export function EditorApp() {
         case 'monster': {
           let idx = 0;
           mutateQuest((q) => {
-            const r = placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey });
+            const r = placeMonster(q, x, y, opts.monsterType, { boss: opts.monsterBoss, key: opts.monsterKey, fixed: opts.monsterFixed });
             idx = r.index;
             return r.quest;
           });
@@ -409,11 +423,21 @@ export function EditorApp() {
         case 'chest': {
           let idx = 0;
           mutateQuest((q) => {
-            const r = placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind });
+            const r = placeChest(q, x, y, { gold: opts.chestGold, kind: opts.chestKind, bounty: opts.chestBounty });
             idx = r.index;
             return r.quest;
           });
           selectAndInspect({ kind: 'chest', index: idx });
+          break;
+        }
+        case 'trader': {
+          let idx = 0;
+          mutateQuest((q) => {
+            const r = placeTrader(q, x, y, opts.traderType);
+            idx = r.index;
+            return r.quest;
+          });
+          selectAndInspect({ kind: 'trader', index: idx });
           break;
         }
         case 'furniture': {
@@ -514,7 +538,7 @@ export function EditorApp() {
             return;
           }
           mutateQuest((q) => addTriggerSpawn(q, trId, opts.monsterType, x, y));
-          showToast(`Added ${opts.monsterType} spawn to "${trId}"`);
+          showToast(`Added ${MONSTER_CATALOG[opts.monsterType].label} spawn to "${trId}"`);
           break;
         }
       }
@@ -539,6 +563,8 @@ export function EditorApp() {
             return moveMonster(q, sel.index, x, y);
           case 'chest':
             return moveChest(q, sel.index, x, y);
+          case 'trader':
+            return moveTrader(q, sel.index, x, y);
           case 'furniture':
             return moveFurniture(q, sel.index, x, y);
           case 'trap':
@@ -575,9 +601,9 @@ export function EditorApp() {
         switch (hit.kind) {
           case 'monster': {
             const m = q.monsters[hit.index];
-            patchOpts({ monsterType: m.type, monsterBoss: Boolean(m.boss), monsterKey: m.key });
+            patchOpts({ monsterType: m.type, monsterBoss: Boolean(m.boss), monsterFixed: Boolean(m.fixed), monsterKey: m.key });
             setTool('monster');
-            showToast(`Sampled ${m.type}`);
+            showToast(`Sampled ${MONSTER_CATALOG[m.type].label}`);
             return;
           }
           case 'furniture': {
@@ -589,9 +615,16 @@ export function EditorApp() {
           }
           case 'chest': {
             const c = q.chests[hit.index];
-            patchOpts({ chestGold: c.gold, chestKind: c.kind });
+            patchOpts({ chestGold: c.gold, chestKind: c.kind, chestBounty: Boolean(c.bounty) });
             setTool('chest');
             showToast(`Sampled chest (${c.gold}g)`);
+            return;
+          }
+          case 'trader': {
+            const { trader } = q.traders![hit.index];
+            patchOpts({ traderType: trader });
+            setTool('trader');
+            showToast(`Sampled ${TRADER_CATALOG[trader].label}`);
             return;
           }
           case 'trap': {
@@ -707,6 +740,8 @@ export function EditorApp() {
         KeyD: () => setTool('door'),
         KeyM: () => setTool('monster'),
         KeyC: () => setTool('chest'),
+        KeyH: () => setTool('trader'),
+        KeyL: () => setCastShown((v) => !v),
         KeyF: () => setTool('furniture'),
         KeyT: () => setTool('trap'),
         KeyP: () => setTool('prop'),
@@ -862,13 +897,13 @@ export function EditorApp() {
   const { w: mapW, h: mapH } = mapSize(chapter.quest);
   const fitKey = `${pack.id}:${safeChapterIndex}:${mapW}x${mapH}`;
 
-  const tryOpenPlaytest = () => {
+  const tryOpenPlaytest = (seed = 42, preset: PartyPreset = pack.partyPreset, finds = false) => {
     if (errorCount > 0) {
       setDrawerOpen(true);
       showToast(`Fix ${errorCount} validation error(s) before playtesting.`);
       return;
     }
-    setPlaytestCfg({ seed: 42, preset: pack.partyPreset });
+    setPlaytestCfg({ seed, preset, finds });
     setModal('playtest');
   };
 
@@ -952,7 +987,7 @@ export function EditorApp() {
           type="button"
           className={`ed-btn ed-btn-primary ${errorCount > 0 ? 'is-warn' : ''}`}
           title={errorCount > 0 ? `Fix ${errorCount} validation error(s) before playtesting` : 'Playtest live in sandbox mode'}
-          onClick={tryOpenPlaytest}
+          onClick={() => tryOpenPlaytest()}
         >
           <EdIcon name="play" size={12} /> Playtest
         </button>
@@ -991,6 +1026,7 @@ export function EditorApp() {
                   selection={selection}
                   layers={layers}
                   reachability={reachability}
+                  cast={mapCast}
                   pickMode={pickMode}
                   onToggleLayer={(k) => setLayers((prev) => ({ ...prev, [k]: !prev[k] }))}
                   onSelect={selectAndInspect}
@@ -1029,6 +1065,7 @@ export function EditorApp() {
                 <Viewport3D
                   ref={viewport3dRef}
                   chapter={chapter}
+                  castSeed={mapCast ? castSeed : null}
                   selection={selection}
                   quality={quality}
                   workLight={workLight}
@@ -1048,6 +1085,11 @@ export function EditorApp() {
                 />
               </div>
             )}
+            {mapCast && (
+              <button type="button" className="ed-cast-banner" title="Back to the foes as you placed them (L)" onClick={() => setCastShown(false)}>
+                <EdIcon name="cast" size={12} /> Cast of seed {castSeed} <EdIcon name="close" size={10} />
+              </button>
+            )}
           </div>
 
           <ValidationDrawer
@@ -1065,6 +1107,21 @@ export function EditorApp() {
           chapter={chapter}
           selection={selection}
           tab={inspectorTab}
+          castPanel={
+            <CastPanel
+              quest={chapter.quest}
+              cast={cast}
+              seed={castSeed}
+              shown={castShown}
+              onSeed={setCastSeed}
+              onShown={setCastShown}
+              onPlaytest={(seed) => tryOpenPlaytest(seed)}
+              onFocusTile={(x, y) => {
+                blueprintRef.current?.focusTile(x, y);
+                viewport3dRef.current?.focusTile(x, y);
+              }}
+            />
+          }
           onTab={setInspectorTab}
           onUpdateQuest={(q, ck) => commitQuest(q, ck)}
           onUpdateChapter={(c, ck) => commitChapter(c, ck)}
@@ -1156,14 +1213,7 @@ export function EditorApp() {
         <BalanceModal
           chapter={chapter}
           defaultPreset={pack.partyPreset}
-          onPlaytestSeed={(seed, preset) => {
-            if (errorCount > 0) {
-              showToast('Fix validation errors before playtesting.');
-              return;
-            }
-            setPlaytestCfg({ seed, preset });
-            setModal('playtest');
-          }}
+          onPlaytestSeed={tryOpenPlaytest}
           onClose={() => setModal(null)}
         />
       )}
@@ -1172,6 +1222,7 @@ export function EditorApp() {
           chapter={chapter}
           defaultPreset={playtestCfg?.preset ?? pack.partyPreset}
           initialSeed={playtestCfg?.seed ?? 42}
+          initialFinds={playtestCfg?.finds ?? false}
           onClose={() => setModal(null)}
         />
       )}

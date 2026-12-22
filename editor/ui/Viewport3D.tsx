@@ -11,6 +11,9 @@ import { loadFigures, gameFigures } from '../../src/render/models';
 import { World, type CameraView } from '../../src/render/scene/world';
 import type { Quality } from '../../src/render/types';
 import { isFloorChar, mapSize } from '../core/grid';
+import { tileToWorld } from '../../src/render/scene/tiles';
+import { TRADER_CATALOG } from '../core/catalog';
+import { asWritten } from '../core/cast';
 import type { ScenarioChapter, Selection } from '../core/types';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { EdIcon } from './icons';
@@ -25,6 +28,8 @@ export interface Viewport3DHandle {
 
 interface Viewport3DProps {
   chapter: ScenarioChapter;
+  /** The game to show, as its seed draws it; null for the foes as they were placed. */
+  castSeed: number | null;
   selection: Selection | null;
   quality: Quality;
   workLight: boolean;
@@ -89,6 +94,10 @@ function computeSelectionHighlights(
       const c = q.chests[sel.index];
       return { hover: hoverTile, selected: c ? idx(c.x, c.y) : null };
     }
+    case 'trader': {
+      const t = q.traders?.[sel.index];
+      return { hover: hoverTile, selected: t ? idx(t.x, t.y) : null };
+    }
     case 'furniture': {
       const f = q.furniture[sel.index];
       if (!f) return { hover: hoverTile, selected: null };
@@ -143,13 +152,56 @@ function computeSelectionHighlights(
   }
 }
 
+/** Names floating over the traders, to find them at a glance. */
+function traderLabels(q: QuestDef): THREE.Group {
+  const root = new THREE.Group();
+  const b = buildBoard(q);
+  for (const t of q.traders ?? []) {
+    const { label, color } = TRADER_CATALOG[t.trader];
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'rgba(18, 15, 12, 0.85)';
+    ctx.beginPath();
+    ctx.roundRect(4, 4, 248, 56, 14);
+    ctx.fill();
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.font = '600 34px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 128, 34);
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true, toneMapped: false }));
+    sprite.scale.set(1.2, 0.3, 1);
+    sprite.renderOrder = 999;
+    // a click goes through to the tile
+    sprite.raycast = () => {};
+    sprite.position.copy(tileToWorld(b, t.x, t.y)).y += 1.55;
+    root.add(sprite);
+  }
+  return root;
+}
+
+function disposeLabels(root: THREE.Group) {
+  root.removeFromParent();
+  for (const s of root.children as THREE.Sprite[]) {
+    s.material.map?.dispose();
+    s.material.dispose();
+  }
+}
+
 export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function Viewport3D(props, ref) {
-  const { chapter, selection, quality, workLight, showFog } = props;
+  const { chapter, castSeed, selection, quality, workLight, showFog } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<World | null>(null);
   const xrayRef = useRef<XRay | null>(null);
   const workLightObj = useRef<THREE.HemisphereLight | null>(null);
   const stateRef = useRef<GameState | null>(null);
+  const labelsRef = useRef<THREE.Group | null>(null);
   const activeRegRef = useRef<RegisteredQuest | null>(null);
   const hoverTileRef = useRef<number | null>(null);
   const buildTicket = useRef(0);
@@ -167,6 +219,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
 
   const chapterRef = useRef(chapter);
   chapterRef.current = chapter;
+  const castSeedRef = useRef(castSeed);
+  castSeedRef.current = castSeed;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
   const workLightRef = useRef(workLight);
@@ -261,11 +315,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
               return;
             }
             if (p.figure.startsWith('monster:')) {
-              const token = p.figure.slice('monster:'.length);
-              let mIdx = q.monsters.findIndex((m) => m.id === token);
-              if (mIdx < 0 && /^m\d+$/.test(token)) mIdx = Number(token.slice(1)) - 1;
-              if (mIdx >= 0 && mIdx < q.monsters.length) {
-                const m = q.monsters[mIdx];
+              // by its tile: a cast may hold fewer monsters than the quest, under other numbers
+              const m = stateRef.current?.monsters.find((o) => `monster:${o.id}` === p.figure);
+              const mIdx = m ? q.monsters.findIndex((o) => o.x === m.x && o.y === m.y) : -1;
+              if (m && mIdx >= 0) {
                 pickCbRef.current({ kind: 'monster', index: mIdx }, [m.x, m.y]);
                 return;
               }
@@ -326,6 +379,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       xrayRef.current?.dispose();
       xrayRef.current = null;
       workLightObj.current = null;
+      if (labelsRef.current) disposeLabels(labelsRef.current);
+      labelsRef.current = null;
       worldRef.current = null;
       stateRef.current = null;
       activeRegRef.current?.dispose();
@@ -397,11 +452,11 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
     const shiftX = (lastSizeRef.current.w - mw) / 2;
     const shiftZ = (lastSizeRef.current.h - mh) / 2;
 
-    const previewChapter: ScenarioChapter = usedTempStarts > 0 ? { ...cur, quest: previewQuest } : cur;
-    const reg = registerEditorQuest(previewChapter, `__ed_3d_${ticket}`);
+    const seed = castSeedRef.current;
+    const reg = registerEditorQuest({ ...cur, quest: seed === null ? asWritten(previewQuest) : previewQuest });
     let regAdopted = false;
     try {
-      const s = createGame(reg.quest, freshParty(), 7);
+      const s = createGame(reg.quest, freshParty(), seed ?? 7);
       await loadFigures(gameFigures(s));
       if (ticket !== buildTicket.current || !worldRef.current) return;
 
@@ -412,6 +467,8 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       activeRegRef.current = reg;
       regAdopted = true;
       stateRef.current = s;
+      if (labelsRef.current) disposeLabels(labelsRef.current);
+      w.scene.add((labelsRef.current = traderLabels(reg.quest)));
       if (xrayOnRef.current) {
         if (!xrayRef.current) xrayRef.current = new XRay(w);
         xrayRef.current.update(s);
@@ -445,7 +502,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       void rebuild(false);
     }, 240);
     return () => clearTimeout(t);
-  }, [chapter.quest, rebuild]);
+  }, [chapter.quest, castSeed, rebuild]);
 
   const focusStart = () => {
     const w = worldRef.current;

@@ -1,7 +1,13 @@
 // Async AI balance simulator powered by the game's real bot (tests/bot.ts).
 
+import { findTable } from '../../src/content/delve/finds';
+import { pick } from '../../src/content/delve/grid';
+import { questDepth } from '../../src/content/depth';
+import { FINDS, type FindId } from '../../src/content/finds/finds';
+import { receiveFind, wearable } from '../../src/engine/finds/carry';
 import { freshParty } from '../../src/engine/state';
-import { HERO_ORDER, type HeroClass, type PartyHero } from '../../src/engine/types';
+import { HERO_ORDER, type GameState, type HeroClass, type PartyHero } from '../../src/engine/types';
+import { hashStr, rng } from '../../src/lib/math';
 import { kitFor, playQuest } from '../../tests/bot';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
 import { registerEditorQuest } from './questRegistry';
@@ -34,7 +40,34 @@ export interface SimulationReport {
   aborted?: boolean;
 }
 
-export function partyForPreset(preset: PartyPreset, questOrder: number): PartyHero[] {
+/** The campaign order each preset stands for. */
+const presetOrder = (preset: PartyPreset, questOrder: number): number => ({ fresh: 0, mid: 4, veteran: 9, chapter: questOrder })[preset];
+
+/** A find won in about every second quest, for each hero. */
+const findsOwned = (order: number): number => 1 + Math.floor(order / 2);
+
+/** The preset's party with finds of its depth, drawn from the seed and worn where a slot is free. */
+function withFinds(party: PartyHero[], order: number, seed: number): PartyHero[] {
+  const r = rng(hashStr(`kit:${seed}`));
+  const table = findTable(questDepth({ id: '', order }));
+  const met = new Set<FindId>();
+  return party.map((p) => {
+    const hero = structuredClone(p);
+    for (let i = 0; i < findsOwned(order); i++) {
+      const id = pick(r, table.filter(([f]) => !met.has(f) && (FINDS[f].kind === 'use' || wearable(hero.cls, f))));
+      met.add(id);
+      receiveFind(hero, id);
+    }
+    return hero;
+  });
+}
+
+export function partyForPreset(preset: PartyPreset, questOrder: number, finds?: { seed: number }): PartyHero[] {
+  const party = basePartyFor(preset, questOrder);
+  return finds ? withFinds(party, presetOrder(preset, questOrder), finds.seed) : party;
+}
+
+function basePartyFor(preset: PartyPreset, questOrder: number): PartyHero[] {
   switch (preset) {
     case 'fresh':
       return freshParty();
@@ -100,6 +133,8 @@ export async function runBalanceSimulation(
   chapter: ScenarioChapter,
   opts: {
     preset: PartyPreset;
+    /** The heroes also own finds, drawn anew for each run. */
+    finds?: boolean;
     runs: number;
     startSeed?: number;
     maxRounds?: number;
@@ -110,41 +145,42 @@ export async function runBalanceSimulation(
   const total = Math.max(1, Math.min(40, opts.runs));
   const startSeed = Math.max(1, Math.floor(opts.startSeed ?? 1));
   const maxRounds = Math.max(5, Math.min(200, Math.floor(opts.maxRounds ?? 60)));
-  const reg = registerEditorQuest(chapter, `__ed_sim_${Date.now()}`);
   const results: SeedRunResult[] = [];
   let aborted = false;
-  try {
-    for (let i = 0; i < total; i++) {
-      if (opts.signal?.aborted) {
-        aborted = true;
-        break;
-      }
-      const seed = startSeed + i;
-      const party = partyForPreset(opts.preset, reg.quest.order);
-      const run = playQuest(reg.questId, party, seed, maxRounds);
-      const s = run.state;
-      const fallenHeroes = s.heroes
-        .filter((h) => !h.alive && HERO_ORDER.includes(h.cls))
-        .map((h) => h.cls);
-      const reason: SeedRunResult['reason'] = s.phase === 'won' ? 'won' : s.phase === 'lost' ? 'tpk' : 'timeout';
-      results.push({
-        seed,
-        won: reason === 'won',
-        reason,
-        rounds: s.round,
-        deaths: s.heroes.filter((h) => !h.alive).length,
-        fallenHeroes,
-        slain: s.monsters.filter((m) => !m.alive).length,
-        totalMonsters: s.monsters.length,
-        gold: s.heroes.reduce((a, h) => a + h.gold, 0),
-      });
-      const partial = summarize(results);
-      opts.onProgress?.(i + 1, total, partial);
-      // Yield to browser event loop between runs so progress updates smoothly
-      await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < total; i++) {
+    if (opts.signal?.aborted) {
+      aborted = true;
+      break;
     }
-    return summarize(results, aborted);
-  } finally {
-    reg.dispose();
+    const seed = startSeed + i;
+    const party = partyForPreset(opts.preset, chapter.quest.order, opts.finds ? { seed } : undefined);
+    // registered for each run only: the 3D view holds the same quest, and may register it anew between two runs
+    const reg = registerEditorQuest(chapter);
+    let s: GameState;
+    try {
+      s = playQuest(reg.questId, party, seed, maxRounds).state;
+    } finally {
+      reg.dispose();
+    }
+    const fallenHeroes = s.heroes
+      .filter((h) => !h.alive && HERO_ORDER.includes(h.cls))
+      .map((h) => h.cls);
+    const reason: SeedRunResult['reason'] = s.phase === 'won' ? 'won' : s.phase === 'lost' ? 'tpk' : 'timeout';
+    results.push({
+      seed,
+      won: reason === 'won',
+      reason,
+      rounds: s.round,
+      deaths: s.heroes.filter((h) => !h.alive).length,
+      fallenHeroes,
+      slain: s.monsters.filter((m) => !m.alive).length,
+      totalMonsters: s.monsters.length,
+      gold: s.heroes.reduce((a, h) => a + h.gold, 0),
+    });
+    const partial = summarize(results);
+    opts.onProgress?.(i + 1, total, partial);
+    // Yield to browser event loop between runs so progress updates smoothly
+    await new Promise((r) => setTimeout(r, 0));
   }
+  return summarize(results, aborted);
 }

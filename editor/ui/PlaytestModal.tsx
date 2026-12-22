@@ -1,6 +1,6 @@
 // Fullscreen live Playtest Modal wrapping the REAL <Game> component inside sandbox mode.
 
-import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
 import { newCampaign, type Campaign } from '../../src/engine/campaign';
 import { createGame } from '../../src/engine/state';
 import type { GameState } from '../../src/engine/types';
@@ -22,15 +22,19 @@ export function PlaytestModal({
   chapter,
   defaultPreset,
   initialSeed = 42,
+  initialFinds = false,
   onClose,
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
   initialSeed?: number;
+  /** The heroes also own finds, as in the balance simulator. */
+  initialFinds?: boolean;
   onClose(): void;
 }) {
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
   const [seed, setSeed] = useState(initialSeed);
+  const [finds, setFinds] = useState(initialFinds);
   const [runKey, setRunKey] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +46,7 @@ export function PlaytestModal({
   const seedRef = useRef(seed);
   seedRef.current = seed;
   const [start, setStart] = useState<GameState | null>(null);
+  const [campaign, setCampaign] = useState<Campaign>(newCampaign);
 
   const exitToEditor = useCallback(() => {
     audio.stopMusic();
@@ -100,10 +105,12 @@ export function PlaytestModal({
     setEnded(null);
     setError(null);
 
-    const reg = registerEditorQuest(chapter, `__ed_play_${runKey}_${Date.now()}`);
+    const reg = registerEditorQuest(chapter);
     regRef.current = reg;
-    const game = createGame(reg.quest, partyForPreset(preset, chapter.quest.order), seedRef.current);
+    const party = partyForPreset(preset, chapter.quest.order, finds ? { seed: seedRef.current } : undefined);
+    const game = createGame(reg.quest, party, seedRef.current);
     setStart(game);
+    setCampaign({ ...newCampaign(), party });
 
     loadFigures(gameFigures(game))
       .then(() => {
@@ -119,15 +126,7 @@ export function PlaytestModal({
       regRef.current = null;
       setSandbox(false);
     };
-  }, [chapter, preset, runKey]);
-
-  const campaign = useMemo<Campaign>(() => {
-    const base = newCampaign();
-    return {
-      ...base,
-      party: partyForPreset(preset, chapter.quest.order),
-    };
-  }, [preset, chapter.quest.order]);
+  }, [chapter, preset, finds, runKey]);
 
   const restart = () => {
     setRunKey((k) => k + 1);
@@ -171,6 +170,10 @@ export function PlaytestModal({
           <option value="mid">Mid-Campaign</option>
           <option value="veteran">Veteran</option>
         </select>
+        <label className="ed-check" style={{ fontSize: 11 }} title="Each hero also owns finds of the kit's depth, drawn from the seed">
+          Finds
+          <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
+        </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ed-text-3)' }}>
           Seed
           <input
@@ -184,7 +187,7 @@ export function PlaytestModal({
             onKeyDown={(e) => {
               if (e.key === 'Enter') restart();
             }}
-            title={import.meta.env.DEV ? 'RNG seed (restart to apply)' : 'Seed override is active on dev server only'}
+            title="The game's seed (restart to apply); the Cast tab shows what it draws"
           />
         </label>
         <button type="button" className="ed-btn ed-btn-sm ed-btn-primary" onClick={restart}>

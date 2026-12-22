@@ -1,12 +1,13 @@
-// Right tabbed Inspector dock: Inspect | Quest | Events | Scenario.
+// Right tabbed Inspector dock: Inspect | Quest | Events | Cast | Scenario.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { MAX_DEPTH, questDepth } from '../../src/content/depth';
+import { TRADERS } from '../../src/content/traders';
 import {
   type Biome,
   type ConsumableId,
   type EliteTrait,
   type KeyColor,
-  type MonsterType,
   type Objective,
   type QuestDef,
   type RoomShape,
@@ -22,11 +23,13 @@ import {
   CHEST_KIND_LABELS,
   CONSUMABLE_IDS,
   ELITE_TRAITS,
+  FIND_CATALOG,
   FURNITURE_CATALOG,
+  HABITAT_LABELS,
+  HABITAT_MIN_KINDS,
   KEY_CATALOG,
   KEY_COLORS,
   MONSTER_CATALOG,
-  MONSTER_TYPES,
   OBJECTIVE_CATALOG,
   PIECE_CATALOG,
   PROP_CATALOG,
@@ -36,14 +39,20 @@ import {
   SIDEQUEST_LABELS,
   SIDE_RELICS,
   THEME_CATALOG,
+  TRADER_CATALOG,
+  TRADER_IDS,
   TRAP_CATALOG,
   VALUABLES,
   consumableLabel,
+  goodsLabel,
+  habitatFits,
+  traderDeals,
 } from '../core/catalog';
 import { autoCropMap, mapSize, pruneUnusedThemes, renameRoomLetter, resizeMap, shiftMap, usedRoomLetters } from '../core/grid';
 import {
   addSidequest,
   addTrigger,
+  isStoryFoe,
   moveChest,
   moveFurniture,
   moveKey,
@@ -51,6 +60,7 @@ import {
   movePiece,
   moveProp,
   moveSidequest,
+  moveTrader,
   moveTrap,
   removeSelection,
   removeSidequest,
@@ -59,6 +69,7 @@ import {
   rotateFurniture,
   setCompanionTile,
   setExitTile,
+  toggleHabitat,
   updateChest,
   updateDoor,
   updateFurniture,
@@ -66,7 +77,9 @@ import {
   updateMonster,
   updatePiece,
   updateProp,
+  updateQuestSettings,
   updateSidequest,
+  updateTrader,
   updateTrap,
   updateTrigger,
 } from '../core/ops';
@@ -83,8 +96,9 @@ import {
 } from '../core/types';
 import { fixFrenchTypography, hasFrenchTypographyIssue } from '../core/validate';
 import { EdIcon } from './icons';
+import { FindPicker, FindRow, MonsterSelect } from './Pickers';
 
-export type InspectorTab = 'inspect' | 'quest' | 'events' | 'scenario';
+export type InspectorTab = 'inspect' | 'quest' | 'events' | 'cast' | 'scenario';
 
 interface InspectorProps {
   pack: ScenarioPack;
@@ -92,6 +106,7 @@ interface InspectorProps {
   chapter: ScenarioChapter;
   selection: Selection;
   tab: InspectorTab;
+  castPanel: ReactNode;
   onTab(t: InspectorTab): void;
   onUpdateQuest(next: QuestDef, coalesceKey?: string): void;
   onUpdateChapter(next: ScenarioChapter, coalesceKey?: string): void;
@@ -114,6 +129,7 @@ function countOutOfBounds(q: QuestDef, dx: number, dy: number, newW: number, new
   let lost = 0;
   for (const m of q.monsters) if (!ok(m.x, m.y)) lost++;
   for (const c of q.chests) if (!ok(c.x, c.y)) lost++;
+  for (const t of q.traders ?? []) if (!ok(t.x, t.y)) lost++;
   for (const f of q.furniture) if (!ok(f.x, f.y)) lost++;
   for (const t of q.traps) if (!ok(t.x, t.y)) lost++;
   for (const p of q.props ?? []) if (!ok(p.x, p.y)) lost++;
@@ -133,6 +149,7 @@ export function InspectorPanel(props: InspectorProps) {
   const [anchor, setAnchor] = useState<'nw' | 'center' | 'se'>('nw');
   const [pendingResize, setPendingResize] = useState<{ label: string; next: QuestDef; lost: number } | null>(null);
   const [renameTo, setRenameTo] = useState('');
+  const [findPicker, setFindPicker] = useState<'chest' | 'prize' | null>(null);
   const [newBossKey, setNewBossKey] = useState('');
   const [newRelicKey, setNewRelicKey] = useState('');
   const [newMsgKey, setNewMsgKey] = useState('');
@@ -145,6 +162,8 @@ export function InspectorPanel(props: InspectorProps) {
     setResizeH(h);
     setPendingResize(null);
   }, [w, h, chapterIndex]);
+
+  useEffect(() => setFindPicker(null), [selection, tab]);
 
   const updateI18n = (fn: (i18n: ScenarioChapter['i18n']) => ScenarioChapter['i18n'], ck?: string) => {
     props.onUpdateChapter({ ...chapter, i18n: fn(chapter.i18n) }, ck);
@@ -242,7 +261,7 @@ export function InspectorPanel(props: InspectorProps) {
         <div className="ed-card">
           <div className="ed-card-title">Nothing Selected</div>
           <div style={{ color: 'var(--ed-text-3)', fontSize: 12 }}>
-            Click any door, monster, chest, furniture, trap, piece, or tile on the blueprint to inspect and edit its properties.
+            Click any door, monster, chest, trader, furniture, trap, piece, or tile on the blueprint to inspect and edit its properties.
           </div>
           <div className="ed-section-label" style={{ marginTop: 4 }}>Rooms on Map</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
@@ -381,7 +400,7 @@ export function InspectorPanel(props: InspectorProps) {
             <input type="checkbox" checked={Boolean(d.secret)} onChange={(e) => props.onUpdateQuest(updateDoor(q, selection.index, { secret: e.target.checked || undefined }))} />
           </label>
           <label className="ed-check">
-            <span>Illusory wall (Delve)</span>
+            <span>Illusory wall</span>
             <input type="checkbox" checked={Boolean(d.illusory)} onChange={(e) => props.onUpdateQuest(updateDoor(q, selection.index, { illusory: e.target.checked || undefined, secret: e.target.checked ? true : d.secret }))} />
           </label>
           <label className="ed-check">
@@ -492,18 +511,37 @@ export function InspectorPanel(props: InspectorProps) {
             </div>
           </div>
           {renderCoordRow(m.x, m.y, (nx, ny) => props.onUpdateQuest(moveMonster(q, selection.index, nx, ny)))}
-          <label className="ed-field">
-            <span className="ed-label">Monster Type</span>
-            <select
-              className="ed-select"
-              value={m.type}
-              onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { type: e.target.value as MonsterType }))}
-            >
-              {MONSTER_TYPES.map((id) => (
-                <option key={id} value={id}>{MONSTER_CATALOG[id].label}{MONSTER_CATALOG[id].deep ? ' (Delve)' : ''}</option>
-              ))}
-            </select>
+          <MonsterSelect
+            key={selection.index}
+            label="Monster kind"
+            value={m.type}
+            onChange={(type) => props.onUpdateQuest(updateMonster(q, selection.index, { type }))}
+          />
+          {meta.habitat && <div className="ed-hint">Lives in: {HABITAT_LABELS[meta.habitat]}</div>}
+          <label className="ed-check">
+            <span>Story foe</span>
+            <input
+              type="checkbox"
+              checked={isStoryFoe(m)}
+              disabled={isStoryFoe(m) && !m.fixed}
+              onChange={(e) => props.onUpdateQuest(updateMonster(q, selection.index, { fixed: e.target.checked || undefined }))}
+            />
           </label>
+          <div className="ed-hint">
+            {m.boss
+              ? 'A boss is always kept.'
+              : m.key
+                ? 'A key carrier is always kept.'
+                : m.id
+                  ? 'A monster with an ID is always kept.'
+                  : m.fixed
+                    ? 'The same in every game.'
+                    : !q.habitats?.length
+                      ? 'The quest has no habitats, so every foe stays as placed. Set them in the Quest tab to redraw the others each game.'
+                      : (q.map[m.y]?.[m.x] ?? '.') === '.'
+                        ? 'Stands in a corridor: only rooms are redrawn, so it stays as placed.'
+                        : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
+          </div>
           <div className="ed-field-row">
             <label className="ed-field">
               <span className="ed-label">Unique ID</span>
@@ -551,20 +589,15 @@ export function InspectorPanel(props: InspectorProps) {
                 </div>
                 {summons.map((st, si) => (
                   <div key={si} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                    <select
-                      className="ed-select"
-                      aria-label={`Summon ${si + 1}`}
+                    <MonsterSelect
+                      label={`Summon ${si + 1}`}
                       value={st}
-                      onChange={(e) => {
+                      onChange={(type) => {
                         const next = summons.slice();
-                        next[si] = e.target.value as MonsterType;
+                        next[si] = type;
                         props.onUpdateQuest(updateMonster(q, selection.index, { phase2Summon: next }));
                       }}
-                    >
-                      {MONSTER_TYPES.map((mt) => (
-                        <option key={mt} value={mt}>{MONSTER_CATALOG[mt].label}</option>
-                      ))}
-                    </select>
+                    />
                     <button
                       type="button"
                       className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon"
@@ -640,9 +673,9 @@ export function InspectorPanel(props: InspectorProps) {
             </label>
           </div>
           <label className="ed-field">
-            <span className="ed-label">Delve Kind</span>
+            <span className="ed-label">Kind</span>
             <select className="ed-select" value={c.kind ?? ''} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { kind: e.target.value ? (e.target.value as typeof CHEST_KINDS[number]) : undefined }))}>
-              <option value="">Standard Quest Chest</option>
+              <option value="">Plain Chest</option>
               {CHEST_KINDS.map((k) => <option key={k} value={k}>{CHEST_KIND_LABELS[k]}</option>)}
             </select>
           </label>
@@ -653,43 +686,117 @@ export function InspectorPanel(props: InspectorProps) {
             </label>
           )}
           {c.kind && (
-            <>
-              <label className="ed-check">
-                <span>Contains trinket (Delve)</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(c.trinket)}
-                  onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { trinket: e.target.checked || undefined }))}
-                />
-              </label>
-              <div className="ed-field">
-                <span className="ed-label">Valuables (Delve)</span>
-                <div className="ed-chip-grid">
-                  {VALUABLES.map((v) => {
-                    const has = (c.valuables ?? []).includes(v);
-                    return (
-                      <button
-                        key={v}
-                        type="button"
-                        className={`ed-chip ${has ? 'is-on' : ''}`}
-                        onClick={() => {
-                          const list = c.valuables ?? [];
-                          const next: ValuableId[] = has ? list.filter((x) => x !== v) : [...list, v];
-                          props.onUpdateQuest(updateChest(q, selection.index, { valuables: next }));
-                        }}
-                      >
-                        <img src={`/items/${v}.webp`} alt="" width={16} height={16} style={{ borderRadius: 2 }} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.replace('_', ' ')}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
+            <label className="ed-check">
+              <span>Offers a trinket to choose</span>
+              <input
+                type="checkbox"
+                checked={Boolean(c.trinket)}
+                onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { trinket: e.target.checked || undefined }))}
+              />
+            </label>
           )}
+          <div className="ed-field">
+            <span className="ed-label">Finds inside</span>
+            {(c.finds ?? []).map((id, i) => (
+              <div key={`${id}:${i}`} className="ed-cast-row" style={{ alignItems: 'flex-start' }}>
+                <FindRow id={id} />
+                <button
+                  type="button"
+                  className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon"
+                  aria-label={`Remove ${FIND_CATALOG[id].label}`}
+                  onClick={() => props.onUpdateQuest(updateChest(q, selection.index, { finds: c.finds!.filter((_, j) => j !== i) }))}
+                >
+                  <EdIcon name="close" size={11} />
+                </button>
+              </div>
+            ))}
+            {!c.finds?.length && (
+              <label className="ed-check">
+                <span>Always holds a find</span>
+                <input type="checkbox" checked={Boolean(c.bounty)} onChange={(e) => props.onUpdateQuest(updateChest(q, selection.index, { bounty: e.target.checked || undefined }))} />
+              </label>
+            )}
+            <div className="ed-hint">
+              {c.finds?.length
+                ? 'Always these, and nothing is drawn.'
+                : c.bounty
+                  ? 'One is drawn anew each game, for the quest’s depth.'
+                  : c.relic || q.tutorial
+                    ? 'Nothing is drawn here (a relic chest, or the tutorial).'
+                    : 'May hold one, drawn anew each game: more often the richer the kind of chest.'}
+            </div>
+            <button type="button" className="ed-btn ed-btn-sm" aria-expanded={findPicker === 'chest'} onClick={() => setFindPicker((v) => (v === 'chest' ? null : 'chest'))}>
+              <EdIcon name="plus" size={11} /> Choose a find
+            </button>
+            {findPicker === 'chest' && (
+              <FindPicker
+                onPick={(id) => {
+                  props.onUpdateQuest(updateChest(q, selection.index, { finds: [...(c.finds ?? []), id] }));
+                  setFindPicker(null);
+                }}
+              />
+            )}
+          </div>
+          <div className="ed-field">
+            <span className="ed-label">Valuables</span>
+            <div className="ed-chip-grid">
+              {VALUABLES.map((v) => {
+                const has = (c.valuables ?? []).includes(v);
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    className={`ed-chip ${has ? 'is-on' : ''}`}
+                    onClick={() => {
+                      const list = c.valuables ?? [];
+                      const next: ValuableId[] = has ? list.filter((x) => x !== v) : [...list, v];
+                      props.onUpdateQuest(updateChest(q, selection.index, { valuables: next }));
+                    }}
+                  >
+                    <img src={`/items/${v}.webp`} alt="" width={16} height={16} style={{ borderRadius: 2 }} />
+                    <span className="ed-ellipsis">{goodsLabel({ valuable: v })}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <div>
             <div className="ed-section-label">Consumables (use +/− for multiples)</div>
             {renderItemCounter(items, (next) => props.onUpdateQuest(updateChest(q, selection.index, { items: next })))}
+          </div>
+        </div>
+      );
+    }
+
+    if (selection.kind === 'trader') {
+      const t = q.traders?.[selection.index];
+      if (!t) return null;
+      return (
+        <div className="ed-card">
+          <div className="ed-card-head">
+            <span className="ed-card-title">{TRADER_CATALOG[t.trader].label}</span>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button type="button" className="ed-btn ed-btn-sm" title="Duplicate (Cmd/Ctrl+D)" aria-label="Duplicate trader" onClick={props.onDuplicateSelection}>
+                <EdIcon name="copy" size={12} />
+              </button>
+              <button type="button" className="ed-btn ed-btn-sm ed-btn-danger" onClick={() => { props.onUpdateQuest(removeSelection(q, selection)); props.onSelect({ kind: 'none' }); }}>
+                <EdIcon name="trash" size={12} /> Delete
+              </button>
+            </div>
+          </div>
+          {renderCoordRow(t.x, t.y, (nx, ny) => props.onUpdateQuest(moveTrader(q, selection.index, nx, ny)))}
+          <label className="ed-field">
+            <span className="ed-label">Trader</span>
+            <select className="ed-select" value={t.trader} onChange={(e) => props.onUpdateQuest(updateTrader(q, selection.index, { trader: e.target.value as typeof t.trader }))}>
+              {TRADER_IDS.map((id) => <option key={id} value={id}>{TRADER_CATALOG[id].label}</option>)}
+            </select>
+          </label>
+          <div className="ed-hint">{traderDeals(t.trader)}</div>
+          {TRADERS[t.trader].items.length > 0 && (
+            <div className="ed-hint">Always sells: {TRADERS[t.trader].items.map((item) => goodsLabel({ item })).join(', ')}.</div>
+          )}
+          <div className="ed-hint">
+            And {TRADERS[t.trader].finds} finds drawn anew each game for the quest’s depth ({questDepth(q)}): see the Cast tab. Buys anything the heroes can sell, and pays more for what they deal in.
           </div>
         </div>
       );
@@ -1161,16 +1268,68 @@ export function InspectorPanel(props: InspectorProps) {
               <input className="ed-input ed-mono" type="number" min={0} step={25} value={q.reward} onChange={(e) => props.onUpdateQuest({ ...q, reward: Math.max(0, Number(e.target.value) || 0) }, 'quest:reward')} />
             </label>
             <label className="ed-field">
-              <span className="ed-label">Wanderer</span>
-              <select className="ed-select" value={q.wanderer} onChange={(e) => props.onUpdateQuest({ ...q, wanderer: e.target.value as MonsterType })}>
-                {MONSTER_TYPES.map((m) => <option key={m} value={m}>{MONSTER_CATALOG[m].label}</option>)}
+              <span className="ed-label">Depth</span>
+              <select
+                className="ed-select"
+                value={q.depth ?? ''}
+                onChange={(e) => props.onUpdateQuest(updateQuestSettings(q, { depth: e.target.value === '' ? undefined : Number(e.target.value) }))}
+              >
+                <option value="">Automatic ({questDepth({ id: q.id, order: q.order })})</option>
+                {Array.from({ length: MAX_DEPTH + 1 }, (_, d) => <option key={d} value={d}>{d}: {['weak', 'middling', 'strong'][d]}</option>)}
               </select>
             </label>
           </div>
+          <div className="ed-hint">Depth says how strong the drawn creatures, finds and traders’ goods are. Automatic takes it from the order.</div>
           <label className="ed-check">
             <span>Tutorial Coach Hints</span>
             <input type="checkbox" checked={Boolean(q.tutorial)} onChange={(e) => props.onUpdateQuest({ ...q, tutorial: e.target.checked || undefined })} />
           </label>
+        </div>
+
+        <div className="ed-card">
+          <div className="ed-card-title">Habitats ({q.habitats?.length ?? 0})</div>
+          <div className="ed-hint">
+            Each game draws one or two of these, and their creatures hold most rooms. Story foes, bosses, key carriers and corridor monsters stay. None: every foe stays as placed.
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 260, overflowY: 'auto' }}>
+            {habitatFits(q).map((f) => {
+              const few = f.kinds < HABITAT_MIN_KINDS;
+              return (
+                <label key={f.id} className="ed-check" style={{ fontSize: 11.5, opacity: f.biome && !few ? 1 : 0.62 }}>
+                  <span style={{ minWidth: 0 }}>
+                    {f.biome && !few && <b style={{ color: 'var(--ed-ok)' }} title="Suits this setting and depth">✓ </b>}
+                    {f.label}
+                    <span className="ed-palette-card-meta"> {f.kinds}/{f.total} kinds{few ? ', too few at this depth' : f.biome ? '' : ', of another setting'}</span>
+                  </span>
+                  <input type="checkbox" checked={q.habitats?.includes(f.id) ?? false} onChange={() => props.onUpdateQuest(toggleHabitat(q, f.id))} />
+                </label>
+              );
+            })}
+          </div>
+          <span className="ed-label">Wanderer</span>
+          <MonsterSelect label="Wanderer" value={q.wanderer} onChange={(wanderer) => props.onUpdateQuest(updateQuestSettings(q, { wanderer }))} />
+          <div className="ed-hint">Comes when the heroes linger. With habitats, a creature met in the rooms may take its place if it is no harder.</div>
+        </div>
+
+        <div className="ed-card">
+          <div className="ed-card-title">Prize</div>
+          <div className="ed-segmented" role="group" aria-label="Prize" style={{ width: '100%' }}>
+            <button type="button" style={{ flex: 1 }} className={!q.prize ? 'is-active' : ''} onClick={() => props.onUpdateQuest(updateQuestSettings(q, { prize: undefined }))}>None</button>
+            <button type="button" style={{ flex: 1 }} className={q.prize === 'random' ? 'is-active' : ''} onClick={() => props.onUpdateQuest(updateQuestSettings(q, { prize: 'random' }))}>Random</button>
+            <button type="button" style={{ flex: 1 }} className={q.prize && q.prize !== 'random' ? 'is-active' : ''} aria-expanded={findPicker === 'prize'} onClick={() => setFindPicker((v) => (v === 'prize' ? null : 'prize'))}>Choose…</button>
+          </div>
+          {q.prize && q.prize !== 'random' && <div className="ed-cast-row"><FindRow id={q.prize} /></div>}
+          <div className="ed-hint">
+            {!q.prize ? 'Winning the quest gives its gold only.' : q.prize === 'random' ? 'A find of the quest’s depth, drawn anew each game.' : 'Won with the quest. If it is a rune the whole company already knows, another find takes its place.'}
+          </div>
+          {findPicker === 'prize' && (
+            <FindPicker
+              onPick={(prize) => {
+                props.onUpdateQuest(updateQuestSettings(q, { prize }));
+                setFindPicker(null);
+              }}
+            />
+          )}
         </div>
 
         <div className="ed-card">
@@ -1588,7 +1747,7 @@ export function InspectorPanel(props: InspectorProps) {
   return (
     <aside className="ed-right" aria-label="Inspector">
       <div className="ed-tabs" role="tablist">
-        {(['inspect', 'quest', 'events', 'scenario'] as InspectorTab[]).map((t) => (
+        {(['inspect', 'quest', 'events', 'cast', 'scenario'] as InspectorTab[]).map((t) => (
           <button
             key={t}
             type="button"
@@ -1605,6 +1764,7 @@ export function InspectorPanel(props: InspectorProps) {
         {tab === 'inspect' && renderInspectTab()}
         {tab === 'quest' && renderQuestTab()}
         {tab === 'events' && renderEventsTab()}
+        {tab === 'cast' && props.castPanel}
         {tab === 'scenario' && renderScenarioTab()}
       </div>
     </aside>

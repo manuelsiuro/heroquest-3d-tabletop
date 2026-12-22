@@ -106,7 +106,7 @@ describe('editor/core/bundledScenarios', () => {
     const low: string[] = [];
     for (const pack of getBundledScenarios()) {
       const ch = pack.chapters[0];
-      const reg = registerEditorQuest(ch, `__bal_${ch.quest.id}`);
+      const reg = registerEditorQuest(ch);
       try {
         let wins = 0;
         let totalRounds = 0;

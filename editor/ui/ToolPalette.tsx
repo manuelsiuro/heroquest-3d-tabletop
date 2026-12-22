@@ -18,8 +18,6 @@ import {
   FURNITURE_CATALOG,
   KEY_CATALOG,
   KEY_COLORS,
-  MONSTER_CATALOG,
-  MONSTER_TYPES,
   PIECE_CATALOG,
   PIECE_TYPES,
   PROP_CATALOG,
@@ -27,7 +25,10 @@ import {
   ROOM_SHAPE_LABELS,
   TERRAIN_CATALOG,
   THEME_CATALOG,
+  TRADER_CATALOG,
+  TRADER_IDS,
   TRAP_CATALOG,
+  traderDeals,
 } from '../core/catalog';
 import { nextFreeRoomLetter, usedRoomLetters } from '../core/grid';
 import type { QuestDef } from '../../src/engine/types';
@@ -35,6 +36,7 @@ import type { Quality } from '../../src/render/types';
 import { resolvePreviewSpec, resolveSelectionPreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon, type EdIconName } from './icons';
 import { ModelPreview3D } from './ModelPreview3D';
+import { MonsterPicker } from './Pickers';
 
 const TOOLS: Array<{ id: ToolId; icon: EdIconName; label: string; key: string; sepAfter?: boolean }> = [
   { id: 'select', icon: 'select', label: 'Select / Move', key: 'V' },
@@ -47,6 +49,7 @@ const TOOLS: Array<{ id: ToolId; icon: EdIconName; label: string; key: string; s
   { id: 'door', icon: 'door', label: 'Door', key: 'D' },
   { id: 'monster', icon: 'monster', label: 'Monster', key: 'M' },
   { id: 'chest', icon: 'chest', label: 'Chest', key: 'C' },
+  { id: 'trader', icon: 'trader', label: 'Trader', key: 'H' },
   { id: 'furniture', icon: 'furniture', label: 'Furniture', key: 'F' },
   { id: 'trap', icon: 'trap', label: 'Trap', key: 'T' },
   { id: 'prop', icon: 'prop', label: 'Altar / Shrine', key: 'P' },
@@ -73,8 +76,6 @@ interface ToolPaletteProps {
 }
 
 export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge }: ToolPaletteProps) {
-  const [showDeep, setShowDeep] = useState(true);
-  const [monSearch, setMonSearch] = useState('');
   const [furnSearch, setFurnSearch] = useState('');
   const usedLetters = usedRoomLetters(quest);
   const activeToolMeta = TOOLS.find((t) => t.id === tool)!;
@@ -342,15 +343,6 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
 
           {tool === 'monster' && (
             <>
-              <input
-                type="search"
-                className="ed-input"
-                placeholder="Filter monsters…"
-                aria-label="Filter monsters"
-                value={monSearch}
-                onChange={(e) => setMonSearch(e.target.value)}
-                style={{ minHeight: 26, fontSize: 11 }}
-              />
               <label className="ed-check">
                 <span>Boss flag</span>
                 <input
@@ -358,6 +350,10 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   checked={opts.monsterBoss}
                   onChange={(e) => onOpts({ monsterBoss: e.target.checked })}
                 />
+              </label>
+              <label className="ed-check" title="A story foe is the same in every game. The others are drawn anew from the quest's habitats.">
+                <span>Story foe (never redrawn)</span>
+                <input type="checkbox" checked={opts.monsterFixed} onChange={(e) => onOpts({ monsterFixed: e.target.checked })} />
               </label>
               <label className="ed-field">
                 <span className="ed-label">Drops Key (optional)</span>
@@ -372,42 +368,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   ))}
                 </select>
               </label>
-              <label className="ed-check">
-                <span>Show Deep Vaults foes</span>
-                <input type="checkbox" checked={showDeep} onChange={(e) => setShowDeep(e.target.checked)} />
-              </label>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {MONSTER_TYPES.filter((id) => {
-                  const m = MONSTER_CATALOG[id];
-                  if (!showDeep && m.deep) return false;
-                  const q = monSearch.trim().toLowerCase();
-                  return !q || m.label.toLowerCase().includes(q) || id.toLowerCase().includes(q);
-                }).map((id) => {
-                  const m = MONSTER_CATALOG[id];
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`ed-palette-card ${opts.monsterType === id ? 'is-on' : ''}`}
-                      onClick={() => onOpts({ monsterType: id })}
-                    >
-                      <span className="ed-palette-token" style={{ background: m.color, borderRadius: '50%' }}>
-                        {m.short}
-                      </span>
-                      <span style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                          {m.label}
-                          {m.deep && <span className="ed-badge ed-badge-info" style={{ height: 14, fontSize: 9, padding: '0 4px' }}>D</span>}
-                        </div>
-                        <div className="ed-palette-card-meta">
-                          HP {m.stats.body} · A{m.stats.atk} · D{m.stats.def}
-                          {m.stats.ranged ? ` · R${m.stats.ranged.range}` : ''}
-                        </div>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <MonsterPicker value={opts.monsterType} onChange={(t) => onOpts({ monsterType: t })} />
             </>
           )}
 
@@ -425,13 +386,13 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                 />
               </label>
               <label className="ed-field">
-                <span className="ed-label">Kind (Delve optional)</span>
+                <span className="ed-label">Kind</span>
                 <select
                   className="ed-select"
                   value={opts.chestKind ?? ''}
                   onChange={(e) => onOpts({ chestKind: e.target.value ? (e.target.value as ToolOptions['chestKind']) : undefined })}
                 >
-                  <option value="">Standard Quest Chest</option>
+                  <option value="">Plain Chest</option>
                   {CHEST_KINDS.map((k) => (
                     <option key={k} value={k}>
                       {CHEST_KIND_LABELS[k]}
@@ -439,7 +400,30 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   ))}
                 </select>
               </label>
+              <label className="ed-check">
+                <span>Always holds a find</span>
+                <input type="checkbox" checked={opts.chestBounty} onChange={(e) => onOpts({ chestBounty: e.target.checked })} />
+              </label>
+              <div className="ed-hint">Other chests may hold one, more often the richer their kind. Pick a find by hand in the inspector.</div>
             </>
+          )}
+
+          {tool === 'trader' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {TRADER_IDS.map((id) => {
+                const t = TRADER_CATALOG[id];
+                return (
+                  <button key={id} type="button" className={`ed-palette-card ${opts.traderType === id ? 'is-on' : ''}`} onClick={() => onOpts({ traderType: id })}>
+                    <span className="ed-palette-token" style={{ background: t.color }}>{t.short}</span>
+                    <span style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600 }}>{t.label}</div>
+                      <div className="ed-hint">{traderDeals(id)}</div>
+                    </span>
+                  </button>
+                );
+              })}
+              <div className="ed-hint">The heroes walk up to a trader to buy and sell. Nobody can stand on their tile.</div>
+            </div>
           )}
 
           {tool === 'furniture' && (
@@ -521,7 +505,6 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                         <div style={{ fontWeight: 600 }}>{f.label}</div>
                         <div className="ed-palette-card-meta">
                           {f.defaultW}×{f.defaultH}
-                          {f.deep ? ' · Delve' : ''}
                         </div>
                       </span>
                     </button>
@@ -735,20 +718,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   ))}
                 </select>
               </label>
-              <label className="ed-field">
-                <span className="ed-label">Spawn Monster</span>
-                <select
-                  className="ed-select"
-                  value={opts.monsterType}
-                  onChange={(e) => onOpts({ monsterType: e.target.value as ToolOptions['monsterType'] })}
-                >
-                  {MONSTER_TYPES.map((m) => (
-                    <option key={m} value={m}>
-                      {MONSTER_CATALOG[m].label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <MonsterPicker value={opts.monsterType} onChange={(t) => onOpts({ monsterType: t })} />
               {!(quest.triggers?.length) && (
                 <div style={{ fontSize: 11, color: 'var(--ed-warn)' }}>Add a trigger in the Events tab first.</div>
               )}

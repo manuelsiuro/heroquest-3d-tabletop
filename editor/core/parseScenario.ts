@@ -1,7 +1,13 @@
-// Pure ScenarioPack / QuestDef JSON parsing helpers (zero runtime imports so runtime code
-// never pulls editor i18n tables into the initial bundle).
+// Pure ScenarioPack / QuestDef JSON parsing helpers. The game reads saved scenarios with them, so
+// they import only content the game has anyway, never the editor's own tables (nor the French texts).
 
-import type { QuestDef } from '../../src/engine/types';
+import { HABITATS } from '../../src/content/bestiary/habitats';
+import { MAX_DEPTH } from '../../src/content/depth';
+import { FINDS } from '../../src/content/finds/finds';
+import { ITEMS } from '../../src/content/items';
+import { MONSTERS } from '../../src/content/monsters';
+import { TRADERS } from '../../src/content/traders';
+import { CHEST_KINDS, VALUABLES, type QuestDef } from '../../src/engine/types';
 import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
 
 function emptyI18nForQuest(q: QuestDef): QuestLocalization {
@@ -23,8 +29,67 @@ function normalizeQuest(raw: Record<string, unknown>): QuestDef {
   if (!q.objective || typeof q.objective !== 'object') q.objective = { kind: 'escape' };
   if (typeof q.order !== 'number' || !Number.isFinite(q.order)) q.order = 0;
   if (typeof q.reward !== 'number' || !Number.isFinite(q.reward)) q.reward = 100;
-  if (typeof q.wanderer !== 'string' || !q.wanderer) q.wanderer = 'goblin';
+  q.wanderer ??= 'goblin';
   return q;
+}
+
+type Raw = Record<string, unknown>;
+
+const isRaw = (v: unknown): v is Raw => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+/** Whether a table has this id (an own key: "constructor" is no monster). */
+const known = (table: object, id: unknown): boolean => typeof id === 'string' && Object.hasOwn(table, id);
+const isTile = (o: Raw): boolean => Number.isInteger(o.x) && Number.isInteger(o.y);
+
+/** What is wrong with a list of ids, if anything. */
+function idsError(v: unknown, what: string, ok: (id: unknown) => boolean): string | null {
+  if (v === undefined) return null;
+  if (!Array.isArray(v)) return `${what} must be a list`;
+  const bad = v.find((id) => !ok(id));
+  return bad === undefined ? null : `${what}: unknown "${String(bad)}"`;
+}
+
+const flagError = (v: unknown, what: string): string | null => (v === undefined || v === true ? null : `${what} can only be true`);
+
+function monsterError(m: unknown, what: string): string | null {
+  if (!isRaw(m) || !isTile(m)) return `${what} has no whole x and y`;
+  if (!known(MONSTERS, m.type)) return `${what}: unknown kind "${String(m.type)}"`;
+  return flagError(m.fixed, `${what}: fixed`) ?? idsError(m.phase2Summon, `${what}: phase2Summon`, (id) => known(MONSTERS, id));
+}
+
+function chestError(c: unknown, what: string): string | null {
+  if (!isRaw(c) || !isTile(c)) return `${what} has no whole x and y`;
+  if (c.kind !== undefined && !(CHEST_KINDS as readonly unknown[]).includes(c.kind)) return `${what}: unknown kind "${String(c.kind)}"`;
+  return (
+    idsError(c.finds, `${what}: finds`, (id) => known(FINDS, id)) ??
+    idsError(c.valuables, `${what}: valuables`, (id) => (VALUABLES as readonly unknown[]).includes(id)) ??
+    idsError(c.items, `${what}: items`, (id) => known(ITEMS, id) && ITEMS[id as keyof typeof ITEMS].slot === 'consumable') ??
+    flagError(c.bounty, `${what}: bounty`)
+  );
+}
+
+/** The first thing in a quest that the game's tables do not know, or null: such a quest would break the editor and the game. */
+function contentError(q: Raw): string | null {
+  const each = (list: unknown, name: string, check: (v: unknown, what: string) => string | null): string | null => {
+    if (list === undefined) return null;
+    if (!Array.isArray(list)) return `${name}s must be a list`;
+    for (let i = 0; i < list.length; i++) {
+      const err = check(list[i], `${name} ${i + 1}`);
+      if (err) return err;
+    }
+    return null;
+  };
+  const whole = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+  return (
+    each(q.monsters, 'monster', monsterError) ??
+    each(q.chests, 'chest', chestError) ??
+    each(q.traders, 'trader', (t, what) => (!isRaw(t) || !isTile(t) ? `${what} has no whole x and y` : known(TRADERS, t.trader) ? null : `${what}: unknown trader "${String(t.trader)}"`)) ??
+    each(q.triggers, 'trigger', (t, what) => (isRaw(t) && Array.isArray(t.spawn) ? each(t.spawn, `${what} spawn`, monsterError) : `${what} has no spawn list`)) ??
+    idsError(q.habitats, 'habitats', (id) => known(HABITATS, id)) ??
+    (q.depth !== undefined && !whole(q.depth, MAX_DEPTH) ? `depth must be 0 to ${MAX_DEPTH}` : null) ??
+    (q.prize !== undefined && q.prize !== 'random' && !known(FINDS, q.prize) ? `unknown prize "${String(q.prize)}"` : null) ??
+    (q.rune !== undefined && !(known(FINDS, q.rune) && FINDS[q.rune as keyof typeof FINDS].kind === 'rune') ? `unknown rune "${String(q.rune)}"` : null) ??
+    (q.wanderer !== undefined && !known(MONSTERS, q.wanderer) ? `unknown wanderer "${String(q.wanderer)}"` : null)
+  );
 }
 
 export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error?: string } {
@@ -41,6 +106,8 @@ export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error
       if (!ch?.quest || !isQuestLike(ch.quest)) {
         return { error: `Chapter ${i + 1} is missing a valid quest object.` };
       }
+      const bad = contentError(ch.quest);
+      if (bad) return { error: `Chapter ${i + 1}: ${bad}.` };
       const q = normalizeQuest(ch.quest);
       const i18n = normalizeI18n(ch.i18n, q);
       chapters.push({ quest: q, i18n, notes: typeof ch.notes === 'string' ? ch.notes : '' });
@@ -64,6 +131,8 @@ export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error
 
   // Standalone QuestDef JSON
   if (isQuestLike(obj)) {
+    const bad = contentError(obj);
+    if (bad) return { error: `Quest: ${bad}.` };
     const q = normalizeQuest(obj);
     const pack: ScenarioPack = {
       version: 1,

@@ -65,8 +65,8 @@ describe('editor/core/validate & runtime registry', () => {
     const ch = createBlankChapter('ephemeral_test_vault', 0);
     ch.i18n.title = { en: 'Ephemeral Hall', fr: 'Salle éphémère' };
 
-    const reg = registerEditorQuest(ch, '__test_ephem_1');
-    expect(questById(reg.questId).id).toBe('__test_ephem_1');
+    const reg = registerEditorQuest(ch);
+    expect(questById(reg.questId).id).toBe('ephemeral_test_vault');
     expect((en as Record<string, string>)[`quest.${reg.questId}.title`]).toBe('Ephemeral Hall');
     expect((fr as Record<string, string>)[`quest.${reg.questId}.title`]).toBe('Salle éphémère');
 
@@ -84,8 +84,8 @@ describe('editor/core/validate & runtime registry', () => {
     const ch2 = createBlankChapter('ov_two', 0);
     ch2.i18n.bosses = { 'boss.shared': { en: 'Second', fr: 'Second' } };
 
-    const r1 = registerEditorQuest(ch1, '__ov_1');
-    const r2 = registerEditorQuest(ch2, '__ov_2');
+    const r1 = registerEditorQuest(ch1);
+    const r2 = registerEditorQuest(ch2);
     expect((en as Record<string, string>)['boss.shared']).toBe('Second');
     r1.dispose();
     expect((en as Record<string, string>)['boss.shared']).toBe('Second');
@@ -96,7 +96,7 @@ describe('editor/core/validate & runtime registry', () => {
 
   it('preserves valid parseDelveId when registering delve floors', () => {
     const ch = createBlankChapter('delve-long-3-1-42', 0);
-    const reg = registerEditorQuest(ch, '__ignored');
+    const reg = registerEditorQuest(ch);
     expect(parseDelveId(reg.questId)).toEqual(
       expect.objectContaining({ size: 'long', floors: 3, floor: 1 })
     );
