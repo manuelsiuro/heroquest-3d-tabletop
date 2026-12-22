@@ -766,7 +766,7 @@
 .ed-cast-banner {
   position: absolute;
   z-index: 30;
-  top: 44px;
+  bottom: 48px;
   left: 50%;
   transform: translateX(-50%);
   display: inline-flex;
@@ -1011,7 +1011,7 @@ button.ed-cast-row:hover {
 
 .ed-tabs {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   border-bottom: 1px solid var(--ed-line);
   background: #100f0d;
   flex: none;
@@ -1023,8 +1023,9 @@ button.ed-cast-row:hover {
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ed-text-3);
-  font: 600 11px/1 var(--ed-ui);
-  letter-spacing: 0.04em;
+  font: 600 10px/1 var(--ed-ui);
+  letter-spacing: 0.02em;
+  padding: 0;
   text-transform: uppercase;
   cursor: pointer;
   transition: color 0.12s, background 0.12s, border-color 0.12s;

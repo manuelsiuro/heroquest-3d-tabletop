@@ -17,16 +17,20 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 - **Live 3D Tabletop Preview**: Embeds the game's real Three.js `World` renderer (`src/render/scene/world.ts`) with camera presets (`ISO` / `TABLE` / `TOP`), `Whole` map framing, `Start` room focus, toggleable `Light` (even work light), `Fog` preview, quality selector, click-to-select tile sync, and live FPS / draw-call / triangle readouts.
 - **Full Entity & Scenario Editing**:
   - Doors (wooden, secret, illusory wall, portcullis, locked, stuck, rune-sealed, hidden passage).
-  - All 17 monsters (written campaign + Deep Vaults), custom stats, boss phase 2, key carriers.
-  - Chests (gold, consumables with Blender item art, relics, traps, keys, Deep Vaults kinds & valuables).
+  - All 300 monsters (17 base kinds, 283 catalogue creatures): search in English or French, filter by habitat, tier, named foes and lords, with picture, stats and strength. Custom stats, boss phase 2, key carriers.
+  - **Story foes**: a monster marked so is the same in every game, as are bosses, key carriers and monsters with an id. The others, when they stand in a room, are drawn anew each game from the quest's habitats.
+  - Quest settings for what each game draws: habitats (with those that suit the setting and depth first), depth (0 to 2, or from the order), prize (none, random, or a chosen find or rune) and wanderer.
+  - Chests of any kind on any quest: gold, consumables, valuables, relics, traps, keys, finds chosen by hand (search, category, tier, rule text) or a find always drawn (`bounty`).
+  - **Traders** (smith, apothecary, jeweller, scribe, peddler) placed on the map like any other object, with what they deal in.
   - All 16 furniture types with rotatable footprints, traps, ward altars, shrines, room pieces (barrels, chandeliers, levers, statues, multi-tile bridges, runestones, sconces), floor keys, starts, exit stair, companion.
-  - Triggers (`round`, `sealed`, `every`, monster spawns, rising water floods) and Deep Vaults side quests.
+  - Triggers (`round`, `sealed`, `every`, monster spawns, rising water floods) and side quests.
   - Multi-chapter **Scenario Packs** with bilingual **EN / FR localization** and live French typography lint + 1-click Auto-Fix.
+- **Cast preview** (the Cast tab, or `L`): the foes, chest finds, prize, wanderer and traders' stock that the game of a seed draws, on the blueprint and in 3D. The playtest and the simulator meet the same for the same seed. A report over 50 games says what may turn up and how many catalogue models a game loads, with a warning above the limit for a phone (`HAUNT.figures`).
 - **Templates & Procedural Generator**: Start from a blank dungeon (17×11), clone any of the 10 official campaign quests (with their EN/FR texts), or generate a Deep Vaults floor (`long`, `vast`, `huge`, `shapes`).
-- **Validation & Quick Fixes**: Runs the game's real `validateQuest` engine with clickable jump-to-tile diagnostics and 1-click quick fixes (prune unused themes, fix FR typography, sync strongbox locks, fill missing start tiles, link boss target id).
-- **AI Balance Simulator**: Runs the official AI bot (`tests/bot.ts`) headlessly across 5, 10, or 20 seeds with configurable party kits.
-- **Live Playtest Sandbox**: Mounts the real `<Game>` screen in sandbox mode (`setSandbox(true)`) with party kit selector, seed control, restart, and victory/defeat results overlay.
-- **Import / Export**: Generates idiomatic TypeScript quest files (`src/content/quests/*.ts`), EN/FR i18n snippets, full ScenarioPack JSON, ASCII overviews, and imports ScenarioPack v1 or standalone QuestDef JSON.
+- **Validation & Quick Fixes**: Runs the game's real `validateQuest` engine with clickable jump-to-tile diagnostics and 1-click quick fixes (prune unused themes, fix FR typography, sync strongbox locks, fill missing start tiles, link boss target id, move badly placed traders, drop habitats that draw nothing).
+- **AI Balance Simulator**: Runs the official AI bot (`tests/bot.ts`) headlessly across 5, 10, or 20 seeds with configurable party kits, which may include finds.
+- **Live Playtest Sandbox**: Mounts the real `<Game>` screen in sandbox mode (`setSandbox(true)`) with party kit selector, optional finds, seed control, restart, and victory/defeat results overlay.
+- **Import / Export**: Generates idiomatic TypeScript quest files (`src/content/quests/*.ts`), EN/FR i18n snippets, full ScenarioPack JSON, ASCII overviews, and imports ScenarioPack v1 or standalone QuestDef JSON. An imported file that names a monster, find, trader or habitat the game does not know is refused, with the place of the fault.
 
 ## Keyboard Shortcuts
 
@@ -42,6 +46,7 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 | `D` | Door |
 | `M` | Monster |
 | `C` | Chest |
+| `H` | Trader |
 | `F` | Furniture |
 | `T` | Trap |
 | `P` | Altar / Shrine |
@@ -53,13 +58,14 @@ The editor auto-saves your active scenario pack to `localStorage` under `ashened
 | `N` | Companion |
 | `U` | Trigger Spawn |
 | `Q` | Rotate furniture / placement |
+| `L` | Show or hide the cast preview |
 | `0` | Fit map to view |
 | `Delete` / `Backspace` | Delete selected object |
 | `Ctrl/Cmd+Z` / `Ctrl/Cmd+Shift+Z` | Undo / Redo |
 
 ## Architecture
 
-- `editor/core/` — Pure, deterministic data layer (no DOM, React, or Three.js): `types.ts`, `catalog.ts`, `grid.ts`, `terrain.ts`, `ops.ts`, `validate.ts`, `history.ts`, `codec.ts`, `storage.ts`.
-- `editor/runtime/` — Ephemeral registration bridge (`questRegistry.ts`) and async AI bot runner (`simulator.ts`). Always restores `QUESTS`, `en`, and `fr` on dispose.
-- `editor/ui/` — Scoped studio React UI (`.ed-*` classes, isolated from `<Game>` styles).
-- `tests/editor/` — Vitest unit test suites covering grid ops, entity CRUD, terrain compaction, undo/redo, codecs, validation, quick fixes, reachability, and registry teardown.
+- `editor/core/` — Pure, deterministic data layer (no DOM, React, or Three.js): `types.ts`, `catalog.ts`, `grid.ts`, `terrain.ts`, `ops.ts`, `cast.ts` (what a seed draws, and the report), `validate.ts`, `history.ts`, `codec.ts`, `parseScenario.ts`, `storage.ts`.
+- `editor/runtime/` — Ephemeral registration bridge (`questRegistry.ts`; a quest is registered under its own id, since a game's draw depends on the id and the seed) and async AI bot runner (`simulator.ts`). Always restores the registered quests, `en` and `fr` on dispose.
+- `editor/ui/` — Scoped studio React UI (`.ed-*` classes, isolated from `<Game>` styles). `Pickers.tsx` holds the monster and find pickers, which build only the rows in view; `CastPanel.tsx` the Cast tab.
+- `tests/editor/` — Vitest unit test suites covering grid ops, entity CRUD, terrain compaction, undo/redo, codecs, validation, quick fixes, reachability, the cast preview, and registry teardown.
