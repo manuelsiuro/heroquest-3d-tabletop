@@ -55,3 +55,19 @@ export const CACHE_POOL: ItemId[] = ['short_sword', 'staff', 'helm', 'buckler', 
 /** What a cache gives when nothing in it is an upgrade for the hero. */
 export const CACHE_GOLD = 50;
 
+/** Gold multiplier for Treasure Deck draws based on quest chapter order. */
+export function chapterGoldScale(order: number): number {
+  if (order <= 2) return 1;
+  if (order <= 4) return 1.25;
+  if (order <= 6) return 1.5;
+  return 1.75;
+}
+
+/** Scales a Treasure Deck gold reward by quest chapter order. */
+export const scaleTreasureGold = (amount: number, order: number): number => Math.round(amount * chapterGoldScale(order));
+
+/** Cache gear pool scaled by chapter order (adds top-tier gear at order 5+). */
+export function cachePoolFor(order: number): ItemId[] {
+  return order >= 5 ? [...CACHE_POOL, 'war_axe', 'plate'] : CACHE_POOL;
+}
+

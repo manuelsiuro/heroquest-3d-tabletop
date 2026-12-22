@@ -57,7 +57,7 @@ export const GALLERIES: QuestDef = {
     { type: 'goblin', x: 14, y: 11 },
     { type: 'hound', x: 1, y: 11 },
     { type: 'hound', x: 10, y: 13 },
-    { type: 'orc', x: 20, y: 8 },
+    { id: 'gorgath', type: 'orc', name: 'boss.gorgath', boss: true, x: 20, y: 8, body: 3, atk: 3, def: 2 },
     { type: 'orc', x: 14, y: 5 },
     { type: 'hound', x: 19, y: 3 },
   ],

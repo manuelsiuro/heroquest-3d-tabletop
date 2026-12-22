@@ -228,9 +228,38 @@ function shoot(ctx: Ctx, m: MonsterState): boolean {
   return true;
 }
 
+/** Telegraphed signature ability for aware, visible Phase 2 bosses on cooldown. */
+function bossSignature(ctx: Ctx, m: MonsterState) {
+  const { s, b } = ctx;
+  if (!m.boss || m.phase !== 2 || !monsterVisible(s, visibleOf(s), m)) return;
+  if (s.round - (m.sigRound ?? -99) < 4) return;
+  const near = s.heroes.filter((h) => exposed(ctx, h) && Math.abs(h.x - m.x) + Math.abs(h.y - m.y) <= 4);
+  if (!near.length) return;
+  const useVent = m.type === 'hollow_king' || m.type === 'revenant' || m.type === 'ghoul' || m.type === 'cultist' || m.type === 'wraith' || m.type === 'weaver';
+  const list = useVent ? s.vents : s.masonry;
+  const maxTiles = 1;
+  const picked: number[] = [];
+  for (const h of near) {
+    const ti = h.y * b.w + h.x;
+    if (!list.includes(ti) && !picked.includes(ti)) picked.push(ti);
+    if (picked.length >= maxTiles) break;
+  }
+  if (!picked.length) return;
+  const combined = [...list, ...picked];
+  if (useVent) {
+    s.vents = combined;
+    ctx.ev.push({ t: 'vents', tiles: combined.slice() });
+  } else {
+    s.masonry = combined;
+    ctx.ev.push({ t: 'masonry', tiles: combined.slice() });
+  }
+  m.sigRound = s.round;
+}
+
 function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
+  bossSignature(ctx, m);
   const ranged = Boolean(MONSTERS[m.type].ranged);
   const phases = Boolean(MONSTERS[m.type].phases);
   const canOpen = !phases && opensDoors(m);

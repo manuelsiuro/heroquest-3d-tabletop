@@ -84,7 +84,7 @@ type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
-export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | ItemId | TrinketId | TalentId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | 'forge_rune' | ItemId | TrinketId | TalentId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
@@ -97,6 +97,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const body = h.equipment.body;
   const attack: StatPart[] = [{ from: 'base', n: base.atk }];
   if (w && ITEMS[w].atk) attack.push({ from: w, n: ITEMS[w].atk! });
+  if (w && h.equipment.weaponRune) attack.push({ from: 'forge_rune', n: h.equipment.weaponRune });
   if (h.kindled) attack.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
   if (h.trinket === 'hunters_fang') attack.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
   if (h.might) attack.push({ from: 'bull_tonic', n: h.might });
@@ -110,6 +111,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (h.equipment.helm) defence.push({ from: 'helm', n: ITEMS.helm.def! });
   if (h.equipment.shield) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
   if (body) defence.push({ from: body, n: ITEMS[body].def! });
+  if (body && h.equipment.armorRune) defence.push({ from: 'forge_rune', n: h.equipment.armorRune });
   if (h.ward) defence.push({ from: 'ward', n: h.ward });
   if (h.trinket === 'iron_knot') defence.push({ from: 'iron_knot', n: TRINKET.knotDice, when: 'ranged' });
   const defUp = statPicks(g, 'def');
@@ -130,6 +132,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const shot = w ? (ITEMS[w].ranged ?? 0) : 0;
   if (bow || shot) {
     ranged.push(shot > bow ? { from: w!, n: shot } : { from: 'bow', n: bow });
+    if (shot > bow && h.equipment.weaponRune) ranged.push({ from: 'forge_rune', n: h.equipment.weaponRune });
     if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });

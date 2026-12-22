@@ -163,8 +163,9 @@ export function grow(ctx: Ctx, id: HeroClass, gain: Gain): string | null {
 export const talentDice = (h: HeroState, m: MonsterState): number =>
   hasTalent(h, 'rune_breaker') && (MONSTERS[m.type].undead || MONSTERS[m.type].construct) ? TALENT.breakerDice : 0;
 
-/** Deep Well: an attack spell's dice. */
-export const spellDice = (h: HeroState, spell: SpellDef): number => spell.dice! + (hasTalent(h, 'deep_well') ? TALENT.wellDice : 0);
+/** Deep Well & arcane focus: an attack spell's dice. */
+export const spellDice = (h: HeroState, spell: SpellDef): number =>
+  spell.dice! + (hasTalent(h, 'deep_well') ? TALENT.wellDice : 0) + (h.equipment.focus ?? 0);
 
 /** Echo: the first spell on a floor is kept. True when this cast is the one (and marks it used). */
 export function echoes(h: HeroState): boolean {

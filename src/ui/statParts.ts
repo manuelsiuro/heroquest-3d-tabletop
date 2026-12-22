@@ -21,6 +21,8 @@ function partLabel(p: StatPart): string {
       return t('inv.floor');
     case 'level':
       return t('inv.level');
+    case 'forge_rune':
+      return t('inv.forgeRune');
     default:
       // a delve hero's talent, else an item or a trinket
       if (isTalent(p.from as Gain)) return t(`talent.${p.from}`);

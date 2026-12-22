@@ -12,12 +12,28 @@ import { buyMerchantOffer, merchantStock } from '../src/content/delve/merchant';
 import { DELVE_BOSSES, DELVE_GEN, delveId, delveObjective } from '../src/content/delve/spec';
 import { MONSTERS } from '../src/content/monsters';
 import { questById } from '../src/content/quests';
+import { CACHE_POOL, cachePoolFor, chapterGoldScale, scaleTreasureGold } from '../src/content/treasure';
+import { SPELLS } from '../src/content/spells';
 import { validateQuest } from '../src/engine/validate';
 import { boardOf } from '../src/engine/board';
-import { canHealWound, finishQuest, healWound, newCampaign } from '../src/engine/campaign';
+import {
+  FOCUS_FORGE_COST,
+  RUNE_FORGE_COST,
+  buy,
+  canForge,
+  canHealWound,
+  finishQuest,
+  forgeUpgrade,
+  healWound,
+  newCampaign,
+  tradeInRefund,
+} from '../src/engine/campaign';
+import { spellDice } from '../src/engine/growth';
+import { heroAtk, heroDef } from '../src/engine/queries';
+import { runEnemyPhase } from '../src/engine/ai';
+import { playEvent, tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
-import { tideRound } from '../src/engine/tide';
 
 describe('Wave 3B: difficulty modes', () => {
   it('story mode boosts maxBody, gives a free draught when empty, slows dread, and reduces reward', () => {
@@ -234,5 +250,138 @@ describe('Wave 3B-2: Deep Vaults expansion', () => {
     const ss = after.party.find((h) => h.cls === 'sellsword')!;
     expect(ss.gold).toBe(200 - stockA[0].price);
     expect(ss.draughts).toBe(1);
+  });
+});
+
+describe('Wave 3B-3: gold sinks, treasure scaling, boss signatures, mini-bosses & biome events', () => {
+  it('supports +1 weapon/armour runes, trade-in refund, and caster arcane focus', () => {
+    const camp = newCampaign();
+    const funded = {
+      ...camp,
+      party: camp.party.map((h) =>
+        h.cls === 'sellsword'
+          ? { ...h, gold: 1200, equipment: { ...h.equipment, weapon: 'broadsword' as const, body: 'chain_mail' as const } }
+          : h.cls === 'arcanist'
+            ? { ...h, gold: 500 }
+            : h
+      ),
+    };
+    const ss0 = funded.party.find((h) => h.cls === 'sellsword')!;
+    const baseAtk = heroAtk(ss0);
+    const baseDef = heroDef(ss0);
+    expect(canForge(ss0, 'focus')).toBe('shop.forbidden');
+
+    let next = forgeUpgrade(funded, 'sellsword', 'weaponRune');
+    next = forgeUpgrade(next, 'sellsword', 'armorRune');
+    const ss1 = next.party.find((h) => h.cls === 'sellsword')!;
+    expect(ss1.gold).toBe(1200 - 2 * RUNE_FORGE_COST);
+    expect(heroAtk(ss1)).toBe(baseAtk + 1);
+    expect(heroDef(ss1)).toBe(baseDef + 1);
+    expect(canForge(ss1, 'weaponRune')).toBe('shop.owned');
+    expect(tradeInRefund(ss1, 'war_axe')).toBeGreaterThanOrEqual(Math.floor(RUNE_FORGE_COST / 2));
+
+    const replaced = buy({ ...ss1, gold: 1000 }, 'war_axe');
+    expect(replaced.equipment.weaponRune).toBeUndefined();
+
+    const arcCamp = forgeUpgrade(next, 'arcanist', 'focus');
+    const arc = arcCamp.party.find((h) => h.cls === 'arcanist')!;
+    expect(arc.gold).toBe(500 - FOCUS_FORGE_COST);
+    const s = createGame(questById('lanterns'), arcCamp.party, 1);
+    const hArc = s.heroes.find((h) => h.id === 'arcanist')!;
+    expect(spellDice(hArc, SPELLS.cinder_bolt)).toBe(SPELLS.cinder_bolt.dice! + 1);
+  });
+
+  it('scales treasure gold and cache pool by quest chapter order', () => {
+    expect(chapterGoldScale(1)).toBe(1);
+    expect(chapterGoldScale(2)).toBe(1);
+    expect(chapterGoldScale(3)).toBe(1.25);
+    expect(chapterGoldScale(5)).toBe(1.5);
+    expect(chapterGoldScale(7)).toBe(1.75);
+    expect(scaleTreasureGold(40, 5)).toBe(60);
+    expect(cachePoolFor(4)).toEqual(CACHE_POOL);
+    expect(cachePoolFor(5)).toContain('war_axe');
+    expect(cachePoolFor(5)).toContain('plate');
+  });
+
+  it('adds valid mini-bosses to Quests 2-4', () => {
+    for (const [qid, bossId] of [
+      ['bellfield', 'bellringer'],
+      ['cartographer', 'vaultkeeper'],
+      ['galleries', 'gorgath'],
+    ] as const) {
+      const q = questById(qid);
+      expect(validateQuest(q), qid).toEqual([]);
+      const boss = q.monsters.find((m) => m.id === bossId);
+      expect(boss?.boss).toBe(true);
+    }
+  });
+
+  it('triggers telegraphed boss signature ability on cooldown without skipping boss turn', () => {
+    const q = questById('bellfield');
+    const s = createGame(q, newCampaign().party, 3);
+    const boss = s.monsters.find((m) => m.boss)!;
+    boss.aware = true;
+    boss.phase = 2;
+    s.round = 4;
+    // Place hero within 4 tiles and in sight of boss
+    const h = s.heroes[0];
+    h.x = boss.x - 1;
+    h.y = boss.y;
+    const ev: any[] = [];
+    runEnemyPhase({ s, b: boardOf(q), q, ev });
+    expect(boss.sigRound).toBe(4);
+    expect(ev.some((e) => e.t === 'vents' || e.t === 'masonry')).toBe(true);
+
+    // Next round (round 5) should still be on 3-round cooldown
+    s.round = 5;
+    const ev2: any[] = [];
+    runEnemyPhase({ s, b: boardOf(q), q, ev: ev2 });
+    expect(boss.sigRound).toBe(4);
+  });
+
+  it('applies distinct secondary effects for biome event cards', () => {
+    const q = questById('bellfield');
+    const b = boardOf(q);
+
+    // collapse: +1 dread
+    const s1 = createGame(q, newCampaign().party, 11);
+    s1.dread = 0;
+    playEvent({ s: s1, b, q, ev: [] }, 'collapse');
+    expect(s1.dread).toBe(1);
+
+    // rockfall: marks masonry under a hero
+    const s2 = createGame(q, newCampaign().party, 11);
+    const ev2: any[] = [];
+    playEvent({ s: s2, b, q, ev: ev2 }, 'rockfall');
+    expect(s2.masonry.length).toBeGreaterThanOrEqual(1);
+    expect(ev2.some((e) => e.t === 'masonry')).toBe(true);
+
+    // echoes: wakes nearest unaware non-lurking monster
+    const s3 = createGame(q, newCampaign().party, 11);
+    for (const m of s3.monsters) {
+      m.aware = false;
+      m.lurking = false;
+    }
+    playEvent({ s: s3, b, q, ev: [] }, 'echoes');
+    expect(s3.monsters.filter((m) => m.aware).length).toBe(1);
+
+    // quake: strips 1 ward from heroes
+    const s4 = createGame(q, newCampaign().party, 11);
+    s4.heroes[0].ward = 2;
+    playEvent({ s: s4, b, q, ev: [] }, 'quake');
+    expect(s4.heroes[0].ward).toBe(1);
+
+    // restless_graves: stirs nearby lurking ghouls
+    const s5 = createGame(q, newCampaign().party, 11);
+    const ghoul = s5.monsters.find((m) => m.type === 'ghoul')!;
+    ghoul.lurking = true;
+    ghoul.aware = false;
+    ghoul.x = s5.heroes[0].x + 2;
+    ghoul.y = s5.heroes[0].y;
+    const ev5: any[] = [];
+    playEvent({ s: s5, b, q, ev: ev5 }, 'restless_graves');
+    expect(ghoul.lurking).toBe(false);
+    expect(ghoul.aware).toBe(true);
+    expect(ev5.some((e) => e.t === 'lurk' && e.id === ghoul.id)).toBe(true);
   });
 });

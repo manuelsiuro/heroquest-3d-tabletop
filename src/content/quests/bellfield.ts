@@ -53,7 +53,7 @@ export const BELLFIELD: QuestDef = {
     { type: 'hound', x: 22, y: 12 },
     { type: 'cultist', x: 20, y: 11 },
     { type: 'skeleton', x: 18, y: 8 },
-    { type: 'ghoul', x: 19, y: 2 },
+    { id: 'bellringer', type: 'ghoul', name: 'boss.bellringer', boss: true, x: 19, y: 2, body: 3, atk: 2, def: 1 },
     { type: 'skeleton', x: 21, y: 4 },
   ],
   chests: [
