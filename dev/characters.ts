@@ -10,8 +10,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { floorMaterial } from '../src/render/materials';
 import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, createTraderRig, loadFigures } from '../src/render/models';
 import { TRADER_IDS } from '../src/content/traders';
-import { MONSTERS } from '../src/content/monsters';
-import { HERO_ORDER, type MonsterType } from '../src/engine/types';
+import { HERO_ORDER, MONSTER_TYPES } from '../src/engine/types';
 import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import type { Rig, RigAnim } from '../src/render/types';
 import { qualitySelect, startQuality } from './stage';
@@ -72,7 +71,6 @@ composer.addPass(new OutputPass());
 
 await loadFigures(FIGURE_IDS);
 type Entry = { name: string; make: () => Rig };
-const monsters = Object.keys(MONSTERS) as MonsterType[];
 let seed = 1;
 const entries: Entry[] = [
   ...HERO_ORDER.map((h) => ({ name: h, make: () => createHeroRig(h, { seed: seed++, quality, reducedMotion }) })),
@@ -80,7 +78,8 @@ const entries: Entry[] = [
   // a Deep Vaults rescue's captive: a figure of its own (blender/figures/captive.py), an old prisoner in rags and broken shackles
   { name: 'captive', make: () => createCaptiveRig({ seed: seed++, quality, reducedMotion }) },
   ...TRADER_IDS.map((id) => ({ name: id, make: () => createTraderRig(id, { seed: seed++, quality, reducedMotion }) })),
-  ...monsters.map((m) => ({ name: m, make: () => createMonsterRig(m, { seed: seed++, quality, reducedMotion }) })),
+  // the catalogue's creatures have their own page (dev/catalogue)
+  ...MONSTER_TYPES.map((m) => ({ name: m, make: () => createMonsterRig(m, { seed: seed++, quality, reducedMotion }) })),
   { name: 'hollow_king (boss)', make: () => createMonsterRig('hollow_king', { seed: seed++, quality, boss: true, reducedMotion }) },
   { name: 'orc (boss)', make: () => createMonsterRig('orc', { seed: seed++, quality, boss: true, reducedMotion }) },
 ];

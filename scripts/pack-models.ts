@@ -22,11 +22,12 @@ await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 
-/** WebP quality per map. Fourteen figures must fit the total in figureList.ts (BUDGET.totalBytes). */
+/** WebP quality per map. All figures must fit the total in figureList.ts (BUDGET.totalBytes). */
 const QUALITY = { light: { color: 62, glow: 58, normal: 66, orm: 50 }, full: { color: 72, glow: 64, normal: 78, orm: 62 } };
 /** Catalogue textures: hundreds of models, so smaller than the heroes'. [colour, the rest] */
 const SIZE = { creature: [768, 384], boss: [1024, 512], item: [384, 256] } as const;
 
+/** What a trader's portrait is set on: a warm dark ground. */
 const GROUND = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><radialGradient id="g" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#5a3a22"/><stop offset=".55" stop-color="#2a1a11"/><stop offset="1" stop-color="#120b08"/></radialGradient><rect width="512" height="512" fill="url(#g)"/></svg>`;
 
 const ids = catalogue ? args.slice(1) : args;
