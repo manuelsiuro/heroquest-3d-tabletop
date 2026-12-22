@@ -840,7 +840,7 @@ export const en = {
   'delve.title': 'The Deep Vaults',
   'delve.kicker': 'Delve',
   'delve.menuSub': 'Generated floors, never twice the same',
-  'delve.intro': 'Below the campaign’s halls the vaults go on, never twice the same. Choose how far to go: every floor cleared pays its reward like a quest, and the deepest holds a warden.',
+  'delve.intro': 'Below the campaign’s halls the vaults go on, never twice the same. Choose how far to go: every floor cleared pays its reward like a quest, and the deepest holds a warden. The vaults answer the finds your heroes bring: the better equipped they are, the more foes wait, and the harder they strike.',
   'delve.size': 'Size of each floor',
   'delve.size.long': 'Long',
   'delve.size.long.desc': 'About 16 rooms a floor.',

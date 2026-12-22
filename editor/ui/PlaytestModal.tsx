@@ -22,13 +22,13 @@ export function PlaytestModal({
   chapter,
   defaultPreset,
   initialSeed = 42,
-  initialFinds = false,
+  initialFinds = true,
   onClose,
 }: {
   chapter: ScenarioChapter;
   defaultPreset: PartyPreset;
   initialSeed?: number;
-  /** The heroes also own finds, as in the balance simulator. */
+  /** The heroes keep the finds of their kit, as in the balance simulator. */
   initialFinds?: boolean;
   onClose(): void;
 }) {
@@ -107,7 +107,7 @@ export function PlaytestModal({
 
     const reg = registerEditorQuest(chapter);
     regRef.current = reg;
-    const party = partyForPreset(preset, chapter.quest.order, finds ? { seed: seedRef.current } : undefined);
+    const party = partyForPreset(preset, chapter.quest.order, seedRef.current, finds);
     const game = createGame(reg.quest, party, seedRef.current);
     setStart(game);
     setCampaign({ ...newCampaign(), party });
@@ -170,7 +170,7 @@ export function PlaytestModal({
           <option value="mid">Mid-Campaign</option>
           <option value="veteran">Veteran</option>
         </select>
-        <label className="ed-check" style={{ fontSize: 11 }} title="Each hero also owns finds of the kit's depth, drawn from the seed">
+        <label className="ed-check" style={{ fontSize: 11 }} title="The heroes keep the finds of their kit: another company's for each seed">
           Finds
           <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
         </label>

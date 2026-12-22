@@ -1,13 +1,7 @@
 // Async AI balance simulator powered by the game's real bot (tests/bot.ts).
 
-import { findTable } from '../../src/content/delve/finds';
-import { pick } from '../../src/content/delve/grid';
-import { questDepth } from '../../src/content/depth';
-import { FINDS, type FindId } from '../../src/content/finds/finds';
-import { receiveFind, wearable } from '../../src/engine/finds/carry';
-import { freshParty } from '../../src/engine/state';
+import { noFinds } from '../../src/content/finds/sum';
 import { HERO_ORDER, type GameState, type HeroClass, type PartyHero } from '../../src/engine/types';
-import { hashStr, rng } from '../../src/lib/math';
 import { kitFor, playQuest } from '../../tests/bot';
 import type { PartyPreset, ScenarioChapter } from '../core/types';
 import { registerEditorQuest } from './questRegistry';
@@ -43,42 +37,10 @@ export interface SimulationReport {
 /** The campaign order each preset stands for. */
 const presetOrder = (preset: PartyPreset, questOrder: number): number => ({ fresh: 0, mid: 4, veteran: 9, chapter: questOrder })[preset];
 
-/** A find won in about every second quest, for each hero. */
-const findsOwned = (order: number): number => 1 + Math.floor(order / 2);
-
-/** The preset's party with finds of its depth, drawn from the seed and worn where a slot is free. */
-function withFinds(party: PartyHero[], order: number, seed: number): PartyHero[] {
-  const r = rng(hashStr(`kit:${seed}`));
-  const table = findTable(questDepth({ id: '', order }));
-  const met = new Set<FindId>();
-  return party.map((p) => {
-    const hero = structuredClone(p);
-    for (let i = 0; i < findsOwned(order); i++) {
-      const id = pick(r, table.filter(([f]) => !met.has(f) && (FINDS[f].kind === 'use' || wearable(hero.cls, f))));
-      met.add(id);
-      receiveFind(hero, id);
-    }
-    return hero;
-  });
-}
-
-export function partyForPreset(preset: PartyPreset, questOrder: number, finds?: { seed: number }): PartyHero[] {
-  const party = basePartyFor(preset, questOrder);
-  return finds ? withFinds(party, presetOrder(preset, questOrder), finds.seed) : party;
-}
-
-function basePartyFor(preset: PartyPreset, questOrder: number): PartyHero[] {
-  switch (preset) {
-    case 'fresh':
-      return freshParty();
-    case 'mid':
-      return kitFor(4);
-    case 'veteran':
-      return kitFor(9);
-    case 'chapter':
-    default:
-      return kitFor(questOrder);
-  }
+/** The kit of a company that played the campaign up to the preset's order (another one for each seed), with the finds it had gathered or without. */
+export function partyForPreset(preset: PartyPreset, questOrder: number, seed: number, finds = true): PartyHero[] {
+  const party = kitFor(presetOrder(preset, questOrder), seed);
+  return finds ? party : party.map((h) => ({ ...h, finds: noFinds() }));
 }
 
 export function classifyDifficulty(winRate: number): SimulationReport['difficulty'] {
@@ -133,7 +95,7 @@ export async function runBalanceSimulation(
   chapter: ScenarioChapter,
   opts: {
     preset: PartyPreset;
-    /** The heroes also own finds, drawn anew for each run. */
+    /** False: the heroes come without the finds of their kits. */
     finds?: boolean;
     runs: number;
     startSeed?: number;
@@ -153,7 +115,7 @@ export async function runBalanceSimulation(
       break;
     }
     const seed = startSeed + i;
-    const party = partyForPreset(opts.preset, chapter.quest.order, opts.finds ? { seed } : undefined);
+    const party = partyForPreset(opts.preset, chapter.quest.order, seed, opts.finds);
     // registered for each run only: the 3D view holds the same quest, and may register it anew between two runs
     const reg = registerEditorQuest(chapter);
     let s: GameState;

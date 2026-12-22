@@ -1,4 +1,7 @@
 import type { MonsterPlacement } from '../engine/types';
+import { FINDS } from './finds/finds';
+import { slotOf } from './finds/powers';
+import type { FindsOwner } from './finds/sum';
 import { MONSTERS } from './monsters';
 
 /**
@@ -41,12 +44,33 @@ export const HARDENED = {
 /** A whole number out of `n`: its fraction is the chance of one more. */
 const some = (n: number, r: () => number) => Math.floor(n) + (r() < n % 1 ? 1 : 0);
 
-/** Hardens the ordinary foes of a quest of this order (in place). */
-export function hardenFoes(foes: readonly MonsterPlacement[], order: number, r: () => number) {
-  const at = Math.max(0, Math.min(HARDENED.atk.length - 1, order));
+/** Gives each foe `atk` more attack dice (none past `max`) and `body` more Body, in place. */
+function harden(foes: readonly MonsterPlacement[], atk: number, body: number, max: number, r: () => number) {
   for (const m of foes) {
     const base = MONSTERS[m.type];
-    m.atk = Math.max(m.atk ?? base.atk, Math.min(HARDENED.maxAtk, (m.atk ?? base.atk) + some(HARDENED.atk[at], r)));
-    m.body = (m.body ?? base.body) + some(HARDENED.body[at], r);
+    const dice = some(atk, r);
+    const more = some(body, r);
+    if (dice) m.atk = Math.max(m.atk ?? base.atk, Math.min(max, (m.atk ?? base.atk) + dice));
+    if (more) m.body = (m.body ?? base.body) + more;
   }
 }
+
+/** Hardens the ordinary foes of a campaign quest of this order (in place). */
+export function hardenQuest(foes: readonly MonsterPlacement[], order: number, r: () => number) {
+  const at = Math.max(0, Math.min(HARDENED.atk.length - 1, order));
+  harden(foes, HARDENED.atk[at], HARDENED.body[at], HARDENED.maxAtk, r);
+}
+
+/**
+ * A company may go down into the Deep Vaults at any time with all the finds it has kept, so the
+ * vaults answer them. For each find a hero can wear (on average): so many more attack dice and Body
+ * for every foe, and so many more foes (a share of those in the rooms).
+ */
+export const DELVE_ANSWER = { atk: 1, body: 0.3, more: 0.15, maxAtk: 8 };
+
+/** The slots a hero of the company can fill, on average: worn or carried, so undressing at the door changes nothing (runes left out: all bear one). */
+export const findsBorne = (party: readonly FindsOwner[]): number =>
+  party.reduce((n, { finds }) => n + new Set([...Object.values(finds.worn), ...finds.spare].map((id) => slotOf(FINDS[id])).filter((slot) => slot !== 'rune')).size, 0) / Math.max(1, party.length);
+
+/** Hardens every foe of a delve floor (in place) against a company that bears `borne` finds a hero. */
+export const hardenFloor = (foes: readonly MonsterPlacement[], borne: number, r: () => number) => harden(foes, borne * DELVE_ANSWER.atk, borne * DELVE_ANSWER.body, DELVE_ANSWER.maxAtk, r);

@@ -11,9 +11,10 @@ import { chestFind, drawFind } from '../content/delve/finds';
 import { questDepth } from '../content/depth';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
-import { hardenFoes } from '../content/elites';
+import { DELVE_ANSWER, findsBorne, hardenFloor, hardenQuest } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import { hashStr, rng } from '../lib/math';
+import { boardOf } from './board';
 import { isRune, ownsFind } from './finds/carry';
 import { traderStock } from './market';
 import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
@@ -66,7 +67,13 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
     }
   }
 
-  if (written) hardenFoes(monsters.filter((m) => !story(m)), q.order, r);
+  // (a quest without habitats stays as its author wrote it)
+  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !story(m)), q.order, r);
+  if (!written) {
+    const borne = findsBorne(party);
+    reinforce(q, monsters, borne * DELVE_ANSWER.more, r);
+    hardenFloor(monsters, borne, r);
+  }
 
   const chests = q.chests.map((c): ChestDef => {
     if (c.finds) return { ...c, finds: c.finds.map(fresh) };
@@ -79,6 +86,23 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const prize = q.prize === 'random' ? draw() : q.prize ? fresh(q.prize) : null;
   return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, depth, r) };
 }
+
+/** Some foes of a delve floor's rooms (`share` of them) are joined by another of their kind, on a free tile next to them. */
+function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: () => number) {
+  const b = boardOf(q);
+  const taken = new Set([...monsters, ...q.chests, ...q.traps, ...(q.props ?? []), ...(q.pieces ?? []), ...(q.keys ?? []), ...(q.companion ? [q.companion] : [])].map((o) => o.y * b.w + o.x));
+  if (q.exit) taken.add(q.exit[1] * b.w + q.exit[0]);
+  for (const m of monsters.slice()) {
+    if (story(m) || r() >= share) continue;
+    const at = m.y * b.w + m.x;
+    const free = NEAR.map(([dx, dy]) => at + dy * b.w + dx).filter((i) => b.region[i] > 0 && b.region[i] === b.region[at] && !b.solid[i] && !taken.has(i));
+    if (!free.length) continue;
+    const i = free[Math.floor(r() * free.length)];
+    taken.add(i);
+    monsters.push({ ...m, x: i % b.w, y: Math.floor(i / b.w) });
+  }
+}
+const NEAR = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [dx, dy] as const));
 
 /** One of the habitats' kinds met in the rooms, to stand in for a lone `type`: `type` itself when none is weak enough. */
 function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {
