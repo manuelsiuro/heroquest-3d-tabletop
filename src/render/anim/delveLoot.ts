@@ -27,7 +27,17 @@ export const delveLoot = {
   trade: async (e, cx) => {
     const { world, hooks, pause, nameAt } = cx;
     const hero = `hero:${e.hero}` as const;
-    world.fx.burst('gold', world.chest(hero));
+    const trader = `trader:${e.trader}`;
+    const [at, there] = [world.tileOf(hero), world.tileOf(trader)];
+    if (at && there) {
+      // they turn to each other and the trader bows over the bargain
+      world.face(hero, there[0], there[1]);
+      world.face(trader, at[0], at[1]);
+      world.anim(trader, 'cheer');
+      await pause(0.2);
+      world.anim(hero, 'cast');
+    }
+    world.fx.burst('gold', world.chest(e.sold && there ? trader : hero));
     world.floatText(nameAt(hero, 0), `${e.sold || e.gold < 0 ? '+' : '−'}${Math.abs(e.gold)}`, TEXT.gold, true);
     hooks.sound(e.sold ? 'gold' : 'buy');
     await pause(0.35);

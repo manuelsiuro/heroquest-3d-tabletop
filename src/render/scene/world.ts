@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { ConsumableId, DX, DY, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TrapType } from '../../engine/types';
+import { ConsumableId, DX, DY, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
 import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { companionFigure } from '../../content/sidequests';
@@ -34,7 +34,7 @@ import { isDelve } from '../../content/delve/spec';
 import { LightRig } from './lights';
 import { CameraRig, type CameraView } from './camera';
 import { disposeFigureCaches, FigureLayer, type FigureKey } from './figures';
-import { disposeFurnishCaches, facingIntoRoom, Furnishings } from './furnish';
+import { disposeFurnishCaches, facingIntoRegion, facingIntoRoom, Furnishings } from './furnish';
 import { Floaters, TileOverlay, type FloatStyle, type Highlights } from './overlay';
 import { DiceTray, type DiceViewport } from '../dice3d';
 import { hashStr } from '../../lib/math';
@@ -110,6 +110,8 @@ export class World {
   private level = new THREE.Group();
   /** Heroes, monsters and the companion. */
   private figs: FigureLayer;
+  /** The quest's traders (they never move). */
+  private traders: TraderState[] = [];
   /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
   private pieces: PieceLayer | null = null;
   /** Keys lying on the floor. */
@@ -227,6 +229,7 @@ export class World {
       reduced: () => this.opts.reducedMotion,
       focus: (x, y) => this.focus(x, y),
       keepInView: (p) => this.cam.keepInView(p),
+      addLight: (anchor, tile, obj) => this.lights.add(anchor, tile, obj),
       moved: (root, to) => this.stream?.moved(root, to),
     });
     const toWorld = (x: number, y: number) => this.world(x, y);
@@ -375,6 +378,8 @@ export class World {
       const rig = (companionFigure(this.q) === 'captive' ? createCaptiveRig : createCompanionRig)({ seed: 77, quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
       this.figs.add('companion', rig, c.x, c.y, !c.escaped && Boolean(visible[c.y * b.w + c.x]));
     }
+    this.traders = s.traders;
+    for (const t of s.traders) this.figs.addTrader(t, t.y * b.w + t.x, facingIntoRegion(b, t.x, t.y));
     this.sync(s, visible);
 
     // frame the party (no shake, lean or slow motion left over from the last quest)
@@ -399,6 +404,7 @@ export class World {
     this.overlay?.dispose();
     this.overlay = null;
     this.figs.clear();
+    this.traders = [];
     this.pieces?.dispose();
     this.pieces = null;
     this.keyMarks?.dispose();
@@ -435,6 +441,8 @@ export class World {
     this.loot.gate((i) => this.fog.explored(i));
     this.pieces?.gate();
     this.keyMarks?.gate();
+    // a trader stays where they stand: once seen, they show like the furniture
+    for (const t of this.traders) this.figs.setShown(`trader:${t.id}`, this.fog.explored(t.y * this.b.w + t.x));
   }
 
   private world(x: number, y: number) {

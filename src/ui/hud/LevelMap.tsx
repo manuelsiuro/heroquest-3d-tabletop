@@ -15,8 +15,8 @@ const WALL = '#e2cfa5';
 const DOOR = '#ff9a4a';
 const FOE = '#e0482c';
 const EXIT = '#8fd0ff';
+const TRADER = '#f2e8cf';
 const SIDE = '#ffd36a';
-const TRADER = '#7ccf8a';
 const BRAZIER_LIT = '#ff9a3a';
 const BRAZIER_COLD = '#8a7a62';
 

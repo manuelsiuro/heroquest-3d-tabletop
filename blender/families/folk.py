@@ -39,7 +39,7 @@ POSES = dict(
 
 
 class Folk:
-    def __init__(self, name, size=0.8, base=0.3, skin='#b98a63', kind='skin', pose='guard', lower='legs', tall=None, tris=8000, boss=False, motion=None, flare='#ffb347', skin_kw=None, upper=None, base_kind='monster', lift=0.0, tex=1024, **st):
+    def __init__(self, name, size=0.8, base=0.3, skin='#b98a63', kind='skin', pose='guard', lower='legs', tall=None, tris=8000, boss=False, motion=None, flare='#ffb347', skin_kw=None, upper=None, base_kind='monster', base_color=None, lift=0.0, tex=1024, **st):
         """size: height to the crown. lower: legs, or none (a tail, a robe that ends in air). tall: the figure's height
         with hat and staff. st: anatomy.biped's joints and humanoid.stand's factors."""
         p = POSES[pose]
@@ -65,7 +65,7 @@ class Folk:
         self.arm_r = 0.034 * self.k
         self.leg_r = 0.046 * self.k
         self.fig.socket('itemL' if pose != 'bow' else 'itemR', add(self.J['handL'], (0, 0.05 * self.k, 0.02)))
-        plinth(self.fig, base_kind)
+        plinth(self.fig, base_kind, base_color)
 
     def done(self):
         self.fig.finish()

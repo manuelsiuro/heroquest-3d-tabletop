@@ -19,7 +19,7 @@ const RUGS: Array<[string, string, string]> = [
 ];
 
 /** A worn woven rug: border, field and a row of lozenges, frayed at its ends. */
-function rugTexture(v: number): THREE.Texture {
+export function rugTexture(v: number): THREE.Texture {
   return ownTex(`rug:${v}`, 256, (c, s) => {
     const [field, trim, dark] = RUGS[v];
     const r = rng(5100 + v);

@@ -14,6 +14,7 @@ import { atlas, floorSet, rockMaterial, wallSet, waterMaterial } from '../../src
 import {
   createCaptiveRig,
   createCompanionRig,
+  createTraderRig,
   createHeroRig,
   createMonsterRig,
   loadFigures,
@@ -781,16 +782,16 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           break;
         }
 
-        // the traders have no figure of their own in render/models: the companion stands in
         case 'trader':
         case 'companion': {
           setLoading(true);
-          const npc = spec.kind === 'trader' ? 'companion' : npcKind;
+          const npc = spec.kind === 'trader' ? spec.trader : npcKind;
           void loadFigures([npc])
             .then(() => {
               if (ticket !== ticketRef.current) return;
               const root = new THREE.Group();
-              const rig = npc === 'captive' ? createCaptiveRig({ seed: 1, quality }) : createCompanionRig({ seed: 1, quality });
+              const opts = { seed: 1, quality };
+              const rig = spec.kind === 'trader' ? createTraderRig(spec.trader, opts) : npc === 'captive' ? createCaptiveRig(opts) : createCompanionRig(opts);
               root.add(rig.root);
               mountBuilt({
                 root,

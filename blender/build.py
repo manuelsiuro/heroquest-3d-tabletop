@@ -13,7 +13,15 @@ sys.path.insert(0, HERE)
 ids = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
 if not ids:
     raise SystemExit('[build] which figures? Pass their ids after --, or run `npm run models` for all of them')
+from figures.traders import TRADERS  # noqa: E402
+from lib.figure import OUTPUT  # noqa: E402
+
 for fid in ids:
+    OUTPUT['blend'] = fid not in TRADERS  # the traders' source is their script
+    if fid in TRADERS:
+        print(f'[build] {fid}')
+        TRADERS[fid]()
+        continue
     path = os.path.join(HERE, 'figures', fid + '.py')
     if not os.path.exists(path):
         print(f'[build] no script for {fid}, skipped')

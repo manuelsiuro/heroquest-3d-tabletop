@@ -8,7 +8,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { floorMaterial } from '../src/render/materials';
-import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, loadFigures } from '../src/render/models';
+import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, createTraderRig, loadFigures } from '../src/render/models';
+import { TRADER_IDS } from '../src/content/traders';
 import { MONSTERS } from '../src/content/monsters';
 import { HERO_ORDER, type MonsterType } from '../src/engine/types';
 import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
@@ -78,6 +79,7 @@ const entries: Entry[] = [
   { name: 'odo', make: () => createCompanionRig({ seed: seed++, quality, reducedMotion }) },
   // a Deep Vaults rescue's captive: a figure of its own (blender/figures/captive.py), an old prisoner in rags and broken shackles
   { name: 'captive', make: () => createCaptiveRig({ seed: seed++, quality, reducedMotion }) },
+  ...TRADER_IDS.map((id) => ({ name: id, make: () => createTraderRig(id, { seed: seed++, quality, reducedMotion }) })),
   ...monsters.map((m) => ({ name: m, make: () => createMonsterRig(m, { seed: seed++, quality, reducedMotion }) })),
   { name: 'hollow_king (boss)', make: () => createMonsterRig('hollow_king', { seed: seed++, quality, boss: true, reducedMotion }) },
   { name: 'orc (boss)', make: () => createMonsterRig('orc', { seed: seed++, quality, boss: true, reducedMotion }) },
