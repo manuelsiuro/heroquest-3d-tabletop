@@ -149,6 +149,7 @@
   }
   /* a bare icon button (close), no plate */
   .f-ghost {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -157,6 +158,12 @@
     flex-shrink: 0;
     color: #bfa985;
     transition: color 0.15s, filter 0.15s, transform 0.1s;
+  }
+  /* a finger's room around the small cross */
+  .f-ghost::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
   .f-ghost:hover,
   .f-ghost:focus-visible {

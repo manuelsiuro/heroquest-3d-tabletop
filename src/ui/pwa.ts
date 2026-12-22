@@ -52,7 +52,7 @@ export interface OfflineProgress {
   failed: number;
 }
 
-/** Asks the active service worker to keep all models and music for offline play (`deep`: the Deep Vaults' creatures and finds instead). */
+/** Asks the active service worker to keep all models and music for offline play (`deep`: the catalogue's creatures and finds instead). */
 export async function downloadOfflinePack(deep: boolean, onProgress: (p: OfflineProgress) => void): Promise<boolean> {
   if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
   return new Promise<boolean>((resolve) => {

@@ -22,7 +22,7 @@ const AIL_ICON: Record<Ail, IconName> = { poison: 'droplet', burn: 'flame', slow
 
 export function heroEffects(h: HeroState): HeroEffect[] {
   const all: Array<HeroEffect | false | undefined> = [
-    // what a Deep Vaults creature left on the hero, first: it asks for an answer
+    // what a creature left on the hero, first: it asks for an answer
     ...AILS.flatMap((a) => {
       const st = h.ails?.[a];
       return st ? [{ id: `ail:${a}` as const, icon: AIL_ICON[a], cls: 'text-[#e8574a]', label: t(`ail.${a}.name`), text: t(`ail.${a}.now`, { n: st.n, r: Math.max(1, st.left) }) }] : [];
@@ -32,7 +32,7 @@ export function heroEffects(h: HeroState): HeroEffect[] {
     h.veil && { id: 'veil', icon: 'rune', cls: 'text-moss', label: t('hud.veiled'), text: t('inv.veil') },
     Boolean(h.might) && { id: 'might', icon: 'swords', cls: 'text-ember', label: t('hud.might'), text: t('inv.might', { n: h.might ?? 0 }) },
     Boolean(h.relic) && { id: 'relic', icon: 'crown', cls: 'text-ember-hi', label: t('hud.relic'), text: t(`relic.${h.relic}`) },
-    // the keys of the Deep Vaults' locked doors, each in its colour (one of a colour on a floor)
+    // the keys of locked doors, each in its colour
     ...[...new Set(h.keys ?? [])].map((k): HeroEffect => ({ id: `key:${k}`, icon: 'key', cls: KEY_CLS[k], label: t(`key.${k}`), text: t('inv.key') })),
   ];
   return all.filter((e): e is HeroEffect => Boolean(e));

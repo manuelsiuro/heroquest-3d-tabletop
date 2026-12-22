@@ -67,7 +67,7 @@ export const BELT_UI: Record<BeltItem, BeltUi> = {
   // lantern oil has no foe to miss: the tide is low
   lantern_oil: { verb: 'inv.burn', aim: 'self', tone: 'magic', rule: () => t('tip.belt.lantern_oil', { n: -DREAD.oil }), noTarget: 'err.noTide' },
   ember_scroll: { verb: 'inv.read', aim: 'foe', tone: 'magic', rule: () => t('tip.belt.ember_scroll', { n: BELT_NUMBERS.scrollDice }) },
-  // the Deep Vaults' items
+  // the rarer ones
   poultice: { verb: 'inv.apply', aim: 'self', tone: 'treasure', rule: () => t('tip.belt.poultice', { n: DELVE_BELT.poulticeHeal }), noTarget: 'err.noWounded' },
   glare_powder: { verb: 'inv.throw', aim: 'self', tone: 'magic', rule: () => t('tip.belt.glare_powder'), noTarget: 'err.noFoeNear' },
   warding_salt: { verb: 'inv.scatter', aim: 'self', tone: 'magic', rule: () => t('tip.belt.warding_salt', { n: DELVE_BELT.saltWard }) },
@@ -197,7 +197,7 @@ export function foeBehaviour(type: MonsterType): string | null {
     m.lurks && t('help.foe.lurks'),
     m.pack && t('help.foe.pack', { n: BEHAVIOUR.packDice }),
     m.ritual && t('help.foe.ritual', { n: BEHAVIOUR.ritualTide, pct: percent(BEHAVIOUR.ritualChance), max: BEHAVIOUR.ritualsMax }),
-    // the Deep Vaults' own
+    // the later monsters'
     m.webs && t('help.foe.webs', { n: BEHAVIOUR.webRange, every: BEHAVIOUR.webEvery }),
     m.phases && t('help.foe.phases'),
     m.chills && t('help.foe.chills', { n: BEHAVIOUR.chillMind, min: BEHAVIOUR.chillFloor }),

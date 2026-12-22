@@ -62,9 +62,9 @@ export const CAPTIVES = ['corwen', 'aldous', 'tobin', 'emeric', 'harl', 'jory', 
 export const captiveOf = (q: Pick<QuestDef, 'sidequests'>): string | undefined => q.sidequests?.find((d) => d.kind === 'rescue')?.captive;
 
 /** The text key of a floor's captive's name (`captive.<id>`), or "the captive" on a floor made before they had one. */
-export const captiveKey = (q: Pick<QuestDef, 'sidequests'>): string => {
+export const captiveKey = (q: Pick<QuestDef, 'sidequests'> & { id?: string }): string => {
   const id = captiveOf(q);
-  return id ? `captive.${id}` : 'side.prisoner.name';
+  return id ? `captive.${id}` : q.id === 'cartographer' ? 'companion.name' : 'side.prisoner.name';
 };
 
 /** The figure a quest's companion wears: a delve floor's (one with side quests) is a rescue's captive, a written quest's the companion. */

@@ -197,6 +197,8 @@ describe('shared helpers', () => {
     expect(captiveKey(delve)).toBe(`captive.${captiveOf(delve)}`);
     const written = questById('throne');
     expect(companionFigure(written)).toBe('companion');
+    // Odo Wren is one quest's prisoner: a scenario's is nameless
+    expect(captiveKey(questById('cartographer'))).toBe('companion.name');
     expect(captiveKey({ sidequests: [] })).toBe('side.prisoner.name');
   });
 

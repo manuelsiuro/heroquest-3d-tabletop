@@ -5,7 +5,7 @@ import { exitSteps } from '../engine/collapse';
 import { boardOfState, onBoard, sealProgress } from '../engine/queries';
 import type { GameState, MonsterState } from '../engine/types';
 import { t } from '../i18n';
-import { cap, monsterName, tr } from './text';
+import { cap, captiveName, monsterName, tr } from './text';
 
 /** "The Stone Seneschal · Body 5/8" */
 const foeBodyLine = (m: MonsterState) => `${cap(tr(monsterName(m)))} · ${t('stat.bodyShort', { n: Math.max(0, m.body), max: m.maxBody })}`;
@@ -31,7 +31,7 @@ export function objectiveProgress(s: GameState): string | null {
     if (m.aware && m.alive) return foeBodyLine(m);
     return t('objective.slay', { monster: tr(monsterName(m)) });
   }
-  if (o.kind === 'rescue' && s.companion?.leader) return t('objective.ledBy', { hero: t(`hero.${s.companion.leader}.name`) });
+  if (o.kind === 'rescue' && s.companion?.leader) return t('objective.ledBy', { hero: t(`hero.${s.companion.leader}.name`), name: tr(captiveName(s)) });
   if (o.kind === 'slay') {
     const m = s.monsters.find((mm) => mm.id === o.target || mm.name === o.target);
     if (m && m.aware) return foeBodyLine(m);
