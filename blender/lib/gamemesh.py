@@ -85,7 +85,98 @@ def _overlap(me, uv, size=512):
     return float((count > 1).sum()) / max(1, int((count > 0).sum()))
 
 
-def unwrap(low):
+def _uv_area(me, uv):
+    """The area each face takes in the texture."""
+    out = np.zeros(len(me.polygons))
+    for p in me.polygons:
+        q = uv[list(p.loop_indices)].astype(np.float64)
+        x, y = q[:, 0], q[:, 1]
+        out[p.index] = abs(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1))) / 2
+    return out
+
+
+def _join_scraps(low, small=14):
+    """Lays the texture out again in fewer pieces: a scrap of a few triangles joins the neighbour it shares the
+    longest border with, if both face about the same way. Relief breaks wherever two pieces meet."""
+    from bpy_extras import mesh_utils
+
+    me = low.data
+    n = len(me.polygons)
+    face_n = np.empty(n * 3, dtype=np.float64)
+    me.polygons.foreach_get('normal', face_n)
+    face_n = face_n.reshape(-1, 3)
+    area = np.empty(n, dtype=np.float64)
+    me.polygons.foreach_get('area', area)
+    piece = np.empty(n, dtype=int)
+    faces = {}
+    for i, isl in enumerate(mesh_utils.mesh_linked_uv_islands(me)):
+        piece[list(isl)] = i
+        faces[i] = list(isl)
+    at = {}  # edge -> its faces
+    for p in me.polygons:
+        for k in p.edge_keys:
+            at.setdefault(k, []).append(p.index)
+    co = [v.co for v in me.vertices]
+    near = [[] for _ in range(n)]
+    for (a, b), fs in at.items():
+        if len(fs) == 2:
+            d = (co[a] - co[b]).length
+            near[fs[0]].append((fs[1], d))
+            near[fs[1]].append((fs[0], d))
+    mean = {i: (face_n[f] * area[f][:, None]).sum(0) for i, f in faces.items()}
+    unit = lambda v: v / (np.linalg.norm(v) or 1.0)
+    for limit in (0.55, 0.3, 0.1):  # the best matches first
+        moved = True
+        while moved:
+            moved = False
+            for i in sorted(faces, key=lambda j: len(faces[j])):
+                if i not in faces or len(faces[i]) > small:
+                    continue
+                border = {}
+                for f in faces[i]:
+                    for g, d in near[f]:
+                        if piece[g] != i:
+                            border[piece[g]] = border.get(piece[g], 0.0) + d
+                for j in sorted(border, key=border.get, reverse=True):
+                    if (face_n[faces[i]] @ unit(mean[i] + mean[j])).min() > limit:
+                        piece[faces[i]] = j
+                        faces[j] += faces.pop(i)
+                        mean[j] = mean[j] + mean.pop(i)
+                        moved = True
+                        break
+    kit.activate(low)
+    for e in me.edges:
+        fs = at.get(e.key, [])
+        e.use_seam = len(fs) != 2 or bool(piece[fs[0]] != piece[fs[1]])
+    uv = np.empty(len(me.loops) * 2, dtype=np.float32)
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    was = uv.reshape(-1, 2).copy()
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=True, margin=0.003)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for e in me.edges:
+        e.use_seam = False
+    me.uv_layers.active.data.foreach_get('uv', uv)
+    now = uv.reshape(-1, 2)
+    # a piece Blender could not flatten (squashed to almost nothing) goes back to its first layout
+    share = _uv_area(me, now) / np.maximum(area, 1e-12)
+    usual = float(np.median(share))
+    for f in faces.values():
+        if (share[f] < usual * 0.04).mean() > 0.2:
+            loops = [li for pi in f for li in me.polygons[pi].loop_indices]
+            now[loops] = was[loops] * math.sqrt(usual / max(1e-12, float(np.median(_uv_area(me, was)[f] / np.maximum(area[f], 1e-12)))))
+    me.uv_layers.active.data.foreach_set('uv', now.ravel())
+    kit.activate(low)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(margin=0.003)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    return len(faces)
+
+
+def unwrap(low, careful=False):
     from bpy_extras import mesh_utils
 
     # big islands bake best, but a curled part (a rolled scroll, a tail) can fold over itself: its two
@@ -105,6 +196,12 @@ def unwrap(low):
         if best[0] < 0.001:
             break
     low.data.uv_layers.active.data.foreach_set('uv', best[1])
+    if careful:
+        _join_scraps(low)
+        uv = np.empty(len(low.data.loops) * 2, dtype=np.float32)
+        low.data.uv_layers.active.data.foreach_get('uv', uv)
+        if _overlap(low.data, uv.reshape(-1, 2)) > max(0.004, best[0]):  # a joined piece folds over itself
+            low.data.uv_layers.active.data.foreach_set('uv', best[1])
     kit.activate(low)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')

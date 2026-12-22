@@ -178,7 +178,7 @@ class Figure:
             kit.delete(low)
             low = gamemesh.lowpoly(high, want, self.name)
         log(f'game mesh: {kit.tri_count(low)} tris, {len(low.data.vertices)} verts')
-        gamemesh.unwrap(low)
+        gamemesh.unwrap(low, careful=not OUTPUT['blend'])
         from . import bake
 
         ground = [p['obj'] for p in self.parts if p['bone'] == 'base' and not p['weights']]
