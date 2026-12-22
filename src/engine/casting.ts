@@ -11,6 +11,7 @@ import { chestFind, drawFind } from '../content/delve/finds';
 import { questDepth } from '../content/depth';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
+import { hardenFoes } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import { hashStr, rng } from '../lib/math';
 import { isRune, ownsFind } from './finds/carry';
@@ -27,10 +28,11 @@ export interface Cast {
 }
 
 /**
- * How often a written quest's rooms are held by its habitats, and how much harder than the monster it
- * replaces one alone in a corridor may be, and a wanderer (less: they keep coming).
+ * How often a written quest's rooms are held by its habitats; how much harder than the band it
+ * replaces theirs may be, by depth (more and more: the company wears more finds); and the same for
+ * one alone in a corridor, and for a wanderer (less: they keep coming).
  */
-const CASTING = { share: 0.85, corridor: 1.4, wanderer: 1.1 };
+const CASTING = { share: 0.85, room: [1.2, 1.8, 2.5], corridor: 1.4, wanderer: 1.1 };
 
 /** A monster every game of the quest has. */
 const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id);
@@ -53,7 +55,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   if (written && habitats.length) {
     const room = (m: MonsterPlacement) => (story(m) ? '.' : q.map[m.y][m.x]);
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
-    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, later, roomOf: room });
+    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, room: CASTING.room[depth], later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
     for (const m of monsters) {
       if (room(m) !== '.' || story(m) || r() >= CASTING.share) continue;
@@ -63,6 +65,8 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
       delete m.def;
     }
   }
+
+  if (written) hardenFoes(monsters.filter((m) => !story(m)), q.order, r);
 
   const chests = q.chests.map((c): ChestDef => {
     if (c.finds) return { ...c, finds: c.finds.map(fresh) };

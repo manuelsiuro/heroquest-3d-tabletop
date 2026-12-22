@@ -284,7 +284,7 @@ const RULES = {
   strongbox_rune: rune({ purse: 50 }),
   sunken_cartouche: rune({ undead: 1, lore: 10 }),
   sidelong_rune: rune({ slip: 8 }),
-  forgewall_rune: rune({ def: 1, proof: ['sunder', 'weak'] }),
+  forgewall_rune: rune({ brace: 1, proof: ['sunder', 'weak'] }),
   cindercrack_rune: rune({ sear: 1, move: -1 }),
   glacierheart_rune: rune({ stun: 10, proof: ['burn'] }),
   ossuary_rune: rune({ feast: 1, mind: -1 }),

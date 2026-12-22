@@ -63,6 +63,13 @@ export const CARTOGRAPHER: QuestDef = {
     { id: 'vaultkeeper', type: 'bastion_keybearer', name: 'boss.vaultkeeper', boss: true, x: 14, y: 14, body: 4, atk: 3, def: 2 },
     { type: 'brindle_hound', x: 20, y: 12 },
     { type: 'ghoul', x: 19, y: 14 },
+    { type: 'orc', x: 12, y: 15 },
+    { type: 'goblin', x: 8, y: 16 },
+    { type: 'orc', x: 8, y: 3 },
+    { type: 'goblin', x: 17, y: 15 },
+    { type: 'orc', x: 19, y: 8 },
+    { type: 'orc', x: 13, y: 8 },
+    { type: 'goblin', x: 15, y: 8 },
   ],
   chests: [
     { x: 22, y: 1, gold: 60, kind: 'rack', gear: true },

@@ -70,6 +70,10 @@ export const CINDERS: QuestDef = {
     { id: 'warden', type: 'furnacegate_sentinel', x: 19, y: 15, name: 'boss.warden', boss: true, body: 4, atk: 3, def: 3 },
     { type: 'orc', x: 17, y: 14 },
     { type: 'cultist', x: 20, y: 13 },
+    { type: 'cultist', x: 17, y: 6 },
+    { type: 'orc', x: 21, y: 16 },
+    { type: 'skeleton', x: 18, y: 1 },
+    { type: 'cultist', x: 11, y: 11 },
   ],
   chests: [
     { x: 23, y: 1, gold: 60, finds: ['smiths_brand'] },

@@ -14,7 +14,7 @@ import { playQuest } from '../tests/bot';
 /** Tries at one quest before a campaign is given up. */
 const TRIES = 12;
 /** Campaigns whose companies are kept as kits. */
-const KITS = 8;
+const KITS = 6;
 
 const n = Number(process.argv[2] ?? 20);
 const parties: PartyHero[][][] = [];

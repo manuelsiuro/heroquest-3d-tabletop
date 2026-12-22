@@ -1,3 +1,6 @@
+import type { MonsterPlacement } from '../engine/types';
+import { MONSTERS } from './monsters';
+
 /**
  * Elite monsters: a placed (non-boss) monster may be an elite, with one more Body and a trait.
  * An elite always drops loot with a consumable, and felling one lowers the Ash Tide.
@@ -23,3 +26,27 @@ export const ELITE = {
 
 /** The elite chance for a quest of this order. */
 export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(ELITE.chance.length - 1, order))];
+
+/**
+ * The campaign's foes answer the finds a company has gathered by then: a foe of the ordinary rooms
+ * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
+ */
+export const HARDENED = {
+  atk: [0, 0, 0.3, 0.6, 0.8, 1, 1.3, 1.5, 2, 2.4],
+  body: [0, 0, 0.2, 0.3, 0.4, 0.5, 0.7, 0.8, 1, 1.1],
+  /** No foe's attack is raised past this. */
+  maxAtk: 6,
+};
+
+/** A whole number out of `n`: its fraction is the chance of one more. */
+const some = (n: number, r: () => number) => Math.floor(n) + (r() < n % 1 ? 1 : 0);
+
+/** Hardens the ordinary foes of a quest of this order (in place). */
+export function hardenFoes(foes: readonly MonsterPlacement[], order: number, r: () => number) {
+  const at = Math.max(0, Math.min(HARDENED.atk.length - 1, order));
+  for (const m of foes) {
+    const base = MONSTERS[m.type];
+    m.atk = Math.max(m.atk ?? base.atk, Math.min(HARDENED.maxAtk, (m.atk ?? base.atk) + some(HARDENED.atk[at], r)));
+    m.body = (m.body ?? base.body) + some(HARDENED.body[at], r);
+  }
+}

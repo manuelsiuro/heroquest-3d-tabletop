@@ -71,6 +71,8 @@ interface Haunting {
   /** The share of the rooms they hold, and the chance of a named foe. */
   share: number;
   named: number;
+  /** A band's threat, times this at most, is what replaces it. */
+  room: number;
   /** Kinds that come later (a quest's wanderer, its triggers), whose models count too. */
   later?: readonly MonsterType[];
   /** Tells the bands apart: a room's letter, or '.' for a monster left as it is (a corridor's). */
@@ -79,10 +81,10 @@ interface Haunting {
 
 /** Hands some of a generated floor's rooms to habitats that suit it (dice of its own, so the rest of the floor comes out the same). */
 export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: Biome, roomOf: Haunting['roomOf']): HabitatId[] =>
-  hauntRooms(monsters, { r: floorRand(spec, attempt, STREAM.creatures), depth, homes: habitatsFor(biome, depth), share: HAUNT.share, named: HAUNT.named, roomOf });
+  hauntRooms(monsters, { r: floorRand(spec, attempt, STREAM.creatures), depth, homes: habitatsFor(biome, depth), share: HAUNT.share, named: HAUNT.named, room: HAUNT.room, roomOf });
 
 /** Hands some of the bands to habitats (in place) and returns the names of those drawn. */
-export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, later = [], roomOf }: Haunting): HabitatId[] {
+export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, room, later = [], roomOf }: Haunting): HabitatId[] {
   const drawn: HabitatId[] = [];
   const homes = [...suited];
   const wanted = r() < HAUNT.second ? 2 : 1;
@@ -130,14 +132,14 @@ export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suit
   const locals = drawn.flatMap((id): CreatureId[] => (HABITATS[id] as Habitat).kinds);
   if (r() < named) alone(NAMED);
   if (r() < HAUNT.beast[Math.min(depth, HAUNT.beast.length - 1)]) {
-    const room = Math.max(0, ...rooms.map((b) => threatOf(b))) * HAUNT.room;
-    alone(locals.filter((k) => threatOf([{ type: k }]) > room));
+    const most = Math.max(0, ...rooms.map((b) => threatOf(b))) * room;
+    alone(locals.filter((k) => threatOf([{ type: k }]) > most));
   }
 
   // the kinds met on this floor
   const pool = locals.filter((k) => tierWeight(tierOf(k), depth) > 0);
   const kinds: CreatureId[] = [];
-  const usual = (rooms.map((b) => threatOf(b)).sort((a, b) => a - b)[Math.floor(rooms.length / 2)] ?? 0) * HAUNT.room;
+  const usual = (rooms.map((b) => threatOf(b)).sort((a, b) => a - b)[Math.floor(rooms.length / 2)] ?? 0) * room;
   while (kinds.length < HAUNT.kinds && pool.length) {
     // the first few are such as an ordinary room can hold, so that the habitat is met at all
     const small = kinds.length < HAUNT.small ? locals.filter((k) => !kinds.includes(k) && fits(k) && threatOf([{ type: k }]) <= usual) : [];
@@ -152,7 +154,7 @@ export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suit
   for (const band of rooms) {
     // (at least one room is theirs)
     if (held && r() >= share) continue;
-    const most = threatOf(band) * HAUNT.room;
+    const most = threatOf(band) * room;
     const group: MonsterType[] = [];
     while (group.length < band.length) {
       const next = kinds.filter((k) => threatOf([...group, k].map((type) => ({ type }))) <= most);

@@ -55,6 +55,10 @@ export const BELLFIELD: QuestDef = {
     { type: 'scythe_wizard', x: 20, y: 11, fixed: true },
     { id: 'bellringer', type: 'barrowguard_wight', name: 'boss.bellringer', boss: true, x: 19, y: 2, body: 3, atk: 2, def: 1 },
     { type: 'linen_walker', x: 21, y: 4 },
+    { type: 'ghoul', x: 16, y: 1 },
+    { type: 'skeleton', x: 8, y: 7 },
+    { type: 'skeleton', x: 15, y: 7 },
+    { type: 'linen_walker', x: 18, y: 8 },
   ],
   chests: [
     { id: 'clapper_chest', x: 22, y: 2, gold: 60, relic: 'silver_clapper' },
