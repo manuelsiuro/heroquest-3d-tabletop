@@ -2,6 +2,9 @@
 // budgets, and every entry answers one prompt of json/.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { ENTRY_OF, PROMPTS } from '../dev/catalogueSource';
@@ -12,6 +15,23 @@ import { BONES, CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import { readGlb } from '../src/render/models/glbHeader';
 
 const pub = join(__dirname, '../public');
+
+/** The share of its texture a model's painted part covers (its triangles' area in the picture, added up). */
+async function textureUsed(buf: Uint8Array): Promise<number> {
+  await MeshoptDecoder.ready;
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder }).readBinary(buf);
+  let used = 0;
+  for (const p of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+    if (!p.getMaterial()?.getBaseColorTexture()) continue;
+    const uv = p.getAttribute('TEXCOORD_0')!;
+    const at = (i: number) => uv.getElement(p.getIndices()!.getScalar(i), [0, 0]);
+    for (let i = 0; i < p.getIndices()!.getCount(); i += 3) {
+      const [a, b, c] = [at(i), at(i + 1), at(i + 2)];
+      used += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
+    }
+  }
+  return used;
+}
 
 describe('catalogue', () => {
   it('reads all 526 prompts, each once', () => {
@@ -78,6 +98,8 @@ describe('catalogue', () => {
       // packing gives each mesh its own bind matrices, so a see-through layer adds a skin: both must follow the same bones
       expect(json.skins).toHaveLength(draws);
       for (const skin of json.skins) expect(skin.joints).toEqual(json.skins[0].joints);
+      // a layout gone wrong squeezes the whole figure into a few texels: it comes out in one flat colour
+      expect(await textureUsed(new Uint8Array(buf)), 'share of the texture used').toBeGreaterThan(0.08);
       const names = json.nodes.map((n: { name?: string }) => n.name);
       for (const b of [...BONES, 'focus']) expect(names, `bone ${b}`).toContain(b);
       const clips = (json.animations ?? []).map((a: { name: string }) => a.name);

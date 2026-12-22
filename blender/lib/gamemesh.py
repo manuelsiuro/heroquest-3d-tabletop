@@ -95,7 +95,7 @@ def _uv_area(me, uv):
     return out
 
 
-def _join_scraps(low, small=14):
+def _join_scraps(low, method, small=14):
     """Lays the texture out again in fewer pieces: a scrap of a few triangles joins the neighbour it shares the
     longest border with, if both face about the same way. Relief breaks wherever two pieces meet."""
     from bpy_extras import mesh_utils
@@ -153,7 +153,7 @@ def _join_scraps(low, small=14):
     was = uv.reshape(-1, 2).copy()
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.unwrap(method='ANGLE_BASED', fill_holes=True, margin=0.003)
+    bpy.ops.uv.unwrap(method=method, fill_holes=True, margin=0.003)
     bpy.ops.object.mode_set(mode='OBJECT')
     for e in me.edges:
         e.use_seam = False
@@ -177,6 +177,25 @@ def _join_scraps(low, small=14):
 
 
 def unwrap(low, careful=False):
+    """Lays the texture out. Joining scraps can blow one piece up and squeeze all the others to nothing
+    (whole creatures came out in one flat colour): the result is measured, and laid out another way if so."""
+    me = low.data
+    k = np.empty(len(me.polygons), dtype=np.float32)
+    me.attributes['uvk'].data.foreach_get('value', k)
+    me.attributes.remove(me.attributes['uvk'])
+    used = 0.0
+    for method in ('ANGLE_BASED', 'CONFORMAL', None) if careful else (None,):
+        _lay_out(low, k, method)
+        uv = np.empty(len(me.loops) * 2, dtype=np.float32)
+        me.uv_layers.active.data.foreach_get('uv', uv)
+        used = float(_uv_area(me, uv.reshape(-1, 2)).sum())
+        if used > 0.08:  # (false for a layout that is not a number, too)
+            return
+        print(f'  layout {method}: only {used:.4f} of the texture used')
+    raise RuntimeError(f'{low.name}: no usable texture layout')
+
+
+def _lay_out(low, k, method):
     from bpy_extras import mesh_utils
 
     # big islands bake best, but a curled part (a rolled scroll, a tail) can fold over itself: its two
@@ -196,8 +215,8 @@ def unwrap(low, careful=False):
         if best[0] < 0.001:
             break
     low.data.uv_layers.active.data.foreach_set('uv', best[1])
-    if careful:
-        _join_scraps(low)
+    if method:
+        _join_scraps(low, method)
         uv = np.empty(len(low.data.loops) * 2, dtype=np.float32)
         low.data.uv_layers.active.data.foreach_get('uv', uv)
         if _overlap(low.data, uv.reshape(-1, 2)) > max(0.004, best[0]):  # a joined piece folds over itself
@@ -210,8 +229,6 @@ def unwrap(low, careful=False):
     bpy.ops.object.mode_set(mode='OBJECT')
     # more texture for the parts that deserve it (faces), less for the base
     me = low.data
-    k = np.empty(len(me.polygons), dtype=np.float32)
-    me.attributes['uvk'].data.foreach_get('value', k)
     uv = np.empty(len(me.loops) * 2, dtype=np.float32)
     me.uv_layers.active.data.foreach_get('uv', uv)
     uv = uv.reshape(-1, 2)
@@ -223,7 +240,6 @@ def unwrap(low, careful=False):
         c = uv[loops].mean(axis=0)
         uv[loops] = c + (uv[loops] - c) * f
     me.uv_layers.active.data.foreach_set('uv', uv.ravel())
-    me.attributes.remove(me.attributes['uvk'])
     kit.activate(low)
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
