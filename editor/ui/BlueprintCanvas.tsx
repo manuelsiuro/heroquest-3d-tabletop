@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
 import { buildBoard, DIR_OF, EDGE_WALL } from '../../src/engine/board';
-import type { Cast } from '../../src/engine/casting';
+import { isStoryFoe, type Cast } from '../../src/engine/casting';
 import { DX, DY, type QuestDef } from '../../src/engine/types';
 import { castAt } from '../core/cast';
 import {
@@ -21,7 +21,7 @@ import {
   TRAP_CATALOG,
 } from '../core/catalog';
 import { isFloorChar, isRoomChar, mapSize, resolveChar } from '../core/grid';
-import { doorAtEdge, doorDefFromPreset, entitiesAtTile, isStoryFoe } from '../core/ops';
+import { doorAtEdge, doorIsPreset, entitiesAtTile } from '../core/ops';
 import { terrainMapFromQuest } from '../core/terrain';
 import type { DoorSide, LayerFlags, Selection, ToolId, ToolOptions } from '../core/types';
 import type { ReachabilityMap } from '../core/validate';
@@ -1056,18 +1056,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
             isFloorChar(quest.map[ny][nx] ?? '#') &&
             b.region[edge.y * b.w + edge.x] !== b.region[ny * b.w + nx];
           const exIdx = doorAtEdge(quest, edge.x, edge.y, edge.d);
-          let willRemove = false;
-          if (exIdx >= 0) {
-            const cur = quest.doors[exIdx];
-            const nd = doorDefFromPreset(edge.x, edge.y, edge.d, toolOpts.doorPreset, toolOpts.doorLock);
-            willRemove =
-              Boolean(cur.secret) === Boolean(nd.secret) &&
-              Boolean(cur.illusory) === Boolean(nd.illusory) &&
-              Boolean(cur.portcullis) === Boolean(nd.portcullis) &&
-              cur.lock === nd.lock &&
-              Boolean(cur.stuck) === Boolean(nd.stuck) &&
-              Boolean(cur.rune) === Boolean(nd.rune);
-          }
+          const willRemove = exIdx >= 0 && doorIsPreset(quest.doors[exIdx], toolOpts.doorPreset, toolOpts.doorLock);
           ctx.save();
           ctx.translate(emx * z, emy * z);
           if (!horiz) ctx.rotate(Math.PI / 2);

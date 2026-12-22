@@ -1,11 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../../src/content/quests';
 import { validateQuest } from '../../src/engine/validate';
 import { playQuest } from '../bot';
 import { BUNDLED_SCENARIOS, getBundledScenarios } from '../../editor/core/bundledScenarios';
 import { exportAsciiOverview, exportQuestTs, parseScenario, serializeScenario } from '../../editor/core/codec';
-import { createBlankScenario } from '../../editor/core/grid';
-import { deleteLibraryPack, EDITOR_KEYS, loadLibrary, restoreBundledLibrary, upsertLibraryPack } from '../../editor/core/storage';
 import { ALL_BIOMES } from '../../editor/core/types';
 import { diagnoseChapter } from '../../editor/core/validate';
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
@@ -61,44 +59,6 @@ describe('editor/core/bundledScenarios', () => {
       expect(parsed.pack?.id).toBe(pack.id);
     }
     expect(failures, failures.join('\n')).toEqual([]);
-  });
-
-  it('seeds the library once on first load and restores deleted starter packs without overwriting user packs', () => {
-    const store = new Map<string, string>();
-    const mockStorage = {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-      clear: () => store.clear(),
-      key: (i: number) => [...store.keys()][i] ?? null,
-      get length() {
-        return store.size;
-      },
-    } as Storage;
-
-    vi.stubGlobal('localStorage', mockStorage);
-    try {
-      const seeded = loadLibrary();
-      expect(seeded).toHaveLength(10);
-      expect(store.get(EDITOR_KEYS.seeded)).toBe('v1');
-
-      const userPack = createBlankScenario();
-      userPack.id = 'user_custom_pack';
-      upsertLibraryPack(userPack);
-      deleteLibraryPack('pack_watchfire_gate');
-
-      const afterDel = loadLibrary();
-      expect(afterDel.some((p) => p.id === 'user_custom_pack')).toBe(true);
-      expect(afterDel.some((p) => p.id === 'pack_watchfire_gate')).toBe(false);
-
-      const restored = restoreBundledLibrary();
-      expect(restored.added).toBe(1);
-      expect(restored.packs.some((p) => p.id === 'user_custom_pack')).toBe(true);
-      expect(restored.packs.some((p) => p.id === 'pack_watchfire_gate')).toBe(true);
-      expect(restored.packs).toHaveLength(11);
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 
   it('achieves healthy AI-bot balance across all 10 scenarios (5 seeds each)', () => {

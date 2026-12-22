@@ -88,3 +88,6 @@ function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPl
 
 const tradersOf = (q: QuestDef, depth: number, r: () => number): TraderState[] =>
   (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: traderStock(t.trader, depth, r) }));
+
+// the editor marks them, and shows them apart from what is drawn
+export { story as isStoryFoe };

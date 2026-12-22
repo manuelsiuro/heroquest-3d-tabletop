@@ -77,7 +77,7 @@ fig.finish()
 
 `detail=` gives a part a bigger share of triangles; `uv=` a bigger share of the texture.
 
-Things the eighteen figures taught us:
+Things the figures taught us:
 
 - **Glow is geometry.** The glow bake reads a part's one emission colour, so runes, veins and eye
   slits are separate thin parts laid on (or sunk into) the surface. Only the colour reaches the
@@ -128,22 +128,22 @@ Things the eighteen figures taught us:
 
 ## Item pictures
 
-`items.py` models the Armory items with the same kit (`lib/kit.py` shapes, `lib/mats.py`
+`items.py` models the plain gear, belt items, trinkets and valuables with the same kit (`lib/kit.py` shapes, `lib/mats.py`
 paint) and renders each alone: Cycles, 96 samples with denoising, a warm key light, a cool fill
 and an ember rim, transparent background, 384 px, saved as WebP to `public/items/<id>.webp`.
 `SHOW` sets each item's turn and how much of the frame it fills. Run it with `npm run items`
 (or `npm run items -- <id> …`); it also saves `src/items.blend` with every item side by side.
 
-The Armory has sixteen pictures (`ITEMS`: weapons, armour, and consumables such as the fire flask,
-smoke bomb, ember scroll and lantern oil), and `TRINKETS` holds ten small magical keepsakes (buckle,
+Gear and belt items are in `ITEMS` ( weapons, armour, and consumables such as the fire flask,
+smoke bomb, ember scroll and lantern oil); the rarer belt items, valuables and four trinkets in `DELVE`; `TRINKETS` holds ten small magical keepsakes (buckle,
 bloodstone, owl lens, iron knot, cinder ring, gambler's coin, ward sigil, hunter's fang, lantern
 shard, quickdraw glove), rendered the same way to the same folder. Glowing parts (liquid fire,
 embers, the ward rune) use low emission so they read as orange or blue rather than blowing out to
-white. `npm run items -- trinkets` (or `items`) renders one list only.
+white. `npm run items -- trinkets` (or `items`, `delve`) renders one list only.
 
 ## Catalogue models
 
-`recipes/<batch>.py` builds the Deep Vaults' catalogue (see the main README) from shared parts:
+`recipes/<batch>.py` builds the catalogue of creatures and finds (see the main README) from shared parts:
 
 | File | What it gives |
 |---|---|

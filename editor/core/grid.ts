@@ -4,7 +4,7 @@ import { shapeMask } from '../../src/content/delve/roomShapes';
 import { DIR_OF, furnitureTiles } from '../../src/engine/board';
 import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
-import type { PaintTarget, ResizeAnchorOpt, ScenarioChapter, ScenarioPack } from './types';
+import { MAP_MAX, type PaintTarget, type ResizeAnchorOpt, type ScenarioChapter, type ScenarioPack } from './types';
 
 const ROOM_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -12,13 +12,6 @@ export function mapSize(q: QuestDef): { w: number; h: number } {
   const h = q.map.length;
   const w = h > 0 ? Math.max(...q.map.map((r) => r.length)) : 0;
   return { w, h };
-}
-
-export function charAt(q: QuestDef, x: number, y: number): string {
-  if (y < 0 || y >= q.map.length) return '#';
-  const row = q.map[y];
-  if (x < 0 || x >= row.length) return '#';
-  return row[x];
 }
 
 export function isRoomChar(c: string): boolean {
@@ -64,8 +57,8 @@ export function createBlankQuest(opts: { id?: string; order?: number; w?: number
   const reqW = opts.w ?? 17;
   const reqH = opts.h ?? 11;
   if (reqW !== 17 || reqH !== 11) {
-    const w = Math.max(11, Math.min(256, reqW));
-    const h = Math.max(7, Math.min(256, reqH));
+    const w = Math.max(11, Math.min(MAP_MAX, reqW));
+    const h = Math.max(7, Math.min(MAP_MAX, reqH));
     const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
     const cy = Math.floor(h / 2);
     for (let y = Math.max(1, cy - 2); y <= Math.min(h - 2, cy + 2); y++) {
@@ -155,11 +148,11 @@ export function createBlankChapter(id = 'custom_quest', order = 0): ScenarioChap
       title: { en: 'Untitled Vault', fr: 'Caveau sans titre' },
       brief: {
         en: 'Torchlight catches damp ash on the threshold. Ready your steel and step below.',
-        fr: 'La lueur des torches éclaire la cendre humide sur le seuil. Préparez vos armes et descendez.',
+        fr: 'La lueur des torches éclaire la cendre humide sur le seuil. Prépare tes armes et descends.',
       },
       goal: {
         en: 'Reach the stair in the eastern crypt.',
-        fr: 'Atteignez l’escalier dans la crypte orientale.',
+        fr: 'Atteins l’escalier dans la crypte orientale.',
       },
       bosses: {},
       relics: {},
@@ -324,6 +317,7 @@ export function floodFillTile(q: QuestDef, sx: number, sy: number, ch: string, t
 
 export function pruneUnusedThemes(q: QuestDef): QuestDef {
   const used = new Set(usedRoomLetters(q));
+  if (Object.keys({ ...q.themes, ...q.roomShapes }).every((k) => used.has(k))) return q;
   const themes: Record<string, Theme> = {};
   for (const [k, v] of Object.entries(q.themes)) {
     if (used.has(k)) themes[k] = v;
@@ -356,6 +350,39 @@ export function renameRoomLetter(q: QuestDef, from: string, to: string): QuestDe
   }
   return { ...q, map: rows, themes, ...(roomShapes ? { roomShapes } : {}) };
 }
+
+/** Tiles where nobody may start: something stands, hangs or lies there, or the ground is no plain floor. */
+function takenTiles(q: QuestDef): Set<string> {
+  const at = (o: { x: number; y: number }): [number, number] => [o.x, o.y];
+  return new Set(
+    [
+      ...q.start,
+      ...(q.exit ? [q.exit] : []),
+      ...[q.companion ?? [], q.monsters, q.chests, q.traders ?? [], q.traps, q.props ?? [], q.keys ?? [], ...(q.triggers ?? []).map((t) => t.spawn)].flat().map(at),
+      ...[...q.furniture, ...(q.terrain ?? [])].flatMap(furnitureTiles),
+      ...(q.pieces ?? []).flatMap((p) => p.tiles ?? [at(p)]),
+    ].map(([x, y]) => `${x},${y}`)
+  );
+}
+
+/** Completes the four start tiles with free floor, the nearest to the first (or to `near`). */
+export function fillStarts(q: QuestDef, near: [number, number] | undefined = q.start[0]): QuestDef {
+  if (q.start.length >= 4) return q;
+  const taken = takenTiles(q);
+  const free: Array<[number, number]> = [];
+  q.map.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (isFloorChar(row[x]) && !taken.has(`${x},${y}`)) free.push([x, y]);
+  });
+  const [cx, cy] = near ?? free.find(([x, y]) => isRoomChar(q.map[y][x])) ?? [0, 0];
+  const far = ([x, y]: [number, number]) => Math.abs(x - cx) + Math.abs(y - cy);
+  const more = free.sort((a, b) => far(a) - far(b)).slice(0, 4 - q.start.length);
+  return more.length ? { ...q, start: [...q.start, ...more] } : q;
+}
+
+/** How many things a quest's lists hold, to say what a resize or a shift would lose. */
+export const countObjects = (q: QuestDef): number =>
+  [q.doors, q.monsters, q.chests, q.traders, q.furniture, q.traps, q.props, q.keys, q.sidequests, ...(q.triggers ?? []).map((t) => t.spawn), ...(q.pieces ?? []).map((p) => p.tiles ?? [p])]
+    .reduce((n, list) => n + (list?.length ?? 0), 0) + (q.exit ? 1 : 0) + (q.companion ? 1 : 0);
 
 function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: number): QuestDef {
   const inBounds = (x: number, y: number) => x >= 0 && y >= 0 && x < newW && y < newH;
@@ -393,33 +420,19 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
   }
   const terrain = compressTerrainRects(shiftedTerrain, newW, newH);
 
-  const pieces = q.pieces
-    ?.map((p) => {
-      if (p.type === 'bridge') {
-        const rawTiles = p.tiles ?? [[p.x, p.y]];
-        const tiles = rawTiles.map(([tx, ty]): [number, number] => [tx + dx, ty + dy]).filter(([tx, ty]) => inBounds(tx, ty));
-        if (!tiles.length) return null;
-        const [bx, by] = tiles[0];
-        const base = { ...p, x: bx, y: by, tiles };
-        if (base.door) {
-          const nextDoor = doorRemap.get(base.door);
-          if (nextDoor) base.door = nextDoor;
-          else delete base.door;
-        }
-        return base;
-      }
-      const nx = p.x + dx;
-      const ny = p.y + dy;
-      if (!inBounds(nx, ny)) return null;
-      const base = { ...p, x: nx, y: ny };
-      if (base.door) {
-        const nextDoor = doorRemap.get(base.door);
-        if (nextDoor) base.door = nextDoor;
-        else delete base.door;
-      }
-      return base;
-    })
-    .filter((p): p is NonNullable<typeof p> => p !== null);
+  const pieces = (q.pieces ?? []).flatMap((p) => {
+    const tiles = (p.type === 'bridge' ? (p.tiles ?? [[p.x, p.y]]) : [[p.x, p.y]])
+      .map(([tx, ty]): [number, number] => [tx + dx, ty + dy])
+      .filter(([tx, ty]) => inBounds(tx, ty));
+    if (!tiles.length) return [];
+    const base = { ...p, x: tiles[0][0], y: tiles[0][1], ...(p.type === 'bridge' ? { tiles } : {}) };
+    if (base.door) {
+      const door = doorRemap.get(base.door);
+      if (door) base.door = door;
+      else delete base.door;
+    }
+    return [base];
+  });
 
   const sidequests = q.sidequests
     ?.map((sq) => {
@@ -441,57 +454,33 @@ function shiftEntities(q: QuestDef, dx: number, dy: number, newW: number, newH: 
     })
     .filter((sq): sq is NonNullable<typeof sq> => sq !== null);
 
-  const startTaken = new Set<string>();
-  const keptStarts: Array<[number, number]> = [];
-  for (const [x, y] of q.start) {
-    const nx = x + dx;
-    const ny = y + dy;
-    const key = `${nx},${ny}`;
-    if (inBounds(nx, ny) && isFloorChar(q.map[ny]?.[nx] ?? '#') && !startTaken.has(key)) {
-      keptStarts.push([nx, ny]);
-      startTaken.add(key);
-    }
-  }
-  // Refill any clipped hero starts onto distinct free floor tiles rather than stacking on # border
-  if (keptStarts.length < q.start.length) {
-    const occ = new Set<string>(startTaken);
-    for (const f of furniture) for (const [tx, ty] of furnitureTiles(f)) occ.add(`${tx},${ty}`);
-    for (const t of q.traders ?? []) occ.add(`${t.x + dx},${t.y + dy}`);
-    for (let y = 0; y < newH && keptStarts.length < q.start.length; y++) {
-      for (let x = 0; x < newW && keptStarts.length < q.start.length; x++) {
-        if (!isFloorChar(q.map[y]?.[x] ?? '#')) continue;
-        const k = `${x},${y}`;
-        if (occ.has(k)) continue;
-        keptStarts.push([x, y]);
-        occ.add(k);
-      }
-    }
-  }
+  /** The entries still on the map, moved; an optional list left empty goes. */
+  const moved = <T extends { x: number; y: number }>(list: T[]): T[] => list.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy })).filter((o) => inBounds(o.x, o.y));
+  const orNone = <T>(list: T[] | undefined): T[] | undefined => (list?.length ? list : undefined);
 
   const shifted: QuestDef = {
     ...q,
-    start: keptStarts,
+    start: q.start.map(([x, y]): [number, number] => [x + dx, y + dy]).filter(([x, y]) => inBounds(x, y)),
     exit: q.exit && inBounds(q.exit[0] + dx, q.exit[1] + dy) ? [q.exit[0] + dx, q.exit[1] + dy] : undefined,
-    companion:
-      q.companion && inBounds(q.companion.x + dx, q.companion.y + dy)
-        ? { x: q.companion.x + dx, y: q.companion.y + dy }
-        : undefined,
+    companion: q.companion && moved([q.companion])[0],
     doors: mappedDoors,
-    monsters: q.monsters.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })).filter((m) => inBounds(m.x, m.y)),
-    chests: q.chests.map((c) => ({ ...c, x: c.x + dx, y: c.y + dy })).filter((c) => inBounds(c.x, c.y)),
-    ...(q.traders ? { traders: q.traders.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })).filter((t) => inBounds(t.x, t.y)) } : {}),
+    monsters: moved(q.monsters),
+    chests: moved(q.chests),
+    traders: orNone(moved(q.traders ?? [])),
     furniture,
-    traps: q.traps.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })).filter((t) => inBounds(t.x, t.y)),
-    props: q.props?.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy })).filter((p) => inBounds(p.x, p.y)),
-    terrain: terrain.length ? terrain : undefined,
-    pieces: pieces?.length ? pieces : undefined,
-    keys: q.keys?.map((k) => ({ ...k, x: k.x + dx, y: k.y + dy })).filter((k) => inBounds(k.x, k.y)),
-    triggers: q.triggers?.map((tr) => ({
-      ...tr,
-      spawn: tr.spawn.map((sp) => ({ ...sp, x: sp.x + dx, y: sp.y + dy })).filter((sp) => inBounds(sp.x, sp.y)),
-    })),
-    sidequests: sidequests?.length ? sidequests : undefined,
+    traps: moved(q.traps),
+    props: orNone(moved(q.props ?? [])),
+    terrain: orNone(terrain),
+    pieces: orNone(pieces),
+    keys: orNone(moved(q.keys ?? [])),
+    triggers: q.triggers?.map((tr) => ({ ...tr, spawn: moved(tr.spawn) })),
+    sidequests: orNone(sidequests),
   };
+  // a hero whose start was cut off gets another, by the others or where the start used to be
+  if (shifted.start.length < q.start.length) {
+    const [x, y] = shifted.start[0] ?? [q.start[0][0] + dx, q.start[0][1] + dy];
+    return pruneUnusedThemes(fillStarts(shifted, [x, y]));
+  }
   return pruneUnusedThemes(shifted);
 }
 
@@ -502,8 +491,8 @@ export function resizeMap(
   opts: ResizeAnchorOpt = { anchor: 'nw' }
 ): QuestDef {
   const { w, h } = mapSize(q);
-  const tw = Math.max(8, Math.min(256, Math.round(newW)));
-  const th = Math.max(6, Math.min(256, Math.round(newH)));
+  const tw = Math.max(8, Math.min(MAP_MAX, Math.round(newW)));
+  const th = Math.max(6, Math.min(MAP_MAX, Math.round(newH)));
   if (tw === w && th === h) return q;
 
   const dx = opts.anchor === 'nw' ? 0 : opts.anchor === 'se' ? tw - w : Math.floor((tw - w) / 2);

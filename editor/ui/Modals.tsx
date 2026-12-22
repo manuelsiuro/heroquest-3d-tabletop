@@ -153,7 +153,8 @@ export function ImportExportModal({
                 const f = e.target.files?.[0];
                 e.target.value = '';
                 if (!f) return;
-                void f.text().then((txt) => setImportText(txt));
+                setImportErr(null);
+                void f.text().then(setImportText);
               }}
             />
             <button type="button" className="ed-btn ed-btn-primary" disabled={!importText.trim()} onClick={() => doImport(importText)}>

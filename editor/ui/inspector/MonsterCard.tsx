@@ -1,0 +1,91 @@
+// The Inspector's card for a monster.
+
+import { isStoryFoe } from '../../../src/engine/casting';
+import { HABITAT_LABELS, MONSTER_CATALOG } from '../../core/catalog';
+import { moveMonster, updateMonster } from '../../core/ops';
+import { MonsterSelect } from '../Pickers';
+import { EdIcon } from '../icons';
+import { type CardProps, CheckField, CoordRow, KeySelect, ObjectHead, OptionalNumberField, TextField } from './fields';
+
+export function MonsterCard({ q, index, edit, tools }: CardProps) {
+  const m = q.monsters[index];
+  if (!m) return null;
+  const meta = MONSTER_CATALOG[m.type];
+  const summons = m.phase2Summon ?? [];
+  return (
+    <div className="ed-card">
+      <ObjectHead title={meta.label} onDuplicate={tools.onDuplicate} onDelete={tools.onDelete} />
+      <CoordRow q={q} x={m.x} y={m.y} onMove={(nx, ny) => edit((q) => moveMonster(q, index, nx, ny))} />
+      <MonsterSelect
+        label="Monster kind"
+        value={m.type}
+        onChange={(type) => edit((q) => updateMonster(q, index, { type }))}
+      />
+      {meta.habitat && <div className="ed-hint">Lives in: {HABITAT_LABELS[meta.habitat]}</div>}
+      <CheckField label="Story foe" checked={isStoryFoe(m)} disabled={isStoryFoe(m) && !m.fixed} onChange={(on) => edit((q) => updateMonster(q, index, { fixed: on || undefined }))} />
+      <div className="ed-hint">
+        {isStoryFoe(m) && !m.fixed
+          ? 'Always kept: a boss, a key carrier, or a foe with an ID or a name.'
+          : m.fixed
+            ? 'The same in every game.'
+            : !q.habitats?.length
+              ? 'The quest has no habitats, so every foe stays as placed. Set them in the Quest tab to redraw the others each game.'
+              : (q.map[m.y]?.[m.x] ?? '.') === '.'
+                ? 'Alone in a corridor: a game may put one of the creatures met in the rooms here instead, if it is not much harder. Tick this to keep it.'
+                : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
+      </div>
+      <div className="ed-field-row">
+        <TextField label="Unique ID" value={m.id} placeholder="auto" onChange={(text) => edit((q) => updateMonster(q, index, { id: text || undefined }), `mon:${index}:id`)} />
+        <TextField label="Name Key" value={m.name} placeholder="boss.foo" onChange={(text) => edit((q) => updateMonster(q, index, { name: text || undefined }), `mon:${index}:name`)} />
+      </div>
+      <div className="ed-field-row-3">
+        <OptionalNumberField label={`Body (${meta.stats.body})`} min={1} placeholder="def" value={m.body} onChange={(n) => edit((q) => updateMonster(q, index, { body: n }), `mon:${index}:body`)} />
+        <OptionalNumberField label={`Atk (${meta.stats.atk})`} min={1} placeholder="def" value={m.atk} onChange={(n) => edit((q) => updateMonster(q, index, { atk: n }), `mon:${index}:atk`)} />
+        <OptionalNumberField label={`Def (${meta.stats.def})`} min={0} placeholder="def" value={m.def} onChange={(n) => edit((q) => updateMonster(q, index, { def: n }), `mon:${index}:def`)} />
+      </div>
+      <CheckField label="Boss monster" checked={Boolean(m.boss)} onChange={(on) => edit((q) => updateMonster(q, index, { boss: on || undefined }))} />
+      {m.boss && (
+        <>
+          <OptionalNumberField label="Phase 2 Trigger HP" min={1} placeholder="e.g. 3" value={m.phase2At} onChange={(n) => edit((q) => updateMonster(q, index, { phase2At: n }), `mon:${index}:p2`)} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span className="ed-label">Phase 2 Summons</span>
+              <button
+                type="button"
+                className="ed-btn ed-btn-sm"
+                onClick={() => edit((q) => updateMonster(q, index, { phase2Summon: [...summons, 'skeleton'] }))}
+              >
+                + Add
+              </button>
+            </div>
+            {summons.map((st, si) => (
+              <div key={si} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                <MonsterSelect
+                  label={`Summon ${si + 1}`}
+                  value={st}
+                  onChange={(type) => {
+                    const next = summons.slice();
+                    next[si] = type;
+                    edit((q) => updateMonster(q, index, { phase2Summon: next }));
+                  }}
+                />
+                <button
+                  type="button"
+                  className="ed-btn ed-btn-ghost ed-btn-sm ed-btn-icon"
+                  aria-label={`Remove summon ${si + 1}`}
+                  onClick={() => {
+                    const next = summons.filter((_, i) => i !== si);
+                    edit((q) => updateMonster(q, index, { phase2Summon: next }));
+                  }}
+                >
+                  <EdIcon name="close" size={11} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <KeySelect label="Carries Key" none="none" value={m.key} onChange={(key) => edit((q) => updateMonster(q, index, { key }))} />
+    </div>
+  );
+}

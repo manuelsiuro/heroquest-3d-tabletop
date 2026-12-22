@@ -7,10 +7,9 @@ import { tierOf, tierWeight } from '../../src/content/bestiary/haunting';
 import { questDepth } from '../../src/content/depth';
 import { FINDS, FIND_IDS, type FindId } from '../../src/content/finds/finds';
 import { slotOf, type FindSlot } from '../../src/content/finds/powers';
-import { ITEMS } from '../../src/content/items';
 import { MONSTERS, type MonsterDef } from '../../src/content/monsters';
 import { SOLID_PIECE } from '../../src/content/pieces';
-import { CAPTIVES, CHAMPIONS, SIDE_RELICS } from '../../src/content/sidequests';
+import { CAPTIVES, SIDE_RELICS } from '../../src/content/sidequests';
 import { TRADERS, TRADER_IDS, type Trade, type TraderId } from '../../src/content/traders';
 import {
   BELT_ITEMS,
@@ -125,7 +124,7 @@ const MONSTER_LABELS: Record<BaseMonster, { short: string; color: string }> = {
 };
 
 /** Text as the search boxes compare it: no case, no accents, plain apostrophes. */
-export const foldText = (s: string): string =>
+const foldText = (s: string): string =>
   s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -144,7 +143,7 @@ const NAMED_SET = new Set<string>(NAMED);
 const LORD_SET = new Set<string>(LORD_IDS);
 
 /** A colour for each habitat (evenly spread hues), violet for named foes, gold for lords. */
-export const habitatColor = (id: HabitatId): string => `hsl(${Math.round((HABITAT_IDS.indexOf(id) * 360) / HABITAT_IDS.length)}, 42%, 60%)`;
+const habitatColor = (id: HabitatId): string => `hsl(${Math.round((HABITAT_IDS.indexOf(id) * 360) / HABITAT_IDS.length)}, 42%, 60%)`;
 
 /** "Mudcreek Goblin": MG. */
 const initials = (label: string): string => {
@@ -411,7 +410,6 @@ export const consumableLabel = (id: ConsumableId): string =>
     .map((p) => p[0].toUpperCase() + p.slice(1))
     .join(' ');
 
-export const consumablePrice = (id: ConsumableId): number => ITEMS[id].price;
 
 export {
   CHEST_KINDS,
@@ -423,8 +421,6 @@ export {
   VALUABLES,
   SIDE_RELICS,
   CAPTIVES,
-  CHAMPIONS,
-  FIND_IDS,
   HABITAT_IDS,
   TRADER_IDS,
 };

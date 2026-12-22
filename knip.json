@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/main.tsx", "dev/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "vite-sw.ts"],
-  "project": ["src/**/*.{ts,tsx}", "dev/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
+  "entry": ["src/main.tsx", "editor/main.tsx", "dev/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "vite-sw.ts"],
+  "project": ["{src,editor}/**/*.{ts,tsx}", "dev/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
   "ignoreExportsUsedInFile": { "interface": true, "type": true },
   "ignoreDependencies": ["tailwindcss"],
   "ignoreBinaries": ["rsvg-convert"]

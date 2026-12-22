@@ -32,6 +32,8 @@ for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process
   for (const p of q.props ?? []) grid[p.y][p.x] = 'Ω';
   for (const m of q.monsters) grid[m.y][m.x] = m.boss ? '!' : (MON[m.type] ?? 'm');
   q.start.forEach(([x, y], i) => (grid[y][x] = String(i + 1)));
+  for (const k of q.keys ?? []) grid[k.y][k.x] = '?';
+  for (const t of q.traders ?? []) grid[t.y][t.x] = 'T';
   if (q.exit) grid[q.exit[1]][q.exit[0]] = '>';
   if (q.companion) grid[q.companion.y][q.companion.x] = '@';
   // doors drawn on the tile on their 'from' side as an arrow
@@ -51,10 +53,10 @@ for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process
     console.log(`trigger ${tr.id}: ${when}: ${what}`);
   }
   if (q.roomShapes) console.log('shapes ' + Object.entries(q.roomShapes).map(([ch, sh]) => `${ch} ${sh}`).join(', '));
-  console.log(`${q.monsters.length} monsters, ${q.chests.length} chests, wanderer ${q.wanderer}`);
+  console.log(`${q.monsters.length} monsters, ${q.chests.length} chests, wanderer ${q.wanderer}, habitats ${q.habitats?.join(', ') ?? 'none'}, traders ${q.traders?.map((t) => t.trader).join(', ') ?? 'none'}`);
   // the legend comes from the glyph tables, so a new monster, terrain or piece shows up in it
   const legend = (t: Record<string, string>) => Object.entries(t).map(([id, g]) => `${g} ${id}`).join('  ');
-  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion');
+  console.log('key: ▒ furniture  ^ trap  ¢ chest  $ relic  Ω altar  ! boss  > exit  @ companion  ? key  T trader  m a catalogue creature');
   console.log(`     ${legend(MON)}`);
   console.log(`     ${legend(GROUND)}  ${legend(PIECE)}`);
   const errs = validateQuest(q);

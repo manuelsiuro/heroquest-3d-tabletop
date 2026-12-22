@@ -6,62 +6,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { shapeMask } from '../../src/content/delve/roomShapes';
 import { ELITE_TRAITS, KEY_COLORS, type EliteTrait } from '../../src/engine/types';
-import { BIOME_DEFS, ROOM_THEMES, floorKindOf, wallScaleOf, wallStyleOf, type RoomTheme } from '../../src/render/biomes';
-import { wallMaterial } from '../../src/render/materials';
-import { atlas, floorSet, rockMaterial, wallSet, waterMaterial } from '../../src/render/scene/environ';
-import {
-  createCaptiveRig,
-  createCompanionRig,
-  createTraderRig,
-  createHeroRig,
-  createMonsterRig,
-  loadFigures,
-  monsterFigures,
-} from '../../src/render/models';
-import { createChestKind } from '../../src/render/models/treasure';
-import {
-  createKey,
-  createRunestone,
-  createSconce,
-  createSecretSign,
-  createWorkedDoor,
-  type SwitchPiece,
-  type WorkedDoor,
-} from '../../src/render/models/doorworks';
 import { createEliteAura, type AuraProp } from '../../src/render/models/eliteAura';
-import { createFurniture } from '../../src/render/models/furniture';
-import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../../src/render/models/furnishPieces';
-import { createAltar, createChest, createDoor, createStairs, createTrap } from '../../src/render/models/props';
-import {
-  createBarrel,
-  createBridge,
-  createChandelier,
-  createLever,
-  createStatue,
-  type BarrelProp,
-  type BridgeProp,
-  type ChandelierProp,
-  type LeverProp,
-  type StatueProp,
-} from '../../src/render/models/setpieces';
-import { createTerrainLayer } from '../../src/render/models/terrainTiles';
 import { BOARD_RENDER_ORDER } from '../../src/render/models/kit';
-import {
-  WALL_HEIGHT,
-  WALL_THICKNESS,
-  type AltarProp,
-  type ChestProp,
-  type DoorProp,
-  type LightAnchor,
-  type Quality,
-  type Rig,
-  type RigAnim,
-} from '../../src/render/types';
+import type { Quality, RigAnim } from '../../src/render/types';
 import type { ToolOptions } from '../core/types';
 import { previewSpecKey, type PreviewSpec } from '../runtime/previewCatalog';
 import { EdIcon } from './icons';
+import { buildPreview, type BuiltPreview } from './previewModels';
 
 const RUNE_COLORS = ['#6fd3ff', '#c88cff', '#7dffb2', '#ffd36a'] as const;
 const ELITE_TINT: Record<EliteTrait, string> = {
@@ -71,26 +23,8 @@ const ELITE_TINT: Record<EliteTrait, string> = {
   vampiric: '#d01430',
 };
 
-interface BuiltPreview {
-  root: THREE.Group;
-  dispose(): void;
-  update?(dt: number, t: number): void;
-  light?: LightAnchor;
-  door?: DoorProp;
-  workedDoor?: WorkedDoor;
-  portcullis?: PortcullisProp;
-  chest?: ChestProp;
-  altar?: AltarProp;
-  shrine?: ShrineProp;
-  barrel?: BarrelProp;
-  chandelier?: ChandelierProp;
-  lever?: LeverProp;
-  statue?: StatueProp;
-  bridge?: BridgeProp;
-  sw?: SwitchPiece;
-  rig?: Rig;
-  secretSign?: { update?(dt: number, t: number): void; dispose(): void };
-}
+/** Doors and wall sconces are looked at from the front. */
+const isOnWall = (spec: PreviewSpec) => spec.kind === 'door' || (spec.kind === 'piece' && spec.type === 'sconce');
 
 interface ModelPreview3DProps {
   spec: PreviewSpec;
@@ -104,11 +38,8 @@ interface ModelPreview3DProps {
 export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: ModelPreview3DProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const pedestalRef = useRef<THREE.Group | null>(null);
   const holderRef = useRef<THREE.Group | null>(null);
   const accentLightRef = useRef<THREE.PointLight | null>(null);
   const builtRef = useRef<BuiltPreview | null>(null);
@@ -309,11 +240,8 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
     const holder = new THREE.Group();
     scene.add(pedestal, holder);
 
-    rendererRef.current = renderer;
-    sceneRef.current = scene;
     cameraRef.current = camera;
     controlsRef.current = controls;
-    pedestalRef.current = pedestal;
     holderRef.current = holder;
     accentLightRef.current = accent;
 
@@ -364,689 +292,52 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
       envTex.dispose();
       renderer.dispose();
       if (!canvas.isConnected) renderer.forceContextLoss();
-      rendererRef.current = null;
-      sceneRef.current = null;
       cameraRef.current = null;
       controlsRef.current = null;
-      pedestalRef.current = null;
       holderRef.current = null;
       accentLightRef.current = null;
     };
   }, [disposeBuilt, buildStaticPedestal]);
 
-  // Add framing stone wall with optional doorway gap for doors / wall sconces
-  const addWallFrame = (parent: THREE.Group, withGap: boolean, owned: Array<{ dispose(): void }>) => {
-    const wallMat = wallMaterial();
-    const addSeg = (x0: number, x1: number) => {
-      const len = x1 - x0;
-      const geo = new THREE.BoxGeometry(len, WALL_HEIGHT, WALL_THICKNESS);
-      owned.push(geo);
-      const mesh = new THREE.Mesh(geo, wallMat);
-      mesh.position.set((x0 + x1) / 2, WALL_HEIGHT / 2, 0);
-      mesh.castShadow = mesh.receiveShadow = true;
-      parent.add(mesh);
-    };
-    if (withGap) {
-      addSeg(-1.12, -0.46);
-      addSeg(0.46, 1.12);
-    } else {
-      addSeg(-0.95, 0.95);
-    }
-  };
-
-  // Build current preview model whenever spec, quality, variant, cacheEpoch, or npcKind changes
+  // Build the model again whenever something it is made of changes
   useEffect(() => {
-    const holder = holderRef.current;
-    if (!holder || webglFailed) return;
+    if (!holderRef.current || webglFailed) return;
     const ticket = ++ticketRef.current;
     disposeBuilt();
     setError(null);
+    setLoading(true);
 
-    const frameKey = `${specKey}:${variantSeed}:${npcKind}`;
-    const shouldFrame = lastFramedKeyRef.current !== frameKey;
-
-    const mountBuilt = (b: BuiltPreview, camPreset: 'iso' | 'front' | 'top' = 'iso') => {
+    const mount = (b: BuiltPreview) => {
       if (ticket !== ticketRef.current || !holderRef.current) {
         b.dispose();
         return;
       }
       builtRef.current = b;
       holderRef.current.add(b.root);
-      if (shouldFrame) {
-        frameCamera(b.root, camPreset);
+      const frameKey = `${specKey}:${variantSeed}:${npcKind}`;
+      if (lastFramedKeyRef.current !== frameKey) {
+        frameCamera(b.root, isOnWall(spec) ? 'front' : 'iso');
         lastFramedKeyRef.current = frameKey;
       }
       setLoading(false);
     };
-
-    try {
-      switch (spec.kind) {
-        case 'surface': {
-          const root = new THREE.Group();
-          const owned: Array<{ dispose(): void }> = [];
-          const biomeDef = BIOME_DEFS[spec.biome];
-
-          if (spec.target === 'rock') {
-            const rockMat = rockMaterial(biomeDef.rock, biomeDef.rockGlow);
-            const blocks: Array<[number, number, number, number, number, number]> = [
-              [-0.44, 0.36, -0.44, 0.88, 0.72, 0.88],
-              [0.44, 0.28, -0.42, 0.82, 0.56, 0.82],
-              [-0.4, 0.24, 0.44, 0.8, 0.48, 0.8],
-              [0.42, 0.4, 0.4, 0.84, 0.8, 0.84],
-            ];
-            for (const [bx, by, bz, bw, bh, bd] of blocks) {
-              const g = new THREE.BoxGeometry(bw, bh, bd);
-              owned.push(g);
-              const m = new THREE.Mesh(g, rockMat);
-              m.position.set(bx, by, bz);
-              m.castShadow = m.receiveShadow = true;
-              root.add(m);
-            }
-            // subtle rock bevel rim base
-            const baseGeo = new THREE.BoxGeometry(1.78, 0.08, 1.78);
-            const baseMat = new THREE.MeshStandardMaterial({ color: biomeDef.trim, roughness: 0.9 });
-            owned.push(baseGeo, baseMat);
-            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
-            baseMesh.position.y = 0.04;
-            baseMesh.receiveShadow = true;
-            root.add(baseMesh);
-
-            mountBuilt({
-              root,
-              dispose: () => {
-                owned.forEach((o) => o.dispose());
-                root.removeFromParent();
-              },
-            });
-            break;
-          }
-
-          const rTheme: RoomTheme = spec.target === 'corridor' ? 'corridor' : spec.theme;
-          const fKind = floorKindOf(rTheme, spec.biome);
-          const fSet = floorSet(fKind, 256);
-          const fMat = atlas(fSet.material.clone(), 2);
-          owned.push(fMat);
-
-          const tileGeo = new THREE.BoxGeometry(0.99, 0.1, 0.99);
-          owned.push(tileGeo);
-          const coords: Array<[number, number]> = [
-            [0, 0],
-            [1, 0],
-            [0, 1],
-            [1, 1],
-          ];
-          const cells = new Float32Array(coords.length * 2);
-          const floorMesh = new THREE.InstancedMesh(tileGeo, fMat, coords.length);
-          owned.push(floorMesh);
-          const dummy = new THREE.Object3D();
-          const tint = new THREE.Color();
-          coords.forEach(([tx, ty], i) => {
-            dummy.position.set(tx - 0.5, 0.05, ty - 0.5);
-            dummy.rotation.set(0, fSet.turn ? ((tx * 3 + ty) % 4) * (Math.PI / 2) : 0, 0);
-            dummy.updateMatrix();
-            floorMesh.setMatrixAt(i, dummy.matrix);
-            const v = fSet.checker ? ((tx + ty) & 1) * 2 + (tx % 2) : i % 4;
-            cells[i * 2] = v % 2;
-            cells[i * 2 + 1] = 1 - Math.floor(v / 2);
-            const tone = 0.94 + (i % 3) * 0.05;
-            floorMesh.setColorAt(i, tint.setRGB(biomeDef.floor[0] * tone, biomeDef.floor[1] * tone, biomeDef.floor[2] * tone));
-          });
-          tileGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
-          floorMesh.receiveShadow = true;
-          floorMesh.castShadow = true;
-          root.add(floorMesh);
-
-          // Thin shimmering water surface on flooded rooms
-          if (ROOM_THEMES[rTheme].water) {
-            const wGeo = new THREE.PlaneGeometry(1.96, 1.96);
-            wGeo.rotateX(-Math.PI / 2);
-            owned.push(wGeo);
-            const wMesh = new THREE.Mesh(wGeo, waterMaterial());
-            wMesh.position.y = 0.118;
-            root.add(wMesh);
-          }
-
-          // Matching biome + theme corner walls (North & West edges)
-          if (showWalls) {
-            const wStyle = wallStyleOf(rTheme, spec.biome);
-            const wScale = wallScaleOf(spec.biome);
-            const wH = WALL_HEIGHT * wScale;
-            const wMat = wallSet(wStyle, biomeDef.stone, 256);
-            const capMat = new THREE.MeshStandardMaterial({ color: biomeDef.trim, roughness: 0.85 });
-            owned.push(capMat);
-
-            const nGeo = new THREE.BoxGeometry(2 + WALL_THICKNESS, wH, WALL_THICKNESS);
-            const wGeo = new THREE.BoxGeometry(WALL_THICKNESS, wH, 2);
-            const nCapGeo = new THREE.BoxGeometry(2 + WALL_THICKNESS + 0.03, 0.05, WALL_THICKNESS + 0.03);
-            const wCapGeo = new THREE.BoxGeometry(WALL_THICKNESS + 0.03, 0.05, 2 + 0.03);
-            owned.push(nGeo, wGeo, nCapGeo, wCapGeo);
-
-            const nWall = new THREE.Mesh(nGeo, wMat);
-            nWall.position.set(0, 0.1 + wH / 2, -1);
-            nWall.castShadow = nWall.receiveShadow = true;
-            const wWall = new THREE.Mesh(wGeo, wMat);
-            wWall.position.set(-1, 0.1 + wH / 2, 0);
-            wWall.castShadow = wWall.receiveShadow = true;
-            const nCap = new THREE.Mesh(nCapGeo, capMat);
-            nCap.position.set(0, 0.1 + wH + 0.02, -1);
-            const wCap = new THREE.Mesh(wCapGeo, capMat);
-            wCap.position.set(-1, 0.1 + wH + 0.02, 0);
-            root.add(nWall, wWall, nCap, wCap);
-          }
-
-          // Warm amber accent light for forge rooms so glowing joints pop
-          const light: LightAnchor | undefined =
-            rTheme === 'forge' || spec.biome === 'forge'
-              ? { position: new THREE.Vector3(0, 0.85, 0), color: 0xff8030, intensity: 1.2, flicker: 0.25 }
-              : undefined;
-
-          mountBuilt({
-            root,
-            light,
-            dispose: () => {
-              owned.forEach((o) => o.dispose());
-              root.removeFromParent();
-            },
-          });
-          break;
-        }
-
-        case 'shape': {
-          const root = new THREE.Group();
-          const owned: Array<{ dispose(): void }> = [];
-          const biomeDef = BIOME_DEFS[spec.biome];
-          const fKind = floorKindOf(spec.theme, spec.biome);
-          const fSet = floorSet(fKind, 256);
-          const fMat = atlas(fSet.material.clone(), 2);
-          owned.push(fMat);
-
-          const mask = shapeMask(spec.shape, spec.w, spec.h, spec.variant);
-          const tiles: Array<[number, number]> = [];
-          for (let ly = 0; ly < spec.h; ly++) {
-            for (let lx = 0; lx < spec.w; lx++) {
-              if (mask[ly * spec.w + lx]) tiles.push([lx, ly]);
-            }
-          }
-          const span = Math.max(spec.w, spec.h, 1);
-          const scale = Math.min(0.42, 2.15 / span);
-          const ox = (spec.w - 1) / 2;
-          const oy = (spec.h - 1) / 2;
-
-          if (tiles.length > 0) {
-            const tGeo = new THREE.BoxGeometry(0.98, 0.12, 0.98);
-            owned.push(tGeo);
-            const cells = new Float32Array(tiles.length * 2);
-            const floorMesh = new THREE.InstancedMesh(tGeo, fMat, tiles.length);
-            owned.push(floorMesh);
-            const dummy = new THREE.Object3D();
-            const tint = new THREE.Color();
-            tiles.forEach(([lx, ly], i) => {
-              dummy.position.set(lx - ox, 0.06, ly - oy);
-              dummy.rotation.set(0, fSet.turn ? ((lx * 5 + ly * 3) % 4) * (Math.PI / 2) : 0, 0);
-              dummy.updateMatrix();
-              floorMesh.setMatrixAt(i, dummy.matrix);
-              const v = fSet.checker ? ((lx + ly) & 1) * 2 + (i % 2) : (lx + ly * 3) % 4;
-              cells[i * 2] = v % 2;
-              cells[i * 2 + 1] = 1 - Math.floor(v / 2);
-              const tone = 0.94 + (i % 3) * 0.04;
-              floorMesh.setColorAt(i, tint.setRGB(biomeDef.floor[0] * tone, biomeDef.floor[1] * tone, biomeDef.floor[2] * tone));
-            });
-            tGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
-            floorMesh.receiveShadow = true;
-            floorMesh.castShadow = true;
-            root.add(floorMesh);
-
-            if (ROOM_THEMES[spec.theme].water) {
-              const wGeo = new THREE.PlaneGeometry(spec.w, spec.h);
-              wGeo.rotateX(-Math.PI / 2);
-              owned.push(wGeo);
-              const wMesh = new THREE.Mesh(wGeo, waterMaterial());
-              wMesh.position.y = 0.135;
-              root.add(wMesh);
-            }
-
-            if (showWalls) {
-              const wStyle = wallStyleOf(spec.theme, spec.biome);
-              const wMat = wallSet(wStyle, biomeDef.stone, 256);
-              const wallH = WALL_HEIGHT * wallScaleOf(spec.biome);
-              const edgeGeoH = new THREE.BoxGeometry(1.04, wallH, 0.12);
-              const edgeGeoV = new THREE.BoxGeometry(0.12, wallH, 1.04);
-              owned.push(edgeGeoH, edgeGeoV);
-              const on = (x: number, y: number) => x >= 0 && y >= 0 && x < spec.w && y < spec.h && mask[y * spec.w + x] === 1;
-              for (const [lx, ly] of tiles) {
-                if (!on(lx, ly - 1)) {
-                  const m = new THREE.Mesh(edgeGeoH, wMat);
-                  m.position.set(lx - ox, 0.12 + wallH / 2, ly - oy - 0.5);
-                  m.castShadow = m.receiveShadow = true;
-                  root.add(m);
-                }
-                if (!on(lx, ly + 1)) {
-                  const m = new THREE.Mesh(edgeGeoH, wMat);
-                  m.position.set(lx - ox, 0.12 + wallH / 2, ly - oy + 0.5);
-                  m.castShadow = m.receiveShadow = true;
-                  root.add(m);
-                }
-                if (!on(lx - 1, ly)) {
-                  const m = new THREE.Mesh(edgeGeoV, wMat);
-                  m.position.set(lx - ox - 0.5, 0.12 + wallH / 2, ly - oy);
-                  m.castShadow = m.receiveShadow = true;
-                  root.add(m);
-                }
-                if (!on(lx + 1, ly)) {
-                  const m = new THREE.Mesh(edgeGeoV, wMat);
-                  m.position.set(lx - ox + 0.5, 0.12 + wallH / 2, ly - oy);
-                  m.castShadow = m.receiveShadow = true;
-                  root.add(m);
-                }
-              }
-            }
-          }
-          root.scale.setScalar(scale);
-          mountBuilt({
-            root,
-            dispose: () => {
-              owned.forEach((o) => o.dispose());
-              root.removeFromParent();
-            },
-          });
-          break;
-        }
-
-        case 'door': {
-          const root = new THREE.Group();
-          const owned: Array<{ dispose(): void }> = [];
-          let door: DoorProp | undefined;
-          let workedDoor: WorkedDoor | undefined;
-          let portcullis: PortcullisProp | undefined;
-          let secretSign: { update?(dt: number, t: number): void; dispose(): void } | undefined;
-
-          // Always flank the door opening with side walls so secret/illusory/runeSecret slabs never z-fight at z = 0
-          addWallFrame(root, true, owned);
-
-          if (spec.preset === 'wood') {
-            door = createDoor(false, quality);
-            root.add(door.root);
-            owned.push(door);
-          } else if (spec.preset === 'secret') {
-            door = createDoor(true, quality);
-            root.add(door.root);
-            owned.push(door);
-            if (secretHint !== 'none') {
-              const sg = createSecretSign(secretHint, quality);
-              // secretSign already places cracks/draught on both wall faces (±(WALL_THICKNESS/2 + 0.004))
-              root.add(sg.root);
-              secretSign = sg;
-              owned.push(sg);
-            }
-          } else if (spec.preset === 'portcullis') {
-            portcullis = createPortcullis(quality);
-            root.add(portcullis.root);
-            owned.push(portcullis);
-          } else {
-            const wd = createWorkedDoor(
-              {
-                lock: spec.preset === 'locked' ? spec.lock : undefined,
-                stuck: spec.preset === 'stuck' ? true : undefined,
-                rune: spec.preset === 'rune' || spec.preset === 'runeSecret' ? true : undefined,
-                secret: spec.preset === 'illusory' || spec.preset === 'runeSecret',
-                illusory: spec.preset === 'illusory' ? true : undefined,
-              },
-              quality
-            );
-            if (wd) {
-              workedDoor = wd;
-              door = wd;
-              root.add(wd.root);
-              owned.push(wd);
-            } else {
-              // Matches furnish.ts fallback when createWorkedDoor returns null (e.g. runeSecret)
-              door = createDoor(true, quality);
-              root.add(door.root);
-              owned.push(door);
-            }
-          }
-          mountBuilt(
-            {
-              root,
-              door,
-              workedDoor,
-              portcullis,
-              secretSign,
-              update: (dt, t) => {
-                door?.update?.(dt, t);
-                portcullis?.update?.(dt, t);
-                secretSign?.update?.(dt, t);
-              },
-              dispose: () => {
-                owned.forEach((o) => o.dispose());
-                root.removeFromParent();
-              },
-            },
-            'front'
-          );
-          break;
-        }
-
-        case 'monster': {
-          setLoading(true);
-          // its own figure comes first; those of whatever it calls are not needed here
-          void loadFigures(monsterFigures(spec.type).slice(0, 1))
-            .then(() => {
-              if (ticket !== ticketRef.current) return;
-              const root = new THREE.Group();
-              const rig = createMonsterRig(spec.type, { seed: variantSeed, quality, boss: spec.boss });
-              root.add(rig.root);
-              mountBuilt({
-                root,
-                rig,
-                update: (dt, t) => rig.update(dt, t),
-                dispose: () => {
-                  rig.root.removeFromParent();
-                  rig.dispose();
-                  root.removeFromParent();
-                },
-              });
-            })
-            .catch((e) => {
-              if (ticket !== ticketRef.current) return;
-              setError(e instanceof Error ? e.message : 'Failed to load figure.');
-              setLoading(false);
-            });
-          break;
-        }
-
-        case 'start': {
-          setLoading(true);
-          void loadFigures([spec.hero])
-            .then(() => {
-              if (ticket !== ticketRef.current) return;
-              const root = new THREE.Group();
-              const rig = createHeroRig(spec.hero, { seed: 1, quality });
-              root.add(rig.root);
-              mountBuilt({
-                root,
-                rig,
-                update: (dt, t) => rig.update(dt, t),
-                dispose: () => {
-                  rig.root.removeFromParent();
-                  rig.dispose();
-                  root.removeFromParent();
-                },
-              });
-            })
-            .catch((e) => {
-              if (ticket !== ticketRef.current) return;
-              setError(e instanceof Error ? e.message : 'Failed to load hero.');
-              setLoading(false);
-            });
-          break;
-        }
-
-        case 'trader':
-        case 'companion': {
-          setLoading(true);
-          const npc = spec.kind === 'trader' ? spec.trader : npcKind;
-          void loadFigures([npc])
-            .then(() => {
-              if (ticket !== ticketRef.current) return;
-              const root = new THREE.Group();
-              const opts = { seed: 1, quality };
-              const rig = spec.kind === 'trader' ? createTraderRig(spec.trader, opts) : npc === 'captive' ? createCaptiveRig(opts) : createCompanionRig(opts);
-              root.add(rig.root);
-              mountBuilt({
-                root,
-                rig,
-                update: (dt, t) => rig.update(dt, t),
-                dispose: () => {
-                  rig.root.removeFromParent();
-                  rig.dispose();
-                  root.removeFromParent();
-                },
-              });
-            })
-            .catch((e) => {
-              if (ticket !== ticketRef.current) return;
-              setError(e instanceof Error ? e.message : 'Failed to load NPC.');
-              setLoading(false);
-            });
-          break;
-        }
-
-        case 'chest': {
-          const ch = spec.chestKind ? createChestKind(spec.chestKind, quality) : createChest(relicGlow, quality);
-          const root = new THREE.Group();
-          root.add(ch.root);
-          mountBuilt({
-            root,
-            chest: ch,
-            light: ch.light,
-            update: (dt, t) => ch.update?.(dt, t),
-            dispose: () => {
-              ch.dispose();
-              root.removeFromParent();
-            },
-          });
-          break;
-        }
-
-        case 'furniture': {
-          // Match src/render/scene/furnish.ts:186-190 (odd rot swaps w/h and rotates by -rot * PI/2)
-          const odd = spec.rot % 2 === 1;
-          const f = createFurniture(spec.type, odd ? spec.h : spec.w, odd ? spec.w : spec.h, variantSeed, quality);
-          f.root.rotation.y = -spec.rot * (Math.PI / 2);
-          const root = new THREE.Group();
-          root.add(f.root);
-          mountBuilt({
-            root,
-            light: f.light,
-            update: (dt, t) => f.update?.(dt, t),
-            dispose: () => {
-              f.dispose();
-              root.removeFromParent();
-            },
-          });
-          break;
-        }
-
-        case 'trap': {
-          const tProp = createTrap(spec.type);
-          const root = new THREE.Group();
-          root.add(tProp.root);
-          mountBuilt(
-            {
-              root,
-              update: (dt, t) => tProp.update?.(dt, t),
-              dispose: () => {
-                tProp.dispose();
-                root.removeFromParent();
-              },
-            },
-            'iso'
-          );
-          break;
-        }
-
-        case 'prop': {
-          const root = new THREE.Group();
-          if (spec.type === 'ward_altar') {
-            const altar = createAltar();
-            root.add(altar.root);
-            mountBuilt({
-              root,
-              altar,
-              light: altar.light,
-              update: (dt, t) => altar.update?.(dt, t),
-              dispose: () => {
-                altar.dispose();
-                root.removeFromParent();
-              },
-            });
-          } else {
-            const shrine = createShrine(quality);
-            root.add(shrine.root);
-            mountBuilt({
-              root,
-              shrine,
-              light: shrine.light,
-              update: (dt, t) => shrine.update?.(dt, t),
-              dispose: () => {
-                shrine.dispose();
-                root.removeFromParent();
-              },
-            });
-          }
-          break;
-        }
-
-        case 'terrain': {
-          const root = new THREE.Group();
-          const owned: Array<{ dispose(): void }> = [];
-          const sz = spec.brushSize;
-          const half = Math.floor((sz - 1) / 2);
-          const tiles: Array<[number, number]> = [];
-          for (let dy = 0; dy < sz; dy++) {
-            for (let dx = 0; dx < sz; dx++) {
-              tiles.push([dx - half, dy - half]);
-            }
-          }
-          // Render biome floor slab beneath non-chasm overlays so water/rubble/dark read accurately
-          if (spec.type !== 'chasm') {
-            const biomeDef = BIOME_DEFS[spec.biome];
-            const fSet = floorSet(floorKindOf('hall', spec.biome), 256);
-            const fMat = atlas(fSet.material.clone(), 2);
-            const tGeo = new THREE.BoxGeometry(0.99, 0.08, 0.99);
-            const floorMesh = new THREE.InstancedMesh(tGeo, fMat, tiles.length);
-            const cells = new Float32Array(tiles.length * 2);
-            const dummy = new THREE.Object3D();
-            const tint = new THREE.Color();
-            tiles.forEach(([tx, ty], i) => {
-              dummy.position.set(tx, -0.04, ty);
-              dummy.updateMatrix();
-              floorMesh.setMatrixAt(i, dummy.matrix);
-              cells[i * 2] = i % 2;
-              cells[i * 2 + 1] = 1 - (Math.floor(i / 2) % 2);
-              floorMesh.setColorAt(i, tint.setRGB(biomeDef.floor[0], biomeDef.floor[1], biomeDef.floor[2]));
-            });
-            tGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(cells, 2));
-            floorMesh.receiveShadow = true;
-            floorMesh.renderOrder = BOARD_RENDER_ORDER;
-            owned.push(fMat, tGeo, floorMesh);
-            root.add(floorMesh);
-          }
-          const layer = createTerrainLayer(spec.type, tiles, quality);
-          root.add(layer.root);
-          if (sz >= 3) root.scale.setScalar(0.72);
-          else if (sz === 2) root.scale.setScalar(0.92);
-          mountBuilt(
-            {
-              root,
-              light: layer.light,
-              update: (dt, t) => layer.update?.(dt, t),
-              dispose: () => {
-                layer.dispose();
-                owned.forEach((o) => o.dispose());
-                root.removeFromParent();
-              },
-            },
-            'iso'
-          );
-          break;
-        }
-
-        case 'piece': {
-          const root = new THREE.Group();
-          if (spec.type === 'barrel') {
-            const barrel = createBarrel(quality);
-            root.add(barrel.root);
-            mountBuilt({ root, barrel, light: barrel.light, update: (dt, t) => barrel.update?.(dt, t), dispose: () => { barrel.dispose(); root.removeFromParent(); } });
-          } else if (spec.type === 'chandelier') {
-            const chandelier = createChandelier(quality);
-            root.add(chandelier.root);
-            mountBuilt({ root, chandelier, light: chandelier.light, update: (dt, t) => chandelier.update?.(dt, t), dispose: () => { chandelier.dispose(); root.removeFromParent(); } });
-          } else if (spec.type === 'lever') {
-            const lever = createLever(quality);
-            root.add(lever.root);
-            mountBuilt({ root, lever, update: (dt, t) => lever.update?.(dt, t), dispose: () => { lever.dispose(); root.removeFromParent(); } });
-          } else if (spec.type === 'statue') {
-            const statue = createStatue(quality);
-            root.add(statue.root);
-            mountBuilt({ root, statue, update: (dt, t) => statue.update?.(dt, t), dispose: () => { statue.dispose(); root.removeFromParent(); } });
-          } else if (spec.type === 'bridge') {
-            const bridge = createBridge([[-1, 0], [0, 0], [1, 0]], quality);
-            bridge.root.scale.setScalar(0.78);
-            root.add(bridge.root);
-            mountBuilt({ root, bridge, update: (dt, t) => bridge.update?.(dt, t), dispose: () => { bridge.dispose(); root.removeFromParent(); } });
-          } else if (spec.type === 'runestone') {
-            const sw = createRunestone(quality);
-            root.add(sw.root);
-            mountBuilt({ root, sw, light: sw.light, update: (dt, t) => sw.update?.(dt, t), dispose: () => { sw.dispose(); root.removeFromParent(); } });
-          } else if (spec.type === 'sconce') {
-            const owned: Array<{ dispose(): void }> = [];
-            addWallFrame(root, false, owned);
-            const sw = createSconce(quality);
-            // createSconce places bracket at z = -0.5 + WALL_THICKNESS/2; offset +0.5 to sit flush on wall front face
-            sw.root.position.set(0, 0, 0.5);
-            root.add(sw.root);
-            mountBuilt(
-              {
-                root,
-                sw,
-                light: sw.light,
-                update: (dt, t) => sw.update?.(dt, t),
-                dispose: () => {
-                  sw.dispose();
-                  owned.forEach((o) => o.dispose());
-                  root.removeFromParent();
-                },
-              },
-              'front'
-            );
-          }
-          break;
-        }
-
-        case 'key': {
-          const k = createKey(spec.color, quality);
-          k.root.scale.setScalar(1.85);
-          k.root.position.y = 0.08;
-          const root = new THREE.Group();
-          root.add(k.root);
-          mountBuilt({
-            root,
-            light: k.light,
-            update: (dt, t) => k.update?.(dt, t),
-            dispose: () => {
-              k.dispose();
-              root.removeFromParent();
-            },
-          });
-          break;
-        }
-
-        case 'exit': {
-          const st = createStairs();
-          const root = new THREE.Group();
-          root.add(st.root);
-          mountBuilt({
-            root,
-            light: st.light,
-            update: (dt, t) => st.update?.(dt, t),
-            dispose: () => {
-              st.dispose();
-              root.removeFromParent();
-            },
-          });
-          break;
-        }
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Preview unavailable');
+    const fail = (e: unknown) => {
+      if (ticket !== ticketRef.current) return;
+      setError(e instanceof Error ? e.message : 'Preview unavailable');
       setLoading(false);
+    };
+    try {
+      const built = buildPreview(spec, { quality, variant: variantSeed, npc: npcKind, relicGlow, secretHint, walls: showWalls });
+      if (built instanceof Promise) built.then(mount).catch(fail);
+      else mount(built);
+    } catch (e) {
+      fail(e);
     }
-
     return () => {
+      ticketRef.current++;
       disposeBuilt();
     };
+    // spec is made anew at each render: specKey says when it is another one
   }, [specKey, quality, variantSeed, cacheEpoch, rebuildKey, npcKind, relicGlow, secretHint, showWalls, webglFailed, disposeBuilt, frameCamera]);
 
   // Attach/detach Elite Aura + figure rim tint cleanly on monster rig
@@ -1076,7 +367,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
   };
 
   const resetView = () => {
-    if (builtRef.current) frameCamera(builtRef.current.root, spec.kind === 'door' || (spec.kind === 'piece' && spec.type === 'sconce') ? 'front' : 'iso');
+    if (builtRef.current) frameCamera(builtRef.current.root, isOnWall(spec) ? 'front' : 'iso');
   };
 
   const renderTools = () => {

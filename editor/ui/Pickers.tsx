@@ -48,7 +48,7 @@ export function TierBadge({ tier }: { tier: number }) {
 const num = (n: number) => (n < 10 ? n.toFixed(1) : String(Math.round(n)));
 
 /** "Body 3 · A4 D2 · strength 18". */
-export const monsterLine = ({ stats, threat }: MonsterMeta): string =>
+const monsterLine = ({ stats, threat }: MonsterMeta): string =>
   `Body ${stats.body} · A${stats.atk} D${stats.def}${stats.ranged ? ` R${stats.ranged.range}` : ''} · strength ${num(threat)}`;
 
 /** A scrolling list that builds only the rows in view. */

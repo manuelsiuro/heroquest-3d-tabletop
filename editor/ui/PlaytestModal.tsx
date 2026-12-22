@@ -107,17 +107,19 @@ export function PlaytestModal({
 
     const reg = registerEditorQuest(chapter);
     regRef.current = reg;
-    const party = partyForPreset(preset, chapter.quest.order, finds ? { seed: seedRef.current } : undefined);
-    const game = createGame(reg.quest, party, seedRef.current);
-    setStart(game);
-    setCampaign({ ...newCampaign(), party });
-
-    loadFigures(gameFigures(game))
+    const begin = async () => {
+      const party = partyForPreset(preset, chapter.quest.order, finds ? { seed: seedRef.current } : undefined);
+      const game = createGame(reg.quest, party, seedRef.current);
+      setStart(game);
+      setCampaign({ ...newCampaign(), party });
+      await loadFigures(gameFigures(game));
+    };
+    begin()
       .then(() => {
         if (!cancelled) setReady(true);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load quest figures.');
+        if (!cancelled) setError(err instanceof Error ? err.message : 'The quest cannot start.');
       });
 
     return () => {
@@ -183,7 +185,7 @@ export function PlaytestModal({
             aria-label="Playtest RNG seed"
             style={{ width: 68, minHeight: 26, fontSize: 11.5 }}
             value={seed}
-            onChange={(e) => setSeed(Math.max(1, Number(e.target.value) || 1))}
+            onChange={(e) => setSeed(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') restart();
             }}

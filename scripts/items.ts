@@ -1,4 +1,4 @@
-// Renders the Armory items' pictures with Blender (blender/items.py) to public/items/<id>.webp.
+// Renders the plain items' pictures with Blender (blender/items.py) to public/items/<id>.webp.
 //   npm run items            every item
 //   npm run items -- helm    only these
 // Blender is found through $BLENDER (default: the macOS app).

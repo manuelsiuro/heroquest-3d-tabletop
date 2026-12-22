@@ -1,6 +1,6 @@
 // Safe localStorage persistence strictly under `asheneditor.*` (never touches `ashenvaults.*`).
 
-import { getBundledScenarios } from './bundledScenarios';
+import { getBundledScenarios, isBundledCopy } from './bundledScenarios';
 import { parseScenario, parseScenarioObject } from './parseScenario';
 import type { LayerFlags, ScenarioPack, ViewMode } from './types';
 
@@ -9,7 +9,12 @@ export const EDITOR_KEYS = {
   active: 'asheneditor.active',
   prefs: 'asheneditor.prefs',
   seeded: 'asheneditor.seeded',
+  /** An active scenario that could not be read, kept as it was. */
+  refused: 'asheneditor.refused',
 } as const;
+
+/** Bump it when the bundled scenarios change: the library's copies nobody edited are replaced. */
+const SEED = 'v2';
 
 export interface EditorPrefs {
   viewMode: ViewMode;
@@ -27,109 +32,83 @@ function getStore(): Storage | null {
   }
 }
 
-export function loadActiveScenario(): ScenarioPack | null {
+/** The scenario open last time. When its text can no longer be read, why, and the text is set aside: the next autosave would replace it. */
+export function loadActiveScenario(): { pack?: ScenarioPack; error?: string } {
   try {
-    const raw = getStore()?.getItem(EDITOR_KEYS.active);
-    if (!raw) return null;
+    const store = getStore();
+    const raw = store?.getItem(EDITOR_KEYS.active);
+    if (!store || !raw) return {};
     const res = parseScenario(raw);
-    return res.pack ?? null;
+    if (res.error) store.setItem(EDITOR_KEYS.refused, raw);
+    return res;
   } catch {
-    return null;
+    return {};
   }
 }
 
-export function saveActiveScenario(pack: ScenarioPack): boolean {
+function savePlain(key: string, text: string): boolean {
   try {
-    getStore()?.setItem(EDITOR_KEYS.active, JSON.stringify({ ...pack, updatedAt: Date.now() }));
+    getStore()?.setItem(key, text);
     return true;
   } catch {
     return false;
   }
 }
 
-function readRawLibrary(store: Storage): ScenarioPack[] {
+export const saveActiveScenario = (pack: ScenarioPack) => savePlain(EDITOR_KEYS.active, JSON.stringify({ ...pack, updatedAt: Date.now() }));
+
+/** The library as stored: the packs that can be read, and the entries that cannot (kept as they are, never shown). */
+function readLibrary(store: Storage): { packs: ScenarioPack[]; unread: unknown[] } {
+  const packs: ScenarioPack[] = [];
+  const unread: unknown[] = [];
   try {
-    const raw = store.getItem(EDITOR_KEYS.library);
-    if (!raw) return [];
-    const arr = JSON.parse(raw) as unknown;
-    if (!Array.isArray(arr)) return [];
-    const out: ScenarioPack[] = [];
-    for (const item of arr) {
-      const res = parseScenarioObject(item);
-      if (res.pack) out.push(res.pack);
+    const list = JSON.parse(store.getItem(EDITOR_KEYS.library) ?? '[]') as unknown;
+    for (const item of Array.isArray(list) ? list : []) {
+      const { pack } = parseScenarioObject(item);
+      if (pack) packs.push(pack);
+      else unread.push(item);
     }
-    return out;
   } catch {
-    return [];
+    // not JSON: nothing to keep
+  }
+  return { packs, unread };
+}
+
+/** The library after a change: `packs` as saved, or as they still are when the browser's storage refuses. */
+function changeLibrary(change: (packs: ScenarioPack[]) => ScenarioPack[]): { packs: ScenarioPack[]; ok: boolean } {
+  const store = getStore();
+  if (!store) return { packs: change(getBundledScenarios()), ok: false };
+  const { packs, unread } = readLibrary(store);
+  const next = change(packs);
+  try {
+    store.setItem(EDITOR_KEYS.library, JSON.stringify([...next, ...unread]));
+    return { packs: next, ok: true };
+  } catch {
+    return { packs, ok: false };
   }
 }
+
+const withBundled = (packs: ScenarioPack[]) => [...packs, ...getBundledScenarios().filter((b) => !packs.some((p) => p.id === b.id))];
 
 export function loadLibrary(): ScenarioPack[] {
   const store = getStore();
-  if (!store) return [];
-  try {
-    const existing = readRawLibrary(store);
-    if (store.getItem(EDITOR_KEYS.seeded) !== 'v1') {
-      const seen = new Set(existing.map((p) => p.id));
-      const missing = getBundledScenarios().filter((p) => !seen.has(p.id));
-      const merged = [...existing, ...missing];
-      saveLibrary(merged);
-      store.setItem(EDITOR_KEYS.seeded, 'v1');
-      return merged;
-    }
-    return existing;
-  } catch {
-    return [];
-  }
+  if (!store) return getBundledScenarios();
+  if (store.getItem(EDITOR_KEYS.seeded) === SEED) return readLibrary(store).packs;
+  const { packs, ok } = changeLibrary((now) => withBundled(now.filter((p) => !isBundledCopy(p))));
+  if (ok) savePlain(EDITOR_KEYS.seeded, SEED);
+  return packs;
 }
 
 export function restoreBundledLibrary(): { packs: ScenarioPack[]; added: number; ok: boolean } {
-  const store = getStore();
-  if (!store) return { packs: getBundledScenarios(), added: 10, ok: false };
-  const existing = readRawLibrary(store);
-  const seen = new Set(existing.map((p) => p.id));
-  const missing = getBundledScenarios().filter((p) => !seen.has(p.id));
-  if (missing.length === 0) return { packs: existing, added: 0, ok: true };
-  const next = [...existing, ...missing];
-  const ok = saveLibrary(next);
-  try {
-    store.setItem(EDITOR_KEYS.seeded, 'v1');
-  } catch {
-    // ignore
-  }
-  return { packs: ok ? next : existing, added: ok ? missing.length : 0, ok };
+  const before = loadLibrary().length;
+  const res = changeLibrary(withBundled);
+  return { ...res, added: res.packs.length - before };
 }
 
-export function saveLibrary(packs: ScenarioPack[]): boolean {
-  try {
-    getStore()?.setItem(EDITOR_KEYS.library, JSON.stringify(packs));
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** Adds the pack to the library, or replaces the one with its id. */
+export const upsertLibraryPack = (pack: ScenarioPack) => changeLibrary((packs) => [{ ...pack, updatedAt: Date.now() }, ...packs.filter((p) => p.id !== pack.id)]);
 
-export function tryUpsertLibraryPack(pack: ScenarioPack): { packs: ScenarioPack[]; ok: boolean } {
-  const stamped: ScenarioPack = { ...pack, updatedAt: Date.now() };
-  const list = loadLibrary().filter((p) => p.id !== stamped.id);
-  const next = [stamped, ...list];
-  const ok = saveLibrary(next);
-  return { packs: ok ? next : loadLibrary(), ok };
-}
-
-export function upsertLibraryPack(pack: ScenarioPack): ScenarioPack[] {
-  return tryUpsertLibraryPack(pack).packs;
-}
-
-export function tryDeleteLibraryPack(id: string): { packs: ScenarioPack[]; ok: boolean } {
-  const next = loadLibrary().filter((p) => p.id !== id);
-  const ok = saveLibrary(next);
-  return { packs: ok ? next : loadLibrary(), ok };
-}
-
-export function deleteLibraryPack(id: string): ScenarioPack[] {
-  return tryDeleteLibraryPack(id).packs;
-}
+export const deleteLibraryPack = (id: string) => changeLibrary((packs) => packs.filter((p) => p.id !== id));
 
 export function loadPrefs(): Partial<EditorPrefs> {
   try {
@@ -142,11 +121,4 @@ export function loadPrefs(): Partial<EditorPrefs> {
   }
 }
 
-export function savePrefs(prefs: EditorPrefs): boolean {
-  try {
-    getStore()?.setItem(EDITOR_KEYS.prefs, JSON.stringify(prefs));
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const savePrefs = (prefs: EditorPrefs) => savePlain(EDITOR_KEYS.prefs, JSON.stringify(prefs));

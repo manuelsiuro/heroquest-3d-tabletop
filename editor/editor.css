@@ -954,11 +954,6 @@ button.ed-cast-row:hover {
   max-width: calc(100% - 16px);
 }
 
-.ed-float-right {
-  left: auto;
-  right: 8px;
-}
-
 .ed-status-pill {
   position: absolute;
   bottom: 8px;

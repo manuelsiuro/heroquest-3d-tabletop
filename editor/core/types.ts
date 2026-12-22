@@ -57,6 +57,9 @@ export interface ScenarioPack {
   updatedAt: number;
 }
 
+/** Tiles a map may be wide or tall. */
+export const MAP_MAX = 256;
+
 export type PaintTarget = 'rock' | 'corridor' | 'room';
 
 export type ToolId =
