@@ -5,7 +5,7 @@
 // like a written quest. The same id always gives the same floor.
 
 import { DX, DY, type Biome, type ChestDef, type DoorDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type Theme, type TrapDef } from '../../engine/types';
-import { pick, roomStaysOpen, SIDE, stepsFrom } from './grid';
+import { pick, roomStaysOpen, SIDE, stepsFrom, type Rand } from './grid';
 import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
 import { dressLoot } from './loot';
@@ -139,43 +139,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     for (const i of tiles) grid[i] = k;
   }
 
-  // ---- links: a spanning tree over the room centres, then a few loops
-  const cx = (m: Room) => m.x + (m.w - 1) / 2;
-  const cy = (m: Room) => m.y + (m.h - 1) / 2;
-  const dist2 = (a: Room, b: Room) => (cx(a) - cx(b)) ** 2 + (cy(a) - cy(b)) ** 2;
-  const links: Array<[number, number, boolean]> = [];
-  {
-    const inTree = new Uint8Array(rooms.length);
-    const best = rooms.map((m) => dist2(m, rooms[0]));
-    const from = new Int32Array(rooms.length);
-    inTree[0] = 1;
-    for (let n = 1; n < rooms.length; n++) {
-      let k = -1;
-      for (let i = 0; i < rooms.length; i++) if (!inTree[i] && (k < 0 || best[i] < best[k])) k = i;
-      inTree[k] = 1;
-      links.push([from[k], k, false]);
-      for (let i = 0; i < rooms.length; i++) {
-        if (inTree[i]) continue;
-        const d = dist2(rooms[i], rooms[k]);
-        if (d < best[i]) {
-          best[i] = d;
-          from[i] = k;
-        }
-      }
-    }
-    const linked = new Set(links.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
-    rooms.forEach((m, i) => {
-      if (r() > 0.3) return;
-      const near = rooms.map((o, j) => [j, dist2(m, o)] as const).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]);
-      const j = near[1 + Math.floor(r() * 2)]?.[0];
-      if (j === undefined) return;
-      const key = `${Math.min(i, j)},${Math.max(i, j)}`;
-      if (linked.has(key)) return;
-      linked.add(key);
-      // a loop: now and then behind a secret door (an ordinary door always joins the tree)
-      links.push([i, j, r() < 0.35]);
-    });
-  }
+  const links = linksOf(rooms, r);
 
   // ---- corridors: from a doorway of one room to a doorway of the other through the rock
   const doors: DoorDef[] = [];
@@ -205,44 +169,6 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
       }
     return null;
   };
-  const carve = (a: number, b: number): number[] | null => {
-    // A* over rock and corridor (rooms are walls), corridors cheaper so paths merge
-    const N = W * H;
-    const g = new Float64Array(N).fill(Infinity);
-    const prev = new Int32Array(N).fill(-1);
-    const closed = new Uint8Array(N);
-    const bx = b % W;
-    const by = (b - bx) / W;
-    const heap = new MinHeap();
-    g[a] = 0;
-    heap.push(a, Math.abs((a % W) - bx) + Math.abs(Math.floor(a / W) - by));
-    while (heap.size) {
-      const cur = heap.pop();
-      if (cur === b) break;
-      if (closed[cur]) continue;
-      closed[cur] = 1;
-      const x = cur % W;
-      const y = (cur - x) / W;
-      for (let d = 0; d < 4; d++) {
-        const nx = x + DX[d];
-        const ny = y + DY[d];
-        if (nx < 1 || ny < 1 || nx >= W - 1 || ny >= H - 1) continue;
-        const ni = ny * W + nx;
-        if (grid[ni] >= 0 || closed[ni]) continue;
-        // corridors already dug are cheaper (paths merge), turns dearer (straight runs)
-        const turn = prev[cur] >= 0 && prev[cur] !== cur - DX[d] - DY[d] * W ? 0.4 : 0;
-        const c = g[cur] + (grid[ni] === -2 ? 0.6 : 1) + turn + r() * 0.05;
-        if (c >= g[ni]) continue;
-        g[ni] = c;
-        prev[ni] = cur;
-        heap.push(ni, c + Math.abs(nx - bx) + Math.abs(ny - by));
-      }
-    }
-    if (prev[b] < 0 && a !== b) return null;
-    const path: number[] = [];
-    for (let cur = b; cur !== -1; cur = prev[cur]) path.push(cur);
-    return path;
-  };
   const addDoor = (way: { inside: number; outside: number; d: number }, secret: boolean) => {
     const x = way.outside % W;
     const y = (way.outside - x) / W;
@@ -257,7 +183,7 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
     const wa = doorway(A, cx(B), cy(B));
     const wb = doorway(B, cx(A), cy(A));
     if (!wa || !wb) continue;
-    const path = carve(wa.outside, wb.outside);
+    const path = dig(grid, W, H, wa.outside, wb.outside, r);
     if (!path) continue;
     for (const i of path) grid[i] = -2;
     addDoor(wa, secret);
@@ -620,6 +546,86 @@ function build(spec: DelveSpec, attempt: number): QuestDef {
   // ---- the doors and secrets (locks and keys, rune seals, secret rooms, illusory walls): doors.ts;
   // a treasure vault's one door is the first a lock is tried on
   return withDoorWorks(quest, spec, attempt, vaults);
+}
+
+const cx = (m: Room) => m.x + (m.w - 1) / 2;
+const cy = (m: Room) => m.y + (m.h - 1) / 2;
+const dist2 = (a: Room, b: Room) => (cx(a) - cx(b)) ** 2 + (cy(a) - cy(b)) ** 2;
+
+/** Which rooms a corridor joins, and whether a secret door hides it: a spanning tree over the room centres, then a few loops. */
+function linksOf(rooms: Room[], r: Rand): Array<[number, number, boolean]> {
+  const links: Array<[number, number, boolean]> = [];
+  const inTree = new Uint8Array(rooms.length);
+  const best = rooms.map((m) => dist2(m, rooms[0]));
+  const from = new Int32Array(rooms.length);
+  inTree[0] = 1;
+  for (let n = 1; n < rooms.length; n++) {
+    let k = -1;
+    for (let i = 0; i < rooms.length; i++) if (!inTree[i] && (k < 0 || best[i] < best[k])) k = i;
+    inTree[k] = 1;
+    links.push([from[k], k, false]);
+    for (let i = 0; i < rooms.length; i++) {
+      if (inTree[i]) continue;
+      const d = dist2(rooms[i], rooms[k]);
+      if (d < best[i]) {
+        best[i] = d;
+        from[i] = k;
+      }
+    }
+  }
+  const linked = new Set(links.map(([a, b]) => `${Math.min(a, b)},${Math.max(a, b)}`));
+  rooms.forEach((m, i) => {
+    if (r() > 0.3) return;
+    const near = rooms.map((o, j) => [j, dist2(m, o)] as const).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]);
+    const j = near[1 + Math.floor(r() * 2)]?.[0];
+    if (j === undefined) return;
+    const key = `${Math.min(i, j)},${Math.max(i, j)}`;
+    if (linked.has(key)) return;
+    linked.add(key);
+    // a loop: now and then behind a secret door (an ordinary door always joins the tree)
+    links.push([i, j, r() < 0.35]);
+  });
+  return links;
+}
+
+/** The corridor from rock tile `a` to `b` of the `W`×`H` grid, room tiles being walls: its tiles, or null when there is no way. */
+function dig(grid: readonly number[], W: number, H: number, a: number, b: number, r: Rand): number[] | null {
+  // A* over rock and corridor (rooms are walls), corridors cheaper so paths merge
+  const N = W * H;
+  const g = new Float64Array(N).fill(Infinity);
+  const prev = new Int32Array(N).fill(-1);
+  const closed = new Uint8Array(N);
+  const bx = b % W;
+  const by = (b - bx) / W;
+  const heap = new MinHeap();
+  g[a] = 0;
+  heap.push(a, Math.abs((a % W) - bx) + Math.abs(Math.floor(a / W) - by));
+  while (heap.size) {
+    const cur = heap.pop();
+    if (cur === b) break;
+    if (closed[cur]) continue;
+    closed[cur] = 1;
+    const x = cur % W;
+    const y = (cur - x) / W;
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DX[d];
+      const ny = y + DY[d];
+      if (nx < 1 || ny < 1 || nx >= W - 1 || ny >= H - 1) continue;
+      const ni = ny * W + nx;
+      if (grid[ni] >= 0 || closed[ni]) continue;
+      // corridors already dug are cheaper (paths merge), turns dearer (straight runs)
+      const turn = prev[cur] >= 0 && prev[cur] !== cur - DX[d] - DY[d] * W ? 0.4 : 0;
+      const c = g[cur] + (grid[ni] === -2 ? 0.6 : 1) + turn + r() * 0.05;
+      if (c >= g[ni]) continue;
+      g[ni] = c;
+      prev[ni] = cur;
+      heap.push(ni, c + Math.abs(nx - bx) + Math.abs(ny - by));
+    }
+  }
+  if (prev[b] < 0 && a !== b) return null;
+  const path: number[] = [];
+  for (let cur = b; cur !== -1; cur = prev[cur]) path.push(cur);
+  return path;
 }
 
 /** A binary heap of tile indices by priority (the corridor search on big maps). */
