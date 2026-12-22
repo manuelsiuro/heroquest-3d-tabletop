@@ -60,7 +60,7 @@ export function sellable(h: PartyHero): Array<{ goods: Goods; n: number }> {
   return out;
 }
 
-export const sameGoods = (a: Goods, b: Goods): boolean => JSON.stringify(a) === JSON.stringify(b);
+const sameGoods = (a: Goods, b: Goods): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** What an offer costs this hero: Armory gear takes what it replaces in part payment. */
 export const offerCost = (h: PartyHero, o: Offer): number => ('item' in o.goods ? Math.max(0, o.price - tradeInRefund(h, o.goods.item)) : o.price);

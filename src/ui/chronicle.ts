@@ -171,7 +171,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.disarm', { hero: heroName(e.hero) }), 'treasure');
         break;
       case 'chest': {
-        // a Deep Vaults chest says what kind it was (a heap is searched, a strongbox opened)
+        // a chest says what kind it was (a heap is searched, a strongbox opened)
         const { kind, finds } = s.chests.find((c) => c.id === e.id) ?? {};
         push(ref(kind ? `log.open.${kind}` : 'log.chest', { hero: heroName(e.hero), loot: lootList({ ...e, finds }) }), 'treasure');
         nar.named = { hero: e.hero, finds: finds?.slice() ?? [] };

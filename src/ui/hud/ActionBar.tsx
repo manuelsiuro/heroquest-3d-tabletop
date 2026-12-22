@@ -228,6 +228,7 @@ export const ActionBar = memo(function ActionBar(props: {
           id: 'trade',
           icon: 'coin',
           label: t('act.trade'),
+          short: t('act.short.trade'),
           tip: t('tip.trade'),
           code: keyOf('trade'),
           enabled: true,

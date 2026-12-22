@@ -70,7 +70,7 @@ function Change({ h, goods }: { h: PartyHero; goods: Goods }) {
 
 const Note = ({ children, tone = 'text-[#a8977a]' }: { children: ReactNode; tone?: string }) => <p className={`text-[0.76rem] leading-snug ${tone}`}>{children}</p>;
 
-/** What an Armory item replaces, and the gold that gives back. */
+/** What a bought item replaces, and the gold that gives back. */
 function TradeIn({ h, item }: { h: PartyHero; item: ItemId }) {
   const refund = tradeInRefund(h, item);
   if (!refund) return null;

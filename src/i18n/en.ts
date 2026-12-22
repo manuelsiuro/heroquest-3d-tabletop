@@ -59,7 +59,7 @@ export const en = {
   'shop.slot.shield': 'Shield',
   'shop.slot.body': 'Body',
 
-  // ---------------------------------------------------------------- armory
+  // ---------------------------------------------------------------- market
   'shop.owned': 'Equipped',
   'shop.better': 'You own better',
   'shop.tooPoor': 'Not enough gold',
@@ -403,6 +403,7 @@ export const en = {
   'act.door': 'Open door',
   'act.belt': 'Belt',
   'act.trade': 'Trade',
+  'act.short.trade': 'Trade',
   'act.short.treasure': 'Treasure',
   'act.short.traps': 'Traps',
   'act.short.end': 'End',
@@ -1439,7 +1440,7 @@ export const en = {
   'power.purse': '+{n}% gold found.',
   'power.eyes': 'After each step, hidden traps within {n} tile in sight are found.|After each step, hidden traps within {n} tiles in sight are found.',
   'power.herbs': 'Draughts and poultices heal you {n} more Body.',
-  'power.lore': '+{n}% experience.',
+  'power.lore': '+{n}% experience in the Deep Vaults.',
   'use.aim.foe': 'On a foe in sight within {r}.',
   'use.aim.tile': 'On a tile in sight within {r}.',
   'use.every': 'Never used up; rests {n} round after each use.|Never used up; rests {n} rounds after each use.',
@@ -1457,7 +1458,7 @@ export const en = {
   'use.flare': 'Lights the room and shows what it hides.',
   'use.tide': 'The Ash Tide falls by {n}.',
   'use.gold': 'Worth {n} gold.',
-  'use.lore': 'Teaches {n} experience.',
+  'use.lore': 'Teaches {n} experience in the Deep Vaults.',
   'use.recall': 'The last spell cast can be cast again.',
   'use.draught': 'Gives {n} healing draught.',
   'use.cost': 'Costs you {n} Body.',

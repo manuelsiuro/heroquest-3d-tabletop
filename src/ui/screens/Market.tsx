@@ -32,7 +32,7 @@ export function Market({ campaign, onChange, onDone }: { campaign: Campaign; onC
   const heroes = <HeroTabs party={campaign.party} who={who} onPick={setWho} size={tall ? 48 : 60} names />;
   const board = (
     <section className="f-panel pointer-events-auto flex min-h-0 flex-1 flex-col [--fw:20px]">
-      <div className={`flex min-h-0 flex-1 flex-col gap-2 px-4 pt-6 pb-4 sm:px-5 ${short ? 'scroll-y' : ''}`}>
+      <div className={`flex min-h-0 flex-1 flex-col gap-2 px-6 pt-7 pb-5 ${short ? 'scroll-y' : ''}`}>
         <TraderTabs ids={CAMP} value={trader} onPick={setTrader} />
         <TraderWords id={trader} />
         <HeroStats h={h} onPack={() => setPack(true)} />
