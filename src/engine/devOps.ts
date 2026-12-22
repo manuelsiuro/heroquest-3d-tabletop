@@ -3,6 +3,8 @@
 // Game cheats run like an action: on a working copy, pushing the same events the
 // reducer would, so the 3D view, the chronicle and the end of a quest follow.
 
+import type { FindId } from '../content/finds/finds';
+import { gainFind } from './finds/carry';
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
@@ -255,6 +257,11 @@ export const spawnFoe = (who: HeroClass, type: MonsterType, elite?: EliteTrait) 
   if (!m) return 'no free tile near the hero';
   if (elite) applyElite(m, elite);
 };
+
+// ---------------------------------------------------------------- finds
+
+/** The hero gains any find of the Deep Vaults (a delve floor only). */
+export const giveAnyFind = (who: HeroClass, id: FindId) => (ctx: Ctx) => gainFind(ctx, who, id) ?? undefined;
 
 // ---------------------------------------------------------------- trinkets
 

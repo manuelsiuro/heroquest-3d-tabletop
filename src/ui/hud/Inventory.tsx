@@ -2,6 +2,7 @@
 // (with its Armory picture), the trinket, the belt of consumables (usable on the hero's own turn), relic,
 // spells and active effects. Opened by tapping the selected hero's card again, the bag button
 // or the I key. Gear itself is changed only in the Armory, between quests.
+import { Finds, type FindActions } from './Finds';
 import type { ReactNode } from 'react';
 import { DELVE_BELT_ITEMS } from '../../content/delveLoot';
 import { spellsOfSchool } from '../../content/spells';
@@ -92,6 +93,8 @@ export function Inventory(props: {
   onSwitch(id: HeroClass): void;
   onUse(what: InventoryUse): void;
   onClose(): void;
+  /** What can be done with the Deep Vaults' finds. */
+  finds: FindActions;
   /** A delve hero's level choice waits: open it. */
   onGrow?(id: HeroClass): void;
 }) {
@@ -289,6 +292,7 @@ export function Inventory(props: {
             </ul>
             {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
           </Section>
+          <Finds s={s} h={h} busy={props.busy} on={props.finds} />
           {h.valuables && h.valuables.length > 0 && (
             <Section title={t('inv.valuables')}>
               <ul className="flex flex-wrap gap-2">

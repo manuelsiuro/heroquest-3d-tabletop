@@ -1,6 +1,7 @@
 import { TRINKETS, TrinketId } from '../engine/types';
 import { DELVE_TRINKETS } from './delveLoot';
 import { isDelve } from './delve/spec';
+import { findSum, type FindsOwner } from './finds/sum';
 
 /**
  * Trinkets: one per hero, carried from quest to quest. A fallen boss or a reliquary offers a
@@ -43,9 +44,10 @@ export const TRINKET = {
 export const offerPool = (questId: string): readonly TrinketId[] => (isDelve(questId) ? TRINKETS : TRINKETS.filter((t) => !DELVE_TRINKETS.includes(t)));
 
 /** Body a draught or a poultice heals the hero: the herb pouch adds to it. */
-export const herbHeal = (h: { trinket?: TrinketId }, n: number) => (h.trinket === 'herb_pouch' ? n + TRINKET.herbHeal : n);
+export const herbHeal = (h: { trinket?: TrinketId } & FindsOwner, n: number) => n + (h.trinket === 'herb_pouch' ? TRINKET.herbHeal : 0) + findSum(h, 'herbs');
 
 /** Gold a hero receives from `n` found: the gambler's coin adds its share. */
-export function foundGold(h: { trinket?: TrinketId }, n: number): number {
-  return h.trinket === 'gamblers_coin' && n > 0 ? n + Math.floor(n * TRINKET.coinShare) : n;
+export function foundGold(h: { trinket?: TrinketId } & FindsOwner, n: number): number {
+  if (n <= 0) return n;
+  return n + (h.trinket === 'gamblers_coin' ? Math.floor(n * TRINKET.coinShare) : 0) + Math.floor((n * findSum(h, 'purse')) / 100);
 }

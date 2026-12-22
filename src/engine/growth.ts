@@ -6,6 +6,7 @@
 // queries, combat, the reducer and state may all call it.
 
 import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../content/growth';
+import { findSpellDice, findSum } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
 import { parseDelveId, type DelveSpec } from '../content/delve/spec';
@@ -15,7 +16,7 @@ import { GROWTH_STATS, Gain, HeroClass, HeroGrowth, HeroState, MonsterState, Par
 const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
 
 /** A delve run: the same size, floor count and seed (the floors of one delve). */
-const delveRun = (d: DelveSpec) => `${d.size}-${d.floors}-${d.seed}`;
+export const delveRun = (d: DelveSpec) => `${d.size}-${d.floors}-${d.seed}`;
 
 /** A fresh hero's growth in run `run`. */
 const freshGrowth = (run: string): HeroGrowth => ({ run, xp: 0, level: 1, picks: [] });
@@ -94,8 +95,10 @@ export function gainXp(ctx: Ctx, who: HeroClass | 'party', amount: number, reaso
   for (const h of heroes) {
     const g = h.growth;
     if (!g || amount <= 0 || !h.alive) continue;
-    g.xp += Math.floor(amount);
-    ctx.ev.push({ t: 'xp', hero: h.id, amount: Math.floor(amount), reason, xp: g.xp });
+    // a scholar's finds teach more
+    const gain = Math.floor((amount * (100 + findSum(h, 'lore'))) / 100);
+    g.xp += gain;
+    ctx.ev.push({ t: 'xp', hero: h.id, amount: gain, reason, xp: g.xp });
     const level = levelForXp(g.xp);
     while (g.level < level) {
       g.level++;
@@ -165,7 +168,7 @@ export const talentDice = (h: HeroState, m: MonsterState): number =>
 
 /** Deep Well & arcane focus: an attack spell's dice. */
 export const spellDice = (h: HeroState, spell: SpellDef): number =>
-  spell.dice! + (hasTalent(h, 'deep_well') ? TALENT.wellDice : 0) + (h.equipment.focus ?? 0);
+  spell.dice! + (hasTalent(h, 'deep_well') ? TALENT.wellDice : 0) + (h.equipment.focus ?? 0) + findSpellDice(h, spell.school);
 
 /** Echo: the first spell on a floor is kept. True when this cast is the one (and marks it used). */
 export function echoes(h: HeroState): boolean {

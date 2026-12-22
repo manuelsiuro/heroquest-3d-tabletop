@@ -3,6 +3,7 @@
 // session into a sandbox: progress is no longer saved, and a reload restores the real save.
 // English only: players never see it.
 
+import { FindsSection } from './findsSection';
 import { useEffect, useRef, useState } from 'react';
 import { EVENT_CARDS } from '../content/events';
 import { newCampaign, type Campaign } from '../engine/campaign';
@@ -230,6 +231,7 @@ export default function DevTool() {
               />
               <DoorsSection d={d} />
               <LootSection d={d} />
+              <FindsSection d={d} />
             </>
           )}
 

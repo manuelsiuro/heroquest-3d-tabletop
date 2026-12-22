@@ -5,6 +5,8 @@
 // few steps, single actions tried on the side (searches, pieces, belt items, spells, a lost quest);
 // for each step the copy advanced through the table must match the state the step led to in
 // everything the copy tracks. A difference is a fog or a sighting wrong mid-animation.
+import { FINDS, FIND_IDS } from '../src/content/finds/finds';
+import { findTargets } from '../src/engine/finds/targets';
 import { describe, expect, it } from 'vitest';
 import { CREATURE_IDS } from '../src/content/bestiary/creatures';
 import { MONSTERS } from '../src/content/monsters';
@@ -176,6 +178,34 @@ describe("the animator's copy of the state follows the rules", () => {
       }
     }
   }, 120_000);
+
+  it('with every find gained, used, worn and taken off', () => {
+    const id = delveId({ size: 'long', floors: 3, floor: 0, seed: 5 });
+    let base = createGame(questById(id), kitFor(questById(id).order), 5);
+    base = dev.devStep(base, dev.spawnFoe('sellsword', 'skeleton')).state;
+    for (const find of FIND_IDS) {
+      const who = base.active;
+      const got = dev.devStep(base, dev.giveAnyFind(who, find));
+      const drift = check(find, base, got);
+      const h = activeHero(got.state);
+      const rule = FINDS[find];
+      const w = boardOfState(got.state).w;
+      const acts: Action[] = [];
+      if (rule.kind === 'worn') acts.push({ a: 'shedFind', hero: who, slot: rule.slot }, { a: 'giveFind', hero: who, to: got.state.heroes[1].id, find });
+      if (rule.kind === 'use') {
+        const tg = findTargets(got.state, h, find)[0];
+        if (tg !== undefined) acts.push({ a: 'useFind', find, ...(rule.use.aim === 'tile' ? { x: +tg % w, y: Math.floor(+tg / w) } : { target: tg }) });
+      }
+      let s = got.state;
+      for (const act of acts) {
+        const r = step(s, act);
+        if (r.error) continue;
+        drift.push(...check(`${find} ${act.a}`, s, r));
+        s = r.state;
+      }
+      expect(drift.slice(0, 5)).toEqual([]);
+    }
+  });
 
   it('over most kinds of event', () => {
     // not reached by these games when written (82 of 91 are): pushed (a spell's shove), disarm,

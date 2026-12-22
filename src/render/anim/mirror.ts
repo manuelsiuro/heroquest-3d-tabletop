@@ -60,6 +60,11 @@ const unhide = (sh: GameState, id: string) => {
   if (m) m.lurking = false;
 };
 
+/** Every hero's Mind as the step left it. */
+function syncMind(sh: GameState, next: GameState) {
+  for (const h of sh.heroes) h.mind = heroById(next, h.id).mind;
+}
+
 /** Bones crushed or risen: no longer lying there. */
 const bonesGone = (sh: GameState, e: { id: string }) => {
   sh.bones = sh.bones.filter((bn) => bn.id !== e.id);
@@ -315,6 +320,14 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     d.open = true;
     d.found = true;
   },
+  // a find worn, taken off or drunk changes Mind at once
+  findGain: (sh, _e, next) => syncMind(sh, next),
+  findWear: (sh, _e, next) => syncMind(sh, next),
+  findUse: (sh, _e, next) => syncMind(sh, next),
+  findGive: null,
+  findFoe: null,
+  findSave: null,
+  warp: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
   ail: null,
   trait: null,
   signature: null,

@@ -2,6 +2,7 @@
 // summons, curses, leaps, and the signature moves of lords and named foes. Also the ailments'
 // toll at the start of a round. Runs only for kinds with traits, in the Deep Vaults.
 
+import { findHas } from '../../content/finds/sum';
 import { AIL_ROUNDS, type SigStep } from '../../content/bestiary/traits';
 import { MONSTERS } from '../../content/monsters';
 import { damageHero, mindResist, resolveAttack } from '../combat';
@@ -27,7 +28,7 @@ const ready = (ctx: Ctx, m: MonsterState, key: string, every: number) => ctx.s.r
 /** Roots a hero through the next round, unless a root or a web already holds them in this one. */
 function root(ctx: Ctx, m: MonsterState, h: HeroState) {
   const { s } = ctx;
-  if (!onBoard(h) || (h.webbed !== undefined && h.webbed >= s.round)) return;
+  if (!onBoard(h) || findHas(h, 'free') || (h.webbed !== undefined && h.webbed >= s.round)) return;
   h.webbed = s.round + 1;
   ctx.ev.push({ t: 'root', id: m.id, hero: h.id });
 }

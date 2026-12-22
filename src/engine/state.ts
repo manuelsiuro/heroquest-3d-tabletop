@@ -2,6 +2,7 @@ import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../cont
 import { eliteChance } from '../content/elites';
 import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
+import { startFinds } from './finds/carry';
 import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
 import { questById } from '../content/quests';
@@ -63,6 +64,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
   });
   // a delve floor: the run's experience, levels and gains (any other quest: none)
   startGrowth(heroes, quest.id);
+  // and its finds
+  startFinds(heroes, quest.id);
 
   const s: GameState = {
     v: 1,

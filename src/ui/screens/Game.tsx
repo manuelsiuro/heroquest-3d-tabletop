@@ -1,3 +1,5 @@
+import type { FindId } from '../../content/finds/finds';
+import { canUseFind, findTargets, useRule } from '../../engine/finds/targets';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DIFFICULTY_DEFS, difficultyOf } from '../../content/difficulty';
 import type { EventCardId } from '../../content/events';
@@ -594,6 +596,28 @@ export function Game(props: {
     [dispatch, showToast]
   );
 
+  /** A find of the pack: used on the hero at once, or aimed (a lone foe is taken at once). */
+  const applyFind = useCallback(
+    (find: FindId) => {
+      const cur = sRef.current;
+      if (busyRef.current || cur.phase !== 'heroes') return;
+      const hh = activeHero(cur);
+      const err = canUseFind(cur, hh, find);
+      if (err) {
+        showToast(t(err));
+        audio.play('error');
+        return;
+      }
+      audio.play('click');
+      const aim = useRule(find)!.aim;
+      const tg = findTargets(cur, hh, find);
+      if (aim === 'self') void dispatch({ a: 'useFind', find });
+      else if (aim === 'foe' && tg.length === 1) void dispatch({ a: 'useFind', find, target: tg[0] });
+      else setMode({ kind: 'find', find });
+    },
+    [dispatch, showToast]
+  );
+
   const selectHero = useCallback(
     (id: HeroClass) => {
       if (busyRef.current) return;
@@ -864,6 +888,15 @@ export function Game(props: {
             setInventory(null);
             if (what === 'drink' || what === 'holy') act(what);
             else applyBelt(what);
+          }}
+          finds={{
+            wear: (hero, find) => void dispatch({ a: 'wearFind', hero, find }),
+            shed: (hero, slot) => void dispatch({ a: 'shedFind', hero, slot }),
+            give: (hero, to, find) => void dispatch({ a: 'giveFind', hero, to, find }),
+            use: (find) => {
+              setInventory(null);
+              applyFind(find);
+            },
           }}
           onGrow={(id) => {
             setInventory(null);

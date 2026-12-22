@@ -50,7 +50,7 @@ const bolt: SpellEffect = (ctx, h, spell, target) => {
 };
 
 /** The foe is frozen: it skips its next turn. */
-const freeze = (ctx: Ctx, m: MonsterState) => {
+export const freeze = (ctx: Ctx, m: MonsterState) => {
   m.frozen = true;
   ctx.ev.push({ t: 'frozen', id: m.id });
 };
@@ -146,7 +146,7 @@ const dist = (m: MonsterState, x: number, y: number) => Math.abs(m.x - x) + Math
  * Push a monster up to n tiles straight away from the hero along the main axis. Pushed into a
  * chasm it falls to its death (the hero's kill); over embers it burns.
  */
-function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
+export function push(ctx: Ctx, m: MonsterState, by: HeroState, n: number) {
   const { s, b } = ctx;
   const dx = m.x - by.x;
   const dy = m.y - by.y;
@@ -226,7 +226,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
  * A cave flare lights the ground within its reach that the hero can see (in a room, that room's
  * tiles only): it is explored, and what a search there would find is found (engine/doors.ts).
  */
-function flare(ctx: Ctx, h: HeroState) {
+export function flare(ctx: Ctx, h: HeroState) {
   const { s, b } = ctx;
   const r = DELVE_BELT.flareReach;
   const room = b.region[h.y * b.w + h.x];

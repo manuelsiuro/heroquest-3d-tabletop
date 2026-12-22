@@ -2,6 +2,7 @@
 // foe rolls, the harm it shrugs off, the ailments it leaves. Reads MONSTERS[type].traits; a kind
 // without traits (every monster of the written quests) changes nothing and draws nothing.
 
+import { findProof } from '../../content/finds/sum';
 import { MONSTERS } from '../../content/monsters';
 import type { Ail } from '../../content/bestiary/traits';
 import { cheb } from '../board';
@@ -70,7 +71,7 @@ export function soak(m: MonsterState, damage: number, school: School | undefined
 
 /** An ailment takes hold of a hero through the next `rounds` rounds (the stronger and the longer of two). */
 export function setAil(ctx: Ctx, h: HeroState, ail: Ail, n: number, rounds: number) {
-  if (!onBoard(h) || ctx.s.dev?.invulnerable) return;
+  if (!onBoard(h) || ctx.s.dev?.invulnerable || findProof(h, ail)) return;
   const was = h.ails?.[ail];
   const left = Math.max(was?.left ?? 0, rounds);
   (h.ails ??= {})[ail] = { n: Math.max(was?.n ?? 0, n), left };

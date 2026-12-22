@@ -14,8 +14,9 @@ const LOADERS: Partial<Record<Lang, () => Promise<Record<Key, string>>>> = {
 const loading = new Map<Lang, Promise<void>>();
 /** The catalogue creatures' names live with their entries (typographic apostrophes added here). */
 const creatureNames = (l: Lang) => Object.fromEntries(CATALOGUE.filter((e) => e.kind === 'creature').map((e) => [`monster.${e.id}`, e.name[l].replace(/'/g, '’')]));
+const findNames = (l: Lang) => Object.fromEntries(CATALOGUE.filter((e) => e.kind === 'item').map((e) => [`item.${e.id}.name`, e.name[l].replace(/'/g, '’')]));
 const moveNames = (l: Lang) => Object.fromEntries(Object.entries(CREATURE_RULES).flatMap(([id, r]) => (r.signature ? [[`sig.${id}`, r.signature.name[l]]] : [])));
-const OVERLAY: Record<Lang, Record<string, string>> = { en: { ...creatureNames('en'), ...moveNames('en') }, fr: { ...creatureNames('fr'), ...moveNames('fr') } };
+const OVERLAY: Record<Lang, Record<string, string>> = { en: { ...creatureNames('en'), ...findNames('en'), ...moveNames('en') }, fr: { ...creatureNames('fr'), ...findNames('fr'), ...moveNames('fr') } };
 
 export function setI18nOverlay(entries: Record<string, string>, l?: Lang) {
   if (l) Object.assign(OVERLAY[l], entries);

@@ -4,6 +4,7 @@
 // unfold step by step. Each event type has one handler, grouped by domain
 // under ./anim/.
 
+import { finds } from './anim/finds';
 import { computeVisible } from '../engine/los';
 import type { GameEvent, GameState } from '../engine/types';
 import type { World } from './scene/world';
@@ -24,7 +25,7 @@ import { sidequest } from './anim/sidequest';
 
 export type { AnimHooks, AnimOptions, DiceHighlight, DiceRequest } from './anim/context';
 
-const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...doors, ...delveLoot, ...delve, ...creatures, ...growth, ...sidequest };
+const HANDLERS: Handlers = { ...combat, ...explore, ...dungeon, ...pieces, ...monsters, ...loot, ...flow, ...doors, ...delveLoot, ...delve, ...creatures, ...finds, ...growth, ...sidequest };
 
 export async function animate(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions) {
   const cx = createCtx(world, prev, next, events, hooks, o);

@@ -3,6 +3,9 @@
 
 import type { CreatureId } from '../content/bestiary/creatures';
 import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
+import type { FindId } from '../content/finds/finds';
+import type { FindSlot } from '../content/finds/powers';
+import type { HeroFinds } from '../content/finds/sum';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
@@ -496,6 +499,8 @@ export interface PartyHero {
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
   growth?: HeroGrowth;
+  /** The Deep Vaults' finds, worn and carried, in a delve run (content/finds). */
+  finds?: HeroFinds;
   /** Grimdark battle wounds (each lowers starting maxBody by 1, up to 2). */
   wounds?: number;
 }
@@ -815,6 +820,11 @@ export type Action =
   | { a: 'grow'; hero: HeroClass; gain: Gain }
   /** A martial hero activates their once-per-quest class skill (costs no action). */
   | { a: 'skill' }
+  /** The Deep Vaults' finds: wear one carried, take off a slot, hand one over (these cost no action), use one. */
+  | { a: 'wearFind'; hero: HeroClass; find: FindId }
+  | { a: 'shedFind'; hero: HeroClass; slot: FindSlot }
+  | { a: 'giveFind'; hero: HeroClass; to: HeroClass; find: FindId }
+  | { a: 'useFind'; find: FindId; target?: string; x?: number; y?: number }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
@@ -871,7 +881,7 @@ export type GameEvent =
   /** A hero tries a strongbox's lock: d6 + bonus against `need`. */
   | { t: 'lockpick'; hero: HeroClass; id: string; die: number; bonus: number; need: number; ok: boolean; key?: KeyColor }
   /** At the end of a Deep Vaults floor a hero's valuables are sold. */
-  | { t: 'appraise'; hero: HeroClass; valuables: ValuableId[]; gold: number }
+  | { t: 'appraise'; hero: HeroClass; valuables: ValuableId[]; gems?: FindId[]; gold: number }
   /** A cave flare lights the ground around (x, y) out to r. */
   | { t: 'flare'; hero: HeroClass; x: number; y: number; r: number }
   | { t: 'card'; hero: HeroClass; card: string; gold?: number; damage?: number; gear?: ItemId; items?: ConsumableId[] }
@@ -962,6 +972,18 @@ export type GameEvent =
   | { t: 'drag'; id: string; hero: HeroClass; x: number; y: number }
   /** A creature roots a hero, who cannot move on their next turn. */
   | { t: 'root'; id: string; hero: HeroClass }
+  // ---- the Deep Vaults' finds (engine/finds)
+  | { t: 'findGain'; hero: HeroClass; id: FindId }
+  /** Worn (`id`), or the slot emptied. */
+  | { t: 'findWear'; hero: HeroClass; id?: FindId; slot: FindSlot }
+  | { t: 'findGive'; hero: HeroClass; to: HeroClass; id: FindId }
+  | { t: 'findUse'; hero: HeroClass; id: FindId; target?: string; x?: number; y?: number }
+  /** A foe loses attack or defence dice for good. */
+  | { t: 'findFoe'; id: string; stat: 'atk' | 'def'; n: number }
+  /** A find turns the blow that would fell its wearer, or makes it miss. */
+  | { t: 'findSave'; hero: HeroClass; id: FindId | null }
+  /** A hero vanishes and appears on (x, y). */
+  | { t: 'warp'; hero: HeroClass; x: number; y: number }
   /** The target of a `slayEscape` quest fell: the place begins to collapse; every hero must reach the exit. */
   | { t: 'collapse' }
   /** Tiles (y*w+x) that crack: they fall into the chasm at the start of the next round. */

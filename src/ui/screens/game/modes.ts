@@ -2,12 +2,14 @@
 // tile to burn…). One table says, for each mode, what can be picked, whether a tap picks the tile
 // under it or a figure, and the action a pick makes; the highlights, the taps and the action
 // bar's prompt all read it.
+import type { FindId } from '../../../content/finds/finds';
+import { findTargets, useRule } from '../../../engine/finds/targets';
 import { SPELLS } from '../../../content/spells';
 import { attackTargets, beltTargets, holyWaterTargets, pieceTargets, spellTargets } from '../../../engine/queries';
 import type { Action, BeltItem, GameState, HeroState, SpellId } from '../../../engine/types';
 import { BELT_UI } from '../../contentText';
 
-export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' } | { kind: 'belt'; item: BeltItem };
+export type Mode = null | { kind: 'attack' } | { kind: 'spell'; spell: SpellId } | { kind: 'holy' } | { kind: 'belt'; item: BeltItem } | { kind: 'find'; find: FindId };
 type Picking = NonNullable<Mode>;
 type ModeOf<K extends Picking['kind']> = Extract<Picking, { kind: K }>;
 
@@ -47,6 +49,11 @@ const MODES: { [K in Picking['kind']]: ModeRule<ModeOf<K>> } = {
     targets: (s, h, m) => beltTargets(s, h, m.item),
     tile: (m) => BELT_UI[m.item].aim === 'tile',
     action: (m, target, w) => (isTileTarget(target) ? { a: 'use', item: m.item, ...tileXY(target, w) } : { a: 'use', item: m.item, target }),
+  },
+  find: {
+    targets: (s, h, m) => findTargets(s, h, m.find),
+    tile: (m) => useRule(m.find)?.aim === 'tile',
+    action: (m, target, w) => (isTileTarget(target) ? { a: 'useFind', find: m.find, ...tileXY(target, w) } : { a: 'useFind', find: m.find, target }),
   },
 };
 

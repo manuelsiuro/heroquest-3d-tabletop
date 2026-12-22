@@ -1,6 +1,8 @@
 // Pure analytical combat odds calculator for pre-commit UI previews.
 // Computes exact hit/block/crit/kill probabilities from the rune die without touching RNG.
 
+import { findSum } from '../content/finds/sum';
+import { findDice } from './finds/blow';
 import { HEROES } from '../content/heroes';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
@@ -119,9 +121,9 @@ export function previewAttack(s: GameState, heroId: HeroClass, targetId: string)
   const ranged = rangedTargets(s, h).some((t) => t.id === m.id) && !(Math.abs(h.x - m.x) <= 1 && Math.abs(h.y - m.y) <= 1);
   let atkDice = ranged ? heroRanged(h, m) : heroAtk(h, m);
   if (isConstruct(m)) atkDice += HEROES[h.cls].constructDice ?? 0;
-  atkDice += talentDice(h, m);
+  atkDice += talentDice(h, m) + findDice(s, h, m);
   atkDice = Math.max(Math.min(1, atkDice), atkDice - gloomOn(s, h));
-  const pierce = h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0;
+  const pierce = (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
   const fire = h.kindled;
   const defDice = foeDefence(s, m, ranged);
   const odds = attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, fire ? 'ember' : undefined, true), dodge: traitsOf(m)?.dodge });
@@ -160,7 +162,7 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   }
   if (def.dice) {
     const atkDice = spellDice(h, def);
-    const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0);
+    const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
     const defDice = foeDefence(s, m);
     return { spell: spellId, atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, def.school, true), dodge: traitsOf(m)?.dodge }), aoeTiles };
   }

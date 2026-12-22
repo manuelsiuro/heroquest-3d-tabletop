@@ -1,6 +1,8 @@
 // Blows and wounds: an attack roll, damage to a hero or a monster, a monster's death (bones, its
 // drop, a boss's trinket offer, a slay objective), healing, and barrels blowing up.
 
+import { findSum } from '../content/finds/sum';
+import { findGuard, findSaver, findWound } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
@@ -16,7 +18,7 @@ import { awardKill, rushHeal } from './growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
-import { hazardous, heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard } from './queries';
+import { hazardous, heroAt, heroById, heroDef, isUndead, monsterAt, monsterById, nearestHero, onBoard, monsterVisible, visibleOf } from './queries';
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
 import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
@@ -30,6 +32,8 @@ interface AttackOpts {
   pierce?: number;
   /** A fiery blow (a kindled hero's): a skeleton it fells does not rise. */
   fire?: boolean;
+  /** A sweep's second blow (a find's cleave): it sweeps no further. */
+  swept?: boolean;
 }
 
 /** A hero tests their Mind against a dread, hex, trap, or boss effect (1+ Sun or Star saves). */
@@ -64,7 +68,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   const beast = from.kind === 'monster' ? monsterById(s, from.id) : undefined;
   // the cinder ring bites through the guard of the dead
   const ring = attacker?.trinket === 'cinder_ring' && to.kind === 'monster' && isUndead(monsterById(s, to.id)!) ? TRINKET.ringPierce : 0;
-  const effective = Math.max(0, blocks - (opts.pierce ?? 0) - ring);
+  const effective = Math.max(0, blocks - (opts.pierce ?? 0) - ring - (attacker ? findSum(attacker, 'pierce') : 0));
   // a hero's critical: 3+ dice and 3+ Blades (either all Blades or paired with a Star) — scales up with stronger weapons
   let crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 3 && hits >= 3 && (hits === atk.length || atk.includes('star'));
   let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);
@@ -79,6 +83,10 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     if (dodged) crit = false;
     damage = dodged ? 0 : soak(struck, damage, opts.spell ? SPELLS[opts.spell].school : opts.fire ? 'ember' : undefined, true);
   }
+  // a hero's finds: a blow slipped, a wound lessened
+  const landed = damage;
+  if (to.kind === 'hero') damage = findGuard(ctx, heroById(s, to.id), damage);
+  const slipped = landed > 0 && damage === 0;
   // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
   if (to.kind === 'hero' && s.dev?.invulnerable) damage = 0;
   ctx.ev.push({
@@ -95,6 +103,7 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     ...(crit ? { crit: true } : {}),
   });
   if (dodged) ctx.ev.push({ t: 'trait', id: struck!.id, trait: 'dodge' });
+  if (slipped && to.kind === 'hero') ctx.ev.push({ t: 'findSave', hero: to.id, id: null });
   if (to.kind === 'hero') {
     const h = heroById(s, to.id);
     if (damage > 0) damageHero(ctx, h, damage, null);
@@ -108,6 +117,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     }
     // the thorn band bites back at a foe whose blow wounds its wearer
     if (damage > 0 && beast?.alive && !opts.ranged && h.trinket === 'thorn_band') damageMonster(ctx, beast, TRINKET.thornDamage, 'hazard', h.id);
+    const thorns = findSum(h, 'spikes');
+    if (thorns && damage > 0 && beast?.alive && !opts.ranged) damageMonster(ctx, beast, thorns, 'hazard', h.id);
     return !h.alive;
   }
   const m = monsterById(s, to.id)!;
@@ -117,7 +128,23 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   // spines bite the hand that wounds it (a reach weapon's too: it is hand to hand)
   const spines = traitsOf(m)?.thorns;
   if (spines && damage > 0 && m.alive && attacker && !opts.ranged && !opts.spell) damageHero(ctx, attacker, spines, 'hazard');
+  if (attacker?.finds && damage > 0) heroWound(ctx, attacker, m, Boolean(opts.swept));
   return !m.alive;
+}
+
+/** What a hero's finds add to a wound they dealt: fire, a stun, dice torn off the foe, Body drunk, a second foe swept. */
+function heroWound(ctx: Ctx, h: HeroState, m: MonsterState, swept: boolean) {
+  const { s, b } = ctx;
+  const sear = findSum(h, 'sear');
+  if (sear > 0 && m.alive) damageMonster(ctx, m, sear, 'fire', h.id);
+  findWound(ctx, h, m);
+  const leech = onBoard(h) ? heal(h, findSum(h, 'leech')) : 0;
+  if (leech > 0) ctx.ev.push({ t: 'heal', to: h.id, amount: leech, cause: 'item' });
+  const cleave = findSum(h, 'cleave');
+  if (swept || cleave <= 0 || !onBoard(h) || s.phase === 'won' || s.phase === 'lost') return;
+  const vis = visibleOf(s);
+  const other = s.monsters.find((o) => o !== m && monsterVisible(s, vis, o) && cheb(o.x, o.y, h.x, h.y) <= 1 && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y));
+  if (other) resolveAttack(ctx, heroActor(h.id), monsterActor(other.id), cleave, { swept: true });
 }
 
 export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDamageCause | null) {
@@ -130,6 +157,14 @@ export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDa
     h.sigilUsed = true;
     h.body = TRINKET.sigilBody;
     ctx.ev.push({ t: 'sigil', hero: h.id });
+    return;
+  }
+  // a find that does the same, once a floor
+  const saver = findSaver(h);
+  if (saver) {
+    (h.finds!.saved ??= []).push(saver.id);
+    h.body = Math.min(h.maxBody, saver.body);
+    ctx.ev.push({ t: 'findSave', hero: h.id, id: saver.id });
     return;
   }
   h.alive = false;
@@ -217,6 +252,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
       const amount = heal(killer, TRINKET.bloodstoneHeal);
       if (amount > 0) ctx.ev.push({ t: 'heal', to: killer.id, amount, cause: 'trinket' });
     }
+    if (killer.finds) findKill(ctx, killer);
     if (killer.trinket === 'lantern_shard') changeDread(ctx, TRINKET.shardTide, 'kill');
     // a delve sellsword's Blood Rush
     const rush = onBoard(killer) ? rushHeal(killer) : 0;
@@ -242,6 +278,21 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   }
   onSlain(ctx, m, killer?.id);
   deathThroes(ctx, m, killer);
+}
+
+/** What the killer's finds give for a foe felled. */
+function findKill(ctx: Ctx, h: HeroState) {
+  const amount = onBoard(h) ? heal(h, findSum(h, 'feast')) : 0;
+  if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'item' });
+  h.gold += findSum(h, 'spoils');
+  const hush = findSum(h, 'hush');
+  if (hush) changeDread(ctx, -hush, 'kill');
+  const surge = findSum(h, 'surge');
+  if (surge && ctx.s.phase === 'heroes' && ctx.s.active === h.id) {
+    if (h.turn.rolled === null) h.turn.moveBonus += surge;
+    else h.turn.moveLeft += surge;
+    ctx.ev.push({ t: 'buff', to: h.id, buff: 'haste', amount: surge });
+  }
 }
 
 /** A wounded creature splits, or slips away from whoever stands next to it (once a round). */

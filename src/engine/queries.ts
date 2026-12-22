@@ -1,6 +1,8 @@
 // Read-only questions about a game state. The reducer validates actions with
 // these, the UI enables buttons with them, and the test bot plays with them.
 
+import type { FindId } from '../content/finds/finds';
+import { activePowers, findHas } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
@@ -78,13 +80,13 @@ export function nearestHero(s: GameState, x: number, y: number): HeroState | und
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody' | 'ails'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody' | 'ails' | 'finds'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
-export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
@@ -93,8 +95,14 @@ export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | '
  */
 export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed' | 'ranged', StatPart[]> {
   const base = HEROES[h.cls];
-  const w = h.equipment.weapon;
-  const body = h.equipment.body;
+  // a find worn in a slot stands in for the Armory's piece there
+  const slots = h.finds?.worn;
+  const w = slots?.weapon ? undefined : h.equipment.weapon;
+  const body = slots?.armour ? undefined : h.equipment.body;
+  const finds = activePowers(h);
+  const add = (to: StatPart[], key: 'atk' | 'def' | 'move' | 'aim' | 'fresh' | 'guard' | 'brace', when?: StatPart['when']) => {
+    for (const f of finds) if (f.powers[key]) to.push({ from: f.id, n: f.powers[key]!, ...(when ? { when } : {}) });
+  };
   const attack: StatPart[] = [{ from: 'base', n: base.atk }];
   if (w && ITEMS[w].atk) attack.push({ from: w, n: ITEMS[w].atk! });
   if (w && h.equipment.weaponRune) attack.push({ from: 'forge_rune', n: h.equipment.weaponRune });
@@ -105,6 +113,8 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const g = h.growth;
   const atkUp = statPicks(g, 'atk');
   if (atkUp) attack.push({ from: 'level', n: atkUp });
+  add(attack, 'atk');
+  add(attack, 'fresh', 'fullBody');
 
   // a weakened hero (a Deep Vaults creature's doing) keeps at least one die
   ailPart(attack, h, 'weak', 1);
@@ -112,7 +122,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
   const defence: StatPart[] = [{ from: 'base', n: base.def }];
   if (h.equipment.helm) defence.push({ from: 'helm', n: ITEMS.helm.def! });
-  if (h.equipment.shield) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
+  if (h.equipment.shield && !slots?.offhand) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
   if (body) defence.push({ from: body, n: ITEMS[body].def! });
   if (body && h.equipment.armorRune) defence.push({ from: 'forge_rune', n: h.equipment.armorRune });
   if (h.ward) defence.push({ from: 'ward', n: h.ward });
@@ -121,12 +131,16 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (defUp) defence.push({ from: 'level', n: defUp });
   if (g && hasTalent(h, 'iron_hide')) defence.push({ from: 'iron_hide', n: TALENT.hideDice, when: 'wounded' });
 
+  add(defence, 'def');
+  add(defence, 'guard', 'ranged');
+  add(defence, 'brace', 'wounded');
   ailPart(defence, h, 'sunder', 0);
 
   const speed: StatPart[] = [{ from: 'base', n: base.speed }];
   if (body && ITEMS[body].move) speed.push({ from: body, n: ITEMS[body].move! });
   const moveUp = statPicks(g, 'move');
   if (moveUp) speed.push({ from: 'level', n: moveUp });
+  add(speed, 'move');
   ailPart(speed, h, 'slow', 1);
   const sum = speed.reduce((a, p) => a + p.n, 0);
   if (sum < 1) speed.push({ from: 'floor', n: 1 - sum });
@@ -136,15 +150,18 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   const ranged: StatPart[] = [];
   const bow = base.bow ?? 0;
   const shot = w ? (ITEMS[w].ranged ?? 0) : 0;
-  if (bow || shot) {
-    ranged.push(shot > bow ? { from: w!, n: shot } : { from: 'bow', n: bow });
-    if (shot > bow && h.equipment.weaponRune) ranged.push({ from: 'forge_rune', n: h.equipment.weaponRune });
+  const found = finds.find((f) => (f.powers.shot ?? 0) > Math.max(bow, shot));
+  if (bow || shot || found) {
+    ranged.push(found ? { from: found.id, n: found.powers.shot! } : shot > bow ? { from: w!, n: shot } : { from: 'bow', n: bow });
+    if (!found && shot > bow && h.equipment.weaponRune) ranged.push({ from: 'forge_rune', n: h.equipment.weaponRune });
     if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });
     if (h.might) ranged.push({ from: 'bull_tonic', n: h.might });
     if (atkUp) ranged.push({ from: 'level', n: atkUp });
     if (g && hasTalent(h, 'keen_eye')) ranged.push({ from: 'keen_eye', n: TALENT.eyeDice });
+    add(ranged, 'aim');
+    add(ranged, 'fresh', 'fullBody');
     ailPart(ranged, h, 'weak', 1);
   }
   return { attack, defence, speed, ranged };
@@ -182,7 +199,7 @@ export const heroSpeed = (h: StatHero): number => sumParts(heroStatParts(h).spee
 export const heroRanged = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).ranged, against(foe));
 
 /** Strikes diagonally too (a staff). */
-const heroReach = (h: StatHero) => Boolean(h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
+const heroReach = (h: StatHero) => findHas(h, 'reach') || Boolean(!h.finds?.worn.weapon && h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
 
 export function heroSpells(h: HeroState): SpellDef[] {
   return h.schools.flatMap((sc) => spellsOfSchool(sc));
@@ -355,7 +372,7 @@ export function canAct(s: GameState, h: HeroState): boolean {
 }
 
 /** The hero may take a full action now (spell, search, item, interaction, a shot), not only the cleave's blow. */
-const canTakeAction = (s: GameState, h: HeroState) => canAct(s, h) && h.turn.cleave !== 1;
+export const canTakeAction = (s: GameState, h: HeroState) => canAct(s, h) && h.turn.cleave !== 1;
 
 export function meleeTargets(s: GameState, h: HeroState): MonsterState[] {
   if (!canAct(s, h)) return [];

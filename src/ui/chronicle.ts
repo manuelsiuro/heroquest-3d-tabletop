@@ -177,7 +177,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         else push(ref(e.ok ? 'log.lockpick' : 'log.lockpickFail', { hero: heroName(e.hero), die: e.die, bonus: e.bonus, need: e.need }), e.ok ? 'treasure' : 'info');
         break;
       case 'appraise':
-        push(ref('log.appraise', { hero: heroName(e.hero), n: e.valuables.length, gold: e.gold }), 'treasure');
+        push(ref('log.appraise', { hero: heroName(e.hero), n: e.valuables.length + (e.gems?.length ?? 0), gold: e.gold }), 'treasure');
         break;
       case 'flare':
         push(ref('log.flare', { hero: heroName(e.hero) }), 'info');
@@ -423,6 +423,27 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       case 'chill':
         push(ref('log.chill', { monster: mon(e.id), hero: heroName(e.hero), n: e.amount }), 'danger');
+        break;
+      case 'findGain':
+        push(ref('log.find.gain', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
+        break;
+      case 'findWear':
+        if (e.id) push(ref('log.find.wear', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
+        break;
+      case 'findGive':
+        push(ref('log.find.give', { hero: heroName(e.hero), to: heroName(e.to), item: ref(`item.${e.id}.name`) }), 'treasure');
+        break;
+      case 'findUse':
+        push(ref('log.find.use', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'magic');
+        break;
+      case 'findFoe':
+        push(ref(`log.find.${e.stat}`, { monster: mon(e.id), n: e.n }), 'magic');
+        break;
+      case 'findSave':
+        push(e.id ? ref('log.find.save', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }) : ref('log.find.slip', { hero: heroName(e.hero) }), 'magic');
+        break;
+      case 'warp':
+        push(ref('log.find.warp', { hero: heroName(e.hero) }), 'magic');
         break;
       case 'ail':
         push(ref(`log.ail.${e.ail}`, { hero: heroName(e.hero) }), 'danger');

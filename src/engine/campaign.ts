@@ -3,6 +3,7 @@ import { ITEMS } from '../content/items';
 import { HEROES } from '../content/heroes';
 import { QUESTS } from '../content/quests';
 import { isDelve } from '../content/delve/spec';
+import { carriedFinds } from './finds/carry';
 import { carriedGrowth } from './growth';
 import { addConsumable } from './party';
 import { freshParty } from './state';
@@ -96,7 +97,8 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
 
 const withGrowth = (questId: string, h: PartyHero) => {
   const growth = carriedGrowth(questId, h);
-  return growth ? { growth } : {};
+  const finds = carriedFinds(questId, h);
+  return { ...(growth ? { growth } : {}), ...(finds ? { finds } : {}) };
 };
 
 /** Gold cost to forge a +1 rune onto equipped weapon or body armour. */

@@ -3,6 +3,11 @@
 // Here: the actions and the turn flow. The rules they share sit below, in combat, spawn, outcome,
 // loot and world (see ctx.ts for the layers).
 
+import { findSum } from '../content/finds/sum';
+import { dawnWard, findRound, giveFind, recalls, shedFind, wearFind } from './finds/carry';
+import { findDice } from './finds/blow';
+import { canUseFind, findTargets, useRule } from './finds/targets';
+import { useFind } from './finds/use';
 import { DREAD } from '../content/dread';
 import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
@@ -24,7 +29,7 @@ import type { Ctx } from './ctx';
 import { countHits, rollRunes } from './dice';
 import { stuckInWeb } from './delveFoes';
 import { aim, castSpell, useBeltItem } from './effects';
-import { echoes, fleetfoot, gainXp, grow, matchFoes, roundWard, talentDice } from './growth';
+import { echoes, fleetfoot, gainXp, grow, matchFoes, talentDice } from './growth';
 import { ailRound } from './traits/active';
 import { gatherAt } from './loot';
 import { cloneState } from './clone';
@@ -130,6 +135,20 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       ctx.ev.push({ t: 'pick', hero: t.id, trinket: act.trinket });
       return null;
     }
+    case 'wearFind':
+      return wearFind(ctx, act.hero, act.find);
+    case 'shedFind':
+      return shedFind(ctx, act.hero, act.slot);
+    case 'giveFind':
+      return giveFind(ctx, act.hero, act.to, act.find);
+    case 'useFind': {
+      const e = canUseFind(s, h, act.find);
+      if (e) return e;
+      const aimed = aim(useRule(act.find)!.aim, findTargets(s, h, act.find), h, ctx.b.w, act);
+      if ('err' in aimed) return aimed.err;
+      holdingWin(ctx, () => useFind(ctx, h, act.find, aimed.target, act.x, act.y));
+      return null;
+    }
     case 'grow':
       return grow(ctx, act.hero, act.gain);
     case 'select': {
@@ -196,7 +215,7 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       if (usingCleave && !melee) return 'err.badTarget';
       let dice = ranged ? heroRanged(h, m) : heroAtk(h, m);
       if (isConstruct(m)) dice += HEROES[h.cls].constructDice ?? 0;
-      dice += talentDice(h, m);
+      dice += talentDice(h, m) + findDice(s, h, m);
       // a kindled blow is fire (a skeleton it fells stays down)
       const fire = h.kindled;
       h.kindled = false;
@@ -364,10 +383,11 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
 /** Owl lens: hidden traps within reach and in sight are found. Returns true when one was. */
 function owlLens(ctx: Ctx, h: HeroState): boolean {
   const { s, b } = ctx;
-  if (h.trinket !== 'owl_lens') return false;
+  const range = Math.max(h.trinket === 'owl_lens' ? TRINKET.owlRange : 0, findSum(h, 'eyes'));
+  if (!range) return false;
   let traps = 0;
   for (const t of s.traps) {
-    if (t.found || t.spent || cheb(t.x, t.y, h.x, h.y) > TRINKET.owlRange) continue;
+    if (t.found || t.spent || cheb(t.x, t.y, h.x, h.y) > range) continue;
     if (!lineOfSight(b, s.doors, h.x, h.y, t.x, t.y)) continue;
     t.found = true;
     traps++;
@@ -457,7 +477,7 @@ function doCast(ctx: Ctx, h: HeroState, spellId: SpellId, target?: string, tx?: 
   const aimed = aim(spell.target, spellTargets(ctx.s, h, spellId), h, ctx.b.w, { target, x: tx, y: ty });
   if ('err' in aimed) return aimed.err;
   // a delve arcanist's Echo keeps the first spell of the floor
-  if (!echoes(h)) h.usedSpells.push(spellId);
+  if (!echoes(h) && !recalls(h)) h.usedSpells.push(spellId);
   h.turn.acted = true;
   ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target: aimed.target, x: tx, y: ty });
   holdingWin(ctx, () => castSpell(ctx, h, spell, aimed.target, tx, ty));
@@ -700,7 +720,7 @@ export function startRound(ctx: Ctx) {
   s.phase = 'heroes';
   for (const h of s.heroes) {
     h.turn = { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 };
-    h.ward = roundWard(h);
+    h.ward = dawnWard(h);
     h.veil = false;
   }
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
@@ -708,6 +728,7 @@ export function startRound(ctx: Ctx) {
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
   // what the Deep Vaults' creatures left on the heroes
   ailRound(ctx);
+  findRound(ctx);
   if (s.phase !== 'heroes') return;
   // the collapse goes first: the marked ground falls, the next band cracks
   collapseRound(ctx);

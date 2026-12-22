@@ -6,6 +6,7 @@
 //   - a stonehide hulk's blow throws a hero back, or slams them into what stands behind;
 //   - a pack leader makes the pack hunters near it bite harder.
 
+import { findHas } from '../content/finds/sum';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { cheb, dirBetween } from './board';
 import { damageHero, mindResist } from './combat';
@@ -36,6 +37,8 @@ export function castWeb(ctx: Ctx, m: MonsterState): boolean {
   m.webAt = s.round;
   if (mindResist(ctx, h, 'web')) return true;
   // the enemies act at the end of a round: the web holds through the next one
+  // some finds slip every bond
+  if (findHas(h, 'free')) return true;
   h.webbed = caught;
   ctx.ev.push({ t: 'web', id: m.id, hero: h.id });
   return true;
