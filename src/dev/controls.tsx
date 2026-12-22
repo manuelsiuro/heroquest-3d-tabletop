@@ -1,7 +1,7 @@
 // The small controls of the developer drawer (English only: players never see it).
 import type { ReactNode } from 'react';
 import { ITEMS } from '../content/items';
-import type { GearSlot } from '../engine/campaign';
+import type { GearSlot } from '../engine/gear';
 import * as dev from '../engine/devOps';
 import { GameState, HeroClass, ItemId, TRINKETS, TrinketId } from '../engine/types';
 import { t } from '../i18n';

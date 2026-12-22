@@ -1,26 +1,15 @@
-import { BeltItem, ChestKind, ConsumableId, Theme, TrinketId, ValuableId } from '../engine/types';
-import { depthOf, parseDelveId } from './delve/spec';
+import { BeltItem, ChestKind, ConsumableId, Theme, ValuableId } from '../engine/types';
 
 /**
- * Treasure of the Deep Vaults: what valuables sell for, the loot tables by depth (deeper: rarer
- * and better), what each kind of chest holds, the lock of a strongbox, and the chest kinds each
- * kind of room favours. A written quest uses none of it. Every number the rules and the texts use
- * is here (depth: the floor's number from 0, plus its size's depth bonus).
+ * Treasure: what valuables sell for, the loot tables by depth (content/depth.ts; deeper: rarer and
+ * better), what each kind of chest holds on a generated floor, the lock of a strongbox, and the
+ * chest kinds each kind of room favours. Every number the rules and the texts use is here.
  */
 
 /** The belt items found only in the Deep Vaults (never sold in the Armory). */
 export const DELVE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const satisfies readonly BeltItem[];
 
-/** The trinkets found only in the Deep Vaults (an ornate chest or the Deep Warden may offer them). */
-export const DELVE_TRINKETS: TrinketId[] = ['magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band'];
-
-/** How deep a quest plays: a delve floor's number plus its size's bonus; null for a written quest. */
-export function delveDepth(questId: string): number | null {
-  const spec = parseDelveId(questId);
-  return spec ? depthOf(spec) : null;
-}
-
-/** Gold each valuable sells for at the end of a floor. */
+/** Gold a trader pays for each valuable. */
 export const VALUABLE_GOLD: Record<ValuableId, number> = {
   garnet: 30,
   coin_purse: 40,

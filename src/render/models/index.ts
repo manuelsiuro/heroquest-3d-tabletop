@@ -1,9 +1,10 @@
 // The models' entry point. Character miniatures: heroes, monsters, the companion and the captive; every
 // figure is a Blender model (public/models/<id>.glb, built by the scripts in blender/). Also the
 // switches shared by every model module: reduced motion and the teardown of their caches.
+import { questById } from '../../content/quests';
 import { MONSTERS, figureKind, isCreature } from '../../content/monsters';
 import { modelPath } from '../../content/catalogue';
-import type { BaseMonster, HeroClass, MonsterType, QuestDef } from '../../engine/types';
+import type { BaseMonster, HeroClass, MonsterType, GameState } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
 import { disposeFlameMaterials } from './flame';
 import type { FigureId } from './figureList';
@@ -41,7 +42,8 @@ export function monsterFigures(type: MonsterType): string[] {
   const visit = (k: MonsterType) => {
     if (seen.has(k)) return;
     seen.add(k);
-    const { traits, signature } = MONSTERS[k];
+    const { traits, signature, ritual } = MONSTERS[k];
+    if (ritual) visit('skeleton');
     if (traits?.summon) visit(traits.summon[0] as MonsterType);
     if (traits?.brood) visit(traits.brood[0] as MonsterType);
     for (const st of signature?.steps ?? []) if (st[0] === 'call') visit(st[1] as MonsterType);
@@ -51,20 +53,20 @@ export function monsterFigures(type: MonsterType): string[] {
 }
 
 /**
- * Every figure that can appear in a quest: the party, the monsters placed, summoned, triggered or
- * wandering, the companion (on a delve floor, a rescue's captive). Typed as FigureId, so a hero
- * class or monster type without a figure fails to compile (a variant wears its kind's figure: figureKind).
+ * Every figure that can appear in a game: the party, the monsters on the board and those they,
+ * the quest's triggers or the tide may bring, the companion (on a delve floor, a rescue's captive).
  */
-export function questFigures(quest: QuestDef, party: readonly HeroClass[]): string[] {
-  const ids = new Set<string>(party);
+export function gameFigures(s: GameState): string[] {
+  const quest = questById(s.questId);
+  const ids = new Set<string>(s.heroes.map((h) => h.cls));
   const add = (type: MonsterType) => monsterFigures(type).forEach((id) => ids.add(id));
-  for (const m of quest.monsters) {
+  for (const m of s.monsters) {
     add(m.type);
     m.phase2Summon?.forEach(add);
   }
   quest.triggers?.forEach((tr) => tr.spawn.forEach((x) => add(x.type)));
-  add(quest.wanderer);
-  // a delve floor's companion is a rescue's captive (as World draws it), a written quest's the cartographer
+  // the wanderer, and what dungeon events bring in any quest (engine/tide.ts)
+  for (const type of [s.wanderer, 'goblin', 'skeleton'] as const) add(type);
   if (quest.companion) ids.add(companionFigure(quest));
   return [...ids];
 }

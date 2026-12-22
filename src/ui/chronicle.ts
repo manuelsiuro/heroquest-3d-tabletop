@@ -7,7 +7,7 @@ import { questById } from '../content/quests';
 import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
 import { monsterVisible, visibleOf } from '../engine/queries';
-import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ValuableId } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, Goods, type HeroClass, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
 import { TIDE_EFFECTS } from './tide';
@@ -26,6 +26,9 @@ export interface LogLine {
 let nextId = Date.now() * 1000;
 
 /** "25 gold, Fire Flask, the relic": what a chest, a drop or a gathered pile held (a Deep Vaults chest: valuables, gear). */
+/** What changed hands in a trade. */
+const goodsName = (g: Goods): TextRef => ref(`item.${Object.values(g)[0]}.name`);
+
 function lootList(gold: number, items: ConsumableId[], relic?: string, valuables: ValuableId[] = [], gear?: string): TextRef {
   const parts: TextRef[] = [];
   if (gold) parts.push(ref('log.gold', { n: gold }));
@@ -176,8 +179,8 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         if (e.key) push(ref('log.lockpickKey', { hero: heroName(e.hero), key: ref(`key.${e.key}`) }), 'treasure');
         else push(ref(e.ok ? 'log.lockpick' : 'log.lockpickFail', { hero: heroName(e.hero), die: e.die, bonus: e.bonus, need: e.need }), e.ok ? 'treasure' : 'info');
         break;
-      case 'appraise':
-        push(ref('log.appraise', { hero: heroName(e.hero), n: e.valuables.length + (e.gems?.length ?? 0), gold: e.gold }), 'treasure');
+      case 'trade':
+        push(ref(e.sold ? 'log.sell' : 'log.buy', { hero: heroName(e.hero), what: goodsName(e.goods), gold: e.gold }), 'treasure');
         break;
       case 'flare':
         push(ref('log.flare', { hero: heroName(e.hero) }), 'info');

@@ -1,0 +1,75 @@
+// What changes from one game of a quest to the next. A written quest keeps its map, its story foes
+// (`fixed`, bosses, key carriers) and what its author put in the chests; the other foes are drawn
+// from its habitats, room by room and about as hard, and the other chests may hold a find. The
+// traders' stock and an open prize are drawn too. Dice of its own, from the game's seed.
+
+import type { CreatureId } from '../content/bestiary/creatures';
+import type { HabitatId } from '../content/bestiary/habitats';
+import { threatOf } from '../content/bestiary/threat';
+import { hauntRooms } from '../content/delve/creatures';
+import { chestFind, drawFind } from '../content/delve/finds';
+import { questDepth } from '../content/depth';
+import { isDelve } from '../content/delve/spec';
+import type { FindId } from '../content/finds/finds';
+import { isCreature } from '../content/monsters';
+import { hashStr, rng } from '../lib/math';
+import { isRune, ownsFind } from './finds/carry';
+import { traderStock } from './market';
+import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
+
+export interface Cast {
+  monsters: MonsterPlacement[];
+  chests: ChestDef[];
+  habitats: HabitatId[];
+  wanderer: MonsterType;
+  prize: FindId | null;
+  traders: TraderState[];
+}
+
+/** How often a written quest's rooms are held by its habitats, and how much harder a wanderer drawn there may be. */
+const CASTING = { share: 0.85, wanderer: 1.4 };
+
+/** A monster every game of the quest has. */
+const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id);
+
+export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number): Cast {
+  const r = rng(hashStr(`${q.id}:${seed}:cast`));
+  const depth = questDepth(q);
+  const written = !isDelve(q.id);
+  const met = new Set<FindId>(q.chests.flatMap((c) => c.finds ?? []));
+  const draw = () => {
+    const id = drawFind(depth, r, met);
+    met.add(id);
+    return id;
+  };
+  // a rune the whole company knows makes way for another find
+  const fresh = (id: FindId) => (isRune(id) && party.every((h) => ownsFind(h, id)) ? draw() : id);
+
+  const monsters = q.monsters.map((m) => ({ ...m }));
+  let habitats = q.habitats ?? [];
+  if (written && habitats.length) {
+    const room = (m: MonsterPlacement) => (story(m) ? '.' : q.map[m.y][m.x]);
+    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, roomOf: room });
+  }
+
+  const chests = q.chests.map((c): ChestDef => {
+    if (c.finds) return { ...c, finds: c.finds.map(fresh) };
+    if (!written || c.relic || q.tutorial) return c.bounty ? { ...c, finds: [draw()] } : c;
+    const id = c.bounty ? draw() : chestFind(c.kind ?? 'small', depth, r, met);
+    if (id) met.add(id);
+    return id ? { ...c, finds: [id] } : c;
+  });
+
+  const prize = q.prize === 'random' ? draw() : q.prize ? fresh(q.prize) : null;
+  return { monsters, chests, habitats, wanderer: written ? wandererOf(q, monsters, r) : q.wanderer, prize, traders: tradersOf(q, depth, r) };
+}
+
+/** A wanderer comes from the same habitats: one of the kinds met in the rooms, if it is weak enough. */
+function wandererOf(q: QuestDef, monsters: readonly MonsterPlacement[], r: () => number): MonsterType {
+  const most = threatOf([{ type: q.wanderer }]) * CASTING.wanderer;
+  const kinds = [...new Set(monsters.filter((m) => !story(m) && isCreature(m.type)).map((m) => m.type as CreatureId))].filter((type) => threatOf([{ type }]) <= most);
+  return kinds.length ? kinds[Math.floor(r() * kinds.length)] : q.wanderer;
+}
+
+const tradersOf = (q: QuestDef, depth: number, r: () => number): TraderState[] =>
+  (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: traderStock(t.trader, depth, r) }));

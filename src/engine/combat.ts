@@ -8,7 +8,7 @@ import { ELITE } from '../content/elites';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
-import { TRINKET, offerPool } from '../content/trinkets';
+import { TRINKET } from '../content/trinkets';
 import { heroActor, monsterActor } from './ctx';
 import { cheb } from './board';
 import type { Ctx } from './ctx';
@@ -22,7 +22,7 @@ import { hazardous, heroAt, heroById, heroDef, isUndead, monsterAt, monsterById,
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
 import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
-import { Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
+import { TRINKETS, Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
 import { changeDread, setTerrainTiles } from './world';
 
 interface AttackOpts {
@@ -252,7 +252,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
       const amount = heal(killer, TRINKET.bloodstoneHeal);
       if (amount > 0) ctx.ev.push({ t: 'heal', to: killer.id, amount, cause: 'trinket' });
     }
-    if (killer.finds) findKill(ctx, killer);
+    findKill(ctx, killer);
     if (killer.trinket === 'lantern_shard') changeDread(ctx, TRINKET.shardTide, 'kill');
     // a delve sellsword's Blood Rush
     const rush = onBoard(killer) ? rushHeal(killer) : 0;
@@ -354,7 +354,7 @@ export function finalDeath(ctx: Ctx, m: MonsterState, drop: boolean) {
 export function makeOffer(ctx: Ctx, id: HeroClass, source: 'boss' | 'reliquary') {
   const { s } = ctx;
   const h = heroById(s, id);
-  const options = shuffle(s, offerPool(s.questId).filter((t) => t !== h.trinket)).slice(0, TRINKET.offer);
+  const options = shuffle(s, TRINKETS.filter((t) => t !== h.trinket)).slice(0, TRINKET.offer);
   s.offer = { hero: id, options, source };
   ctx.ev.push({ t: 'offer', hero: id, options: options.slice(), source });
 }

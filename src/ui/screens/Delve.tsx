@@ -1,9 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MUTATOR_DEFS, WOUND_HEAL_COST } from '../../content/difficulty';
-import { FINDS } from '../../content/finds/finds';
-import { wearable } from '../../engine/finds/carry';
-import { findText } from '../findText';
-import { buyFind, buyMerchantOffer, merchantFinds, merchantStock } from '../../content/delve/merchant';
 import { questById } from '../../content/quests';
 import { DELVE_SIZE_IDS, delveId, type DelveSize } from '../../content/delve/spec';
 import { canHealWound, healWound, type Campaign } from '../../engine/campaign';
@@ -12,7 +8,6 @@ import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
-import { FindArt, ItemArt } from '../forge/itemArt';
 import { ScreenHeader } from '../forge/screen';
 import { useMenuStage } from '../stage/menuStage';
 
@@ -161,10 +156,6 @@ export function DescendScreen(props: {
   useLang();
   const { questId, campaign, onCampaign, onReady } = props;
   const [who, setWho] = useState<HeroClass>('sellsword');
-  const stock = useMemo(() => merchantStock(questId), [questId]);
-  // each of his finds is one of a kind: bought, it is gone
-  const finds = useMemo(() => merchantFinds(questId), [questId]);
-  const [sold, setSold] = useState<string[]>([]);
   useEffect(() => {
     questById(questId);
   }, [questId]);
@@ -216,73 +207,6 @@ export function DescendScreen(props: {
                   >
                     {t('wound.heal', { cost: WOUND_HEAL_COST })}
                   </button>
-                </div>
-              )}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="f-kicker !text-[0.62rem]">{t('merchant.title')}</span>
-                  <span className="rounded-sm border border-[rgba(232,194,122,0.4)] bg-[rgba(60,42,16,0.5)] px-1.5 py-0.5 text-[0.66rem] font-bold text-[#e8c27a]">
-                    {t('merchant.discount')}
-                  </span>
-                </div>
-                <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {stock.map((offer) => {
-                    const affordable = hero.gold >= offer.price;
-                    return (
-                      <li key={offer.item} className="f-socket flex items-center gap-2.5 p-2">
-                        <ItemArt id={offer.item} size={44} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate font-display text-[0.86rem] font-bold text-[#f0dcb4]">{t(`item.${offer.item}.name`)}</p>
-                          <p className="f-num text-[0.76rem] text-[#cdbb98]">
-                            <span className="mr-1 line-through opacity-55">{offer.basePrice}</span>
-                            <span className="text-[#f2cf87]">{offer.price}g</span>
-                          </p>
-                        </div>
-                        <button
-                          className={`f-btn !min-h-9 !px-2.5 !text-[0.76rem] ${affordable ? 'f-btn-ember' : ''}`}
-                          disabled={!affordable}
-                          onClick={() => {
-                            audio.play('buy');
-                            onCampaign(buyMerchantOffer(campaign, who, offer));
-                          }}
-                        >
-                          {t('merchant.buy')}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-              {finds.some((o) => !sold.includes(o.find)) && (
-                <div className="flex flex-col gap-1.5">
-                  <span className="f-kicker !text-[0.62rem]">{t('merchant.finds')}</span>
-                  <ul className="flex flex-col gap-2">
-                    {finds.filter((o) => !sold.includes(o.find)).map((o) => {
-                      const ok = hero.gold >= o.price;
-                      return (
-                        <li key={o.find} className="f-socket flex items-center gap-2.5 p-2">
-                          <FindArt id={o.find} size={44} />
-                          <div className="min-w-0 flex-1">
-                            <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">{t(`item.${o.find}.name`)}</p>
-                            <p className="text-[0.8rem] leading-snug text-[#cdbb98]">{findText(o.find)}</p>
-                            {FINDS[o.find].kind === 'worn' && !wearable(who, o.find) && <p className="text-[0.76rem] text-[#ff9c86]">{t('err.findForbidden')}</p>}
-                          </div>
-                          <button
-                            className={`f-btn !min-h-10 shrink-0 !px-2.5 !text-[0.76rem] ${ok ? 'f-btn-ember' : ''}`}
-                            disabled={!ok}
-                            onClick={() => {
-                              audio.play('buy');
-                              onCampaign(buyFind(campaign, who, questId, o));
-                              setSold((l) => [...l, o.find]);
-                            }}
-                          >
-                            {t('merchant.buy')} <span className="f-num">{o.price}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  <p className="text-[0.74rem] text-[#a8977a] italic">{t('merchant.findsHint')}</p>
                 </div>
               )}
             </>

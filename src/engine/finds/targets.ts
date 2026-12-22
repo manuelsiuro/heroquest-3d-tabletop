@@ -46,7 +46,7 @@ export function findTargets(s: GameState, h: HeroState, id: FindId): string[] {
 
 /** Why the hero cannot use a find now (an i18n key), or null. */
 export function canUseFind(s: GameState, h: HeroState, id: FindId): string | null {
-  const p = h.finds?.pack.find((x) => x.id === id);
+  const p = h.finds.pack.find((x) => x.id === id);
   if (!p || !useRule(id)) return 'err.noFind';
   if (!canTakeAction(s, h)) return 'err.acted';
   if ((p.ready ?? 0) > s.round) return 'err.findResting';

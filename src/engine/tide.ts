@@ -4,7 +4,8 @@
 import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
-import { DROP_ITEMS } from '../content/loot';
+import { consumableTable } from '../content/delveLoot';
+import { questDepth } from '../content/depth';
 import { damageHero, heal, makeOffer, mindResist, strikeTiles } from './combat';
 import type { Ctx } from './ctx';
 import { placeLoot } from './loot';
@@ -153,9 +154,9 @@ const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
       if (amount > 0) ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'event' });
     }
   },
-  merchant_gift: (ctx) => giftNearHero(ctx, [weighted(ctx.s, DROP_ITEMS)]),
+  merchant_gift: (ctx) => giftNearHero(ctx, [weighted(ctx.s, consumableTable(questDepth(ctx.q)))]),
   lost_lantern: (ctx) => giftNearHero(ctx, ['lantern_oil']),
-  restless_dead: (ctx) => spawnAway(ctx, ctx.q.wanderer, 1),
+  restless_dead: (ctx) => spawnAway(ctx, ctx.s.wanderer, 1),
   sentries: (ctx) => spawnAway(ctx, 'goblin', EVENTS.sentries),
   hollow_procession: (ctx) => spawnAway(ctx, 'skeleton', EVENTS.procession),
   restless_graves: (ctx) => {
@@ -306,7 +307,7 @@ export function tideRound(ctx: Ctx) {
   }
   const tideEvery = rising ? (MUTATOR_DEFS.rising_tide.tideEvery ?? 4) : DREAD.tideEvery;
   if (dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.tide && s.round % tideEvery === 0) {
-    spawnOutOfSight(ctx, ctx.q.wanderer, 'tide');
+    spawnOutOfSight(ctx, ctx.s.wanderer, 'tide');
   }
   if (s.phase !== 'heroes') return;
   if (s.round >= EVENTS.fromRound) drawDungeonEvent(ctx);
@@ -342,7 +343,7 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
     }
     if (best < 0) return false;
     event('ambush');
-    addMonster(ctx, q.wanderer, best % b.w, Math.floor(best / b.w), 'room');
+    addMonster(ctx, s.wanderer, best % b.w, Math.floor(best / b.w), 'room');
     return true;
   }
   if (kind === 'omen') {

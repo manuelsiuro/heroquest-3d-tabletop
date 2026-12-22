@@ -1,8 +1,8 @@
-// The catalogue's creatures on a generated floor. The generator has placed its bands of ordinary
-// monsters; some rooms are then handed to the floor's habitats: a band is swapped for creatures
+// The catalogue's creatures in a quest's rooms. The generator (or a quest's author) has placed bands
+// of ordinary monsters; some rooms are then handed to the floor's habitats: a band is swapped for creatures
 // that are together about as hard to beat (threatOf), so a room of three goblins may become one
-// ogre and a floor stays as hard as it was tuned to be. Sometimes a named foe holds a room alone.
-// Dice of its own (STREAM.creatures), so the rest of the floor comes out the same.
+// ogre and a quest stays as hard as it was tuned to be. Sometimes a named foe holds a room alone.
+// A floor is dressed once (hauntFloor), a written quest anew for each game (engine/casting.ts).
 
 import { CATALOGUE } from '../catalogue';
 import type { CreatureId } from '../bestiary/creatures';
@@ -63,14 +63,26 @@ const habitatsFor = (biome: Biome, depth: number): HabitatId[] =>
     return (biome === 'throne' || h.biomes.includes(biome)) && h.kinds.filter((k) => tierWeight(tierOf(k), depth) >= 1).length >= 3;
   });
 
-/**
- * Hands some of the floor's bands to its habitats (in place) and returns their names. `roomOf`
- * tells the bands apart (a corridor's monsters are left as they are).
- */
-export function hauntFloor(monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: Biome, roomOf: (m: MonsterPlacement) => string): HabitatId[] {
-  const r: Rand = floorRand(spec, attempt, STREAM.creatures);
+interface Haunting {
+  r: Rand;
+  depth: number;
+  /** The habitats that may hold rooms: one or two are drawn. */
+  homes: readonly HabitatId[];
+  /** The share of the rooms they hold, and the chance of a named foe. */
+  share: number;
+  named: number;
+  /** Tells the bands apart: a room's letter, or '.' for a monster left as it is (a corridor's). */
+  roomOf(m: MonsterPlacement): string;
+}
+
+/** Hands some of a generated floor's rooms to habitats that suit it (dice of its own, so the rest of the floor comes out the same). */
+export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: Biome, roomOf: Haunting['roomOf']): HabitatId[] =>
+  hauntRooms(monsters, { r: floorRand(spec, attempt, STREAM.creatures), depth, homes: habitatsFor(biome, depth), share: HAUNT.share, named: HAUNT.named, roomOf });
+
+/** Hands some of the bands to habitats (in place) and returns the names of those drawn. */
+export function hauntRooms(monsters: MonsterPlacement[], { r, depth, homes: suited, share, named, roomOf }: Haunting): HabitatId[] {
   const drawn: HabitatId[] = [];
-  const homes = habitatsFor(biome, depth);
+  const homes = [...suited];
   const wanted = r() < HAUNT.second ? 2 : 1;
   while (drawn.length < wanted && homes.length) drawn.push(...homes.splice(Math.floor(r() * homes.length), 1));
 
@@ -83,7 +95,7 @@ export function hauntFloor(monsters: MonsterPlacement[], spec: DelveSpec, attemp
   }
   const rooms = [...bands.values()];
   const figures = new Set<MonsterType>();
-  for (const m of monsters) if (m.boss) for (const k of [m.type, ...(m.phase2Summon ?? [])]) if (TIER.has(k)) companyOf(k, figures);
+  for (const m of monsters) if (m.boss || roomOf(m) === '.') for (const k of [m.type, ...(m.phase2Summon ?? [])]) if (TIER.has(k)) companyOf(k, figures);
   const fits = (k: CreatureId) => new Set([...figures, ...companyOf(k)]).size <= HAUNT.figures;
   const gone = new Set<MonsterPlacement>();
   const swap = (band: MonsterPlacement[], kinds: MonsterType[]) => {
@@ -113,7 +125,7 @@ export function hauntFloor(monsters: MonsterPlacement[], spec: DelveSpec, attemp
     rooms.splice(rooms.indexOf(second), 1);
   };
   const locals = drawn.flatMap((id): CreatureId[] => (HABITATS[id] as Habitat).kinds);
-  if (r() < HAUNT.named) alone(NAMED);
+  if (r() < named) alone(NAMED);
   if (r() < HAUNT.beast[Math.min(depth, HAUNT.beast.length - 1)]) {
     const room = Math.max(0, ...rooms.map((b) => threatOf(b))) * HAUNT.room;
     alone(locals.filter((k) => threatOf([{ type: k }]) > room));
@@ -136,7 +148,7 @@ export function hauntFloor(monsters: MonsterPlacement[], spec: DelveSpec, attemp
   let held = false;
   for (const band of rooms) {
     // (at least one room is theirs)
-    if (held && r() >= HAUNT.share) continue;
+    if (held && r() >= share) continue;
     const most = threatOf(band) * HAUNT.room;
     const group: MonsterType[] = [];
     while (group.length < band.length) {

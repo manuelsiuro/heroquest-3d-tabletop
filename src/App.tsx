@@ -16,8 +16,7 @@ import {
   setActiveSlot,
 } from "./game/storage";
 import { activateCustomScenario, deactivateCustomScenario } from "./content/customScenarios";
-import type { DelveMutator } from "./engine/types";
-import type { ScenarioPack } from "../editor/core/types";
+import type { DelveMutator, GameState } from "./engine/types";
 import { setLang, t, useLang } from "./i18n";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";
 import { SettingsPanel } from "./ui/screens/Settings";
@@ -29,9 +28,10 @@ import type { QuestEnd } from "./ui/screens/Game";
 import { Results } from "./ui/screens/Results";
 import { FigureGate } from "./ui/components/FigureGate";
 import { TrinketOffer } from "./ui/hud/TrinketOffer";
-import { questFigures } from "./render/models";
+import { gameFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
+import { createGame } from "./engine/state";
 import { delveId, parseDelveId } from "./content/delve/spec";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
@@ -52,7 +52,7 @@ export type Screen =
   | { id: "delve" }
   | { id: "custom" }
   | { id: "descend"; questId: string; mutators?: DelveMutator[] }
-  | { id: "game"; questId: string; resume: QuestSave | null; key: number; custom?: boolean; mutators?: DelveMutator[] }
+  | { id: "game"; start: GameState; resume: QuestSave | null; key: number; custom?: boolean }
   | { id: "results"; end: QuestEnd; before: Campaign; custom?: boolean };
 
 export default function App() {
@@ -150,14 +150,17 @@ export default function App() {
     saveCampaign(c);
   }, []);
 
-  const startQuest = (questId: string, resume: QuestSave | null = null, mutators?: DelveMutator[]) => {
-    if (!resume) clearQuest();
-    setScreen({ id: "game", questId, resume, key: Date.now(), ...(mutators?.length ? { mutators } : {}) });
+  /** A new game of a quest with the company (its creatures and loot are drawn here, before their models load). */
+  const newGame = (questId: string, mutators?: DelveMutator[], custom?: boolean) => {
+    const c = campaign ?? newCampaign();
+    const seed = (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995;
+    const start = createGame(questById(questId), c.party, seed, { difficulty: c.difficulty, mutators });
+    setScreen({ id: "game", start, resume: null, key: Date.now(), custom });
   };
 
-  const startCustomScenario = (pack: ScenarioPack) => {
-    const qid = activateCustomScenario(pack);
-    setScreen({ id: "game", questId: qid, resume: null, key: Date.now(), custom: true });
+  const startQuest = (questId: string, mutators?: DelveMutator[]) => {
+    clearQuest();
+    newGame(questId, mutators);
   };
 
   /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */
@@ -214,7 +217,7 @@ export default function App() {
           }}
           onContinue={() => {
             const q = loadQuest();
-            if (q) startQuest(q.state.questId, q);
+            if (q) setScreen({ id: "game", start: q.state, resume: q, key: Date.now() });
             else setScreen({ id: "camp" });
           }}
           onCampaign={() => setScreen({ id: "camp" })}
@@ -271,7 +274,7 @@ export default function App() {
     case "delve":
       body = (
         <DelveScreen
-          onBegin={(id, mutators) => startQuest(id, null, mutators)}
+          onBegin={(id, mutators) => startQuest(id, mutators)}
           onArmory={campaign ? () => setScreen({ id: "armory" }) : undefined}
           onBack={() => setScreen({ id: "title" })}
         />
@@ -280,7 +283,7 @@ export default function App() {
     case "custom":
       body = (
         <CustomScenariosScreen
-          onPlay={startCustomScenario}
+          onPlay={(pack) => newGame(activateCustomScenario(pack), undefined, true)}
           onBack={() => setScreen({ id: "title" })}
         />
       );
@@ -296,7 +299,7 @@ export default function App() {
           floors={d.floors}
           campaign={campaign ?? undefined}
           onCampaign={updateCampaign}
-          onReady={() => startQuest(next, null, mutators)}
+          onReady={() => startQuest(next, mutators)}
         />
       ) : null;
       break;
@@ -306,24 +309,20 @@ export default function App() {
       body = (
         <FigureGate
           key={screen.key}
-          ids={questFigures(
-            questById(screen.questId),
-            party.party.map((h) => h.cls),
-          )}
+          ids={gameFigures(screen.start)}
           onBack={() => {
-            if (screen.custom) deactivateCustomScenario(screen.questId);
+            if (screen.custom) deactivateCustomScenario(screen.start.questId);
             setScreen({ id: screen.custom ? "custom" : "title" });
           }}
         >
           <Game
             key={screen.key}
-            questId={screen.questId}
+            start={screen.start}
             campaign={party}
             resume={screen.resume}
-            mutators={screen.mutators}
             customMode={screen.custom}
             onExit={() => {
-              if (screen.custom) deactivateCustomScenario(screen.questId);
+              if (screen.custom) deactivateCustomScenario(screen.start.questId);
               setScreen({ id: screen.custom ? "custom" : "title" });
             }}
             onHelp={openHelp}
@@ -350,7 +349,7 @@ export default function App() {
             } else setScreen({ id: "camp" });
           }}
           onRetry={() => {
-            if (screen.custom) setScreen({ id: "game", questId: screen.end.state.questId, resume: null, key: Date.now(), custom: true });
+            if (screen.custom) newGame(screen.end.state.questId, undefined, true);
             else startQuest(screen.end.state.questId);
           }}
           onArmory={!screen.custom ? () => setScreen({ id: "armory" }) : undefined}

@@ -1,5 +1,4 @@
-// The Deep Vaults' treasure on the table: a strongbox's lock tried, valuables sold at the end of a
-// floor, a cave flare's light, and the belt items found down there being used.
+// The Deep Vaults' treasure on the table: a strongbox's lock tried, trade with a trader, a cave flare's light, and the belt items found down there being used.
 
 import type { GameEvent } from '../../engine/types';
 import { t } from '../../i18n';
@@ -24,12 +23,12 @@ export const delveLoot = {
     await pause(0.4);
   },
 
-  appraise: async (e, cx) => {
+  trade: async (e, cx) => {
     const { world, hooks, pause, nameAt } = cx;
-    const hero = `hero:${e.hero}`;
+    const hero = `hero:${e.hero}` as const;
     world.fx.burst('gold', world.chest(hero));
-    world.floatText(nameAt(hero, 0), `+${e.gold}`, TEXT.gold, true);
-    hooks.sound('gold');
+    world.floatText(nameAt(hero, 0), `${e.sold ? '+' : '−'}${e.gold}`, TEXT.gold, true);
+    hooks.sound(e.sold ? 'gold' : 'buy');
     await pause(0.35);
   },
 

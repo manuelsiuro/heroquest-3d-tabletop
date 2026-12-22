@@ -1,7 +1,8 @@
 // Loot piles on the board: what a slain monster leaves, and heroes gathering it.
 
-import { consumableTable, delveDepth } from '../content/delveLoot';
-import { DROP_ITEMS, LOOT, dropChance } from '../content/loot';
+import { consumableTable } from '../content/delveLoot';
+import { questDepth } from '../content/depth';
+import { LOOT, dropChance } from '../content/loot';
 import type { CreatureId } from '../content/bestiary/creatures';
 import { NAMED } from '../content/bestiary/habitats';
 import { FIND_LOOT, findTable } from '../content/delve/finds';
@@ -31,7 +32,7 @@ export function placeLoot(ctx: Ctx, i: number, gold: number, items: ConsumableId
   ctx.ev.push({ t: 'loot', id: pile.id, x, y, gold: pile.gold, items: pile.items.slice(), from });
 }
 
-/** A slain monster may leave gold and a consumable on its tile (see content/loot.ts). A boss or an elite always does. */
+/** A slain monster may leave gold, a consumable and a find on its tile (see content/loot.ts). A boss or an elite always leaves something. */
 export function rollDrop(ctx: Ctx, m: MonsterState) {
   const { s } = ctx;
   const sure = m.boss || Boolean(m.elite);
@@ -43,11 +44,9 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   s.dry = 0;
   const gold = LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0);
   const items: ConsumableId[] = [];
-  // on a Deep Vaults floor the foes carry what its depth holds (content/delveLoot.ts)
-  const depth = delveDepth(s.questId);
-  if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, depth === null ? DROP_ITEMS : consumableTable(depth)));
-  // a named foe always leaves a find, an elite sometimes (a floor's master ends the delve: no use for one)
-  const leaves = depth !== null && !m.boss && (NAMED.includes(m.type as CreatureId) || (m.elite && next(s) < FIND_LOOT.elite));
+  const depth = questDepth(ctx.q);
+  if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, consumableTable(depth)));
+  const leaves = m.boss || NAMED.includes(m.type as CreatureId) || next(s) < (m.elite ? FIND_LOOT.elite : FIND_LOOT.foe);
   placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, findTable(depth))] : []);
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);

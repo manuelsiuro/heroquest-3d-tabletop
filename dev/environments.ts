@@ -13,7 +13,7 @@ import { boardOf } from '../src/engine/board';
 import { columnRoom } from '../src/render/scene/board';
 import { createGame } from '../src/engine/state';
 import { ROOM_SHAPES } from '../src/engine/types';
-import { loadFigures, questFigures } from '../src/render/models';
+import { loadFigures, gameFigures } from '../src/render/models';
 import * as THREE from 'three';
 import { CameraView, World } from '../src/render/scene/world';
 import { qualitySelect, startQuality } from './stage';
@@ -43,10 +43,10 @@ let world: World | null = null;
 async function show(index: number) {
   current = index;
   const quest = questById(SCENES[index]);
-  await loadFigures(questFigures(quest, party.map((h) => h.cls)));
+  const s = createGame(quest, party, 7);
+  await loadFigures(gameFigures(s));
   world?.dispose();
   world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, onPick: () => {} });
-  const s = createGame(quest, party, 7);
   const t0 = performance.now();
   if (revealAll) {
     const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);

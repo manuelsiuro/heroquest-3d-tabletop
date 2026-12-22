@@ -1,5 +1,5 @@
-// What a hero's finds add up to: what is worn, the gems carried, the runes won. Content only, so
-// the stats, the trinkets and the engine may all ask. A hero without finds (every written quest) has 0 of everything.
+// What a hero's finds add up to: what is worn in each slot. Content only, so
+// the stats, the trinkets and the engine may all ask.
 
 import type { School } from '../../engine/types';
 import type { Ail } from '../bestiary/traits';
@@ -13,29 +13,26 @@ export interface PackedFind {
   ready?: number;
 }
 
-/** A hero's finds in a delve run (dropped when the run ends, as experience is). */
+/** A hero's finds: kept from quest to quest. */
 export interface HeroFinds {
-  /** The run they belong to (as HeroGrowth.run). */
-  run: string;
   worn: Partial<Record<FindSlot, FindId>>;
-  /** Worn kinds carried but not worn. */
+  /** Wearable finds carried but not worn (gems and runes too). */
   spare: FindId[];
   pack: PackedFind[];
-  gems: FindId[];
-  runes: FindId[];
-  /** This floor: spells the recall powers kept, and the lives a saver gave back. */
+  /** This quest: spells the recall powers kept, and the lives a saver gave back. */
   recalled?: number;
   saved?: FindId[];
 }
 
-export type FindsOwner = { finds?: HeroFinds };
+export const noFinds = (): HeroFinds => ({ worn: {}, spare: [], pack: [] });
+
+export type FindsOwner = { finds: HeroFinds };
 
 /** The powers at work on the hero, each with the find it comes from. */
 export function activePowers(h: FindsOwner): Array<{ id: FindId; powers: Powers }> {
-  const f = h.finds;
-  if (!f) return [];
-  const ids = [...FIND_SLOTS.flatMap((slot) => f.worn[slot] ?? []), ...f.gems, ...f.runes];
-  return ids.flatMap((id) => {
+  return FIND_SLOTS.flatMap((slot) => {
+    const id = h.finds.worn[slot];
+    if (!id) return [];
     const r = FINDS[id];
     return r.kind === 'use' ? [] : [{ id, powers: r.powers }];
   });
@@ -45,15 +42,14 @@ type NumberPower = { [K in PowerId]-?: NonNullable<Powers[K]> extends number ? K
 
 /** The sum of a number power over the hero's finds. */
 export function findSum(h: FindsOwner, key: NumberPower): number {
-  if (!h.finds) return 0;
   return activePowers(h).reduce((n, p) => n + (p.powers[key] ?? 0), 0);
 }
 
 /** The best of a power that does not add up (healing every n rounds: the shortest). */
 export const findRegen = (h: FindsOwner): number => activePowers(h).reduce((n, p) => (p.powers.regen && (!n || p.powers.regen < n) ? p.powers.regen : n), 0);
 
-export const findHas = (h: FindsOwner, key: 'reach' | 'free'): boolean => Boolean(h.finds) && activePowers(h).some((p) => p.powers[key]);
-export const findProof = (h: FindsOwner, ail: Ail): boolean => Boolean(h.finds) && activePowers(h).some((p) => p.powers.proof?.includes(ail));
+export const findHas = (h: FindsOwner, key: 'reach' | 'free'): boolean => activePowers(h).some((p) => p.powers[key]);
+export const findProof = (h: FindsOwner, ail: Ail): boolean => activePowers(h).some((p) => p.powers.proof?.includes(ail));
 
 /** Attack dice added to a spell of this school. */
 export const findSpellDice = (h: FindsOwner, school: School): number =>

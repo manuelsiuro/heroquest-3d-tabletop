@@ -23,8 +23,7 @@ import {
   boardOfState,
 } from '../../engine/queries';
 import { step } from '../../engine/reducer';
-import { createGame } from '../../engine/state';
-import { Action, BELT_ITEMS, BeltItem, DelveMutator, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
+import { Action, BELT_ITEMS, BeltItem, GameEvent, GameState, HeroClass, PieceState, SpellId, StepResult } from '../../engine/types';
 import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
@@ -83,10 +82,10 @@ function bossAudioLevel(s: GameState, vis: ArrayLike<number>, w: number): 0 | 1 
 const LOG_LINES = 200;
 
 export function Game(props: {
-  questId: string;
+  /** The game as it begins (App makes it, so that its figures are loaded first), or as it was saved. */
+  start: GameState;
   campaign: Campaign;
   resume: QuestSave | null;
-  mutators?: DelveMutator[];
   customMode?: boolean;
   onExit(): void;
   onEnd(end: QuestEnd, next: Campaign): void;
@@ -95,17 +94,8 @@ export function Game(props: {
 }) {
   useLang();
   const settings = useSettings();
-  const quest = questById(props.questId);
-  const [s, setS] = useState<GameState>(
-    () =>
-      props.resume?.state ??
-      createGame(
-        quest,
-        props.campaign.party,
-        (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995,
-        { difficulty: props.campaign.difficulty, mutators: props.mutators }
-      )
-  );
+  const quest = questById(props.start.questId);
+  const [s, setS] = useState(props.start);
   const sRef = useRef(s);
   // the campaign is only updated when a quest ends, so its purse is the quest's starting gold
   const startGold = useRef(props.resume?.startGold ?? props.campaign.party.reduce((a, h) => a + h.gold, 0));

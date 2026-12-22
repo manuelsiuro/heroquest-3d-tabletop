@@ -9,7 +9,8 @@ import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
-import { Campaign, GearSlot, unequip, wearFree } from './campaign';
+import type { Campaign } from './campaign';
+import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
 import { damageMonster, makeOffer } from './combat';
 import type { Ctx } from './ctx';
@@ -19,7 +20,7 @@ import { holdingWin, startCollapse, win } from './outcome';
 import { devSettleSidequest, sidequestSpot } from './sidequest';
 import { withConsumable } from './party';
 import { openChestAs, runStep, startRound } from './reducer';
-import { delveDepth } from '../content/delveLoot';
+import { questDepth } from '../content/depth';
 import { chestFind } from '../content/delve/finds';
 import { fillChest } from '../content/delve/loot';
 import { rng as rngOf } from '../lib/math';
@@ -383,12 +384,12 @@ export const campaignConsumable = (c: Campaign, cls: HeroClass | 'all', item: Co
 export const giveValuable = (who: HeroClass, id: ValuableId) => (ctx: Ctx) => {
   if (!VALUABLES.includes(id)) return 'no such valuable';
   const h = heroById(ctx.s, who);
-  h.valuables = [...(h.valuables ?? []), id];
+  h.valuables.push(id);
 };
 
 /**
  * A chest of each kind on the free room tiles nearest the hero (within 3 steps), filled as a floor
- * of this depth would fill it (a written quest counts as depth 1). The board then treats them as
+ * of this depth would fill it. The board then treats them as
  * solid, so none goes on the stairs, a key, a dropped relic or loot, in a corridor, or where it
  * would wall the hero off from a tile they could reach (the exit among them).
  */
@@ -429,14 +430,14 @@ export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_
   s.chests.splice(s.chests.length - chosen.length);
   if (chosen.length < kinds.length) return 'not enough free tiles near the hero';
   const r = rngOf(seed * 7919 + s.nextId);
-  const depth = delveDepth(s.questId) ?? 1;
-  // only a delve floor has finds (dice of their own)
+  const depth = questDepth(ctx.q);
+  // finds have dice of their own
   const found = rngOf(seed * 6101 + s.nextId);
   const met = new Set<FindId>();
   kinds.forEach((kind, k) => {
     const i = chosen[k];
     const def = fillChest(kind, i % b.w, Math.floor(i / b.w), depth, r);
-    const find = delveDepth(s.questId) === null ? null : chestFind(kind, depth, found, met);
+    const find = chestFind(kind, depth, found, met);
     if (find) met.add(find);
     s.chests.push({
       id: `dc${s.nextId++}`,

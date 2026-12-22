@@ -1,13 +1,13 @@
 // Fullscreen live Playtest Modal wrapping the REAL <Game> component inside sandbox mode.
 
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { devBridge } from '../../src/dev/bridge';
 import { newCampaign, type Campaign } from '../../src/engine/campaign';
-import { HERO_ORDER } from '../../src/engine/types';
+import { createGame } from '../../src/engine/state';
+import type { GameState } from '../../src/engine/types';
 import { audio } from '../../src/game/audio';
 import { getSettings } from '../../src/game/settings';
 import { setSandbox } from '../../src/game/storage';
-import { loadFigures, questFigures } from '../../src/render/models';
+import { loadFigures, gameFigures } from '../../src/render/models';
 import { renderPortraits } from '../../src/render/portraits';
 import { ErrorBoundary } from '../../src/ui/components/ErrorBoundary';
 import { Game, type QuestEnd } from '../../src/ui/screens/Game';
@@ -41,7 +41,7 @@ export function PlaytestModal({
   const regRef = useRef<RegisteredQuest | null>(null);
   const seedRef = useRef(seed);
   seedRef.current = seed;
-  const [runtimeQuestId, setRuntimeQuestId] = useState<string | null>(null);
+  const [start, setStart] = useState<GameState | null>(null);
 
   const exitToEditor = useCallback(() => {
     audio.stopMusic();
@@ -102,10 +102,10 @@ export function PlaytestModal({
 
     const reg = registerEditorQuest(chapter, `__ed_play_${runKey}_${Date.now()}`);
     regRef.current = reg;
-    setRuntimeQuestId(reg.questId);
-    if (import.meta.env.DEV) devBridge.nextSeed = seedRef.current;
+    const game = createGame(reg.quest, partyForPreset(preset, chapter.quest.order), seedRef.current);
+    setStart(game);
 
-    loadFigures(questFigures(reg.quest, HERO_ORDER))
+    loadFigures(gameFigures(game))
       .then(() => {
         if (!cancelled) setReady(true);
       })
@@ -115,12 +115,11 @@ export function PlaytestModal({
 
     return () => {
       cancelled = true;
-      if (import.meta.env.DEV) devBridge.nextSeed = null;
       reg.dispose();
       regRef.current = null;
       setSandbox(false);
     };
-  }, [chapter, runKey]);
+  }, [chapter, preset, runKey]);
 
   const campaign = useMemo<Campaign>(() => {
     const base = newCampaign();
@@ -200,7 +199,7 @@ export function PlaytestModal({
             <div>{error}</div>
             <button type="button" className="ed-btn" onClick={exitToEditor}>Back to Editor</button>
           </div>
-        ) : !ready || !runtimeQuestId ? (
+        ) : !ready || !start ? (
           <div className="ed-viewport-overlay">
             <div style={{ color: 'var(--ed-brass)', fontFamily: 'var(--ed-display)', fontSize: 16 }}>Preparing Playtest…</div>
             <div style={{ fontSize: 12 }}>Loading 3D miniature rigs and registering scenario in sandbox.</div>
@@ -226,8 +225,8 @@ export function PlaytestModal({
         ) : (
           <ErrorBoundary onReset={exitToEditor}>
             <Game
-              key={`${runtimeQuestId}-${runKey}`}
-              questId={runtimeQuestId}
+              key={`${start.questId}-${runKey}`}
+              start={start}
               campaign={campaign}
               resume={null}
               onExit={exitToEditor}

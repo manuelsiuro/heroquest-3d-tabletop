@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../src/content/quests';
-import { buy, canBuy, finishQuest, newCampaign, unlockedQuests } from '../src/engine/campaign';
+import { finishQuest, newCampaign, unlockedQuests } from '../src/engine/campaign';
+import { buy, canBuy } from '../src/engine/gear';
 import { SITES } from '../src/render/menuStages';
 import { playQuest } from './bot';
 

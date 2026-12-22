@@ -1,7 +1,7 @@
-// The inventory's Deep Vaults finds: what the hero wears in each slot, what they carry (wear it,
-// use it, hand it over), the gems and the company's runes. Shown only to a hero who has any.
+// The inventory's finds: what the hero wears in each slot, and what they carry (wear it, use it,
+// hand it over). Shown only to a hero who has any.
 import { FINDS, type FindId } from '../../content/finds/finds';
-import { FIND_SLOTS, type FindSlot } from '../../content/finds/powers';
+import { FIND_SLOTS, slotOf, type FindSlot } from '../../content/finds/powers';
 import { wearable } from '../../engine/finds/carry';
 import { canUseFind } from '../../engine/finds/targets';
 import type { GameState, HeroClass, HeroState } from '../../engine/types';
@@ -40,7 +40,7 @@ const Kicker = ({ children }: { children: string }) => <h4 className="f-kicker m
 
 export function Finds({ s, h, busy, on }: { s: GameState; h: HeroState; busy: boolean; on: FindActions }) {
   const f = h.finds;
-  if (!f) return null;
+  if (!f.spare.length && !f.pack.length && !Object.keys(f.worn).length) return null;
   const free = s.phase === 'heroes' && h.alive && !busy;
   const mine = free && s.active === h.id;
   const others = s.heroes.filter((o) => o.id !== h.id && o.alive);
@@ -95,34 +95,21 @@ export function Finds({ s, h, busy, on }: { s: GameState; h: HeroState; busy: bo
           <Kicker>{t('find.spare')}</Kicker>
           <ul className="grid gap-2.5">
             {f.spare.map((id, i) => {
-              const r = FINDS[id];
+              const slot = slotOf(FINDS[id])!;
               const can = wearable(h.cls, id);
               return (
-                <Row key={`${id}${i}`} id={id} note={r.kind === 'worn' ? t(`find.slot.${r.slot}`) : ''} why={can ? undefined : t('err.findForbidden')}>
+                <Row key={`${id}${i}`} id={id} note={t(`find.slot.${slot}`)} why={can ? undefined : t('err.findForbidden')}>
                   {can && (
                     <button className={`${BTN} ${free ? 'f-btn-ember' : ''}`} disabled={!free} onClick={() => on.wear(h.id, id)}>
                       {t('find.wear')}
                     </button>
                   )}
-                  {give(id)}
+                  {slot !== 'rune' && give(id)}
                 </Row>
               );
             })}
           </ul>
         </>
-      )}
-      {(['gems', 'runes'] as const).map(
-        (k) =>
-          f[k].length > 0 && (
-            <div key={k}>
-              <Kicker>{t(`find.${k}`)}</Kicker>
-              <ul className="grid gap-2.5">
-                {f[k].map((id, i) => (
-                  <Row key={`${id}${i}`} id={id} />
-                ))}
-              </ul>
-            </div>
-          ),
       )}
     </section>
   );

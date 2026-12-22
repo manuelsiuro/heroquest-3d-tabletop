@@ -6,6 +6,7 @@ import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
 import type { HabitatId } from '../content/bestiary/habitats';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
+import type { TraderId } from '../content/traders';
 import type { HeroFinds } from '../content/finds/sum';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
@@ -321,6 +322,8 @@ export interface MonsterPlacement {
   phase2Summon?: MonsterType[];
   /** Carries a key, dropped where it falls (the Deep Vaults). */
   key?: KeyColor;
+  /** A written quest's story foe: the same in every game (a boss, a key carrier and one with an id always are). */
+  fixed?: true;
 }
 
 export interface ChestDef {
@@ -334,14 +337,23 @@ export interface ChestDef {
   trap?: number;
   /** Holds a key (the Deep Vaults). */
   key?: KeyColor;
-  /** Deep Vaults only: the kind of chest, its valuables, a lock, gear (a rack's cache) or a trinket to choose. */
+  /** The kind of chest (none: a plain one), its valuables, a lock, gear (a rack's cache) or a trinket to choose. */
   kind?: ChestKind;
   valuables?: ValuableId[];
   locked?: boolean;
   gear?: boolean;
   trinket?: boolean;
-  /** Finds (content/finds) inside. */
+  /** Finds (content/finds) inside, always the same. A written quest's other chests may hold one drawn anew each game (engine/casting.ts), */
   finds?: FindId[];
+  /** and this one always does. */
+  bounty?: true;
+}
+
+/** A trader standing on a quest's map (content/traders.ts). */
+export interface TraderDef {
+  trader: TraderId;
+  x: number;
+  y: number;
 }
 
 export interface FurnitureDef {
@@ -470,9 +482,18 @@ export interface QuestDef {
   roomShapes?: Record<string, RoomShape>;
   /** Delve floors only: their side quests (absent on written quests). */
   sidequests?: SidequestDef[];
-  /** Delve floors only: the habitats whose creatures hold some of its rooms, and the rune the floor offers. */
+  /**
+   * The habitats whose creatures hold some of its rooms. On a delve floor the generator has placed
+   * them; on a written quest every game draws them anew for the monsters that are not `fixed`.
+   */
   habitats?: HabitatId[];
+  /** How rich and how hard, 0 to 2 (content/depth.ts); a written quest's comes from its order unless it says so. */
+  depth?: number;
+  /** A find won with the quest: this one, or one drawn anew each game. */
+  prize?: FindId | 'random';
+  /** A delve floor's rune: in a chest, or won with the floor. */
   rune?: FindId;
+  traders?: TraderDef[];
 }
 
 // ---------------------------------------------------------------- state
@@ -498,15 +519,17 @@ export interface PartyHero {
   draughts: number;
   holyWater: number;
   trapKits: number;
-  /** Fire flasks, smoke bombs, ember scrolls (absent in saves older than 0.6). */
+  /** Fire flasks, smoke bombs, ember scrolls and the like. */
   belt?: Partial<Record<BeltItem, number>>;
   schools: School[];
   /** The one trinket the hero wears (from 0.8). */
   trinket?: TrinketId;
   /** Experience, level and gains in a delve run (Deep Vaults only). */
   growth?: HeroGrowth;
-  /** The Deep Vaults' finds, worn and carried, in a delve run (content/finds). */
-  finds?: HeroFinds;
+  /** Finds, worn and carried (content/finds). */
+  finds: HeroFinds;
+  /** Valuables carried, to sell to a trader. */
+  valuables: ValuableId[];
   /** Grimdark battle wounds (each lowers starting maxBody by 1, up to 2). */
   wounds?: number;
 }
@@ -544,8 +567,6 @@ export interface HeroState extends PartyHero {
   sigilUsed?: boolean;
   /** Keys carried (the Deep Vaults; they stay on the floor they open). */
   keys?: KeyColor[];
-  /** Deep Vaults: valuables carried, sold for gold at the end of the floor. */
-  valuables?: ValuableId[];
   /** A bull tonic drunk: attack dice added to the hero's next attack. */
   might?: number;
   /** Caught in a gloom weaver's web: the round in which this hero cannot move (Deep Vaults only). */
@@ -739,8 +760,25 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export const DELVE_MUTATORS = ['darker_vaults', 'rising_tide', 'elite_patrols'] as const;
 export type DelveMutator = (typeof DELVE_MUTATORS)[number];
 
+/** Something bought or sold: an Armory item, a find, a valuable. */
+export type Goods = { item: ItemId } | { find: FindId } | { valuable: ValuableId };
+
+/** What a trader sells: once, or as often as asked. */
+export interface Offer {
+  goods: Goods;
+  price: number;
+  once?: true;
+}
+
+/** A trader on the map: where they stand, and what they still have for sale. */
+export interface TraderState extends TraderDef {
+  /** `v1`, `v2`… in the quest's order. */
+  id: string;
+  stock: Offer[];
+}
+
 export interface GameState {
-  v: 1;
+  v: 2;
   questId: string;
   round: number;
   phase: Phase;
@@ -801,6 +839,13 @@ export interface GameState {
   difficulty?: Difficulty;
   /** Optional Deep Vaults mutators active on this run. */
   mutators?: DelveMutator[];
+  /** The kind that wanders in, drawn with the quest's creatures. */
+  wanderer: MonsterType;
+  /** The habitats holding this game's rooms. */
+  habitats: HabitatId[];
+  /** The find won with the quest, if any. */
+  prize: FindId | null;
+  traders: TraderState[];
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean; /** chests were spawned during play: the board must treat them as solid */ chests?: boolean };
 }
@@ -829,11 +874,14 @@ export type Action =
   | { a: 'grow'; hero: HeroClass; gain: Gain }
   /** A martial hero activates their once-per-quest class skill (costs no action). */
   | { a: 'skill' }
-  /** The Deep Vaults' finds: wear one carried, take off a slot, hand one over (these cost no action), use one. */
+  /** Finds: wear one carried, take off a slot, hand one over (these cost no action), use one. */
   | { a: 'wearFind'; hero: HeroClass; find: FindId }
   | { a: 'shedFind'; hero: HeroClass; slot: FindSlot }
   | { a: 'giveFind'; hero: HeroClass; to: HeroClass; find: FindId }
   | { a: 'useFind'; find: FindId; target?: string; x?: number; y?: number }
+  /** Trade with a trader next to the hero (costs no action): `offer` is an index into their stock. */
+  | { a: 'buy'; hero: HeroClass; trader: string; offer: number }
+  | { a: 'sell'; hero: HeroClass; trader: string; goods: Goods }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
@@ -889,8 +937,6 @@ export type GameEvent =
     }
   /** A hero tries a strongbox's lock: d6 + bonus against `need`. */
   | { t: 'lockpick'; hero: HeroClass; id: string; die: number; bonus: number; need: number; ok: boolean; key?: KeyColor }
-  /** At the end of a Deep Vaults floor a hero's valuables are sold. */
-  | { t: 'appraise'; hero: HeroClass; valuables: ValuableId[]; gems?: FindId[]; gold: number }
   /** A cave flare lights the ground around (x, y) out to r. */
   | { t: 'flare'; hero: HeroClass; x: number; y: number; r: number }
   | { t: 'card'; hero: HeroClass; card: string; gold?: number; damage?: number; gear?: ItemId; items?: ConsumableId[] }
@@ -981,7 +1027,9 @@ export type GameEvent =
   | { t: 'drag'; id: string; hero: HeroClass; x: number; y: number }
   /** A creature roots a hero, who cannot move on their next turn. */
   | { t: 'root'; id: string; hero: HeroClass }
-  // ---- the Deep Vaults' finds (engine/finds)
+  /** A hero bought from a trader (or, with `sold`, sold to them). */
+  | { t: 'trade'; hero: HeroClass; trader: string; goods: Goods; gold: number; sold?: true }
+  // ---- finds (engine/finds)
   | { t: 'findGain'; hero: HeroClass; id: FindId }
   /** Worn (`id`), or the slot emptied. */
   | { t: 'findWear'; hero: HeroClass; id?: FindId; slot: FindSlot }

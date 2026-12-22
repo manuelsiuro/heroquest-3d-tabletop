@@ -19,7 +19,7 @@ import { FramedPortrait, Gems } from '../forge/parts';
 import { StatIcon, type Stat } from '../forge/stats';
 import { partText, statTotal } from '../statParts';
 import { heroEffects } from './effects';
-import { valuablesWorth } from '../../engine/valuables';
+import { sellPrice } from '../../engine/market';
 import { GrowthSocket } from './Growth';
 
 export type InventoryUse = 'drink' | 'holy' | BeltItem;
@@ -93,7 +93,7 @@ export function Inventory(props: {
   onSwitch(id: HeroClass): void;
   onUse(what: InventoryUse): void;
   onClose(): void;
-  /** What can be done with the Deep Vaults' finds. */
+  /** What can be done with the finds. */
   finds: FindActions;
   /** A delve hero's level choice waits: open it. */
   onGrow?(id: HeroClass): void;
@@ -293,7 +293,7 @@ export function Inventory(props: {
             {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
           </Section>
           <Finds s={s} h={h} busy={props.busy} on={props.finds} />
-          {h.valuables && h.valuables.length > 0 && (
+          {h.valuables.length > 0 && (
             <Section title={t('inv.valuables')}>
               <ul className="flex flex-wrap gap-2">
                 {h.valuables.map((v, i) => (
@@ -303,7 +303,7 @@ export function Inventory(props: {
                   </li>
                 ))}
               </ul>
-              <p className="mt-1.5 text-[0.74rem] leading-snug text-[#a8977a]">{t('inv.valuablesWorth', { gold: valuablesWorth(h, h.valuables) })}</p>
+              <p className="mt-1.5 text-[0.74rem] leading-snug text-[#a8977a]">{t('inv.valuablesWorth', { gold: h.valuables.reduce((n, valuable) => n + sellPrice(h, 'jeweller', { valuable }), 0) })}</p>
             </Section>
           )}
           {effects.length > 0 && (

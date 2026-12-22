@@ -80,7 +80,7 @@ export function nearestHero(s: GameState, x: number, y: number): HeroState | und
 // ---------------------------------------------------------------- hero stats
 
 /** What the stats read: a hero in play, or a campaign hero between quests (never kindled or warded). */
-type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody' | 'ails' | 'finds'>>;
+type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Partial<Pick<HeroState, 'kindled' | 'ward' | 'might' | 'growth' | 'body' | 'maxBody' | 'ails'>>;
 
 /**
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
@@ -96,9 +96,9 @@ export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'ward' | 'floor' | '
 export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed' | 'ranged', StatPart[]> {
   const base = HEROES[h.cls];
   // a find worn in a slot stands in for the Armory's piece there
-  const slots = h.finds?.worn;
-  const w = slots?.weapon ? undefined : h.equipment.weapon;
-  const body = slots?.armour ? undefined : h.equipment.body;
+  const slots = h.finds.worn;
+  const w = slots.weapon ? undefined : h.equipment.weapon;
+  const body = slots.armour ? undefined : h.equipment.body;
   const finds = activePowers(h);
   const add = (to: StatPart[], key: 'atk' | 'def' | 'move' | 'aim' | 'fresh' | 'guard' | 'brace', when?: StatPart['when']) => {
     for (const f of finds) if (f.powers[key]) to.push({ from: f.id, n: f.powers[key]!, ...(when ? { when } : {}) });
@@ -122,7 +122,7 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   // the helm and the buckler are the only items of their slots (Equipment keeps a flag for each)
   const defence: StatPart[] = [{ from: 'base', n: base.def }];
   if (h.equipment.helm) defence.push({ from: 'helm', n: ITEMS.helm.def! });
-  if (h.equipment.shield && !slots?.offhand) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
+  if (h.equipment.shield && !slots.offhand) defence.push({ from: 'buckler', n: ITEMS.buckler.def! });
   if (body) defence.push({ from: body, n: ITEMS[body].def! });
   if (body && h.equipment.armorRune) defence.push({ from: 'forge_rune', n: h.equipment.armorRune });
   if (h.ward) defence.push({ from: 'ward', n: h.ward });
@@ -199,7 +199,7 @@ export const heroSpeed = (h: StatHero): number => sumParts(heroStatParts(h).spee
 export const heroRanged = (h: StatHero, foe?: MonsterState): number => sumParts(heroStatParts(h).ranged, against(foe));
 
 /** Strikes diagonally too (a staff). */
-const heroReach = (h: StatHero) => findHas(h, 'reach') || Boolean(!h.finds?.worn.weapon && h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
+const heroReach = (h: StatHero) => findHas(h, 'reach') || Boolean(!h.finds.worn.weapon && h.equipment.weapon && ITEMS[h.equipment.weapon].reach);
 
 export function heroSpells(h: HeroState): SpellDef[] {
   return h.schools.flatMap((sc) => spellsOfSchool(sc));

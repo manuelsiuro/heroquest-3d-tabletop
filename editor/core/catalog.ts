@@ -112,7 +112,6 @@ export const MONSTER_CATALOG: Record<MonsterType, MonsterMeta> = Object.fromEntr
     {
       id,
       ...((MONSTER_LABELS as Partial<Record<MonsterType, (typeof MONSTER_LABELS)['goblin']>>)[id] ?? creatureLabel(id)),
-      deep: Boolean(MONSTERS[id].deep),
       stats: MONSTERS[id],
     },
   ])

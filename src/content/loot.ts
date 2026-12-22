@@ -1,4 +1,4 @@
-import type { BaseMonster, ConsumableId, MonsterType } from '../engine/types';
+import type { BaseMonster, MonsterType } from '../engine/types';
 
 /**
  * What slain monsters leave behind. Every number the rules and the help text use is here.
@@ -28,16 +28,6 @@ const DROP_CHANCE: Record<BaseMonster, number> = {
 
 /** The same for any kind: a catalogue creature's comes from its Body. */
 export const dropChance = (type: MonsterType, body: number): number => (DROP_CHANCE as Partial<Record<MonsterType, number>>)[type] ?? Math.min(0.75, 0.22 + 0.09 * body);
-
-/** Consumables a drop may hold, with their weights. */
-export const DROP_ITEMS: Array<[ConsumableId, number]> = [
-  ['draught', 40],
-  ['fire_flask', 20],
-  ['holy_water', 15],
-  ['smoke_bomb', 15],
-  ['ember_scroll', 10],
-  ['lantern_oil', 10],
-];
 
 export const LOOT = {
   /** After this many slain monsters in a row dropped nothing, the next one drops for sure. */

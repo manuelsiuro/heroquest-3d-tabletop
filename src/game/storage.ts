@@ -1,9 +1,8 @@
 // The only module that touches localStorage. Never throws: storage may be
-// missing, full or blocked. Saves are versioned and migrated on load.
+// missing, full or blocked. Progress saved by another SAVE_VERSION is dropped on load.
 
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
 import type { Campaign } from '../engine/campaign';
-import { upgradeState } from '../engine/state';
 import type { GameState } from '../engine/types';
 import type { Settings } from './settings';
 
@@ -26,7 +25,7 @@ export interface SaveSlotSummary {
 
 const clampSlot = (slot: number) => Math.max(0, Math.min(SAVE_SLOTS - 1, Math.floor(Number.isFinite(slot) ? slot : 0)));
 
-/** Storage keys for one save slot (slot 0 preserves the legacy campaign/quest keys). */
+/** Storage keys for one save slot (the first has no number). */
 export function slotKeys(slot: number): { campaign: string; quest: string } {
   const s = clampSlot(slot);
   return s === 0
@@ -54,20 +53,7 @@ export function setSandbox(on: boolean) {
 export const inSandbox = () => import.meta.env.DEV && sandbox;
 const held = (key: string) => inSandbox() && ALL_PROGRESS_KEYS.includes(key);
 
-export const SAVE_VERSION = 2;
-const MIGRATIONS: Array<() => boolean> = [
-  // index i migrates version i+1 → i+2
-  // 1 → 2: settings used to be saved whole; keep only what differs from the defaults the
-  // player could not have chosen, so reduced motion follows the system again
-  () => {
-    const s = readJSON<Record<string, unknown> | null>(KEYS.settings, null);
-    if (s && s.reducedMotion === false) {
-      delete s.reducedMotion;
-      return writeJSON(KEYS.settings, s) !== false;
-    }
-    return true;
-  },
-];
+export const SAVE_VERSION = 3;
 
 function store(): Storage | null {
   try {
@@ -118,12 +104,10 @@ function remove(key: string) {
   }
 }
 
-export function migrate() {
-  const from = readJSON<number>(KEYS.version, 0) || (store()?.getItem(KEYS.campaign) ? 1 : SAVE_VERSION);
-  if (from > SAVE_VERSION) return; // a newer build saved this: leave it alone
-  for (let v = from; v < SAVE_VERSION; v++) {
-    if (!MIGRATIONS[v - 1]?.()) return;
-  }
+/** Drops the progress another version of the game saved (settings stay). */
+export function dropOldSaves() {
+  if (readJSON<number>(KEYS.version, 0) === SAVE_VERSION) return;
+  ALL_PROGRESS_KEYS.forEach(remove);
   writeJSON(KEYS.version, SAVE_VERSION);
 }
 
@@ -150,18 +134,16 @@ export const setActiveSlot = (slot: number): number => {
 
 export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
   const c = readJSON<Campaign | null>(slotKeys(slot).campaign, null);
-  return c && Array.isArray(c.party) && Array.isArray(c.completed) ? c : null;
+  return c && c.v === 2 && Array.isArray(c.party) && Array.isArray(c.completed) ? c : null;
 };
 export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(slotKeys(slot).campaign, c);
 
 export const loadQuest = (slot = getActiveSlot()): QuestSave | null => {
   const q = readJSON<QuestSave | null>(slotKeys(slot).quest, null);
-  if (!(q && q.state && typeof q.state.questId === 'string' && q.state.v === 1)) return null;
+  if (!(q && q.state && typeof q.state.questId === 'string' && q.state.v === 2)) return null;
   // a delve floor saved by another generator would come back as another map under the saved doors,
   // chests and explored tiles (door indices and all): treated as no save
   if (isDelve(q.state.questId) && q.delveGen !== DELVE_GEN) return null;
-  // games saved before 0.6 lack loot, smoke and the belt; before 0.7 terrain, the Ash Tide and the event deck
-  upgradeState(q.state);
   // validate chronicle log array entries so corrupt saves never crash Chronicle
   if (!Array.isArray(q.log)) q.log = [];
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
@@ -206,12 +188,12 @@ export function importSaveData(raw: string): boolean {
     const data = JSON.parse(raw) as { campaign?: Campaign | null; quest?: QuestSave | null; settings?: Partial<Settings> };
     if (!data || typeof data !== 'object') return false;
     if (data.campaign !== undefined && data.campaign !== null) {
-      if (!Array.isArray(data.campaign.party) || !Array.isArray(data.campaign.completed)) return false;
+      if (data.campaign.v !== 2 || !Array.isArray(data.campaign.party) || !Array.isArray(data.campaign.completed)) return false;
       saveCampaign(data.campaign);
     }
     if (data.quest !== undefined) {
       if (data.quest === null) clearQuest();
-      else if (data.quest.state && typeof data.quest.state.questId === 'string' && data.quest.state.v === 1) saveQuest(data.quest);
+      else if (data.quest.state && typeof data.quest.state.questId === 'string' && data.quest.state.v === 2) saveQuest(data.quest);
       else return false;
     }
     if (data.settings && typeof data.settings === 'object') saveSettingsRaw(data.settings);

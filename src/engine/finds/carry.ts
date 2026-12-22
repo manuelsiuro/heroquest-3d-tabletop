@@ -1,57 +1,116 @@
-// A hero's finds: gained, worn, handed over, carried down the stair (as growth is), and what they
-// do at the start of a floor or a round. Beside growth: imports only content, ctx and types.
+// A hero's finds: gained, worn, handed over, and what they do at the start of a quest or a round.
+// The rules on a party hero come first (the camp uses them too); in a quest the same moves also
+// change Body and Mind at once, and tell the table.
 
 import { FINDS, type FindId } from '../../content/finds/finds';
-import type { FindSlot, Powers } from '../../content/finds/powers';
-import { findRegen, findSum, type HeroFinds } from '../../content/finds/sum';
-import { parseDelveId } from '../../content/delve/spec';
+import { slotOf, type FindSlot } from '../../content/finds/powers';
+import { findRegen, findSum, type PackedFind } from '../../content/finds/sum';
 import type { Ctx } from '../ctx';
-import { delveRun, roundWard } from '../growth';
+import { roundWard } from '../growth';
 import type { HeroClass, HeroState, PartyHero } from '../types';
 
-const fresh = (run: string): HeroFinds => ({ run, worn: {}, spare: [], pack: [], gems: [], runes: [] });
-const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
+type Owner = Pick<PartyHero, 'cls' | 'equipment' | 'finds'>;
+
+export const isRune = (id: FindId): boolean => FINDS[id].kind === 'rune';
 
 export const wearable = (cls: HeroClass, id: FindId): boolean => {
   const r = FINDS[id];
-  return r.kind === 'worn' && !r.forbidden?.includes(cls);
+  return r.kind !== 'use' && !(r.kind === 'worn' && r.forbidden?.includes(cls));
 };
 
-/** Body and Mind follow the finds at once: called with +1 when powers start to work, -1 when they stop. */
-function apply(h: HeroState, p: Powers, sign: 1 | -1) {
-  if (p.body) {
-    h.maxBody = Math.max(1, h.maxBody + sign * p.body);
-    h.body = Math.max(1, Math.min(h.maxBody, h.body + (sign * p.body > 0 ? Math.abs(p.body) : 0)));
+/** Whether the hero has a find, worn or carried. */
+export const ownsFind = ({ finds }: Pick<Owner, 'finds'>, id: FindId): boolean =>
+  finds.spare.includes(id) || finds.pack.some((p) => p.id === id) || Object.values(finds.worn).includes(id);
+
+/** Puts a find in its owner's bags (`packed`: with its uses left, when it changes hands). */
+export function stowFind({ finds }: Owner, id: FindId, packed?: PackedFind) {
+  const rule = FINDS[id];
+  if (rule.kind !== 'use') {
+    finds.spare.push(id);
+    return;
   }
-  if (p.mind) h.mind = Math.max(0, h.mind + sign * p.mind);
+  const had = finds.pack.find((p) => p.id === id);
+  const got = packed ?? { id, left: rule.use.uses ?? 1 };
+  if (!had) finds.pack.push(got);
+  else {
+    if (rule.use.uses) had.left += got.left;
+    if (got.ready !== undefined) had.ready = Math.max(had.ready ?? 0, got.ready);
+  }
 }
 
-/** A floor begins: the run's finds come along (evokers rested), others are left behind. After startGrowth. */
-export function startFinds(heroes: HeroState[], questId: string) {
-  const d = parseDelveId(questId);
+/** Takes a find that is not worn out of the bags: what is left of it, or null when it is not there. */
+export function takeFind({ finds }: Owner, id: FindId): PackedFind | null {
+  const at = finds.spare.indexOf(id);
+  if (at >= 0) {
+    finds.spare.splice(at, 1);
+    return { id, left: 1 };
+  }
+  const packed = finds.pack.findIndex((p) => p.id === id);
+  return packed < 0 ? null : finds.pack.splice(packed, 1)[0];
+}
+
+/** Wears a find the hero carries; what was in the slot goes to the bags. */
+export function putOnFind(h: Owner, id: FindId): string | null {
+  const slot = FINDS[id] && slotOf(FINDS[id]);
+  if (!slot || !h.finds.spare.includes(id)) return 'err.noFind';
+  if (!wearable(h.cls, id)) return 'err.findForbidden';
+  takeFind(h, id);
+  takeOffFind(h, slot);
+  h.finds.worn[slot] = id;
+  return null;
+}
+
+/** Takes off what is worn in a slot. */
+export function takeOffFind(h: Owner, slot: FindSlot): string | null {
+  const was = h.finds.worn[slot];
+  if (!was) return 'err.noFind';
+  delete h.finds.worn[slot];
+  h.finds.spare.push(was);
+  return null;
+}
+
+/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no Armory piece's place. */
+function wearsAtOnce(h: Owner, id: FindId): boolean {
+  const slot = slotOf(FINDS[id]);
+  if (!slot || h.finds.worn[slot] || !wearable(h.cls, id)) return false;
+  const e = h.equipment;
+  return !((slot === 'weapon' && e.weapon) || (slot === 'armour' && e.body) || (slot === 'offhand' && e.shield));
+}
+
+/** A hero at the camp gains a find. */
+export function receiveFind(h: Owner, id: FindId) {
+  stowFind(h, id);
+  if (wearsAtOnce(h, id)) putOnFind(h, id);
+}
+
+// ---------------------------------------------------------------- in a quest
+
+const heroOf = (ctx: Ctx, id: HeroClass) => ctx.s.heroes.find((h) => h.id === id);
+
+/** Changes what a hero wears, their Body and Mind following at once. */
+function changing(h: HeroState, change: () => string | null): string | null {
+  const body = findSum(h, 'body');
+  const mind = findSum(h, 'mind');
+  const err = change();
+  if (err) return err;
+  const more = findSum(h, 'body') - body;
+  h.maxBody = Math.max(1, h.maxBody + more);
+  h.body = Math.max(1, Math.min(h.maxBody, h.body + Math.max(0, more)));
+  h.mind = Math.max(0, h.mind + findSum(h, 'mind') - mind);
+  return null;
+}
+
+/** A quest begins: finds are rested, and what is worn starts to work. After startGrowth. */
+export function startFinds(heroes: HeroState[]) {
   for (const h of heroes) {
-    const f = h.finds;
-    if (!f) continue;
-    if (!d || d.floor === 0 || f.run !== delveRun(d)) {
-      delete h.finds;
-      continue;
-    }
-    delete f.recalled;
-    delete f.saved;
-    for (const p of f.pack) delete p.ready;
-    const body = findSum(h, 'body');
-    h.maxBody = Math.max(1, h.maxBody + body);
+    delete h.finds.recalled;
+    delete h.finds.saved;
+    for (const p of h.finds.pack) delete p.ready;
+    h.maxBody = Math.max(1, h.maxBody + findSum(h, 'body'));
     h.body = h.maxBody;
     h.mind = Math.max(0, h.mind + findSum(h, 'mind'));
     h.ward = dawnWard(h);
   }
-}
-
-/** The finds a hero takes to the next floor of the run (their gems were sold at the stair). */
-export function carriedFinds(questId: string, h: Pick<PartyHero, 'finds'>): HeroFinds | undefined {
-  const d = parseDelveId(questId);
-  if (!d || !h.finds || d.floor >= d.floors - 1) return undefined;
-  return { ...structuredClone(h.finds), gems: [] };
 }
 
 /** The ward a hero starts each round with, from talents and finds. */
@@ -60,7 +119,7 @@ export const dawnWard = (h: HeroState): number => Math.max(roundWard(h), findSum
 /** Healing finds work every few rounds. */
 export function findRound(ctx: Ctx) {
   for (const h of ctx.s.heroes) {
-    if (!h.finds || !h.alive || h.escaped || h.body >= h.maxBody) continue;
+    if (!h.alive || h.escaped || h.body >= h.maxBody) continue;
     const n = findRegen(h);
     if (!n || ctx.s.round % n !== 0) continue;
     h.body += 1;
@@ -68,113 +127,52 @@ export function findRound(ctx: Ctx) {
   }
 }
 
-/** Puts a find in its owner's bags. */
-function pack(f: HeroFinds, id: FindId) {
-  const rule = FINDS[id];
-  if (rule.kind === 'rune') f.runes.push(id);
-  else if (rule.kind === 'gem') f.gems.push(id);
-  else if (rule.kind === 'use') {
-    const had = f.pack.find((p) => p.id === id);
-    if (!had) f.pack.push({ id, left: rule.use.uses ?? 1 });
-    else if (rule.use.uses) had.left += rule.use.uses;
-  } else f.spare.push(id);
-}
-
-/** Whether a hero puts a find on as soon as they have it: its slot is free, and it takes no Armory piece's place. */
-function wearsAtOnce(h: Pick<PartyHero, 'cls' | 'equipment' | 'finds'>, id: FindId): boolean {
-  const rule = FINDS[id];
-  if (rule.kind !== 'worn' || h.finds?.worn[rule.slot] || !wearable(h.cls, id)) return false;
-  const e = h.equipment;
-  return !((rule.slot === 'weapon' && e.weapon) || (rule.slot === 'armour' && e.body) || (rule.slot === 'offhand' && e.shield));
-}
-
-/** A hero between two floors gains a find (the merchant's): what it does starts with the floor `questId`. */
-export function withFind(p: PartyHero, questId: string, id: FindId): PartyHero {
-  const d = parseDelveId(questId);
-  if (!d) return p;
-  const h = structuredClone(p);
-  const f = (h.finds ??= fresh(delveRun(d)));
-  const rule = FINDS[id];
-  if (rule.kind === 'worn' && wearsAtOnce(h, id)) f.worn[rule.slot] = id;
-  else pack(f, id);
-  return h;
-}
-
-/** Hero `who` gains find `id`. A worn kind may go on at once (wearsAtOnce); a rune blesses the whole company. */
+/** Hero `who` gains find `id`, and may put it on at once (wearsAtOnce). The whole company learns a rune. */
 export function gainFind(ctx: Ctx, who: HeroClass, id: FindId): string | null {
-  const d = parseDelveId(ctx.s.questId);
   const h = heroOf(ctx, who);
-  if (!d || !h?.alive) return 'err.noFind';
-  const rule = FINDS[id];
-  for (const o of rule.kind === 'rune' ? ctx.s.heroes : [h]) {
-    const f = (o.finds ??= fresh(delveRun(d)));
-    if (f.runes.includes(id)) continue;
-    pack(f, id);
-    if (rule.kind === 'rune' || rule.kind === 'gem') apply(o, rule.powers, 1);
-  }
+  if (!h?.alive) return 'err.noFind';
   ctx.ev.push({ t: 'findGain', hero: h.id, id });
-  if (wearsAtOnce(h, id)) wearFind(ctx, who, id);
+  for (const o of isRune(id) ? ctx.s.heroes : [h]) {
+    if (isRune(id) && ownsFind(o, id)) continue;
+    stowFind(o, id);
+    if (wearsAtOnce(o, id)) wearFind(ctx, o.id, id);
+  }
   return null;
 }
 
-/** The hero wears a find they carry (costs no action); what was in the slot goes to the pack. */
+/** The hero wears a find they carry (costs no action). */
 export function wearFind(ctx: Ctx, who: HeroClass, id: FindId): string | null {
   const h = heroOf(ctx, who);
-  const rule = FINDS[id];
-  const at = h?.finds?.spare.indexOf(id) ?? -1;
-  if (!h?.alive || !h.finds || at < 0 || !rule || rule.kind !== 'worn') return 'err.noFind';
-  if (!wearable(h.cls, id)) return 'err.findForbidden';
-  h.finds.spare.splice(at, 1);
-  shed(h, rule.slot);
-  h.finds.worn[rule.slot] = id;
-  apply(h, rule.powers, 1);
-  ctx.ev.push({ t: 'findWear', hero: h.id, id, slot: rule.slot });
-  return null;
+  if (!h) return 'err.noFind';
+  const err = changing(h, () => putOnFind(h, id));
+  if (!err) ctx.ev.push({ t: 'findWear', hero: h.id, id, slot: slotOf(FINDS[id])! });
+  return err;
 }
 
-function shed(h: HeroState, slot: FindSlot) {
-  const was = h.finds!.worn[slot];
-  if (!was) return;
-  const rule = FINDS[was];
-  delete h.finds!.worn[slot];
-  h.finds!.spare.push(was);
-  if (rule.kind === 'worn') apply(h, rule.powers, -1);
-}
-
-/** Takes off what is worn in a slot. */
+/** Takes off what is worn in a slot (costs no action). */
 export function shedFind(ctx: Ctx, who: HeroClass, slot: FindSlot): string | null {
   const h = heroOf(ctx, who);
-  if (!h?.alive || !h.finds?.worn[slot]) return 'err.noFind';
-  shed(h, slot);
-  ctx.ev.push({ t: 'findWear', hero: h.id, slot });
-  return null;
+  if (!h?.alive) return 'err.noFind';
+  const err = changing(h, () => takeOffFind(h, slot));
+  if (!err) ctx.ev.push({ t: 'findWear', hero: h.id, slot });
+  return err;
 }
 
-/** Hands a find that is not worn to another hero of the company, wherever they stand (costs no action). */
+/** Hands a find that is not worn (nor a rune, which each hero knows) to another hero, wherever they stand (costs no action). */
 export function giveFind(ctx: Ctx, from: HeroClass, to: HeroClass, id: FindId): string | null {
   const a = heroOf(ctx, from);
   const b = heroOf(ctx, to);
-  if (from === to || !a?.alive || !b?.alive || !a.finds) return 'err.noFind';
-  const g = (b.finds ??= fresh(a.finds.run));
-  const spare = a.finds.spare.indexOf(id);
-  const pack = a.finds.pack.findIndex((p) => p.id === id);
-  if (spare >= 0) g.spare.push(...a.finds.spare.splice(spare, 1));
-  else if (pack >= 0) {
-    const [p] = a.finds.pack.splice(pack, 1);
-    const had = g.pack.find((x) => x.id === id);
-    if (had) {
-      had.left += p.left;
-      if (p.ready !== undefined) had.ready = Math.max(had.ready ?? 0, p.ready);
-    } else g.pack.push(p);
-  } else return 'err.noFind';
+  if (from === to || !a?.alive || !b?.alive || !FINDS[id] || isRune(id)) return 'err.noFind';
+  const given = takeFind(a, id);
+  if (!given) return 'err.noFind';
+  stowFind(b, id, given);
   ctx.ev.push({ t: 'findGive', hero: from, to, id });
   return null;
 }
 
-/** The recall powers keep the first spells of a floor. True when this one is kept. */
+/** The recall powers keep the first spells of a quest. True when this one is kept. */
 export function recalls(h: HeroState): boolean {
-  const n = findSum(h, 'recall');
-  if (!h.finds || (h.finds.recalled ?? 0) >= n) return false;
+  if ((h.finds.recalled ?? 0) >= findSum(h, 'recall')) return false;
   h.finds.recalled = (h.finds.recalled ?? 0) + 1;
   return true;
 }

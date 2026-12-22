@@ -7,7 +7,7 @@ import { buildBoard, furnitureTiles } from '../../src/engine/board';
 import { createGame, freshParty } from '../../src/engine/state';
 import { HERO_ORDER, type GameState, type QuestDef } from '../../src/engine/types';
 import { visibleOf } from '../../src/engine/queries';
-import { loadFigures, questFigures } from '../../src/render/models';
+import { loadFigures, gameFigures } from '../../src/render/models';
 import { World, type CameraView } from '../../src/render/scene/world';
 import type { Quality } from '../../src/render/types';
 import { isFloorChar, mapSize } from '../core/grid';
@@ -401,11 +401,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
     const reg = registerEditorQuest(previewChapter, `__ed_3d_${ticket}`);
     let regAdopted = false;
     try {
-      await loadFigures(questFigures(reg.quest, HERO_ORDER));
+      const s = createGame(reg.quest, freshParty(), 7);
+      await loadFigures(gameFigures(s));
       if (ticket !== buildTicket.current || !worldRef.current) return;
 
-      const party = freshParty();
-      const s = createGame(reg.quest, party, 7);
       const vis = visibleOf(s);
       w.load(s, vis);
       w.setReveal(!showFogRef.current);

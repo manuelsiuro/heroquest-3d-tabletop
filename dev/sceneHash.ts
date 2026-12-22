@@ -15,7 +15,7 @@ const THREE = await import('three');
 const { QUESTS } = await import('../src/content/quests');
 const { newCampaign } = await import('../src/engine/campaign');
 const { createGame } = await import('../src/engine/state');
-const { loadFigures, questFigures } = await import('../src/render/models');
+const { loadFigures, gameFigures } = await import('../src/render/models');
 const { World } = await import('../src/render/scene/world');
 const { createTitleScene } = await import('../src/render/title');
 
@@ -147,10 +147,10 @@ for (const quality of ['high', 'low'] as const) {
   for (let qi = 0; qi < QUESTS.length; qi++) {
     seed = 1000 + qi;
     const quest = QUESTS[qi];
-    await loadFigures(questFigures(quest, party.map((h) => h.cls)));
+    const s = createGame(quest, party, 7);
+    await loadFigures(gameFigures(s));
     seed = 2000 + qi;
     const world = new World(canvas, { quality, reducedMotion: true, shake: false, onPick: () => {} });
-    const s = createGame(quest, party, 7);
     const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);
     s.explored = Array.from(all);
     world.load(s, all);

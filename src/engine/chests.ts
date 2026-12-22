@@ -1,12 +1,11 @@
-// Chests with a kind, found on Deep Vaults floors (a written quest's chests have none and open in
-// the reducer as they always did): a strongbox's lock, a trapped chest's trap, valuables, a weapon
+// Opening a chest: a strongbox's lock, a trap, gold, belt items, valuables and finds, a weapon
 // rack's gear, an ornate chest's trinket offer. Also the cache of gear a treasure card or a rack holds.
 
 import { ITEMS } from '../content/items';
 import { LOCK } from '../content/delveLoot';
 import { CACHE_GOLD, cachePoolFor } from '../content/treasure';
 import { foundGold } from '../content/trinkets';
-import { canBuy, wearFree } from './campaign';
+import { canBuy, wearFree } from './gear';
 import { damageHero, makeOffer } from './combat';
 import type { Ctx } from './ctx';
 import { addConsumable } from './party';
@@ -15,7 +14,7 @@ import { takeChestKey } from './doors';
 import { gainFind } from './finds/carry';
 import { gainXp } from './growth';
 import { XP } from '../content/growth';
-import { ChestState, HeroState, ItemId, KeyColor, ValuableId } from './types';
+import { ChestState, HeroState, ItemId, KeyColor } from './types';
 
 /** A cache's gear: an item the hero may wear that improves an empty slot or a cheaper weapon, or null. */
 export function cacheGear(ctx: Ctx, h: HeroState): ItemId | null {
@@ -43,8 +42,8 @@ const lockBonus = (h: HeroState, c: ChestState) =>
  */
 const strongboxKey = (h: HeroState): KeyColor | undefined => h.keys?.[0];
 
-/** Opens (or tries the lock of) a chest with a kind. The interact action checked the hero may. */
-export function openDelveChest(ctx: Ctx, h: HeroState, c: ChestState): string | null {
+/** Opens (or tries the lock of) a chest. The interact action checked the hero may. */
+export function openChest(ctx: Ctx, h: HeroState, c: ChestState) {
   const { s } = ctx;
   h.turn.acted = true;
   const key = c.locked ? strongboxKey(h) : undefined;
@@ -56,7 +55,7 @@ export function openDelveChest(ctx: Ctx, h: HeroState, c: ChestState): string | 
     ctx.ev.push({ t: 'lockpick', hero: h.id, id: c.id, die, bonus, need: LOCK.need, ok });
     if (!ok) {
       c.picks = (c.picks ?? 0) + 1;
-      return null;
+      return;
     }
   }
   c.locked = false;
@@ -70,29 +69,20 @@ export function openDelveChest(ctx: Ctx, h: HeroState, c: ChestState): string | 
     else gold += foundGold(h, CACHE_GOLD);
   }
   const valuables = c.valuables ?? [];
-  if (valuables.length) h.valuables = [...(h.valuables ?? []), ...valuables];
+  h.valuables.push(...valuables);
+  h.gold += gold;
+  for (const it of c.items) addConsumable(h, it);
+  if (c.relic) h.relic = c.relic;
   // a trap found by a search, or a picklock ring's wearer, opens it safely
   const trap = c.trapFound || h.trinket === 'picklock_ring' ? 0 : c.trap;
-  emptyChest(ctx, h, c, gold, trap, { ...(valuables.length ? { valuables: valuables.slice() } : {}), ...(gear ? { gear } : {}) });
+  const extra = { ...(c.relic ? { relic: c.relic } : {}), ...(valuables.length ? { valuables: valuables.slice() } : {}), ...(gear ? { gear } : {}) };
+  ctx.ev.push({ t: 'chest', hero: h.id, id: c.id, gold, items: c.items, trap, ...extra });
+  // the key inside is taken before the trap goes off
+  takeChestKey(ctx, h, c);
+  gainXp(ctx, h.id, XP.chest, 'chest');
+  if (trap) damageHero(ctx, h, trap, 'chest');
   // the trap may have felled the opener: the find then goes to a companion
   const taker = h.alive ? h : s.heroes.find((o) => o.alive);
   if (taker) for (const id of c.finds ?? []) gainFind(ctx, taker.id, id);
   if (c.trinket && h.alive) makeOffer(ctx, h.id, 'reliquary');
-  return null;
-}
-
-/**
- * The end of opening any chest, a written quest's or a Deep Vaults one: its gold (`gold`, already
- * counted with the hero's trinket) and items go to the hero, and its relic; the chest event (with
- * `extra`: a delve chest's valuables and gear); the key inside, taken before the trap goes off; the
- * experience; then the trap (`trap`: its damage, 0 when it is opened safely).
- */
-export function emptyChest(ctx: Ctx, h: HeroState, c: ChestState, gold: number, trap: number, extra: { valuables?: ValuableId[]; gear?: ItemId } = {}) {
-  h.gold += gold;
-  for (const it of c.items) addConsumable(h, it);
-  if (c.relic) h.relic = c.relic;
-  ctx.ev.push({ t: 'chest', hero: h.id, id: c.id, gold, items: c.items, ...(c.relic ? { relic: c.relic } : {}), trap, ...extra });
-  takeChestKey(ctx, h, c);
-  gainXp(ctx, h.id, XP.chest, 'chest');
-  if (trap) damageHero(ctx, h, trap, 'chest');
 }

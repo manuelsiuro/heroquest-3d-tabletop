@@ -20,8 +20,8 @@ import { TRINKET, foundGold, herbHeal } from '../content/trinkets';
 import { XP } from '../content/growth';
 import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
-import { wearFree } from './campaign';
-import { cacheGear, emptyChest, openDelveChest } from './chests';
+import { wearFree } from './gear';
+import { cacheGear, openChest } from './chests';
 import { collapseRound, floodRise } from './collapse';
 import { damageHero, damageMonster, explodeBarrel, heal, mindResist, resolveAttack, slay, strikeTiles } from './combat';
 import { heroActor, monsterActor } from './ctx';
@@ -84,6 +84,7 @@ import { d6 } from './rng';
 import { brazierLit, prisonerAtStair } from './sidequest';
 import { spawnNear } from './spawn';
 import { treasureDeck } from './state';
+import { buyFrom, sellTo } from './trade';
 import { enterRoom, kindleBrazier, tideRound } from './tide';
 import {
   Action,
@@ -141,6 +142,10 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       return shedFind(ctx, act.hero, act.slot);
     case 'giveFind':
       return giveFind(ctx, act.hero, act.to, act.find);
+    case 'buy':
+      return buyFrom(ctx, act.hero, act.trader, act.offer);
+    case 'sell':
+      return sellTo(ctx, act.hero, act.trader, act.goods);
     case 'useFind': {
       const e = canUseFind(s, h, act.find);
       if (e) return e;
@@ -519,7 +524,7 @@ function doSearchTreasure(ctx: Ctx, h: HeroState) {
   if (gold) h.gold += gold;
   for (const it of items) addConsumable(h, it);
   if (card.damage) damageHero(ctx, h, card.damage, 'card');
-  if (card.wanderer) spawnNear(ctx, ctx.q.wanderer, h.x, h.y, 'card');
+  if (card.wanderer) spawnNear(ctx, ctx.s.wanderer, h.x, h.y, 'card');
 }
 
 function doSearchTraps(ctx: Ctx, h: HeroState) {
@@ -541,12 +546,7 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
 /** What using each kind of thing does (`id`: an interactTargets id the hero may use). An error refuses it. */
 const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => string | null> = {
   chest: (ctx, h, id) => {
-    const chest = ctx.s.chests.find((c) => c.id === id)!;
-    // a Deep Vaults chest has a kind: a lock, valuables, gear (engine/chests.ts)
-    if (chest.kind) return openDelveChest(ctx, h, chest);
-    h.turn.acted = true;
-    chest.opened = true;
-    emptyChest(ctx, h, chest, foundGold(h, chest.gold), chest.trap);
+    openChest(ctx, h, ctx.s.chests.find((c) => c.id === id)!);
     return null;
   },
   altar: (ctx, h, id) => {

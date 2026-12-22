@@ -16,7 +16,7 @@ const creatures = () => (Object.keys(MONSTERS) as MonsterType[]).filter(isCreatu
 const label = (type: MonsterType) => {
   const name = tr(monsterName({ type }));
   const kind = figureKind(type);
-  return `${name}${kind !== type ? ` (${kind} variant)` : ''}${MONSTERS[type].deep ? ' · deep' : ''}`;
+  return `${name}${kind !== type ? ` (${kind} variant)` : ''}`;
 };
 
 export function EnemiesSection({ d }: { d: QuestDrawer }) {

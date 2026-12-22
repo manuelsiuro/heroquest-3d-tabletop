@@ -1,7 +1,7 @@
 // A scripted party that plays quests through the real rules, used to prove
 // every quest can be won and to measure the difficulty curve.
 
-import { buy } from '../src/engine/campaign';
+import { buy } from '../src/engine/gear';
 import { BELT_NUMBERS } from '../src/content/items';
 import { SPELLS } from '../src/content/spells';
 import { SIDEQUEST } from '../src/content/sidequests';
@@ -956,7 +956,7 @@ function unblockPrisoner(s: GameState, h: HeroState, tile: number, held: number)
 
 /** How much a hero is worth as equipped, roughly: what the bot compares two finds by. */
 function worth(h: HeroState): number {
-  const others = Object.values(h.finds?.worn ?? {}).flatMap((id) => {
+  const others = Object.values(h.finds.worn).flatMap((id) => {
     const r = FINDS[id as FindId];
     return r.kind === 'worn' ? Object.entries(r.powers) : [];
   });
@@ -994,7 +994,7 @@ const heroOf = (s: GameState, id: HeroClass) => s.heroes.find((h) => h.id === id
 function useSome(run: BotRun): boolean {
   const s = run.state;
   const h = activeHero(s);
-  if (!h.finds?.pack.length) return false;
+  if (!h.finds.pack.length) return false;
   const vis = visibleOf(s);
   const foes = s.monsters.filter((m) => monsterVisible(s, vis, m));
   const hurt = s.heroes.filter((o) => onBoard(o) && o.body <= o.maxBody / 2).length;
@@ -1026,7 +1026,7 @@ function useSome(run: BotRun): boolean {
 function heroTurn(run: BotRun) {
   takeOffer(run);
   takeGrowth(run);
-  if (run.state.heroes.some((h) => h.finds?.spare.length)) dressUp(run);
+  if (run.state.heroes.some((h) => h.finds.spare.length)) dressUp(run);
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
   if (meleeTargets(run.state, h).length) tryAction(run);

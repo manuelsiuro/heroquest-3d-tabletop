@@ -16,18 +16,8 @@ import { CACHE_POOL, cachePoolFor, chapterGoldScale, scaleTreasureGold } from '.
 import { SPELLS } from '../src/content/spells';
 import { validateQuest } from '../src/engine/validate';
 import { boardOf } from '../src/engine/board';
-import {
-  FOCUS_FORGE_COST,
-  RUNE_FORGE_COST,
-  buy,
-  canForge,
-  canHealWound,
-  finishQuest,
-  forgeUpgrade,
-  healWound,
-  newCampaign,
-  tradeInRefund,
-} from '../src/engine/campaign';
+import { canHealWound, finishQuest, forgeUpgrade, healWound, newCampaign } from '../src/engine/campaign';
+import { FOCUS_FORGE_COST, RUNE_FORGE_COST, buy, canForge, tradeInRefund } from '../src/engine/gear';
 import { spellDice } from '../src/engine/growth';
 import { heroAtk, heroDef } from '../src/engine/queries';
 import { runEnemyPhase } from '../src/engine/ai';

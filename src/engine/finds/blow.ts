@@ -1,7 +1,7 @@
 // What the finds do in a fight: the dice against this foe, what a wound leaves on it, what a
 // wound on the wearer meets. Only a power that asks for a die draws one.
 
-import { FINDS, type FindId } from '../../content/finds/finds';
+import { type FindId } from '../../content/finds/finds';
 import { activePowers, findSum } from '../../content/finds/sum';
 import { MONSTERS } from '../../content/monsters';
 import { cheb } from '../board';
@@ -15,7 +15,6 @@ const near = (a: { x: number; y: number }, b: { x: number; y: number }) => cheb(
 
 /** Attack dice the hero's finds add against foe m, besides those of heroStatParts. */
 export function findDice(s: GameState, h: HeroState, m: MonsterState): number {
-  if (!h.finds) return 0;
   const { undead, construct } = MONSTERS[m.type];
   let n = 0;
   if (undead) n += findSum(h, 'undead');
@@ -31,7 +30,7 @@ export function findDice(s: GameState, h: HeroState, m: MonsterState): number {
 
 /** What is left of a blow at hero h: a slip (a die drawn only by a wearer of one), then grit. */
 export function findGuard(ctx: Ctx, h: HeroState, damage: number): number {
-  if (!h.finds || damage <= 0) return damage;
+  if (damage <= 0) return damage;
   const pct = findSum(h, 'slip');
   if (pct > 0 && next(ctx.s) * 100 < pct) return 0;
   return Math.max(1, damage - findSum(h, 'grit'));
@@ -39,7 +38,7 @@ export function findGuard(ctx: Ctx, h: HeroState, damage: number): number {
 
 /** After hero h wounded foe m, which still lives: stun, rend and cow. */
 export function findWound(ctx: Ctx, h: HeroState, m: MonsterState) {
-  if (!h.finds || !m.alive) return;
+  if (!m.alive) return;
   const pct = findSum(h, 'stun');
   if (pct > 0 && !m.frozen && next(ctx.s) * 100 < pct) {
     m.frozen = true;
@@ -55,13 +54,6 @@ export function findWound(ctx: Ctx, h: HeroState, m: MonsterState) {
 
 /** A saver not yet spent on this floor: the find and the Body it leaves. */
 export function findSaver(h: HeroState): { id: FindId; body: number } | null {
-  for (const { id, powers } of activePowers(h)) if (powers.saver && !h.finds!.saved?.includes(id)) return { id, body: powers.saver };
+  for (const { id, powers } of activePowers(h)) if (powers.saver && !h.finds.saved?.includes(id)) return { id, body: powers.saver };
   return null;
 }
-
-/** What the gems a hero carries sell for. */
-export const gemGold = (h: Pick<HeroState, 'finds'>): number =>
-  (h.finds?.gems ?? []).reduce((n, id) => {
-    const r = FINDS[id];
-    return n + (r.kind === 'gem' ? r.gold : 0);
-  }, 0);

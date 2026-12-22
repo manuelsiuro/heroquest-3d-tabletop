@@ -114,6 +114,7 @@ export function buildBoard(q: QuestDef): Board {
   });
   for (const c of q.chests) solid[c.y * w + c.x] = 1;
   for (const p of q.props ?? []) solid[p.y * w + p.x] = 1;
+  for (const t of q.traders ?? []) solid[t.y * w + t.x] = 1;
 
   return { w, h, region, letters, themes, edge, roomTiles, solid, furnitureAt };
 }

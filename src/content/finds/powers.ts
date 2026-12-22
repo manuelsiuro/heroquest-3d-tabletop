@@ -1,12 +1,12 @@
-// The vocabulary of the Deep Vaults' finds (names, tiers and models: content/catalogue; rules:
-// ./finds.ts; engine: engine/finds). A worn find, a gem carried and a rune won hold powers; a
+// The vocabulary of the finds (names, tiers and models: content/catalogue; rules:
+// ./finds.ts; engine: engine/finds). A worn find, a set gem and a rune borne hold powers; a
 // potion, a scroll, a wand, an evoker or a missile is used, in steps. Types only.
 
 import type { HeroClass, School } from '../../engine/types';
 import type { Ail } from '../bestiary/traits';
 
-/** Where a find is worn; a hero wears one of each. */
-export const FIND_SLOTS = ['weapon', 'armour', 'offhand', 'garb', 'ring', 'amulet', 'talisman'] as const;
+/** Where a find is worn; a hero wears one of each (a gem is set in the gear, a rune borne on the skin). */
+export const FIND_SLOTS = ['weapon', 'armour', 'offhand', 'garb', 'ring', 'amulet', 'talisman', 'gem', 'rune'] as const;
 export type FindSlot = (typeof FIND_SLOTS)[number];
 
 export interface Powers {
@@ -147,7 +147,10 @@ export interface UseRule {
 export type FindRule =
   | { kind: 'worn'; slot: FindSlot; powers: Powers; forbidden?: HeroClass[] }
   | { kind: 'use'; use: UseRule }
-  /** Works while carried; sold for its gold at the end of the floor. */
+  /** Set in the gem slot; traders pay its gold. */
   | { kind: 'gem'; gold: number; powers: Powers }
-  /** A floor's prize: the whole company has its powers for the rest of the delve. */
+  /** Won, never bought or sold: the whole company learns it, and each hero bears one. */
   | { kind: 'rune'; powers: Powers };
+
+/** The slot a find is worn in; null for one that is used. */
+export const slotOf = (r: FindRule): FindSlot | null => (r.kind === 'use' ? null : r.kind === 'worn' ? r.slot : r.kind);

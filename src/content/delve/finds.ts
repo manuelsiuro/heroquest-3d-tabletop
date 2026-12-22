@@ -1,6 +1,6 @@
-// The finds a floor holds (content/finds): some in its chests, by the kind of chest and the depth;
-// one rune for the whole company on every floor but the last; what a slain foe may leave; and the
-// merchant's. Dice of its own (STREAM.finds).
+// Where finds (content/finds) turn up: in chests, by their kind and the depth, and on slain foes. A
+// delve floor's chests are filled here, with one rune for the whole company on every floor but the
+// last (dice of its own, STREAM.finds); a written quest's are, game by game, in engine/casting.ts.
 
 import { FINDS, FIND_IDS, type FindId } from '../finds/finds';
 import type { ChestKind, QuestDef } from '../../engine/types';
@@ -12,11 +12,9 @@ export const FIND_LOOT = {
   /** Chance a chest of each kind holds a find, and what each floor deeper adds. */
   chest: { small: 0.12, ornate: 0.5, strongbox: 0.45, trapped: 0.3, pile: 0.12, rack: 0.4 } satisfies Record<ChestKind, number>,
   perDepth: 0.05,
-  /** Chance an elite foe leaves one (a named foe always does; the last master ends the delve, so leaves none). */
-  elite: 0.25,
-  /** The merchant's: how many, and their price by tier (1 to 5). */
-  offers: 2,
-  price: [0, 60, 100, 160, 240, 340],
+  /** Chance a slain foe that drops loot leaves one: an ordinary foe, and an elite (a boss or a named foe always does). */
+  foe: 0.12,
+  elite: 0.4,
 };
 
 type Group = 'arms' | 'jewels' | 'used' | 'gem';
@@ -55,6 +53,9 @@ export function chestFind(kind: ChestKind, depth: number, r: () => number, met: 
   return pick(r, findTable(depth, kind).filter(([k]) => !met.has(k)));
 }
 
+/** A find of a depth or a little better, of any kind but a rune (none of those `met`). */
+export const drawFind = (depth: number, r: () => number, met: ReadonlySet<FindId>): FindId => pick(r, findTable(depth + 1).filter(([k]) => !met.has(k)));
+
 const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
 
 /**
@@ -75,7 +76,7 @@ export function placeFinds(q: QuestDef, spec: DelveSpec, attempt: number, depth:
   // a run never meets the same rune twice: its floors walk one shuffled list (drawn from the seed alone)
   const list = floorRand({ ...spec, floor: 0 }, 0, STREAM.runes);
   const order = RUNES.map((id) => [list(), id] as const).sort((a, b) => a[0] - b[0]);
-  q.rune = order[spec.floor % order.length][1];
+  q.rune = q.prize = order[spec.floor % order.length][1];
   if (delveObjective(spec) !== 'escape' && q.objective.kind !== 'escape') return;
   const [x, y] = q.start[0];
   const far = (c: { x: number; y: number }) => Math.abs(c.x - x) + Math.abs(c.y - y);
@@ -83,6 +84,7 @@ export function placeFinds(q: QuestDef, spec: DelveSpec, attempt: number, depth:
   if (!chests.length) return;
   const c = chests.reduce((a, b) => (far(b) > far(a) ? b : a));
   c.finds = [...(c.finds ?? []), q.rune];
+  delete q.prize;
 }
 
 /** Whether the floor's rune waits in a chest (otherwise it is won with the floor). */

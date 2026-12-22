@@ -1,5 +1,7 @@
 import { FINDS } from '../content/finds/finds';
-import { isDelve } from '../content/delve/spec';
+import { HABITATS } from '../content/bestiary/habitats';
+import { MAX_DEPTH } from '../content/depth';
+import { TRADERS } from '../content/traders';
 import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
 import { Board, buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
@@ -22,9 +24,9 @@ import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_
  * The Deep Vaults' doors (see checkDoorWorks): a locked door's key, and a rune seal's switch (a
  * secret passage's sconce too, once the secret doors are found), can be reached without passing
  * that door; a key lies on a tile of its own, never on terrain.
- * Chests hold known consumables; a Deep Vaults chest (one with a kind) known valuables, gold and
- * traps of whole numbers, a lock only on a strongbox, gear only on a rack.
- * Every monster kind exists, and the Deep Vaults' own kinds stand only on generated floors.
+ * Chests hold known consumables, valuables and finds, gold and traps of whole numbers, a lock only
+ * on a strongbox, gear only on a rack. Every monster kind, habitat, trader and prize exists, and
+ * each trader stands where a hero can reach them.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -130,6 +132,7 @@ export function validateQuest(q: QuestDef): string[] {
   q.start.forEach(([x, y], i) => claim(x, y, `start ${i + 1}`));
   q.monsters.forEach((m, i) => claim(m.x, m.y, `monster ${m.id ?? i + 1} ${m.type}`));
   q.traps.forEach((t, i) => claim(t.x, t.y, `trap ${i + 1}`));
+  q.traders?.forEach((t) => claim(t.x, t.y, `trader ${t.trader}`));
   if (q.companion) claim(q.companion.x, q.companion.y, 'companion');
   if (q.exit) claim(q.exit[0], q.exit[1], 'exit');
   // a key lies on a tile of its own (checkDoorWorks says when it is off the floor)
@@ -141,7 +144,7 @@ export function validateQuest(q: QuestDef): string[] {
   const blocked = new Set<string>();
   q.furniture.forEach((f) => furnitureTiles(f).forEach(([x, y]) => blocked.add(`${x},${y}`)));
   q.chests.forEach((c) => blocked.add(`${c.x},${c.y}`));
-  (q.props ?? []).forEach((p) => blocked.add(`${p.x},${p.y}`));
+  [...(q.props ?? []), ...(q.traders ?? [])].forEach((p) => blocked.add(`${p.x},${p.y}`));
   q.start.forEach(([x, y]) => blocked.add(`${x},${y}`));
   for (let i = 0; i < b.w * b.h; i++) if (solidPiece[i] || bridge[i]) blocked.add(`${i % b.w},${Math.floor(i / b.w)}`);
   if (q.exit) blocked.add(`${q.exit[0]},${q.exit[1]}`);
@@ -221,11 +224,16 @@ export function validateQuest(q: QuestDef): string[] {
     if (!reachAll[m.y * b.w + m.x]) errs.push(`monster ${m.id ?? i + 1} ${m.type} cannot be reached`);
   });
   for (const p of q.props ?? []) if (!touchable(p.x, p.y, reachAll)) errs.push(`prop ${p.id} cannot be reached`);
-  // monster kinds: known ones, and the depths' own only in the Deep Vaults
+  for (const t of q.traders ?? []) {
+    if (!TRADERS[t.trader]) errs.push(`unknown trader ${String(t.trader)}`);
+    if (!touchable(t.x, t.y, reach)) errs.push(`trader ${t.trader} cannot be reached`);
+  }
+  for (const h of q.habitats ?? []) if (!HABITATS[h]) errs.push(`unknown habitat ${String(h)}`);
+  if (q.depth !== undefined && !(Number.isInteger(q.depth) && q.depth >= 0 && q.depth <= MAX_DEPTH)) errs.push(`depth ${q.depth} is not 0 to ${MAX_DEPTH}`);
+  if (q.prize && q.prize !== 'random' && !FINDS[q.prize]) errs.push(`unknown prize ${String(q.prize)}`);
   const kinds = [...q.monsters.flatMap((m) => [m.type, ...(m.phase2Summon ?? [])]), ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type)), q.wanderer];
   for (const k of new Set(kinds)) {
     if (!MONSTERS[k]) errs.push(`unknown monster kind ${String(k)}`);
-    else if (MONSTERS[k].deep && !isDelve(q.id)) errs.push(`${k} belongs to the Deep Vaults`);
   }
   q.furniture.forEach((f, i) => {
     if (f.type === 'brazier' && !touchable(f.x, f.y, reachAll)) errs.push(`brazier f${i} cannot be reached`);
@@ -399,22 +407,18 @@ function checkDoorWorks(q: QuestDef, b: Board, blocked: Set<string>, progress: P
   }
 }
 
-/** What is wrong with a chest's contents (a Deep Vaults chest's kind, lock, gear and valuables too). */
+/** What is wrong with a chest's contents. */
 function chestErrors(c: ChestDef, what: string): string[] {
   const errs: string[] = [];
   for (const it of c.items ?? []) if (ITEMS[it]?.slot !== 'consumable') errs.push(`${what} holds an unknown item ${String(it)}`);
   if (!Number.isInteger(c.gold) || c.gold < 0) errs.push(`${what} holds ${c.gold} gold`);
   if (c.trap !== undefined && (!Number.isInteger(c.trap) || c.trap < 0)) errs.push(`${what} has a trap of ${c.trap}`);
-  if (c.kind === undefined) {
-    if (c.valuables || c.locked || c.gear || c.trinket || c.finds) errs.push(`${what} has Deep Vaults loot but no kind`);
-    return errs;
-  }
-  if (!CHEST_KINDS.includes(c.kind)) errs.push(`${what} is of unknown kind ${String(c.kind)}`);
+  if (c.kind && !CHEST_KINDS.includes(c.kind)) errs.push(`${what} is of unknown kind ${String(c.kind)}`);
   for (const v of c.valuables ?? []) if (!VALUABLES.includes(v)) errs.push(`${what} holds an unknown valuable ${String(v)}`);
   for (const id of c.finds ?? []) if (!FINDS[id]) errs.push(`${what} holds an unknown find ${String(id)}`);
   if (Boolean(c.locked) !== (c.kind === 'strongbox')) errs.push(`${what}: only a strongbox is locked, and it always is`);
   if (c.gear && c.kind !== 'rack') errs.push(`${what}: only a weapon rack holds gear`);
-  if (c.relic) errs.push(`${what}: a relic chest has no kind`);
+  if (c.relic && c.kind) errs.push(`${what}: a relic chest has no kind`);
   return errs;
 }
 

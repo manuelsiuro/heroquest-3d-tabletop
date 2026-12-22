@@ -2,7 +2,9 @@
 // spawn a chest of each kind next to the hero, open every chest, and roll a loot table many times.
 import { useEffect, useState } from 'react';
 import { ITEMS } from '../content/items';
-import { VALUABLE_GOLD, delveDepth } from '../content/delveLoot';
+import { VALUABLE_GOLD } from '../content/delveLoot';
+import { questDepth } from '../content/depth';
+import { questById } from '../content/quests';
 import { rollLootTable } from '../content/delve/loot';
 import * as dev from '../engine/devOps';
 import { CHEST_KINDS, ChestKind, ConsumableId, ItemId, TRINKETS, TrinketId, VALUABLES, ValuableId } from '../engine/types';
@@ -27,9 +29,9 @@ export function LootSection({ d }: { d: QuestDrawer }) {
   const { s, sel, busy, cheat, look } = d;
   const [gift, setGift] = useState<Gift>('item:poultice');
   const [kind, setKind] = useState<ChestKind | 'drop'>('ornate');
-  const [depth, setDepth] = useState(String(delveDepth(s.questId) ?? 1));
+  const [depth, setDepth] = useState(String(questDepth(questById(s.questId))));
   // the depth field starts at the floor's own, again on each new floor (Descend)
-  useEffect(() => setDepth(String(delveDepth(s.questId) ?? 1)), [s.questId]);
+  useEffect(() => setDepth(String(questDepth(questById(s.questId)))), [s.questId]);
   const [times, setTimes] = useState('100');
   const [roll, setRoll] = useState<string[] | null>(null);
   const h = s.heroes.find((x) => x.id === sel);
