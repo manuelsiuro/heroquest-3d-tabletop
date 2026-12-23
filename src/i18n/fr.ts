@@ -1005,7 +1005,7 @@ const raw: Record<Key, string> = {
   'help.tab.heroes': 'Héros',
   'help.tab.company': 'Compagnie',
   'help.talents.title': 'Talents',
-  'help.talents.body': 'Après {a}, {b} et {c} quêtes gagnées, chaque héros apprend un talent pour de bon : choisis-en un sur trois. Dans une descente, les niveaux en apportent aussi.',
+  'help.talents.body': 'Après {a}, {b} et {c} quêtes gagnées, chaque héros apprend pour de bon un des talents de sa classe : à toi de choisir. Dans une descente, les niveaux en apportent aussi.',
   'help.road.title': 'Sur la route',
   'help.road.body': 'Entre deux quêtes, la compagnie peut croiser quelqu’un, ou quelque chose. Chaque choix montre son prix et ses chances avant que tu le prennes, et tu peux toujours passer ton chemin.',
   'help.blessings.title': 'Bénédictions',

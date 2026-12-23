@@ -1019,7 +1019,7 @@ export const en = {
   'help.tab.heroes': 'Heroes',
   'help.tab.company': 'Company',
   'help.talents.title': 'Talents',
-  'help.talents.body': 'After {a}, {b} and {c} quests won, each hero learns a talent for good: choose one of three. In a delve, levels bring them too.',
+  'help.talents.body': 'After {a}, {b} and {c} quests won, each hero learns one of their class’s talents for good; you choose which. In a delve, levels bring them too.',
   'help.road.title': 'On the road',
   'help.road.body': 'Between two quests the company may meet somebody, or something. Each choice shows its price and its chances before you take it, and you may always walk on.',
   'help.blessings.title': 'Blessings',

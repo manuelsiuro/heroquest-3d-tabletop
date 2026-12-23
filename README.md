@@ -53,7 +53,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build, but for the bundled scenarios and the checks the game reads them with (`core/`). |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts` (generated floors: maps, a run, the bot's win rates, timings), `dev/devServer.ts` (the dev dashboard's back end). |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 ## Where to add things
@@ -83,6 +83,10 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
+| A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
+| A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
+| A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
+| A moment heroes speak at | | `BARKS` and `barkMoment` (`ui/barks.ts`), `bark.<moment>.<class>.<n>` texts |
 | A trader | `TRADER_IDS`, `TRADERS` (`content/traders.ts`): the goods they deal in, what they always sell, how many finds, services at the camp | `trader.<id>.*` texts, a figure (see Figures; `blender/figures/traders.py`, `LIGHT_FIGURES`) and its portrait in `public/traders` |
 | A find | `FINDS` (`content/finds/finds.ts`): worn, used, gem or rune; no two alike (tested). What powers there are: `content/finds/powers.ts` | its row in `content/catalogue` and its recipe (see Catalogue); its rule text is made from its numbers |
 | A catalogue creature | its numbers and traits in `content/bestiary/creatures.ts`, and one home in `habitats.ts`: a habitat, `NAMED` or `LORDS` | its row in `content/catalogue` and its recipe (see Catalogue) |
@@ -286,10 +290,10 @@ Between quests the company is at its camp (`ui/screens/Campaign.tsx`); **the tra
 
 | Trader | Deals in | Also |
 | --- | --- | --- |
-| Smith | arms and armour | forges a +1 rune on a weapon or body armour |
-| Apothecary | remedies and throws | treats wounds |
+| Smith | arms and armour | forges a rune on a weapon or body armour, up to two on a find worn there |
+| Apothecary | remedies and throws | treats wounds, sells blessings |
 | Jeweller | jewels, gems, valuables | |
-| Scribe | staves, wands, scrolls, evokers | forges the arcanist's focus, changes schools of magic |
+| Scribe | staves, wands, scrolls, evokers | forges the arcanist's focus (twice), changes schools of magic |
 | Peddler | a little of everything | the one met at a Deep Vaults stair |
 
 They restock after each quest won, deeper as the campaign goes on (`campDepth`). A trader on a quest's
@@ -571,6 +575,35 @@ rewards, prices or foes). The ordinary foes harden with the quest's order (`HARD
 `content/elites.ts`).
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
+
+### Between two quests
+
+- **Talents** (`CAMPAIGN_TALENTS`, `content/growth.ts`): after 3, 6 and 9 quests won each hero learns
+  one of their class's talents for good (`learnTalent`, `ui/camp/Talents.tsx`).
+- **The road** (`content/road.ts`, `engine/road.ts`, `ui/camp/Road.tsx`): a scene after each victory,
+  with two choices whose price and odds are shown, or none. Its luck comes from the campaign's own
+  seed, so loading a save again changes nothing.
+- **Blessings** (`content/blessings.ts`): one at a time rests on the company until its next victory.
+
+## The company's book, deeds and today's vault
+
+- `engine/tally.ts` counts what each hero does in a quest from its events; the results tell each hero's
+  best moment (`bestMoments`).
+- `game/book.ts` keeps the book for all the save slots: creatures met and felled, finds brought home,
+  the best rounds and falls of every quest, deeds (`content/deeds.ts`) and days. Scenarios of the
+  library are not written in it. `ui/screens/Journal.tsx` shows it, each creature live on a stand
+  (`render/figureStand.ts`).
+- **Today's vault** (`engine/daily.ts`, `ui/screens/Daily.tsx`): one long floor made from the date, with
+  a fixed company and one mutator, played for a score. It has a save of its own and never touches the
+  campaign. `npx tsx scripts/dev/dailyWins.ts 24` plays the coming days with the bot.
+
+## In play: down, together, foreseen, out loud
+
+- **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`): a hero at 0 Body can be helped
+  up by an ally beside them for a few rounds, fewer after each fall.
+- **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
+- **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
+  moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
 
 ## Saves
 
