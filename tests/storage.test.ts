@@ -68,11 +68,14 @@ describe('storage', () => {
     st.saveCampaign(mine);
     st.saveQuest({ state: createGame(questById('delve-long-1-0-1'), freshParty(), 1), log: [], savedAt: 1 });
     st.saveSettingsRaw({ muted: true });
+    st.writeJSON(st.KEYS.book, { bosses: 4 });
     const raw = st.exportSaveData();
     const quest = st.loadQuest();
+    st.writeJSON(st.KEYS.book, {});
     st.resetProgress();
     st.saveSettingsRaw({});
     expect(st.importSaveData(raw)).toBe(true);
+    expect(st.readJSON(st.KEYS.book, null)).toEqual({ bosses: 4 });
     expect(st.loadCampaign()).toEqual(mine);
     expect(st.loadQuest()).toEqual(quest);
     expect(st.loadSettingsRaw()).toEqual({ muted: true });

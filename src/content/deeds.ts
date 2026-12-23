@@ -32,8 +32,8 @@ const real = (f: DeedFacts) => f.won && (f.order === null || f.order >= 2);
 
 export const DEEDS = {
   first_light: (f) => f.won,
-  all_home: (f) => real(f) && falls(f) === 0,
-  untouched: (f) => real(f) && heroes(f).some((h) => h.taken === 0),
+  all_home: (f) => real(f) && !f.tally.partial && falls(f) === 0,
+  untouched: (f) => real(f) && !f.tally.partial && heroes(f).some((h) => h.taken === 0),
   swift: (f) => real(f) && f.end.round <= 12,
   still_waters: (f) => real(f) && f.end.dread <= 3,
   high_tide: (f) => real(f) && f.end.dread >= 16,
@@ -46,7 +46,7 @@ export const DEEDS = {
   lords: (f) => f.bosses >= 10,
   king: (f) => f.won && f.order === 9,
   grim_king: (f) => f.won && f.order === 9 && f.end.difficulty === 'grimdark',
-  wayfarers: (f) => (f.campaign.roads?.length ?? 0) >= 9,
+  wayfarers: (f) => (f.campaign.roads?.length ?? 0) >= 6,
   masters: (f) => f.campaign.party.every((h) => (h.talents?.length ?? 0) >= 3),
   purse: (f) => f.campaign.party.reduce((n, h) => n + h.gold, 0) >= 1500,
   delvers: (f) => f.delveDone && f.floors >= 3,

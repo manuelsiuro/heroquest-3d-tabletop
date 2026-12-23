@@ -11,6 +11,7 @@ import { SKILL } from '../src/content/skills';
 import { bless, canBless, companyGold, finishQuest, forgeUpgrade, learners, learnTalent, newCampaign, type Campaign } from '../src/engine/campaign';
 import { damageHero } from '../src/engine/combat';
 import { roundsLeft } from '../src/engine/downed';
+import { heroStatParts } from '../src/engine/queries';
 import { putOnFind, receiveFind, wearable } from '../src/engine/finds/carry';
 import { canForge, forgeCost } from '../src/engine/gear';
 import { campaignTalents } from '../src/engine/growth';
@@ -229,5 +230,18 @@ describe('the road', () => {
     const c: Campaign = { ...on(3), road: 'gallows', blessing: 'vigour' };
     expect(chooseRoad(c, 'b').campaign.blessing).toBeUndefined();
     expect(chooseRoad({ ...c, blessing: undefined }, 'b').campaign.blessing).toBe('omen');
+  });
+});
+
+describe('runes and the ranger', () => {
+  it('runes on a blade do not reach the bow', () => {
+    const ranger = structuredClone(newCampaign().party.find((h) => h.cls === 'ranger')!);
+    ranger.finds.worn.weapon = 'oathblade';
+    const dice = () => heroStatParts({ ...ranger, id: 'ranger' } as unknown as Parameters<typeof heroStatParts>[0]);
+    const sum = (k: 'attack' | 'ranged') => dice()[k].reduce((n, p) => n + p.n, 0);
+    const [melee, shot] = [sum('attack'), sum('ranged')];
+    ranger.honed = { oathblade: 2 };
+    expect(sum('attack')).toBe(melee + 2);
+    expect(sum('ranged')).toBe(shot);
   });
 });

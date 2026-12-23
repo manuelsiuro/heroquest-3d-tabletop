@@ -159,7 +159,8 @@ export function heroStatParts(h: StatHero): Record<'attack' | 'defence' | 'speed
   if (bow || shot || found) {
     ranged.push(found ? { from: found.id, n: found.powers.shot! } : shot > bow ? { from: w!, n: shot } : { from: 'bow', n: bow });
     if (!found && shot > bow && h.equipment.weaponRune) ranged.push({ from: 'forge_rune', n: h.equipment.weaponRune });
-    if (edge) ranged.push({ from: 'forge_rune', n: edge });
+    // a find's runes count for its own shots, not for another bow's
+    if (edge && found && found.id === h.finds?.worn.weapon) ranged.push({ from: 'forge_rune', n: edge });
     if (h.kindled) ranged.push({ from: 'kindled', n: SPELL_NUMBERS.kindleDice });
     if (h.trinket === 'quickdraw_glove') ranged.push({ from: 'quickdraw_glove', n: TRINKET.gloveDice });
     if (h.trinket === 'hunters_fang') ranged.push({ from: 'hunters_fang', n: TRINKET.fangDice, when: 'fullBody' });

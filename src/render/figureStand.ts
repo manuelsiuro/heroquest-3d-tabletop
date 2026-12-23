@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type { MonsterType } from '../engine/types';
-import { createMonsterRig, loadFigures, monsterFigure } from './models';
+import { createMonsterRig, loadFigures, loadQuestFigures, monsterFigure, releaseFigures } from './models';
 import type { Rig } from './types';
 
 export interface FigureStand {
@@ -85,6 +85,8 @@ export function createFigureStand(canvas: HTMLCanvasElement, opts: { reducedMoti
       await loadFigures([monsterFigure(type)]);
       if (!live || mine !== wanted) return;
       clear();
+      // the creature shown before is let go: a phone cannot hold them all
+      void loadQuestFigures([monsterFigure(type)]);
       rig = createMonsterRig(type, { seed: 1, quality: 'high', reducedMotion: opts.reducedMotion });
       stand.add(rig.root);
       resize();
@@ -104,6 +106,7 @@ export function createFigureStand(canvas: HTMLCanvasElement, opts: { reducedMoti
       live = false;
       cancelAnimationFrame(frame);
       clear();
+      releaseFigures();
       renderer.dispose();
       renderer.forceContextLoss();
     },

@@ -233,6 +233,7 @@ export default function App() {
             const next = setActiveSlot(n);
             setSlot(next);
             setCampaign(loadCampaign(next));
+            setTalentsLater(false);
           }}
           onDeleteSlot={(n) => {
             deleteSaveSlot(n);
@@ -266,7 +267,9 @@ export default function App() {
         />
       );
       break;
-    case "camp":
+    case "camp": {
+      // with a quest still under way the party that counts is the one down there: the road and the talents wait for it
+      const away = loadQuest() !== null;
       body = campaign ? (
         <>
           <CampaignScreen
@@ -274,12 +277,12 @@ export default function App() {
             onStart={(id) => startQuest(id)}
             onMarket={() => setScreen({ id: "market" })}
             onCampaign={updateCampaign}
-            onTalents={learners(campaign).length ? () => setTalentsLater(false) : undefined}
+            onTalents={!away && learners(campaign).length ? () => setTalentsLater(false) : undefined}
             onBack={() => setScreen({ id: "title" })}
             onHelp={openHelp}
             onSettings={openSettings}
           />
-          {!campaign.pendingTrinket && (campaign.road || onRoad) && (
+          {!campaign.pendingTrinket && ((campaign.road && !away) || onRoad) && (
             <RoadScene
               campaign={campaign}
               onChange={(c) => {
@@ -289,7 +292,7 @@ export default function App() {
               onDone={() => setOnRoad(false)}
             />
           )}
-          {!campaign.pendingTrinket && !campaign.road && !onRoad && !talentsLater && learners(campaign)[0] && (
+          {!away && !campaign.pendingTrinket && !campaign.road && !onRoad && !talentsLater && learners(campaign)[0] && (
             <TalentChoice
               key={`${learners(campaign)[0]}${campaign.party.find((p) => p.cls === learners(campaign)[0])!.talents?.length ?? 0}`}
               hero={campaign.party.find((p) => p.cls === learners(campaign)[0])!}
@@ -312,6 +315,7 @@ export default function App() {
         </>
       ) : null;
       break;
+    }
     case "market":
       body = campaign ? (
         <Market
@@ -390,6 +394,7 @@ export default function App() {
             onSettings={openSettings}
             onEnd={(end, next) => {
               if (!custom && !day) updateCampaign(next);
+              setTalentsLater(false);
               // a scenario of the library is not written in the company's book
               const written = custom ? undefined : writeQuest(loadBook(), end.state, end.tally, next, { day, gold: end.stats.gold, now: Date.now() });
               if (written) saveBook(written.book);

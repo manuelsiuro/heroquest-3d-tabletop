@@ -84,7 +84,8 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
     newFoes.push(m.type);
   }
   for (const [type, n] of Object.entries(tl.felled) as Array<[MonsterType, number]>) b.foes[type] = (b.foes[type] ?? 0) + n;
-  const newFinds = [...new Set(findsOf(end.heroes))].filter((id) => !b.finds.includes(id));
+  // a loss brings nothing home, and today's company only borrows what it wears
+  const newFinds = won && !opts.day ? [...new Set(findsOf(end.heroes))].filter((id) => !b.finds.includes(id)) : [];
   b.finds.push(...newFinds);
   b.bosses += tl.bosses;
 
@@ -99,8 +100,10 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
   } else if (won && !delve) {
     const was = b.quests[end.questId];
     if (was?.rounds !== undefined && end.round < was.rounds) records.push('rounds');
-    if (was?.falls !== undefined && falls < was.falls) records.push('falls');
-    b.quests[end.questId] = { wins: (was?.wins ?? 0) + 1, rounds: Math.min(end.round, was?.rounds ?? Infinity), falls: Math.min(falls, was?.falls ?? Infinity) };
+    // falls are known only for a quest counted from its start
+    const fewest = tl.partial ? was?.falls : Math.min(falls, was?.falls ?? Infinity);
+    if (was?.falls !== undefined && fewest! < was.falls) records.push('falls');
+    b.quests[end.questId] = { wins: (was?.wins ?? 0) + 1, rounds: Math.min(end.round, was?.rounds ?? Infinity), ...(fewest === undefined ? {} : { falls: fewest }) };
   }
   const delveDone = Boolean(won && delve && !opts.day && delve.floor === delve.floors - 1);
   if (delveDone) b.delves[delve!.floors] = (b.delves[delve!.floors] ?? 0) + 1;

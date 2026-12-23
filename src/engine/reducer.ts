@@ -344,7 +344,7 @@ function doSkill(ctx: Ctx, h: HeroState, target?: string, x?: number, y?: number
   if ('err' in aimed) return aimed.err;
   h.usedSkill = true;
   ctx.ev.push({ t: 'skill', hero: h.id, skill, ...(SKILLS[skill].target === 'foe' ? { target: aimed.target } : {}) });
-  SKILL_DOES[skill](ctx, h, aimed.target, x!, y!);
+  holdingWin(ctx, () => SKILL_DOES[skill](ctx, h, aimed.target, x!, y!));
   return null;
 }
 

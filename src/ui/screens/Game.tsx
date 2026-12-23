@@ -259,7 +259,7 @@ export function Game(props: {
 
   // ---------------------------------------------------------------- dispatch
   // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
-  const tallyRef = useRef(props.resume?.tally ?? newTally());
+  const tallyRef = useRef<Tally>(props.resume?.tally ?? { ...newTally(), ...(props.resume ? { partial: true } : {}) });
   const lootGold = useRef(props.resume ? lootGoldOf(log) : 0);
   const finish = useCallback(
     (end: GameState) => {

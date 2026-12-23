@@ -81,6 +81,21 @@ describe('the company’s book', () => {
     expect(lost.deeds).not.toContain('first_light');
   });
 
+  it('notes finds only when they come home, and never those lent for a day', () => {
+    const heroes = structuredClone(end.heroes);
+    heroes[0].finds.spare = ['oathblade'];
+    expect(write(empty(), { heroes }).newFinds).toContain('oathblade');
+    expect(write(empty(), { heroes, phase: 'lost' }).newFinds).toEqual([]);
+    expect(write(empty(), { heroes }, '2026-01-01').newFinds).toEqual([]);
+  });
+
+  it('claims nothing about falls for a quest counted from its middle', () => {
+    const w = writeQuest(empty(), { ...end, questId: 'bellfield' }, { ...newTally(), partial: true }, newCampaign(), { gold: 0, now: 5 });
+    expect(w.book.quests.bellfield.falls).toBeUndefined();
+    expect(w.deeds).not.toContain('all_home');
+    expect(w.deeds).not.toContain('untouched');
+  });
+
   it('keeps the best score of a day', () => {
     const one = write(empty(), {}, '2026-01-01');
     expect(one.book.quests).toEqual({});

@@ -12,6 +12,8 @@ export interface HeroTally extends Record<Feat, number> {
 }
 
 export interface Tally {
+  /** Counted from the middle of a quest (a save older than the count): what came before is not known. */
+  partial?: true;
   heroes: Record<HeroClass, HeroTally>;
   /** Kinds of foes the company felled, and how many of each. */
   felled: Partial<Record<MonsterType, number>>;
@@ -37,6 +39,7 @@ export function tally(tl: Tally, events: readonly GameEvent[], s: GameState) {
   const of = (c: HeroClass) => tl.heroes[c];
   // whose doing a wound with no name on it is: the hero who acts, on the heroes' turn
   let doer: HeroClass | null = null;
+  let heroes = true;
   const hit = (c: HeroClass, n: number) => {
     of(c).dealt += n;
     of(c).blow = Math.max(of(c).blow, n);
@@ -46,6 +49,12 @@ export function tally(tl: Tally, events: readonly GameEvent[], s: GameState) {
     switch (e.t) {
       case 'phase':
         doer = null;
+        heroes = false;
+        break;
+      case 'explode':
+      case 'chandelier':
+        // on the heroes' turn, the one who acts set it off
+        if (heroes) doer ??= s.active;
         break;
       case 'attack':
         if (e.from.kind === 'hero') {

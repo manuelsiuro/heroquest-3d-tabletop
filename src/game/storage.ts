@@ -205,6 +205,7 @@ export function exportSaveData(): string {
       version: SAVE_VERSION,
       campaign: loadCampaign(),
       quest: loadQuest(),
+      book: readJSON<object | null>(KEYS.book, null),
       settings: loadSettingsRaw(),
       exportedAt: Date.now(),
     },
@@ -216,7 +217,7 @@ export function exportSaveData(): string {
 /** Reads an exported save into the active slot; false, and nothing changed, for one that is broken or from another version. */
 export function importSaveData(raw: string): boolean {
   try {
-    const data = JSON.parse(raw) as { version?: number; campaign?: Campaign | null; quest?: QuestSave | null; settings?: Partial<Settings> };
+    const data = JSON.parse(raw) as { version?: number; campaign?: Campaign | null; quest?: QuestSave | null; book?: object | null; settings?: Partial<Settings> };
     if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return false;
     const { campaign, quest } = data;
     if (campaign && !(campaign.v === 2 && Array.isArray(campaign.party) && Array.isArray(campaign.completed))) return false;
@@ -224,6 +225,7 @@ export function importSaveData(raw: string): boolean {
     if (campaign) saveCampaign(campaign);
     if (quest) saveQuest(quest);
     else if (quest === null) clearQuest();
+    if (data.book && typeof data.book === 'object' && !Array.isArray(data.book)) writeJSON(KEYS.book, data.book);
     if (data.settings && typeof data.settings === 'object') saveSettingsRaw(data.settings);
     return true;
   } catch {

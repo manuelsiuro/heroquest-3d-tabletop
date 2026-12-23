@@ -33,6 +33,12 @@ export function loadQuestFigures(ids: readonly string[]) {
   return preloadFigures(ids);
 }
 
+/** A renderer of its own is done with the figures (the journal's stand): its creatures are let go. */
+export function releaseFigures() {
+  disposeFigureCache();
+  forgetCreatures([]);
+}
+
 /** The model a monster wears: one of FIGURE_IDS, or a catalogue creature's own (public/bestiary). */
 export const monsterFigure = (type: MonsterType): FigureId | `bestiary/${string}` =>
   isCreature(type) ? (modelPath({ id: type, kind: 'creature' }) as `bestiary/${string}`) : (figureKind(type) as FigureKind);

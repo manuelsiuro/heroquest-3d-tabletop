@@ -11,6 +11,8 @@
 // (the fog keeps its own record). tests/animMirror.test.ts checks the table against the rules:
 // played through it, the copy matches the state each step leads to. Pure: no Three.js, no World.
 
+import { TALENT } from '../../content/growth';
+import { hasTalent } from '../../engine/growth';
 import { heroById, monsterById, pieceById, terrainCode } from '../../engine/queries';
 import type { Actor, GameEvent, GameState, HeroClass } from '../../engine/types';
 
@@ -129,8 +131,9 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     if (e.skill !== 'rune_aegis') return;
     const h = heroById(sh, e.hero);
     if (!h) return;
+    const reach = hasTalent(h, 'wide_aegis') ? TALENT.aegisReach : 1;
     for (const o of sh.heroes) {
-      if (o.alive && !o.escaped && Math.max(Math.abs(o.x - h.x), Math.abs(o.y - h.y)) <= 1) delete o.webbed;
+      if (o.alive && !o.escaped && Math.max(Math.abs(o.x - h.x), Math.abs(o.y - h.y)) <= reach) delete o.webbed;
     }
   },
   pinned: null,
