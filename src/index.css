@@ -182,14 +182,28 @@
 /* Phones in landscape: the title sits beside the menu, both inside the short height */
 @media (max-height: 520px) and (min-width: 600px) {
   .title-stack {
+    display: grid !important;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: safe center;
     max-width: 920px !important;
-    flex-direction: row !important;
-    align-items: center;
-    gap: 2.5rem !important;
+    gap: 0.6rem 2rem !important;
+    padding-inline: max(28px, var(--safe-left, 0px)) !important;
   }
-  .title-stack > * {
-    flex: 1 1 0;
-    min-width: 0;
+  .title-stack > nav {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    max-width: none;
+  }
+  .title-stack .f-menu-item {
+    min-height: 44px;
+    font-size: 1rem;
+  }
+  .title-stack .f-menu-item.is-main {
+    font-size: 1.2rem;
+  }
+  .title-stack .f-rule {
+    margin-block: 0.4rem;
   }
   .title-logo {
     font-size: clamp(2.25rem, 13vh, 3.5rem) !important;

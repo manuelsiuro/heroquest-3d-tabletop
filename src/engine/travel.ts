@@ -48,7 +48,7 @@ export function travelPath(s: GameState, h: HeroState, goal: number): number[] |
 }
 
 /** Why the company cannot travel to `goal` behind h (an i18n key), or null. */
-export function travelError(s: GameState, h: HeroState, goal: number): string | null {
+function travelError(s: GameState, h: HeroState, goal: number): string | null {
   if (s.phase !== 'heroes' || !onBoard(h)) return 'err.cannotSelect';
   if (s.collapse) return 'err.noTravel';
   if (foesInSight(s)) return 'err.foesInSight';

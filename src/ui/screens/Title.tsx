@@ -71,6 +71,8 @@ export function Title(props: {
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(8,6,5,0.88)_0%,rgba(8,6,5,0.55)_38%,rgba(8,6,5,0)_70%)]" />
 
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.55)_0%,transparent_18%,transparent_78%,rgba(0,0,0,0.7)_100%)]" />
+      {/* phones on their side: the menu stands over the gate, on the right */}
+      <div className="pointer-events-none absolute inset-0 hidden bg-[rgba(8,6,5,0.5)] [@media(max-height:520px)_and_(min-width:600px)]:block" />
       {/* phones: the menu covers the scene, so darken behind it */}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_25%,rgba(8,6,5,0.72)_50%,rgba(8,6,5,0.8)_100%)] sm:hidden" />
 
@@ -160,28 +162,30 @@ export function Title(props: {
               {t('menu.pressStart')}
             </button>
           )}
-          {props.campaign && (
-            <button className="f-menu-item" onClick={click(() => setConfirmNew(true))}>
-              {t('menu.newCampaign')}
+          <div className="grid grid-cols-2 gap-x-1">
+            {props.campaign && (
+              <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(() => setConfirmNew(true))}>
+                {t('menu.newCampaign')}
+              </button>
+            )}
+            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onJournal)}>
+              {t('journal.title')}
             </button>
-          )}
-          <button className="f-menu-item" onClick={click(props.onJournal)}>
-            {t('journal.title')}
-          </button>
-          <button className="f-menu-item" onClick={click(props.onCustom)}>
-            {t('menu.customScenarios')}
-          </button>
-          <button className="f-menu-item" onClick={click(props.onHelp)}>
-            {t('menu.help')}
-          </button>
-          <button className="f-menu-item" onClick={click(props.onSettings)}>
-            {t('menu.settings')}
-          </button>
-          {install && (
-            <button className="f-menu-item !text-[0.9rem] !text-[#a8946f]" onClick={click(onInstall)}>
-              <Icon name="install" size={16} /> {t('menu.install')}
+            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onCustom)}>
+              {t('menu.customScenarios')}
             </button>
-          )}
+            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onHelp)}>
+              {t('menu.help')}
+            </button>
+            <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(props.onSettings)}>
+              {t('menu.settings')}
+            </button>
+            {install && (
+              <button className="f-menu-item !text-[0.9rem] !text-[#a8946f]" onClick={click(onInstall)}>
+                <Icon name="install" size={16} /> {t('menu.install')}
+              </button>
+            )}
+          </div>
         </nav>
       </main>
 

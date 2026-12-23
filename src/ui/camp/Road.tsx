@@ -10,6 +10,7 @@ import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { Icon, type IconName } from '../forge/icons';
 import { FindArt, ItemArt } from '../forge/itemArt';
+import { RoadArt } from './RoadArt';
 
 export const blessingRule = (id: BlessingId): string => t(`blessing.${id}.desc`, { n: BLESSING_N[id] });
 
@@ -88,10 +89,15 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
         )
       }
     >
-      <div className="f-sheet mb-3 px-4 py-3" aria-live="polite">
-        <p className="text-[1rem] leading-relaxed first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
+      <div className="mb-3 flex flex-col gap-3 [@media(max-height:520px)]:flex-row [@media(max-height:520px)]:items-center">
+      <div className="shrink-0 overflow-hidden shadow-[0_0_0_1px_#5a3c1c,0_0_0_4px_#120d0a] [@media(max-height:520px)]:w-[32%]">
+        <RoadArt id={id} className="aspect-[600/190]" />
+      </div>
+      <div className="f-sheet min-w-0 flex-1 px-4 py-3 [@media(max-height:520px)]:py-1.5" aria-live="polite">
+        <p className="text-[1rem] leading-relaxed [@media(max-height:520px)]:text-[0.88rem] [@media(max-height:520px)]:leading-snug first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
           {done ? t(`road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}`) : t(`road.${id}.text`)}
         </p>
+      </div>
       </div>
       {done ? (
         <ul className="flex flex-col gap-2">

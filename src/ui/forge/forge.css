@@ -616,6 +616,15 @@
   background: #d9c08c;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
+.road-ash {
+  animation: road-ash 9s linear infinite;
+}
+@keyframes road-ash {
+  0% { transform: translate(0, 14px); opacity: 0; }
+  25%, 70% { opacity: 0.8; }
+  100% { transform: translate(26px, -26px); opacity: 0; }
+}
+:root[data-reduced-motion="true"] .road-ash { animation: none; opacity: 0.6; }
 @keyframes hero-bubble {
   0% { opacity: 0; transform: translateY(6px) scale(0.94); }
   7%, 86% { opacity: 1; transform: none; }

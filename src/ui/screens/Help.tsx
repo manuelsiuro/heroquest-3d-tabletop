@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { BLESSING_IDS } from '../../content/blessings';
+import { CAMPAIGN_TALENTS, CLASS_TALENTS } from '../../content/growth';
 import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
 import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
@@ -18,6 +20,8 @@ import { BELT_ITEMS, ELITE_TRAITS, HERO_ORDER, MonsterType, PIECE_TYPES, TERRAIN
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
+import { blessingRule } from '../camp/Road';
+import { TALENT_ICON } from '../camp/Talents';
 import { RuneFace, SchoolIcon } from '../components/art';
 import { heroBaseStats, StatIcon } from '../forge/stats';
 import { Icon } from '../forge/icons';
@@ -25,12 +29,12 @@ import { FramedPortrait } from '../forge/parts';
 import { TraderPortrait, tradesOf } from '../market/Trader';
 import { ItemArt } from '../forge/itemArt';
 import { SpellArt } from '../forge/spellArt';
-import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
+import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, gainName, gainRule, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
 import { tr, questT } from '../text';
 import { KEYS, type KeyId } from '../hud/keys';
 import { TIDE_COLORS, TIDE_EFFECTS, TIDE_FALLS, tideRises } from '../tide';
 
-const TABS = ['basics', 'combat', 'heroes', 'magic', 'loot', 'finds', 'foes', 'dungeon', 'controls'] as const;
+const TABS = ['basics', 'combat', 'heroes', 'company', 'magic', 'loot', 'finds', 'foes', 'dungeon', 'controls'] as const;
 type Tab = (typeof TABS)[number];
 
 /** One event card in a list: its name and copies (a boon's name in gold), then what it does. */
@@ -202,6 +206,40 @@ export function Help({ onClose }: { onClose(): void }) {
               );
             })}
           </ul>
+        )}
+        {tab === 'company' && (
+          <>
+            <Section title={t('help.talents.title')} body={t('help.talents.body', { a: CAMPAIGN_TALENTS[0], b: CAMPAIGN_TALENTS[1], c: CAMPAIGN_TALENTS[2] })} />
+            <div className="mb-4 grid gap-2 sm:grid-cols-2">
+              {HERO_ORDER.map((cls) => (
+                <section key={cls} className="f-socket p-3">
+                  <h4 className="f-title mb-1 text-[0.92rem]">{t(`hero.${cls}.name`)}</h4>
+                  <ul className="flex flex-col gap-1.5">
+                    {CLASS_TALENTS[cls].map((id) => (
+                      <li key={id} className="flex gap-2 text-[0.84rem] leading-snug text-[#cdbb98]">
+                        <Icon name={TALENT_ICON[id]} size={14} className="mt-0.5 shrink-0 text-[#e8c27a]" />
+                        <span>
+                          <b className="text-[#f0dcb4]">{gainName(id)}</b> {gainRule(id)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+            <Section title={t('help.road.title')} body={t('help.road.body')} />
+            <Section title={t('help.blessings.title')} body={t('help.blessings.body')} />
+            <ul className="mb-4 grid gap-2 sm:grid-cols-2">
+              {BLESSING_IDS.map((id) => (
+                <li key={id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug text-[#cdbb98]">
+                  <b className={id === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffd59a]'}>{t(`blessing.${id}`)}</b> {blessingRule(id)}
+                </li>
+              ))}
+            </ul>
+            <Section title={t('help.runes.title')} body={t('help.runes.body')} />
+            <Section title={t('journal.title')} body={t('help.journal.body')} />
+            <Section title={t('daily.title')} body={t('help.daily.body')} />
+          </>
         )}
         {tab === 'magic' && (
           <>

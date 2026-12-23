@@ -86,7 +86,7 @@ type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Par
 export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'might' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /** Runes on the find worn in a slot (honed for this hero's hand: engine/gear.ts). */
-export const honedOn = (h: Pick<StatHero, 'finds' | 'honed'>, slot: 'weapon' | 'armour'): number => (h.finds.worn[slot] && h.honed?.[h.finds.worn[slot]]) || 0;
+const honedOn = (h: Pick<StatHero, 'finds' | 'honed'>, slot: 'weapon' | 'armour'): number => (h.finds.worn[slot] && h.honed?.[h.finds.worn[slot]]) || 0;
 
 /**
  * Each fighting stat split into its sources: the one place the stats are worked out (heroAtk,
