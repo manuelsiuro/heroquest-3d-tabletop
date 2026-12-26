@@ -276,13 +276,14 @@ function mineCart(ctx: Ctx) {
 
 /** Marked vents erupt at the start of the enemy phase: whoever stands there is burnt, then they smoulder. */
 export function eruptVents(ctx: Ctx) {
-  const { s } = ctx;
+  const { s, b } = ctx;
   if (!s.vents.length) return;
   const tiles = s.vents;
   s.vents = [];
   ctx.ev.push({ t: 'erupt', tiles: tiles.slice() });
   strikeTiles(ctx, tiles, EVENTS.ventDamage);
-  setTerrainTiles(ctx, tiles, 'embers');
+  // (a foe's fires may be marked on a bridge cut, or on ground fallen, since)
+  setTerrainTiles(ctx, tiles.filter((i) => standable(s, b, i)), 'embers');
 }
 
 /** Marked masonry falls at the start of the enemy phase: whoever stands there is struck, then the stones lie as rubble. */
@@ -357,7 +358,7 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
   if (kind === 'shrine') {
     // an inner tile (all 8 neighbours open floor of the room), so it never closes a way through
     const inner = tiles.filter((i) => {
-      if (!quietGround(ctx, i, true)) return false;
+      if (!quietGround(ctx, i, true) || s.bones.some((o) => o.y * b.w + o.x === i)) return false;
       const x = i % b.w;
       const y = (i - x) / b.w;
       for (let dy = -1; dy <= 1; dy++)
