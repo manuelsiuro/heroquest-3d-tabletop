@@ -543,7 +543,8 @@ export function interactTargets(s: GameState, h: HeroState): InteractTarget[] {
   for (const c of s.chests) if (!c.opened && near(c)) out.push({ id: c.id, kind: 'chest', tiles: tile(c) });
   for (const p of s.props) if (!p.sealed && near(p)) out.push({ id: p.id, kind: p.type === 'shrine' ? 'shrine' : 'altar', tiles: tile(p) });
   questOf(s).furniture.forEach((f, i) => {
-    if (f.type !== 'brazier' || s.kindled.includes(`f${i}`) || !near(f)) return;
+    // (a village's fires burn already, and there is no tide to hold back)
+    if (f.type !== 'brazier' || questOf(s).peaceful || s.kindled.includes(`f${i}`) || !near(f)) return;
     out.push({ id: `f${i}`, kind: 'brazier', tiles: furnitureTiles(f).map(([x, y]) => y * b.w + x) });
   });
   const comp = s.companion;
