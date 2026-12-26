@@ -1163,7 +1163,9 @@ export class World {
       if (this.hoverPos && !this.disposed) this.opts.onPick(this.pick(this.hoverPos.x, this.hoverPos.y, true), 'hover');
     });
   };
-  private onLeave = () => {
+  private onLeave = (e: PointerEvent) => {
+    // a finger lifted leaves too, right after its tap: the tap's tip stays
+    if (e.pointerType !== 'mouse') return;
     this.hoverPos = null;
     if (this.hoverRaf) {
       cancelAnimationFrame(this.hoverRaf);
