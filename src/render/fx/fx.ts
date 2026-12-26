@@ -36,7 +36,7 @@ const TIER: Record<Quality, { particles: number; flashes: boolean }> = {
   high: { particles: 1, flashes: true },
 };
 
-const LIGHT_SCALE = 0.55;
+const LIGHT_SCALE = 0.36;
 /** Rings cover many pixels: keep their energy well below the sparks'. */
 const RING_GAIN = 0.5;
 const _flashPos = new THREE.Vector3();

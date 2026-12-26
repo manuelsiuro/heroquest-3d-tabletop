@@ -280,9 +280,9 @@ function chainLightning(k: FxKit, from: V3, to: V3) {
     pool: 'add', count: 10, at: from, speed: [1, 2.5], life: [0.2, 0.35], size: [0.03, 0.04], c0: STORM_CORE, c1: STORM, drag: 3,
     shape: Shape.Spark, stretch: 0.04,
   });
-  k.burstP({ pool: 'add', count: 2, at: to, speed: [0, 0], life: [0.25, 0.3], size: [0.7, 0.8], grow: 0.3, c0: STORM_CORE, shape: Shape.Star });
+  k.burstP({ pool: 'add', count: 1, at: to, speed: [0, 0], life: [0.2, 0.25], size: [0.55, 0.6], grow: 0.3, c0: STORM, shape: Shape.Star });
   k.ring(to, { style: 'soft', color: STORM, r0: 0.1, r1: 0.55, dur: 0.28, width: 0.05, alpha: 0.55, billboard: true });
-  k.flash(to, 0xbcd0ff, 18, dur + 0.15, { hold: dur * 0.6, flicker: 0.7 });
+  k.flash(to, 0xbcd0ff, 8, dur + 0.15, { hold: dur * 0.6, flicker: 0.7 });
   return dur;
 }
 

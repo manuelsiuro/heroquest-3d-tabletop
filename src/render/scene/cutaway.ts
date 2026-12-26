@@ -239,6 +239,31 @@ ${nearCutGlsl('cut', at)}
   return m;
 }
 
+/**
+ * What stands tall on the ground beyond the floor (instanced: steles, dead trees, piers, stalagmites) shrinks
+ * to a stump where it would hide what the view looks at.
+ */
+export function bow<M extends THREE.Material>(m: M, u: CutawayUniforms): M {
+  const prevKey = m.customProgramCacheKey.bind(m);
+  onCompile(m, u, (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uCam;\nuniform vec2 uTarget;\nuniform float uAmount;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  float cut;
+${nearCutGlsl('cut', 'instanceMatrix[3].xz')}
+  transformed *= mix(1.0, ${LOWERED}, cut);
+}
+#endif`
+      );
+  });
+  m.customProgramCacheKey = () => `bow1:${prevKey()}`;
+  return m;
+}
+
 const DOOR_CUT_DECLS = `uniform vec2 uCam;
 uniform vec2 uTarget;
 uniform float uAmount;

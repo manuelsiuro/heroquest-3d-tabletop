@@ -419,7 +419,7 @@ function marble(p: Pen, d: FloorDef, v: number) {
   const { S, r } = p;
   const dark = v < 2;
   const col = dark ? d.base : d.alt;
-  stone(p, 1.5, 1.5, S - 3, S - 3, 3, col, 0.2, 0.25);
+  stone(p, 1.5, 1.5, S - 3, S - 3, 3, col, 0.36, 0.25); // polished, yet a candle leaves a sheen on it, not a second flame
   // veins
   p.c.lineCap = 'round';
   for (let i = 0; i < 9; i++) {
