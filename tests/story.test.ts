@@ -19,7 +19,7 @@ import { LANGS, messageKey, phaseKey, t } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { gameFigures } from '../src/render/models';
 import { replyText } from '../src/ui/contentText';
-import { aftermath } from '../src/ui/text';
+import { aftermath, masterLine } from '../src/ui/text';
 import { ok, place } from './helpers';
 
 const LASTLIGHT = 'vale.lastlight@1';
@@ -74,11 +74,21 @@ describe('what a victory leads to', () => {
     const tales = [...QUESTS.map((q) => q.id), ...FIGHTS.map((p) => `vale.${PLACES[p].quest}@2`)].map(aftermath);
     expect(tales).not.toContain(null);
     expect(new Set(tales).size).toBe(tales.length);
-    expect(Object.keys(en).filter((k) => k.endsWith('.won') && k.startsWith('quest.') && !tales.includes(k))).toEqual([]);
+    expect(Object.keys(en).filter((k) => k.endsWith('.spoken') && !tales.includes(k))).toEqual([]);
     for (const k of tales) for (const l of LANGS) expect(t(k!, undefined, l).length, `${l} ${k}`).toBeLessThan(260);
   });
   it('is not told again on a return visit, nor for an ambush or a floor of the Deep Vaults', () => {
     for (const id of ['vale.wolves@4+', 'wild.forest@2.77', 'delve-long-3-0-7']) expect(aftermath(id), id).toBeNull();
+  });
+  it('a master who speaks has a boss to say it, in a line short enough for a bubble', () => {
+    const quests = [...QUESTS, ...FIGHTS.map((p) => questById(`vale.${PLACES[p].quest}@2`))];
+    const spoken = quests.filter((q) => masterLine(q.id));
+    expect(spoken).toHaveLength(Object.keys(en).filter((k) => /^foe\..*\.line$/.test(k)).length);
+    for (const q of spoken) {
+      expect(q.monsters.filter((m) => m.boss), q.id).toHaveLength(1);
+      for (const l of LANGS) expect(t(masterLine(q.id)!, undefined, l), `${l} ${q.id}`).toMatch(/^[^{|\d]{1,95}$/);
+    }
+    expect(masterLine('vale.pass@4+')).toBeNull();
   });
   it('the king speaks in his own hall only, and bosses with words of their own use them', () => {
     expect(messageKey('msg.hounds', 'throne')).toBe('msg.hounds.throne');

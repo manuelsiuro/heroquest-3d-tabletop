@@ -1,6 +1,7 @@
-// What the heroes say at the big moments: one short line over the speaker's head, never two at once
+// What the heroes (and a quest's master, once) say at the big moments: one short line over the speaker's head, never two at once
 // and never often. Words: `bark.<moment>.<class>.<n>` texts.
 import { monsterVisible, visibleOf } from '../engine/queries';
+import { masterLine } from './text';
 import type { GameEvent, GameState, HeroClass, HeroState } from '../engine/types';
 
 /** Each moment: how many lines a hero has for it, how likely one is said, and whether it may cut in on the quiet since the last. */
@@ -20,6 +21,8 @@ export type BarkMoment = keyof typeof BARKS;
 export interface Bark {
   id: number;
   hero: HeroClass;
+  /** The master speaking instead of the hero. */
+  foe?: string;
   key: string;
 }
 
@@ -77,7 +80,16 @@ export function createBarker(say: (b: Bark) => void, clock: () => number = () =>
     hear(e: GameEvent, s: GameState) {
       const b = barkMoment(e, s, met);
       if (!b) return;
-      if (b.moment === 'boss') for (const m of s.monsters) if (m.boss) met.add(m.id);
+      if (b.moment === 'boss') {
+        const vis = visibleOf(s);
+        const foe = s.monsters.find((m) => m.boss && m.alive && !met.has(m.id) && monsterVisible(s, vis, m));
+        for (const m of s.monsters) if (m.boss) met.add(m.id);
+        const key = masterLine(s.questId);
+        if (foe && key) {
+          last = clock();
+          return say({ id: ++id, hero: b.hero, foe: foe.id, key });
+        }
+      }
       speak(b.moment, b.hero);
     },
   };

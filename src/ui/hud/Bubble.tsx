@@ -1,4 +1,4 @@
-// A hero's line over their head (ui/barks.ts); it follows them until it fades.
+// A hero's line, or a master's, over their head (ui/barks.ts); it follows them until it fades.
 import { useEffect, useRef, type RefObject } from 'react';
 import type { World } from '../../render/scene/world';
 import { t } from '../../i18n';
@@ -11,7 +11,7 @@ export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | n
     const follow = () => {
       frame = requestAnimationFrame(follow);
       const el = ref.current;
-      const at = world.current?.screenOf(`hero:${bark.hero}`);
+      const at = world.current?.screenOf(bark.foe ? `monster:${bark.foe}` : `hero:${bark.hero}`);
       if (!el) return;
       el.style.visibility = at ? 'visible' : 'hidden';
       if (!at) return;

@@ -20,7 +20,7 @@ Forty years ago Varnhold died in one night. Its king did not. He lent to everybo
 
 ## The arc
 
-| Quest | What is won | What it changes (`quest.<id>.won`) | The king |
+| Quest | What is won | What it changes (`result.<id>.spoken`) | The king |
 | --- | --- | --- | --- |
 | Prologue, The Ashgate | the way in | nobody follows | first letter: an account is opened |
 | 1 Lanterns Below | the Matron falls | Pell comes out | |
@@ -50,6 +50,8 @@ The vale's own quests (wolves, kilns, Sisters, barrow, pass, beacon) can be play
 - **Odo Wren**, mapmaker: vain about figures; hides feeling behind precision.
 - **Quill Ashby**, last scholar: full, courteous sentences; tea, socks and guilt.
 - **Kaela** counts the pay, **Brannoc** talks of stone, **Sylwen** of tracks, **Maelis** of books.
+
+A quest's master who can speak says one line when first seen (`foe.<id>.line`), in the bubble the heroes use. Beasts, the furnace and the bell's keeper say nothing.
 
 ## Names, EN / FR
 

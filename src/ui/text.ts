@@ -54,7 +54,14 @@ export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef
 /** What winning a written quest leads to, told on the results screen; none on a return visit to a place of the vale, nor for an ambush or a floor of the Deep Vaults. */
 export function aftermath(id: string): string | null {
   const place = parseWorldId(id);
-  const key = id === 'throne' ? 'result.finale' : `quest.${place?.base ?? id}.won`;
+  const key = `result.${place?.base ?? id}.spoken`;
+  return hasKey(key) && !place?.again ? key : null;
+}
+
+/** What a quest's master says when the company first sees them, for those who speak; not on a return visit. */
+export function masterLine(id: string): string | null {
+  const place = parseWorldId(id);
+  const key = `foe.${place?.base ?? id}.line`;
   return hasKey(key) && !place?.again ? key : null;
 }
 

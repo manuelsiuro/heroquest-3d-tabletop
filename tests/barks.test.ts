@@ -4,7 +4,7 @@ import { damageHero } from '../src/engine/combat';
 import { HERO_ORDER } from '../src/engine/types';
 import { BARKS, barkMoment, createBarker, type Bark, type BarkMoment } from '../src/ui/barks';
 import { en } from '../src/i18n/en';
-import { ASHGATE } from './fixtures/quests';
+import { ASHGATE, THRONE } from './fixtures/quests';
 import { ctxOf, hero, sandbox } from './helpers';
 
 describe('barks', () => {
@@ -46,5 +46,16 @@ describe('barks', () => {
     s.explored.fill(1);
     for (let k = 0; k < 2; k++) b.hear({ t: 'phase', phase: 'heroes', round: 2 }, s);
     expect(said.filter((x) => x === 'boss')).toHaveLength(1);
+  });
+
+  it('a master who speaks answers for the hero, once', () => {
+    const s = sandbox(THRONE);
+    const said: Bark[] = [];
+    const b = createBarker((x) => said.push(x), () => 0, () => 0);
+    const king = s.monsters.find((m) => m.boss)!;
+    Object.assign(king, { alive: true, lurking: false, x: s.heroes[0].x, y: s.heroes[0].y + 1 });
+    s.explored.fill(1);
+    for (let k = 0; k < 2; k++) b.hear({ t: 'phase', phase: 'heroes', round: 2 }, s);
+    expect(said.map((x) => [x.foe, x.key])).toEqual([[king.id, 'foe.throne.line']]);
   });
 });
