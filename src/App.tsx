@@ -137,12 +137,13 @@ export default function App() {
     );
   }, [settings.reducedMotion]);
 
-  // outside a quest the title's background plays (it starts once a tap or key lets audio run)
+  const onVale = screen.id === "vale";
+  // outside a quest the title's background plays, or the road song on the vale's map (it starts once a tap or key lets audio run)
   const inQuest =
     screen.id === "game" || screen.id === "results" || screen.id === "descend";
   useEffect(() => {
-    if (!inQuest) audio.setScene("title");
-  }, [inQuest]);
+    if (!inQuest) audio.setScene(onVale ? "vale" : "title");
+  }, [inQuest, onVale]);
 
   // hero portraits are rendered from the 3D models once, in the background
   useEffect(() => renderPortraits(), []);

@@ -7,8 +7,8 @@
 
 import { BIOMES, type Biome } from '../engine/types';
 
-export type Ambience = 'title' | Biome;
-export const AMBIENCES: Ambience[] = ['title', ...BIOMES];
+export type Ambience = 'title' | 'vale' | Biome;
+export const AMBIENCES: Ambience[] = ['title', 'vale', ...BIOMES];
 
 /**
  * Fades a layer's gain to silence with time constant `tau` and stops its sources `stopAfter`
@@ -73,6 +73,8 @@ const PRESETS: Record<Ambience, Preset> = {
   sunken: { root: 27, wind: 0.35, windFreq: 250, rumble: 0.5, unease: 0.25, drip: [3, 7], groan: [24, 42], metal: null, motif: [32, 58], extras: ['lap', 'creak', 'drowned'] },
   // the vast ruined hall: a wide cold wind, stone settling, dust trickling down from far above
   ruin: { root: 22, wind: 0.65, windFreq: 210, rumble: 0.85, unease: 0.45, drip: null, groan: [11, 22], metal: [40, 72], motif: [28, 50], extras: ['settle', 'gust'] },
+  // the travel map: the open country, under its road song
+  vale: { root: 31, wind: 0.7, windFreq: 400, rumble: 0.1, unease: 0, drip: null, groan: [90, 160], metal: null, motif: [30, 54], extras: ['gust'] },
   // the vale, by day: a light wind and hardly any drone; the high pass howls
   village: { root: 31, wind: 0.5, windFreq: 420, rumble: 0.1, unease: 0, drip: null, groan: [90, 160], metal: null, motif: [26, 46], extras: ['gust'] },
   forest: { root: 29, wind: 0.8, windFreq: 380, rumble: 0.2, unease: 0.08, drip: null, groan: [50, 90], metal: null, motif: [28, 50], extras: ['gust', 'creak'] },
