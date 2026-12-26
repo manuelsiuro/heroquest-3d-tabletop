@@ -826,7 +826,9 @@ apart from the campaign's save. `editor/README.md` has the rest.
   switched to the new version.
 - The catalogue's creatures and finds work the same way: a second download in Settings, its size on
   the button.
-  Keeping a file drops the older version of it.
+- Every model, find's picture and loop is kept under its address with a hash of its content (`?v=`), so a
+  rebuilt file is fetched again and the older one dropped; offline, an older one still serves
+  (`tests/serviceWorker.test.ts` runs the worker against caches in memory).
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
   other apps on `manuelsiuro.github.io` must not share it, or Chrome treats them as one app.
 - Icons are drawn from `public/icon.svg` and `public/icon-maskable.svg` (`npm run icons`).
