@@ -5,8 +5,8 @@ import type { GameEvent, GameState, HeroClass, HeroState } from '../engine/types
 
 /** Each moment: how many lines a hero has for it, how likely one is said, and whether it may cut in on the quiet since the last. */
 export const BARKS = {
-  start: { lines: 1, chance: 1, urgent: true },
-  boss: { lines: 1, chance: 1, urgent: true },
+  start: { lines: 2, chance: 1, urgent: true },
+  boss: { lines: 2, chance: 1, urgent: true },
   down: { lines: 2, chance: 1, urgent: true },
   raised: { lines: 1, chance: 1, urgent: true },
   streak: { lines: 2, chance: 0.8 },

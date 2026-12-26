@@ -81,7 +81,7 @@ const KEEPER: Reply[] = [...ahead('ashgate'), ...need('flour'), { id: 'king', to
 const PELL: Reply[] = [{ id: 'king', to: 'king' }, ...asIt('wendle', 'wendle', ['told', 'spared']), BYE];
 const WENDLE: Reply[] = [...need('names'), { id: 'king', to: 'king' }, ...asIt('stone', 'stone', ['given', 'sold']), BYE];
 const ODO: Reply[] = [...ahead('galleries'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), BYE];
-const QUILL: Reply[] = [{ id: 'ledger', facts: ['oakes:known'], to: 'ledger' }, { id: 'king', to: 'king' }, ...asIt('crane', 'aldith', ['truth', 'kind']), BYE];
+const QUILL: Reply[] = [{ id: 'ledger', when: { not: ['won:throne'] }, facts: ['oakes:known'], to: 'ledger' }, { id: 'ledger', when: { has: ['won:throne'] }, facts: ['oakes:known'], to: 'ledger.closed' }, { id: 'king', to: 'king' }, ...asIt('crane', 'aldith', ['truth', 'kind']), BYE];
 const TAM: Reply[] = [{ id: 'news', to: 'news' }, { id: 'lanterns', when: { has: ['oakes:known'] }, to: 'lanterns' }, BYE];
 const ROUND: Reply[] = [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, ...TAM];
 const SORLEY: Reply[] = [{ id: 'shrine', to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
@@ -195,6 +195,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'purse', when: { has: ['page:read'], not: ['won:tally'] }, replies: [{ id: 'brother', facts: ['won:tally'], to: 'purse.told' }] },
     { id: 'purse.told', sub: true, replies: [BYE] },
     news('keeper', 'beacon', ['won:crown']),
+    news('keeper', 'letter', ['won:cartographer'], ['won:cinders']),
     { id: 'end', when: { has: ['won:throne'] }, replies: [...asIt('after', 'aldith', ['truth', 'kind']), { id: 'after', when: { not: ['aldith:truth', 'aldith:kind'] }, to: 'after.plain' }, ...KEEPER] },
     { id: 'last', when: { has: ['won:fallinghall'] }, replies: KEEPER },
     { id: 'crowd', when: { has: ['won:archive'] }, replies: KEEPER },
@@ -249,6 +250,6 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'page.two', sub: true, replies: [BYE] },
     { id: 'end', when: { has: ['won:throne'] }, replies: QUILL },
     { id: 'idle', replies: QUILL },
-    ...about('ledger', 'king', 'crane.truth', 'crane.kind'),
+    ...about('ledger', 'ledger.closed', 'king', 'crane.truth', 'crane.kind'),
   ],
 };

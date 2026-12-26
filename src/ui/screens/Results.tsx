@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { findText } from '../findText';
-import { questT } from '../text';
+import { aftermath, questT } from '../text';
 import { paidReward } from '../../content/difficulty';
-import { QUESTS, questById } from '../../content/quests';
+import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
-import { isWorld } from '../../content/world/ids';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import type { TrinketId } from '../../engine/types';
 import { bestMoments } from '../../engine/tally';
@@ -65,7 +64,7 @@ export function Results({
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
-  const finale = end.won && !delve && !custom && !isWorld(q.id) && q.order === QUESTS.length - 1;
+  const story = end.won && !custom && !day ? aftermath(q.id) : null;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
@@ -109,8 +108,9 @@ export function Results({
           <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
           <div className="f-rule w-64" aria-hidden="true" />
           <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-            {day ? t(end.won ? 'daily.won' : 'daily.lost') : finale ? t('result.finale') : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
+            {day ? t(end.won ? 'daily.won' : 'daily.lost') : story ? t(story) : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
           </p>
+          {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
             {stats.map((s) => (
               <StatSocket

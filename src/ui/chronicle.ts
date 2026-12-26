@@ -13,6 +13,7 @@ import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEven
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
 import { goodsKey } from './goodsText';
+import { messageKey, phaseKey } from '../i18n';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
 
@@ -243,7 +244,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         break;
       }
       case 'message':
-        push(ref(e.key), 'danger');
+        push(ref(messageKey(e.key, s.questId)), 'danger');
         break;
       case 'free':
         push(ref(open ? 'log.free.road' : 'log.free', { hero: heroName(e.hero), name: captiveName(s) }), 'victory');
@@ -265,7 +266,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref('log.cleave', { hero: heroName(e.hero) }), 'combat');
         break;
       case 'bossPhase':
-        push(ref('log.bossPhase', { monster: mon(e.id) }), 'danger');
+        push(ref(phaseKey(s.monsters.find((m) => m.id === e.id)?.name, 'log.bossPhase'), { monster: mon(e.id) }), 'danger');
         break;
       case 'holyWater':
         push(ref('log.holyWater', { hero: heroName(e.hero), monster: mon(e.target) }), 'magic');

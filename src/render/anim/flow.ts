@@ -1,6 +1,6 @@
 // The turn's flow: phase banners, victory and defeat, messages.
 
-import { t } from '../../i18n';
+import { messageKey, t } from '../../i18n';
 import type { Handlers } from './context';
 import { ritualProgress } from '../scene/pieces';
 
@@ -11,7 +11,7 @@ export const flow = {
   message: async (e, cx) => {
     const { hooks } = cx;
     hooks.sound('alert');
-    await hooks.banner(t(e.key), 'danger');
+    await hooks.banner(t(messageKey(e.key, cx.next.questId)), 'danger');
   },
 
   phase: async (e, cx) => {

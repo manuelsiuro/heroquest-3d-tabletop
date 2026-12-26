@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { hasKey, t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
 import { parseDelveId } from '../content/delve/spec';
 import { parseWorldId, wildKind } from '../content/world/ids';
@@ -49,6 +49,13 @@ export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef
     return ref('delve.quest.goal');
   }
   return ref(last ? 'delve.quest.briefLast' : 'delve.quest.brief', { size: ref(`delve.size.${d.size}`), seed: d.seed });
+}
+
+/** What winning a written quest leads to, told on the results screen; none on a return visit to a place of the vale, nor for an ambush or a floor of the Deep Vaults. */
+export function aftermath(id: string): string | null {
+  const place = parseWorldId(id);
+  const key = id === 'throne' ? 'result.finale' : `quest.${place?.base ?? id}.won`;
+  return hasKey(key) && !place?.again ? key : null;
 }
 
 /** The same, translated now. */

@@ -15,10 +15,11 @@ import { int, next as roll } from '../src/engine/rng';
 import { createGame, freshParty } from '../src/engine/state';
 import { folkNear, greeting, nodeOf, promises, replies } from '../src/engine/talk';
 import { validateQuest } from '../src/engine/validate';
-import { LANGS, t } from '../src/i18n';
+import { LANGS, messageKey, phaseKey, t } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { gameFigures } from '../src/render/models';
 import { replyText } from '../src/ui/contentText';
+import { aftermath } from '../src/ui/text';
 import { ok, place } from './helpers';
 
 const LASTLIGHT = 'vale.lastlight@1';
@@ -67,6 +68,28 @@ function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice
   for (let i = 0; i < 12; i++) visit();
   return facts;
 }
+
+describe('what a victory leads to', () => {
+  it('is told after every chapter and every first win in the vale, in both languages', () => {
+    const tales = [...QUESTS.map((q) => q.id), ...FIGHTS.map((p) => `vale.${PLACES[p].quest}@2`)].map(aftermath);
+    expect(tales).not.toContain(null);
+    expect(new Set(tales).size).toBe(tales.length);
+    expect(Object.keys(en).filter((k) => k.endsWith('.won') && k.startsWith('quest.') && !tales.includes(k))).toEqual([]);
+    for (const k of tales) for (const l of LANGS) expect(t(k!, undefined, l).length, `${l} ${k}`).toBeLessThan(260);
+  });
+  it('is not told again on a return visit, nor for an ambush or a floor of the Deep Vaults', () => {
+    for (const id of ['vale.wolves@4+', 'wild.forest@2.77', 'delve-long-3-0-7']) expect(aftermath(id), id).toBeNull();
+  });
+  it('the king speaks in his own hall only, and bosses with words of their own use them', () => {
+    expect(messageKey('msg.hounds', 'throne')).toBe('msg.hounds.throne');
+    expect(messageKey('msg.hounds', 'galleries')).toBe('msg.hounds');
+    // a quest's own words are for a message that quest sends
+    const sent = QUESTS.flatMap((q) => (q.triggers ?? []).map((tr) => messageKey(tr.message!, q.id)));
+    for (const k of Object.keys(en).filter((x) => /^msg\.\w+\.throne$/.test(x))) expect(sent).toContain(k);
+    expect(phaseKey('boss.king', 'misc.bossPhase')).toBe('boss.king.phase');
+    expect(phaseKey(undefined, 'misc.bossPhase')).toBe('misc.bossPhase');
+  });
+});
 
 describe('the words', () => {
   it('are there for every line and answer, in both languages, and nobody’s are left over', () => {

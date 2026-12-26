@@ -376,7 +376,7 @@ describe('objective line 0.9', () => {
     boss.aware = true;
     expect(objectiveProgress(seen)).toBe(`The Stone Seneschal · Body ${boss.body}/${boss.maxBody}`);
     setLang('fr');
-    expect(objectiveProgress(hall)).toBe('Abats le Sénéchal de pierre');
+    expect(objectiveProgress(hall)).toBe('Abattez le Sénéchal de pierre');
     setLang('en');
 
     const falling = devStep(hall, beginCollapse()).state;
@@ -386,7 +386,7 @@ describe('objective line 0.9', () => {
     falling.heroes[0].escaped = true;
     expect(objectiveProgress(falling)).toBe('Escape! 3 still inside');
     setLang('fr');
-    expect(objectiveProgress(falling)).toBe('Fuis\u202f! Encore 3 à l’intérieur');
+    expect(objectiveProgress(falling)).toBe('Fuyez\u202f! Encore 3 à l’intérieur');
     setLang('en');
     // how far the exit is: a number of squares while heroes are inside
     expect(exitDistance(falling)).toBeGreaterThan(COLLAPSE.safe);
@@ -427,7 +427,7 @@ describe('objective line 0.9', () => {
       'help.places.body',
     ];
     for (const k of keys) expect(`${k} ${hasKey(k)}`).toBe(`${k} true`);
-    expect(t('hud.collapse.exit', { n: 1 }, 'en')).toBe('Exit: 1 square');
+    expect(t('hud.collapse.exit', { n: 1 }, 'en')).toBe('Exit: 1 tile');
     expect(t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage }, 'fr')).toContain(`${COLLAPSE.band} cases`);
   });
 });
