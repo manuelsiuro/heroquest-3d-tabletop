@@ -508,6 +508,12 @@ export class FigureLayer {
     return best;
   }
 
+  /** The foe shown on tile (x, y), if any. */
+  foeOn(x: number, y: number): { key: FigureKey; f: Figure; along: number } | null {
+    for (const [key, f] of this.figures) if (key.startsWith('monster:') && f.shown && f.rig.root.visible && f.x === x && f.y === y) return { key, f, along: Infinity };
+    return null;
+  }
+
   /**
    * Makes the figures match the state: where they stand, who shows (`sees`: a monster in view;
    * `companionSeen`: the companion's tile in view or it is freed), wards, ice, elite traits,

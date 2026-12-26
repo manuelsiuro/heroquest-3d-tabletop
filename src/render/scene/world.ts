@@ -1213,7 +1213,7 @@ export class World {
     NDC.set(((cx - rect.left) / Math.max(1, rect.width)) * 2 - 1, -((cy - rect.top) / Math.max(1, rect.height)) * 2 + 1);
     RAY.setFromCamera(NDC, this.camera);
     // figures first (cheap sphere tests)
-    const fig = this.figs.pick(RAY.ray);
+    let fig = this.figs.pick(RAY.ray);
     const best = fig?.along ?? Infinity;
     out.figure = fig?.key ?? null;
     // doors: skip expensive mesh traversal during mouse hover unless clicking
@@ -1233,6 +1233,11 @@ export class World {
       const x = Math.round(p.x + (this.b.w - 1) / 2);
       const y = Math.round(p.z + (this.b.h - 1) / 2);
       if (x >= 0 && y >= 0 && x < this.b.w && y < this.b.h) out.tile = y * this.b.w + x;
+    }
+    // the edge of a foe's base, or the ground under a tall or floating one, stands for the foe
+    if (!fig && !out.door && out.tile != null) {
+      fig = this.figs.foeOn(out.tile % this.b.w, Math.floor(out.tile / this.b.w));
+      out.figure = fig?.key ?? null;
     }
     if (fig) out.tile = fig.f.y * this.b.w + fig.f.x;
     return out;
