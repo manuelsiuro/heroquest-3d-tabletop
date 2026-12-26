@@ -94,6 +94,15 @@ export class CameraRig {
     return { x: ((FRAME_P.x + 1) / 2) * w, y: ((1 - FRAME_P.y) / 2) * h };
   }
 
+  /** The same, off the screen too: a point behind the camera is thrown out to the side it lies on. */
+  directionOf(p: THREE.Vector3, w: number, h: number): { x: number; y: number } {
+    FRAME_P.copy(p).applyMatrix4(this.camera.matrixWorldInverse);
+    const behind = FRAME_P.z > -0.1;
+    if (behind) return { x: FRAME_P.x > 0 ? w * 9 : -w * 9, y: h * 9 };
+    FRAME_P.applyMatrix4(this.camera.projectionMatrix);
+    return { x: ((FRAME_P.x + 1) / 2) * w, y: ((1 - FRAME_P.y) / 2) * h };
+  }
+
   keepInView(p: THREE.Vector3) {
     if (this.controls.target.distanceTo(p) > 3.2) {
       this.follow.copy(p);

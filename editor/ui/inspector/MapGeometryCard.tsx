@@ -40,7 +40,7 @@ export function MapGeometryCard({ q, edit }: { q: QuestDef; edit: EditQuest }) {
       </div>
       {pending ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 5, padding: 6, borderRadius: 5, background: 'rgba(240,96,80,0.12)', border: '1px solid var(--ed-fail)' }}>
-          <span style={{ fontSize: 11, color: 'var(--ed-warn)' }}>
+          <span style={{ fontSize: '0.6875rem', color: 'var(--ed-warn)' }}>
             {pending.label} will remove {lost} object{lost === 1 ? '' : 's'} left off the map.
           </span>
           <div style={{ display: 'flex', gap: 4 }}>

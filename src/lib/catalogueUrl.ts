@@ -3,12 +3,12 @@
 // the service worker kept.
 
 declare const __CATALOGUE_FILES__: Record<string, string>;
-declare const __CATALOGUE_MB__: number;
+declare const __OFFLINE_MB__: number;
 
 const FILES: Record<string, string> = typeof __CATALOGUE_FILES__ === 'undefined' ? {} : __CATALOGUE_FILES__;
 
 /** `path`: the file under public/, such as `relics/oathblade.webp`. */
 export const catalogueUrl = (path: string): string => `${import.meta.env.BASE_URL}${path}${FILES[path] ? `?v=${FILES[path]}` : ''}`;
 
-/** What all of them weigh, in megabytes. */
-export const CATALOGUE_MB: number = typeof __CATALOGUE_MB__ === 'undefined' ? 0 : __CATALOGUE_MB__;
+/** What the offline pack weighs (these files, the figures and the music), in megabytes. */
+export const OFFLINE_MB: number = typeof __OFFLINE_MB__ === 'undefined' ? 0 : __OFFLINE_MB__;

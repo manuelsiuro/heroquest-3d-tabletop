@@ -506,20 +506,20 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       <div className="ed-float-bar" style={{ gap: 3, padding: 3, flexWrap: 'wrap' }}>
         <div className="ed-segmented">
           {(['iso', 'table', 'top', 'hero'] as CameraView[]).map((v) => (
-            <button key={v} type="button" style={{ height: 22, padding: '0 6px', fontSize: 10.5 }} className={view === v ? 'is-active' : ''} onClick={() => setCamView(v)}>
+            <button key={v} type="button" style={{ height: '1.375rem', padding: '0 0.375rem', fontSize: '0.65625rem' }} className={view === v ? 'is-active' : ''} onClick={() => setCamView(v)}>
               {v.toUpperCase()}
             </button>
           ))}
         </div>
-        <button type="button" className={`ed-btn ed-btn-sm ${view === 'all' ? 'is-on' : ''}`} style={{ height: 24, padding: '0 6px' }} onClick={wholeMap} title="Frame entire map">
+        <button type="button" className={`ed-btn ed-btn-sm ${view === 'all' ? 'is-on' : ''}`} style={{ height: '1.5rem', padding: '0 0.375rem' }} onClick={wholeMap} title="Frame entire map">
           <EdIcon name="fit" size={11} /> All
         </button>
-        <button type="button" className="ed-btn ed-btn-sm" style={{ height: 24, padding: '0 6px' }} onClick={focusStart} title="Focus starting room">
+        <button type="button" className="ed-btn ed-btn-sm" style={{ height: '1.5rem', padding: '0 0.375rem' }} onClick={focusStart} title="Focus starting room">
           Start
         </button>
         <button
           type="button"
-          style={{ height: 24, padding: '0 6px' }}
+          style={{ height: '1.5rem', padding: '0 0.375rem' }}
           className={`ed-btn ed-btn-sm ${workLight ? 'is-on' : ''}`}
           onClick={() => props.onWorkLight(!workLight)}
           title="Toggle even work light"
@@ -528,7 +528,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
         </button>
         <button
           type="button"
-          style={{ height: 24, padding: '0 6px' }}
+          style={{ height: '1.5rem', padding: '0 0.375rem' }}
           className={`ed-btn ed-btn-sm ${showFog ? 'is-on' : ''}`}
           onClick={() => props.onShowFog(!showFog)}
           title="Toggle fog of war preview (instant)"
@@ -537,7 +537,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
         </button>
         <button
           type="button"
-          style={{ height: 24, padding: '0 6px' }}
+          style={{ height: '1.5rem', padding: '0 0.375rem' }}
           className={`ed-btn ed-btn-sm ${xrayOn ? 'is-on' : ''}`}
           onClick={() => setXrayOn((v) => !v)}
           title="X-Ray hidden traps, secret doors, and chests"
@@ -546,7 +546,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
         </button>
         <select
           className="ed-select"
-          style={{ width: 58, minHeight: 24, padding: '2px 4px', fontSize: 10.5 }}
+          style={{ width: '3.625rem', minHeight: '1.5rem', padding: '2px 0.25rem', fontSize: '0.65625rem' }}
           value={quality}
           aria-label="3D Quality"
           onChange={(e) => props.onQuality(e.target.value as Quality)}
@@ -555,7 +555,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
           <option value="medium">Med</option>
           <option value="high">High</option>
         </select>
-        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" style={{ height: 24, width: 24 }} title="Rebuild 3D scene" onClick={() => void rebuild(false)}>
+        <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" style={{ height: '1.5rem', width: '1.5rem' }} title="Rebuild 3D scene" onClick={() => void rebuild(false)}>
           <EdIcon name="refresh" size={11} />
         </button>
       </div>
@@ -578,10 +578,10 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
 
       {(loading || error) && (
         <div className="ed-viewport-overlay">
-          <div style={{ fontFamily: 'var(--ed-display)', fontSize: 14, color: error ? 'var(--ed-warn)' : 'var(--ed-brass)' }}>
+          <div style={{ fontFamily: 'var(--ed-display)', fontSize: '0.875rem', color: error ? 'var(--ed-warn)' : 'var(--ed-brass)' }}>
             {error ? '3D Preview Paused' : 'Forging 3D Tabletop…'}
           </div>
-          {error && <div style={{ maxWidth: 340, fontSize: 12 }}>{error}</div>}
+          {error && <div style={{ maxWidth: '21.25rem', fontSize: '0.75rem' }}>{error}</div>}
           {error && (
             <button type="button" className="ed-btn ed-btn-sm" onClick={() => void rebuild(true)}>
               Retry

@@ -111,7 +111,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
       <div className="ed-subpalette">
         <div className="ed-subpalette-head">
           <span className="ed-subpalette-title">{activeToolMeta.label}</span>
-          <span className="ed-mono" style={{ fontSize: 10, color: 'var(--ed-text-3)' }}>
+          <span className="ed-mono" style={{ fontSize: '0.625rem', color: 'var(--ed-text-3)' }}>
             {activeToolMeta.key}
           </span>
         </div>
@@ -182,14 +182,14 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                           key={ch}
                           type="button"
                           className={`ed-chip ${opts.roomLetter === ch ? 'is-on' : ''}`}
-                          style={{ padding: '3px 7px', fontFamily: 'var(--ed-mono)', fontWeight: 700 }}
+                          style={{ padding: '3px 0.4375rem', fontFamily: 'var(--ed-mono)', fontWeight: 700 }}
                           onClick={() => onOpts({ roomLetter: ch, roomTheme: quest.themes[ch] ?? opts.roomTheme })}
                         >
                           {ch}
                         </button>
                       ))}
                       {!usedLetters.includes(opts.roomLetter) && (
-                        <span className="ed-chip is-on" style={{ padding: '3px 7px', fontFamily: 'var(--ed-mono)', fontWeight: 700 }}>
+                        <span className="ed-chip is-on" style={{ padding: '3px 0.4375rem', fontFamily: 'var(--ed-mono)', fontWeight: 700 }}>
                           {opts.roomLetter}*
                         </span>
                       )}
@@ -336,7 +336,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   </div>
                 </div>
               )}
-              <div style={{ fontSize: 11, color: 'var(--ed-text-3)' }}>
+              <div style={{ fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
                 Click an edge between two different regions to place/toggle a door.
               </div>
             </>
@@ -427,7 +427,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   <button
                     type="button"
                     className="ed-btn"
-                    style={{ height: 28 }}
+                    style={{ height: '1.75rem' }}
                     onClick={() =>
                       onOpts({
                         furnitureW: opts.furnitureH,
@@ -447,7 +447,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                 aria-label="Filter furniture"
                 value={furnSearch}
                 onChange={(e) => setFurnSearch(e.target.value)}
-                style={{ minHeight: 26, fontSize: 11 }}
+                style={{ minHeight: '1.625rem', fontSize: '0.6875rem' }}
               />
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {ALL_FURNITURE.filter((fid) => {
@@ -566,7 +566,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                   );
                 })}
               </div>
-              <div style={{ fontSize: 11, color: 'var(--ed-text-3)' }}>Right-click to clear terrain on a tile.</div>
+              <div style={{ fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>Right-click to clear terrain on a tile.</div>
             </>
           )}
 
@@ -624,7 +624,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
                 </>
               )}
               {opts.pieceType === 'bridge' && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: 'var(--ed-text-3)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
                   <div>Select a bridge and click tiles to add/remove spans.</div>
                   {onNewBridge && (
                     <button type="button" className="ed-btn ed-btn-sm" onClick={onNewBridge}>
@@ -691,13 +691,13 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
               </label>
               <MonsterPicker value={opts.monsterType} onChange={(t) => onOpts({ monsterType: t })} />
               {!(quest.triggers?.length) && (
-                <div style={{ fontSize: 11, color: 'var(--ed-warn)' }}>Add a trigger in the Events tab first.</div>
+                <div style={{ fontSize: '0.6875rem', color: 'var(--ed-warn)' }}>Add a trigger in the Events tab first.</div>
               )}
             </>
           )}
 
           {tool === 'select' && (
-            <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)', lineHeight: 1.5 }}>
+            <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)', lineHeight: 1.5 }}>
               <div>• Click any tile, door, monster, or object to inspect it.</div>
               <div>• Drag entities to reposition them.</div>
               <div>• Shift+Click a room to edit its theme/shape.</div>
@@ -707,7 +707,7 @@ export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch,
           )}
 
           {(tool === 'erase' || tool === 'eyedropper' || tool === 'exit' || tool === 'companion') && (
-            <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)', lineHeight: 1.5 }}>
+            <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)', lineHeight: 1.5 }}>
               {tool === 'erase' && 'Click or drag across tiles to remove entities, furniture, traps, or terrain.'}
               {tool === 'eyedropper' && 'Click any tile or object (or Alt+Click anytime) to sample its type, theme, or preset.'}
               {tool === 'exit' && 'Click a floor tile to place or move the exit stair. Clicking it again removes it.'}

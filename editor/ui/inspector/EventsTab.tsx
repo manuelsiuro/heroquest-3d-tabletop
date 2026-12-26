@@ -70,7 +70,7 @@ export function EventsTab({ q, edit, tools }: { q: QuestDef; edit: EditQuest; to
                 </button>
               </div>
               {tr.spawn.map((sp, si) => (
-                <div key={si} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, padding: '2px 0' }}>
+                <div key={si} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.6875rem', padding: '2px 0' }}>
                   <span>{MONSTER_CATALOG[sp.type].label} ({sp.x},{sp.y})</span>
                   <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" aria-label={`Remove spawn ${si + 1}`} onClick={() => edit((q) => removeTriggerSpawn(q, ti, si))}>
                     <EdIcon name="close" size={11} />
@@ -88,7 +88,7 @@ export function EventsTab({ q, edit, tools }: { q: QuestDef; edit: EditQuest; to
           <select
             className="ed-select"
             aria-label="Add side quest"
-            style={{ width: 120, minHeight: 24, fontSize: 11 }}
+            style={{ width: '7.5rem', minHeight: '1.5rem', fontSize: '0.6875rem' }}
             value=""
             onChange={(e) => {
               if (!e.target.value) return;

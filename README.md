@@ -229,6 +229,12 @@ It starts open only from 1536px wide: on narrower windows it would cover the boa
 has no answer for says why (`whyNothing` in `screens/game/pick.ts`: no foe in reach, too far). A
 dialog opened by a key closes on the same key (`closeKey` of `Modal`: M the map, I the bag).
 
+The view keeps the acting hero in sight, clear of the panels (`useFollowHero`). When the next thing
+to do is off screen, a small pointer at the edge shows where (`src/ui/hud/GoalPointer.tsx`); a tap moves
+the view there. `nextSpot` in `screens/game/goal.ts` chooses it, only from what the company has found:
+the goal once seen, else the nearest closed door, else the edge of the explored ground. There is none in
+a fight, in a village or during a question.
+
 The root font size grows with the window from about 1536×864, up to 26px (`src/index.css`), and the
 whole interface with it. So sizes in `src/ui` are in rem: `rem(px)` in `src/ui/forge/rem.ts` for a
 size drawn at 16px, `uiScale()` where code measures in pixels.
@@ -245,7 +251,8 @@ trinket, the belt, the bags, spells, relic and active effects. A trinket bonus t
 fights (against a foe at full Body, against arrows) is listed under its stat but left out of
 the total. On a hero's turn, belt
 items and finds are used from there, finds put on or taken off, and handed to another
-hero (`src/ui/hud/Finds.tsx`). Plain gear is bought and sold with the traders.
+hero (`src/ui/hud/Finds.tsx`). On a phone all that is worn and carried stands in one grid of pictures, and
+a tap tells of one, with its buttons, at the foot of the dialog (`src/ui/hud/PackGrid.tsx`). Plain gear is bought and sold with the traders.
 
 The top bar also carries the Ash Tide gauge (`src/ui/hud/TideGauge.tsx`; the round medal
 shows from 640 px up), and while a hall collapses a red strip under it gives the distance to
@@ -340,7 +347,7 @@ settings) and a percussion loop for combat, generated with Stable Audio 3 in Com
 (`music/README.md` has the prompts, and how to make or replace a track). `src/game/music.ts`
 plays them: it cross-fades between settings, loops only the seamless inner part of each file,
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
-kept on the device once it has played, or all of them from Settings (about 13 MB).
+kept on the device once it has played, or all of them with the offline download in Settings.
 
 `src/game/soundscape.ts` builds a synth background from oscillators and noise: a low drone, an
 ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Under the music it
@@ -890,15 +897,14 @@ apart from the campaign's save. `editor/README.md` has the rest.
   files are still loading, nor without a server; the models and music kept stay).
 - The build's own files, without the models and the music, are stored when the app installs. The
   figures and the music (`ashen-media-v1`) are kept the first time they are loaded, or all together
-  from Settings: do that, with the creatures too, to start any quest offline. A new version is downloaded in the background: if it is
+  with the catalogue from Settings (one button, its size on it): do that to start any quest offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
   banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
   update under way until the page reloads, and reloads at once when another tab has already
   switched to the new version.
-- A spoken line is kept once it has been read, and is in neither download; its address carries a hash
+- A spoken line is kept once it has been read, and is not in that download; its address carries a hash
   of the file, so a new take replaces the old one.
-- The catalogue's creatures and finds work the same way: a second download in Settings, its size on
-  the button.
+- The catalogue's creatures and finds work the same way.
 - Every model, find's picture and loop is kept under its address with a hash of its content (`?v=`), so a
   rebuilt file is fetched again and the older one dropped; offline, an older one still serves
   (`tests/serviceWorker.test.ts` runs the worker against caches in memory).

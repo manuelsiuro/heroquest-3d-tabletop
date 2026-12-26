@@ -139,7 +139,7 @@ export function ScenarioTab({ pack, chapterIndex, editPack, editChapter, chapter
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
-                padding: '4px 6px',
+                padding: '0.25rem 0.375rem',
                 borderRadius: 6,
                 border: `1px solid ${idx === chapterIndex ? 'var(--ed-accent)' : 'var(--ed-line)'}`,
                 background: idx === chapterIndex ? 'var(--ed-accent-soft)' : '#12100e',
@@ -148,11 +148,11 @@ export function ScenarioTab({ pack, chapterIndex, editPack, editChapter, chapter
               <button
                 type="button"
                 className="ed-btn ed-btn-ghost ed-btn-sm"
-                style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', padding: '2px 4px', gap: 6 }}
+                style={{ flex: 1, minWidth: 0, justifyContent: 'flex-start', padding: '2px 0.25rem', gap: 6 }}
                 onClick={() => chapters.onSelect(idx)}
               >
-                <span className="ed-mono" style={{ color: 'var(--ed-brass)', fontSize: 10.5 }}>#{idx + 1}</span>
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11.5 }}>
+                <span className="ed-mono" style={{ color: 'var(--ed-brass)', fontSize: '0.65625rem' }}>#{idx + 1}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.71875rem' }}>
                   {ch.i18n.title.en || ch.quest.id}
                 </span>
               </button>

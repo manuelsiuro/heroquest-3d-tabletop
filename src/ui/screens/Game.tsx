@@ -71,7 +71,9 @@ import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
 import { leftUndone } from './game/leftUndone';
+import { nextSpot } from './game/goal';
 import { pickOutcome, whyNothing, type Met } from './game/pick';
+import { GoalPointer, useFollowHero } from '../hud/GoalPointer';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
 import { LevelMap } from '../hud/LevelMap';
@@ -220,6 +222,8 @@ export function Game(props: {
   // ---------------------------------------------------------------- derived
   const h = s.phase === 'heroes' ? activeHero(s) : null;
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
+  const spot = useMemo(() => nextSpot(s), [s]);
+  useFollowHero(world, h, !busy && !intro);
   const targets = useMemo((): string[] => (h && mode ? modeTargets(s, h, mode) : []), [s, h, mode]);
   // a level's choice waits: the hero it was opened for, else (unless put off this round) the active hero, else the first
   const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
@@ -887,7 +891,7 @@ export function Game(props: {
       >
         <div ref={trayRef} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
         {diceCaption && (
-          <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
+          <p className="dice-caption forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}
           </p>
         )}
@@ -974,6 +978,9 @@ export function Game(props: {
 
       {/* (a question over the action bar and the foes' turn come before any lesson) */}
       {tip && !foesTurn && !endConfirm && !choices && pendingMove == null && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+
+      {/* (never beside a question or while a target is picked) */}
+      {spot && !busy && !intro && !menu && !mode && !endConfirm && !choices && pendingMove == null && !travelling && !levelMap && !inventory && !meeting && !s.offer && !grower && <GoalPointer spot={spot} world={world} />}
 
       {toast && (
         <div

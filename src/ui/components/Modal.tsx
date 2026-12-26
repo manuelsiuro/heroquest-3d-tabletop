@@ -2,6 +2,10 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { useLang, t } from '../../i18n';
 import { Icon } from '../forge/icons';
 
+/** Whether a key press is the dialog's own key: pressed anew (not still held from opening it), and alone. */
+export const closesOn = (e: Pick<KeyboardEvent, 'code' | 'repeat' | 'metaKey' | 'ctrlKey' | 'altKey'>, closeKey?: string): boolean =>
+  closeKey !== undefined && e.code === closeKey && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey;
+
 /** Accessible dialog: traps focus, closes on Escape, returns focus to the opener. */
 export function Modal({
   title,
@@ -41,7 +45,7 @@ export function Modal({
         closeRef.current();
         return;
       }
-      if (closeKey && e.code === closeKey && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && closeRef.current) {
+      if (closesOn(e, closeKey) && closeRef.current) {
         e.preventDefault();
         closeRef.current();
         return;
