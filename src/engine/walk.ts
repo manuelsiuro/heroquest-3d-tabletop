@@ -16,7 +16,7 @@ import { pickUpKeys } from './doors';
 import { gatherAt } from './loot';
 import { lineOfSight } from './los';
 import { atExit, tryEscape } from './outcome';
-import { monsterAt, moveCost, onBoard, terrainRule } from './queries';
+import { monsterAt, moveCost, onBoard, standable, terrainRule } from './queries';
 import { prisonerAtStair } from './sidequest';
 import { enterRoom } from './tide';
 import type { HeroState } from './types';
@@ -29,13 +29,16 @@ import { changeDread, updateVision } from './world';
  */
 export function walk(ctx: Ctx, h: HeroState, path: number[]) {
   const { s, b } = ctx;
-  // a tile nobody else stands on: where the hero falls back to if the walk stops on an ally or a foe
+  // where nobody may stop: on an ally, a foe, or a shrine that rose as the hero came into its room
   const shared = (tx: number, ty: number) =>
-    Boolean(monsterAt(s, tx, ty)) || s.heroes.some((o) => o !== h && onBoard(o) && o.x === tx && o.y === ty);
+    !standable(s, b, ty * b.w + tx) || Boolean(monsterAt(s, tx, ty)) || s.heroes.some((o) => o !== h && onBoard(o) && o.x === tx && o.y === ty);
+  // where the hero falls back to if the walk stops there
   let lastFree = { x: h.x, y: h.y };
   for (const i of path) {
     const nx = i % b.w;
     const ny = (i - nx) / b.w;
+    // (that shrine again: the hero stops before it)
+    if (i === path[path.length - 1] && !standable(s, b, i)) break;
     const hidden = monsterAt(s, nx, ny);
     // a veiled hero slips past unseen foes, but cannot end the walk on one
     if (hidden && (!h.veil || i === path[path.length - 1])) {
@@ -99,7 +102,7 @@ export function walk(ctx: Ctx, h: HeroState, path: number[]) {
     }
     if (updateVision(ctx).length || ambushed) break;
   }
-  // stopped early (ambush, spotted foe, trap) on a tile someone else holds: step back
+  // stopped early (ambush, spotted foe, trap) where nobody may stop: step back
   if (onBoard(h) && shared(h.x, h.y)) {
     h.x = lastFree.x;
     h.y = lastFree.y;
