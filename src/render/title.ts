@@ -1,5 +1,5 @@
 // Animated title-screen backdrop: the Sealed Gate of Varnhold. A colossal
-// ruined vault gate with ember runes, two faceless stone kings, braziers,
+// ruined vault gate with ember runes, two stone kings, braziers,
 // broken pillars, a stair descending into the dark and, far below, the ash
 // throne in a sullen ember glow. God-rays fall from cracks above; embers and
 // ash drift; low fog crawls over the flagstones. No text is drawn here: the
@@ -20,15 +20,15 @@ import { clamp01, rng } from '../lib/math';
 import { byTier } from './fx/tiers';
 import { createPost, type PostProfile } from './post';
 import { addAtmosphere } from './titleAtmosphere';
-import { ARCH_R, ARCH_SPRING, brokenColumn, CEILING, type Geo, GX, NOISE, rock, runeAtlas, THRONE_X, WALL_DEPTH } from './titleKit';
+import { ARCH_R, ARCH_SPRING, brokenColumn, carvedHead, CEILING, type Geo, GX, NOISE, rock, runeAtlas, THRONE_X, WALL_DEPTH } from './titleKit';
 
 /** Bloom only (no grade or antialiasing pass), with its own pixel-ratio caps. */
 const POST: PostProfile = {
   dpr: { low: 1, medium: 1.5, high: 2 },
   pipeline: {
     low: null,
-    medium: { bloom: { strength: 0.6, radius: 0.55, threshold: 0.82 } },
-    high: { bloom: { strength: 0.75, radius: 0.55, threshold: 0.82 }, aa: 'smaa' },
+    medium: { bloom: { strength: 0.48, radius: 0.5, threshold: 0.88 } },
+    high: { bloom: { strength: 0.55, radius: 0.5, threshold: 0.88 }, aa: 'smaa' },
   },
 };
 
@@ -328,7 +328,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     scene.add(new THREE.Mesh(mergePlain(parts), stoneDark));
   }
 
-  // ------------------------------------------------------------ faceless kings
+  // ------------------------------------------------------------ the two stone kings
   const statueGeo = (() => {
     const parts: Geo[] = [];
     parts.push(plain(new RoundedBoxGeometry(2.9, 1.5, 2.7, 2, 0.08), xform([0, 0.75, 0])));
@@ -361,6 +361,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       rp.setXYZ(i, x * fold * 1.18, y, z * fold * 0.86);
     }
     robe.computeVertexNormals();
+    scaleUv(robe, 3, 2);
     parts.push(plain(robe, xform([0, B, 0])));
     /** A tapered cylinder from a to b (radius ra at a, rb at b). */
     const limb = (a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number) => {
@@ -379,20 +380,20 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
         parts.push(
           plain(
             new THREE.SphereGeometry(0.66 - k * 0.05, segs, segs / 2),
-            xform([sx * (0.9 + k * 0.13), B + 5.2 - k * 0.27, 0.02], [0, 0, -sx * (0.3 + k * 0.14)], [1.15, 0.42, 1.02])
+            xform([sx * (0.88 + k * 0.07), B + 5.18 - k * 0.2, 0.02], [0, 0, -sx * (0.34 + k * 0.16)], [1.02, 0.5, 1.05])
           )
         );
       }
     }
     parts.push(plain(new THREE.CylinderGeometry(0.46, 0.62, 0.42, segs), xform([0, B + 5.62, 0])));
-    // the hood, open at the front, and the smooth faceless mask inside it
+    // the hood, open at the front, and the bearded face inside it
     parts.push(
       plain(
         new THREE.SphereGeometry(0.62, segs, segs, Math.PI / 2 + 0.75, Math.PI * 2 - 1.5, 0, Math.PI * 0.78),
         xform([0, B + 6.32, -0.02], [0, 0, 0], [1, 1.15, 1.05])
       )
     );
-    parts.push(plain(new THREE.SphereGeometry(0.46, segs, segs), xform([0, B + 6.28, 0.06], [0.12, 0, 0], [0.84, 1.08, 0.9])));
+    parts.push(plain(carvedHead(lo ? 40 : 72, lo ? 36 : 64), xform([0, B + 6.32, 0.14], [0.1, 0, 0], [0.42, 0.52, 0.46])));
     // crown of nine tines resting on the hood
     parts.push(plain(new THREE.CylinderGeometry(0.56, 0.53, 0.3, segs), xform([0, B + 6.98, -0.02])));
     parts.push(plain(new THREE.TorusGeometry(0.55, 0.045, 6, segs), xform([0, B + 6.85, -0.02], [Math.PI / 2, 0, 0])));
@@ -540,7 +541,7 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
           float core = body * (1.0 - smoothstep(0.0, 0.55, h)) * (1.0 - smoothstep(0.0, 0.5, abs(x) / max(width, 0.01)));
           vec3 col = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.62, 0.22), smoothstep(0.1, 0.7, a));
           col = mix(col, vec3(1.0, 0.92, 0.7), core);
-          gl_FragColor = vec4(col * 2.2, a);
+          gl_FragColor = vec4(col * 1.45, a);
           ${OUTPUT_GLSL}
         }`,
       transparent: true,
