@@ -61,7 +61,7 @@ const RIVER = sample([[63, 0], [62, 8], [55, 17], [47.5, 24], [44, 31], [35, 36]
 /** The flood over Varnhold's low streets, and the cleft the miners bridged. */
 export const LAKE = { x: 107, y: 65.4, r: 4.3 };
 export const CLEFT = sample([[109, 21], [113, 23.4], [117.5, 23], [123, 20.5]], 45);
-const lakeEdge = (x: number, y: number) => Math.hypot((x - LAKE.x) * 0.8, y - LAKE.y) - LAKE.r + (vnoise(x * 0.4, y * 0.4, 8) - 0.5) * 2.6 + (vnoise(x * 1.1, y * 1.1, 9) - 0.5) * 0.8;
+const lakeEdge = (x: number, y: number) => Math.hypot((x - LAKE.x) * 0.8, y - LAKE.y) - LAKE.r + (vnoise(x * 0.4, y * 0.4, 8) - 0.5) * 2.6 + (vnoise(x * 0.8, y * 0.8, 9) - 0.5) * 0.3;
 
 const bump = (x: number, y: number, cx: number, cy: number, r: number) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
 /** 0 in the lowland … 1 among the peaks. */
@@ -205,7 +205,7 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   const [low, lg] = makeCanvas(SHEET.w * S, SHEET.h * S);
   const img = lg.createImageData(low.width, low.height);
   const hex = (s: string) => new THREE.Color(s).convertLinearToSRGB().toArray().map((v) => v * 255);
-  const [MEADOW, DRY, MOSS, ROCK, SAND, ASH, WEED, CHAR, PIT] = ['#737e44', '#9c935a', '#465130', '#77705f', '#94845a', '#6f695e', '#5d6638', '#3a3531', '#16130f'].map(hex);
+  const [MEADOW, DRY, MOSS, ROCK, SAND, ASH, WEED, CHAR, PIT] = ['#737e44', '#9c935a', '#465130', '#77705f', '#857a52', '#6f695e', '#5d6638', '#3a3531', '#16130f'].map(hex);
   const c = [0, 0, 0];
   const to = (b: number[], t: number) => {
     for (let k = 0; k < 3; k++) c[k] = mix(c[k], b[k], t);
@@ -315,6 +315,7 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
 export function landMeshes(land: Land, foot: number): { top: THREE.BufferGeometry; edge: THREE.BufferGeometry } {
   const top = new THREE.PlaneGeometry(SHEET.w * UNIT, SHEET.h * UNIT, GW - 1, GH - 1).rotateX(-Math.PI / 2);
   const pos = top.attributes.position;
+  const uv = top.attributes.uv;
   const peak = new Float32Array(pos.count);
   const r = rng(61);
   for (let i = 0; i < pos.count; i++) {
@@ -324,6 +325,7 @@ export function landMeshes(land: Land, foot: number): { top: THREE.BufferGeometr
     // the grid is shaken among the peaks, or their slopes would show its rows as stripes
     if (m > 0.2 && x > 0 && x < SHEET.w && y > 0 && y < SHEET.h) [x, y] = [x + sx, y + sy];
     pos.setXYZ(i, (x - SHEET.w / 2) * UNIT, land.height(x, y), (y - SHEET.h / 2) * UNIT);
+    uv.setXY(i, x / SHEET.w, 1 - y / SHEET.h);
     peak[i] = m;
   }
   top.setAttribute('peak', new THREE.BufferAttribute(peak, 1));

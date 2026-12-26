@@ -35,10 +35,13 @@ export function landMaterial(map: THREE.Texture, u: Skylight, veil: THREE.Textur
       {
         // half the facet's own slope, half the hill's
         float up = mix(vRise, (vec4(normal, 0.0) * viewMatrix).y, 0.35);
-        float n = vnoise(vAt.xz * 5.0) * 0.6 + vnoise(vAt.xz * 17.0) * 0.4;
+        vec2 at = mat2(0.8, 0.6, -0.6, 0.8) * vAt.xz;
+        float n = vnoise(at * 4.0) * 0.6 + vnoise(at.yx * 11.0 + 3.0) * 0.4;
         // beds of rock, broken and a little aslant
         float bed = vnoise(vec2(vAt.y * 13.0 + vAt.x * 1.2 + n * 1.4, vAt.x * 0.9 - vAt.z * 1.1));
         vec3 rock = mix(vec3(0.115, 0.105, 0.095), vec3(0.30, 0.275, 0.24), bed * 0.25 + n * 0.75);
+        // (the painted dark of the miners' cleft stays dark)
+        rock *= smoothstep(0.01, 0.09, diffuseColor.g);
         float bare = smoothstep(0.16, 0.42, vPeak + (n - 0.5) * 0.16) * smoothstep(0.9, 0.72, up + (n - 0.5) * 0.14);
         diffuseColor.rgb = mix(diffuseColor.rgb, rock, bare);
         // snow lies on what is level enough to hold it, lower on a snowy day
@@ -81,16 +84,17 @@ export function waterMaterial(u: Skylight, depth: THREE.Texture, deep: string, s
       float w1 = vnoise(run * vec2(2.2, uFlow > 0.0 ? 1.3 : 5.0) + uTime * vec2(0.12, 0.2));
       float w2 = vnoise(run * vec2(4.6, uFlow > 0.0 ? 2.8 : 11.0) - uTime * vec2(0.23, 0.1) + 7.0);
       float deepness = (texture2D(uDepth, onSheet(vAt.xz)).r * 255.0 - 40.0) / 215.0;
-      diffuseColor.rgb = mix(uShallow, uDeep, smoothstep(0.05, 0.75, deepness + (w1 - 0.5) * 0.15));
+      diffuseColor.rgb = mix(uShallow, uDeep, smoothstep(0.05, 1.0, deepness + (w1 - 0.5) * 0.15));
       // the sky on its ripples, the sun in their crests
-      float crest = smoothstep(0.5, 0.85, w1 * 0.5 + w2 * 0.5);
+      float w3 = vnoise(run * 13.0 + uTime * vec2(-0.5, 0.35));
+      float crest = smoothstep(0.5, 0.95, w1 * 0.4 + w2 * 0.35 + w3 * 0.25);
       // foam: a broken line that comes and goes along the shore
       float edge = deepness + (vnoise(at * 1.7) - 0.5) * 0.12;
       float lap = 0.10 + 0.05 * sin(uTime * 0.9 + vnoise(at * 0.5) * 9.0);
       float foam = smoothstep(lap + 0.08, lap, edge) * smoothstep(0.02, 0.07, edge + 0.04) * smoothstep(0.36, 0.7, vnoise(at * 5.0 + uTime * 0.15));
       foam = max(foam, uFlow * 0.8 * smoothstep(0.62, 0.9, w2) * smoothstep(0.6, 0.1, deepness));`],
       ['emissivemap_fragment', /* glsl */ `
-      totalEmissiveRadiance += uSkyCol * (0.05 + 0.10 * w1 + 0.12 * crest) + uSunCol * pow(crest, 3.0) * 0.22 * (1.0 - uRain);
+      totalEmissiveRadiance += uSkyCol * (0.05 + 0.10 * w1 + 0.13 * crest) + uSunCol * pow(crest, 2.0) * 0.3 * (1.0 - uRain);
       totalEmissiveRadiance += (uSkyCol + uSunCol) * foam * 0.32;
       if (uRain > 0.01) {
         // rings where the drops fall

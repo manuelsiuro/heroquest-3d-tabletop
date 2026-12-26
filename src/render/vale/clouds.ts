@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PLACES, TRACKS, type PlaceId } from '../../content/world/places';
 import { rng, smoothstep, vnoise } from '../../lib/math';
 import type { Skylight } from './hours';
-import { LAKE, roadLine, SHEET, toWorld, type Land, type Pt } from './land';
+import { LAKE, roadLine, SHEET, SQUARES, toWorld, type Land, type Pt } from './land';
 import { tufts } from './puffs';
 
 /** Tiles the company sees round the places and roads it knows, and over how many the cloud thickens. */
@@ -130,6 +130,8 @@ void main() {
       known = seen.map((p) => [PLACES[p].x, PLACES[p].y]);
       // from the quay the company sees across the flood
       if (seen.includes('sunken')) known.push([LAKE.x, LAKE.y]);
+      // and from the forge, all the squares between
+      if (seen.includes('cinders')) known.push(...SQUARES.map(({ x, y }): Pt => [x, y]), [117.6, 36.4]);
       for (const t of TRACKS) if (seen.includes(t.a) && seen.includes(t.b)) known.push(...roadLine(t.a, t.b).filter((_, i) => i % 6 === 0));
       for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) want[0][j * VW + i] = over(i * 2 + 1, j * 2 + 1);
       spots.forEach((p, i) => (want[1][i] = over(p.x, p.y)));

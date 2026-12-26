@@ -149,4 +149,4 @@ export function cityThings(put: Put, light: Light, land: Land): (x: number, y: n
 }
 
 /** 0..1: how likely a bush or a young tree stands in the city's open ground. */
-export const wildYard = (land: Land, x: number, y: number) => cityAt(x, y) * weedsAt(x, y) * smoothstep(1, 1.8, land.road(x, y)) * smoothstep(2, 3.4, land.place(x, y)) * smoothstep(1, 2.4, land.cleft(x, y));
+export const wildYard = (land: Land, x: number, y: number) => cityAt(x, y) * weedsAt(x, y) * smoothstep(1, 1.8, land.road(x, y)) * smoothstep(2, 3.4, land.place(x, y)) * smoothstep(1, 2.4, land.cleft(x, y)) * smoothstep(1, 1.6, land.river(x, y));

@@ -24,7 +24,7 @@ interface Hour {
 const WATCHES: readonly Hour[] = [
   { key: '#ffd9a2', keyI: 2.7, sky: '#dfe0e4', ground: '#6a5838', hemi: 1.05, from: [7.5, 5, 4], room: '#1c1712', glow: 0.25, awake: 1 },
   { key: '#fff0d2', keyI: 2.9, sky: '#d8e6f2', ground: '#6b6242', hemi: 1.2, from: [-3, 9, 5], room: '#1b1a18', glow: 0, awake: 1 },
-  { key: '#ffa862', keyI: 2.9, sky: '#c4b2d2', ground: '#6a4a3a', hemi: 1.35, from: [-7.5, 4.4, 4.6], room: '#1a100d', glow: 0.85, awake: 0.8 },
+  { key: '#ffae6c', keyI: 3.1, sky: '#c4b2d2', ground: '#7a5646', hemi: 1.65, from: [-7.5, 4.4, 4.6], room: '#1a100d', glow: 0.85, awake: 0.8 },
   { key: '#a9c2ff', keyI: 1.9, sky: '#6f8ccc', ground: '#2c3348', hemi: 1.35, from: [3.5, 8, 3], room: '#07090f', glow: 1, awake: 0 },
 ];
 

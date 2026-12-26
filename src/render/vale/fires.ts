@@ -113,7 +113,7 @@ varying vec2 vP;
 varying vec3 vTint;
 void main() {
   float d = 1.0 - min(1.0, length(vP));
-  gl_FragColor = vec4(vTint * (d * d * 0.42 + pow(d, 6.0) * 0.5), 1.0);
+  gl_FragColor = vec4(vTint * (d * d * d * 0.5 + pow(d, 7.0) * 0.4), 1.0);
   #include <colorspace_fragment>
 }`,
         transparent: true,

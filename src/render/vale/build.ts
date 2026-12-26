@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { PLACES } from '../../content/world/places';
-import { rng, smoothstep } from '../../lib/math';
+import { rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
 import { building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
 import { boulder, lumpy, paintedMaterial, TREES, tuft, type TreeKind } from '../models/nature';
@@ -18,6 +18,8 @@ import { cityThings, placeThings, wildYard, type Light, type Phase, type Put } f
 /** Trees, houses and stones share one scale; the company are large pieces on a small world. */
 const SMALL = 0.17;
 const TREE_STEP: Record<Quality, number> = { high: 1, medium: 1.3, low: 1.75 };
+/** Stones that differ in colour alone share one mesh and material, tinted against the plain one. */
+const STONES: Partial<Record<BuildingMat, string>> = { stone: '#8a8478', mossy: '#747a68', brick: '#8a6a5a', soot: '#4a4540', char: '#2a2522' };
 const isRuin = (kind: string): kind is RuinKind => (RUIN_KINDS as readonly string[]).includes(kind);
 
 export interface Stage {
@@ -70,6 +72,15 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   const halos: Array<Halo & { when: Phase }> = [];
   const stages = new Map<Phase, Map<BuildingMat, THREE.BufferGeometry[]>>([['', new Map()]]);
   const add = (m: BuildingMat, g: THREE.BufferGeometry, when: Phase = '') => {
+    const hue = STONES[m];
+    if (hue) {
+      const [c, plain] = [new THREE.Color(hue), new THREE.Color(STONES.stone)];
+      const n = g.attributes.position.count;
+      const out = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) out.set([c.r / plain.r, c.g / plain.g, c.b / plain.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+      m = 'stone';
+    }
     if (!stages.has(when)) stages.set(when, new Map());
     const parts = stages.get(when)!;
     if (!parts.has(m)) parts.set(m, []);
@@ -89,7 +100,7 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   };
   const fire: Light = (x, y, { size, up, when = '' }) => {
     fires.push({ at: ground(x, y, up), size, when });
-    halos.push({ at: ground(x, y, up + 0.06), size: 0.22 + size * 1.0, color: '#e86a28', day: 0.08, flicker: 1, when });
+    halos.push({ at: ground(x, y, up + 0.06), size: 0.22 + size, color: '#e86a28', day: 0.08, flicker: 1, when });
   };
   placeThings(put, fire);
   const builtUp = cityThings(put, fire, land);
@@ -118,6 +129,7 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   for (const [when, parts] of stages)
     for (const [m, list] of parts) {
       if (!mats.has(m)) mats.set(m, own(BUILDING_MATS[m]().clone()));
+      mats.get(m)!.vertexColors = m === 'stone';
       const it = mesh(mergePlain(list), mats.get(m)!, m !== 'window' && m !== 'fire');
       if (when) phased.push({ it, when });
     }
@@ -207,11 +219,11 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
     plant(boulder(5, '#85827c', '#55524d'), rocks);
     // reeds and rough grass: along the water, in the weeds
     if (quality !== 'low') {
-      for (let n = 0; n < 5200; n++) {
+      for (let n = 0; n < 9000; n++) {
         const [px, py] = [r() * SHEET.w, r() * SHEET.h];
         const d = land.river(px, py);
-        if (d < 0.75 || d > 1.35 || land.mountain(px, py) > 0.25 || land.road(px, py) < 0.7 || r() > 0.75) continue;
-        bushes.push({ x: px, y: py, s: 0.55 + r() * 0.5, turn: r() * 6, tone: 0.9 + r() * 0.3 });
+        if (d < 0.35 || d > 1.05 || land.mountain(px, py) > 0.25 || land.road(px, py) < 0.7 || vnoise(px * 0.5, py * 0.5, 71) < 0.45) continue;
+        bushes.push({ x: px, y: py, s: 0.4 + r() * 0.45, turn: r() * 6, tone: 0.9 + r() * 0.3 });
       }
       plant(tuft(4, '#a9a55a', '#4f5f30').scale(0.62, 0.8, 0.62), bushes, false);
     }
