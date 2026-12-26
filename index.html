@@ -24,21 +24,34 @@
       addEventListener('beforeinstallprompt', function (e) {
         window.__ashenInstall = e;
       });
-      // Boot guard: if the game hasn't started after a while (a broken offline copy, a missing
-      // file), forget the offline copy and load once more from the server. main.tsx sets __ashenBooted.
-      setTimeout(function () {
-        if (window.__ashenBooted || sessionStorage.getItem('ashenvaults.rescued')) return;
-        try {
-          sessionStorage.setItem('ashenvaults.rescued', '1');
-        } catch (e) {}
-        var regs = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]);
-        Promise.all([
-          regs.then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }),
-          window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : null,
-        ]).finally(function () {
-          location.reload();
-        });
-      }, 15000);
+      // Boot guard: if the game's code has loaded (or failed to) and still nothing has started after a
+      // while (a broken offline copy, a missing file), forget the offline copy of the code and load once
+      // more from the server. Never while files are still on their way (a slow connection), nor without
+      // a server to load from; the models and music kept are not to blame and stay.
+      // main.tsx sets __ashenBooted.
+      (function () {
+        function rescue() {
+          if (window.__ashenBooted || sessionStorage.getItem('ashenvaults.rescued')) return;
+          // (HEAD: the offline copy answers GET only)
+          fetch('./index.html', { method: 'HEAD', cache: 'no-store' }).then(function (res) {
+            if (!res.ok || window.__ashenBooted) return;
+            try {
+              sessionStorage.setItem('ashenvaults.rescued', '1');
+            } catch (e) {}
+            var regs = navigator.serviceWorker ? navigator.serviceWorker.getRegistrations() : Promise.resolve([]);
+            return Promise.all([
+              regs.then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }),
+              window.caches ? caches.keys().then(function (ks) {
+                return Promise.all(ks.filter(function (k) { return k.indexOf('ashen-media') !== 0; }).map(function (k) { return caches.delete(k); }));
+              }) : null,
+            ]).finally(function () {
+              location.reload();
+            });
+          }).catch(function () {});
+        }
+        // the page is ready once its code has run, or could not be loaded
+        addEventListener('DOMContentLoaded', function () { setTimeout(rescue, 15000); });
+      })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>

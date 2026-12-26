@@ -182,12 +182,12 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-async function cacheAllOffline(source, assets) {
+async function cacheAllOffline(source, assets, id) {
   const media = await caches.open(MEDIA_CACHE);
   const total = assets.length;
   let done = 0;
   let failed = 0;
-  const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', done, total, failed });
+  const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', id, done, total, failed });
   post();
   await pool(assets, 4, async (asset) => {
     try {
@@ -208,7 +208,7 @@ async function cacheAllOffline(source, assets) {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
-  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.deep ? DEEP_ASSETS : MEDIA_ASSETS));
+  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.deep ? DEEP_ASSETS : MEDIA_ASSETS, e.data.id));
 });
 
 self.addEventListener('fetch', (e) => {
