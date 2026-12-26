@@ -1,16 +1,17 @@
-// What the villagers of Alderwick say, as data. A villager opens with the first node whose `when`
+// What the people of Alderwick and Lastlight say, as data. A villager opens with the first node whose `when`
 // holds; an answer may lead to another node (`to`), else the talk goes back to their first words, or
-// ends (`bye`). Texts: `talk.<folk>.<node>` and `talk.<folk>.<node>.<reply>`.
-// Facts: `met:<folk>`, `take:<quest>` (promised), `won:<quest>` (done, written by engine/vale.ts),
-// `paid:<quest>`, `know:<place>` (put on the map), `bless:<blessing>` (rests on the company at once).
+// ends (`bye`). Texts: `talk.<folk>.<node>` and `talk.<folk>.<node>.<reply>`, or `talk.any.<reply>` for
+// an answer that is given in many places.
+// Facts: `met:<folk>`, `take:<quest>` (promised), `won:<quest>` (done: written by engine/vale.ts for a quest
+// or a chapter of the campaign, by the one it was for when it is an errand), `paid:<quest>`, `know:<place>`
+// (put on the map), `bless:<blessing>` (rests on the company at once), `heard:<folk>.<node>` (news told once).
+// The company's choices: `stone:given|sold` (the ring's heartstone), `wendle:told|spared` (what he did in the
+// bellfield), `book:burned|kept` (Pell's), `aldith:truth|kind` (how her brother died). On the way to the last:
+// `tally:seen` (the keeper knows the Mantle's wage tally) and `page:read` (its line in the drowned ledger).
+// `oakes:known`: where the inn's lanterns came from.
 
 import type { ConsumableId } from '../../engine/types';
-import type { FolkId } from './folk';
-
-export interface Condition {
-  has?: string[];
-  not?: string[];
-}
+import type { Condition, FolkId } from './folk';
 
 export interface Reply {
   id: string;
@@ -33,6 +34,7 @@ export interface TalkNode {
 }
 
 const BYE: Reply = { id: 'bye', bye: true };
+const BACK: Reply = { id: 'back' };
 
 /** A villager's errand: reward due, then offered, then under way. */
 const errand = (quest: string, gold: number, extra: { items?: ConsumableId[]; when?: Condition; asks?: Reply[] } = {}): TalkNode[] => [
@@ -46,29 +48,98 @@ const errand = (quest: string, gold: number, extra: { items?: ConsumableId[]; wh
   { id: `${quest}.wait`, when: { has: [`take:${quest}`], not: [`won:${quest}`] }, replies: [BYE] },
 ];
 
+/** The same, but only spoken of when the company asks what is needed (`need`): it never stands before their other words. */
+const favour = (quest: string, gold: number, items: ConsumableId[]): TalkNode[] => errand(quest, gold, { items }).map((n) => (n.id.endsWith('.done') ? n : { ...n, sub: true }));
+const need = (quest: string): Reply[] => [
+  { id: 'need', when: { not: [`take:${quest}`, `won:${quest}`] }, to: `${quest}.ask` },
+  { id: 'need', when: { has: [`take:${quest}`], not: [`won:${quest}`] }, to: `${quest}.wait` },
+];
+
+/** Something they answer to a question, before the talk goes back to where it was. */
+const about = (...ids: string[]): TalkNode[] => ids.map((id) => ({ id, sub: true, replies: [BACK, BYE] }));
+
+/** What they make of something that has happened: said once, before all else, unless it is old news (`old`) by now. */
+const news = (folk: FolkId, id: string, has: string[], old: string[] = []): TalkNode => ({ id, when: { has, not: [`heard:${folk}.${id}`, ...old] }, replies: [{ id: 'on', facts: [`heard:${folk}.${id}`] }] });
+
+/** The same question, answered as one of the company's choices went (`<fact>:<way>` leads to `<id>.<way>`). */
+const asIt = (id: string, fact: string, ways: string[]): Reply[] => ways.map((way) => ({ id, when: { has: [`${fact}:${way}`] }, to: `${id}.${way}` }));
+
+/** What waits in the next chapter, from someone who can tell. */
+const CHAPTERS = ['ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'];
+const ahead = (from: string): Reply[] =>
+  CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => ({ id: 'ahead', when: { has: CHAPTERS.slice(0, CHAPTERS.indexOf(q)).slice(-1).map((x) => `won:${x}`), not: [`won:${q}`] }, to: `ahead.${q}` }));
+const hints = (from: string) => about(...CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => `ahead.${q}`));
+
+const KEEPER: Reply[] = [...ahead('ashgate'), ...need('flour'), { id: 'king', to: 'king' }, { id: 'others', when: { has: ['won:lanterns'] }, to: 'others' }, BYE];
+const PELL: Reply[] = [{ id: 'king', to: 'king' }, ...asIt('wendle', 'wendle', ['told', 'spared']), BYE];
+const WENDLE: Reply[] = [...need('names'), { id: 'king', to: 'king' }, ...asIt('stone', 'stone', ['given', 'sold']), BYE];
+const ODO: Reply[] = [...ahead('galleries'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), BYE];
+const QUILL: Reply[] = [{ id: 'ledger', facts: ['oakes:known'], to: 'ledger' }, { id: 'king', to: 'king' }, ...asIt('crane', 'aldith', ['truth', 'kind']), BYE];
+const TAM: Reply[] = [{ id: 'news', to: 'news' }, { id: 'lanterns', when: { has: ['oakes:known'] }, to: 'lanterns' }, BYE];
+const SORLEY: Reply[] = [{ id: 'shrine', to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
+
+/** An errand for someone of the vale: each fact it still wants, in turn, and who has it. */
+export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId]>>> = {
+  flour: [['won:flour', 'reeve']],
+  names: [['won:names', 'priest']],
+  supper: [['won:supper', 'burner']],
+  tally: [['tally:seen', 'keeper'], ['page:read', 'archivist'], ['won:tally', 'keeper']],
+};
+
 export const TALKS: Record<FolkId, TalkNode[]> = {
   reeve: [
     { id: 'hello', when: { not: ['met:reeve'] }, replies: [{ id: 'who', facts: ['met:reeve'], to: 'trouble' }, { id: 'work', facts: ['met:reeve'], to: 'trouble' }] },
     { id: 'trouble', sub: true, replies: [{ id: 'ask' }, BYE] },
+    news('reeve', 'end', ['won:throne']),
+    news('reeve', 'smoke', ['won:cinders'], ['won:throne']),
+    news('reeve', 'gate', ['won:ashgate'], ['won:cinders']),
     { id: 'crown.done', when: { has: ['won:crown'], not: ['paid:crown'] }, replies: [{ id: 'take', facts: ['paid:crown', 'take:crown'], gold: 260, items: ['draught', 'draught'] }] },
+    { id: 'flour', when: { has: ['take:flour'], not: ['won:flour'] }, replies: [{ id: 'cart', facts: ['won:flour'] }] },
+    // her brother, who kept the beacon and let it go dark: the page as it is written, or only its better half
+    {
+      id: 'tally.done',
+      when: { has: ['won:tally'], not: ['paid:tally'] },
+      replies: [
+        { id: 'truth', facts: ['paid:tally', 'aldith:truth', 'bless:fortune'], to: 'truth' },
+        { id: 'kind', facts: ['paid:tally', 'aldith:kind', 'bless:fortune'], to: 'kind' },
+        { id: 'think', bye: true },
+      ],
+    },
+    { id: 'truth', sub: true, replies: [BYE] },
+    { id: 'kind', sub: true, replies: [BYE] },
     ...errand('pass', 130, { when: { has: ['won:wolves'] } }),
     ...errand('crown', 260, { when: { has: ['won:pass'] } }).filter((n) => n.id !== 'crown.done'),
-    { id: 'after', when: { has: ['paid:crown'] }, replies: [BYE] },
-    { id: 'idle', replies: [{ id: 'news', to: 'news' }, { id: 'east', to: 'east' }, BYE] },
+    ...errand('tally', 0, { when: { has: ['paid:crown'] } }).filter((n) => n.id !== 'tally.done'),
+    { id: 'name.truth', when: { has: ['aldith:truth'] }, replies: [BYE] },
+    { id: 'name.kind', when: { has: ['aldith:kind'] }, replies: [BYE] },
+    { id: 'idle', replies: [{ id: 'news', to: 'news' }, { id: 'east', when: { not: ['won:ashgate'] }, to: 'east' }, { id: 'east', when: { has: ['won:ashgate'], not: ['won:throne'] }, to: 'east.back' }, BYE] },
     { id: 'news', sub: true, replies: [BYE] },
     { id: 'east', sub: true, replies: [BYE] },
+    ...about('east.back'),
   ],
   shepherd: [
+    news('shepherd', 'end', ['won:throne']),
+    news('shepherd', 'grass', ['won:cinders'], ['won:throne']),
+    news('shepherd', 'dog', ['won:ashgate'], ['won:cinders']),
+    news('shepherd', 'blankets', ['paid:flour']),
     ...errand('wolves', 80),
     { id: 'after', when: { has: ['won:crown'] }, replies: [BYE] },
     { id: 'idle', replies: [{ id: 'pass', to: 'pass' }, BYE] },
     { id: 'pass', sub: true, replies: [BYE] },
   ],
   burner: [
+    news('burner', 'end', ['won:throne']),
+    news('burner', 'forge', ['won:cinders'], ['won:throne']),
+    news('burner', 'cages', ['won:cartographer'], ['won:cinders']),
     ...errand('burners', 60, { items: ['fire_flask', 'fire_flask', 'lantern_oil'] }),
+    { id: 'supper', when: { has: ['take:supper', 'won:burners'], not: ['won:supper'] }, replies: [{ id: 'five', facts: ['won:supper'] }] },
     { id: 'idle', replies: [BYE] },
   ],
   priest: [
+    news('priest', 'end', ['won:throne']),
+    news('priest', 'sock', ['won:sunken'], ['won:throne']),
+    news('priest', 'bell', ['won:bellfield'], ['won:sunken']),
+    { id: 'names', when: { has: ['take:names'], not: ['won:names'] }, replies: [{ id: 'read', facts: ['won:names'] }] },
     // the heartstone the company brought back from the ring: given up, or kept to sell
     {
       id: 'stone',
@@ -82,16 +153,92 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'given', sub: true, replies: [BYE] },
     { id: 'kept', sub: true, replies: [BYE] },
     ...errand('sisters', 60).filter((n) => n.id !== 'sisters.done'),
-    { id: 'cold', when: { has: ['stone:sold'] }, replies: [BYE] },
-    { id: 'warm', replies: [{ id: 'shrine', to: 'shrine' }, BYE] },
+    { id: 'cold', when: { has: ['stone:sold'] }, replies: SORLEY },
+    { id: 'warm', replies: SORLEY },
     { id: 'shrine', sub: true, replies: [BYE] },
+    ...about('aldith.truth', 'aldith.kind'),
   ],
   innkeeper: [
+    news('innkeeper', 'end', ['won:throne']),
+    news('innkeeper', 'pot', ['won:throne', 'book:burned']),
+    news('innkeeper', 'lights', ['won:throne', 'book:kept']),
+    news('innkeeper', 'boots', ['won:galleries'], ['won:throne']),
+    news('innkeeper', 'dragon', ['won:ashgate'], ['won:galleries']),
+    news('innkeeper', 'uncle', ['paid:names']),
     { id: 'barrow.done', when: { has: ['won:barrow'], not: ['paid:barrow'] }, replies: [{ id: 'take', facts: ['paid:barrow'], items: ['draught'] }] },
-    { id: 'hello', when: { not: ['met:innkeeper'] }, replies: [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, { id: 'news', to: 'news' }, BYE] },
+    { id: 'hello', when: { not: ['met:innkeeper'] }, replies: [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, ...TAM] },
     { id: 'rumour', sub: true, replies: [BYE] },
     { id: 'news', sub: true, replies: [{ id: 'round', when: { not: ['know:barrow'] }, cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, BYE] },
-    { id: 'after', when: { has: ['won:crown'] }, replies: [BYE] },
-    { id: 'idle', replies: [{ id: 'news', to: 'news' }, BYE] },
+    ...about('lanterns'),
+    { id: 'after', when: { has: ['won:crown'] }, replies: TAM },
+    { id: 'idle', replies: TAM },
+  ],
+
+  // ---- Lastlight: whoever holds it together, and those who came out of the city since
+  keeper: [
+    { id: 'hello', when: { not: ['met:keeper'] }, replies: [{ id: 'who', facts: ['met:keeper'], to: 'camp' }, { id: 'going', facts: ['met:keeper'], to: 'going' }] },
+    ...about('camp', 'going'),
+    ...favour('flour', 40, ['draught', 'holy_water']),
+    // the Mantle's wage tally, off the beacon; and later what the ledger says of the gate she shut
+    { id: 'tally.read', when: { has: ['take:tally'], not: ['tally:seen'] }, replies: [{ id: 'quill', when: { has: ['won:archive'] }, facts: ['tally:seen'], to: 'tally.quill' }, { id: 'wait', when: { not: ['won:archive'] }, facts: ['tally:seen'], to: 'tally.later' }] },
+    ...about('tally.quill', 'tally.later'),
+    { id: 'purse', when: { has: ['page:read'], not: ['won:tally'] }, replies: [{ id: 'brother', facts: ['won:tally'], to: 'purse.told' }] },
+    { id: 'purse.told', sub: true, replies: [BYE] },
+    news('keeper', 'beacon', ['won:crown']),
+    { id: 'end', when: { has: ['won:throne'] }, replies: [...asIt('after', 'aldith', ['truth', 'kind']), { id: 'after', when: { not: ['aldith:truth', 'aldith:kind'] }, to: 'after.plain' }, ...KEEPER] },
+    { id: 'last', when: { has: ['won:fallinghall'] }, replies: KEEPER },
+    { id: 'crowd', when: { has: ['won:archive'] }, replies: KEEPER },
+    { id: 'smoke', when: { has: ['won:cinders'] }, replies: KEEPER },
+    { id: 'bell', when: { has: ['won:bellfield'] }, replies: KEEPER },
+    { id: 'bowls', when: { has: ['won:ashgate'] }, replies: KEEPER },
+    { id: 'idle', replies: KEEPER },
+    { id: 'others', sub: true, replies: [...asIt('wendle', 'wendle', ['told', 'spared']), ...asIt('pell', 'book', ['burned', 'kept']), BACK] },
+    ...about('king', 'wendle.told', 'wendle.spared', 'pell.burned', 'pell.kept', 'after.truth', 'after.kind', 'after.plain'),
+    ...hints('ashgate'),
+  ],
+  pell: [
+    { id: 'hello', when: { not: ['met:pell'] }, replies: [{ id: 'calm', facts: ['met:pell'] }] },
+    { id: 'end.burned', when: { has: ['won:throne', 'book:burned'] }, replies: PELL },
+    { id: 'end.kept', when: { has: ['won:throne', 'book:kept'] }, replies: PELL },
+    { id: 'end.book', when: { has: ['won:throne'] }, replies: PELL },
+    { id: 'smoke.burned', when: { has: ['won:cinders', 'book:burned'] }, replies: PELL },
+    { id: 'smoke.kept', when: { has: ['won:cinders', 'book:kept'] }, replies: PELL },
+    { id: 'idle.burned', when: { has: ['book:burned'] }, replies: PELL },
+    { id: 'idle.kept', when: { has: ['book:kept'] }, replies: PELL },
+    { id: 'idle', replies: [{ id: 'book', to: 'book' }, ...PELL] },
+    // the book that read itself aloud through him: into the fire, or one page of it learnt properly
+    { id: 'book', when: { not: ['book:burned', 'book:kept', 'won:throne'] }, sub: true, replies: [{ id: 'burn', facts: ['book:burned'], to: 'burned' }, { id: 'keep', facts: ['book:kept'], to: 'kept' }, { id: 'think' }] },
+    ...about('burned', 'kept', 'king', 'wendle.told', 'wendle.spared'),
+  ],
+  wendle: [
+    // he asks if he hurt anyone: what he did with the scythe, or a kinder answer
+    { id: 'hello', when: { not: ['wendle:told', 'wendle:spared'] }, replies: [{ id: 'tell', facts: ['wendle:told'], to: 'told' }, { id: 'spare', facts: ['wendle:spared'], to: 'spared' }, { id: 'think', bye: true }] },
+    // what it does to him shows another day
+    { id: 'told', sub: true, replies: [BYE] },
+    { id: 'spared', sub: true, replies: [BYE] },
+    ...favour('names', 60, ['holy_water', 'holy_water']),
+    { id: 'end', when: { has: ['won:throne'] }, replies: [...asIt('self', 'wendle', ['told', 'spared']), ...WENDLE] },
+    { id: 'sleep', when: { has: ['won:cinders', 'wendle:told'] }, replies: WENDLE },
+    { id: 'notch', when: { has: ['won:cinders'] }, replies: WENDLE },
+    { id: 'idle', replies: WENDLE },
+    ...about('king', 'stone.given', 'stone.sold', 'self.told', 'self.spared'),
+  ],
+  odo: [
+    { id: 'hello', when: { not: ['met:odo'] }, replies: [{ id: 'walked', facts: ['met:odo'] }] },
+    ...favour('supper', 70, ['lantern_oil', 'ember_scroll']),
+    { id: 'end', when: { has: ['won:throne'] }, replies: ODO },
+    { id: 'hall', when: { has: ['won:fallinghall'] }, replies: ODO },
+    { id: 'river', when: { has: ['won:sunken'] }, replies: ODO },
+    { id: 'idle', replies: ODO },
+    ...about('king', 'pell.burned', 'pell.kept'),
+    ...hints('galleries'),
+  ],
+  archivist: [
+    { id: 'hello', when: { not: ['met:archivist'] }, replies: [{ id: 'dry', facts: ['met:archivist'] }] },
+    { id: 'page', when: { has: ['take:tally', 'tally:seen'], not: ['page:read'] }, replies: [{ id: 'read', facts: ['page:read'], to: 'page.two' }] },
+    { id: 'page.two', sub: true, replies: [BYE] },
+    { id: 'end', when: { has: ['won:throne'] }, replies: QUILL },
+    { id: 'idle', replies: QUILL },
+    ...about('ledger', 'king', 'crane.truth', 'crane.kind'),
   ],
 };

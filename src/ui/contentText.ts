@@ -17,7 +17,8 @@ import { QUESTS } from '../content/quests';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardId } from '../content/events';
 import { TERRAIN } from '../content/terrain';
 import { TALENTS, type BeltItem, type Biome, type EliteTrait, type Gain, type HeroClass, type HeroSkillId, type ItemId, type MonsterType, type PieceType, type RoomKind, type SpellId, type TalentId, type Terrain, type TrinketId } from '../engine/types';
-import { getLang, t, type Lang } from '../i18n';
+import { getLang, hasKey, t, type Lang } from '../i18n';
+import type { FolkId } from '../content/world/folk';
 import type { Tone } from './chronicle';
 import type { UseKind } from './hud/ActionBar';
 
@@ -273,4 +274,10 @@ export function placeRule(k: Biome): string {
   }
   if (k === 'ruin') return t('help.place.ruin.body', { band: COLLAPSE.band, safe: COLLAPSE.safe, n: COLLAPSE.tumbleDamage });
   return t(`help.place.${k}.body`);
+}
+
+/** What the company may answer a villager: words of its own, or those of an answer given in many places. */
+export function replyText(folk: FolkId, node: string, reply: string, l?: Lang): string {
+  const own = `talk.${folk}.${node}.${reply}`;
+  return t(hasKey(own) ? own : `talk.any.${reply}`, undefined, l);
 }

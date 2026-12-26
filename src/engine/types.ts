@@ -9,7 +9,7 @@ import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import type { TraderId } from '../content/traders';
 import type { HeroFinds } from '../content/finds/sum';
-import type { FolkId } from '../content/world/folk';
+import type { Condition, FolkId } from '../content/world/folk';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
@@ -534,6 +534,8 @@ export interface FolkDef {
   id: FolkId;
   x: number;
   y: number;
+  /** Not there until this holds (engine/folk.ts). Quests won only: nothing said on the board may change who stands on it. */
+  when?: Condition;
 }
 
 export const SCENERY = ['cottage', 'inn', 'chapel', 'smithy', 'menhir', 'tent', 'kiln', 'beacon', 'cart', 'cairn'] as const;

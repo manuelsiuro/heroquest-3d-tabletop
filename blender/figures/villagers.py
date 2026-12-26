@@ -1,5 +1,6 @@
-"""The people of Harrow Vale (src/content/world/folk.ts): villagers with their work in their hands. Built with the
-traders' helpers; a pewter band on the base tells them from the traders' brass.
+"""The people of Harrow Vale and of Lastlight (src/content/world/folk.ts), with their work in their hands. Built with
+the traders' helpers; a pewter band on the base tells them from the traders' brass. Two of Lastlight wear a figure
+that was here before them: Odo Wren (figures/companion.py) and Quill Ashby (the scribe of traders.py).
 """
 
 import math
@@ -12,11 +13,12 @@ from families.folk import Folk
 from lib import kit
 from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, tube
 from lib.mats import paint
+from recipes.rogues_06 import patchwork
 
 HALF = math.pi / 2
 PEWTER = '#8d949c'
 
-traders.PORTRAIT.update(reeve=(0.82, 0.7, -16), innkeeper=(0.8, 0.74, -18), priest=(0.82, 0.72, -14), shepherd=(0.78, 0.72, -20), burner=(0.8, 0.72, -16))
+traders.PORTRAIT.update(reeve=(0.82, 0.7, -16), innkeeper=(0.8, 0.74, -18), priest=(0.82, 0.72, -14), shepherd=(0.78, 0.72, -20), burner=(0.8, 0.72, -16), keeper=(0.79, 0.72, -18), pell=(0.68, 0.58, -16), wendle=(0.73, 0.56, -16))
 
 
 def villager(name, size, base=0.33, greeting=None, motion=None, **st):
@@ -181,4 +183,97 @@ def burner():
     f.done()
 
 
-VILLAGERS = dict(reeve=reeve, innkeeper=innkeeper, priest=priest, shepherd=shepherd, burner=burner)
+def keeper():
+    """The keeper of Lastlight's fire: a short, square old sergeant with one eye, her dented breastplate over a quilted
+    coat, a patched blanket for a cloak, a soup ladle carried like a mace and the camp's lantern in the other hand."""
+    f = villager('keeper', 0.74, 0.35, skin='#b9805e', broad=1.26, legs=0.94, stance=0.03, armR=(-0.35, 0.5), foreR=(-1.9, 0.2), armL=(-0.35, 0.42), foreL=(-0.75, 0.05), greeting=greet('R', 0.12, 0.5), motion=dict(heavy=0.45, attack='overhead'))
+    J, k = f.J, f.k
+    f.body(arm=1.12, leg=1.08, belly=1.05, muscle=0.6, neck=1.1, legs=False, hands=('fist', 'fist'), hand=1.05)
+    face(f, '#4a6a5a', r=0.072, age=0.85, jaw=0.98, chin=0.95, nose=0.95, nose_w=1.15, cheek=1.15, mouth=0.9, brows='#8f9294')
+    P, r = f.P, f.r
+    f.hair('#9a9d9e', 'short', 0.95)
+    # the eye she left at the gate: a leather patch and its cord
+    dark = f.leather('#1e1512')
+    f.fig.add(ball(P(0.36, 0.05, 0.93), r * 0.27, sq=(1.0, 0.9, 0.42), rot=(0, 0.3, 0), sub=3), dark, 'head', detail=0.9)
+    f.fig.add(kit.join([tube([P(0.5, 0.18, 0.9), P(0.1, 0.52, 0.98), P(-0.6, 0.62, 0.72), P(-1.02, 0.45, 0.05)], r * 0.045, seg=6), tube([P(0.55, 0.02, 0.86), P(0.95, -0.02, 0.4), P(1.04, 0.0, -0.1)], r * 0.045, seg=6)], 'cord'), dark, 'head', detail=0.6)
+    gear.face_paint(f, '#e2ab90', [[(-0.62, 0.02, 0.82), (-0.6, -0.3, 0.8), (-0.42, -0.56, 0.86)]], 0.05)
+    quilt = paint('#7c3a2c', 'cloth', edge=0.6, dirt=0.3)
+    f.trousers('#453a30')
+    f.boots('#2c1e16', high=0.75, fold='#5a4028')
+    f.loincloth(quilt, 'cloth', long=0.2, tatter=0.15, w=1.12, belt=None, y=0.01)
+    f.sleeves(quilt, to=0.86, r=1.1, puff=0.1)
+    for q in 'LR':
+        f.fig.add(ball(add(J['shoulder' + q], (0, 0.004 * k, 0)), 0.054 * k, sq=(1.05, 1.0, 1.05), sub=3), quilt, 'arm' + q, detail=0.9)
+    f.plate('#7f8488', '#5b4a34', w=1.08, arms=False, legs=False)
+    f.belt('#3a2416', PEWTER)
+    f.mantle('#5d6a58', r=0.135, drop=0.13, points=9, jag=0.012, gap=0.3, trim='#b09a6a')
+    # a square of somebody else's blanket, sewn on at the shoulder
+    s = J['shoulderL']
+    f.fig.add(box(add(s, (-0.03 * k, -0.02 * k, 0.092 * k)), (0.05 * k, 0.05 * k, 0.012 * k), (-0.5, 0.35, 0.12), bevel=0.003 * k), paint('#b0742c', 'cloth', edge=0.7), 'torso', detail=0.8)
+    # the ladle, bowl up
+    steel = paint('#8d8f90', 'metal', rough=0.38)
+    bowl = lathe([(0, -0.036), (0.026, -0.03), (0.043, -0.01), (0.047, 0.012), (0.042, 0.012), (0.037, -0.006), (0.02, -0.022), (0, -0.026)], c=(0, 0.3, 0.046), rot=(0.5, 0, 0), seg=22)
+    f.hold('R', [(kit.join([tube([(0, -0.09, 0), (0, 0.1, 0), (0, 0.245, 0.004), (0, 0.285, 0.014)], [0.0085, 0.0075, 0.007, 0.008], seg=9), bowl], 'ladle'), steel, 1.6), (limb((0, -0.1, 0), (0, 0.03, 0), 0.0125, 0.011, seg=10), paint('#6a4426', 'wood'), 0.6)], (0.12, -HALF, 0), scale=0.95)
+    lantern(f, add(J['handL'], (0, -0.03 * k, 0.005 * k)), 'itemL', 1.5)
+    f.done()
+
+
+def pell():
+    """The runaway apprentice, the reading knocked out of him: the green robe he wore in the crypts (recipes/rogues_06.py),
+    sleeves a hand too long, both hands held together so that they touch nothing, freckles, round worried eyes."""
+    f = villager('pell', 0.64, 0.29, skin='#e0ac8a', pose='pray', broad=0.84, tall=0.8, armR=(-0.5, 0.36), foreR=(-1.45, -0.3), armL=(-0.5, 0.36), foreL=(-1.45, -0.3), greeting=greet('L', 0.3, 0.0), motion=dict(cadence=2.1, twitch=0.5, attack='slam'))
+    f.hands('open', 'open')
+    f.robe('#2c5a34', under='#8a7a54', open_front=0.4, cuff=0.085, hang=0.15, folds=8, flare=1.12, width=1.1, hem=0.0, belt='#5a3a20', trim='#8a7a54', trim_kind='cloth')
+    patchwork(f, ('#4a7a44', '#7a6a3a', '#3a4a5a'), 16, 0.026)
+    face(f, '#4f7a3c', age=0.0, jaw=0.88, chin=0.72, nose=0.6, nose_w=0.85, brow=0.4, cheek=0.95, mouth=0.8, brows='#7a4422')
+    P, r = f.P, f.r
+    f.hair('#8a4a22', 'short', 1.0)
+    f.fig.add(kit.join([ball(P(q * x, y, z), r * 0.028, sub=1) for q in (-1, 1) for x, y, z in ((0.34, -0.2, 0.98), (0.48, -0.26, 0.92), (0.58, -0.17, 0.86), (0.44, -0.36, 0.92))] + [ball(P(0.02, -0.02, 1.13), r * 0.026, sub=1)], 'freckles'), paint('#b06a40', 'paint'), 'head', detail=0.4)
+    f.fig.add(kit.join([tube([P(x, 0.95, 0.5), P(x * 1.25, 0.72, 0.98), P(x * 1.6 - 0.12, 0.44, 1.0)], [r * 0.13, r * 0.13, r * 0.01], seg=6) for x in (-0.5, -0.2, 0.12, 0.44)], 'fringe'), paint('#8a4a22', 'fur', grain=0.8), 'head', detail=0.6)
+    f.hood('#2c5a34', peak=0.3, open_=1.2, size=1.18)
+    gear.vials(f, ('#4ab8ff', '#ffd84a', '#a85aff'), y=-0.05, r=0.018, out=1.22)
+    strap(f, '#5a3a20', 1)
+    bag(f, (-f.sw * 1.25, f.J['hip'][1] - 0.02 * f.k, 0.01), '#6a4426', w=0.09, h=0.08)
+    f.done()
+
+
+def wendle():
+    """The sexton in his right mind: the hat, coat and ragged cape he mowed the dead in (recipes/rogues_06.py), mild tired
+    eyes under the brim, a spade in place of the scythe, a hand bell at his belt and earth on his knees."""
+    f = villager('wendle', 0.86, 0.32, skin='#c8a084', broad=0.86, legs=1.08, hunch=0.035, tall=1.12, cape=(0.8, -0.09), armR=(-0.55, 0.42), foreR=(-1.1, 0.18), armL=(-0.25, 0.36), foreL=(-1.0, -0.2), greeting=greet('L', 0.26, 0.1), motion=dict(cadence=1.2, attack='thrust'))
+    J, k = f.J, f.k
+    f.hands('fist', 'open')
+    f.robe('#5a4a3a', under='#3a3026', open_front=0.4, cuff=0.062, hang=0.075, tatter=0.45, hem=0.05, belt='#3a2416')
+    f.cape('#2a2a5a', long=0.86, tatter=0.7, w=1.05)
+    face(f, '#4a6a86', age=1.2, jaw=0.84, chin=1.05, nose=1.4, nose_w=0.95, brow=0.7, cheek=1.2, mouth=0.9, brows='#b9b6ac')
+    f.beard('#b4b1a7', 1.5, width=0.85)
+    f.hair('#b4b1a7', 'long', 0.5)
+    gear.hat(f, '#26265a', brim=1.95, crown=0.95, peak=0.75, lean=1.3, sag=0.12, wave=0.12, band='#7a5a2a', seed=4, y=0.78)
+    # earth on the knees of the coat
+    mud = paint('#33261a', 'cloth', edge=0.3, dirt=0.6)
+    f.fig.add(kit.join([ball(add(f.robe_fn(u, 0.62), (0, 0, -0.004 * k)), 0.034 * k, sq=(1.1, 1.3, 0.35), sub=2) for u in (0.12, 0.88)], 'mud'), mud, 'hips', detail=0.5)
+    # the hand bell
+    brass = paint('#b98a3c', 'metal', rough=0.32)
+    b = (f.sw * 1.1, J['waist'][1] - 0.055 * k, f.sw * 0.5)
+    f.fig.add(lathe([(0, 0.026 * k), (0.012 * k, 0.024 * k), (0.017 * k, 0.004 * k), (0.028 * k, -0.018 * k), (0.03 * k, -0.024 * k), (0, -0.02 * k)], c=b, seg=18), brass, 'hips', detail=1.0)
+    f.fig.add(limb(add(b, (0, 0.022 * k, 0)), add(b, (0, 0.058 * k, 0)), 0.0065 * k, 0.0085 * k, seg=8), paint('#4a3220', 'wood'), 'hips', detail=0.5)
+    # the spade: its blade in the ground, a cross grip on top
+    L = 0.8 * k
+    foot = -f.grip_at(L) * L
+    top = foot + L
+    wood = paint('#8a6a44', 'wood', edge=0.7)
+    iron = paint('#6c6e70', 'metal', rough=0.42, edge=0.9)
+    blade = sheet(lambda u, v: ((u - 0.5) * (0.125 - 0.03 * v ** 3) * k, foot + (0.17 - 0.17 * v) * k, (0.012 * math.cos((u - 0.5) * math.pi) - 0.006) * k), 10, 10, 0.009 * k, 'spade')
+    f.staff(
+        [
+            (limb((0, foot + 0.14 * k, 0), (0, top, 0), 0.0135 * k, 0.012 * k, seg=12), wood, 1.0),
+            (limb((-0.045 * k, top, 0), (0.045 * k, top, 0), 0.0125 * k, 0.0125 * k, seg=10), wood, 0.6),
+            (blade, iron, 1.6),
+            (limb((0, foot + 0.12 * k, 0.004 * k), (0, foot + 0.24 * k, 0), 0.02 * k, 0.016 * k, seg=12), iron, 0.7),
+        ],
+        tilt=(0.0, 0, 0),
+    )
+    f.done()
+
+
+VILLAGERS = dict(reeve=reeve, innkeeper=innkeeper, priest=priest, shepherd=shepherd, burner=burner, keeper=keeper, pell=pell, wendle=wendle)

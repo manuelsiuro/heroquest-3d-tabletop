@@ -6,6 +6,7 @@ import { questById, QUESTS } from '../../content/quests';
 import { PLACE_IDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
 import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, makeCamp, questHere, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
+import { ERRANDS } from '../../content/world/talks';
 import { promises } from '../../engine/talk';
 import type { GameState } from '../../engine/types';
 import { deedReady, isNight, tripOf, wayTo } from '../../engine/vale';
@@ -223,14 +224,13 @@ export function ValeScreen(props: {
       {owed.length ? (
         <ul className="flex flex-col gap-1">
           {owed.map((x) => {
-            const to = x.due ? VALE.start : PLACE_IDS.find((p) => PLACES[p].quest === x.quest)!;
             return (
               <li key={x.quest}>
-                <button className="f-choice flex min-h-11 w-full items-center gap-2.5 px-2 py-1 text-left" onClick={() => pick(to)}>
+                <button className="f-choice flex min-h-11 w-full items-center gap-2.5 px-2 py-1 text-left" onClick={() => pick(x.to)}>
                   <TraderPortrait id={x.folk} size={34} />
                   <span className="min-w-0 flex-1 text-[0.86rem] leading-tight">
-                    <span className="block font-bold text-[#f0dcb4]">{t(`quest.vale.${x.quest}.title`)}</span>
-                    <span className={`block text-[0.78rem] ${x.due ? 'text-[#ffcf7a]' : 'text-[#a8977a]'}`}>{t(x.due ? 'vale.promise.pay' : 'vale.promise.open', { folk: t(`folk.${x.folk}.name`) })}</span>
+                    <span className="block font-bold text-[#f0dcb4]">{t(ERRANDS[x.quest] ? `errand.${x.quest}` : `quest.vale.${x.quest}.title`)}</span>
+                    <span className={`block text-[0.78rem] ${x.due ? 'text-[#ffcf7a]' : 'text-[#a8977a]'}`}>{t(x.due ? 'vale.promise.pay' : 'vale.promise.open', { folk: t(`folk.${x.folk}.name`), place: t(`place.${x.to}.name`) })}</span>
                   </span>
                   <Icon name={x.due ? 'coin' : 'forward'} size={15} className="shrink-0 text-[#d9a35a]" />
                 </button>
@@ -299,10 +299,9 @@ export function ValeScreen(props: {
       {/* the places by name */}
       <ul className={failed ? 'relative z-10 flex flex-wrap gap-1.5 px-4 pt-28' : 'pointer-events-none absolute inset-0'}>
         {w.seen.map((p) => {
-          const q = PLACES[p].quest;
           const done = wonAt(p);
-          const due = PLACES[p].village && owed.some((x) => x.due);
-          const wanted = p === nextAt || (q && !done && w.facts.includes(`take:${q}`));
+          const due = owed.some((x) => x.due && x.to === p);
+          const wanted = p === nextAt || owed.some((x) => !x.due && x.to === p);
           return (
             <li
               key={p}

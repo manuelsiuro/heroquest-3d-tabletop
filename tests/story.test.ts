@@ -1,0 +1,224 @@
+// The people of Alderwick and Lastlight along the whole story: who stands where, what they say as the
+// chapters are won, what they are owed, and what becomes of the company's choices.
+import { describe, expect, it } from 'vitest';
+import { FOLK_HOME, FOLK_IDS, folkFigure, type FolkId } from '../src/content/world/folk';
+import { PLACE_IDS, PLACES } from '../src/content/world/places';
+import { WORLD_QUESTS } from '../src/content/world/quests';
+import { ERRANDS, TALKS, type Reply, type TalkNode } from '../src/content/world/talks';
+import { questById, QUESTS } from '../src/content/quests';
+import { boardOf } from '../src/engine/board';
+import { newCampaign } from '../src/engine/campaign';
+import { folkHere } from '../src/engine/folk';
+import { worldOf } from '../src/engine/journey';
+import { boardOfState, folkOf } from '../src/engine/queries';
+import { int, next as roll } from '../src/engine/rng';
+import { createGame, freshParty } from '../src/engine/state';
+import { folkNear, greeting, nodeOf, promises, replies } from '../src/engine/talk';
+import { validateQuest } from '../src/engine/validate';
+import { LANGS, t } from '../src/i18n';
+import { en } from '../src/i18n/en';
+import { gameFigures } from '../src/render/models';
+import { replyText } from '../src/ui/contentText';
+import { ok, place } from './helpers';
+
+const LASTLIGHT = 'vale.lastlight@1';
+const FIGHTS = PLACE_IDS.filter((p) => PLACES[p].quest);
+const won = (n: number) => QUESTS.slice(0, n).map((q) => `won:${q.id}`);
+const home = (id: FolkId) => questById(`vale.${FOLK_HOME[id]}@1`);
+/** The choices whose outcome somebody else remembers: who asked, and the facts they leave. */
+const CHOICES: Array<[FolkId, string[]]> = [
+  ['priest', ['stone:given', 'stone:sold']],
+  ['wendle', ['wendle:told', 'wendle:spared']],
+  ['pell', ['book:burned', 'book:kept']],
+  ['reeve', ['aldith:truth', 'aldith:kind']],
+];
+
+/** A company's whole story, its fights won in some order and its answers picked by `pick`. */
+function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice: { rng: number }, heard: (folk: FolkId, node: TalkNode, r: Reply, facts: string[]) => void): string[] {
+  let facts = worldOf(newCampaign()).facts;
+  let chapters = 0;
+  const talk = (folk: FolkId) => {
+    let node = greeting(folk, facts);
+    for (let i = 0; i < 30; i++) {
+      const open = replies(node, facts);
+      if (!open.length) throw new Error(`${folk}.${node.id} leaves nothing to answer with ${facts}`);
+      const r = pick(open, node, folk);
+      heard(folk, node, r, facts);
+      facts = [...new Set([...facts, ...(r.facts ?? [])])];
+      if (r.bye) return;
+      node = r.to ? nodeOf(folk, r.to)! : greeting(folk, facts);
+    }
+  };
+  const visit = () => {
+    // one village at a time: a word carried to the other may wait there a while
+    const village = int(dice, 2) ? 'alderwick' : 'lastlight';
+    for (const folk of FOLK_IDS) if (FOLK_HOME[folk] === village && folkHere(home(folk), facts).some((f) => f.id === folk)) talk(folk);
+    facts = facts.filter((f) => !f.startsWith('bless:'));
+  };
+  visit();
+  for (;;) {
+    const fights = FIGHTS.filter((p) => !facts.includes(`won:${PLACES[p].quest}`) && (!PLACES[p].needs || facts.includes(PLACES[p].needs!)));
+    const next = int(dice, fights.length + 1);
+    if (next < fights.length) facts = [...facts, `won:${PLACES[fights[next]].quest}`];
+    else if (chapters < QUESTS.length) facts = [...facts, `won:${QUESTS[chapters++].id}`];
+    else if (!fights.length) break;
+    if (roll(dice) < 0.7) visit();
+  }
+  for (let i = 0; i < 12; i++) visit();
+  return facts;
+}
+
+describe('the words', () => {
+  it('are there for every line and answer, in both languages, and nobody’s are left over', () => {
+    const used = new Set<string>();
+    for (const folk of FOLK_IDS)
+      for (const n of TALKS[folk]) {
+        const line = `talk.${folk}.${n.id}`;
+        used.add(line);
+        expect(n.replies.length, line).toBeGreaterThan(0);
+        for (const l of LANGS) expect(t(line, undefined, l), `${l} ${line}`).not.toBe(line);
+        for (const r of n.replies) {
+          for (const key of [`${line}.${r.id}`, `talk.any.${r.id}`]) used.add(key);
+          for (const l of LANGS) expect(replyText(folk, n.id, r.id, l), `${l} ${line}.${r.id}`).not.toMatch(/^talk\./);
+          if (r.to) expect(nodeOf(folk, r.to), `${line}.${r.id}`).toBeTruthy();
+        }
+      }
+    const spare = Object.keys(en).filter((k) => /^talk\.\w+\./.test(k) && !used.has(k));
+    expect(spare).toEqual([]);
+    for (const id of FOLK_IDS) for (const part of ['name', 'title']) for (const l of LANGS) expect(t(`folk.${id}.${part}`, undefined, l)).not.toBe(`folk.${id}.${part}`);
+    for (const id of Object.keys(ERRANDS)) for (const l of LANGS) expect(t(`errand.${id}`, undefined, l)).not.toBe(`errand.${id}`);
+  });
+
+  it('can all be reached, whatever a company does first and answers, and always leave a way out', () => {
+    const met = new Set<string>();
+    for (let seed = 1; seed <= 400; seed++) {
+      const dice = { rng: seed * 7919 };
+      const facts = play((open) => open[int(dice, open.length)], dice, (folk, node, r) => {
+        met.add(`${folk}.${node.id}`);
+        met.add(`${folk}.${node.id}>${r.id}>${r.to ?? ''}`);
+      });
+      for (const [, ways] of CHOICES) expect(ways.filter((w) => facts.includes(w)).length, ways.join()).toBeLessThan(2);
+      for (const f of facts) if (f.startsWith('paid:')) expect(facts, f).toContain(f.replace('paid:', 'won:'));
+    }
+    const all = FOLK_IDS.flatMap((f) => TALKS[f].flatMap((n) => [`${f}.${n.id}`, ...n.replies.map((r) => `${f}.${n.id}>${r.id}>${r.to ?? ''}`)]));
+    // an answer that a line offers only in a state it is never said in is not a fault: the lines share their questions
+    const lines = all.filter((x) => !x.includes('>'));
+    expect(lines.filter((x) => !met.has(x))).toEqual([]);
+    const ways = new Set([...met].filter((x) => x.includes('>')).map((x) => `${x.split('.')[0]}>${x.split('>').slice(1).join('>')}`));
+    expect(all.filter((x) => x.includes('>') && !ways.has(`${x.split('.')[0]}>${x.split('>').slice(1).join('>')}`))).toEqual([]);
+    for (const folk of FOLK_IDS)
+      for (const n of TALKS[folk]) expect(n.replies.some((r) => r.bye || !r.to || r.facts), `${folk}.${n.id}`).toBe(true);
+  });
+
+  it('follow the story: everybody has something new to say at least three times, and an end', () => {
+    for (const folk of FOLK_IDS) {
+      const said = new Set<string>();
+      let facts = [`met:${folk}`, 'wendle:told', 'book:kept'];
+      for (let n = 0; n <= QUESTS.length; n++) {
+        facts = [...new Set([...facts, ...won(n)])];
+        if (!folkHere(home(folk), facts).some((f) => f.id === folk)) continue;
+        for (let node = greeting(folk, facts); !said.has(node.id); node = greeting(folk, facts)) {
+          said.add(node.id);
+          facts = [...facts, ...(node.replies.length === 1 ? (node.replies[0].facts ?? []) : [])];
+        }
+      }
+      // the last scholar only comes up when two chapters are left
+      expect(said.size, `${folk}: ${[...said]}`).toBeGreaterThanOrEqual(folk === 'archivist' ? 2 : 3);
+      expect([...said].some((id) => id.startsWith('end')), folk).toBe(true);
+    }
+  });
+});
+
+describe('the promises', () => {
+  it('are all kept by a company that says yes and does what it said', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const dice = { rng: seed };
+      const asked = new Set<string>();
+      const facts = play(
+        (open, node, folk) => {
+          const fresh = open.find((r) => !r.bye && r.id !== 'think' && !asked.has(`${folk}.${node.id}.${r.id}.${r.to}`)) ?? open.find((r) => r.bye) ?? open[0];
+          asked.add(`${folk}.${node.id}.${fresh.id}.${fresh.to}`);
+          return fresh;
+        },
+        dice,
+        (_, __, ___, now) => {
+          for (const p of promises(now)) expect(PLACES[p.to].village || PLACES[p.to].quest === p.quest, p.quest).toBeTruthy();
+        }
+      );
+      expect(promises(facts)).toEqual([]);
+      for (const id of Object.keys(ERRANDS)) expect(facts, id).toContain(`paid:${id}`);
+      for (const [, ways] of CHOICES) expect(ways.some((w) => facts.includes(w)), ways.join()).toBe(true);
+    }
+  });
+
+  it('say where to go next', () => {
+    const next = (...facts: string[]) => promises(facts).map((p) => [p.quest, p.to, p.due]);
+    expect(next('take:wolves')).toEqual([['wolves', 'thornwood', false]]);
+    expect(next('take:flour')).toEqual([['flour', 'alderwick', false]]);
+    expect(next('take:flour', 'won:flour')).toEqual([['flour', 'lastlight', true]]);
+    expect(next('take:tally')).toEqual([['tally', 'lastlight', false]]);
+    expect(next('take:tally', 'tally:seen', 'page:read', 'won:tally')).toEqual([['tally', 'alderwick', true]]);
+  });
+
+  it('name real steps: each is a fact that the one who has it gives', () => {
+    for (const [id, steps] of Object.entries(ERRANDS)) {
+      expect(steps!.at(-1)![0]).toBe(`won:${id}`);
+      for (const [fact, from] of steps!) expect(TALKS[from].some((n) => n.replies.some((r) => r.facts?.includes(fact))), fact).toBe(true);
+    }
+  });
+});
+
+describe('the choices', () => {
+  it('are remembered, each way, by somebody other than the one who asked', () => {
+    for (const [asker, ways] of CHOICES)
+      for (const way of ways) {
+        const others = FOLK_IDS.filter((f) => f !== asker && TALKS[f].some((n) => n.when?.has?.includes(way) || n.replies.some((r) => r.when?.has?.includes(way))));
+        expect(others.length, way).toBeGreaterThan(0);
+      }
+  });
+});
+
+describe('who stands at Lastlight', () => {
+  const game = (n: number) => createGame(questById(LASTLIGHT), freshParty(), 1, { facts: won(n) });
+  const here = (n: number) => folkOf(game(n)).map((f) => f.id);
+
+  it('grows as the chapters are won', () => {
+    expect([0, 1, 2, 3, 4, 7, 8].map((n) => here(n).length)).toEqual([1, 1, 2, 3, 4, 4, 5]);
+    expect(here(2)).toEqual(['keeper', 'pell']);
+  });
+
+  it('leaves the tile of whoever is not there free, and only theirs', () => {
+    const wendle = questById(LASTLIGHT).folk!.find((f) => f.id === 'wendle')!;
+    const [before, after] = [game(2), game(3)];
+    const solid = (s: typeof before) => boardOfState(s).solid[wendle.y * boardOfState(s).w + wendle.x];
+    expect([solid(before), solid(after)]).toEqual([0, 1]);
+    // the whole quest's board, as the checks walk it, has everybody on it
+    expect(boardOf(questById(LASTLIGHT)).solid).toEqual(boardOfState(game(10)).solid);
+    for (const s of [before, after]) place(s, 'ranger', wendle.x, wendle.y + 1);
+    const near = (s: typeof before) => folkNear(s, boardOfState(s), s.heroes.find((h) => h.id === 'ranger')!).map((f) => f.id);
+    expect([near(before), near(after)]).toEqual([[], ['wendle']]);
+  });
+
+  it('loads the figures of those present, two of them worn before', () => {
+    expect(gameFigures(game(0))).toContain('keeper');
+    expect(gameFigures(game(0))).not.toContain('companion');
+    for (const f of here(10)) expect(gameFigures(game(10))).toContain(folkFigure(f));
+  });
+
+  it('is only ever changed by a quest won, never by a word', () => {
+    const q = WORLD_QUESTS.get('vale.lastlight')!;
+    const folk = [{ ...q.folk![0], when: { has: ['met:keeper'] } }];
+    expect(validateQuest({ ...q, folk })).toEqual(['villager keeper waits for met:keeper, which no quest gives']);
+    expect(validateQuest({ ...q, folk: [{ ...folk[0], when: { not: ['won:throne'] } }] })).toEqual([]);
+  });
+
+  it('hears a choice out in the game itself, once', () => {
+    let s = createGame(questById(LASTLIGHT), freshParty(), 1, { facts: won(3) });
+    const wendle = folkOf(s).find((f) => f.id === 'wendle')!;
+    place(s, s.heroes[0].id, wendle.x, wendle.y + 1, 0);
+    const say = { a: 'talk', hero: s.heroes[0].id, folk: 'wendle', node: 'hello', reply: 'tell' } as const;
+    s = ok(s, say).state;
+    expect(s.facts).toContain('wendle:told');
+    expect(greeting('wendle', s.facts!).id).toBe('idle');
+  });
+});

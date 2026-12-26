@@ -15,7 +15,8 @@ import { TALENT } from '../content/growth';
 import { hasTalent, statPicks } from './growth';
 import { SPELL_NUMBERS } from '../content/spells';
 import { questById } from '../content/quests';
-import { Board, boardOf, cheb, dirBetween, EDGE_OPEN, furnitureTiles, inside } from './board';
+import { Board, boardFor, cheb, dirBetween, EDGE_OPEN, furnitureTiles, inside } from './board';
+import { folkHere } from './folk';
 import { computeVisible, lineOfSight, passable } from './los';
 import { costed, stepsTo } from './path';
 import {
@@ -23,6 +24,7 @@ import {
   DoorState,
   DX,
   DY,
+  FolkDef,
   GameState,
   HeroClass,
   HeroState,
@@ -38,7 +40,9 @@ import {
 } from './types';
 
 export const questOf = (s: GameState): QuestDef => questById(s.questId);
-export const boardOfState = (s: GameState): Board => boardOf(questOf(s));
+export const boardOfState = (s: GameState): Board => boardFor(questOf(s), s.facts);
+/** The people who stand on the map. */
+export const folkOf = (s: GameState): FolkDef[] => folkHere(questOf(s), s.facts);
 
 const visCache = new WeakMap<GameState, Uint8Array>();
 const working = new WeakSet<GameState>();

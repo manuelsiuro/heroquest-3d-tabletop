@@ -1,3 +1,4 @@
+import { folkHere } from './folk';
 import { DX, DY, Dir, QuestDef, Theme } from './types';
 
 /**
@@ -47,6 +48,20 @@ export function boardOf(q: QuestDef): Board {
     b = buildBoard(q);
     cache.set(q, b);
   }
+  return b;
+}
+
+const peopled = new WeakMap<QuestDef, Map<string, Board>>();
+
+/** The same for a company that has come this far: a villager who is not there yet leaves their tile free. */
+export function boardFor(q: QuestDef, facts?: readonly string[]): Board {
+  if (!q.folk?.some((f) => f.when)) return boardOf(q);
+  const folk = folkHere(q, facts);
+  const key = folk.map((f) => f.id).join();
+  const boards = peopled.get(q) ?? new Map<string, Board>();
+  peopled.set(q, boards);
+  let b = boards.get(key);
+  if (!b) boards.set(key, (b = buildBoard({ ...q, folk })));
   return b;
 }
 

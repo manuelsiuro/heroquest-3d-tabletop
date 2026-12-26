@@ -30,6 +30,7 @@ def band(a, b, t, r, w=0.006):
 
 def build():
     fig = Figure('companion', height=0.72, base_r=0.36, tris=10000, motion=dict(attack='thrust', cast='hands', shoot='throw', cadence=1.4, stride=0.38, heavy=0.3, armSwing=0.12, lean=0.05, flare='#ffd08a'))
+    fig.portrait = (0.84, 0.66, -18)
     J = biped(fig, dict(hipY=0.36, hipW=0.05, kneeY=0.2, ankleY=0.04, waistY=0.425, shoulderY=0.55, shoulderW=0.1, neckY=0.575, headY=0.632, upper=0.13, fore=0.12, armR=(-0.3, 0.16), foreR=(-0.85, 0.05), armL=(-0.5, 0.25), foreL=(-1.05, 0.12), hunch=0.06, crouch=0.02))
     HL, HR = J['handL'], J['handR']
     fig.socket('itemL', add(HL, (0, -0.085, 0)))  # the lantern

@@ -33,11 +33,14 @@ export const FIGURE_IDS = [
   'priest',
   'shepherd',
   'burner',
+  'keeper',
+  'pell',
+  'wendle',
 ] as const;
 export type FigureId = (typeof FIGURE_IDS)[number];
 
 /** The figures packed like the catalogue's creatures: smaller textures, a tighter budget (BUDGET.lightBytes, lightTris). */
-export const LIGHT_FIGURES: readonly FigureId[] = ['smith', 'apothecary', 'jeweller', 'scribe', 'peddler', 'reeve', 'innkeeper', 'priest', 'shepherd', 'burner'];
+export const LIGHT_FIGURES: readonly FigureId[] = ['smith', 'apothecary', 'jeweller', 'scribe', 'peddler', 'reeve', 'innkeeper', 'priest', 'shepherd', 'burner', 'keeper', 'pell', 'wendle'];
 
 /** The figures held to the boss budget (BUDGET.bossBytes, bossTris). */
 export const BOSS_FIGURES: readonly FigureId[] = ['hollow_king'];
@@ -47,5 +50,5 @@ export const CLIPS = ['idle', 'walk', 'attack', 'shoot', 'cast', 'hit', 'death',
 /** Bones every figure has, whatever its shape. */
 export const BONES = ['root', 'base', 'hips', 'torso', 'head'] as const;
 
-/** Limits for one packed .glb (the twenty-eight figures take about 9.8 MB). */
-export const BUDGET = { bytes: 600 * 1024, bossBytes: 800 * 1024, lightBytes: 320 * 1024, tris: 12000, bossTris: 15000, lightTris: 8400, totalBytes: 10 * 1024 * 1024 };
+/** Limits for one packed .glb (the thirty-one figures take about 10.4 MB). */
+export const BUDGET = { bytes: 600 * 1024, bossBytes: 800 * 1024, lightBytes: 320 * 1024, tris: 12000, bossTris: 15000, lightTris: 8400, totalBytes: 10.6 * 1024 * 1024 };
