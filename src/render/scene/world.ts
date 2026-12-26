@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Board, boardOf } from '../../engine/board';
-import { ConsumableId, DX, DY, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
+import { ConsumableId, DX, DY, FolkDef, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
+import { folkHere } from '../../engine/folk';
 import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { companionFigure } from '../../content/sidequests';
@@ -119,6 +120,8 @@ export class World {
   private figs: FigureLayer;
   /** The quest's traders (they never move). */
   private traders: TraderState[] = [];
+  /** The vale's people who stand here (nor do they). */
+  private folk: FolkDef[] = [];
   /** Barrels, chandeliers, levers, statues, bridges, bone piles and ritual circles. */
   private pieces: PieceLayer | null = null;
   /** Keys lying on the floor. */
@@ -397,7 +400,8 @@ export class World {
     }
     this.traders = s.traders;
     for (const t of s.traders) this.figs.addTrader(t, t.y * b.w + t.x, facingIntoRegion(b, t.x, t.y));
-    for (const f of this.q.folk ?? []) this.figs.addFolk(f.id, f.x, f.y, facingIntoRegion(b, f.x, f.y));
+    this.folk = folkHere(this.q, s.facts);
+    for (const f of this.folk) this.figs.addFolk(f.id, f.x, f.y, facingIntoRegion(b, f.x, f.y));
     this.sync(s, visible);
 
     // frame the party (no shake, lean or slow motion left over from the last quest)
@@ -423,6 +427,7 @@ export class World {
     this.overlay = null;
     this.figs.clear();
     this.traders = [];
+    this.folk = [];
     this.pieces?.dispose();
     this.pieces = null;
     this.keyMarks?.dispose();
@@ -463,7 +468,7 @@ export class World {
     this.keyMarks?.gate();
     // a trader stays where they stand: once seen, they show like the furniture
     for (const t of this.traders) this.figs.setShown(`trader:${t.id}`, this.fog.explored(t.y * this.b.w + t.x));
-    for (const f of this.q.folk ?? []) this.figs.setShown(`folk:${f.id}`, this.fog.explored(f.y * this.b.w + f.x));
+    for (const f of this.folk) this.figs.setShown(`folk:${f.id}`, this.fog.explored(f.y * this.b.w + f.x));
   }
 
   private world(x: number, y: number) {

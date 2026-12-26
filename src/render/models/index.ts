@@ -4,8 +4,9 @@
 import { questById } from '../../content/quests';
 import { MONSTERS, figureKind, isCreature } from '../../content/monsters';
 import { modelPath } from '../../content/catalogue';
-import type { FolkId } from '../../content/world/folk';
+import { folkFigure, type FolkId } from '../../content/world/folk';
 import type { TraderId } from '../../content/traders';
+import { folkHere } from '../../engine/folk';
 import type { BaseMonster, HeroClass, MonsterType, GameState } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
 import { disposeFlameMaterials } from './flame';
@@ -68,7 +69,7 @@ export function gameFigures(s: GameState): string[] {
   const quest = questById(s.questId);
   const ids = new Set<string>(s.heroes.map((h) => h.cls));
   const add = (type: MonsterType) => monsterFigures(type).forEach((id) => ids.add(id));
-  for (const f of quest.folk ?? []) ids.add(f.id);
+  for (const f of folkHere(quest, s.facts)) ids.add(folkFigure(f.id));
   for (const m of s.monsters) {
     add(m.type);
     m.phase2Summon?.forEach(add);
@@ -88,7 +89,7 @@ export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('comp
 export const createCaptiveRig = (opts: RigOptions): Rig => createGltfRig('captive', { ...opts, look: CAPTIVE_LOOK }, 'companion');
 export const createTraderRig = (id: TraderId, opts: RigOptions): Rig => createGltfRig(id, opts, 'companion');
 /** One of the vale's people. */
-export const createFolkRig = (id: FolkId, opts: RigOptions): Rig => createGltfRig(id, opts, 'companion');
+export const createFolkRig = (id: FolkId, opts: RigOptions): Rig => createGltfRig(folkFigure(id), opts, 'companion');
 export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(monsterFigure(type), VARIANT_LOOKS[type] ? { ...opts, look: VARIANT_LOOKS[type] } : opts, 'monster');
 
 /** The kinds that have a figure of their own (not variants): what figureKind gives. */

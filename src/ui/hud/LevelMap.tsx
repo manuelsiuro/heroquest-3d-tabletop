@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
 import { EDGE_OPEN, EDGE_WALL, boardOf } from '../../engine/board';
-import { visibleOf } from '../../engine/queries';
+import { folkOf, visibleOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -137,7 +137,7 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
   }
   // the traders, once seen
   for (const x of s.traders) if (seen(x.y * b.w + x.x)) dot(x.x, x.y, cell * 0.34, TRADER, '#1a120c');
-  for (const x of q.folk ?? []) if (seen(x.y * b.w + x.x)) dot(x.x, x.y, cell * 0.34, FOLK, '#1a120c');
+  for (const x of folkOf(s)) if (seen(x.y * b.w + x.x)) dot(x.x, x.y, cell * 0.34, FOLK, '#1a120c');
   // a delve floor's side quests, once their place is seen: a gold mark on the prisoner, the relic,
   // the champion in sight and the vault; a small fire on each of the vault's braziers
   for (const def of q.sidequests ?? []) {
@@ -239,7 +239,7 @@ export function LevelMap({ state, onFocus, onClose }: { state: GameState; onFocu
           {t('map.hint', { n: Math.round((100 * explored) / Math.max(1, ground)) })}
           {state.sidequests?.length ? <span className="not-italic" style={{ color: SIDE }}> ◆ {t('side.map')}</span> : null}
           {state.traders.some((x) => state.explored[x.y * b.w + x.x] === 1) && <span className="not-italic" style={{ color: TRADER }}> ● {t('map.trader')}</span>}
-          {questById(state.questId).folk?.some((x) => state.explored[x.y * b.w + x.x] === 1) && <span className="not-italic" style={{ color: FOLK }}> ● {t('map.folk')}</span>}
+          {folkOf(state).some((x) => state.explored[x.y * b.w + x.x] === 1) && <span className="not-italic" style={{ color: FOLK }}> ● {t('map.folk')}</span>}
         </p>
       </div>
     </Modal>

@@ -1,15 +1,13 @@
 // Harrow Vale: its boards, its people's words, its roads and what a company does on them.
 import { describe, expect, it } from 'vitest';
-import { FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId, placeQuestId, wildId, WILDS } from '../src/content/world/ids';
 import { BEDS, PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
-import { TALKS } from '../src/content/world/talks';
 import { questById, QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, unlockedQuests, type Campaign } from '../src/engine/campaign';
 import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, fromMap, makeCamp, questHere, setOutOn, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
 import { step } from '../src/engine/reducer';
-import { greeting, promises, replies } from '../src/engine/talk';
+import { promises } from '../src/engine/talk';
 import { deedReady, newWorld, passTime, tripOf, walkRoad, wayTo, worldAfter, type World } from '../src/engine/vale';
 import { validateQuest } from '../src/engine/validate';
 import { LANGS, t } from '../src/i18n';
@@ -62,63 +60,12 @@ describe('the boards of the vale', () => {
   });
 });
 
+// every line, promise and choice of the story: tests/story.test.ts
 describe('the talks', () => {
-  it('has words for every line and answer, and every answer leads somewhere', () => {
-    for (const folk of FOLK_IDS) {
-      said(`folk.${folk}.name`);
-      for (const n of TALKS[folk]) {
-        said(`talk.${folk}.${n.id}`);
-        expect(n.replies.length, `${folk}.${n.id}`).toBeGreaterThan(0);
-        for (const r of n.replies) {
-          said(`talk.${folk}.${n.id}.${r.id}`);
-          if (r.to) expect(TALKS[folk].some((x) => x.id === r.to), `${folk}.${n.id}.${r.id}`).toBe(true);
-        }
-      }
-    }
-  });
-
-  it('always finds something to say, with a way out, and no line that can never be reached', () => {
-    const quests = ['wolves', 'burners', 'sisters', 'barrow', 'pass', 'crown'];
-    const met = new Set<string>();
-    // every state the company can talk its way into, whatever order it wins the quests in
-    const seen = new Set<string>();
-    const todo: string[][] = [[]];
-    while (todo.length && seen.size < 20000) {
-      const facts = todo.pop()!;
-      const key = facts.slice().sort().join();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      for (const q of quests) {
-        const needs = PLACES[ALL.find((p) => PLACES[p].quest === q)!].needs;
-        if (!facts.includes(`won:${q}`) && (!needs || facts.includes(needs)) && facts.filter((f) => f.startsWith('won:')).length < 3) todo.push([...facts, `won:${q}`]);
-      }
-      for (const folk of FOLK_IDS) {
-        let nodes = [greeting(folk, facts)];
-        const been = new Set<string>();
-        while (nodes.length) {
-          const n = nodes.pop()!;
-          if (been.has(n.id)) continue;
-          been.add(n.id);
-          met.add(`${folk}.${n.id}`);
-          const open = replies(n, facts);
-          expect(open.length, `${folk}.${n.id} with ${key}`).toBeGreaterThan(0);
-          for (const r of open) {
-            const next = [...new Set([...facts, ...(r.facts ?? [])])];
-            if (next.length > facts.length) todo.push(next);
-            if (r.to) nodes = [...nodes, TALKS[folk].find((x) => x.id === r.to)!];
-          }
-        }
-      }
-    }
-    const lines = FOLK_IDS.flatMap((f) => TALKS[f].map((n) => `${f}.${n.id}`));
-    // what is said once the beacon burns and the reeve has paid needs four quests won
-    expect(lines.filter((l) => !met.has(l))).toEqual([]);
-  });
-
   it('keeps a promise from the asking to the thanks', () => {
     expect(promises([])).toEqual([]);
-    expect(promises(['take:wolves'])).toEqual([{ quest: 'wolves', folk: 'shepherd', due: false }]);
-    expect(promises(['take:wolves', 'won:wolves'])).toEqual([{ quest: 'wolves', folk: 'shepherd', due: true }]);
+    expect(promises(['take:wolves'])).toEqual([{ quest: 'wolves', folk: 'shepherd', due: false, to: 'thornwood' }]);
+    expect(promises(['take:wolves', 'won:wolves'])).toEqual([{ quest: 'wolves', folk: 'shepherd', due: true, to: 'alderwick' }]);
     expect(promises(['take:wolves', 'won:wolves', 'paid:wolves'])).toEqual([]);
   });
 

@@ -1,12 +1,12 @@
 // Travelling: what the places have to do, what a trip costs, where the company is sent, and the names on the map.
 import { describe, expect, it } from 'vitest';
-import { FOLK_IDS } from '../src/content/world/folk';
+import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId } from '../src/content/world/ids';
 import { BEDS, PLACE_IDS, PLACES, VALE, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { companyGets, finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
-import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, homeOf, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
+import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
 import { forgedRunes } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { daysToReturn, deedOpen, deedReady, newWorld, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';
@@ -167,7 +167,7 @@ describe('the villages', () => {
   });
 
   it('knows where everybody lives', () => {
-    for (const f of FOLK_IDS) expect(WORLD_QUESTS.get(`vale.${homeOf(f)}`)!.folk!.some((x) => x.id === f), f).toBe(true);
+    for (const f of FOLK_IDS) expect(WORLD_QUESTS.get(`vale.${FOLK_HOME[f]}`)!.folk!.some((x) => x.id === f), f).toBe(true);
   });
 });
 
@@ -227,7 +227,7 @@ describe('where to go next', () => {
     const c = company({ seen: ALL, facts: ['take:wolves'] });
     expect(nextErrand(c)).toMatchObject({ kind: 'promise', at: 'thornwood' });
     expect(nextErrand({ ...c, world: { ...worldOf(c), at: 'lastlight' } })).toMatchObject({ kind: 'story' });
-    expect(nextErrand(company({ facts: ['take:wolves', 'won:wolves'] }))).toMatchObject({ kind: 'thanks', at: homeOf('shepherd') });
+    expect(nextErrand(company({ facts: ['take:wolves', 'won:wolves'] }))).toMatchObject({ kind: 'thanks', at: FOLK_HOME.shepherd });
   });
 
   it('finds the ruin of every chapter, and nothing once all is done', () => {

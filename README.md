@@ -87,7 +87,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its case in `draft` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `tests/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
-| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts |
+| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` (with `when`, only once those quests are won), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
@@ -107,8 +107,8 @@ runs them all, with the fingerprints that prove a clean-up changed nothing.
 
 ## Figures
 
-The twenty-three figures (four heroes, the companion, the captive, twelve monsters and the five
-traders) are built in Blender 5.2
+The thirty-one figures (four heroes, the companion, the captive, twelve monsters, the five
+traders and eight villagers) are built in Blender 5.2
 by Python scripts, so they can be rebuilt from nothing or refined by hand.
 `src/render/models/figureList.ts` lists them, and a test checks that `public/models` holds
 exactly one model for each.
@@ -388,6 +388,14 @@ A chapter won, wherever it was played, is a `won:<chapter>` fact (`recall`) that
 changes its own (`when` in `valeMap.ts`; its models are `render/models/ruins.ts`). A chapter begun on the
 map comes back to it (`World.chapter`, `setOutOn`, `fromMap`); from the camp's war table it is the same quest
 and counts the same.
+
+The people of both villages follow the story (`content/world/talks.ts`). Lastlight begins with Hanne
+alone at her fire; the others come out of the city as chapters are won (`when` on the quest's `folk`,
+read by `folkHere` in `engine/folk.ts`: it may only name `won:` facts, which cannot change while the
+company stands there). A villager's `news` is said once, an `errand` or a `favour` is something they
+ask for, and `ERRANDS` gives the steps of those that need only words. Four choices are remembered by
+others: the shrine's stone (`stone:`), what Wendle is told (`wendle:`), Pell's book (`book:`) and what
+the reeve learns of her brother (`aldith:`).
 
 ## The Deep Vaults (generated floors) and big boards
 
@@ -824,6 +832,7 @@ apart from the campaign's save. `editor/README.md` has the rest.
   - the rules: `engine`, `rules-regressions` and `engineReview` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `places`, `chests`, `finds`, `bestiary`…);
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
+  - Harrow Vale and its people: `vale`, and `story` (every line can be reached, every promise kept, every choice remembered);
   - the editor: `tests/editor` (operations, quick fixes, hostile files, storage, the bundled scenarios);
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;

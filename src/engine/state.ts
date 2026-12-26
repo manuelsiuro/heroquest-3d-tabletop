@@ -9,7 +9,7 @@ import { CARDS } from '../content/treasure';
 import { DOORS } from '../content/doors';
 import { noFinds } from '../content/finds/sum';
 import { castQuest } from './casting';
-import { Board, boardOf, DIR_OF, EDGE_OPEN } from './board';
+import { Board, boardFor, DIR_OF, EDGE_OPEN } from './board';
 import { startGrowth } from './growth';
 import { hash, int, next, shuffle } from './rng';
 import { initSidequests } from './sidequest';
@@ -37,7 +37,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
-  const b = boardOf(quest);
+  const b = boardFor(quest, opts?.facts);
   const heroes: HeroState[] = HERO_ORDER.map((cls, i) => {
     const p = party.find((ph) => ph.cls === cls) ?? freshParty()[i];
     const def = HEROES[cls];

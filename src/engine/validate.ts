@@ -1,12 +1,16 @@
 import { FINDS } from '../content/finds/finds';
 import { HABITATS } from '../content/bestiary/habitats';
 import { MAX_DEPTH } from '../content/depth';
+import { PLACES } from '../content/world/places';
 import { TRADERS } from '../content/traders';
 import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
 import { Board, buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside } from './board';
 import { ITEMS } from '../content/items';
 import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, SIDEQUEST_KINDS, TERRAINS, VALUABLES } from './types';
+
+/** The facts only a quest gives: what may bring a villager onto a board (a word said there may not, their figure would not be loaded). */
+const FOUGHT = new Set(Object.values(PLACES).flatMap((p) => (p.quest ?? p.story ? [`won:${p.quest ?? p.story}`] : [])));
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -26,7 +30,7 @@ import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_
  * that door; a key lies on a tile of its own, never on terrain.
  * Chests hold known consumables, valuables and finds, gold and traps of whole numbers, a lock only
  * on a strongbox, gear only on a rack. Every monster kind, habitat, trader and prize exists, and
- * each trader stands where a hero can reach them.
+ * each trader stands where a hero can reach them; so does each villager, and only a quest won brings one there.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -238,7 +242,10 @@ export function validateQuest(q: QuestDef): string[] {
     if (!TRADERS[t.trader]) errs.push(`unknown trader ${String(t.trader)}`);
     if (!touchable(t.x, t.y, reach)) errs.push(`trader ${t.trader} cannot be reached`);
   }
-  for (const f of q.folk ?? []) if (!touchable(f.x, f.y, reach)) errs.push(`villager ${f.id} cannot be reached`);
+  for (const f of q.folk ?? []) {
+    if (!touchable(f.x, f.y, reach)) errs.push(`villager ${f.id} cannot be reached`);
+    for (const fact of [...(f.when?.has ?? []), ...(f.when?.not ?? [])]) if (!FOUGHT.has(fact)) errs.push(`villager ${f.id} waits for ${fact}, which no quest gives`);
+  }
   if (q.peaceful && (q.monsters.length || q.triggers?.length)) errs.push('a peaceful place has foes');
   for (const h of q.habitats ?? []) if (!HABITATS[h]) errs.push(`unknown habitat ${String(h)}`);
   if (q.depth !== undefined && !(Number.isInteger(q.depth) && q.depth >= 0 && q.depth <= MAX_DEPTH)) errs.push(`depth ${q.depth} is not 0 to ${MAX_DEPTH}`);

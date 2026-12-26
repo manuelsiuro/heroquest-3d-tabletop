@@ -1,6 +1,6 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, heroById, interactTargets, onBoard, pieceById, pieceTargets, questOf, reachable, touching, type InteractKind } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroById, interactTargets, onBoard, pieceById, pieceTargets, reachable, touching, type InteractKind } from '../../../engine/queries';
 import { canTravel, travelPath } from '../../../engine/travel';
 import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
@@ -119,7 +119,7 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   if (tileId == null) return null;
   const trader = s.explored[tileId] === 1 && s.traders.find((t) => t.y * b.w + t.x === tileId);
   if (trader) return metPick(s, hh, trader, tradersNear(s, b, hh).includes(trader), { trade: trader.id });
-  const folk = s.explored[tileId] === 1 && questOf(s).folk?.find((f) => f.y * b.w + f.x === tileId);
+  const folk = s.explored[tileId] === 1 && folkOf(s).find((f) => f.y * b.w + f.x === tileId);
   if (folk) return metPick(s, hh, folk, folkNear(s, b, hh).includes(folk), { talk: folk.id });
   const x = tileId % b.w;
   const y = Math.floor(tileId / b.w);

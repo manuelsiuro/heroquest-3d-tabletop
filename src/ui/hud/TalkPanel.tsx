@@ -8,6 +8,7 @@ import { greeting, nodeOf, pledge, replies } from '../../engine/talk';
 import type { GameState, HeroState } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
+import { replyText } from '../contentText';
 import { Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { Purse } from '../market/HeroBar';
@@ -61,7 +62,7 @@ export function TalkPanel(props: {
           return (
             <li key={`${node.id}.${r.id}`}>
               <button className="f-choice flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left" disabled={props.busy || poor} onClick={() => void answer(r)} data-autofocus={i === 0 ? true : undefined}>
-                <span className="min-w-0 flex-1 text-[0.98rem] leading-snug text-[#f0dcb4]">{t(`talk.${folk}.${node.id}.${r.id}`)}</span>
+                <span className="min-w-0 flex-1 text-[0.98rem] leading-snug text-[#f0dcb4]">{replyText(folk, node.id, r.id)}</span>
                 {gain && <span className="shrink-0 text-right text-[0.8rem] leading-tight text-[#e8c27a]">{gain}</span>}
                 {r.cost !== undefined && (
                   <span className={`f-num flex shrink-0 items-center gap-1 text-[0.86rem] ${poor ? 'text-[#ff9c86]' : 'text-[#e8c27a]'}`} title={poor ? t('shop.tooPoor') : undefined}>

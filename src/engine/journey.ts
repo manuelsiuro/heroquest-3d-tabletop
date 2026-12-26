@@ -162,9 +162,6 @@ export function returnBoard(c: Campaign, at: PlaceId = worldOf(c).at): string | 
 /** The place a quest is met at: the vale's own, or a chapter of the campaign. */
 export const placeOf = (quest: string): PlaceId | undefined => PLACE_IDS.find((p) => (PLACES[p].story ?? PLACES[p].quest) === quest);
 
-/** The village where somebody lives. */
-export const homeOf = (folk: FolkId): PlaceId => PLACE_IDS.find((p) => PLACES[p].village && WORLD_QUESTS.get(`vale.${p}`)!.folk?.some((f) => f.id === folk)) ?? VALE.start;
-
 /** Something worth walking to: the campaign's next chapter, a promise to keep, or thanks to collect. */
 export interface Errand {
   kind: 'story' | 'promise' | 'thanks';
@@ -177,7 +174,7 @@ export interface Errand {
 export function errands(c: Campaign): Errand[] {
   const w = worldOf(c);
   const chapter = QUESTS.find((q) => !c.completed.includes(q.id));
-  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: due ? homeOf(folk) : placeOf(quest) }));
+  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due, to }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: to }));
   if (chapter) out.unshift({ kind: 'story', quest: chapter.id, at: placeOf(chapter.id) });
   return out.filter((e): e is Errand => e.at !== undefined && w.seen.includes(e.at));
 }

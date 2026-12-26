@@ -1,6 +1,7 @@
 // What waits for the company: the campaign's next chapter, and the promises it made.
 import { questById } from '../../content/quests';
 import { PLACES, type PlaceId } from '../../content/world/places';
+import { ERRANDS } from '../../content/world/talks';
 import { placeOf, type Errand } from '../../engine/journey';
 import { t } from '../../i18n';
 import { Icon, type IconName } from '../forge/icons';
@@ -19,11 +20,12 @@ function words(e: Errand): string {
   const place = t(`place.${e.at}.name`);
   if (e.kind === 'story') return `${chapterName(questById(e.quest).order)} · ${place}`;
   const folk = t(`folk.${e.folk}.name`);
-  return e.kind === 'thanks' ? t('vale.promise.pay', { folk, place }) : t('vale.promise.open', { folk });
+  return e.kind === 'thanks' ? t('vale.promise.pay', { folk, place }) : `${t('vale.promise.open', { folk })} · ${place}`;
 }
 
-/** An errand's quest by name: a chapter's own, or a place's of the vale. */
+/** An errand by name: its own when it is only words, else its quest's (a chapter's own, or a place's of the vale). */
 function titleOf({ quest }: Errand): string {
+  if (ERRANDS[quest]) return t(`errand.${quest}`);
   const at = placeOf(quest);
   return questT(at && PLACES[at].story ? quest : `vale.${quest}`, 'title');
 }

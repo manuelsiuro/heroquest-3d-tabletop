@@ -4,7 +4,7 @@ import { EVENTS } from '../../content/events';
 import type { FoePlan } from '../../engine/ai';
 import { MONSTERS, isCreature } from '../../content/monsters';
 import { previewAttack, previewSpell } from '../../engine/combatPreview';
-import { attackTargets, boardOfState, canAct, monsterVisible, questOf, terrainOf, visibleOf } from '../../engine/queries';
+import { attackTargets, boardOfState, canAct, folkOf, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
 import { lootList } from '../chronicle';
@@ -46,7 +46,7 @@ export function groundTipAt(s: GameState, i: number) {
     loot: tipLoot(s, i),
     chest: s.chests.find((c) => !c.opened && c.y * w + c.x === i),
     trader: s.traders.find((x) => x.y * w + x.x === i),
-    folk: questOf(s).folk?.find((x) => x.y * w + x.x === i),
+    folk: folkOf(s).find((x) => x.y * w + x.x === i),
   };
   return Object.values(tip).some(Boolean) ? tip : null;
 }
