@@ -79,6 +79,7 @@ const MEDIA_ASSETS = Object.entries(MEDIA).map(([f, v]) => './' + f + '?v=' + v)
 const DEEP_ASSETS = __DEEP_ASSETS__;
 
 const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
+const isVoice = (p) => p.includes('/voice/');
 const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
 
 /** The address a media file is kept under: with the hash of its content. */
@@ -101,7 +102,7 @@ async function kept(media, url) {
   if (hit) return hit;
   const u = new URL(url);
   const v = u.searchParams.get('v');
-  const old = v && !isDeep(u.pathname) && (await media.match(u.origin + u.pathname, { ignoreVary: true }));
+  const old = v && !isDeep(u.pathname) && !isVoice(u.pathname) && (await media.match(u.origin + u.pathname, { ignoreVary: true }));
   if (!old) return undefined;
   const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', await old.clone().arrayBuffer()));
   if (![...sum].map((b) => b.toString(16).padStart(2, '0')).join('').startsWith(v)) return undefined;
@@ -122,8 +123,8 @@ async function mediaFile(e) {
     if (res.status === 200) e.waitUntil(keep(media, url, res.clone()).catch(() => {}));
     return res;
   } catch (err) {
-    // (an older take of a spoken line may say other words than those on screen)
-    const old = !url.includes('/voice/') && (await media.match(url, { ignoreSearch: true, ignoreVary: true }));
+    // (never an older recording of a spoken line: it may say other words than the screen)
+    const old = !isVoice(url) && (await media.match(url, { ignoreSearch: true, ignoreVary: true }));
     if (old) return old;
     throw err;
   }
