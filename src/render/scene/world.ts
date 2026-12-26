@@ -25,7 +25,7 @@ import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
 import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
-import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS, underWeather } from '../biomes';
+import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS, stageLight, underWeather } from '../biomes';
 import { FogOfWar } from './fog';
 import { OpenSky } from './sky';
 import { openGround } from './outside';
@@ -285,6 +285,7 @@ export class World {
     const biome = underWeather(atHour(BIOME_DEFS[this.q.biome], s.hour), this.opts.weather);
     this.biome = biome;
     this.lights.setBiome(biome, biome.lamp);
+    this.figs.stage = stageLight(biome);
     this.fog = new FogOfWar(b, biome.open ? biome.fog : undefined);
     this.fog.set(visible, s.explored, true);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)

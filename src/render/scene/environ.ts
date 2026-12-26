@@ -791,7 +791,7 @@ const FLOORS: Record<FloorKind, FloorDef> = {
   flooded: { base: '#4c5e60', alt: '#3f4f52', grout: '#10191a', turn: true, uneven: 0.7, draw: wetFloor },
   shrine: { base: '#8a7f78', alt: '#4f6a72', grout: '#1a1416', turn: false, uneven: 0.15, relief: 0.1, draw: mosaic },
   cell: { base: '#625c54', alt: '#514b45', grout: '#2a2119', turn: true, uneven: 1, draw: cobbles },
-  throne: { base: '#2f2a36', alt: '#a39c92', grout: '#0c0a0e', turn: false, checker: true, uneven: 0.05, relief: 0.1, draw: marble },
+  throne: { base: '#2f2a36', alt: '#827b7a', grout: '#0c0a0e', turn: false, checker: true, uneven: 0.05, relief: 0.1, draw: marble },
   grass: { base: '#2c2c20', alt: '#3a3426', grout: '#141410', turn: true, uneven: 0.9, draw: grass },
   gravel: { base: '#6e6a62', alt: '#7a6e5a', grout: '#22201c', turn: true, uneven: 0.6, draw: gravel },
   cave: { base: '#4e4a44', alt: '#5e5850', grout: '#141210', turn: true, uneven: 1, draw: caveFloor },
@@ -803,7 +803,7 @@ const FLOORS: Record<FloorKind, FloorDef> = {
   flags: { base: '#8f8676', alt: '#7d7567', grout: '#1f1b16', turn: true, uneven: 0.5, relief: 0.1, draw: ruinedMarble },
   meadow: { base: '#63763a', alt: '#8a8a48', grout: '#414c26', turn: true, uneven: 0.7, draw: turf },
   moss: { base: '#4a5a30', alt: '#6a5a38', grout: '#2e361e', turn: true, uneven: 0.9, draw: turf },
-  snow: { base: '#c4ccd4', alt: '#8c9298', grout: '#70767c', turn: true, uneven: 0.6, draw: snowfield },
+  snow: { base: '#b2bdc9', alt: '#8c9298', grout: '#70767c', turn: true, uneven: 0.6, draw: snowfield },
   trail: { base: '#8e7750', alt: '#a08c64', grout: '#5a4a30', turn: true, uneven: 0.6, draw: trail },
 };
 

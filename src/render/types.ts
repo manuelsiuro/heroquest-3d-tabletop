@@ -33,6 +33,10 @@ export interface Rig {
   setTint?(color: THREE.ColorRepresentation | null, amount?: number): void;
   /** A brief flash of colour over the figure (like a hit's red flash). */
   pulse?(color: THREE.ColorRepresentation, strength?: number): void;
+  /** The stage light on a figure alone (fill on its colours, rim along its upper edges), so it stands out from the board. */
+  setStageLight?(fill: number, rim: THREE.ColorRepresentation, rimAmount: number): void;
+  /** The ring painted round its base: whole on the heroes' side, notched on a foe (shape as well as colour tells them apart). */
+  setSide?(side: 'friend' | 'foe', color: THREE.ColorRepresentation): void;
   /** Called every frame. `time` is seconds since start; idle animation must be subtle. */
   update(dt: number, time: number): void;
   dispose(): void;

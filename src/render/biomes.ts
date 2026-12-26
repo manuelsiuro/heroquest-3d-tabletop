@@ -98,16 +98,16 @@ const DAYLIGHT = {
   sky: 0xcfe0ee,
   ground: 0x5a5438,
   hemi: 1.15,
-  key: 0xfff0d0,
-  keyIntensity: 2.3,
+  key: 0xfff4de,
+  keyIntensity: 2.9,
 };
 
 /** The other watches: dawn-gold mornings, copper dusks, blue nights by the moon. */
 const HOURS: Array<Hour | null> = [
-  { background: 0xc4b8a0, fog: 0xc4b8a0, fogDensity: 0.02, sky: 0xe6dcd0, ground: 0x57492f, hemi: 0.95, key: 0xffd9a0, keyIntensity: 2.1, lamp: 0, glow: 0.3 },
+  { background: 0xc4b8a0, fog: 0xc4b8a0, fogDensity: 0.02, sky: 0xe6dcd0, ground: 0x57492f, hemi: 0.95, key: 0xffd9a0, keyIntensity: 2.5, lamp: 0, glow: 0.3 },
   null,
-  { background: 0x75646c, fog: 0x75646c, fogDensity: 0.016, sky: 0xaaa4c0, ground: 0x3a2e2a, hemi: 0.85, key: 0xffa868, keyIntensity: 1.7, lamp: 0.6, glow: 0.8 },
-  { background: 0x111b2e, fog: 0x141f34, fogDensity: 0.022, sky: 0x6f8cc4, ground: 0x10141a, hemi: 0.95, key: 0xa8c0f4, keyIntensity: 1.5, lamp: 1, glow: 1 },
+  { background: 0x75646c, fog: 0x75646c, fogDensity: 0.016, sky: 0xaaa4c0, ground: 0x3a2e2a, hemi: 0.85, key: 0xffa060, keyIntensity: 1.9, lamp: 0.6, glow: 0.8 },
+  { background: 0x111b2e, fog: 0x141f34, fogDensity: 0.022, sky: 0x5f80cc, ground: 0x10141a, hemi: 0.68, key: 0x8cadff, keyIntensity: 1.15, lamp: 1, glow: 1 },
 ];
 
 export const BIOME_DEFS: Record<Biome, BiomeDef> = {
@@ -472,6 +472,15 @@ export function underWeather<B extends BiomeDef>(biome: B, weather: Weather = 'c
     return (r << 16) | (g << 8) | b;
   };
   return { ...biome, background: dull(biome.background), fog: dull(biome.fog), sky: dull(biome.sky), key: dull(biome.key), keyIntensity: biome.keyIntensity * w.sun, hemi: biome.hemi * 1.12, fogDensity: biome.fogDensity * w.haze, air: w.air, airColor: w.airColor };
+}
+
+/**
+ * The light the figures alone get, so heroes and foes stand out from the board in any setting:
+ * strong in the dark of the vaults, a touch under the sun; its rim takes the setting's sky colour.
+ */
+export function stageLight(biome: BiomeDef & { lamp: number }): { fill: number; rim: number; amount: number } {
+  if (!biome.open) return { fill: 0.42, rim: biome.sky, amount: 1.5 };
+  return { fill: 0.22 + 0.16 * biome.lamp, rim: biome.sky, amount: 0.5 + 0.4 * biome.lamp };
 }
 
 /** What a room theme brings to any setting (its paving is FLOORS in scene/environ.ts). */
