@@ -374,11 +374,7 @@ export function ValeScreen(props: {
 
       <div
         ref={panel}
-<<<<<<< HEAD
-        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? `left-0 px-2 ${meeting ? 'max-h-[64%]' : 'max-h-[52%]'}` : `top-0 justify-end pr-4 ${short ? 'w-[min(340px,42%)]' : 'w-[min(400px,36%)]'}`}`}
-=======
-        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? 'left-0 max-h-[52%] px-2' : `top-0 justify-end pr-4 ${short ? 'w-[min(24rem,47%)]' : 'w-[min(25rem,36%)]'}`}`}
->>>>>>> polish-ui
+        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? `left-0 px-2 ${meeting ? 'max-h-[64%]' : 'max-h-[52%]'}` : `top-0 justify-end pr-4 ${short ? 'w-[min(24rem,47%)]' : 'w-[min(25rem,36%)]'}`}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`justify-end gap-2 ${meeting ? 'hidden' : 'pointer-events-auto flex'} ${tall ? 'pr-1' : ''}`}>
@@ -411,11 +407,7 @@ export function ValeScreen(props: {
               <p className="f-kicker !text-[0.66rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
               <h2 className={`f-title leading-tight ${short ? 'text-[1.2rem]' : 'text-[1.45rem]'}`}>{t(`place.${sel}.name`)}</h2>
             </div>
-<<<<<<< HEAD
-            <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(words)}</p>
-=======
-            <p className={`text-[#e3d3b4] ${short ? 'text-[0.86rem] leading-snug' : 'text-[0.96rem] leading-relaxed'}`}>{t(again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`)}</p>
->>>>>>> polish-ui
+            <p className={`text-[#e3d3b4] ${short ? 'text-[0.86rem] leading-snug' : 'text-[0.96rem] leading-relaxed'}`}>{t(words)}</p>
             {quest && (
               <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">
                 <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
