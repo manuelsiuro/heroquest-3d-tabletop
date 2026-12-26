@@ -117,7 +117,7 @@ void main() {
   p.x += t * 0.12 * high;
   // rain is snow among the peaks
   float peak = texture2D(uVeil, onSheet(at)).g;
-  vClear = uRain * (0.16 + own.x * 0.16) * (own.y > 0.5 ? 1.0 : 0.25) * (1.0 - smoothstep(0.2, 0.45, peak));
+  vClear = uRain * (0.3 + own.x * 0.2) * (own.y > 0.5 ? 1.0 : 0.25) * (1.0 - smoothstep(0.2, 0.45, peak));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`,
         fragmentShader: /* glsl */ `

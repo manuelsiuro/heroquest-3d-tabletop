@@ -15,7 +15,7 @@ const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: n
   mist: { top: 0.35, rise: (r) => (r() - 0.5) * 0.03, size: 1.5, opacity: 0.022 },
   leaves: { top: 2.6, rise: (r) => -0.06 - r() * 0.12, size: 0.05, opacity: 0.8 },
   snow: { top: 3.2, rise: (r) => -0.16 - r() * 0.2, size: 0.05, opacity: 0.85 },
-  rain: { top: 3.4, rise: (r) => -5 - r() * 2, size: 0.42, opacity: 0.34, many: 2.2 },
+  rain: { top: 3.4, rise: (r) => -5 - r() * 2, size: 0.5, opacity: 0.75, many: 4 },
   ash: { top: 2.4, rise: (r) => -0.05 - r() * 0.1, size: 0.035, opacity: 0.3 },
 };
 
@@ -26,7 +26,7 @@ function streakTexture(): THREE.CanvasTexture {
   fade.addColorStop(0, 'rgba(255,255,255,0)');
   fade.addColorStop(1, 'rgba(255,255,255,1)');
   g.fillStyle = fade;
-  g.fillRect(31, 6, 2, 52);
+  g.fillRect(30, 6, 4, 52);
   return canvasTexture(c);
 }
 

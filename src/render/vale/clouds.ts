@@ -35,7 +35,7 @@ export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture
       // over the highest ground near it, so that no peak shows through
       const top = Math.max(...[-2, 0, 2].flatMap((dx) => [-2, 0, 2].map((dy) => land.height(px + dx, py + dy))));
       const [wx, wz] = toWorld(px, py);
-      spots.push({ x: px, y: py, at: new THREE.Vector3(wx, top + 0.16 + vnoise(px * 0.16, py * 0.16, 6) * 0.35 + r() * 0.1, wz), size: 0.6 + vnoise(px * 0.16, py * 0.16, 6) ** 2 * 0.6 + r() * 0.12 });
+      spots.push({ x: px, y: py, at: new THREE.Vector3(wx, top + 0.16 + vnoise(px * 0.16, py * 0.16, 6) * 0.35 + r() * 0.1, wz), size: 0.6 + vnoise(px * 0.16, py * 0.16, 6) ** 2 * 0.6 + r() * 0.12 + land.mountain(px, py) * 0.25 });
     }
   spots.sort((a, b) => a.at.z - b.at.z);
   const n = spots.length;
@@ -59,7 +59,7 @@ void main() {
   float size = thick < 0.02 ? 0.0 : spot.w * (0.72 + 0.28 * thick) * (1.0 + 0.03 * sin(t * 1.3));
   stand(at, vec2(size * 1.12, size * 0.92));
   // far from its edge the bank lies calm, in long swells of light and shade
-  vCalm = 0.55 * smoothstep(0.7, 1.0, thick);
+  vCalm = 0.3 * smoothstep(0.7, 1.0, thick);
   vTone *= 0.93 + 0.09 * sin(spot.x * 1.1 + sin(spot.z * 0.9) * 1.6) * sin(spot.z * 1.5 + spot.x * 0.4);
 }`,
     { spot, thick },

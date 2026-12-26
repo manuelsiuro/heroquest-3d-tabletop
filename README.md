@@ -84,7 +84,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
-| A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
+| A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -333,21 +333,39 @@ centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html
 ## Harrow Vale (the open air)
 
 The title menu's and the camp's **Harrow Vale** opens a region the campaign's company travels on a
-3D map (`render/vale/land.ts` the land, `valeMap.ts` the map; `ui/screens/Vale.tsx` the screen).
+3D map (`render/vale`, below; `ui/screens/Vale.tsx` the screen).
 What the company knows of it is `Campaign.world` (`engine/vale.ts`): the place, the day and its
 four watches, meals, what each place's deed gave, and *facts*: short strings the talks and quests
 add (`take:wolves`, `won:wolves`, `paid:wolves`) and everything else reads. `engine/journey.ts` is
 what the company does there: walk, camp, sleep, eat, pray, forage, dig.
 
-Its boards are ordinary quests under the open sky (the `village`, `forest` and `peaks` settings,
+Its boards are ordinary quests under the open sky (the `village`, `forest`, `peaks` and `streets` settings,
 `OPEN_AIR` in `engine/types.ts`), with ids that say all of it (`content/world/ids.ts`):
 `vale.<quest>@<level>` for a place's own, `wild.<land>@<level>.<seed>` for an ambush, made from its
 id like a delve floor (`content/world/wild.ts`). A `peaceful` board (the village) has no turns to
 fear and is left with `depart`.
 
+The map (`render/vale/`): `land.ts` is the lie of the land, its roads and the city's lanes and squares,
+and its painted ground; `ground.ts` the skins of land and water (rock and snow by slope and height, foam
+and shimmer); `things.ts` what stands where (a place's own scene, Varnhold's houses in rows along its
+streets) and `build.ts` raises it, with woods and reeds; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
+bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow of lamps and windows;
+`life.ts` birds, carts on the safe roads, sheep; `falling.ts` leaves, snow, rain; `hours.ts` the light of
+each watch and weather, as uniforms they all share. `valeMap.ts` ties them to the view, the company and
+the frame loop. Nearly all that moves is moved by its shader; shadows are drawn again only when the view, the light or
+the company change, so whatever lives there has a soft patch under it instead. A normal view is some 50 draw
+calls and 0.3 to 0.55 M triangles on high; trees under thick cloud are left out.
+
+The weather (`content/world/weather.ts`) goes by the day alone and changes no rule: `weatherOf(day)` for the
+map, `weatherOn(day, land)` for a board (rain is snow in the peaks), given to the `World` as its `weather`
+option (`underWeather` in `biomes.ts`). See any: `/dev/environments.html?quest=wild.streets@4.77&hour=2&weather=rain`.
+
+The `streets` setting is the dead city: `scene/deadStreets.ts` turns the rock's edge into broken house fronts
+(`models/deadHouses.ts`, the same houses as the map's) with burnt rooms behind, and more ruins beyond the board.
+
 East of the vale lies Varnhold, with a ruin over each of the campaign's ten chapters (a place's `story`).
 A chapter won, wherever it was played, is a `won:<chapter>` fact (`recall`) that opens the next ruin, and
-changes its own (`when` in `valeMap.ts`; its models are `render/models/ruins.ts`). A chapter begun on the
+changes its own (`when` in `things.ts`; its models are `render/models/ruins.ts`). A chapter begun on the
 map comes back to it (`World.chapter`, `setOutOn`, `fromMap`); from the camp's war table it is the same quest
 and counts the same. `scripts/dev/valeRun.ts` gives the bot's win rate on each.
 

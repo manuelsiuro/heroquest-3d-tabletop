@@ -57,7 +57,7 @@ export function woolTexture(px: number): THREE.DataTexture {
         const k = ((j + oy) * W + i + ox) * 4;
         data[k] = 127.5 - (gx / len) * 127;
         data[k + 1] = 127.5 - (gy / len) * 127;
-        data[k + 2] = Math.min(1, high[j * px + i] / 0.46) * 255;
+        data[k + 2] = Math.max(0, Math.min(1, high[j * px + i] / 0.46)) * 255;
         data[k + 3] = thick[j * px + i] * 255;
       }
   }
@@ -80,7 +80,7 @@ void main() {
   vec4 t = texture2D(uWool, vUv);
   // fine strands, for whoever comes close
   float strand = vnoise(vUv * vec2(74.0, 58.0)) * 0.6 + vnoise(vUv * vec2(140.0, 170.0)) * 0.4 - 0.5;
-  t.a += strand * 0.22 * (1.0 - t.a);
+  t.a += strand * 0.22 * (1.0 - t.a) * smoothstep(0.05, 0.3, t.a);
   t.b += strand * 0.16;
   // where it thins out, only the thick of the wool is left
   float a = smoothstep(vThin, vThin + 0.42, t.a) * vClear;
