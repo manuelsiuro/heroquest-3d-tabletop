@@ -28,22 +28,25 @@ export function setOutOn(c: Campaign, questId: string, onMap: boolean): Campaign
   return c.world?.chapter === chapter ? c : { ...c, world: { ...worldOf(c), chapter } };
 }
 
-const withWorld = (c: Campaign, world: World): Campaign => ({ ...c, world });
+export const withWorld = (c: Campaign, world: World): Campaign => ({ ...c, world });
 
 /** The map was explained to the company. */
 export const explained = (c: Campaign): Campaign => withWorld(c, { ...worldOf(c), told: true });
 
 /** An empty stomach: an ill omen rests on the next quest, whatever blessed it. */
-const fed = (c: Campaign, { world, hungry }: { world: World; hungry: boolean }): Campaign => (hungry ? { ...withWorld(c, world), blessing: 'omen' } : withWorld(c, world));
+export const fed = (c: Campaign, { world, hungry }: { world: World; hungry: boolean }): Campaign => (hungry ? { ...withWorld(c, world), blessing: 'omen' } : withWorld(c, world));
 
 /** How far the company has come, as a campaign order: its chapters won, and half the vale's quests. */
 const companyLevel = (c: Campaign): number =>
   Math.min(9, c.completed.length + Math.floor(worldOf(c).facts.filter((f) => WORLD_QUESTS.has(f.replace('won:', 'vale.'))).length / 2));
 
-/** Walks to the next place of its way (refused with foes on the road). */
+/** Foes or a stranger stand in the way: that comes first. */
+const halted = (w: World) => Boolean(w.ambush ?? w.meeting);
+
+/** Walks to the next place of its way (refused with somebody on the road). */
 export function walkTo(c: Campaign, to: PlaceId): Campaign {
   const w = worldOf(c);
-  return w.ambush ? c : fed(c, walkRoad(w, to, c.started, Math.max(1, companyLevel(c))));
+  return halted(w) ? c : fed(c, walkRoad(w, to, c.started, Math.max(1, companyLevel(c))));
 }
 
 /** Slips away from an ambush: back where it came from, a watch later. */
@@ -55,7 +58,7 @@ export function flee(c: Campaign): Campaign {
 const untilMorning = (w: World) => VALE.watches - w.watch;
 
 /** Sleeps by the road until morning (a new day: a meal). */
-export const makeCamp = (c: Campaign): Campaign => (worldOf(c).ambush ? c : fed(c, passTime(worldOf(c), untilMorning(worldOf(c)))));
+export const makeCamp = (c: Campaign): Campaign => (halted(worldOf(c)) ? c : fed(c, passTime(worldOf(c), untilMorning(worldOf(c)))));
 
 const villageOf = (c: Campaign) => PLACES[worldOf(c).at].village;
 
@@ -130,7 +133,7 @@ export function cannotDo(c: Campaign): string | null {
 export function deedDone(c: Campaign): { campaign: Campaign; gains: DeedGain[] } | null {
   const w = worldOf(c);
   const { deed } = PLACES[w.at];
-  if (!deed || w.ambush || !deedReady(w) || cannotDo(c)) return null;
+  if (!deed || halted(w) || !deedReady(w) || cannotDo(c)) return null;
   const begun: World = { ...w, deeds: { ...w.deeds, [w.at]: w.day }, ...(isWork(deed) ? { worked: { ...w.worked, [w.at]: c.market.visit } } : {}) };
   // the time first, then what it brings: a blessing prayed for past midnight outlives an empty stomach
   const after = fed(deed.cost ? companyPays(c, deed.cost) : c, passTime(begun, deed.watches));
