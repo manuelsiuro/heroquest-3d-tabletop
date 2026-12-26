@@ -69,7 +69,7 @@ export class TileOverlay {
       uniforms: { uTime: { value: 0 }, uColorblind: { value: 0 } },
       transparent: true,
       depthWrite: false,
-      // glows on a dark floor and still covers a pale one (snow, marble), where light alone would vanish
+      // a mark is a bright line in a dark contour: one of the two stands out on any floor, warm brick or snow
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -100,7 +100,12 @@ export class TileOverlay {
         void main() {
           vec2 q = abs(vUv - 0.5) * 2.0;
           float box = max(q.x, q.y);
-          float edge = smoothstep(0.62, 0.93, box) * (1.0 - smoothstep(0.93, 1.0, box));
+          // the frame: a line at least a pixel and a half wide, however far or low the picture's resolution
+          float px = fwidth(box);
+          float hw = max(vPat > 0.5 && vPat < 1.5 ? 0.045 : 0.07, 0.75 * px);
+          float at = 0.98 - hw - px;
+          float edge = 1.0 - smoothstep(hw - 0.5 * px, hw + 0.5 * px, abs(box - at));
+          float ink = 0.0;
           float fill = 0.16 * (1.0 - smoothstep(0.0, 0.95, box));
           float pulse = 0.85 + 0.15 * sin(uTime * 3.0);
           float alpha = (edge * 0.9 + fill) * pulse;
@@ -132,32 +137,36 @@ export class TileOverlay {
             vec2 p = vUv - 0.5;
             float pat = 0.0;
             if (vPat < 1.5) {
-              vec2 g = abs(fract(vUv * 4.0) - 0.5);
-              pat = (1.0 - smoothstep(0.12, 0.24, g.x + g.y)) * 0.55;
+              vec2 g = abs(fract(vUv * 3.0) - 0.5);
+              pat = 1.0 - smoothstep(0.2, 0.32, g.x + g.y);
             } else if (vPat < 2.5) {
               float r = length(p) * 2.0;
               float ang = atan(p.y, p.x);
               float dash = step(0.0, sin(ang * 6.0));
-              pat = smoothstep(0.42, 0.52, r) * (1.0 - smoothstep(0.58, 0.68, r)) * dash * 0.85;
+              pat = smoothstep(0.42, 0.52, r) * (1.0 - smoothstep(0.58, 0.68, r)) * dash;
             } else if (vPat < 3.5) {
               float d1 = abs(fract((vUv.x + vUv.y) * 3.5) - 0.5);
               float d2 = abs(fract((vUv.x - vUv.y) * 3.5) - 0.5);
-              pat = max(1.0 - smoothstep(0.06, 0.14, d1), 1.0 - smoothstep(0.06, 0.14, d2)) * 0.55;
+              pat = max(1.0 - smoothstep(0.06, 0.14, d1), 1.0 - smoothstep(0.06, 0.14, d2)) * 0.85;
             } else if (vPat < 4.5) {
               float d1 = abs(fract((vUv.x + vUv.y) * 3.0) - 0.5);
-              pat = (1.0 - smoothstep(0.08, 0.18, d1)) * 0.7;
+              pat = (1.0 - smoothstep(0.08, 0.18, d1)) * 0.9;
             } else if (vPat < 5.5) {
               float c = step(0.52, min(q.x, q.y)) * step(box, 0.92);
-              pat = c * 0.85;
+              pat = c;
             } else {
               float inner = smoothstep(0.42, 0.52, box) * (1.0 - smoothstep(0.52, 0.62, box));
               pat = inner * 0.9;
             }
-            alpha = (edge * 0.78 + fill * 0.65 + pat) * pulse;
+            // (the floor between the marks dims, so the pattern reads on a busy one)
+            ink = 0.38 * (1.0 - smoothstep(0.9, 1.0, box));
+            alpha = (max(edge * 0.9, pat * 0.85 * step(box, at - hw)) + fill * 0.5) * pulse;
           }
-          // a soft dark band under the frame: unseen on a dark floor, a contour on a pale one
-          float band = smoothstep(0.5, 0.8, box) * (1.0 - smoothstep(0.97, 1.0, box));
-          gl_FragColor = vec4(vCol * alpha, min(1.0, alpha * 0.72 + band * 0.3));
+          float band = smoothstep(at - hw - 0.2, at - hw, box) * 0.5;
+          gl_FragColor = vec4(vCol, clamp(max(smoothstep(0.1, 0.75, alpha), max(band, ink)), 0.0, 1.0));
+          // (drawn straight to the screen on the low tier: the same gold as through the higher tiers' picture)
+          #include <colorspace_fragment>
+          gl_FragColor.rgb *= alpha;
         }`,
     });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, n);
@@ -176,9 +185,9 @@ export class TileOverlay {
       colors.set(i, new THREE.Color(c).multiplyScalar(mul));
       pats.set(i, pat);
     };
-    for (const i of h.reach ?? []) set(i, 0xe2ac48, 0.56, 1);
+    for (const i of h.reach ?? []) set(i, 0xffc861, 0.95, 1);
     for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8, 2);
-    for (const i of h.aoe ?? []) set(i, 0xff6b2b, 0.92, 3);
+    for (const i of h.aoe ?? []) set(i, 0xff8b3a, 0.95, 3);
     for (const i of h.path ?? []) set(i, 0xffd27a, 1.1, 0);
     for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1, 4);
     // braziers and shrines within reach of the active hero, when nothing else is asked
