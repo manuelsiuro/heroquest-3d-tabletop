@@ -374,6 +374,8 @@ const readRaw = (key: string): string | null => {
   }
 };
 function restoreRaw(key: string, v: string | null) {
+  // (what was never replaced is not touched: storage may refuse to take it again)
+  if (readRaw(key) === v) return;
   remove(key);
   if (v === null || held(key)) return;
   try {

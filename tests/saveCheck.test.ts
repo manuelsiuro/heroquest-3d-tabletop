@@ -174,6 +174,13 @@ describe('a storage that refuses', () => {
     };
     expect(st.importSaveData(exported())).toBe('full');
     expect(new Map(mem)).toEqual(before);
+    // nor when the campaign itself cannot be written any more
+    localStorage.setItem = (k, v) => {
+      if (k === st.KEYS.campaign) throw new Error('QuotaExceededError');
+      set(k, v);
+    };
+    expect(st.importSaveData(exported())).toBe('full');
+    expect(new Map(mem)).toEqual(before);
     localStorage.setItem = set;
     expect(st.importSaveData(exported())).toBe('ok');
     expect(st.loadCampaign()).toEqual(campaign(8));
