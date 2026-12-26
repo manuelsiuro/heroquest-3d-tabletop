@@ -119,6 +119,9 @@ describe('meetings on the road', () => {
     const shown = (facts: string[]) => settle(at(facts), 'a').gains.flatMap((g) => (g.t === 'place' ? [g.at] : []));
     expect(shown([])).toEqual(['weir', 'hermit']);
     expect(shown(['know:hermit'])).toEqual(['weir']);
+    // from the Crown both were seen: nobody sells the way there
+    expect(shown(['won:crown'])).toEqual([]);
+    expect(MEETINGS.scholar.when?.not).toContain('won:crown');
   });
 
   it('are the same however often a save is loaded, and end the same', () => {

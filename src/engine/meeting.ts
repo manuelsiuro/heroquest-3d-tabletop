@@ -12,8 +12,8 @@ import { arrive, passTime, recall, type World } from './vale';
 
 export type MeetGain = RoadGain | { t: 'food'; n: number } | { t: 'scout'; n: number } | { t: 'place'; at: PlaceId } | { t: 'mark' };
 
-/** A place somebody would show that is already on the company's map. */
-export const known = (w: World, e: MeetEffect): boolean => e[0] === 'place' && w.facts.includes(`know:${e[1]}`);
+/** A place somebody would show that is already on the company's map (told of before, or seen from the Crown). */
+export const known = (w: World, e: MeetEffect): boolean => e[0] === 'place' && (w.facts.includes(`know:${e[1]}`) || w.seen.includes(e[1]));
 
 /** Why the company cannot choose this, or null. */
 export function cannotSettle(c: Campaign, choice: RoadChoice): string | null {
