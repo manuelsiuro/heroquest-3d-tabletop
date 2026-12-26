@@ -44,7 +44,8 @@ Meetings (`src/content/world/meetings.ts`, texts `meet.<id>`): strangers with a 
 - **Pip Farrow**, peddler: helped (`axle`) he repays; robbed (`robbed`) he brings his cousins.
 - **The quarry giant** (`giant`): let sleep, he says thank you. **The grey wolf** (`wolf`): freed, she guides.
 - **The family with the bed** (`family`): had a cellar in the ruins until something knocked; later they have a hut.
-- Met once: the piper, the sphinx (footsteps), the goose of the barrow, the light in the mist, the goblin of the TOLE, the king's last guard, the one-eyed shepherd whom the beacon keeps awake, the dead scholar.
+- Three visits each: **the goblin** (TOLE, then TOLL, then a book), **the sphinx** (footsteps, tomorrow, death), **the piper**, **the one-eyed shepherd** whom the beacon keeps awake.
+- Met once: the goose of the barrow, the light in the mist, the king's last guard, the dead scholar.
 
 Three places are on no map until somebody tells of them: **the eel weir** (*la pêcherie d'anguilles*; a box of letters to a daughter), **the hermit's rock** (*le rocher de l'ermite*; an old bird with a beak and one chair), **the wyrm's bones** (*les os du dragon*; a moth keeps what people leave there). Pip and the scholar know the weir; the piper and the scholar the hermit; the hermit and the wolf the bones.
 
