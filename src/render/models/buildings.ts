@@ -12,7 +12,7 @@ import { lumpy } from './nature';
 
 type Geo = THREE.BufferGeometry;
 
-export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'stone' | 'mossy' | 'earth' | 'canvas' | 'iron' | 'window' | 'fire';
+export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'stone' | 'mossy' | 'earth' | 'canvas' | 'iron' | 'window' | 'fire' | 'brick' | 'soot' | 'char' | 'cloth';
 
 /** `window` and `fire` glow: windows by the hour, a fire always. */
 export const BUILDING_MATS: Record<BuildingMat, () => THREE.MeshStandardMaterial> = {
@@ -28,6 +28,11 @@ export const BUILDING_MATS: Record<BuildingMat, () => THREE.MeshStandardMaterial
   iron: () => metalMaterial('blackiron'),
   window: () => glowMaterial('#ffb45a', 1.6),
   fire: () => glowMaterial('#ff7a2a', 3),
+  // the dead city's
+  brick: () => stoneMaterial('#8a6a5a'),
+  soot: () => stoneMaterial('#4a4540'),
+  char: () => stoneMaterial('#2a2522'),
+  cloth: () => clothMaterial('#8a2f26'),
 };
 
 export interface Building {

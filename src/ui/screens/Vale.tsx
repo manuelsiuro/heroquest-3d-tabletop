@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { paidReward } from '../../content/difficulty';
 import { questById, QUESTS } from '../../content/quests';
 import { PLACE_IDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
+import { weatherOf } from '../../content/world/weather';
 import { companyGold, type Campaign } from '../../engine/campaign';
 import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, makeCamp, questHere, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
 import { promises } from '../../engine/talk';
@@ -131,7 +132,7 @@ export function ValeScreen(props: {
   const way = useMemo(() => (sel === w.at || w.ambush ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {
     lay();
-    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
+    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, weather: weatherOf(w.day), beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
     // `lay` reads the layout as it is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, c.completed, way, walking, tall, quality]);
