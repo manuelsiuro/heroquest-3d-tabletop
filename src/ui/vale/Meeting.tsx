@@ -100,7 +100,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
             ))}
           </ul>
         ) : (
-          <ul className="flex flex-col gap-1.5 sm:gap-2">
+          <ul className="flex flex-col gap-1.5 sm:gap-2 [@media(max-height:520px)]:!gap-1">
             {riddle && <li className="text-[0.82rem] leading-snug text-[#cdbb98] italic">{t('meet.riddle')}</li>}
             {ROAD_OPTIONS.map((o, i) => {
               const opt = meetOption(id, o);
@@ -108,7 +108,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
               const costs = [opt.watches && t('vale.gives.time', { n: opt.watches }), opt.meals && t('meet.cost.meals', { n: opt.meals }), opt.gold && t('road.gain.gold', { n: roadGold(c, opt.gold) })].filter(Boolean);
               return (
                 <li key={o}>
-                  <button className="f-socket f-slot w-full !min-h-11 !items-start !justify-start !gap-0.5 px-3 py-1.5 text-left disabled:opacity-55 sm:px-3.5 sm:py-2" disabled={Boolean(why)} onClick={() => onPick(o)} data-first={i === 0 && !why ? true : undefined}>
+                  <button className={`f-socket f-slot w-full !min-h-11 !items-start !gap-0.5 px-3 py-1.5 text-left disabled:opacity-55 sm:px-3.5 sm:py-2 [@media(max-height:520px)]:!py-0.5 ${riddle ? '!justify-center' : '!justify-start'}`} disabled={Boolean(why)} onClick={() => onPick(o)} data-first={i === 0 && !why ? true : undefined}>
                     <span className="block text-[0.86rem] leading-tight text-[#f0dcb4] sm:text-[0.95rem] [@media(max-height:520px)]:!text-[0.84rem]">{t(`meet.${id}.${o}`)}</span>
                     {/* the price, what it brings and what it may cost, on as few lines as they need */}
                     <span className="flex flex-wrap items-center gap-x-3 font-[family-name:var(--font-book)] text-[0.8rem] leading-snug font-normal tracking-normal normal-case">
