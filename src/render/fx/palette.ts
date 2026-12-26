@@ -1,4 +1,5 @@
 // The effects' palette: linear, HDR colours (a multiplier above 1 makes additive sparks glow).
+// Kept low enough that a blast still shows its colour, and the figure inside it.
 
 import * as THREE from 'three';
 
@@ -10,9 +11,9 @@ export function L(hex: string, k = 1): RGB {
   return [c.r * k, c.g * k, c.b * k];
 }
 
-export const FIRE_HOT = L('#fff1c4', 7);
-export const FIRE = L('#ffb347', 5);
-export const EMBER = L('#ff7a2a', 4);
+export const FIRE_HOT = L('#ffe0a0', 3.4);
+export const FIRE = L('#ffa63a', 3);
+export const EMBER = L('#ff7a2a', 3);
 export const FIRE_DEEP = L('#d23a0c', 1.4);
 // Large overlapping additive flame sprites need far less energy than sparks.
 export const FLAME_HOT = L('#ffd99a', 1.5);
@@ -22,12 +23,12 @@ export const SMOKE = L('#4a4038', 1);
 export const SMOKE_END = L('#1c1816', 1);
 export const ASH = L('#8d857c', 1);
 export const ASH_DARK = L('#3a3530', 1);
-export const FROST_CORE = L('#eaf7ff', 5);
-export const FROST = L('#7fb8ff', 3);
+export const FROST_CORE = L('#cfeaff', 2.6);
+export const FROST = L('#7fb8ff', 2.4);
 export const FROST_DEEP = L('#3a6fd8', 1.2);
 export const MIST = L('#d6ecff', 1);
 export const MIST_GLOW = L('#9cc8ff', 0.6);
-export const STORM_CORE = L('#f4f2ff', 7);
+export const STORM_CORE = L('#e6e6ff', 4);
 export const STORM = L('#9db8ff', 3);
 export const STORM_VIOLET = L('#b48cff', 2.5);
 export const BOLT_TINT = L('#7f9cff', 1.7);

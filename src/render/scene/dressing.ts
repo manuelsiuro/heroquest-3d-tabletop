@@ -15,6 +15,8 @@ import type { Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { earthMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
 import { tileToWorld } from './tiles';
+import { BOARD_RENDER_ORDER } from '../models/kit';
+import { bow, type CutawayUniforms } from './cutaway';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
@@ -53,6 +55,9 @@ function spots(b: Board, rockTiles: number[], margin: number): Spot[] {
     }
   return out;
 }
+
+/** A plane that runs under the whole board draws before it, so the stairs and the pits cut through it too. */
+const UNDER_ORDER = BOARD_RENDER_ORDER - 1;
 
 /** A plane over the board and its margin, its texture repeating every `rep` units. */
 function groundPlane(b: Board, y: number, rep: number, extra = 24): THREE.BufferGeometry {
@@ -166,6 +171,7 @@ function yard(k: Kit, b: Board, list: Spot[], seed: number, bed: THREE.Material 
       const ground = new THREE.Mesh(k.geo(groundPlane(b, -0.012, 2)), k.mat(bed));
       ground.receiveShadow = true;
       ground.name = 'ground';
+      ground.renderOrder = UNDER_ORDER;
       k.group.add(ground);
     } else {
       k.inst('ground-tiles', k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2)), k.mat(bed), list.length, (o, i) => {
@@ -565,8 +571,8 @@ function caveDressing(b: Board, rockTiles: number[], seed: number, fog: FogOfWar
 }
 
 /** Dresses the ground beyond the map of an open-air or drowned setting. */
-function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, bed: THREE.Material | null, area?: { x0: number; y0: number; x1: number; y1: number }): OutsideDressing {
-  const k = new Kit(fog, q === 'high');
+function buildOutside(kind: 'yard' | 'drowned' | 'ruin', b: Board, rockTiles: number[], biome: BiomeDef, q: Quality, seed: number, fog: FogOfWar, cut: CutawayUniforms, bed: THREE.Material | null, area?: { x0: number; y0: number; x1: number; y1: number }): OutsideDressing {
+  const k = new Kit(fog, q === 'high', cut);
   k.group.name = `outside:${kind}`;
   const list = outsideSpots(b, rockTiles, q === 'low' ? 4 : MARGIN, area);
   let update: (time: number) => void = () => {};
@@ -616,7 +622,7 @@ function isNearFloor(b: Board, i: number): boolean {
 /** Forge exterior: charred basalt bed, jagged slag rocks, and glowing molten magma fissures. */
 function forgeOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
-  const k = new Kit(fog, quality === 'high');
+  const k = new Kit(fog, quality === 'high', ctx.cut);
   k.group.name = 'outside:forge';
   const r = rng(seed + 411);
   const list = outsideSpots(b, rockTiles, quality === 'low' ? 3 : 6, area);
@@ -643,7 +649,10 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
   // Recessed molten plane underneath fissure gaps (chunk-safe: instanced quads on rock tiles when chunked)
   if (!area) {
     const plane = k.inst('magma-plane', k.geo(groundPlane(b, -0.09, 8, 12)), magmaMat, 1, () => {});
-    if (plane) plane.userData.noAO = true;
+    if (plane) {
+      plane.userData.noAO = true;
+      plane.renderOrder = UNDER_ORDER;
+    }
   } else {
     const qGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
     const qMesh = k.inst('magma-tiles', qGeo, magmaMat, rockTiles.length, (o, idx) => {
@@ -711,7 +720,7 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
 /** Mine exterior: earthen rock bed, boulders, timbered shaft frames, and metallic ore veins. */
 function mineOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
-  const k = new Kit(fog, quality === 'high');
+  const k = new Kit(fog, quality === 'high', ctx.cut);
   k.group.name = 'outside:mine';
   const r = rng(seed + 521);
   const rockMat = k.mat(rockMaterial(biome.rock));
@@ -811,7 +820,7 @@ function mineOutside(ctx: OutsideCtx): OutsideDressing {
 /** Flooded exterior: stone quay embankments, recessed animated canals, mossy pilings, drifting planks. */
 function floodedOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
-  const k = new Kit(fog, quality === 'high');
+  const k = new Kit(fog, quality === 'high', ctx.cut);
   k.group.name = 'outside:flooded';
   const r = rng(seed + 613);
   const water = k.mat(waterMaterial().clone());
@@ -908,7 +917,7 @@ function floodedOutside(ctx: OutsideCtx): OutsideDressing {
 /** Throne exterior: deep obsidian chasm void with towering abyssal pillars and pulsing rune bands. */
 function throneOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
-  const k = new Kit(fog, quality === 'high');
+  const k = new Kit(fog, quality === 'high', ctx.cut);
   k.group.name = 'outside:throne';
   const r = rng(seed + 709);
   const obsidianMat = k.mat(stoneMaterial('#211d28'));
@@ -925,7 +934,8 @@ function throneOutside(ctx: OutsideCtx): OutsideDressing {
 
   // Abyssal chasm floor far beneath the dungeon
   if (!area) {
-    k.inst('abyss-floor', k.geo(groundPlane(b, -0.35, 10, 20)), voidMat, 1, () => {});
+    const floor = k.inst('abyss-floor', k.geo(groundPlane(b, -0.35, 10, 20)), voidMat, 1, () => {});
+    if (floor) floor.renderOrder = UNDER_ORDER;
   } else {
     const vGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
     k.inst('abyss-tiles', vGeo, voidMat, rockTiles.length, (o, idx) => {
@@ -956,7 +966,7 @@ function throneOutside(ctx: OutsideCtx): OutsideDressing {
       new THREE.CylinderGeometry(0.35, 0.25, 0.22, seg, 1).translate(0, 4.07, 0),
     ]),
   );
-  const bandGeo = k.geo(new THREE.TorusGeometry(0.285, 0.028, 6, seg).rotateX(Math.PI / 2));
+  const bandGeo = k.geo(new THREE.TorusGeometry(0.285, 0.028, 6, seg).rotateX(Math.PI / 2).translate(0, 1.55, 0)); // from the foot, as the pillar is, so both shrink as one
   const heights = pillarSpots.map(() => 0.45 + r() * 0.95);
 
   k.inst('abyssal-pillars', colGeo, obsidianMat, pillarSpots.length, (o, i) => {
@@ -969,15 +979,16 @@ function throneOutside(ctx: OutsideCtx): OutsideDressing {
 
   const bands = k.inst('abyssal-rune-bands', bandGeo, runeMat, pillarSpots.length, (o, i) => {
     const s = pillarSpots[i];
-    o.position.set(s.x, -0.35 + 1.55 * heights[i], s.z);
-    o.scale.set(0.95, 1, 0.95);
+    o.position.set(s.x, -0.35, s.z);
+    o.scale.set(0.95, heights[i], 0.95);
   });
   if (bands) bands.userData.noAO = true;
+  const glow = (bands?.material ?? runeMat) as THREE.MeshStandardMaterial;
 
   return {
     group: k.group,
     update(time) {
-      runeMat.emissiveIntensity = 1.25 + 0.42 * Math.sin(time * 0.95);
+      glow.emissiveIntensity = 1.25 + 0.42 * Math.sin(time * 0.95);
     },
     dispose: () => k.dispose(),
   };
@@ -986,7 +997,7 @@ function throneOutside(ctx: OutsideCtx): OutsideDressing {
 /** Gatehouse exterior: rubble bed and breached roof masonry / fallen arch ribs framing moonlit shafts. */
 function breachOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, biome, quality, seed, fog, area } = ctx;
-  const k = new Kit(fog, quality === 'high');
+  const k = new Kit(fog, quality === 'high', ctx.cut);
   k.group.name = 'outside:breach';
   const r = rng(seed + 823);
   const stoneMat = k.mat(stoneMaterial(biome.stone));
@@ -1065,7 +1076,10 @@ function rockOutside(ctx: OutsideCtx, cave: boolean): OutsideDressing | null {
   spikeGeo.translate(0, 0.3, 0);
   owned.push(spikeGeo);
   const spikeTiles = quality === 'low' ? [] : rockTiles.filter(() => rs() < (cave ? 0.5 : 0.16));
-  const spikes = new THREE.InstancedMesh(spikeGeo, rockMat, Math.max(1, spikeTiles.length));
+  const spikeMat = fog.apply(bow(rockMaterial(biome.rock, quality === 'low' ? undefined : biome.rockGlow).clone(), ctx.cut));
+  owned.push(spikeMat);
+  const spikes = new THREE.InstancedMesh(spikeGeo, spikeMat, Math.max(1, spikeTiles.length));
+  spikes.userData.noAO = true;
   spikes.count = spikeTiles.length;
   const floorAt = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
   rockTiles.forEach((i, k) => {
@@ -1141,9 +1155,9 @@ function rockOutside(ctx: OutsideCtx, cave: boolean): OutsideDressing | null {
 export const OUTSIDES: Record<Outside, (ctx: OutsideCtx) => OutsideDressing | null> = {
   rock: (c) => rockOutside(c, false),
   cave: (c) => rockOutside(c, true),
-  yard: (c) => buildOutside('yard', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, earthMaterial(c.biome.rock), c.area),
-  drowned: (c) => buildOutside('drowned', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null, c.area),
-  ruin: (c) => buildOutside('ruin', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, null, c.area),
+  yard: (c) => buildOutside('yard', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, c.cut, earthMaterial(c.biome.rock), c.area),
+  drowned: (c) => buildOutside('drowned', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, c.cut, null, c.area),
+  ruin: (c) => buildOutside('ruin', c.b, c.rockTiles, c.biome, c.quality, c.seed, c.fog, c.cut, null, c.area),
   forge: forgeOutside,
   mine: mineOutside,
   flooded: floodedOutside,

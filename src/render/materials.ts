@@ -470,8 +470,12 @@ export function paintMaterial(color: string, roughness = 0.6, metalness = 0): TH
   return m;
 }
 
-/** A soft radial sprite texture (contact shadows, glows, particles). */
-export function radialTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 64): THREE.CanvasTexture {
+/** The plain soft white dot, shared: the air of every board, smoke and shades all draw with it. */
+let softDot: THREE.CanvasTexture | null = null;
+
+/** A soft radial sprite texture (contact shadows, glows, particles); with no arguments, the shared white dot. */
+export function radialTexture(inner?: string, outer = 'rgba(255,255,255,0)', size = 64): THREE.CanvasTexture {
+  if (inner === undefined) return (softDot ??= radialTexture('rgba(255,255,255,1)'));
   const t = canvasTexture(radialCanvas([[0, inner], [1, outer]], size), { anisotropy });
   textures.push(t);
   return t;
@@ -482,4 +486,5 @@ export function disposeMaterials() {
   cache.clear();
   textures.forEach((t) => t.dispose());
   textures.length = 0;
+  softDot = null;
 }

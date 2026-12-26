@@ -100,8 +100,8 @@ export class Furnishings {
   private shafts: LightShaft[] = [];
   private owned: THREE.BufferGeometry[] = [];
   /** Shared shader-clipped materials for doors and portcullises (keeps PropBatcher batching intact). */
-  private doorCutMats = new Map<THREE.Material, THREE.Material>();
-  private doorDepthMat: THREE.MeshDepthMaterial | null = null;
+  private doorCutMats = { plain: new Map<THREE.Material, THREE.Material>(), secret: new Map<THREE.Material, THREE.Material>() };
+  private doorDepthMats: { plain?: THREE.MeshDepthMaterial; secret?: THREE.MeshDepthMaterial } = {};
   private b: Board;
   private q: QuestDef;
   private level: THREE.Group;
@@ -231,15 +231,17 @@ export class Furnishings {
   }
 
   /** Applies shared fragment-shader cutaway clipping to a door or portcullis root. */
-  private applyDoorCutaway(root: THREE.Object3D) {
+  private applyDoorCutaway(root: THREE.Object3D, secret = false) {
     const u = this.boardMeshes.cutaway;
-    this.doorDepthMat ??= doorCutawayDepth(u);
+    const kind = secret ? 'secret' : 'plain';
+    const cut = this.doorCutMats[kind];
+    const depth = (this.doorDepthMats[kind] ??= doorCutawayDepth(u, secret));
     const wrap = (mat: THREE.Material): THREE.Material => {
       if (mat.transparent) return mat;
-      let hit = this.doorCutMats.get(mat);
+      let hit = cut.get(mat);
       if (!hit) {
-        hit = doorCutaway(mat.clone(), u);
-        this.doorCutMats.set(mat, hit);
+        hit = doorCutaway(mat.clone(), u, secret);
+        cut.set(mat, hit);
       }
       return hit;
     };
@@ -252,7 +254,7 @@ export class Furnishings {
         if (o.material.transparent) return;
         o.material = wrap(o.material);
       }
-      o.customDepthMaterial = this.doorDepthMat!;
+      o.customDepthMaterial = depth;
       o.userData.noAO = true;
     });
   }
@@ -287,7 +289,7 @@ export class Furnishings {
       prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
       prop.root.userData.door = d.id;
       prop.setOpen(d.open);
-      this.applyDoorCutaway(prop.root);
+      this.applyDoorCutaway(prop.root, d.secret);
       this.level.add(prop.root);
       this.doors.set(d.id, prop);
       this.live.push(prop);
@@ -659,10 +661,12 @@ export class Furnishings {
     this.shafts = [];
     this.owned.forEach((g) => g.dispose());
     this.owned = [];
-    this.doorCutMats.forEach((m) => m.dispose());
-    this.doorCutMats.clear();
-    this.doorDepthMat?.dispose();
-    this.doorDepthMat = null;
+    for (const cut of Object.values(this.doorCutMats)) {
+      cut.forEach((m) => m.dispose());
+      cut.clear();
+    }
+    Object.values(this.doorDepthMats).forEach((m) => m.dispose());
+    this.doorDepthMats = {};
   }
 }
 
