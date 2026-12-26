@@ -886,15 +886,14 @@ apart from the campaign's save. `editor/README.md` has the rest.
   files are still loading, nor without a server; the models and music kept stay).
 - The build's own files, without the models and the music, are stored when the app installs. The
   figures and the music (`ashen-media-v1`) are kept the first time they are loaded, or all together
-  from Settings: do that, with the creatures too, to start any quest offline. A new version is downloaded in the background: if it is
+  with the catalogue from Settings (one button, its size on it): do that to start any quest offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
   banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
   update under way until the page reloads, and reloads at once when another tab has already
   switched to the new version.
-- A spoken line is kept once it has been read, and is in neither download; its address carries a hash
+- A spoken line is kept once it has been read, and is not in that download; its address carries a hash
   of the file, so a new take replaces the old one.
-- The catalogue's creatures and finds work the same way: a second download in Settings, its size on
-  the button.
+- The catalogue's creatures and finds work the same way.
 - Every model, find's picture and loop is kept under its address with a hash of its content (`?v=`), so a
   rebuilt file is fetched again and the older one dropped; offline, an older one still serves
   (`tests/serviceWorker.test.ts` runs the worker against caches in memory).

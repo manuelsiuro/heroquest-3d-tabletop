@@ -22,8 +22,16 @@ export function catalogueFiles(root: string): Record<string, string> {
 
 const contentHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
 
-/** What they weigh together, in megabytes. */
-export const catalogueMb = (root: string): number => Math.round(Object.keys(catalogueFiles(root)).reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1e6);
+/** The figures and the music: what the worker keeps besides the catalogue (spoken lines come as they are played). */
+const isMedia = (f: string) => (f.endsWith('.glb') || f.endsWith('.ogg')) && !/^(bestiary|relics|voice)\//.test(f);
+
+/** What the whole offline pack weighs, in megabytes: the catalogue, the figures and the music. */
+export function offlineMb(root: string): number {
+  const media = walk(root)
+    .map((f) => relative(root, f).split('\\').join('/'))
+    .filter(isMedia);
+  return Math.round([...Object.keys(catalogueFiles(root)), ...media].reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1e6);
+}
 
 /**
  * Writes `sw.js` after the build: a service worker that stores the whole
@@ -48,7 +56,6 @@ export function serviceWorker(): Plugin {
         // spoken lines are kept once played; only the list of them comes with the game
         .filter((f) => !(f.startsWith('voice/') && f.endsWith('.ogg')))
         .sort();
-      const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
       const shellFiles = files.filter((f) => !isMedia(f));
       const media = Object.fromEntries(files.filter(isMedia).map((f) => [f, contentHash(join(out, f))]));
       const hash = createHash('sha256').update(SW);
@@ -186,7 +193,8 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-async function cacheAllOffline(source, assets, id) {
+async function cacheAllOffline(source, id) {
+  const assets = [...MEDIA_ASSETS, ...DEEP_ASSETS];
   const media = await caches.open(MEDIA_CACHE);
   const total = assets.length;
   let done = 0;
@@ -212,7 +220,7 @@ async function cacheAllOffline(source, assets, id) {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
-  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.deep ? DEEP_ASSETS : MEDIA_ASSETS, e.data.id));
+  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.id));
 });
 
 self.addEventListener('fetch', (e) => {

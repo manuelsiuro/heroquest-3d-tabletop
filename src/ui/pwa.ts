@@ -56,8 +56,8 @@ export interface OfflineProgress {
 const SILENCE_MS = 120_000;
 let downloads = 0;
 
-/** Asks the active service worker to keep all models and music for offline play (`deep`: the catalogue's creatures and finds instead). */
-export async function downloadOfflinePack(deep: boolean, onProgress: (p: OfflineProgress) => void): Promise<boolean> {
+/** Asks the active service worker to keep every model, find and loop for offline play. */
+export async function downloadOfflinePack(onProgress: (p: OfflineProgress) => void): Promise<boolean> {
   const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
   const worker = sw?.controller;
   if (!sw || !worker) return false;
@@ -84,7 +84,7 @@ export async function downloadOfflinePack(deep: boolean, onProgress: (p: Offline
       if (total === 0 || done >= total) end(failed === 0);
     };
     sw.addEventListener('message', onMsg);
-    worker.postMessage({ type: 'CACHE_ALL_OFFLINE', deep, id });
+    worker.postMessage({ type: 'CACHE_ALL_OFFLINE', id });
     wait();
   });
 }

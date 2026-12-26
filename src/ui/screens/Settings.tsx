@@ -5,7 +5,7 @@ import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
 import { useVoicesExist } from '../../game/voice';
-import { CATALOGUE_MB } from '../../lib/catalogueUrl';
+import { OFFLINE_MB } from '../../lib/catalogueUrl';
 import { downloadOfflinePack } from '../pwa';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
@@ -190,10 +190,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       </Row>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <p className="f-kicker mb-2 !text-[0.66rem]">{t('settings.offline')}</p>
-        <div className="flex flex-col items-start gap-2">
-          <OfflinePack label={t('settings.offlineBtn')} deep={false} />
-          <OfflinePack label={t('settings.offlineDeep', { mb: CATALOGUE_MB })} deep />
-        </div>
+        <OfflinePack />
       </div>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
         <p className="f-kicker mb-2 !text-[0.66rem]">{t('settings.saveData')}</p>
@@ -221,20 +218,20 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
   );
 }
 
-/** A button that keeps a set of files on the device, with its progress. */
-function OfflinePack({ label, deep }: { label: string; deep: boolean }) {
+/** Keeps everything a quest needs on the device, with its progress. */
+function OfflinePack() {
   const [at, setAt] = useState<{ state: 'idle' | 'busy' | 'done' | 'fail'; done: number; total: number }>({ state: 'idle', done: 0, total: 0 });
   const start = async () => {
     setAt({ state: 'busy', done: 0, total: 0 });
-    const ok = await downloadOfflinePack(deep, (p) => setAt({ state: p.done >= p.total ? (p.failed > 0 ? 'fail' : 'done') : 'busy', done: p.done, total: p.total }));
+    const ok = await downloadOfflinePack((p) => setAt({ state: p.done >= p.total ? (p.failed > 0 ? 'fail' : 'done') : 'busy', done: p.done, total: p.total }));
     if (!ok) setAt((prev) => (prev.state === 'done' ? prev : { ...prev, state: 'fail' }));
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
-        {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : label}
+        {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : t('settings.offlineBtn', { mb: OFFLINE_MB })}
       </button>
-      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t(deep ? 'settings.offlineDone' : 'settings.offlineHalf')}</span>}
+      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
       {at.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
     </div>
   );

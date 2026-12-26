@@ -27,7 +27,7 @@ describe('the offline download', () => {
 
   it('goes on for as long as files arrive, and fails after a long silence', async () => {
     let end: boolean | undefined;
-    void downloadOfflinePack(false, () => {}).then((ok) => (end = ok));
+    void downloadOfflinePack(() => {}).then((ok) => (end = ok));
     for (let n = 1; n < 20; n++) {
       await vi.advanceTimersByTimeAsync(60_000);
       say(asked[0].id, n);
@@ -40,7 +40,7 @@ describe('the offline download', () => {
 
   it('two at once each follow their own', async () => {
     const seen: OfflineProgress[][] = [[], []];
-    const both = [downloadOfflinePack(false, (p) => seen[0].push(p)), downloadOfflinePack(true, (p) => seen[1].push(p))];
+    const both = [downloadOfflinePack((p) => seen[0].push(p)), downloadOfflinePack((p) => seen[1].push(p))];
     const [a, b] = asked;
     say(a.id, 1, 2);
     say(b.id, 50, 500);
@@ -51,7 +51,7 @@ describe('the offline download', () => {
   });
 
   it('a worker of an older build, which gives no id, is heard', async () => {
-    const got = downloadOfflinePack(false, () => {});
+    const got = downloadOfflinePack(() => {});
     say(undefined, 100);
     expect(await got).toBe(true);
   });
