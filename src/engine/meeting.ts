@@ -60,9 +60,3 @@ function effect(c: Campaign, e: MeetEffect, dice: { rng: number }): { campaign: 
       return bring(c, [e as RoadEffect], dice);
   }
 }
-
-/** Whether the stranger stands at the place itself, not on the road to it. */
-export const waitsThere = (c: Campaign): boolean => {
-  const { meeting } = worldOf(c);
-  return Boolean(meeting && MEETINGS[meeting.id].at);
-};
