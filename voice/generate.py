@@ -213,10 +213,15 @@ def lines(order):
         note = {'hash': l['hash'], 'voice': voice, 'from': ref_key(voice, l['lang']) + [cfg['pace'].get(role)]}
         old = book.get(name, {})
         same = all(old.get(k) == v for k, v in note.items()) and (TAKES / 'lines' / f'{name}.ogg').exists()
+        # a take turned down before is judged again: the listener may have learnt a name or a homophone since
+        if same and not old['ok']:
+            old['faults'] = faults(l, old, misheard(l['text'], old['heard'], l['lang']), read(TAKES / 'refs.json')[f"{voice}.{l['lang']}"]['pitch'])
+            old['ok'] = passes(l, old['faults'])
         if same and old['ok']:
             continue
         # a line that failed goes on with seeds it has not had
         jobs.append({'id': name, 'file': TAKES / 'lines' / f'{name}.ogg', 'voice': voice, 'role': role, 'lang': l['lang'], 'text': l['text'], 'first': old['seed'] - old['seed'] % TRIES + TRIES if same else 0, 'note': note})
+    write(path, book)
     print(len(jobs), 'lines to make')
     make(jobs, book, path)
     failed = [n for n, b in book.items() if not b['ok']]
