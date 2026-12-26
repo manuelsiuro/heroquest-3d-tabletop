@@ -122,7 +122,8 @@ function draft(id: string, land: Wild, level: number, kind: WildKind, attempt: n
   const monsters: MonsterPlacement[] = [];
   const band = (name: string, n: number, place: At, d: number, awake?: true) => {
     for (let k = 0; k < n; k++) {
-      const at = near(place, d);
+      // where a place is cramped, they stand further out
+      const at = near(place, d) ?? near(place, d + 2) ?? near(place, d + 5);
       if (at) monsters.push({ type: ranks[monsters.length % ranks.length], x: at[0], y: at[1], band: name, ...(awake ? { awake } : {}) });
     }
   };

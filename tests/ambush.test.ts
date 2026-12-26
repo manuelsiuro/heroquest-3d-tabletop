@@ -1,10 +1,11 @@
 // The ambushes on the vale's roads: their boards, what each kind asks, and how hard they are.
 import { describe, expect, it } from 'vitest';
-import { parseWorldId, WILD_KINDS, wildId, wildKind, type WildKind, WILDS } from '../src/content/world/ids';
+import { parseWorldId, WILD_GEN, WILD_KINDS, wildId, wildKind, type WildKind, WILDS } from '../src/content/world/ids';
 import { wildBoard } from '../src/content/world/wild';
 import { questById } from '../src/content/quests';
 import { castQuest } from '../src/engine/casting';
 import { boardOf } from '../src/engine/board';
+import { hash } from '../src/engine/rng';
 import { startRound } from '../src/engine/reducer';
 import { onSlain } from '../src/engine/outcome';
 import { createGame, freshParty } from '../src/engine/state';
@@ -28,6 +29,15 @@ const quiet = (s: GameState) => {
 };
 
 describe('the boards of the ambushes', () => {
+  it('move WILD_GEN on when they change (a fight under way is dropped then: its board is made again from its id)', () => {
+    const boards = WILDS.flatMap((land) => Array.from({ length: 30 }, (_, seed) => questById(wildId(land, 1 + (seed % 9), seed + 1))));
+    expect([WILD_GEN, hash(JSON.stringify(boards))]).toEqual([1, 1171582608]);
+  });
+
+  it('keep most of their foes on cramped ground', () => {
+    for (const seed of [66456, 67035]) for (const land of WILDS) expect(questById(wildId(land, 4, seed)).monsters.length).toBeGreaterThanOrEqual(3);
+  });
+
   it('are sound, whatever the land, the level and the seed', () => {
     for (const land of WILDS)
       for (let seed = 1; seed <= 270; seed++) {

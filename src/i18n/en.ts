@@ -2588,6 +2588,7 @@ export const en = {
   'vale.done.rubble': 'Stones, more stones, and something under the last of them.',
   'vale.deed.hearth': 'Light a fire in the great hall',
   'vale.done.hearth': 'You eat at the king’s table with your boots on. Everyone sleeps well.',
+  'vale.workDone': 'No more work here until you have won another fight.',
   'vale.noRune': 'No weapon here can take another rune.',
   'vale.gives.food': '{n} meal|{n} meals',
   'vale.gives.scout': 'For {n} days, today included, you know who waits on the roads',

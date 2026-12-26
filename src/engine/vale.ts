@@ -26,6 +26,8 @@ export interface World {
   chapter?: string;
   /** The day each place's quest was last won: new foes come some days after. */
   back?: Partial<Record<PlaceId, number>>;
+  /** The company's victories when a place's work was last paid (journey.ts `cannotDo`). */
+  worked?: Partial<Record<PlaceId, number>>;
   /** Until this day the company knows who waits on the roads. */
   scouted?: number;
   /** The map was explained. */
@@ -167,7 +169,7 @@ export function daysToReturn(w: World, p: PlaceId = w.at): number | null {
   return Math.max(0, again.days - (w.day - (w.back?.[p] ?? -again.days)));
 }
 
-/** The vale after a chapter was won: a watch later, if the company set out from its ruin. */
+/** The vale after a chapter was won: a watch later, if the company set out from its ruin (the winners eat what the losers had: nobody goes hungry of a victory). */
 export const afterChapter = (w: World, questId: string): World => (w.chapter === questId ? { ...passTime(w, 1).world, chapter: undefined } : w);
 
 /** The vale after one of its boards was played: a village talked with, a quest won, a road fought through. */

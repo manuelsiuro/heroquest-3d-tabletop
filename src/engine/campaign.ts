@@ -125,9 +125,10 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
 function homeFromVale(c: Campaign, end: GameState, party: PartyHero[]): Campaign {
   const world = worldAfter(c.world ?? newWorld(), end);
   if (!questById(end.questId).peaceful) return { ...c, party, world, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined };
-  const given = world.facts.find((f) => f.startsWith('bless:'));
+  // one blessing rests on a company at a time: the last that was given
+  const given = world.facts.filter((f) => f.startsWith('bless:')).at(-1);
   if (!given) return { ...c, party, world };
-  return { ...c, party, world: { ...world, facts: world.facts.filter((f) => f !== given) }, blessing: given.slice('bless:'.length) as BlessingId };
+  return { ...c, party, world: { ...world, facts: world.facts.filter((f) => !f.startsWith('bless:')) }, blessing: given.slice('bless:'.length) as BlessingId };
 }
 
 /** The road's luck at this point of the campaign: the same however often a save is loaded. */

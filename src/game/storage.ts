@@ -2,6 +2,7 @@
 // missing, full or blocked. Progress saved by another SAVE_VERSION is dropped on load.
 
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
+import { parseWorldId, WILD_GEN } from '../content/world/ids';
 import type { Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
@@ -132,6 +133,8 @@ export interface QuestSave {
   day?: string;
   /** A delve floor's generator generation (content/delve/spec.ts DELVE_GEN): its map is made again from the id. */
   delveGen?: number;
+  /** The same for an ambush (content/world/ids.ts WILD_GEN). */
+  wildGen?: number;
 }
 
 export const getActiveSlot = (): number => clampSlot(readJSON<number>(KEYS.activeSlot, 0));
@@ -148,13 +151,17 @@ export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
 };
 export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(slotKeys(slot).campaign, c);
 
+/** The generation of whatever makes a quest's board from its id (nothing: it is a written quest). */
+const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen'> =>
+  isDelve(questId) ? { delveGen: DELVE_GEN } : parseWorldId(questId)?.wild ? { wildGen: WILD_GEN } : {};
+
 /**
- * Whether a quest save holds a game this version can go on with. A delve floor saved by another
+ * Whether a quest save holds a game this version can go on with. A delve floor or an ambush saved by another
  * generator would come back as another map under the saved doors, chests and explored tiles (door
  * indices and all): treated as no save.
  */
 const playable = (q: QuestSave): boolean =>
-  Boolean(q.state && typeof q.state.questId === 'string' && q.state.v === 2) && !(isDelve(q.state.questId) && q.delveGen !== DELVE_GEN);
+  Boolean(q.state && typeof q.state.questId === 'string' && q.state.v === 2) && Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen'] === gen);
 
 export const loadQuest = (slot = getActiveSlot()): QuestSave | null => readQuest(slotKeys(slot).quest);
 
@@ -166,7 +173,7 @@ function readQuest(key: string): QuestSave | null {
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
   return q;
 }
-const writeQuest = (key: string, q: QuestSave) => writeJSON(key, isDelve(q.state.questId) ? { ...q, delveGen: DELVE_GEN } : q);
+const writeQuest = (key: string, q: QuestSave) => writeJSON(key, { ...q, ...madeBy(q.state.questId) });
 export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeQuest(slotKeys(slot).quest, q);
 export const clearQuest = (slot = getActiveSlot()) => remove(slotKeys(slot).quest);
 

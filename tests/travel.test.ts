@@ -6,7 +6,7 @@ import { BEDS, PLACE_IDS, PLACES, VALE, type PlaceId } from '../src/content/worl
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { companyGets, finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
-import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
+import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, worldOf } from '../src/engine/journey';
 import { forgedRunes } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { daysToReturn, deedOpen, deedReady, newWorld, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';
@@ -51,6 +51,37 @@ describe('the deeds of the places', () => {
       if (toWin) expect(doDeed(c), p).toBe(c);
       expect(deedOpen(worldOf(at(p))), p).toBe(true);
     }
+  });
+
+  it('pays for work once between two victories', () => {
+    for (const p of ['pass', 'burners', 'lanterns', 'galleries'] as const) {
+      const done = doDeed(at(p));
+      const rested = { ...done, world: { ...done.world!, day: 30 } };
+      expect(deedReady(worldOf(rested)), p).toBe(true);
+      expect([cannotDo(rested), doDeed(rested)], p).toEqual(['vale.workDone', rested]);
+      const fought = { ...rested, market: { visit: rested.market.visit + 1, sold: [] } };
+      expect([cannotDo(fought), doDeed(fought) !== fought], p).toEqual([null, true]);
+    }
+    for (const l of LANGS) expect(t('vale.workDone', undefined, l)).not.toBe('vale.workDone');
+  });
+
+  it('keeps the blessing of a deed done past midnight on an empty stomach', () => {
+    for (const [p, b] of [['sisters', 'fortune'], ['throne', 'vigour']] as const) expect(doDeed(at(p, { watch: 3, food: 0 })).blessing, p).toBe(b);
+    expect(doDeed(at('pass', { watch: 3, food: 0 })).blessing).toBe('omen');
+  });
+
+  it('shows the same wares at each walk through a village, until the next victory', () => {
+    const c = company();
+    const later = { ...c, market: { visit: c.market.visit + 1, sold: [] } };
+    expect(villageSeed(c, 'vale.lastlight@3')).toBe(villageSeed(c, 'vale.lastlight@3'));
+    expect(new Set([villageSeed(c, 'vale.lastlight@3'), villageSeed(c, 'vale.alderwick@3'), villageSeed(later, 'vale.lastlight@3')]).size).toBe(3);
+  });
+
+  it('brings home the last of two blessings, and no other later', () => {
+    const c = company();
+    const end = { ...createGame(questById('vale.alderwick@1'), c.party, 1, { facts: ['bless:mercy', 'bless:fortune'] }), phase: 'won' as const };
+    const home = finishQuest(c, end, 0);
+    expect([home.blessing, home.world!.facts.filter((f) => f.startsWith('bless:'))]).toEqual(['fortune', []]);
   });
 
   it('gives the same however often a save is loaded, takes its time, and is not done twice', () => {

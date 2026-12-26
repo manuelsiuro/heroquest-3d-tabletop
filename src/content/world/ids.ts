@@ -12,6 +12,12 @@ export type WildKind = (typeof WILD_KINDS)[number];
 /** An ambush's kind comes from its seed: the same on every land and at every level. */
 export const wildKind = (seed: number): WildKind => WILD_KINDS[seed % WILD_KINDS.length];
 
+/**
+ * The generation of the ambush boards (wild.ts, wildGround.ts): a saved fight is made again from its id, so
+ * one of another generation would come back on another board. Bump it when a board changes (tests/ambush.test.ts).
+ */
+export const WILD_GEN = 1;
+
 export interface WorldId {
   /** The place's own quest id (`vale.wolves`), whose texts it uses; `wild.<land>` for an ambush. */
   base: string;

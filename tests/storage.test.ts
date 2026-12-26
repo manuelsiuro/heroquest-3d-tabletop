@@ -126,6 +126,12 @@ describe('storage', () => {
     expect(st.loadQuest()).toBeNull();
     localStorage.setItem(st.KEYS.quest, JSON.stringify({ state, log: [], savedAt: 1 }));
     expect(st.loadQuest()).toBeNull();
+    // the same for an ambush on the road, whose board is made from its id too
+    const wild = createGame(questById('wild.forest@3.37'), freshParty(), 1);
+    st.saveQuest({ state: wild, log: [], savedAt: 1 });
+    expect(st.loadQuest()?.state.questId).toBe('wild.forest@3.37');
+    localStorage.setItem(st.KEYS.quest, JSON.stringify({ state: wild, log: [], savedAt: 1 }));
+    expect(st.loadQuest()).toBeNull();
     // a written quest's save needs no generation
     st.saveQuest({ state: createGame(questById('ashgate'), freshParty(), 1), log: [], savedAt: 1 });
     expect(JSON.parse(localStorage.getItem(st.KEYS.quest)!).delveGen).toBeUndefined();

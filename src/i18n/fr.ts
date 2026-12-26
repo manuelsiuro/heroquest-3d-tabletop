@@ -2571,6 +2571,7 @@ const raw: Record<Key, string> = {
   'vale.done.rubble': 'Des pierres, encore des pierres, et quelque chose sous la dernière.',
   'vale.deed.hearth': 'Faire un feu dans la grande salle',
   'vale.done.hearth': 'Vous mangez à la table du roi sans ôter vos bottes. Tout le monde dort bien.',
+  'vale.workDone': 'Plus de travail ici tant que vous n’avez pas gagné un autre combat.',
   'vale.noRune': 'Aucune arme ici ne peut porter une rune de plus.',
   'vale.gives.food': '{n} repas|{n} repas',
   'vale.gives.scout': 'Pendant {n} jours, celui-ci compris, vous savez qui attend sur les routes',

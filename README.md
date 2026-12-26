@@ -347,7 +347,7 @@ and sometimes gold, and `gives` food, gold, a belt item, a find, a blessing, a r
 of who waits on the roads (`scout`). Where there is a quest or a chapter, it waits until that is won. A
 place with `again` fills with new foes some days after each victory: `vale.<quest>@<level>+`, a board
 some levels above the company, with a find for a prize. The luck is the company's own and the place's, so loading a save again
-changes nothing. A `village` has a board to walk through, a bed (`BEDS`: the inn sleeps off an ill omen,
+changes nothing. Work that brings gold or goods again and again is paid once between two victories. A `village` has a board to walk through, a bed (`BEDS`: the inn sleeps off an ill omen,
 Lastlight's tents are cheaper and do not), a price for meals, and the camp's traders: on the map
 there is no other place to buy. *Company* opens everywhere: talents, spells, finds and gold to share.
 

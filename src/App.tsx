@@ -43,7 +43,7 @@ import { createGame } from "./engine/state";
 import { delveId, parseDelveId } from "./content/delve/spec";
 import { isWorld } from "./content/world/ids";
 import type { PlaceId } from "./content/world/places";
-import { fromMap, setOutOn, worldOf } from "./engine/journey";
+import { fromMap, setOutOn, villageSeed, worldOf } from "./engine/journey";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
 const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Game })));
@@ -177,8 +177,9 @@ export default function App() {
   /** A new game of a quest with the company (its creatures and loot are drawn here, before their models load). */
   const newGame = (questId: string, mutators?: DelveMutator[], custom?: boolean) => {
     const c = campaign ?? newCampaign();
-    const seed = (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995;
-    const start = createGame(questById(questId), c.party, seed, { difficulty: c.difficulty, mutators, blessing: custom ? undefined : c.blessing, ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
+    const quest = questById(questId);
+    const seed = (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (quest.peaceful ? villageSeed(c, questId) : (Date.now() & 0x7fffffff) ^ 0x5bd1e995);
+    const start = createGame(quest, c.party, seed, { difficulty: c.difficulty, mutators, blessing: custom ? undefined : c.blessing, ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
     setScreen({ id: "game", start, resume: null, key: Date.now(), custom });
   };
 

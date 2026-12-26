@@ -3,7 +3,7 @@
 // map's own state).
 
 import type { FolkId } from '../content/world/folk';
-import { BEDS, PLACE_IDS, PLACES, VALE, type DeedEffect, type PlaceId } from '../content/world/places';
+import { BEDS, PLACE_IDS, PLACES, VALE, type DeedEffect, type PlaceDeed, type PlaceId } from '../content/world/places';
 import { isWorld, placeQuestId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { QUESTS } from '../content/quests';
@@ -113,10 +113,14 @@ function give(c: Campaign, w: World, e: DeedEffect): { campaign: Campaign; gains
   }
 }
 
+/** Gold and goods that come again: paid once between two victories, or a company could live on them without a fight. */
+const isWork = (deed: PlaceDeed) => deed.days > 0 && (deed.gives[0] === 'purse' || deed.gives[0] === 'item');
+
 /** Why the company cannot do this place's deed though it is ready, or null. */
 export function cannotDo(c: Campaign): string | null {
   const w = worldOf(c);
   const deed = PLACES[w.at].deed!;
+  if (isWork(deed) && w.worked?.[w.at] === c.market.visit) return 'vale.workDone';
   if (companyGold(c) < (deed.cost ?? 0)) return 'shop.tooPoor';
   if (deed.gives[0] === 'food' && w.food >= VALE.maxFood) return 'vale.foodFull';
   return deed.gives[0] === 'rune' && !runeFor(c) ? 'vale.noRune' : null;
@@ -127,8 +131,10 @@ export function deedDone(c: Campaign): { campaign: Campaign; gains: DeedGain[] }
   const w = worldOf(c);
   const { deed } = PLACES[w.at];
   if (!deed || w.ambush || !deedReady(w) || cannotDo(c)) return null;
-  const done = give(deed.cost ? companyPays(c, deed.cost) : c, { ...w, deeds: { ...w.deeds, [w.at]: w.day } }, deed.gives);
-  return { ...done, campaign: fed(done.campaign, passTime(worldOf(done.campaign), deed.watches)) };
+  const begun: World = { ...w, deeds: { ...w.deeds, [w.at]: w.day }, ...(isWork(deed) ? { worked: { ...w.worked, [w.at]: c.market.visit } } : {}) };
+  // the time first, then what it brings: a blessing prayed for past midnight outlives an empty stomach
+  const after = fed(deed.cost ? companyPays(c, deed.cost) : c, passTime(begun, deed.watches));
+  return give(after, worldOf(after), deed.gives);
 }
 
 export const doDeed = (c: Campaign): Campaign => deedDone(c)?.campaign ?? c;
@@ -188,3 +194,6 @@ export function nextErrand(c: Campaign): Errand | null {
   };
   return errands(c).reduce<Errand | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
 }
+
+/** The luck of a walk through a village: its traders show the same wares until the company has won again. */
+export const villageSeed = (c: Campaign, questId: string): number => hash(`village:${c.started}:${c.market.visit}:${questId}`);
