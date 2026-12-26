@@ -23,6 +23,8 @@ export interface Rig {
   height: number;
   /** Starts a one-shot animation and returns its length in seconds. 'death' ends lying down / dissolved. */
   play(anim: RigAnim): number;
+  /** When that animation's blow lands, as a share of its length (motion.ts, beatOf). */
+  beat?(anim: RigAnim): number;
   /** A hero lies where they fell (not dissolved), or gets up again. */
   setDown?(down: boolean): void;
   /** True while walking between tiles (drives the walk cycle). */

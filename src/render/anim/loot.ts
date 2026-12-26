@@ -1,7 +1,7 @@
 // Loot and belt items: coin drops and gathering, flasks, bombs and scrolls, trinkets offered and picked.
 
 import { t } from '../../i18n';
-import { type Handlers, TEXT } from './context';
+import { type Handlers, LET_GO, TEXT } from './context';
 import { rareUse } from './treasure';
 import { heroGlint } from './growth';
 
@@ -36,8 +36,7 @@ export const loot = {
     if (e.item === 'fire_flask' && e.x != null && e.y != null) {
       // a spinning flask arcs to the tile, shatters, and the 3×3 square bursts into flame
       world.face(hero, e.x, e.y);
-      const d = world.anim(hero, 'attack');
-      await pause(d * 0.4);
+      await cx.strike(hero, 'attack', LET_GO);
       hooks.sound('swing');
       const flight = world.throwItem('fire_flask', world.chest(hero).setY(0.9), world.chest([e.x, e.y]).setY(0.1));
       await pause(flight);
@@ -48,8 +47,7 @@ export const loot = {
       await pause(0.45);
     } else if (e.item === 'smoke_bomb') {
       // dashed down at the hero's feet; the cloud itself comes with the next event
-      const d = world.anim(hero, 'attack');
-      await pause(d * 0.35);
+      await cx.strike(hero, 'attack', LET_GO);
       const at = world.chest(hero);
       const flight = world.throwItem('smoke_bomb', at.clone().setY(0.9), at.clone().setY(0.06), 0.15);
       await pause(flight);

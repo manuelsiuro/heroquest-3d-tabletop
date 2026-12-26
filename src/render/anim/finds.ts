@@ -9,7 +9,7 @@ import { ITEM_FX } from '../fx/items';
 import { TINTS, type TintId } from '../fx/tints';
 import type { GameEvent } from '../../engine/types';
 import type { ItemFx } from '../types';
-import { type AnimCtx, type Handlers, TEXT } from './context';
+import { type AnimCtx, type Handlers, LET_GO, TEXT } from './context';
 
 type Power = Extract<GameEvent, { t: 'findPower' }>['power'];
 type Using = NonNullable<AnimCtx['using']>;
@@ -25,10 +25,10 @@ const POWER_LOOKS: Record<Power, { fx: ItemFx; tint: TintId }> = {
 
 /** The find leaves its user's hand and strikes where it is aimed. */
 async function throwIt(cx: AnimCtx, u: Using) {
-  const { world, hooks, pause } = cx;
+  const { world, hooks } = cx;
   if (!u.target || !world.tileOf(u.target)) return;
+  await cx.strike(u.hero, 'attack', LET_GO);
   hooks.sound('swing');
-  await pause(world.anim(u.hero, 'attack') * 0.42);
   const from = world.chest(u.hero);
   const to = world.chest(u.target);
   // the flight runs on the board's clock, not shortened in fast mode
@@ -43,7 +43,7 @@ export async function findBolt(cx: AnimCtx, u: Using) {
   if (u.step?.[0] !== 'bolt' || !u.target) return;
   const { fx, sound } = missileOf(u.id, u.step[2]);
   if (fx === 'thrown') return throwIt(cx, u);
-  await pause(world.anim(u.hero, 'cast') * 0.42);
+  await cx.strike(u.hero, 'cast');
   hooks.sound(sound);
   const dur = world.fx.item(fx, world.chest(u.hero), world.chest(u.target), u.look.tint, { size: u.look.size });
   await pause(Math.min(1.1, dur * 0.75));

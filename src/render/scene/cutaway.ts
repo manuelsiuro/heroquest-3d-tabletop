@@ -264,6 +264,52 @@ ${nearCutGlsl('cut', 'instanceMatrix[3].xz')}
   return m;
 }
 
+/** Furniture taller than this can hide a figure behind it (a head comes to about 0.8). */
+export const TALL = 0.75;
+/** What stays solid of a tall piece in the way: enough to read what stands there. */
+const TALL_SPLIT = 0.3;
+/** How much of the rest still shows. */
+const TALL_FADE = 0.22;
+
+/**
+ * Tall furniture (a throne's back, a pillar, a bookcase, a statue) in front of what the view looks at
+ * fades above its foot: drawn as a fine sieve, so it needs no sorting, stays batched and costs no second
+ * pass; its outline stays denser. Its shadow stays whole. For single and instanced meshes.
+ */
+export function tallFade<M extends THREE.Material>(m: M, u: CutawayUniforms): M {
+  m.userData.cutaway = u;
+  const prevKey = m.customProgramCacheKey.bind(m);
+  onCompile(m, u, (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uCam;\nuniform vec2 uTarget;\nuniform float uAmount;\nvarying float vTallCut;\nvarying float vTallY;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  mat4 tm = modelMatrix;
+  #ifdef USE_INSTANCING
+  tm = tm * instanceMatrix;
+  #endif
+${nearCutGlsl('vTallCut', 'tm[3].xz')}
+  vTallY = (tm * vec4(position, 1.0)).y;
+}`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTallCut;\nvarying float vTallY;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+if (vTallCut > 0.01) {
+  float tRim = 1.0 - abs(dot(nonPerturbedNormal, normalize(vViewPosition)));
+  float tKeep = mix(1.0, ${TALL_FADE.toFixed(2)} + 0.4 * tRim * tRim, vTallCut * smoothstep(${TALL_SPLIT.toFixed(2)}, ${(TALL_SPLIT + 0.15).toFixed(2)}, vTallY));
+  if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > tKeep) discard;
+}`
+      );
+  });
+  m.customProgramCacheKey = () => `tallFade1:${prevKey()}`;
+  return m;
+}
+
 const DOOR_CUT_DECLS = `uniform vec2 uCam;
 uniform vec2 uTarget;
 uniform float uAmount;

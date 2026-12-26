@@ -542,6 +542,10 @@ export class World {
   anim(key: FigureKey, a: RigAnim): number {
     return this.figs.anim(key, a);
   }
+  /** When the blow of that animation lands, as a share of its length. */
+  beat(key: FigureKey, a: RigAnim): number {
+    return this.figs.beat(key, a);
+  }
   /** A blow's push on a figure, away from who struck (`aside`: a step out of the way). */
   knock(key: FigureKey, from: FigureKey, dist: number, aside = false) {
     this.figs.knock(key, from, dist, aside);
