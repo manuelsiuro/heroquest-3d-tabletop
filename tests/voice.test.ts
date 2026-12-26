@@ -6,6 +6,7 @@ import { fr } from '../src/i18n/fr';
 import { en } from '../src/i18n/en';
 import { questText } from '../src/ui/text';
 import { LINES, roleOf } from '../voice/lines';
+import { plan } from '../voice/pack';
 
 const TEXT: Record<string, string> = { a: 'First line.', b: 'Second line.', gone: 'No file.', bad: 'Not a sound.' };
 const line = (key: string) => [textHash(TEXT[key]), `f-${key}`] as const;
@@ -145,6 +146,27 @@ describe('spoken lines', () => {
     expect(log.stopped).toEqual(['a']);
   });
 
+  it('a polite line waits for nobody: silent while another is read', async () => {
+    const { v, log } = setup();
+    v.say('a');
+    v.say('b', true)();
+    await settle();
+    expect(log.played).toEqual(['a']);
+    expect(v.speaking).toBe(true);
+    v.stop();
+    v.say('b', true);
+    await settle();
+    expect(log.played).toEqual(['a', 'b']);
+  });
+
+  it('knows whether there are voices at all', async () => {
+    expect(await setup().v.exist()).toBe(true);
+    const none = (async () => new Response('{"en":{},"fr":{}}')) as unknown as typeof fetch;
+    expect(await setup({ fetcher: none }).v.exist()).toBe(false);
+    const lost = (async () => new Response('', { status: 404 })) as unknown as typeof fetch;
+    expect(await setup({ fetcher: lost }).v.exist()).toBe(false);
+  });
+
   it('the volume is a setting like the others', () => {
     expect(mergeSettings({}).voice).toBeGreaterThan(0);
     expect(mergeSettings({ voice: 0 }).voice).toBe(0);
@@ -163,6 +185,28 @@ describe('the lines to be read', () => {
   it('leave out answers the player picks, names, goals and numbers', () => {
     for (const key of ['talk.reeve.hello.who', 'talk.any.east', 'talk.gold', 'quest.ashgate.goal', 'place.mill.name', 'road.toll_bridge.a', 'vale.again.desc', 'result.won']) expect(roleOf(key), key).toBeNull();
     expect(LINES.some((l) => l.key === 'result.wonText')).toBe(false);
+    expect(['foe.throne.line', 'result.ashgate.spoken', 'msg.hounds', 'talk.reeve.hello', 'foe.elite.burning'].map(roleOf)).toEqual(['foe.throne', 'narrator', 'narrator', 'reeve', null]);
+  });
+});
+
+describe('packing', () => {
+  it('takes the new good lines, keeps the shipped ones whose text stands, drops the rest', () => {
+    const l = (key: string, hash: string) => ({ key, lang: 'en' as const, role: 'narrator', text: '', hash });
+    const { take, keep, without } = plan(
+      [l('new', '1'), l('failed', '2'), l('changed', '3'), l('shipped', '4'), l('reworded', '5')],
+      { 'en/new': { hash: '1', ok: true }, 'en/failed': { hash: '2', ok: false }, 'en/changed': { hash: '0', ok: true } },
+      { en: { shipped: ['4', 'f'], reworded: ['0', 'f'], new: ['1', 'f'] } },
+    );
+    expect([take, keep, without].map((x) => x.map((y) => y.key))).toEqual([['new'], ['shipped'], ['failed', 'changed', 'reworded']]);
+  });
+
+  it('every role has a voice in both languages, a foe the villain’s if it has none of its own', () => {
+    const cfg = JSON.parse(readFileSync('voice/voices.json', 'utf8')) as { cast: Record<string, Record<string, string>>; voices: Record<string, { role: string }>; refs: Record<string, unknown> };
+    for (const l of LINES) {
+      const voice = (cfg.cast[l.role] ?? (l.role.startsWith('foe.') ? cfg.cast.villain : {}))[l.lang];
+      expect(cfg.voices[voice], `${l.role} ${l.lang}`).toBeDefined();
+    }
+    for (const v of Object.values(cfg.voices)) expect(cfg.refs[v.role], v.role).toBeDefined();
   });
 });
 

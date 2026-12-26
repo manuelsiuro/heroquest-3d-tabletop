@@ -3,7 +3,7 @@
 // names those that exist, each with the hash of the text it was made from: a line whose words have
 // changed since stays silent, as does a missing file or one the browser cannot decode. The words are
 // always on screen; nothing here waits for the voice or fails without it.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getLang, t, useLang } from '../i18n';
 import { audio } from './audio';
 
@@ -61,8 +61,9 @@ export function createVoice(d: VoiceDeps) {
     was?.stop?.();
   };
 
-  /** Reads a line aloud in place of the one being read. Returns what stops this line, and only this one. */
-  const say = (key: string): (() => void) => {
+  /** Reads a line aloud in place of the one being read (`polite`: only if none is). Returns what stops this line, and only this one. */
+  const say = (key: string, polite = false): (() => void) => {
+    if (polite && current) return () => {};
     stop();
     if (!on || !d.ready() || d.hidden()) return () => {};
     const mine: { stop: (() => void) | null } = { stop: null };
@@ -97,6 +98,8 @@ export function createVoice(d: VoiceDeps) {
       on = yes;
       if (!yes) stop();
     },
+    /** True if any line has a voice in some language. */
+    exist: () => lines().then((m) => Object.values(m).some((l) => Object.keys(l).length > 0)),
     get speaking() {
       return current !== null;
     },
@@ -121,15 +124,16 @@ const heard = new Set<string>();
 /**
  * Reads the text of `key` aloud while the component shows it (null: nothing). `once`: only the first
  * time it is met, and only if it stays for a moment. `through`: the voice finishes after the text goes.
+ * `polite`: silent while another line is being read.
  */
-export function useVoice(key: string | null, o: { once?: boolean; through?: boolean; id?: number } = {}) {
+export function useVoice(key: string | null, o: { once?: boolean; through?: boolean; polite?: boolean; id?: number } = {}) {
   const lang = useLang();
-  const { once, through, id } = o;
+  const { once, through, polite, id } = o;
   useEffect(() => {
     if (!key || (once && heard.has(key))) return;
     let halt = () => {};
     const start = () => {
-      halt = voice.say(key);
+      halt = voice.say(key, polite);
       if (once && voice.speaking) heard.add(key);
     };
     const wait = once ? window.setTimeout(start, 500) : undefined;
@@ -138,5 +142,18 @@ export function useVoice(key: string | null, o: { once?: boolean; through?: bool
       window.clearTimeout(wait);
       if (!through) halt();
     };
-  }, [key, lang, once, through, id]);
+  }, [key, lang, once, through, polite, id]);
+}
+
+/** Whether this build has voices at all: without them their setting is not shown. */
+export function useVoicesExist(): boolean {
+  const [yes, setYes] = useState(false);
+  useEffect(() => {
+    let here = true;
+    void voice.exist().then((v) => here && setYes(v));
+    return () => {
+      here = false;
+    };
+  }, []);
+  return yes;
 }

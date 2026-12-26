@@ -1,4 +1,4 @@
-import { t } from '../i18n';
+import { hasKey, t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
 import { parseDelveId } from '../content/delve/spec';
 import { parseWorldId, wildKind } from '../content/world/ids';
@@ -49,6 +49,18 @@ export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef
     return ref('delve.quest.goal');
   }
   return ref(last ? 'delve.quest.briefLast' : 'delve.quest.brief', { size: ref(`delve.size.${d.size}`), seed: d.seed });
+}
+
+/**
+ * A quest's own words for a moment, if it has them: `foe.<quest>.line`, what its master says when first
+ * seen, or `result.<quest>.spoken`, what is told of its victory. A place of the vale by its name alone
+ * (`foe.wolves.line`) or in full; none on a return visit, whose master is another.
+ */
+export function questWords(id: string, before: 'foe' | 'result', after: 'line' | 'spoken'): string | null {
+  const place = parseWorldId(id);
+  if (place?.again || place?.wild) return null;
+  const base = place?.base ?? id;
+  return [base, base.replace(/^vale\./, '')].map((q) => `${before}.${q}.${after}`).find(hasKey) ?? null;
 }
 
 /** The same, translated now. */

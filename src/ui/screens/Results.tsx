@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { findText } from '../findText';
-import { questT } from '../text';
+import { questT, questWords } from '../text';
 import { paidReward } from '../../content/difficulty';
 import { QUESTS, questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
@@ -69,7 +69,9 @@ export function Results({
   const finale = end.won && !delve && !custom && !isWorld(q.id) && q.order === QUESTS.length - 1;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : finale ? 'result.finale' : delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText';
-  useVoice(words);
+  // the quest's own words for its victory, read out in place of the reward
+  const told = end.won && !custom && !day ? questWords(q.id, 'result', 'spoken') : null;
+  useVoice(told ?? words);
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
@@ -112,6 +114,7 @@ export function Results({
           <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
           <div className="f-rule w-64" aria-hidden="true" />
           <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
+            {told && <span className="block">{t(told)}</span>}
             {t(words, { n: reward })}
           </p>
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">

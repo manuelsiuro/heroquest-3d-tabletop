@@ -1,19 +1,19 @@
-// A hero's line over their head (ui/barks.ts); it follows them until it fades.
+// A hero's or a foe's line over their head (ui/barks.ts); it follows them until it fades.
 import { useEffect, useRef, type RefObject } from 'react';
 import type { World } from '../../render/scene/world';
 import { useVoice } from '../../game/voice';
 import { t } from '../../i18n';
-import type { Bark } from '../barks';
+import { barkMs, type Bark } from '../barks';
 
 export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | null> }) {
   const ref = useRef<HTMLDivElement>(null);
-  useVoice(bark.key, { through: true, id: bark.id });
+  useVoice(bark.key, { through: true, polite: bark.who.startsWith('hero:'), id: bark.id });
   useEffect(() => {
     let frame = 0;
     const follow = () => {
       frame = requestAnimationFrame(follow);
       const el = ref.current;
-      const at = world.current?.screenOf(`hero:${bark.hero}`);
+      const at = world.current?.screenOf(bark.who);
       if (!el) return;
       el.style.visibility = at ? 'visible' : 'hidden';
       if (!at) return;
@@ -29,7 +29,7 @@ export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | n
   }, [bark, world]);
   return (
     <div ref={ref} className="pointer-events-none absolute top-0 left-0 z-20 w-max max-w-[min(250px,64vw)]" style={{ visibility: 'hidden' }} role="status">
-      <div key={bark.id} className="hero-bubble">
+      <div key={bark.id} className="hero-bubble" style={{ animationDuration: `${barkMs(t(bark.key))}ms` }}>
         {t(bark.key)}
       </div>
     </div>

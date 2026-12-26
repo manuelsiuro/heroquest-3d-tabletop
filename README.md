@@ -41,7 +41,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `customScenarios` (the editor's scenarios in the game); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
-| `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops). |
+| `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
 | `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
@@ -50,12 +50,14 @@ npm run delve:wins # the bot's win rates on generated floors
 | `json` | The 526 prompts the catalogue is modelled from. |
 | `music` | The music pipeline: `prompts.json` (one prompt and the chosen seed per track), `generate.py` (runs them in ComfyUI), `loop.py` (makes a seamless loop), `analyze.py`. See `music/README.md`. |
 | `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
+| `voice` | The voices' pipeline (see Voices): `voices.json` (each voice in words, and who speaks with which), `lines.ts` (which texts are read), `generate.py` and `speech.py` (speak them and check them), `pack.ts` (ships them). |
+| `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build, but for the bundled scenarios and the checks the game reads them with (`core/`). |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/devServer.ts` (the dev dashboard's back end). |
-| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 ## Where to add things
 
@@ -331,6 +333,41 @@ of the Ash Tide (`audio.setDread`), and a tense layer holds while a hall collaps
 (`audio.setCollapse`), with or without the music. The dev dashboard's Soundscape page
 (`/dev/audio.html`) plays each synth ambience at both intensities and measures it (spectral
 centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html`) the loops.
+
+### Voices
+
+Texts can be read aloud: briefings, talks, places, the road, the heroes' lines, what a quest's
+trigger tells (`msg.*`), a victory. The words are always on screen; the voice only comes with them.
+`src/game/voice.ts` plays one line at a time, with the music lowered under it, and stops when the text
+goes, the screen changes or the page is hidden. `useVoice(key)` reads the text a component shows.
+
+- `public/voice/manifest.json` lists the lines that exist, each with a hash of the text it was made
+  from: **a text that is edited falls silent** until its line is made again. A missing file does nothing.
+  With an empty manifest there are no voices, and Settings does not show their volume.
+- Read: texts that always say the same. Never: a text with a `{number}`, a plural or a key label, the
+  answers the player picks, names, goals, rules and help (`roleOf` in `voice/lines.ts`).
+- A quest may have words of its own: `foe.<quest>.line`, said by its master when the company first
+  sees them (a bubble over the figure, then a hero answers), and `result.<quest>.spoken`, told of its
+  victory. Add the key to `en.ts` and `fr.ts` and it is used; without it nothing changes.
+
+The voices are invented. Qwen3-TTS (Apache-2.0) makes a short reference clip from a description in
+words, and speaks the role's lines with it; no recording of a person is used. It runs on this machine
+(Apple Silicon, `mlx-audio`), and Whisper (MIT) writes down what it hears in each clip: one that does
+not come back as written is made again with another seed.
+
+```bash
+uv venv --python 3.12 venv && uv pip install --python venv/bin/python mlx-audio soundfile numpy
+venv/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign --local-dir models/VoiceDesign
+venv/bin/hf download Qwen/Qwen3-TTS-12Hz-1.7B-Base --local-dir models/Base
+venv/bin/hf download openai/whisper-large-v3-turbo --local-dir models/whisper
+npx tsx voice/lines.ts > voice/takes/lines.json      # --count: how much there is to say
+venv/bin/python voice/generate.py models audition    # samples of every voice: /dev/voices.html
+venv/bin/python voice/generate.py models lines       # every line; stop and start again at will
+npx tsx voice/pack.ts                                # the good ones into public/voice (--clear: none)
+```
+
+After an edit to a text, run the last lines again: only what changed is made. `generate.py` lists the
+lines that still fail; they are not shipped.
 
 ## Harrow Vale (the open air)
 
@@ -782,7 +819,7 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   (`?only=captive`); environments list the delve
   floors and the shape gallery with its *Room shape* menu and *Next column* (looks past the next
   carved column, so it fades).
-- **Audio**: the soundscape and the music loops pages.
+- **Audio**: the soundscape, the music loops and the voices pages.
 - **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
   with its details and output, and the sidebar counts the failures.
   - On the dev server: unit tests, type check, dead code, import cycles, the rules
@@ -824,6 +861,8 @@ apart from the campaign's save. `editor/README.md` has the rest.
   banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
   update under way until the page reloads, and reloads at once when another tab has already
   switched to the new version.
+- A spoken line is kept once it has been read, and is in neither download; its address carries a hash
+  of the file, so a new take replaces the old one.
 - The catalogue's creatures and finds work the same way: a second download in Settings, its size on
   the button.
   Keeping a file drops the older version of it.

@@ -46,7 +46,8 @@ import { ActionBar, interactKind, type ActId, type Menu } from '../hud/ActionBar
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
-import { createBarker, type Bark } from '../barks';
+import { voice } from '../../game/voice';
+import { barkMs, createBarker, type Bark } from '../barks';
 import { Bubble } from '../hud/Bubble';
 import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coach';
 import { Banner, BannerState } from '../hud/Banner';
@@ -136,8 +137,18 @@ export function Game(props: {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
-  const [bark, setBark] = useTransient<Bark>(3600);
-  const [barker] = useState(() => createBarker((b) => settingsRef.current.voices && setBark(b)));
+  const [bark, setBark] = useTransient<Bark>((b) => barkMs(t(b.key)));
+  // the answer comes just before the first line would go
+  useEffect(() => {
+    if (!bark?.then) return;
+    const id = setTimeout(() => setBark(bark.then!), barkMs(t(bark.key)) - 60);
+    return () => clearTimeout(id);
+  }, [bark, setBark]);
+  const [barker] = useState(() => createBarker((b) => {
+    // a quest's master is heard even by a company that keeps quiet
+    if (settingsRef.current.voices) setBark(b);
+    else if (b.then) setBark({ ...b, then: undefined });
+  }));
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
@@ -146,7 +157,7 @@ export function Game(props: {
   const pointer = useRef({ x: 0, y: 0 });
   const pointerType = useRef<string>('mouse');
   const rootRef = useRef<HTMLDivElement>(null);
-  const [toast, setToast] = useTransient<{ text: string; id: number }>(2600);
+  const [toast, setToast] = useTransient<{ text: string; id: number }>((x) => Math.max(2600, x.text.length * 65));
   const [undoState, setUndoState] = useState<GameState | null>(null);
   const undoRef = useRef<GameState | null>(null);
   /** Ending the turn waits for a yes: what the hero could still do (an i18n key). */
@@ -324,6 +335,11 @@ export function Game(props: {
         }
         if (e.t === 'gather') lootGold.current += e.gold;
         if (e.t === 'dread') setLiveDread(e.value);
+        // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
+        if (e.t === 'message') {
+          setToast({ text: t(e.key), id: Date.now() });
+          voice.say(e.key);
+        }
         barker.hear(e, res.state);
         // an event card (a quiet one only makes a chronicle line) and a room's surprise
         if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });

@@ -4,7 +4,7 @@ import { fixedText, textHash } from '../src/game/voice';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
 
-interface Line {
+export interface Line {
   key: string;
   lang: 'en' | 'fr';
   /** Who speaks: a role of voices.json. */
@@ -22,9 +22,12 @@ export function roleOf(key: string): string | null {
   if (folk) return folk;
   const bark = key.match(new RegExp(`^bark\\.\\w+\\.(${HEROES})\\.\\d$`));
   if (bark) return bark[1];
-  if (/^quest\.[\w.]+\.brief$|^quest\.wild\.(hold|slay|rescue|toll)\.(forest|peaks|streets)$/.test(key)) return 'narrator';
-  if (/^place\.\w+\.(text|after)$|^vale\.again\.(?!desc$|wait$)\w+$/.test(key)) return 'narrator';
-  if (/^road\.\w+\.(text|[ab]\.(ok|bad))$/.test(key) || /^(result\.(lostText|finale|customWon|delveDone)|daily\.(won|lost))$/.test(key)) return 'narrator';
+  // a master's words when the company first sees them: a role each, so that each may have a voice
+  const foe = key.match(/^(foe\.[\w.]+)\.line$/);
+  if (foe) return foe[1];
+  if (/^quest\.[\w.]+\.(brief|won)$|^quest\.wild\.(hold|slay|rescue|toll)\.(forest|peaks|streets)$/.test(key)) return 'narrator';
+  if (/^place\.\w+\.(text|after)$|^vale\.again\.(?!desc$|wait$)\w+$|^msg\./.test(key)) return 'narrator';
+  if (/^road\.\w+\.(text|[ab]\.(ok|bad))$/.test(key) || /^(result\.(lostText|finale|customWon|delveDone)|result\.[\w.]+\.spoken|daily\.(won|lost))$/.test(key)) return 'narrator';
   return null;
 }
 
