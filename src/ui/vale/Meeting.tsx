@@ -4,7 +4,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { MEETINGS, meetOption, type MeetEffect, type MeetingId } from '../../content/world/meetings';
 import { ROAD_OPTIONS, type RoadChoice, type RoadEffect } from '../../content/road';
 import type { Campaign } from '../../engine/campaign';
-import { cannotSettle, type MeetGain } from '../../engine/meeting';
+import { worldOf } from '../../engine/journey';
+import { cannotSettle, known, type MeetGain } from '../../engine/meeting';
 import { roadGold } from '../../engine/road';
 import { t, useLang } from '../../i18n';
 import { EFFECT_ICON, effectText, Gain } from '../camp/Road';
@@ -35,7 +36,7 @@ function Brings({ c, effects, odds, bad }: { c: Campaign; effects: readonly Meet
   return (
     <span className={`flex flex-wrap items-center gap-x-2 ${bad ? 'text-[#ff9c86]' : 'text-[#e8c27a]'}`}>
       {odds !== undefined && <b className="f-num">{t('road.chance', { n: Math.round(odds * 100) })}</b>}
-      {effects.map((e, i) => (
+      {effects.filter((e) => !known(worldOf(c), e)).map((e, i) => (
         <span key={i} className={`flex items-center gap-1 ${e[1] === 'omen' ? 'text-[#ff9c86]' : ''}`}>
           <Icon name={isOwn(e[0]) ? OWN_ICON[e[0]] : EFFECT_ICON[e[0]]} size={12} className="shrink-0" />
           {words(c, e)}

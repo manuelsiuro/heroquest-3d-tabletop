@@ -8,9 +8,12 @@ import { companyGold, companyPays, type Campaign } from './campaign';
 import { fed, withWorld, worldOf } from './journey';
 import { bring, roadGold, type RoadGain } from './road';
 import { hash, next } from './rng';
-import { arrive, passTime, recall } from './vale';
+import { arrive, passTime, recall, type World } from './vale';
 
 export type MeetGain = RoadGain | { t: 'food'; n: number } | { t: 'scout'; n: number } | { t: 'place'; at: PlaceId } | { t: 'mark' };
+
+/** A place somebody would show that is already on the company's map. */
+export const known = (w: World, e: MeetEffect): boolean => e[0] === 'place' && w.facts.includes(`know:${e[1]}`);
 
 /** Why the company cannot choose this, or null. */
 export function cannotSettle(c: Campaign, choice: RoadChoice): string | null {
@@ -44,7 +47,7 @@ export function settle(c: Campaign, choice: RoadChoice | null): { campaign: Camp
 
 function effect(c: Campaign, e: MeetEffect, dice: { rng: number }): { campaign: Campaign; gains: MeetGain[] } {
   const w = worldOf(c);
-  const learnt = (fact: string) => withWorld(c, recall({ ...w, facts: [...w.facts, fact] }, c.completed));
+  const learnt = (fact: string) => withWorld(c, recall({ ...w, facts: [...new Set([...w.facts, fact])] }, c.completed));
   switch (e[0]) {
     case 'food': {
       const food = Math.min(VALE.maxFood, w.food + e[1]);
@@ -53,7 +56,7 @@ function effect(c: Campaign, e: MeetEffect, dice: { rng: number }): { campaign: 
     case 'scout':
       return { campaign: withWorld(c, { ...w, scouted: Math.max(w.scouted ?? 0, w.day + e[1]) }), gains: [{ t: 'scout', n: e[1] }] };
     case 'place':
-      return { campaign: learnt(`know:${e[1]}`), gains: [{ t: 'place', at: e[1] }] };
+      return known(w, e) ? { campaign: c, gains: [] } : { campaign: learnt(`know:${e[1]}`), gains: [{ t: 'place', at: e[1] }] };
     case 'mark':
       return { campaign: learnt(`road:${e[1]}`), gains: [{ t: 'mark' }] };
     default:

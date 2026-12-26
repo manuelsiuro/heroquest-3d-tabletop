@@ -77,7 +77,7 @@ export const MEETINGS: Record<MeetingId, Meeting> = {
   guard: { who: 'bestiary/strongroom_halberdier', land: ['streets'], a: { ok: [['blessing', 'mercy']] }, b: { ok: [['gold', 50], ['blessing', 'omen']] } },
   // the beacon keeps him awake
   cyclops: { who: 'bestiary/one_eyed_shepherd', size: 1.7, land: ['forest', 'peaks'], when: { has: ['won:crown'] }, a: { gold: 15, ok: [['food', 3], ['blessing', 'calm']] }, b: { watches: 1, ok: [['blessing', 'vigour']] } },
-  scholar: { who: 'bestiary/hopping_scholar', when: { has: ['won:ashgate'] }, a: { gold: 20, ok: [['place', 'weir'], ['place', 'hermit']] }, b: { ok: [['gold', 30]] } },
+  scholar: { who: 'bestiary/hopping_scholar', when: { has: ['won:ashgate'], not: ['know:weir'] }, a: { gold: 20, ok: [['place', 'weir'], ['place', 'hermit']] }, b: { ok: [['gold', 30]] } },
   // those who come back
   goblins_2: { who: 'goblin', a: { ok: [['scout', 3]] }, b: { gold: 10, ok: [['blessing', 'fortune']] } },
   goblins_3: { who: 'goblin', a: { watches: 1, ok: [['blessing', 'calm']] }, b: { ok: [['gold', 15]] } },
