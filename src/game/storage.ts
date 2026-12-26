@@ -125,6 +125,7 @@ function remove(key: string) {
 export function dropOldSaves() {
   if (readJSON<number>(KEYS.version, 0) === SAVE_VERSION) return;
   ALL_PROGRESS_KEYS.forEach(remove);
+  kept.clear();
   writeJSON(KEYS.version, SAVE_VERSION);
 }
 
@@ -166,8 +167,85 @@ export const setActiveSlot = (slot: number): number => {
   return s;
 };
 
-export const loadCampaign = (slot = getActiveSlot()): Campaign | null => mendCampaign(readJSON<unknown>(slotKeys(slot).campaign, null));
-export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(slotKeys(slot).campaign, c);
+// ---------------------------------------------------------------- two tabs on one slot
+
+/**
+ * What this tab last read or wrote under a key of its slot. When something else is stored there now,
+ * another tab has played the slot since: this one's writes are held back (`ours`) until the player
+ * says which progress to keep.
+ */
+const kept = new Map<string, { ours: string | null; disk: string | null }>();
+let keptOf: Storage | null = null;
+const otherTabListeners = new Set<() => void>();
+
+/** This tab goes on from what is stored under these keys. */
+function goOnFrom(...keys: string[]) {
+  const of = store();
+  if (keptOf !== of) kept.clear();
+  keptOf = of;
+  for (const key of keys) {
+    const raw = readRaw(key);
+    kept.set(key, { ours: raw, disk: raw });
+  }
+}
+
+const playedElsewhere = (key: string): boolean => {
+  const k = keptOf === store() ? kept.get(key) : undefined;
+  return k !== undefined && readRaw(key) !== k.disk;
+};
+
+/** Writes (null: removes) a key of a slot, unless another tab has written it since this one did. */
+function writeSlot(key: string, value: unknown): boolean {
+  if (held(key)) return true;
+  if (playedElsewhere(key)) {
+    kept.get(key)!.ours = value === null ? null : JSON.stringify(value);
+    otherTabListeners.forEach((f) => f());
+    return false;
+  }
+  if (value === null) remove(key);
+  const stored = value === null || writeJSON(key, value);
+  goOnFrom(key);
+  return stored;
+}
+
+/** `fn` runs when another tab changes the slot this one plays, and when a write of this one is held back for it. */
+export function onOtherTab(fn: () => void): () => void {
+  const on = (e: StorageEvent) => {
+    const { campaign, quest } = slotKeys(getActiveSlot());
+    if ([campaign, quest].some((key) => (e.key === null || e.key === key) && playedElsewhere(key))) fn();
+  };
+  otherTabListeners.add(fn);
+  window.addEventListener('storage', on);
+  return () => {
+    otherTabListeners.delete(fn);
+    window.removeEventListener('storage', on);
+  };
+}
+
+/** Goes on with the progress as another tab left it: its campaign (loadQuest has its quest). */
+export function takeTheirs(): Campaign | null {
+  goOnFrom(...Object.values(slotKeys(getActiveSlot())));
+  return loadCampaign();
+}
+
+/** Puts this tab's progress back over the other tab's. */
+export function keepOurs() {
+  for (const key of Object.values(slotKeys(getActiveSlot()))) {
+    if (!playedElsewhere(key)) continue;
+    restoreRaw(key, kept.get(key)!.ours);
+    goOnFrom(key);
+  }
+}
+
+// ---------------------------------------------------------------- the slot's campaign and quest
+
+const readCampaign = (slot: number): Campaign | null => mendCampaign(readJSON<unknown>(slotKeys(slot).campaign, null));
+/** The slot's campaign, for this tab to go on from. */
+export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
+  goOnFrom(slotKeys(slot).campaign);
+  return readCampaign(slot);
+};
+export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeSlot(slotKeys(slot).campaign, c);
 
 /** The generation of whatever makes a quest's board from its id (nothing: it is a written quest). */
 const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen'> =>
@@ -182,7 +260,20 @@ const playable = (q: unknown): q is QuestSave =>
   isRaw(q) && isRaw(q.state) && typeof q.state.questId === 'string' && sameMaker(q as unknown as QuestSave) && soundGame(q.state);
 const sameMaker = (q: QuestSave): boolean => Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen'] === gen);
 
-export const loadQuest = (slot = getActiveSlot()): QuestSave | null => readQuest(slotKeys(slot).quest);
+/** The slot's quest under way, for this tab to go on from. */
+export const loadQuest = (slot = getActiveSlot()): QuestSave | null => {
+  goOnFrom(slotKeys(slot).quest);
+  return readQuest(slotKeys(slot).quest);
+};
+
+let under: { raw: string | null; state: GameState | null } = { raw: null, state: null };
+/** The state of the slot's quest under way, to look at (read again only when another is stored: screens ask at every render). */
+export function questUnderWay(): GameState | null {
+  const key = slotKeys(getActiveSlot()).quest;
+  const raw = readRaw(key);
+  if (raw !== under.raw) under = { raw, state: readQuest(key)?.state ?? null };
+  return under.state;
+}
 
 function readQuest(key: string): QuestSave | null {
   const q = readJSON<unknown>(key, null);
@@ -193,9 +284,9 @@ function readQuest(key: string): QuestSave | null {
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
   return q;
 }
-const writeQuest = (key: string, q: QuestSave) => writeJSON(key, { ...q, ...madeBy(q.state.questId) });
-export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeQuest(slotKeys(slot).quest, q);
-export const clearQuest = (slot = getActiveSlot()) => remove(slotKeys(slot).quest);
+const marked = (q: QuestSave): QuestSave => ({ ...q, ...madeBy(q.state.questId) });
+export const saveQuest = (q: QuestSave, slot = getActiveSlot()) => writeSlot(slotKeys(slot).quest, marked(q));
+export const clearQuest = (slot = getActiveSlot()) => void writeSlot(slotKeys(slot).quest, null);
 
 /** Where a game under way is kept: the slot's quest, or today's vault. */
 export interface QuestStore {
@@ -203,7 +294,7 @@ export interface QuestStore {
   clear(): void;
 }
 export const SLOT_STORE: QuestStore = { save: (q) => void saveQuest(q), clear: () => clearQuest() };
-export const dailyStore = (day: string): QuestStore => ({ save: (q) => void writeQuest(KEYS.daily, { ...q, day }), clear: () => remove(KEYS.daily) });
+export const dailyStore = (day: string): QuestStore => ({ save: (q) => void writeJSON(KEYS.daily, marked({ ...q, day })), clear: () => remove(KEYS.daily) });
 /** Today's vault under way (another day's is over). */
 export const loadDaily = (day: string): QuestSave | null => {
   const q = readQuest(KEYS.daily);
@@ -214,13 +305,14 @@ export const deleteSaveSlot = (slot: number) => {
   const k = slotKeys(slot);
   remove(k.campaign);
   remove(k.quest);
+  goOnFrom(k.campaign, k.quest);
 };
 
 export const listSaveSlots = (): SaveSlotSummary[] =>
   Array.from({ length: SAVE_SLOTS }, (_, slot) => ({
     slot,
-    campaign: loadCampaign(slot),
-    quest: loadQuest(slot),
+    campaign: readCampaign(slot),
+    quest: readQuest(slotKeys(slot).quest),
   }));
 
 export const loadSettingsRaw = () => readJSON<Partial<Settings>>(KEYS.settings, {});
@@ -230,8 +322,8 @@ export function exportSaveData(): string {
   return JSON.stringify(
     {
       version: SAVE_VERSION,
-      campaign: loadCampaign(),
-      quest: loadQuest(),
+      campaign: readCampaign(getActiveSlot()),
+      quest: readQuest(slotKeys(getActiveSlot()).quest),
       book: readJSON<object | null>(KEYS.book, null),
       settings: loadSettingsRaw(),
       exportedAt: Date.now(),
@@ -241,20 +333,26 @@ export function exportSaveData(): string {
   );
 }
 
-/** Reads an exported save into the active slot; false, and nothing changed, for one that is broken, from another version, or too big to store. */
-export function importSaveData(raw: string): boolean {
+/** `broken`: not a save, or a damaged one; `version`: another version's; `full`: storage has no room for it, or is blocked. */
+export type ImportResult = 'ok' | 'broken' | 'version' | 'full';
+
+/** Reads an exported save into the active slot. Whatever is not `ok` has changed nothing. */
+export function importSaveData(raw: string): ImportResult {
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return false;
+    return 'broken';
   }
-  if (!isRaw(data) || data.version !== SAVE_VERSION) return false;
+  if (!isRaw(data) || typeof data.version !== 'number') return 'broken';
+  if (data.version !== SAVE_VERSION) return 'version';
   const campaign = data.campaign ? mendCampaign(data.campaign) : null;
-  if (data.campaign && !campaign) return false;
+  if (data.campaign && !campaign) return 'broken';
   const quest = data.quest ?? null;
-  if (quest && !playable(quest)) return false;
+  if (quest && !playable(quest)) return 'broken';
   const slot = slotKeys(getActiveSlot());
+  // (the player's own choice: it goes over whatever another tab stored)
+  goOnFrom(slot.campaign, slot.quest);
   const was = [slot.campaign, slot.quest, KEYS.book, KEYS.settings].map((key) => [key, readRaw(key)] as const);
   // (a quest under way first: it is the biggest, and what it replaces makes room)
   if (data.quest === null) clearQuest();
@@ -264,7 +362,8 @@ export function importSaveData(raw: string): boolean {
     (!isRaw(data.book) || writeJSON(KEYS.book, data.book)) &&
     (!isRaw(data.settings) || saveSettingsRaw(data.settings));
   if (!stored) for (const [key, v] of was) restoreRaw(key, v);
-  return stored;
+  goOnFrom(slot.campaign, slot.quest);
+  return stored ? 'ok' : 'full';
 }
 
 const readRaw = (key: string): string | null => {

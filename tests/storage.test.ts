@@ -74,7 +74,7 @@ describe('storage', () => {
     st.writeJSON(st.KEYS.book, {});
     st.resetProgress();
     st.saveSettingsRaw({});
-    expect(st.importSaveData(raw)).toBe(true);
+    expect(st.importSaveData(raw)).toBe('ok');
     expect(st.readJSON(st.KEYS.book, null)).toEqual({ bosses: 4 });
     expect(st.loadCampaign()).toEqual(mine);
     expect(st.loadQuest()).toEqual(quest);
@@ -89,8 +89,8 @@ describe('storage', () => {
       // a floor of another generator
       { ...data, campaign: other, quest: { ...data.quest, delveGen: 0 } },
     ])
-      expect(st.importSaveData(JSON.stringify(bad))).toBe(false);
-    expect(st.importSaveData('{not json')).toBe(false);
+      expect(st.importSaveData(JSON.stringify(bad))).toBe(bad.version === st.SAVE_VERSION - 1 ? 'version' : 'broken');
+    expect(st.importSaveData('{not json')).toBe('broken');
     expect(st.loadCampaign()).toEqual(mine);
     expect(st.loadQuest()).toEqual(quest);
   });
