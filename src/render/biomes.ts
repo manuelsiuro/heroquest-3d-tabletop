@@ -454,10 +454,13 @@ export function atHour(biome: BiomeDef, hour = 1): BiomeDef & { lamp: number; gl
   return h ? { ...biome, ...h, fogDensity: h.fogDensity * (biome.fogDensity / DAYLIGHT.fogDensity) } : { ...biome, lamp: 0, glow: 0 };
 }
 
+/** The thickest haze a weather makes: the far side of a street dims, the figures never do. */
+const HAZE_MOST = 0.042;
+
 /** What each weather makes of an open-air setting: the sun's share left, how far the colours go grey, how much thicker the haze, what fills the air. */
 const WEATHERS: Record<Exclude<Weather, 'clear'>, { sun: number; grey: number; haze: number; air: Air; airColor: number }> = {
-  mist: { sun: 0.7, grey: 0.45, haze: 1.5, air: 'mist', airColor: 0xdfe4e8 },
-  rain: { sun: 0.5, grey: 0.6, haze: 1.35, air: 'rain', airColor: 0xc4d2de },
+  mist: { sun: 0.6, grey: 0.6, haze: 3.4, air: 'mist', airColor: 0xdfe4e8 },
+  rain: { sun: 0.5, grey: 0.6, haze: 1.9, air: 'rain', airColor: 0xc4d2de },
   snow: { sun: 0.65, grey: 0.5, haze: 1.4, air: 'snow', airColor: 0xffffff },
 };
 /** The same setting (already at its hour) on a day of that weather; under a roof there is none. */
@@ -471,7 +474,7 @@ export function underWeather<B extends BiomeDef>(biome: B, weather: Weather = 'c
     const [r, g, b] = [grey * 0.94, grey, grey * 1.07].map((v, i) => Math.min(255, Math.round(rgb[i] + (v - rgb[i]) * w.grey)));
     return (r << 16) | (g << 8) | b;
   };
-  return { ...biome, background: dull(biome.background), fog: dull(biome.fog), sky: dull(biome.sky), key: dull(biome.key), keyIntensity: biome.keyIntensity * w.sun, hemi: biome.hemi * 1.12, fogDensity: biome.fogDensity * w.haze, air: w.air, airColor: w.airColor };
+  return { ...biome, background: dull(biome.background), fog: dull(biome.fog), sky: dull(biome.sky), key: dull(biome.key), keyIntensity: biome.keyIntensity * w.sun, hemi: biome.hemi * 1.12, fogDensity: Math.min(HAZE_MOST, biome.fogDensity * w.haze), air: w.air, airColor: w.airColor };
 }
 
 /**

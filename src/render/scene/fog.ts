@@ -18,6 +18,13 @@ function seenTint(biome?: BiomeDef): THREE.Color {
   return COLD.clone().lerp(air.multiplyScalar(lum(COLD) / lum(air)), 0.65);
 }
 
+/** Unexplored land in the open air: half its haze's light by day; at night all of it and a little more, for it never goes black. */
+function unseenHaze(hex: number): THREE.Color {
+  const c = new THREE.Color(hex);
+  const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  return c.multiplyScalar(THREE.MathUtils.lerp(1.5, 0.5, THREE.MathUtils.smoothstep(lum, 0.015, 0.15)));
+}
+
 export class FogOfWar {
   readonly texture: THREE.DataTexture;
   private data: Uint8Array;
@@ -48,7 +55,7 @@ export class FogOfWar {
       uFogTex: { value: this.texture },
       uFogSize: { value: new THREE.Vector2(b.w, b.h) },
       uFogTime: { value: 0 },
-      uHaze: { value: haze === undefined ? new THREE.Color(0, 0, 0) : new THREE.Color(haze).multiplyScalar(0.5) },
+      uHaze: { value: haze === undefined ? new THREE.Color(0, 0, 0) : unseenHaze(haze) },
       uSeen: { value: haze === undefined ? 0.6 : 0.72 },
       uSeenTint: { value: seenTint(biome) },
       ...veilUniforms(biome),
