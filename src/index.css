@@ -43,6 +43,11 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
   }
+  /* a phone on its side: nothing under the camera's notch */
+  #root {
+    box-sizing: border-box;
+    padding-inline: var(--safe-left) var(--safe-right);
+  }
   button {
     cursor: pointer;
     font: inherit;
@@ -165,6 +170,33 @@
   .coach {
     left: 72px !important;
     max-width: min(330px, calc(100vw - 80px)) !important;
+  }
+}
+
+/* Phones on their side: one row of actions whatever their number (two would hide half the board),
+   beside the hero cards and never over them; the tutorial tip up under the title, clear of the heroes */
+@media (max-height: 520px) and (min-width: 640px) {
+  .action-bar {
+    padding-left: 78px !important;
+  }
+  .action-tools {
+    flex-wrap: nowrap !important;
+    padding: 7px 9px !important;
+  }
+  .action-tools > button {
+    flex: 0 1 88px;
+    min-width: 0 !important;
+    min-height: 50px !important;
+    padding: 4px 3px !important;
+    font-size: 0.64rem;
+    letter-spacing: -0.02em;
+  }
+  .coach {
+    left: 78px !important;
+    top: calc(var(--topbar-h, 62px) - 2px);
+    bottom: auto !important;
+    max-width: 380px !important;
+    padding-block: 8px !important;
   }
 }
 

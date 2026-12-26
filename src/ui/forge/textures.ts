@@ -155,6 +155,11 @@ let done = false;
 export function installForge() {
   if (done) return;
   done = true;
+  // hover looks only where a pointer hovers: on a touch screen they would stay on the button last tapped
+  const hovers = matchMedia('(hover: hover)');
+  const mark = () => document.documentElement.toggleAttribute('data-hover', hovers.matches);
+  mark();
+  hovers.addEventListener('change', mark);
   const root = document.documentElement.style;
   for (const [name, svg] of Object.entries(FRAMES)) root.setProperty(`--frame-${name}`, svgUrl(svg));
   const publish = (name: string, c: HTMLCanvasElement) => {

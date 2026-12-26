@@ -22,8 +22,8 @@ export function ScreenHeader({ kicker, title, onBack }: { kicker?: string; title
         </button>
       )}
       <div className="min-w-0">
-        {kicker && <p className="f-kicker">{kicker}</p>}
-        <h1 className="f-title truncate text-[1.6rem] leading-tight max-[400px]:text-[1.3rem] max-[400px]:tracking-[0.03em] sm:text-[2rem] [@media(max-height:520px)]:text-[1.3rem]">{title}</h1>
+        {kicker && <p className="f-kicker truncate">{kicker}</p>}
+        <h1 className="f-title line-clamp-2 text-[1.6rem] leading-tight max-[400px]:text-[1.25rem] max-[400px]:leading-[1.1] max-[400px]:tracking-[0.02em] sm:text-[2rem] [@media(max-height:520px)]:text-[1.3rem]">{title}</h1>
       </div>
     </header>
   );
@@ -33,7 +33,7 @@ export function ScreenHeader({ kicker, title, onBack }: { kicker?: string; title
 export function StatSocket({ label, value, title, stat }: { label: string; value: ReactNode; title?: string; stat?: Stat }) {
   return (
     <div className="f-socket flex flex-col items-center justify-center px-1 py-1.5" title={title}>
-      <span className="f-kicker !text-[0.58rem] !tracking-[0.16em]">{label}</span>
+      <span className="f-kicker !text-[0.66rem] !tracking-[0.06em]">{label}</span>
       <span className="flex items-center gap-1">
         {stat && <StatIcon stat={stat} size={15} />}
         <span className="f-num text-[1.15rem] leading-none text-[#f0dcb4]">{value}</span>
