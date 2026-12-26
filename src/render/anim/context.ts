@@ -5,10 +5,10 @@
 
 import * as THREE from 'three';
 import { cloneState } from '../../engine/clone';
-import { boardOf, type Board } from '../../engine/board';
+import type { Board } from '../../engine/board';
 import { computeVisible } from '../../engine/los';
 import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass } from '../../engine/types';
-import { monsterById, monsterVisible } from '../../engine/queries';
+import { boardOfState, monsterById, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { captiveKey } from '../../content/sidequests';
 import type { FigureKey, World } from '../scene/world';
@@ -135,7 +135,7 @@ export const TEXT = {
 } as const;
 
 export function createCtx(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions): AnimCtx {
-  const b = boardOf(questById(prev.questId));
+  const b = boardOfState(prev);
   // a hand copy: structuredClone costs several times more on a big floor (one entry a tile)
   const sh: GameState = cloneState(prev);
   const speed = o.fast ? 0.55 : 1;

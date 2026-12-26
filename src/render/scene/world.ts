@@ -4,10 +4,10 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Board, boardOf } from '../../engine/board';
+import type { Board } from '../../engine/board';
 import { ConsumableId, DX, DY, FolkDef, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
 import { folkHere } from '../../engine/folk';
-import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
+import { boardOfState, brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import type { Weather } from '../../content/world/weather';
 import { companionFigure } from '../../content/sidequests';
@@ -277,7 +277,7 @@ export class World {
   load(s: GameState, visible: ArrayLike<number>) {
     this.clearLevel();
     this.q = questById(s.questId);
-    this.b = boardOf(this.q);
+    this.b = boardOfState(s);
     const b = this.b;
     this.figs.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
