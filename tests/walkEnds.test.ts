@@ -5,10 +5,39 @@ import { boardOfState, reachable, standable } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';
 import { enterRoom, eruptVents } from '../src/engine/tide';
-import type { GameState } from '../src/engine/types';
+import type { GameState, HeroClass } from '../src/engine/types';
 import { kitFor } from './bot';
 import { flaws } from './fuzz';
-import { hero, of, place, run, sandbox, tile } from './helpers';
+import { hero, ok, of, place, run, sandbox, tile } from './helpers';
+
+describe('a walk cut short on the companion', () => {
+  /** The company in the first room of the cartographer's quest, a pit under (3, 2). */
+  const inLine = (at: Partial<Record<HeroClass, [number, number]>>, walker: HeroClass) => {
+    const s = sandbox(questById('cartographer'));
+    s.heroes.forEach((h, k) => ([h.x, h.y] = at[h.id] ?? [1 + k, 3]));
+    Object.assign(s.traps[0], { x: 3, y: 2, type: 'pit', found: false, spent: false });
+    place(s, walker, ...at[walker]!, 6);
+    return s;
+  };
+
+  it('the hero who leads them steps back, and they make way', () => {
+    const s = inLine({ sellsword: [2, 2], runesmith: [3, 2] }, 'sellsword');
+    s.companion = { x: 1, y: 2, freed: true, leader: 'sellsword', escaped: false };
+    const r = ok(s, { a: 'move', x: 4, y: 2 });
+    expect(of(r.events, 'trap').length).toBe(1);
+    expect(hero(r.state, 'sellsword')).toMatchObject({ x: 2, y: 2 });
+    expect(flaws(r.state)).toEqual([]);
+  });
+
+  it('a hero passing a prisoner in chains does not stay on their tile', () => {
+    const s = inLine({ sellsword: [2, 2] }, 'sellsword');
+    s.companion = { x: 3, y: 2, freed: false, leader: null, escaped: false };
+    const r = ok(s, { a: 'move', x: 4, y: 2 });
+    expect(of(r.events, 'trap').length).toBe(1);
+    expect(r.state.companion).toMatchObject({ x: 3, y: 2 });
+    expect(flaws(r.state)).toEqual([]);
+  });
+});
 
 describe('a shrine that rises in a room', () => {
   /** A hero one step outside a room nobody has entered, and the tile inside they walk to. */
