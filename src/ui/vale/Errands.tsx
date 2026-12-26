@@ -20,6 +20,7 @@ function words(e: Errand): string {
   const place = t(`place.${e.at}.name`);
   if (e.kind === 'story') return `${chapterName(questById(e.quest).order)} · ${place}`;
   const folk = t(`folk.${e.folk}.name`);
+  if (e.later) return t('vale.promise.later', { folk });
   return e.kind === 'thanks' ? t('vale.promise.pay', { folk, place }) : `${t('vale.promise.open', { folk })} · ${place}`;
 }
 

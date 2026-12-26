@@ -2246,6 +2246,7 @@ const raw: Record<Key, string> = {
   'vale.flee': 'Se replier',
   'vale.promises': 'Promesses',
   'vale.promise.open': 'Promis à {folk}',
+  'vale.promise.later': 'Promis à {folk}. La réponse est plus bas, sous Varnhold.',
   'vale.promise.pay': '{folk} vous doit un merci, à {place}',
   'vale.promise.none': 'Personne ne compte encore sur vous. Parlez aux gens d’Alderwick et de Dernière-Lueur.',
   'vale.away': 'Une quête est en cours',

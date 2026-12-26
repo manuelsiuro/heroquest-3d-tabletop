@@ -90,11 +90,11 @@ const ROUND: Reply[] = [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:
 const SORLEY: Reply[] = [{ id: 'shrine', to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
 
 /** An errand for someone of the vale: each fact it still wants, in turn, and who has it. */
-export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId]>>> = {
+export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId, needs?: string]>>> = {
   flour: [['won:flour', 'reeve']],
   names: [['won:names', 'priest']],
   supper: [['won:supper', 'burner']],
-  tally: [['tally:seen', 'keeper'], ['page:read', 'archivist'], ['won:tally', 'keeper']],
+  tally: [['tally:seen', 'keeper'], ['page:read', 'archivist', 'won:archive'], ['won:tally', 'keeper']],
 };
 
 export const TALKS: Record<FolkId, TalkNode[]> = {

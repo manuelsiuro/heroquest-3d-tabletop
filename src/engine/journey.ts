@@ -177,6 +177,8 @@ export interface Errand {
   quest: string;
   at: PlaceId;
   folk?: FolkId;
+  /** Nothing can be done for it yet. */
+  later?: true;
 }
 
 /** How hard a promise is to keep: its board's level, none for an errand on foot. */
@@ -186,7 +188,7 @@ const dangerOf = (quest: string) => WORLD_QUESTS.get(`vale.${quest}`)?.order ?? 
 export function errands(c: Campaign): Errand[] {
   const w = worldOf(c);
   const chapter = QUESTS.find((q) => !c.completed.includes(q.id));
-  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due, to }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: to }));
+  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due, later, to }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: to, ...(later && { later }) }));
   // thanks first, then the promises from the lightest to the hardest
   const danger = (e: { kind: Errand['kind']; quest: string }) => (e.kind === 'promise' ? 1 + dangerOf(e.quest) : 0);
   out.sort((x, y) => danger(x) - danger(y));
@@ -203,7 +205,7 @@ export function nextErrand(c: Campaign): Errand | null {
     if (!way.length && e.at !== w.at) return Infinity;
     return Math.max(0, (e.kind === 'promise' ? dangerOf(e.quest) : 0) - level) * 100 + tripOf(w, way).watches;
   };
-  return errands(c).reduce<Errand | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
+  return errands(c).filter((e) => !e.later).reduce<Errand | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
 }
 
 /** The luck of a walk through a village: its traders show the same wares until the company has won again. */

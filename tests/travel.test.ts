@@ -263,6 +263,13 @@ describe('where to go next', () => {
 
   it('finds the ruin of every chapter, and nothing once all is done', () => {
     for (let n = 0; n < QUESTS.length; n++) expect(errands(company({}, n))[0]).toEqual({ kind: 'story', quest: QUESTS[n].id, at: placeOf(QUESTS[n].id) });
+    // the easiest promise first, however near a harder one
+    const three = company({ facts: ['take:sisters', 'know:sisters', 'take:burners', 'know:burners', 'take:wolves', 'know:wolves'], at: 'oak' });
+    expect(errands(three).map((e) => e.quest)).toEqual([QUESTS[0].id, 'wolves', 'burners', 'sisters']);
+    expect(nextErrand(three)?.quest).not.toBe('sisters');
+    // the ledger waits for the one who can read it: no reason to walk there before
+    expect(errands(company({ facts: ['take:tally', 'tally:seen'] }, 2)).at(-1)).toMatchObject({ quest: 'tally', later: true });
+    expect(nextErrand(company({ facts: ['take:tally', 'tally:seen'], at: 'lastlight' }, 2))).toMatchObject({ kind: 'story' });
     expect(nextErrand(company({}, QUESTS.length))).toBeNull();
   });
 });

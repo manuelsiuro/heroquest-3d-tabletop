@@ -31,6 +31,8 @@ interface Owed {
   due: boolean;
   /** Where the company goes for it next. */
   to: PlaceId;
+  /** Nothing can be done for it yet: whoever is to be asked next is not there. */
+  later?: true;
 }
 
 export function promises(facts: readonly string[]): Owed[] {
@@ -41,8 +43,10 @@ export function promises(facts: readonly string[]): Owed[] {
       if (!quest || facts.includes(`paid:${quest}`)) continue;
       const due = facts.includes(`won:${quest}`);
       if (!due && !facts.includes(`take:${quest}`)) continue;
-      const bearer = due ? folk : ERRANDS[quest]?.find(([fact]) => !facts.includes(fact))![1];
-      out.push({ quest, folk, due, to: bearer ? FOLK_HOME[bearer] : PLACE_IDS.find((p) => PLACES[p].quest === quest)! });
+      const step = due ? undefined : ERRANDS[quest]?.find(([fact]) => !facts.includes(fact));
+      const bearer = due ? folk : step?.[1];
+      const later = step?.[2] !== undefined && !facts.includes(step[2]);
+      out.push({ quest, folk, due, ...(later && { later }), to: bearer ? FOLK_HOME[bearer] : PLACE_IDS.find((p) => PLACES[p].quest === quest)! });
     }
   return out;
 }

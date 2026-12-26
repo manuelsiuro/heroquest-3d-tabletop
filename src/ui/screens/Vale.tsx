@@ -274,7 +274,7 @@ export function ValeScreen(props: {
   const [main, ...others] = doings;
 
   const marks: PlaceMark[] = w.seen.map((p) => {
-    const errand = owed.find((e) => e.at === p);
+    const errand = owed.find((e) => e.at === p && !e.later);
     const done = wonAt(w, p);
     const toWin = !done && Boolean(PLACES[p].story ?? PLACES[p].quest);
     const sign: Pick<PlaceMark, 'icon' | 'tint'> = errand

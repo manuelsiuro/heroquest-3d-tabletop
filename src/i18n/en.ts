@@ -2261,6 +2261,7 @@ export const en = {
   'vale.flee': 'Slip away',
   'vale.promises': 'Promises',
   'vale.promise.open': 'Promised to {folk}',
+  'vale.promise.later': 'Promised to {folk}. The answer lies further down, under Varnhold.',
   'vale.promise.pay': '{folk} owes you thanks, in {place}',
   'vale.promise.none': 'Nobody is counting on you yet. Talk with the people of Alderwick and Lastlight.',
   'vale.away': 'A quest is under way',
