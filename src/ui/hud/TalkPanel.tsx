@@ -13,6 +13,7 @@ import { Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
 import { Purse } from '../market/HeroBar';
 import { TraderPortrait } from '../market/Trader';
+import { useShort } from '../stage/menuStage';
 
 export function TalkPanel(props: {
   state: GameState;
@@ -24,6 +25,7 @@ export function TalkPanel(props: {
   onClose(): void;
 }) {
   useLang();
+  const short = useShort();
   const { state: s, folk, hero } = props;
   const facts = s.facts ?? [];
   /** Where an answer led; null: their first words, as things stand. */
@@ -54,12 +56,14 @@ export function TalkPanel(props: {
   };
 
   return (
-    <Modal title={t(`folk.${folk}.name`)} kicker={t(`folk.${folk}.title`)} onClose={props.onClose}>
-      <div className="mb-3 flex items-start gap-3">
-        <span className="flex max-[480px]:hidden">
+    <Modal title={t(`folk.${folk}.name`)} kicker={t(`folk.${folk}.title`)} onClose={props.onClose} wide={short}>
+      {/* a phone on its side: the words on the left, the answers in sight on the right */}
+      <div className={short ? 'grid grid-cols-[1.15fr_1fr] items-start gap-3' : ''}>
+      <div className={`flex items-start gap-3 ${short ? '' : 'mb-3'}`}>
+        <span className={short ? 'hidden' : 'flex max-[480px]:hidden'}>
           <TraderPortrait id={folk} size={88} hot />
         </span>
-        <span className="flex min-[481px]:hidden">
+        <span className={short ? 'flex' : 'flex min-[481px]:hidden'}>
           <TraderPortrait id={folk} size={64} hot />
         </span>
         <div className="f-sheet min-w-0 flex-1 px-4 py-3" aria-live="polite">
@@ -91,6 +95,7 @@ export function TalkPanel(props: {
           );
         })}
       </ul>
+      </div>
       <div className="mt-3 flex items-center justify-end gap-2 text-[0.82rem] text-[#a8977a]">
         {t(`hero.${hero.id}.name`)} <Purse gold={hero.gold} />
       </div>
