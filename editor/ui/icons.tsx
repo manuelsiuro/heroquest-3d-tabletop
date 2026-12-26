@@ -1,12 +1,13 @@
 // Crisp inline SVG icons for the editor tool rail and toolbar.
 
 import type { ReactNode } from 'react';
+import { rem } from '../../src/ui/forge/rem';
 
 export function EdIcon({ name, size = 15 }: { name: EdIconName; size?: number }) {
   return (
     <svg
-      width={size}
-      height={size}
+      width={rem(size)}
+      height={rem(size)}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

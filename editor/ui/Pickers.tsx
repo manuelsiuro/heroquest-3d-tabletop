@@ -1,6 +1,7 @@
 // Pickers for the long lists: 300 monsters, 243 finds. Only the rows on screen are built, and so
 // only their pictures are loaded.
 
+import { uiScale } from '../../src/ui/forge/rem';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { HabitatId } from '../../src/content/bestiary/habitats';
 import type { FindId } from '../../src/content/finds/finds';
@@ -52,13 +53,15 @@ const monsterLine = ({ stats, threat }: MonsterMeta): string =>
   `Body ${stats.body} · A${stats.atk} D${stats.def}${stats.ranged ? ` R${stats.ranged.range}` : ''} · strength ${num(threat)}`;
 
 /** A scrolling list that builds only the rows in view. */
-function WindowedList<T extends { id: string }>({ items, rowHeight, current, style, children }: {
+function WindowedList<T extends { id: string }>({ items, rowHeight: drawn, current, style, children }: {
   items: readonly T[];
+  /** At the 16px root. */
   rowHeight: number;
   current?: string;
   style?: CSSProperties;
   children(item: T): ReactNode;
 }) {
+  const rowHeight = drawn * uiScale();
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [height, setHeight] = useState(300);
@@ -134,7 +137,7 @@ export function MonsterPicker({ value, onChange, style }: { value: MonsterType; 
       </div>
       <TierChips value={f.tier} onChange={(tier) => patch({ tier })} />
       <div className="ed-hint">{list.length} of {Object.keys(MONSTER_CATALOG).length}</div>
-      <WindowedList items={list} rowHeight={48} current={value} style={{ flex: '1 1 240px', minHeight: 200 }}>
+      <WindowedList items={list} rowHeight={48} current={value} style={{ flex: '1 1 15rem', minHeight: '12.5rem' }}>
         {(m) => (
           <button
             type="button"
@@ -182,7 +185,7 @@ export function MonsterSelect({ value, label, onChange }: { value: MonsterType; 
       {open && (
         <MonsterPicker
           value={value}
-          style={{ height: 330 }}
+          style={{ height: '20.625rem' }}
           onChange={(t) => {
             onChange(t);
             setOpen(false);
@@ -216,7 +219,7 @@ export function FindPicker({ onPick }: { onPick(id: FindId): void }) {
   const [tier, setTier] = useState(0);
   const list = useMemo(() => filterFinds(text, category, tier), [text, category, tier]);
   return (
-    <div className="ed-picker" style={{ height: 340 }}>
+    <div className="ed-picker" style={{ height: '21.25rem' }}>
       <input type="search" className="ed-input" placeholder="Search in English or French…" aria-label="Search finds" value={text} onChange={(e) => setText(e.target.value)} />
       <select className="ed-select" aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value as FindCategory | '')}>
         <option value="">Every category</option>
@@ -226,7 +229,7 @@ export function FindPicker({ onPick }: { onPick(id: FindId): void }) {
       </select>
       <TierChips value={tier} onChange={setTier} />
       <div className="ed-hint">{list.length} of {Object.keys(FIND_CATALOG).length}</div>
-      <WindowedList items={list} rowHeight={62} style={{ flex: '1 1 200px', minHeight: 160 }}>
+      <WindowedList items={list} rowHeight={62} style={{ flex: '1 1 12.5rem', minHeight: '10rem' }}>
         {(f) => (
           <button
             type="button"

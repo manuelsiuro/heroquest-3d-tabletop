@@ -62,11 +62,11 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
         <div className="ed-hint">
           Each game draws one or two of these, and their creatures hold most rooms. A foe alone in a corridor may become one of them too. Story foes, bosses and key carriers stay. None: every foe stays as placed.
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 260, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: '16.25rem', overflowY: 'auto' }}>
           {habitatFits(q).map((f) => {
             const few = f.kinds < HABITAT_MIN_KINDS;
             return (
-              <label key={f.id} className="ed-check" style={{ fontSize: 11.5, opacity: f.biome && !few ? 1 : 0.62 }}>
+              <label key={f.id} className="ed-check" style={{ fontSize: '0.71875rem', opacity: f.biome && !few ? 1 : 0.62 }}>
                 <span style={{ minWidth: 0 }}>
                   {f.biome && !few && <b style={{ color: 'var(--ed-ok)' }} title="Suits this setting and depth">✓ </b>}
                   {f.label}
@@ -134,7 +134,7 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
             ))}
           </select>
         </label>
-        <div style={{ fontSize: 11, color: 'var(--ed-text-3)' }}>{OBJECTIVE_CATALOG[obj.kind].desc}</div>
+        <div style={{ fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>{OBJECTIVE_CATALOG[obj.kind].desc}</div>
         {(obj.kind === 'slay' || obj.kind === 'slayEscape') && (
           <TextField label="Target Monster ID" options={monsterIds} value={obj.target} onChange={(text) => edit((q) => ({ ...q, objective: { kind: obj.kind, target: text } }), 'quest:objTarget')} />
         )}

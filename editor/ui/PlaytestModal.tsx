@@ -148,7 +148,7 @@ export function PlaytestModal({
         </button>
         <div className="ed-divider" />
         <span className="ed-badge ed-badge-warn">SANDBOX · NOT SAVED</span>
-        <span style={{ fontWeight: 600, fontSize: 12, color: 'var(--ed-text)' }}>
+        <span style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--ed-text)' }}>
           {chapter.i18n.title.en || chapter.quest.id}
         </span>
         {import.meta.env.DEV && (
@@ -160,7 +160,7 @@ export function PlaytestModal({
         <select
           className="ed-select"
           aria-label="Playtest party preset"
-          style={{ width: 132, minHeight: 26, fontSize: 11.5 }}
+          style={{ width: '8.25rem', minHeight: '1.625rem', fontSize: '0.71875rem' }}
           value={preset}
           onChange={(e) => {
             setPreset(e.target.value as PartyPreset);
@@ -172,18 +172,18 @@ export function PlaytestModal({
           <option value="mid">Mid-Campaign</option>
           <option value="veteran">Veteran</option>
         </select>
-        <label className="ed-check" style={{ fontSize: 11 }} title="The heroes keep the finds of their kit: another company's for each seed">
+        <label className="ed-check" style={{ fontSize: '0.6875rem' }} title="The heroes keep the finds of their kit: another company's for each seed">
           Finds
           <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
         </label>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--ed-text-3)' }}>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
           Seed
           <input
             className="ed-input ed-mono"
             type="number"
             min={1}
             aria-label="Playtest RNG seed"
-            style={{ width: 68, minHeight: 26, fontSize: 11.5 }}
+            style={{ width: '4.25rem', minHeight: '1.625rem', fontSize: '0.71875rem' }}
             value={seed}
             onChange={(e) => setSeed(Math.max(1, Math.floor(Number(e.target.value)) || 1))}
             onKeyDown={(e) => {
@@ -200,21 +200,21 @@ export function PlaytestModal({
       <div className="ed-playtest-stage">
         {error ? (
           <div className="ed-viewport-overlay">
-            <div style={{ color: 'var(--ed-fail)', fontFamily: 'var(--ed-display)', fontSize: 16 }}>Playtest Error</div>
+            <div style={{ color: 'var(--ed-fail)', fontFamily: 'var(--ed-display)', fontSize: '1rem' }}>Playtest Error</div>
             <div>{error}</div>
             <button type="button" className="ed-btn" onClick={exitToEditor}>Back to Editor</button>
           </div>
         ) : !ready || !start ? (
           <div className="ed-viewport-overlay">
-            <div style={{ color: 'var(--ed-brass)', fontFamily: 'var(--ed-display)', fontSize: 16 }}>Preparing Playtest…</div>
-            <div style={{ fontSize: 12 }}>Loading 3D miniature rigs and registering scenario in sandbox.</div>
+            <div style={{ color: 'var(--ed-brass)', fontFamily: 'var(--ed-display)', fontSize: '1rem' }}>Preparing Playtest…</div>
+            <div style={{ fontSize: '0.75rem' }}>Loading 3D miniature rigs and registering scenario in sandbox.</div>
           </div>
         ) : ended ? (
           <div className="ed-viewport-overlay">
-            <div style={{ fontFamily: 'var(--ed-display)', fontSize: 28, color: ended.won ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
+            <div style={{ fontFamily: 'var(--ed-display)', fontSize: '1.75rem', color: ended.won ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
               {ended.won ? 'Victory' : 'Defeat'}
             </div>
-            <div className="ed-mono" style={{ display: 'flex', gap: 16, fontSize: 13 }}>
+            <div className="ed-mono" style={{ display: 'flex', gap: 16, fontSize: '0.8125rem' }}>
               <span>Seed: {seed}</span>
               <span>Rounds: {ended.stats.rounds}</span>
               <span>Slain: {ended.stats.slain}</span>

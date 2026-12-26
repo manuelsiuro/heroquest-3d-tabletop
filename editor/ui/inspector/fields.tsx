@@ -124,7 +124,7 @@ export function KeySelect({ label, none, value, onChange }: { label: string; non
   );
 }
 
-const COUNT_BUTTON = { height: 16, width: 16, padding: 0, fontSize: 11 };
+const COUNT_BUTTON = { height: '1rem', width: '1rem', padding: 0, fontSize: '0.6875rem' };
 
 export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChange(next: ConsumableId[]): void }) {
   return (
@@ -132,10 +132,10 @@ export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChan
       {CONSUMABLE_IDS.map((id) => {
         const cnt = items.filter((i) => i === id).length;
         return (
-          <div key={id} className={`ed-chip ${cnt > 0 ? 'is-on' : ''}`} style={{ justifyContent: 'space-between', padding: '2px 5px', gap: 4 }}>
+          <div key={id} className={`ed-chip ${cnt > 0 ? 'is-on' : ''}`} style={{ justifyContent: 'space-between', padding: '2px 0.3125rem', gap: 4 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, overflow: 'hidden' }}>
               <img src={`/items/${id}.webp`} alt="" width={14} height={14} style={{ borderRadius: 2, flexShrink: 0 }} />
-              <span className="ed-ellipsis" style={{ fontSize: 10.5 }}>{consumableLabel(id)}</span>
+              <span className="ed-ellipsis" style={{ fontSize: '0.65625rem' }}>{consumableLabel(id)}</span>
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
               {cnt > 0 && (
@@ -149,7 +149,7 @@ export function ItemCounter({ items, onChange }: { items: ConsumableId[]; onChan
                   >
                     −
                   </button>
-                  <b className="ed-mono" style={{ fontSize: 10, minWidth: 10, textAlign: 'center' }}>{cnt}</b>
+                  <b className="ed-mono" style={{ fontSize: '0.625rem', minWidth: '0.625rem', textAlign: 'center' }}>{cnt}</b>
                 </>
               )}
               <button type="button" className="ed-btn ed-btn-ghost ed-btn-sm" style={COUNT_BUTTON} aria-label={`Add one ${consumableLabel(id)}`} onClick={() => onChange([...items, id])}>

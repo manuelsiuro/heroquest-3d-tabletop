@@ -35,7 +35,7 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
         }}
       >
         <EdIcon name={open ? 'down' : 'up'} size={13} />
-        <span style={{ fontWeight: 600, fontSize: 11.5, color: 'var(--ed-text-2)' }}>Validation</span>
+        <span style={{ fontWeight: 600, fontSize: '0.71875rem', color: 'var(--ed-text-2)' }}>Validation</span>
         {errors.length === 0 ? (
           <span className="ed-badge ed-badge-ok">
             <EdIcon name="check" size={11} /> Valid Quest
@@ -53,19 +53,19 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
         <span style={{ flex: 1 }} />
         {open && issues.length > 0 && (
           <div className="ed-segmented" onClick={(e) => e.stopPropagation()} style={{ marginRight: 4 }}>
-            <button type="button" style={{ height: 20, fontSize: 10, padding: '0 6px' }} className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>
+            <button type="button" style={{ height: '1.25rem', fontSize: '0.625rem', padding: '0 0.375rem' }} className={filter === 'all' ? 'is-active' : ''} onClick={() => setFilter('all')}>
               All ({issues.length})
             </button>
-            <button type="button" style={{ height: 20, fontSize: 10, padding: '0 6px' }} className={filter === 'error' ? 'is-active' : ''} onClick={() => setFilter('error')}>
+            <button type="button" style={{ height: '1.25rem', fontSize: '0.625rem', padding: '0 0.375rem' }} className={filter === 'error' ? 'is-active' : ''} onClick={() => setFilter('error')}>
               Errors ({errors.length})
             </button>
-            <button type="button" style={{ height: 20, fontSize: 10, padding: '0 6px' }} className={filter === 'warning' ? 'is-active' : ''} onClick={() => setFilter('warning')}>
+            <button type="button" style={{ height: '1.25rem', fontSize: '0.625rem', padding: '0 0.375rem' }} className={filter === 'warning' ? 'is-active' : ''} onClick={() => setFilter('warning')}>
               Warns ({warnings.length})
             </button>
           </div>
         )}
         {!open && issues.length > 0 && (
-          <span style={{ color: 'var(--ed-text-3)', fontSize: 11, maxWidth: 420, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ color: 'var(--ed-text-3)', fontSize: '0.6875rem', maxWidth: '26.25rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {issues[0].message}
           </span>
         )}
@@ -74,7 +74,7 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
       {open && (
         <div className="ed-drawer-list">
           {visible.length === 0 ? (
-            <div style={{ padding: '10px 8px', color: 'var(--ed-ok)', fontSize: 12 }}>
+            <div style={{ padding: '0.625rem 0.5rem', color: 'var(--ed-ok)', fontSize: '0.75rem' }}>
               {issues.length === 0
                 ? 'All engine validation checks, design lint, and EN/FR typography checks passed.'
                 : `No ${filter}s found.`}
@@ -101,7 +101,7 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
                   </span>
                   <span className="ed-issue-msg">{issue.message}</span>
                   {issue.tile && (
-                    <span className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: 10.5 }}>
+                    <span className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: '0.65625rem' }}>
                       ({issue.tile[0]},{issue.tile[1]})
                     </span>
                   )}

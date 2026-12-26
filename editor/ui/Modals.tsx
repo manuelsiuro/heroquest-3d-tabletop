@@ -191,12 +191,12 @@ export function ImportExportModal({
         <pre className="ed-code">{content}</pre>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--ed-text-2)' }}>
             Paste a ScenarioPack (v1) JSON or a standalone QuestDef JSON to load it into the editor.
           </div>
           <textarea
             className="ed-textarea ed-mono"
-            style={{ minHeight: 280 }}
+            style={{ minHeight: '17.5rem' }}
             placeholder='{ "version": 1, "id": "my_pack", ... }'
             value={importText}
             onChange={(e) => {
@@ -229,7 +229,7 @@ export function TemplatesModal({
   return (
     <Dialog title="Templates & Procedural Generator" wide onClose={onClose}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--ed-text-2)' }}>
           Start from a blank dungeon, clone any official campaign quest (with EN/FR texts), or generate a Deep Vaults floor.
         </div>
         <div className="ed-segmented">
@@ -256,7 +256,7 @@ export function TemplatesModal({
             Blank Dungeon (17×11)
           </button>
         </div>
-        <div className="ed-field-row" style={{ gridTemplateColumns: '1fr 70px 70px 90px auto', alignItems: 'end' }}>
+        <div className="ed-field-row" style={{ gridTemplateColumns: '1fr 4.375rem 4.375rem 5.625rem auto', alignItems: 'end' }}>
           <label className="ed-field">
             <span className="ed-label">Delve Size</span>
             <select className="ed-select" value={delveSize} onChange={(e) => setDelveSize(e.target.value as DelveSize)}>
@@ -293,7 +293,7 @@ export function TemplatesModal({
 
       <div className="ed-card">
         <div className="ed-card-title">Official Campaign Quests (Read-Only Clones)</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))', gap: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(11.875rem, 1fr))', gap: 6 }}>
           {QUESTS.map((q) => (
             <button
               key={q.id}
@@ -310,7 +310,7 @@ export function TemplatesModal({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
                 <span className="ed-badge ed-badge-brass">#{q.order}</span>
-                <b style={{ fontSize: 12 }}>{q.id}</b>
+                <b style={{ fontSize: '0.75rem' }}>{q.id}</b>
               </div>
               <div className="ed-palette-card-meta">
                 {q.biome} · {q.map[0].length}×{q.map.length} · {q.monsters.length} foes · {q.objective.kind}
@@ -380,7 +380,7 @@ export function LibraryModal({
       }
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--ed-text-2)' }}>
           Stored safely under <code>asheneditor.*</code> in your browser — never touches game saves.
         </div>
         <input
@@ -388,7 +388,7 @@ export function LibraryModal({
           className="ed-input"
           placeholder="Filter scenarios, biome, objective…"
           aria-label="Filter library scenarios"
-          style={{ width: 240, minHeight: 28, fontSize: 11.5 }}
+          style={{ width: '15rem', minHeight: '1.75rem', fontSize: '0.71875rem' }}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -400,13 +400,13 @@ export function LibraryModal({
             : 'No scenarios match your filter.'}
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 420, overflowY: 'auto', paddingRight: 2 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '26.25rem', overflowY: 'auto', paddingRight: 2 }}>
           {filtered.map((p) => {
             const ch0 = p.chapters[0]?.quest;
             return (
               <div key={p.id} className="ed-card" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderColor: p.id === activeId ? 'var(--ed-accent)' : undefined }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.8125rem', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     {ch0 && <span className="ed-badge ed-badge-brass">#{ch0.order}</span>}
                     <span>{p.title.en || p.id}</span>
                     {ch0 && <span className="ed-badge ed-badge-info">{ch0.biome}</span>}
@@ -414,11 +414,11 @@ export function LibraryModal({
                     {p.id === activeId && <span className="ed-badge ed-badge-ok">Active</span>}
                   </div>
                   {p.description.en && (
-                    <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {p.description.en}
                     </div>
                   )}
-                  <div className="ed-mono" style={{ fontSize: 10, color: 'var(--ed-text-3)', marginTop: 2 }}>
+                  <div className="ed-mono" style={{ fontSize: '0.625rem', color: 'var(--ed-text-3)', marginTop: 2 }}>
                     {p.id} · {p.chapters.length} ch · {p.partyPreset} kit
                   </div>
                 </div>
@@ -526,7 +526,7 @@ export function BalanceModal({
         )
       }
     >
-      <div style={{ fontSize: 12, color: 'var(--ed-text-2)' }}>
+      <div style={{ fontSize: '0.75rem', color: 'var(--ed-text-2)' }}>
         Plays this chapter headlessly using the game’s official AI bot (<code>tests/bot.ts</code>) across multiple seeds to gauge win rate, lethality, and pacing.
       </div>
       <div className="ed-field-row" style={{ gridTemplateColumns: '1.6fr 1fr 0.8fr 0.9fr' }}>
@@ -563,11 +563,11 @@ export function BalanceModal({
 
       {running && (
         <div className="ed-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.71875rem' }}>
             <span>Simulating…</span>
             <span className="ed-mono">{progress.done} / {progress.total}</span>
           </div>
-          <div style={{ height: 6, borderRadius: 3, background: '#0e0d0c', overflow: 'hidden' }}>
+          <div style={{ height: '0.375rem', borderRadius: 3, background: '#0e0d0c', overflow: 'hidden' }}>
             <div style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%`, height: '100%', background: 'var(--ed-accent)' }} />
           </div>
         </div>
@@ -580,7 +580,7 @@ export function BalanceModal({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>
             <div className="ed-card" style={{ alignItems: 'center' }}>
               <span className="ed-label">Win Rate</span>
-              <span style={{ fontSize: 20, fontWeight: 700, color: report.winRate >= 0.5 ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
+              <span style={{ fontSize: '1.25rem', fontWeight: 700, color: report.winRate >= 0.5 ? 'var(--ed-ok)' : 'var(--ed-fail)' }}>
                 {Math.round(report.winRate * 100)}%
               </span>
             </div>
@@ -590,26 +590,26 @@ export function BalanceModal({
             </div>
             <div className="ed-card" style={{ alignItems: 'center' }}>
               <span className="ed-label">{report.avgWinRounds > 0 ? 'Avg Win Rnd' : 'Avg Rounds'}</span>
-              <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700 }}>{report.avgRounds.toFixed(1)}</span>
+              <span className="ed-mono" style={{ fontSize: '1.125rem', fontWeight: 700 }}>{report.avgRounds.toFixed(1)}</span>
             </div>
             <div className="ed-card" style={{ alignItems: 'center' }}>
               <span className="ed-label">Avg Deaths</span>
-              <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700 }}>{report.avgDeaths.toFixed(2)}</span>
+              <span className="ed-mono" style={{ fontSize: '1.125rem', fontWeight: 700 }}>{report.avgDeaths.toFixed(2)}</span>
             </div>
             <div className="ed-card" style={{ alignItems: 'center' }}>
               <span className="ed-label">Avg Gold</span>
-              <span className="ed-mono" style={{ fontSize: 18, fontWeight: 700, color: 'var(--ed-brass)' }}>{Math.round(report.avgGold)}</span>
+              <span className="ed-mono" style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--ed-brass)' }}>{Math.round(report.avgGold)}</span>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: 11, color: 'var(--ed-text-3)' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
             <span>TPKs: <b className="ed-mono" style={{ color: 'var(--ed-fail)' }}>{report.tpkCount}</b></span>
             <span>Timeouts: <b className="ed-mono" style={{ color: 'var(--ed-warn)' }}>{report.timeoutCount}</b></span>
             {Object.entries(report.heroDeathCounts).map(([cls, cnt]) => (
               <span key={cls}>{cls}: <b className="ed-mono">{cnt}</b></span>
             ))}
           </div>
-          <div className="ed-card" style={{ maxHeight: 220, overflowY: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--ed-mono)', fontSize: 11 }}>
+          <div className="ed-card" style={{ maxHeight: '13.75rem', overflowY: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontFamily: 'var(--ed-mono)', fontSize: '0.6875rem' }}>
               <thead>
                 <tr style={{ color: 'var(--ed-text-3)', textAlign: 'left' }}>
                   <th style={{ padding: 4 }}>Seed</th>
@@ -639,7 +639,7 @@ export function BalanceModal({
                         <button
                           type="button"
                           className="ed-btn ed-btn-sm"
-                          style={{ height: 20, fontSize: 10, padding: '0 6px' }}
+                          style={{ height: '1.25rem', fontSize: '0.625rem', padding: '0 0.375rem' }}
                           onClick={() => onPlaytestSeed(s.seed, preset, finds)}
                         >
                           Playtest

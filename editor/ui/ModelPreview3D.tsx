@@ -745,7 +745,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
       {collapsed && (
         <div className="ed-preview-collapsed-bar">
           <span className="ed-preview-name">{spec.title}</span>
-          <span className="ed-badge ed-badge-brass" style={{ height: 15, fontSize: 9, padding: '0 5px' }}>
+          <span className="ed-badge ed-badge-brass" style={{ height: '0.9375rem', fontSize: '0.5625rem', padding: '0 0.3125rem' }}>
             {spec.badge}
           </span>
           <span style={{ flex: 1 }} />
@@ -765,7 +765,7 @@ export function ModelPreview3D({ spec, opts, quality, cacheEpoch, onOpts }: Mode
           <canvas ref={canvasRef} className="ed-preview-canvas" />
           <div className="ed-preview-hud-left">
             <span className="ed-preview-name">{spec.title}</span>
-            <span className="ed-badge ed-badge-brass" style={{ height: 15, fontSize: 9, padding: '0 5px' }}>
+            <span className="ed-badge ed-badge-brass" style={{ height: '0.9375rem', fontSize: '0.5625rem', padding: '0 0.3125rem' }}>
               {spec.badge}
             </span>
           </div>

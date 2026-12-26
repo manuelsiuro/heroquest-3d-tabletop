@@ -78,7 +78,7 @@ import {
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../core/validate';
 import { BlueprintCanvas, type BlueprintHandle } from './BlueprintCanvas';
 import { CastPanel } from './CastPanel';
-import { EdIcon } from './icons';
+import { EdIcon, type EdIconName } from './icons';
 import { InspectorPanel, type InspectorTab } from './InspectorPanel';
 import { BalanceModal, ImportExportModal, LibraryModal, TemplatesModal } from './Modals';
 import { PlaytestModal } from './PlaytestModal';
@@ -160,6 +160,16 @@ function isSelectionValid(q: QuestDef, sel: Selection): boolean {
   }
 }
 
+type Pane = 'map' | '3d' | 'tools' | 'edit';
+const PANES: Array<{ id: Pane; label: string; icon: EdIconName }> = [
+  { id: 'map', label: 'Map', icon: 'fit' },
+  { id: '3d', label: '3D', icon: 'eye' },
+  { id: 'tools', label: 'Tools', icon: 'paint' },
+  { id: 'edit', label: 'Edit', icon: 'layers' },
+];
+/** Room for one panel only (the same width as in editor.css). */
+const narrow = () => matchMedia('(max-width: 760px)').matches;
+
 export function EditorApp() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [loaded] = useState(loadActiveScenario);
@@ -174,7 +184,9 @@ export function EditorApp() {
   const [selection, setSelection] = useState<Selection>({ kind: 'none' });
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('inspect');
   const [layers, setLayers] = useState<LayerFlags>({ ...DEFAULT_LAYERS, ...initialPrefs.layers });
-  const [viewMode, setViewMode] = useState<ViewMode>(initialPrefs.viewMode ?? 'split');
+  const [viewMode, setViewMode] = useState<ViewMode>(narrow() ? '2d' : (initialPrefs.viewMode ?? 'split'));
+  /** A narrow screen shows one panel at a time over the map (the bar at the foot, editor.css). */
+  const [pane, setPane] = useState<Pane>('map');
   const [splitRatio, setSplitRatio] = useState(0.52);
   const [quality, setQuality] = useState<'low' | 'medium' | 'high'>(initialPrefs.quality ?? 'medium');
   const [workLight, setWorkLight] = useState<boolean>(initialPrefs.workLight ?? true);
@@ -698,7 +710,14 @@ export function EditorApp() {
     showToast(done ? 'Applied quick fix' : 'Nothing here can be fixed automatically: please change it by hand.');
   };
 
+  /** On a narrow screen: back to the plan, to see or pick something on it. */
+  const showMap = () => {
+    if (!narrow()) return;
+    setPane('map');
+    setViewMode('2d');
+  };
   const focusTile = (x: number, y: number) => {
+    showMap();
     blueprintRef.current?.focusTile(x, y);
     viewport3dRef.current?.focusTile(x, y);
   };
@@ -732,7 +751,7 @@ export function EditorApp() {
   };
 
   return (
-    <div className="ed-shell">
+    <div className="ed-shell" data-pane={pane}>
       {/* Top Studio Bar */}
       <header className="ed-topbar">
         <div className="ed-brand">
@@ -947,21 +966,44 @@ export function EditorApp() {
             onPickTriggerSpawn: (id) => {
               patchOpts({ activeTriggerId: id });
               setTool('triggerSpawn');
+              showMap();
               showToast(`Click tiles to add spawns for "${id}"`);
             },
             onPickDoor: (picked) => {
               pickCbRef.current = (target) => target.kind === 'door' && picked(target.doorId);
               setPickMode('door');
+              showMap();
               showToast('Click any door on the 2D blueprint to link it');
             },
             onPickTile: (picked) => {
               pickCbRef.current = (target) => target.kind === 'tile' && picked(target.x, target.y);
               setPickMode('tile');
+              showMap();
               showToast('Click a floor tile on the 2D blueprint');
             },
           }}
         />
       </div>
+
+      <nav className="ed-panes" aria-label="Panels">
+        {PANES.map(({ id, label, icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={pane === id ? 'is-active' : ''}
+            aria-pressed={pane === id}
+            onClick={() => {
+              setPane(id);
+              if (id === 'map') setViewMode('2d');
+              if (id === '3d') setViewMode('3d');
+            }}
+          >
+            <EdIcon name={icon} size={18} />
+            {label}
+            {id === 'edit' && pane !== 'edit' && selection.kind !== 'none' && <i aria-hidden="true" />}
+          </button>
+        ))}
+      </nav>
 
       {/* Modals */}
       {modal === 'io' && (

@@ -143,18 +143,18 @@ export function CastPanel({ quest, cast, seed, shown, onSeed, onShown, onPlaytes
         {!report && <div className="ed-hint">Draws seeds 1 to {GAMES} and says what may turn up.</div>}
         {report && (
           <>
-            <div style={{ fontSize: 11.5 }}>
+            <div style={{ fontSize: '0.71875rem' }}>
               Catalogue models a game: {report.models.min} to {report.models.max}, {report.models.mean.toFixed(1)} on average.
             </div>
             {report.models.over.length > 0 ? (
-              <div role="alert" style={{ fontSize: 11.5, color: 'var(--ed-warn)' }}>
+              <div role="alert" style={{ fontSize: '0.71875rem', color: 'var(--ed-warn)' }}>
                 {report.models.over.length} of {report.games} games need more than {report.models.limit} models, which is heavy for a phone
                 (seeds {report.models.over.slice(0, 6).join(', ')}{report.models.over.length > 6 ? '…' : ''}). Use fewer kinds of story foes or trigger spawns.
               </div>
             ) : (
               <div className="ed-hint">Never above {report.models.limit}, the most a phone should hold.</div>
             )}
-            <div style={{ fontSize: 11.5 }}>Finds in chests a game: {report.findsPerGame.toFixed(1)}</div>
+            <div style={{ fontSize: '0.71875rem' }}>Finds in chests a game: {report.findsPerGame.toFixed(1)}</div>
             <Tallies title="Foes met" list={report.foes} games={report.games} row={foeRow} />
             <Tallies title="Wanderers" list={report.wanderers} games={report.games} row={foeRow} />
             <Tallies title="Chest finds" list={report.finds} games={report.games} row={findRow} />
