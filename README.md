@@ -229,6 +229,9 @@ It starts open only from 1536px wide: on narrower windows it would cover the boa
 has no answer for says why (`whyNothing` in `screens/game/pick.ts`: no foe in reach, too far). A
 dialog opened by a key closes on the same key (`closeKey` of `Modal`: M the map, I the bag).
 
+A tip opened by a finger stands beside what it tells of, clear of the panels (`placeTip.ts`), and says why
+the tap did nothing; on a phone on its side the tutorial tip makes room for it.
+
 The view keeps the acting hero in sight, clear of the panels (`useFollowHero`). When the next thing
 to do is off screen, a small pointer at the edge shows where (`src/ui/hud/GoalPointer.tsx`); a tap moves
 the view there. `nextSpot` in `screens/game/goal.ts` chooses it, only from what the company has found:
