@@ -10,6 +10,7 @@ export function Modal({
   wide,
   footer,
   kicker,
+  closeKey,
 }: {
   title: string;
   /** A small line above the title (chapter, section). */
@@ -18,6 +19,8 @@ export function Modal({
   children: ReactNode;
   wide?: boolean;
   footer?: ReactNode;
+  /** The key that opened it closes it too (a `code`, from hud/keys.ts). */
+  closeKey?: string;
 }) {
   useLang();
   const ref = useRef<HTMLDivElement>(null);
@@ -35,6 +38,11 @@ export function Modal({
       if (e.key === 'Escape' && closeRef.current) {
         // (not for the screen under it either, which listens on the window too)
         e.stopImmediatePropagation();
+        closeRef.current();
+        return;
+      }
+      if (closeKey && e.code === closeKey && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && closeRef.current) {
+        e.preventDefault();
         closeRef.current();
         return;
       }
@@ -79,7 +87,7 @@ export function Modal({
       window.removeEventListener('keydown', onKey);
       opener?.focus?.();
     };
-  }, []);
+  }, [closeKey]);
   return (
     // takes taps of its own: the menu screens it opens over let theirs through to the 3D stage
     <div

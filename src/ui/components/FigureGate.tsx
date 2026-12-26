@@ -53,7 +53,7 @@ export function FigureGate({ ids, title, onBack, children }: { ids: readonly str
     <div className="forge-ui flex h-full items-center justify-center bg-ink p-6 text-center">
       {state === 'loading' ? (
         // (a quest whose miniatures are at hand opens before this shows)
-        <div className="anim-fade flex w-[min(320px,100%)] flex-col items-center" style={{ animationDelay: '0.25s' }}>
+        <div className="anim-fade flex w-[min(20rem,100%)] flex-col items-center" style={{ animationDelay: '0.25s' }}>
           <h1 className="f-title mb-4 text-[1.5rem] leading-tight text-balance">{title}</h1>
           <div
             className="mb-4 h-1.5 w-full overflow-hidden rounded-sm bg-[#1d1712] shadow-[inset_0_1px_3px_#000,0_1px_0_rgba(255,220,170,0.12)]"
@@ -79,7 +79,7 @@ export function FigureGate({ ids, title, onBack, children }: { ids: readonly str
             <button className="f-btn" onClick={onBack}>
               {t('menu.back')}
             </button>
-            <button className="f-btn f-btn-ember" onClick={() => setAttempt((n) => n + 1)} data-autofocus>
+            <button className="f-btn f-btn-ember" onClick={() => setAttempt((n) => n + 1)} autoFocus>
               {t('misc.retry')}
             </button>
           </div>

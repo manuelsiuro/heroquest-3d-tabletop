@@ -37,7 +37,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
         return (
           <button
             key={h.id}
-            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${(h.turn.done || foes) && !active ? 'opacity-65 saturate-50' : ''}`}
+            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[14rem] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${(h.turn.done || foes) && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
             aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
@@ -64,7 +64,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
               {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
               {/* the selected hero: a second tap opens the inventory */}
               {active && (
-                <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[22px] w-[22px] items-center justify-center text-[#ffd28a]" aria-hidden="true">
+                <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center text-[#ffd28a]" aria-hidden="true">
                   <Icon name="bag" size={13} />
                 </span>
               )}

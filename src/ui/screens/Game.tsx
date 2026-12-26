@@ -819,7 +819,7 @@ export function Game(props: {
       <div className="flex h-full items-center justify-center p-6 text-center">
         <div className="forge-ui f-panel max-w-md p-6">
           <p className="mb-4">{t('misc.noWebgl')}</p>
-          <button className="f-btn" onClick={props.onExit}>
+          <button className="f-btn f-btn-ember" autoFocus onClick={props.onExit}>
             {t('menu.back')}
           </button>
         </div>
@@ -866,7 +866,7 @@ export function Game(props: {
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
         style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
       >
-        <div ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
+        <div ref={trayRef} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
         {diceCaption && (
           <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}

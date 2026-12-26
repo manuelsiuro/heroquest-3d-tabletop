@@ -76,7 +76,7 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
   useLang();
   return (
     <aside
-      className="coach forge-ui f-panel anim-rise absolute left-2 z-20 flex max-w-[min(380px,calc(100vw-16px))] items-start gap-3 py-3 pr-2 pl-3 sm:left-4"
+      className="coach forge-ui f-panel anim-rise absolute left-2 z-20 flex max-w-[min(23.75rem,calc(100vw-16px))] items-start gap-3 py-3 pr-2 pl-3 sm:left-4"
       style={{ bottom: 'calc(var(--safe-bottom) + var(--toolbar-h, 80px) + 20px + var(--coach-lift, 8px))' }}
       role="note"
     >

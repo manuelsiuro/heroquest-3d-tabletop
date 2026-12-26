@@ -326,7 +326,7 @@ export function ValeScreen(props: {
 
       <div
         ref={panel}
-        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? 'left-0 max-h-[52%] px-2' : `top-0 justify-end pr-4 ${short ? 'w-[min(340px,42%)]' : 'w-[min(400px,36%)]'}`}`}
+        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? 'left-0 max-h-[52%] px-2' : `top-0 justify-end pr-4 ${short ? 'w-[min(24rem,47%)]' : 'w-[min(25rem,36%)]'}`}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`pointer-events-auto flex justify-end gap-2 ${tall ? 'pr-1' : ''}`}>
@@ -343,12 +343,12 @@ export function ValeScreen(props: {
         </div>
         {!tall && <div className="flex-1" />}
         <article key={sel} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
-          <div className={`scroll-y flex min-h-0 flex-col px-7 ${short ? 'gap-2 pt-5 pb-1' : 'gap-3 pt-7 pb-2'}`}>
+          <div className={`scroll-y flex min-h-0 flex-col ${short ? 'gap-1.5 px-5 pt-4 pb-1' : 'gap-3 px-7 pt-7 pb-2'}`}>
             <div>
               <p className="f-kicker !text-[0.66rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
               <h2 className={`f-title leading-tight ${short ? 'text-[1.2rem]' : 'text-[1.45rem]'}`}>{t(`place.${sel}.name`)}</h2>
             </div>
-            <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`)}</p>
+            <p className={`text-[#e3d3b4] ${short ? 'text-[0.86rem] leading-snug' : 'text-[0.96rem] leading-relaxed'}`}>{t(again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`)}</p>
             {quest && (
               <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">
                 <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
@@ -381,7 +381,7 @@ export function ValeScreen(props: {
             {here && <Errands all={owed} at={w.at} onPick={pick} />}
           </div>
           {/* the thing to do first is always in sight */}
-          <div className={`flex shrink-0 flex-col gap-1.5 px-6 pt-1.5 ${short ? 'pb-4' : 'pb-5'}`}>
+          <div className={`flex shrink-0 flex-col gap-1.5 pt-1.5 ${short ? 'px-4 pb-3.5' : 'px-6 pb-5'}`}>
             {trip && <TripCost trip={trip} food={w.food} brief={short} />}
             <Doing main button={mainButton} {...main} disabled={main.disabled || walking} />
           </div>
@@ -439,7 +439,7 @@ export function ValeScreen(props: {
               // both ways out are always in sight, on a phone on its side too
               <>
                 <button
-                  className="f-btn h-12 flex-1"
+                  className="f-btn min-h-12 flex-1 max-[480px]:basis-full max-[480px]:order-2"
                   onClick={() => {
                     setSel(w.at);
                     map.current?.focus(w.at);
@@ -449,7 +449,7 @@ export function ValeScreen(props: {
                   <Icon name="boots" size={16} />
                   {t('vale.flee')}
                 </button>
-                <button className="f-btn f-btn-ember h-12 flex-1" onClick={() => props.onPlay(w.ambush!.quest)} data-autofocus>
+                <button className="f-btn f-btn-ember min-h-12 flex-1 max-[480px]:basis-full" onClick={() => props.onPlay(w.ambush!.quest)} data-autofocus>
                   <Icon name="swords" size={18} />
                   {t('vale.fight')}
                 </button>

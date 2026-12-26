@@ -7,6 +7,7 @@ import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { questT } from '../text';
+import { KEYS } from './keys';
 import { sidequestSpot } from '../../engine/sidequest';
 
 const ROOM = '#6e5c45';
@@ -218,7 +219,7 @@ export function LevelMap({ state, onFocus, onClose }: { state: GameState; onFocu
       if (state.explored[i] === 1) explored++;
     }
   return (
-    <Modal title={t('map.title')} kicker={questT(state.questId, 'title')} onClose={onClose} wide>
+    <Modal title={t('map.title')} kicker={questT(state.questId, 'title')} onClose={onClose} wide closeKey={KEYS.map[0]}>
       <div className="flex flex-col items-center gap-2">
         <div className="max-h-[calc(100dvh-210px)] max-w-full overflow-auto rounded-sm bg-[#0b0807] p-1 shadow-[inset_0_0_0_1px_rgba(200,160,110,0.25)]">
           <canvas

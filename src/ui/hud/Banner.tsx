@@ -20,14 +20,14 @@ export function Banner({ banner }: { banner: BannerState }) {
         className="f-banner-anim flex flex-col items-center gap-2 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.5)_45%,transparent_72%)] px-20 py-6"
         style={{ animation: `f-banner ${banner.ms}ms ease both` }}
       >
-        <div className="f-rule w-[min(460px,70vw)]" aria-hidden="true" />
+        <div className="f-rule w-[min(28.75rem,70vw)]" aria-hidden="true" />
         <div
           className="f-logo max-w-3xl text-center text-[2rem] sm:text-[3.2rem]"
           style={{ backgroundImage: GRADIENT[banner.tone] }}
         >
           {banner.text}
         </div>
-        <div className="f-rule w-[min(460px,70vw)]" aria-hidden="true" />
+        <div className="f-rule w-[min(28.75rem,70vw)]" aria-hidden="true" />
       </div>
     </div>
   );

@@ -135,12 +135,12 @@ export function Results({
         </div>
         <div className={half}>
           {written && (written.deeds.length > 0 || written.records.length > 0 || written.newFoes.length > 0) && (
-            <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,76px)] flex-wrap justify-center gap-1.5">
+            <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,4.75rem)] flex-wrap justify-center gap-1.5">
               {written.deeds.map((id) => (
                 <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
                   <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
                   <span>
-                    <span className="f-kicker block !text-[0.66rem]">{t('result.deed')}</span>
+                    <span className="f-kicker block !text-[0.66rem] max-sm:sr-only [@media(max-height:520px)]:sr-only">{t('result.deed')}</span>
                     <span className="block font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
                   </span>
                 </li>
@@ -196,7 +196,7 @@ export function Results({
             {campaign.party.map((p) => {
               const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
               return (
-                <li key={p.cls} className={`flex w-[76px] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[104px]'}`}>
+                <li key={p.cls} className={`flex w-[4.75rem] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
                   <span className="relative flex">
                     <FramedPortrait cls={p.cls} size={tall || sideways ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
                     {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}
@@ -230,13 +230,13 @@ export function Results({
               <button className="f-btn" onClick={onCamp}>
                 {t('result.toCampaign')}
               </button>
-              <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onDescend} data-autofocus>
+              <button className="f-btn f-btn-ember !min-h-[3.25rem] !px-8 text-[1.02rem]" onClick={onDescend} data-autofocus>
                 <Icon name="forward" size={18} />
                 {t('result.descend', { n: delve.floor + 2 })}
               </button>
             </>
           ) : (
-            <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
+            <button className="f-btn f-btn-ember !min-h-[3.25rem] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
               {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : onMap ? 'result.toVale' : 'result.toCampaign')}
             </button>
           )}

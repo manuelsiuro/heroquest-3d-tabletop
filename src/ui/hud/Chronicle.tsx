@@ -32,7 +32,7 @@ export const Chronicle = memo(function Chronicle({ lines, calm, onClose }: { lin
   }, [last]);
   return (
     <aside
-      className="forge-ui f-sheet anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)] sm:right-4"
+      className="forge-ui f-sheet anim-fade absolute right-2 z-10 flex w-[min(21.25rem,calc(100vw-16px))] flex-col drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)] sm:right-4"
       // as long as what it tells: the first rounds leave the board in sight, a long quest fills the side
       style={{ top: 'var(--topbar-h, calc(var(--safe-top) + 70px))', maxHeight: 'calc(100dvh - var(--topbar-h, calc(var(--safe-top) + 70px)) - var(--safe-bottom) - var(--actionbar-h, 92px) - 150px)' }}
       aria-label={t('hud.chronicle')}
