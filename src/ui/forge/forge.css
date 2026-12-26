@@ -584,6 +584,11 @@
     animation: f-scroll-fade linear both;
     animation-timeline: scroll(self);
   }
+  .f-panel .scroll-x {
+    mask-image: linear-gradient(90deg, transparent, #000 var(--fade-top) calc(100% - var(--fade-end)), transparent);
+    animation: f-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
 }
 
 /* screens fade in over the persistent backdrop */

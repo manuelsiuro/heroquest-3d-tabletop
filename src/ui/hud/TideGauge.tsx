@@ -112,7 +112,7 @@ const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
     <>
       <button
         ref={btn}
-        className="pointer-events-auto flex shrink-0 items-center gap-2 rounded-full text-left outline-none focus-visible:drop-shadow-[0_0_6px_rgba(255,140,50,0.9)]"
+        className="pointer-events-auto flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-full text-left max-lg:justify-center outline-none focus-visible:drop-shadow-[0_0_6px_rgba(255,140,50,0.9)]"
         aria-label={label}
         aria-expanded={open != null}
         aria-haspopup="dialog"

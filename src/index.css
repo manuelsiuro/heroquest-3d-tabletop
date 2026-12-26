@@ -70,6 +70,13 @@
     font-family: var(--font-display);
     letter-spacing: 0.02em;
   }
+  /* a row that slides sideways when it has no room (padding: the glow of the chosen one) */
+  .scroll-x {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    padding-block: 6px;
+  }
   .scroll-y {
     overflow-y: auto;
     scrollbar-width: thin;
@@ -185,7 +192,7 @@
   }
   .action-tools > button {
     flex: 0 1 88px;
-    min-width: 0 !important;
+    min-width: 44px !important;
     min-height: 50px !important;
     padding: 4px 3px !important;
     font-size: 0.64rem;

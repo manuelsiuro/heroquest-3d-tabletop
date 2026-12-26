@@ -278,8 +278,8 @@ export function JournalScreen({ onBack }: { onBack(): void }) {
         <ScreenHeader kicker={t('journal.kicker')} title={t('journal.title')} onBack={onBack} />
         <div role="tablist" aria-label={t('journal.title')} className={`grid grid-cols-4 gap-1.5 ${short ? 'pt-3' : 'mx-auto mt-3 max-w-3xl'}`}>
           {TABS.map((id) => (
-            <button key={id} role="tab" aria-selected={tab === id} className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.78rem] font-bold sm:px-4 sm:text-[0.86rem] ${tab === id ? 'is-on' : ''}`} onClick={() => { audio.play('page'); setTab(id); }}>
-              <Icon name={TAB_ICON[id]} size={15} className="max-[430px]:hidden" />
+            <button key={id} role="tab" aria-selected={tab === id} className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-1 font-display text-[0.78rem] font-bold max-[430px]:text-[0.7rem] max-[430px]:tracking-tight sm:px-4 sm:text-[0.86rem] ${tab === id ? 'is-on' : ''}`} onClick={() => { audio.play('page'); setTab(id); }}>
+              <Icon name={TAB_ICON[id]} size={15} className={short ? 'hidden' : 'max-[430px]:hidden'} />
               {t(`journal.tab.${id}`)}
             </button>
           ))}

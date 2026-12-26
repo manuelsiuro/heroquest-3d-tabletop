@@ -69,7 +69,7 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full w-full max-w-lg min-h-0 flex-col [--fw:20px]">
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-5 pt-7 sm:px-6 pb-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:pt-5">
-            <div className="f-sheet px-4 py-3 [@media(max-height:520px)]:hidden">
+            <div className="f-sheet px-5 py-4 [@media(max-height:520px)]:hidden">
               <p className="text-[0.98rem] leading-relaxed">{t('delve.intro')}</p>
             </div>
             <div className="flex flex-wrap items-start gap-x-6 gap-y-4 [@media(max-height:520px)]:gap-y-2.5">
