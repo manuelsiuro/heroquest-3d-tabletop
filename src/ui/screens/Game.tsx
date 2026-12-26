@@ -37,7 +37,7 @@ import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { type QuestSave, type QuestStore } from '../../game/storage';
 import { newTally, tally, type Tally } from '../../engine/tally';
-import { messageKey, t, useLang } from '../../i18n';
+import { messageKey, phaseKey, t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
@@ -354,7 +354,10 @@ export function Game(props: {
         if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
         // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
         if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
-        if (e.t === 'bossPhase') audio.setBoss(2);
+        if (e.t === 'bossPhase') {
+          audio.setBoss(2);
+          voice.say(phaseKey(res.state.monsters.find((m) => m.id === e.id)?.name, 'misc.bossPhase'));
+        }
         const lines = linesFor([e], res.state, round, nar);
         if (lines.length) {
           logRef.current = [...logRef.current.slice(1 - LOG_LINES), ...lines];

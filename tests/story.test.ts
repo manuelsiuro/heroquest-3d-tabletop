@@ -90,12 +90,14 @@ describe('what a victory leads to', () => {
     }
     expect(masterLine('vale.pass@4+')).toBeNull();
   });
-  it('the king speaks in his own hall only, and bosses with words of their own use them', () => {
+  it('a quest may tell a message in its own words, and bosses with words of their own use them', () => {
     expect(messageKey('msg.hounds', 'throne')).toBe('msg.hounds.throne');
-    expect(messageKey('msg.hounds', 'galleries')).toBe('msg.hounds');
+    expect(messageKey('msg.hounds', 'cartographer')).toBe('msg.hounds');
     // a quest's own words are for a message that quest sends
     const sent = QUESTS.flatMap((q) => (q.triggers ?? []).map((tr) => messageKey(tr.message!, q.id)));
-    for (const k of Object.keys(en).filter((x) => /^msg\.\w+\.throne$/.test(x))) expect(sent).toContain(k);
+    const own = Object.keys(en).filter((x) => x.startsWith('msg.') && QUESTS.some((q) => x.endsWith(`.${q.id}`)));
+    expect(own).toHaveLength(4);
+    for (const k of own) expect(sent).toContain(k);
     expect(phaseKey('boss.king', 'misc.bossPhase')).toBe('boss.king.phase');
     expect(phaseKey(undefined, 'misc.bossPhase')).toBe('misc.bossPhase');
   });
