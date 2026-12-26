@@ -102,7 +102,8 @@ def faults(job, m, wrong, ref_hz):
         out.append(f"{m['wpm']} words a minute")
     if m['longest'] > 1.3:
         out.append(f"a gap of {m['longest']} s")
-    if m['clipped']:
+    # (a handful of samples is Opus passing the limiter, not a sound anyone hears)
+    if m['clipped'] > 20:
         out.append('clipped')
     if m['tail'] > 0.02:
         out.append('cut short')

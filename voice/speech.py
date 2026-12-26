@@ -16,7 +16,7 @@ mx.set_cache_limit(256 * 1024 * 1024)
 
 NAMES = ('Varnhold Alderwick Ashgate Lastlight Harrow Thornwood Bellfield Aldith Ralf Crane Hanne Stave Cobb Wat Ashdown Perrin Sorley Tam Oakes '
          'Pell Oversleeve Wendle Odo Wren Quill Ashby Greymuzzle Dorgan Hidewhip Isolde Scorchsilk Aldous Greatcoat Balgrun Runeshoulder Gulliver Croak '
-         'Gorgath Nib Dolorath Harl Joss Dunstan Pip Farrow Corwen Cendre Dernière-Lueur Museau-Gris Longues-manches').split()
+         'Gorgath Nib Dolorath Harl Joss Dunstan Pip Farrow Corwen Corbin Hale Cendre Dernière-Lueur Museau-Gris Longues-manches').split()
 
 
 @contextmanager
@@ -158,7 +158,7 @@ def sounds(ws, lang):
             w = re.sub('(ai|ei|é|è|ê)', 'e', w)
             w = plain(re.sub('e[nm](?=[^aeiouyn]|$)', 'an', w)).replace('h', '')
         else:
-            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new', 'torque': 'torc'}.get(w, re.sub('^kn', 'n', w))
+            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new', 'torque': 'torc', 'smolder': 'smoulder', 'draft': 'draught'}.get(w, re.sub('^kn', 'n', w))
             w = re.sub('(ei|ee|ea|ie)', 'i', plain(w))
             w = re.sub('e$', '', w)
         out.append(re.sub(r'(.)\1', r'\1', w))
