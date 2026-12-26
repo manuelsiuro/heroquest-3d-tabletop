@@ -213,6 +213,13 @@ a Body bar (and a delve hero's XP bar), the level and the keys or boons the hero
 their column the portrait size comes from the height left under `--topbar-h`, so the four
 cards always fit (780×360 and 740×360, with a two-line title or side quest marks).
 Buttons wrap a label that does not fit rather than letting it spill out of the frame.
+There the actions stand in one row and the tutorial tip moves up under the title. Hover looks
+apply only where a pointer can hover (`data-hover` on the page, set in `textures.ts`).
+
+An action that cannot be done now is greyed but still takes a press, and a message says why.
+Undo stands in the place of Roll, so the other actions never move. While the foes play, the
+bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leaves the board its
+keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
 
 Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,
 Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a
