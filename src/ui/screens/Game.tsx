@@ -54,6 +54,7 @@ import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coa
 import { Banner, BannerState } from '../hud/Banner';
 import { QuestIntro } from '../hud/QuestIntro';
 import { GameMenu } from '../hud/GameMenu';
+import { useShort } from '../stage/menuStage';
 import { GroundTip, groundTipAt } from '../hud/GroundTip';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
@@ -151,7 +152,8 @@ export function Game(props: {
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
   /** Hover or touch tap inspector: tile, screen coords, and whether it was opened by touch. */
-  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number; touch?: boolean } | null>(null);
+  const short = useShort();
+  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number; touch?: boolean; why?: string } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const pointerType = useRef<string>('mouse');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -561,7 +563,10 @@ export function Game(props: {
     if (!out) {
       // Touch tap-to-inspect on non-actionable visible tiles
       if (pointerType.current !== 'mouse' && p.tile != null && cur.explored[p.tile] === 1 && groundTipAt(cur, p.tile) != null) {
-        setGroundTip({ tile: p.tile, x: pointer.current.x, y: pointer.current.y, touch: true });
+        const foe = groundTipAt(cur, p.tile)!.foe;
+        const why = foe && whyNothing(cur, mode, { ...p, figure: `monster:${foe.id}` });
+        // the tip is about this one foe, not about any
+        setGroundTip({ tile: p.tile, ...pointer.current, touch: true, why: why === 'err.noTarget' ? 'err.badTarget' : (why ?? undefined) });
       } else {
         setGroundTip(null);
         // a tap that does nothing says why
@@ -977,7 +982,8 @@ export function Game(props: {
       )}
 
       {/* (a question over the action bar and the foes' turn come before any lesson) */}
-      {tip && !foesTurn && !endConfirm && !choices && pendingMove == null && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+      {/* a phone on its side has no room for the lesson and a tip */}
+      {tip && !(short && groundTip?.touch) && !foesTurn && !endConfirm && !choices && pendingMove == null && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
 
       {/* (never beside a question or while a target is picked) */}
       {spot && !busy && !intro && !menu && !mode && !endConfirm && !choices && pendingMove == null && !travelling && !levelMap && !inventory && !meeting && !s.offer && !grower && <GoalPointer spot={spot} world={world} />}
@@ -1003,6 +1009,7 @@ export function Game(props: {
           plans={plans}
           spell={mode?.kind === 'spell' ? mode.spell : undefined}
           onDismiss={() => setGroundTip(null)}
+          onScreen={(x, y) => world.current?.tileOnScreen(x, y) ?? null}
         />
       )}
 
