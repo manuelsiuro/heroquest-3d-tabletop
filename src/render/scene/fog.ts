@@ -24,7 +24,7 @@ function unseenHaze(hex: number): THREE.Color {
   const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
   const day = THREE.MathUtils.smoothstep(lum, 0.015, 0.15);
   // a night's haze is nearly grey, or it would read as deep water
-  return c.lerp(new THREE.Color(lum, lum, lum * 1.15), 0.6 * (1 - day)).multiplyScalar(THREE.MathUtils.lerp(1.5, 0.5, day));
+  return c.lerp(new THREE.Color(lum, lum, lum * 1.06), 0.88 * (1 - day)).multiplyScalar(THREE.MathUtils.lerp(1.5, 0.5, day));
 }
 
 export class FogOfWar {
