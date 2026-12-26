@@ -15,6 +15,7 @@ import { questById, QUESTS } from '../content/quests';
 import { ROAD_IDS } from '../content/road';
 import { SCHOOLS, SPELLS } from '../content/spells';
 import { CARDS } from '../content/treasure';
+import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS } from '../content/world/places';
 import { boardFor } from '../engine/board';
 import type { Campaign } from '../engine/campaign';
@@ -98,6 +99,9 @@ function mendWorld(v: unknown): World | undefined {
   w.deeds = counts(w.deeds, PLACE_IDS);
   for (const k of ['back', 'worked'] as const) if (w[k] !== undefined) w[k] = counts(w[k], PLACE_IDS);
   if (w.ambush !== undefined && !(isRaw(w.ambush) && typeof w.ambush.quest === 'string' && isQuest(w.ambush.quest) && oneOf(PLACE_IDS, w.ambush.to))) delete w.ambush;
+  if (w.met !== undefined) w.met = known(MEETING_IDS, w.met);
+  if (w.metOn !== undefined) w.metOn = counts(w.metOn, MEETING_IDS);
+  if (w.meeting !== undefined && !(isRaw(w.meeting) && oneOf(MEETING_IDS, w.meeting.id) && oneOf(PLACE_IDS, w.meeting.to))) delete w.meeting;
   if (typeof w.chapter !== 'string') delete w.chapter;
   if (!isNum(w.scouted)) delete w.scouted;
   return w;

@@ -438,7 +438,6 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   };
 
 
-  (window as unknown as Record<string, unknown>).__valeGl = renderer;
   return {
     show(s) {
       const wide = s.facts.includes('won:crown');

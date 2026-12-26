@@ -26,7 +26,7 @@ export function settle(c: Campaign, choice: RoadChoice | null): { campaign: Camp
   const { meeting, ...w } = worldOf(c);
   if (!meeting || (choice ? cannotSettle(c, choice) : MEETINGS[meeting.id].held)) return { campaign: c, ok: false, gains: [] };
   const { id, to } = meeting;
-  const there = arrive({ ...w, met: [...(w.met ?? []), id] }, to);
+  const there = arrive({ ...w, met: [...new Set([...(w.met ?? []), id])], metOn: { ...w.metOn, [id]: w.day } }, to);
   if (!choice) return { campaign: withWorld(c, there), ok: true, gains: [] };
   const o = meetOption(id, choice);
   const dice = { rng: hash(`meet:${c.started}:${id}:${choice}`) };

@@ -1,5 +1,6 @@
 // Who the company meets on the vale's roads, foes aside: a stranger, two things to do about it, and
-// nearly always the choice to walk on. Each is met once in a campaign; what was done is a `road:<what>` fact,
+// nearly always the choice to walk on. Each is met once in a campaign, but for those of `SERIES`, who come back
+// after some days with something new; what was done is a `road:<what>` fact,
 // and some come back because of it. Three wait at a place off the main roads (`at`) for the first
 // visit. Texts: `meet.<id>`, `.text`, `.<option>`, `.<option>.ok` and, where it can go wrong, `.bad`.
 
@@ -50,6 +51,7 @@ export interface Meeting {
 }
 
 export const MEETING_IDS = ['axle', 'axle_paid', 'axle_sour', 'giant', 'giant_wakes', 'satyr', 'sphinx', 'family', 'family_fire', 'goose', 'snare', 'wolf_guide', 'deadlight', 'goblins', 'guard', 'cyclops', 'scholar',
+  'goblins_2', 'goblins_3', 'sphinx_2', 'sphinx_3', 'satyr_2', 'satyr_3', 'cyclops_2', 'cyclops_3',
   'weir', 'hermit', 'bones'] as const;
 export type MeetingId = (typeof MEETING_IDS)[number];
 
@@ -57,7 +59,7 @@ export const MEETINGS: Record<MeetingId, Meeting> = {
   // Pip Farrow the peddler, helped or robbed
   axle: { who: 'peddler', land: ['forest'], a: { watches: 1, ok: [['mark', 'axle']] }, b: { ok: [['item', 'lantern_oil', 1], ['gold', 20], ['mark', 'robbed']] } },
   axle_paid: { who: 'peddler', when: { has: ['road:axle'] }, a: { ok: [['find']] }, b: { ok: [['place', 'weir'], ['scout', 3]] } },
-  axle_sour: { who: 'peddler', held: true, when: { has: ['road:robbed'] }, a: { gold: 40, ok: [['blessing', 'calm']] }, b: { ok: [['blessing', 'omen']] } },
+  axle_sour: { who: 'peddler', held: true, when: { has: ['road:robbed'] }, a: { gold: 40, ok: [['blessing', 'calm'], ['mark', 'squared']] }, b: { ok: [['blessing', 'omen']] } },
   // asleep on his feet across the road
   giant: { who: 'bestiary/quarry_giant', size: 1.6, land: ['peaks', 'forest'], when: { has: ['won:wolves'] }, a: { odds: 0.6, ok: [['find']], bad: [['wound']] }, b: { watches: 1, ok: [['mark', 'giant']] } },
   giant_wakes: { who: 'bestiary/quarry_giant', size: 1.6, land: ['peaks', 'forest'], when: { has: ['road:giant'] }, a: { ok: [['scout', 4]] }, b: { meals: 1, ok: [['blessing', 'vigour'], ['gold', 25]] } },
@@ -76,17 +78,31 @@ export const MEETINGS: Record<MeetingId, Meeting> = {
   // the beacon keeps him awake
   cyclops: { who: 'bestiary/one_eyed_shepherd', size: 1.7, land: ['forest', 'peaks'], when: { has: ['won:crown'] }, a: { gold: 15, ok: [['food', 3], ['blessing', 'calm']] }, b: { watches: 1, ok: [['blessing', 'vigour']] } },
   scholar: { who: 'bestiary/hopping_scholar', when: { has: ['won:ashgate'] }, a: { gold: 20, ok: [['place', 'weir'], ['place', 'hermit']] }, b: { ok: [['gold', 30]] } },
+  // those who come back
+  goblins_2: { who: 'goblin', a: { ok: [['scout', 3]] }, b: { gold: 10, ok: [['blessing', 'fortune']] } },
+  goblins_3: { who: 'goblin', a: { watches: 1, ok: [['blessing', 'calm']] }, b: { ok: [['gold', 15]] } },
+  sphinx_2: { who: 'bestiary/riddling_sphinx', size: 1.35, land: ['peaks', 'streets'], riddle: true, a: { ok: [['food', 2]] }, b: { ok: [['gold', 25], ['blessing', 'calm']] } },
+  sphinx_3: { who: 'bestiary/riddling_sphinx', size: 1.35, land: ['peaks', 'streets'], riddle: true, a: { ok: [['gold', 25], ['blessing', 'vigour']] }, b: { ok: [['item', 'draught', 1]] } },
+  satyr_2: { who: 'bestiary/reedpipe_satyr', land: ['forest'], a: { watches: 1, ok: [['rest']] }, b: { ok: [['blessing', 'vigour']] } },
+  satyr_3: { who: 'bestiary/reedpipe_satyr', land: ['forest'], a: { watches: 1, ok: [['blessing', 'fortune']] }, b: { gold: 10, ok: [['food', 3]] } },
+  cyclops_2: { who: 'bestiary/one_eyed_shepherd', size: 1.7, land: ['forest', 'peaks'], only: 'night', a: { ok: [['scout', 3]] }, b: { watches: 1, ok: [['rest']] } },
+  cyclops_3: { who: 'bestiary/one_eyed_shepherd', size: 1.7, land: ['forest', 'peaks'], a: { ok: [['gold', 20]] }, b: { ok: [['food', 2]] } },
   // off the main roads
   weir: { at: 'weir', a: { odds: 0.6, ok: [['find']], bad: [['blessing', 'omen']] }, b: { ok: [['blessing', 'mercy'], ['food', 1]] } },
   hermit: { at: 'hermit', who: 'bestiary/snowbeard_tengu', a: { meals: 1, ok: [['blessing', 'vigour'], ['rest']] }, b: { ok: [['place', 'bones'], ['scout', 3]] } },
   bones: { at: 'bones', who: 'bestiary/mourning_moth', size: 1.5, a: { ok: [['find'], ['blessing', 'omen']] }, b: { ok: [['blessing', 'vigour'], ['gold', 30]] } },
 };
 
+/** Those who come back, `MEET.days` after they were last met: the first of each once, then the others in turn. */
+export const SERIES: ReadonlyArray<readonly MeetingId[]> = (['goblins', 'sphinx', 'satyr', 'cyclops'] as const).map((id) => [id, `${id}_2`, `${id}_3`]);
+
 export const meetOption = (id: MeetingId, o: RoadChoice): MeetOption => MEETINGS[id][o];
 
 export const MEET = {
   /** The chance that a road without an ambush brings somebody. */
   chance: 0.32,
-  /** One that comes back is this much likelier than another. */
+  /** Days before one of `SERIES` comes back. */
+  days: 12,
+  /** One that comes back for what was done is this much likelier than another. */
   again: 3,
 };

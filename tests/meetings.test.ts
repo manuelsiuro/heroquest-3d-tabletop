@@ -1,7 +1,9 @@
 // Whom the company meets on the vale's roads: when, what each choice brings, and that nobody is left out.
 import { describe, expect, it } from 'vitest';
-import { MEETING_IDS, MEETINGS, type MeetEffect, type MeetingId } from '../src/content/world/meetings';
+import { MEET, MEETING_IDS, MEETINGS, SERIES, type MeetEffect, type MeetingId } from '../src/content/world/meetings';
 import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
+import type { Condition } from '../src/content/world/folk';
+import { TALKS } from '../src/content/world/talks';
 import { ROAD_OPTIONS } from '../src/content/road';
 import { QUESTS } from '../src/content/quests';
 import { newCampaign, type Campaign } from '../src/engine/campaign';
@@ -60,9 +62,15 @@ describe('meetings on the road', () => {
 
   it('remember every mark they leave: somebody comes back for each', () => {
     const marks = new Set(MEETING_IDS.flatMap(effects).flatMap((e) => (e[0] === 'mark' ? [`road:${e[1]}`] : [])));
-    const asked = new Set(MEETING_IDS.flatMap((id) => MEETINGS[id].when?.has ?? []).filter((f) => f.startsWith('road:')));
-    expect([...marks].sort()).toEqual([...asked].sort());
+    const asked = (all: Array<Condition | undefined>) => new Set(all.flatMap((w) => [...(w?.has ?? []), ...(w?.not ?? [])]).filter((f) => f.startsWith('road:')));
+    const back = asked(MEETING_IDS.map((id) => MEETINGS[id].when));
+    const told = asked(Object.values(TALKS).flatMap((nodes) => nodes.map((n) => n.when)));
+    expect([...marks].sort()).toEqual([...new Set([...back, ...told])].sort());
+    // and the villagers have heard of every one of them
+    expect([...told].sort()).toEqual([...marks].sort());
   });
+
+  const LATER = SERIES.flatMap((s) => s.slice(1));
 
   it('come once each, all of them in the end, and never too often', () => {
     const seen = new Map<MeetingId, number>();
@@ -70,13 +78,32 @@ describe('meetings on the road', () => {
     for (let luck = 1; luck <= 40; luck++) {
       const { met } = wander(luck, 60);
       legs += 60;
-      expect(new Set(met).size).toBe(met.length);
+      const once = met.filter((id) => !LATER.includes(id));
+      expect(new Set(once).size).toBe(once.length);
       for (const id of met) seen.set(id, (seen.get(id) ?? 0) + 1);
     }
-    expect([...seen.keys()].sort()).toEqual([...MEETING_IDS].sort());
+    expect(MEETING_IDS.filter((id) => !seen.has(id) && !LATER.includes(id))).toEqual([]);
     const rate = [...seen.values()].reduce((a, b) => a + b) / legs;
     expect(rate).toBeGreaterThan(0.12);
     expect(rate).toBeLessThan(0.3);
+  });
+
+  it('never run out: some come back after days, each time with something else', () => {
+    const all = new Set<MeetingId>();
+    for (let luck = 1; luck <= 12; luck++) {
+      const { met } = wander(luck, 320);
+      met.forEach((id) => all.add(id));
+      expect(met.slice(-Math.floor(met.length / 2)).length).toBeGreaterThan(8);
+      for (const s of SERIES) {
+        const told = met.filter((id) => s.includes(id));
+        expect(told.slice(0, 5), s[0]).toEqual([s[0], s[1], s[2], s[1], s[2]].slice(0, Math.min(5, told.length)));
+      }
+    }
+    expect(LATER.filter((id) => !all.has(id))).toEqual([]);
+    const w = (day: number): World => ({ ...newWorld(), at: 'thornwood', met: ['goblins'], metOn: { goblins: 5 }, day });
+    const goblins = (day: number) => Array.from({ length: 400 }, (_, luck) => walkRoad(w(day), 'mill', luck, 2).world.meeting?.id).filter((id) => id?.startsWith('goblins'));
+    expect(goblins(5 + MEET.days - 1)).toEqual([]);
+    expect(new Set(goblins(5 + MEET.days))).toEqual(new Set(['goblins_2']));
   });
 
   it('are the same however often a save is loaded, and end the same', () => {

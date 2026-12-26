@@ -378,7 +378,7 @@ export function ValeScreen(props: {
 
       <div
         ref={panel}
-        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? `left-0 px-2 ${meeting ? 'max-h-[64%]' : 'max-h-[52%]'}` : `top-0 justify-end pr-4 ${short ? 'w-[min(340px,42%)]' : 'w-[min(400px,36%)]'}`}`}
+        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? `left-0 px-2 ${meeting ? 'max-h-[64%]' : 'max-h-[52%]'}` : `top-0 justify-end pr-4 ${short ? (meeting ? 'w-[min(420px,52%)]' : 'w-[min(340px,42%)]') : 'w-[min(400px,36%)]'}`}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`justify-end gap-2 ${meeting ? 'hidden' : 'pointer-events-auto flex'} ${tall ? 'pr-1' : ''}`}>

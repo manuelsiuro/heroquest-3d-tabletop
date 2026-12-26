@@ -367,7 +367,8 @@ beacon lit; a company that scouted the roads knows for certain. Food that will n
 `content/world/meetings.ts`): when and where they stand, two things to do about them, what each costs, its
 odds and what it brings. `engine/meeting.ts` settles it; the luck is the campaign's own. A `mark` leaves a
 `road:<mark>` fact, and some come back because of it (`when`); each is met once. `held`: they are not to be
-walked away from. One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
+walked away from. Those of `SERIES` come back `MEET.days` later, each time with something else, so that a
+long campaign never runs out. The villagers have heard of every mark (`heardOf` in `talks.ts`). One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
 
 **Secret places** (`secret`: the eel weir, the hermit's rock, the dragon's bones) lie at the end of
 footpaths (`path` in `TRACKS`). They are on the map once somebody has told of them (`know:<place>`), or

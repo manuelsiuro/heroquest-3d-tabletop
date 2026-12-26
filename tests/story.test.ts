@@ -2,6 +2,7 @@
 // chapters are won, what they are owed, and what becomes of the company's choices.
 import { describe, expect, it } from 'vitest';
 import { FOLK_HOME, FOLK_IDS, folkFigure, type FolkId } from '../src/content/world/folk';
+import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
 import { PLACE_IDS, PLACES } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { ERRANDS, TALKS, type Reply, type TalkNode } from '../src/content/world/talks';
@@ -34,10 +35,13 @@ const CHOICES: Array<[FolkId, string[]]> = [
   ['reeve', ['aldith:truth', 'aldith:kind']],
 ];
 
+const HEARSAY = MEETING_IDS.flatMap((id) => [MEETINGS[id].a, MEETINGS[id].b]).flatMap((o) => o.ok.flatMap((e) => (e[0] === 'mark' ? [`road:${e[1]}`] : e[0] === 'place' ? [`know:${e[1]}`] : [])));
+
 /** A company's whole story, its fights won in some order and its answers picked by `pick`. */
 function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice: { rng: number }, heard: (folk: FolkId, node: TalkNode, r: Reply, facts: string[]) => void): string[] {
   let facts = worldOf(newCampaign()).facts;
   let chapters = 0;
+  const road = { rng: dice.rng + 1 };
   const talk = (folk: FolkId) => {
     let node = greeting(folk, facts);
     for (let i = 0; i < 30; i++) {
@@ -63,6 +67,8 @@ function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice
     if (next < fights.length) facts = [...facts, `won:${PLACES[fights[next]].quest}`];
     else if (chapters < QUESTS.length) facts = [...facts, `won:${QUESTS[chapters++].id}`];
     else if (!fights.length) break;
+    // whom the company met on the roads meanwhile, and what they told
+    if (roll(road) < 0.5) facts = [...new Set([...facts, HEARSAY[int(road, HEARSAY.length)]])];
     if (roll(dice) < 0.7) visit();
   }
   for (let i = 0; i < 12; i++) visit();
