@@ -1,4 +1,4 @@
-import { memo, useRef, type CSSProperties } from 'react';
+import { memo, useRef, useState, type CSSProperties } from 'react';
 import { HEROES } from '../../content/heroes';
 import {
   activeHero,
@@ -114,6 +114,8 @@ export const ActionBar = memo(function ActionBar(props: {
   const { menu, setMenu } = props;
   const spellsOpen = menu === 'spells';
   const beltOpen = menu === 'belt';
+  /** The button just pressed: its tooltip stays away until the mouse comes back to it (it would cover the tip or the question the press brings). */
+  const [pressedId, setPressedId] = useState<Btn['id'] | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const s = props.state;
@@ -453,7 +455,9 @@ export const ActionBar = memo(function ActionBar(props: {
                 aria-disabled={!on || undefined}
                 aria-pressed={b.id === 'attack' || b.id === 'spells' || b.id === 'belt' ? pressed : undefined}
                 aria-label={`${b.label}${b.badge != null ? ` ×${b.badge}` : ''}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
+                onPointerEnter={() => setPressedId(null)}
                 onClick={(e) => {
+                  if (e.detail > 0) setPressedId(b.id);
                   if (!on) {
                     props.onRefused(reason);
                     // a click leaves the keys to the board (Space ends the turn)
@@ -486,7 +490,7 @@ export const ActionBar = memo(function ActionBar(props: {
                 {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === keyOf('end') ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"
-                  className="f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 max-w-[calc(100vw-24px)] -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case [@media(hover:hover)]:group-hover:block group-focus-visible:block"
+                  className={`f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 max-w-[calc(100vw-24px)] -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case ${pressedId === b.id ? '' : '[@media(hover:hover)]:group-hover:block group-focus-visible:block'}`}
                 >
                   <span className="f-title mb-0.5 block text-[0.8rem]">{b.label}</span>
                   {b.tip}

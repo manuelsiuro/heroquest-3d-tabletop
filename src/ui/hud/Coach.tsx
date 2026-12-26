@@ -20,17 +20,23 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
     case 'roll':
       return coachDone(c, 'roll');
     case 'travel':
-      return coachDone(c, 'travel');
+      return coachDone(c.done.includes('treasure') ? coachDone(c, 'look') : c, 'travel');
     case 'door':
       return coachDone(c, 'move');
     case 'attack':
       return e.from.kind === 'hero' ? coachDone(c, 'attack') : c;
     case 'phase':
-      return e.phase === 'enemies' ? coachDone(c, 'end') : c;
+      if (e.phase !== 'enemies') return c;
+      // where the stair is was read by now: the board gets its room back
+      // (but only a tip that has had its turn: both wait for the treasure)
+      if (c.done.includes('treasure') && c.done.includes('traps')) c = coachDone(c, 'stair');
+      if (c.done.includes('treasure')) c = coachDone(c, 'look');
+      return coachDone(c, 'end');
     case 'card':
     case 'empty':
       return coachDone(c, 'treasure');
     case 'found':
+    case 'trap':
       return coachDone(c, 'traps');
     default:
       return c;
@@ -38,7 +44,7 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
-export function coachTip(s: GameState, c: CoachState): string | null {
+export function coachTip(s: GameState, c: CoachState, touch = false): string | null {
   if (s.phase !== 'heroes') return null;
   const h = activeHero(s);
   const b = boardOfState(s);
@@ -65,10 +71,13 @@ export function coachTip(s: GameState, c: CoachState): string | null {
   if (s.round >= 3 && !foes && !done('tide') && h.turn.rolled == null) return 'tide';
   if (done('attack') && !foes && !done('treasure') && canSearchTreasure(s, h) == null) return 'treasure';
   if ((h.turn.acted || (h.turn.rolled != null && h.turn.moveLeft === 0)) && !done('end')) return 'end';
+  // fingers have no arrow keys to find: how to look around, now that there is somewhere to go
+  if (touch && done('treasure') && !foes && !done('look')) return 'look';
   // the fight over and the room searched: the company can walk on as one
-  if (done('treasure') && !done('travel') && canTravel(s) && h.turn.rolled == null) return 'travel';
-  if (done('treasure') && !done('traps') && canSearchTraps(s, h) == null && b.region[h.y * b.w + h.x] === 0) return 'traps';
-  if (done('treasure')) return 'stair';
+  if (done('treasure') && !done('travel') && canTravel(s)) return 'travel';
+  // (said before the walk down the corridor, not once its trap has sprung)
+  if (done('treasure') && !done('traps') && !s.doors.every((d) => d.open) && canSearchTraps(s, h) == null) return 'traps';
+  if (done('treasure') && !done('stair')) return 'stair';
   return null;
 }
 

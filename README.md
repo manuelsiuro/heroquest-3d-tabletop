@@ -220,6 +220,13 @@ An action that cannot be done now is greyed but still takes a press, and a messa
 Undo stands in the place of Roll, so the other actions never move. While the foes play, the
 bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leaves the board its
 keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
+It starts open only from 1536px wide: on narrower windows it would cover the board. A tap the board
+has no answer for says why (`whyNothing` in `screens/game/pick.ts`: no foe in reach, too far). A
+dialog opened by a key closes on the same key (`closeKey` of `Modal`: M the map, I the bag).
+
+The root font size grows with the window from about 1536×864, up to 26px (`src/index.css`), and the
+whole interface with it. So sizes in `src/ui` are in rem: `rem(px)` in `src/ui/forge/rem.ts` for a
+size drawn at 16px, `uiScale()` where code measures in pixels.
 
 Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,
 Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a

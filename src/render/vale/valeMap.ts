@@ -66,7 +66,7 @@ export interface ValeMapOptions {
 const PIECE = 0.44;
 const FOOT = -0.75;
 const PITCH = 0.92;
-const DIST = { min: 4.5, start: 9.5, max: 17 };
+const DIST = { min: 4.5, start: 9.5, max: 17, maxTall: 26 };
 const PACE = 7;
 /** The seconds the light takes from one hour or weather to the next. */
 const DAWN = 2;
@@ -206,7 +206,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   let moved = true;
   let started = false;
   const clampGoal = () => {
-    goal.d = Math.min(DIST.max, Math.max(DIST.min, goal.d));
+    goal.d = Math.min(vw < vh ? DIST.maxTall : DIST.max, Math.max(DIST.min, goal.d));
     goal.x = Math.min(W / 2 - 0.5, Math.max(-W / 2 + 0.5, goal.x));
     goal.z = Math.min(H / 2 + 0.4, Math.max(-H / 2 + 0.6, goal.z));
   };
@@ -399,8 +399,8 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         started = true;
         [goal.x, goal.z] = toWorld(...spot);
         clampGoal();
-        // a tall, narrow view stands further back
-        goal.d = vw < vh ? 11 : DIST.start;
+        // a tall, narrow view stands further back, so the next places on the road show at its sides
+        goal.d = vw < vh ? 21 : DIST.start;
         Object.assign(eye, goal);
         moved = true;
       }

@@ -200,7 +200,8 @@ export function Title(props: {
         </nav>
       </main>
 
-      <p className="f-num absolute right-4 z-10 text-[11px] tracking-[0.2em] text-[#9a8a70] [@media(max-height:520px)]:hidden" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>
+      {/* (on a phone the longer menu of a quest under way reaches this corner) */}
+      <p className={`f-num absolute right-4 z-10 text-[11px] tracking-[0.2em] text-[#9a8a70] [@media(max-height:520px)]:hidden ${save ? 'max-sm:hidden' : ''}`} style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>
         {t('game.version', { v: __APP_VERSION__ })}
       </p>
 
