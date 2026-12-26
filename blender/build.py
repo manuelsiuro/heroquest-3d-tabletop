@@ -14,13 +14,15 @@ ids = sys.argv[sys.argv.index('--') + 1 :] if '--' in sys.argv else []
 if not ids:
     raise SystemExit('[build] which figures? Pass their ids after --, or run `npm run models` for all of them')
 from figures.traders import TRADERS  # noqa: E402
+from figures.villagers import VILLAGERS  # noqa: E402
 from lib.figure import OUTPUT  # noqa: E402
 
+PEOPLE = {**TRADERS, **VILLAGERS}
 for fid in ids:
-    OUTPUT['blend'] = fid not in TRADERS  # the traders' source is their script
-    if fid in TRADERS:
+    OUTPUT['blend'] = fid not in PEOPLE  # the traders' and villagers' source is their script
+    if fid in PEOPLE:
         print(f'[build] {fid}')
-        TRADERS[fid]()
+        PEOPLE[fid]()
         continue
     path = os.path.join(HERE, 'figures', fid + '.py')
     if not os.path.exists(path):

@@ -12,7 +12,8 @@ import { BIOME_DEFS, FloorKind, floorKindOf, ROOM_THEMES, RoomTheme, WallStyle, 
 import { metalMaterial, stoneMaterial } from '../materials';
 import { Quality, WALL_HEIGHT, WALL_THICKNESS } from '../types';
 import { atlas, floorSet, Mark, MARKS, marksMaterial, wallSet, waterMaterial } from './environ';
-import { OUTSIDES, type OutsideDressing } from './dressing';
+import { OUTSIDES } from './dressing';
+import type { OpenGround, OutsideDressing } from './outside';
 import { FogOfWar } from './fog';
 import { rng, vnoise } from '../../lib/math';
 import { columnFade, createCutawayUniforms, CUT_HEIGHT, cutaway, cutFactor, stripForMerge, tagCenter, type CutawayUniforms } from './cutaway';
@@ -34,6 +35,8 @@ interface TorchSpot {
 export interface BoardMeshes {
   group: THREE.Group;
   torchSpots: TorchSpot[];
+  /** Fires and lit windows beyond the floor. */
+  lights: NonNullable<OutsideDressing['lights']>;
   /** Shared cutaway uniforms for walls, columns, and shader-clipped doors. */
   readonly cutaway: CutawayUniforms;
   /** The wall material (uncut, shared) of the room at tile i: what a secret door in that room's wall looks like. */
@@ -122,8 +125,9 @@ export function columnRoom(b: Board, i: number): number {
  * random look comes from its own place, not from the order the chunk was built in.
  * `columns`: pillar tiles (see columnRoom) stand as carved columns, not wall blocks (delve floors
  * only: a written quest's board stays as it was).
+ * `open`: what an open-air map holds beyond its tiles (outside.ts); no walls edge its open ground.
  */
-export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area, columns = false, sharedCutaway?: CutawayUniforms): BoardMeshes {
+export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed: number, biomeId: Biome, buildings: string, area?: Area, columns = false, sharedCutaway?: CutawayUniforms, open?: OpenGround): BoardMeshes {
   const group = new THREE.Group();
   group.name = area ? `board@${area.x0},${area.y0}` : 'board';
   const owned: Array<THREE.BufferGeometry | THREE.Material> = [];
@@ -138,7 +142,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const themeAt = (i: number) => b.themes[regionOf(i)] as RoomTheme;
   // rooms that are buildings in an open-air setting keep their own look and stand full height
   const building = (i: number) => regionOf(i) > 0 && buildings.includes(b.letters[regionOf(i)]);
-  const floorAt = (i: number) => floorKindOf(themeAt(i), biomeId, building(i));
+  const floorAt = (i: number) => (open?.trail.has(i) && biome.open ? biome.open.trail : floorKindOf(themeAt(i), biomeId, building(i)));
+  const cutUniforms: CutawayUniforms = sharedCutaway ?? createCutawayUniforms();
   // the tiles this build covers (a whole board, or one chunk), and one tile around for the walls' corners
   const ax0 = area?.x0 ?? 0;
   const ay0 = area?.y0 ?? 0;
@@ -226,6 +231,10 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     const r = rng(seed + 101 + salt);
     // open ground grows moss and gathers leaves and stones, never cracks
     const groundMarks: Partial<Record<FloorKind, Partial<Record<Mark, number>>>> = {
+      meadow: { crack: 0, moss: 1, stain: 0.6, puddle: 0.5, rubble: 0.2, soot: 0, straw: 0.1 },
+      moss: { crack: 0, moss: 3, stain: 1, puddle: 0.8, rubble: 0.5, soot: 0, straw: 0.2 },
+      snow: { crack: 0, moss: 0, stain: 0.2, puddle: 0.6, rubble: 1.5, soot: 0, straw: 0 },
+      trail: { crack: 0, moss: 0.3, stain: 0.6, puddle: 1, rubble: 0.8, soot: 0, straw: 0.2 },
       grass: { crack: 0, moss: 3, stain: 1, puddle: 1, rubble: 1, soot: 0, straw: 0 },
       gravel: { crack: 0, moss: 1.5, stain: 0.5, puddle: 1.5, rubble: 0.5, soot: 0, straw: 0 },
       cave: { crack: 1, moss: 0.5, puddle: 2.5, rubble: 4, soot: 0, straw: 0, stain: 0.5 },
@@ -311,7 +320,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   const outside = biome.outside ?? 'rock';
   let dressing: OutsideDressing | null = null;
   if (rockTiles.length) {
-    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: seed + salt, fog, group, owned, dummy, tint, area });
+    dressing = OUTSIDES[outside]({ b, rockTiles, biome, quality, seed: seed + salt, fog, group, owned, dummy, tint, area, cut: cutUniforms, open: open ?? { scenery: [], trail: new Set(), broken: new Set(), glow: 0 } });
     if (dressing) group.add(dressing.group);
   }
 
@@ -434,6 +443,8 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
         const ny = y + DY[d];
         const nIdx = ny * b.w + nx;
         const neighbourFloor = nx >= 0 && ny >= 0 && nx < b.w && ny < b.h && b.region[nIdx] >= 0;
+        // open ground runs up to the land itself: trees, banks and cliffs edge it, not walls
+        if (biome.open && !neighbourFloor && b.region[i] === 0) continue;
         // a wall between two floor tiles is built once (from the lower index)
         if (neighbourFloor && nIdx < i) continue;
         // a carved column stands there: no wall round it
@@ -652,7 +663,6 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
     }
   }
 
-  const cutUniforms: CutawayUniforms = sharedCutaway ?? createCutawayUniforms();
   const cut = <M extends THREE.MeshStandardMaterial>(m: M): M => {
     const out = fog.apply(cutaway(m, cutUniforms));
     owned.push(out);
@@ -731,6 +741,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   return {
     group,
     torchSpots,
+    lights: dressing?.lights ?? [],
     cutaway: cutUniforms,
     wallMaterialAt: boardWallMaterial(b, quality, biomeId, buildings),
     updateCutaway(camera, target, enabled) {

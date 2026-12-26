@@ -4,6 +4,7 @@ import { questT } from '../text';
 import { paidReward } from '../../content/difficulty';
 import { QUESTS, questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
+import { isWorld } from '../../content/world/ids';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import type { TrinketId } from '../../engine/types';
 import { bestMoments } from '../../engine/tally';
@@ -61,7 +62,8 @@ export function Results({
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
-  const finale = end.won && !delve && !custom && q.order === QUESTS.length - 1;
+  const vale = isWorld(q.id);
+  const finale = end.won && !delve && !custom && !vale && q.order === QUESTS.length - 1;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
@@ -233,7 +235,7 @@ export function Results({
             </>
           ) : (
             <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
-              {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : 'result.toCampaign')}
+              {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : vale ? 'result.toVale' : 'result.toCampaign')}
             </button>
           )}
         </div>

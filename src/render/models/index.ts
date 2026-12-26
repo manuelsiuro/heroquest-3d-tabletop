@@ -4,6 +4,7 @@
 import { questById } from '../../content/quests';
 import { MONSTERS, figureKind, isCreature } from '../../content/monsters';
 import { modelPath } from '../../content/catalogue';
+import type { FolkId } from '../../content/world/folk';
 import type { TraderId } from '../../content/traders';
 import type { BaseMonster, HeroClass, MonsterType, GameState } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
@@ -61,19 +62,20 @@ export function monsterFigures(type: MonsterType): string[] {
 
 /**
  * Every figure that can appear in a game: the party, the monsters on the board and those they,
- * the quest's triggers or the tide may bring, the companion (on a delve floor, a rescue's captive), the traders on its map.
+ * the quest's triggers or the tide may bring, the companion (on a delve floor, a rescue's captive), the traders and villagers on its map.
  */
 export function gameFigures(s: GameState): string[] {
   const quest = questById(s.questId);
   const ids = new Set<string>(s.heroes.map((h) => h.cls));
   const add = (type: MonsterType) => monsterFigures(type).forEach((id) => ids.add(id));
+  for (const f of quest.folk ?? []) ids.add(f.id);
   for (const m of s.monsters) {
     add(m.type);
     m.phase2Summon?.forEach(add);
   }
   quest.triggers?.forEach((tr) => tr.spawn.forEach((x) => add(x.type)));
   // the wanderer, and what dungeon events bring in any quest (engine/tide.ts)
-  for (const type of [s.wanderer, 'goblin', 'skeleton'] as const) add(type);
+  if (!quest.peaceful) for (const type of [s.wanderer, 'goblin', 'skeleton'] as const) add(type);
   if (quest.companion) ids.add(companionFigure(quest));
   for (const t of s.traders) ids.add(t.trader);
   return [...ids];
@@ -85,6 +87,8 @@ export const createCompanionRig = (opts: RigOptions): Rig => createGltfRig('comp
 /** A Deep Vaults rescue's captive: a figure of its own, an old prisoner in rags and broken shackles (the written quest's companion is createCompanionRig). */
 export const createCaptiveRig = (opts: RigOptions): Rig => createGltfRig('captive', { ...opts, look: CAPTIVE_LOOK }, 'companion');
 export const createTraderRig = (id: TraderId, opts: RigOptions): Rig => createGltfRig(id, opts, 'companion');
+/** One of the vale's people. */
+export const createFolkRig = (id: FolkId, opts: RigOptions): Rig => createGltfRig(id, opts, 'companion');
 export const createMonsterRig = (type: MonsterType, opts: RigOptions): Rig => createGltfRig(monsterFigure(type), VARIANT_LOOKS[type] ? { ...opts, look: VARIANT_LOOKS[type] } : opts, 'monster');
 
 /** The kinds that have a figure of their own (not variants): what figureKind gives. */

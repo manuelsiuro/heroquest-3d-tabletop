@@ -18,9 +18,11 @@ import {
   type InteractTarget,
   pieceTargets,
   boardOfState,
+  questOf,
 } from '../../engine/queries';
 import { skillTargets } from '../../engine/skills';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
+import { folkNear } from '../../engine/talk';
 import { tradersNear } from '../../engine/trade';
 import { BELT_ITEMS, type BeltItem, type GameState, type HeroSkillId, type SpellId } from '../../engine/types';
 import { t, keyLabel, useLang } from '../../i18n';
@@ -36,7 +38,7 @@ import { keyOf } from './keys';
 export type Menu = null | 'spells' | 'belt';
 
 /** The actions the bar asks the game to do (the spellbook and the belt open its own lists). */
-export type ActId = 'roll' | 'attack' | 'skill' | 'undo' | 'door' | 'bash' | 'use' | 'trade' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
+export type ActId = 'roll' | 'attack' | 'skill' | 'undo' | 'door' | 'bash' | 'use' | 'trade' | 'talk' | 'depart' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
 
 interface Btn {
   id: ActId | NonNullable<Menu>;
@@ -87,6 +89,9 @@ export function interactKind(s: GameState, target: Pick<InteractTarget, 'id' | '
 const USE_ICON: Record<UseKind, IconName> = { helpUp: 'hand', kindle: 'flame', pray: 'candle', interact: 'hand', chandelier: 'candle', lever: 'lock', statue: 'hand', bridge: 'swords', runestone: 'rune', sconce: 'flame', picklock: 'lock' };
 
 const SKILL_ICON: Record<HeroSkillId, IconName> = { battle_cry: 'flame', rune_aegis: 'shield', pinning_shot: 'bow', ash_step: 'boots' };
+
+/** The actions shown in a peaceful place. */
+const CALM: ReadonlySet<Btn['id']> = new Set(['talk', 'trade', 'use', 'depart']);
 
 export const ActionBar = memo(function ActionBar(props: {
   state: GameState;
@@ -236,6 +241,16 @@ export const ActionBar = memo(function ActionBar(props: {
           primary: true,
         },
         {
+          id: 'talk',
+          icon: 'speech',
+          label: t('act.talk'),
+          tip: t('tip.talk'),
+          code: keyOf('talk'),
+          enabled: true,
+          show: folkNear(s, boardOfState(s), h).length > 0,
+          primary: true,
+        },
+        {
           id: 'treasure',
           icon: 'chest',
           label: t('act.treasure'),
@@ -300,7 +315,10 @@ export const ActionBar = memo(function ActionBar(props: {
         },
       ]
     : [];
-  const shown = btns.filter((b) => b.show);
+  // in a peaceful place there is nobody to fight and nothing to search: only what one does in a village
+  const calm = questOf(s).peaceful;
+  if (h && calm) btns.push({ id: 'depart', icon: 'boots', label: t('act.depart'), tip: t('tip.depart'), enabled: true, show: true });
+  const shown = btns.filter((b) => b.show && (!calm || CALM.has(b.id)));
 
   return (
     <div

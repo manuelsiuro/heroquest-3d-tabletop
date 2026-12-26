@@ -32,6 +32,7 @@ export function Title(props: {
   onCampaign(): void;
   /** The Deep Vaults: generated floors, played by the campaign's company. */
   onDelve(): void;
+  onVale(): void;
   /** Play standalone Level Editor scenarios without touching the campaign save. */
   onCustom(): void;
   /** The creatures, finds, deeds and records of every company. */
@@ -77,7 +78,7 @@ export function Title(props: {
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_25%,rgba(8,6,5,0.72)_50%,rgba(8,6,5,0.8)_100%)] sm:hidden" />
 
       <main
-        className="title-stack forge-ui scroll-y relative z-10 flex h-full max-w-[560px] flex-col gap-7 px-6 py-6 [justify-content:safe_center] max-[400px]:gap-5 sm:px-14"
+        className="title-stack forge-ui scroll-y relative z-10 flex h-full max-w-[560px] flex-col gap-7 px-6 py-6 [@media(max-height:900px)]:gap-4 [justify-content:safe_center] max-[400px]:gap-5 sm:px-14"
         style={{ paddingTop: 'calc(var(--safe-top) + 24px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
       >
         <div className="anim-rise">
@@ -146,15 +147,21 @@ export function Title(props: {
             </button>
           )}
           {props.campaign && (
+            <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onVale)}>
+              <span>{t('vale.title')}</span>
+              <small className="truncate [@media(max-height:900px)]:hidden">{t('vale.menuSub')}</small>
+            </button>
+          )}
+          {props.campaign && (
             <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onDelve)}>
               <span>{t('delve.title')}</span>
-              <small className="truncate">{t('delve.menuSub')}</small>
+              <small className="truncate [@media(max-height:900px)]:hidden">{t('delve.menuSub')}</small>
             </button>
           )}
           {props.campaign && (
             <button className="f-menu-item flex-col !items-start !gap-0" onClick={click(props.onDaily)}>
               <span>{t('daily.title')}</span>
-              <small className="truncate">{today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')}</small>
+              <small className="truncate [@media(max-height:900px)]:hidden">{today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')}</small>
             </button>
           )}
           {!props.campaign && (

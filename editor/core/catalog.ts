@@ -63,6 +63,9 @@ export const BIOME_CATALOG: Record<Biome, BiomeMeta> = {
   cavern: { id: 'cavern', label: 'Cavern', stone: BIOME_DEFS.cavern.stone, trim: BIOME_DEFS.cavern.trim, accent: '#79b8a0', summary: 'Raw rock walls & deep chasms' },
   sunken: { id: 'sunken', label: 'Sunken', stone: BIOME_DEFS.sunken.stone, trim: BIOME_DEFS.sunken.trim, accent: '#4f8da8', summary: 'Drowned quarter & black tide' },
   ruin: { id: 'ruin', label: 'Ruin', stone: BIOME_DEFS.ruin.stone, trim: BIOME_DEFS.ruin.trim, accent: '#c9a66b', summary: 'Monumental collapsing hall' },
+  village: { id: 'village', label: 'Village', stone: BIOME_DEFS.village.stone, trim: BIOME_DEFS.village.trim, accent: '#c8b06a', summary: 'Open air: meadow, lanes & houses' },
+  forest: { id: 'forest', label: 'Forest', stone: BIOME_DEFS.forest.stone, trim: BIOME_DEFS.forest.trim, accent: '#6f9a55', summary: 'Open air: trees for walls' },
+  peaks: { id: 'peaks', label: 'Peaks', stone: BIOME_DEFS.peaks.stone, trim: BIOME_DEFS.peaks.trim, accent: '#b9c8d8', summary: 'Open air: cliffs & snow' },
 };
 
 export interface ThemeMeta {
@@ -218,7 +221,7 @@ export function habitatFits(q: Pick<QuestDef, 'id' | 'order' | 'depth' | 'biome'
   const score = (f: HabitatFit) => (f.biome ? 2 : 0) + (f.kinds >= HABITAT_MIN_KINDS ? 1 : 0);
   return HABITAT_IDS.map((id): HabitatFit => {
     const h: Habitat = HABITATS[id];
-    return { id, label: HABITAT_LABELS[id], biome: q.biome === 'throne' || h.biomes.includes(q.biome), kinds: kindsAt(id, depth), total: h.kinds.length };
+    return { id, label: HABITAT_LABELS[id], biome: q.biome === 'throne' || (h.biomes as readonly Biome[]).includes(q.biome), kinds: kindsAt(id, depth), total: h.kinds.length };
   }).sort((a, b) => score(b) - score(a));
 }
 

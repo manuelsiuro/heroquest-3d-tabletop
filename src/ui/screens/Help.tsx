@@ -8,6 +8,7 @@ import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/h
 import { FIND_IDS } from '../../content/finds/finds';
 import { MONSTERS } from '../../content/monsters';
 import { TRADER_IDS } from '../../content/traders';
+import { VALE } from '../../content/world/places';
 import { MONSTER_TYPES } from '../../engine/types';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
@@ -424,6 +425,7 @@ export function Help({ onClose }: { onClose(): void }) {
               ))}
             </ul>
 
+            <Section title={t('help.vale.title')} body={t('help.vale.body', { watches: VALE.watches })} />
             <Section title={t('help.places.title')} body={t('help.places.body')} />
             <div className="mb-5 flex flex-col gap-4">
               {PLACES.map((k) => {

@@ -4,15 +4,17 @@ import { HEROES } from '../content/heroes';
 import { questDepth } from '../content/depth';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
-import { QUESTS } from '../content/quests';
+import { questById, QUESTS } from '../content/quests';
 import { ROAD_IDS, type RoadId } from '../content/road';
 import { SPELLS_CARRIED, spellsOfSchool } from '../content/spells';
 import { isDelve } from '../content/delve/spec';
+import { isWorld } from '../content/world/ids';
 import { isRune, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { campaignTalents, carriedGrowth } from './growth';
 import { withHero } from './party';
 import { hash, int } from './rng';
 import { freshParty } from './state';
+import { newWorld, worldAfter, type World } from './vale';
 import { canForge, forgeCost, forged, type ForgeKind } from './gear';
 import { Difficulty, GameState, HeroClass, PartyHero, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
@@ -33,6 +35,8 @@ export interface Campaign {
   /** The scene waiting on the road (engine/road.ts), and those met so far. */
   road?: RoadId;
   roads?: RoadId[];
+  /** The company's travels in Harrow Vale (engine/vale.ts); none until it first sets out. */
+  world?: World;
 }
 
 export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard'): Campaign {
@@ -110,10 +114,20 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
       ...withGrowth(end.questId, h),
     };
   });
+  if (isWorld(end.questId)) return homeFromVale(c, end, party);
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
   const next: Campaign = { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined };
   return completed === c.completed ? next : meetRoad(next);
+}
+
+/** Back on the vale's map. A walk through the village changes nothing but purses and promises: no new wares, and the company's blessing stays. */
+function homeFromVale(c: Campaign, end: GameState, party: PartyHero[]): Campaign {
+  const world = worldAfter(c.world ?? newWorld(), end);
+  if (!questById(end.questId).peaceful) return { ...c, party, world, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined };
+  const given = world.facts.find((f) => f.startsWith('bless:'));
+  if (!given) return { ...c, party, world };
+  return { ...c, party, world: { ...world, facts: world.facts.filter((f) => f !== given) }, blessing: given.slice('bless:'.length) as BlessingId };
 }
 
 /** The road's luck at this point of the campaign: the same however often a save is loaded. */

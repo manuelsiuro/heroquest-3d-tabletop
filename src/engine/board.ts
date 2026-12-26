@@ -3,7 +3,8 @@ import { DX, DY, Dir, QuestDef, Theme } from './types';
 /**
  * A quest map is ASCII:
  *   '#' or ' '  solid rock (no tile)
- *   '.'         corridor
+ *   '.'         corridor (open ground, in the vale)
+ *   ','         the same ground, a trodden path (for the eye only)
  *   letters     a room (all tiles with the same letter form one room)
  * Walls are thin: they sit on the edge between two tiles of different regions.
  * Doors are listed in the quest data on an edge (x, y, side).
@@ -62,7 +63,7 @@ export function buildBoard(q: QuestDef): Board {
     for (let x = 0; x < w; x++) {
       const c = row[x] ?? '#';
       if (c === '#' || c === ' ') continue;
-      if (c === '.') {
+      if (c === '.' || c === ',') {
         region[y * w + x] = 0;
         continue;
       }
@@ -114,7 +115,7 @@ export function buildBoard(q: QuestDef): Board {
   });
   for (const c of q.chests) solid[c.y * w + c.x] = 1;
   for (const p of q.props ?? []) solid[p.y * w + p.x] = 1;
-  for (const t of q.traders ?? []) solid[t.y * w + t.x] = 1;
+  for (const t of [...(q.traders ?? []), ...(q.folk ?? [])]) solid[t.y * w + t.x] = 1;
 
   return { w, h, region, letters, themes, edge, roomTiles, solid, furnitureAt };
 }

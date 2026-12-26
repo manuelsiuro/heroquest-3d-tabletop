@@ -133,6 +133,15 @@ export function validateQuest(q: QuestDef): string[] {
   q.monsters.forEach((m, i) => claim(m.x, m.y, `monster ${m.id ?? i + 1} ${m.type}`));
   q.traps.forEach((t, i) => claim(t.x, t.y, `trap ${i + 1}`));
   q.traders?.forEach((t) => claim(t.x, t.y, `trader ${t.trader}`));
+  q.folk?.forEach((f) => claim(f.x, f.y, `villager ${f.id}`));
+  // houses and stones stand on rock, each on its own
+  const built = new Set<number>();
+  for (const o of q.scenery ?? [])
+    for (const [x, y] of furnitureTiles(o)) {
+      const i = y * b.w + x;
+      if (!inside(b, x, y) || b.region[i] >= 0 || built.has(i)) errs.push(`${o.kind} at (${x},${y}) is not on free rock`);
+      built.add(i);
+    }
   if (q.companion) claim(q.companion.x, q.companion.y, 'companion');
   if (q.exit) claim(q.exit[0], q.exit[1], 'exit');
   // a key lies on a tile of its own (checkDoorWorks says when it is off the floor)
@@ -144,7 +153,7 @@ export function validateQuest(q: QuestDef): string[] {
   const blocked = new Set<string>();
   q.furniture.forEach((f) => furnitureTiles(f).forEach(([x, y]) => blocked.add(`${x},${y}`)));
   q.chests.forEach((c) => blocked.add(`${c.x},${c.y}`));
-  [...(q.props ?? []), ...(q.traders ?? [])].forEach((p) => blocked.add(`${p.x},${p.y}`));
+  [...(q.props ?? []), ...(q.traders ?? []), ...(q.folk ?? [])].forEach((p) => blocked.add(`${p.x},${p.y}`));
   q.start.forEach(([x, y]) => blocked.add(`${x},${y}`));
   for (let i = 0; i < b.w * b.h; i++) if (solidPiece[i] || bridge[i]) blocked.add(`${i % b.w},${Math.floor(i / b.w)}`);
   if (q.exit) blocked.add(`${q.exit[0]},${q.exit[1]}`);
@@ -228,6 +237,8 @@ export function validateQuest(q: QuestDef): string[] {
     if (!TRADERS[t.trader]) errs.push(`unknown trader ${String(t.trader)}`);
     if (!touchable(t.x, t.y, reach)) errs.push(`trader ${t.trader} cannot be reached`);
   }
+  for (const f of q.folk ?? []) if (!touchable(f.x, f.y, reach)) errs.push(`villager ${f.id} cannot be reached`);
+  if (q.peaceful && (q.monsters.length || q.triggers?.length)) errs.push('a peaceful place has foes');
   for (const h of q.habitats ?? []) if (!HABITATS[h]) errs.push(`unknown habitat ${String(h)}`);
   if (q.depth !== undefined && !(Number.isInteger(q.depth) && q.depth >= 0 && q.depth <= MAX_DEPTH)) errs.push(`depth ${q.depth} is not 0 to ${MAX_DEPTH}`);
   if (q.prize && q.prize !== 'random' && !FINDS[q.prize]) errs.push(`unknown prize ${String(q.prize)}`);

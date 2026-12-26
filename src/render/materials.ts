@@ -258,6 +258,58 @@ export function woodMaterial(tone: 'dark' | 'light' | 'red' = 'dark'): THREE.Mes
   );
 }
 
+/** What a house in the vale is roofed and walled with: straw thatch, slate, or limewashed daub. */
+export function houseMaterial(kind: 'thatch' | 'slate' | 'daub'): THREE.MeshStandardMaterial {
+  const base = { thatch: '#a08448', slate: '#4e5a64', daub: '#cbbd9c' }[kind];
+  return surface(
+    `house:${kind}`,
+    (c, h, size, r) => {
+      c.fillStyle = base;
+      c.fillRect(0, 0, size, size);
+      h.fillStyle = '#808080';
+      h.fillRect(0, 0, size, size);
+      if (kind === 'thatch') {
+        for (let i = 0; i < 2600; i++) {
+          const [x, y, len, k] = [r() * size, r() * size, 8 + r() * 22, r()];
+          c.strokeStyle = k < 0.5 ? `rgba(70,52,24,${0.2 + r() * 0.4})` : `rgba(222,196,128,${0.2 + r() * 0.45})`;
+          h.strokeStyle = k < 0.5 ? 'rgba(30,30,30,0.5)' : 'rgba(230,230,230,0.5)';
+          for (const g of [c, h]) {
+            g.beginPath();
+            g.moveTo(x, y);
+            g.lineTo(x + (r() - 0.5) * 4, y + len);
+            g.stroke();
+          }
+        }
+        // the courses' cut edges
+        for (let y = 0; y < size; y += size / 4) {
+          c.fillStyle = 'rgba(48,34,14,0.45)';
+          c.fillRect(0, y, size, 3);
+          h.fillStyle = '#222';
+          h.fillRect(0, y, size, 3);
+        }
+      } else if (kind === 'slate') {
+        const rows = 8;
+        const s = size / rows;
+        for (let j = 0; j < rows; j++)
+          for (let i = -1; i < rows; i++) {
+            const x = i * s + (j % 2) * (s / 2);
+            const k = 0.75 + r() * 0.5;
+            c.fillStyle = `rgb(${(78 * k) | 0},${(90 * k) | 0},${(100 * k) | 0})`;
+            c.fillRect(x + 1, j * s, s - 2, s - 2);
+            const g = h.createLinearGradient(0, j * s, 0, j * s + s);
+            g.addColorStop(0, '#404040');
+            g.addColorStop(1, '#e8e8e8');
+            h.fillStyle = g;
+            h.fillRect(x + 1, j * s, s - 2, s - 2);
+          }
+      } else noise(h, size, r, 0.25, true, 900);
+      noise(c, size, r, 0.12, true, 500);
+    },
+    { roughness: 0.92, metalness: 0 },
+    2
+  );
+}
+
 /** Forged metal with hammer marks. */
 export function metalMaterial(kind: 'iron' | 'steel' | 'bronze' | 'gold' | 'blackiron' = 'iron'): THREE.MeshStandardMaterial {
   const p = {

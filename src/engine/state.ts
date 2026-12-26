@@ -33,7 +33,7 @@ export function freshParty(): PartyHero[] {
 }
 
 /** A new game of `quest` for `party`, fully determined by `seed`. */
-export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId }): GameState {
+export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number }): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
   const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
@@ -130,7 +130,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     dry: 0,
     smoke: [],
     terrain: questTerrain(quest, b.w, b.h),
-    dread: quest.tutorial ? 0 : diffDef.startDread + (opts?.blessing === 'omen' ? BLESSING.dread : 0),
+    dread: quest.tutorial || quest.peaceful ? 0 : diffDef.startDread + (opts?.blessing === 'omen' ? BLESSING.dread : 0),
     kindled: [],
     events: [],
     vents: [],
@@ -151,12 +151,13 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     ...(diff !== 'standard' ? { difficulty: diff } : {}),
     ...(muts ? { mutators: muts } : {}),
     ...(opts?.blessing ? { blessing: opts.blessing } : {}),
+    ...(quest.world ? { facts: [...(opts?.facts ?? [])], hour: opts?.hour ?? 1 } : {}),
   };
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
   // some of the quest's monsters are elites (never in the tutorial, never a boss)
   const elitePatrols = hasMutator(muts, 'elite_patrols');
-  if (!quest.tutorial) {
+  if (!quest.tutorial && !quest.peaceful) {
     let chance = eliteChance(quest.order) * diffDef.eliteMult;
     if (elitePatrols) chance = Math.min(0.75, Math.max(MUTATOR_DEFS.elite_patrols.minEliteChance ?? 0.35, chance * 2));
     if (chance > 0) {
@@ -187,9 +188,9 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
 /** The treasure deck, shuffled (indices into CARDS). */
 export const treasureDeck = (s: GameState): number[] => shuffle(s, CARDS.map((_, i) => i));
 
-/** The quest's dungeon event pile, shuffled (empty in the tutorial). */
+/** The quest's dungeon event pile, shuffled (empty in the tutorial and in a village). */
 export function shuffledEvents(s: GameState, q: QuestDef): number[] {
-  return q.tutorial ? [] : shuffle(s, deckFor(q.biome));
+  return q.tutorial || q.peaceful ? [] : shuffle(s, deckFor(q.biome));
 }
 
 /** Rooms the party starts in. */

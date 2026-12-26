@@ -1,6 +1,7 @@
 // A trader's face and words, and the row of faces the camp chooses from.
 import type { CSSProperties } from 'react';
 import { TRADERS, TRADES, type TraderId } from '../../content/traders';
+import type { FolkId } from '../../content/world/folk';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 
@@ -10,8 +11,8 @@ export function tradesOf(id: TraderId): string | null {
   return trades.length === TRADES.length ? null : trades.map((k) => t(`trade.${k}`)).join(', ');
 }
 
-/** The trader's picture (public/traders) in a riveted iron frame. Decorative: their name is always written beside it. */
-export function TraderPortrait({ id, size = 56, hot }: { id: TraderId; size?: number; hot?: boolean }) {
+/** A trader's or a villager's picture (public/traders) in a riveted iron frame. Decorative: their name is always written beside it. */
+export function TraderPortrait({ id, size = 56, hot }: { id: TraderId | FolkId; size?: number; hot?: boolean }) {
   const inset = Math.round(size * 0.12);
   return (
     <span className={`f-portrait inline-block shrink-0 ${hot ? 'is-hot' : ''}`} style={{ width: size, height: size, '--fw': `${Math.round(size * 0.26)}px` } as CSSProperties} aria-hidden="true">

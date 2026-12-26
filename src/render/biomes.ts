@@ -6,17 +6,17 @@ import type { FloorDecor } from './models/decor';
 import type { Mark } from './scene/environ';
 
 export type WallStyle = 'ashlar' | 'rubble' | 'brick' | 'ossuary' | 'carved' | 'panel' | 'soot' | 'mossy' | 'timber' | 'marble' | 'yard' | 'cave' | 'house' | 'colossal';
-export type Air = 'dust' | 'embers' | 'mist' | 'ash';
+export type Air = 'dust' | 'embers' | 'mist' | 'ash' | 'leaves' | 'snow';
 export type RoomTheme = Theme | 'corridor';
 /** A paving: a room theme's own, or one of the open-air and cave grounds. */
-export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ruined';
+export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ruined' | 'meadow' | 'moss' | 'snow' | 'trail';
 /**
  * What lies beyond the map: rock (boulders, a stalagmite here and there), a cave (more spikes,
  * crystal pockets), a churchyard at night (earth, hedges, dead trees, markers), a drowned
  * quarter (black water, house fronts and roofs, posts, drifting wreckage) or a ruin (fallen
- * columns, stumps, blocks).
+ * columns, stumps, blocks); under the open sky (scene/outdoors.ts), the land itself.
  */
-export type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin' | 'forge' | 'mine' | 'flooded' | 'throne' | 'breach';
+export type Outside = 'rock' | 'cave' | 'yard' | 'drowned' | 'ruin' | 'forge' | 'mine' | 'flooded' | 'throne' | 'breach' | 'land';
 
 export interface BiomeDef {
   /** Wall stone colour. */
@@ -66,7 +66,46 @@ export interface BiomeDef {
   pillars?: boolean;
   /** 0..1: share of low wall runs topped with iron railings. */
   railings?: number;
+  /** Under the open sky, by day and night: no walls stand between open ground and the land round it. */
+  open?: OpenAir;
 }
+
+/** The light of one watch of the day. */
+type Hour = Pick<BiomeDef, 'background' | 'fog' | 'fogDensity' | 'sky' | 'ground' | 'hemi' | 'key' | 'keyIntensity'> & {
+  /** 0..1: how much of the heroes' lantern shows. */
+  lamp: number;
+  /** Lit windows and fires: 0 by day. */
+  glow: number;
+};
+
+export interface OpenAir {
+  /** The paving of a trodden path. */
+  trail: FloorKind;
+  /** The land round the board: how high its banks rise at the edge and further off, and its colours by slope and height. */
+  land: { bank: number; hill: number; low: string; high: string; steep: string; snow?: number };
+  /** Trees per rock tile, by kind. */
+  trees: { spruce: number; oak: number; birch: number; bare: number };
+}
+
+/** Clear noon light, the base of the open-air settings. */
+const DAYLIGHT = {
+  background: 0x9db4bc,
+  fog: 0x9db4bc,
+  fogDensity: 0.016,
+  sky: 0xcfe0ee,
+  ground: 0x5a5438,
+  hemi: 1.15,
+  key: 0xfff0d0,
+  keyIntensity: 2.3,
+};
+
+/** The other watches: dawn-gold mornings, copper dusks, blue nights by the moon. */
+const HOURS: Array<Hour | null> = [
+  { background: 0xc4b8a0, fog: 0xc4b8a0, fogDensity: 0.02, sky: 0xe6dcd0, ground: 0x57492f, hemi: 0.95, key: 0xffd9a0, keyIntensity: 2.1, lamp: 0, glow: 0.3 },
+  null,
+  { background: 0x75646c, fog: 0x75646c, fogDensity: 0.016, sky: 0xaaa4c0, ground: 0x3a2e2a, hemi: 0.85, key: 0xffa868, keyIntensity: 1.7, lamp: 0.6, glow: 0.8 },
+  { background: 0x111b2e, fog: 0x141f34, fogDensity: 0.022, sky: 0x6f8cc4, ground: 0x10141a, hemi: 0.95, key: 0xa8c0f4, keyIntensity: 1.5, lamp: 1, glow: 1 },
+];
 
 export const BIOME_DEFS: Record<Biome, BiomeDef> = {
   gate: {
@@ -319,7 +358,75 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     shafts: { per100: 2.2, color: 0xfff2dc },
     pillars: true,
   },
+  village: {
+    stone: '#8d8674',
+    trim: '#6a6250',
+    floor: [1.0, 1.0, 0.95],
+    wall: 'house',
+    rock: '#4c5a30',
+    ruin: 0,
+    ...DAYLIGHT,
+    lantern: 0xffc890,
+    torch: 0xffb060,
+    air: 'leaves',
+    airColor: 0xd8c884,
+    waterTint: 0x2c4a4c,
+    marks: { crack: 0, moss: 1, soot: 0, stain: 0.6, puddle: 0.8, straw: 0.2, rubble: 0.2 },
+    floorOf: { corridor: 'meadow' },
+    outside: 'land',
+    open: { trail: 'trail', land: { bank: 0.05, hill: 0.9, low: '#6d8040', high: '#8b8a4c', steep: '#7a6a4c' }, trees: { spruce: 0.05, oak: 0.2, birch: 0.08, bare: 0.01 } },
+  },
+  forest: {
+    stone: '#7a7a6c',
+    trim: '#56584a',
+    floor: [0.95, 1.0, 0.92],
+    wall: 'yard',
+    rock: '#38452a',
+    ruin: 0,
+    ...DAYLIGHT,
+    fogDensity: 0.022,
+    hemi: 0.95,
+    lantern: 0xffc890,
+    torch: 0xffa858,
+    air: 'leaves',
+    airColor: 0xc8b060,
+    waterTint: 0x223c36,
+    marks: { crack: 0, moss: 3, soot: 0, stain: 1, puddle: 1, straw: 0.4, rubble: 0.6 },
+    floorOf: { corridor: 'moss' },
+    outside: 'land',
+    open: { trail: 'trail', land: { bank: 0.1, hill: 0.8, low: '#46572e', high: '#5c6a38', steep: '#5a4c38' }, trees: { spruce: 0.62, oak: 0.34, birch: 0.12, bare: 0.06 } },
+  },
+  peaks: {
+    stone: '#8a9098',
+    trim: '#666c74',
+    floor: [0.98, 1.0, 1.05],
+    wall: 'cave',
+    rock: '#6a6e74',
+    ruin: 0,
+    ...DAYLIGHT,
+    background: 0x9fb2c4,
+    fog: 0x9fb2c4,
+    fogDensity: 0.026,
+    key: 0xfff0dc,
+    lantern: 0xffc890,
+    torch: 0xffa858,
+    air: 'snow',
+    airColor: 0xffffff,
+    waterTint: 0x3c5a68,
+    marks: { crack: 1, moss: 0.2, soot: 0, stain: 0.3, puddle: 0.6, straw: 0, rubble: 3 },
+    floorOf: { corridor: 'snow' },
+    outside: 'land',
+    open: { trail: 'gravel', land: { bank: 0.95, hill: 2.6, low: '#6e7278', high: '#8a8f96', steep: '#5c5f66', snow: 0.8 }, trees: { spruce: 0.12, oak: 0, birch: 0, bare: 0.05 } },
+  },
 };
+
+/** An open-air setting as a watch of the day lights it (0 morning, 1 noon, 2 dusk, 3 night); any other setting as it is. */
+export function atHour(biome: BiomeDef, hour = 1): BiomeDef & { lamp: number; glow: number } {
+  if (!biome.open) return { ...biome, lamp: 1, glow: 1 };
+  const h = HOURS[hour];
+  // a setting's own haze stays thicker or thinner than the open meadow's, whatever the hour
+  return h ? { ...biome, ...h, fogDensity: h.fogDensity * (biome.fogDensity / DAYLIGHT.fogDensity) } : { ...biome, lamp: 0, glow: 0 };
+}
 
 /** What a room theme brings to any setting (its paving is FLOORS in scene/environ.ts). */
 export interface RoomThemeDef {

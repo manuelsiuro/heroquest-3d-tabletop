@@ -55,15 +55,18 @@ import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { LevelUpChoice } from '../hud/Growth';
+import { folkNear } from '../../engine/talk';
 import { tradersNear } from '../../engine/trade';
+import type { FolkId } from '../../content/world/folk';
 import { AskBar, ConfirmBar } from '../hud/ConfirmBar';
 import { TradePanel } from '../hud/TradePanel';
+import { TalkPanel } from '../hud/TalkPanel';
 import { pendingPicks } from '../../engine/growth';
 import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
 import { leftUndone } from './game/leftUndone';
-import { pickOutcome } from './game/pick';
+import { pickOutcome, type Met } from './game/pick';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
 import { LevelMap } from '../hud/LevelMap';
@@ -147,19 +150,21 @@ export function Game(props: {
   /** Ending the turn waits for a yes: what the hero could still do (an i18n key). */
   const [endConfirm, setEndConfirm] = useState<string | null>(null);
   const [choices, setChoices] = useState<DisambigOption[] | null>(null);
-  /** Tap to confirm: the walk (its tile) waiting for a yes, and the trader at its end. */
-  const [pendingMove, setPendingMove] = useState<{ tile: number; action: Action; trade?: string } | null>(null);
+  /** Tap to confirm: the walk (its tile) waiting for a yes, and whoever stands at its end. */
+  const [pendingMove, setPendingMove] = useState<{ tile: number; action: Action; met?: Met } | null>(null);
   /** The company walks together to a far place, round after round, until something happens or the player stops it. */
   const [travelling, setTravelling] = useState(false);
   const travelRef = useRef(false);
   const busy = playing || travelling;
-  const [intro, setIntro] = useState(!props.resume);
+  const [intro, setIntro] = useState(!props.resume && !(quest.peaceful && props.start.facts?.length));
   const [menu, setMenu] = useState(false);
   /** The hero whose inventory is open (any hero can be looked at; only the active one uses items). */
   const [inventory, setInventory] = useState<HeroClass | null>(null);
   const [levelMap, setLevelMap] = useState(false);
   /** The trader (their id) the active hero is dealing with. */
   const [trade, setTrade] = useState<string | null>(null);
+  /** The villager the active hero is talking with. */
+  const [talk, setTalk] = useState<FolkId | null>(null);
   /** A delve hero's level choice: the hero it was opened for (the inventory, the developer tool), and the round it was put off in. */
   const [growFor, setGrowFor] = useState<HeroClass | null>(null);
   const [growLater, setGrowLater] = useState(0);
@@ -213,6 +218,8 @@ export function Game(props: {
   useEffect(() => world.current?.setPlans(plans), [world, plans]);
 
   const dealer = h && trade ? tradersNear(s, boardOfState(s), h).find((x) => x.id === trade) : undefined;
+  const talker = h && talk && folkNear(s, boardOfState(s), h).some((f) => f.id === talk) ? talk : undefined;
+  const meeting = Boolean(dealer || talker);
 
   // ---------------------------------------------------------------- feedback
   const showToast = useCallback(
@@ -468,12 +475,21 @@ export function Game(props: {
     const met = id ? near.find((x) => x.id === id) : near[0];
     if (met) setTrade(met.id);
   }, []);
+  /** Speaks with a villager, if the active hero stands beside them. */
+  const openTalk = useCallback((id?: FolkId) => {
+    const cur = sRef.current;
+    if (busyRef.current || cur.phase !== 'heroes') return;
+    const near = folkNear(cur, boardOfState(cur), activeHero(cur));
+    const met = id ? near.find((x) => x.id === id) : near[0];
+    if (met) setTalk(met.id);
+  }, []);
+  const meet = (met: Met) => ('trade' in met ? openTrade(met.trade) : openTalk(met.talk));
 
-  /** Carries out a tap's action; a walk to a trader's side ends at their counter. */
-  const walk = async (a: Action, met?: string) => {
+  /** Carries out a tap's action; a walk to someone's side ends in dealing with them. */
+  const walk = async (a: Action, met?: Met) => {
     if (a.a === 'travel') await travel(a);
     else await dispatch(a);
-    if (met) openTrade(met);
+    if (met) meet(met);
   };
 
   /**
@@ -521,16 +537,16 @@ export function Game(props: {
         const w = boardOfState(cur).w;
         const ti = out.dispatch.y * w + out.dispatch.x;
         if (pendingMove?.tile !== ti) {
-          setPendingMove({ tile: ti, action: out.dispatch, trade: out.trade });
+          setPendingMove({ tile: ti, action: out.dispatch, met: out.met });
           audio.play('click');
           return;
         }
         setPendingMove(null);
       }
-      void walk(out.dispatch, out.trade);
-    } else if ('trade' in out) {
+      void walk(out.dispatch, out.met);
+    } else if ('met' in out) {
       audio.play('click');
-      openTrade(out.trade);
+      meet(out.met);
     } else if ('tip' in out) setGroundTip({ tile: out.tip, ...pointer.current, touch: true });
     else if ('choose' in out) {
       const hh = activeHero(cur);
@@ -579,6 +595,12 @@ export function Game(props: {
         case 'trade':
           openTrade();
           break;
+        case 'talk':
+          openTalk();
+          break;
+        case 'depart':
+          void dispatch({ a: 'depart' });
+          break;
         case 'treasure':
           void dispatch({ a: 'searchTreasure' });
           break;
@@ -624,7 +646,7 @@ export function Game(props: {
         }
       }
     },
-    [dispatch, endConfirm, openTrade, undoMove]
+    [dispatch, endConfirm, openTalk, openTrade, undoMove]
   );
 
   const cast = useCallback(
@@ -869,7 +891,7 @@ export function Game(props: {
           no={t('hud.cancel')}
           onNo={() => setPendingMove(null)}
           onYes={() => {
-            void walk(pendingMove.action, pendingMove.trade);
+            void walk(pendingMove.action, pendingMove.met);
           }}
         />
       )}
@@ -986,8 +1008,12 @@ export function Game(props: {
         />
       )}
 
+      {talker && h && !intro && !menu && (
+        <TalkPanel key={talker} state={s} hero={h} folk={talker} busy={busy} onAnswer={(node, reply) => dispatch({ a: 'talk', hero: h.id, folk: talker, node, reply })} onClose={() => setTalk(null)} />
+      )}
+
       {/* a trinket offer waits for the step's animation, and for the menu, the panels and the map to close */}
-      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && !levelMap && !dealer && (
+      {s.offer && s.phase === 'heroes' && !busy && !intro && !menu && !inventory && !levelMap && !meeting && (
         <TrinketOffer
           key={s.offer.options.join()}
           offer={s.offer}
@@ -1000,7 +1026,7 @@ export function Game(props: {
       )}
 
       {/* a delve hero's level choice, at a calm moment: after the step, with no trinket offer or panel open */}
-      {grower && !s.offer && !busy && !intro && !menu && !inventory && !levelMap && !dealer && (
+      {grower && !s.offer && !busy && !intro && !menu && !inventory && !levelMap && !meeting && (
         <LevelUpChoice
           key={`${grower.id}-${grower.growth!.picks.length}`}
           hero={grower}

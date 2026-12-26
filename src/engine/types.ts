@@ -9,6 +9,7 @@ import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import type { TraderId } from '../content/traders';
 import type { HeroFinds } from '../content/finds/sum';
+import type { FolkId } from '../content/world/folk';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
@@ -229,10 +230,14 @@ export type RoomShape = (typeof ROOM_SHAPES)[number];
 /**
  * The setting of a whole quest: its stone, light, air and background sound. No effect on the rules
  * (but for its dungeon event cards). Among them a churchyard at night (no ceiling, low broken walls),
- * raw caves with chasms and ledges, a drowned town quarter, a vast collapsing hall.
+ * raw caves with chasms and ledges, a drowned town quarter, a vast collapsing hall; and the open air of
+ * the vale (render/biomes.ts `open`): a village, a forest, the high peaks.
  */
-export const BIOMES = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin'] as const;
+export const BIOMES = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin', 'village', 'forest', 'peaks'] as const;
 export type Biome = (typeof BIOMES)[number];
+/** Under the open sky: no delve is dug there. */
+export const OPEN_AIR = ['village', 'forest', 'peaks'] as const satisfies readonly Biome[];
+export type VaultBiome = Exclude<Biome, (typeof OPEN_AIR)[number]>;
 
 /**
  * Ground with rules. Water and rubble cost 2 movement to enter; a chasm cannot be stood on or
@@ -342,6 +347,8 @@ export interface MonsterPlacement {
   key?: KeyColor;
   /** A written quest's story foe: the same in every game (a boss, a key carrier and one with an id always are). */
   fixed?: true;
+  /** On open ground, where there are no rooms: the foes of one band are drawn together (engine/casting.ts). */
+  band?: string;
 }
 
 export interface ChestDef {
@@ -512,6 +519,33 @@ export interface QuestDef {
   /** A delve floor's rune: in a chest, or won with the floor. */
   rune?: FindId;
   traders?: TraderDef[];
+  /** A place of the vale (content/world): it is won apart from the campaign's chapters, and its foes harden with its order. */
+  world?: true;
+  /** No foes, tide nor events: a village. Any hero leaving by the exit takes the company along. */
+  peaceful?: true;
+  /** People to talk to (content/world/talks.ts). */
+  folk?: FolkDef[];
+  /** What stands on its rock tiles, for the eye only: houses, stones, tents (render/scene/outdoors.ts). */
+  scenery?: SceneryDef[];
+}
+
+/** A villager standing on the map: solid, like a trader. */
+export interface FolkDef {
+  id: FolkId;
+  x: number;
+  y: number;
+}
+
+export const SCENERY = ['cottage', 'inn', 'chapel', 'smithy', 'menhir', 'tent', 'kiln', 'beacon', 'cart', 'cairn'] as const;
+export type SceneryKind = (typeof SCENERY)[number];
+export interface SceneryDef {
+  kind: SceneryKind;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  /** The side its door or front looks to (default 'S'). */
+  face?: 'N' | 'E' | 'S' | 'W';
 }
 
 // ---------------------------------------------------------------- state
@@ -882,6 +916,10 @@ export interface GameState {
   /** The find won with the quest, if any. */
   prize: FindId | null;
   traders: TraderState[];
+  /** What the company has said, promised and done in the vale (only on its quests). */
+  facts?: string[];
+  /** The watch of the day the company came in (World.watch): the light of an open-air board. */
+  hour?: number;
   /** Developer-tool switches (dev server only; never set in normal play). */
   dev?: { invulnerable?: boolean; /** chests were spawned during play: the board must treat them as solid */ chests?: boolean };
 }
@@ -924,12 +962,17 @@ export type Action =
   /** Trade with a trader next to the hero (costs no action): `offer` is an index into their stock. */
   | { a: 'buy'; hero: HeroClass; trader: string; offer: number }
   | { a: 'sell'; hero: HeroClass; trader: string; goods: Goods }
+  /** Answer a villager next to the hero: reply `reply` to what they say at `node` (costs no action). */
+  | { a: 'talk'; hero: HeroClass; folk: FolkId; node: string; reply: string }
+  /** The company leaves a peaceful place, from wherever it stands. */
+  | { a: 'depart' }
   | { a: 'end' };
 
 export type Actor = { kind: 'hero'; id: HeroClass } | { kind: 'monster'; id: string } | { kind: 'companion' };
 
 export type GameEvent =
   | { t: 'select'; hero: HeroClass }
+  | { t: 'talk'; hero: HeroClass; folk: FolkId; node: string; reply: string; gold?: number; items?: ConsumableId[] }
   | { t: 'roll'; hero: HeroClass; die: number; base: number; total: number }
   | { t: 'step'; who: Actor; x: number; y: number }
   | { t: 'monsterRoll'; id: string; die: number; total: number }

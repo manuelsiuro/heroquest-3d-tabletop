@@ -11,12 +11,16 @@ export class FogOfWar {
   private data: Uint8Array;
   private cur: Float32Array; // [vis, explored] per tile, current
   private target: Float32Array;
-  private uniforms: { uFogTex: { value: THREE.Texture }; uFogSize: { value: THREE.Vector2 }; uFogTime: { value: number } };
+  private uniforms: { uFogTex: { value: THREE.Texture }; uFogSize: { value: THREE.Vector2 }; uFogTime: { value: number }; uHaze: { value: THREE.Color }; uSeen: { value: number } };
   private dirty = true;
   /** The tiles the last `set` made explored (a big board shows the chunks near them, see boardChunks.ts). */
   readonly fresh: number[] = [];
 
-  constructor(private b: Board) {
+  /** `haze` (open air): unseen land lies under it instead of the dark, and seen land keeps more of its light. */
+  constructor(
+    private b: Board,
+    haze?: number,
+  ) {
     const n = b.w * b.h;
     this.data = new Uint8Array(n * 4);
     this.cur = new Float32Array(n * 2);
@@ -30,6 +34,8 @@ export class FogOfWar {
       uFogTex: { value: this.texture },
       uFogSize: { value: new THREE.Vector2(b.w, b.h) },
       uFogTime: { value: 0 },
+      uHaze: { value: haze === undefined ? new THREE.Color(0, 0, 0) : new THREE.Color(haze).multiplyScalar(0.5) },
+      uSeen: { value: haze === undefined ? 0.42 : 0.72 },
     };
   }
 
@@ -85,6 +91,11 @@ export class FogOfWar {
     this.dirty = moving;
   }
 
+  /** What a shader needs to look the fog up itself (cutaway.ts `settle`). */
+  get lookup() {
+    return { uFogTex: this.uniforms.uFogTex, uFogSize: this.uniforms.uFogSize };
+  }
+
   /** Is this tile explored (or visible) right now, at the target state? */
   explored(i: number) {
     return this.target[i * 2 + 1] > 0.5;
@@ -119,6 +130,8 @@ varying vec3 vFogWorld;
 uniform sampler2D uFogTex;
 uniform vec2 uFogSize;
 uniform float uFogTime;
+uniform vec3 uHaze;
+uniform float uSeen;
 float fogHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
 float fogNoise(vec2 p) {
   vec2 i = floor(p);
@@ -147,18 +160,18 @@ float fogNoise(vec2 p) {
   vec4 fv = texture2D(uFogTex, clamp(fuv + warp, vec2(0.0), vec2(1.0)));
   vec3 c = gl_FragColor.rgb;
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
-  vec3 dim = mix(vec3(lum), c, 0.35) * vec3(0.62, 0.68, 0.85) * 0.42;
+  vec3 dim = mix(vec3(lum), c, 0.35) * vec3(0.62, 0.68, 0.85) * uSeen;
   float visEdge = smoothstep(0.08 + (mist - 0.5) * 0.18, 0.92 + (mist - 0.5) * 0.14, fv.r);
   float expEdge = smoothstep(0.06 + (mist - 0.5) * 0.22, 0.94 + (mist - 0.5) * 0.16, fv.g);
   c = mix(dim, c, visEdge);
-  c *= expEdge;
+  c = mix(uHaze, c, expEdge);
   float rim = fv.g * (1.0 - fv.g) * 4.0 * mist;
   c += vec3(0.05, 0.07, 0.11) * rim * (0.45 + 0.55 * visEdge);
   gl_FragColor.rgb = c;
 }`
         );
     };
-    m.customProgramCacheKey = () => `fog2:${prevKey ? prevKey() : ''}`;
+    m.customProgramCacheKey = () => `fog3:${prevKey ? prevKey() : ''}`;
     return m;
   }
 

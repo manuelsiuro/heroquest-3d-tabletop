@@ -12,6 +12,7 @@ export const KEYS = {
   traps: ['KeyP'],
   use: ['KeyE'],
   trade: ['KeyG'],
+  talk: ['KeyH'],
   door: ['KeyO'],
   bash: ['KeyX'],
   drink: ['KeyD'],

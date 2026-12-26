@@ -9,7 +9,7 @@ import type { CreatureId } from './creatures';
 import { HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from './habitats';
 import { threatOf } from './threat';
 import { MONSTERS } from '../monsters';
-import type { Biome, MonsterPlacement, MonsterType } from '../../engine/types';
+import type { VaultBiome, MonsterPlacement, MonsterType } from '../../engine/types';
 import { pick, type Rand } from '../delve/grid';
 import { floorRand, STREAM, type DelveSpec } from '../delve/spec';
 
@@ -57,7 +57,7 @@ export function companyOf(type: MonsterType, seen = new Set<MonsterType>()): Set
 }
 
 /** The habitats that suit a setting at a depth: those with a few kinds of the right tiers. */
-const habitatsFor = (biome: Biome, depth: number): HabitatId[] =>
+const habitatsFor = (biome: VaultBiome, depth: number): HabitatId[] =>
   HABITAT_IDS.filter((id) => {
     const h: Habitat = HABITATS[id];
     return (biome === 'throne' || h.biomes.includes(biome)) && h.kinds.filter((k) => tierWeight(tierOf(k), depth) >= 1).length >= 3;
@@ -80,7 +80,7 @@ interface Haunting {
 }
 
 /** Hands some of a generated floor's rooms to habitats that suit it (dice of its own, so the rest of the floor comes out the same). */
-export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: Biome, roomOf: Haunting['roomOf']): HabitatId[] =>
+export const hauntFloor = (monsters: MonsterPlacement[], spec: DelveSpec, attempt: number, depth: number, biome: VaultBiome, roomOf: Haunting['roomOf']): HabitatId[] =>
   hauntRooms(monsters, { r: floorRand(spec, attempt, STREAM.creatures), depth, homes: habitatsFor(biome, depth), share: HAUNT.share, named: HAUNT.named, room: HAUNT.room, roomOf });
 
 /** Hands some of the bands to habitats (in place) and returns the names of those drawn. */

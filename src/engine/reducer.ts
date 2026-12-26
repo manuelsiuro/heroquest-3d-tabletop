@@ -81,6 +81,7 @@ import { brazierLit } from './sidequest';
 import { spawnNear } from './spawn';
 import { treasureDeck } from './state';
 import { buyFrom, sellTo } from './trade';
+import { talkTo } from './talk';
 import { kindleBrazier, tideRound } from './tide';
 import {
   Action,
@@ -142,6 +143,12 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       return buyFrom(ctx, act.hero, act.trader, act.offer);
     case 'sell':
       return sellTo(ctx, act.hero, act.trader, act.goods);
+    case 'talk':
+      return talkTo(ctx, act.hero, act.folk, act.node, act.reply);
+    case 'depart':
+      if (!ctx.q.peaceful) return 'err.notYourTurn';
+      win(ctx);
+      return null;
     case 'useFind': {
       const e = canUseFind(s, h, act.find);
       if (e) return e;

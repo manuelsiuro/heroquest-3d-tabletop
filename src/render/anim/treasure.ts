@@ -43,6 +43,23 @@ export const treasure = {
     await pause(0.35);
   },
 
+  talk: async (e, cx) => {
+    const { world, hooks, pause, nameAt } = cx;
+    const hero = `hero:${e.hero}` as const;
+    const folk = `folk:${e.folk}` as const;
+    const [at, there] = [world.tileOf(hero), world.tileOf(folk)];
+    if (at && there) {
+      world.face(hero, there[0], there[1]);
+      world.face(folk, at[0], at[1]);
+    }
+    if (!e.gold && !e.items?.length) return;
+    world.anim(folk, 'cast');
+    world.fx.burst('gold', world.chest(there && (e.gold ?? 0) < 0 ? folk : hero));
+    if (e.gold) world.floatText(nameAt(hero, 0), `${e.gold > 0 ? '+' : '−'}${Math.abs(e.gold)}`, TEXT.gold, true);
+    hooks.sound((e.gold ?? 0) < 0 ? 'buy' : 'gold');
+    await pause(0.35);
+  },
+
   flare: async (e, cx) => {
     const { world, hooks, sh, explored, pause, refreshVision } = cx;
     world.fx.burst('flare', world.chest([e.x, e.y]));

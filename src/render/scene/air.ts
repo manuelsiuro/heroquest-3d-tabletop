@@ -12,6 +12,8 @@ const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: n
   dust: { top: 2.4, rise: (r) => (r() - 0.5) * 0.03, size: 0.035, opacity: 0.3 },
   embers: { top: 2.4, rise: (r) => 0.12 + r() * 0.3, size: 0.045, opacity: 0.9, glow: true },
   mist: { top: 0.35, rise: (r) => (r() - 0.5) * 0.03, size: 1.5, opacity: 0.022 },
+  leaves: { top: 2.6, rise: (r) => -0.06 - r() * 0.12, size: 0.05, opacity: 0.8 },
+  snow: { top: 3.2, rise: (r) => -0.16 - r() * 0.2, size: 0.05, opacity: 0.85 },
   ash: { top: 2.4, rise: (r) => -0.05 - r() * 0.1, size: 0.035, opacity: 0.3 },
 };
 

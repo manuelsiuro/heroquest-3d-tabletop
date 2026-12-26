@@ -63,6 +63,7 @@ export class LightRig {
   private omen: { t: number; dur: number; room: number } | null = null;
   private timer = 0;
   private biome: BiomeDef;
+  private lamp = 1;
 
   constructor(
     private scene: THREE.Scene,
@@ -71,9 +72,10 @@ export class LightRig {
     this.biome = biome;
   }
 
-  /** The quest's setting tints the lantern and the torchlight. */
-  setBiome(biome: BiomeDef) {
+  /** The quest's setting tints the lantern and the torchlight; under a bright sky the lantern hardly shows (`lamp` 0..1). */
+  setBiome(biome: BiomeDef, lamp = 1) {
     this.biome = biome;
+    this.lamp = lamp;
     this.lantern.color.setHex(biome.lantern);
     this.pool.forEach((l) => l.color.setHex(biome.torch));
   }
@@ -180,7 +182,7 @@ export class LightRig {
     const f = v.hero;
     const want = f && f.shown ? 1 : 0;
     // the hero's lantern shrinks a little as the tide rises
-    this.lantern.intensity += ((want ? 5.5 * (1 - 0.25 * v.gutter) : 0) - this.lantern.intensity) * Math.min(1, dt * 5);
+    this.lantern.intensity += ((want ? 5.5 * this.lamp * (1 - 0.25 * v.gutter) : 0) - this.lantern.intensity) * Math.min(1, dt * 5);
     if (f) {
       this.lantern.position.copy(f.position).add(TMP.set(0.15, 1.25, 0.1));
     }

@@ -662,6 +662,10 @@ function drawMap(): HTMLCanvasElement {
       g.ellipse(x + 9, y + 9, 6, 3, 0.3, 0, Math.PI * 2);
       g.fill();
     },
+    // the open air has a map of its own (render/vale): no site of the campaign's lies there
+    village: () => {},
+    forest: () => {},
+    peaks: () => {},
   };
 
   SITES.forEach(([u, v], i) => {

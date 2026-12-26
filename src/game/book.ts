@@ -2,6 +2,7 @@
 // of the daily vault. One book for all the save slots; a new campaign does not empty it.
 
 import { DEED_IDS, DEEDS, type DeedFacts, type DeedId } from '../content/deeds';
+import { isWorld } from '../content/world/ids';
 import { parseDelveId } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
 import { QUESTS } from '../content/quests';
@@ -113,7 +114,7 @@ export function writeQuest(book: Book, end: GameState, tl: Tally, campaign: Camp
     end,
     tally: tl,
     campaign,
-    order: delve ? null : (QUESTS.find((q) => q.id === end.questId)?.order ?? 0),
+    order: delve || isWorld(end.questId) ? null : (QUESTS.find((q) => q.id === end.questId)?.order ?? 0),
     delveDone,
     floors: delve?.floors ?? 0,
     days: Object.values(b.days).filter((d) => d.won).length,

@@ -186,6 +186,11 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref(e.sold ? 'log.sell' : e.gold < 0 ? 'log.swap' : 'log.buy', { hero: heroName(e.hero), what: ref(goodsKey(e.goods)), gold: Math.abs(e.gold) }), 'treasure');
         if (!e.sold && 'find' in e.goods) nar.named = { hero: e.hero, finds: [e.goods.find] };
         break;
+      case 'talk':
+        // only what changed hands: the words were on screen
+        if (e.gold) push(ref(e.gold > 0 ? 'log.talkGold' : 'log.talkPaid', { hero: heroName(e.hero), folk: ref(`folk.${e.folk}.name`), gold: Math.abs(e.gold) }), 'treasure');
+        for (const item of e.items ?? []) push(ref('log.talkItem', { hero: heroName(e.hero), folk: ref(`folk.${e.folk}.name`), item: ref(`item.${item}.name`) }), 'treasure');
+        break;
       case 'flare':
         push(ref('log.flare', { hero: heroName(e.hero) }), 'info');
         break;

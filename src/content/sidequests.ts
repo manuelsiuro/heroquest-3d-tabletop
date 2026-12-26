@@ -5,6 +5,7 @@
 import { ELITE_TRAITS } from '../engine/types';
 import type { ConsumableId, EliteTrait, MonsterType, QuestDef, SidequestKind } from '../engine/types';
 import type { DelveSize } from './delve/spec';
+import { parseWorldId } from './world/ids';
 
 export const SIDEQUEST = {
   /** The prisoner's Body once freed (foes next to them strike them when no hero holds their eye). */
@@ -64,7 +65,9 @@ export const captiveOf = (q: Pick<QuestDef, 'sidequests'>): string | undefined =
 /** The text key of a floor's captive's name (`captive.<id>`), or "the captive" on a floor whose goal is a rescue. */
 export const captiveKey = (q: Pick<QuestDef, 'sidequests'> & { id?: string }): string => {
   const id = captiveOf(q);
-  return id ? `captive.${id}` : q.id === 'cartographer' ? 'companion.name' : 'side.prisoner.name';
+  if (id) return `captive.${id}`;
+  if (q.id && parseWorldId(q.id)?.base === 'vale.burners') return 'companion.burner';
+  return q.id === 'cartographer' ? 'companion.name' : 'side.prisoner.name';
 };
 
 /** The figure a quest's companion wears: a delve floor's (one with side quests) is a rescue's captive, a written quest's the companion. */

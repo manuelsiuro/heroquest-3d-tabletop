@@ -41,6 +41,8 @@ import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
 import { createGame } from "./engine/state";
 import { delveId, parseDelveId } from "./content/delve/spec";
+import { isWorld } from "./content/world/ids";
+import { worldOf } from "./engine/journey";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
 const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Game })));
@@ -48,6 +50,7 @@ const Help = lazy(() => import("./ui/screens/Help").then((m) => ({ default: m.He
 const DelveScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DelveScreen })));
 const DescendScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DescendScreen })));
 const JournalScreen = lazy(() => import("./ui/screens/Journal").then((m) => ({ default: m.JournalScreen })));
+const ValeScreen = lazy(() => import("./ui/screens/Vale").then((m) => ({ default: m.ValeScreen })));
 const DailyScreen = lazy(() => import("./ui/screens/Daily").then((m) => ({ default: m.DailyScreen })));
 const CustomScenariosScreen = lazy(() => import("./ui/screens/CustomScenarios").then((m) => ({ default: m.CustomScenariosScreen })));
 
@@ -60,6 +63,7 @@ export type Screen =
   | { id: "camp" }
   | { id: "market" }
   | { id: "delve" }
+  | { id: "vale" }
   | { id: "custom" }
   | { id: "descend"; questId: string; mutators?: DelveMutator[] }
   | { id: "journal" }
@@ -170,7 +174,7 @@ export default function App() {
   const newGame = (questId: string, mutators?: DelveMutator[], custom?: boolean) => {
     const c = campaign ?? newCampaign();
     const seed = (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (Date.now() & 0x7fffffff) ^ 0x5bd1e995;
-    const start = createGame(questById(questId), c.party, seed, { difficulty: c.difficulty, mutators, blessing: custom ? undefined : c.blessing });
+    const start = createGame(questById(questId), c.party, seed, { difficulty: c.difficulty, mutators, blessing: custom ? undefined : c.blessing, ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
     setScreen({ id: "game", start, resume: null, key: Date.now(), custom });
   };
 
@@ -184,6 +188,13 @@ export default function App() {
   const startQuest = (questId: string, mutators?: DelveMutator[]) => {
     clearQuest();
     newGame(questId, mutators);
+  };
+
+  /** Back to the quest under way (the camp if there is none). */
+  const resumeQuest = () => {
+    const q = loadQuest();
+    if (q) setScreen({ id: "game", start: q.state, resume: q, key: Date.now() });
+    else setScreen({ id: "camp" });
   };
 
   /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */
@@ -239,13 +250,10 @@ export default function App() {
             deleteSaveSlot(n);
             if (n === slot) setCampaign(null);
           }}
-          onContinue={() => {
-            const q = loadQuest();
-            if (q) setScreen({ id: "game", start: q.state, resume: q, key: Date.now() });
-            else setScreen({ id: "camp" });
-          }}
+          onContinue={resumeQuest}
           onCampaign={() => setScreen({ id: "camp" })}
           onDelve={() => setScreen({ id: "delve" })}
+          onVale={() => setScreen({ id: "vale" })}
           onCustom={() => setScreen({ id: "custom" })}
           onJournal={() => setScreen({ id: "journal" })}
           onDaily={() => setScreen({ id: "daily" })}
@@ -276,6 +284,7 @@ export default function App() {
             campaign={campaign}
             onStart={(id) => startQuest(id)}
             onMarket={() => setScreen({ id: "market" })}
+            onVale={() => setScreen({ id: "vale" })}
             onCampaign={updateCampaign}
             onTalents={!away && learners(campaign).length ? () => setTalentsLater(false) : undefined}
             onBack={() => setScreen({ id: "title" })}
@@ -337,6 +346,24 @@ export default function App() {
         />
       );
       break;
+    case "vale":
+      body = campaign ? (
+        <ValeScreen
+          campaign={campaign}
+          away={loadQuest()?.state ?? null}
+          onCampaign={updateCampaign}
+          onPlay={(id) => startQuest(id)}
+          onResume={resumeQuest}
+          onDrop={() => {
+            clearQuest();
+            setScreen({ id: "vale" });
+          }}
+          onBack={() => setScreen({ id: "title" })}
+          onHelp={openHelp}
+          onSettings={openSettings}
+        />
+      ) : null;
+      break;
     case "journal":
       body = <JournalScreen onBack={() => setScreen({ id: "title" })} />;
       break;
@@ -370,7 +397,7 @@ export default function App() {
     case "game": {
       const { custom, day } = screen;
       const party = day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign());
-      const home: Screen = { id: custom ? "custom" : day ? "daily" : "title" };
+      const home: Screen = { id: custom ? "custom" : day ? "daily" : isWorld(screen.start.questId) ? "vale" : "title" };
       body = (
         <FigureGate
           key={screen.key}
@@ -395,6 +422,8 @@ export default function App() {
             onEnd={(end, next) => {
               if (!custom && !day) updateCampaign(next);
               setTalentsLater(false);
+              // a walk through the village has no results: back on the map
+              if (questById(end.state.questId).peaceful) return setScreen({ id: "vale" });
               // a scenario of the library is not written in the company's book
               const written = custom ? undefined : writeQuest(loadBook(), end.state, end.tally, next, { day, gold: end.stats.gold, now: Date.now() });
               if (written) saveBook(written.book);
@@ -416,14 +445,14 @@ export default function App() {
               deactivateCustomScenario(screen.end.state.questId);
               setScreen({ id: "custom" });
             } else if (screen.day) setScreen({ id: "daily" });
-            else setScreen({ id: "camp" });
+            else setScreen({ id: isWorld(screen.end.state.questId) ? "vale" : "camp" });
           }}
           onRetry={() => {
             if (screen.day) playDaily(screen.day);
             else if (screen.custom) newGame(screen.end.state.questId, undefined, true);
             else startQuest(screen.end.state.questId, screen.end.state.mutators);
           }}
-          onMarket={!screen.custom && !screen.day ? () => setScreen({ id: "market" }) : undefined}
+          onMarket={!screen.custom && !screen.day && !isWorld(screen.end.state.questId) ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}
           custom={screen.custom || Boolean(screen.day)}
           day={screen.day}
@@ -449,8 +478,8 @@ export default function App() {
   return (
     <ErrorBoundary onReset={() => setScreen({ id: "title" })}>
       <div className="relative h-full w-full bg-ink">
-        {/* the 3D menu scene stays up between menu screens; the game has its own */}
-        {screen.id !== "game" && <MenuBackdrop />}
+        {/* the 3D menu scene stays up between menu screens; the game and the vale's map have their own */}
+        {screen.id !== "game" && screen.id !== "vale" && <MenuBackdrop />}
         <Suspense fallback={null}>
           <div key={screen.id} className="anim-screen absolute inset-0">
             {body}

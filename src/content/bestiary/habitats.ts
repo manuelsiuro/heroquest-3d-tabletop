@@ -4,12 +4,12 @@
 // Named foes are met alone and rarely; lords only as the last floor's master (LORDS).
 // Every creature is in exactly one of the three: tests/habitats.test.ts checks it.
 
-import type { Biome } from '../../engine/types';
+import type { VaultBiome } from '../../engine/types';
 import type { CreatureId } from './creatures';
 
 export interface Habitat {
   /** The settings it suits. The throne hall, a delve's last floor, takes any of them. */
-  biomes: Array<Exclude<Biome, 'throne'>>;
+  biomes: Array<Exclude<VaultBiome, 'throne'>>;
   kinds: CreatureId[];
 }
 

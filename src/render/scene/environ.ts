@@ -508,6 +508,80 @@ function grass(p: Pen, d: FloorDef, v: number) {
 }
 
 /** A gravel path: dense small stones in grey and buff, a little grass at the edges. */
+/** Soft round patches of colour over a ground, faded at their edge. */
+function patches(p: Pen, n: number, rad: [number, number], color: () => string) {
+  const { S, r } = p;
+  for (let i = 0; i < n; i++) {
+    const [x, y, q] = [r() * S, r() * S, rad[0] + r() * (rad[1] - rad[0])];
+    const g = p.c.createRadialGradient(x, y, 0, x, y, q);
+    g.addColorStop(0, color());
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    p.c.fillStyle = g;
+    p.c.fillRect(x - q, y - q, q * 2, q * 2);
+  }
+}
+
+function ground(p: Pen, color: string, height: number, rough: number) {
+  const { S } = p;
+  p.c.fillStyle = color;
+  p.c.fillRect(0, 0, S, S);
+  p.h.fillStyle = grey(height);
+  p.h.fillRect(0, 0, S, S);
+  p.m.fillStyle = rm(rough);
+  p.m.fillRect(0, 0, S, S);
+}
+
+/** Living turf by day: short blades in many greens, and a flower or two. */
+function turf(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 120, 0.95);
+  patches(p, 16, [24, 80], () => (r() < 0.5 ? shade(d.alt, 1, 0.45) : shade(d.grout, 1, 0.5)));
+  for (const c of [p.c, p.h]) c.lineCap = 'round';
+  for (let k = 0; k < 900; k++) {
+    const [x, y, len, a] = [r() * S, r() * S, 4 + r() * 8, r() * Math.PI * 2];
+    const [x1, y1] = [x + Math.cos(a) * len, y + Math.sin(a) * len];
+    p.c.strokeStyle = shade(r() < 0.3 ? d.alt : d.base, 0.75 + r() * 0.6, 0.75);
+    p.h.strokeStyle = grey(130 + r() * 90);
+    for (const c of [p.c, p.h]) {
+      c.lineWidth = 1 + r() * 1.2;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x1, y1);
+      c.stroke();
+    }
+  }
+  if (v < 2) return;
+  for (let k = 0; k < 5 + v * 2; k++) {
+    p.c.fillStyle = r() < 0.6 ? 'rgba(236,230,206,0.9)' : 'rgba(222,186,70,0.9)';
+    p.c.beginPath();
+    p.c.arc(r() * S, r() * S, 1.6 + r() * 1.4, 0, Math.PI * 2);
+    p.c.fill();
+  }
+}
+
+/** Old snow on the high pass, thin over stones. */
+function snowfield(p: Pen, d: FloorDef, v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 170, 0.8);
+  patches(p, 14, [30, 90], () => (r() < 0.5 ? 'rgba(150,170,196,0.3)' : 'rgba(246,249,252,0.6)'));
+  for (let i = 0; i < 10 + v * 14; i++) {
+    const s = 6 + r() * 16;
+    stone(p, r() * S - s / 2, r() * S - s / 2, s, s * (0.6 + r() * 0.3), s * 0.4, d.alt, 0.92, 0.9);
+  }
+  patches(p, 8, [16, 50], () => 'rgba(240,245,250,0.55)');
+}
+
+/** A trodden way: packed earth, wheel ruts and small stones. */
+function trail(p: Pen, d: FloorDef, _v: number) {
+  const { S, r } = p;
+  ground(p, d.base, 130, 0.96);
+  patches(p, 20, [16, 60], () => (r() < 0.5 ? shade(d.alt, 1.05, 0.5) : shade(d.grout, 1.1, 0.4)));
+  for (let i = 0; i < 70; i++) {
+    const s = 3 + r() * 9;
+    stone(p, r() * S - s / 2, r() * S - s / 2, s, s * (0.6 + r() * 0.4), s * 0.45, shade(d.alt, 0.85 + r() * 0.4), 0.93, 0.5);
+  }
+}
+
 function gravel(p: Pen, d: FloorDef, v: number) {
   const { S, r } = p;
   p.c.fillStyle = d.grout;
@@ -723,6 +797,11 @@ const FLOORS: Record<FloorKind, FloorDef> = {
   cave: { base: '#4e4a44', alt: '#5e5850', grout: '#141210', turn: true, uneven: 1, draw: caveFloor },
   street: { base: '#565e5a', alt: '#4a524e', grout: '#121a18', turn: true, uneven: 0.9, draw: street },
   ruined: { base: '#a8a296', alt: '#948e82', grout: '#1c1814', turn: true, uneven: 0.45, relief: 0.1, draw: ruinedMarble },
+  // the open air (biomes.ts OpenAir)
+  meadow: { base: '#63763a', alt: '#8a8a48', grout: '#414c26', turn: true, uneven: 0.7, draw: turf },
+  moss: { base: '#4a5a30', alt: '#6a5a38', grout: '#2e361e', turn: true, uneven: 0.9, draw: turf },
+  snow: { base: '#c4ccd4', alt: '#8c9298', grout: '#70767c', turn: true, uneven: 0.6, draw: snowfield },
+  trail: { base: '#8e7750', alt: '#a08c64', grout: '#5a4a30', turn: true, uneven: 0.6, draw: trail },
 };
 
 /** A paving (a room theme's or a setting's): one material holding four variants (2×2 atlas). */
@@ -1559,8 +1638,8 @@ export function rockMaterial(color: string, glow?: string): THREE.MeshStandardMa
 }
 
 /** Dark night earth for outside a churchyard: soil, grass in clumps, leaf litter (tiles every 2 units). */
-export function earthMaterial(color: string): THREE.MeshStandardMaterial {
-  const key = `earth:${color}`;
+export function earthMaterial(color: string, living = false): THREE.MeshStandardMaterial {
+  const key = `earth:${color}:${living}`;
   const hit = cache.get(key) as THREE.MeshStandardMaterial | undefined;
   if (hit) return hit;
   const S = 256;
@@ -1568,7 +1647,8 @@ export function earthMaterial(color: string): THREE.MeshStandardMaterial {
   const [hgt, h] = makeCanvas(S);
   const [, mc] = makeCanvas(S);
   const p: Pen = { c, h, m: mc, e: null, S, r: rng(color.charCodeAt(2) * 91 + 3) };
-  grass(p, { ...FLOORS.grass, base: color, alt: shade(color, 1.25) }, 2);
+  if (living) turf(p, { ...FLOORS.meadow, base: color, alt: shade(color, 1.12), grout: shade(color, 0.8) }, 1);
+  else grass(p, { ...FLOORS.grass, base: color, alt: shade(color, 1.25) }, 2);
   speckle(p, 0.06, 0.2, 0.8);
   const m = new THREE.MeshStandardMaterial({
     map: tex(col, true),

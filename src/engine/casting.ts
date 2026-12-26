@@ -55,7 +55,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const monsters = q.monsters.map((m) => ({ ...m }));
   let habitats = q.habitats ?? [];
   if (written && habitats.length) {
-    const room = (m: MonsterPlacement) => (story(m) ? '.' : q.map[m.y][m.x]);
+    const room = (m: MonsterPlacement) => (story(m) ? '.' : (m.band ?? q.map[m.y][m.x]));
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
     habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, room: CASTING.room[depth], later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
@@ -72,6 +72,8 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
 
   // (a quest without habitats stays as its author wrote it)
   if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !story(m)), q.order, r, monsters.filter((m) => m.boss));
+  // a place of the vale is played at any time: all its foes answer how far the company has come
+  if (q.world && !q.habitats?.length) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss));
   if (!written) {
     const borne = findsBorne(party);
     reinforce(q, monsters, borne * DELVE_ANSWER.more, r);

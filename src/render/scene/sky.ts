@@ -1,4 +1,4 @@
-// Overhead in the 0.9 places: a night sky for the open churchyard (a deep blue-black dome, a
+// Overhead in the 0.9 places: a sky for the open churchyard at night and for the vale at any hour (a deep blue-black dome, a
 // pale moon with its halo, a scatter of stars and thin drifting cloud; it follows the camera, so
 // it is always at the horizon) and pale shafts of light falling into the ruined hall from far
 // above, with dust turning in them.
@@ -22,6 +22,7 @@ uniform vec3 uHorizon;
 uniform vec3 uMoonDir;
 uniform vec3 uMoonCol;
 uniform float uTime;
+uniform float uDay;
 varying vec3 vDir;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float noise(vec3 p) {
@@ -35,30 +36,32 @@ void main() {
   vec3 d = normalize(vDir);
   float h = clamp(d.y, -0.2, 1.0);
   vec3 c = mix(uHorizon, uZenith, smoothstep(-0.05, 0.6, h));
+  // by day no star shows, and the cloud is broad and white
   // stars: sparse cells, twinkling a little
   vec3 sp = d * 220.0;
   vec3 cell = floor(sp);
   float s = hash(cell);
   float star = step(0.985, s) * smoothstep(0.42, 0.0, length(fract(sp) - 0.5)) * smoothstep(0.02, 0.3, h);
   star *= 0.55 + 0.45 * sin(uTime * (1.0 + s * 3.0) + s * 40.0);
-  c += vec3(0.75, 0.8, 1.0) * star * 0.9;
+  c += vec3(0.75, 0.8, 1.0) * star * 0.9 * (1.0 - uDay);
   // the moon, its halo and a wide glow
   float m = max(dot(d, uMoonDir), 0.0);
   c += uMoonCol * (smoothstep(0.99955, 0.9997, m) * 1.6 + pow(m, 900.0) * 0.5 + pow(m, 40.0) * 0.12 + pow(m, 6.0) * 0.05);
   // thin cloud drifting across, lit on its moon side
   vec3 q = d / max(0.12, d.y + 0.15) * 1.4 + vec3(uTime * 0.01, 0.0, uTime * 0.004);
   float cl = smoothstep(0.55, 0.85, noise(q) * 0.65 + noise(q * 2.3) * 0.35) * smoothstep(0.0, 0.25, h);
-  c = mix(c, uHorizon * 1.4 + uMoonCol * pow(m, 8.0) * 0.25, cl * 0.6);
+  c = mix(c, mix(uHorizon * 1.4 + uMoonCol * pow(m, 8.0) * 0.25, vec3(0.95), uDay), cl * 0.6);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }
 `;
 
-export class NightSky {
+export class OpenSky {
   readonly mesh: THREE.Mesh;
   private mat: THREE.ShaderMaterial;
 
-  constructor(zenith: number, horizon: number, moon: number) {
+  /** `moon` is the sun's colour by `day`. */
+  constructor(zenith: number, horizon: number, moon: number, day = false) {
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         uZenith: { value: new THREE.Color(zenith) },
@@ -66,6 +69,7 @@ export class NightSky {
         uMoonDir: { value: new THREE.Vector3(-6, 14, 8).normalize() },
         uMoonCol: { value: new THREE.Color(moon) },
         uTime: { value: 0 },
+        uDay: { value: day ? 1 : 0 },
       },
       vertexShader: SKY_VERT,
       fragmentShader: SKY_FRAG,
@@ -74,7 +78,7 @@ export class NightSky {
       fog: false,
     });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), this.mat);
-    this.mesh.name = 'night-sky';
+    this.mesh.name = 'open-sky';
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -20;
     this.mesh.userData.noAO = true;

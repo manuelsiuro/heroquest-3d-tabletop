@@ -106,21 +106,21 @@ describe('a trader on the map', () => {
   it('beside the hero, trades', () => {
     const s = at(2, 1);
     expect([hero(s, 'sellsword').x, hero(s, 'sellsword').y]).toEqual([2, 2]);
-    expect(tap(s)).toEqual({ trade: 'v1' });
+    expect(tap(s)).toEqual({ met: { trade: 'v1' } });
   });
 
   it('further away, the company walks there; with a foe in sight, says who they are; within reach, is walked to', () => {
     const s = at(1, 4);
-    expect(tap(s)).toEqual({ dispatch: { a: 'travel', hero: 'sellsword', x: 1, y: 4 } });
+    expect(tap(s)).toEqual({ dispatch: { a: 'travel', hero: 'sellsword', x: 1, y: 4 }, met: { trade: 'v1' } });
     const watched = structuredClone(s);
     revive(watched, watched.monsters[0].id, 3, 2);
     expect(tap(watched)).toEqual({ tip: tile(s, 1, 4) });
     const rolled = ok(s, { a: 'roll' }).state;
     hero(rolled, 'sellsword').turn.moveLeft = 6;
     const out = tap(rolled);
-    expect(out).toMatchObject({ dispatch: { a: 'move' }, trade: 'v1' });
+    expect(out).toMatchObject({ dispatch: { a: 'move' }, met: { trade: 'v1' } });
     const walked = ok(rolled, (out as { dispatch: Parameters<typeof ok>[1] }).dispatch).state;
-    expect(tap(walked)).toEqual({ trade: 'v1' });
+    expect(tap(walked)).toEqual({ met: { trade: 'v1' } });
   });
 
   it('unseen, answers nothing of them', () => {

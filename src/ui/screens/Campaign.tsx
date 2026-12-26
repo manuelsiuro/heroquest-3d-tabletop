@@ -20,6 +20,8 @@ export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
   onMarket(): void;
+  /** Out of the vaults, onto the vale's map. */
+  onVale(): void;
   onCampaign(c: Campaign): void;
   /** Opens the talent choice, while one waits. */
   onTalents?(): void;
@@ -80,6 +82,10 @@ export function CampaignScreen(props: {
         </button>
       )}
       {short && !tall && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
+      <button className="f-btn" onClick={props.onVale}>
+        <Icon name="boots" size={18} />
+        {t('vale.camp')}
+      </button>
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
       </button>

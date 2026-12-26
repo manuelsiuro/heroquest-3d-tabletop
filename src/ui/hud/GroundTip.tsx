@@ -4,7 +4,7 @@ import { EVENTS } from '../../content/events';
 import type { FoePlan } from '../../engine/ai';
 import { MONSTERS, isCreature } from '../../content/monsters';
 import { previewAttack, previewSpell } from '../../engine/combatPreview';
-import { attackTargets, boardOfState, canAct, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
+import { attackTargets, boardOfState, canAct, monsterVisible, questOf, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
 import { lootList } from '../chronicle';
@@ -46,13 +46,14 @@ export function groundTipAt(s: GameState, i: number) {
     loot: tipLoot(s, i),
     chest: s.chests.find((c) => !c.opened && c.y * w + c.x === i),
     trader: s.traders.find((x) => x.y * w + x.x === i),
+    folk: questOf(s).folk?.find((x) => x.y * w + x.x === i),
   };
   return Object.values(tip).some(Boolean) ? tip : null;
 }
 
 /**
  * Hover or touch-tap inspector: the name, full stats, analytical Combat Preview, and rules of
- * what is on the tile (a foe, a trader, a chest, loot, a thing to use, terrain, vent, crack, falling stones).
+ * what is on the tile (a foe, a trader, a villager, a chest, loot, a thing to use, terrain, vent, crack, falling stones).
  */
 export function GroundTip({
   state: s,
@@ -70,7 +71,7 @@ export function GroundTip({
 }) {
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
-  const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader } = at;
+  const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader, folk } = at;
   const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
   const move = foe?.boss && !isCreature(foe.type) ? moveOf(foe) : undefined;
   const plan = foe && plans.find((p) => p.id === foe.id);
@@ -152,6 +153,12 @@ export function GroundTip({
         <span className="mb-1 block">
           <span className="f-title block text-[0.82rem]">{t(`trader.${trader.trader}.name`)}</span>
           <span className="block">{t('tip.trader', { title: t(`trader.${trader.trader}.title`) })}</span>
+        </span>
+      )}
+      {folk && (
+        <span className="mb-1 block">
+          <span className="f-title block text-[0.82rem]">{t(`folk.${folk.id}.name`)}</span>
+          <span className="block">{t('tip.folk', { title: t(`folk.${folk.id}.title`) })}</span>
         </span>
       )}
       {/* a trapped chest looks like a plain one: it has no name of its own */}

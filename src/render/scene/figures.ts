@@ -3,9 +3,10 @@
 // rim, ice and wards, and their moves (a step, a slide, a stumble, a fall, rising out of the
 // floor). The World owns this layer and plays the moves the animator asks for.
 
+import type { FolkId } from '../../content/world/folk';
 import * as THREE from 'three';
 import type { EliteTrait, GameState, MonsterState, TraderState } from '../../engine/types';
-import { createMonsterRig, createTraderRig } from '../models';
+import { createMonsterRig, createTraderRig, createFolkRig } from '../models';
 import { createEliteAura, type AuraProp } from '../models/eliteAura';
 import type { SetPiece } from '../models/pieceKit';
 import { createTraderStall } from '../models/traderStall';
@@ -13,7 +14,7 @@ import type { Quality, Rig, RigAnim, SceneHost } from '../types';
 import { easeOutCubic, hashStr } from '../../lib/math';
 import { disposeWeb, disposeWebCache, webMesh } from './webs';
 
-export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion' | 'trader:<id>'
+export type FigureKey = string; // 'hero:<cls>' | 'monster:<id>' | 'companion' | 'trader:<id>' | 'folk:<id>'
 
 /** What the figures need from the scene that owns them. */
 export type FigureHost = Pick<SceneHost, 'fx' | 'shake' | 'reduced' | 'facing' | 'addLight'> & {
@@ -114,6 +115,13 @@ export class FigureLayer {
     f.stall = createTraderStall(t.trader, this.rigQuality);
     rig.root.add(f.stall.root);
     if (f.stall.light) this.host.addLight(f.stall.light, tile, rig.root);
+  }
+
+  /** One of the vale's people, where they stand all quest long. */
+  addFolk(id: FolkId, x: number, y: number, facing: number) {
+    const rig = createFolkRig(id, { seed: hashStr(id), quality: this.rigQuality, reducedMotion: this.host.reduced() });
+    this.add(`folk:${id}`, rig, x, y, false);
+    rig.root.rotation.y = facing;
   }
 
   /** An elite's aura at its base and a faint rim of its trait's colour (undefined: none). */

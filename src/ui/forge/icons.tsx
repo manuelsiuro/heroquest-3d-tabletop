@@ -198,6 +198,13 @@ const ICONS = {
       <path d="M2 12 L4.6 9 H6.6 L4.4 12 L6.6 15 H4.6 Z" />
     </>
   ),
+  // two words exchanged
+  speech: (
+    <path
+      fillRule="evenodd"
+      d="M4 3 H20 C21.1 3 22 3.9 22 5 V14 C22 15.1 21.1 16 20 16 H12.5 L7 21.4 V16 H4 C2.9 16 2 15.1 2 14 V5 C2 3.9 2.9 3 4 3 Z M6 6.6 V8.2 H18 V6.6 Z M6 10.6 V12.2 H14.4 V10.6 Z"
+    />
+  ),
   bag: (
     <path
       fillRule="evenodd"

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import { DX, DY, type ChestState, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
 import { createChestKind } from '../models/treasure';
+import { createWaymark } from '../models/waymark';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
 import { createFurniture, warmFurniture } from '../models/furniture';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../models/furnishPieces';
@@ -145,7 +146,9 @@ export class Furnishings {
     }
     this.buildProps(s, true);
     this.buildTorches(s, this.boardMeshes.torchSpots, rng(this.b.w * 131 + this.b.h), 18);
-    this.scatterDecor(s, null, rng(this.b.w * 17 + this.b.h * 3 + 1));
+    // under the open sky the land brings its own (outdoors.ts), and its fires and lit windows
+    if (!this.biome.open) this.scatterDecor(s, null, rng(this.b.w * 17 + this.b.h * 3 + 1));
+    for (const l of this.boardMeshes.lights) this.lights.add(l.anchor, l.tile, this.boardMeshes.group);
   }
 
   /** A chunk of a big board was built: its furniture, torches (on `spots`) and decor. Returns the new props' roots. */
@@ -306,7 +309,7 @@ export class Furnishings {
       this.lights.add(prop.light, p.y * b.w + p.x, prop.root);
     }
     if (q.exit) {
-      const st = createStairs();
+      const st = this.biome.open ? createWaymark() : createStairs();
       st.root.position.copy(this.world(q.exit[0], q.exit[1]));
       st.root.rotation.y = this.facing(q.exit[0], q.exit[1]);
       this.level.add(st.root);

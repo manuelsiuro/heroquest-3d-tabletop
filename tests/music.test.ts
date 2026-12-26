@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { COMBAT_LEVEL, MusicTracks, TRACK_LEVEL } from '../src/game/music';
 import { AMBIENCES } from '../src/game/soundscape';
 
+/** Settings with no recorded track yet: the synthesised soundscape plays there alone. */
+const UNSCORED = new Set<string>(['village', 'forest', 'peaks']);
+const SCORED = AMBIENCES.filter((a) => !UNSCORED.has(a));
+
 // A stand-in for the bits of Web Audio MusicTracks uses: it records what was asked of it.
 function fakeContext() {
   const sources: { buffer: unknown; loop: boolean; loopStart: number; loopEnd: number; started?: [number, number]; stopped?: number }[] = [];
@@ -174,7 +178,7 @@ describe('generated music tracks', () => {
 describe('shipped music', () => {
   it('has a loop for every setting and for combat, inside its file', () => {
     const loops = JSON.parse(readFileSync('public/music/loops.json', 'utf8')) as Record<string, { lead: number; samples: number; rate: number; seconds: number }>;
-    for (const id of [...AMBIENCES, 'combat']) {
+    for (const id of [...SCORED, 'combat']) {
       const l = loops[id];
       expect(l, id).toBeDefined();
       expect(l.rate, id).toBe(48000);
@@ -188,7 +192,7 @@ describe('shipped music', () => {
 
   it('ships nothing else: no audition takes left in public/music', () => {
     // everything there is precached by the app, so a forgotten take costs every player about a MB
-    const wanted = [...AMBIENCES, 'combat'];
+    const wanted = [...SCORED, 'combat'];
     expect(readdirSync('public/music').sort()).toEqual([...wanted.map((id) => `${id}.ogg`), 'loops.json'].sort());
     expect(Object.keys(JSON.parse(readFileSync('public/music/loops.json', 'utf8'))).sort()).toEqual([...wanted].sort());
   });

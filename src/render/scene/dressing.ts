@@ -19,12 +19,10 @@ import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
 import { makeCanvas } from '../canvas';
-
-export interface OutsideDressing {
-  group: THREE.Group;
-  update(time: number): void;
-  dispose(): void;
-}
+import { deadTree, lumpy } from '../models/nature';
+import { landOutside } from './outdoors';
+import { Kit } from './instances';
+import type { OutsideCtx, OutsideDressing } from './outside';
 
 interface Spot {
   x: number;
@@ -36,55 +34,6 @@ interface Spot {
 }
 
 const MARGIN = 7;
-
-class Kit {
-  readonly group = new THREE.Group();
-  readonly owned: Array<{ dispose(): void }> = [];
-  private dummy = new THREE.Object3D();
-  constructor(
-    private fog: FogOfWar,
-    private shadows: boolean,
-  ) {}
-
-  mat<M extends THREE.Material>(m: M): M {
-    const c = this.fog.apply(m.clone() as M);
-    this.owned.push(c);
-    return c;
-  }
-
-  geo<G extends THREE.BufferGeometry>(g: G): G {
-    this.owned.push(g);
-    return g;
-  }
-
-  /** One instanced mesh; `place` fills each instance's position, rotation, scale (and returns a tone). */
-  inst(name: string, geo: THREE.BufferGeometry, mat: THREE.Material, n: number, place: (o: THREE.Object3D, k: number) => number | void, cast = false) {
-    if (n <= 0) return null;
-    const m = new THREE.InstancedMesh(geo, mat, n);
-    const c = new THREE.Color();
-    for (let k = 0; k < n; k++) {
-      const o = this.dummy;
-      o.position.set(0, 0, 0);
-      o.rotation.set(0, 0, 0);
-      o.scale.set(1, 1, 1);
-      const tone = place(o, k);
-      o.updateMatrix();
-      m.setMatrixAt(k, o.matrix);
-      if (typeof tone === 'number') m.setColorAt(k, c.setScalar(tone));
-    }
-    m.name = name;
-    m.castShadow = cast && this.shadows;
-    m.receiveShadow = true;
-    this.group.add(m);
-    return m;
-  }
-
-  dispose() {
-    for (const o of this.group.children) if (o instanceof THREE.InstancedMesh) o.dispose();
-    this.owned.forEach((o) => o.dispose());
-    this.group.removeFromParent();
-  }
-}
 
 /** Rock tiles inside the board and a ring of ground beyond it, as world positions. */
 function spots(b: Board, rockTiles: number[], margin: number): Spot[] {
@@ -116,52 +65,9 @@ function groundPlane(b: Board, y: number, rep: number, extra = 24): THREE.Buffer
   return g;
 }
 
-/** Bumps every corner of a closed shape (corners shared by faces move together). */
-function lumpy(g: THREE.BufferGeometry, amount: number, seed: number): THREE.BufferGeometry {
-  const pos = g.attributes.position;
-  const r = rng(seed);
-  const by = new Map<string, number>();
-  for (let i = 0; i < pos.count; i++) {
-    const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
-    if (!by.has(key)) by.set(key, 1 + (r() - 0.5) * amount);
-    const k = by.get(key)!;
-    pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k, pos.getZ(i) * k);
-  }
-  g.computeVertexNormals();
-  return g;
-}
-
 const merge = (list: THREE.BufferGeometry[]) => mergePlain(list.map((g) => plain(g)));
 
 // ================================================================ the churchyard
-
-/** A dead tree: a leaning trunk and a few bare, forking branches (origin at its foot). */
-function deadTree(seed: number): THREE.BufferGeometry {
-  const r = rng(seed);
-  const parts: THREE.BufferGeometry[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  const limb = (from: THREE.Vector3, dir: THREE.Vector3, len: number, rad: number, depth: number) => {
-    const g = new THREE.CylinderGeometry(rad * 0.6, rad, len, 5, 1);
-    g.translate(0, len / 2, 0);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize()));
-    g.translate(from.x, from.y, from.z);
-    parts.push(g);
-    if (depth <= 0) return;
-    const tip = from.clone().add(dir.clone().normalize().multiplyScalar(len));
-    const n = depth > 1 ? 2 + Math.floor(r() * 2) : 2;
-    for (let i = 0; i < n; i++) {
-      const at = from.clone().lerp(tip, 0.55 + r() * 0.45);
-      const d = dir
-        .clone()
-        .normalize()
-        .add(new THREE.Vector3((r() - 0.5) * 1.6, 0.2 + r() * 0.5, (r() - 0.5) * 1.6))
-        .normalize();
-      limb(at, d, len * (0.45 + r() * 0.25), rad * 0.55, depth - 1);
-    }
-  };
-  limb(new THREE.Vector3(0, -0.05, 0), new THREE.Vector3((r() - 0.5) * 0.25, 1, (r() - 0.5) * 0.25), 1.1 + r() * 0.5, 0.075, 3);
-  return merge(parts);
-}
 
 /** A grave slab with a rounded head (origin at its foot, standing). */
 function graveSlab(): THREE.BufferGeometry {
@@ -706,23 +612,6 @@ function isNearFloor(b: Board, i: number): boolean {
 }
 
 /** What the board hands the dressing of the ground beyond its floor. */
-export interface OutsideCtx {
-  b: Board;
-  /** Tiles with no floor. */
-  rockTiles: number[];
-  biome: BiomeDef;
-  quality: Quality;
-  seed: number;
-  fog: FogOfWar;
-  /** The board's group (the rock's meshes go straight into it) and its list of things to dispose. */
-  group: THREE.Group;
-  owned: Array<THREE.BufferGeometry | THREE.Material>;
-  /** The board's scratch object and colour, shared so the rock makes no objects of its own. */
-  dummy: THREE.Object3D;
-  tint: THREE.Color;
-  /** Chunk bounds when built on a chunked board (inline type to avoid import cycle with board.ts). */
-  area?: { x0: number; y0: number; x1: number; y1: number };
-}
 
 /** Forge exterior: charred basalt bed, jagged slag rocks, and glowing molten magma fissures. */
 function forgeOutside(ctx: OutsideCtx): OutsideDressing {
@@ -1260,4 +1149,5 @@ export const OUTSIDES: Record<Outside, (ctx: OutsideCtx) => OutsideDressing | nu
   flooded: floodedOutside,
   throne: throneOutside,
   breach: breachOutside,
+  land: landOutside,
 };

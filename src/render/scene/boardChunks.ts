@@ -32,6 +32,8 @@ export class ChunkedBoard implements BoardMeshes {
   readonly group = new THREE.Group();
   /** Torch spots come with each chunk (see ChunkHooks.built). */
   readonly torchSpots: BoardMeshes['torchSpots'] = [];
+  /** Open-air boards are never big (tests/vale.test.ts). */
+  readonly lights: BoardMeshes['lights'] = [];
   /** Shared cutaway uniforms across all chunks and shader-clipped doors. */
   readonly cutaway = createCutawayUniforms();
   readonly wallMaterialAt: (i: number) => THREE.Material;

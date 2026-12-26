@@ -20,7 +20,8 @@ export function win(ctx: Ctx) {
   gatherAll(ctx);
   const bearer = ctx.s.heroes.find((h) => h.alive);
   if (ctx.s.prize && bearer) gainFind(ctx, bearer.id, ctx.s.prize);
-  ctx.ev.push({ t: 'won' });
+  // a walk through a village is no victory: nobody cheers
+  if (!ctx.q.peaceful) ctx.ev.push({ t: 'won' });
 }
 
 export function checkLoss(ctx: Ctx) {

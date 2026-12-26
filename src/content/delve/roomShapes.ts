@@ -3,7 +3,7 @@
 // tile edges (walls, sight and movement already follow them). A pillared hall and a ring keep
 // rock inside their box too: 1-tile columns, a solid core. Every mask is one 4-connected piece.
 
-import { ROOM_SHAPES, type Biome, type RoomShape, type Theme } from '../../engine/types';
+import { ROOM_SHAPES, type VaultBiome, type RoomShape, type Theme } from '../../engine/types';
 import { pick, type Rand } from './grid';
 
 export interface ShapedRoom {
@@ -16,7 +16,7 @@ export interface ShapedRoom {
 }
 
 /** Shape weights by setting: caves and mines are rounder and rougher, halls and thrones squarer. */
-const SHAPES_OF: Record<Biome, Partial<Record<RoomShape, number>>> = {
+const SHAPES_OF: Record<VaultBiome, Partial<Record<RoomShape, number>>> = {
   gate: { rect: 4, octagon: 2, pillared: 2, ell: 2, cross: 1.5, hex: 1.5, circle: 1, triangle: 1, diamond: 1, ring: 1.5, oval: 1 },
   catacomb: { rect: 3, cross: 3, octagon: 2, ring: 3, ell: 2, circle: 1, triangle: 1, pillared: 1, diamond: 1.5, oval: 1 },
   mine: { rect: 3, ell: 3, triangle: 2.5, oval: 2, diamond: 1.5, hex: 1, circle: 1, cross: 1 },
@@ -57,7 +57,7 @@ const odd = (v: number) => v | 1;
  * and the box it needs (a circle at least 5 across, a ring 7). `showcase`: the room's index on
  * the developer's shape floor, which shows every shape in turn.
  */
-export function shapeRoom(r: Rand, biome: Biome, theme: Theme, w0: number, h0: number, opts: { first?: boolean; showcase?: number } = {}): ShapedRoom {
+export function shapeRoom(r: Rand, biome: VaultBiome, theme: Theme, w0: number, h0: number, opts: { first?: boolean; showcase?: number } = {}): ShapedRoom {
   if (opts.first) {
     const first = pick(r, FIRST);
     const [shape, , w, h] = FIRST.find((f) => f[0] === first)!;

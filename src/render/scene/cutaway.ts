@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { WALL_HEIGHT } from '../types';
+import type { FogOfWar } from './fog';
 
 export interface CutawayUniforms {
   uCam: { value: THREE.Vector2 };
@@ -141,9 +142,9 @@ const RIM = 0.45;
  * `ghost` pass is transparent, draws only that, at down to COLUMN_FADE, and writes no depth (it
  * hides neither the figures nor the columns behind it, whatever order the two are drawn in). The
  * base course, below the walls' split, stays solid in both. No per-frame work: two materials per
- * kind of stone, the fade is a varying.
+ * kind of stone, the fade is a varying. `near`: only close to what the view looks at (a house).
  */
-export function columnFade<M extends THREE.Material>(m: M, u: CutawayUniforms, pass: 'solid' | 'ghost'): M {
+export function columnFade<M extends THREE.Material>(m: M, u: CutawayUniforms, pass: 'solid' | 'ghost', near = false): M {
   m.userData.cutaway = u;
   const ghost = pass === 'ghost';
   if (ghost) {
@@ -163,7 +164,7 @@ varying float vColY;`
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
-${cutFactorGlsl('vColCut')}
+${near ? nearCutGlsl('vColCut', 'aCenter.xy') : cutFactorGlsl('vColCut')}
   vColY = position.y;
 }`
       );
@@ -189,7 +190,52 @@ varying float vColY;`
       );
   });
   // keep in step with cutFactor(); one program per base material type and pass
-  m.customProgramCacheKey = () => `columnFade1:${pass}`;
+  m.customProgramCacheKey = () => `columnFade2:${pass}:${near}`;
+  return m;
+}
+
+/** GLSL: how much something standing at `at` hides what the view looks at; past a few tiles it hides nothing that matters. */
+const nearCutGlsl = (out: string, at: string) => `  vec2 toCam = normalize(uCam - uTarget);
+  vec2 rel = ${at} - uTarget;
+  float ahead = dot(rel, toCam);
+  float side = abs(dot(rel, vec2(-toCam.y, toCam.x)));
+  ${out} = smoothstep(0.2, 1.2, ahead) * (1.0 - smoothstep(4.0, 6.5, ahead)) * (1.0 - smoothstep(4.0, 6.5, side)) * uAmount;`;
+
+/** How low the land and its trees go in front of what the view looks at. */
+const LOWERED = 0.34;
+
+/**
+ * The open-air boards' cutaway (outdoors.ts): in front of what the view looks at, the `land` (one mesh)
+ * settles low and the plants (instanced, `plant`) shrink with the ground they stand on. Plants also
+ * sway with `wind` (seconds). Both lie flat until their place is explored (`fog`), then rise.
+ */
+export function settle<M extends THREE.Material>(m: M, u: CutawayUniforms, what: 'land' | 'plant', wind: { value: number }, fog: Pick<FogOfWar, 'lookup'>): M {
+  const plant = what === 'plant';
+  onCompile(m, u, (shader) => {
+    Object.assign(shader.uniforms, fog.lookup, { uWind: wind });
+    const at = plant ? 'instanceMatrix[3].xz' : 'position.xz';
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform vec2 uCam;\nuniform vec2 uTarget;\nuniform float uAmount;\nuniform float uWind;\nuniform sampler2D uFogTex;\nuniform vec2 uFogSize;`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  float cut;
+${nearCutGlsl('cut', at)}
+  float up = smoothstep(0.1, 0.9, texture2D(uFogTex, ${at} / uFogSize + 0.5).g);
+  ${
+    plant
+      ? `transformed *= mix(1.0, ${LOWERED}, cut) * up;
+  transformed.y -= instanceMatrix[3].y * ${(1 - LOWERED).toFixed(2)} * cut / length(instanceMatrix[1].xyz);
+  float bend = position.y * position.y * 0.012;
+  transformed.x += sin(uWind * 1.3 + instanceMatrix[3].x * 0.7) * bend;
+  transformed.z += cos(uWind * 1.1 + instanceMatrix[3].z * 0.6) * bend;`
+      : `transformed.y *= mix(1.0, ${LOWERED}, cut * step(0.05, position.y)) * up;`
+  }
+}`
+      );
+  });
+  m.customProgramCacheKey = () => `settle2:${what}`;
   return m;
 }
 

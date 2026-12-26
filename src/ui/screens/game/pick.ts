@@ -1,17 +1,22 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, heroById, interactTargets, onBoard, pieceById, pieceTargets, reachable, touching, type InteractKind } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, heroById, interactTargets, onBoard, pieceById, pieceTargets, questOf, reachable, touching, type InteractKind } from '../../../engine/queries';
 import { canTravel, travelPath } from '../../../engine/travel';
+import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
-import { DX, DY, type Action, type DoorState, type GameState, type HeroClass, type HeroState, type PieceState, type TraderState } from '../../../engine/types';
+import type { FolkId } from '../../../content/world/folk';
+import { DX, DY, type Action, type DoorState, type GameState, type HeroClass, type HeroState, type PieceState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
 import { modeAction, modePicksTile, type Mode } from './modes';
 
+/** Someone to deal with: a trader (their id), or a villager. */
+export type Met = { trade: string } | { talk: FolkId };
+
 export type PickOutcome =
-  /** `trade`: a walk to a trader's side, to deal with them on arrival. */
-  | { dispatch: Action; trade?: string }
-  /** A trader (their id) beside the hero. */
-  | { trade: string }
+  /** `met`: a walk to someone's side, to deal with them on arrival. */
+  | { dispatch: Action; met?: Met }
+  /** Someone beside the hero. */
+  | { met: Met }
   /** Says what stands on this tile. */
   | { tip: number }
   /** A tap that could hurt or strand the company: the first tap only says what a second would do. */
@@ -37,21 +42,23 @@ function barrelAt(s: GameState, i: number): PieceState | undefined {
   return s.pieces?.find((p) => p.type === 'barrel' && !p.gone && p.y * w + p.x === i);
 }
 
-/** A trader deals with a hero beside them; the hero walks there by the shortest way when they can. */
-function traderPick(s: GameState, h: HeroState, t: TraderState): PickOutcome {
+/** A trader or a villager deals with a hero beside them; the hero walks there by the shortest way when they can. */
+function metPick(s: GameState, h: HeroState, t: { x: number; y: number }, near: boolean, met: Met): PickOutcome {
   const b = boardOfState(s);
-  if (tradersNear(s, b, h).includes(t)) return { trade: t.id };
+  if (near) return { met };
   let best: { x: number; y: number; steps: number } | null = null;
   for (const [i, path] of reachable(s, h.id)) {
     const x = i % b.w;
     const y = (i - x) / b.w;
     if ((!best || path.length < best.steps) && touching(s, b, x, y, t.x, t.y)) best = { x, y, steps: path.length };
   }
-  return best ? { dispatch: { a: 'move', x: best.x, y: best.y }, trade: t.id } : (travelPick(s, h, t.y * b.w + t.x) ?? { tip: t.y * b.w + t.x });
+  if (best) return { dispatch: { a: 'move', x: best.x, y: best.y }, met };
+  const way = travelPick(s, h, t.y * b.w + t.x);
+  return way ? { ...way, met } : { tip: t.y * b.w + t.x };
 }
 
 /** With no foe in sight, a tap on known ground out of this turn's reach sends the whole company there. */
-function travelPick(s: GameState, h: HeroState, i: number): PickOutcome {
+function travelPick(s: GameState, h: HeroState, i: number): { dispatch: Action } | null {
   if (!canTravel(s) || !onBoard(h) || !travelPath(s, h, i)?.length) return null;
   const w = boardOfState(s).w;
   return { dispatch: { a: 'travel', hero: h.id, x: i % w, y: Math.floor(i / w) } };
@@ -111,7 +118,9 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   }
   if (tileId == null) return null;
   const trader = s.explored[tileId] === 1 && s.traders.find((t) => t.y * b.w + t.x === tileId);
-  if (trader) return traderPick(s, hh, trader);
+  if (trader) return metPick(s, hh, trader, tradersNear(s, b, hh).includes(trader), { trade: trader.id });
+  const folk = s.explored[tileId] === 1 && questOf(s).folk?.find((f) => f.y * b.w + f.x === tileId);
+  if (folk) return metPick(s, hh, folk, folkNear(s, b, hh).includes(folk), { talk: folk.id });
   const x = tileId % b.w;
   const y = Math.floor(tileId / b.w);
   // what the hero can use on the tapped tile (any tile of its footprint), as the engine lists it

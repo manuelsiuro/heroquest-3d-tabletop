@@ -8,8 +8,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { floorMaterial } from '../src/render/materials';
-import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, createTraderRig, loadFigures } from '../src/render/models';
+import { createCaptiveRig, createCompanionRig, createHeroRig, createMonsterRig, createTraderRig, createFolkRig, loadFigures } from '../src/render/models';
 import { TRADER_IDS } from '../src/content/traders';
+import { FOLK_IDS } from '../src/content/world/folk';
 import { HERO_ORDER, MONSTER_TYPES } from '../src/engine/types';
 import { CLIPS, FIGURE_IDS } from '../src/render/models/figureList';
 import type { Rig, RigAnim } from '../src/render/types';
@@ -78,6 +79,7 @@ const entries: Entry[] = [
   // a Deep Vaults rescue's captive: a figure of its own (blender/figures/captive.py), an old prisoner in rags and broken shackles
   { name: 'captive', make: () => createCaptiveRig({ seed: seed++, quality, reducedMotion }) },
   ...TRADER_IDS.map((id) => ({ name: id, make: () => createTraderRig(id, { seed: seed++, quality, reducedMotion }) })),
+  ...FOLK_IDS.map((id) => ({ name: id, make: () => createFolkRig(id, { seed: seed++, quality, reducedMotion }) })),
   // the catalogue's creatures have their own page (dev/catalogue)
   ...MONSTER_TYPES.map((m) => ({ name: m, make: () => createMonsterRig(m, { seed: seed++, quality, reducedMotion }) })),
   { name: 'hollow_king (boss)', make: () => createMonsterRig('hollow_king', { seed: seed++, quality, boss: true, reducedMotion }) },

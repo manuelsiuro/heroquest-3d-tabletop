@@ -4,7 +4,7 @@ import { shapeMask, shapeRoom, sideTiles, startBlock } from '../src/content/delv
 import { delveId, type DelveSize } from '../src/content/delve/spec';
 import { QUESTS } from '../src/content/quests';
 import { boardOf, DIR_OF, furnitureTiles } from '../src/engine/board';
-import { BIOMES, DX, DY, ROOM_SHAPES, type FurnitureType, type QuestDef, type RoomShape } from '../src/engine/types';
+import { BIOMES, DX, DY, OPEN_AIR, ROOM_SHAPES, type FurnitureType, type QuestDef, type RoomShape, type VaultBiome } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
 import { rng } from '../src/lib/math';
 import { DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL } from '../src/render/models/decor';
@@ -34,6 +34,9 @@ function connected(m: Uint8Array, w: number, h: number): boolean {
   return n === m.reduce((t, v) => t + v, 0);
 }
 
+/** The settings a delve is dug in (none lies under the open sky). */
+const VAULTS = BIOMES.filter((b): b is VaultBiome => !(OPEN_AIR as readonly string[]).includes(b));
+
 const floors = (size: DelveSize, seeds: number, count = 3): QuestDef[] => {
   const out: QuestDef[] = [];
   for (let seed = 1; seed <= seeds; seed++) for (let floor = 0; floor < count; floor++) out.push(generateFloor({ size, floors: count, floor, seed }, validateQuest));
@@ -42,7 +45,7 @@ const floors = (size: DelveSize, seeds: number, count = 3): QuestDef[] => {
 
 describe('room shapes (delve floors)', () => {
   it('every shape, at every size the generator asks for, is one connected piece of floor in its box', () => {
-    for (const biome of BIOMES)
+    for (const biome of VAULTS)
       for (let seed = 1; seed <= 40; seed++) {
         const r = rng(seed * 31 + biome.length);
         for (let w0 = 3; w0 <= 8; w0++)

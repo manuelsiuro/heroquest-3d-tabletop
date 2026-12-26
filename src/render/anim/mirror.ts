@@ -179,6 +179,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   },
   lockpick: null,
   trade: null,
+  talk: null,
   // the lit tiles were explored by the flare
   flare: (sh, _e, next) => {
     for (let i = 0; i < next.explored.length; i++) if (next.explored[i]) sh.explored[i] = 1;

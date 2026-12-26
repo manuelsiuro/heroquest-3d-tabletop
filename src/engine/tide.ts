@@ -301,6 +301,7 @@ export function fallMasonry(ctx: Ctx) {
 /** The tide's part of a new round: it rises, may bring a wanderer, and an event card is drawn. */
 export function tideRound(ctx: Ctx) {
   const { s } = ctx;
+  if (ctx.q.peaceful) return;
   const diff = DIFFICULTY_DEFS[difficultyOf(s.difficulty)];
   const rising = hasMutator(s.mutators, 'rising_tide');
   const calm = s.blessing === 'calm' && s.round <= BLESSING.calmRounds;

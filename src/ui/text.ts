@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
 import { parseDelveId } from '../content/delve/spec';
+import { parseWorldId } from '../content/world/ids';
 import { questById } from '../content/quests';
 import { captiveKey } from '../content/sidequests';
 
@@ -18,10 +19,10 @@ export function tr(r: TextRef): string {
 
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
 
-/** A quest's title, briefing or goal: a written quest's own text, or a delve floor's, made from its id. */
+/** A quest's title, briefing or goal: a written quest's own text, a place's of the vale (whatever its level), or a delve floor's, made from its id. */
 export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef {
   const d = parseDelveId(id);
-  if (!d) return ref(`quest.${id}.${part}`);
+  if (!d) return ref(`quest.${parseWorldId(id)?.base ?? id}.${part}`);
   const last = d.floor === d.floors - 1;
   if (part === 'title') return d.floors === 1 ? ref('delve.quest.title1') : ref('delve.quest.title', { floor: d.floor + 1, floors: d.floors });
   if (part === 'goal') {

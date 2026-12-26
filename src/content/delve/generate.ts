@@ -4,7 +4,7 @@
 // The result is an ordinary QuestDef: the rules, the renderer and the validator treat it
 // like a written quest. The same id always gives the same floor.
 
-import { DX, DY, type Biome, type ChestDef, type DoorDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type Theme, type TrapDef } from '../../engine/types';
+import { DX, DY, type VaultBiome, type ChestDef, type DoorDef, type FurnitureDef, type FurnitureType, type MonsterPlacement, type MonsterType, type PieceDef, type QuestDef, type RoomShape, type Terrain, type Theme, type TrapDef } from '../../engine/types';
 import { pick, roomStaysOpen, SIDE, stepsFrom, type Rand } from './grid';
 import { shapeRoom, sideTiles, startBlock } from './roomShapes';
 import { withDoorWorks } from './doors';
@@ -33,10 +33,10 @@ interface Room {
 }
 
 /** The settings floors are drawn from, from the first floor down (the last floor of a multi-floor delve is always a throne hall). */
-const DEPTHS: Biome[] = ['gate', 'catacomb', 'mine', 'forge', 'cavern', 'flooded', 'graveyard', 'sunken', 'ruin'];
+const DEPTHS: VaultBiome[] = ['gate', 'catacomb', 'mine', 'forge', 'cavern', 'flooded', 'graveyard', 'sunken', 'ruin'];
 
 /** Room themes each setting uses, with weights. */
-const THEMES_OF: Record<Biome, Array<[Theme, number]>> = {
+const THEMES_OF: Record<VaultBiome, Array<[Theme, number]>> = {
   gate: [['hall', 3], ['cell', 2], ['crypt', 2], ['library', 1]],
   catacomb: [['crypt', 4], ['shrine', 2], ['cell', 1], ['hall', 1]],
   mine: [['forge', 2], ['cell', 2], ['hall', 2], ['crypt', 1]],
@@ -87,7 +87,7 @@ const roomChar = (k: number) => (k < 26 ? String.fromCharCode(65 + k) : k < 52 ?
  * (the warden waits there, isLastFloor) but keeps a setting of the depths, not the throne hall:
  * a choice of looks, nothing more.
  */
-function delveBiome(spec: DelveSpec): Biome {
+function delveBiome(spec: DelveSpec): VaultBiome {
   if (isLastFloor(spec) && spec.floors > 1) return 'throne';
   return DEPTHS[(spec.seed + spec.floor) % DEPTHS.length];
 }

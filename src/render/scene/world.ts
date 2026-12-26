@@ -23,9 +23,11 @@ import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
 import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
-import { BIOME_DEFS, BiomeDef, BUILDINGS } from '../biomes';
+import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS } from '../biomes';
 import { FogOfWar } from './fog';
-import { NightSky } from './sky';
+import { OpenSky } from './sky';
+import { openGround } from './outside';
+import { BEYOND } from './outdoors';
 import type { TintId } from '../fx/tints';
 import { FindModels } from './findModels';
 import type { FindId } from '../../content/finds/finds';
@@ -126,8 +128,8 @@ export class World {
   private terrain: TerrainScene | null = null;
   /** Cracks, falling masonry, the collapse's dust and exit beacon (0.9). */
   private hazards: HazardLayer | null = null;
-  /** The open sky of a churchyard at night. */
-  private sky: NightSky | null = null;
+  /** The open sky of a churchyard at night, or of the vale. */
+  private sky: OpenSky | null = null;
   private mood: TideMood;
   private ash: TideAsh | null = null;
   /** Tiles of braziers and shrines the active hero can use now (a soft ring). */
@@ -270,19 +272,20 @@ export class World {
     this.q = questById(s.questId);
     this.b = boardOf(this.q);
     const b = this.b;
-    this.fog = new FogOfWar(b);
-    this.fog.set(visible, s.explored, true);
     this.figs.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
-    // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light)
-    const biome = (this.biome = BIOME_DEFS[this.q.biome]);
-    this.lights.setBiome(biome);
+    // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light), at its hour
+    const biome = atHour(BIOME_DEFS[this.q.biome], s.hour);
+    this.biome = biome;
+    this.lights.setBiome(biome, biome.lamp);
+    this.fog = new FogOfWar(b, biome.open ? biome.fog : undefined);
+    this.fog.set(visible, s.explored, true);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
     const seed = s.questId.length * 31 + b.w * 7;
     // a delve floor's pillars stand as carved columns (a written quest's board stays as it was)
     const columns = isDelve(this.q.id);
     this.chunked = isBig(b) ? new ChunkedBoard(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', columns) : null;
-    this.boardMeshes = this.chunked ?? buildBoardMeshes(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', undefined, columns);
+    this.boardMeshes = this.chunked ?? buildBoardMeshes(b, this.fog, this.quality, seed, this.q.biome, BUILDINGS[this.q.id] ?? '', undefined, columns, undefined, biome.open ? openGround(this.q, biome.glow) : undefined);
     this.level.add(this.boardMeshes.group);
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     // a big board's air fills a window that follows the view (see followView), not the whole board
@@ -318,21 +321,27 @@ export class World {
     this.hazards.setCollapse(Boolean(s.collapse));
     // the open sky over a churchyard; pale shafts of light into a ruined hall
     if (biome.night) {
-      this.sky = new NightSky(biome.night.zenith, biome.night.horizon, biome.night.moon);
+      this.sky = new OpenSky(biome.night.zenith, biome.night.horizon, biome.night.moon);
+      this.scene.add(this.sky.mesh);
+    } else if (biome.open) {
+      this.sky = new OpenSky(biome.sky, biome.fog, biome.key, biome.lamp < 1);
       this.scene.add(this.sky.mesh);
     }
     this.furnish = new Furnishings({ b, q: this.q, level: this.level, fog: this.fog, quality: this.quality, biome, lights: this.lights, boardMeshes: this.boardMeshes, lazy: Boolean(this.chunked) });
     if (biome.shafts) this.furnish.addShafts(biome.shafts);
 
-    // dark ground beyond the map
-    const groundGeo = new THREE.PlaneGeometry(b.w + 60, b.h + 60);
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x080708, roughness: 1 });
-    this.ownedGeo.push(groundGeo);
-    this.ownedMat.push(groundMat);
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.3;
-    this.level.add(ground);
+    // dark ground beyond the map; past the land of an open-air board, more of the same land
+    const under = (extra: number, y: number, color: THREE.ColorRepresentation) => {
+      const geo = new THREE.PlaneGeometry(b.w + extra, b.h + extra).rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshStandardMaterial({ color, roughness: 1 });
+      this.ownedGeo.push(geo);
+      this.ownedMat.push(mat);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.y = y;
+      this.level.add(m);
+    };
+    under(biome.open ? 2 * BEYOND - 1 : 60, -0.3, 0x080708);
+    if (biome.open) under(120, -0.32, biome.open.land.low);
 
     // shadow camera covers the board; a big board's follows the view instead (see followView)
     this.bigShadow = isBig(b);
@@ -388,6 +397,7 @@ export class World {
     }
     this.traders = s.traders;
     for (const t of s.traders) this.figs.addTrader(t, t.y * b.w + t.x, facingIntoRegion(b, t.x, t.y));
+    for (const f of this.q.folk ?? []) this.figs.addFolk(f.id, f.x, f.y, facingIntoRegion(b, f.x, f.y));
     this.sync(s, visible);
 
     // frame the party (no shake, lean or slow motion left over from the last quest)
@@ -453,6 +463,7 @@ export class World {
     this.keyMarks?.gate();
     // a trader stays where they stand: once seen, they show like the furniture
     for (const t of this.traders) this.figs.setShown(`trader:${t.id}`, this.fog.explored(t.y * this.b.w + t.x));
+    for (const f of this.q.folk ?? []) this.figs.setShown(`folk:${f.id}`, this.fog.explored(f.y * this.b.w + f.x));
   }
 
   private world(x: number, y: number) {

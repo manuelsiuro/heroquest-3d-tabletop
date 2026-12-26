@@ -16,6 +16,7 @@ const DOOR = '#ff9a4a';
 const FOE = '#e0482c';
 const EXIT = '#8fd0ff';
 const TRADER = '#f2e8cf';
+const FOLK = '#a9c4e0';
 const SIDE = '#ffd36a';
 const BRAZIER_LIT = '#ff9a3a';
 const BRAZIER_COLD = '#8a7a62';
@@ -136,6 +137,7 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
   }
   // the traders, once seen
   for (const x of s.traders) if (seen(x.y * b.w + x.x)) dot(x.x, x.y, cell * 0.34, TRADER, '#1a120c');
+  for (const x of q.folk ?? []) if (seen(x.y * b.w + x.x)) dot(x.x, x.y, cell * 0.34, FOLK, '#1a120c');
   // a delve floor's side quests, once their place is seen: a gold mark on the prisoner, the relic,
   // the champion in sight and the vault; a small fire on each of the vault's braziers
   for (const def of q.sidequests ?? []) {
@@ -237,6 +239,7 @@ export function LevelMap({ state, onFocus, onClose }: { state: GameState; onFocu
           {t('map.hint', { n: Math.round((100 * explored) / Math.max(1, ground)) })}
           {state.sidequests?.length ? <span className="not-italic" style={{ color: SIDE }}> ◆ {t('side.map')}</span> : null}
           {state.traders.some((x) => state.explored[x.y * b.w + x.x] === 1) && <span className="not-italic" style={{ color: TRADER }}> ● {t('map.trader')}</span>}
+          {questById(state.questId).folk?.some((x) => state.explored[x.y * b.w + x.x] === 1) && <span className="not-italic" style={{ color: FOLK }}> ● {t('map.folk')}</span>}
         </p>
       </div>
     </Modal>
