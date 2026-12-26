@@ -74,6 +74,7 @@ export function lineOfSight(
  */
 export function computeVisible(b: Board, s: GameState): Uint8Array {
   const vis = new Uint8Array(b.w * b.h);
+  if (b.open) return vis.map((_, i) => Number(b.region[i] >= 0));
   const dark = hasMutator(s.mutators, 'darker_vaults');
   const maxDist = dark ? (MUTATOR_DEFS.darker_vaults.visionRange ?? 5) : Infinity;
   const eyes = s.heroes.filter((h) => h.alive && !h.escaped);

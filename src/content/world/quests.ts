@@ -98,7 +98,7 @@ const LASTLIGHT: QuestDef = {
     '######################',
   ],
   themes: {},
-  biome: 'streets',
+  biome: 'village',
   start: [[18, 7], [18, 6], [17, 7], [17, 6]],
   exit: [20, 7],
   doors: [],

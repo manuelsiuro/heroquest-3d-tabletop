@@ -22,7 +22,7 @@ const TONE_GLYPH: Record<Tone, string> = {
   victory: '★ ',
 };
 
-export const Chronicle = memo(function Chronicle({ lines, onClose }: { lines: LogLine[]; onClose(): void }) {
+export const Chronicle = memo(function Chronicle({ lines, calm, onClose }: { lines: LogLine[]; /** A village: its lines have no rounds. */ calm?: boolean; onClose(): void }) {
   useLang();
   const end = useRef<HTMLLIElement>(null);
   // the last line, not the count: a full chronicle keeps its length as new lines push old ones out
@@ -46,7 +46,7 @@ export const Chronicle = memo(function Chronicle({ lines, onClose }: { lines: Lo
       <ol className="scroll-y flex-1 px-4 pt-1 pb-4 text-[0.92rem] leading-snug" aria-live="polite">
         {lines.map((l, i) => (
           <li key={l.id} className={`py-0.5 ${TONE[l.tone]}`}>
-            {(i === 0 || lines[i - 1].round !== l.round) && (
+            {!calm && (i === 0 || lines[i - 1].round !== l.round) && (
               <span className="mt-2 mb-0.5 block font-[family-name:var(--font-display)] text-[0.62rem] font-bold tracking-[0.25em] text-[#6b3c14] uppercase">
                 {t('hud.round', { n: l.round })}
               </span>

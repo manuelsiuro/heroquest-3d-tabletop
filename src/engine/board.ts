@@ -32,6 +32,8 @@ export interface Board {
   solid: Uint8Array;
   /** furniture only (for rendering / LoS-free blocking) */
   furnitureAt: Int16Array;
+  /** A peaceful place hides nothing: all of it is in sight from the first step. */
+  open?: true;
 }
 
 export const DIR_OF: Record<'N' | 'E' | 'S' | 'W', Dir> = { N: 0, E: 1, S: 2, W: 3 };
@@ -132,7 +134,7 @@ export function buildBoard(q: QuestDef): Board {
   for (const p of q.props ?? []) solid[p.y * w + p.x] = 1;
   for (const t of [...(q.traders ?? []), ...(q.folk ?? [])]) solid[t.y * w + t.x] = 1;
 
-  return { w, h, region, letters, themes, edge, roomTiles, solid, furnitureAt };
+  return { w, h, region, letters, themes, edge, roomTiles, solid, furnitureAt, ...(q.peaceful && { open: true as const }) };
 }
 
 export function furnitureTiles(f: { x: number; y: number; w?: number; h?: number }): Array<[number, number]> {

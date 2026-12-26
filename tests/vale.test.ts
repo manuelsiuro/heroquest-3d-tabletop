@@ -6,6 +6,7 @@ import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, unlockedQuests, type Campaign } from '../src/engine/campaign';
 import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, fromMap, makeCamp, questHere, setOutOn, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
+import { interactTargets, visibleOf } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { promises } from '../src/engine/talk';
 import { deedReady, newWorld, passTime, tripOf, walkRoad, wayTo, worldAfter, type World } from '../src/engine/vale';
@@ -243,5 +244,18 @@ describe('the campaign’s chapters on the map', () => {
 
   it('counts a chapter once towards how hard the vale is', () => {
     expect(boardId({ ...company(), completed: won(4) }, 'wolves')).toBe('vale.wolves@4');
+  });
+});
+
+describe('a village', () => {
+  it('hides nothing, and its fires need no kindling', () => {
+    const q = WORLD_QUESTS.get('vale.lastlight')!;
+    const s = createGame(questById('vale.lastlight@1'), freshParty(), 1);
+    const floor = q.map.flatMap((row) => [...row].map((c) => Number(c !== '#')));
+    expect([...visibleOf(s)]).toEqual(floor);
+    expect(s.explored).toEqual(floor);
+    const fire = q.furniture.find((f) => f.type === 'brazier')!;
+    Object.assign(s.heroes[0], { x: fire.x + 1, y: fire.y });
+    expect(interactTargets(s, s.heroes[0]).filter((t) => t.kind === 'brazier')).toEqual([]);
   });
 });

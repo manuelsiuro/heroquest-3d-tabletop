@@ -1,5 +1,6 @@
 import { memo, useRef } from 'react';
 import { questT } from '../text';
+import { questOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
@@ -46,6 +47,7 @@ export const TopBar = memo(function TopBar(props: {
   useLang();
   const settings = useSettings();
   const s = props.state;
+  const calm = questOf(s).peaceful;
   const progress = objectiveProgress(s);
   const urgent = objectiveUrgent(s);
   // publish where the bar ends, so the hero cards and the chronicle sit below it even when
@@ -81,12 +83,16 @@ export const TopBar = memo(function TopBar(props: {
             </div>
             <SidequestChips state={s} className="[@media(max-height:520px)]:hidden" />
           </div>
-          {/* phones keep the room for the title and the tide: the round shows in its banner and the chronicle */}
-          <span className="f-medal hidden shrink-0 sm:inline-flex" title={t('hud.round', { n: s.round })}>
-            <span className="f-num text-lg leading-none text-[#ffd9a0]">{s.round}</span>
-            <span className="sr-only">{t('hud.round', { n: s.round })}</span>
-          </span>
-          <TideGauge value={props.dread} onOpen={props.onTide} />
+          {/* a village counts no rounds and has no tide; phones keep the room for the title and the tide: the round shows in its banner and the chronicle */}
+          {!calm && (
+            <>
+              <span className="f-medal hidden shrink-0 sm:inline-flex" title={t('hud.round', { n: s.round })}>
+                <span className="f-num text-lg leading-none text-[#ffd9a0]">{s.round}</span>
+                <span className="sr-only">{t('hud.round', { n: s.round })}</span>
+              </span>
+              <TideGauge value={props.dread} onOpen={props.onTide} />
+            </>
+          )}
         </div>
         <div className="pointer-events-auto ml-auto flex items-center gap-1 max-[420px]:w-full max-[420px]:justify-end">
           <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>

@@ -832,7 +832,7 @@ export function Game(props: {
 
       <HeroCards state={s} busy={busy} plans={plans} onSelect={selectHero} />
 
-      {chronicleOpen && <Chronicle lines={log} onClose={() => setChronicleOpen(false)} />}
+      {chronicleOpen && <Chronicle lines={log} calm={quest.peaceful} onClose={() => setChronicleOpen(false)} />}
 
       <div
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
