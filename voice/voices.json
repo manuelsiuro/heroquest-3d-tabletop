@@ -1,0 +1,50 @@
+{
+  "_": "Every voice is invented: a description, read by the voice-design model, makes a short reference clip (`ref`), and that clip then speaks all of the role's lines. One clip per language, so that each is spoken without a foreign accent. `role` is what voice/lines.ts gives a line.",
+  "refs": {
+    "narrator": {
+      "en": "They say the road was busy once. Carts went down it in the morning, and songs came back up it at night. Now there is only the wind, and the door at the end of it, which somebody has left open.",
+      "fr": "On dit que cette route était fréquentée, autrefois. Les charrettes y descendaient le matin, et les chansons en remontaient le soir. Il n’y a plus que le vent, et tout au bout la porte, que quelqu’un a laissée ouverte."
+    },
+    "reeve": {
+      "en": "I have kept this village standing for twenty years, and I mean to keep it standing for twenty more. Sit down. Tell me what you saw, and leave nothing out.",
+      "fr": "Voilà vingt ans que je tiens ce village debout, et je compte bien continuer vingt ans de plus. Asseyez-vous. Dites-moi ce que vous avez vu, et n’oubliez rien."
+    },
+    "sellsword": {
+      "en": "Right. Same rules as last time. I go in first, you stay behind me, and nobody touches the silver before I have counted it.",
+      "fr": "Bon. Les mêmes règles que la dernière fois. Je passe devant, vous restez derrière moi, et personne ne touche à l’argent avant que je l’aie compté."
+    },
+    "runesmith": {
+      "en": "This wall has stood for six hundred years. My grandfather would have called it a fair start. Pass me the hammer, and mind your feet.",
+      "fr": "Ce mur tient debout depuis six cents ans. Mon grand-père aurait dit que c’est un bon début. Passe-moi le marteau, et attention à tes pieds."
+    },
+    "villain": {
+      "en": "You came all this way, down through the dark, to stand before an empty throne. Look again. It was never empty.",
+      "fr": "Vous avez fait tout ce chemin, dans le noir, pour vous tenir devant un trône vide. Regardez mieux. Il n’a jamais été vide."
+    }
+  },
+  "voices": {
+    "narrator-a": { "role": "narrator", "seed": 11, "name": "Old storyteller", "instruct": "An elderly man, about seventy, with a deep, warm, slightly gravelly voice. He tells a dark tale by the fire: slow, calm and clear, with quiet gravity and small pauses. Close to the microphone, no music, no echo." },
+    "narrator-b": { "role": "narrator", "seed": 12, "name": "Low female teller", "instruct": "A woman in her fifties with a low, velvety, husky voice. She narrates a dark fantasy tale: unhurried, intimate, a little ominous, with very clear diction. Close to the microphone, no music, no echo." },
+    "narrator-c": { "role": "narrator", "seed": 13, "name": "Dry chronicler", "instruct": "A man of about forty with a medium-deep, dry, composed voice. He reads an old chronicle aloud: steady pace, precise diction, restrained, with a hint of irony. Close to the microphone, no music, no echo." },
+    "reeve-a": { "role": "reeve", "seed": 21, "name": "Aldith, tired and firm", "instruct": "A countrywoman of about fifty-five, a village leader. Firm, tired, kind underneath. Medium-low, slightly rough voice, plain speech, natural conversational pace." },
+    "reeve-b": { "role": "reeve", "seed": 22, "name": "Aldith, brisk and warm", "instruct": "A sturdy woman of about forty-five who runs a village. Clear, warm, brisk voice with a dry sense of humour. Natural conversational pace, plain and direct." },
+    "sellsword-a": { "role": "sellsword", "seed": 31, "name": "Kaela, wry", "instruct": "A female mercenary of about thirty. Confident, wry, a little husky, medium pitch. Short, punchy delivery with a smirk, energetic." },
+    "sellsword-b": { "role": "sellsword", "seed": 32, "name": "Kaela, bright and tough", "instruct": "A young female soldier of about twenty-five. Bright, tough, quick voice, fairly high pitch, bold and cocky, speaking up over noise." },
+    "runesmith-a": { "role": "runesmith", "seed": 41, "name": "Brannoc, gruff", "instruct": "A stocky old dwarf craftsman, male, about sixty. Very deep, gruff, rumbling chest voice, blunt and good-humoured, short sentences." },
+    "villain-a": { "role": "villain", "seed": 51, "name": "Hollow King, cold whisper", "instruct": "An ancient undead king, male. Very low, cold, hollow, breathy voice, almost a whisper. Slow, contemptuous and menacing, long pauses." },
+    "villain-b": { "role": "villain", "seed": 52, "name": "Hollow King, booming", "instruct": "A tyrant king, male, very deep resonant bass voice, commanding and cruel. Slow, heavy, theatrical delivery, savouring each word." }
+  },
+  "samples": {
+    "narrator": ["quest.ashgate.brief"],
+    "reeve": ["talk.reeve.hello"],
+    "sellsword": ["bark.start.sellsword.1", "bark.hurt.sellsword.1"],
+    "runesmith": ["bark.boss.runesmith.1"],
+    "villain": ["audition.villain"]
+  },
+  "audition": {
+    "audition.villain": {
+      "en": "Varnhold is mine. Its dead are mine. Kneel, and I will let you keep your names.",
+      "fr": "Varnhold est à moi. Ses morts sont à moi. À genoux, et je vous laisserai garder vos noms."
+    }
+  }
+}

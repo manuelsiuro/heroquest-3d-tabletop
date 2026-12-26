@@ -140,6 +140,15 @@ export const TOOLS: Tool[] = [
     handles: ['__checkLoops()'],
   },
   {
+    id: 'voices',
+    title: 'Voices',
+    group: 'Audio',
+    path: '/dev/voices.html',
+    doc: true,
+    icon: 'wave',
+    summary: 'The samples of the spoken lines, by character and language, with what was measured in each: choose the voices of the game.',
+  },
+  {
     id: 'checks',
     title: 'Checks',
     group: 'Quality',
