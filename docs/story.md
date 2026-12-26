@@ -1,0 +1,65 @@
+# The story of Ashen Vaults
+
+One page to check every text against. Texts: `src/i18n/en.ts` and `fr.ts`; who says what, and when: `src/content/world/talks.ts`.
+
+## In short
+
+Forty years ago Varnhold died in one night. Its king did not. He lent to everybody and closed no account; then he borrowed too, from something the book does not name, and pledged everyone. What got up again wears his crown and keeps his ledger. This spring he began to collect, Harrow Vale first. Four hired strangers go down, take his fire, then his book, then close the account.
+
+**Theme:** debt. What people owe, what they pretend to have forgotten, what can only be given back. Every villager carries one debt; every choice settles it with the truth or with kindness, and both have a price.
+
+## Facts that must not move
+
+- The fall was **forty years** ago. Hanne was a sergeant on the Ashgate: **nineteen** people came out past her, then she was ordered to shut the gate.
+- Ralf Crane kept the beacon, took **200 crowns** to leave it dark that night, ran back to return them, got the nineteen out and died behind the gate. Aldith, his sister, was 25; she has been reeve for twenty years.
+- The Mantle was captain of the king's wolf guard, paid with the vale, "to be collected when called". The wolves, the raiders and the toll are his.
+- The forge burned forty years on charcoal stolen from the vale. The Ember Crown there is the king's fire; the crown on his empty helm is ash.
+- The ledger: everybody who ever owed him, its last column (settled) empty. Oakes of Alderwick: three lanterns, one returned.
+- Lastlight counts eleven. Forty-one people of the vale lie in the Bellfield; Wendle killed six people with his scythe before the bell woke him. Thirty-one scholars, one left.
+- Pell ran away with the book a year ago. Perrin gave Odo half his bread for nine days.
+
+## The arc
+
+| Quest | What is won | What it changes (`result.<id>.spoken`) | The king |
+| --- | --- | --- | --- |
+| Prologue, The Ashgate | the way in | nobody follows | first letter: an account is opened |
+| 1 Lanterns Below | the Matron falls | Pell comes out | |
+| 2 The Bellfield | the clapper | the bell rings, Wendle wakes | he lights a window |
+| 3 The Chained Cartographer | Odo | a map to the throne | second letter: Odo added to the sum; a third on the gate (Hanne) |
+| 4 The Rope Galleries | the crossing | the forge in sight | |
+| 5 Hall of Cinders | his fire | the smoke stops over the vale | "Give it back" |
+| 6 The Sunken Quarter | his ledger | four new names in it, still wet | |
+| 7 The Drowned Archive | the one who can read it | the king's own debt | |
+| 8 The Falling Hall | the way to the citadel | | gates open, four chairs |
+| 9 Throne of the Hollow King | the end | every line settled; bread in the forge, an open gate | he speaks |
+
+The vale's own quests (wolves, kilns, Sisters, barrow, pass, beacon) can be played before or beside it. The beacon leads to Ralf and joins the two.
+
+## Voices
+
+- **Narrator**: present tense, short sentences, one concrete thing at a time, dry. Never explains a feeling, never says "epic".
+- **The Hollow King** (*le Roi Creux*): never shouts. Polite, "we", the words of a clerk: sum, account, remind, collect.
+- **Aldith Crane**, reeve (*prévôte*): upright, exact, forty years of held breath. Jokes only against herself.
+- **Hanne Stave**, keeper of the fire (*gardienne du feu*): counts everything; orders that are kindnesses.
+- **Old Cobb** (*Vieux Cobb*), shepherd: clipped, verbless. Sheep first, people after.
+- **Wat Ashdown**, charcoal burner: one long breath, "and, and, and".
+- **Brother Sorley** (*Frère Sorley*): gentle, sly, admits to small sins.
+- **Tam Oakes**, innkeeper: exclamation marks, asks to be paid. There is a dragon in his version.
+- **Pell Oversleeve** (*Longues-manches*): apologises to spoons; hurried, honest.
+- **Old Wendle** (*Vieux Wendle*), sexton: slow, looks at the ground, calls things by their use.
+- **Odo Wren**, mapmaker: vain about figures; hides feeling behind precision.
+- **Quill Ashby**, last scholar: full, courteous sentences; tea, socks and guilt.
+- **Kaela** counts the pay, **Brannoc** talks of stone, **Sylwen** of tracks, **Maelis** of books.
+
+A quest's master who can speak says one line when first seen (`foe.<id>.line`), in the bubble the heroes use. Beasts, the furnace and the bell's keeper say nothing.
+
+## Names, EN / FR
+
+Varnhold, Alderwick, Thornwood and people's names stay. Harrow Vale / val de Harrow; Lastlight / Dernière-Lueur; the Ashgate / la Porte de Cendre; the Bellfield / le Clos de la Cloche; the Nine Sisters / les Neuf Sœurs; the Crown (hill) / la Couronne; the beacon / le fanal; the Mantle / le Manteau; Greymuzzle / Museau-Gris; Dorgan Hidewhip / Fouet-de-cuir; Isolde Scorchsilk / Soie-brûlée; Aldous Greatcoat / Grand-manteau; Balgrun Runeshoulder / Épaules-de-runes; Gulliver Croak / Coasse.
+
+Terms: round / manche; turn / tour; tile / case; draught / breuvage de soin (potion: the finds); vault / caveau (cryptes: only the old crypts); Ash Tide / Marée de cendre; block / blocage; class skill / compétence; talent / talent; helm / heaume; ledger / registre; settled / acquitté.
+
+## Tu and vous
+
+- **tu**: the game to the player (buttons, help, rules, tips, errors, settings, the camp's screens), and a trader to the hero at the stall.
+- **vous**: the narrator to the company (briefings, objectives, results, events, the road, the vale's map), everybody to the company, and the company to everybody but Pell.

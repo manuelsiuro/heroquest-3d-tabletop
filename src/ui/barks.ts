@@ -1,14 +1,13 @@
-// What the heroes say at the big moments: one short line over the speaker's head, never two at once
-// and never often. Words: `bark.<moment>.<class>.<n>` texts. A quest's master speaks first when the
-// company first sees them, if the quest has words for it (`foe.<quest>.line`).
+// What the heroes (and a quest's master, once) say at the big moments: one short line over the speaker's head, never two at once
+// and never often. Words: `bark.<moment>.<class>.<n>` texts.
 import { monsterVisible, visibleOf } from '../engine/queries';
+import { masterLine } from './text';
 import type { GameEvent, GameState, HeroClass, HeroState } from '../engine/types';
-import { questWords } from './text';
 
 /** Each moment: how many lines a hero has for it, how likely one is said, and whether it may cut in on the quiet since the last. */
 export const BARKS = {
-  start: { lines: 1, chance: 1, urgent: true },
-  boss: { lines: 1, chance: 1, urgent: true },
+  start: { lines: 2, chance: 1, urgent: true },
+  boss: { lines: 2, chance: 1, urgent: true },
   down: { lines: 2, chance: 1, urgent: true },
   raised: { lines: 1, chance: 1, urgent: true },
   streak: { lines: 2, chance: 0.8 },
@@ -21,11 +20,10 @@ export type BarkMoment = keyof typeof BARKS;
 
 export interface Bark {
   id: number;
-  /** Whose head it is over: `hero:ranger`, `monster:king`. */
-  who: `hero:${HeroClass}` | `monster:${string}`;
+  hero: HeroClass;
+  /** The master speaking instead of the hero. */
+  foe?: string;
   key: string;
-  /** What is said in answer, once this one has been read. */
-  then?: Bark;
 }
 
 /** How long a line stays up, in ms: long enough to read, and about as long as it takes to say. */
@@ -74,27 +72,28 @@ export function createBarker(say: (b: Bark) => void, clock: () => number = () =>
   let last = -Infinity;
   let id = 0;
   const met = new Set<string>();
-  const speak = (moment: BarkMoment, hero: HeroClass, after?: Pick<Bark, 'who' | 'key'>) => {
+  const speak = (moment: BarkMoment, hero: HeroClass) => {
     const rule: { lines: number; chance: number; urgent?: boolean } = BARKS[moment];
     if ((!rule.urgent && clock() - last < QUIET) || chance() >= rule.chance) return;
     last = clock();
-    const bark: Bark = { id: ++id, who: `hero:${hero}`, key: `bark.${moment}.${hero}.${1 + Math.floor(chance() * rule.lines)}` };
-    say(after ? { ...after, id: ++id, then: bark } : bark);
+    say({ id: ++id, hero, key: `bark.${moment}.${hero}.${1 + Math.floor(chance() * rule.lines)}` });
   };
   return {
     speak,
     hear(e: GameEvent, s: GameState) {
       const b = barkMoment(e, s, met);
       if (!b) return;
-      let after: Pick<Bark, 'who' | 'key'> | undefined;
       if (b.moment === 'boss') {
-        const words = met.size ? null : questWords(s.questId, 'foe', 'line');
         const vis = visibleOf(s);
-        const master = s.monsters.find((m) => m.boss && m.alive && monsterVisible(s, vis, m));
-        if (words && master) after = { who: `monster:${master.id}`, key: words };
+        const foe = s.monsters.find((m) => m.boss && m.alive && !met.has(m.id) && monsterVisible(s, vis, m));
         for (const m of s.monsters) if (m.boss) met.add(m.id);
+        const key = masterLine(s.questId);
+        if (foe && key) {
+          last = clock();
+          return say({ id: ++id, hero: b.hero, foe: foe.id, key });
+        }
       }
-      speak(b.moment, b.hero, after);
+      speak(b.moment, b.hero);
     },
   };
 }

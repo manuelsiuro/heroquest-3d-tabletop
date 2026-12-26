@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { findText } from '../findText';
-import { questT, questWords } from '../text';
+import { aftermath, questT } from '../text';
 import { paidReward } from '../../content/difficulty';
-import { QUESTS, questById } from '../../content/quests';
+import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
-import { isWorld } from '../../content/world/ids';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import type { TrinketId } from '../../engine/types';
 import { bestMoments } from '../../engine/tally';
@@ -66,12 +65,10 @@ export function Results({
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
-  const finale = end.won && !delve && !custom && !isWorld(q.id) && q.order === QUESTS.length - 1;
+  const story = end.won && !custom && !day ? aftermath(q.id) : null;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
-  const words = day ? (end.won ? 'daily.won' : 'daily.lost') : finale ? 'result.finale' : delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText';
-  // the quest's own words for its victory, read out in place of the reward
-  const told = end.won && !custom && !day ? questWords(q.id, 'result', 'spoken') : null;
-  useVoice(told ?? words);
+  const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
+  useVoice(words);
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
@@ -114,9 +111,9 @@ export function Results({
           <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
           <div className="f-rule w-64" aria-hidden="true" />
           <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-            {told && <span className="block">{t(told)}</span>}
             {t(words, { n: reward })}
           </p>
+          {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
             {stats.map((s) => (
               <StatSocket

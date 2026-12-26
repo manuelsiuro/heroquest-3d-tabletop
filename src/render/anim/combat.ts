@@ -6,7 +6,7 @@ import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
 import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spellTable';
-import { t } from '../../i18n';
+import { phaseKey, t } from '../../i18n';
 import type { BurstKind, RigAnim } from '../types';
 import { findBolt } from './finds';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
@@ -368,7 +368,7 @@ export const combat = {
     world.shake(0.4);
     world.fx.burst('spawn', world.chest(`monster:${e.id}`));
     world.anim(`monster:${e.id}`, 'cast');
-    await hooks.banner(t('misc.bossPhase'), 'danger');
+    await hooks.banner(t(phaseKey(monsterById(cx.next, e.id)?.name, 'misc.bossPhase')), 'danger');
   },
 
   holyWater: async (e, cx) => {

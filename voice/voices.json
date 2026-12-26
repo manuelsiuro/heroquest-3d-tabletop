@@ -64,6 +64,38 @@
     "archivist": {
       "en": "archivist-a",
       "fr": "archivist-a"
+    },
+    "foe.lanterns": {
+      "en": "matron-a",
+      "fr": "matron-a"
+    },
+    "foe.cartographer": {
+      "en": "orc-a",
+      "fr": "orc-a"
+    },
+    "foe.galleries": {
+      "en": "orc-a",
+      "fr": "orc-a"
+    },
+    "foe.sunken": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.fallinghall": {
+      "en": "stone-a",
+      "fr": "stone-a"
+    },
+    "foe.vale.barrow": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.vale.pass": {
+      "en": "ogre-a",
+      "fr": "ogre-a"
+    },
+    "foe.vale.crown": {
+      "en": "warlord-a",
+      "fr": "warlord-a"
     }
   },
   "pace": {
@@ -87,8 +119,8 @@
       "fr": "Ce mur tient debout depuis six cents ans. Mon grand-père aurait dit que c’est un bon début. Passe-moi le marteau, et attention à tes pieds."
     },
     "villain": {
-      "en": "You came all this way, down through the dark, to stand before an empty throne. Look again. It was never empty.",
-      "fr": "Vous avez fait tout ce chemin, dans le noir, pour vous tenir devant un trône vide. Regardez mieux. Il n’a jamais été vide."
+      "en": "You came all this way, down through the dark, to stand before an empty chair. Do look again. We have it here in writing that it was never empty.",
+      "fr": "Vous avez fait tout ce chemin, dans le noir, pour vous tenir devant un siège vide. Regardez mieux, je vous prie. Il est écrit ici qu’il n’a jamais été vide."
     },
     "ranger": {
       "en": "Two came this way before us, and only one went back. The other stopped here, by the wall, and waited. Keep your lamp low. I will go ahead.",
@@ -133,6 +165,30 @@
     "archivist": {
       "en": "Do forgive the smell, it is only wet paper. I had tea ready for you, but I am afraid I have used it to stain a map. Please, sit wherever there are no books.",
       "fr": "Pardonnez l’odeur, ce n’est que du papier mouillé. J’avais préparé du thé, mais je crains de m’en être servi pour teinter une carte. Je vous en prie, asseyez-vous là où il n’y a pas de livres."
+    },
+    "matron": {
+      "en": "Come closer, my dears, there is no need to be shy. I have kept the best places for you, by the wall, where nobody ever leaves.",
+      "fr": "Approchez, mes chéris, il ne faut pas être timides. Je vous ai gardé les meilleures places, contre le mur, là où personne ne se lève jamais."
+    },
+    "orc": {
+      "en": "Four of you. I have sold bigger for less. Put down the iron, and I may let you walk to the market.",
+      "fr": "Quatre. J’en ai vendu de plus gros pour moins cher. Posez la ferraille, et je vous laisserai peut-être aller au marché à pied."
+    },
+    "warlord": {
+      "en": "I held a gate for a king when you were not yet born. He promised me land. I am only here to take what was signed.",
+      "fr": "Je gardais une porte pour un roi quand vous n’étiez pas nés. Il m’a promis une terre. Je ne viens prendre que ce qui a été signé."
+    },
+    "ogre": {
+      "en": "Me sit here. Road is under me. So road is mine. You want road, you give shiny, or me stand up.",
+      "fr": "Moi assis ici. La route est dessous. Donc la route est à moi. Tu veux la route, tu donnes ce qui brille, ou je me lève."
+    },
+    "dead": {
+      "en": "It is late, and the door was shut. I shut it myself, from the inside. Whatever you are carrying, I believe it is mine.",
+      "fr": "Il est tard, et la porte était fermée. Je l’ai fermée moi-même, de l’intérieur. Quoi que vous emportiez, je crois que c’est à moi."
+    },
+    "stone": {
+      "en": "Six hundred years I have not moved. The roof rests on me. I do not hate you. Stand back, or stand under it.",
+      "fr": "Six cents ans que je n’ai pas bougé. Le toit repose sur moi. Je ne vous hais pas. Reculez, ou restez dessous."
     }
   },
   "voices": {
@@ -207,7 +263,7 @@
       "role": "villain",
       "seed": 51,
       "name": "Hollow King, cold whisper",
-      "instruct": "An ancient undead king, male. Very low, cold, hollow, breathy voice, almost a whisper. Slow, contemptuous and menacing, long pauses.",
+      "instruct": "An ancient undead king, male. Very low, cold, hollow, breathy voice, close to a whisper. Unhurried, perfectly polite and patient, like a clerk reading out a debt. He never raises his voice.",
       "pitch": [
         60,
         115
@@ -216,12 +272,13 @@
     "villain-b": {
       "role": "villain",
       "seed": 52,
-      "name": "Hollow King, booming",
-      "instruct": "A tyrant king, male, very deep resonant bass voice, commanding and cruel. Slow, heavy, theatrical delivery, savouring each word.",
+      "name": "Hollow King, courteous clerk",
+      "instruct": "An old king, male, with a deep, dry, refined, empty voice. Courteous and exact, like a banker closing an account: calm, faintly amused, chilling. Clear diction, never loud.",
       "pitch": [
         60,
         110
-      ]
+      ],
+      "retune": 1
     },
     "reeve-c": {
       "role": "reeve",
@@ -287,21 +344,22 @@
       "role": "innkeeper",
       "seed": 66,
       "pitch": [
-        115,
+        105,
         190
       ],
       "name": "Tam Oakes, jolly and loud",
-      "instruct": "A big jolly innkeeper, a man of about forty-five. Loud, ruddy, bouncing tenor voice, cheerful showman, laughing at his own jokes, speaking across a noisy room."
+      "instruct": "A big jolly innkeeper, a man of about forty-five. Hearty, barrel-chested, warm baritone voice, a chuckle in it, a showman who enjoys his own stories. Bouncing rhythm, never shouting, never shrill.",
+      "retune": 1
     },
     "keeper-a": {
       "role": "keeper",
       "seed": 67,
       "pitch": [
-        120,
+        115,
         190
       ],
       "name": "Hanne Stave, old sergeant",
-      "instruct": "A woman of about seventy who was a sergeant. Very low, hoarse, smoky contralto, gruff barrack-yard authority, short firm sentences, kindness hidden underneath."
+      "instruct": "An old woman, about seventy, who was a sergeant. Very low, hoarse, smoky contralto, rough as gravel, short firm sentences spoken like calm orders, kindness hidden underneath."
     },
     "pell-a": {
       "role": "pell",
@@ -342,6 +400,66 @@
       ],
       "name": "Quill Ashby, courteous scholar",
       "instruct": "An elderly scholar, a man of about seventy-five. Whispery, papery, refined voice, courteous full sentences, melancholy with dry wit, soft and careful."
+    },
+    "matron-a": {
+      "role": "matron",
+      "seed": 81,
+      "pitch": [
+        130,
+        230
+      ],
+      "name": "Ghoul Matron, sweet and foul",
+      "instruct": "A monstrous old hostess, female. Sticky sweet, wet, croaking voice, purring with hunger, slow and motherly."
+    },
+    "orc-a": {
+      "role": "orc",
+      "seed": 82,
+      "pitch": [
+        70,
+        150
+      ],
+      "name": "Orc chief, rasping",
+      "instruct": "A brutal orc chief, male. Harsh, rasping, guttural growl of a voice, scornful, short heavy phrases."
+    },
+    "warlord-a": {
+      "role": "warlord",
+      "seed": 83,
+      "pitch": [
+        80,
+        145
+      ],
+      "name": "The Mantle, hard captain",
+      "instruct": "A warlord of about fifty, a man, once a captain of the guard. Hard, clear, weathered baritone, proud and controlled, used to being obeyed."
+    },
+    "ogre-a": {
+      "role": "ogre",
+      "seed": 84,
+      "pitch": [
+        55,
+        115
+      ],
+      "name": "Ogre, slow and huge",
+      "instruct": "A huge ogre, male. Enormous, very deep, slow, thick, dim-witted voice, rumbling from the belly, mouth full."
+    },
+    "dead-a": {
+      "role": "dead",
+      "seed": 85,
+      "pitch": [
+        70,
+        160
+      ],
+      "name": "Old dead, drowned and dry",
+      "instruct": "A long-dead nobleman, male. Dry, distant, rattling whispery voice, as if from under earth, weary and jealous."
+    },
+    "stone-a": {
+      "role": "stone",
+      "seed": 86,
+      "pitch": [
+        50,
+        110
+      ],
+      "name": "Stone Seneschal, grinding",
+      "instruct": "A giant statue that speaks, male. Extremely deep, slow, grinding, solemn monotone voice, each word set down like a block of stone."
     }
   },
   "samples": {
@@ -359,7 +477,7 @@
       "bark.boss.runesmith.1"
     ],
     "villain": [
-      "audition.villain"
+      "foe.throne.line"
     ],
     "ranger": [
       "bark.start.ranger.1",
@@ -395,12 +513,24 @@
     ],
     "archivist": [
       "talk.archivist.hello"
+    ],
+    "matron": [
+      "foe.lanterns.line"
+    ],
+    "orc": [
+      "foe.cartographer.line"
+    ],
+    "warlord": [
+      "foe.vale.crown.line"
+    ],
+    "ogre": [
+      "foe.vale.pass.line"
+    ],
+    "dead": [
+      "foe.sunken.line"
+    ],
+    "stone": [
+      "foe.fallinghall.line"
     ]
-  },
-  "audition": {
-    "audition.villain": {
-      "en": "Varnhold is mine. Its dead are mine. Kneel, and I will let you keep your names.",
-      "fr": "Varnhold est à moi. Ses morts sont à moi. À genoux, et je vous laisserai garder vos noms."
-    }
   }
 }

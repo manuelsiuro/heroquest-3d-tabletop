@@ -36,7 +36,7 @@ import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { SLOT_STORE, type QuestSave, type QuestStore } from '../../game/storage';
 import { newTally, tally, type Tally } from '../../engine/tally';
-import { t, useLang } from '../../i18n';
+import { messageKey, t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
@@ -138,17 +138,7 @@ export function Game(props: {
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
   const [bark, setBark] = useTransient<Bark>((b) => barkMs(t(b.key)));
-  // the answer comes just before the first line would go
-  useEffect(() => {
-    if (!bark?.then) return;
-    const id = setTimeout(() => setBark(bark.then!), barkMs(t(bark.key)) - 60);
-    return () => clearTimeout(id);
-  }, [bark, setBark]);
-  const [barker] = useState(() => createBarker((b) => {
-    // a quest's master is heard even by a company that keeps quiet
-    if (settingsRef.current.voices) setBark(b);
-    else if (b.then) setBark({ ...b, then: undefined });
-  }));
+  const [barker] = useState(() => createBarker((b) => settingsRef.current.voices && setBark(b)));
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
@@ -337,8 +327,9 @@ export function Game(props: {
         if (e.t === 'dread') setLiveDread(e.value);
         // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
         if (e.t === 'message') {
-          setToast({ text: t(e.key), id: Date.now() });
-          voice.say(e.key);
+          const key = messageKey(e.key, res.state.questId);
+          setToast({ text: t(key), id: Date.now() });
+          voice.say(key);
         }
         barker.hear(e, res.state);
         // an event card (a quiet one only makes a chronicle line) and a room's surprise

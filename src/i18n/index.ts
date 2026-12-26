@@ -122,6 +122,12 @@ export function hasKey(key: string): boolean {
   return key in en;
 }
 
+/** A quest's trigger message (`msg.*`), in the words of that quest when it has its own (`msg.<id>.<quest>`). */
+export const messageKey = (key: string, questId: string): string => (hasKey(`${key}.${questId}`) ? `${key}.${questId}` : key);
+
+/** What is told when a boss gets a second wind: its own words (`<boss name>.phase`), or the common ones. */
+export const phaseKey = (name: string | undefined, common: string): string => (name && hasKey(`${name}.phase`) ? `${name}.phase` : common);
+
 // ---------------------------------------------------------------- keyboard labels
 
 let layout: Map<string, string> | null = null;

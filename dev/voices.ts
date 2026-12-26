@@ -48,7 +48,13 @@ const ROLES: Record<string, string> = {
   wendle: 'Lastlight: Old Wendle, sexton',
   odo: 'Lastlight: Odo Wren, mapmaker',
   archivist: 'Lastlight: Quill Ashby, last scholar',
-  villain: 'Villain: the Hollow King (a line written for this page only)',
+  villain: 'Master: the Hollow King',
+  matron: 'Master: the Ghoul Matron',
+  orc: 'Masters: the orcs Dorgan and Gorgath',
+  stone: 'Master: the Stone Seneschal',
+  dead: 'Masters: the Drowned Reeve and the thane of the barrow',
+  ogre: 'Master: the ogre of the pass',
+  warlord: 'Master: the Mantle',
 };
 const PICKS = 'dev-voice-picks';
 const picks: Record<string, string> = (() => {

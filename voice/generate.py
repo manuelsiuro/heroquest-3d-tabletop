@@ -160,7 +160,7 @@ def audition():
     for v, d in cfg['voices'].items():
         for key in cfg['samples'][d['role']]:
             for lang in LANG:
-                words_ = text.get((key, lang)) or cfg['audition'][key][lang]
+                words_ = text[key, lang]
                 note = {'voice': v, 'role': d['role'], 'name': d['name'], 'instruct': d['instruct'], 'lang': lang, 'key': key, 'text': words_, 'from': ref_key(v, lang) + [cfg['pace'].get(d['role'])]}
                 name = f'{v}.{lang}.{key}'
                 if book.get(name, {}).get('from') == note['from'] and book[name]['text'] == words_ and book[name]['ok']:

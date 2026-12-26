@@ -51,16 +51,18 @@ export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef
   return ref(last ? 'delve.quest.briefLast' : 'delve.quest.brief', { size: ref(`delve.size.${d.size}`), seed: d.seed });
 }
 
-/**
- * A quest's own words for a moment, if it has them: `foe.<quest>.line`, what its master says when first
- * seen, or `result.<quest>.spoken`, what is told of its victory. A place of the vale by its name alone
- * (`foe.wolves.line`) or in full; none on a return visit, whose master is another.
- */
-export function questWords(id: string, before: 'foe' | 'result', after: 'line' | 'spoken'): string | null {
+/** What winning a written quest leads to, told on the results screen; none on a return visit to a place of the vale, nor for an ambush or a floor of the Deep Vaults. */
+export function aftermath(id: string): string | null {
   const place = parseWorldId(id);
-  if (place?.again || place?.wild) return null;
-  const base = place?.base ?? id;
-  return [base, base.replace(/^vale\./, '')].map((q) => `${before}.${q}.${after}`).find(hasKey) ?? null;
+  const key = `result.${place?.base ?? id}.spoken`;
+  return hasKey(key) && !place?.again ? key : null;
+}
+
+/** What a quest's master says when the company first sees them, for those who speak; not on a return visit. */
+export function masterLine(id: string): string | null {
+  const place = parseWorldId(id);
+  const key = `foe.${place?.base ?? id}.line`;
+  return hasKey(key) && !place?.again ? key : null;
 }
 
 /** The same, translated now. */
