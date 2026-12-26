@@ -78,7 +78,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
   const words = done ? `meet.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `meet.${id}.text`;
   useVoice(words);
   const box = useRef<HTMLElement>(null);
-  // the keys go to what can be done now
+  // the keys go to the first thing that can be done now
   useEffect(() => {
     box.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
     box.current!.firstElementChild!.scrollTop = 0;
@@ -102,13 +102,13 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
         ) : (
           <ul className="flex flex-col gap-1.5 sm:gap-2 [@media(max-height:520px)]:!gap-1">
             {riddle && <li className="text-[0.82rem] leading-snug text-[#cdbb98] italic">{t('meet.riddle')}</li>}
-            {ROAD_OPTIONS.map((o, i) => {
+            {ROAD_OPTIONS.map((o) => {
               const opt = meetOption(id, o);
               const why = cannotSettle(c, o);
               const costs = [opt.watches && t('vale.gives.time', { n: opt.watches }), opt.meals && t('meet.cost.meals', { n: opt.meals }), opt.gold && t('road.gain.gold', { n: roadGold(c, opt.gold) })].filter(Boolean);
               return (
                 <li key={o}>
-                  <button className={`f-socket f-slot w-full !min-h-11 !items-start !gap-0.5 px-3 py-1.5 text-left disabled:opacity-55 sm:px-3.5 sm:py-2 [@media(max-height:520px)]:!py-0.5 ${riddle ? '!justify-center' : '!justify-start'}`} disabled={Boolean(why)} onClick={() => onPick(o)} data-first={i === 0 && !why ? true : undefined}>
+                  <button className={`f-socket f-slot w-full !min-h-11 !items-start !gap-0.5 px-3 py-1.5 text-left disabled:opacity-55 sm:px-3.5 sm:py-2 [@media(max-height:520px)]:!py-0.5 ${riddle ? '!justify-center' : '!justify-start'}`} disabled={Boolean(why)} onClick={() => onPick(o)} data-first={why ? undefined : true}>
                     <span className="block text-[0.86rem] leading-tight text-[#f0dcb4] sm:text-[0.95rem] [@media(max-height:520px)]:!text-[0.84rem]">{t(`meet.${id}.${o}`)}</span>
                     {/* the price, what it brings and what it may cost, on as few lines as they need */}
                     <span className="flex flex-wrap items-center gap-x-3 font-[family-name:var(--font-book)] text-[0.8rem] leading-snug font-normal tracking-normal normal-case">
