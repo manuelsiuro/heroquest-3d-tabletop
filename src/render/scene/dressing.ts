@@ -15,6 +15,7 @@ import type { Quality } from '../types';
 import { WALL_HEIGHT } from '../types';
 import { earthMaterial, rockMaterial, wallSet, waterMaterial } from './environ';
 import { tileToWorld } from './tiles';
+import { BOARD_RENDER_ORDER } from '../models/kit';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
@@ -53,6 +54,9 @@ function spots(b: Board, rockTiles: number[], margin: number): Spot[] {
     }
   return out;
 }
+
+/** A plane that runs under the whole board draws before it, so the stairs and the pits cut through it too. */
+const UNDER_ORDER = BOARD_RENDER_ORDER - 1;
 
 /** A plane over the board and its margin, its texture repeating every `rep` units. */
 function groundPlane(b: Board, y: number, rep: number, extra = 24): THREE.BufferGeometry {
@@ -166,6 +170,7 @@ function yard(k: Kit, b: Board, list: Spot[], seed: number, bed: THREE.Material 
       const ground = new THREE.Mesh(k.geo(groundPlane(b, -0.012, 2)), k.mat(bed));
       ground.receiveShadow = true;
       ground.name = 'ground';
+      ground.renderOrder = UNDER_ORDER;
       k.group.add(ground);
     } else {
       k.inst('ground-tiles', k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2)), k.mat(bed), list.length, (o, i) => {
@@ -643,7 +648,10 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
   // Recessed molten plane underneath fissure gaps (chunk-safe: instanced quads on rock tiles when chunked)
   if (!area) {
     const plane = k.inst('magma-plane', k.geo(groundPlane(b, -0.09, 8, 12)), magmaMat, 1, () => {});
-    if (plane) plane.userData.noAO = true;
+    if (plane) {
+      plane.userData.noAO = true;
+      plane.renderOrder = UNDER_ORDER;
+    }
   } else {
     const qGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
     const qMesh = k.inst('magma-tiles', qGeo, magmaMat, rockTiles.length, (o, idx) => {
@@ -925,7 +933,8 @@ function throneOutside(ctx: OutsideCtx): OutsideDressing {
 
   // Abyssal chasm floor far beneath the dungeon
   if (!area) {
-    k.inst('abyss-floor', k.geo(groundPlane(b, -0.35, 10, 20)), voidMat, 1, () => {});
+    const floor = k.inst('abyss-floor', k.geo(groundPlane(b, -0.35, 10, 20)), voidMat, 1, () => {});
+    if (floor) floor.renderOrder = UNDER_ORDER;
   } else {
     const vGeo = k.geo(new THREE.PlaneGeometry(1.02, 1.02).rotateX(-Math.PI / 2));
     k.inst('abyss-tiles', vGeo, voidMat, rockTiles.length, (o, idx) => {
