@@ -128,17 +128,18 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
     const rand = rng(31);
     const shape = new THREE.Shape();
     const W = 28;
-    shape.moveTo(-W, -0.5);
+    const LEFT = 50; // on past the company, whose wide shot would see round its end
+    shape.moveTo(-LEFT, -0.5);
     shape.lineTo(W, -0.5);
     shape.lineTo(W, 9);
-    for (let x = W; x >= -W; x -= 1.1 + rand() * 0.9) {
+    for (let x = W; x >= -LEFT; x -= 1.1 + rand() * 0.9) {
       let h = 12.5 + (rand() - 0.5) * 1.6;
       if (x > 8 && x < 12.5) h = 8.2 + rand() * 1.4; // a collapsed breach on the right
       if (x < -11 && x > -14) h = 9.4 + rand();
       if (Math.abs(x) < 4.2) h = Math.max(h, 12);
       shape.lineTo(x, h);
     }
-    shape.lineTo(-W, 10);
+    shape.lineTo(-LEFT, 10);
     const hole = new THREE.Path();
     hole.moveTo(ARCH_R, -0.45);
     hole.lineTo(ARCH_R, ARCH_SPRING);

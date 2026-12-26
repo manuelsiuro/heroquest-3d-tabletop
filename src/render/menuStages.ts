@@ -118,6 +118,9 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
     const caps: THREE.BufferGeometry[] = [];
     for (const s of slots) {
       const drum = new THREE.CylinderGeometry(1.08, 1.18, PLINTH_H - 0.2, 8);
+      // the stone's grain at its own size: once round is seven units, up is under one
+      const uv = drum.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 3, uv.getY(i) * 0.35);
       drum.rotateY(Math.PI / 8);
       drum.translate(s.base.x, (PLINTH_H - 0.2) / 2 + 0.1, s.base.z);
       parts.push(drum);
@@ -145,6 +148,8 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
     // a copy: library materials are cached and shared, and the banner shows both faces
     const cloth = own(clothMaterial('#5a1410').clone());
     cloth.side = THREE.DoubleSide;
+    cloth.emissive.set('#5a1410');
+    cloth.emissiveIntensity = 0.22; // no light reaches them there: enough of their own to show the red
     const r = rng(17);
     for (const side of [-1, 1]) {
       const x = COMPANY.x + side * 6.8;
@@ -198,6 +203,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       if (disposed) return;
       slots.forEach((s, i) => {
         s.rig = createHeroRig(s.cls, { seed: i + 1, quality: ctx.quality, reducedMotion: reduced });
+        s.rig.setStageLight?.(0.3, '#ffb27a', 0.5);
         s.holder.add(s.rig.root);
         s.rig.update(0, 0);
       });
@@ -243,7 +249,7 @@ export function buildCompany(ctx: StageCtx): CompanyStage {
       key.target.position.lerp(keyAim, k);
       key.position.lerp(keyFrom, k);
       key.angle += (keyAngle - key.angle) * k;
-      key.intensity = 170 + 20 * clamp01((0.5 - key.angle) / 0.14);
+      key.intensity = 200 - 105 * clamp01((0.5 - key.angle) / 0.14); // nearer to the one hero: weaker
       key.target.updateMatrixWorld();
     },
     dispose() {
