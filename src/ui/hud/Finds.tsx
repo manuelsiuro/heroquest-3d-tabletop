@@ -1,5 +1,6 @@
 // A hero's finds: what they wear in each slot, and what they carry (wear it, use it, hand it over).
 // Shown in the quest's inventory and at the camp (ui/market/HeroPack.tsx), to a hero who has any.
+import { Fragment } from 'react';
 import { FINDS, type FindId } from '../../content/finds/finds';
 import { FIND_SLOTS, slotOf, type FindSlot } from '../../content/finds/powers';
 import { isRune, wearable } from '../../engine/finds/carry';
@@ -46,9 +47,30 @@ function Row({ id, note, why, children }: { id: FindId; note?: string; why?: str
 
 const Kicker = ({ children }: { children: string }) => <h4 className="f-kicker mt-3 mb-1.5 !text-[0.66rem]">{children}</h4>;
 
-/** `others`: who a find may be handed to; `free`: whether anything may change now; `hint`: a line about them all; `use`: in a quest only. */
-export function Finds({ h, others, free, hint, on, use }: { h: PartyHero; others: HeroClass[]; free: boolean; hint?: string; on: FindActions; use?: FindUse }) {
-  if (!hasFinds(h)) return null;
+export interface FindRow {
+  key: string;
+  group: 'worn' | 'pack' | 'spare';
+  id: FindId;
+  note: string;
+  why?: string;
+  actions: React.ReactNode;
+}
+
+interface FindsProps {
+  h: PartyHero;
+  /** Who a find may be handed to. */
+  others: HeroClass[];
+  /** Whether anything may change now. */
+  free: boolean;
+  /** A line about them all. */
+  hint?: string;
+  on: FindActions;
+  /** In a quest only. */
+  use?: FindUse;
+}
+
+/** Every find of a hero, with what can be done with it. */
+export function findRows({ h, others, free, on, use }: FindsProps): FindRow[] {
   const f = h.finds;
   // one portrait a companion: a tap hands it over
   const give = (id: FindId) =>
@@ -67,63 +89,86 @@ export function Finds({ h, others, free, hint, on, use }: { h: PartyHero; others
     const wait = use ? Math.max(0, ready - use.round) : 0;
     return `${left > 1 ? `×${left} · ` : ''}${wait ? t('find.resting', { n: wait }) : t('find.ready')}`;
   };
-  const worn = FIND_SLOTS.filter((slot) => f.worn[slot]);
+  return [
+    ...FIND_SLOTS.filter((slot) => f.worn[slot]).map((slot): FindRow => ({
+      key: `worn:${slot}`,
+      group: 'worn',
+      id: f.worn[slot]!,
+      note: t(`find.slot.${slot}`),
+      actions: (
+        <button className={BTN} disabled={!free} onClick={() => on.shed(h.cls, slot)}>
+          {t('find.shed')}
+        </button>
+      ),
+    })),
+    ...f.pack.map((p): FindRow => {
+      const err = use?.mine ? use.error(p.id) : null;
+      const can = Boolean(use?.mine && !err);
+      return {
+        key: `pack:${p.id}`,
+        group: 'pack',
+        id: p.id,
+        note: packNote(p.id, p.left, p.ready),
+        why: err && err !== 'err.findResting' ? t(err) : undefined,
+        actions: (
+          <>
+            {use && (
+              <button className={`${BTN} ${can ? 'f-btn-ember' : ''}`} disabled={!can} onClick={() => use.use(p.id)}>
+                {t('find.use')}
+              </button>
+            )}
+            {give(p.id)}
+          </>
+        ),
+      };
+    }),
+    ...f.spare.map((id, i): FindRow => {
+      const can = wearable(h.cls, id);
+      return {
+        key: `spare:${id}${i}`,
+        group: 'spare',
+        id,
+        note: t(`find.slot.${slotOf(FINDS[id])!}`),
+        why: can ? undefined : t('err.findForbidden'),
+        actions: (
+          <>
+            {can && (
+              <button className={`${BTN} ${free ? 'f-btn-ember' : ''}`} disabled={!free} onClick={() => on.wear(h.cls, id)}>
+                {t('find.wear')}
+              </button>
+            )}
+            {!isRune(id) && give(id)}
+          </>
+        ),
+      };
+    }),
+  ];
+}
+
+export function Finds(props: FindsProps) {
+  if (!hasFinds(props.h)) return null;
+  const rows = findRows(props);
   return (
     <section className="mt-4 first:mt-0">
       <h3 className="f-kicker mb-2">{t('find.title')}</h3>
-      {hint && <p className="mb-2 text-[0.74rem] leading-snug text-[#a8977a] italic">{hint}</p>}
-      {worn.length > 0 && (
-        <ul className="grid gap-2.5">
-          {worn.map((slot) => (
-            <Row key={slot} id={f.worn[slot]!} note={t(`find.slot.${slot}`)}>
-              <button className={BTN} disabled={!free} onClick={() => on.shed(h.cls, slot)}>
-                {t('find.shed')}
-              </button>
-            </Row>
-          ))}
-        </ul>
-      )}
-      {f.pack.length > 0 && (
-        <>
-          <Kicker>{t('find.pack')}</Kicker>
-          <ul className="grid gap-2.5">
-            {f.pack.map((p) => {
-              const err = use?.mine ? use.error(p.id) : null;
-              const can = Boolean(use?.mine && !err);
-              return (
-                <Row key={p.id} id={p.id} note={packNote(p.id, p.left, p.ready)} why={err && err !== 'err.findResting' ? t(err) : undefined}>
-                  {use && (
-                    <button className={`${BTN} ${can ? 'f-btn-ember' : ''}`} disabled={!can} onClick={() => use.use(p.id)}>
-                      {t('find.use')}
-                    </button>
-                  )}
-                  {give(p.id)}
-                </Row>
-              );
-            })}
-          </ul>
-        </>
-      )}
-      {f.spare.length > 0 && (
-        <>
-          <Kicker>{t('find.spare')}</Kicker>
-          <ul className="grid gap-2.5">
-            {f.spare.map((id, i) => {
-              const can = wearable(h.cls, id);
-              return (
-                <Row key={`${id}${i}`} id={id} note={t(`find.slot.${slotOf(FINDS[id])!}`)} why={can ? undefined : t('err.findForbidden')}>
-                  {can && (
-                    <button className={`${BTN} ${free ? 'f-btn-ember' : ''}`} disabled={!free} onClick={() => on.wear(h.cls, id)}>
-                      {t('find.wear')}
-                    </button>
-                  )}
-                  {!isRune(id) && give(id)}
-                </Row>
-              );
-            })}
-          </ul>
-        </>
-      )}
+      {props.hint && <p className="mb-2 text-[0.74rem] leading-snug text-[#a8977a] italic">{props.hint}</p>}
+      {(['worn', 'pack', 'spare'] as const).map((group) => {
+        const list = rows.filter((r) => r.group === group);
+        return (
+          list.length > 0 && (
+            <Fragment key={group}>
+              {group !== 'worn' && <Kicker>{t(`find.${group}`)}</Kicker>}
+              <ul className="grid gap-2.5">
+                {list.map((r) => (
+                  <Row key={r.key} id={r.id} note={r.note} why={r.why}>
+                    {r.actions}
+                  </Row>
+                ))}
+              </ul>
+            </Fragment>
+          )
+        );
+      })}
     </section>
   );
 }
