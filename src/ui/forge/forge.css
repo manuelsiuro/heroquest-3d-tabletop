@@ -142,14 +142,14 @@
     filter: brightness(0.92);
   }
   .f-btn:disabled {
-    color: #83755f;
+    color: #b5a68c;
     text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.9);
-    filter: saturate(0.4) brightness(0.72);
+    filter: saturate(0.4) brightness(0.78);
   }
   .f-btn-icon {
     padding: 0;
-    width: 46px;
-    min-width: 46px;
+    width: 2.875rem;
+    min-width: 2.875rem;
   }
   /* a bare icon button (close), no plate */
   .f-ghost {
@@ -157,8 +157,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
     flex-shrink: 0;
     color: #bfa985;
     transition: color 0.15s, filter 0.15s, transform 0.1s;
@@ -304,11 +304,11 @@
   }
   .f-slot:disabled,
   .f-slot[aria-disabled="true"] {
-    color: #7d6f5c;
+    color: #948570;
   }
   .f-slot:disabled svg,
   .f-slot[aria-disabled="true"] svg {
-    color: #5b5044;
+    color: #75685a;
   }
   .f-slot.is-primary:not(:disabled) {
     --frame: var(--frame-ember);
@@ -335,8 +335,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    width: 46px;
-    height: 46px;
+    width: 2.875rem;
+    height: 2.875rem;
     border-radius: 50%;
     background:
       radial-gradient(circle at 40% 30%, rgba(255, 220, 170, 0.18), transparent 55%),
@@ -351,8 +351,8 @@
 
   /* ink on parchment, by tone */
   .f-ink-info { color: #2e1d0e; }
-  .f-ink-combat { color: #7d2c0c; }
-  .f-ink-danger { color: #8f160c; }
+  .f-ink-combat { color: #74280a; }
+  .f-ink-danger { color: #82120a; }
   .f-ink-treasure { color: #6a4606; }
   .f-ink-magic { color: #4a2a7e; }
   .f-ink-victory { color: #2c5a1a; }
