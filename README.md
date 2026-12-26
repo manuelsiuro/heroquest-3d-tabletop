@@ -875,10 +875,11 @@ apart from the campaign's save. `editor/README.md` has the rest.
 
 - `vite-sw.ts` writes `sw.js` at build time. Its cache is named `ashen-<build hash>`, and
   older `ashen-` caches are deleted when a new version activates. A boot guard
-  (`window.__ashenBooted`) reloads from the network if a cached copy fails to start.
+  (`window.__ashenBooted`) reloads from the network if a cached copy fails to start (never while its
+  files are still loading, nor without a server; the models and music kept stay).
 - The build's own files, without the models and the music, are stored when the app installs. The
   figures and the music (`ashen-media-v1`) are kept the first time they are loaded, or all together
-  from Settings: do that to start any quest offline. A new version is downloaded in the background: if it is
+  from Settings: do that, with the creatures too, to start any quest offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
   banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
   update under way until the page reloads, and reloads at once when another tab has already

@@ -89,7 +89,8 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     a.href = url;
     a.download = `ashen-vaults-save-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // (some browsers read the file only after the click)
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
     audio.play('click');
   };
   const onImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -97,13 +98,14 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     e.target.value = '';
     if (!f) return;
     const text = await f.text();
-    if (importSaveData(text)) {
+    const done = importSaveData(text);
+    if (done === 'ok') {
       reloadSettings();
       setSaveMsg(t('settings.importOk'));
       audio.play('buy');
       onReset();
     } else {
-      setSaveMsg(t('settings.importFail'));
+      setSaveMsg(t(done === 'full' ? 'settings.importFull' : done === 'version' ? 'settings.importOld' : 'settings.importFail'));
       audio.play('error');
     }
   };
@@ -232,7 +234,7 @@ function OfflinePack({ label, deep }: { label: string; deep: boolean }) {
       <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
         {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : label}
       </button>
-      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
+      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t(deep ? 'settings.offlineDone' : 'settings.offlineHalf')}</span>}
       {at.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
     </div>
   );

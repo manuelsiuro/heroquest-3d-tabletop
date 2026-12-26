@@ -6,7 +6,7 @@ import type { EventCardId } from '../../content/events';
 import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
 import { SKILLS } from '../../content/skills';
-import { Campaign, finishQuest } from '../../engine/campaign';
+import { type Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { weatherOver } from '../../content/world/weather';
 import {
@@ -35,7 +35,7 @@ import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
-import { SLOT_STORE, type QuestSave, type QuestStore } from '../../game/storage';
+import { type QuestSave, type QuestStore } from '../../game/storage';
 import { newTally, tally, type Tally } from '../../engine/tally';
 import { messageKey, t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
@@ -107,10 +107,13 @@ export function Game(props: {
   start: GameState;
   campaign: Campaign;
   resume: QuestSave | null;
-  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). Only the slot's quest changes the campaign. */
+  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). */
   store: QuestStore | null;
   onExit(): void;
-  onEnd(end: QuestEnd, next: Campaign): void;
+  /** The quest is won or lost: called at once, before its last action plays on the table (which the player may leave). */
+  onOver?(end: QuestEnd): void;
+  /** The table is still again: time for the results. */
+  onEnd(end: QuestEnd): void;
   onHelp(): void;
   onSettings(): void;
 }) {
@@ -136,6 +139,7 @@ export function Game(props: {
   // the chronicle as saved with each step (the state above is what renders)
   const logRef = useRef(log);
   const [banner, setBanner] = useState<BannerState | null>(null);
+  const bannerId = useRef(0);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
@@ -267,9 +271,11 @@ export function Game(props: {
         new Promise<void>((done) => {
           const st = settingsRef.current;
           const dur = st.reducedMotion ? 700 : st.fast ? 900 : 1400;
-          setBanner({ text, tone, id: Date.now(), ms: dur });
+          const id = ++bannerId.current;
+          setBanner({ text, tone, id, ms: dur });
           setTimeout(() => {
-            setBanner(null);
+            // (a later banner may be up by now)
+            setBanner((b) => (b?.id === id ? null : b));
             done();
           }, dur);
         }),
@@ -281,8 +287,12 @@ export function Game(props: {
   // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
   const tallyRef = useRef<Tally>(props.resume?.tally ?? { ...newTally(), ...(props.resume ? { partial: true } : {}) });
   const lootGold = useRef(props.resume ? lootGoldOf(log) : 0);
-  const finish = useCallback(
-    (end: GameState) => {
+  const onOverRef = useRef(props.onOver);
+  onOverRef.current = props.onOver;
+  const onEndRef = useRef(props.onEnd);
+  onEndRef.current = props.onEnd;
+  const over = useCallback(
+    (end: GameState): QuestEnd => {
       const won = end.phase === 'won';
       const gold = Math.max(0, end.heroes.reduce((a, hh) => a + (hh.alive ? hh.gold : 0), 0) - startGold.current);
       const result: QuestEnd = {
@@ -297,16 +307,11 @@ export function Game(props: {
         },
         tally: tallyRef.current,
       };
-      store?.clear();
-      const baseCamp = store !== SLOT_STORE ? props.campaign : finishQuest(props.campaign, end, quest.reward);
-      const nextCamp = store === SLOT_STORE && won && end.offer ? { ...baseCamp, pendingTrinket: end.offer } : baseCamp;
-      props.onEnd(result, nextCamp);
+      onOverRef.current?.(result);
+      return result;
     },
-    [props, quest.reward, store]
+    []
   );
-
-  const finishRef = useRef(finish);
-  finishRef.current = finish;
   // the pause before the results; the player may leave the quest during it
   const endTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(endTimer.current), []);
@@ -322,6 +327,8 @@ export function Game(props: {
       const st = settingsRef.current;
       let round = prev.round;
       tally(tallyRef.current, res.events, res.state);
+      for (const e of res.events) if (e.t === 'gather') lootGold.current += e.gold;
+      const ended = res.state.phase === 'won' || res.state.phase === 'lost' ? over(res.state) : null;
       // the chronicle's memory of this step (an event card and the lines it leads to)
       const nar = newNarration();
       const onEvent = (e: GameEvent) => {
@@ -334,7 +341,6 @@ export function Game(props: {
         }
         if (e.t === 'phase') setFoesTurn(e.phase === 'enemies');
         if (e.t === 'roll') rollRef.current = e;
-        if (e.t === 'gather') lootGold.current += e.gold;
         if (e.t === 'dread') setLiveDread(e.value);
         // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
         if (e.t === 'message') {
@@ -378,10 +384,10 @@ export function Game(props: {
       audio.setBoss(bossAudioLevel(res.state, vis, b.w));
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
-      if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
+      if (ended) endTimer.current = window.setTimeout(() => onEndRef.current(ended), 900);
       else store?.save({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current, tally: tallyRef.current });
     },
-    [hooks, finish, setDiceCaption, setEventCard, tray, world]
+    [hooks, over, setDiceCaption, setEventCard, tray, world]
   );
 
   /** Carries out an action; its events (null: refused, or a step still plays). */
@@ -473,7 +479,7 @@ export function Game(props: {
     const globals = {
       __world: world.current,
       __state: () => sRef.current,
-      __win: () => finishRef.current({ ...structuredClone(sRef.current), phase: 'won' }),
+      __win: () => onEndRef.current(over({ ...structuredClone(sRef.current), phase: 'won' })),
     };
     Object.assign(window, globals);
     devBridge.changed();

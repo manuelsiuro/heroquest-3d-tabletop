@@ -25,7 +25,7 @@ import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
 import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
 import { TRINKETS, Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
-import { changeDread, setTerrainTiles } from './world';
+import { changeDread, exitTile, setTerrainTiles } from './world';
 
 interface AttackOpts {
   ranged?: boolean;
@@ -348,7 +348,9 @@ function deathThroes(ctx: Ctx, m: MonsterState, killer: HeroState | undefined) {
   const t = traitsOf(m);
   const { s, b } = ctx;
   if (!t || s.phase === 'won' || s.phase === 'lost') return;
-  if (t.leaves && !s.terrain[m.y * b.w + m.x]) setTerrainTiles(ctx, [m.y * b.w + m.x], t.leaves);
+  // (never on the way out: leaving must not burn)
+  const here = m.y * b.w + m.x;
+  if (t.leaves && !s.terrain[here] && here !== exitTile(ctx)) setTerrainTiles(ctx, [here], t.leaves);
   if (t.brood) for (let i = 0; i < t.brood[1]; i++) spawnNear(ctx, t.brood[0] as MonsterType, m.x, m.y, 'ritual');
   if (t.curse && killer) setAil(ctx, killer, ...t.curse);
   if (t.burst) {
