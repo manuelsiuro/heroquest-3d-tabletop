@@ -90,13 +90,13 @@ function placeThings(put: Put) {
   for (const s of [-1, 1]) put('menhir', ...at('crown', s * 2.4, -0.6), { scale: 1.7, turn: s });
 }
 
-/** A tuft of cotton wool, about 1 across the middle: a few round lumps, smooth. */
-function cottonBall(): THREE.BufferGeometry {
+/** A tuft of cotton wool, about 1 across the middle: a few round lumps, smooth, open below (nobody sees there). */
+function cottonBall(fine: boolean): THREE.BufferGeometry {
   const r = rng(31);
   const lumps = [0, 1, 2, 3, 4, 5, 6].map((i) => {
     const a = i * 1.05;
     const s = i ? 0.42 + r() * 0.2 : 0.72;
-    return new THREE.SphereGeometry(s, 10, 6).translate(i ? Math.cos(a) * 0.62 : 0, i ? r() * 0.18 : 0.16, i ? Math.sin(a) * 0.62 : 0);
+    return new THREE.SphereGeometry(s, fine ? 10 : 8, fine ? 5 : 4, 0, Math.PI * 2, 0, Math.PI * 0.62).translate(i ? Math.cos(a) * 0.62 : 0, i ? r() * 0.18 : 0.16, i ? Math.sin(a) * 0.62 : 0);
   });
   return mergePlain(lumps).scale(1, 0.72, 1);
 }
@@ -291,7 +291,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       }
   }
   const cloudMat = own(new THREE.MeshStandardMaterial({ color: '#cfd3da', emissive: '#8790a0', emissiveIntensity: 0.22, roughness: 1 }));
-  const cloud = own(new THREE.InstancedMesh(own(cottonBall()), cloudMat, puffs.length));
+  const cloud = own(new THREE.InstancedMesh(own(cottonBall(o.quality === 'high')), cloudMat, puffs.length));
   cloud.frustumCulled = false;
   scene.add(cloud);
   let clouding = true;

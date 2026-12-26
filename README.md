@@ -4,7 +4,8 @@ A 3D tabletop dungeon crawl beneath fallen Varnhold (in French: *Les Caveaux de 
 Four heroes, rune dice, twenty spells in four schools (a hero carries three of each school they know) and a ten-quest campaign whose rooms are
 held by other creatures in each game; 283 creatures to meet and 243 finds to win, wear and trade
 with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
-own rooms, locks, treasure, side quests and levels for the heroes. A level editor makes more. In English and French. Nothing is downloaded from an asset
+own rooms, locks, treasure, side quests and levels for the heroes; and Harrow Vale, an open-air
+region to travel on a map, with a village to talk in, quests and ambushes. A level editor makes more. In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
 Stable Audio 3 from prompts kept in this repo (`music/`), and the dungeon, its textures, the
 effects and the sound are made by code at run time.
@@ -83,6 +84,8 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
+| A place in Harrow Vale | `PLACE_IDS`, `PLACES`, its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
+| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
@@ -326,6 +329,21 @@ of the Ash Tide (`audio.setDread`), and a tense layer holds while a hall collaps
 (`audio.setCollapse`), with or without the music. The dev dashboard's Soundscape page
 (`/dev/audio.html`) plays each synth ambience at both intensities and measures it (spectral
 centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html`) the loops.
+
+## Harrow Vale (the open air)
+
+The title menu's and the camp's **Harrow Vale** opens a region the campaign's company travels on a
+3D map (`render/vale/land.ts` the land, `valeMap.ts` the map; `ui/screens/Vale.tsx` the screen).
+What the company knows of it is `Campaign.world` (`engine/vale.ts`): the place, the day and its
+four watches, meals, what each place's deed gave, and *facts*: short strings the talks and quests
+add (`take:wolves`, `won:wolves`, `paid:wolves`) and everything else reads. `engine/journey.ts` is
+what the company does there: walk, camp, sleep, eat, pray, forage, dig.
+
+Its boards are ordinary quests under the open sky (the `village`, `forest` and `peaks` settings,
+`OPEN_AIR` in `engine/types.ts`), with ids that say all of it (`content/world/ids.ts`):
+`vale.<quest>@<level>` for a place's own, `wild.<land>@<level>.<seed>` for an ambush, made from its
+id like a delve floor (`content/world/wild.ts`). A `peaceful` board (the village) has no turns to
+fear and is left with `depart`. `scripts/dev/valeRun.ts` gives the bot's win rate on each.
 
 ## The Deep Vaults (generated floors) and big boards
 

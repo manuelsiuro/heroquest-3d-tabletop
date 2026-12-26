@@ -1,6 +1,6 @@
 # Figures, made in Blender
 
-Every figure (the four heroes, the companion, the Deep Vaults' captive, the five traders and the monsters) is a
+Every figure (the four heroes, the companion, the Deep Vaults' captive, the five traders, the five villagers and the monsters) is a
 Blender model built by a Python script. Four things are kept for each:
 
 | File | What it is |
@@ -10,9 +10,10 @@ Blender model built by a Python script. Four things are kept for each:
 | `previews/<id>.jpg` | five renders: front, three-quarter, back, mid-attack, head |
 | `../public/models/<id>.glb` | what the game loads |
 
-The five traders share one script, `figures/traders.py`, and keep no `.blend`. They also have a
+The five traders share one script, `figures/traders.py`, the five villagers of Harrow Vale another,
+`figures/villagers.py`, and neither keeps a `.blend`. They also have a
 portrait, `../public/traders/<id>.webp`: rendered from the unreduced sculpt after the bake
-(`PORTRAIT` in that script frames it) and set on a warm dark ground by the pack step.
+(`PORTRAIT` in each script frames it) and set on a warm dark ground by the pack step.
 
 ## Building
 
@@ -105,9 +106,9 @@ Things the figures taught us:
 
 - the eight clips, the bones the game needs (`root`, `base`, `hips`, `torso`, `head`, `focus`), one
   skeleton and one draw call;
-- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 9 MB for all figures (the
-  twenty-three take about 8.7 MB);
-- the traders are lighter: 8,400 triangles, 320 KB, textures of 768 and 384 px (`LIGHT_FIGURES`);
+- at most 12,000 triangles and 600 KB (the boss: 15,000 and 800 KB), 10 MB for all figures (the
+  twenty-eight take about 9.8 MB);
+- the traders and villagers are lighter: 8,400 triangles, 320 KB, textures of 768 and 384 px (`LIGHT_FIGURES`);
 - textures: 1024 px for the colour map, 512 px for the others;
 - clips that only turn and move bones, with stepped or linear keys (no scale, no spline keys): the
   game plays each clip as an offset from the rest pose;

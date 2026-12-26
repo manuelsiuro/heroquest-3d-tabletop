@@ -82,9 +82,9 @@ export function CampaignScreen(props: {
         </button>
       )}
       {short && !tall && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      <button className="f-btn" onClick={props.onVale}>
+      <button className="f-btn max-sm:w-11 max-sm:!px-0" onClick={props.onVale} aria-label={t('vale.camp')}>
         <Icon name="boots" size={18} />
-        {t('vale.camp')}
+        <span className="max-sm:hidden">{t('vale.camp')}</span>
       </button>
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />

@@ -1637,7 +1637,7 @@ const raw: Record<Key, string> = {
   'settings.tapToConfirm': 'Confirmer les déplacements',
   'settings.plans': 'Montrer les intentions des ennemis',
   'settings.voices': 'Laisser parler les héros',
-  'bark.start.sellsword.1': 'La moitié maintenant, l’autre quand on remonte.',
+  'bark.start.sellsword.1': 'La moitié maintenant, l’autre au retour.',
   'bark.start.runesmith.1': 'Bonne pierre. Mauvais air.',
   'bark.start.ranger.1': 'Restez derrière mes yeux.',
   'bark.start.arcanist.1': 'J’ai lu sur cet endroit. Personne n’a fini le livre.',

@@ -1654,7 +1654,7 @@ export const en = {
   'settings.tapToConfirm': 'Tap to confirm movement',
   'settings.plans': 'Show what foes mean to do',
   'settings.voices': 'Let the heroes speak',
-  'bark.start.sellsword.1': 'Half now, half when we climb back out.',
+  'bark.start.sellsword.1': 'Half now, half when we are back.',
   'bark.start.runesmith.1': 'Good stone. Bad air.',
   'bark.start.ranger.1': 'Stay behind my eyes.',
   'bark.start.arcanist.1': 'I have read about this place. Nobody finished the book.',
