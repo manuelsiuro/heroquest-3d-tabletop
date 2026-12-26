@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { finishQuest, learners, learnTalent, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { learners, learnTalent, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
 import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
 import { getSettings, useSettings } from "./game/settings";
+import { voice } from "./game/voice";
 import { renderPortraits } from "./render/portraits";
 import {
   SLOT_STORE,
@@ -13,7 +14,11 @@ import {
   getActiveSlot,
   loadCampaign,
   loadQuest,
+  keepOurs,
+  onOtherTab,
   onStorageError,
+  questUnderWay,
+  takeTheirs,
   QuestSave,
   saveCampaign,
   setActiveSlot,
@@ -28,7 +33,10 @@ import { RoadScene } from "./ui/camp/Road";
 import { TalentChoice } from "./ui/camp/Talents";
 import { menuStage } from "./ui/stage/menuStage";
 import { dailyOf } from "./engine/daily";
-import { loadBook, saveBook, writeQuest, type Written } from "./game/book";
+import type { Written } from "./game/book";
+import { recordEnd } from "./game/record";
+import { Modal } from "./ui/components/Modal";
+import { useTransient } from "./ui/components/hooks";
 import { PartySetup } from "./ui/screens/PartySetup";
 import { CampaignScreen } from "./ui/screens/Campaign";
 import { Market } from "./ui/screens/Market";
@@ -72,7 +80,7 @@ export type Screen =
   | { id: "descend"; questId: string; mutators?: DelveMutator[] }
   | { id: "journal" }
   | { id: "daily" }
-  | { id: "game"; start: GameState; resume: QuestSave | null; key: number; custom?: boolean; day?: string }
+  | { id: "game"; start: GameState; resume: QuestSave | null; key: number; custom?: boolean; day?: string; /** It is over and recorded, its last action still playing: the company as it set out. */ over?: { before: Campaign; written?: Written } }
   | { id: "results"; end: QuestEnd; before: Campaign; custom?: boolean; day?: string; written?: Written };
 
 export default function App() {
@@ -87,18 +95,24 @@ export default function App() {
   const [update, setUpdate] = useState<null | (() => void)>(null);
   /** The player tapped Reload: the banner shows the update under way until the page reloads. */
   const [updating, setUpdating] = useState(false);
-  const [storageWarn, setStorageWarn] = useState(false);
+  const [storageWarn, setStorageWarn] = useTransient<number>(5000);
+  /** Another tab went on with the slot of the quest on this one's table: the player chooses whose progress stays. */
+  const [taken, setTaken] = useState(false);
   /** A road scene's outcome is on screen (the campaign has moved on already). */
   const [onRoad, setOnRoad] = useState(false);
   /** The talent choice was put off: the war table's button opens it again. */
   const [talentsLater, setTalentsLater] = useState(false);
 
-  useEffect(() => {
-    return onStorageError(() => {
-      setStorageWarn(true);
-      window.setTimeout(() => setStorageWarn(false), 5000);
-    });
-  }, []);
+  useEffect(() => onStorageError(() => setStorageWarn(Date.now())), [setStorageWarn]);
+
+  // between quests everything is stored as it happens, so the other tab's progress is simply shown;
+  // a quest on the table (or its results) would be lost
+  const onTaken = useRef(() => {});
+  onTaken.current = () => {
+    if ((screen.id === "game" || screen.id === "results") && !screen.custom && !screen.day) setTaken(true);
+    else setCampaign(takeTheirs());
+  };
+  useEffect(() => onOtherTab(() => onTaken.current()), []);
 
   // a faint scrape when a mouse passes onto a forged control (not on touch: there is no hover)
   useEffect(() => {
@@ -135,6 +149,12 @@ export default function App() {
   useEffect(() => {
     audio.setVolumes(settings.music, settings.sfx, settings.muted);
   }, [settings.music, settings.sfx, settings.muted]);
+  useEffect(() => {
+    audio.setVoice(settings.voice);
+    voice.enable(settings.voice > 0 && !settings.muted);
+  }, [settings.voice, settings.muted]);
+  // what the last screen was saying stops with it (a cleanup: it runs before the new screen speaks)
+  useEffect(() => voice.stop, [screen.id]);
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = String(
       settings.reducedMotion,
@@ -321,7 +341,7 @@ export default function App() {
       break;
     case "camp": {
       // with a quest still under way the party that counts is the one down there: the road and the talents wait for it
-      const away = loadQuest() !== null;
+      const away = questUnderWay() !== null;
       body = campaign ? (
         <>
           <CampaignScreen
@@ -344,7 +364,7 @@ export default function App() {
       body = campaign ? (
         <Market
           campaign={campaign}
-          away={loadQuest() !== null}
+          away={questUnderWay() !== null}
           onChange={updateCampaign}
           onDone={() => setScreen({ id: screen.back ?? "camp" })}
         />
@@ -362,7 +382,7 @@ export default function App() {
       );
       break;
     case "vale": {
-      const away = loadQuest()?.state ?? null;
+      const away = questUnderWay();
       body = campaign ? (
         <>
           <ValeScreen
@@ -419,7 +439,7 @@ export default function App() {
     }
     case "game": {
       const { custom, day } = screen;
-      const party = day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign());
+      const party = screen.over?.before ?? (day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign()));
       const home: Screen = { id: custom ? "custom" : day ? "daily" : fromMap(party, screen.start.questId) ? "vale" : "title" };
       body = (
         <FigureGate
@@ -443,15 +463,18 @@ export default function App() {
             }}
             onHelp={openHelp}
             onSettings={openSettings}
-            onEnd={(end, next) => {
-              if (!custom && !day) updateCampaign(next);
+            onOver={(end) => {
+              // a scenario of the library changes neither the campaign nor the company's book
+              if (custom) return;
+              const { next, written } = recordEnd(party, end.state, { tally: end.tally, gold: end.stats.gold, day, now: Date.now() });
+              if (!day) setCampaign(next);
+              setScreen({ ...screen, over: { before: party, written } });
+            }}
+            onEnd={(end) => {
               setTalentsLater(false);
               // a walk through the village has no results: back on the map
               if (questById(end.state.questId).peaceful) return setScreen({ id: "vale" });
-              // a scenario of the library is not written in the company's book
-              const written = custom ? undefined : writeQuest(loadBook(), end.state, end.tally, next, { day, gold: end.stats.gold, now: Date.now() });
-              if (written) saveBook(written.book);
-              setScreen({ id: "results", end, before: party, custom, day, written });
+              setScreen({ id: "results", end, before: party, custom, day, written: screen.over?.written });
             }}
           />
         </FigureGate>
@@ -486,14 +509,7 @@ export default function App() {
           onDescend={screen.custom || screen.day ? undefined : descendFrom(screen.end)}
           onPick={(pick) => {
             if (screen.custom || screen.day) return;
-            updateCampaign(
-              finishQuest(
-                screen.before,
-                screen.end.state,
-                questById(screen.end.state.questId).reward,
-                pick,
-              ),
-            );
+            if (campaign?.pendingTrinket) updateCampaign(resolvePendingTrinket(campaign, pick));
           }}
         />
       );
@@ -525,7 +541,38 @@ export default function App() {
             }}
           />
         )}
-        {storageWarn && (
+        {taken && (
+          <Modal
+            title={t("tabs.title")}
+            footer={
+              <>
+                <button
+                  className="f-btn"
+                  onClick={() => {
+                    keepOurs();
+                    setTaken(false);
+                  }}
+                >
+                  {t("tabs.ours")}
+                </button>
+                <button
+                  className="f-btn f-btn-ember"
+                  data-autofocus
+                  onClick={() => {
+                    setCampaign(takeTheirs());
+                    setTaken(false);
+                    resumeQuest();
+                  }}
+                >
+                  {t("tabs.theirs")}
+                </button>
+              </>
+            }
+          >
+            <p>{t("tabs.text")}</p>
+          </Modal>
+        )}
+        {storageWarn !== null && (
           <div className="forge-ui f-plate anim-rise fixed bottom-4 left-1/2 z-[70] -translate-x-1/2 px-4 py-2 text-[0.88rem] text-[#ffb894]" role="alert">
             {t("err.storageFull")}
           </div>

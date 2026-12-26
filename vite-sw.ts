@@ -45,6 +45,8 @@ export function serviceWorker(): Plugin {
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('dev/') && !f.startsWith('editor/'))
         // the catalogue's models and pictures are kept as they are met, or all at once from Settings
         .filter((f) => !f.startsWith('bestiary/') && !f.startsWith('relics/'))
+        // spoken lines are kept once played; only the list of them comes with the game
+        .filter((f) => !(f.startsWith('voice/') && f.endsWith('.ogg')))
         .sort();
       const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
       const shellFiles = files.filter((f) => !isMedia(f));
@@ -77,6 +79,7 @@ const MEDIA_ASSETS = Object.entries(MEDIA).map(([f, v]) => './' + f + '?v=' + v)
 const DEEP_ASSETS = __DEEP_ASSETS__;
 
 const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
+const isVoice = (p) => p.includes('/voice/');
 const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
 
 /** The address a media file is kept under: with the hash of its content. */
@@ -99,7 +102,7 @@ async function kept(media, url) {
   if (hit) return hit;
   const u = new URL(url);
   const v = u.searchParams.get('v');
-  const old = v && !isDeep(u.pathname) && (await media.match(u.origin + u.pathname, { ignoreVary: true }));
+  const old = v && !isDeep(u.pathname) && !isVoice(u.pathname) && (await media.match(u.origin + u.pathname, { ignoreVary: true }));
   if (!old) return undefined;
   const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', await old.clone().arrayBuffer()));
   if (![...sum].map((b) => b.toString(16).padStart(2, '0')).join('').startsWith(v)) return undefined;
@@ -120,7 +123,8 @@ async function mediaFile(e) {
     if (res.status === 200) e.waitUntil(keep(media, url, res.clone()).catch(() => {}));
     return res;
   } catch (err) {
-    const old = await media.match(url, { ignoreSearch: true, ignoreVary: true });
+    // (never an older recording of a spoken line: it may say other words than the screen)
+    const old = !isVoice(url) && (await media.match(url, { ignoreSearch: true, ignoreVary: true }));
     if (old) return old;
     throw err;
   }
@@ -182,12 +186,12 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-async function cacheAllOffline(source, assets) {
+async function cacheAllOffline(source, assets, id) {
   const media = await caches.open(MEDIA_CACHE);
   const total = assets.length;
   let done = 0;
   let failed = 0;
-  const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', done, total, failed });
+  const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', id, done, total, failed });
   post();
   await pool(assets, 4, async (asset) => {
     try {
@@ -208,7 +212,7 @@ async function cacheAllOffline(source, assets) {
 
 self.addEventListener('message', (e) => {
   if (e.data === 'skipWaiting') self.skipWaiting();
-  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.deep ? DEEP_ASSETS : MEDIA_ASSETS));
+  else if (e.data && e.data.type === 'CACHE_ALL_OFFLINE') e.waitUntil(cacheAllOffline(e.source, e.data.deep ? DEEP_ASSETS : MEDIA_ASSETS, e.data.id));
 });
 
 self.addEventListener('fetch', (e) => {

@@ -69,7 +69,10 @@ export class TileOverlay {
       uniforms: { uTime: { value: 0 }, uColorblind: { value: 0 } },
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // glows on a dark floor and still covers a pale one (snow, marble), where light alone would vanish
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
         attribute vec4 aDir;
         attribute float aPat;
@@ -152,7 +155,9 @@ export class TileOverlay {
             }
             alpha = (edge * 0.78 + fill * 0.65 + pat) * pulse;
           }
-          gl_FragColor = vec4(vCol * alpha, 1.0);
+          // a soft dark band under the frame: unseen on a dark floor, a contour on a pale one
+          float band = smoothstep(0.5, 0.8, box) * (1.0 - smoothstep(0.97, 1.0, box));
+          gl_FragColor = vec4(vCol * alpha, min(1.0, alpha * 0.72 + band * 0.3));
         }`,
     });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, n);
@@ -171,7 +176,7 @@ export class TileOverlay {
       colors.set(i, new THREE.Color(c).multiplyScalar(mul));
       pats.set(i, pat);
     };
-    for (const i of h.reach ?? []) set(i, 0xd9a54a, 0.45, 1);
+    for (const i of h.reach ?? []) set(i, 0xe2ac48, 0.56, 1);
     for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8, 2);
     for (const i of h.aoe ?? []) set(i, 0xff6b2b, 0.92, 3);
     for (const i of h.path ?? []) set(i, 0xffd27a, 1.1, 0);

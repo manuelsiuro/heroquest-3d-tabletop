@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Voices · Ashen Vaults dev</title>
+    <style>
+      .voice { margin: 0 0 14px; padding: 10px 12px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: var(--radius-sm); }
+      .voice.is-on { border-color: var(--accent); }
+      .voice h4 { margin: 0 0 2px; }
+      .prompt { margin: 2px 0 8px; color: var(--text-2); font-style: italic; }
+      .said { margin: 2px 0 2px; color: var(--text); }
+      .facts { color: var(--text-2); font: 12px/1.5 var(--mono); }
+      .facts { margin: 0 0 8px; }
+      .use.chosen { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+      #picksText { margin: 6px 0 10px; color: var(--text); font: 12.5px/1.5 var(--mono); user-select: all; }
+      #now { color: var(--accent-strong); font: 12px var(--mono); min-height: 18px; }
+    </style>
+  </head>
+  <body>
+    <main class="dk-doc">
+      <h1>Voices</h1>
+      <p class="dk-lead">Samples of the spoken lines, made on this machine by Qwen3-TTS from written descriptions: nobody was recorded or imitated. For each character, choose a voice in English and one in French, or none.</p>
+      <p>The notes under each line were measured, not heard: a speech recogniser wrote down what it understood, and pace, pitch and level were checked. How it sounds is for you to judge.</p>
+      <div class="dk-sticky">
+        <div class="dk-actions" style="margin: 0 0 6px">
+          <button class="btn is-on" data-lang="en" type="button">English</button>
+          <button class="btn" data-lang="fr" type="button">French</button>
+          <button class="btn" id="all" type="button">Every character in a row</button>
+          <button class="btn" id="bed" type="button">With the game's music</button>
+          <button class="btn btn-ghost" id="stop" type="button">Stop</button>
+        </div>
+        <div id="now"></div>
+      </div>
+      <div id="roles"></div>
+      <section class="dk-card">
+        <h3>Your choices</h3>
+        <p>Copy this line and paste it in the chat.</p>
+        <div id="picksText"></div>
+        <button class="btn" id="copy" type="button">Copy</button>
+      </section>
+    </main>
+    <script type="module" src="./voices.ts"></script>
+  </body>
+</html>

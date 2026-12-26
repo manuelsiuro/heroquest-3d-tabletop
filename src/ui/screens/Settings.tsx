@@ -4,6 +4,7 @@ import { exportSaveData, importSaveData, resetProgress } from '../../game/storag
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
+import { useVoicesExist } from '../../game/voice';
 import { CATALOGUE_MB } from '../../lib/catalogueUrl';
 import { downloadOfflinePack } from '../pwa';
 
@@ -72,6 +73,7 @@ function Segmented<T extends string>({ id, value, options, set }: { id: string; 
 export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset(): void }) {
   useLang();
   const s = useSettings();
+  const voiced = useVoicesExist();
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -87,7 +89,8 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     a.href = url;
     a.download = `ashen-vaults-save-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    // (some browsers read the file only after the click)
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
     audio.play('click');
   };
   const onImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,13 +98,14 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     e.target.value = '';
     if (!f) return;
     const text = await f.text();
-    if (importSaveData(text)) {
+    const done = importSaveData(text);
+    if (done === 'ok') {
       reloadSettings();
       setSaveMsg(t('settings.importOk'));
       audio.play('buy');
       onReset();
     } else {
-      setSaveMsg(t('settings.importFail'));
+      setSaveMsg(t(done === 'full' ? 'settings.importFull' : done === 'version' ? 'settings.importOld' : 'settings.importFail'));
       audio.play('error');
     }
   };
@@ -144,6 +148,11 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.sfx')} id="set-sfx">
         <Slider id="set-sfx" value={s.sfx} set={(v) => updateSettings({ sfx: v })} onRelease={() => audio.play('hit')} />
       </Row>
+      {voiced && (
+        <Row label={t('settings.voice')} id="set-voice">
+          <Slider id="set-voice" value={s.voice} set={(v) => updateSettings({ voice: v })} />
+        </Row>
+      )}
       <Row label={t('settings.mute')} id="set-mute">
         <Toggle id="set-mute" on={s.muted} set={(v) => set({ muted: v })} />
       </Row>
@@ -225,7 +234,7 @@ function OfflinePack({ label, deep }: { label: string; deep: boolean }) {
       <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
         {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : label}
       </button>
-      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
+      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t(deep ? 'settings.offlineDone' : 'settings.offlineHalf')}</span>}
       {at.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
     </div>
   );

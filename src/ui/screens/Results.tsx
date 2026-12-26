@@ -10,6 +10,7 @@ import { bestMoments } from '../../engine/tally';
 import type { Written } from '../../game/book';
 import { DEED_ICON } from '../camp/deedIcons';
 import { audio } from '../../game/audio';
+import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { Icon, IconName } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
@@ -66,6 +67,8 @@ export function Results({
   const delve = parseDelveId(q.id);
   const story = end.won && !custom && !day ? aftermath(q.id) : null;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
+  const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
+  useVoice(words);
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
@@ -107,8 +110,9 @@ export function Results({
           <p className="f-kicker">{questT(q.id, 'title')}</p>
           <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
           <div className="f-rule w-64" aria-hidden="true" />
-          <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-            {day ? t(end.won ? 'daily.won' : 'daily.lost') : story ? t(story) : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
+          {/* dark behind the words: the heroes stand there */}
+          <p className="max-w-md bg-[radial-gradient(closest-side,rgba(8,6,5,0.82)_55%,transparent)] text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
+            {t(words, { n: reward })}
           </p>
           {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
@@ -135,12 +139,12 @@ export function Results({
         </div>
         <div className={half}>
           {written && (written.deeds.length > 0 || written.records.length > 0 || written.newFoes.length > 0) && (
-            <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,76px)] flex-wrap justify-center gap-1.5">
+            <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,4.75rem)] flex-wrap justify-center gap-1.5">
               {written.deeds.map((id) => (
                 <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
                   <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
                   <span>
-                    <span className="f-kicker block !text-[0.66rem]">{t('result.deed')}</span>
+                    <span className="f-kicker block !text-[0.66rem] max-sm:sr-only [@media(max-height:520px)]:sr-only">{t('result.deed')}</span>
                     <span className="block font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
                   </span>
                 </li>
@@ -196,7 +200,7 @@ export function Results({
             {campaign.party.map((p) => {
               const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
               return (
-                <li key={p.cls} className={`flex w-[76px] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[104px]'}`}>
+                <li key={p.cls} className={`flex w-[4.75rem] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
                   <span className="relative flex">
                     <FramedPortrait cls={p.cls} size={tall || sideways ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
                     {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}
@@ -230,13 +234,13 @@ export function Results({
               <button className="f-btn" onClick={onCamp}>
                 {t('result.toCampaign')}
               </button>
-              <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onDescend} data-autofocus>
+              <button className="f-btn f-btn-ember !min-h-[3.25rem] !px-8 text-[1.02rem]" onClick={onDescend} data-autofocus>
                 <Icon name="forward" size={18} />
                 {t('result.descend', { n: delve.floor + 2 })}
               </button>
             </>
           ) : (
-            <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
+            <button className="f-btn f-btn-ember !min-h-[3.25rem] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
               {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : onMap ? 'result.toVale' : 'result.toCampaign')}
             </button>
           )}

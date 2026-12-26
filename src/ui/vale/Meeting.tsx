@@ -7,6 +7,7 @@ import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { cannotSettle, known, type MeetGain } from '../../engine/meeting';
 import { roadGold } from '../../engine/road';
+import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { EFFECT_ICON, effectText, Gain } from '../camp/Road';
 import { Icon, type IconName } from '../forge/icons';
@@ -74,6 +75,8 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
 }) {
   useLang();
   const { riddle, held } = MEETINGS[id];
+  const words = done ? `meet.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `meet.${id}.text`;
+  useVoice(words);
   const box = useRef<HTMLElement>(null);
   // the keys go to what can be done now
   useEffect(() => {
@@ -88,7 +91,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
           <h2 className="f-title text-[1.2rem] sm:text-[1.4rem] leading-tight [@media(max-height:520px)]:!text-[1.05rem]">{t(`meet.${id}`)}</h2>
         </div>
         <p className="text-[0.9rem] leading-[1.3] text-[#e9dabb] sm:text-[1rem] sm:leading-relaxed [@media(max-height:520px)]:!text-[0.88rem] [@media(max-height:520px)]:!leading-snug" aria-live="polite">
-          {done ? t(`meet.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}`) : t(`meet.${id}.text`)}
+          {t(words)}
         </p>
         {done ? (
           <ul className="flex flex-col gap-1.5">

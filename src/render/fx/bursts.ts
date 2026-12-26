@@ -378,6 +378,18 @@ export const BURSTS: Record<BurstKind, (k: FxKit, at: V3, gy: number, c: V3) => 
     });
     return 0.6;
   },
+  scuff: (k, at, gy) => {
+    k.burstP({
+      pool: 'norm', count: 9, at: lift(at, gy + 0.06), spread: 0.24, disc: true, dir: 'hemi',
+      speed: [0.5, 1.2], life: [0.4, 0.7], size: [0.1, 0.15], grow: 2.2, c0: DUST, c1: DUST_END, alpha: 0.42, drag: 3,
+      shape: Shape.Smoke, rotVel: 1, fadeIn: 0.08,
+    });
+    k.burstP({
+      pool: 'norm', count: 8, at: lift(at, gy + 0.08), spread: 0.2, disc: true, dir: 'up', cone: 0.8, speed: [1, 2.1],
+      life: [0.35, 0.55], size: [0.025, 0.045], c0: DUST_END, gravity: -8, drag: 0.6, shape: Shape.Leaf, rotVel: 9,
+    });
+    return 0.5;
+  },
   ash: (k, at) => {
     k.burstP({
       pool: 'norm', count: 40, at: lift(at, at.y + 0.8), spread: 0.6, speed: [0, 0.1], vy: -0.3,

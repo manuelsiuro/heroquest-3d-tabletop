@@ -239,32 +239,59 @@ ${nearCutGlsl('cut', at)}
   return m;
 }
 
+/**
+ * What stands tall on the ground beyond the floor (instanced: steles, dead trees, piers, stalagmites) shrinks
+ * to a stump where it would hide what the view looks at.
+ */
+export function bow<M extends THREE.Material>(m: M, u: CutawayUniforms): M {
+  const prevKey = m.customProgramCacheKey.bind(m);
+  onCompile(m, u, (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uCam;\nuniform vec2 uTarget;\nuniform float uAmount;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  float cut;
+${nearCutGlsl('cut', 'instanceMatrix[3].xz')}
+  transformed *= mix(1.0, ${LOWERED}, cut);
+}
+#endif`
+      );
+  });
+  m.customProgramCacheKey = () => `bow1:${prevKey()}`;
+  return m;
+}
+
 const DOOR_CUT_DECLS = `uniform vec2 uCam;
 uniform vec2 uTarget;
 uniform float uAmount;
 varying vec3 vDoorCutWorld;`;
 
-const doorCutClipGlsl = (darken: boolean) => `{
+/** Where a lowered door is cut: proud of the wall's stub, so a way out in the near wall still reads as a door. */
+const DOOR_CUT_HEIGHT = 0.42;
+
+/** `top`: where the door is cut when its wall is down. */
+const doorCutClipGlsl = (top: number) => `{
   vec2 dcToCam = normalize(uCam - uTarget);
   vec2 dcRel = vDoorCutWorld.xz - uTarget;
   float dcAhead = dot(dcRel, dcToCam);
   float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
   float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
-  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${CUT_HEIGHT.toFixed(3)}, dcCut);
-  if (dcCut > 0.01 && vDoorCutWorld.y > dcClipY) discard;${
-    darken
-      ? `
-  if (dcCut > 0.15 && vDoorCutWorld.y > dcClipY - 0.025) gl_FragColor.rgb *= 0.65;`
-      : ''
-  }
+  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${top.toFixed(3)}, dcCut);
+  if (dcCut > 0.01 && vDoorCutWorld.y > dcClipY) discard;
 }`;
 
 /**
  * Fragment-shader clipping cutaway for doors, worked doors and portcullises: instead of squashing
  * the door with `scale.y`, fragments above the cutaway height are discarded cleanly. Works for
- * both standard meshes and `PropBatcher` instanced meshes.
+ * both standard meshes and `PropBatcher` instanced meshes. A door is cut a little higher than its
+ * wall and its cut edge glows like lamplight on wood; a `secret` one is cut level with the wall, unlit,
+ * and so gives nothing away.
  */
-export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms): M {
+export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms, secret = false): M {
+  const top = secret ? CUT_HEIGHT : DOOR_CUT_HEIGHT;
   m.userData.cutaway = u;
   const prevKey = m.customProgramCacheKey?.bind(m);
   onCompile(m, u, (shader) => {
@@ -283,7 +310,7 @@ export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms):
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${DOOR_CUT_DECLS}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(false)}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(top)}`)
       .replace(
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
@@ -293,17 +320,22 @@ export function doorCutaway<M extends THREE.Material>(m: M, u: CutawayUniforms):
   float dcAhead = dot(dcRel, dcToCam);
   float dcSide = abs(dot(dcRel, vec2(-dcToCam.y, dcToCam.x)));
   float dcCut = smoothstep(0.05, 0.6, dcAhead) * (1.0 - smoothstep(6.0, 10.0, dcSide)) * uAmount;
-  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${CUT_HEIGHT.toFixed(3)}, dcCut);
-  if (dcCut > 0.15 && vDoorCutWorld.y > dcClipY - 0.025) gl_FragColor.rgb *= 0.65;
+  float dcClipY = mix(${(WALL_HEIGHT + 0.45).toFixed(3)}, ${top.toFixed(3)}, dcCut);
+  ${
+    secret
+      ? 'if (dcCut > 0.15 && vDoorCutWorld.y > dcClipY - 0.025) gl_FragColor.rgb *= 0.65;'
+      : `gl_FragColor.rgb *= 1.0 + 0.6 * dcCut;
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.36, 0.17, 0.06), 0.8 * dcCut * smoothstep(dcClipY - 0.07, dcClipY - 0.01, vDoorCutWorld.y));`
+  }
 }`
       );
   });
-  m.customProgramCacheKey = () => `doorCut1:${prevKey ? prevKey() : ''}`;
+  m.customProgramCacheKey = () => `doorCut2:${secret}:${prevKey ? prevKey() : ''}`;
   return m;
 }
 
 /** Matching depth material for door shadows so clipped doors stop casting full-height shadows. */
-export function doorCutawayDepth(u: CutawayUniforms): THREE.MeshDepthMaterial {
+export function doorCutawayDepth(u: CutawayUniforms, secret = false): THREE.MeshDepthMaterial {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.userData.cutaway = u;
   onCompile(m, u, (shader) => {
@@ -322,8 +354,8 @@ export function doorCutawayDepth(u: CutawayUniforms): THREE.MeshDepthMaterial {
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${DOOR_CUT_DECLS}`)
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(false)}`);
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${doorCutClipGlsl(secret ? CUT_HEIGHT : DOOR_CUT_HEIGHT)}`);
   });
-  m.customProgramCacheKey = () => 'doorCutDepth1';
+  m.customProgramCacheKey = () => `doorCutDepth2:${secret}`;
   return m;
 }

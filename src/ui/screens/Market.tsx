@@ -79,7 +79,7 @@ export function Market({ campaign, away, onChange, onDone }: { campaign: Campaig
         {heroes}
       </div>
       <div
-        className={`absolute top-0 right-0 bottom-0 flex flex-col ${short ? 'w-[68%] pr-3' : 'w-[min(460px,42%)] pr-5'}`}
+        className={`absolute top-0 right-0 bottom-0 flex flex-col ${short ? 'w-[68%] pr-3' : 'w-[min(28.75rem,42%)] pr-5'}`}
         style={{ paddingTop: `calc(var(--safe-top) + ${short ? 10 : 18}px)`, paddingBottom: `calc(var(--safe-bottom) + ${short ? 10 : 18}px)` }}
       >
         {board}

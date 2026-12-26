@@ -8,7 +8,8 @@ import { enterRoom, eruptVents } from '../src/engine/tide';
 import type { GameState, HeroClass } from '../src/engine/types';
 import { kitFor } from './bot';
 import { flaws } from './fuzz';
-import { hero, ok, of, place, run, sandbox, tile } from './helpers';
+import { ASHGATE } from './fixtures/quests';
+import { hero, ok, of, place, revive, run, sandbox, tile } from './helpers';
 
 describe('a walk cut short on the companion', () => {
   /** The company in the first room of the cartographer's quest, a pit under (3, 2). */
@@ -103,4 +104,22 @@ it('fires marked on ground that fell since leave the chasm a chasm', () => {
 it('foes who join a delve floor for a well-armed company stand on firm ground', () => {
   for (const id of ['delve-long-2-0-5', 'delve-long-1-0-18', 'delve-long-2-1-51', 'delve-long-3-1-69'])
     for (let seed = 1; seed <= 25; seed++) expect(flaws(createGame(questById(id), kitFor(10, seed), seed)), `${id} ${seed}`).toEqual([]);
+});
+
+describe('the way out', () => {
+  it('is never set alight by a creature that dies on it', () => {
+    const s = sandbox(ASHGATE, 1, { quietEvents: true });
+    const [ex, ey] = ASHGATE.exit!;
+    const h = place(s, 'sellsword', ex - 1, ey);
+    h.body = 1;
+    Object.assign(revive(s, 'm1', ex, ey), { type: 'ventneck_wurm', body: 1, maxBody: 1, def: 0 });
+    let after = s;
+    for (let k = 1; after.monsters.some((m) => m.alive) && k < 200; k++) after = step({ ...s, rng: k * 7919 }, { a: 'attack', target: 'm1' }).state;
+    expect(after.monsters.some((m) => m.alive)).toBe(false);
+    expect(after.terrain[ey * boardOfState(s).w + ex]).toBe(0);
+    // the last step home costs nothing
+    const rolled = step(after, { a: 'roll' }).state;
+    const out = step(rolled, { a: 'move', x: ex, y: ey }).state;
+    expect(hero(out, 'sellsword')).toMatchObject({ alive: true, escaped: true });
+  });
 });

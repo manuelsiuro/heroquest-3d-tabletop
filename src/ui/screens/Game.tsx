@@ -6,7 +6,7 @@ import type { EventCardId } from '../../content/events';
 import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
 import { SKILLS } from '../../content/skills';
-import { Campaign, finishQuest } from '../../engine/campaign';
+import { type Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { weatherOver } from '../../content/world/weather';
 import {
@@ -35,9 +35,9 @@ import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
-import { SLOT_STORE, type QuestSave, type QuestStore } from '../../game/storage';
+import { type QuestSave, type QuestStore } from '../../game/storage';
 import { newTally, tally, type Tally } from '../../engine/tally';
-import { t, useLang } from '../../i18n';
+import { messageKey, phaseKey, t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
@@ -47,7 +47,8 @@ import { ActionBar, interactKind, type ActId, type Menu } from '../hud/ActionBar
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
 import { TopBar } from '../hud/TopBar';
-import { createBarker, type Bark } from '../barks';
+import { voice } from '../../game/voice';
+import { barkMs, createBarker, type Bark } from '../barks';
 import { Bubble } from '../hud/Bubble';
 import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coach';
 import { Banner, BannerState } from '../hud/Banner';
@@ -70,7 +71,7 @@ import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
 import { leftUndone } from './game/leftUndone';
-import { pickOutcome, type Met } from './game/pick';
+import { pickOutcome, whyNothing, type Met } from './game/pick';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
 import { LevelMap } from '../hud/LevelMap';
@@ -106,10 +107,13 @@ export function Game(props: {
   start: GameState;
   campaign: Campaign;
   resume: QuestSave | null;
-  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). Only the slot's quest changes the campaign. */
+  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). */
   store: QuestStore | null;
   onExit(): void;
-  onEnd(end: QuestEnd, next: Campaign): void;
+  /** The quest is won or lost: called at once, before its last action plays on the table (which the player may leave). */
+  onOver?(end: QuestEnd): void;
+  /** The table is still again: time for the results. */
+  onEnd(end: QuestEnd): void;
   onHelp(): void;
   onSettings(): void;
 }) {
@@ -135,10 +139,11 @@ export function Game(props: {
   // the chronicle as saved with each step (the state above is what renders)
   const logRef = useRef(log);
   const [banner, setBanner] = useState<BannerState | null>(null);
+  const bannerId = useRef(0);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
-  const [bark, setBark] = useTransient<Bark>(3600);
+  const [bark, setBark] = useTransient<Bark>((b) => barkMs(t(b.key)));
   const [barker] = useState(() => createBarker((b) => settingsRef.current.voices && setBark(b)));
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settingsRef.current.fast ? 2600 : 3800));
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
@@ -148,7 +153,7 @@ export function Game(props: {
   const pointer = useRef({ x: 0, y: 0 });
   const pointerType = useRef<string>('mouse');
   const rootRef = useRef<HTMLDivElement>(null);
-  const [toast, setToast] = useTransient<{ text: string; id: number }>(2600);
+  const [toast, setToast] = useTransient<{ text: string; id: number }>((x) => Math.max(2600, x.text.length * 65));
   const [undoState, setUndoState] = useState<GameState | null>(null);
   const undoRef = useRef<GameState | null>(null);
   /** Ending the turn waits for a yes: what the hero could still do (an i18n key). */
@@ -178,7 +183,7 @@ export function Game(props: {
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
-  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
+  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1536);
   const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -266,9 +271,11 @@ export function Game(props: {
         new Promise<void>((done) => {
           const st = settingsRef.current;
           const dur = st.reducedMotion ? 700 : st.fast ? 900 : 1400;
-          setBanner({ text, tone, id: Date.now(), ms: dur });
+          const id = ++bannerId.current;
+          setBanner({ text, tone, id, ms: dur });
           setTimeout(() => {
-            setBanner(null);
+            // (a later banner may be up by now)
+            setBanner((b) => (b?.id === id ? null : b));
             done();
           }, dur);
         }),
@@ -280,8 +287,12 @@ export function Game(props: {
   // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
   const tallyRef = useRef<Tally>(props.resume?.tally ?? { ...newTally(), ...(props.resume ? { partial: true } : {}) });
   const lootGold = useRef(props.resume ? lootGoldOf(log) : 0);
-  const finish = useCallback(
-    (end: GameState) => {
+  const onOverRef = useRef(props.onOver);
+  onOverRef.current = props.onOver;
+  const onEndRef = useRef(props.onEnd);
+  onEndRef.current = props.onEnd;
+  const over = useCallback(
+    (end: GameState): QuestEnd => {
       const won = end.phase === 'won';
       const gold = Math.max(0, end.heroes.reduce((a, hh) => a + (hh.alive ? hh.gold : 0), 0) - startGold.current);
       const result: QuestEnd = {
@@ -296,16 +307,11 @@ export function Game(props: {
         },
         tally: tallyRef.current,
       };
-      store?.clear();
-      const baseCamp = store !== SLOT_STORE ? props.campaign : finishQuest(props.campaign, end, quest.reward);
-      const nextCamp = store === SLOT_STORE && won && end.offer ? { ...baseCamp, pendingTrinket: end.offer } : baseCamp;
-      props.onEnd(result, nextCamp);
+      onOverRef.current?.(result);
+      return result;
     },
-    [props, quest.reward, store]
+    []
   );
-
-  const finishRef = useRef(finish);
-  finishRef.current = finish;
   // the pause before the results; the player may leave the quest during it
   const endTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(endTimer.current), []);
@@ -321,6 +327,8 @@ export function Game(props: {
       const st = settingsRef.current;
       let round = prev.round;
       tally(tallyRef.current, res.events, res.state);
+      for (const e of res.events) if (e.t === 'gather') lootGold.current += e.gold;
+      const ended = res.state.phase === 'won' || res.state.phase === 'lost' ? over(res.state) : null;
       // the chronicle's memory of this step (an event card and the lines it leads to)
       const nar = newNarration();
       const onEvent = (e: GameEvent) => {
@@ -333,15 +341,23 @@ export function Game(props: {
         }
         if (e.t === 'phase') setFoesTurn(e.phase === 'enemies');
         if (e.t === 'roll') rollRef.current = e;
-        if (e.t === 'gather') lootGold.current += e.gold;
         if (e.t === 'dread') setLiveDread(e.value);
+        // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
+        if (e.t === 'message') {
+          const key = messageKey(e.key, res.state.questId);
+          setToast({ text: t(key), id: Date.now() });
+          voice.say(key);
+        }
         barker.hear(e, res.state);
         // an event card (a quiet one only makes a chronicle line) and a room's surprise
         if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });
         if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
         // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
         if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
-        if (e.t === 'bossPhase') audio.setBoss(2);
+        if (e.t === 'bossPhase') {
+          audio.setBoss(2);
+          voice.say(phaseKey(res.state.monsters.find((m) => m.id === e.id)?.name, 'misc.bossPhase'));
+        }
         const lines = linesFor([e], res.state, round, nar);
         if (lines.length) {
           logRef.current = [...logRef.current.slice(1 - LOG_LINES), ...lines];
@@ -371,10 +387,10 @@ export function Game(props: {
       audio.setBoss(bossAudioLevel(res.state, vis, b.w));
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
-      if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
+      if (ended) endTimer.current = window.setTimeout(() => onEndRef.current(ended), 900);
       else store?.save({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current, tally: tallyRef.current });
     },
-    [hooks, finish, setDiceCaption, setEventCard, tray, world]
+    [hooks, over, setDiceCaption, setEventCard, tray, world]
   );
 
   /** Carries out an action; its events (null: refused, or a step still plays). */
@@ -466,7 +482,7 @@ export function Game(props: {
     const globals = {
       __world: world.current,
       __state: () => sRef.current,
-      __win: () => finishRef.current({ ...structuredClone(sRef.current), phase: 'won' }),
+      __win: () => onEndRef.current(over({ ...structuredClone(sRef.current), phase: 'won' })),
     };
     Object.assign(window, globals);
     devBridge.changed();
@@ -544,6 +560,9 @@ export function Game(props: {
         setGroundTip({ tile: p.tile, x: pointer.current.x, y: pointer.current.y, touch: true });
       } else {
         setGroundTip(null);
+        // a tap that does nothing says why
+        const why = whyNothing(cur, mode, p);
+        if (why) showToast(t(why));
       }
       return;
     }
@@ -812,14 +831,14 @@ export function Game(props: {
   });
 
   // ---------------------------------------------------------------- coach
-  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach) : null;
+  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
 
   if (failed) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center">
         <div className="forge-ui f-panel max-w-md p-6">
           <p className="mb-4">{t('misc.noWebgl')}</p>
-          <button className="f-btn" onClick={props.onExit}>
+          <button className="f-btn f-btn-ember" autoFocus onClick={props.onExit}>
             {t('menu.back')}
           </button>
         </div>
@@ -866,7 +885,7 @@ export function Game(props: {
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
         style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
       >
-        <div ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
+        <div ref={trayRef} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
         {diceCaption && (
           <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}

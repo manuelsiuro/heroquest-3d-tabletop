@@ -2,6 +2,7 @@
 // (with its picture), the trinket, the belt of consumables (usable on the hero's own turn), relic,
 // spells and active effects. Opened by tapping the selected hero's card again, the bag button
 // or the I key. Gear itself is bought from a trader: at the camp, or on the quest's map.
+import { KEYS } from './keys';
 import type { ReactNode } from 'react';
 import { RARE_BELT_ITEMS } from '../../content/items';
 import type { FindId } from '../../content/finds/finds';
@@ -67,7 +68,7 @@ function TrinketSlot({ id, spent }: { id?: TrinketId; spent: boolean }) {
     <div className="flex items-center gap-2.5">
       {id ? <ItemArt id={id} size={54} /> : <ItemArt id="wayfarer_buckle" size={54} className="[&>img]:opacity-20 [&>img]:grayscale" />}
       <div className="min-w-0">
-        <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#7d705e]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
+        <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#9c8c75]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
         <p className="text-[0.76rem] leading-snug text-[#a8977a]">{id ? trinketRule(id) : t('inv.noTrinket')}</p>
         {spent && <p className="text-[0.72rem] leading-snug text-[#d98a5a] italic">{t('inv.sigilSpent')}</p>}
       </div>
@@ -75,14 +76,14 @@ function TrinketSlot({ id, spent }: { id?: TrinketId; spent: boolean }) {
   );
 }
 
-/** A gear slot: the item worn, or a faint ghost of what could go there. */
+/** A gear slot: the item worn, or a faint ghost of what could go there (two to a line on phones). */
 function Slot({ id, slot, ghost }: { id?: ItemId; slot: string; ghost: ItemId }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className={`flex min-w-0 items-center gap-2.5 ${id ? 'max-md:col-span-2' : ''}`}>
       {id ? <ItemArt id={id} size={54} /> : <ItemArt id={ghost} size={54} className="[&>img]:opacity-20 [&>img]:grayscale" />}
       <div className="min-w-0">
         <p className="f-kicker !text-[0.66rem]">{slot}</p>
-        <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#7d705e]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
+        <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#9c8c75]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
         {id && <p className="text-[0.76rem] leading-snug text-[#a8977a]">{itemDesc(id)}</p>}
       </div>
     </div>
@@ -150,7 +151,7 @@ export function Inventory(props: {
   const boons = effects.filter((e) => e.id !== 'relic');
 
   return (
-    <Modal title={t(`hero.${h.id}.name`)} kicker={t('inv.title')} onClose={props.onClose} wide>
+    <Modal title={t(`hero.${h.id}.name`)} kicker={t('inv.title')} onClose={props.onClose} wide closeKey={KEYS.inventory[0]}>
       {/* the company: look at another hero's pack without changing whose turn it is */}
       <div className="mb-4 flex justify-center gap-2" role="tablist" aria-label={t('campaign.party')}>
         {HERO_ORDER.filter((c) => s.heroes.some((x) => x.id === c)).map((c) => (
@@ -237,7 +238,7 @@ export function Inventory(props: {
                         return (
                           <li
                             key={sp.id}
-                            className={`inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${used ? 'text-[#7d705e] line-through' : 'text-[#e8d6b2]'}`}
+                            className={`inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${used ? 'text-[#9c8c75] line-through' : 'text-[#e8d6b2]'}`}
                             title={spellDesc(sp.id)}
                           >
                             <img src={spellPicture(sp.id)} alt="" width={20} height={20} loading="lazy" decoding="async" draggable={false} className={`pointer-events-none shrink-0 select-none ${used ? 'opacity-45 grayscale' : ''}`} />
@@ -249,7 +250,7 @@ export function Inventory(props: {
                     </ul>
                   </div>
                 ))}
-                <p className="text-[0.74rem] text-[#8f8068] italic">{t('spell.once')}</p>
+                <p className="text-[0.74rem] text-[#a08f74] italic">{t('spell.once')}</p>
               </div>
             </Section>
           )}
@@ -257,7 +258,7 @@ export function Inventory(props: {
 
         <div>
           <Section title={t('inv.equipment')}>
-            <div className="grid gap-2.5">
+            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-1">
               <Slot id={eq.weapon} slot={t('inv.slot.weapon')} ghost="short_sword" />
               <Slot id={eq.helm ? 'helm' : undefined} slot={t('shop.slot.helm')} ghost="helm" />
               <Slot id={eq.shield ? 'buckler' : undefined} slot={t('shop.slot.shield')} ghost="buckler" />
@@ -271,17 +272,17 @@ export function Inventory(props: {
 
           <Section title={t('inv.belt')}>
             <ul className="grid gap-2">
-              {belt.map((b) => (
-                <li key={b.id} className={`flex items-center gap-2.5 ${b.n ? '' : 'opacity-70'}`}>
+              {belt.filter((b) => b.n > 0).map((b) => (
+                <li key={b.id} className="flex items-center gap-2.5">
                   <ItemArt id={b.id} size={44} />
                   <div className="min-w-0 flex-1">
                     <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">
                       {t(`item.${b.id}.name`)} <span className="f-num text-[#e8c27a]">×{b.n}</span>
                     </p>
                     <p className="text-[0.74rem] leading-snug text-[#a8977a]">{b.id === 'trap_kit' ? t('inv.trapKit') : BELT_ITEMS.includes(b.id as BeltItem) ? beltRule(b.id as BeltItem) : itemDesc(b.id)}</p>
-                    {b.use && b.n > 0 && mine && !b.can && <p className="text-[0.72rem] leading-snug text-[#d98a5a] italic">{whyNot(b.use)}</p>}
+                    {b.use && mine && !b.can && <p className="text-[0.72rem] leading-snug text-[#d98a5a] italic">{whyNot(b.use)}</p>}
                   </div>
-                  {b.use && b.n > 0 && (
+                  {b.use && (
                     <button
                       className={`f-btn shrink-0 !min-h-11 !px-3 !text-[0.8rem] ${b.can ? 'f-btn-ember' : ''}`}
                       disabled={!b.can}
@@ -294,7 +295,18 @@ export function Inventory(props: {
                 </li>
               ))}
             </ul>
-            {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#8f8068] italic">{notYet}</p>}
+            {/* what the belt could hold: the name alone (its rule is in How to play, and at the traders') */}
+            <ul className={`grid grid-cols-2 gap-x-3 gap-y-1 ${belt.some((b) => b.n > 0) ? 'mt-2.5' : ''}`}>
+              {belt.filter((b) => !b.n).map((b) => (
+                <li key={b.id} className="flex min-w-0 items-center gap-2 text-[0.78rem] leading-tight text-[#9c8c75]" title={b.id === 'trap_kit' ? t('inv.trapKit') : BELT_ITEMS.includes(b.id as BeltItem) ? beltRule(b.id as BeltItem) : itemDesc(b.id)}>
+                  <ItemArt id={b.id} size={30} className="[&>img]:opacity-40 [&>img]:grayscale" />
+                  <span className="min-w-0">
+                    {t(`item.${b.id}.name`)} <span className="f-num">×0</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {!mine && onBoard(h) && <p className="mt-1.5 text-[0.74rem] text-[#a08f74] italic">{notYet}</p>}
           </Section>
           <Finds
             h={h}
@@ -342,7 +354,7 @@ export function Inventory(props: {
         </div>
       </div>
 
-      <p className="mt-4 border-t border-[#3a3029] pt-3 text-[0.74rem] text-[#8f8068] italic">{t('inv.gearNote')}</p>
+      <p className="mt-4 border-t border-[#3a3029] pt-3 text-[0.74rem] text-[#a08f74] italic">{t('inv.gearNote')}</p>
     </Modal>
   );
 }

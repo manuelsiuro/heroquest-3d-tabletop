@@ -771,7 +771,7 @@ export function createStairs(): TorchProp {
     k.add('pitStone', flip(T(new THREE.BoxGeometry(HS * 2, 0.8, 0.5, 1, 1, 1), 0, -0.6, HS + 0.25)), o);
   });
   const b = shell(c.parts, 'stairs');
-  // cold light rising from below: a glow card at the tunnel mouth and rising shafts
+  // cold light rising from below, tall enough to find the way out by: a glow card at the tunnel mouth and rising shafts
   const shaftMat = new THREE.MeshBasicMaterial({
     map: ownTex('shaft', 64, (cx, s) => {
       const g = cx.createLinearGradient(0, s, 0, 0);
@@ -796,9 +796,9 @@ export function createStairs(): TorchProp {
   });
   const shafts = new THREE.Group();
   for (let i = 0; i < 3; i++) {
-    const g = cachedGeo('stair_shaft', () => new THREE.PlaneGeometry(0.7, 1.0));
+    const g = cachedGeo('stair_shaft', () => new THREE.PlaneGeometry(0.72, 2.1));
     const m = new THREE.Mesh(g, shaftMat);
-    m.position.set((i - 1) * 0.15, -0.1, 0.05 + i * 0.05);
+    m.position.set((i - 1) * 0.12, 0.6, 0.02 + i * 0.04);
     m.rotation.y = (i - 1) * 0.6;
     m.renderOrder = 7;
     shafts.add(m);
@@ -820,12 +820,12 @@ export function createStairs(): TorchProp {
   excludeFromOverride(shafts);
   excludeFromOverride(glow);
   b.owned.push(shaftMat, glowMat);
-  const light: LightAnchor = { position: new THREE.Vector3(0, 0.05, 0.15), color: 0x7fb8ff, intensity: 1.4, flicker: 0.08 };
+  const light: LightAnchor = { position: new THREE.Vector3(0, 0.05, 0.15), color: 0x7fb8ff, intensity: 2.2, flicker: 0.08 };
   const prop = finish(b, (_dt, t) => {
     const p = modelsReducedMotion() ? 0.85 : 0.8 + 0.2 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
-    shaftMat.opacity = 0.5 * p;
+    shaftMat.opacity = 0.95 * p;
     glowMat.opacity = 0.55 * p;
-    light.intensity = 1.4 * p;
+    light.intensity = 2.2 * p;
   }) as TorchProp;
   prop.light = light;
   return prop;

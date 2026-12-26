@@ -88,6 +88,47 @@ export function brokenColumn(r: number, h: number, seed: number, segs: number): 
   return g;
 }
 
+/**
+ * A king's head in worn stone, facing +z, about 1 in radius before the beard: heavy brow, shut
+ * eyes, a long nose, moustache and a grooved beard drawn to a point. A sphere pushed into shape.
+ */
+export function carvedHead(cols: number, rows: number): Geo {
+  const g = new THREE.SphereGeometry(1, cols, rows);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  /** A soft bump of width `w` round 0. */
+  const bump = (d: number, w: number) => Math.exp(-(d * d) / (w * w));
+  const step = THREE.MathUtils.smoothstep;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(x);
+    // only the front carries the face
+    const front = step(z, 0.05, 0.45);
+    const beard = step(-y, 0.42, 0.95);
+    let d = 0;
+    // the brow, lower between the eyes, over deep sockets with shut lids
+    d += 0.17 * bump(y - 0.2 - 0.2 * ax, 0.09) * step(0.85 - ax, 0, 0.3);
+    d -= 0.24 * bump(ax - 0.32, 0.17) * bump(y - 0.06, 0.12);
+    d += 0.13 * bump(ax - 0.32, 0.12) * bump(y - 0.02, 0.06);
+    // the nose: from the brow, wider and higher towards its tip, cut under it
+    const tip = step(0.26 - y, 0, 0.42) * step(y, -0.27, -0.2);
+    d += (0.1 + 0.27 * tip) * bump(x, 0.075 + 0.055 * tip) * step(y, -0.27, -0.2) * step(0.32 - y, 0, 0.1);
+    // cheekbones and hollow cheeks
+    d += 0.08 * bump(ax - 0.5, 0.16) * bump(y + 0.12, 0.11);
+    d -= 0.1 * bump(ax - 0.46, 0.13) * bump(y + 0.36, 0.13);
+    // a drooping moustache over a shut mouth
+    d += 0.13 * bump(ax - 0.17, 0.17) * bump(y + 0.33 + 0.22 * ax, 0.06);
+    d -= 0.1 * bump(x, 0.2) * bump(y + 0.46, 0.035);
+    d += 0.07 * bump(x, 0.16) * bump(y + 0.55, 0.06);
+    // the beard's strands
+    d += 0.035 * beard * Math.sin(x * 34 + y * 3);
+    pos.setXYZ(i, x * (1 - 0.18 * beard), y - 1.15 * beard, z + d * front + 0.95 * beard * front);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 export function rock(seed: number): Geo {
   const g = new THREE.IcosahedronGeometry(0.5, 0);
   const rand = rng(seed);

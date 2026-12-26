@@ -122,6 +122,8 @@ export class PlanMarks {
         continue;
       }
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(p.kind, p.hero), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      // beside the head, not on it: over it, the medallion hides the foe's face and the hero behind
+      sprite.center.set(-0.12, 0.3);
       sprite.renderOrder = 8;
       sprite.userData.noAO = true;
       sprite.visible = false;
@@ -145,8 +147,8 @@ export class PlanMarks {
       if (!f || !m.sprite.visible) continue;
       const p = f.rig.root.position;
       const bob = reduced ? 0 : Math.sin(time * 2.2 + k++) * 0.025;
-      m.sprite.position.set(p.x, p.y + f.rig.height + 0.32 + bob, p.z);
-      m.sprite.scale.setScalar(0.46);
+      m.sprite.position.set(p.x, p.y + f.rig.height + 0.02 + bob, p.z);
+      m.sprite.scale.setScalar(0.42);
     }
   }
 

@@ -31,7 +31,7 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
         className="relative flex min-h-0 flex-1 flex-col gap-3 px-4 pt-2 sm:flex-row sm:gap-5 sm:px-6"
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}
       >
-        <nav className="f-panel pointer-events-auto flex max-h-[38%] flex-col p-4 sm:max-h-full sm:w-[320px] sm:shrink-0 [--fw:18px]" aria-label={t('custom.title')}>
+        <nav className="f-panel pointer-events-auto flex max-h-[38%] flex-col p-4 sm:max-h-full sm:w-[20rem] sm:shrink-0 [--fw:18px]" aria-label={t('custom.title')}>
           <div className="scroll-y flex min-h-0 flex-col gap-1 p-1">
           {packs.length === 0 && <p className="p-3 text-[0.9rem] text-[#cdbb98] italic">{t('custom.empty')}</p>}
           {packs.map((p) => {
@@ -80,7 +80,7 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
             </div>
             <div className="px-6 pt-1 pb-7">
               <button
-                className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]"
+                className="f-btn f-btn-ember w-full !min-h-[3.25rem] text-[1.02rem]"
                 onClick={() => {
                   audio.play('select');
                   props.onPlay(sel);
