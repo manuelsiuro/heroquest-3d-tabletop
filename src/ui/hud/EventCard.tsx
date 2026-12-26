@@ -21,7 +21,7 @@ export function EventCard({ card }: { card: EventCardState }) {
       className="pointer-events-none absolute inset-x-0 top-[var(--topbar-h,calc(var(--safe-top)+70px))] z-[25] flex justify-center px-3 max-sm:top-[calc(var(--topbar-h,calc(var(--safe-top)+70px))+82px)]"
       role="status"
     >
-      <div key={card.id} className="forge-ui f-panel anim-rise flex w-[min(340px,100%)] items-start gap-3 py-3 pr-4 pl-3 [--fw:14px]">
+      <div key={card.id} className="forge-ui f-panel anim-rise flex w-[min(21.25rem,100%)] items-start gap-3 py-3 pr-4 pl-3 [--fw:14px]">
         <span className={`f-medal !h-10 !w-10 shrink-0 ${good ? 'text-[#ffcf8a]' : 'text-[#ff8a6a]'}`} aria-hidden="true">
           <Icon name={icon} size={20} />
         </span>

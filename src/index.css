@@ -43,6 +43,10 @@
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
   }
+  /* a big window is looked at from further away: everything grows with it, from about 1536 px wide */
+  html {
+    font-size: clamp(100%, min(1.0416vw, 1.852vh), 26px);
+  }
   /* a phone on its side: nothing under the camera's notch */
   #root {
     box-sizing: border-box;

@@ -1,7 +1,7 @@
 import { QuestDef } from '../../engine/types';
 import { validateQuest } from '../../engine/validate';
 import { generateFloor } from '../delve/generate';
-import { parseDelveId } from '../delve/spec';
+import { isDelve, parseDelveId } from '../delve/spec';
 import { parseWorldId } from '../world/ids';
 import { VALE } from '../world/places';
 import { WORLD_QUESTS } from '../world/quests';
@@ -33,6 +33,9 @@ export function registerCustomQuest(q: QuestDef): void {
 export function unregisterCustomQuest(id: string): void {
   customQuests.delete(id);
 }
+
+/** Whether `id` is one of the game's own: a written quest, a place of the vale, a delve floor. */
+export const isGameQuest = (id: string): boolean => QUESTS.some((q) => q.id === id) || parseWorldId(id) !== null || isDelve(id);
 
 /** A written quest, a custom scenario, a place of the vale at a level, or a delve floor (made from its id the first time it is asked for). */
 export function questById(id: string): QuestDef {

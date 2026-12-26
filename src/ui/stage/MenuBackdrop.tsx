@@ -21,6 +21,7 @@ export function MenuBackdrop() {
       const q = settings.quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high') : settings.quality;
       const s = createTitleScene(canvas.current, { reducedMotion: settings.reducedMotion, quality: q });
       scene.current = s;
+      setFailed(false);
       menuStage.attach(s);
     } catch {
       setFailed(true);

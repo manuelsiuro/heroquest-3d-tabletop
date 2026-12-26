@@ -11,8 +11,7 @@ export const delve = {
     const to = `hero:${e.hero}`;
     const at = world.tileOf(to);
     if (at) world.face(from, at[0], at[1]);
-    const d = world.anim(from, 'shoot');
-    await pause(d * 0.5);
+    await cx.strike(from, 'shoot');
     hooks.sound('web');
     const flight = world.fx.bolt('web', world.chest(from), world.chest(to));
     await pause(flight * 0.9);

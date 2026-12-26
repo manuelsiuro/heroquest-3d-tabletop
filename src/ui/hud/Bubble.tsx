@@ -28,7 +28,7 @@ export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | n
     return () => cancelAnimationFrame(frame);
   }, [bark, world]);
   return (
-    <div ref={ref} className="pointer-events-none absolute top-0 left-0 z-20 w-max max-w-[min(250px,64vw)]" style={{ visibility: 'hidden' }} role="status">
+    <div ref={ref} className="pointer-events-none absolute top-0 left-0 z-20 w-max max-w-[min(15.625rem,64vw)]" style={{ visibility: 'hidden' }} role="status">
       <div key={bark.id} className="hero-bubble" style={{ animationDuration: `${barkMs(t(bark.key))}ms` }}>
         {t(bark.key)}
       </div>

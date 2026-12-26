@@ -43,7 +43,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
@@ -132,8 +132,9 @@ exactly one model for each.
 - `src/render/models/gltfRig.ts` turns a loaded model into a figure on the board: it plays
   the clips and adds the hit flash, the highlight ring, the contact shadow, the boss aura
   and the ash dissolve; the setting's stage light, the rim of the base (the hero's colour; red
-  and notched for a foe), and the drive and knock-back of a blow. A blow lands at `STRIKE_AT` of
-  the attack clip (`models/motion.ts`). Figures off screen are not drawn.
+  and notched for a foe), and the drive and knock-back of a blow. Each model's
+  blow, shot and cast land when its own clip's fastest stroke arrives (`beatOf` in `models/motion.ts`,
+  measured as it loads; handlers wait for it with `cx.strike`). Figures off screen are not drawn.
 - A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`, which
   `npm run models` passes to Blender), a script in `blender/figures/`, and its place in the
   rules (`HeroClass` or `MonsterType` in `src/engine/types.ts`, then `src/content`).
@@ -182,12 +183,17 @@ camera moves instant without shake or slow motion, and halves every particle eff
 density in `src/render/fx/fx.ts` (the tier's share, halved) counts every burst, stream and
 trail.
 
+What is not explored lies under a veil (`src/render/scene/veil.ts`): dim rock or ruin and drifting mist
+in the setting's colours, a picture made from the view ray alone, so nothing of the layout shows in it.
+The fog of war paints it over hidden tiles and a backdrop fills the rest of the screen; in the open air
+unexplored land lies under haze instead.
+
 Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
 `src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU); a Deep Vaults carved
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
-are cut a little above the stub (a secret one level with it); steles, dead trees and other tall things beyond the floor shrink (`bow`, `scene/cutaway.ts`). A doorway's stone frame is the end of its walls, so no wall post
+are cut a little above the stub (a secret one level with it); steles, dead trees and other tall things beyond the floor shrink (`bow`, `scene/cutaway.ts`), and tall furniture in front of the party fades above its foot (`tallFade`). A doorway's stone frame is the end of its walls, so no wall post
 is built at its sides (it would poke through the frame's head), and an open door stops at 85°
 so its leaf stays clear of a side wall that starts at the jamb.
 
@@ -225,6 +231,22 @@ An action that cannot be done now is greyed but still takes a press, and a messa
 Undo stands in the place of Roll, so the other actions never move. While the foes play, the
 bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leaves the board its
 keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
+It starts open only from 1536px wide: on narrower windows it would cover the board. A tap the board
+has no answer for says why (`whyNothing` in `screens/game/pick.ts`: no foe in reach, too far). A
+dialog opened by a key closes on the same key (`closeKey` of `Modal`: M the map, I the bag).
+
+A tip opened by a finger stands beside what it tells of, clear of the panels (`placeTip.ts`), and says why
+the tap did nothing; on a phone on its side the tutorial tip makes room for it.
+
+The view keeps the acting hero in sight, clear of the panels (`useFollowHero`). When the next thing
+to do is off screen, a small pointer at the edge shows where (`src/ui/hud/GoalPointer.tsx`); a tap moves
+the view there. `nextSpot` in `screens/game/goal.ts` chooses it, only from what the company has found:
+the goal once seen, else the nearest closed door, else the edge of the explored ground. There is none in
+a fight, in a village or during a question.
+
+The root font size grows with the window from about 1536×864, up to 26px (`src/index.css`), and the
+whole interface with it. So sizes in `src/ui` are in rem: `rem(px)` in `src/ui/forge/rem.ts` for a
+size drawn at 16px, `uiScale()` where code measures in pixels.
 
 Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,
 Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a
@@ -238,7 +260,8 @@ trinket, the belt, the bags, spells, relic and active effects. A trinket bonus t
 fights (against a foe at full Body, against arrows) is listed under its stat but left out of
 the total. On a hero's turn, belt
 items and finds are used from there, finds put on or taken off, and handed to another
-hero (`src/ui/hud/Finds.tsx`). Plain gear is bought and sold with the traders.
+hero (`src/ui/hud/Finds.tsx`). On a phone all that is worn and carried stands in one grid of pictures, and
+a tap tells of one, with its buttons, at the foot of the dialog (`src/ui/hud/PackGrid.tsx`). Plain gear is bought and sold with the traders.
 
 The top bar also carries the Ash Tide gauge (`src/ui/hud/TideGauge.tsx`; the round medal
 shows from 640 px up), and while a hall collapses a red strip under it gives the distance to
@@ -333,7 +356,7 @@ settings) and a percussion loop for combat, generated with Stable Audio 3 in Com
 (`music/README.md` has the prompts, and how to make or replace a track). `src/game/music.ts`
 plays them: it cross-fades between settings, loops only the seamless inner part of each file,
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
-kept on the device once it has played, or all of them from Settings (about 13 MB).
+kept on the device once it has played, or all of them with the offline download in Settings.
 
 `src/game/soundscape.ts` builds a synth background from oscillators and noise: a low drone, an
 ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Under the music it
@@ -406,7 +429,8 @@ beacon lit; a company that scouted the roads knows for certain. Food that will n
 `content/world/meetings.ts`): when and where they stand, two things to do about them, what each costs, its
 odds and what it brings. `engine/meeting.ts` settles it; the luck is the campaign's own. A `mark` leaves a
 `road:<mark>` fact, and some come back because of it (`when`); each is met once. `held`: they are not to be
-walked away from. One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
+walked away from. Those of `SERIES` come back `MEET.days` later, each time with something else, so that a
+long campaign never runs out. The villagers have heard of every mark (`heardOf` in `talks.ts`). One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
 
 **Secret places** (`secret`: the eel weir, the hermit's rock, the dragon's bones) lie at the end of
 footpaths (`path` in `TRACKS`). They are on the map once somebody has told of them (`know:<place>`), or
@@ -450,8 +474,11 @@ bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow
 each watch and weather, as uniforms they all share. `valeMap.ts` ties them to the view, the company and
 the frame loop. Nearly all that moves is moved by its shader; shadows are drawn again only when the view, the light or
 the company change, so whatever lives there has a soft patch under it instead. A normal view is some 50 draw
-calls and 0.3 to 0.55 M triangles on high; trees under thick cloud are left out.
-With the Crown's beacon lit the cloud lifts off the whole vale, on high only: up to 0.9 M triangles.
+calls and 0.15 to 0.3 M triangles on high (0.5 M while it moves and the shadows are drawn again); trees under thick cloud are left out.
+With the Crown's beacon lit the cloud lifts off the whole vale. `woods.ts` keeps that cheap: only the squares of
+the sheet in view are drawn, plainer shapes stand for trees further off and cast all their shadows; the land is
+cut in eight and the city's houses are meshes of their own. While nothing but water and smoke moves the map draws
+fewer pictures a second (`CALM`), and none under a dialog.
 
 The weather (`content/world/weather.ts`) goes by the day alone and changes no rule: `weatherOf(day)` for the
 map, `weatherOn(day, land)` for a board (rain is snow in the peaks), given to the `World` as its `weather`
@@ -875,18 +902,18 @@ apart from the campaign's save. `editor/README.md` has the rest.
 
 - `vite-sw.ts` writes `sw.js` at build time. Its cache is named `ashen-<build hash>`, and
   older `ashen-` caches are deleted when a new version activates. A boot guard
-  (`window.__ashenBooted`) reloads from the network if a cached copy fails to start.
+  (`window.__ashenBooted`) reloads from the network if a cached copy fails to start (never while its
+  files are still loading, nor without a server; the models and music kept stay).
 - The build's own files, without the models and the music, are stored when the app installs. The
   figures and the music (`ashen-media-v1`) are kept the first time they are loaded, or all together
-  from Settings: do that to start any quest offline. A new version is downloaded in the background: if it is
+  with the catalogue from Settings (one button, its size on it): do that to start any quest offline. A new version is downloaded in the background: if it is
   ready when the game starts, it takes over at once; if it arrives while the game is open, a
   banner offers to reload when the player chooses (`src/ui/pwa.ts`); once tapped it shows the
   update under way until the page reloads, and reloads at once when another tab has already
   switched to the new version.
-- A spoken line is kept once it has been read, and is in neither download; its address carries a hash
+- A spoken line is kept once it has been read, and is not in that download; its address carries a hash
   of the file, so a new take replaces the old one.
-- The catalogue's creatures and finds work the same way: a second download in Settings, its size on
-  the button.
+- The catalogue's creatures and finds work the same way.
 - Every model, find's picture and loop is kept under its address with a hash of its content (`?v=`), so a
   rebuilt file is fetched again and the older one dropped; offline, an older one still serves
   (`tests/serviceWorker.test.ts` runs the worker against caches in memory).

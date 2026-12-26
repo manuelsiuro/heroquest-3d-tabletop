@@ -6,7 +6,7 @@ import type { EventCardId } from '../../content/events';
 import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
 import { SKILLS } from '../../content/skills';
-import { Campaign, finishQuest } from '../../engine/campaign';
+import { type Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { weatherOver } from '../../content/world/weather';
 import {
@@ -35,9 +35,9 @@ import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
-import { SLOT_STORE, type QuestSave, type QuestStore } from '../../game/storage';
+import { type QuestSave, type QuestStore } from '../../game/storage';
 import { newTally, tally, type Tally } from '../../engine/tally';
-import { messageKey, t, useLang } from '../../i18n';
+import { messageKey, phaseKey, t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
@@ -54,6 +54,7 @@ import { advanceCoach, Coach, coachDone, coachTip, CoachState } from '../hud/Coa
 import { Banner, BannerState } from '../hud/Banner';
 import { QuestIntro } from '../hud/QuestIntro';
 import { GameMenu } from '../hud/GameMenu';
+import { useShort } from '../stage/menuStage';
 import { GroundTip, groundTipAt } from '../hud/GroundTip';
 import { Inventory, type InventoryUse } from '../hud/Inventory';
 import { EventCard, type EventCardState } from '../hud/EventCard';
@@ -71,7 +72,9 @@ import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
 import { leftUndone } from './game/leftUndone';
-import { pickOutcome, type Met } from './game/pick';
+import { nextSpot } from './game/goal';
+import { pickOutcome, whyNothing, type Met } from './game/pick';
+import { GoalPointer, useFollowHero } from '../hud/GoalPointer';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
 import { LevelMap } from '../hud/LevelMap';
@@ -107,10 +110,13 @@ export function Game(props: {
   start: GameState;
   campaign: Campaign;
   resume: QuestSave | null;
-  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). Only the slot's quest changes the campaign. */
+  /** Where the game is kept as it goes (null, a scenario of the library: nowhere). */
   store: QuestStore | null;
   onExit(): void;
-  onEnd(end: QuestEnd, next: Campaign): void;
+  /** The quest is won or lost: called at once, before its last action plays on the table (which the player may leave). */
+  onOver?(end: QuestEnd): void;
+  /** The table is still again: time for the results. */
+  onEnd(end: QuestEnd): void;
   onHelp(): void;
   onSettings(): void;
 }) {
@@ -136,6 +142,7 @@ export function Game(props: {
   // the chronicle as saved with each step (the state above is what renders)
   const logRef = useRef(log);
   const [banner, setBanner] = useState<BannerState | null>(null);
+  const bannerId = useRef(0);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
@@ -145,7 +152,8 @@ export function Game(props: {
   /** The Ash Tide as a playing step has moved it so far (null: as the state has it). */
   const [liveDread, setLiveDread] = useState<number | null>(null);
   /** Hover or touch tap inspector: tile, screen coords, and whether it was opened by touch. */
-  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number; touch?: boolean } | null>(null);
+  const short = useShort();
+  const [groundTip, setGroundTip] = useState<{ tile: number; x: number; y: number; touch?: boolean; why?: string } | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const pointerType = useRef<string>('mouse');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -179,7 +187,7 @@ export function Game(props: {
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
-  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
+  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1536);
   const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -216,6 +224,8 @@ export function Game(props: {
   // ---------------------------------------------------------------- derived
   const h = s.phase === 'heroes' ? activeHero(s) : null;
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
+  const spot = useMemo(() => nextSpot(s), [s]);
+  useFollowHero(world, h, !busy && !intro);
   const targets = useMemo((): string[] => (h && mode ? modeTargets(s, h, mode) : []), [s, h, mode]);
   // a level's choice waits: the hero it was opened for, else (unless put off this round) the active hero, else the first
   const waiting = s.phase === 'heroes' ? s.heroes.filter((x) => x.alive && pendingPicks(x) > 0) : [];
@@ -267,9 +277,11 @@ export function Game(props: {
         new Promise<void>((done) => {
           const st = settingsRef.current;
           const dur = st.reducedMotion ? 700 : st.fast ? 900 : 1400;
-          setBanner({ text, tone, id: Date.now(), ms: dur });
+          const id = ++bannerId.current;
+          setBanner({ text, tone, id, ms: dur });
           setTimeout(() => {
-            setBanner(null);
+            // (a later banner may be up by now)
+            setBanner((b) => (b?.id === id ? null : b));
             done();
           }, dur);
         }),
@@ -281,8 +293,12 @@ export function Game(props: {
   // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
   const tallyRef = useRef<Tally>(props.resume?.tally ?? { ...newTally(), ...(props.resume ? { partial: true } : {}) });
   const lootGold = useRef(props.resume ? lootGoldOf(log) : 0);
-  const finish = useCallback(
-    (end: GameState) => {
+  const onOverRef = useRef(props.onOver);
+  onOverRef.current = props.onOver;
+  const onEndRef = useRef(props.onEnd);
+  onEndRef.current = props.onEnd;
+  const over = useCallback(
+    (end: GameState): QuestEnd => {
       const won = end.phase === 'won';
       const gold = Math.max(0, end.heroes.reduce((a, hh) => a + (hh.alive ? hh.gold : 0), 0) - startGold.current);
       const result: QuestEnd = {
@@ -297,16 +313,11 @@ export function Game(props: {
         },
         tally: tallyRef.current,
       };
-      store?.clear();
-      const baseCamp = store !== SLOT_STORE ? props.campaign : finishQuest(props.campaign, end, quest.reward);
-      const nextCamp = store === SLOT_STORE && won && end.offer ? { ...baseCamp, pendingTrinket: end.offer } : baseCamp;
-      props.onEnd(result, nextCamp);
+      onOverRef.current?.(result);
+      return result;
     },
-    [props, quest.reward, store]
+    []
   );
-
-  const finishRef = useRef(finish);
-  finishRef.current = finish;
   // the pause before the results; the player may leave the quest during it
   const endTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(endTimer.current), []);
@@ -322,6 +333,8 @@ export function Game(props: {
       const st = settingsRef.current;
       let round = prev.round;
       tally(tallyRef.current, res.events, res.state);
+      for (const e of res.events) if (e.t === 'gather') lootGold.current += e.gold;
+      const ended = res.state.phase === 'won' || res.state.phase === 'lost' ? over(res.state) : null;
       // the chronicle's memory of this step (an event card and the lines it leads to)
       const nar = newNarration();
       const onEvent = (e: GameEvent) => {
@@ -334,7 +347,6 @@ export function Game(props: {
         }
         if (e.t === 'phase') setFoesTurn(e.phase === 'enemies');
         if (e.t === 'roll') rollRef.current = e;
-        if (e.t === 'gather') lootGold.current += e.gold;
         if (e.t === 'dread') setLiveDread(e.value);
         // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
         if (e.t === 'message') {
@@ -348,7 +360,10 @@ export function Game(props: {
         if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
         // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
         if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
-        if (e.t === 'bossPhase') audio.setBoss(2);
+        if (e.t === 'bossPhase') {
+          audio.setBoss(2);
+          voice.say(phaseKey(res.state.monsters.find((m) => m.id === e.id)?.name, 'misc.bossPhase'));
+        }
         const lines = linesFor([e], res.state, round, nar);
         if (lines.length) {
           logRef.current = [...logRef.current.slice(1 - LOG_LINES), ...lines];
@@ -378,10 +393,10 @@ export function Game(props: {
       audio.setBoss(bossAudioLevel(res.state, vis, b.w));
       // the tide's drone follows the Ash Tide's level
       audio.setDread(dreadLevel(res.state));
-      if (res.state.phase === 'won' || res.state.phase === 'lost') endTimer.current = window.setTimeout(() => finish(res.state), 900);
+      if (ended) endTimer.current = window.setTimeout(() => onEndRef.current(ended), 900);
       else store?.save({ state: res.state, log: logRef.current, savedAt: Date.now(), startGold: startGold.current, tally: tallyRef.current });
     },
-    [hooks, finish, setDiceCaption, setEventCard, tray, world]
+    [hooks, over, setDiceCaption, setEventCard, tray, world]
   );
 
   /** Carries out an action; its events (null: refused, or a step still plays). */
@@ -473,7 +488,7 @@ export function Game(props: {
     const globals = {
       __world: world.current,
       __state: () => sRef.current,
-      __win: () => finishRef.current({ ...structuredClone(sRef.current), phase: 'won' }),
+      __win: () => onEndRef.current(over({ ...structuredClone(sRef.current), phase: 'won' })),
     };
     Object.assign(window, globals);
     devBridge.changed();
@@ -548,9 +563,15 @@ export function Game(props: {
     if (!out) {
       // Touch tap-to-inspect on non-actionable visible tiles
       if (pointerType.current !== 'mouse' && p.tile != null && cur.explored[p.tile] === 1 && groundTipAt(cur, p.tile) != null) {
-        setGroundTip({ tile: p.tile, x: pointer.current.x, y: pointer.current.y, touch: true });
+        const foe = groundTipAt(cur, p.tile)!.foe;
+        const why = foe && whyNothing(cur, mode, { ...p, figure: `monster:${foe.id}` });
+        // the tip is about this one foe, not about any
+        setGroundTip({ tile: p.tile, ...pointer.current, touch: true, why: why === 'err.noTarget' ? 'err.badTarget' : (why ?? undefined) });
       } else {
         setGroundTip(null);
+        // a tap that does nothing says why
+        const why = whyNothing(cur, mode, p);
+        if (why) showToast(t(why));
       }
       return;
     }
@@ -819,14 +840,14 @@ export function Game(props: {
   });
 
   // ---------------------------------------------------------------- coach
-  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach) : null;
+  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
 
   if (failed) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center">
         <div className="forge-ui f-panel max-w-md p-6">
           <p className="mb-4">{t('misc.noWebgl')}</p>
-          <button className="f-btn" onClick={props.onExit}>
+          <button className="f-btn f-btn-ember" autoFocus onClick={props.onExit}>
             {t('menu.back')}
           </button>
         </div>
@@ -873,9 +894,9 @@ export function Game(props: {
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
         style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
       >
-        <div ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
+        <div ref={trayRef} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
         {diceCaption && (
-          <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
+          <p className="dice-caption forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}
           </p>
         )}
@@ -961,7 +982,11 @@ export function Game(props: {
       )}
 
       {/* (a question over the action bar and the foes' turn come before any lesson) */}
-      {tip && !foesTurn && !endConfirm && !choices && pendingMove == null && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+      {/* a phone on its side has no room for the lesson and a tip */}
+      {tip && !(short && groundTip?.touch) && !foesTurn && !endConfirm && !choices && pendingMove == null && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+
+      {/* (never beside a question or while a target is picked) */}
+      {spot && !busy && !intro && !menu && !mode && !endConfirm && !choices && pendingMove == null && !travelling && !levelMap && !inventory && !meeting && !s.offer && !grower && <GoalPointer spot={spot} world={world} />}
 
       {toast && (
         <div
@@ -984,6 +1009,7 @@ export function Game(props: {
           plans={plans}
           spell={mode?.kind === 'spell' ? mode.spell : undefined}
           onDismiss={() => setGroundTip(null)}
+          onScreen={(x, y) => world.current?.tileOnScreen(x, y) ?? null}
         />
       )}
 

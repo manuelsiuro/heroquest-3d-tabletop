@@ -12,14 +12,14 @@ export function Doing(props: { icon: IconName; label: string; note?: string; cos
   return (
     <button
       ref={props.button}
-      className={`f-btn w-full !justify-start gap-3 !px-4 text-left ${props.main ? 'f-btn-ember !min-h-[52px]' : '!min-h-12'}`}
+      className={`f-btn w-full !justify-start gap-3 !px-4 text-left ${props.main ? 'f-btn-ember !min-h-[3.25rem] [@media(max-height:520px)]:!min-h-11' : '!min-h-12'}`}
       disabled={props.disabled}
       onClick={props.onClick}
     >
       <Icon name={props.icon} size={18} className="shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="block text-[0.95rem] leading-tight">{props.label}</span>
-        {props.note && <span className="block font-[family-name:var(--font-book)] text-[0.82rem] leading-snug font-normal tracking-normal normal-case opacity-85">{props.note}</span>}
+        {props.note && <span className={`block font-[family-name:var(--font-book)] text-[0.82rem] leading-snug font-normal tracking-normal normal-case opacity-85 ${props.disabled ? '' : '[@media(max-height:520px)]:hidden'}`}>{props.note}</span>}
       </span>
       {Boolean(props.cost) && (
         <span className="f-num flex shrink-0 items-center gap-1 text-[0.86rem]">

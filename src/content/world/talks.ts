@@ -61,6 +61,9 @@ const about = (...ids: string[]): TalkNode[] => ids.map((id) => ({ id, sub: true
 /** What they make of something that has happened: said once, before all else, unless it is old news (`old`) by now. */
 const news = (folk: FolkId, id: string, has: string[], old: string[] = []): TalkNode => ({ id, when: { has, not: [`heard:${folk}.${id}`, ...old] }, replies: [{ id: 'on', facts: [`heard:${folk}.${id}`] }] });
 
+/** What they have heard of whom the company met on the roads (meetings.ts), or of a place off them, which is then on the map (`tells`). Said after the news of the story. */
+const heardOf = (folk: FolkId, id: string, when: Condition, tells: string[] = []): TalkNode => ({ id, when: { has: when.has, not: [`heard:${folk}.${id}`, ...tells, ...(when.not ?? [])] }, replies: [{ id: 'on', facts: [`heard:${folk}.${id}`, ...tells] }] });
+
 /** The same question, answered as one of the company's choices went (`<fact>:<way>` leads to `<id>.<way>`). */
 const asIt = (id: string, fact: string, ways: string[]): Reply[] => ways.map((way) => ({ id, when: { has: [`${fact}:${way}`] }, to: `${id}.${way}` }));
 
@@ -87,11 +90,11 @@ const ROUND: Reply[] = [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:
 const SORLEY: Reply[] = [{ id: 'shrine', to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
 
 /** An errand for someone of the vale: each fact it still wants, in turn, and who has it. */
-export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId]>>> = {
+export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId, needs?: string]>>> = {
   flour: [['won:flour', 'reeve']],
   names: [['won:names', 'priest']],
   supper: [['won:supper', 'burner']],
-  tally: [['tally:seen', 'keeper'], ['page:read', 'archivist'], ['won:tally', 'keeper']],
+  tally: [['tally:seen', 'keeper'], ['page:read', 'archivist', 'won:archive'], ['won:tally', 'keeper']],
 };
 
 export const TALKS: Record<FolkId, TalkNode[]> = {
@@ -101,6 +104,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     news('reeve', 'end', ['won:throne']),
     news('reeve', 'smoke', ['won:cinders'], ['won:throne']),
     news('reeve', 'gate', ['won:ashgate'], ['won:cinders']),
+    ...errand('pass', 130).filter((n) => n.id === 'pass.done'),
     { id: 'crown.done', when: { has: ['won:crown'], not: ['paid:crown'] }, replies: [{ id: 'take', facts: ['paid:crown', 'take:crown'], gold: 260, items: ['draught', 'draught'] }] },
     { id: 'flour', when: { has: ['take:flour'], not: ['won:flour'] }, replies: [{ id: 'cart', facts: ['won:flour'] }] },
     // her brother, who kept the beacon and let it go dark: the page as it is written, or only its better half
@@ -115,7 +119,8 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     },
     { id: 'truth', sub: true, replies: [BYE] },
     { id: 'kind', sub: true, replies: [BYE] },
-    ...errand('pass', 130, { when: { has: ['won:wolves'] }, chat: EAST }),
+    heardOf('reeve', 'axle', { has: ['road:axle'] }),
+    ...errand('pass', 130, { when: { has: ['won:wolves'] }, chat: EAST }).filter((n) => n.id !== 'pass.done'),
     ...errand('crown', 260, { when: { has: ['won:pass'] }, chat: EAST }).filter((n) => n.id !== 'crown.done'),
     ...errand('tally', 0, { when: { has: ['paid:crown'] }, chat: EAST }).filter((n) => n.id !== 'tally.done'),
     { id: 'name.truth', when: { has: ['aldith:truth'] }, replies: [...EAST, BYE] },
@@ -131,6 +136,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     news('shepherd', 'dog', ['won:ashgate'], ['won:cinders']),
     news('shepherd', 'blankets', ['paid:flour']),
     ...errand('wolves', 80),
+    heardOf('shepherd', 'wolf', { has: ['road:wolf'] }),
     { id: 'after', when: { has: ['won:crown'] }, replies: [BYE] },
     { id: 'idle', replies: [{ id: 'pass', to: 'pass' }, BYE] },
     { id: 'pass', sub: true, replies: [BYE] },
@@ -141,6 +147,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     news('burner', 'cages', ['won:cartographer'], ['won:cinders']),
     ...errand('burners', 60, { items: ['fire_flask', 'fire_flask', 'lantern_oil'] }),
     { id: 'supper', when: { has: ['take:supper', 'won:burners'], not: ['won:supper'] }, replies: [{ id: 'five', facts: ['won:supper'] }] },
+    heardOf('burner', 'bird', { has: ['paid:burners'] }, ['know:hermit']),
     { id: 'idle', replies: [BYE] },
   ],
   priest: [
@@ -160,6 +167,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     },
     { id: 'given', sub: true, replies: [BYE] },
     { id: 'kept', sub: true, replies: [BYE] },
+    heardOf('priest', 'purse', { has: ['road:robbed'], not: ['road:squared'] }),
     ...errand('sisters', 60).filter((n) => n.id !== 'sisters.done'),
     { id: 'cold', when: { has: ['stone:sold'] }, replies: SORLEY },
     { id: 'warm', replies: SORLEY },
@@ -178,6 +186,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'late', when: { has: ['won:crown'], not: ['met:innkeeper'] }, replies: ROUND },
     { id: 'hello', when: { not: ['met:innkeeper'] }, replies: ROUND },
     { id: 'rumour', sub: true, replies: [BYE] },
+    heardOf('innkeeper', 'eels', { has: ['met:innkeeper', 'paid:barrow'] }, ['know:weir']),
     { id: 'news', sub: true, replies: [{ id: 'round', when: { not: ['know:barrow'] }, cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, BYE] },
     ...about('lanterns'),
     { id: 'after', when: { has: ['won:crown'] }, replies: TAM },
@@ -196,6 +205,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     { id: 'purse.told', sub: true, replies: [BYE] },
     news('keeper', 'beacon', ['won:crown']),
     news('keeper', 'letter', ['won:cartographer'], ['won:cinders']),
+    heardOf('keeper', 'bed', { has: ['road:family'] }),
     { id: 'end', when: { has: ['won:throne'] }, replies: [...asIt('after', 'aldith', ['truth', 'kind']), { id: 'after', when: { not: ['aldith:truth', 'aldith:kind'] }, to: 'after.plain' }, ...KEEPER] },
     { id: 'last', when: { has: ['won:fallinghall'] }, replies: KEEPER },
     { id: 'crowd', when: { has: ['won:archive'] }, replies: KEEPER },
@@ -209,6 +219,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
   ],
   pell: [
     { id: 'hello', when: { not: ['met:pell'] }, replies: [{ id: 'calm', facts: ['met:pell'] }] },
+    heardOf('pell', 'giant', { has: ['road:giant'] }),
     { id: 'end.burned', when: { has: ['won:throne', 'book:burned'] }, replies: PELL },
     { id: 'end.kept', when: { has: ['won:throne', 'book:kept'] }, replies: PELL },
     { id: 'end.book', when: { has: ['won:throne'] }, replies: PELL },
@@ -237,6 +248,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
   odo: [
     { id: 'hello', when: { not: ['met:odo'] }, replies: [{ id: 'walked', facts: ['met:odo'] }] },
     ...favour('supper', 70, ['lantern_oil', 'ember_scroll']),
+    heardOf('odo', 'bones', { has: ['know:bones'] }),
     { id: 'end', when: { has: ['won:throne'] }, replies: ODO },
     { id: 'hall', when: { has: ['won:fallinghall'] }, replies: ODO },
     { id: 'river', when: { has: ['won:sunken'] }, replies: ODO },

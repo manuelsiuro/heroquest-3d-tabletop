@@ -140,7 +140,7 @@ export function PieceCard({ q, index, edit, tools }: CardProps) {
         <CheckField label="Hidden switch" checked={Boolean(p.hidden)} onChange={(on) => edit((q) => updatePiece(q, index, { hidden: on || undefined }))} />
       )}
       {p.type === 'bridge' && (
-        <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)' }}>
+        <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)' }}>
           Spanning {(p.tiles ?? [[p.x, p.y]]).length} tile(s): {(p.tiles ?? [[p.x, p.y]]).map(([x, y]) => `(${x},${y})`).join(', ')}
         </div>
       )}
@@ -184,7 +184,7 @@ export function TriggerCard({ q, index, tools }: Omit<CardProps, 'edit'>) {
   return (
     <div className="ed-card">
       <ObjectHead title={`Trigger: ${tr.id}`} onDelete={tools.onDelete} />
-      <div style={{ fontSize: 11.5, color: 'var(--ed-text-2)' }}>
+      <div style={{ fontSize: '0.71875rem', color: 'var(--ed-text-2)' }}>
         {tr.spawn.length} spawn(s). Open the <b>Events</b> tab for full trigger settings.
       </div>
       <button type="button" className="ed-btn ed-btn-sm" onClick={() => tools.onShowEvents()}>

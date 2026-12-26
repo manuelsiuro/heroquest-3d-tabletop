@@ -1,4 +1,5 @@
 // Small inline SVG art: hero crests, rune faces, school icons. Original designs.
+import { rem } from '../forge/rem';
 import type { Face, HeroClass, School } from '../../engine/types';
 import { HEROES } from '../../content/heroes';
 
@@ -15,7 +16,7 @@ export function Crest({ cls, size = 40 }: { cls: HeroClass; size?: number }) {
     arcanist: 'M32 8 L39 18 L32 28 L25 18 Z M30.5 28 H33.5 V56 H30.5 Z',
   };
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    <svg width={rem(size)} height={rem(size)} viewBox="0 0 64 64" aria-hidden="true">
       <defs>
         <radialGradient id={`cg-${cls}`} cx="50%" cy="35%" r="70%">
           <stop offset="0" stopColor={c} stopOpacity="0.95" />
@@ -33,7 +34,7 @@ const FACE_COLORS: Record<Face, string> = { blade: '#c0392b', sun: '#e3a62f', mo
 export function RuneFace({ face, size = 22, shapes }: { face: Face; size?: number; shapes?: boolean }) {
   const col = FACE_COLORS[face];
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <svg width={rem(size)} height={rem(size)} viewBox="0 0 32 32" aria-hidden="true">
       <rect x="1.5" y="1.5" width="29" height="29" rx="6" fill="#efe4cc" stroke="#6b5a40" strokeWidth="1.5" />
       {shapes && face === 'sun' && <circle cx="16" cy="16" r="12.5" fill="none" stroke={col} strokeWidth="1.2" />}
       {shapes && face === 'moon' && <rect x="4" y="4" width="24" height="24" fill="none" stroke={col} strokeWidth="1.2" />}
@@ -65,7 +66,7 @@ export function SchoolIcon({ school, size = 20 }: { school: School; size?: numbe
     grove: 'M16 3 C26 8 28 20 16 29 C4 20 6 8 16 3 Z M15.2 8 H16.8 V28 H15.2 Z',
   };
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
+    <svg width={rem(size)} height={rem(size)} viewBox="0 0 32 32" aria-hidden="true">
       <path d={paths[school]} fill={c} />
     </svg>
   );

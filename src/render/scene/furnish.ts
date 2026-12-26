@@ -24,7 +24,7 @@ import { ROOM_THEMES, type BiomeDef, type RoomTheme } from '../biomes';
 import { isDelve } from '../../content/delve/spec';
 import { DELVE_FLOOR_DECOR, DELVE_WALL_DECOR } from './delveDecor';
 import type { Area, BoardMeshes } from './board';
-import { doorCutaway, doorCutawayDepth } from './cutaway';
+import { doorCutaway, doorCutawayDepth, TALL, tallFade } from './cutaway';
 import { tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
 import type { LightRig } from './lights';
@@ -76,6 +76,8 @@ const VIGNETTES: Partial<Record<RoomTheme, FloorDecor[][]>> = {
   throne: [['urn', 'candles', 'ash_pile']],
 };
 
+const BOX = new THREE.Box3();
+
 export class Furnishings {
   readonly doors = new Map<string, DoorProp>();
   /** The Deep Vaults' doors (also in `doors`): locked, stuck, rune-sealed, illusory, signed secret ones. */
@@ -101,6 +103,7 @@ export class Furnishings {
   private owned: THREE.BufferGeometry[] = [];
   /** Shared shader-clipped materials for doors and portcullises (keeps PropBatcher batching intact). */
   private doorCutMats = { plain: new Map<THREE.Material, THREE.Material>(), secret: new Map<THREE.Material, THREE.Material>() };
+  private tallMats = new Map<THREE.Material, THREE.Material>();
   private doorDepthMats: { plain?: THREE.MeshDepthMaterial; secret?: THREE.MeshDepthMaterial } = {};
   private b: Board;
   private q: QuestDef;
@@ -218,6 +221,7 @@ export class Furnishings {
     const c = this.world(f.x + (w - 1) / 2, f.y + (h - 1) / 2);
     prop.root.position.copy(c);
     prop.root.rotation.y = (-rot * Math.PI) / 2;
+    this.applyTallFade(prop.root);
     this.place(prop);
     this.furniture.set(i, prop);
     this.collect?.furniture.push(i);
@@ -228,6 +232,29 @@ export class Furnishings {
       const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
       if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, s.kindled.includes(`f${i}`));
     }
+  }
+
+  /** Furniture that can hide a figure fades where it would (cutaway.ts, tallFade). */
+  private applyTallFade(root: THREE.Object3D) {
+    if (BOX.setFromObject(root).max.y < TALL) return;
+    const wrap = (mat: THREE.Material): THREE.Material => {
+      if (mat.transparent) return mat;
+      let hit = this.tallMats.get(mat);
+      if (!hit) {
+        hit = mat.clone();
+        // a clone leaves the shader patches behind
+        hit.onBeforeCompile = mat.onBeforeCompile;
+        hit.customProgramCacheKey = mat.customProgramCacheKey;
+        this.tallMats.set(mat, tallFade(hit, this.boardMeshes.cutaway));
+      }
+      return hit;
+    };
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.userData.noAO) return;
+      const before = o.material;
+      o.material = Array.isArray(before) ? before.map(wrap) : wrap(before);
+      if (o.material !== before) o.userData.noAO = true;
+    });
   }
 
   /** Applies shared fragment-shader cutaway clipping to a door or portcullis root. */
@@ -665,6 +692,8 @@ export class Furnishings {
       cut.forEach((m) => m.dispose());
       cut.clear();
     }
+    this.tallMats.forEach((m) => m.dispose());
+    this.tallMats.clear();
     Object.values(this.doorDepthMats).forEach((m) => m.dispose());
     this.doorDepthMats = {};
   }

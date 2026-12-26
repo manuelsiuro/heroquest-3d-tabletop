@@ -11,8 +11,8 @@ import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass 
 import { boardOfState, monsterById, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { captiveKey } from '../../content/sidequests';
-import { STRIKE_AT } from '../models/motion';
 import type { FigureKey, World } from '../scene/world';
+import type { RigAnim } from '../types';
 import type { DieSpec } from '../dice3d';
 import { t } from '../../i18n';
 import { mirrorEvent } from './mirror';
@@ -93,6 +93,11 @@ export interface AnimCtx {
    * handler ends.
    */
   mirror(e: GameEvent): void;
+  /**
+   * Plays a figure's blow, shot or cast and waits until it lands (its own model's time), or `lead`
+   * of the clip before that. Returns the seconds left until it lands.
+   */
+  strike(key: FigureKey, anim: RigAnim, lead?: number): Promise<number>;
   /** The active hero turns to a piece and works it (a pull, a push, a cut, a shot). */
   heroWorks(tile: [number, number] | null, shotAt?: number): Promise<void>;
   /** Float texts stacked over one figure in this batch rise from a little higher each time. */
@@ -102,6 +107,9 @@ export interface AnimCtx {
   /** Board tile indices as [x, y]. */
   tilesXY(tiles: number[]): Array<[number, number]>;
 }
+
+/** How long before its blow would land a thrown thing leaves the hand, as a share of the clip. */
+export const LET_GO = 0.06;
 
 export const keyOf = (a: Actor): FigureKey =>
   a.kind === 'hero' ? `hero:${a.id}` : a.kind === 'monster' ? `monster:${a.id}` : 'companion';
@@ -144,6 +152,13 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
   const explored = Uint8Array.from(sh.explored);
   const pause = (s: number) => world.wait(s * speed);
   const nameAt = (key: string, row: number) => world.head(key).add(new THREE.Vector3(0, row * 0.42, 0));
+  const strike: AnimCtx['strike'] = async (key, anim, lead = 0) => {
+    const at = world.beat(key, anim);
+    const d = world.anim(key, anim);
+    const early = Math.min(lead, at);
+    await pause(d * (at - early));
+    return d * early;
+  };
   const mirrored = new Set<GameEvent>();
   return {
     world,
@@ -168,6 +183,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
     chainFrom: null,
     pause,
     nameAt,
+    strike,
     async heroWorks(tile, shotAt) {
       const shot = shotAt !== undefined;
       if (sh.phase !== 'heroes' || !tile) return;
@@ -176,8 +192,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
       if (!at) return;
       world.face(hero, tile[0], tile[1]);
       const far = Math.max(Math.abs(at[0] - tile[0]), Math.abs(at[1] - tile[1])) > 1;
-      const d = world.anim(hero, shot && far ? 'shoot' : 'attack');
-      await pause(d * (shot && far ? 0.45 : STRIKE_AT));
+      await strike(hero, shot && far ? 'shoot' : 'attack');
       if (shot && far) {
         hooks.sound('bow');
         const flight = world.fx.bolt('arrow', world.chest(hero), world.chest(tile).setY(shotAt));

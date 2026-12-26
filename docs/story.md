@@ -4,7 +4,7 @@ One page to check every text against. Texts: `src/i18n/en.ts` and `fr.ts`; who s
 
 ## In short
 
-Forty years ago Varnhold died in one night. Its king did not. He lent to everybody and closed no account; then he borrowed too, from something the book does not name, and pledged everyone. What got up again wears his crown and keeps his ledger. This spring he began to collect, Harrow Vale first. Four hired strangers go down, take his fire, then his book, then close the account.
+Forty years ago Varnhold died in one night. Its king did not. He lent to everybody and closed no account; then he borrowed too, from something the book does not name, and pledged the whole city. What got up again wears his crown and keeps his ledger. This spring he began to collect, Harrow Vale first. Four hired strangers go down, take his fire, then his book, then close the account.
 
 **Theme:** debt. What people owe, what they pretend to have forgotten, what can only be given back. Every villager carries one debt; every choice settles it with the truth or with kindness, and both have a price.
 
@@ -35,6 +35,20 @@ Forty years ago Varnhold died in one night. Its king did not. He lent to everybo
 
 The vale's own quests (wolves, kilns, Sisters, barrow, pass, beacon) can be played before or beside it. The beacon leads to Ralf and joins the two.
 
+**The trade in people:** Corwen Oilcoat (*Manteau-ciré*), bounty hunter in an oiled coat, finds them; he leads the raid on the kilns. Dorgan Hidewhip buys them and keeps them in the old mine. Two men, two quests; each dies once.
+
+## On the road
+
+Meetings (`src/content/world/meetings.ts`, texts `meet.<id>`): strangers with a small wish and a long memory. What is done to them is a `road:<mark>` fact, and they come back because of it.
+
+- **Pip Farrow**, peddler: helped (`axle`) he repays; robbed (`robbed`) he brings his cousins.
+- **The quarry giant** (`giant`): let sleep, he says thank you. **The grey wolf** (`wolf`): freed, she guides.
+- **The family with the bed** (`family`): had a cellar in the ruins until something knocked; later they have a hut.
+- Three visits each: **the goblin** (TOLE, then TOLL, then a book), **the sphinx** (footsteps, tomorrow, death), **the piper**, **the one-eyed shepherd** whom the beacon keeps awake.
+- Met once: the goose of the barrow, the light in the mist, the king's last guard, the dead scholar.
+
+Three places are on no map until somebody tells of them: **the eel weir** (*la pêcherie d'anguilles*; a box of letters to a daughter), **the hermit's rock** (*le rocher de l'ermite*; an old bird with a beak and one chair), **the wyrm's bones** (*les os du dragon*; a moth keeps what people leave there). Pip and the scholar know the weir; the piper and the scholar the hermit; the hermit and the wolf the bones.
+
 ## Voices
 
 - **Narrator**: present tense, short sentences, one concrete thing at a time, dry. Never explains a feeling, never says "epic".
@@ -51,7 +65,7 @@ The vale's own quests (wolves, kilns, Sisters, barrow, pass, beacon) can be play
 - **Quill Ashby**, last scholar: full, courteous sentences; tea, socks and guilt.
 - **Kaela** counts the pay, **Brannoc** talks of stone, **Sylwen** of tracks, **Maelis** of books.
 
-A quest's master who can speak says one line when first seen (`foe.<id>.line`), in the bubble the heroes use. Beasts, the furnace and the bell's keeper say nothing.
+A quest's master who can speak says one line when first seen (`foe.<id>.line`), in the bubble the heroes use. Beasts and the bell's keeper say nothing; through the furnace of the Ember Warden it is the king who speaks. The king is heard once in each quest from the galleries on (`msg.hounds.galleries`, `foe.cinders.line`, `msg.sunken.bells`, `msg.revenant.archive`, `msg.fallinghall.stir`): always “a polite voice”, never named before his own hall.
 
 ## Names, EN / FR
 

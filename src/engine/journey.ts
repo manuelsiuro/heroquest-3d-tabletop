@@ -177,25 +177,35 @@ export interface Errand {
   quest: string;
   at: PlaceId;
   folk?: FolkId;
+  /** Nothing can be done for it yet. */
+  later?: true;
 }
+
+/** How hard a promise is to keep: its board's level, none for an errand on foot. */
+const dangerOf = (quest: string) => WORLD_QUESTS.get(`vale.${quest}`)?.order ?? 0;
 
 /** What waits for the company, the story first. */
 export function errands(c: Campaign): Errand[] {
   const w = worldOf(c);
   const chapter = QUESTS.find((q) => !c.completed.includes(q.id));
-  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due, to }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: to }));
+  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due, later, to }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: to, ...(later && { later }) }));
+  // thanks first, then the promises from the lightest to the hardest
+  const danger = (e: { kind: Errand['kind']; quest: string }) => (e.kind === 'promise' ? 1 + dangerOf(e.quest) : 0);
+  out.sort((x, y) => danger(x) - danger(y));
   if (chapter) out.unshift({ kind: 'story', quest: chapter.id, at: placeOf(chapter.id) });
   return out.filter((e): e is Errand => e.at !== undefined && w.seen.includes(e.at));
 }
 
-/** The errand nearest to the company (the story's, of two as near). */
+/** The errand to see to next: one not above the company's level before a harder one, then the nearest (the story's, of two as near). */
 export function nextErrand(c: Campaign): Errand | null {
   const w = worldOf(c);
+  const level = Math.max(1, companyLevel(c));
   const far = (e: Errand) => {
     const way = wayTo(w, e.at);
-    return way.length || e.at === w.at ? tripOf(w, way).watches : Infinity;
+    if (!way.length && e.at !== w.at) return Infinity;
+    return Math.max(0, (e.kind === 'promise' ? dangerOf(e.quest) : 0) - level) * 100 + tripOf(w, way).watches;
   };
-  return errands(c).reduce<Errand | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
+  return errands(c).filter((e) => !e.later).reduce<Errand | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
 }
 
 /** The luck of a walk through a village: its traders show the same wares until the company has won again. */

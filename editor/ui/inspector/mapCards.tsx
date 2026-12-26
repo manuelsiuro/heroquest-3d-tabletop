@@ -11,7 +11,7 @@ export function NoneCard({ q, tools }: Omit<CardProps, 'index' | 'edit'>) {
   return (
     <div className="ed-card">
       <div className="ed-card-title">Nothing Selected</div>
-      <div style={{ color: 'var(--ed-text-3)', fontSize: 12 }}>
+      <div style={{ color: 'var(--ed-text-3)', fontSize: '0.75rem' }}>
         Click any door, monster, chest, trader, furniture, trap, piece, or tile on the blueprint to inspect and edit its properties.
       </div>
       <div className="ed-section-label" style={{ marginTop: 4 }}>Rooms on Map</div>

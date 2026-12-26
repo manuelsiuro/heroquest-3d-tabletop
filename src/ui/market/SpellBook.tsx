@@ -44,7 +44,7 @@ function SchoolChoice({ campaign, who, school, onChange }: { campaign: Campaign;
           return (
             <button
               key={sp.id}
-              className={`f-choice flex min-h-[56px] items-center gap-2.5 px-2.5 py-2 text-left ${taken ? 'is-on' : missing ? '' : 'opacity-75'}`}
+              className={`f-choice flex min-h-[3.5rem] items-center gap-2.5 px-2.5 py-2 text-left ${taken ? 'is-on' : missing ? '' : 'opacity-75'}`}
               aria-pressed={taken}
               // (not `disabled`, which dims it: its text is what one chooses by)
               aria-disabled={!taken && !missing}

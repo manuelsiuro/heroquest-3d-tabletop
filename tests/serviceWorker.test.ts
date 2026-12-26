@@ -34,9 +34,9 @@ let site: Record<string, string> | null;
 let asked: string[];
 
 /** The worker of a build whose figures are `media`, as a function from an address to what the page gets. */
-function worker(media: Record<string, string>, opts: { caches?: boolean } = {}) {
-  const on: Record<string, (e: unknown) => void> = {};
-  runInNewContext(swSource('v1', ['./'], Object.fromEntries(Object.entries(media).map(([f, body]) => [f, sha(body)])), {}), {
+function worker(media: Record<string, string>, opts: { caches?: boolean; deep?: Record<string, string>; on?: Record<string, (e: unknown) => void> } = {}) {
+  const on = opts.on ?? {};
+  runInNewContext(swSource('v1', ['./'], Object.fromEntries(Object.entries(media).map(([f, body]) => [f, sha(body)])), opts.deep ?? {}), {
     self: { addEventListener: (t: string, f: (e: unknown) => void) => (on[t] = f) },
     location: new URL(`${SITE}sw.js`),
     caches: { open: async () => (opts.caches === false ? Promise.reject(new Error('blocked')) : cache) },
@@ -100,6 +100,17 @@ describe('the service worker and the figures', () => {
     cache.full = true;
     expect(await worker({ [KNIGHT]: 'old' })(KNIGHT)).toBe('old');
     expect(await worker({ [KNIGHT]: 'old' }, { caches: false })(KNIGHT)).toBe('old');
+  });
+
+  it('one download keeps the figures, the music and the catalogue, and tells how far it is', async () => {
+    const FOE = 'bestiary/imp.glb';
+    site = { [KNIGHT]: 'old', [FOE]: 'imp' };
+    const on: Record<string, (e: unknown) => void> = {};
+    worker({ [KNIGHT]: 'old' }, { on, deep: { [FOE]: 'abc' } });
+    const news: Array<{ done: number; total: number; failed: number; id: string }> = [];
+    await new Promise((over) => on.message({ data: { type: 'CACHE_ALL_OFFLINE', id: '1' }, source: { postMessage: (m: (typeof news)[0]) => news.push(m) }, waitUntil: (p: Promise<unknown>) => void p.then(over) }));
+    expect(news.at(-1)).toMatchObject({ id: '1', done: 2, total: 2, failed: 0 });
+    expect(cache.entries).toHaveLength(2);
   });
 
   it('a file that is not there is not kept', async () => {

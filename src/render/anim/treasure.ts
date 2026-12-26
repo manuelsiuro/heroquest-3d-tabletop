@@ -3,7 +3,7 @@
 
 import type { GameEvent } from '../../engine/types';
 import { t } from '../../i18n';
-import { type AnimCtx, type Handlers, TEXT } from './context';
+import { type AnimCtx, type Handlers, LET_GO, TEXT } from './context';
 import { chestOf } from './mirror';
 
 export const treasure = {
@@ -107,8 +107,7 @@ export async function rareUse(e: Extract<GameEvent, { t: 'use' }>, cx: AnimCtx) 
       const tp = e.target ? world.tileOf(`monster:${e.target}`) : null;
       if (!tp) break;
       world.face(hero, tp[0], tp[1]);
-      const d = world.anim(hero, 'attack');
-      await pause(d * 0.35);
+      await cx.strike(hero, 'attack', LET_GO);
       hooks.sound('swing');
       const flight = world.throwItem('snare_net', at.clone().setY(0.9), world.chest([tp[0], tp[1]]).setY(0.4));
       await pause(flight);

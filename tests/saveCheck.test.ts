@@ -172,10 +172,17 @@ describe('a storage that refuses', () => {
       if (k === st.KEYS.book) throw new Error('QuotaExceededError');
       set(k, v);
     };
-    expect(st.importSaveData(exported())).toBe(false);
+    expect(st.importSaveData(exported())).toBe('full');
+    expect(new Map(mem)).toEqual(before);
+    // nor when the campaign itself cannot be written any more
+    localStorage.setItem = (k, v) => {
+      if (k === st.KEYS.campaign) throw new Error('QuotaExceededError');
+      set(k, v);
+    };
+    expect(st.importSaveData(exported())).toBe('full');
     expect(new Map(mem)).toEqual(before);
     localStorage.setItem = set;
-    expect(st.importSaveData(exported())).toBe(true);
+    expect(st.importSaveData(exported())).toBe('ok');
     expect(st.loadCampaign()).toEqual(campaign(8));
   });
 
@@ -190,6 +197,6 @@ describe('a storage that refuses', () => {
   });
 
   it('a file that is no save is refused', () => {
-    for (const raw of ['null', '[]', '3', '"x"', '{', JSON.stringify({ version: st.SAVE_VERSION, campaign: 'x' }), JSON.stringify({ version: st.SAVE_VERSION, campaign: { v: 2, party: [{}], completed: [] } })]) expect(st.importSaveData(raw), raw).toBe(false);
+    for (const raw of ['null', '[]', '3', '"x"', '{', JSON.stringify({ version: st.SAVE_VERSION, campaign: 'x' }), JSON.stringify({ version: st.SAVE_VERSION, campaign: { v: 2, party: [{}], completed: [] } })]) expect(st.importSaveData(raw), raw).toBe('broken');
   });
 });

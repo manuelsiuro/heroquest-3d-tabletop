@@ -1303,10 +1303,72 @@ export function BlueprintCanvas(props: BlueprintProps) {
     return { cx, cy, wx, wy, x: Math.floor(wx), y: Math.floor(wy) };
   };
 
+  // fingers: one works the tool, two slide and zoom the plan. The tool waits for the finger to move or
+  // lift, so that the first of two leaves nothing on the map.
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const waiting = useRef<React.PointerEvent<HTMLCanvasElement> | null>(null);
+  const pair = useRef<{ x: number; y: number; d: number } | null>(null);
+  const middle = () => {
+    const [a, b] = [...fingers.current.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  const begin = () => {
+    const first = waiting.current;
+    waiting.current = null;
+    if (first) startTool(first);
+  };
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType !== 'touch') return startTool(e);
+    canvasRef.current!.setPointerCapture(e.pointerId);
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.current.size === 1) {
+      waiting.current = e;
+      return;
+    }
+    waiting.current = null;
+    finishDrag(false);
+    pair.current = middle();
+  };
+  const onFinger = (e: React.PointerEvent<HTMLCanvasElement>): boolean => {
+    const from = fingers.current.get(e.pointerId);
+    if (!from) return false;
+    if (pair.current && fingers.current.size >= 2) {
+      const was = pair.current;
+      fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const now = middle();
+      const cam = camRef.current;
+      const { left, top } = canvasRef.current!.getBoundingClientRect();
+      const { w, h } = sizeRef.current;
+      const held = screenToWorld(was.x - left, was.y - top, cam, w, h);
+      cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, cam.zoom * (now.d / was.d)));
+      cam.x = held.wx - (now.x - left - w / 2) / cam.zoom;
+      cam.y = held.wy - (now.y - top - h / 2) / cam.zoom;
+      pair.current = now;
+      setZoomPct(Math.round((cam.zoom / 38) * 100));
+      drawRef.current();
+      return true;
+    }
+    // (the one finger left of two does nothing more)
+    if (pair.current) return true;
+    if (waiting.current) {
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) return true;
+      begin();
+    }
+    return false;
+  };
+  const onPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>, commit: boolean) => {
+    if (fingers.current.delete(e.pointerId)) {
+      if (commit) begin();
+      waiting.current = null;
+      if (!fingers.current.size) pair.current = null;
+    }
+    finishDrag(commit);
+  };
+
+  const startTool = (e: React.PointerEvent<HTMLCanvasElement>) => {
     // Only handle Left (0), Middle (1), Right (2) — ignore mouse side buttons 3/4
     if (e.button !== 0 && e.button !== 1 && e.button !== 2) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType !== 'touch') canvasRef.current!.setPointerCapture(e.pointerId);
     const { cx, cy, wx, wy, x, y } = toTile(e.clientX, e.clientY);
 
     if (e.button === 1 || spaceRef.current) {
@@ -1443,6 +1505,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (onFinger(e)) return;
     const { cx, cy, wx, wy, x, y } = toTile(e.clientX, e.clientY);
     const prev = hoverRef.current;
     hoverRef.current = { x, y, wx, wy };
@@ -1531,7 +1594,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const who = nameAt(hx, hy);
         return `(${hx}, ${hy}) · ${label}${who ? ` · ${who}` : ''}`;
       })()
-    : 'Space: pan · Alt: pick';
+    : matchMedia('(pointer: coarse)').matches
+      ? 'Two fingers: pan and zoom'
+      : 'Space: pan · Alt: pick';
 
   const layerItems: Array<[keyof LayerFlags, string]> = [
     ['rooms', 'Rooms'],
@@ -1564,8 +1629,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={() => finishDrag(true)}
-        onPointerCancel={() => finishDrag(false)}
+        onPointerUp={(e) => onPointerEnd(e, true)}
+        onPointerCancel={(e) => onPointerEnd(e, false)}
         onPointerLeave={() => {
           hoverRef.current = null;
           setHoverTile(null);
@@ -1579,7 +1644,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom out" aria-label="Zoom out" onClick={() => zoomStep(0.82)}>
           <EdIcon name="zoomOut" size={13} />
         </button>
-        <span className="ed-mono" style={{ padding: '0 4px', color: 'var(--ed-text-2)', minWidth: 40, textAlign: 'center' }}>
+        <span className="ed-mono" style={{ padding: '0 0.25rem', color: 'var(--ed-text-2)', minWidth: '2.5rem', textAlign: 'center' }}>
           {zoomPct}%
         </span>
         <button type="button" className="ed-btn ed-btn-sm ed-btn-icon" title="Zoom in" aria-label="Zoom in" onClick={() => zoomStep(1.22)}>
@@ -1609,10 +1674,10 @@ export function BlueprintCanvas(props: BlueprintProps) {
           {layersOpen && (
             <div
               className="ed-card"
-              style={{ position: 'absolute', top: 30, left: 0, width: 196, zIndex: 40, boxShadow: '0 12px 32px rgba(0,0,0,0.6)' }}
+              style={{ position: 'absolute', top: '1.875rem', left: 0, width: '12.25rem', zIndex: 40, boxShadow: '0 12px 32px rgba(0,0,0,0.6)' }}
             >
               {layerItems.map(([k, label]) => (
-                <label key={k} className="ed-check" style={{ fontSize: 11.5 }}>
+                <label key={k} className="ed-check" style={{ fontSize: '0.71875rem' }}>
                   <span>{label}</span>
                   <input type="checkbox" checked={layers[k]} onChange={() => props.onToggleLayer(k)} />
                 </label>
@@ -1626,7 +1691,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       {pickMode && (
         <div className="ed-pick-banner">
           <span>{pickMode === 'door' ? 'Click a door on the map to link it' : 'Click a floor tile on the map'}</span>
-          <button type="button" className="ed-btn ed-btn-sm" style={{ height: 20, fontSize: 10 }} onClick={props.onCancelPick}>
+          <button type="button" className="ed-btn ed-btn-sm" style={{ height: '1.25rem', fontSize: '0.625rem' }} onClick={props.onCancelPick}>
             Cancel (Esc)
           </button>
         </div>

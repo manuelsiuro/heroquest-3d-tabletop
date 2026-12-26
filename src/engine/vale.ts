@@ -3,7 +3,7 @@
 // quests, engine/journey.ts.
 
 import { parseWorldId, wildId } from '../content/world/ids';
-import { MEET, MEETING_IDS, MEETINGS, type MeetingId } from '../content/world/meetings';
+import { MEET, MEETING_IDS, MEETINGS, SERIES, type MeetingId } from '../content/world/meetings';
 import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId, type Track } from '../content/world/places';
 import { weatherOf } from '../content/world/weather';
 import { holds } from './folk';
@@ -27,8 +27,9 @@ export interface World {
   ambush?: { quest: string; to: PlaceId };
   /** Somebody stands on the road to `to`, or waits at it: settled before anything else (meeting.ts). */
   meeting?: { id: MeetingId; to: PlaceId };
-  /** Those met so far. */
+  /** Those met so far, and the day of the last time. */
   met?: MeetingId[];
+  metOn?: Partial<Record<MeetingId, number>>;
   /** The chapter the company set out on from its ruin (not from the camp): it comes back here. */
   chapter?: string;
   /** The day each place's quest was last won: new foes come some days after. */
@@ -167,12 +168,23 @@ export function arrive(w: World, to: PlaceId): World {
   return look({ ...w, at: to, ...(id ? { meeting: { id, to } } : {}) });
 }
 
-/** Whom the company meets on a road at this hour, foes aside: one not met yet, those it has dealings with before others. */
+/** Whether somebody may come now: once each, but those who come back do so in turn, after some days. */
+function due(w: World, id: MeetingId): boolean {
+  const series = SERIES.find((s) => s.includes(id));
+  const before = series?.filter((m) => w.met?.includes(m)) ?? [];
+  if (!series || !before.length) return !w.met?.includes(id) && (series?.[0] ?? id) === id;
+  const day = (m: MeetingId) => w.metOn?.[m] ?? 0;
+  const last = before.reduce((a, b) => (day(b) >= day(a) ? b : a));
+  const next = series[series.indexOf(last) + 1] ?? series[1];
+  return id === next && w.day - day(last) >= MEET.days;
+}
+
+/** Whom the company meets on a road at this hour, foes aside: those it has dealings with before others. */
 function strangerOn(w: World, { land }: Track, dice: { rng: number }): MeetingId | null {
   if (next(dice) >= MEET.chance) return null;
   const about = MEETING_IDS.filter((id) => {
     const m = MEETINGS[id];
-    if (m.at || w.met?.includes(id) || (m.land && !m.land.includes(land)) || !holds(m.when, w.facts)) return false;
+    if (m.at || !due(w, id) || (m.land && !m.land.includes(land)) || !holds(m.when, w.facts)) return false;
     return !m.only || (m.only === 'night' ? isNight(w) : weatherOf(w.day) === 'mist');
   });
   const hat = about.flatMap((id) => Array<MeetingId>(MEETINGS[id].when?.has?.some((f) => f.startsWith('road:')) ? MEET.again : 1).fill(id));

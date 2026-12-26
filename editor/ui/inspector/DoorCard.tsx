@@ -21,7 +21,7 @@ export function DoorCard({ q, index, edit, tools }: CardProps) {
   return (
     <div className="ed-card">
       <ObjectHead title={`Door ${doorId}`} onDelete={tools.onDelete} />
-      <div className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: 11 }}>
+      <div className="ed-mono" style={{ color: 'var(--ed-text-3)', fontSize: '0.6875rem' }}>
         Tile ({d.x}, {d.y}) · Facing {d.d}
       </div>
       <CheckField label="Secret door" checked={Boolean(d.secret)} onChange={(on) => edit((q) => updateDoor(q, index, { secret: on || undefined }))} />
@@ -60,7 +60,7 @@ export function DoorCard({ q, index, edit, tools }: CardProps) {
               }}
             >
               <span>{PIECE_CATALOG[p.type].label} (s{i + 1})</span>
-              <span className="ed-mono" style={{ fontSize: 10 }}>({p.x},{p.y})</span>
+              <span className="ed-mono" style={{ fontSize: '0.625rem' }}>({p.x},{p.y})</span>
             </button>
           ))}
           {keyHolders.map((kh, idx) => (
@@ -75,7 +75,7 @@ export function DoorCard({ q, index, edit, tools }: CardProps) {
               }}
             >
               <span>{kh.label}</span>
-              <span style={{ fontSize: 10 }}>Jump</span>
+              <span style={{ fontSize: '0.625rem' }}>Jump</span>
             </button>
           ))}
         </div>

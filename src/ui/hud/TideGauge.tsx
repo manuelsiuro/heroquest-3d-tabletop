@@ -1,3 +1,4 @@
+import { uiScale } from '../forge/rem';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DREAD, dreadLevelOf } from '../../content/dread';
@@ -74,7 +75,7 @@ export function TideGauge({ value, onOpen }: { value: number; onOpen?(): void })
     if (!open || !btn.current) return;
     const place = () => {
       const r = btn.current!.getBoundingClientRect();
-      const width = Math.min(320, window.innerWidth - 16);
+      const width = Math.min(320 * uiScale(), window.innerWidth - 16);
       const left = Math.max(8, Math.min(window.innerWidth - width - 8, r.left + r.width / 2 - width / 2));
       setPos({ top: r.bottom + 10, left, width });
     };

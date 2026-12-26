@@ -1696,7 +1696,8 @@ export function waterMaterial(): THREE.MeshStandardMaterial {
     color: 0x1a3236,
     normalMap: tex(normalFromHeight(hgt, 1.6), false),
     normalScale: new THREE.Vector2(0.5, 0.5),
-    roughness: 0.07,
+    // (glossier, a lantern over it is a white hole)
+    roughness: 0.2,
     envMapIntensity: 0.4,
     metalness: 0,
     opacity: 0.6,

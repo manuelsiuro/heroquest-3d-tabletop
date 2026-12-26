@@ -125,15 +125,15 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
             </fieldset>
           </div>
           <div className="flex flex-wrap gap-2 px-5 pt-1.5 pb-5 sm:px-6">
-            {props.campaign && <SpellBookButton className="!min-h-[52px]" campaign={props.campaign} onChange={props.onCampaign} />}
+            {props.campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={props.campaign} onChange={props.onCampaign} />}
             {props.onMarket && (
-              <button className="f-btn !min-h-[52px]" onClick={props.onMarket}>
+              <button className="f-btn !min-h-[3.25rem]" onClick={props.onMarket}>
                 <Icon name="coin" size={18} />
                 {t('campaign.market')}
               </button>
             )}
             <button
-              className="f-btn f-btn-ember flex-1 !min-h-[52px] text-[1.02rem]"
+              className="f-btn f-btn-ember flex-1 !min-h-[3.25rem] text-[1.02rem]"
               onClick={() => props.onBegin(delveId({ size, floors, floor: 0, seed: seedOf(seed) }), mutators.length ? mutators : undefined)}
               data-autofocus
             >
@@ -167,11 +167,11 @@ export function DescendScreen(props: {
   return (
     <div className="forge-ui relative flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,rgba(22,15,11,0.92)_10%,#050405_85%)] px-3 py-6">
       <article className="f-panel anim-rise pointer-events-auto flex max-h-full w-full max-w-xl min-h-0 flex-col [--fw:20px]">
-        <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 sm:px-6 pb-3">
+        <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 sm:px-6 pb-3 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pt-4">
           <div className="text-center">
             <p className="f-kicker">{t('merchant.kicker')}</p>
             <h1 className="f-title text-[1.5rem] leading-tight sm:text-[2rem]">{t('delve.loading', { floor: props.floor, floors: props.floors })}</h1>
-            <p className="mt-1 text-[0.9rem] text-[#cdbb98] italic">{t('merchant.intro')}</p>
+            <p className="mt-1 text-[0.9rem] text-[#cdbb98] italic [@media(max-height:520px)]:hidden">{t('merchant.intro')}</p>
           </div>
           {campaign && hero && (
             <>
@@ -190,9 +190,9 @@ export function DescendScreen(props: {
           )}
         </div>
         <div className="flex gap-2 px-5 pt-1.5 pb-5 sm:px-6">
-          {campaign && <SpellBookButton className="!min-h-[52px]" campaign={campaign} onChange={onCampaign} />}
+          {campaign && <SpellBookButton className="!min-h-[3.25rem]" campaign={campaign} onChange={onCampaign} />}
           <button
-            className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[52px] text-[1.02rem]"
+            className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[3.25rem] text-[1.02rem]"
             onClick={() => {
               audio.play('select');
               onReady();

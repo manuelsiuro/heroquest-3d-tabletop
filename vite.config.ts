@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { catalogueFiles, catalogueMb, serviceWorker } from './vite-sw.ts';
+import { catalogueFiles, offlineMb, serviceWorker } from './vite-sw.ts';
 import { devDashboard } from './scripts/dev/devServer.ts';
 
 const pub = fileURLToPath(new URL('./public', import.meta.url));
@@ -15,7 +15,7 @@ export default defineConfig(({ command }) => ({
   base: './',
   plugins: [react(), tailwindcss(), serviceWorker(), devDashboard()],
   define: {
-    __CATALOGUE_MB__: catalogueMb(pub),
+    __OFFLINE_MB__: offlineMb(pub),
     __APP_VERSION__: JSON.stringify(pkg.version),
     // only a build is cached by the service worker (src/lib/catalogueUrl.ts)
     __CATALOGUE_FILES__: JSON.stringify(command === 'build' ? catalogueFiles(pub) : {}),

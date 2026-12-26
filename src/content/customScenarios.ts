@@ -6,9 +6,9 @@ import { getBundledScenarios, isBundledCopy } from '../../editor/core/bundledSce
 import { parseScenarioObject } from '../../editor/core/parseScenario';
 import { EDITOR_KEYS } from '../../editor/core/storage';
 import type { ScenarioPack } from '../../editor/core/types';
-import { removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
+import { hasKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
 import { validateQuest } from '../engine/validate';
-import { registerCustomQuest, unregisterCustomQuest } from './quests';
+import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
 
 /** The library holds unfinished scenarios too: only a chapter the engine finds no fault with is played. */
 function playable(pack: ScenarioPack): boolean {
@@ -46,13 +46,16 @@ const activeOverlayKeys = new Map<string, string[]>();
 /** Registers a scenario's first chapter as a playable quest and installs its EN/FR i18n strings. */
 export function activateCustomScenario(pack: ScenarioPack): string {
   const ch = pack.chapters[0];
-  const id = ch.quest.id;
-  registerCustomQuest(ch.quest);
+  // one that bears the id of a quest of the game (a changed copy of it) plays under another
+  const id = isGameQuest(ch.quest.id) ? `custom.${ch.quest.id}` : ch.quest.id;
+  registerCustomQuest({ ...ch.quest, id });
 
   const enEntries: Record<string, string> = {};
   const frEntries: Record<string, string> = {};
   const keys: string[] = [];
   const setBoth = (key: string, val: { en: string; fr: string }) => {
+    // a scenario names what is its own, or a boss, a relic or a trigger of the game; never the interface's words
+    if (hasKey(key) && !/^(boss|msg|relic|captive|champion)\./.test(key)) return;
     const enVal = val.en || '';
     const frVal = val.fr || enVal;
     if (enVal) enEntries[key] = enVal;

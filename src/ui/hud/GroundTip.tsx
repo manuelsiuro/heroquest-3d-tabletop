@@ -1,3 +1,6 @@
+import { useLayoutEffect, useRef } from 'react';
+import { uiScale } from '../forge/rem';
+import { placeTip } from '../screens/game/placeTip';
 import { COLLAPSE } from '../../content/collapse';
 import { moveOf } from '../../content/bosses';
 import { EVENTS } from '../../content/events';
@@ -61,14 +64,39 @@ export function GroundTip({
   spell,
   plans,
   onDismiss,
+  onScreen,
 }: {
   state: GameState;
-  tip: { tile: number; x: number; y: number; touch?: boolean };
+  /** `why`: why the tap on it did nothing. */
+  tip: { tile: number; x: number; y: number; touch?: boolean; why?: string };
   spell?: SpellId;
   /** What the foes in sight mean to do (none: not shown). */
   plans: readonly FoePlan[];
   onDismiss?(): void;
+  /** Where a tile stands on the screen. */
+  onScreen?(x: number, y: number): { x: number; y: number } | null;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const w = boardOfState(s).w;
+  // a finger's tip stays open: it stands beside what it tells of, clear of the panels
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const root = el?.offsetParent;
+    if (!el || !root || !tip.touch) return;
+    const [x, y] = [tip.tile % w, Math.floor(tip.tile / w)];
+    const at = onScreen?.(x, y) ?? tip;
+    const next = onScreen?.(x + 1, y);
+    const tile = next ? Math.hypot(next.x - at.x, next.y - at.y) : 50;
+    const o = root.getBoundingClientRect();
+    const keepOff = [...root.querySelectorAll('.coach, .hero-cards, [role="toolbar"], .dice-caption')].map((k) => {
+      const r = k.getBoundingClientRect();
+      return { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top };
+    });
+    const about = { left: at.x - tile * 0.6, right: at.x + tile * 0.6, top: at.y - tile * 1.5, bottom: at.y + tile * 0.5 };
+    const p = placeTip(about, { w: el.offsetWidth, h: el.offsetHeight }, { w: o.width, h: o.height }, keepOff);
+    el.style.left = `${p.left}px`;
+    el.style.top = `${p.top}px`;
+  });
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
   const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader, folk } = at;
@@ -82,11 +110,13 @@ export function GroundTip({
       ? previewAttack(s, active.id, foe.id)
       : null;
   const speed = foe ? MONSTERS[foe.type].speed : 0;
-  const W = 264;
+  const scale = uiScale();
+  const W = 264 * scale;
   const left = Math.max(8, Math.min(tip.x + (tip.touch ? -W / 2 : 18), window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece ? 250 : 150)));
+  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece ? 250 : 150) * scale));
   return (
     <div
+      ref={ref}
       className={`forge-ui f-plate anim-fade absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8] ${tip.touch ? 'pointer-events-auto' : 'pointer-events-none'}`}
       style={{ left, top, width: W }}
       role="tooltip"
@@ -124,6 +154,7 @@ export function GroundTip({
               )}
             </span>
           )}
+          {tip.why && <span className="mt-1 block text-[#ffd9a0]">{t(tip.why)}</span>}
           {plan && (
             <span className="mt-1 flex items-center gap-1.5 text-[#ffb08c]">
               <Icon name="eye" size={13} className="shrink-0" />

@@ -12,6 +12,7 @@ import { createEliteAura, type AuraProp } from '../models/eliteAura';
 import type { SetPiece } from '../models/pieceKit';
 import { createTraderStall } from '../models/traderStall';
 import type { Quality, Rig, RigAnim, SceneHost } from '../types';
+import { STRIKE_AT } from '../models/motion';
 import { easeOutCubic, hashStr } from '../../lib/math';
 import { disposeWeb, disposeWebCache, webMesh } from './webs';
 
@@ -262,6 +263,11 @@ export class FigureLayer {
       f.flare = 0;
     }
     return f.rig.play(a);
+  }
+
+  /** When the blow of that animation lands, as a share of its length. */
+  beat(key: FigureKey, a: RigAnim): number {
+    return this.figures.get(key)?.rig.beat?.(a) ?? STRIKE_AT;
   }
 
   /** A blow from `from` pushes `key` back by `dist` tiles, or (`aside`) it steps out of the way; it settles by itself. */

@@ -187,7 +187,7 @@ export function CampaignScreen(props: {
       {QUESTS.map((qq) => (
         <li key={qq.id}>
           <button
-            className={`f-menu-item !py-1 !text-[0.95rem] ${short ? '!min-h-[44px]' : '!min-h-[52px]'} ${mark(qq.id) === 'locked' ? 'opacity-80' : ''}`}
+            className={`f-menu-item !py-1 !text-[0.95rem] ${short ? '!min-h-[2.75rem]' : '!min-h-[3.25rem]'} ${mark(qq.id) === 'locked' ? 'opacity-80' : ''}`}
             aria-current={qq.id === sel ? 'true' : undefined}
             onClick={() => choose(qq.id)}
           >
@@ -254,7 +254,7 @@ export function CampaignScreen(props: {
         )}
       </div>
       <div className={`flex gap-1.5 px-5 pt-1.5 pb-5 sm:px-6 ${sideways ? '' : 'flex-col'}`}>
-        <button className={`f-btn f-btn-ember min-w-0 flex-1 ${sideways ? '!min-h-12' : '!min-h-[52px] text-[1.02rem]'}`} disabled={!open} onClick={() => props.onStart(q.id)}>
+        <button className={`f-btn f-btn-ember min-w-0 flex-1 ${sideways ? '!min-h-12' : '!min-h-[3.25rem] text-[1.02rem]'}`} disabled={!open} onClick={() => props.onStart(q.id)}>
           {!open && <Icon name="lock" size={16} />}
           {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
         </button>
@@ -291,7 +291,7 @@ export function CampaignScreen(props: {
       <div className="f-wash-l absolute inset-y-0 left-0 w-[34%]" />
       <div className="f-wash-r absolute inset-y-0 right-0 w-[40%]" />
       <div
-        className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(330px,33%)] gap-1' : 'w-[min(330px,28%)] gap-4'}`}
+        className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(20.625rem,33%)] gap-1' : 'w-[min(20.625rem,28%)] gap-4'}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
       >
         <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
@@ -305,7 +305,7 @@ export function CampaignScreen(props: {
           </div>
         </div>
       )}
-      <div className={`absolute top-0 right-0 bottom-0 flex flex-col ${sideways ? 'w-[43%] gap-2 pr-3' : 'w-[min(440px,36%)] gap-3 pr-5'}`} style={{ paddingBottom: `calc(var(--safe-bottom) + ${sideways ? 10 : 18}px)` }}>
+      <div className={`absolute top-0 right-0 bottom-0 flex flex-col ${sideways ? 'w-[43%] gap-2 pr-3' : 'w-[min(27.5rem,36%)] gap-3 pr-5'}`} style={{ paddingBottom: `calc(var(--safe-bottom) + ${sideways ? 10 : 18}px)` }}>
         <div className="flex justify-end">{tools}</div>
         {short && (props.onTalents || c.blessing) && waiting}
         <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>

@@ -1,4 +1,4 @@
-import { memo, useRef, type CSSProperties } from 'react';
+import { memo, useRef, useState, type CSSProperties } from 'react';
 import { HEROES } from '../../content/heroes';
 import {
   activeHero,
@@ -114,6 +114,8 @@ export const ActionBar = memo(function ActionBar(props: {
   const { menu, setMenu } = props;
   const spellsOpen = menu === 'spells';
   const beltOpen = menu === 'belt';
+  /** The button just pressed: its tooltip stays away until the mouse comes back to it (it would cover the tip or the question the press brings). */
+  const [pressedId, setPressedId] = useState<Btn['id'] | null>(null);
   const bar = useRef<HTMLDivElement>(null);
   const tools = useRef<HTMLDivElement>(null);
   const s = props.state;
@@ -448,12 +450,14 @@ export const ActionBar = memo(function ActionBar(props: {
             return (
               <button
                 key={b.id}
-                className={`f-socket f-slot group relative h-auto min-h-[60px] last:col-end-[-1] min-w-0 px-0.5 py-2 text-[0.66rem] tracking-[0.01em] max-[400px]:tracking-[-0.02em] sm:min-w-[84px] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
+                className={`f-socket f-slot group relative h-auto min-h-[3.75rem] last:col-end-[-1] min-w-0 px-0.5 py-2 text-[0.66rem] tracking-[0.01em] max-[400px]:tracking-[-0.02em] sm:min-w-[5.25rem] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
                 disabled={!live}
                 aria-disabled={!on || undefined}
                 aria-pressed={b.id === 'attack' || b.id === 'spells' || b.id === 'belt' ? pressed : undefined}
                 aria-label={`${b.label}${b.badge != null ? ` ×${b.badge}` : ''}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
+                onPointerEnter={() => setPressedId(null)}
                 onClick={(e) => {
+                  if (e.detail > 0) setPressedId(b.id);
                   if (!on) {
                     props.onRefused(reason);
                     // a click leaves the keys to the board (Space ends the turn)
@@ -479,14 +483,14 @@ export const ActionBar = memo(function ActionBar(props: {
                 ) : (
                   <Icon name={b.icon} size={24} />
                 )}
-                <span className="line-clamp-2 max-w-[86px] text-center leading-[1.15] text-balance whitespace-normal">
+                <span className="line-clamp-2 max-w-[5.375rem] text-center leading-[1.15] text-balance whitespace-normal">
                   <span className="sm:hidden [@media(max-height:520px)]:inline">{b.short ?? b.label}</span>
                   <span className="hidden sm:inline [@media(max-height:520px)]:hidden">{b.label}</span>
                 </span>
                 {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === keyOf('end') ? '␣' : keyLabel(b.code)}</span>}
                 <span
                   role="tooltip"
-                  className="f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 max-w-[calc(100vw-24px)] -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case [@media(hover:hover)]:group-hover:block group-focus-visible:block"
+                  className={`f-plate pointer-events-none absolute bottom-full left-1/2 z-30 mb-3 hidden w-60 max-w-[calc(100vw-24px)] -translate-x-1/2 px-3.5 py-2.5 text-left font-[family-name:var(--font-book)] text-[0.85rem] leading-snug font-normal tracking-normal whitespace-normal text-[#e6d6b8] normal-case ${pressedId === b.id ? '' : '[@media(hover:hover)]:group-hover:block group-focus-visible:block'}`}
                 >
                   <span className="f-title mb-0.5 block text-[0.8rem]">{b.label}</span>
                   {b.tip}

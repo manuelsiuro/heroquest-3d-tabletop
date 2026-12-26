@@ -1,4 +1,5 @@
 // A trader's face and words, and the row of faces the camp chooses from.
+import { rem } from '../forge/rem';
 import type { CSSProperties } from 'react';
 import { TRADERS, TRADES, type TraderId } from '../../content/traders';
 import { FOLK_IDS, folkFigure, type FolkId } from '../../content/world/folk';
@@ -16,17 +17,15 @@ export function TraderPortrait({ id, size = 56, hot }: { id: TraderId | FolkId; 
   const inset = Math.round(size * 0.12);
   const face = FOLK_IDS.some((f) => f === id) ? folkFigure(id as FolkId) : id;
   return (
-    <span className={`f-portrait inline-block shrink-0 ${hot ? 'is-hot' : ''}`} style={{ width: size, height: size, '--fw': `${Math.round(size * 0.26)}px` } as CSSProperties} aria-hidden="true">
+    <span className={`f-portrait inline-block shrink-0 ${hot ? 'is-hot' : ''}`} style={{ width: rem(size), height: rem(size), '--fw': rem(Math.round(size * 0.26)) } as CSSProperties} aria-hidden="true">
       <img
         src={`${import.meta.env.BASE_URL}traders/${face}.webp`}
         alt=""
-        width={size - inset * 2}
-        height={size - inset * 2}
         loading="lazy"
         decoding="async"
         draggable={false}
         className="pointer-events-none absolute object-cover select-none"
-        style={{ inset, clipPath: 'polygon(18% 0, 82% 0, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0 82%, 0 18%)' }}
+        style={{ inset: rem(inset), width: rem(size - inset * 2), height: rem(size - inset * 2), clipPath: 'polygon(18% 0, 82% 0, 100% 18%, 100% 82%, 82% 100%, 18% 100%, 0 82%, 0 18%)' }}
       />
     </span>
   );

@@ -68,7 +68,7 @@ export function SidequestCard({ q, index, edit, tools }: CardProps) {
         <div>
           <div className="ed-section-label">Braziers to Kindle</div>
           {braziers.length === 0 ? (
-            <div style={{ fontSize: 11, color: 'var(--ed-warn)' }}>Place brazier furniture on the map first.</div>
+            <div style={{ fontSize: '0.6875rem', color: 'var(--ed-warn)' }}>Place brazier furniture on the map first.</div>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
               {braziers.map(({ f, idx }) => {

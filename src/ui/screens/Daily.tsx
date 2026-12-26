@@ -67,11 +67,11 @@ export function DailyScreen({ onPlay, onResume, onBack }: { onPlay(day: string):
           </div>
           <div className="flex flex-wrap gap-2 px-5 pt-1.5 pb-5 sm:px-6">
             {save && (
-              <button className="f-btn !min-h-[52px]" onClick={() => onPlay(day)}>
+              <button className="f-btn !min-h-[3.25rem]" onClick={() => onPlay(day)}>
                 {t('daily.again')}
               </button>
             )}
-            <button className="f-btn f-btn-ember !min-h-[52px] flex-1 text-[1.02rem]" onClick={() => (save ? onResume(day) : onPlay(day))} data-autofocus>
+            <button className="f-btn f-btn-ember !min-h-[3.25rem] flex-1 text-[1.02rem]" onClick={() => (save ? onResume(day) : onPlay(day))} data-autofocus>
               <Icon name="forward" size={18} />
               {save ? t('daily.resume', { round: save.state.round }) : t('daily.play')}
             </button>

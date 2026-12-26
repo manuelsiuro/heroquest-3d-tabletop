@@ -72,8 +72,7 @@ export const monsters = {
     const { world, hooks, pause } = cx;
     cx.mirror(e);
     const hero = `hero:${e.hero}`;
-    world.anim(hero, 'attack');
-    await pause(0.25);
+    await cx.strike(hero, 'attack');
     hooks.sound('crush');
     await world.crushBones(e.id);
     await pause(0.2);

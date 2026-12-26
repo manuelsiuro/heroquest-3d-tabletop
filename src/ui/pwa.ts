@@ -52,28 +52,39 @@ export interface OfflineProgress {
   failed: number;
 }
 
-/** Asks the active service worker to keep all models and music for offline play (`deep`: the catalogue's creatures and finds instead). */
-export async function downloadOfflinePack(deep: boolean, onProgress: (p: OfflineProgress) => void): Promise<boolean> {
-  if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
+/** A download with no news for this long has failed (one slow file may take a while). */
+const SILENCE_MS = 120_000;
+let downloads = 0;
+
+/** Asks the active service worker to keep every model, find and loop for offline play. */
+export async function downloadOfflinePack(onProgress: (p: OfflineProgress) => void): Promise<boolean> {
+  const sw = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  const worker = sw?.controller;
+  if (!sw || !worker) return false;
+  // several can run at once: each listens for its own news only
+  const id = `${Date.now()}.${++downloads}`;
   return new Promise<boolean>((resolve) => {
-    const onMsg = (e: MessageEvent) => {
-      const d = e.data as { type?: string; done?: number; total?: number; failed?: number } | null;
-      if (!d || d.type !== 'OFFLINE_PROGRESS') return;
-      const done = d.done ?? 0;
-      const total = d.total ?? 0;
-      const failed = d.failed ?? 0;
-      onProgress({ done, total, failed });
-      if (total === 0 || done >= total) {
-        navigator.serviceWorker.removeEventListener('message', onMsg);
-        resolve(failed === 0);
-      }
+    let silence: ReturnType<typeof setTimeout>;
+    const end = (ok: boolean) => {
+      clearTimeout(silence);
+      sw.removeEventListener('message', onMsg);
+      resolve(ok);
     };
-    navigator.serviceWorker.addEventListener('message', onMsg);
-    navigator.serviceWorker.controller!.postMessage({ type: 'CACHE_ALL_OFFLINE', deep });
-    // Safety timeout if SW doesn't respond
-    setTimeout(() => {
-      navigator.serviceWorker.removeEventListener('message', onMsg);
-      resolve(false);
-    }, deep ? 900_000 : 120_000);
+    const wait = () => {
+      clearTimeout(silence);
+      silence = setTimeout(() => end(false), SILENCE_MS);
+    };
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; id?: string; done?: number; total?: number; failed?: number } | null;
+      // (a worker of an older build gives no id)
+      if (!d || d.type !== 'OFFLINE_PROGRESS' || (d.id !== undefined && d.id !== id)) return;
+      const { done = 0, total = 0, failed = 0 } = d;
+      wait();
+      onProgress({ done, total, failed });
+      if (total === 0 || done >= total) end(failed === 0);
+    };
+    sw.addEventListener('message', onMsg);
+    worker.postMessage({ type: 'CACHE_ALL_OFFLINE', id });
+    wait();
   });
 }

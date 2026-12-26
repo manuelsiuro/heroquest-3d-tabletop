@@ -723,6 +723,9 @@ void main() {
   float a = body * layerA * mix(0.7, 1.0, n2);
   if (a < 0.004) discard;
   vec3 col = uColor * (0.6 + 0.8 * n2);
+  // curls of violet smoke on its upper folds: it must read as thick darkness, not as a hole in the floor
+  float curl = 1.0 - abs(n * 2.0 - 1.0);
+  col += vec3(0.05, 0.035, 0.085) * smoothstep(0.55, 1.0, curl) * n2 * (0.35 + l * 0.4);
   gl_FragColor = vec4(col, a);
   #include <colorspace_fragment>
 }

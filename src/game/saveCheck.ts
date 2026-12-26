@@ -15,7 +15,8 @@ import { questById, QUESTS } from '../content/quests';
 import { ROAD_IDS } from '../content/road';
 import { SCHOOLS, SPELLS } from '../content/spells';
 import { CARDS } from '../content/treasure';
-import { PLACE_IDS } from '../content/world/places';
+import { MEETING_IDS } from '../content/world/meetings';
+import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
 import type { Campaign } from '../engine/campaign';
 import { freshParty } from '../engine/state';
@@ -86,6 +87,9 @@ function mendGrowth(g: unknown): HeroGrowth | undefined {
 
 const isOffer = (o: unknown): o is TrinketOffer => isRaw(o) && oneOf(HERO_ORDER, o.hero) && Array.isArray(o.options) && o.options.every((x) => oneOf(TRINKETS, x));
 
+/** One road leads from the first to the second, or they are the same place. */
+const nextTo = (at: string, to: unknown): boolean => at === to || TRACKS.some((t) => (t.a === at && t.b === to) || (t.b === at && t.a === to));
+
 function mendWorld(v: unknown): World | undefined {
   if (!isRaw(v)) return undefined;
   const w = { ...newWorld(), ...v } as World & Raw;
@@ -97,7 +101,10 @@ function mendWorld(v: unknown): World | undefined {
   w.facts = strings(w.facts);
   w.deeds = counts(w.deeds, PLACE_IDS);
   for (const k of ['back', 'worked'] as const) if (w[k] !== undefined) w[k] = counts(w[k], PLACE_IDS);
-  if (w.ambush !== undefined && !(isRaw(w.ambush) && typeof w.ambush.quest === 'string' && isQuest(w.ambush.quest) && oneOf(PLACE_IDS, w.ambush.to))) delete w.ambush;
+  if (w.ambush !== undefined && !(isRaw(w.ambush) && typeof w.ambush.quest === 'string' && isQuest(w.ambush.quest) && nextTo(w.at, w.ambush.to))) delete w.ambush;
+  if (w.met !== undefined) w.met = known(MEETING_IDS, w.met);
+  if (w.metOn !== undefined) w.metOn = counts(w.metOn, MEETING_IDS);
+  if (w.meeting !== undefined && !(isRaw(w.meeting) && oneOf(MEETING_IDS, w.meeting.id) && nextTo(w.at, w.meeting.to))) delete w.meeting;
   if (typeof w.chapter !== 'string') delete w.chapter;
   if (!isNum(w.scouted)) delete w.scouted;
   return w;
