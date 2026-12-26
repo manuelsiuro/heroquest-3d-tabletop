@@ -97,7 +97,7 @@ describe('walking together', () => {
     const s = ok(calm(), { a: 'roll' }).state;
     s.traps = [];
     hero(s, 'sellsword').turn.moveLeft = 8;
-    Object.assign(hero(s, 'arcanist'), { x: 1, y: 4, body: 0, downed: 0 });
+    Object.assign(hero(s, 'arcanist'), { x: 1, y: 4, body: 0, alive: false, downed: s.round + 2 });
     const move = { a: 'move', x: 1, y: 4 } as const;
     expect(pickOutcome(s, null, [], { figure: 'hero:arcanist', door: null, tile: tile(s, 1, 4) })).toEqual({ dispatch: move });
     const there = ok(s, move).state;
