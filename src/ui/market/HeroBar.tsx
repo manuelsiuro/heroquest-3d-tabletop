@@ -38,7 +38,7 @@ export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero
               <FramedPortrait cls={c} size={size} hot={on} dim={!on} />
               {h.trinket && <TrinketBadge id={h.trinket} size={22} />}
             </span>
-            {names && <span className="max-w-[78px] truncate">{t(`hero.${c}.name`)}</span>}
+            {names && <span className="max-w-[4.875rem] truncate">{t(`hero.${c}.name`)}</span>}
             <Purse gold={h.gold} />
           </button>
         );

@@ -1,3 +1,4 @@
+import { uiScale } from '../forge/rem';
 import { COLLAPSE } from '../../content/collapse';
 import { moveOf } from '../../content/bosses';
 import { EVENTS } from '../../content/events';
@@ -82,9 +83,10 @@ export function GroundTip({
       ? previewAttack(s, active.id, foe.id)
       : null;
   const speed = foe ? MONSTERS[foe.type].speed : 0;
-  const W = 264;
+  const scale = uiScale();
+  const W = 264 * scale;
   const left = Math.max(8, Math.min(tip.x + (tip.touch ? -W / 2 : 18), window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece ? 250 : 150)));
+  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece ? 250 : 150) * scale));
   return (
     <div
       className={`forge-ui f-plate anim-fade absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8] ${tip.touch ? 'pointer-events-auto' : 'pointer-events-none'}`}

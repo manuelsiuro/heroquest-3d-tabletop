@@ -23,7 +23,7 @@ const fill = (g: HeroGrowth) => {
 export function LevelBadge({ g, waiting, className = '' }: { g: HeroGrowth; waiting: boolean; className?: string }) {
   return (
     <span
-      className={`f-plate f-num pointer-events-none inline-flex h-[18px] min-w-[22px] items-center justify-center px-1 text-[0.66rem] leading-none ${waiting ? 'text-[#fff1c4] shadow-[0_0_8px_#ffb54a]' : 'text-[#e8c27a]'} ${className}`}
+      className={`f-plate f-num pointer-events-none inline-flex h-[1.125rem] min-w-[1.375rem] items-center justify-center px-1 text-[0.66rem] leading-none ${waiting ? 'text-[#fff1c4] shadow-[0_0_8px_#ffb54a]' : 'text-[#e8c27a]'} ${className}`}
       aria-hidden="true"
     >
       {g.level}
@@ -79,7 +79,7 @@ function GainIcon({ gain }: { gain: Gain }) {
 /**
  * The level's choice: the four stats (one more die, Mind or square) and at levels 3, 6 and 9 the
  * class's talents. "Later" puts it off until the next round (the inventory can open it again).
- * Phones: two columns of compact cards; wider: three.
+ * Phones: one card a line (two on their side); wider: three.
  */
 export function LevelUpChoice({ hero: h, onPick, onLater }: { hero: HeroState; onPick(gain: Gain): void; onLater(): void }) {
   useLang();
@@ -108,7 +108,7 @@ export function LevelUpChoice({ hero: h, onPick, onLater }: { hero: HeroState; o
           {more > 0 && ` ${t('grow.more', { n: more })}`}
         </p>
       </div>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <ul className="grid gap-2 min-[481px]:grid-cols-2 sm:grid-cols-3 [@media(max-height:520px)]:!grid-cols-2 [@media(max-height:520px)]:gap-1.5">
         {options.map((gain, i) => (
           <li key={gain} className="min-w-0">
             <button

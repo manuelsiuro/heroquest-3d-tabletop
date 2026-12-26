@@ -71,7 +71,7 @@ import { useTransient } from '../components/hooks';
 import { modeTargets, type Mode } from './game/modes';
 import { bashChoices, doorChoices, useChoices, type DisambigOption } from './game/disambiguate';
 import { leftUndone } from './game/leftUndone';
-import { pickOutcome, type Met } from './game/pick';
+import { pickOutcome, whyNothing, type Met } from './game/pick';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useGameKeys } from './game/useGameKeys';
 import { LevelMap } from '../hud/LevelMap';
@@ -183,7 +183,7 @@ export function Game(props: {
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
-  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1280);
+  const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1536);
   const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -557,6 +557,9 @@ export function Game(props: {
         setGroundTip({ tile: p.tile, x: pointer.current.x, y: pointer.current.y, touch: true });
       } else {
         setGroundTip(null);
+        // a tap that does nothing says why
+        const why = whyNothing(cur, mode, p);
+        if (why) showToast(t(why));
       }
       return;
     }
@@ -825,14 +828,14 @@ export function Game(props: {
   });
 
   // ---------------------------------------------------------------- coach
-  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach) : null;
+  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
 
   if (failed) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center">
         <div className="forge-ui f-panel max-w-md p-6">
           <p className="mb-4">{t('misc.noWebgl')}</p>
-          <button className="f-btn" onClick={props.onExit}>
+          <button className="f-btn f-btn-ember" autoFocus onClick={props.onExit}>
             {t('menu.back')}
           </button>
         </div>
@@ -879,7 +882,7 @@ export function Game(props: {
         className="pointer-events-none absolute right-2 flex flex-col items-end gap-1 sm:right-4"
         style={{ bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px))' }}
       >
-        <div ref={trayRef} className="h-[104px] w-[220px] sm:h-[120px] sm:w-[260px]" aria-hidden="true" />
+        <div ref={trayRef} className="h-[6.5rem] w-[13.75rem] sm:h-[7.5rem] sm:w-[16.25rem]" aria-hidden="true" />
         {diceCaption && (
           <p className="forge-ui f-plate f-num px-4 py-1.5 text-[0.8rem] tracking-[0.06em] text-[#ffd9a0]" role="status">
             {diceCaption}

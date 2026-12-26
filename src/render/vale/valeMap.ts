@@ -70,7 +70,7 @@ const PIECE = 0.44;
 const FOOT = -0.75;
 /** How steeply the view looks down: over the land, and close to somebody met. */
 const PITCH = { over: 0.92, close: 0.66 };
-const DIST = { min: 4.5, start: 9.5, max: 17, met: 3.7 };
+const DIST = { min: 4.5, start: 9.5, max: 17, maxTall: 26, met: 3.7 };
 /** Tiles between the company's middle and whoever it met. */
 const APART = 2.5;
 const PACE = 7;
@@ -244,7 +244,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   let moved = true;
   let started = false;
   const clampGoal = () => {
-    goal.d = Math.min(DIST.max, Math.max(back ? DIST.met : DIST.min, goal.d));
+    goal.d = Math.min(vw < vh ? DIST.maxTall : DIST.max, Math.max(back ? DIST.met : DIST.min, goal.d));
     goal.x = Math.min(W / 2 - 0.5, Math.max(-W / 2 + 0.5, goal.x));
     goal.z = Math.min(H / 2 + 0.4, Math.max(-H / 2 + 0.6, goal.z));
     // the view rises with the land, or a high place would not be where one looks
@@ -465,8 +465,8 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       }
       if (!started) {
         started = true;
-        // a tall, narrow view stands further back
-        const far = vw < vh ? 11 : DIST.start;
+        // a tall, narrow view stands further back, so the next places on the road show at its sides
+        const far = vw < vh ? 21 : DIST.start;
         if (s.met) back = far;
         else {
           [goal.x, goal.z] = toWorld(...spot);

@@ -1,5 +1,6 @@
 // The interface's icons: filled glyphs on a 24-unit grid, struck like metal by `.f-icon`.
 // Original designs; they replace the stroke icons of a web icon set.
+import { rem } from './rem';
 import type { ReactNode } from 'react';
 
 /** A gear outline with `n` teeth, as path data. */
@@ -229,8 +230,8 @@ export type IconName = keyof typeof ICONS;
 export function Icon({ name, size = 22, className = '', label }: { name: IconName; size?: number; className?: string; label?: string }) {
   return (
     <svg
-      width={size}
-      height={size}
+      width={rem(size)}
+      height={rem(size)}
       viewBox="0 0 24 24"
       fill="currentColor"
       className={`f-icon shrink-0 ${className}`}

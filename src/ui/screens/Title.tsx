@@ -78,20 +78,20 @@ export function Title(props: {
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,transparent_25%,rgba(8,6,5,0.72)_50%,rgba(8,6,5,0.8)_100%)] sm:hidden" />
 
       <main
-        className="title-stack forge-ui scroll-y relative z-10 flex h-full max-w-[560px] flex-col gap-7 px-6 py-6 [@media(max-height:900px)]:gap-4 [justify-content:safe_center] max-[400px]:gap-5 sm:px-14"
+        className="title-stack forge-ui scroll-y relative z-10 flex h-full max-w-[35rem] flex-col gap-7 px-6 py-6 [@media(max-height:900px)]:gap-4 [justify-content:safe_center] max-[400px]:gap-5 sm:px-14"
         style={{ paddingTop: 'calc(var(--safe-top) + 24px)', paddingBottom: 'calc(var(--safe-bottom) + 24px)' }}
       >
         <div className="anim-rise">
           <p className="f-kicker mb-3">{t('game.kicker')}</p>
           {/* a long name (the French one) is set smaller: on two lines, the whole menu stays in view */}
           <h1 className={`title-logo f-logo text-[min(3.4rem,11.5vw,8vh)] ${t('game.title').length > 14 ? 'sm:text-[4rem]' : 'sm:text-[5.4rem]'}`}>{t('game.title')}</h1>
-          <div className="f-rule mt-4 mb-3 max-w-[340px]" aria-hidden="true" />
+          <div className="f-rule mt-4 mb-3 max-w-[21.25rem]" aria-hidden="true" />
           <p className="max-w-sm text-base text-[#c9b897] italic sm:text-lg">{t('game.tagline')}</p>
         </div>
 
         {/* a first visit has nothing to choose from: the slots come with the first campaign */}
         {slots.some((sl) => sl.campaign || sl.quest) && (
-        <div className="anim-rise max-w-[380px]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
+        <div className="anim-rise max-w-[23.75rem]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
           <p className="f-kicker mb-1.5 !text-[0.66rem]">{t('slots.title')}</p>
           <div className="grid grid-cols-3 gap-1.5">
             {slots.map((sl) => {
@@ -138,7 +138,7 @@ export function Title(props: {
         </div>
         )}
 
-        <nav className="anim-rise flex max-w-[380px] flex-col gap-0.5" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
+        <nav className="anim-rise flex max-w-[23.75rem] flex-col gap-0.5" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
           {save && props.campaign && (
             <button className="f-menu-item is-main flex-col !items-start !gap-0" onClick={click(props.onContinue)} data-autofocus>
               <span>{t('menu.continue')}</span>
@@ -200,7 +200,8 @@ export function Title(props: {
         </nav>
       </main>
 
-      <p className="f-num absolute right-4 z-10 text-[11px] tracking-[0.2em] text-[#9a8a70] [@media(max-height:520px)]:hidden" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>
+      {/* (on a phone the longer menu of a quest under way reaches this corner) */}
+      <p className={`f-num absolute right-4 z-10 text-[11px] tracking-[0.2em] text-[#9a8a70] [@media(max-height:520px)]:hidden ${save ? 'max-sm:hidden' : ''}`} style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>
         {t('game.version', { v: __APP_VERSION__ })}
       </p>
 

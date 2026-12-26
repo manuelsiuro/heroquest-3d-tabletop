@@ -1,4 +1,5 @@
 // Small forged pieces shared by the HUD: body gems and the framed hero portrait.
+import { rem } from './rem';
 import type { CSSProperties } from 'react';
 import { HEROES } from '../../content/heroes';
 import type { HeroClass } from '../../engine/types';
@@ -7,7 +8,7 @@ import { HeroPortrait } from '../components/HeroPortrait';
 /** Body points as faceted rubies set in an iron groove; lost points are dark sockets. */
 export function Gems({ n, max, size = 9 }: { n: number; max: number; size?: number }) {
   return (
-    <span className="f-gems" style={{ '--gem': `${size}px` } as CSSProperties} aria-hidden="true">
+    <span className="f-gems" style={{ '--gem': rem(size) } as CSSProperties} aria-hidden="true">
       {Array.from({ length: max }, (_, i) => (
         <span key={i} className={`f-gem ${i < n ? '' : 'is-lost'}`} />
       ))}
@@ -21,7 +22,7 @@ export function FramedPortrait({ cls, size = 60, hot, dim }: { cls: HeroClass; s
   return (
     <span
       className={`f-portrait inline-block shrink-0 ${hot ? 'is-hot' : ''}`}
-      style={{ width: size, height: size, '--fw': `${Math.round(size * 0.26)}px`, '--portrait-bg': `radial-gradient(circle at 50% 30%, ${HEROES[cls].color}55, #0d0a08 75%)` } as CSSProperties}
+      style={{ width: rem(size), height: rem(size), '--fw': rem(Math.round(size * 0.26)), '--portrait-bg': `radial-gradient(circle at 50% 30%, ${HEROES[cls].color}55, #0d0a08 75%)` } as CSSProperties}
       aria-hidden="true"
     >
       <span

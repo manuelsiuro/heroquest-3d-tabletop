@@ -64,7 +64,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
       {HERO_ORDER.map((c) => (
         <button key={c} role="tab" aria-selected={c === focus} className="f-tab relative" onClick={() => pick(c)}>
           <FramedPortrait cls={c} size={tall ? 54 : short ? 46 : 62} hot={c === focus} dim={c !== focus} />
-          <span className={short ? 'sr-only' : 'max-w-[78px] truncate'}>{t(`hero.${c}.name`)}</span>
+          <span className={short ? 'sr-only' : 'max-w-[4.875rem] truncate'}>{t(`hero.${c}.name`)}</span>
           {missing(c) && <span className="absolute top-0 right-0 h-2.5 w-2.5 rotate-45 bg-[#ffb05a] shadow-[0_0_8px_#ff7a2a]" aria-label={t('party.schools')} />}
         </button>
       ))}
@@ -73,7 +73,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
 
   const begin = (
     <button
-      className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem] [@media(max-height:520px)]:!px-2 [@media(max-height:520px)]:!text-[0.86rem]"
+      className="f-btn f-btn-ember w-full !min-h-[3.25rem] text-[1.02rem] [@media(max-height:520px)]:!px-2 [@media(max-height:520px)]:!text-[0.86rem]"
       disabled={!ready}
       onClick={() => {
         audio.play('select');
@@ -120,7 +120,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
                 return (
                   <button
                     key={s}
-                    className="f-choice flex min-h-[64px] flex-col items-start gap-0.5 px-3 py-2"
+                    className="f-choice flex min-h-[4rem] flex-col items-start gap-0.5 px-3 py-2"
                     style={{ '--c': schoolColor(s) } as CSSProperties}
                     aria-pressed={on}
                     onClick={() => toggle(focus, s)}
@@ -197,7 +197,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
       <div className={`absolute bottom-0 left-0 ${short ? 'w-[38%] px-2' : 'w-[58%] px-6'}`} style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
         {tabs}
       </div>
-      <div className={`absolute top-0 right-0 bottom-0 flex flex-col justify-center ${short ? 'w-[62%] pr-3' : 'w-[min(440px,40%)] pr-5'}`} style={{ paddingTop: `calc(var(--safe-top) + ${short ? 10 : 18}px)`, paddingBottom: `calc(var(--safe-bottom) + ${short ? 10 : 18}px)` }}>
+      <div className={`absolute top-0 right-0 bottom-0 flex flex-col justify-center ${short ? 'w-[62%] pr-3' : 'w-[min(27.5rem,40%)] pr-5'}`} style={{ paddingTop: `calc(var(--safe-top) + ${short ? 10 : 18}px)`, paddingBottom: `calc(var(--safe-bottom) + ${short ? 10 : 18}px)` }}>
         {sheet}
       </div>
     </div>

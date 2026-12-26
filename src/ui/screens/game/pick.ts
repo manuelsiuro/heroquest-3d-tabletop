@@ -139,3 +139,13 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   return hh.turn.rolled == null ? { toast: 'err.rollFirst' } : null;
 }
 
+/** Why a tap `pickOutcome` had no answer for did nothing: a foe out of reach, ground too far (null: nothing worth saying). */
+export function whyNothing(s: GameState, mode: Mode, p: PickResult): string | null {
+  const h = activeHero(s);
+  if (mode) return null;
+  if (p.figure?.startsWith('monster:')) return canAct(s, h) ? 'err.noTarget' : 'err.acted';
+  const b = boardOfState(s);
+  if (p.tile == null || s.explored[p.tile] !== 1 || b.region[p.tile] < 0 || h.turn.rolled == null) return null;
+  if (p.tile === h.y * b.w + h.x) return null;
+  return h.turn.moveLeft > 0 ? 'err.tooFar' : 'err.noSteps';
+}

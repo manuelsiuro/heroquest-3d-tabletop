@@ -1,4 +1,5 @@
 // The items' and valuables' pictures, rendered in Blender (blender/items.py) to public/items/<id>.webp.
+import { rem } from './rem';
 import { catalogueUrl } from '../../lib/catalogueUrl';
 import type { FindId } from '../../content/finds/finds';
 import type { Goods, ItemId, TrinketId, ValuableId } from '../../engine/types';
@@ -12,8 +13,8 @@ const findPicture = (id: FindId) => catalogueUrl(`relics/${id}.webp`);
 /** A find's picture in a socket. */
 export function FindArt({ id, size = 56 }: { id: FindId; size?: number }) {
   return (
-    <span className="f-socket f-item relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <img src={findPicture(id)} alt="" width={size - 6} height={size - 6} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
+    <span className="f-socket f-item relative inline-flex shrink-0 items-center justify-center" style={{ width: rem(size), height: rem(size) }}>
+      <img src={findPicture(id)} alt="" style={{ width: rem(size - 6), height: rem(size - 6) }} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
     </span>
   );
 }
@@ -21,8 +22,8 @@ export function FindArt({ id, size = 56 }: { id: FindId; size?: number }) {
 /** An item's picture in a socket. Decorative: the item's name is always written next to it. */
 export function ItemArt({ id, size = 56, className = '' }: { id: ItemId | TrinketId | ValuableId; size?: number; className?: string }) {
   return (
-    <span className={`f-socket f-item relative inline-flex shrink-0 items-center justify-center ${className}`} style={{ width: size, height: size }}>
-      <img src={itemPicture(id)} alt="" width={size - 6} height={size - 6} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
+    <span className={`f-socket f-item relative inline-flex shrink-0 items-center justify-center ${className}`} style={{ width: rem(size), height: rem(size) }}>
+      <img src={itemPicture(id)} alt="" style={{ width: rem(size - 6), height: rem(size - 6) }} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
     </span>
   );
 }
