@@ -93,6 +93,31 @@ function broad(seed: number, leaf: string, shade: string, bark: string, slim: nu
   return mergePlain(parts);
 }
 
+/** The same trees in far fewer faces, for where they stand small (the vale's map). */
+export const PLAIN_TREES: Record<TreeKind, (seed: number) => Geo> = {
+  spruce: (seed) =>
+    mergePlain([
+      paint(new THREE.CylinderGeometry(0.05, 0.07, 0.3, 3, 1, true).translate(0, 0.14, 0), BARK, '#3c2e22', seed),
+      ...[0, 1, 2].map((i) => paint(new THREE.ConeGeometry(0.48 - i * 0.13, 0.78, 6, 1, true).rotateY(i * 0.7).translate(0, 0.56 + i * 0.58, 0), '#5a7a48', '#2c4630', seed + i, 0.16)),
+    ]),
+  oak: (s) => plainBroad(s, '#86984a', '#44592e', BARK, 1),
+  birch: (s) => plainBroad(s, '#b0a448', '#6f7434', '#cfc8b8', 0.7),
+  bare: (seed) => {
+    const limbs: Array<[number, number, number, number]> = [[0, 1.25, 0.12, 0], [0.55, 0.75, 0.75, 0.4], [0.7, 0.7, -0.8, 2.2], [0.8, 0.6, 0.6, 4.1]];
+    return paint(mergePlain(limbs.map(([y, h, lean, a]) => new THREE.CylinderGeometry(0.02, y ? 0.04 : 0.075, h, 3, 1, true).translate(0, h / 2, 0).rotateZ(lean).rotateY(a).translate(0, y, 0))), '#6e6254', '#4a3e32', seed);
+  },
+};
+function plainBroad(seed: number, leaf: string, shade: string, bark: string, slim: number): Geo {
+  const parts = [paint(new THREE.CylinderGeometry(0.05 * slim, 0.09 * slim, 0.9, 3, 1, true).translate(0, 0.42, 0), bark, bark, seed)];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.6;
+    const out = i ? 0.25 * slim : 0;
+    const g = lumpy(new THREE.IcosahedronGeometry((i ? 0.34 : 0.4) * (slim < 1 ? 0.8 : 1), 0), 0.3, seed * 3 + i);
+    parts.push(paint(g.scale(1, 0.84, 1).translate(Math.cos(a) * out, i ? 1.08 + (i % 2) * 0.12 : 1.38, Math.sin(a) * out), leaf, shade, seed + i * 7, 0.13));
+  }
+  return mergePlain(parts);
+}
+
 /** A dead tree: a leaning trunk and a few bare, forking branches (origin at its foot). */
 export function deadTree(seed: number): Geo {
   const r = rng(seed);

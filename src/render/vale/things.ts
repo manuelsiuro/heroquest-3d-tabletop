@@ -29,7 +29,7 @@ export function placeThings(put: Put, light: Light, glow: Glow) {
   V('cart', 1.7, 2.6, { turn: 0.7 });
   // the mill, between its road and the river, and its wheel over the water
   put('inn', ...at('mill', 0.3, 2.5), { w: 4, h: 3, turn: 0.1 });
-  put('millwheel', ...at('mill', 0.5, 4.15), { scale: 0.95, turn: Math.PI / 2 + 0.12 });
+  put('millwheel', ...at('mill', 0.6, 4.35), { scale: 1.3, turn: Math.PI / 2 + 0.1 });
   put('cart', ...at('mill', -1.7, -0.9), { turn: 2 });
   put('stores', ...at('mill', 1.9, -0.9), { turn: 0.4 });
   put('noose', ...at('oak', 0.75, -1.25), { scale: 1.05, turn: -0.15 });

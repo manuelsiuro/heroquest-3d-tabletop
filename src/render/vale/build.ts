@@ -1,5 +1,5 @@
-// Raises all that stands on the vale's map: woods, rocks and reeds (instanced, in strips, those under
-// cloud left out), houses, ruins and bridges (merged by material), their smoke, fires and lights.
+// Raises all that stands on the vale's map: woods, rocks and reeds (woods.ts; those under cloud are
+// left out), houses, ruins and bridges (merged by material), their smoke, fires and lights.
 
 import * as THREE from 'three';
 import { PLACES } from '../../content/world/places';
@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
 import { asOneStone, building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
-import { boulder, lumpy, paintedMaterial, TREES, tuft, type TreeKind } from '../models/nature';
+import { boulder, lumpy, paintedMaterial, PLAIN_TREES, TREES, tuft, type TreeKind } from '../models/nature';
 import { ruin, RUIN_KINDS, type RuinKind } from '../models/ruins';
 import type { Quality } from '../types';
 import { createSmoke, type Clouds, type Plume } from './clouds';
@@ -16,10 +16,13 @@ import type { Skylight } from './hours';
 import { cityAt, CLEFT, inField, SHEET, toWorld, type Land, woodAt } from './land';
 import { isLandmark, landmark, LANDMARK_HUE } from './landmarks';
 import { cityThings, placeThings, wildYard, type Glow, type Light, type Phase, type Put } from './things';
+import { createWoods, fromAbove, type Plant, type Spot } from './woods';
 
 /** Trees, houses and stones share one scale; the company are large pieces on a small world. */
 const SMALL = 0.17;
 const TREE_STEP: Record<Quality, number> = { high: 1, medium: 1.3, low: 1.75 };
+/** Where the city's houses begin, in the world's own units. */
+const CITY_EDGE = toWorld(92, 0)[0];
 const isRuin = (kind: string): kind is RuinKind => (RUIN_KINDS as readonly string[]).includes(kind);
 
 export interface Stage {
@@ -36,6 +39,8 @@ export interface Built {
   stage(facts: readonly string[]): void;
   /** Leaves out what stands under thick cloud. */
   cull(): void;
+  /** Fits the woods to a new view. */
+  look(view: THREE.Camera, sun: THREE.Camera): void;
   windows: THREE.MeshStandardMaterial;
 }
 /** A point of the sheet on the ground. */
@@ -43,14 +48,6 @@ export const onGround = (land: Land, x: number, y: number, lift = 0) => {
   const [wx, wz] = toWorld(x, y);
   return new THREE.Vector3(wx, land.height(x, y) + lift, wz);
 };
-
-interface Spot {
-  x: number;
-  y: number;
-  s: number;
-  turn: number;
-  tone: number;
-}
 
 export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: Stage): Built {
   const tmp = new THREE.Object3D();
@@ -66,17 +63,20 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   // ---------------------------------------------------------------- what was built
   const mats = new Map<BuildingMat, THREE.MeshStandardMaterial>();
   /** One mesh a material, made again when the company changes something: what stands is as many draws at any time. */
-  const stone = new Map<BuildingMat, { it: THREE.Mesh; parts: Array<{ g: THREE.BufferGeometry; when: Phase }> }>();
+  // (and one for the dead city, which is seldom in view together with the vale)
+  const stone = new Map<string, { it: THREE.Mesh; parts: Array<{ g: THREE.BufferGeometry; when: Phase }> }>();
   const plumes: Array<Plume & { when: Phase }> = [];
   const fires: Array<Fire & { when: Phase }> = [];
   const halos: Array<Halo & { when: Phase }> = [];
-  const stages = new Map<Phase, Map<BuildingMat, THREE.BufferGeometry[]>>([['', new Map()]]);
+  const stages = new Map<Phase, Map<string, THREE.BufferGeometry[]>>([['', new Map()]]);
   const add = (m: BuildingMat, g: THREE.BufferGeometry, when: Phase = '', hue?: string) => {
     m = asOneStone(m, g, hue);
     if (!stages.has(when)) stages.set(when, new Map());
     const parts = stages.get(when)!;
-    if (!parts.has(m)) parts.set(m, []);
-    parts.get(m)!.push(g);
+    g.computeBoundingBox();
+    const key = `${m}|${g.boundingBox!.min.x > CITY_EDGE ? 'east' : 'west'}`;
+    if (!parts.has(key)) parts.set(key, []);
+    parts.get(key)!.push(g);
   };
   let seed = 3;
   const put: Put = (kind, x, y, { w = 1, h = 1, turn = 0, scale = 1, when = '' } = {}) => {
@@ -121,11 +121,12 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
     for (const g of deck) add('timber', plain(g, tmp.matrix));
   }
   for (const [when, parts] of stages)
-    for (const [m, list] of parts) {
+    for (const [key, list] of parts) {
+      const m = key.split('|')[0] as BuildingMat;
       if (!mats.has(m)) mats.set(m, own(BUILDING_MATS[m]().clone()));
       mats.get(m)!.vertexColors = m === 'stone';
-      if (!stone.has(m)) stone.set(m, { it: mesh(new THREE.BufferGeometry(), mats.get(m)!, m !== 'window' && m !== 'fire'), parts: [] });
-      stone.get(m)!.parts.push({ g: own(mergePlain(list)), when });
+      if (!stone.has(key)) stone.set(key, { it: mesh(new THREE.BufferGeometry(), mats.get(m)!, m !== 'window' && m !== 'fire'), parts: [] });
+      stone.get(key)!.parts.push({ g: own(mergePlain(list)), when });
     }
   {
     // the thane's mound, green, with a dark door
@@ -139,40 +140,7 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   const burn = createFires(scene, fires, halos, u, own);
 
   // ---------------------------------------------------------------- what grows
-  const painted = own(paintedMaterial());
-  /** Strips of the sheet, each a mesh of its own, so that those out of view are not drawn. */
-  const strips: Array<{ it: THREE.InstancedMesh; part: Spot[]; hid: boolean[] }> = [];
-  const c = new THREE.Color();
-  const fill = (s: (typeof strips)[number]) => {
-    let n = 0;
-    s.part.forEach((p, i) => {
-      if (s.hid[i]) return;
-      tmp.position.copy(ground(p.x, p.y, -0.01));
-      tmp.rotation.set(0, p.turn, 0);
-      tmp.scale.setScalar(p.s);
-      tmp.updateMatrix();
-      s.it.setMatrixAt(n, tmp.matrix);
-      s.it.setColorAt(n++, c.setScalar(p.tone));
-    });
-    s.it.count = n;
-    s.it.visible = n > 0;
-    s.it.instanceMatrix.needsUpdate = true;
-    if (s.it.instanceColor) s.it.instanceColor.needsUpdate = true;
-    if (n) s.it.computeBoundingSphere();
-  };
-  const plant = (g: THREE.BufferGeometry, spots: readonly Spot[], cast = true) => {
-    own(g);
-    const parts: Spot[][] = Array.from({ length: 6 }, () => []);
-    for (const p of spots) parts[Math.min(5, Math.floor((p.x / SHEET.w) * 6))].push(p);
-    for (const part of parts) {
-      if (!part.length) continue;
-      const it = own(new THREE.InstancedMesh(g, painted, part.length));
-      it.castShadow = cast;
-      it.receiveShadow = true;
-      scene.add(it);
-      strips.push({ it, part, hid: part.map(() => false) });
-    }
-  };
+  const plants: Plant[] = [];
   {
     const r = rng(1207);
     const step = TREE_STEP[quality];
@@ -203,14 +171,15 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
     // the gallows oak, older and wider than any
     const { x, y } = PLACES.oak;
     spots.oak.push({ x: x - 0.4, y: y - 1.5, s: SMALL * 3.2, turn: 1, tone: 0.92 });
-    for (const kind of Object.keys(spots) as TreeKind[]) plant(TREES[kind](7), spots[kind]);
+    for (const kind of Object.keys(spots) as TreeKind[]) plants.push({ near: fromAbove(TREES[kind](7)), far: fromAbove(PLAIN_TREES[kind](7)), spots: spots[kind] });
     const rocks: Spot[] = [];
     for (let n = 0; n < 620; n++) {
       const [px, py] = [r() * SHEET.w, r() * SHEET.h];
       if (r() > smoothstep(0.12, 0.5, land.mountain(px, py)) + 0.04 || land.road(px, py) < 0.8 || land.place(px, py) < 2 || cityAt(px, py) > 0.5 || land.cleft(px, py) < 1.2) continue;
       rocks.push({ x: px, y: py, s: 0.12 + r() ** 2 * 0.36, turn: r() * 6, tone: 0.75 + r() * 0.35 });
     }
-    plant(boulder(5, '#85827c', '#55524d'), rocks);
+    const rock = () => fromAbove(boulder(5, '#85827c', '#55524d'), -0.2);
+    plants.push({ near: rock(), far: rock(), spots: rocks });
     // reeds and rough grass: along the water, in the weeds
     if (quality !== 'low') {
       for (let n = 0; n < 9000; n++) {
@@ -219,24 +188,15 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
         if (d < 0.35 || d > 1.05 || land.mountain(px, py) > 0.25 || land.road(px, py) < 0.7 || vnoise(px * 0.5, py * 0.5, 71) < 0.45) continue;
         bushes.push({ x: px, y: py, s: 0.4 + r() * 0.45, turn: r() * 6, tone: 0.9 + r() * 0.3 });
       }
-      plant(tuft(4, '#a9a55a', '#4f5f30').scale(0.62, 0.8, 0.62), bushes, false);
+      plants.push({ near: tuft(4, '#a9a55a', '#4f5f30').scale(0.62, 0.8, 0.62), spots: bushes });
     }
   }
-  strips.forEach(fill);
+  const woods = createWoods(scene, own(paintedMaterial()), plants, quality, quality !== 'low', (p) => ground(p.x, p.y, -0.01), own);
 
   return {
     windows: mats.get('window')!,
-    cull() {
-      for (const s of strips) {
-        let changed = false;
-        s.part.forEach((p, i) => {
-          const hid = clouds.over(p.x, p.y) > 0.93;
-          if (hid !== s.hid[i]) changed = true;
-          s.hid[i] = hid;
-        });
-        if (changed) fill(s);
-      }
-    },
+    cull: () => woods.cull((x, y) => clouds.over(x, y) > 0.93),
+    look: woods.look,
     stage(facts) {
       const stands = (when: Phase) => !when || when.split(' ').every((x) => facts.includes(x.slice(1)) === (x[0] === '+'));
       for (const s of stone.values()) {

@@ -21,6 +21,7 @@ import { easeLight, skylight } from './hours';
 import { lakeMesh, landMeshes, paintLand, riverMesh, roadLine, SHEET, surveyLand, toWorld, UNIT, type Pt } from './land';
 import { createGoose, createLife, GOOSE } from './life';
 import { woolTexture } from './puffs';
+import { cutLand } from './woods';
 
 /** What the map shows. */
 export interface ValeView {
@@ -51,6 +52,8 @@ export interface ValeMap {
   /** Pixels of the view covered by panels, right and bottom (below 0: that much at the top). */
   inset(right: number, bottom: number): void;
   resize(): void;
+  /** A dialog lies over the map: only what must change is drawn. */
+  rest(on: boolean): void;
   setReducedMotion(v: boolean): void;
   dispose(): void;
 }
@@ -78,6 +81,9 @@ const PACE = 7;
 const DAWN = 2;
 /** The wool's picture, in pixels a tuft. */
 const WOOL: Record<Quality, number> = { high: 192, medium: 128, low: 96 };
+
+/** Pictures a second while the view is still and only water, smoke and leaves move. */
+const CALM: Record<Quality, number> = { high: 60, medium: 40, low: 24 };
 
 export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): ValeMap {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -111,7 +117,8 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     return it;
   };
   const { top, edge } = landMeshes(land, FOOT);
-  mesh(top, own(landMaterial(own(paintLand(land, o.quality === 'high' ? 2 : 1)), light, clouds.veil)), true);
+  const skin = own(landMaterial(own(paintLand(land, o.quality === 'high' ? 2 : 1)), light, clouds.veil));
+  for (const piece of cutLand(top, 4, 2)) mesh(piece, skin, true);
   mesh(edge, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })));
   const depth = own(soundings(land));
   mesh(riverMesh(land), own(waterMaterial(light, depth, '#24535e', '#5d8a80', 0.9)));
@@ -180,6 +187,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         pieces.push({ rig, dx: SPOTS[i][0], dy: SPOTS[i][1] });
       });
       place();
+      awake = 3;
     })
     // the map can do without its figures: the names over it still say where the company is
     .catch((e: unknown) => console.warn('vale map: no figures', e));
@@ -209,6 +217,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         rig.root.rotation.y = Math.atan2(spot[0] - at[0], spot[1] - at[1]);
         scene.add(rig.root);
         guest = { rig, at };
+        awake = 4;
         renderer.shadowMap.needsUpdate = true;
       })
       .catch((e: unknown) => console.warn('vale map: nobody to show', e));
@@ -243,6 +252,9 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   let [padR, padB] = [0, 0];
   let moved = true;
   let started = false;
+  /** Seconds the map goes on drawing for something that just changed, though it is at rest. */
+  let awake = 3;
+  let resting = false;
   const clampGoal = () => {
     goal.d = Math.min(DIST.max, Math.max(back ? DIST.met : DIST.min, goal.d));
     goal.x = Math.min(W / 2 - 0.5, Math.max(-W / 2 + 0.5, goal.x));
@@ -358,22 +370,32 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     step = null;
     done();
   };
+  const AXES = ['x', 'z', 'd', 'y', 'tilt'] as const;
   let last = 0;
+  let tick = 0;
   let shown = 0;
   let frame = 0;
   let lived = false;
   const loop = (now: number) => {
     if (!live) return;
     frame = requestAnimationFrame(loop);
-    if (last && governor?.sample((now - last) / 1000)) {
+    const beat = (now - tick) / 1000;
+    if (tick && governor?.sample(beat)) {
       sun.castShadow = renderer.shadowMap.enabled && governor.quality !== 'low';
       resize();
+    }
+    tick = now;
+    const busy = moved || step !== null || shade !== 0 || touches.size > 0 || AXES.some((a) => Math.abs(goal[a] - eye[a]) >= 0.0005) || clouds.lifting();
+    if (!busy) {
+      awake -= beat;
+      if (awake < 0 && (resting || reduced)) return void (last = now);
+      if (now - last < 1000 / CALM[governor?.quality ?? o.quality] - 4) return;
     }
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     stride(dt);
     const k = reduced ? 1 : 1 - Math.exp(-dt * 7);
-    for (const a of ['x', 'z', 'd', 'y', 'tilt'] as const) {
+    for (const a of AXES) {
       const d = goal[a] - eye[a];
       if (Math.abs(d) < 0.0005) continue;
       eye[a] += d * k;
@@ -385,7 +407,14 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       shade = reduced ? 0 : Math.max(0, shade - dt);
       relight(shade ? 1 - Math.exp(-dt * 3) : 1);
     }
-    if (moved || changing) setCamera();
+    if (moved || changing) {
+      setCamera();
+      // (the sun's own view is made when the shadows are drawn: here it is wanted before)
+      sun.updateMatrixWorld();
+      sun.target.updateMatrixWorld();
+      sun.shadow.updateMatrices(sun);
+      built.look(cam, sun.shadow.camera);
+    }
     if (moved || changing || step || pieces.length !== shown) renderer.shadowMap.needsUpdate = true;
     shown = pieces.length;
     clouds.update(dt, reduced);
@@ -409,10 +438,10 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   };
 
 
+  (window as unknown as Record<string, unknown>).__valeGl = renderer;
   return {
     show(s) {
-      // (all the trees of the vale at once are too many for the lesser qualities)
-      const wide = o.quality === 'high' && s.facts.includes('won:crown');
+      const wide = s.facts.includes('won:crown');
       if (s.seen !== seen || wide !== fromCrown) {
         [seen, fromCrown] = [s.seen, wide];
         clouds.uncover(seen, wide);
@@ -434,6 +463,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         moved = true;
       }
       markWay(s.at, s.way);
+      awake = 2;
       if (!step) {
         const road = s.barred && roadLine(s.at, s.barred);
         const n = road ? Math.floor(road.length / 2) : 0;
@@ -478,6 +508,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       }
     },
     greet(well) {
+      awake = 4;
       guest?.rig.play(well ? 'cheer' : 'attack');
     },
     walk(a, b, part) {
@@ -502,7 +533,12 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       resize();
     },
     resize,
+    rest(on) {
+      resting = on;
+      if (!on) awake = 1;
+    },
     setReducedMotion(r) {
+      awake = 1;
       reduced = r;
       if (r && step) step.t = step.end;
       [...pieces, ...(guest ? [guest] : [])].forEach((p) => p.rig.setReducedMotion(r));

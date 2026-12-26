@@ -411,8 +411,11 @@ bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow
 each watch and weather, as uniforms they all share. `valeMap.ts` ties them to the view, the company and
 the frame loop. Nearly all that moves is moved by its shader; shadows are drawn again only when the view, the light or
 the company change, so whatever lives there has a soft patch under it instead. A normal view is some 50 draw
-calls and 0.3 to 0.55 M triangles on high; trees under thick cloud are left out.
-With the Crown's beacon lit the cloud lifts off the whole vale, on high only: up to 0.9 M triangles.
+calls and 0.15 to 0.3 M triangles on high (0.5 M while it moves and the shadows are drawn again); trees under thick cloud are left out.
+With the Crown's beacon lit the cloud lifts off the whole vale. `woods.ts` keeps that cheap: only the squares of
+the sheet in view are drawn, plainer shapes stand for trees further off and cast all their shadows; the land is
+cut in eight and the city's houses are meshes of their own. While nothing but water and smoke moves the map draws
+fewer pictures a second (`CALM`), and none under a dialog.
 
 The weather (`content/world/weather.ts`) goes by the day alone and changes no rule: `weatherOf(day)` for the
 map, `weatherOn(day, land)` for a board (rain is snow in the peaks), given to the `World` as its `weather`

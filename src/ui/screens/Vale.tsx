@@ -126,6 +126,14 @@ export function ValeScreen(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quality]);
   useEffect(() => map.current?.setReducedMotion(reducedMotion), [reducedMotion]);
+  // under a dialog, whichever screen opened it, the map need not be drawn again and again
+  useEffect(() => {
+    const look = () => map.current?.rest(document.querySelector('[aria-modal=true]') !== null);
+    const seen = new MutationObserver(look);
+    seen.observe(document.body, { childList: true, subtree: true });
+    look();
+    return () => seen.disconnect();
+  }, [quality]);
   const lay = () => {
     const el = panel.current;
     // (on a phone, below the plates at the top too: they reach nearly half way down)

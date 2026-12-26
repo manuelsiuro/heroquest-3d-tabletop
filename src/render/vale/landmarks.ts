@@ -43,7 +43,7 @@ const BUILD: Record<LandmarkKind, (m: Mason) => void> = {
     // the trough that fed it
     m.box('plank', 0.5, 0.05, 2.4, 0, R + 0.42, -1.5);
     for (const s of [-1, 1]) m.box('plank', 0.05, 0.2, 2.4, s * 0.24, R + 0.5, -1.5);
-    for (const z of [-0.8, -2.4]) m.box('timber', 0.1, 2.6, 0.1, 0.24, 0.35, z);
+    for (const z of [-0.8, -2.4]) m.box('timber', 0.1, 2.9, 0.1, 0.24, 0.2, z);
   },
   // a mouth in the rock under arches of thorn, and what was eaten before it
   den: (m) => {
@@ -190,5 +190,8 @@ const BUILD: Record<LandmarkKind, (m: Mason) => void> = {
 export function landmark(kind: LandmarkKind, seed: number): Building {
   const m = new Mason(seed);
   BUILD[kind](m);
-  return m.done();
+  const b = m.done();
+  // (built round its axle, and only its lowest paddles reach the water)
+  if (kind === 'millwheel') for (const g of b.parts.values()) g.translate(0, 0.95, 0);
+  return b;
 }

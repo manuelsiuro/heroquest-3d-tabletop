@@ -22,6 +22,8 @@ export interface Clouds {
   uncover(seen: readonly PlaceId[], fromCrown: boolean): void;
   /** Moves the cloud that is lifting; true while it does. */
   update(dt: number, atOnce: boolean): boolean;
+  /** Whether it is lifting. */
+  lifting(): boolean;
   /** 0..1: how thick the cloud will lie over a spot. */
   over(x: number, y: number): number;
   /** The same as a texture over the sheet, in its red (as it is now), and how high the mountains stand in its green. */
@@ -129,6 +131,7 @@ void main() {
   return {
     veil,
     over,
+    lifting: () => lifting,
     uncover(seen, fromCrown) {
       known = seen.map((p) => [PLACES[p].x, PLACES[p].y]);
       // from the quay the company sees across the flood
