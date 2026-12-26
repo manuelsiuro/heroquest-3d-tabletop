@@ -22,6 +22,7 @@ npm test           # Vitest: engine, content, campaign, balance bot, i18n, stora
 npm run typecheck  # tsc over src, editor, dev, tests and scripts
 npm run deadcode   # knip: unused files, exports and dependencies (should print nothing)
 npm run cycles     # import cycles between modules (CI fails on any)
+npm run fuzz       # a random player: any legal action, game after game, and what must hold after each
 npm run rules:hash # fingerprint of the rules (the bot plays every quest; compare before and after)
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
