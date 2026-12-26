@@ -246,6 +246,10 @@ export function fuzzStart({ questId, seed }: FuzzGame): GameState {
   return s;
 }
 
+/** What a value holds, whatever the order of its fields (one emptied and filled again keeps its place, but not through a save). */
+const content = (v: unknown) =>
+  JSON.stringify(v, (_, o: unknown) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1))) : o));
+
 /** Plays game `g` at random for at most `steps` actions and stops at the first flaw. */
 export function fuzz(g: FuzzGame, steps: number): FuzzResult {
   const r = rng(g.seed * 104729 + 3);
@@ -275,7 +279,7 @@ export function fuzz(g: FuzzGame, steps: number): FuzzResult {
     if (r() < 0.1) {
       const saved = JSON.parse(JSON.stringify(s)) as GameState;
       const again = step(saved, act);
-      if (JSON.stringify(again) !== JSON.stringify(next)) return fail(`${said} goes another way after a save`);
+      if (content(again) !== content(next)) return fail(`${said} goes another way after a save`);
       if (JSON.stringify(cloneState(saved)) !== JSON.stringify(s)) return fail(`${said} changes the state it is given`);
       const odd = nonsense(s, r);
       try {
