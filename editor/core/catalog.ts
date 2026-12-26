@@ -388,6 +388,7 @@ export const OBJECTIVE_CATALOG: Record<Objective['kind'], { label: string; desc:
   retrieve: { label: 'Retrieve Relic', desc: 'Collect a relic chest and reach the exit' },
   seal: { label: 'Seal Altars', desc: 'Seal every ward altar' },
   slayEscape: { label: 'Slay & Escape', desc: 'Slay target, trigger collapse, then flee' },
+  hold: { label: 'Hold Out', desc: 'Last a number of rounds (triggers bring the foes)' },
 };
 
 export const CHEST_KIND_LABELS: Record<ChestKind, string> = {

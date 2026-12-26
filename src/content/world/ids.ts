@@ -5,6 +5,13 @@
 export const WILDS = ['forest', 'peaks', 'streets'] as const;
 export type Wild = (typeof WILDS)[number];
 
+/** What an ambush asks of the company: break through, hold out, kill the leader, free a carter, take back a toll chest. */
+export const WILD_KINDS = ['break', 'hold', 'slay', 'rescue', 'toll'] as const;
+export type WildKind = (typeof WILD_KINDS)[number];
+
+/** An ambush's kind comes from its seed: the same on every land and at every level. */
+export const wildKind = (seed: number): WildKind => WILD_KINDS[seed % WILD_KINDS.length];
+
 export interface WorldId {
   /** The place's own quest id (`vale.wolves`), whose texts it uses; `wild.<land>` for an ambush. */
   base: string;

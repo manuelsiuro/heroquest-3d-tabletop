@@ -34,6 +34,7 @@ export function MonsterCard({ q, index, edit, tools }: CardProps) {
                 ? 'Alone in a corridor: a game may put one of the creatures met in the rooms here instead, if it is not much harder. Tick this to keep it.'
                 : 'Redrawn each game: its room may be held by creatures of the quest’s habitats, together about as hard to beat. Tick this to keep it.'}
       </div>
+      <CheckField label="Lies in wait" checked={Boolean(m.awake)} onChange={(on) => edit((q) => updateMonster(q, index, { awake: on || undefined }))} />
       <div className="ed-field-row">
         <TextField label="Unique ID" value={m.id} placeholder="auto" onChange={(text) => edit((q) => updateMonster(q, index, { id: text || undefined }), `mon:${index}:id`)} />
         <TextField label="Name Key" value={m.name} placeholder="boss.foo" onChange={(text) => edit((q) => updateMonster(q, index, { name: text || undefined }), `mon:${index}:name`)} />

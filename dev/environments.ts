@@ -7,7 +7,7 @@
 import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
 import { WORLD_QUESTS } from '../src/content/world/quests';
-import { placeQuestId, WILDS, wildId } from '../src/content/world/ids';
+import { placeQuestId, WILD_KINDS, WILDS, wildId } from '../src/content/world/ids';
 import { newCampaign } from '../src/engine/campaign';
 import { terrainCode, visibleOf } from '../src/engine/queries';
 import { delveId, isDelve } from '../src/content/delve/spec';
@@ -25,9 +25,9 @@ let view = (query.get('view') as CameraView | null) ?? 'iso';
 /** The written quests, then delve floors of each size, the room shape gallery (every shape in turn), and the two stress maps. */
 const SCENES = [
   ...QUESTS.map((q) => q.id),
-  // the vale: its places, and an ambush on each kind of road (`hour=0..3`: morning, noon, dusk, night)
+  // the vale: its places, and an ambush of each kind on each land (`hour=0..3`: morning, noon, dusk, night)
   ...[...WORLD_QUESTS.values()].map((q) => placeQuestId(q.id, Math.max(1, q.order))),
-  ...WILDS.map((land) => wildId(land, 3, 7)),
+  ...WILDS.flatMap((land) => WILD_KINDS.map((_, k) => wildId(land, 3, 5 + k))),
   delveId({ size: 'long', floors: 3, floor: 0, seed: 1 }),
   delveId({ size: 'vast', floors: 3, floor: 1, seed: 1 }),
   delveId({ size: 'vast', floors: 3, floor: 2, seed: 1 }),

@@ -347,6 +347,8 @@ export interface MonsterPlacement {
   key?: KeyColor;
   /** A written quest's story foe: the same in every game (a boss, a key carrier and one with an id always are). */
   fixed?: true;
+  /** Lies in wait: it hunts the company from the first round, seen or not. */
+  awake?: true;
   /** On open ground, where there are no rooms: the foes of one band are drawn together (engine/casting.ts). */
   band?: string;
 }
@@ -422,7 +424,7 @@ export interface PieceDef {
 /**
  * `slayEscape`: slaying the target does not win; it starts the collapse (see GameState.collapse)
  * and every living hero must then leave by the exit. Won once no living hero is left on the board
- * and at least one escaped.
+ * and at least one escaped. `hold`: won when that many rounds are over with a hero still standing.
  */
 export type Objective =
   | { kind: 'escape' }
@@ -430,7 +432,8 @@ export type Objective =
   | { kind: 'rescue' }
   | { kind: 'retrieve'; relic: string }
   | { kind: 'seal' }
-  | { kind: 'slayEscape'; target: string };
+  | { kind: 'slayEscape'; target: string }
+  | { kind: 'hold'; rounds: number };
 
 /** Objectives the party completes (or ends, fleeing the collapse) by reaching the quest's exit. */
 export const OBJECTIVE_NEEDS_EXIT = {
@@ -440,6 +443,7 @@ export const OBJECTIVE_NEEDS_EXIT = {
   retrieve: true,
   seal: false,
   slayEscape: true,
+  hold: false,
 } as const satisfies Record<Objective['kind'], boolean>;
 
 /**
@@ -452,7 +456,8 @@ export type TriggerWhen = { kind: 'round'; n: number } | { kind: 'sealed'; count
 export interface TriggerDef {
   id: string;
   when: TriggerWhen;
-  spawn: Array<{ type: MonsterType; x: number; y: number }>;
+  /** Who comes (`body`, `atk`: instead of its kind's own). */
+  spawn: Array<{ type: MonsterType; x: number; y: number; body?: number; atk?: number }>;
   /**
    * The water rises: up to `spread` plain floor tiles next to water flood (never a start tile, the
    * exit, or a tile with furniture, a piece, a chest or an altar on it); then every hero standing in

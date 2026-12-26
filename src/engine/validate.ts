@@ -224,6 +224,7 @@ export function validateQuest(q: QuestDef): string[] {
     if (!q.props?.length) errs.push('seal needs altars');
     for (const p of q.props ?? []) if (!touchable(p.x, p.y, reach)) errs.push(`altar ${p.id} is unreachable`);
   }
+  if (o.kind === 'hold' && (!Number.isInteger(o.rounds) || o.rounds < 1)) errs.push(`hold out for ${o.rounds} rounds`);
   for (const c of q.chests) if (!touchable(c.x, c.y, reachAll)) errs.push(`chest at (${c.x},${c.y}) cannot be reached`);
   // nothing the quest needs is cut off (chasms are the only terrain that blocks)
   q.start.forEach(([x, y], i) => {

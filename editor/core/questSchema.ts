@@ -70,6 +70,7 @@ const OBJECTIVES: Record<string, Check> = {
   seal: () => null,
   slay: fields({ target: name }),
   slayEscape: fields({ target: name }),
+  hold: fields({ rounds: whole(1) }),
   retrieve: fields({ relic: name }),
 };
 const TRIGGER_TIMES: Record<string, Check> = {
@@ -101,7 +102,7 @@ export function questError(q: Raw): string | null {
   const at = { x: whole(0, right), y: whole(0, map.length - 1) };
   const tile: Check = (v, what) => (!Array.isArray(v) || v.length !== 2 ? `${what} must be [x, y]` : (at.x(v[0], `${what} x`) ?? at.y(v[1], `${what} y`)));
   const size = { w: optional(whole(1, MAP_MAX)), h: optional(whole(1, MAP_MAX)) };
-  const spawn = fields({ ...at, type: monsterKind });
+  const spawn = fields({ ...at, type: monsterKind, body: optional(whole(1)), atk: optional(whole(0)) });
 
   return fields({
     id: name,
@@ -135,6 +136,7 @@ export function questError(q: Raw): string | null {
       phase2Summon: optional(list(monsterKind)),
       key: optional(among(KEY_COLORS)),
       fixed: optional(onlyTrue),
+      awake: optional(onlyTrue),
     }), 'monster'),
     chests: list(fields({
       ...at,

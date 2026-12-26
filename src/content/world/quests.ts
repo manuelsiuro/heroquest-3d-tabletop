@@ -452,9 +452,10 @@ const CROWN: QuestDef = {
   start: [[11, 21], [12, 21], [13, 21], [12, 20]],
   doors: [],
   monsters: [
-    { id: 'mantle', type: 'wolfmantle_warlord', name: 'boss.mantle', boss: true, x: 13, y: 6, body: 5, atk: 4, def: 2, phase2At: 2, phase2Summon: ['ashcoat_wolf'] },
-    { type: 'ashcoat_wolf', x: 11, y: 7, fixed: true },
-    { type: 'dusk_jackal', x: 15, y: 7, fixed: true },
+    // behind the beacon: his bands meet the company before he does
+    { id: 'mantle', type: 'wolfmantle_warlord', name: 'boss.mantle', boss: true, x: 13, y: 2, body: 6, atk: 4, def: 2, phase2At: 2, phase2Summon: ['ashcoat_wolf'] },
+    { type: 'ashcoat_wolf', x: 11, y: 2, fixed: true },
+    { type: 'dusk_jackal', x: 15, y: 2, fixed: true },
     { type: 'orc', x: 4, y: 18, band: 'a' },
     { type: 'orc', x: 6, y: 17, band: 'a' },
     { type: 'orc', x: 20, y: 18, band: 'b' },

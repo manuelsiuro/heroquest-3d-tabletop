@@ -26,7 +26,9 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
           ? { kind, relic: chestRelics[0] ?? 'custom_relic' }
           : kind === 'slay' || kind === 'slayEscape'
             ? { kind, target: monsterIds[0] ?? 'boss' }
-            : { kind },
+            : kind === 'hold'
+              ? { kind, rounds: 8 }
+              : { kind },
     }));
 
   return (
@@ -138,6 +140,9 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
         )}
         {obj.kind === 'retrieve' && (
           <TextField label="Relic ID" options={chestRelics} value={obj.relic} onChange={(text) => edit((q) => ({ ...q, objective: { kind: 'retrieve', relic: text } }), 'quest:objRelic')} />
+        )}
+        {obj.kind === 'hold' && (
+          <NumberField label="Rounds" min={1} max={99} value={obj.rounds} onChange={(n) => edit((q) => ({ ...q, objective: { kind: 'hold', rounds: n } }), 'quest:objRounds')} />
         )}
       </div>
 

@@ -607,7 +607,11 @@ function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
     if (tr.message) ctx.ev.push({ t: 'message', key: tr.message });
     if (tr.flood) floodRise(ctx, tr.flood.spread, tr.flood.chill ?? 0);
     if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
-    for (const sp of tr.spawn) spawnNear(ctx, sp.type, sp.x, sp.y, 'trigger');
+    for (const sp of tr.spawn) {
+      const m = spawnNear(ctx, sp.type, sp.x, sp.y, 'trigger');
+      if (m && sp.body) m.body = m.maxBody = sp.body;
+      if (m && sp.atk) m.atk = sp.atk;
+    }
   }
 }
 
@@ -639,6 +643,9 @@ function settle(ctx: Ctx) {
 
 export function startRound(ctx: Ctx) {
   const { s } = ctx;
+  const o = ctx.q.objective;
+  // held out to the end of the last round
+  if (o.kind === 'hold' && s.round >= o.rounds) return win(ctx);
   s.round += 1;
   s.phase = 'heroes';
   for (const h of s.heroes) {

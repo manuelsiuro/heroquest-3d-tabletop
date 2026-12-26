@@ -91,7 +91,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
         atk: mp.atk ?? def.atk,
         def: mp.def ?? def.def,
         mind: def.mind,
-        aware: false,
+        aware: Boolean(mp.awake),
         frozen: false,
         alive: true,
         boss: Boolean(mp.boss),

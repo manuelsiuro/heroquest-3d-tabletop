@@ -630,6 +630,9 @@ function mainGoal(run: BotRun, h: HeroState): [number, number] | null {
       // (behind a barred door: the nearest through it, the doors' own logic opens the way)
       return (nearestByPlan(s, h, altars) ?? nearestByPlan(s, h, altars, true))?.at ?? null;
     }
+    // nobody in sight: they come to the company
+    case 'hold':
+      return null;
   }
 }
 

@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import type { Actor, GameState, MonsterState } from '../engine/types';
 import { parseDelveId } from '../content/delve/spec';
-import { parseWorldId } from '../content/world/ids';
+import { parseWorldId, wildKind } from '../content/world/ids';
 import { questById } from '../content/quests';
 import { captiveKey } from '../content/sidequests';
 
@@ -19,10 +19,21 @@ export function tr(r: TextRef): string {
 
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
 
+/** An ambush has the words of its kind, told for the land it happens on; one to break through, the land's own. */
+function writtenText(id: string, part: 'title' | 'brief' | 'goal'): TextRef {
+  const place = parseWorldId(id);
+  const kind = place?.wild && wildKind(place.wild.seed);
+  if (!kind || kind === 'break') return ref(`quest.${place?.base ?? id}.${part}`);
+  if (part === 'brief') return ref(`quest.wild.${kind}.${place.wild!.land}`);
+  const q = questById(id);
+  const leader = q.monsters.find((m) => m.id === 'leader');
+  return ref(`quest.wild.${kind}.${part}`, { ...(q.objective.kind === 'hold' ? { n: q.objective.rounds } : {}), ...(leader ? { leader: monsterName(leader) } : {}) });
+}
+
 /** A quest's title, briefing or goal: a written quest's own text, a place's of the vale (whatever its level), or a delve floor's, made from its id. */
 export function questText(id: string, part: 'title' | 'brief' | 'goal'): TextRef {
   const d = parseDelveId(id);
-  if (!d) return ref(`quest.${parseWorldId(id)?.base ?? id}.${part}`);
+  if (!d) return writtenText(id, part);
   const last = d.floor === d.floors - 1;
   if (part === 'title') return d.floors === 1 ? ref('delve.quest.title1') : ref('delve.quest.title', { floor: d.floor + 1, floors: d.floors });
   if (part === 'goal') {
