@@ -1,11 +1,13 @@
 // A hero's line over their head (ui/barks.ts); it follows them until it fades.
 import { useEffect, useRef, type RefObject } from 'react';
 import type { World } from '../../render/scene/world';
+import { useVoice } from '../../game/voice';
 import { t } from '../../i18n';
 import type { Bark } from '../barks';
 
 export function Bubble({ bark, world }: { bark: Bark; world: RefObject<World | null> }) {
   const ref = useRef<HTMLDivElement>(null);
+  useVoice(bark.key, { through: true, id: bark.id });
   useEffect(() => {
     let frame = 0;
     const follow = () => {

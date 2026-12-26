@@ -44,6 +44,8 @@ export function serviceWorker(): Plugin {
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('.woff') && !f.startsWith('dev/') && !f.startsWith('editor/'))
         // the catalogue's models and pictures are kept as they are met, or all at once from Settings
         .filter((f) => !f.startsWith('bestiary/') && !f.startsWith('relics/'))
+        // spoken lines are kept once played; only the list of them comes with the game
+        .filter((f) => !(f.startsWith('voice/') && f.endsWith('.ogg')))
         .sort();
       const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
       const shellFiles = files.filter((f) => !isMedia(f));
@@ -75,12 +77,14 @@ const MEDIA_ASSETS = __MEDIA_ASSETS__;
 const DEEP_ASSETS = __DEEP_ASSETS__;
 
 const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
+// a spoken line's address has a hash of its file too
+const isVersioned = (p) => isDeep(p) || (p.includes('/voice/') && p.endsWith('.ogg'));
 const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
 
 /** Keeps a media file, and drops an older version of the same one. */
 async function keep(media, req, res) {
   const url = new URL(typeof req === 'string' ? req : req.url, location.href);
-  if (isDeep(url.pathname)) await media.delete(url.pathname, { ignoreSearch: true, ignoreVary: true });
+  if (isVersioned(url.pathname)) await media.delete(url.pathname, { ignoreSearch: true, ignoreVary: true });
   await media.put(req, res);
 }
 

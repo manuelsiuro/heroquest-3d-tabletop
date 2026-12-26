@@ -7,6 +7,7 @@ import { questOf } from '../../engine/queries';
 import { greeting, nodeOf, pledge, replies } from '../../engine/talk';
 import type { GameState, HeroState } from '../../engine/types';
 import { audio } from '../../game/audio';
+import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { replyText } from '../contentText';
 import { Modal } from '../components/Modal';
@@ -29,6 +30,7 @@ export function TalkPanel(props: {
   /** Where an answer led; null: their first words, as things stand. */
   const [at, setAt] = useState<string | null>(null);
   const node = (at && nodeOf(folk, at)) || greeting(folk, facts);
+  useVoice(`talk.${folk}.${node.id}`);
   const level = questOf(s).order;
 
   const answer = async (r: Reply) => {

@@ -6,6 +6,7 @@ import { ROAD_OPTIONS, roadOption, type RoadChoice, type RoadEffect } from '../.
 import type { Campaign } from '../../engine/campaign';
 import { cannotChoose, chooseRoad, roadGold, type RoadGain } from '../../engine/road';
 import { audio } from '../../game/audio';
+import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { Icon, type IconName } from '../forge/icons';
@@ -61,6 +62,8 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
   const [met] = useState(campaign);
   const [done, setDone] = useState<{ choice: RoadChoice; ok: boolean; gains: RoadGain[] } | null>(null);
   const id = met.road!;
+  const words = done ? `road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}` : `road.${id}.text`;
+  useVoice(words);
   const pick = (choice: RoadChoice | null) => {
     const r = chooseRoad(met, choice);
     onChange(r.campaign);
@@ -95,7 +98,7 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
       </div>
       <div className="f-sheet min-w-0 flex-1 px-4 py-3 [@media(max-height:520px)]:py-1.5" aria-live="polite">
         <p className="text-[1rem] leading-relaxed [@media(max-height:520px)]:text-[0.88rem] [@media(max-height:520px)]:leading-snug first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
-          {done ? t(`road.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}`) : t(`road.${id}.text`)}
+          {t(words)}
         </p>
       </div>
       </div>

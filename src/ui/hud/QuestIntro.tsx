@@ -1,5 +1,6 @@
 import { t, useLang } from '../../i18n';
-import { questT } from '../text';
+import { useVoice } from '../../game/voice';
+import { questT, questText } from '../text';
 import { QUESTS, questById } from '../../content/quests';
 import { runeInChest } from '../../content/finds/placing';
 import { isDelve } from '../../content/delve/spec';
@@ -14,6 +15,7 @@ import { SidequestList } from './Sidequests';
 
 export function QuestIntro({ questId, state, onBegin }: { questId: string; state: GameState; onBegin(): void }) {
   useLang();
+  useVoice(questText(questId, 'brief').k);
   const q = questById(questId);
   // a delve floor's rune, unless the company knew it and something else took its place
   const inChest = runeInChest({ rune: q.rune, chests: state.chests }) ? q.rune! : null;

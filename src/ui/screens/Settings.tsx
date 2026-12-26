@@ -144,6 +144,9 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.sfx')} id="set-sfx">
         <Slider id="set-sfx" value={s.sfx} set={(v) => updateSettings({ sfx: v })} onRelease={() => audio.play('hit')} />
       </Row>
+      <Row label={t('settings.voice')} id="set-voice">
+        <Slider id="set-voice" value={s.voice} set={(v) => updateSettings({ voice: v })} />
+      </Row>
       <Row label={t('settings.mute')} id="set-mute">
         <Toggle id="set-mute" on={s.muted} set={(v) => set({ muted: v })} />
       </Row>

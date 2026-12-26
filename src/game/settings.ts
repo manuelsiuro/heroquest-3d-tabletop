@@ -10,6 +10,8 @@ export interface Settings {
   quality: QualitySetting;
   music: number;
   sfx: number;
+  /** How loud the texts are read aloud (0: not at all). */
+  voice: number;
   muted: boolean;
   reducedMotion: boolean;
   shake: boolean;
@@ -19,7 +21,7 @@ export interface Settings {
   tapToConfirm: boolean;
   /** The foes' plans show over their heads. */
   plans: boolean;
-  /** The heroes say a line at the big moments. */
+  /** The heroes say a line at the big moments (over their heads; aloud too, unless `voice` is 0). */
   voices: boolean;
 }
 
@@ -31,6 +33,7 @@ export const DEFAULTS: Settings = {
   quality: 'auto',
   music: 0.5,
   sfx: 0.8,
+  voice: 0.9,
   muted: false,
   reducedMotion: false,
   shake: true,
