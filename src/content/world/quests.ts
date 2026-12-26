@@ -75,6 +75,49 @@ const ALDERWICK: QuestDef = {
   reward: 0,
 };
 
+/** Tents and a fire by the king's road, before the city's gate. */
+const LASTLIGHT: QuestDef = {
+  id: 'vale.lastlight',
+  order: 0,
+  world: true,
+  peaceful: true,
+  map: [
+    '####################',
+    '####....###..#######',
+    '##.......#.....#####',
+    '#..##...........####',
+    '#..##..,,,,......###',
+    '#.....,,,,,,.....,,#',
+    '#.....,,,,,,,,,,,,,#',
+    '#......,,,,......,,#',
+    '#....#......##..####',
+    '##......#...########',
+    '####..####..########',
+    '####################',
+  ],
+  themes: {},
+  biome: 'streets',
+  start: [[17, 6], [17, 5], [16, 6], [17, 7]],
+  exit: [18, 6],
+  doors: [],
+  monsters: [],
+  chests: [],
+  furniture: [{ type: 'brazier', x: 9, y: 5 }],
+  traps: [],
+  traders: [
+    { trader: 'smith', x: 6, y: 3 },
+    { trader: 'apothecary', x: 11, y: 2 },
+  ],
+  scenery: [
+    { kind: 'tent', x: 3, y: 3, w: 2, h: 2 },
+    { kind: 'tent', x: 12, y: 8, w: 2, h: 2 },
+    { kind: 'cart', x: 5, y: 8 },
+  ],
+  objective: { kind: 'escape' },
+  wanderer: 'goblin',
+  reward: 0,
+};
+
 const WOLVES: QuestDef = {
   id: 'vale.wolves',
   order: 1,
@@ -519,4 +562,4 @@ const BARROW: QuestDef = {
 };
 
 /** The vale's boards by their base id. */
-export const WORLD_QUESTS: ReadonlyMap<string, QuestDef> = new Map([ALDERWICK, WOLVES, BURNERS, SISTERS, BARROW, PASS, CROWN].map((q) => [q.id, q]));
+export const WORLD_QUESTS: ReadonlyMap<string, QuestDef> = new Map([ALDERWICK, LASTLIGHT, WOLVES, BURNERS, SISTERS, BARROW, PASS, CROWN].map((q) => [q.id, q]));

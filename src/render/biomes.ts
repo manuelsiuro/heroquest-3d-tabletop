@@ -418,6 +418,25 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     outside: 'land',
     open: { trail: 'gravel', land: { bank: 0.95, hill: 2.6, low: '#6e7278', high: '#8a8f96', steep: '#5c5f66', snow: 0.8 }, trees: { spruce: 0.12, oak: 0, birch: 0, bare: 0.05 } },
   },
+  streets: {
+    stone: '#837d72',
+    trim: '#5c5850',
+    floor: [0.98, 0.97, 0.95],
+    wall: 'yard',
+    rock: '#56534c',
+    ruin: 0.6,
+    ...DAYLIGHT,
+    fogDensity: 0.024,
+    lantern: 0xffb890,
+    torch: 0xff9a5a,
+    air: 'dust',
+    airColor: 0xd8d0c0,
+    waterTint: 0x2c3f42,
+    marks: { crack: 3, moss: 1, soot: 0.6, stain: 1, puddle: 0.4, straw: 0, rubble: 3 },
+    floorOf: { corridor: 'ruined' },
+    outside: 'land',
+    open: { trail: 'gravel', land: { bank: 0.5, hill: 0.8, low: '#5f5b52', high: '#6d685e', steep: '#4e4a43' }, trees: { spruce: 0.02, oak: 0.02, birch: 0, bare: 0.08 } },
+  },
 };
 
 /** An open-air setting as a watch of the day lights it (0 morning, 1 noon, 2 dusk, 3 night); any other setting as it is. */

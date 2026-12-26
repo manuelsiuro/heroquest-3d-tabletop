@@ -666,6 +666,7 @@ function drawMap(): HTMLCanvasElement {
     village: () => {},
     forest: () => {},
     peaks: () => {},
+    streets: () => {},
   };
 
   SITES.forEach(([u, v], i) => {

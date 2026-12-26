@@ -8,7 +8,7 @@ import type { Wild } from './ids';
 
 const W = 22;
 const H = 14;
-const HOMES: Record<Wild, HabitatId[]> = { forest: ['warrens', 'wilds', 'orcholds'], peaks: ['wilds', 'giants', 'warrens'] };
+const HOMES: Record<Wild, HabitatId[]> = { forest: ['warrens', 'wilds', 'orcholds'], peaks: ['wilds', 'giants', 'warrens'], streets: ['warrens', 'orcholds'] };
 /** Foes by level: at order 0 a couple, more as the company grows. */
 const foesAt = (level: number) => 5 + Math.floor(level / 2);
 const TRIES = 40;
@@ -22,7 +22,7 @@ function draft(id: string, land: Wild, level: number, attempt: number): QuestDef
     if (r() < 0.45) g[1][x] = '#';
     if (r() < 0.45) g[H - 2][x] = '#';
   }
-  const heavy = land === 'peaks';
+  const heavy = land !== 'forest';
   for (let k = 0; k < (heavy ? 6 : 10); k++) {
     let x = int(4, W - 5);
     let y = int(2, H - 3);

@@ -2280,7 +2280,23 @@ const raw: Record<Key, string> = {
   'talk.reeve.idle.east': 'Qu’y a-t-il à l’est ?',
   'talk.reeve.east': 'Varnhold, ou ce qu’il en reste. Après les Neuf Sœurs, la vieille route du roi va toujours jusqu’à sa tour de guet.\nDes gens y vont pour l’or. On ne les voit passer qu’une fois.',
   'talk.reeve.east.bye': 'Nous reviendrons peut-être.',
+  'place.lastlight.name': 'Dernière-Lueur',
+  'place.lastlight.text': 'Un cercle de tentes autour d’un feu qui ne s’éteint jamais. Ceux qui sont sortis vivants de Varnhold ont cessé de fuir ici.',
+  'quest.vale.lastlight.title': 'Dernière-Lueur',
+  'quest.vale.lastlight.brief': 'De la fumée, des toiles rapiécées, des voix basses. Tous les visages se tournent vers la route quand quelqu’un arrive, puis se détournent.',
+  'quest.vale.lastlight.goal': 'Approche-toi des gens pour parler. Pars quand tu veux.',
+  'quest.wild.streets.title': 'Rues brisées',
+  'quest.wild.streets.brief': 'La rue se resserre entre deux maisons effondrées. Une pierre roule, puis une autre. Quelqu’un là-haut n’est pas prudent.',
+  'quest.wild.streets.goal': 'Mène la compagnie au bout de la rue.',
   // ---- end of Harrow Vale
+  // ---- living roads: roads
+  // ---- end of roads
+  // ---- living roads: story
+  // ---- end of story
+  // ---- living roads: world
+  // ---- end of world
+  // ---- living roads: travel
+  // ---- end of travel
 };
 
 const NNBSP = ' ';

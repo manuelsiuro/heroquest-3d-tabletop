@@ -77,6 +77,7 @@ const PRESETS: Record<Ambience, Preset> = {
   village: { root: 31, wind: 0.5, windFreq: 420, rumble: 0.1, unease: 0, drip: null, groan: [90, 160], metal: null, motif: [26, 46], extras: ['gust'] },
   forest: { root: 29, wind: 0.8, windFreq: 380, rumble: 0.2, unease: 0.08, drip: null, groan: [50, 90], metal: null, motif: [28, 50], extras: ['gust', 'creak'] },
   peaks: { root: 26, wind: 1.35, windFreq: 330, rumble: 0.4, unease: 0.12, drip: null, groan: [36, 64], metal: null, motif: [32, 56], extras: ['gust', 'settle'] },
+  streets: { root: 24, wind: 0.9, windFreq: 260, rumble: 0.5, unease: 0.35, drip: null, groan: [24, 44], metal: [40, 70], motif: [28, 50], extras: ['gust', 'settle'] },
 };
 
 /** Slow phrases in the Phrygian mode, in semitones above the motif's base note. */

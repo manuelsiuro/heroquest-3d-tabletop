@@ -66,6 +66,7 @@ export const BIOME_CATALOG: Record<Biome, BiomeMeta> = {
   village: { id: 'village', label: 'Village', stone: BIOME_DEFS.village.stone, trim: BIOME_DEFS.village.trim, accent: '#c8b06a', summary: 'Open air: meadow, lanes & houses' },
   forest: { id: 'forest', label: 'Forest', stone: BIOME_DEFS.forest.stone, trim: BIOME_DEFS.forest.trim, accent: '#6f9a55', summary: 'Open air: trees for walls' },
   peaks: { id: 'peaks', label: 'Peaks', stone: BIOME_DEFS.peaks.stone, trim: BIOME_DEFS.peaks.trim, accent: '#b9c8d8', summary: 'Open air: cliffs & snow' },
+  streets: { id: 'streets', label: 'Streets', stone: BIOME_DEFS.streets.stone, trim: BIOME_DEFS.streets.trim, accent: '#b8a888', summary: 'Open air: a dead city, broken houses' },
 };
 
 export interface ThemeMeta {

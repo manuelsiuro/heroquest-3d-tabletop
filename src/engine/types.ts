@@ -231,12 +231,12 @@ export type RoomShape = (typeof ROOM_SHAPES)[number];
  * The setting of a whole quest: its stone, light, air and background sound. No effect on the rules
  * (but for its dungeon event cards). Among them a churchyard at night (no ceiling, low broken walls),
  * raw caves with chasms and ledges, a drowned town quarter, a vast collapsing hall; and the open air of
- * the vale (render/biomes.ts `open`): a village, a forest, the high peaks.
+ * the vale (render/biomes.ts `open`): a village, a forest, the high peaks, the streets of a dead city.
  */
-export const BIOMES = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin', 'village', 'forest', 'peaks'] as const;
+export const BIOMES = ['gate', 'catacomb', 'mine', 'forge', 'flooded', 'throne', 'graveyard', 'cavern', 'sunken', 'ruin', 'village', 'forest', 'peaks', 'streets'] as const;
 export type Biome = (typeof BIOMES)[number];
 /** Under the open sky: no delve is dug there. */
-export const OPEN_AIR = ['village', 'forest', 'peaks'] as const satisfies readonly Biome[];
+export const OPEN_AIR = ['village', 'forest', 'peaks', 'streets'] as const satisfies readonly Biome[];
 export type VaultBiome = Exclude<Biome, (typeof OPEN_AIR)[number]>;
 
 /**

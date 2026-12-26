@@ -4,7 +4,7 @@ import { COMBAT_LEVEL, MusicTracks, TRACK_LEVEL } from '../src/game/music';
 import { AMBIENCES } from '../src/game/soundscape';
 
 /** Settings with no recorded track yet: the synthesised soundscape plays there alone. */
-const UNSCORED = new Set<string>(['village', 'forest', 'peaks']);
+const UNSCORED = new Set<string>(['village', 'forest', 'peaks', 'streets']);
 const SCORED = AMBIENCES.filter((a) => !UNSCORED.has(a));
 
 // A stand-in for the bits of Web Audio MusicTracks uses: it records what was asked of it.

@@ -2297,7 +2297,23 @@ export const en = {
   'talk.reeve.idle.east': 'What lies to the east?',
   'talk.reeve.east': 'Varnhold, or what is left of it. Past the Nine Sisters the old king’s road still runs to its watchtower.\nPeople go there for gold. We see them pass once.',
   'talk.reeve.east.bye': 'We may be back.',
+  'place.lastlight.name': 'Lastlight',
+  'place.lastlight.text': 'A ring of tents round a fire that never goes out. Those who came out of Varnhold alive stopped running here.',
+  'quest.vale.lastlight.title': 'Lastlight',
+  'quest.vale.lastlight.brief': 'Smoke, patched canvas and quiet voices. Every face turns to the road when somebody comes along it, and then away again.',
+  'quest.vale.lastlight.goal': 'Walk up to people to talk. Leave whenever you like.',
+  'quest.wild.streets.title': 'Broken streets',
+  'quest.wild.streets.brief': 'The street narrows between two fallen houses. A stone rolls, then another. Somebody up there is not being careful.',
+  'quest.wild.streets.goal': 'Get the company to the far end of the street.',
   // ---- end of Harrow Vale
+  // ---- living roads: roads
+  // ---- end of roads
+  // ---- living roads: story
+  // ---- end of story
+  // ---- living roads: world
+  // ---- end of world
+  // ---- living roads: travel
+  // ---- end of travel
 } as const;
 
 export type Key = keyof typeof en;

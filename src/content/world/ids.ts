@@ -1,7 +1,7 @@
 // The ids of the vale's quests. A place met at a company's level: `vale.wolves@3`. An ambush on the
 // road: `wild.forest@3.12345` (its board is made from the id, like a delve floor's).
 
-export const WILDS = ['forest', 'peaks'] as const;
+export const WILDS = ['forest', 'peaks', 'streets'] as const;
 export type Wild = (typeof WILDS)[number];
 
 export interface WorldId {

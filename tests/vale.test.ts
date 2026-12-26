@@ -155,7 +155,7 @@ describe('the roads', () => {
 
   it('knows only what the company has seen or heard of', () => {
     const w = newWorld();
-    expect(w.seen.slice().sort()).toEqual(['alderwick', 'ashgate', 'mill', 'oak', 'sisters']);
+    expect(w.seen.slice().sort()).toEqual(['alderwick', 'ashgate', 'lastlight', 'mill', 'oak', 'sisters']);
     expect(wayTo(w, 'crown')).toEqual([]);
     expect(wayTo({ ...w, seen: ALL }, 'crown')).toEqual([]);
   });

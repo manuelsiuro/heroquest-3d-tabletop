@@ -6,7 +6,9 @@ import type { Wild } from './ids';
 
 export const PLACE_IDS = ['alderwick', 'mill', 'oak', 'thornwood', 'burners', 'shrine', 'sisters', 'barrow', 'pass', 'crown',
   // fallen Varnhold, east of the vale: a ruin over each chapter of the campaign, named as its quest
-  'ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'] as const;
+  'ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne',
+  // the camp of those who came out alive, before the city's gate
+  'lastlight'] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 
 /** Something done at a place, once every `days` (0: only ever once). Texts: `deed.<id>` and `deed.<id>.done`. */
@@ -52,6 +54,7 @@ export const PLACES: Record<PlaceId, Place> = {
   archive: { x: 119.5, y: 58, story: 'archive', needs: 'won:sunken', known: true },
   fallinghall: { x: 124.5, y: 47, story: 'fallinghall', needs: 'won:archive', known: true },
   throne: { x: 127, y: 34, story: 'throne', needs: 'won:fallinghall', known: true },
+  lastlight: { x: 80, y: 57, village: true, known: true },
 };
 
 export interface Track {
@@ -80,17 +83,19 @@ export const TRACKS: readonly Track[] = [
   { a: 'pass', b: 'crown', watches: 2, risk: 0.34, land: 'peaks' },
   // the king's road into Varnhold, and its broken streets
   { a: 'sisters', b: 'ashgate', watches: 1, risk: 0.12, land: 'forest' },
-  { a: 'ashgate', b: 'lanterns', watches: 1, risk: 0.1, land: 'peaks' },
+  { a: 'sisters', b: 'lastlight', watches: 1, risk: 0.12, land: 'forest' },
+  { a: 'lastlight', b: 'ashgate', watches: 1, risk: 0.05, land: 'forest' },
+  { a: 'ashgate', b: 'lanterns', watches: 1, risk: 0.1, land: 'streets' },
   { a: 'ashgate', b: 'bellfield', watches: 1, risk: 0.1, land: 'forest' },
   { a: 'lanterns', b: 'cartographer', watches: 1, risk: 0.14, land: 'peaks' },
   { a: 'pass', b: 'cartographer', watches: 1, risk: 0.2, land: 'peaks', needs: 'won:pass' },
   { a: 'cartographer', b: 'galleries', watches: 1, risk: 0.16, land: 'peaks' },
-  { a: 'lanterns', b: 'cinders', watches: 1, risk: 0.14, land: 'peaks' },
+  { a: 'lanterns', b: 'cinders', watches: 1, risk: 0.14, land: 'streets' },
   { a: 'bellfield', b: 'sunken', watches: 1, risk: 0.14, land: 'forest' },
-  { a: 'sunken', b: 'archive', watches: 1, risk: 0.14, land: 'forest' },
-  { a: 'cinders', b: 'archive', watches: 1, risk: 0.16, land: 'peaks' },
-  { a: 'cinders', b: 'fallinghall', watches: 1, risk: 0.16, land: 'peaks' },
-  { a: 'fallinghall', b: 'throne', watches: 1, risk: 0.2, land: 'peaks' },
+  { a: 'sunken', b: 'archive', watches: 1, risk: 0.14, land: 'streets' },
+  { a: 'cinders', b: 'archive', watches: 1, risk: 0.16, land: 'streets' },
+  { a: 'cinders', b: 'fallinghall', watches: 1, risk: 0.16, land: 'streets' },
+  { a: 'fallinghall', b: 'throne', watches: 1, risk: 0.2, land: 'streets' },
 ];
 
 export const VALE = {
