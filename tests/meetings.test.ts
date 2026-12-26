@@ -7,6 +7,7 @@ import { TALKS } from '../src/content/world/talks';
 import { ROAD_OPTIONS } from '../src/content/road';
 import { QUESTS } from '../src/content/quests';
 import { newCampaign, type Campaign } from '../src/engine/campaign';
+import { mendCampaign } from '../src/game/saveCheck';
 import { doDeed, makeCamp, walkTo, worldOf } from '../src/engine/journey';
 import { cannotSettle, settle } from '../src/engine/meeting';
 import { int } from '../src/engine/rng';
@@ -104,6 +105,13 @@ describe('meetings on the road', () => {
     const goblins = (day: number) => Array.from({ length: 400 }, (_, luck) => walkRoad(w(day), 'mill', luck, 2).world.meeting?.id).filter((id) => id?.startsWith('goblins'));
     expect(goblins(5 + MEET.days - 1)).toEqual([]);
     expect(new Set(goblins(5 + MEET.days))).toEqual(new Set(['goblins_2']));
+  });
+
+  it('come back from a save, unless no road leads there', () => {
+    const saved = (to: PlaceId, id: string) => mendCampaign(JSON.parse(JSON.stringify(company({ at: 'oak', met: ['goose'], metOn: { goose: 3 }, meeting: { id: id as MeetingId, to } }))))!.world!;
+    expect(saved('sisters', 'satyr')).toMatchObject({ meeting: { id: 'satyr', to: 'sisters' }, met: ['goose'], metOn: { goose: 3 } });
+    expect(saved('barrow', 'satyr').meeting).toBeUndefined();
+    expect(saved('sisters', 'nobody').meeting).toBeUndefined();
   });
 
   it('show no place twice', () => {
