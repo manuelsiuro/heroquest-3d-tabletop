@@ -30,6 +30,8 @@ own synth background, kept very low, and the tide, collapse and combat layers st
    `prompts.json` (`"takes": [202]`) so it is clear which seed is in the game. "Use this one" on the
    page collects the choices into one line to copy. To try a track again, change its prompt or remove
    its `takes` pin (or list new seeds there) and run step 2 for that track.
+   Takes kept for later listening can wait in `music/takes/loops/` with a `loops.json` of their own (not in git,
+   never shipped): the page shows them beside the shipped ones.
 5. Before a release, delete the audition loops (`public/music/<id>-<seed>.ogg`) and their entries in
    `public/music/loops.json`: everything in `public/music` ships and is saved for offline play. A
    test (`tests/music.test.ts`) fails while any are left, or while a setting has no loop.

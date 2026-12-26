@@ -43,6 +43,17 @@
     "seconds": 63.56,
     "gainDb": -7.0
   },
+  "forest": {
+    "take": "forest-101.flac",
+    "seed": 101,
+    "setting": "Woods and forest roads",
+    "prompt": "Dark medieval folk ambient, a watchful winding melody on a low wooden flute, a plucked harp, a bowed psaltery shimmering behind, a soft hand drum, F dorian, 68 BPM, an old spruce wood at dusk, mysterious and uneasy, something follows between the trees, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2916043,
+    "rate": 48000,
+    "seconds": 60.751,
+    "gainDb": 2.8
+  },
   "forge": {
     "take": "forge-101.flac",
     "seed": 101,
@@ -87,6 +98,17 @@
     "seconds": 73.34,
     "gainDb": 1.3
   },
+  "peaks": {
+    "take": "peaks-303.flac",
+    "seed": 303,
+    "setting": "The Harrow Pass and the Crown",
+    "prompt": "Dark medieval folk ambient, a high lonely melody on a tin whistle over a deep bagpipe drone, a slow bowed vielle, a heavy frame drum far away, D dorian, 60 BPM, a snowy mountain pass, cold wind, vast and proud, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2858509,
+    "rate": 48000,
+    "seconds": 59.552,
+    "gainDb": -0.6
+  },
   "ruin": {
     "take": "ruin-303.flac",
     "seed": 303,
@@ -97,6 +119,17 @@
     "rate": 48000,
     "seconds": 53.062,
     "gainDb": 2.9
+  },
+  "streets": {
+    "take": "streets-303.flac",
+    "seed": 303,
+    "setting": "The dead streets of Varnhold",
+    "prompt": "Dark medieval folk ambient, a broken mournful melody on a nyckelharpa, a sparsely plucked lute, a muffled bell far away, a low hurdy-gurdy drone, a slow frame drum like footsteps, C minor, 62 BPM, empty streets of a ruined city, haunted and tense, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3071517,
+    "rate": 48000,
+    "seconds": 63.99,
+    "gainDb": 3.1
   },
   "sunken": {
     "take": "sunken-101.flac",
@@ -130,5 +163,27 @@
     "rate": 48000,
     "seconds": 58.262,
     "gainDb": 0.3
+  },
+  "vale": {
+    "take": "vale-202.flac",
+    "seed": 202,
+    "setting": "The map of Harrow Vale and Varnhold",
+    "prompt": "Dark medieval folk ambient, a hopeful wandering travel melody on a wooden flute and a bowed vielle, a strummed cittern keeping a walking pace, a soft frame drum, a light hurdy-gurdy drone, G dorian, 84 BPM, an old road song, wide open hills under a big sky, brave and a little sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 3848360,
+    "rate": 48000,
+    "seconds": 80.174,
+    "gainDb": -1.3
+  },
+  "village": {
+    "take": "village-303.flac",
+    "seed": 303,
+    "setting": "Alderwick and Lastlight",
+    "prompt": "Medieval folk ambient, a warm gentle melody on a recorder over a plucked lute, a soft fiddle answering, a quiet hand drum, G mixolydian, 80 BPM, evening in a small thatched village, hearth smoke and lantern light, homely with a shadow of worry, instrumental, no vocals, steady throughout, no intro, no ending, no fade.",
+    "lead": 12000,
+    "samples": 2159998,
+    "rate": 48000,
+    "seconds": 45.0,
+    "gainDb": -2.5
   }
 }

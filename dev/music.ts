@@ -15,14 +15,21 @@ interface Loop extends LoopInfo {
 }
 
 const $ = (id: string) => document.getElementById(id)!;
-const loops: Record<string, Loop> = await (await fetch('/music/loops.json', { cache: 'no-store' })).json();
+const manifest = async (dir: string): Promise<Record<string, Loop>> => {
+  const res = await fetch(`${dir}loops.json`, { cache: 'no-store' });
+  return res.headers.get('content-type')?.includes('json') ? res.json() : {};
+};
+/** What ships, and the takes to choose from (made here by loop.py, not in git: they never ship). */
+const [SHIPPED, TAKES] = ['/music/', '/music/takes/loops/'];
+const [shipped, takes] = await Promise.all([manifest(SHIPPED), manifest(TAKES)]);
+const loops = { ...takes, ...shipped };
 const ctx = new AudioContext();
 const out = ctx.createGain();
 out.connect(ctx.destination);
 const buffers = new Map<string, AudioBuffer>();
 
 async function load(c: BaseAudioContext, id: string): Promise<AudioBuffer> {
-  const bytes = await (await fetch(`/music/${id}.ogg`, { cache: 'no-store' })).arrayBuffer();
+  const bytes = await (await fetch(`${id in shipped ? SHIPPED : TAKES}${id}.ogg`, { cache: 'no-store' })).arrayBuffer();
   return c.decodeAudioData(bytes);
 }
 
