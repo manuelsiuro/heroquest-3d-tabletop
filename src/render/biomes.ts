@@ -1,15 +1,16 @@
 // The look of each quest's setting: stone, light, air. Room themes choose the
 // paving and the wall style inside it (see scene/environ.ts). No effect on the rules.
 
+import type { Weather } from '../content/world/weather';
 import type { Biome, Theme } from '../engine/types';
 import type { FloorDecor } from './models/decor';
 import type { Mark } from './scene/environ';
 
 export type WallStyle = 'ashlar' | 'rubble' | 'brick' | 'ossuary' | 'carved' | 'panel' | 'soot' | 'mossy' | 'timber' | 'marble' | 'yard' | 'cave' | 'house' | 'colossal';
-export type Air = 'dust' | 'embers' | 'mist' | 'ash' | 'leaves' | 'snow';
+export type Air = 'dust' | 'embers' | 'mist' | 'ash' | 'leaves' | 'snow' | 'rain';
 export type RoomTheme = Theme | 'corridor';
 /** A paving: a room theme's own, or one of the open-air and cave grounds. */
-export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ruined' | 'meadow' | 'moss' | 'snow' | 'trail';
+export type FloorKind = RoomTheme | 'grass' | 'gravel' | 'cave' | 'street' | 'ruined' | 'meadow' | 'moss' | 'snow' | 'trail' | 'cobbles' | 'flags' | 'scree';
 /**
  * What lies beyond the map: rock (boulders, a stalagmite here and there), a cave (more spikes,
  * crystal pockets), a churchyard at night (earth, hedges, dead trees, markers), a drowned
@@ -85,6 +86,8 @@ export interface OpenAir {
   land: { bank: number; hill: number; low: string; high: string; steep: string; snow?: number };
   /** Trees per rock tile, by kind. */
   trees: { spruce: number; oak: number; birch: number; bare: number };
+  /** The rock is broken houses (scene/deadStreets.ts), not hills. */
+  houses?: true;
 }
 
 /** Clear noon light, the base of the open-air settings. */
@@ -416,26 +419,30 @@ export const BIOME_DEFS: Record<Biome, BiomeDef> = {
     marks: { crack: 1, moss: 0.2, soot: 0, stain: 0.3, puddle: 0.6, straw: 0, rubble: 3 },
     floorOf: { corridor: 'snow' },
     outside: 'land',
-    open: { trail: 'gravel', land: { bank: 0.95, hill: 2.6, low: '#6e7278', high: '#8a8f96', steep: '#5c5f66', snow: 0.8 }, trees: { spruce: 0.12, oak: 0, birch: 0, bare: 0.05 } },
+    open: { trail: 'scree', land: { bank: 0.95, hill: 2.6, low: '#6e7278', high: '#8a8f96', steep: '#5c5f66', snow: 0.8 }, trees: { spruce: 0.12, oak: 0, birch: 0, bare: 0.05 } },
   },
   streets: {
     stone: '#837d72',
     trim: '#5c5850',
-    floor: [0.98, 0.97, 0.95],
+    floor: [0.98, 0.95, 0.9],
     wall: 'yard',
     rock: '#56534c',
     ruin: 0.6,
     ...DAYLIGHT,
+    // dust hangs over it
+    background: 0xaaa598,
+    fog: 0xaaa598,
     fogDensity: 0.024,
+    ground: 0x5c5040,
     lantern: 0xffb890,
     torch: 0xff9a5a,
     air: 'dust',
-    airColor: 0xd8d0c0,
+    airColor: 0xe0d4bc,
     waterTint: 0x2c3f42,
-    marks: { crack: 3, moss: 1, soot: 0.6, stain: 1, puddle: 0.4, straw: 0, rubble: 3 },
-    floorOf: { corridor: 'ruined' },
+    marks: { crack: 1.5, moss: 1.4, soot: 1.6, stain: 1, puddle: 0.3, straw: 0, rubble: 2.2 },
+    floorOf: { corridor: 'cobbles' },
     outside: 'land',
-    open: { trail: 'gravel', land: { bank: 0.5, hill: 0.8, low: '#5f5b52', high: '#6d685e', steep: '#4e4a43' }, trees: { spruce: 0.02, oak: 0.02, birch: 0, bare: 0.08 } },
+    open: { trail: 'flags', land: { bank: 0.06, hill: 0.35, low: '#625b50', high: '#726b60', steep: '#4e473d' }, trees: { spruce: 0, oak: 0, birch: 0, bare: 0.09 }, houses: true },
   },
 };
 
@@ -445,6 +452,26 @@ export function atHour(biome: BiomeDef, hour = 1): BiomeDef & { lamp: number; gl
   const h = HOURS[hour];
   // a setting's own haze stays thicker or thinner than the open meadow's, whatever the hour
   return h ? { ...biome, ...h, fogDensity: h.fogDensity * (biome.fogDensity / DAYLIGHT.fogDensity) } : { ...biome, lamp: 0, glow: 0 };
+}
+
+/** What each weather makes of an open-air setting: the sun's share left, how far the colours go grey, how much thicker the haze, what fills the air. */
+const WEATHERS: Record<Exclude<Weather, 'clear'>, { sun: number; grey: number; haze: number; air: Air; airColor: number }> = {
+  mist: { sun: 0.7, grey: 0.45, haze: 1.5, air: 'mist', airColor: 0xdfe4e8 },
+  rain: { sun: 0.5, grey: 0.6, haze: 1.35, air: 'rain', airColor: 0xc4d2de },
+  snow: { sun: 0.65, grey: 0.5, haze: 1.4, air: 'snow', airColor: 0xffffff },
+};
+/** The same setting (already at its hour) on a day of that weather; under a roof there is none. */
+export function underWeather<B extends BiomeDef>(biome: B, weather: Weather = 'clear'): B {
+  if (!biome.open || weather === 'clear') return biome;
+  const w = WEATHERS[weather];
+  /** Towards a grey as light as the colour is. */
+  const dull = (hex: number) => {
+    const rgb = [hex >> 16, (hex >> 8) & 255, hex & 255];
+    const grey = (rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11) * 0.9;
+    const [r, g, b] = [grey * 0.94, grey, grey * 1.07].map((v, i) => Math.min(255, Math.round(rgb[i] + (v - rgb[i]) * w.grey)));
+    return (r << 16) | (g << 8) | b;
+  };
+  return { ...biome, background: dull(biome.background), fog: dull(biome.fog), sky: dull(biome.sky), key: dull(biome.key), keyIntensity: biome.keyIntensity * w.sun, hemi: biome.hemi * 1.12, fogDensity: biome.fogDensity * w.haze, air: w.air, airColor: w.airColor };
 }
 
 /** What a room theme brings to any setting (its paving is FLOORS in scene/environ.ts). */

@@ -1,21 +1,34 @@
-// What hangs in the air of a setting: dust, embers, mist or falling ash.
+// What hangs in the air of a setting: dust, embers, mist, falling ash or the day's rain.
 // A few hundred soft points drifting over the board; cheap, and off on the low tier.
 
 import * as THREE from 'three';
 import type { Air } from '../biomes';
+import { canvasTexture, makeCanvas } from '../canvas';
 import { radialTexture } from '../materials';
 import type { FogOfWar } from './fog';
 import { rng } from '../../lib/math';
 
-/** Each air's motes: how high they drift, their rise (one draw of the seeded random), size, opacity, and whether they glow. */
-const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: number; opacity: number; glow?: boolean }> = {
+/** Each air's motes: how high they drift, their rise (one draw of the seeded random), size, opacity, whether they glow, and how many more there are of them. */
+const AIR: Record<Air, { top: number; rise: (r: () => number) => number; size: number; opacity: number; glow?: boolean; many?: number }> = {
   dust: { top: 2.4, rise: (r) => (r() - 0.5) * 0.03, size: 0.035, opacity: 0.3 },
   embers: { top: 2.4, rise: (r) => 0.12 + r() * 0.3, size: 0.045, opacity: 0.9, glow: true },
   mist: { top: 0.35, rise: (r) => (r() - 0.5) * 0.03, size: 1.5, opacity: 0.022 },
   leaves: { top: 2.6, rise: (r) => -0.06 - r() * 0.12, size: 0.05, opacity: 0.8 },
   snow: { top: 3.2, rise: (r) => -0.16 - r() * 0.2, size: 0.05, opacity: 0.85 },
+  rain: { top: 3.4, rise: (r) => -5 - r() * 2, size: 0.42, opacity: 0.34, many: 2.2 },
   ash: { top: 2.4, rise: (r) => -0.05 - r() * 0.1, size: 0.035, opacity: 0.3 },
 };
+
+/** A falling drop: a thin streak, fading upwards. */
+function streakTexture(): THREE.CanvasTexture {
+  const [c, g] = makeCanvas(64);
+  const fade = g.createLinearGradient(0, 6, 0, 58);
+  fade.addColorStop(0, 'rgba(255,255,255,0)');
+  fade.addColorStop(1, 'rgba(255,255,255,1)');
+  g.fillStyle = fade;
+  g.fillRect(31, 6, 2, 52);
+  return canvasTexture(c);
+}
 
 /** A slow shared sway, so the air seems to move as one: amplitude, x and z frequencies, phase step per point. */
 interface Sway {
@@ -56,6 +69,8 @@ export class AirMotes {
   private vel: Float32Array;
   private geo = new THREE.BufferGeometry();
   private mat: THREE.PointsMaterial;
+  /** Its own picture, when it is not the shared soft dot. */
+  private streak: THREE.Texture | null = null;
 
   private top: number;
   /** The centre of the box the motes drift in (see follow). */
@@ -65,6 +80,8 @@ export class AirMotes {
   constructor(kind: Air, color: number, private w: number, private d: number, count: number, seed: number, fog: FogOfWar) {
     const def = AIR[kind];
     this.top = def.top;
+    count = Math.round(count * (def.many ?? 1));
+    if (kind === 'rain') this.streak = streakTexture();
     const r = rng(seed);
     const pos = new Float32Array(count * 3);
     this.vel = new Float32Array(count * 3);
@@ -78,7 +95,7 @@ export class AirMotes {
     }
     this.geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.mat = new THREE.PointsMaterial({
-      map: radialTexture(),
+      map: this.streak ?? radialTexture(),
       color,
       size: def.size,
       transparent: true,
@@ -112,6 +129,7 @@ export class AirMotes {
     this.points.removeFromParent();
     this.geo.dispose();
     this.mat.dispose();
+    this.streak?.dispose();
   }
 }
 

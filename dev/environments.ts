@@ -6,8 +6,9 @@
 // costs: draw calls, triangles, the frame's CPU time and the frame rate.
 import { panel, query, readout } from './kit/page';
 import { questById, QUESTS } from '../src/content/quests';
+import type { Weather } from '../src/content/world/weather';
 import { WORLD_QUESTS } from '../src/content/world/quests';
-import { placeQuestId, WILDS, wildId } from '../src/content/world/ids';
+import { isWorld, placeQuestId, WILDS, wildId } from '../src/content/world/ids';
 import { newCampaign } from '../src/engine/campaign';
 import { terrainCode, visibleOf } from '../src/engine/queries';
 import { delveId, isDelve } from '../src/content/delve/spec';
@@ -25,7 +26,7 @@ let view = (query.get('view') as CameraView | null) ?? 'iso';
 /** The written quests, then delve floors of each size, the room shape gallery (every shape in turn), and the two stress maps. */
 const SCENES = [
   ...QUESTS.map((q) => q.id),
-  // the vale: its places, and an ambush on each kind of road (`hour=0..3`: morning, noon, dusk, night)
+  // the vale: its places, and an ambush on each kind of road (`hour=0..3`: morning, noon, dusk, night; `weather=mist`, `rain` or `snow`)
   ...[...WORLD_QUESTS.values()].map((q) => placeQuestId(q.id, Math.max(1, q.order))),
   ...WILDS.map((land) => wildId(land, 3, 7)),
   delveId({ size: 'long', floors: 3, floor: 0, seed: 1 }),
@@ -37,6 +38,8 @@ const SCENES = [
   delveId({ size: 'colossal', floors: 1, floor: 0, seed: 1 }),
 ];
 const asked = query.get('quest') ?? '0';
+// any board of the vale may be asked for by its id, an ambush of any seed too
+if (isWorld(asked) && !SCENES.includes(asked)) SCENES.push(asked);
 let current = SCENES.includes(asked) ? SCENES.indexOf(asked) : Math.min(SCENES.length - 1, Math.max(0, Number(asked) || 0));
 /** Off: the fog of war as a game starts (only what the company sees is drawn and explored). */
 let revealAll = query.get('fog') !== '1';
@@ -51,7 +54,7 @@ async function show(index: number) {
   const s = createGame(quest, party, 7, { hour: Number(query.get('hour') ?? 1) });
   await loadFigures(gameFigures(s));
   world?.dispose();
-  world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, onPick: () => {} });
+  world = new World(canvas, { quality, reducedMotion: query.flag('rm'), shake: false, weather: (query.get('weather') as Weather | null) ?? undefined, onPick: () => {} });
   const t0 = performance.now();
   if (revealAll) {
     const all = new Uint8Array(quest.map.length * quest.map[0].length).fill(1);

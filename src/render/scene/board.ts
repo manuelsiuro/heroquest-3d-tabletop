@@ -675,7 +675,7 @@ export function buildBoardMeshes(b: Board, fog: FogOfWar, quality: Quality, seed
   owned.push(depthMat);
   const addWalls = (geos: THREE.BufferGeometry[], mat: THREE.Material, name: string) => {
     if (!geos.length) return;
-    const merged = mergeGeometries(geos.map(stripForMerge));
+    const merged = mergeGeometries(geos.map((g) => stripForMerge(g)));
     geos.forEach((g) => g.dispose());
     owned.push(merged);
     const mesh = new THREE.Mesh(merged, mat);

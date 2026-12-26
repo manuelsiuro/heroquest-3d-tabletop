@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PLACES } from '../../content/world/places';
 import { rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
-import { building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
+import { asOneStone, building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
 import { boulder, lumpy, paintedMaterial, TREES, tuft, type TreeKind } from '../models/nature';
 import { ruin, RUIN_KINDS, type RuinKind } from '../models/ruins';
 import type { Quality } from '../types';
@@ -18,8 +18,6 @@ import { cityThings, placeThings, wildYard, type Light, type Phase, type Put } f
 /** Trees, houses and stones share one scale; the company are large pieces on a small world. */
 const SMALL = 0.17;
 const TREE_STEP: Record<Quality, number> = { high: 1, medium: 1.3, low: 1.75 };
-/** Stones that differ in colour alone share one mesh and material, tinted against the plain one. */
-const STONES: Partial<Record<BuildingMat, string>> = { stone: '#8a8478', mossy: '#747a68', brick: '#8a6a5a', soot: '#4a4540', char: '#2a2522' };
 const isRuin = (kind: string): kind is RuinKind => (RUIN_KINDS as readonly string[]).includes(kind);
 
 export interface Stage {
@@ -72,15 +70,7 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   const halos: Array<Halo & { when: Phase }> = [];
   const stages = new Map<Phase, Map<BuildingMat, THREE.BufferGeometry[]>>([['', new Map()]]);
   const add = (m: BuildingMat, g: THREE.BufferGeometry, when: Phase = '') => {
-    const hue = STONES[m];
-    if (hue) {
-      const [c, plain] = [new THREE.Color(hue), new THREE.Color(STONES.stone)];
-      const n = g.attributes.position.count;
-      const out = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) out.set([c.r / plain.r, c.g / plain.g, c.b / plain.b], i * 3);
-      g.setAttribute('color', new THREE.BufferAttribute(out, 3));
-      m = 'stone';
-    }
+    m = asOneStone(m, g);
     if (!stages.has(when)) stages.set(when, new Map());
     const parts = stages.get(when)!;
     if (!parts.has(m)) parts.set(m, []);
