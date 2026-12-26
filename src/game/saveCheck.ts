@@ -1,0 +1,184 @@
+// What a save may hold. A save comes from localStorage or from a file the player picked: it may be
+// damaged, cut short, edited by hand or older than a field. A campaign is mended (what the game does
+// not know is left out, what is missing starts as it would for a new company); a game under way is
+// taken whole or not at all, for its board and its figures must agree.
+
+import { BLESSING_IDS } from '../content/blessings';
+import { EVENT_CARDS } from '../content/events';
+import { FINDS, type FindId } from '../content/finds/finds';
+import { FIND_SLOTS } from '../content/finds/powers';
+import { MAX_LEVEL } from '../content/growth';
+import { HEROES } from '../content/heroes';
+import { ITEMS } from '../content/items';
+import { MONSTERS } from '../content/monsters';
+import { questById, QUESTS } from '../content/quests';
+import { ROAD_IDS } from '../content/road';
+import { SCHOOLS, SPELLS } from '../content/spells';
+import { CARDS } from '../content/treasure';
+import { PLACE_IDS } from '../content/world/places';
+import { boardFor } from '../engine/board';
+import type { Campaign } from '../engine/campaign';
+import { freshParty } from '../engine/state';
+import {
+  BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, TALENTS, TRINKETS, VALUABLES,
+  type GameState, type HeroClass, type HeroGrowth, type PartyHero, type TrinketOffer, type WeaponId,
+} from '../engine/types';
+import { newWorld, type World } from '../engine/vale';
+
+type Raw = Record<string, unknown>;
+export const isRaw = (v: unknown): v is Raw => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const oneOf = <T>(known: readonly T[], v: unknown): v is T => known.includes(v as T);
+const known = <T>(all: readonly T[], v: unknown): T[] => list(v).filter((x): x is T => oneOf(all, x));
+const strings = (v: unknown): string[] => list(v).filter((x) => typeof x === 'string');
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** A whole number, 0 or more. */
+const count = (v: unknown, or = 0): number => (isNum(v) ? Math.max(0, Math.floor(v)) : or);
+const isFind = (v: unknown): v is FindId => typeof v === 'string' && Object.hasOwn(FINDS, v);
+
+/** `o` with a field replaced, or without it when there is no good value. */
+const put = <T extends object, K extends keyof T>(o: T, key: K, v: T[K] | undefined) => {
+  if (v === undefined) delete o[key];
+  else o[key] = v;
+};
+const counts = (v: unknown, keys: readonly string[]): Record<string, number> =>
+  Object.fromEntries(Object.entries(isRaw(v) ? v : {}).filter(([k, n]) => oneOf(keys, k) && isNum(n)).map(([k, n]) => [k, count(n)]));
+
+/** A hero's goods and learning (in a camp or in a quest), in place. */
+function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
+  for (const k of ['gold', 'draughts', 'holyWater', 'trapKits'] as const) h[k] = count(h[k]);
+  h.belt = counts(h.belt, BELT_ITEMS);
+  h.valuables = known(VALUABLES, h.valuables);
+  const e = { ...(isRaw(h.equipment) ? h.equipment : {}) } as PartyHero['equipment'];
+  if (e.weapon !== undefined && ITEMS[e.weapon as WeaponId]?.slot !== 'weapon') delete e.weapon;
+  if (e.body !== undefined && !oneOf(['chain_mail', 'plate'] as const, e.body)) delete e.body;
+  for (const k of Object.keys(e) as Array<keyof typeof e>) if (/Rune$|^focus/.test(k) && !isNum(e[k])) delete e[k];
+  h.equipment = e;
+
+  const f: Raw = isRaw(h.finds) ? h.finds : {};
+  const fits = (slot: string, id: unknown) => {
+    const r = isFind(id) ? FINDS[id] : null;
+    return r !== null && (r.kind === 'worn' ? r.slot : r.kind) === slot;
+  };
+  h.finds = {
+    ...f,
+    worn: Object.fromEntries(Object.entries(isRaw(f.worn) ? f.worn : {}).filter(([slot, id]) => oneOf(FIND_SLOTS, slot) && fits(slot, id))),
+    spare: list(f.spare).filter(isFind).filter((id) => FINDS[id].kind !== 'use'),
+    pack: list(f.pack).filter((p): p is PartyHero['finds']['pack'][number] => isRaw(p) && isFind(p.id) && FINDS[p.id].kind === 'use' && isNum(p.left) && p.left > 0),
+  };
+
+  const schools = known(SCHOOLS, h.schools);
+  h.schools = schools.length === HEROES[h.cls].defaultSchools.length ? schools : fresh.schools;
+  if (h.spells !== undefined)
+    h.spells = Object.fromEntries(Object.entries(isRaw(h.spells) ? h.spells : {}).filter(([s]) => oneOf(SCHOOLS, s)).map(([s, ids]) => [s, strings(ids).filter((id) => Object.hasOwn(SPELLS, id))]));
+  if (!oneOf(TRINKETS, h.trinket)) delete h.trinket;
+  if (h.talents !== undefined) h.talents = known(TALENTS, h.talents);
+  if (h.honed !== undefined) h.honed = counts(h.honed, Object.keys(FINDS));
+  if (h.wounds !== undefined) h.wounds = count(h.wounds);
+  if (h.growth !== undefined) put(h as PartyHero, 'growth', mendGrowth(h.growth));
+}
+
+function mendGrowth(g: unknown): HeroGrowth | undefined {
+  if (!isRaw(g) || typeof g.run !== 'string' || !isNum(g.level) || !isNum(g.xp)) return undefined;
+  return { ...g, run: g.run, xp: count(g.xp), level: Math.min(MAX_LEVEL, Math.max(1, count(g.level))), picks: known([...GROWTH_STATS, ...TALENTS], g.picks) };
+}
+
+const isOffer = (o: unknown): o is TrinketOffer => isRaw(o) && oneOf(HERO_ORDER, o.hero) && Array.isArray(o.options) && o.options.every((x) => oneOf(TRINKETS, x));
+
+function mendWorld(v: unknown): World | undefined {
+  if (!isRaw(v)) return undefined;
+  const w = { ...newWorld(), ...v } as World & Raw;
+  if (!oneOf(PLACE_IDS, w.at)) return undefined;
+  w.day = Math.max(1, count(w.day, 1));
+  w.watch = count(w.watch) % 4;
+  w.food = count(w.food);
+  w.seen = known(PLACE_IDS, w.seen);
+  w.facts = strings(w.facts);
+  w.deeds = counts(w.deeds, PLACE_IDS);
+  for (const k of ['back', 'worked'] as const) if (w[k] !== undefined) w[k] = counts(w[k], PLACE_IDS);
+  if (w.ambush !== undefined && !(isRaw(w.ambush) && typeof w.ambush.quest === 'string' && isQuest(w.ambush.quest) && oneOf(PLACE_IDS, w.ambush.to))) delete w.ambush;
+  if (typeof w.chapter !== 'string') delete w.chapter;
+  if (!isNum(w.scouted)) delete w.scouted;
+  return w;
+}
+
+const isQuest = (id: string): boolean => {
+  try {
+    return Boolean(questById(id));
+  } catch {
+    return false;
+  }
+};
+
+/** A saved campaign the game can go on with, or null: it is not one. A sound one comes back as it was. */
+export function mendCampaign(raw: unknown): Campaign | null {
+  if (!isRaw(raw) || raw.v !== 2 || !Array.isArray(raw.party) || !Array.isArray(raw.completed)) return null;
+  const saved = raw.party.filter((h): h is PartyHero & Raw => isRaw(h) && oneOf(HERO_ORDER, h.cls));
+  if (!saved.length) return null;
+  const c = { ...raw } as unknown as Campaign;
+  const heroOf = (cls: HeroClass, fresh: PartyHero) => {
+    const h = saved.find((x) => x.cls === cls);
+    if (!h) return fresh;
+    const out = structuredClone(h);
+    mendHero(out, fresh);
+    return out;
+  };
+  const order = [...new Set([...saved.map((h) => h.cls), ...HERO_ORDER])];
+  const fresh = freshParty();
+  c.party = order.map((cls) => heroOf(cls, fresh.find((h) => h.cls === cls)!));
+  c.completed = [...new Set(strings(raw.completed))].filter((id) => QUESTS.some((q) => q.id === id));
+  c.started = isNum(raw.started) ? raw.started : 0;
+  const m = isRaw(raw.market) ? raw.market : {};
+  c.market = { ...m, visit: count(m.visit), sold: strings(m.sold) };
+  if (!oneOf(DIFFICULTIES, c.difficulty)) delete c.difficulty;
+  if (!isOffer(c.pendingTrinket)) delete c.pendingTrinket;
+  if (!oneOf(BLESSING_IDS, c.blessing)) delete c.blessing;
+  if (!oneOf(ROAD_IDS, c.road)) delete c.road;
+  if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
+  if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
+  return c;
+}
+
+// ---------------------------------------------------------------- a game under way
+
+/** Every number in it is one a rule can work with (JSON knows no NaN, but writes it as null). */
+const placed = (o: unknown, w: number, h: number, ...nums: string[]): o is Raw =>
+  isRaw(o) && isNum(o.x) && isNum(o.y) && o.x >= 0 && o.y >= 0 && o.x < w && o.y < h && nums.every((k) => isNum(o[k]));
+
+/** The lists a game always has. */
+const LISTS = ['searchedRooms', 'deck', 'dropped', 'fired', 'loot', 'smoke', 'kindled', 'events', 'vents', 'masonry', 'entered', 'pieces', 'bones', 'cracks', 'habitats', 'traders'] as const;
+/** Those only some games have. */
+const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'facts'] as const;
+
+/** Whether a saved game can be gone on with: its quest is known, its lists fit that quest's board, its figures are whole. */
+export function soundGame(raw: unknown): raw is GameState {
+  if (!isRaw(raw) || raw.v !== 2 || typeof raw.questId !== 'string' || !isQuest(raw.questId)) return false;
+  const q = questById(raw.questId);
+  const { w, h } = boardFor(q, strings(raw.facts));
+  const s = raw as unknown as GameState;
+  if (!isNum(s.round) || !isNum(s.rng) || !isNum(s.dread) || !isNum(s.nextId) || !oneOf(['heroes', 'enemies', 'won', 'lost'], s.phase)) return false;
+  if (!Object.hasOwn(MONSTERS, String(s.wanderer)) || LISTS.some((k) => !Array.isArray(raw[k])) || SOME_LISTS.some((k) => raw[k] !== undefined && !Array.isArray(raw[k]))) return false;
+  for (const k of ['explored', 'terrain'] as const) if (!Array.isArray(s[k]) || s[k].length !== w * h || !s[k].every(isNum)) return false;
+  // (the developer tool adds chests, a room its shrine)
+  for (const k of ['doors', 'traps', 'chests', 'props'] as const) if (!Array.isArray(s[k]) || s[k].length < (q[k]?.length ?? 0) || !s[k].every((o) => placed(o, w, h) && typeof o.id === 'string')) return false;
+  if (!Array.isArray(s.heroes) || s.heroes.length !== HERO_ORDER.length || !HERO_ORDER.every((id) => s.heroes.some((x) => isRaw(x) && x.id === id && x.cls === id))) return false;
+  if (!s.heroes.every((x) => placed(x, w, h, 'body', 'maxBody', 'mind', 'ward') && isRaw(x.turn) && Array.isArray(x.usedSpells))) return false;
+  if (!oneOf(HERO_ORDER, s.active)) return false;
+  if (!Array.isArray(s.monsters) || !s.monsters.every((m) => placed(m, w, h, 'body', 'maxBody', 'atk', 'def', 'mind') && typeof m.id === 'string' && Object.hasOwn(MONSTERS, String(m.type)))) return false;
+  if (![...s.pieces, ...s.bones, ...s.loot, ...s.dropped, ...s.traders, ...s.smoke].every((o) => placed(o, w, h))) return false;
+  if (s.sidequests && !s.sidequests.every((o) => isRaw(o) && typeof o.id === 'string')) return false;
+  if (s.prize !== null && !isFind(s.prize)) return false;
+  if (!s.pieces.every((p) => p.tiles === undefined || Array.isArray(p.tiles))) return false;
+  if (s.companion !== null && !placed(s.companion, w, h)) return false;
+  return s.offer === null || isOffer(s.offer);
+}
+
+/** A sound game with what an older save lacks, and without cards that are no longer in the packs. */
+export function mendGame(s: GameState): GameState {
+  const fresh = freshParty();
+  const heroes = structuredClone(s.heroes);
+  for (const h of heroes) mendHero(h as unknown as PartyHero & Raw, fresh.find((f) => f.cls === h.cls)!);
+  const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
+  return { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+}

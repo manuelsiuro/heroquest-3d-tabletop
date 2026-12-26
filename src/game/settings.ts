@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { clamp01 } from '../lib/math';
 import { loadSettingsRaw, saveSettingsRaw } from './storage';
 
 export const LANG_SETTINGS = ['auto', 'en', 'fr'] as const;
@@ -51,7 +52,9 @@ export function mergeSettings(raw: Partial<Settings>): Settings {
   for (const k of Object.keys(DEFAULTS) as Array<keyof Settings>) {
     const v = raw[k];
     const known = (CHOICES[k] as readonly unknown[] | undefined)?.includes(v) ?? true;
-    if (v !== undefined && typeof v === typeof DEFAULTS[k] && known) (out as unknown as Record<string, unknown>)[k] = v;
+    if (v === undefined || typeof v !== typeof DEFAULTS[k] || !known || Number.isNaN(v)) continue;
+    // the numbers are volumes, 0 to 1
+    (out as unknown as Record<string, unknown>)[k] = typeof v === 'number' ? clamp01(v) : v;
   }
   return out;
 }
