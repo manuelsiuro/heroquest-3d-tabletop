@@ -38,7 +38,7 @@ export const creatures = {
       const at = e.hero ? world.tileOf(`hero:${e.hero}`) : null;
       if (at) world.face(from, at[0], at[1]);
       hooks.sound('chill');
-      await pause(world.anim(from, 'cast') * 0.5);
+      await cx.strike(from, 'cast');
       return;
     }
     const shown = SHOWN[e.trait];
@@ -79,8 +79,8 @@ export const creatures = {
     const key = `hero:${e.hero}` as const;
     const at = world.tileOf(key);
     if (at) world.face(`monster:${e.id}`, at[0], at[1]);
+    await cx.strike(`monster:${e.id}`, 'attack');
     hooks.sound('web');
-    world.anim(`monster:${e.id}`, 'attack');
     world.anim(key, 'hit');
     cx.mirror(e);
     await world.slide(key, e.x, e.y, 0.4 * cx.speed);

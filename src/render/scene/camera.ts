@@ -16,6 +16,9 @@ const PRESETS: Record<CameraView, { polar: number; dist: number; az: number | nu
   hero: { polar: 1.02, dist: 7.5, az: null },
 };
 
+/** How far from straight down an upright screen looks at the start: steep, so the ground fills it. */
+const UPRIGHT_POLAR = 0.6;
+
 const FOLLOW_D = new THREE.Vector3();
 const FOLLOW_P = new THREE.Vector3();
 const FRAME_C = new THREE.Vector3();
@@ -46,8 +49,12 @@ export class CameraRig {
     controls.addEventListener('start', () => (this.following = false));
   }
 
-  /** A new quest: frames `p` with nothing left over (shake, lean, slow motion) from the last one. */
-  reset(bounds: { w: number; h: number }, p: THREE.Vector3) {
+  /**
+   * A new quest: frames the party at `p` and what they see round it (`seen`), with nothing left over
+   * (shake, lean, slow motion) from the last one. An upright screen looks down more steeply, from as
+   * far as the room's width asks.
+   */
+  reset(bounds: { w: number; h: number }, p: THREE.Vector3, seen: THREE.Box3) {
     this.bounds = bounds;
     this.slow = null;
     this.freeze = 0;
@@ -55,8 +62,14 @@ export class CameraRig {
     this.shakeOffset.set(0, 0, 0);
     this.pushOffset.set(0, 0, 0);
     this.appliedPush.set(0, 0, 0);
-    this.controls.target.copy(p);
-    this.camera.position.set(p.x, 8.6, p.z + 7.4);
+    const mid = seen.getCenter(FRAME_C).setY(p.y).sub(p).multiplyScalar(0.6).clampLength(0, 2.2).add(p);
+    this.controls.target.copy(mid);
+    const { aspect, fov } = this.camera;
+    if (aspect < 1) {
+      const across = Math.min(seen.max.x - seen.min.x, 8) + 1.6;
+      const dist = THREE.MathUtils.clamp(across / 2 / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * aspect), 10.5, 14.5);
+      this.camera.position.set(mid.x, dist * Math.cos(UPRIGHT_POLAR), mid.z + dist * Math.sin(UPRIGHT_POLAR));
+    } else this.camera.position.set(mid.x, 8.6, mid.z + 7.4);
     this.controls.update();
   }
 

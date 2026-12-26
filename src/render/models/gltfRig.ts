@@ -11,7 +11,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { FigureLook, Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
 import { catalogueUrl } from '../../lib/catalogueUrl';
-import { lungeAt } from './motion';
+import { beatOf, lungeAt, STRIKE_AT } from './motion';
 import { clamp01, rng } from '../../lib/math';
 import { canvasTexture, radialCanvas } from '../canvas';
 
@@ -22,6 +22,8 @@ interface Asset {
   height: number;
   baseR: number;
   flare: string;
+  /** When the blow of a clip lands (motion.ts). */
+  beats: Partial<Record<RigAnim, number>>;
 }
 
 const assets = new Map<string, Asset>();
@@ -85,6 +87,7 @@ async function load(id: string): Promise<void> {
     height: (info.height as number) ?? 0.8,
     baseR: (info.baseR as number) ?? 0.36,
     flare: (info.flare as string) ?? '#ffb347',
+    beats: { attack: beatOf(clips.attack), shoot: beatOf(clips.shoot, 0.55, 0.68), cast: beatOf(clips.cast, 0.4, 0.66) },
   });
 }
 
@@ -579,6 +582,10 @@ class GltfRig implements Rig {
     return dur;
   }
 
+  beat(anim: RigAnim): number {
+    return this.asset.beats[anim] ?? STRIKE_AT;
+  }
+
   knock(x: number, z: number) {
     if (this.opts.reducedMotion) return;
     // the spring in slide() peaks a little past a third of a pace per unit of speed
@@ -605,7 +612,7 @@ class GltfRig implements Rig {
     const a = this.root.rotation.y;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const drive = this.anim === 'attack' ? LUNGE * lungeAt(this.animT / this.animDur) : 0;
+    const drive = this.anim === 'attack' ? LUNGE * lungeAt(this.animT / this.animDur, this.beat('attack')) : 0;
     p.set(c * this.push.x - s * this.push.y, 0, s * this.push.x + c * this.push.y + drive);
   }
 

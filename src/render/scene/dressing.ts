@@ -667,11 +667,11 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
   const bedGeo = k.geo(lumpy(new THREE.BoxGeometry(0.92, 0.24, 0.92), 0.1, seed + 13));
   k.inst('basalt-bed', bedGeo, basalt, list.length, (o, i) => {
     const s = list[i];
-    const hasFissure = !s.near && r() < 0.34;
+    const hasFissure = !s.near && r() < 0.26;
     o.position.set(s.x, hasFissure ? -0.06 : 0.02, s.z);
     o.rotation.set(0, hasFissure ? (r() - 0.5) * 0.22 : 0, 0);
-    const sx = hasFissure ? 0.62 + r() * 0.22 : 0.98 + r() * 0.08;
-    const sz = hasFissure ? 0.58 + r() * 0.24 : 0.98 + r() * 0.08;
+    const sx = hasFissure ? 0.76 + r() * 0.16 : 0.98 + r() * 0.08;
+    const sz = hasFissure ? 0.74 + r() * 0.17 : 0.98 + r() * 0.08;
     o.scale.set(sx, 1, sz);
     return 0.72 + r() * 0.35;
   });
@@ -710,7 +710,7 @@ function forgeOutside(ctx: OutsideCtx): OutsideDressing {
     group: k.group,
     update(time) {
       const pulse = 0.88 + 0.18 * Math.sin(time * 1.15) + 0.08 * Math.sin(time * 2.7 + 1.1);
-      magmaMat.emissiveIntensity = 1.85 * pulse;
+      magmaMat.emissiveIntensity = 1.2 * pulse;
       crustRimMat.emissiveIntensity = 0.58 * pulse;
     },
     dispose: () => k.dispose(),

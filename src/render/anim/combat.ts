@@ -8,7 +8,6 @@ import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spellTable';
 import { phaseKey, t } from '../../i18n';
 import type { BurstKind, RigAnim } from '../types';
-import { STRIKE_AT } from '../models/motion';
 import { findBolt } from './finds';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
 
@@ -123,8 +122,7 @@ export const combat = {
       // Wind up visually as dice roll, then unleash swing/shot and impact cleanly as dice resolve
       const isBow = e.from.kind === 'hero' && e.ranged;
       await showAttackDice(cx, e);
-      const dur = world.anim(from, e.ranged ? (isBow ? 'shoot' : 'cast') : 'attack');
-      await pause(dur * 0.42);
+      const left = await cx.strike(from, e.ranged ? (isBow ? 'shoot' : 'cast') : 'attack', e.ranged ? 0 : 0.18);
       if (e.ranged) {
         const kind = shotOf(cx, e.from);
         hooks.sound(kind === 'ash' || kind === 'hex' ? 'ash' : kind === 'bolt' ? 'crossbow' : 'bow');
@@ -133,7 +131,7 @@ export const combat = {
       } else {
         // the swing is heard as it starts forward, and lands as the weapon arrives
         hooks.sound(`swing_${foley}`);
-        await pause(dur * (STRIKE_AT - 0.42));
+        await pause(left);
       }
     } else {
       await showAttackDice(cx, e);
@@ -324,14 +322,14 @@ export const combat = {
       const at = world.tileOf(figureOf(e.target));
       if (at) world.face(key, at[0], at[1]);
     }
-    const dur = world.anim(key, show.anim);
+    const shot = show.shot && e.target ? world.chest(figureOf(e.target)) : null;
+    // a shaft is heard as it is let go
+    if (shot) await cx.strike(key, show.anim);
+    else world.anim(key, show.anim);
     hooks.sound(show.sound);
     if (show.burst) world.fx.burst(show.burst, world.chest(key));
     world.floatText(world.head(key), t(`skill.${e.skill}.name`), TEXT.buff, true);
-    if (show.shot && e.target) {
-      await pause(dur * 0.42);
-      await pause(world.fx.bolt(show.shot, world.chest(key), world.chest(figureOf(e.target))) * 0.85);
-    }
+    if (show.shot && shot) await pause(world.fx.bolt(show.shot, world.chest(key), shot) * 0.85);
     world.shake(show.shake);
     await pause(0.45);
   },
