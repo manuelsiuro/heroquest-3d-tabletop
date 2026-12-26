@@ -103,6 +103,56 @@ describe('two tabs on one slot', () => {
   });
 });
 
+describe('two tabs on today’s vault', () => {
+  const DAY = '2026-01-02';
+  const open = async () => {
+    const st = await tab();
+    st.loadDaily(DAY);
+    return st;
+  };
+
+  it('the tab left behind is told of the vault, not of the slot, and either progress can stay', async () => {
+    const [a, b] = [await open(), await open()];
+    const heard: string[] = [];
+    b.onOtherTab((what) => heard.push(what));
+    a.dailyStore(DAY).save(save(4));
+    b.dailyStore(DAY).save(save(2));
+    expect(heard).toEqual(['daily']);
+    expect(told.get(a)).toBeUndefined();
+    b.keepOurs('daily');
+    expect(b.loadDaily(DAY)?.state.round).toBe(2);
+    // now the first is behind, and goes on from what the other kept
+    a.dailyStore(DAY).save(save(5));
+    expect(told.get(a)).toBe(1);
+    expect(a.loadDaily(DAY)?.state.round).toBe(2);
+    a.dailyStore(DAY).save(save(3));
+    expect(b.loadDaily(DAY)?.state.round).toBe(3);
+  });
+
+  it('a vault ended in one tab does not come back from the other, nor end the one under way there', async () => {
+    const a = await open();
+    a.dailyStore(DAY).save(save(2));
+    const b = await open();
+    a.dailyStore(DAY).clear();
+    b.dailyStore(DAY).save(save(3));
+    expect(mem.has(b.KEYS.daily)).toBe(false);
+    b.keepOurs('daily');
+    a.dailyStore(DAY).clear();
+    expect(b.loadDaily(DAY)?.state.round).toBe(3);
+  });
+
+  it('the browser’s notice names what changed', async () => {
+    const [a, b] = [await open(), await open()];
+    const what: string[] = [];
+    b.onOtherTab((w) => what.push(w));
+    a.dailyStore(DAY).save(save(4));
+    windows[1].get('storage')!({ key: a.KEYS.daily });
+    a.saveCampaign(camp(1));
+    windows[1].get('storage')!({ key: a.KEYS.campaign });
+    expect(what).toEqual(['daily', 'slot']);
+  });
+});
+
 describe('a quest over', () => {
   const o = { tally: newTally(), gold: 12, now: 1 };
   /** What a reload finds: the record is made in one go, with nothing left to play. */

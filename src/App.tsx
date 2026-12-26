@@ -20,6 +20,7 @@ import {
   questUnderWay,
   takeTheirs,
   QuestSave,
+  type Shared,
   saveCampaign,
   setActiveSlot,
 } from "./game/storage";
@@ -96,8 +97,10 @@ export default function App() {
   /** The player tapped Reload: the banner shows the update under way until the page reloads. */
   const [updating, setUpdating] = useState(false);
   const [storageWarn, setStorageWarn] = useTransient<number>(5000);
-  /** Another tab went on with the slot of the quest on this one's table: the player chooses whose progress stays. */
+  /** Another tab went on with the slot, or today's vault, of the quest on this one's table: the player chooses whose progress stays. */
   const [taken, setTaken] = useState(false);
+  /** Counts the changes other tabs made to today's vault while its screen is up: it is read again. */
+  const [dailyAt, setDailyAt] = useState(0);
   /** A road scene's outcome is on screen (the campaign has moved on already). */
   const [onRoad, setOnRoad] = useState(false);
   /** The talent choice was put off: the war table's button opens it again. */
@@ -107,12 +110,14 @@ export default function App() {
 
   // between quests everything is stored as it happens, so the other tab's progress is simply shown;
   // a quest on the table (or its results) would be lost
-  const onTaken = useRef(() => {});
-  onTaken.current = () => {
-    if ((screen.id === "game" || screen.id === "results") && !screen.custom && !screen.day) setTaken(true);
-    else setCampaign(takeTheirs());
+  const onTaken = useRef<(what: Shared) => void>(() => {});
+  onTaken.current = (what) => {
+    const onTable = (screen.id === "game" || screen.id === "results") && !screen.custom ? (screen.day ? "daily" : "slot") : null;
+    if (onTable === what) setTaken(true);
+    else if (what === "slot") setCampaign(takeTheirs());
+    else setDailyAt((n) => n + 1);
   };
-  useEffect(() => onOtherTab(() => onTaken.current()), []);
+  useEffect(() => onOtherTab((what) => onTaken.current(what)), []);
 
   // a faint scrape when a mouse passes onto a forged control (not on touch: there is no hover)
   useEffect(() => {
@@ -207,7 +212,11 @@ export default function App() {
   /** Today's vault, from the start or where it was left. */
   const playDaily = (day: string, resume: QuestSave | null = null) => {
     const d = dailyOf(day);
-    if (!resume) dailyStore(day).clear();
+    if (!resume) {
+      // (a new start is the player's own choice: it goes over what another tab stored, which is then told)
+      loadDaily(day);
+      dailyStore(day).clear();
+    }
     setScreen({ id: "game", start: resume?.state ?? createGame(questById(d.questId), d.party, d.seed, { mutators: d.mutators }), resume, key: Date.now(), day });
   };
 
@@ -296,6 +305,9 @@ export default function App() {
       )}
     </>
   );
+
+  /** The day of today's vault on the table or in the results. */
+  const tableDay = screen.id === "game" || screen.id === "results" ? screen.day : undefined;
 
   let body: React.ReactNode = null;
   switch (screen.id) {
@@ -411,7 +423,7 @@ export default function App() {
       body = <JournalScreen onBack={() => setScreen({ id: "title" })} />;
       break;
     case "daily":
-      body = <DailyScreen onPlay={(day) => playDaily(day)} onResume={(day) => playDaily(day, loadDaily(day))} onBack={() => setScreen({ id: "title" })} />;
+      body = <DailyScreen key={dailyAt} onPlay={(day) => playDaily(day)} onResume={(day) => playDaily(day, loadDaily(day))} onBack={() => setScreen({ id: "title" })} />;
       break;
     case "custom":
       body = (
@@ -549,7 +561,7 @@ export default function App() {
                 <button
                   className="f-btn"
                   onClick={() => {
-                    keepOurs();
+                    keepOurs(tableDay ? "daily" : "slot");
                     setTaken(false);
                   }}
                 >
@@ -559,8 +571,14 @@ export default function App() {
                   className="f-btn f-btn-ember"
                   data-autofocus
                   onClick={() => {
-                    setCampaign(takeTheirs());
                     setTaken(false);
+                    if (tableDay) {
+                      const theirs = loadDaily(tableDay);
+                      if (theirs) playDaily(tableDay, theirs);
+                      else setScreen({ id: "daily" });
+                      return;
+                    }
+                    setCampaign(takeTheirs());
                     resumeQuest();
                   }}
                 >
