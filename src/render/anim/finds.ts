@@ -64,7 +64,9 @@ export const finds = {
 
   findWear: async (e, cx) => {
     cx.hooks.sound('select');
-    if (e.id) cx.world.floatText(cx.nameAt(`hero:${e.hero}`, 0), t(`item.${e.id}.name`), TEXT.gold);
+    // one just gained and put on at once has shown its name
+    const told = cx.events.slice(0, cx.i).some((o) => o.t === 'findGain' && o.id === e.id);
+    if (e.id && !told) cx.world.floatText(cx.nameAt(`hero:${e.hero}`, 0), t(`item.${e.id}.name`), TEXT.gold);
     await cx.pause(0.15);
   },
 

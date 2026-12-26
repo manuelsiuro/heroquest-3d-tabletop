@@ -1405,7 +1405,7 @@ export class World {
     this.smoke.update(dt);
     this.fog?.update(dt, reduced, this.time);
     this.overlay?.update(this.time, reduced);
-    this.floaters.update(dt, reduced);
+    this.floaters.update(dt, reduced, this.camera);
 
     // lights
     const hero = this.figs.active();

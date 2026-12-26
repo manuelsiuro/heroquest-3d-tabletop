@@ -251,6 +251,8 @@ interface Floater {
   sprite: THREE.Sprite;
   t: number;
   dur: number;
+  x: number;
+  z: number;
   y0: number;
   rise: number;
   baseX: number;
@@ -260,6 +262,8 @@ interface Floater {
 }
 
 const MAX_FLOATER_CACHE = 48;
+const AT = new THREE.Vector3();
+const VIEW = new THREE.Vector3();
 
 /** Words that rise from a point and fade (damage numbers, "Blocked", a find). */
 export class Floaters {
@@ -327,7 +331,7 @@ export class Floaters {
     // Offset vertically when multiple floaters spawn near the same spot within 0.3s
     let stack = 0;
     for (const f of this.list) {
-      if (f.t < 0.35 && Math.hypot(f.sprite.position.x - at.x, f.sprite.position.z - at.z) < 0.45) stack++;
+      if (f.t < 0.35 && Math.hypot(f.x - at.x, f.z - at.z) < 0.45) stack++;
     }
     const y0 = at.y + stack * 0.42;
     const mat = new THREE.SpriteMaterial({ map: entry.tex, transparent: true, depthTest: false, toneMapped: false });
@@ -340,10 +344,28 @@ export class Floaters {
     s.renderOrder = 10;
     s.userData.noAO = true;
     this.scene.add(s);
-    this.list.push({ sprite: s, t: 0, dur: style.dur ?? (big ? 1.6 : 1.2), y0, rise: 0.9, baseX, baseY, baseZ: 1, cached });
+    this.list.push({ sprite: s, t: 0, dur: style.dur ?? (big ? 1.6 : 1.2), x: at.x, z: at.z, y0, rise: 0.9, baseX, baseY, baseZ: 1, cached });
   }
 
-  update(dt: number, reduced: boolean) {
+  /** Keeps a text whole inside the picture: smaller if it is wider than the view, moved in if it hangs over an edge. */
+  private keepInView(f: Floater, camera: THREE.PerspectiveCamera) {
+    AT.set(f.x, f.sprite.position.y, f.z);
+    const depth = -VIEW.copy(AT).applyMatrix4(camera.matrixWorldInverse).z;
+    if (depth < camera.near) return;
+    const p = camera.projectionMatrix.elements;
+    const wide = Math.min(1, ((camera.aspect < 1 ? 0.72 : 0.94) * 2 * depth) / (f.baseX * p[0]));
+    f.sprite.scale.multiplyScalar(wide);
+    // half its size, and where its centre may be, as shares of half the picture
+    const hx = (f.baseX * wide * p[0]) / (2 * depth);
+    const hy = (f.baseY * wide * p[5]) / (2 * depth);
+    AT.project(camera);
+    AT.x = THREE.MathUtils.clamp(AT.x, -0.97 + hx, 0.97 - hx);
+    // (above the action bar and, on an upright screen, below the heroes' cards)
+    AT.y = THREE.MathUtils.clamp(AT.y, -0.72 + hy, (camera.aspect < 1 ? 0.44 : 0.9) - hy);
+    f.sprite.position.copy(AT.unproject(camera));
+  }
+
+  update(dt: number, reduced: boolean, camera: THREE.PerspectiveCamera) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const f = this.list[i];
       f.t += dt;
@@ -352,6 +374,7 @@ export class Floaters {
       // Crisp pop-in spring (0 -> 1.15 -> 1.0 over first 0.16s)
       const pop = reduced ? 1 : f.t < 0.08 ? 0.4 + (f.t / 0.08) * 0.75 : f.t < 0.18 ? 1.15 - ((f.t - 0.08) / 0.1) * 0.15 : 1;
       f.sprite.scale.set(f.baseX * pop, f.baseY * pop, f.baseZ);
+      this.keepInView(f, camera);
       f.sprite.material.opacity = k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
       if (k >= 1) {
         this.disposeSprite(f);
