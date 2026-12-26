@@ -1028,6 +1028,13 @@ export class World {
     return this.cam.screenOf(TMP.copy(f.rig.root.position).setY(f.rig.root.position.y + f.rig.height + 0.12), clientWidth, clientHeight);
   }
 
+  /** A tile's middle in the canvas's CSS pixels, outside it when out of view. */
+  tileOnScreen(x: number, y: number): { x: number; y: number } | null {
+    if (!this.alive) return null;
+    const { clientWidth, clientHeight } = this.renderer.domElement;
+    return this.cam.directionOf(this.world(x, y), clientWidth, clientHeight);
+  }
+
   // ---------------------------------------------------------------- floating text
 
   floatText(at: THREE.Vector3, text: string, color: string, big = false, style: FloatStyle = {}) {
