@@ -86,10 +86,12 @@ export function ValeScreen(props: {
     try {
       map.current = createValeMap(canvas.current, {
         quality: quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high') : quality,
+        auto: quality === 'auto',
         reducedMotion,
         onPick: (p) => pickRef.current(p),
         onLabel: (p, x, y) => names.current?.at(p, x, y),
       });
+      setFailed(false);
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__vale = map.current;
     } catch (e) {
       console.warn('vale map', e);
@@ -115,7 +117,8 @@ export function ValeScreen(props: {
   useEffect(() => map.current?.setReducedMotion(reducedMotion), [reducedMotion]);
   const lay = () => {
     const el = panel.current;
-    if (el) map.current?.inset(tall ? 0 : el.offsetWidth, tall ? el.offsetHeight : 0);
+    // (on a phone, below the plates at the top too: they reach nearly half way down)
+    if (el) map.current?.inset(tall ? 0 : el.offsetWidth, (tall ? el.offsetHeight : 0) - (tall || short ? 90 : 0));
   };
   const layRef = useRef(lay);
   layRef.current = lay;
@@ -135,7 +138,7 @@ export function ValeScreen(props: {
     map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, weather: weatherOf(w.day), beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
     // `lay` reads the layout as it is
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, c.completed, way, walking, tall, quality]);
+  }, [w, c.completed, way, walking, tall, short, quality]);
   // sent here to look at a place: the map opens on it
   useEffect(() => {
     if (sel !== w.at && !w.ambush) map.current?.focus(sel);
@@ -193,7 +196,7 @@ export function ValeScreen(props: {
 
   /** What can be done here, the thing to do first at the head. */
   const doings: Array<Omit<Parameters<typeof Doing>[0], 'main' | 'button'>> = [];
-  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: trip ? undefined : t('vale.noRoad'), disabled: !trip, onClick: () => void setOut() });
+  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: trip || w.ambush ? undefined : t('vale.noRoad'), disabled: !trip, onClick: () => void setOut() });
   else {
     if (village) {
       const meal = canBuyFood(c);
@@ -240,9 +243,15 @@ export function ValeScreen(props: {
     if (arrow) {
       const to = names.current?.toward(sel, ...arrow);
       e.preventDefault();
+      // Enter is for the place now chosen, not for the button used last
+      (document.activeElement as HTMLElement | null)?.blur();
       if (to) pick(to);
-    } else if (e.key === 'Enter' && !(e.target as Element).closest?.('button')) mainButton.current?.click();
-    else if (e.key === 'Escape') {
+    } else if (e.key === 'Enter') {
+      const button = (e.target as Element).closest?.<HTMLElement>('button');
+      if (button && button.dataset.place !== sel) return;
+      e.preventDefault();
+      mainButton.current?.click();
+    } else if (e.key === 'Escape') {
       if (here) props.onBack();
       else pick(w.at);
     }
@@ -423,25 +432,32 @@ export function ValeScreen(props: {
       ) : (
         w.ambush &&
         !walking && (
-          <Modal title={t('vale.ambush')} kicker={questT(w.ambush.quest, 'title')}>
+          <Modal
+            title={t('vale.ambush')}
+            kicker={questT(w.ambush.quest, 'title')}
+            footer={
+              // both ways out are always in sight, on a phone on its side too
+              <>
+                <button
+                  className="f-btn h-12 flex-1"
+                  onClick={() => {
+                    setSel(w.at);
+                    map.current?.focus(w.at);
+                    change(flee(c), t('vale.done.fled'), 'click');
+                  }}
+                >
+                  <Icon name="boots" size={16} />
+                  {t('vale.flee')}
+                </button>
+                <button className="f-btn f-btn-ember h-12 flex-1" onClick={() => props.onPlay(w.ambush!.quest)} data-autofocus>
+                  <Icon name="swords" size={18} />
+                  {t('vale.fight')}
+                </button>
+              </>
+            }
+          >
             <p className="mb-2 text-[1rem] text-[#e3d3b4]">{questT(w.ambush.quest, 'brief')}</p>
-            <p className="mb-4 text-[0.95rem] text-[#cdbb98]">{t('vale.ambush.desc')}</p>
-            <div className="flex flex-col gap-2">
-              <button className="f-btn f-btn-ember h-13" onClick={() => props.onPlay(w.ambush!.quest)} data-autofocus>
-                <Icon name="swords" size={18} />
-                {t('vale.fight')}
-              </button>
-              <button
-                className="f-btn h-12"
-                onClick={() => {
-                  setSel(w.at);
-                  change(flee(c), t('vale.done.fled'), 'click');
-                }}
-              >
-                <Icon name="boots" size={16} />
-                {t('vale.flee')}
-              </button>
-            </div>
+            <p className="text-[0.95rem] text-[#cdbb98]">{t('vale.ambush.desc')}</p>
           </Modal>
         )
       )}

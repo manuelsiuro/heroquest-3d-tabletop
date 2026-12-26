@@ -33,7 +33,8 @@ export function Modal({
       // a dialog opened over this one takes the keys
       if ([...document.querySelectorAll('[role="dialog"]')].pop() !== el) return;
       if (e.key === 'Escape' && closeRef.current) {
-        e.stopPropagation();
+        // (not for the screen under it either, which listens on the window too)
+        e.stopImmediatePropagation();
         closeRef.current();
         return;
       }

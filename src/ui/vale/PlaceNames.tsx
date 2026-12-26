@@ -37,6 +37,9 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
   const spots = useRef(new Map<PlaceId, readonly [number, number]>());
   const room = useRef<{ free: Box; over: Box[] } | null>(null);
   const waiting = useRef(false);
+  /** The places in the list's order, when there is no map. */
+  const listed = useRef<PlaceId[] | null>(null);
+  listed.current = list ? marks.map((m) => m.id) : null;
 
   const lay = () => {
     waiting.current = false;
@@ -63,12 +66,22 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
       waiting.current = true;
       queueMicrotask(() => layRef.current());
     },
-    toward: (from, dx, dy) => placeToward(spots.current, from, dx, dy),
+    toward: (from, dx, dy) => (listed.current ? (listed.current[listed.current.indexOf(from) + (dx + dy > 0 ? 1 : -1)] ?? null) : placeToward(spots.current, from, dx, dy)),
     fit: () => fitRef.current(),
   }), []);
 
+  const all = useRef<HTMLUListElement>(null);
   const fit = () => {
-    if (list) return;
+    if (list) {
+      // between what stands at the top and the panel; it scrolls where that is not enough
+      const { free, over } = measure();
+      const mine = over.filter((b) => b.x < free.w);
+      const y = Math.max(0, ...mine.filter((b) => b.y + b.h / 2 < free.h / 2).map((b) => b.y + b.h)) + 8;
+      const end = Math.min(free.h, ...mine.filter((b) => b.y + b.h / 2 >= free.h / 2).map((b) => b.y)) - 8;
+      Object.assign(all.current!.style, { top: `${y}px`, width: `${free.w}px`, height: `${Math.max(NAME_H, end - y)}px` });
+      return;
+    }
+    all.current!.removeAttribute('style');
     for (const [id, el] of items.current) {
       el.dataset.show = 'full';
       widths.current.set(id, el.offsetWidth);
@@ -83,7 +96,7 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
   useEffect(() => fitRef.current());
 
   return (
-    <ul className={list ? 'relative z-10 flex flex-wrap gap-1.5 px-4 pt-44' : 'pointer-events-none absolute inset-0 overflow-hidden'}>
+    <ul ref={all} className={list ? 'scroll-y absolute left-0 z-10 flex flex-wrap content-start gap-1.5 px-4' : 'pointer-events-none absolute inset-0 overflow-hidden'}>
       {marks.map(({ id, icon, tint }) => (
         <li
           key={id}
@@ -96,6 +109,7 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
           <button
             className={`f-plate pointer-events-auto flex items-center justify-center gap-1.5 px-2.5 text-[0.78rem] whitespace-nowrap group-data-[show=sign]:w-8 group-data-[show=sign]:px-0 ${id === sel ? '!text-[#ffe2ac] ring-1 ring-[#ffb35c]' : 'text-[#d9c8a4]'}`}
             style={{ height: NAME_H }}
+            data-place={id}
             aria-pressed={id === sel}
             aria-label={t(`place.${id}.name`)}
             title={t(`place.${id}.name`)}

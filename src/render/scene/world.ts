@@ -118,6 +118,7 @@ export class World {
   private boardMeshes!: BoardMeshes;
   private biome: BiomeDef = BIOME_DEFS.gate;
   private air: AirMotes | null = null;
+  private raining = false;
   private level = new THREE.Group();
   /** Heroes, monsters and the companion. */
   private figs: FigureLayer;
@@ -296,11 +297,12 @@ export class World {
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     // a big board's air fills a window that follows the view (see followView), not the whole board
     const [aw, ah] = isBig(b) ? [AIR_WINDOW, AIR_WINDOW] : [b.w, b.h];
-    // (rain that hung still would be no rain)
-    const motes = this.quality === 'low' || (biome.air === 'rain' && this.opts.reducedMotion) ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
+    this.raining = biome.air === 'rain';
+    const motes = this.quality === 'low' ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
       this.air = new AirMotes(biome.air, biome.airColor, aw, ah, motes, b.w * 13 + b.h, this.fog);
       this.level.add(this.air.points);
+      this.showAir();
       // the Ash Tide's ash, shown as the tide rises
       this.ash = new TideAsh(aw, ah, Math.round(motes * 1.1), b.w * 7 + b.h * 5, this.fog);
       this.level.add(this.ash.points);
@@ -1256,6 +1258,7 @@ export class World {
     this.loot.setReducedMotion(this.opts.reducedMotion);
     this.smoke.setReducedMotion(this.opts.reducedMotion);
     if ('colorblind' in o) this.overlay?.setColorblind(Boolean(this.opts.colorblind));
+    this.showAir();
     if (this.opts.reducedMotion) this.cam.stopTimeEffects();
   }
 
@@ -1287,6 +1290,11 @@ export class World {
     };
   }
 
+  /** Rain that hung still would be no rain: with reduced motion there is none. */
+  private showAir() {
+    if (this.air) this.air.points.visible = this.quality !== 'low' && !(this.raining && this.opts.reducedMotion);
+  }
+
   /** `manual` is a settings change; the FPS governor's steps keep the light count, so no shader recompiles. */
   private applyQuality(manual = true) {
     const q = this.quality;
@@ -1309,7 +1317,7 @@ export class World {
     this.pieces?.setQuality(q);
     this.loot.setQuality(q);
     this.finds.quality = q;
-    if (this.air) this.air.points.visible = q !== 'low';
+    this.showAir();
     this.mood.setAsh(q === 'low' ? null : this.ash);
     this.resize();
     this.opts.onQuality?.(q);

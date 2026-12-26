@@ -10,6 +10,7 @@ import { smooth01 } from '../../lib/math';
 import { mergePlain } from '../geometry';
 import { disposeMaterials, setAnisotropy, woodMaterial } from '../materials';
 import { createHeroRig, loadFigures, releaseFigures } from '../models';
+import { FpsGovernor } from '../post';
 import type { Quality, Rig } from '../types';
 import { buildAll, onGround } from './build';
 import { createClouds } from './clouds';
@@ -44,7 +45,7 @@ export interface ValeMap {
   walk(from: PlaceId, to: PlaceId, half: boolean): Promise<void>;
   /** Brings a place to the middle of the free part of the view. */
   focus(p: PlaceId): void;
-  /** Pixels of the view covered by panels, right and bottom. */
+  /** Pixels of the view covered by panels, right and bottom (below 0: that much at the top). */
   inset(right: number, bottom: number): void;
   resize(): void;
   setReducedMotion(v: boolean): void;
@@ -53,6 +54,8 @@ export interface ValeMap {
 
 export interface ValeMapOptions {
   quality: Quality;
+  /** Draws fewer pixels, at last without shadows, where the frames come too slowly. */
+  auto?: boolean;
   reducedMotion: boolean;
   onPick(p: PlaceId): void;
   /** Where a place's name goes on screen, at each change of the view. */
@@ -65,6 +68,8 @@ const FOOT = -0.75;
 const PITCH = 0.92;
 const DIST = { min: 4.5, start: 9.5, max: 17 };
 const PACE = 7;
+/** The seconds the light takes from one hour or weather to the next. */
+const DAWN = 2;
 /** The wool's picture, in pixels a tuft. */
 const WOOL: Record<Quality, number> = { high: 192, medium: 128, low: 96 };
 
@@ -185,13 +190,12 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   scene.background = new THREE.Color();
   let watch = 1;
   let weather: Weather = 'clear';
-  /** Below 0: not lit yet; above: still changing. */
+  /** Below 0: not lit yet; above: the seconds it still changes. */
   let shade = -1;
   const from = new THREE.Vector3();
   const relight = (k: number) => {
     easeLight(light, sun, sky, scene.background as THREE.Color, from, watch, weather, k);
     built.windows.emissiveIntensity = 0.25 + light.uGlow.value * 2.4;
-    shade = k === 1 ? 0 : Math.max(0, shade - 0.02);
   };
 
   // ---------------------------------------------------------------- the view
@@ -228,10 +232,12 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   let seen: readonly PlaceId[] = [];
   let staged = '';
   const label = () => seen.forEach((p) => o.onLabel(p, ...onScreen(p)));
+  const governor = o.auto ? new FpsGovernor(o.quality) : null;
   const resize = () => {
+    const sharp = governor?.quality ?? o.quality;
     vw = Math.max(1, canvas.clientWidth);
     vh = Math.max(1, canvas.clientHeight);
-    renderer.setPixelRatio(Math.min(o.quality === 'high' ? 2 : o.quality === 'medium' ? 1.5 : 1, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(Math.min(sharp === 'high' ? 2 : sharp === 'medium' ? 1.5 : 1, window.devicePixelRatio || 1));
     renderer.setSize(vw, vh, false);
     cam.aspect = vw / vh;
     // the middle of the view is the middle of what the panels leave free
@@ -318,19 +324,28 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   const loop = (now: number) => {
     if (!live) return;
     frame = requestAnimationFrame(loop);
+    if (last && governor?.sample((now - last) / 1000)) {
+      sun.castShadow = renderer.shadowMap.enabled && governor.quality !== 'low';
+      resize();
+    }
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
     last = now;
     stride(dt);
-    const k = reduced && !step ? 1 : 1 - Math.exp(-dt * 7);
+    const k = reduced ? 1 : 1 - Math.exp(-dt * 7);
     for (const a of ['x', 'z', 'd'] as const) {
       const d = goal[a] - eye[a];
       if (Math.abs(d) < 0.0005) continue;
       eye[a] += d * k;
       moved = true;
     }
-    if (shade !== 0) relight(reduced || shade < 0 ? 1 : 1 - Math.exp(-dt * 3));
-    if (moved || shade !== 0) setCamera();
-    if (moved || shade !== 0 || step || pieces.length !== shown) renderer.shadowMap.needsUpdate = true;
+    const changing = shade !== 0;
+    if (changing) {
+      // by time, not by frame, and the last of it at once: the light ends where the hour and the weather want it
+      shade = reduced ? 0 : Math.max(0, shade - dt);
+      relight(shade ? 1 - Math.exp(-dt * 3) : 1);
+    }
+    if (moved || changing) setCamera();
+    if (moved || changing || step || pieces.length !== shown) renderer.shadowMap.needsUpdate = true;
     shown = pieces.length;
     clouds.update(dt, reduced);
     if (!reduced) light.uTime.value += dt;
@@ -366,7 +381,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       const sky = s.weather ?? 'clear';
       if (s.watch !== watch || sky !== weather || shade < 0) {
         [watch, weather] = [s.watch, sky];
-        shade = started ? 1 : -1;
+        shade = started ? DAWN : -1;
       }
       const stage = `${s.won.join()}|${s.beacon}`;
       if (stage !== staged) {
@@ -391,9 +406,18 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       }
     },
     walk(a, b, half) {
+      const line = roadLine(a, b);
+      if (reduced) {
+        // no journey to watch: there at once
+        spot = line[half ? Math.floor(line.length / 2) : line.length - 1];
+        place();
+        [goal.x, goal.z] = toWorld(...spot);
+        clampGoal();
+        return Promise.resolve();
+      }
       return new Promise((done) => {
         pieces.forEach((p) => p.rig.setMoving(true));
-        step = { line: roadLine(a, b), t: 0, end: half ? 0.5 : 1, done };
+        step = { line, t: 0, end: half ? 0.5 : 1, done };
       });
     },
     focus,
@@ -405,6 +429,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     resize,
     setReducedMotion(r) {
       reduced = r;
+      if (r && step) step.t = step.end;
       pieces.forEach((p) => p.rig.setReducedMotion(r));
     },
     dispose() {

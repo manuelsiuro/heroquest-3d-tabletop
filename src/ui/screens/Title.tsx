@@ -83,7 +83,8 @@ export function Title(props: {
       >
         <div className="anim-rise">
           <p className="f-kicker mb-3">{t('game.kicker')}</p>
-          <h1 className="title-logo f-logo text-[min(3.4rem,11.5vw,8vh)] sm:text-[5.4rem]">{t('game.title')}</h1>
+          {/* a long name (the French one) is set smaller: on two lines, the whole menu stays in view */}
+          <h1 className={`title-logo f-logo text-[min(3.4rem,11.5vw,8vh)] ${t('game.title').length > 14 ? 'sm:text-[4rem]' : 'sm:text-[5.4rem]'}`}>{t('game.title')}</h1>
           <div className="f-rule mt-4 mb-3 max-w-[340px]" aria-hidden="true" />
           <p className="max-w-sm text-base text-[#c9b897] italic sm:text-lg">{t('game.tagline')}</p>
         </div>
