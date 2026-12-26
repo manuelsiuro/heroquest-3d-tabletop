@@ -84,7 +84,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
-| A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
+| A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -337,7 +337,26 @@ The title menu's and the camp's **Harrow Vale** opens a region the campaign's co
 What the company knows of it is `Campaign.world` (`engine/vale.ts`): the place, the day and its
 four watches, meals, what each place's deed gave, and *facts*: short strings the talks and quests
 add (`take:wolves`, `won:wolves`, `paid:wolves`) and everything else reads. `engine/journey.ts` is
-what the company does there: walk, camp, sleep, eat, pray, forage, dig.
+what the company does there: walk, camp, sleep, eat, do what a place offers, and what it had better do
+next (`nextErrand`: its chapter, or a promise that is nearer; the screen's pointer).
+
+**What a place offers** is data in `PLACES`. A `deed` is done every so many days or once, takes watches
+and sometimes gold, and `gives` food, gold, a belt item, a find, a blessing, a rune, a fact, or knowledge
+of who waits on the roads (`scout`). Where there is a quest or a chapter, it waits until that is won. A
+place with `again` fills with new foes some days after each victory: `vale.<quest>@<level>+`, a board
+some levels above the company, with a find for a prize. The luck is the company's own and the place's, so loading a save again
+changes nothing. A `village` has a board to walk through, a bed (`BEDS`: the inn sleeps off an ill omen,
+Lastlight's tents are cheaper and do not), a price for meals, and the camp's traders: on the map
+there is no other place to buy. *Company* opens everywhere: talents, spells, finds and gold to share.
+
+**What a road costs** (`tripOf`) is shown before setting out: watches, meals, and the chance of an
+ambush. It is higher at night, lower on the first day, along roads whose every place is won, with a
+beacon lit; a company that scouted the roads knows for certain. Food that will not last is told too.
+
+The screen is `ui/screens/Vale.tsx` with its parts in `ui/vale/`. `names.ts` finds room for the names: those
+that matter most in full, the next as a small sign, none under a panel. The arrow keys go from place to place,
+Enter does the first thing offered, Escape goes back to the company. The camp's *Travel there* opens the
+map on the chapter's ruin.
 
 Its boards are ordinary quests under the open sky (the `village`, `forest` and `peaks` settings,
 `OPEN_AIR` in `engine/types.ts`), with ids that say all of it (`content/world/ids.ts`):

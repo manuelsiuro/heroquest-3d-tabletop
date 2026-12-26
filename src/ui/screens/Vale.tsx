@@ -1,61 +1,50 @@
 // Harrow Vale: the land as a map on the table (render/vale), the company walking its roads, and what
 // there is to do where it stands. Rules: engine/vale.ts and engine/journey.ts.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { paidReward } from '../../content/difficulty';
-import { questById, QUESTS } from '../../content/quests';
-import { PLACE_IDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
+import type { FindId } from '../../content/finds/finds';
+import { questById } from '../../content/quests';
+import { BEDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
-import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, makeCamp, questHere, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
-import { promises } from '../../engine/talk';
+import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, errands, explained, flee, makeCamp, nextErrand, questHere, returnBoard, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
 import type { GameState } from '../../engine/types';
-import { deedReady, isNight, tripOf, wayTo } from '../../engine/vale';
+import { daysToReturn, deedOpen, deedReady, isNight, tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
 import { t, useLang } from '../../i18n';
 import { createValeMap, type ValeMap } from '../../render/vale/valeMap';
 import { blessingRule } from '../camp/Road';
-import { useTransient, useViewport } from '../components/hooks';
+import { inFieldOrDialog, useTransient, useViewport, useWindowKeys } from '../components/hooks';
 import { Modal } from '../components/Modal';
 import { Icon, type IconName } from '../forge/icons';
+import { FindArt } from '../forge/itemArt';
 import { ScreenHeader } from '../forge/screen';
-import { TraderPortrait } from '../market/Trader';
 import { useShort } from '../stage/menuStage';
 import { questT } from '../text';
+import { Company } from '../vale/Company';
+import { DEED_ICON, deedNote, deedWords, Doing } from '../vale/Doing';
+import { chapterName, ERRAND_LOOK, Errands } from '../vale/Errands';
+import type { Box } from '../vale/names';
+import { PlaceNames, type NamesHandle, type PlaceMark } from '../vale/PlaceNames';
+import { TripCost } from '../vale/TripCost';
 
 const WATCH_ICON: readonly IconName[] = ['flame', 'flame', 'candle', 'eye'];
-
-/** One thing to do here: its name, what it brings, and why not. */
-function Deed(props: { icon: IconName; label: string; note?: string; cost?: number; main?: boolean; disabled?: boolean; onClick(): void }) {
-  return (
-    <button
-      className={`f-btn w-full !justify-start gap-3 !px-4 text-left ${props.main ? 'f-btn-ember !min-h-[52px]' : '!min-h-12'}`}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      <Icon name={props.icon} size={18} className="shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block text-[0.95rem] leading-tight">{props.label}</span>
-        {props.note && <span className="block font-[family-name:var(--font-book)] text-[0.82rem] leading-snug font-normal tracking-normal normal-case opacity-85">{props.note}</span>}
-      </span>
-      {props.cost !== undefined && (
-        <span className="f-num flex shrink-0 items-center gap-1 text-[0.86rem]">
-          <Icon name="coin" size={13} />
-          {props.cost}
-        </span>
-      )}
-    </button>
-  );
-}
+const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export function ValeScreen(props: {
   campaign: Campaign;
   /** A quest left half way (any quest of the campaign): the vale waits for it. */
   away: GameState | null;
+  /** The place to look at first (none: where the company stands). */
+  to?: PlaceId;
   onCampaign(c: Campaign): void;
   onPlay(questId: string): void;
   onResume(): void;
   onDrop(): void;
-  onCamp(): void;
+  /** To the traders of the village where the company stands. */
+  onMarket(): void;
+  /** Opens the talent choice, while one waits. */
+  onTalents?(): void;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -64,17 +53,20 @@ export function ValeScreen(props: {
   const settings = useSettings();
   const c = props.campaign;
   const w = useMemo(() => worldOf(c), [c]);
-  const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? w.at);
+  const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? props.to ?? w.at);
   const [walking, setWalking] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [note, setNote] = useTransient<string>(5200);
+  const [note, setNote] = useTransient<{ words: string; find?: FindId }>(5200);
+  const [company, setCompany] = useState(false);
   const tall = useViewport((vw, vh) => vw / Math.max(1, vh) < 0.9);
   const short = useShort();
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const map = useRef<ValeMap | null>(null);
-  const labels = useRef(new Map<PlaceId, HTMLElement>());
+  const names = useRef<NamesHandle>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const mainButton = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
   const pick = (p: PlaceId) => {
     if (walking || w.ambush) return;
@@ -95,10 +87,7 @@ export function ValeScreen(props: {
         quality: quality === 'auto' ? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high') : quality,
         reducedMotion,
         onPick: (p) => pickRef.current(p),
-        onLabel: (p, x, y) => {
-          const el = labels.current.get(p);
-          if (el) el.style.transform = `translate(calc(${x.toFixed(1)}px - 50%), ${(y + 16).toFixed(1)}px)`;
-        },
+        onLabel: (p, x, y) => names.current?.at(p, x, y),
       });
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__vale = map.current;
     } catch (e) {
@@ -108,9 +97,11 @@ export function ValeScreen(props: {
     const ro = new ResizeObserver(() => {
       map.current?.resize();
       layRef.current();
+      names.current?.fit();
     });
     ro.observe(canvas.current);
     if (panel.current) ro.observe(panel.current);
+    if (top.current) ro.observe(top.current);
     return () => {
       alive.current = false;
       ro.disconnect();
@@ -128,6 +119,15 @@ export function ValeScreen(props: {
   const layRef = useRef(lay);
   layRef.current = lay;
 
+  /** What the names of the places must keep clear of. */
+  const measure = (): { free: Box; over: Box[] } => {
+    const all = canvas.current!.getBoundingClientRect();
+    const [tools, article] = [panel.current!.firstElementChild!, panel.current!.lastElementChild!.getBoundingClientRect()];
+    const over = [...top.current!.children, ...tools.children].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
+    const free = { x: 0, y: 0, w: tall ? all.width : article.x - all.x, h: tall ? article.y - all.y : all.height };
+    return { free, over: over.map((b) => ({ x: b.x - all.x, y: b.y - all.y, w: b.width, h: b.height })) };
+  };
+
   const way = useMemo(() => (sel === w.at || w.ambush ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {
     lay();
@@ -135,13 +135,18 @@ export function ValeScreen(props: {
     // `lay` reads the layout as it is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, c.completed, way, walking, tall, quality]);
+  // sent here to look at a place: the map opens on it
+  useEffect(() => {
+    if (sel !== w.at && !w.ambush) map.current?.focus(sel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quality]);
 
   // ---------------------------------------------------------------- doing things
-  const change = (next: Campaign, words: string, sound = 'select') => {
+  const change = (next: Campaign, words: string, sound = 'select', find?: FindId) => {
     audio.play(sound);
     props.onCampaign(next);
     const hungry = next.blessing === 'omen' && c.blessing !== 'omen';
-    setNote(hungry ? `${words} ${t('vale.hungry')}` : words);
+    setNote({ words: hungry ? `${words} ${t('vale.hungry')}` : words, find });
   };
   const setOut = async () => {
     if (walking || !way.length) return;
@@ -153,7 +158,7 @@ export function ValeScreen(props: {
       const barred = Boolean(worldOf(next).ambush);
       await map.current?.walk(worldOf(now).at, p, barred);
       if (!alive.current) return;
-      if (next.blessing === 'omen' && now.blessing !== 'omen') setNote(t('vale.hungry'));
+      if (next.blessing === 'omen' && now.blessing !== 'omen') setNote({ words: t('vale.hungry') });
       now = next;
       props.onCampaign(now);
       if (barred) {
@@ -164,105 +169,83 @@ export function ValeScreen(props: {
     setWalking(false);
   };
 
+  const doDeed = () => {
+    const done = deedDone(c);
+    if (!done) return;
+    const g = done.gains[0];
+    change(done.campaign, deedWords(w.at, done.gains), g.t === 'gold' ? 'gold' : 'select', g.t === 'find' ? g.id : undefined);
+  };
+
   // ---------------------------------------------------------------- the panel
   const here = sel === w.at;
   const place = PLACES[sel];
-  const wonAt = (p: PlaceId) => w.facts.includes(`won:${PLACES[p].story ?? PLACES[p].quest}`);
-  const won = wonAt(sel);
-  const quest = won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
-  /** The next chapter of the campaign, and the ruin over it. */
-  const next = QUESTS.find((q) => !c.completed.includes(q.id));
-  const nextAt = PLACE_IDS.find((p) => next && PLACES[p].story === next.id);
-  const chapter = (order: number) => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
+  const won = wonAt(w, sel);
+  const again = returnBoard(c, sel);
+  const quest = again ? questById(again) : won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
   const gold = companyGold(c);
-  const dug = place.deed && here && !deedReady(w);
-  const trip = way.length ? tripOf(w, way) : null;
-  const board = questHere(c);
+  const trip = way.length ? tripOf(w, way, c.started) : null;
+  const owed = errands(c);
+  const next = nextErrand(c);
+  const board = here ? questHere(c) ?? again : null;
+  const { deed, village } = place;
+  const quiet = daysToReturn(w, sel);
 
-  const deed = place.deed && here && (
-    <Deed
-      icon={place.deed.id === 'forage' ? 'bag' : place.deed.id === 'pray' ? 'candle' : 'search'}
-      label={t(`vale.deed.${place.deed.id}`)}
-      note={
-        dug
-          ? place.deed.days
-            ? t('vale.deed.wait', { n: place.deed.days - (w.day - w.deeds[w.at]!) })
-            : t('vale.deed.over')
-          : place.deed.id === 'forage'
-            ? t('vale.deed.forage.desc', { n: VALE.forage })
-            : place.deed.id === 'pray'
-              ? t('vale.deed.pray.desc', { name: t('blessing.calm'), rule: blessingRule('calm') })
-              : t('vale.deed.dig.desc')
-      }
-      disabled={dug || walking}
-      onClick={() => change(doDeed(c), t(`vale.done.${place.deed!.id}`, { n: VALE.dig }), place.deed!.id === 'dig' ? 'gold' : 'select')}
-    />
-  );
+  /** What can be done here, the thing to do first at the head. */
+  const doings: Array<Omit<Parameters<typeof Doing>[0], 'main' | 'button'>> = [];
+  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: trip ? undefined : t('vale.noRoad'), disabled: !trip, onClick: () => void setOut() });
+  else {
+    if (village) {
+      const meal = canBuyFood(c);
+      doings.push(
+        { icon: 'speech', label: t('vale.visit', { place: t(`place.${sel}.name`) }), onClick: () => props.onPlay(board!) },
+        { icon: 'coin', label: t('vale.traders'), note: t('vale.traders.desc'), onClick: props.onMarket },
+        { icon: 'bag', label: t('vale.buyFood'), note: meal === 'vale.foodFull' ? t(meal) : undefined, cost: village.meal, disabled: meal !== null, onClick: () => change(buyFood(c), t('vale.food', { n: w.food + 1, max: VALE.maxFood }), 'buy') },
+        { icon: 'candle', label: t(`vale.${village.bed}`), note: t(`vale.${village.bed}.desc`), cost: BEDS[village.bed].cost, disabled: canSleep(c) !== null, onClick: () => change(sleepAtInn(c), t(`vale.done.${village.bed}`)) },
+      );
+    } else if (board) doings.push({ icon: 'swords', label: t(again ? 'vale.again' : 'vale.quest'), onClick: () => props.onPlay(board) });
+    if (deed && deedOpen(w)) {
+      const why = deedReady(w) ? cannotDo(c) : null;
+      const note = why && why !== 'shop.tooPoor' ? t(why) : deedNote(c, sel, deed);
+      // one that is ready is what one came for; one that must wait comes after the rest
+      const it = { icon: DEED_ICON[deed.gives[0]], label: t(`vale.deed.${deed.id}`), note, cost: deed.cost, disabled: !deedReady(w) || why !== null, onClick: doDeed };
+      if (it.disabled) doings.push(it);
+      else doings.splice(board ? 1 : 0, 0, it);
+    }
+    if (!village) {
+      const rest = { icon: 'flame' as const, label: t('vale.rest'), note: t('vale.rest.desc'), onClick: () => change(makeCamp(c), t('vale.done.rest')) };
+      if (doings[0]?.disabled) doings.unshift(rest);
+      else doings.push(rest);
+    }
+  }
+  const [main, ...others] = doings;
 
-  const doings: ReactNode = here ? (
-    <>
-      {board && !place.village && <Deed main icon="swords" label={t('vale.quest')} disabled={walking} onClick={() => props.onPlay(board)} />}
-      {place.village && (
-        <>
-          <Deed main icon="speech" label={t('vale.visit')} disabled={walking} onClick={() => props.onPlay(board!)} />
-          <Deed icon="candle" label={t('vale.inn')} note={t('vale.inn.desc')} cost={VALE.inn} disabled={walking || canSleep(c) !== null} onClick={() => change(sleepAtInn(c), t('vale.done.inn'))} />
-          <Deed icon="bag" label={t('vale.buyFood')} note={w.food >= VALE.maxFood ? t('vale.foodFull') : undefined} cost={VALE.foodCost} disabled={walking || canBuyFood(c) !== null} onClick={() => change(buyFood(c), t('vale.food', { n: w.food + 1, max: VALE.maxFood }), 'buy')} />
-        </>
-      )}
-      {deed}
-      {!place.village && <Deed icon="flame" label={t('vale.rest')} note={t('vale.rest.desc')} disabled={walking} onClick={() => change(makeCamp(c), t('vale.done.rest'))} />}
-    </>
-  ) : (
-    <Deed main icon="boots" label={walking ? t('vale.walking') : t('vale.go')} note={trip ? undefined : t('vale.noRoad')} disabled={walking || !trip} onClick={() => void setOut()} />
-  );
+  const marks: PlaceMark[] = w.seen.map((p) => {
+    const errand = owed.find((e) => e.at === p);
+    const done = wonAt(w, p);
+    const toWin = !done && Boolean(PLACES[p].story ?? PLACES[p].quest);
+    const sign: Pick<PlaceMark, 'icon' | 'tint'> = errand
+      ? ERRAND_LOOK[errand.kind]
+      : returnBoard(c, p)
+        ? { icon: 'swords', tint: 'text-[#d9a35a]' }
+        : done
+          ? { icon: 'check', tint: 'text-[#d9a35a]' }
+          : { icon: PLACES[p].village ? 'door' : toWin ? 'swords' : 'search' };
+    return { id: p, ...sign, rank: p === sel ? 0 : p === w.at ? 1 : errand ? 2 : PLACES[p].village ? 3 : toWin ? 4 : done ? 6 : 5 };
+  });
 
-  const owed = promises(w.facts);
-  const promised = (
-    <section>
-      <h3 className="f-kicker mb-1 !text-[0.62rem]">{t('vale.promises')}</h3>
-      {owed.length ? (
-        <ul className="flex flex-col gap-1">
-          {owed.map((x) => {
-            const to = x.due ? VALE.start : PLACE_IDS.find((p) => PLACES[p].quest === x.quest)!;
-            return (
-              <li key={x.quest}>
-                <button className="f-choice flex min-h-11 w-full items-center gap-2.5 px-2 py-1 text-left" onClick={() => pick(to)}>
-                  <TraderPortrait id={x.folk} size={34} />
-                  <span className="min-w-0 flex-1 text-[0.86rem] leading-tight">
-                    <span className="block font-bold text-[#f0dcb4]">{t(`quest.vale.${x.quest}.title`)}</span>
-                    <span className={`block text-[0.78rem] ${x.due ? 'text-[#ffcf7a]' : 'text-[#a8977a]'}`}>{t(x.due ? 'vale.promise.pay' : 'vale.promise.open', { folk: t(`folk.${x.folk}.name`) })}</span>
-                  </span>
-                  <Icon name={x.due ? 'coin' : 'forward'} size={15} className="shrink-0 text-[#d9a35a]" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-[0.86rem] text-[#a8977a] italic">{t('vale.promise.none')}</p>
-      )}
-    </section>
-  );
-
-  const story = (
-    <section>
-      <h3 className="f-kicker mb-1 !text-[0.62rem]">{t('vale.story')}</h3>
-      {next && nextAt ? (
-        <button className="f-choice flex min-h-11 w-full items-center gap-2.5 px-3 py-1 text-left" onClick={() => pick(nextAt)}>
-          <Icon name="flame" size={18} className="shrink-0 text-[#ff9a4a]" />
-          <span className="min-w-0 flex-1 text-[0.86rem] leading-tight">
-            <span className="block font-bold text-[#f0dcb4]">{questT(next.id, 'title')}</span>
-            <span className="block text-[0.78rem] text-[#a8977a]">
-              {chapter(next.order)} · {t(`place.${nextAt}.name`)}
-            </span>
-          </span>
-          <Icon name="forward" size={15} className="shrink-0 text-[#d9a35a]" />
-        </button>
-      ) : (
-        <p className="text-[0.86rem] text-[#a8977a] italic">{t('vale.story.over')}</p>
-      )}
-    </section>
-  );
+  useWindowKeys((e) => {
+    if (inFieldOrDialog(e) || document.querySelector('[role=dialog]') || walking) return;
+    const arrow = ARROWS[e.key];
+    if (arrow) {
+      const to = names.current?.toward(sel, ...arrow);
+      e.preventDefault();
+      if (to) pick(to);
+    } else if (e.key === 'Enter' && !(e.target as Element).closest?.('button')) mainButton.current?.click();
+    else if (e.key === 'Escape') {
+      if (here) props.onBack();
+      else pick(w.at);
+    }
+  });
 
   const chip = 'f-plate flex min-h-10 items-center gap-1.5 px-3 text-[0.86rem] text-[#eadbbf]';
   const status = (
@@ -282,9 +265,15 @@ export function ValeScreen(props: {
         <span className="f-num">{gold}</span>
       </li>
       {c.blessing && (
-        <li className={`${chip} ${c.blessing === 'omen' ? '!text-[#ff9c86]' : '!text-[#ffe2ac]'}`} title={blessingRule(c.blessing)}>
+        <li className={`${chip} ${c.blessing === 'omen' ? '!text-[#ff9c86]' : '!text-[#ffe2ac]'}`} title={`${t(`blessing.${c.blessing}`)}: ${blessingRule(c.blessing)}`} aria-label={t(`blessing.${c.blessing}`)}>
           <Icon name="candle" size={15} />
-          {t(`blessing.${c.blessing}`)}
+          {/* on a narrow phone the pointer below needs the room */}
+          {!tall && t(`blessing.${c.blessing}`)}
+        </li>
+      )}
+      {w.day < (w.scouted ?? 0) && (
+        <li className={`${chip} text-[#b8c98a]`} title={t('vale.scouted')} aria-label={t('vale.scouted')}>
+          <Icon name="search" size={15} />
         </li>
       )}
     </ul>
@@ -296,42 +285,31 @@ export function ValeScreen(props: {
       {failed && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_40%_40%,#3a3a1c_0%,#0b0a09_75%)]" />}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(8,6,5,0.6)_100%)]" />
 
-      {/* the places by name */}
-      <ul className={failed ? 'relative z-10 flex flex-wrap gap-1.5 px-4 pt-28' : 'pointer-events-none absolute inset-0'}>
-        {w.seen.map((p) => {
-          const q = PLACES[p].quest;
-          const done = wonAt(p);
-          const due = PLACES[p].village && owed.some((x) => x.due);
-          const wanted = p === nextAt || (q && !done && w.facts.includes(`take:${q}`));
-          return (
-            <li
-              key={p}
-              ref={(el) => {
-                if (el) labels.current.set(p, el);
-                else labels.current.delete(p);
-              }}
-              className={failed ? '' : `absolute top-0 left-0 will-change-transform ${p === sel ? 'z-10' : ''}`}
-            >
-              <button
-                className={`f-plate pointer-events-auto flex min-h-8 items-center gap-1.5 px-2.5 text-[0.78rem] whitespace-nowrap ${p === sel ? '!text-[#ffe2ac] ring-1 ring-[#ffb35c]' : 'text-[#d9c8a4]'}`}
-                aria-pressed={p === sel}
-                onClick={() => pick(p)}
-              >
-                {done ? <Icon name="check" size={12} className="text-[#d9a35a]" /> : due ? <Icon name="coin" size={12} className="text-[#ffcf7a]" /> : wanted ? <Icon name="flame" size={12} className="text-[#ff9a4a]" /> : null}
-                {t(`place.${p}.name`)}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <PlaceNames marks={marks} sel={sel} list={failed} onPick={pick} measure={measure} handle={names} />
 
       <div className="f-wash-b pointer-events-none absolute inset-x-0 top-0 h-28 rotate-180" />
-      <div className={`pointer-events-none absolute top-0 left-0 z-20 flex flex-col gap-2 pl-4 ${tall ? 'right-0 pr-4' : ''}`}>
-        <ScreenHeader kicker={short ? undefined : t('vale.kicker')} title={t('vale.title')} onBack={walking ? undefined : props.onBack} />
+      <div
+        ref={top}
+        className={`pointer-events-none absolute top-0 left-0 z-20 flex flex-col items-start gap-2 pl-4 ${tall ? 'right-0 pr-4' : ''}`}
+        style={tall ? undefined : { maxWidth: short ? '56%' : '60%' }}
+      >
+        {/* the region where the company stands */}
+        <ScreenHeader
+          kicker={short ? undefined : t('vale.kicker')}
+          title={t(PLACES[w.at].story || PLACES[w.at].varnhold ? 'vale.region.varnhold' : 'vale.title')}
+          onBack={walking ? undefined : props.onBack}
+        />
         {status}
+        {next && !w.ambush && (
+          <button className="f-plate pointer-events-auto flex min-h-10 items-center gap-2 px-3 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(next.at)} disabled={walking}>
+            <Icon name={ERRAND_LOOK[next.kind].icon} size={15} className={`shrink-0 ${ERRAND_LOOK[next.kind].tint}`} />
+            {t(`vale.next.${next.kind}`, { place: t(`place.${next.at}.name`) })}
+          </button>
+        )}
         {note && (
-          <p className="f-plate anim-rise w-fit max-w-[26rem] px-4 py-2 text-[0.92rem] text-[#eadbbf]" role="status">
-            {note}
+          <p className="f-plate anim-rise flex w-fit max-w-[26rem] items-center gap-3 px-4 py-2 text-[0.92rem] text-[#eadbbf]" role="status">
+            {note.find && <FindArt id={note.find} size={40} />}
+            <span>{note.words}</span>
           </p>
         )}
       </div>
@@ -342,9 +320,9 @@ export function ValeScreen(props: {
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`pointer-events-auto flex justify-end gap-2 ${tall ? 'pr-1' : ''}`}>
-          <button className="f-btn" onClick={props.onCamp} disabled={walking}>
-            <Icon name="swords" size={17} />
-            {t('vale.toCamp')}
+          <button className={`f-btn ${props.onTalents ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
+            <Icon name={props.onTalents ? 'crown' : 'shield'} size={17} />
+            {t('vale.company')}
           </button>
           <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
             <Icon name="book" size={20} />
@@ -355,18 +333,18 @@ export function ValeScreen(props: {
         </div>
         {!tall && <div className="flex-1" />}
         <article key={sel} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
-          <div className={`scroll-y flex min-h-0 flex-col gap-3 px-7 ${short ? 'pt-6 pb-5' : 'pt-7 pb-6'}`}>
+          <div className={`scroll-y flex min-h-0 flex-col px-7 ${short ? 'gap-2 pt-5 pb-1' : 'gap-3 pt-7 pb-2'}`}>
             <div>
-              <p className="f-kicker !text-[0.62rem]">{here ? t('vale.here') : trip ? t('vale.trip', { n: trip.watches, when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
-              <h2 className="f-title text-[1.45rem] leading-tight">{t(`place.${sel}.name`)}</h2>
+              <p className="f-kicker !text-[0.62rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
+              <h2 className={`f-title leading-tight ${short ? 'text-[1.2rem]' : 'text-[1.45rem]'}`}>{t(`place.${sel}.name`)}</h2>
             </div>
-            <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(`place.${sel}.${won ? 'after' : 'text'}`)}</p>
+            <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`)}</p>
             {quest && (
               <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">
                 <span className="f-kicker mr-2 !text-[0.62rem] !text-[#ff9a4a]">{t('objective.label')}</span>
                 {questT(quest.id, 'goal')}
                 <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
-                  <span>{place.story ? `${chapter(quest.order)} · ${questT(quest.id, 'title')}` : t('vale.level', { n: quest.order })}</span>
+                  <span>{place.story ? `${chapterName(quest.order)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
                   <span className="f-num flex items-center gap-1.5">
                     <Icon name="coin" size={13} />
                     {t('campaign.reward', { n: paidReward(quest.reward, c.difficulty) })}
@@ -374,18 +352,61 @@ export function ValeScreen(props: {
                 </span>
               </p>
             )}
-            {trip && (
-              <p className={`flex items-center gap-1.5 text-[0.9rem] ${trip.risk > 0.35 ? 'text-[#ff9c86]' : trip.risk > 0.15 ? 'text-[#ffcf8a]' : 'text-[#b8c98a]'}`} title={t('vale.riskWhy')}>
-                <Icon name="eye" size={15} /> {t('vale.risk', { n: Math.round(trip.risk * 100) })}
+            {!here && deed && deedOpen(w, sel) && (
+              <p className="flex items-start gap-2 text-[0.88rem] leading-snug text-[#cdbb98]">
+                <Icon name={DEED_ICON[deed.gives[0]]} size={15} className="mt-0.5 shrink-0 text-[#d9a35a]" />
+                <span>
+                  <b className="text-[#f0dcb4]">{t(`vale.deed.${deed.id}`)}</b> · {deedNote(c, sel, deed)}
+                </span>
               </p>
             )}
-            <div className="flex flex-col gap-1.5">{doings}</div>
-            {here && place.story !== next?.id && story}
-            {here && promised}
+            {Boolean(quiet) && <p className="text-[0.86rem] text-[#a8977a] italic">{t('vale.again.wait', { n: quiet! })}</p>}
+            {others.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                {others.map((d) => (
+                  <Doing key={d.label} {...d} disabled={d.disabled || walking} />
+                ))}
+              </div>
+            )}
+            {here && <Errands all={owed} at={w.at} onPick={pick} />}
+          </div>
+          {/* the thing to do first is always in sight */}
+          <div className={`flex shrink-0 flex-col gap-1.5 px-6 pt-1.5 ${short ? 'pb-4' : 'pb-5'}`}>
+            {trip && <TripCost trip={trip} food={w.food} brief={short} />}
+            <Doing main button={mainButton} {...main} disabled={main.disabled || walking} />
           </div>
         </article>
       </div>
 
+      {company && (
+        <Company
+          campaign={c}
+          onChange={props.onCampaign}
+          onClose={() => setCompany(false)}
+          onTalents={
+            props.onTalents &&
+            (() => {
+              setCompany(false);
+              props.onTalents!();
+            })
+          }
+        />
+      )}
+      {!w.told && !props.away && !w.ambush && !c.road && settings.coach && (
+        <Modal title={t('vale.hint.title')} onClose={() => props.onCampaign(explained(c))}>
+          <ul className="mb-4 flex flex-col gap-3 text-[1rem] leading-snug text-[#e3d3b4]">
+            {(['search', 'bag', 'flame'] as const).map((icon, i) => (
+              <li key={icon} className="flex items-start gap-3">
+                <Icon name={icon} size={20} className="mt-0.5 shrink-0 text-[#ff9a4a]" />
+                {t(`vale.hint.${i + 1}`)}
+              </li>
+            ))}
+          </ul>
+          <button className="f-btn f-btn-ember h-13 w-full" onClick={() => props.onCampaign(explained(c))} data-autofocus>
+            {t('vale.hint.ok')}
+          </button>
+        </Modal>
+      )}
       {props.away ? (
         <Modal title={t('vale.away')} onClose={props.onBack}>
           <p className="mb-4 text-[1rem] text-[#e3d3b4]">{t('vale.away.desc', { quest: questT(props.away.questId, 'title'), round: props.away.round })}</p>

@@ -181,6 +181,12 @@ export function companyPays(c: Campaign, cost: number): Campaign {
   return { ...c, party: c.party.map((h, i) => ({ ...h, gold: left[i] })) };
 }
 
+/** Gold for the company, shared evenly. */
+export const companyGets = (c: Campaign, n: number): Campaign => ({
+  ...c,
+  party: c.party.map((h, i) => ({ ...h, gold: h.gold + Math.floor(n / c.party.length) + (i < n % c.party.length ? 1 : 0) })),
+});
+
 /** Checks whether a hero can pay to tend one Grimdark wound at the camp. */
 export function canHealWound(p: PartyHero): string | null {
   if ((p.wounds ?? 0) <= 0) return 'shop.noWounds';

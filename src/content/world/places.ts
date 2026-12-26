@@ -2,6 +2,7 @@
 // itself is drawn by render/vale (positions here are its own: x to the east, y to the south, in tiles
 // of a 136 by 72 sheet). Names and words: `place.<id>.name`, `place.<id>.text`.
 
+import type { RoadEffect } from '../road';
 import type { Wild } from './ids';
 
 export const PLACE_IDS = ['alderwick', 'mill', 'oak', 'thornwood', 'burners', 'shrine', 'sisters', 'barrow', 'pass', 'crown',
@@ -11,11 +12,35 @@ export const PLACE_IDS = ['alderwick', 'mill', 'oak', 'thornwood', 'burners', 's
   'lastlight'] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 
-/** Something done at a place, once every `days` (0: only ever once). Texts: `deed.<id>` and `deed.<id>.done`. */
+/** What a deed brings: what a scene on the road may (content/road.ts), or something of the map's own. */
+export type DeedEffect =
+  | Extract<RoadEffect, ['item' | 'blessing' | 'find', ...unknown[]]>
+  /** Gold for the company, never more nor less. */
+  | ['purse', number]
+  | ['food', number]
+  /** The company knows for this many days who waits on the roads. */
+  | ['scout', number]
+  /** A rune on the weapon of the hero who strikes hardest and can still take one. */
+  | ['rune']
+  | ['fact', string];
+
+/**
+ * Something done at a place, once every `days` (0: only ever once); at a place with a quest or a
+ * chapter, only once that is won. Texts: `vale.deed.<id>` and `vale.done.<id>`.
+ */
 export interface PlaceDeed {
-  id: 'forage' | 'pray' | 'dig';
+  id: string;
   days: number;
+  watches: number;
+  cost?: number;
+  gives: DeedEffect;
 }
+
+/** Where a village puts the company up for the night, supper included. Texts: `vale.<id>`, `.desc` and `vale.done.<id>`. */
+export const BEDS = {
+  inn: { cost: 25, liftsOmen: true },
+  tents: { cost: 12, liftsOmen: false },
+};
 
 export interface Place {
   x: number;
@@ -26,35 +51,40 @@ export interface Place {
   story?: string;
   /** On the map from the first day: everybody knows the way. */
   known?: true;
-  village?: true;
+  /** People live here: a board to walk through, traders, a bed, and meals at this price. */
+  village?: { bed: keyof typeof BEDS; meal: number };
+  /** Counted as Varnhold's, though no chapter starts there. */
+  varnhold?: true;
   deed?: PlaceDeed;
+  /** Days after which new foes hold the place's quest: a board some levels above the company, for a better prize. Text: `vale.again.<place>`. */
+  again?: { days: number; levels: number };
   /** Not on the map, nor open to travel, until the company holds this fact. */
   needs?: string;
 }
 
 export const PLACES: Record<PlaceId, Place> = {
-  alderwick: { x: 36, y: 46, village: true },
-  mill: { x: 22, y: 38, deed: { id: 'forage', days: 3 } },
-  oak: { x: 50, y: 37, deed: { id: 'dig', days: 0 } },
-  thornwood: { x: 18, y: 19, quest: 'wolves' },
-  burners: { x: 38, y: 17, quest: 'burners' },
-  shrine: { x: 61, y: 25, deed: { id: 'pray', days: 3 } },
-  sisters: { x: 70, y: 47, quest: 'sisters', known: true },
-  barrow: { x: 53, y: 60, quest: 'barrow', needs: 'know:barrow' },
-  pass: { x: 77, y: 21, quest: 'pass' },
-  crown: { x: 88, y: 9, quest: 'crown', needs: 'won:pass' },
+  alderwick: { x: 36, y: 46, village: { bed: 'inn', meal: 8 } },
+  mill: { x: 22, y: 38, deed: { id: 'forage', days: 3, watches: 1, gives: ['food', 3] } },
+  oak: { x: 50, y: 37, deed: { id: 'dig', days: 0, watches: 0, gives: ['purse', 60] } },
+  thornwood: { x: 18, y: 19, quest: 'wolves', again: { days: 5, levels: 2 } },
+  burners: { x: 38, y: 17, quest: 'burners', deed: { id: 'smoke', days: 4, watches: 1, gives: ['item', 'smoke_bomb', 1] } },
+  shrine: { x: 61, y: 25, deed: { id: 'pray', days: 3, watches: 0, gives: ['blessing', 'calm'] } },
+  sisters: { x: 70, y: 47, quest: 'sisters', known: true, deed: { id: 'listen', days: 5, watches: 1, gives: ['blessing', 'fortune'] } },
+  barrow: { x: 53, y: 60, quest: 'barrow', needs: 'know:barrow', deed: { id: 'eggs', days: 3, watches: 0, gives: ['food', 1] }, again: { days: 5, levels: 2 } },
+  pass: { x: 77, y: 21, quest: 'pass', deed: { id: 'escort', days: 3, watches: 2, gives: ['purse', 30] }, again: { days: 6, levels: 2 } },
+  crown: { x: 88, y: 9, quest: 'crown', needs: 'won:pass', deed: { id: 'lookout', days: 4, watches: 1, gives: ['scout', 2] }, again: { days: 6, levels: 1 } },
   // each chapter opens the next (`won:<chapter>` comes from Campaign.completed: engine/vale.ts `recall`)
-  ashgate: { x: 87, y: 49, story: 'ashgate', known: true },
-  lanterns: { x: 98, y: 43, story: 'lanterns', needs: 'won:ashgate', known: true },
-  bellfield: { x: 94.5, y: 58, story: 'bellfield', needs: 'won:lanterns', known: true },
-  cartographer: { x: 103, y: 32, story: 'cartographer', needs: 'won:bellfield', known: true },
-  galleries: { x: 116, y: 27, story: 'galleries', needs: 'won:cartographer', known: true },
-  cinders: { x: 112, y: 46, story: 'cinders', needs: 'won:galleries', known: true },
-  sunken: { x: 105.5, y: 58.5, story: 'sunken', needs: 'won:cinders', known: true },
-  archive: { x: 119.5, y: 58, story: 'archive', needs: 'won:sunken', known: true },
-  fallinghall: { x: 124.5, y: 47, story: 'fallinghall', needs: 'won:archive', known: true },
-  throne: { x: 127, y: 34, story: 'throne', needs: 'won:fallinghall', known: true },
-  lastlight: { x: 80, y: 57, village: true, known: true },
+  ashgate: { x: 87, y: 49, story: 'ashgate', known: true, deed: { id: 'light', days: 0, watches: 1, gives: ['fact', 'lit:ashgate'] } },
+  lanterns: { x: 98, y: 43, story: 'lanterns', needs: 'won:ashgate', known: true, deed: { id: 'lamps', days: 4, watches: 1, gives: ['item', 'lantern_oil', 1] } },
+  bellfield: { x: 94.5, y: 58, story: 'bellfield', needs: 'won:lanterns', known: true, deed: { id: 'graves', days: 4, watches: 1, gives: ['blessing', 'mercy'] } },
+  cartographer: { x: 103, y: 32, story: 'cartographer', needs: 'won:bellfield', known: true, deed: { id: 'search', days: 0, watches: 1, gives: ['find'] } },
+  galleries: { x: 116, y: 27, story: 'galleries', needs: 'won:cartographer', known: true, deed: { id: 'moss', days: 4, watches: 1, gives: ['item', 'poultice', 1] } },
+  cinders: { x: 112, y: 46, story: 'cinders', needs: 'won:galleries', known: true, deed: { id: 'hone', days: 0, watches: 2, cost: 150, gives: ['rune'] } },
+  sunken: { x: 105.5, y: 58.5, story: 'sunken', needs: 'won:cinders', known: true, deed: { id: 'fish', days: 3, watches: 1, gives: ['food', 3] } },
+  archive: { x: 119.5, y: 58, story: 'archive', needs: 'won:sunken', known: true, deed: { id: 'study', days: 4, watches: 1, gives: ['scout', 2] } },
+  fallinghall: { x: 124.5, y: 47, story: 'fallinghall', needs: 'won:archive', known: true, deed: { id: 'rubble', days: 0, watches: 1, gives: ['find'] } },
+  throne: { x: 127, y: 34, story: 'throne', needs: 'won:fallinghall', known: true, deed: { id: 'hearth', days: 5, watches: 1, gives: ['blessing', 'vigour'] } },
+  lastlight: { x: 80, y: 57, village: { bed: 'tents', meal: 10 }, varnhold: true, known: true },
 };
 
 export interface Track {
@@ -108,13 +138,13 @@ export const VALE = {
   given: 0.5,
   sold: 1.35,
   beacon: 0.6,
-  /** Meals: carried at first, at most, the price of one, and what foraging brings. */
+  /** What else makes the roads safer: the first day (nobody has heard of the company yet), the watchtower's fire in Varnhold's streets, and a road whose every place to win is won. */
+  firstDay: 0.25,
+  lit: 0.7,
+  quiet: 0.7,
+  /** Meals: carried at first, and at most. */
   food: 4,
   maxFood: 9,
-  foodCost: 8,
-  forage: 3,
-  /** A night at the inn, for the company (supper and breakfast with it). */
-  inn: 25,
-  /** Gold under the gallows oak. */
-  dig: 60,
+  /** Gold more for a return visit. */
+  againGold: 40,
 };

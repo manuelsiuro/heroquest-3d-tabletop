@@ -21,7 +21,7 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   return (
     <Modal
       title={questT(questId, 'title')}
-      kicker={isDelve(questId) ? t('delve.kicker') : isWorld(questId) ? t('vale.title') : !QUESTS.includes(q) ? t('menu.customScenarios') : q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order })}
+      kicker={isDelve(questId) ? t('delve.kicker') : isWorld(questId) ? t(q.biome === 'streets' ? 'vale.region.varnhold' : 'vale.title') : !QUESTS.includes(q) ? t('menu.customScenarios') : q.order === 0 ? t('campaign.prologue') : t('campaign.chapter', { n: q.order })}
       footer={
         <button className="f-btn f-btn-ember min-h-14 w-full px-6 text-[1.05rem] sm:w-auto sm:px-10" onClick={onBegin} data-autofocus>
           {t(q.peaceful ? 'vale.enter' : isWorld(questId) ? 'vale.begin' : 'menu.pressStart')}

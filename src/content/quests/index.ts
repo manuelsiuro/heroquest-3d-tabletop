@@ -3,6 +3,7 @@ import { validateQuest } from '../../engine/validate';
 import { generateFloor } from '../delve/generate';
 import { parseDelveId } from '../delve/spec';
 import { parseWorldId } from '../world/ids';
+import { VALE } from '../world/places';
 import { WORLD_QUESTS } from '../world/quests';
 import { wildBoard } from '../world/wild';
 import { ASHGATE } from './ashgate';
@@ -47,7 +48,7 @@ function make(id: string): QuestDef | null {
   const world = parseWorldId(id);
   if (world?.wild) return wildBoard(id, world.wild.land, world.level, validateQuest);
   const place = world && WORLD_QUESTS.get(world.base);
-  if (place) return { ...place, id, order: world.level };
+  if (place) return { ...place, id, order: world.level, ...(world.again ? { prize: 'random', reward: place.reward + VALE.againGold } : {}) };
   const spec = parseDelveId(id);
   return spec && generateFloor(spec, validateQuest);
 }

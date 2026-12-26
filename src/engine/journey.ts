@@ -2,11 +2,20 @@
 // place's one deed, and set out on the board of the place where it stands (engine/vale.ts holds the
 // map's own state).
 
-import { PLACES, VALE, type PlaceId } from '../content/world/places';
+import type { FolkId } from '../content/world/folk';
+import { BEDS, PLACE_IDS, PLACES, VALE, type DeedEffect, type PlaceId } from '../content/world/places';
 import { isWorld, placeQuestId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
-import { companyGold, companyPays, type Campaign } from './campaign';
-import { deedReady, newWorld, passTime, recall, walkRoad, type World } from './vale';
+import { QUESTS } from '../content/quests';
+import { companyGets, companyGold, companyPays, type Campaign } from './campaign';
+import { canForge, forged } from './gear';
+import { withHero } from './party';
+import { heroAtk } from './queries';
+import { bring, type RoadGain } from './road';
+import { hash } from './rng';
+import { promises } from './talk';
+import type { HeroClass, PartyHero } from './types';
+import { daysToReturn, deedReady, newWorld, passTime, recall, tripOf, walkRoad, wayTo, wonAt, type World } from './vale';
 
 export const worldOf = (c: Campaign): World => recall(c.world ?? newWorld(), c.completed);
 
@@ -20,6 +29,9 @@ export function setOutOn(c: Campaign, questId: string, onMap: boolean): Campaign
 }
 
 const withWorld = (c: Campaign, world: World): Campaign => ({ ...c, world });
+
+/** The map was explained to the company. */
+export const explained = (c: Campaign): Campaign => withWorld(c, { ...worldOf(c), told: true });
 
 /** An empty stomach: an ill omen rests on the next quest, whatever blessed it. */
 const fed = (c: Campaign, { world, hungry }: { world: World; hungry: boolean }): Campaign => (hungry ? { ...withWorld(c, world), blessing: 'omen' } : withWorld(c, world));
@@ -45,52 +57,137 @@ const untilMorning = (w: World) => VALE.watches - w.watch;
 /** Sleeps by the road until morning (a new day: a meal). */
 export const makeCamp = (c: Campaign): Campaign => (worldOf(c).ambush ? c : fed(c, passTime(worldOf(c), untilMorning(worldOf(c)))));
 
-export const canSleep = (c: Campaign): string | null => (companyGold(c) < VALE.inn ? 'shop.tooPoor' : null);
+const villageOf = (c: Campaign) => PLACES[worldOf(c).at].village;
 
-/** A night at the inn: supper is on the table, and an ill omen is slept off. */
+export const canSleep = (c: Campaign): string | null => (companyGold(c) < BEDS[villageOf(c)?.bed ?? 'inn'].cost ? 'shop.tooPoor' : null);
+
+/** A night under a village's roof: supper is on the table, and at the inn an ill omen is slept off. */
 export function sleepAtInn(c: Campaign): Campaign {
   const w = worldOf(c);
-  if (!PLACES[w.at].village || canSleep(c)) return c;
+  const { village } = PLACES[w.at];
+  if (!village || canSleep(c)) return c;
+  const bed = BEDS[village.bed];
   const { world } = passTime({ ...w, food: w.food + 1 }, untilMorning(w));
-  const paid = companyPays(c, VALE.inn);
-  return { ...withWorld(paid, world), ...(c.blessing === 'omen' ? { blessing: undefined } : {}) };
+  return { ...withWorld(companyPays(c, bed.cost), world), ...(bed.liftsOmen && c.blessing === 'omen' ? { blessing: undefined } : {}) };
 }
 
-export const canBuyFood = (c: Campaign): string | null => (worldOf(c).food >= VALE.maxFood ? 'vale.foodFull' : companyGold(c) < VALE.foodCost ? 'shop.tooPoor' : null);
+export const canBuyFood = (c: Campaign): string | null =>
+  worldOf(c).food >= VALE.maxFood ? 'vale.foodFull' : companyGold(c) < (villageOf(c)?.meal ?? 0) ? 'shop.tooPoor' : null;
 
 export function buyFood(c: Campaign): Campaign {
   const w = worldOf(c);
-  if (!PLACES[w.at].village || canBuyFood(c)) return c;
-  return withWorld(companyPays(c, VALE.foodCost), { ...w, food: w.food + 1 });
+  const { village } = PLACES[w.at];
+  if (!village || canBuyFood(c)) return c;
+  return withWorld(companyPays(c, village.meal), { ...w, food: w.food + 1 });
 }
 
-/** Does what this place has to do: gather food, pray, or dig. */
-export function doDeed(c: Campaign): Campaign {
-  const w = worldOf(c);
-  const deed = PLACES[w.at].deed;
-  if (!deed || w.ambush || !deedReady(w)) return c;
-  const done = { ...w, deeds: { ...w.deeds, [w.at]: w.day } };
-  switch (deed.id) {
-    case 'forage':
-      return fed(c, passTime({ ...done, food: Math.min(VALE.maxFood, w.food + VALE.forage) }, 1));
-    case 'pray':
-      return { ...withWorld(c, done), blessing: 'calm' };
-    case 'dig': {
-      const share = Math.floor(VALE.dig / c.party.length);
-      return { ...withWorld(c, done), party: c.party.map((h) => ({ ...h, gold: h.gold + share })) };
+// ---------------------------------------------------------------- the deeds of the places
+
+/** What a deed brought, for the screen to tell. */
+export type DeedGain = RoadGain | { t: 'food'; n: number } | { t: 'rune'; hero: HeroClass } | { t: 'scout' | 'fact' };
+
+const canTakeRune = (h: PartyHero) => canForge({ ...h, gold: Infinity }, 'weaponRune') === null;
+
+/** Who gets the forge's rune: of those whose weapon can still take one, the hero who strikes hardest. */
+export const runeFor = (c: Campaign): HeroClass | null => c.party.filter(canTakeRune).reduce<PartyHero | null>((a, b) => (a && heroAtk(a) >= heroAtk(b) ? a : b), null)?.cls ?? null;
+
+/** What the deed does. Its luck is the company's and the place's own, so loading a save again changes nothing. */
+function give(c: Campaign, w: World, e: DeedEffect): { campaign: Campaign; gains: DeedGain[] } {
+  switch (e[0]) {
+    case 'purse':
+      return { campaign: companyGets(withWorld(c, w), e[1]), gains: [{ t: 'gold', n: e[1] }] };
+    case 'food': {
+      const food = Math.min(VALE.maxFood, w.food + e[1]);
+      return { campaign: withWorld(c, { ...w, food }), gains: [{ t: 'food', n: food - w.food }] };
     }
+    case 'scout':
+      return { campaign: withWorld(c, { ...w, scouted: w.day + e[1] }), gains: [{ t: 'scout' }] };
+    case 'fact':
+      return { campaign: withWorld(c, { ...w, facts: [...new Set([...w.facts, e[1]])] }), gains: [{ t: 'fact' }] };
+    case 'rune': {
+      const hero = runeFor(c)!;
+      return { campaign: withHero(withWorld(c, w), hero, (h) => void Object.assign(h, forged(h, 'weaponRune'))), gains: [{ t: 'rune', hero }] };
+    }
+    default:
+      return bring(withWorld(c, w), [e], { rng: hash(`deed:${c.started}:${w.at}:${w.deeds[w.at]}`) });
   }
 }
 
+/** Why the company cannot do this place's deed though it is ready, or null. */
+export function cannotDo(c: Campaign): string | null {
+  const w = worldOf(c);
+  const deed = PLACES[w.at].deed!;
+  if (companyGold(c) < (deed.cost ?? 0)) return 'shop.tooPoor';
+  if (deed.gives[0] === 'food' && w.food >= VALE.maxFood) return 'vale.foodFull';
+  return deed.gives[0] === 'rune' && !runeFor(c) ? 'vale.noRune' : null;
+}
+
+/** Does what this place has to do, and tells what came of it (null: nothing can be done now). */
+export function deedDone(c: Campaign): { campaign: Campaign; gains: DeedGain[] } | null {
+  const w = worldOf(c);
+  const { deed } = PLACES[w.at];
+  if (!deed || w.ambush || !deedReady(w) || cannotDo(c)) return null;
+  const done = give(deed.cost ? companyPays(c, deed.cost) : c, { ...w, deeds: { ...w.deeds, [w.at]: w.day } }, deed.gives);
+  return { ...done, campaign: fed(done.campaign, passTime(worldOf(done.campaign), deed.watches)) };
+}
+
+export const doDeed = (c: Campaign): Campaign => deedDone(c)?.campaign ?? c;
+
+// ---------------------------------------------------------------- quests
+
+const levelOf = (c: Campaign, quest: string) => Math.max(1, WORLD_QUESTS.get(`vale.${quest}`)!.order, companyLevel(c));
+
 /** A place's board for the company as it stands: as hard as its own quest, or harder once they have come further. */
-export const boardId = (c: Campaign, quest: string): string => placeQuestId(`vale.${quest}`, Math.max(1, WORLD_QUESTS.get(`vale.${quest}`)!.order, companyLevel(c)));
+export const boardId = (c: Campaign, quest: string): string => placeQuestId(`vale.${quest}`, levelOf(c, quest));
 
 /** The board to play here now: the road's ambush, the village, or a place's quest or chapter not yet won. */
 export function questHere(c: Campaign): string | null {
   const w = worldOf(c);
   if (w.ambush) return w.ambush.quest;
   const place = PLACES[w.at];
-  if (place.story) return w.facts.includes(`won:${place.story}`) ? null : place.story;
-  const base = place.village ? w.at : place.quest && !w.facts.includes(`won:${place.quest}`) ? place.quest : null;
+  if (place.story) return wonAt(w, w.at) ? null : place.story;
+  const base = place.village ? w.at : place.quest && !wonAt(w, w.at) ? place.quest : null;
   return base && boardId(c, base);
+}
+
+/** The harder board of a place won before, once new foes hold it. */
+export function returnBoard(c: Campaign, at: PlaceId = worldOf(c).at): string | null {
+  const w = worldOf(c);
+  const { quest, again } = PLACES[at];
+  return quest && again && !w.ambush && daysToReturn(w, at) === 0 ? placeQuestId(`vale.${quest}`, Math.min(9, levelOf(c, quest) + again.levels), true) : null;
+}
+
+// ---------------------------------------------------------------- where to go next
+
+/** The place a quest is met at: the vale's own, or a chapter of the campaign. */
+export const placeOf = (quest: string): PlaceId | undefined => PLACE_IDS.find((p) => (PLACES[p].story ?? PLACES[p].quest) === quest);
+
+/** The village where somebody lives. */
+export const homeOf = (folk: FolkId): PlaceId => PLACE_IDS.find((p) => PLACES[p].village && WORLD_QUESTS.get(`vale.${p}`)!.folk?.some((f) => f.id === folk)) ?? VALE.start;
+
+/** Something worth walking to: the campaign's next chapter, a promise to keep, or thanks to collect. */
+export interface Errand {
+  kind: 'story' | 'promise' | 'thanks';
+  quest: string;
+  at: PlaceId;
+  folk?: FolkId;
+}
+
+/** What waits for the company, the story first. */
+export function errands(c: Campaign): Errand[] {
+  const w = worldOf(c);
+  const chapter = QUESTS.find((q) => !c.completed.includes(q.id));
+  const out: Array<Omit<Errand, 'at'> & { at?: PlaceId }> = promises(w.facts).map(({ quest, folk, due }) => ({ kind: due ? 'thanks' : 'promise', quest, folk, at: due ? homeOf(folk) : placeOf(quest) }));
+  if (chapter) out.unshift({ kind: 'story', quest: chapter.id, at: placeOf(chapter.id) });
+  return out.filter((e): e is Errand => e.at !== undefined && w.seen.includes(e.at));
+}
+
+/** The errand nearest to the company (the story's, of two as near). */
+export function nextErrand(c: Campaign): Errand | null {
+  const w = worldOf(c);
+  const far = (e: Errand) => {
+    const way = wayTo(w, e.at);
+    return way.length || e.at === w.at ? tripOf(w, way).watches : Infinity;
+  };
+  return errands(c).reduce<Errand | null>((a, b) => (a && far(a) <= far(b) ? a : b), null);
 }

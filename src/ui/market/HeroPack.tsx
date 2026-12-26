@@ -1,5 +1,5 @@
 // A hero's finds between quests: worn, taken off, handed to a companion; and their gold, shared.
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { campGive, campShed, campWear, transferGold, type Campaign } from '../../engine/campaign';
 import { HERO_ORDER, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -49,7 +49,8 @@ function GiveGold({ campaign, who, onChange }: { campaign: Campaign; who: HeroCl
   );
 }
 
-export function HeroPack({ campaign, who, onWho, onChange, onClose }: { campaign: Campaign; who: HeroClass; onWho(c: HeroClass): void; onChange(c: Campaign): void; onClose(): void }) {
+/** `children`: what else the screen it opens on has to show of the hero. */
+export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: { campaign: Campaign; who: HeroClass; onWho(c: HeroClass): void; onChange(c: Campaign): void; onClose(): void; children?: ReactNode }) {
   const h = campaign.party.find((x) => x.cls === who)!;
   const change = (next: Campaign) => {
     audio.play('click');
@@ -62,6 +63,7 @@ export function HeroPack({ campaign, who, onWho, onChange, onClose }: { campaign
         <HeroStats h={h} />
         <TalentLines talents={h.talents} />
       </div>
+      {children}
       {hasFinds(h) ? (
         <Finds
           h={h}

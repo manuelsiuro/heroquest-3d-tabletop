@@ -6,7 +6,7 @@ import { drawFind } from '../content/finds/placing';
 import type { FindId } from '../content/finds/finds';
 import { ROAD_GOLD_GROWTH, roadOption, type RoadChoice, type RoadEffect, type RoadId } from '../content/road';
 import type { BlessingId } from '../content/blessings';
-import { campDepth, companyGold, companyPays, roadRng, type Campaign } from './campaign';
+import { campDepth, companyGets, companyGold, companyPays, roadRng, type Campaign } from './campaign';
 import { receiveFind } from './finds/carry';
 import { addConsumable, withHero } from './party';
 import { int, next } from './rng';
@@ -49,9 +49,14 @@ export function chooseRoad(c: Campaign, choice: RoadChoice | null): { campaign: 
     const giver = out.party.reduce((a, b) => (b.draughts > a.draughts ? b : a));
     out = withHero(out, giver.cls, (h) => addConsumable(h, 'draught', -1));
   }
+  return { ok, ...bring(out, ok ? o.ok : (o.bad ?? []), r) };
+}
+
+/** What these effects do to the company, with the luck of `r`. */
+export function bring(c: Campaign, effects: readonly RoadEffect[], r: { rng: number }): { campaign: Campaign; gains: RoadGain[] } {
   const gains: RoadGain[] = [];
-  for (const e of ok ? o.ok : (o.bad ?? [])) out = EFFECTS[e[0]](out, e, r, gains);
-  return { campaign: out, ok, gains };
+  for (const e of effects) c = EFFECTS[e[0]](c, e, r, gains);
+  return { campaign: c, gains };
 }
 
 type Does = (c: Campaign, e: RoadEffect, r: { rng: number }, gains: RoadGain[]) => Campaign;
@@ -60,8 +65,7 @@ const EFFECTS: Record<RoadEffect[0], Does> = {
   gold: (c, e, _r, gains) => {
     const n = roadGold(c, e[1] as number);
     gains.push({ t: 'gold', n });
-    const share = Math.floor(n / c.party.length);
-    return { ...c, party: c.party.map((h, i) => ({ ...h, gold: h.gold + share + (i < n % c.party.length ? 1 : 0) })) };
+    return companyGets(c, n);
   },
   item: (c, e, _r, gains) => {
     const [, id, n] = e as ['item', ConsumableId, number];
