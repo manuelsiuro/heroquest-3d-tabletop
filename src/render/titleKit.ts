@@ -1,7 +1,9 @@
 // The title backdrop's layout and shared pieces: where the gate stands, the noise its shaders
 // share, the broken columns and rocks, the rune atlas; and what the scene lends its parts.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeCanvas } from './canvas';
+import { plain } from './geometry';
 import { rng } from '../lib/math';
 import type { Quality } from './types';
 
@@ -127,6 +129,23 @@ export function carvedHead(cols: number, rows: number): Geo {
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** A stone king's armoured hand closed on the sword's grip (which stands at x 0, z 1.06), from side `sx` at height `y`. */
+export function gauntlet(sx: number, y: number, lo: boolean): Geo[] {
+  const at = (x: number, dy: number, z: number, turn = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y + dy, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(1, 1, 1));
+  // the back of the hand and its knuckle plate
+  const parts = [plain(new RoundedBoxGeometry(0.24, 0.4, 0.3, 2, 0.08), at(sx * 0.2, 0, 1.03, -sx * 0.25)), plain(new RoundedBoxGeometry(0.1, 0.34, 0.24, 1, 0.04), at(sx * 0.27, 0.01, 1.1, -sx * 0.5))];
+  // four fingers round the grip
+  const arc = Math.PI * 1.2;
+  for (let k = 0; k < 4; k++) {
+    const finger = new THREE.TorusGeometry(0.15 - Math.abs(k - 1.4) * 0.008, 0.052, lo ? 5 : 8, lo ? 8 : 14, arc).rotateZ(sx > 0 ? -0.2 : Math.PI + 0.2 - arc).rotateX(Math.PI / 2);
+    parts.push(plain(finger, at(0, 0.15 - k * 0.1, 1.06)));
+  }
+  // the thumb laid over them
+  const thumb = new THREE.CapsuleGeometry(0.055, 0.16, 3, lo ? 6 : 10).rotateZ(sx * 1.1);
+  parts.push(plain(thumb, at(sx * 0.1, 0.2, 1.2)));
+  return parts;
 }
 
 export function rock(seed: number): Geo {

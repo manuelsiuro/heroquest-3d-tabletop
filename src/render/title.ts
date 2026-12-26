@@ -20,7 +20,7 @@ import { clamp01, rng } from '../lib/math';
 import { byTier } from './fx/tiers';
 import { createPost, type PostProfile } from './post';
 import { addAtmosphere } from './titleAtmosphere';
-import { ARCH_R, ARCH_SPRING, brokenColumn, carvedHead, CEILING, type Geo, GX, NOISE, rock, runeAtlas, THRONE_X, WALL_DEPTH } from './titleKit';
+import { ARCH_R, ARCH_SPRING, brokenColumn, carvedHead, CEILING, gauntlet, type Geo, GX, NOISE, rock, runeAtlas, THRONE_X, WALL_DEPTH } from './titleKit';
 
 /** Bloom only (no grade or antialiasing pass), with its own pixel-ratio caps. */
 const POST: PostProfile = {
@@ -423,8 +423,15 @@ export function createTitleScene(canvas: HTMLCanvasElement, opts: TitleSceneOpti
       const wrist = new THREE.Vector3(sx * 0.3, B + (sx > 0 ? 3.95 : 3.6), 0.98);
       parts.push(limb(shoulder, elbow, 0.27, 0.3));
       parts.push(plain(new THREE.SphereGeometry(0.3, segs / 2, segs / 4), xform([elbow.x, elbow.y, elbow.z])));
-      parts.push(limb(elbow, wrist, 0.3, 0.42)); // a wide hanging sleeve
-      parts.push(plain(new RoundedBoxGeometry(0.46, 0.3, 0.4, 1, 0.08), xform([sx * 0.05, wrist.y, 1.08], [0, 0, sx * 0.1])));
+      // a wide sleeve, its hem rolled, and out of it the gauntlet's flared cuff
+      const hem = elbow.clone().lerp(wrist, 0.62);
+      const cuff = elbow.clone().lerp(wrist, 0.86);
+      parts.push(limb(elbow, hem, 0.3, 0.37));
+      const along = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), wrist.clone().sub(elbow).normalize());
+      parts.push(plain(new THREE.TorusGeometry(0.34, 0.06, 6, segs), new THREE.Matrix4().compose(hem, along, new THREE.Vector3(1, 1, 1))));
+      parts.push(limb(hem, cuff, 0.27, 0.23));
+      parts.push(limb(cuff, wrist, 0.25, 0.15));
+      parts.push(...gauntlet(sx, wrist.y, lo));
     }
     // belt and a long mantle falling from the shoulders
     parts.push(plain(new THREE.TorusGeometry(0.76, 0.08, 6, segs), xform([0, B + 3.3, 0], [Math.PI / 2, 0, 0], [1.16, 0.86, 1])));
