@@ -190,5 +190,5 @@ def misheard(text, heard, lang):
     return out
 
 
-def listen(ear, path, lang):
-    return ear.generate(str(path), language=lang, temperature=0.0, initial_prompt=', '.join(NAMES) + '.').text.strip()
+def listen(ear, path, lang, told=', '.join(NAMES) + '.'):
+    return ear.generate(str(path), language=lang, temperature=0.0, initial_prompt=told or None).text.strip()

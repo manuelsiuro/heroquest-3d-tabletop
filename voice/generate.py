@@ -5,6 +5,7 @@
     <venv>/bin/python voice/generate.py <models> audition    # samples of every voice (dev/voices.html)
     <venv>/bin/python voice/generate.py <models> lines       # every line of the game, by the `cast` of voices.json
     <venv>/bin/python voice/generate.py <models> lines '^foe' 'talk\\.pell'   # only the keys that match, in this order
+    <venv>/bin/python voice/generate.py <models> check       # all of them together: voices, names, pace
     npx tsx voice/pack.ts                                     # the good ones into public/voice
 
 Voices are invented: the VoiceDesign model speaks a reference clip from a written description, and
@@ -18,14 +19,14 @@ A run can be stopped and started again: voice/takes/book.json notes each line wi
 text and its voice, and a line that is good and unchanged is left alone.
 Needs mlx-audio, soundfile, numpy and ffmpeg (with rubberband).
 """
-import json, re, sys, time
+import difflib, json, re, sys, time
 from pathlib import Path
 
 import mlx.core as mx
 import numpy as np
 import soundfile as sf
 
-from speech import HERE, LANG, PAUSE, RATE, TAKES, audio, encode, listen, measure, misheard, model, pcm, pitch, slow, spoken, trim, words
+from speech import HERE, LANG, NAMES, PAUSE, RATE, TAKES, audio, encode, listen, measure, misheard, model, pcm, pitch, plain, slow, spoken, trim, words
 
 MODELS = Path(sys.argv[1])
 TRIES = 4
@@ -222,8 +223,64 @@ def lines(order):
     print(f'{len(book) - len(failed)} good, {len(failed)} failed' + ''.join(f"\n  {n}: {'; '.join(book[n]['faults'])}" for n in failed))
 
 
+def check():
+    """All the lines together, as they are on disk: what one clip alone does not show."""
+    book = read(TAKES / 'book.json')
+    now = {f"{l['lang']}/{l['key']}": l for l in read(TAKES / 'lines.json')}
+    refs = read(TAKES / 'refs.json')
+    file = lambda n: TAKES / 'lines' / f'{n}.ogg'
+    odd = {n: ['not made'] for n in now if n not in book or book[n]['hash'] != now[n]['hash'] or not file(n).exists()}
+    have = [n for n in now if n not in odd]
+    say = lambda n, what: odd.setdefault(n, []).append(what)
+    for n in have:
+        b, m = book[n], measure(file(n), now[n]['text'])
+        role = cfg['voices'][b['voice']]['role']
+        for f in faults({'text': now[n]['text'], 'lang': now[n]['lang']}, m, misheard(now[n]['text'], b['heard'], now[n]['lang']), refs[f"{b['voice']}.{now[n]['lang']}"]['pitch']):
+            say(n, f)
+        if role in cfg['pace'] and m['wpm'] > cfg['pace'][role] * 1.25:
+            say(n, f"{m['wpm']} words a minute, {role} speaks at {cfg['pace'][role]}")
+    # each clip against the middle of every voice, less what the voices of a language share
+    with model(MODELS / 'Base') as m:
+        who = {n: np.asarray(m.extract_speaker_embedding(mx.array(pcm(file(n), RATE))[None]).astype(mx.float32)).reshape(-1) for n in have}
+    for lang in LANG:
+        mine = [n for n in have if now[n]['lang'] == lang]
+        voices = sorted({book[n]['voice'] for n in mine})
+        total = {v: np.sum([who[n] for n in mine if book[n]['voice'] == v], axis=0) for v in voices}
+        count = {v: sum(book[n]['voice'] == v for n in mine) for v in voices}
+        shared = np.mean([total[v] / count[v] for v in voices], axis=0)
+        cos = lambda a, b: float((a - shared) @ (b - shared) / np.linalg.norm(a - shared) / np.linalg.norm(b - shared))
+        for n in mine:
+            v = book[n]['voice']
+            # (its own voice without it: a voice of one line has only its reference, heard at the audition)
+            if count[v] < 3:
+                continue
+            own = cos(who[n], (total[v] - who[n]) / (count[v] - 1))
+            other, near = max((cos(who[n], total[o] / count[o]), o) for o in voices if o != v)
+            if near and other > own:
+                say(n, f'sounds more like {near} ({other:.2f}) than {v} ({own:.2f})')
+    # the names again, by a listener who has not been told them
+    names = {}
+    with model(MODELS / 'whisper', 'stt') as ear:
+        for n in have:
+            inside = [x for x in NAMES if re.search(rf'\b{x}\b', now[n]['text'])]
+            if not inside:
+                continue
+            heard = listen(ear, file(n), now[n]['lang'], '').split()
+            for x in inside:
+                got = max((w.strip('.,;:!?«»“”"…').removesuffix("'s").removesuffix('’s') for w in heard), key=lambda w: difflib.SequenceMatcher(None, plain(w.lower()), plain(x.lower())).ratio(), default='')
+                names.setdefault(f"{now[n]['lang']} {x}", {}).setdefault(got, []).append(n)
+    write(TAKES / 'check.json', {'odd': odd, 'names': names})
+    print(f'{len(have)} of {len(now)} lines made, {len(odd)} to look at')
+    for n, why in odd.items():
+        print(f'  {n}: ' + '; '.join(why))
+    for x, forms in sorted(names.items()):
+        print(f'{x}: ' + ', '.join(f'{w} {len(l)}' for w, l in sorted(forms.items(), key=lambda f: -len(f[1]))))
+
+
 TAKES.mkdir(exist_ok=True)
-if sys.argv[2:3] == ['lines']:
+if sys.argv[2:3] == ['check']:
+    check()
+elif sys.argv[2:3] == ['lines']:
     lines(sys.argv[3:] or [''])
 else:
     audition()

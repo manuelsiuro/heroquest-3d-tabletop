@@ -93,10 +93,11 @@ export function createVoice(d: VoiceDeps) {
   return {
     say,
     stop,
-    /** Off: nothing is read, nor fetched. */
+    /** Off: nothing is read, nor fetched. On: the list is asked for now, so that the first line need not wait for it (opening the map keeps a phone busy for seconds). */
     enable(yes: boolean) {
       on = yes;
-      if (!yes) stop();
+      if (yes) void lines();
+      else stop();
     },
     /** True if any line has a voice in some language. */
     exist: () => lines().then((m) => Object.values(m).some((l) => Object.keys(l).length > 0)),
