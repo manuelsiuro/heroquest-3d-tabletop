@@ -6,39 +6,57 @@ import type { SceneryKind } from '../../engine/types';
 import { rng, smoothstep } from '../../lib/math';
 import type { DeadKind } from '../models/deadHouses';
 import type { RuinKind } from '../models/ruins';
-import { cityAt, SQUARES, streets, weedsAt, type Land, type Pt } from './land';
+import type { LandmarkKind } from './landmarks';
+import { cityAt, roadLine, SQUARES, streets, weedsAt, type Land, type Pt } from './land';
 
-/** When a thing stands there: always, until a chapter is won (`ashgate`), or from then on (`!ashgate`); `beacon` waits for its fire. */
+/** When a thing stands there: always (''), only once the company holds a fact (`+won:wolves`), or only until then (`-won:wolves`); several are parted by spaces. */
 export type Phase = string;
-export type Put = (kind: SceneryKind | RuinKind, x: number, y: number, o?: { w?: number; h?: number; turn?: number; scale?: number; when?: Phase }) => void;
+export type Put = (kind: SceneryKind | RuinKind | LandmarkKind, x: number, y: number, o?: { w?: number; h?: number; turn?: number; scale?: number; when?: Phase }) => void;
+/** A glow with no flame of its own: a colour, how wide, how high, how much of it shows by day. */
+export type Glow = (x: number, y: number, o: { color: string; size: number; up: number; day?: number; when?: Phase }) => void;
 /** A fire: its place, its size (1 is the beacon's), when it burns. */
 export type Light = (x: number, y: number, o: { size: number; up: number; when?: Phase }) => void;
 
 /** What stands at each place. */
-export function placeThings(put: Put, light: Light) {
+export function placeThings(put: Put, light: Light, glow: Glow) {
   const at = (p: PlaceId, dx: number, dy: number): Pt => [PLACES[p].x + dx, PLACES[p].y + dy];
   const V = (kind: SceneryKind, dx: number, dy: number, o?: Parameters<Put>[3]) => put(kind, ...at('alderwick', dx, dy), o);
   V('chapel', -0.4, -4, { w: 4, h: 4 });
   V('inn', -4, -0.9, { w: 5, h: 3, turn: 0.5 });
   V('smithy', 3.9, -1.6, { w: 4, h: 3, turn: -0.6 });
-  const homes: Array<[number, number, number]> = [[-4.2, -4.6, 0.5], [3.4, -5, -0.35], [-5, 2.7, 1.2], [5.2, 2, -1.3], [2.8, 4.8, 2.9], [-2.2, 5, 3.4], [7.4, -3.6, -0.8], [-8.2, -2, 0.9]];
+  const homes: Array<[number, number, number]> = [[-4.2, -4.6, 0.5], [3.4, -5, -0.35], [-5, 2.7, 1.2], [5.2, 2, -1.3], [2.8, 4.8, 2.9], [-2.2, 5, 3.4], [6.9, -6.7, -0.7], [-8.2, -2, 0.9]];
   homes.forEach(([dx, dy, turn]) => V('cottage', dx, dy, { w: 3, h: 3, turn }));
   V('cart', 1.7, 2.6, { turn: 0.7 });
-  put('inn', ...at('mill', 1.9, -1.9), { w: 4, h: 3, turn: 0.4 });
-  put('cart', ...at('mill', -1.6, -1), { turn: 2 });
+  // the mill, between its road and the river, and its wheel over the water
+  put('inn', ...at('mill', 0.3, 2.5), { w: 4, h: 3, turn: 0.1 });
+  put('millwheel', ...at('mill', 0.5, 4.15), { scale: 0.95, turn: Math.PI / 2 + 0.12 });
+  put('cart', ...at('mill', -1.7, -0.9), { turn: 2 });
+  put('stores', ...at('mill', 1.9, -0.9), { turn: 0.4 });
+  put('noose', ...at('oak', 0.75, -1.25), { scale: 1.05, turn: -0.15 });
+  put('den', ...at('thornwood', 0.2, -2.3), { scale: 1.15, turn: 0.1 });
   for (const [dx, dy] of [[-2, -1.6], [1.6, -2], [0.2, -3.2]]) put('kiln', ...at('burners', dx, dy), { w: 2, h: 2, scale: 1.7 });
   put('cottage', ...at('burners', -3.4, 0.8), { w: 3, h: 3, turn: 1.1 });
   put('chapel', ...at('shrine', 1.7, -1.5), { w: 4, h: 4, scale: 0.75, turn: -0.4 });
   put('cairn', ...at('shrine', -1.5, -1), { scale: 1.8 });
+  put('pennants', ...at('shrine', -0.6, -2.4), { scale: 1.25, turn: 0.25 });
+  put('offerings', ...at('shrine', 1.1, -0.35), {});
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) / 9) * Math.PI * 2;
     put('menhir', ...at('sisters', Math.cos(a) * 2.6, Math.sin(a) * 2.6), { scale: 1.9, turn: a });
   }
+  // the ring sings until it is stilled; with its heartstone back it shines a little
+  glow(...at('sisters', 0, 0), { color: '#7a5cff', size: 0.85, up: 0.12, day: 0.12, when: '-won:sisters' });
+  glow(...at('sisters', 0, 0), { color: '#9fd4ff', size: 0.75, up: 0.1, day: 0.1, when: '+stone:given' });
+  glow(...at('barrow', 0, -1.2), { color: '#6dff9a', size: 0.3, up: 0.08, day: 0.35, when: '-won:barrow' });
   for (const s of [-1, 1]) put('menhir', ...at('barrow', s * 0.62, -1.35), { scale: 1, turn: s });
   put('tent', ...at('pass', 2, -1.6), { w: 2, h: 2, scale: 1.6, turn: -0.5 });
   put('tent', ...at('pass', -2, -1.8), { w: 2, h: 2, scale: 1.3, turn: 0.7 });
+  // the ogre's bar across the pass
+  put('palisade', ...at('pass', 1.35, 0.75), { w: 3.4, scale: 1.15, turn: 0.95, when: '-won:pass' });
+  put('banner', ...at('pass', 0.5, -1), { scale: 1.25, turn: 0.2, when: '-won:pass' });
+  for (const s of [-1, 1]) put('banner', ...at('crown', s * 1.35, -1.1), { scale: 1.35, turn: s * 0.2, when: '-won:crown' });
   put('beacon', ...at('crown', 0, -1.7), { w: 2, h: 2, scale: 2.1 });
-  light(...at('crown', 0, -1.7), { size: 1, up: 0.46, when: 'beacon' });
+  light(...at('crown', 0, -1.7), { size: 1, up: 0.46, when: '+won:crown' });
   for (const s of [-1, 1]) put('menhir', ...at('crown', s * 2.4, -0.6), { scale: 1.7, turn: s });
 
   // ---- Lastlight: tents and wagons drawn up round a fire that is never let go out
@@ -46,7 +64,9 @@ export function placeThings(put: Put, light: Light) {
   L('pyre', 0, -2.2, { scale: 0.95 });
   light(...at('lastlight', 0, -2.2), { size: 0.85, up: 0.07 });
   const tents: Array<[number, number, number, number]> = [[-1.5, -4.6, 0.3, 1.5], [1.3, -4.7, -0.25, 1.6], [-4.1, -1.2, 1.3, 1.4], [3.9, -1.5, -1.3, 1.5], [-2.7, 2.1, 2.4, 1.3], [-4.6, 0.9, 1.7, 1.2], [0.6, 3.2, 3.2, 1.35]];
-  for (const [dx, dy, turn, scale] of tents) L('tent', dx, dy, { w: 2, h: 2, scale, turn });
+  // (the camp grows with those who come out of the city)
+  const OUT = ['', '', '', '+won:lanterns', '+won:bellfield', '+won:cartographer', '+won:cinders'];
+  tents.forEach(([dx, dy, turn, scale], i) => L('tent', dx, dy, { w: 2, h: 2, scale, turn, when: OUT[i] }));
   L('awning', 2.7, 1.5, { w: 2.2, h: 1.4, scale: 1.25, turn: -2.5 });
   L('cart', 4.6, 1.2, { scale: 1.5, turn: 1.2 });
   L('cart', -3.2, -3.4, { scale: 1.4, turn: -0.5 });
@@ -57,28 +77,53 @@ export function placeThings(put: Put, light: Light) {
   light(...at('pass', 0.3, -2.6), { size: 0.28, up: 0.01 });
   put('campfire', ...at('pass', 0.3, -2.6), {});
 
+  // ---- off the main roads
+  put('stilts', ...at('weir', -1.9, -1.7), { scale: 1.2, turn: 0.35 });
+  put('stakes', ...at('weir', -3.6, -2.9), { scale: 1, turn: 1.1 });
+  put('boat', ...at('weir', 0.7, -2.2), { scale: 1.1, turn: -0.5 });
+  put('hermitage', ...at('hermit', -0.3, -2.1), { scale: 1.05 });
+  put('wyrm', ...at('bones', 0.4, -2.3), { scale: 1.3, turn: -0.12 });
+  put('offerings', ...at('bones', -3.6, -0.9), { scale: 1.2 });
+  // the hut of those who carried their bed out of Varnhold
+  const [hx, hy] = roadLine('oak', 'sisters')[36];
+  put('cottage', hx + 0.6, hy - 1.9, { w: 3, h: 3, scale: 0.85, turn: 0.15, when: '+road:family' });
+
+  // the milestones all the way to Varnhold, lit by the boy who kept his book
+  const LIT = '+won:throne +book:kept';
+  for (const [a, b] of [['alderwick', 'oak'], ['oak', 'sisters'], ['sisters', 'ashgate']] as const) {
+    const line = roadLine(a, b);
+    for (let n = 10; n < line.length - 6; n += 13) {
+      const [x, y] = line[n];
+      const turn = Math.atan2(line[n + 1][1] - y, line[n + 1][0] - x);
+      const [px, py] = [x + Math.sin(turn) * 0.75, y - Math.cos(turn) * 0.75];
+      put('lamp', px, py, { scale: 0.8, when: LIT });
+      put('lampFire', px, py, { scale: 0.8, when: LIT });
+    }
+  }
+
   // ---- Varnhold
+  light(...at('ashgate', 0.9, -2.2), { size: 0.55, up: 0.52, when: '+lit:ashgate' });
   put('tower', ...at('ashgate', 0.9, -2.2), { scale: 1.25 });
   for (const [dx, dy, turn] of [[3.1, -2.6, -0.2], [-1.6, -2.5, 0.12]]) put('wall', ...at('ashgate', dx, dy), { turn });
   put('crypt', ...at('lanterns', 0, -2.4), { scale: 1.1 });
   for (const s of [-1, 1]) {
     put('lamp', ...at('lanterns', s * 1.5, -1.3), { scale: 1.3 });
-    put('lampFire', ...at('lanterns', s * 1.5, -1.3), { scale: 1.3, when: 'lanterns' });
+    put('lampFire', ...at('lanterns', s * 1.5, -1.3), { scale: 1.3, when: '-won:lanterns' });
   }
   put('shell', ...at('bellfield', 1.5, -2.9), { w: 4, h: 3, scale: 1.25, turn: 0.15 });
   put('bell', ...at('bellfield', 4.5, -2.2), { scale: 1.2, turn: -0.3 });
   for (let i = 0; i < 11; i++) put('grave', ...at('bellfield', 1.7 + (i % 4) * 0.8, 1.7 + Math.floor(i / 4) * 1.1), { turn: Math.sin(i * 5) * 0.3 });
   put('pithead', ...at('cartographer', 0.3, -2.4), { scale: 1.3, turn: 0.3 });
-  put('tent', ...at('cartographer', -2, -1.2), { w: 2, h: 2, scale: 1.4, turn: 0.8, when: 'cartographer' });
+  put('tent', ...at('cartographer', -2, -1.2), { w: 2, h: 2, scale: 1.4, turn: 0.8, when: '-won:cartographer' });
   put('cart', ...at('cartographer', 2.2, -1), { turn: 0.4 });
   put('forge', ...at('cinders', 0, -2.9), { scale: 1.25 });
-  put('forgeFire', ...at('cinders', 0, -2.9), { scale: 1.25, when: 'cinders' });
+  put('forgeFire', ...at('cinders', 0, -2.9), { scale: 1.25, when: '-won:cinders' });
   for (const [dx, dy, turn] of [[-1.4, 3.6, 0.4], [1.6, 4.6, -0.7], [3.8, 5.2, 1.2], [0.6, 7.2, 0.1], [3.2, 7.6, 2], [-0.8, 5.8, 1.5]]) put('drowned', ...at('sunken', dx, dy), { turn, scale: 1.1 });
   put('archive', ...at('archive', 0, -2.7), { scale: 1.2 });
-  put('hall', ...at('fallinghall', 0, -3), { scale: 1.3, when: 'fallinghall' });
-  put('rubble', ...at('fallinghall', 0, -3), { scale: 1.3, when: '!fallinghall' });
+  put('hall', ...at('fallinghall', 0, -3), { scale: 1.3, when: '-won:fallinghall' });
+  put('rubble', ...at('fallinghall', 0, -3), { scale: 1.3, when: '+won:fallinghall' });
   put('citadel', ...at('throne', 0, -3.6), { scale: 1.5 });
-  put('citadelFire', ...at('throne', 0, -3.6), { scale: 1.5, when: 'throne' });
+  put('citadelFire', ...at('throne', 0, -3.6), { scale: 1.5, when: '-won:throne' });
 }
 
 /** The dead city: houses in rows along every street, yards behind them, its two squares, the camps of those who hide there, and what is left of its wall on the side of the vale. Tells what else stands in the way of trees. */

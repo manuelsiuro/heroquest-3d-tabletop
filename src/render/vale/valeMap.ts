@@ -10,6 +10,7 @@ import { smooth01 } from '../../lib/math';
 import { mergePlain } from '../geometry';
 import { disposeMaterials, setAnisotropy, woodMaterial } from '../materials';
 import { createHeroRig, loadFigures, releaseFigures } from '../models';
+import { createGltfRig } from '../models/gltfRig';
 import { FpsGovernor } from '../post';
 import type { Quality, Rig } from '../types';
 import { buildAll, onGround } from './build';
@@ -18,7 +19,7 @@ import { createFalling } from './falling';
 import { landMaterial, soundings, waterMaterial } from './ground';
 import { easeLight, skylight } from './hours';
 import { lakeMesh, landMeshes, paintLand, riverMesh, roadLine, SHEET, surveyLand, toWorld, UNIT, type Pt } from './land';
-import { createLife } from './life';
+import { createGoose, createLife, GOOSE } from './life';
 import { woolTexture } from './puffs';
 
 /** What the map shows. */
@@ -27,22 +28,24 @@ export interface ValeView {
   seen: readonly PlaceId[];
   /** 0 morning … 3 night. */
   watch: number;
-  /** The old beacon burns. */
-  beacon: boolean;
-  /** The campaign's chapters won: their ruins have changed. */
-  won: readonly string[];
+  /** What the company has done and learnt (engine/vale.ts `World.facts`): places change with it. */
+  facts: readonly string[];
   /** The day's weather (content/world/weather.ts); clear when left out. */
   weather?: Weather;
   /** The way to the chosen place, as the places it goes through. */
   way: readonly PlaceId[];
   /** Stopped half way to this place: somebody bars the road. */
   barred?: PlaceId;
+  /** Somebody stands before the company (`who`: content/world/meetings.ts), and the view comes close. */
+  met?: { who?: string; size?: number };
 }
 
 export interface ValeMap {
   show(v: ValeView): void;
   /** The company walks a road: all of it, or half way to where somebody waits. */
-  walk(from: PlaceId, to: PlaceId, half: boolean): Promise<void>;
+  walk(from: PlaceId, to: PlaceId, part: 'all' | 'half' | 'rest'): Promise<void>;
+  /** Whoever was met takes it well, or does not. */
+  greet(well: boolean): void;
   /** Brings a place to the middle of the free part of the view. */
   focus(p: PlaceId): void;
   /** Pixels of the view covered by panels, right and bottom (below 0: that much at the top). */
@@ -65,8 +68,11 @@ export interface ValeMapOptions {
 /** The company are large pieces on a small world (its houses are 0.17: build.ts). */
 const PIECE = 0.44;
 const FOOT = -0.75;
-const PITCH = 0.92;
-const DIST = { min: 4.5, start: 9.5, max: 17 };
+/** How steeply the view looks down: over the land, and close to somebody met. */
+const PITCH = { over: 0.92, close: 0.66 };
+const DIST = { min: 4.5, start: 9.5, max: 17, met: 3.7 };
+/** Tiles between the company's middle and whoever it met. */
+const APART = 2.5;
 const PACE = 7;
 /** The seconds the light takes from one hour or weather to the next. */
 const DAWN = 2;
@@ -178,6 +184,36 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     // the map can do without its figures: the names over it still say where the company is
     .catch((e: unknown) => console.warn('vale map: no figures', e));
 
+  // ---- whoever stands before it on the road
+  let guest: { rig: Rig; at: Pt } | null = null;
+  /** Whom the map was last told to show (its model may still be on its way). */
+  let asked: string | null = null;
+  const dismiss = () => {
+    if (!guest) return;
+    scene.remove(guest.rig.root);
+    guest.rig.dispose();
+    guest = null;
+    renderer.shadowMap.needsUpdate = true;
+  };
+  const invite = (who: string | undefined, at: Pt, size = 1) => {
+    if (asked === (who ?? '')) return;
+    dismiss();
+    asked = who ?? '';
+    if (!who) return;
+    void (who === GOOSE ? Promise.resolve() : loadFigures([who]))
+      .then(() => {
+        if (!live || asked !== who) return;
+        const rig = who === GOOSE ? createGoose() : createGltfRig(who, { seed: 5, quality: o.quality, reducedMotion: reduced }, 'companion');
+        rig.root.scale.setScalar(PIECE * size);
+        rig.root.position.copy(ground(...at));
+        rig.root.rotation.y = Math.atan2(spot[0] - at[0], spot[1] - at[1]);
+        scene.add(rig.root);
+        guest = { rig, at };
+        renderer.shadowMap.needsUpdate = true;
+      })
+      .catch((e: unknown) => console.warn('vale map: nobody to show', e));
+  };
+
   // ---------------------------------------------------------------- light
   const sun = new THREE.DirectionalLight(0xffffff, 2);
   const sky = new THREE.HemisphereLight(0xffffff, 0x554433, 1);
@@ -199,21 +235,24 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   };
 
   // ---------------------------------------------------------------- the view
-  const eye = { x: 0, z: 0, d: DIST.start };
-  const goal = { x: 0, z: 0, d: DIST.start };
+  const eye = { x: 0, z: 0, d: DIST.start, y: 0.4, tilt: PITCH.over };
+  const goal = { ...eye };
+  /** How far off the view was before it came close to somebody. */
+  let back = 0;
   let [vw, vh] = [1, 1];
   let [padR, padB] = [0, 0];
   let moved = true;
   let started = false;
   const clampGoal = () => {
-    goal.d = Math.min(DIST.max, Math.max(DIST.min, goal.d));
+    goal.d = Math.min(DIST.max, Math.max(back ? DIST.met : DIST.min, goal.d));
     goal.x = Math.min(W / 2 - 0.5, Math.max(-W / 2 + 0.5, goal.x));
     goal.z = Math.min(H / 2 + 0.4, Math.max(-H / 2 + 0.6, goal.z));
+    // the view rises with the land, or a high place would not be where one looks
+    goal.y = land.lie(goal.x / UNIT + SHEET.w / 2, goal.z / UNIT + SHEET.h / 2) + 0.12;
   };
   const setCamera = () => {
-    const y = 0.4;
-    cam.position.set(eye.x, y + Math.sin(PITCH) * eye.d, eye.z + Math.cos(PITCH) * eye.d);
-    cam.lookAt(eye.x, y, eye.z);
+    cam.position.set(eye.x, eye.y + Math.sin(eye.tilt) * eye.d, eye.z + Math.cos(eye.tilt) * eye.d);
+    cam.lookAt(eye.x, eye.y, eye.z);
     // the sun's shadows cover what is in view
     const half = Math.min(11, eye.d * 0.72 * Math.max(1, cam.aspect * 0.62));
     const s = sun.shadow.camera;
@@ -269,7 +308,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     const [dx, dy] = [(now[0] - was[0]) / share, (now[1] - was[1]) / share];
     travelled += Math.hypot(dx, dy);
     goal.x -= dx * scale();
-    goal.z -= (dy * scale()) / Math.sin(PITCH);
+    goal.z -= (dy * scale()) / Math.sin(eye.tilt);
     if (share === 2) {
       const [a, b] = [...touches.values()];
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -332,7 +371,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     last = now;
     stride(dt);
     const k = reduced ? 1 : 1 - Math.exp(-dt * 7);
-    for (const a of ['x', 'z', 'd'] as const) {
+    for (const a of ['x', 'z', 'd', 'y', 'tilt'] as const) {
       const d = goal[a] - eye[a];
       if (Math.abs(d) < 0.0005) continue;
       eye[a] += d * k;
@@ -354,6 +393,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     falling.update(!reduced);
     if (ring.visible) ring.scale.setScalar(reduced ? 1 : 1 + smooth01(0.5 + Math.sin(now / 420) / 2) * 0.12);
     for (const p of pieces) p.rig.update(dt, now / 1000);
+    guest?.rig.update(dt, now / 1000);
     renderer.render(scene, cam);
     if (moved) label();
     moved = false;
@@ -372,7 +412,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     show(s) {
       if (s.seen !== seen) {
         seen = s.seen;
-        clouds.uncover(seen);
+        clouds.uncover(seen, s.facts.includes('won:crown'));
         built.cull();
         life.settle(seen);
         lived = false;
@@ -383,33 +423,62 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         [watch, weather] = [s.watch, sky];
         shade = started ? DAWN : -1;
       }
-      const stage = `${s.won.join()}|${s.beacon}`;
+      const stage = s.facts.join();
       if (stage !== staged) {
         staged = stage;
-        built.stage(s.won, s.beacon);
+        built.stage(s.facts);
+        life.after(s.facts);
         moved = true;
       }
       markWay(s.at, s.way);
       if (!step) {
         const road = s.barred && roadLine(s.at, s.barred);
-        spot = road ? road[Math.floor(road.length / 2)] : [PLACES[s.at].x, PLACES[s.at].y];
+        const n = road ? Math.floor(road.length / 2) : 0;
+        spot = road ? road[n] : [PLACES[s.at].x, PLACES[s.at].y];
+        // the stranger: further along the road, or a little aside where the place itself is
+        if (s.met) {
+          const apart = APART + ((s.met.size ?? 1) - 1) * 1.2;
+          const [ax, ay] = road ? road[Math.min(road.length - 1, n + Math.round(apart * 3))] : [spot[0] + apart * 0.8, spot[1] - apart * 0.6];
+          // (aside of a road that runs up or down the view, or one would hide the other)
+          const aside = Math.max(0, 1.7 - Math.abs(ax - spot[0])) * (ax < spot[0] ? -1 : 1);
+          const ahead: Pt = [ax + aside, ay];
+          heading = Math.atan2(ahead[0] - spot[0], ahead[1] - spot[1]);
+          invite(s.met.who, ahead, s.met.size);
+          if (started && !back) back = goal.d;
+          goal.d = DIST.met;
+          goal.tilt = PITCH.close;
+          [goal.x, goal.z] = toWorld((spot[0] + ahead[0]) / 2, (spot[1] + ahead[1]) / 2);
+          clampGoal();
+        }
         place();
+      }
+      if (!s.met) {
+        invite(undefined, spot);
+        if (back) [goal.d, back] = [back, 0];
+        goal.tilt = PITCH.over;
       }
       if (!started) {
         started = true;
-        [goal.x, goal.z] = toWorld(...spot);
-        clampGoal();
         // a tall, narrow view stands further back
-        goal.d = vw < vh ? 11 : DIST.start;
+        const far = vw < vh ? 11 : DIST.start;
+        if (s.met) back = far;
+        else {
+          [goal.x, goal.z] = toWorld(...spot);
+          goal.d = far;
+          clampGoal();
+        }
         Object.assign(eye, goal);
         moved = true;
       }
     },
-    walk(a, b, half) {
+    greet(well) {
+      guest?.rig.play(well ? 'cheer' : 'attack');
+    },
+    walk(a, b, part) {
       const line = roadLine(a, b);
       if (reduced) {
         // no journey to watch: there at once
-        spot = line[half ? Math.floor(line.length / 2) : line.length - 1];
+        spot = line[part === 'half' ? Math.floor(line.length / 2) : line.length - 1];
         place();
         [goal.x, goal.z] = toWorld(...spot);
         clampGoal();
@@ -417,7 +486,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       }
       return new Promise((done) => {
         pieces.forEach((p) => p.rig.setMoving(true));
-        step = { line, t: 0, end: half ? 0.5 : 1, done };
+        step = { line, t: part === 'rest' ? 0.5 : 0, end: part === 'half' ? 0.5 : 1, done };
       });
     },
     focus,
@@ -430,7 +499,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     setReducedMotion(r) {
       reduced = r;
       if (r && step) step.t = step.end;
-      pieces.forEach((p) => p.rig.setReducedMotion(r));
+      [...pieces, ...(guest ? [guest] : [])].forEach((p) => p.rig.setReducedMotion(r));
     },
     dispose() {
       live = false;
@@ -441,6 +510,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', up);
       canvas.removeEventListener('wheel', wheel);
+      dismiss();
       pieces.forEach((p) => p.rig.dispose());
       owned.forEach((x) => x.dispose());
       releaseFigures();

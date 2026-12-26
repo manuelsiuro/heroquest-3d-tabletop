@@ -96,6 +96,8 @@ export const GH = SHEET.h * N + 1;
 export interface Land {
   /** Height of the ground, in world units. */
   height(x: number, y: number): number;
+  /** The same without its rocks and hollows: how high the country lies. */
+  lie(x: number, y: number): number;
   /** Tiles to the nearest road, the nearest place and the river (up to a few). */
   road(x: number, y: number): number;
   place(x: number, y: number): number;
@@ -172,7 +174,7 @@ export function surveyLand(): Land {
     const [p, q] = [line[best.n - 1], line[best.n + 1]];
     bridges.push({ at: line[best.n], y: water[best.w].y, turn: -Math.atan2(q[1] - p[1], q[0] - p[0]) });
   }
-  return { height: read(h), road: read(dRoad), place: read(dPlace), river: read(dRiver), cleft: read(dCleft), lake, depth, mountain: peaks, water, bridges };
+  return { height: read(h), lie: floorAt, road: read(dRoad), place: read(dPlace), river: read(dRiver), cleft: read(dCleft), lake, depth, mountain: peaks, water, bridges };
 }
 
 /** Tilled ground round the village and the mill: a corner, two sides, the crop. */
@@ -260,9 +262,10 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   }
   g.lineCap = g.lineJoin = 'round';
   for (const [width, style] of [[0.95, 'rgba(82,64,38,0.55)'], [0.62, '#a88c60'], [0.26, 'rgba(210,186,140,0.55)']] as const)
-    for (const line of LINES.values()) {
-      g.strokeStyle = style;
-      g.lineWidth = width;
+    for (const [track, line] of LINES) {
+      // (a footpath is only trodden earth)
+      g.strokeStyle = track.path && width > 0.9 ? 'rgba(82,64,38,0.3)' : style;
+      g.lineWidth = width * (track.path ? 0.5 : 1);
       g.beginPath();
       line.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.stroke();
