@@ -26,7 +26,7 @@ const seedOf = (text: string) => Math.max(1, Math.min(999_999_999, Number(text.r
 function Choice<T extends string | number>({ label, value, options, set }: { label: string; value: T; options: Array<[T, string]>; set(v: T): void }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="f-kicker !text-[0.62rem]">{label}</p>
+      <p className="f-kicker !text-[0.66rem]">{label}</p>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
         {options.map(([v, text]) => (
           <button
@@ -68,8 +68,8 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
       </div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full w-full max-w-lg min-h-0 flex-col [--fw:20px]">
-          <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-5 pt-7 pb-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:pt-5">
-            <div className="f-sheet px-4 py-3 [@media(max-height:520px)]:hidden">
+          <div className="scroll-y flex min-h-0 flex-1 flex-col gap-4 px-5 pt-7 sm:px-6 pb-2 [@media(max-height:520px)]:gap-2.5 [@media(max-height:520px)]:pt-5">
+            <div className="f-sheet px-5 py-4 [@media(max-height:520px)]:hidden">
               <p className="text-[0.98rem] leading-relaxed">{t('delve.intro')}</p>
             </div>
             <div className="flex flex-wrap items-start gap-x-6 gap-y-4 [@media(max-height:520px)]:gap-y-2.5">
@@ -80,7 +80,7 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
               <Choice<number> label={t('delve.floors')} value={floors} options={FLOORS.map((n) => [n, String(n)])} set={setFloors} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="f-kicker !text-[0.62rem]" htmlFor="delve-seed">
+              <label className="f-kicker !text-[0.66rem]" htmlFor="delve-seed">
                 {t('delve.seed')}
               </label>
               <div className="flex gap-2">
@@ -100,7 +100,7 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
               <p className="text-[0.82rem] text-[#a8977a] italic [@media(max-height:520px)]:hidden">{t('delve.seedHint')}</p>
             </div>
             <fieldset className="flex flex-col gap-1.5">
-              <legend className="f-kicker !text-[0.62rem]">{t('mutator.label')}</legend>
+              <legend className="f-kicker !text-[0.66rem]">{t('mutator.label')}</legend>
               <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
                 {DELVE_MUTATORS.map((m) => {
                   const on = mutators.includes(m);
@@ -124,7 +124,7 @@ export function DelveScreen(props: { campaign: Campaign | null; onCampaign(c: Ca
               </div>
             </fieldset>
           </div>
-          <div className="flex flex-wrap gap-2 px-5 pt-1 pb-4">
+          <div className="flex flex-wrap gap-2 px-5 pt-1.5 pb-5 sm:px-6">
             {props.campaign && <SpellBookButton className="!min-h-[52px]" campaign={props.campaign} onChange={props.onCampaign} />}
             {props.onMarket && (
               <button className="f-btn !min-h-[52px]" onClick={props.onMarket}>
@@ -167,7 +167,7 @@ export function DescendScreen(props: {
   return (
     <div className="forge-ui relative flex h-full w-full flex-col items-center justify-center bg-[radial-gradient(ellipse_at_50%_40%,rgba(22,15,11,0.92)_10%,#050405_85%)] px-3 py-6">
       <article className="f-panel anim-rise pointer-events-auto flex max-h-full w-full max-w-xl min-h-0 flex-col [--fw:20px]">
-        <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-3">
+        <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 sm:px-6 pb-3">
           <div className="text-center">
             <p className="f-kicker">{t('merchant.kicker')}</p>
             <h1 className="f-title text-[1.5rem] leading-tight sm:text-[2rem]">{t('delve.loading', { floor: props.floor, floors: props.floors })}</h1>
@@ -189,7 +189,7 @@ export function DescendScreen(props: {
             </>
           )}
         </div>
-        <div className="flex gap-2 px-5 pt-1 pb-4">
+        <div className="flex gap-2 px-5 pt-1.5 pb-5 sm:px-6">
           {campaign && <SpellBookButton className="!min-h-[52px]" campaign={campaign} onChange={onCampaign} />}
           <button
             className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[52px] text-[1.02rem]"

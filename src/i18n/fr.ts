@@ -516,6 +516,7 @@ const raw: Record<Key, string> = {
   'err.noSpellTarget': 'Aucune cible en vue.',
   'err.badTarget': 'Cette cible est hors de portée.',
   'err.acted': 'Ce héros a déjà agi ce tour-ci.',
+  'err.skillUsed': 'Cette capacité a déjà servi dans cette quête.',
   'err.unknownSpell': 'Ce héros ne connaît pas ce sort.',
   'err.spellUsed': 'Ce sort est épuisé pour cette quête.',
   'err.notInRoom': 'On ne cherche un trésor que dans une salle.',

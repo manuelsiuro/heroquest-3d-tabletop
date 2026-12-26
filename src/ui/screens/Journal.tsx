@@ -189,7 +189,7 @@ function Deeds({ book }: { book: Book }) {
         {[...earned, ...DEED_IDS.filter((id) => book.deeds[id] === undefined)].map((id) => {
           const at = book.deeds[id];
           return (
-            <li key={id} className={`f-socket flex items-center gap-3 px-3 py-2.5 ${at === undefined ? 'opacity-55 saturate-50' : ''}`}>
+            <li key={id} className={`f-socket flex items-center gap-3 px-3 py-2.5 ${at === undefined ? 'opacity-75 saturate-50' : ''}`}>
               <Icon name={at === undefined ? 'lock' : DEED_ICON[id]} size={26} className={`shrink-0 ${at === undefined ? 'text-[#7d6f5d]' : 'text-[#ffcf7a]'}`} />
               <span className="min-w-0">
                 <span className="block font-display text-[0.92rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
@@ -220,7 +220,7 @@ function Records({ book }: { book: Book }) {
         {QUESTS.map((q) => {
           const r = book.quests[q.id];
           return (
-            <li key={q.id} className={`f-socket flex items-center gap-2 px-3 py-2 text-[0.84rem] ${r ? '' : 'opacity-55'}`}>
+            <li key={q.id} className={`f-socket flex items-center gap-2 px-3 py-2 text-[0.84rem] ${r ? '' : 'opacity-75'}`}>
               <span className="min-w-0 flex-1 font-display leading-tight font-bold text-[#f0dcb4]">{questT(q.id, 'title')}</span>
               {r ? (
                 <span className="f-num flex shrink-0 gap-3 text-[#d6c4a1]">
@@ -278,8 +278,8 @@ export function JournalScreen({ onBack }: { onBack(): void }) {
         <ScreenHeader kicker={t('journal.kicker')} title={t('journal.title')} onBack={onBack} />
         <div role="tablist" aria-label={t('journal.title')} className={`grid grid-cols-4 gap-1.5 ${short ? 'pt-3' : 'mx-auto mt-3 max-w-3xl'}`}>
           {TABS.map((id) => (
-            <button key={id} role="tab" aria-selected={tab === id} className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-2 font-display text-[0.78rem] font-bold sm:px-4 sm:text-[0.86rem] ${tab === id ? 'is-on' : ''}`} onClick={() => { audio.play('page'); setTab(id); }}>
-              <Icon name={TAB_ICON[id]} size={15} className="max-[430px]:hidden" />
+            <button key={id} role="tab" aria-selected={tab === id} className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-1 font-display text-[0.78rem] font-bold max-[430px]:text-[0.7rem] max-[430px]:tracking-tight sm:px-4 sm:text-[0.86rem] ${tab === id ? 'is-on' : ''}`} onClick={() => { audio.play('page'); setTab(id); }}>
+              <Icon name={TAB_ICON[id]} size={15} className={short ? 'hidden' : 'max-[430px]:hidden'} />
               {t(`journal.tab.${id}`)}
             </button>
           ))}

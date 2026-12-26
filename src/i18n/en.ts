@@ -525,6 +525,7 @@ export const en = {
   'err.noSpellTarget': 'No target in sight.',
   'err.badTarget': 'That target is out of reach.',
   'err.acted': 'This hero has already acted this turn.',
+  'err.skillUsed': 'This skill has already been used in this quest.',
   'err.unknownSpell': 'This hero does not know that spell.',
   'err.spellUsed': 'That spell is spent for this quest.',
   'err.notInRoom': 'Treasure can only be searched for in a room.',

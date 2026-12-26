@@ -17,7 +17,7 @@ export const Purse = ({ gold }: { gold: number }) => (
 
 export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero[]; who: HeroClass; onPick(c: HeroClass): void; size: number; names?: boolean }) {
   return (
-    <div className="pointer-events-auto flex justify-center gap-2 sm:gap-4" role="tablist" aria-label={t('campaign.party')}>
+    <div className="pointer-events-auto flex justify-center gap-2 sm:gap-4 [@media(max-height:520px)]:gap-1.5" role="tablist" aria-label={t('campaign.party')}>
       {HERO_ORDER.map((c) => {
         const h = party.find((x) => x.cls === c)!;
         const on = c === who;
@@ -50,8 +50,8 @@ export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero
 /** The hero's dice, wounds, and the way into their bags. */
 export function HeroStats({ h, onPack }: { h: PartyHero; onPack?(): void }) {
   return (
-    <div className="flex items-center gap-x-3 text-[0.78rem] text-[#cdbb98]">
-      <div className="flex min-w-0 flex-1 flex-wrap gap-x-3 gap-y-0.5 font-display text-[0.74rem] tracking-[0.04em]">
+    <div className="flex items-center gap-x-3 text-[0.78rem] text-[#cdbb98] [@media(max-height:520px)]:flex-wrap [@media(max-height:520px)]:gap-y-2">
+      <div className="flex min-w-0 flex-auto flex-wrap gap-x-3 gap-y-0.5 font-display text-[0.74rem] tracking-[0.04em]">
         <span>
           {t('stat.abbr.attack')} <strong className="text-[#f0dcb4]">{heroAtk(h)}</strong>
         </span>

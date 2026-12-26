@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { paidReward } from '../../content/difficulty';
 import { QUESTS } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
@@ -16,6 +16,16 @@ import { ScreenHeader } from '../forge/screen';
 import { blessingRule } from '../camp/Road';
 import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage, useShort } from '../stage/menuStage';
+
+/** Phones: an icon button with its name under it, on the line of the heroes' gold. */
+const Named = ({ label, children }: { label: string; children: ReactNode }) => (
+  <span className="flex flex-col items-center gap-0.5">
+    {children}
+    <span className="font-display text-[0.72rem] font-bold text-[#cdbb98] [text-shadow:0_1px_3px_#000]" aria-hidden="true">
+      {label}
+    </span>
+  </span>
+);
 
 /** The war table: the descent drawn on a map, one marker per quest. */
 export function CampaignScreen(props: {
@@ -73,7 +83,7 @@ export function CampaignScreen(props: {
     ) : m === 'open' ? (
       <Icon name="flame" size={15} className="text-[#ff9a4a]" label={t('campaign.next')} />
     ) : (
-      <Icon name="lock" size={14} className="text-[#7d6f5d]" label={t('campaign.locked')} />
+      <Icon name="lock" size={14} className="text-[#94856f]" label={t('campaign.locked')} />
     );
   };
 
@@ -86,9 +96,9 @@ export function CampaignScreen(props: {
         </button>
       )}
       {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      <button className="f-btn max-sm:w-11 max-sm:!px-0" onClick={() => props.onVale()} aria-label={t('vale.camp')}>
+      <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-11 max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
         <Icon name="boots" size={18} />
-        <span className="max-sm:hidden">{t('vale.camp')}</span>
+        {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
       </button>
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
@@ -102,7 +112,7 @@ export function CampaignScreen(props: {
   const waiting = (
     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
       {props.onTalents && (
-        <button className="f-btn f-btn-ember !min-h-10 !px-3 !text-[0.84rem]" onClick={props.onTalents}>
+        <button className="f-btn f-btn-ember !min-h-11 !px-3 !text-[0.84rem]" onClick={props.onTalents}>
           <Icon name="crown" size={16} />
           {t('campaign.talents')}
         </button>
@@ -151,16 +161,24 @@ export function CampaignScreen(props: {
         })}
       </ul>
       {tall ? (
-        <button className="f-btn f-btn-icon mb-5 ml-1" onClick={props.onMarket} aria-label={t('campaign.market')} title={t('campaign.market')}>
-          <Icon name="coin" size={20} />
-        </button>
+        <Named label={t('campaign.market')}>
+          <button className="f-btn f-btn-icon" onClick={props.onMarket} aria-label={t('campaign.market')}>
+            <Icon name="coin" size={20} />
+          </button>
+        </Named>
       ) : (
         <button className="f-btn mb-5 ml-1" onClick={props.onMarket}>
           <Icon name="coin" size={18} />
           {t('campaign.market')}
         </button>
       )}
-      <SpellBookButton icon={tall} className="mb-5" campaign={c} onChange={props.onCampaign} />
+      {tall ? (
+        <Named label={t('spells.title')}>
+          <SpellBookButton icon campaign={c} onChange={props.onCampaign} />
+        </Named>
+      ) : (
+        <SpellBookButton className="mb-5" campaign={c} onChange={props.onCampaign} />
+      )}
     </div>
   );
 
@@ -169,12 +187,12 @@ export function CampaignScreen(props: {
       {QUESTS.map((qq) => (
         <li key={qq.id}>
           <button
-            className={`f-menu-item !py-1 !text-[0.95rem] ${short ? '!min-h-[44px]' : '!min-h-[52px]'} ${mark(qq.id) === 'locked' ? 'opacity-60' : ''}`}
+            className={`f-menu-item !py-1 !text-[0.95rem] ${short ? '!min-h-[44px]' : '!min-h-[52px]'} ${mark(qq.id) === 'locked' ? 'opacity-80' : ''}`}
             aria-current={qq.id === sel ? 'true' : undefined}
             onClick={() => choose(qq.id)}
           >
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="f-kicker !text-[0.58rem] !tracking-[0.22em]">{chapter(qq.order)}</span>
+              <span className="f-kicker !text-[0.66rem] !tracking-[0.16em]">{chapter(qq.order)}</span>
               <span>{t(`quest.${qq.id}.title`)}</span>
             </span>
             {status(qq.id)}
@@ -204,18 +222,18 @@ export function CampaignScreen(props: {
 
   const detail = (
     <article key={sel} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-2">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-6 pb-2 sm:px-6 sm:pt-7 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pt-4">
         {allDone && <p className="text-[0.92rem] text-[#e8c27a]">{t('campaign.allDone')}</p>}
         <div>
           <p className="f-kicker flex flex-wrap items-center gap-2">
             {chapter(q.order)} {status(q.id)}
             {c.difficulty && c.difficulty !== 'standard' && (
-              <span className="rounded-sm border border-[rgba(255,154,74,0.45)] bg-[rgba(90,34,14,0.55)] px-1.5 py-0.5 text-[0.6rem] tracking-[0.14em] text-[#ffd4a6]">
+              <span className="rounded-sm border border-[rgba(255,154,74,0.45)] bg-[rgba(90,34,14,0.55)] px-1.5 py-0.5 text-[0.66rem] tracking-[0.14em] text-[#ffd4a6]">
                 {t(`difficulty.${c.difficulty}`)}
               </span>
             )}
           </p>
-          <h2 className="f-title text-[1.6rem] leading-tight">{t(`quest.${q.id}.title`)}</h2>
+          <h2 className={`f-title leading-tight ${sideways ? 'text-[1.25rem]' : 'text-[1.6rem] max-[400px]:text-[1.4rem]'}`}>{t(`quest.${q.id}.title`)}</h2>
         </div>
         <div className="f-sheet px-4 py-3">
           <p className="text-[0.98rem] leading-relaxed first-letter:float-left first-letter:mr-1.5 first-letter:font-display first-letter:text-[2.3rem] first-letter:leading-[0.9] first-letter:text-[#7d2c0c]">
@@ -223,7 +241,7 @@ export function CampaignScreen(props: {
           </p>
         </div>
         <p className="text-[0.95rem] leading-snug text-[#e3d3b4]">
-          <span className="f-kicker mr-2 !text-[0.62rem] !text-[#ff9a4a]">{t('objective.label')}</span>
+          <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
           {t(`quest.${q.id}.goal`)}
         </p>
         <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
@@ -235,12 +253,12 @@ export function CampaignScreen(props: {
           </p>
         )}
       </div>
-      <div className={`flex gap-1.5 px-5 pt-1 pb-4 ${sideways ? '' : 'flex-col'}`}>
-        <button className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[52px] text-[1.02rem]" disabled={!open} onClick={() => props.onStart(q.id)}>
+      <div className={`flex gap-1.5 px-5 pt-1.5 pb-5 sm:px-6 ${sideways ? '' : 'flex-col'}`}>
+        <button className={`f-btn f-btn-ember min-w-0 flex-1 ${sideways ? '!min-h-12' : '!min-h-[52px] text-[1.02rem]'}`} disabled={!open} onClick={() => props.onStart(q.id)}>
           {!open && <Icon name="lock" size={16} />}
           {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
         </button>
-        {at && open && !done && (
+        {at && open && !done && c.completed.length > 0 && (
           <button className={`f-btn ${sideways ? 'f-btn-icon !h-auto' : '!min-h-11'}`} onClick={() => props.onVale(at)} aria-label={t('campaign.travel')} title={t('campaign.travel')}>
             <Icon name="boots" size={16} />
             {!sideways && t('campaign.travel')}
@@ -273,7 +291,7 @@ export function CampaignScreen(props: {
       <div className="f-wash-l absolute inset-y-0 left-0 w-[34%]" />
       <div className="f-wash-r absolute inset-y-0 right-0 w-[40%]" />
       <div
-        className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(330px,34%)] gap-1' : 'w-[min(330px,28%)] gap-4'}`}
+        className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(330px,33%)] gap-1' : 'w-[min(330px,28%)] gap-4'}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
       >
         <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
@@ -287,7 +305,7 @@ export function CampaignScreen(props: {
           </div>
         </div>
       )}
-      <div className="absolute top-0 right-0 bottom-0 flex w-[min(440px,36%)] flex-col gap-3 pr-5" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+      <div className={`absolute top-0 right-0 bottom-0 flex flex-col ${sideways ? 'w-[43%] gap-2 pr-3' : 'w-[min(440px,36%)] gap-3 pr-5'}`} style={{ paddingBottom: `calc(var(--safe-bottom) + ${sideways ? 10 : 18}px)` }}>
         <div className="flex justify-end">{tools}</div>
         {short && (props.onTalents || c.blessing) && waiting}
         <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>

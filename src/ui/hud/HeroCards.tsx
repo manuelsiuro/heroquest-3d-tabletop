@@ -9,7 +9,7 @@ import { heroEffects } from './effects';
 import { growthLabel, LevelBadge, XpBar } from './Growth';
 import { pendingPicks } from '../../engine/growth';
 
-export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSelect }: { state: GameState; busy: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
+export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect }: { state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
   return (
     <nav
@@ -18,7 +18,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSele
       aria-label={t('campaign.party')}
     >
       {s.heroes.map((h, i) => {
-        const active = s.phase === 'heroes' && s.active === h.id;
+        const active = !foes && s.phase === 'heroes' && s.active === h.id;
         const gone = !h.alive || h.escaped;
         const effects = heroEffects(h);
         const threats = plans.filter((p) => p.hero === h.id).length;
@@ -37,7 +37,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSele
         return (
           <button
             key={h.id}
-            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${h.turn.done && !active ? 'opacity-65 saturate-50' : ''}`}
+            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[224px] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${(h.turn.done || foes) && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
             aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}

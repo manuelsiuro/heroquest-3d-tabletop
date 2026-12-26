@@ -257,7 +257,7 @@ export function ValeScreen(props: {
     }
   });
 
-  const chip = 'f-plate flex min-h-10 items-center gap-1.5 px-3 text-[0.86rem] text-[#eadbbf]';
+  const chip = 'f-plate flex min-h-11 items-center gap-1.5 px-3 text-[0.86rem] text-[#eadbbf]';
   const status = (
     <ul className="pointer-events-auto flex flex-wrap gap-1.5">
       <li className={chip} title={t('vale.riskWhy')}>
@@ -311,7 +311,7 @@ export function ValeScreen(props: {
         />
         {status}
         {next && !w.ambush && (
-          <button className="f-plate pointer-events-auto flex min-h-10 items-center gap-2 px-3 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(next.at)} disabled={walking}>
+          <button className="f-plate pointer-events-auto flex min-h-11 items-center gap-2 px-3 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(next.at)} disabled={walking}>
             <Icon name={ERRAND_LOOK[next.kind].icon} size={15} className={`shrink-0 ${ERRAND_LOOK[next.kind].tint}`} />
             {t(`vale.next.${next.kind}`, { place: t(`place.${next.at}.name`) })}
           </button>
@@ -345,13 +345,13 @@ export function ValeScreen(props: {
         <article key={sel} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
           <div className={`scroll-y flex min-h-0 flex-col px-7 ${short ? 'gap-2 pt-5 pb-1' : 'gap-3 pt-7 pb-2'}`}>
             <div>
-              <p className="f-kicker !text-[0.62rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
+              <p className="f-kicker !text-[0.66rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
               <h2 className={`f-title leading-tight ${short ? 'text-[1.2rem]' : 'text-[1.45rem]'}`}>{t(`place.${sel}.name`)}</h2>
             </div>
             <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`)}</p>
             {quest && (
               <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">
-                <span className="f-kicker mr-2 !text-[0.62rem] !text-[#ff9a4a]">{t('objective.label')}</span>
+                <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
                 {questT(quest.id, 'goal')}
                 <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
                   <span>{place.story ? `${chapterName(quest.order)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>

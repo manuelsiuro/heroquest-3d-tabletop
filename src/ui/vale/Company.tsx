@@ -16,7 +16,7 @@ export function Company({ campaign, onChange, onTalents, onClose }: { campaign: 
       <div className="mb-4 flex flex-col gap-3">
         {gear.length > 0 && (
           <p className="text-[0.9rem] text-[#e8d6b2]">
-            <span className="f-kicker mr-2 !text-[0.62rem]">{t('vale.company.gear')}</span>
+            <span className="f-kicker mr-2 !text-[0.66rem]">{t('vale.company.gear')}</span>
             {gear.join(' · ')}
           </p>
         )}

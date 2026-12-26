@@ -23,7 +23,7 @@ export interface FindUse {
   use(id: FindId): void;
 }
 
-const BTN = 'f-btn shrink-0 !min-h-10 !px-3 !text-[0.8rem]';
+const BTN = 'f-btn shrink-0 !min-h-11 !px-3 !text-[0.8rem]';
 
 export const hasFinds = ({ finds: f }: Pick<PartyHero, 'finds'>): boolean => Boolean(f.spare.length || f.pack.length || Object.keys(f.worn).length);
 
@@ -44,7 +44,7 @@ function Row({ id, note, why, children }: { id: FindId; note?: string; why?: str
   );
 }
 
-const Kicker = ({ children }: { children: string }) => <h4 className="f-kicker mt-3 mb-1.5 !text-[0.62rem]">{children}</h4>;
+const Kicker = ({ children }: { children: string }) => <h4 className="f-kicker mt-3 mb-1.5 !text-[0.66rem]">{children}</h4>;
 
 /** `others`: who a find may be handed to; `free`: whether anything may change now; `hint`: a line about them all; `use`: in a quest only. */
 export function Finds({ h, others, free, hint, on, use }: { h: PartyHero; others: HeroClass[]; free: boolean; hint?: string; on: FindActions; use?: FindUse }) {
@@ -55,7 +55,7 @@ export function Finds({ h, others, free, hint, on, use }: { h: PartyHero; others
     others.map((o) => {
       const label = t('find.give', { hero: t(`hero.${o}.name`) });
       return (
-        <button key={o} className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-sm transition hover:brightness-125 disabled:opacity-50" disabled={!free} aria-label={label} title={label} onClick={() => on.give(h.cls, o, id)}>
+        <button key={o} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm transition hover:brightness-125 disabled:opacity-50" disabled={!free} aria-label={label} title={label} onClick={() => on.give(h.cls, o, id)}>
           <FramedPortrait cls={o} size={36} />
         </button>
       );

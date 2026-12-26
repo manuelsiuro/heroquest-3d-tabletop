@@ -114,7 +114,7 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
             return (
               <li key={o} className="min-w-0">
                 <button
-                  className="f-socket f-slot h-full w-full !items-start !justify-start !gap-1.5 px-3.5 py-3 text-left disabled:opacity-55"
+                  className="f-socket f-slot h-full w-full !items-start !justify-start !gap-1.5 px-3.5 py-3 text-left disabled:opacity-80"
                   disabled={Boolean(why)}
                   onClick={() => pick(o)}
                   data-autofocus={i === 0 && !why ? true : undefined}

@@ -59,7 +59,7 @@ function Segmented<T extends string>({ id, value, options, set }: { id: string; 
           key={v}
           role="radio"
           aria-checked={value === v}
-          className={`f-choice min-h-10 px-3 text-center font-display text-[0.78rem] font-bold tracking-wide ${value === v ? 'is-on' : ''}`}
+          className={`f-choice min-h-11 px-3 text-center font-display text-[0.78rem] font-bold tracking-wide ${value === v ? 'is-on' : ''}`}
           onClick={() => set(v)}
         >
           {label}
@@ -180,19 +180,19 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
         <Toggle id="set-tap-confirm" on={s.tapToConfirm} set={(v) => set({ tapToConfirm: v })} />
       </Row>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
-        <p className="f-kicker mb-2 !text-[0.62rem]">{t('settings.offline')}</p>
+        <p className="f-kicker mb-2 !text-[0.66rem]">{t('settings.offline')}</p>
         <div className="flex flex-col items-start gap-2">
           <OfflinePack label={t('settings.offlineBtn')} deep={false} />
           <OfflinePack label={t('settings.offlineDeep', { mb: CATALOGUE_MB })} deep />
         </div>
       </div>
       <div className="mt-3 border-t border-[rgba(200,160,110,0.14)] pt-3">
-        <p className="f-kicker mb-2 !text-[0.62rem]">{t('settings.saveData')}</p>
+        <p className="f-kicker mb-2 !text-[0.66rem]">{t('settings.saveData')}</p>
         <div className="flex flex-wrap items-center gap-2">
-          <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" onClick={onExport}>
+          <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" onClick={onExport}>
             {t('settings.exportSave')}
           </button>
-          <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" onClick={() => fileRef.current?.click()}>
+          <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" onClick={() => fileRef.current?.click()}>
             {t('settings.importSave')}
           </button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={onImportFile} />
@@ -222,7 +222,7 @@ function OfflinePack({ label, deep }: { label: string; deep: boolean }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button className="f-btn !min-h-10 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
+      <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
         {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : label}
       </button>
       {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
