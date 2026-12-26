@@ -9,7 +9,7 @@ import { heroEffects } from './effects';
 import { growthLabel, LevelBadge, XpBar } from './Growth';
 import { pendingPicks } from '../../engine/growth';
 
-export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSelect }: { state: GameState; busy: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
+export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect }: { state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
   return (
     <nav
@@ -18,7 +18,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, plans, onSele
       aria-label={t('campaign.party')}
     >
       {s.heroes.map((h, i) => {
-        const active = s.phase === 'heroes' && s.active === h.id;
+        const active = !foes && s.phase === 'heroes' && s.active === h.id;
         const gone = !h.alive || h.escaped;
         const effects = heroEffects(h);
         const threats = plans.filter((p) => p.hero === h.id).length;

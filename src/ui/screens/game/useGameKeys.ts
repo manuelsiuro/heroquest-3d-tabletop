@@ -24,8 +24,12 @@ export function useGameKeys(o: {
   undo?(): void;
 }) {
   useWindowKeys((e) => {
-    if (e.repeat && !e.code.startsWith('Arrow')) return;
-    if (o.blocked || document.querySelector('[role="dialog"]')) return;
+    if (e.repeat && !e.code.startsWith('Arrow')) {
+      // a held Space that opened a question must not answer it when let go
+      if (e.code === 'Space') e.preventDefault();
+      return;
+    }
+    if (o.blocked || document.querySelector('[role="dialog"]:not([data-ask])')) return;
     const tgt = e.target as HTMLElement;
     if (tgt.tagName === 'INPUT' || tgt.tagName === 'SELECT' || tgt.tagName === 'TEXTAREA') return;
     // Space and Enter belong to ANY focused button/control (not only :focus-visible), never to "end turn"

@@ -81,7 +81,7 @@ function Slot({ id, slot, ghost }: { id?: ItemId; slot: string; ghost: ItemId })
     <div className="flex items-center gap-2.5">
       {id ? <ItemArt id={id} size={54} /> : <ItemArt id={ghost} size={54} className="[&>img]:opacity-20 [&>img]:grayscale" />}
       <div className="min-w-0">
-        <p className="f-kicker !text-[0.56rem]">{slot}</p>
+        <p className="f-kicker !text-[0.66rem]">{slot}</p>
         <p className={`font-display text-[0.88rem] leading-tight font-bold ${id ? 'text-[#f0dcb4]' : 'text-[#7d705e]'}`}>{id ? t(`item.${id}.name`) : t('inv.empty')}</p>
         {id && <p className="text-[0.76rem] leading-snug text-[#a8977a]">{itemDesc(id)}</p>}
       </div>
@@ -272,7 +272,7 @@ export function Inventory(props: {
           <Section title={t('inv.belt')}>
             <ul className="grid gap-2">
               {belt.map((b) => (
-                <li key={b.id} className={`flex items-center gap-2.5 ${b.n ? '' : 'opacity-50'}`}>
+                <li key={b.id} className={`flex items-center gap-2.5 ${b.n ? '' : 'opacity-70'}`}>
                   <ItemArt id={b.id} size={44} />
                   <div className="min-w-0 flex-1">
                     <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">
@@ -283,7 +283,7 @@ export function Inventory(props: {
                   </div>
                   {b.use && b.n > 0 && (
                     <button
-                      className={`f-btn shrink-0 !min-h-10 !px-3 !text-[0.8rem] ${b.can ? 'f-btn-ember' : ''}`}
+                      className={`f-btn shrink-0 !min-h-11 !px-3 !text-[0.8rem] ${b.can ? 'f-btn-ember' : ''}`}
                       disabled={!b.can}
                       title={b.can ? undefined : mine ? whyNot(b.use) : notYet}
                       onClick={() => props.onUse(b.use!)}

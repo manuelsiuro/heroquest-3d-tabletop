@@ -1,6 +1,6 @@
 // Talking with a villager (engine/talk.ts): their face, their words, and what the company may answer,
 // with what each answer brings or costs.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FolkId } from '../../content/world/folk';
 import type { Reply } from '../../content/world/talks';
 import { questOf } from '../../engine/queries';
@@ -31,6 +31,15 @@ export function TalkPanel(props: {
   const node = (at && nodeOf(folk, at)) || greeting(folk, facts);
   const level = questOf(s).order;
 
+  // the page turned and took its buttons with it: the keyboard goes on from the first answer
+  const answers = useRef<HTMLUListElement>(null);
+  const turned = useRef(false);
+  useEffect(() => {
+    if (!turned.current || props.busy) return;
+    turned.current = false;
+    if (document.activeElement === document.body) answers.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+  }, [node.id, props.busy]);
+
   const answer = async (r: Reply) => {
     audio.play('page');
     // an answer that changes something is said in the game; the others only turn the page
@@ -38,13 +47,21 @@ export function TalkPanel(props: {
       if ((await props.onAnswer(node.id, r.id)) === null) return;
     }
     if (r.bye) props.onClose();
-    else setAt(r.to ?? null);
+    else {
+      turned.current = true;
+      setAt(r.to ?? null);
+    }
   };
 
   return (
     <Modal title={t(`folk.${folk}.name`)} kicker={t(`folk.${folk}.title`)} onClose={props.onClose}>
       <div className="mb-3 flex items-start gap-3">
-        <TraderPortrait id={folk} size={88} hot />
+        <span className="flex max-[480px]:hidden">
+          <TraderPortrait id={folk} size={88} hot />
+        </span>
+        <span className="flex min-[481px]:hidden">
+          <TraderPortrait id={folk} size={64} hot />
+        </span>
         <div className="f-sheet min-w-0 flex-1 px-4 py-3" aria-live="polite">
           {t(`talk.${folk}.${node.id}`)
             .split('\n')
@@ -55,7 +72,7 @@ export function TalkPanel(props: {
             ))}
         </div>
       </div>
-      <ul className="flex flex-col gap-1.5">
+      <ul ref={answers} className="flex flex-col gap-1.5">
         {replies(node, facts).map((r, i) => {
           const poor = r.cost !== undefined && hero.gold < r.cost;
           const gain = [r.gold && t('talk.gold', { n: pledge(r.gold, level) }), ...(r.items ?? []).map((it) => t(`item.${it}.name`))].filter(Boolean).join(' · ');

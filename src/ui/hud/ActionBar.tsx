@@ -96,12 +96,16 @@ const CALM: ReadonlySet<Btn['id']> = new Set(['talk', 'trade', 'use', 'depart'])
 export const ActionBar = memo(function ActionBar(props: {
   state: GameState;
   busy: boolean;
+  /** The foes' turn is playing. */
+  foes: boolean;
   mode: Mode;
   canUndo?: boolean;
   onAct(id: ActId): void;
   onCast(spell: SpellId): void;
   onBelt(item: BeltItem): void;
   onCancel(): void;
+  /** An action that cannot be done now was pressed: say why (a finger sees no tooltip). */
+  onRefused(reason: string): void;
   /** The list open above the row, kept by the game (the keyboard opens and closes it too). */
   menu: Menu;
   setMenu(m: Menu | ((v: Menu) => Menu)): void;
@@ -149,7 +153,9 @@ export const ActionBar = memo(function ActionBar(props: {
           tip: t('tip.roll'),
           code: keyOf('roll'),
           enabled: h.turn.rolled == null && !h.turn.done,
-          show: true,
+          reason: 'err.rolled',
+          // a step that can be taken back takes this place: the other actions stay where they are
+          show: !props.canUndo,
           primary: h.turn.rolled == null,
         },
         {
@@ -183,7 +189,7 @@ export const ActionBar = memo(function ActionBar(props: {
                 tip: skillDesc(skill),
                 code: keyOf('skill'),
                 enabled: skillReady,
-                reason: h.usedSkill ? 'inv.used' : 'err.noTarget',
+                reason: h.usedSkill ? 'err.skillUsed' : 'err.noTarget',
                 show: true,
               },
             ]
@@ -323,7 +329,7 @@ export const ActionBar = memo(function ActionBar(props: {
   return (
     <div
       ref={bar}
-      className="forge-ui pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 px-2"
+      className="action-bar forge-ui pointer-events-none absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 px-2"
       style={{ paddingBottom: 'calc(var(--safe-bottom) + 8px)' }}
     >
       {props.mode && (
@@ -331,7 +337,7 @@ export const ActionBar = memo(function ActionBar(props: {
           <span className="text-[#e6d6b8] italic">
             {modePicksTile(props.mode) ? t('hud.pickTile') : t('hud.pick')}
           </span>
-          <button className="f-btn !min-h-10 !px-3 !text-[0.8rem]" onClick={props.onCancel}>
+          <button className="f-btn !min-h-11 !px-3 !text-[0.8rem]" onClick={props.onCancel}>
             <Icon name="close" size={14} /> {t('hud.cancel')} <span className="f-key">Esc</span>
           </button>
         </div>
@@ -352,6 +358,7 @@ export const ActionBar = memo(function ActionBar(props: {
             const tg = err ? [] : spellTargets(s, h, sp.id);
             const ok = !err && tg.length > 0;
             const used = h.usedSpells.includes(sp.id);
+            const why = err ?? (ok ? null : 'err.noSpellTarget');
             return (
               <button
                 key={sp.id}
@@ -362,12 +369,13 @@ export const ActionBar = memo(function ActionBar(props: {
                   setMenu(null);
                   props.onCast(sp.id);
                 }}
-                title={err ? t(err) : !ok ? t('err.noSpellTarget') : undefined}
+                title={why ? t(why) : undefined}
               >
                 <SpellArt id={sp.id} size={44} className={ok ? '' : '[&>img]:opacity-50 [&>img]:grayscale'} />
                 <span className="min-w-0">
                   <span className={`block text-[0.85rem] ${used ? 'line-through opacity-60' : ''}`}>{t(`spell.${sp.id}.name`)}</span>
                   <span className="block font-[family-name:var(--font-book)] text-[0.8rem] leading-snug font-normal tracking-normal text-[#a9987a]">{spellDesc(sp.id)}</span>
+                  {why && !used && <span className="block font-[family-name:var(--font-book)] text-[0.78rem] leading-snug font-normal tracking-normal text-[#ff9c86] italic">{t(why)}</span>}
                 </span>
               </button>
             );
@@ -420,12 +428,18 @@ export const ActionBar = memo(function ActionBar(props: {
           label keeps room for its longest word (French "Attaquer", English "Treasure") */}
       <div
         ref={tools}
-        className="f-panel pointer-events-auto grid w-full max-w-full grid-cols-[repeat(var(--cols),minmax(0,1fr))] items-stretch gap-0.5 px-1.5 py-2.5 min-[400px]:gap-1 [--fw:20px] min-[400px]:px-3 sm:flex sm:w-auto sm:flex-wrap sm:justify-center"
+        className="action-tools f-panel pointer-events-auto grid w-full max-w-full grid-cols-[repeat(var(--cols),minmax(0,1fr))] items-stretch gap-0.5 px-1.5 py-2.5 min-[400px]:gap-1 [--fw:20px] min-[400px]:px-3 sm:flex sm:w-auto sm:flex-wrap sm:justify-center"
         style={{ '--cols': shown.length > 6 ? Math.ceil(shown.length / 2) : Math.max(1, shown.length) } as CSSProperties}
         role="toolbar"
         aria-label={t('hud.yourTurn')}
       >
         {!heroesTurn && <p className="f-title col-span-full px-6 py-3 text-center text-[#ffcf8a]">{s.phase === 'enemies' ? t('hud.enemyTurn') : ''}</p>}
+        {/* over the greyed row rather than in its place: the bar keeps its size, and nothing jumps */}
+        {props.foes && heroesTurn && (
+          <p className="f-title anim-fade pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[radial-gradient(ellipse_at_center,rgba(10,7,5,0.9),rgba(10,7,5,0.55))] px-4 text-center text-[1.05rem] text-[#ffb08a]">
+            {t('hud.enemyTurn')}
+          </p>
+        )}
         {shown.map((b) => {
             const on = live && b.enabled;
             const reason = !on && b.reason ? t(b.reason) : '';
@@ -434,12 +448,17 @@ export const ActionBar = memo(function ActionBar(props: {
             return (
               <button
                 key={b.id}
-                className={`f-socket f-slot group relative h-auto min-h-[60px] min-w-0 px-0.5 py-2 text-[0.64rem] tracking-[0.01em] ${shown.length === 6 ? 'max-[400px]:text-[0.6rem]' : ''} sm:min-w-[84px] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
-                disabled={!on}
+                className={`f-socket f-slot group relative h-auto min-h-[60px] last:col-end-[-1] min-w-0 px-0.5 py-2 text-[0.66rem] tracking-[0.01em] max-[400px]:tracking-[-0.02em] sm:min-w-[84px] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
+                disabled={!live}
+                aria-disabled={!on || undefined}
                 aria-pressed={b.id === 'attack' || b.id === 'spells' || b.id === 'belt' ? pressed : undefined}
                 aria-label={`${b.label}${b.badge != null ? ` ×${b.badge}` : ''}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
-                onClick={() => {
-                  if (b.id === 'spells' || b.id === 'belt') {
+                onClick={(e) => {
+                  if (!on) {
+                    props.onRefused(reason);
+                    // a click leaves the keys to the board (Space ends the turn)
+                    if (e.detail > 0) e.currentTarget.blur();
+                  } else if (b.id === 'spells' || b.id === 'belt') {
                     const id = b.id;
                     if (props.mode) props.onCancel();
                     setMenu((v) => (v === id ? null : id));
@@ -451,7 +470,7 @@ export const ActionBar = memo(function ActionBar(props: {
                   <span className="relative">
                     <Icon name={b.icon} size={24} />
                     <span
-                      className="f-num absolute -top-1.5 -right-2.5 min-w-[1.05rem] rounded-full bg-[#7a2e10] px-1 text-center text-[0.62rem] leading-[1.05rem] tracking-normal text-[#ffe2b0] shadow-[0_0_0_1px_#2a1208,0_0_6px_rgba(255,120,40,0.45)] group-disabled:opacity-50"
+                      className="f-num absolute -top-1.5 -right-2.5 min-w-[1.05rem] rounded-full bg-[#7a2e10] px-1 text-center text-[0.66rem] leading-[1.05rem] tracking-normal text-[#ffe2b0] shadow-[0_0_0_1px_#2a1208,0_0_6px_rgba(255,120,40,0.45)] group-aria-disabled:opacity-50"
                       aria-hidden="true"
                     >
                       {b.badge}
@@ -461,8 +480,8 @@ export const ActionBar = memo(function ActionBar(props: {
                   <Icon name={b.icon} size={24} />
                 )}
                 <span className="line-clamp-2 max-w-[86px] text-center leading-[1.15] text-balance whitespace-normal">
-                  <span className="sm:hidden">{b.short ?? b.label}</span>
-                  <span className="hidden sm:inline">{b.label}</span>
+                  <span className="sm:hidden [@media(max-height:520px)]:inline">{b.short ?? b.label}</span>
+                  <span className="hidden sm:inline [@media(max-height:520px)]:hidden">{b.label}</span>
                 </span>
                 {b.code && <span className="f-key absolute top-1 right-1 hidden opacity-80 lg:inline-flex">{b.code === keyOf('end') ? '␣' : keyLabel(b.code)}</span>}
                 <span

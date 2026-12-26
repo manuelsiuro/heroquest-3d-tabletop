@@ -139,7 +139,7 @@ const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
         </span>
         {/* desktops: the level’s name beside the ring */}
         <span className="hidden min-w-0 flex-col leading-tight lg:flex">
-          <span className="f-kicker !text-[0.58rem] !tracking-[0.2em]">{t('dread.name')}</span>
+          <span className="f-kicker !text-[0.66rem] !tracking-[0.2em]">{t('dread.name')}</span>
           <span className="f-title text-[0.82rem]" style={{ color }}>
             <span aria-hidden="true" className="mr-1">{TIDE_MARK[level]}</span>
             {name}{' '}
@@ -172,7 +172,7 @@ const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
               {TIDE_EFFECTS.map((e) => {
                 const on = level >= e.level;
                 return (
-                  <li key={e.effect} className={`flex items-start gap-2 ${on ? '' : 'opacity-55'}`}>
+                  <li key={e.effect} className={`flex items-start gap-2 ${on ? '' : 'opacity-75'}`}>
                     <span className="f-num w-7 shrink-0 text-right text-[0.78rem]" style={{ color: on ? TIDE_COLORS[e.level] : '#8f8068' }}>
                       {e.from}+
                     </span>
@@ -181,9 +181,9 @@ const TIDE_MARK = ['○', '◔', '◑', '▲'] as const;
                 );
               })}
             </ul>
-            <p className="f-kicker !text-[0.6rem] !tracking-[0.2em]">{t('hud.tide.rises')}</p>
+            <p className="f-kicker !text-[0.66rem] !tracking-[0.2em]">{t('hud.tide.rises')}</p>
             <p className="mb-2 text-[0.82rem] text-[#cdbb98]">{tr(tideRises())}</p>
-            <p className="f-kicker !text-[0.6rem] !tracking-[0.2em]">{t('hud.tide.falls')}</p>
+            <p className="f-kicker !text-[0.66rem] !tracking-[0.2em]">{t('hud.tide.falls')}</p>
             <ul className="grid grid-cols-[auto_1fr] gap-x-2 text-[0.82rem] text-[#cdbb98]">
               {TIDE_FALLS.map((f) => (
                 <li key={f.key} className="contents">
