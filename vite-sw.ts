@@ -9,17 +9,18 @@ function walk(dir: string): string[] {
 }
 
 /**
- * The catalogue's files the game loads (creatures' models, finds' pictures), each with a short hash
+ * The catalogue's files the game loads (creatures' models, finds' models and pictures), each with a short hash
  * of its content. The game puts it in the address (`?v=`, src/lib/catalogueUrl.ts), so a rebuilt
  * file is fetched again although the service worker keeps every model it has seen.
  */
 export function catalogueFiles(root: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [dir, ext] of [['bestiary', '.glb'], ['relics', '.webp']])
-    for (const f of readdirSync(join(root, dir)).sort())
-      if (f.endsWith(ext)) out[`${dir}/${f}`] = createHash('sha256').update(readFileSync(join(root, dir, f))).digest('hex').slice(0, 8);
+  for (const dir of ['bestiary', 'relics'])
+    for (const f of readdirSync(join(root, dir)).sort()) if (/\.(glb|webp)$/.test(f)) out[`${dir}/${f}`] = contentHash(join(root, dir, f));
   return out;
 }
+
+const contentHash = (file: string): string => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8);
 
 /** What they weigh together, in megabytes. */
 export const catalogueMb = (root: string): number => Math.round(Object.keys(catalogueFiles(root)).reduce((n, f) => n + statSync(join(root, f)).size, 0) / 1e6);
@@ -47,41 +48,82 @@ export function serviceWorker(): Plugin {
         .sort();
       const isMedia = (f: string) => f.endsWith('.glb') || f.endsWith('.ogg');
       const shellFiles = files.filter((f) => !isMedia(f));
-      const mediaFiles = files.filter(isMedia);
+      const media = Object.fromEntries(files.filter(isMedia).map((f) => [f, contentHash(join(out, f))]));
       const hash = createHash('sha256').update(SW);
       for (const f of shellFiles) hash.update(f).update(readFileSync(join(out, f)));
+      hash.update(JSON.stringify(media));
       const version = hash.digest('hex').slice(0, 12);
-      const shellAssets = ['./', ...shellFiles.map((f) => `./${f}`)];
-      const mediaAssets = mediaFiles.map((f) => `./${f}`);
-      const deepAssets = Object.entries(catalogueFiles(out)).map(([f, v]) => `./${f}?v=${v}`);
-      writeFileSync(
-        join(out, 'sw.js'),
-        SW.replace('__VERSION__', version)
-          .replace('__SHELL_ASSETS__', JSON.stringify(shellAssets))
-          .replace('__MEDIA_ASSETS__', JSON.stringify(mediaAssets))
-          .replace('__DEEP_ASSETS__', JSON.stringify(deepAssets)),
-      );
+      writeFileSync(join(out, 'sw.js'), swSource(version, ['./', ...shellFiles.map((f) => `./${f}`)], media, catalogueFiles(out)));
     },
   };
 }
+
+/** The worker of build `version`. `media` and `deep`: files under the site's root, each with a hash of its content. */
+export const swSource = (version: string, shell: string[], media: Record<string, string>, deep: Record<string, string>): string =>
+  SW.replace('__VERSION__', version)
+    .replace('__SHELL_ASSETS__', JSON.stringify(shell))
+    .replace('__MEDIA__', JSON.stringify(media))
+    .replace('__DEEP_ASSETS__', JSON.stringify(Object.entries(deep).map(([f, v]) => `./${f}?v=${v}`)));
 
 const SW = `// Generated at build time (vite-sw.ts): smart split PWA cache.
 // Lightweight App Shell precaches on install; heavy 3D models & music cache on demand.
 const CACHE = 'ashen-__VERSION__';
 const MEDIA_CACHE = 'ashen-media-v1';
 const SHELL_ASSETS = __SHELL_ASSETS__;
-const MEDIA_ASSETS = __MEDIA_ASSETS__;
+// the figures and the music, each with a hash of its content: kept under it (?v=), so a rebuilt file is fetched again
+const MEDIA = __MEDIA__;
+const MEDIA_ASSETS = Object.entries(MEDIA).map(([f, v]) => './' + f + '?v=' + v);
 // the catalogue's creatures and finds, each address with a hash of its content
 const DEEP_ASSETS = __DEEP_ASSETS__;
 
 const isDeep = (p) => p.includes('/bestiary/') || p.includes('/relics/');
 const isMediaUrl = (p) => p.endsWith('.glb') || p.endsWith('.ogg') || isDeep(p);
 
-/** Keeps a media file, and drops an older version of the same one. */
-async function keep(media, req, res) {
-  const url = new URL(typeof req === 'string' ? req : req.url, location.href);
-  if (isDeep(url.pathname)) await media.delete(url.pathname, { ignoreSearch: true, ignoreVary: true });
-  await media.put(req, res);
+/** The address a media file is kept under: with the hash of its content. */
+function addressOf(url) {
+  const u = new URL(url, location.href);
+  const file = u.pathname.slice(new URL('./', location.href).pathname.length);
+  if (!u.search && MEDIA[file]) u.search = '?v=' + MEDIA[file];
+  return u.href;
+}
+
+/** Keeps a media file, then drops any other version of the same one. */
+async function keep(media, url, res) {
+  await media.put(url, res);
+  for (const old of await media.keys(url, { ignoreSearch: true, ignoreVary: true })) if (old.url !== url) await media.delete(old);
+}
+
+/** The file as kept, if it is this version of it. One kept before addresses had a hash is looked into once. */
+async function kept(media, url) {
+  const hit = await media.match(url, { ignoreVary: true });
+  if (hit) return hit;
+  const u = new URL(url);
+  const v = u.searchParams.get('v');
+  const old = v && !isDeep(u.pathname) && (await media.match(u.origin + u.pathname, { ignoreVary: true }));
+  if (!old) return undefined;
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', await old.clone().arrayBuffer()));
+  if (![...sum].map((b) => b.toString(16).padStart(2, '0')).join('').startsWith(v)) return undefined;
+  await keep(media, url, old.clone());
+  return old;
+}
+
+/** A model, a picture or a loop: the one kept, else from the network (and kept), else, offline, an older one. */
+async function mediaFile(e) {
+  const url = addressOf(e.request.url);
+  const media = await caches.open(MEDIA_CACHE).catch(() => null);
+  if (!media) return fetch(e.request);
+  const hit = await kept(media, url).catch(() => undefined);
+  if (hit) return hit;
+  try {
+    const res = await fetch(url);
+    // a full disk only means it is fetched again next time
+    if (res.status === 200) e.waitUntil(keep(media, url, res.clone()).catch(() => {}));
+    return res;
+  } catch (err) {
+    const old = await media.match(url, { ignoreSearch: true, ignoreVary: true });
+    if (old) return old;
+    throw err;
+  }
 }
 
 /** The files a stored index.html loads (./assets/…), which must be stored with it. */
@@ -147,12 +189,12 @@ async function cacheAllOffline(source, assets) {
   let failed = 0;
   const post = () => source?.postMessage({ type: 'OFFLINE_PROGRESS', done, total, failed });
   post();
-  await pool(assets, 4, async (url) => {
+  await pool(assets, 4, async (asset) => {
     try {
-      const hit = await media.match(url, { ignoreVary: true });
-      if (!hit) {
+      const url = addressOf(asset);
+      if (!(await kept(media, url))) {
         const res = await fetch(url);
-        if (!res.ok) throw new Error(String(res.status));
+        if (res.status !== 200) throw new Error(String(res.status));
         await keep(media, url, res);
       }
     } catch {
@@ -175,16 +217,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (isMediaUrl(url.pathname)) {
-    // Persistent media cache: serve cached .glb/.ogg first, populate on first fetch
-    e.respondWith(
-      caches.open(MEDIA_CACHE).then(async (c) => {
-        const hit = await c.match(req, { ignoreVary: true });
-        if (hit) return hit;
-        const res = await fetch(req);
-        if (res.ok) void keep(c, req, res.clone());
-        return res;
-      }),
-    );
+    e.respondWith(mediaFile(e));
     return;
   }
   const key = req.mode === 'navigate' ? './index.html' : req;

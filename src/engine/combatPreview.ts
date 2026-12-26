@@ -9,8 +9,8 @@ import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { boardOfState, heroAtk, heroById, heroRanged, isConstruct, isUndead, meleeTargets, monsterById, rangedTargets } from './queries';
 import { spellDice, talentDice } from './growth';
-import { foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
-import type { GameState, HeroClass, SpellId } from './types';
+import { did, foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
+import type { GameState, HeroClass, HeroState, MonsterState, School, SpellId } from './types';
 
 export interface AttackPreview {
   atkDice: number;
@@ -28,6 +28,18 @@ export type SpellPreview = ({ landChance?: undefined; atkDice: number; defDice: 
 
 type Odds = Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance'>;
 
+/** What a creature's ways and the hero's finds make of a blow. */
+interface FoeWays {
+  /** What its hide and its bond with a school leave of the damage. */
+  take?: (damage: number) => number;
+  /** The chance (per cent) it slips the blow altogether. */
+  dodge?: number;
+  /** A wound burns it for this much more at once (a find's sear). */
+  sear?: number;
+  /** It gets up once more with this much Body. */
+  second?: number;
+}
+
 /** Binomial distribution P(X = k) for n fair trials with success probability p. */
 function binom(n: number, k: number, p: number): number {
   if (n <= 0) return k === 0 ? 1 : 0;
@@ -41,9 +53,13 @@ function binom(n: number, k: number, p: number): number {
  * Matches resolveAttack() in src/engine/combat.ts including the monotonic crit rule:
  * dice >= 3 && hits >= 3 && (hits === dice || at least one Star rolled).
  */
-export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0, foe: { take?: (damage: number) => number; dodge?: number } = {}): Odds {
+export function attackOdds(atkDice: number, defDice: number, targetBody: number, pierce = 0, foe: FoeWays = {}): Odds {
   // what a creature's hide leaves of a blow, and the chance it slips it altogether
   const take = foe.take ?? ((x: number) => x);
+  const sear = foe.sear ?? 0;
+  const fells = (dmg: number) => (foe.second ? dmg >= hp && sear >= foe.second : dmg > 0 && dmg + sear >= hp);
+  // (a foe the blow itself fells does not burn)
+  const dealt = (dmg: number) => dmg + (dmg > 0 && (dmg < hp || foe.second) ? sear : 0);
   const lands = 1 - (foe.dodge ?? 0) / 100;
   const n = Math.max(0, atkDice);
   const d = Math.max(0, defDice);
@@ -76,20 +92,28 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
       if (pCritGivenHits < 1) {
         const dmg = take(Math.max(0, hits - effective));
         const p = pairProb * (1 - pCritGivenHits) * lands;
-        avgDamage += p * dmg;
-        if (dmg >= hp) killChance += p;
+        avgDamage += p * dealt(dmg);
+        if (fells(dmg)) killChance += p;
       }
       if (pCritGivenHits > 0) {
         const dmg = take(Math.max(1, hits - effective) + CRIT_BONUS);
         const p = pairProb * pCritGivenHits * lands;
-        avgDamage += p * dmg;
-        if (dmg >= hp) killChance += p;
+        avgDamage += p * dealt(dmg);
+        if (fells(dmg)) killChance += p;
       }
     }
   }
 
   return { avgDamage, critChance: critChance * lands, killChance };
 }
+
+/** The ways of foe m, and what the hero's finds add to a wound (combat.ts heroWound), for a blow of `school`. */
+const waysOf = (h: HeroState, m: MonsterState, school: School | undefined): FoeWays => ({
+  take: (n) => soak(m, n, school, true),
+  dodge: traitsOf(m)?.dodge,
+  sear: soak(m, findSum(h, 'sear'), 'ember', false),
+  second: did(m, 'second') ? undefined : traitsOf(m)?.second,
+});
 
 /** Exact preview for a hero's weapon/bow attack against monster `targetId`. */
 export function previewAttack(s: GameState, heroId: HeroClass, targetId: string): AttackPreview | null {
@@ -105,7 +129,7 @@ export function previewAttack(s: GameState, heroId: HeroClass, targetId: string)
   const pierce = (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
   const fire = h.kindled;
   const defDice = foeDefence(s, m, ranged);
-  const odds = attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, fire ? 'ember' : undefined, true), dodge: traitsOf(m)?.dodge });
+  const odds = attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, fire ? 'ember' : undefined));
   return { atkDice, defDice, pierce, fire, ranged, ...odds };
 }
 
@@ -137,5 +161,5 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   const atkDice = spellDice(h, def);
   const pierce = (def.pierce ?? 0) + (h.trinket === 'cinder_ring' && isUndead(m) ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
   const defDice = foeDefence(s, m);
-  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, { take: (n) => soak(m, n, def.school, true), dodge: traitsOf(m)?.dodge }) };
+  return { atkDice, defDice, pierce, ...attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, def.school)) };
 }

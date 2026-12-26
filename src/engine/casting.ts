@@ -14,7 +14,7 @@ import type { FindId } from '../content/finds/finds';
 import { DELVE_ANSWER, findsBorne, hardenFloor, hardenQuest } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import { hashStr, rng } from '../lib/math';
-import { boardOf } from './board';
+import { boardOf, furnitureTiles } from './board';
 import { isRune, ownsFind } from './finds/carry';
 import { traderStock } from './market';
 import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
@@ -97,6 +97,9 @@ function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: 
   const b = boardOf(q);
   const taken = new Set([...monsters, ...q.chests, ...q.traps, ...(q.props ?? []), ...(q.pieces ?? []), ...(q.keys ?? []), ...(q.companion ? [q.companion] : [])].map((o) => o.y * b.w + o.x));
   if (q.exit) taken.add(q.exit[1] * b.w + q.exit[0]);
+  for (const [x, y] of q.start) taken.add(y * b.w + x);
+  // never over a chasm nor on embers, which foes keep off
+  for (const t of q.terrain ?? []) if (t.type === 'chasm' || t.type === 'embers') for (const [x, y] of furnitureTiles(t)) taken.add(y * b.w + x);
   for (const m of monsters.slice()) {
     if (story(m) || r() >= share) continue;
     const at = m.y * b.w + m.x;

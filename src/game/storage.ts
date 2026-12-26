@@ -6,6 +6,7 @@ import { parseWorldId, WILD_GEN } from '../content/world/ids';
 import type { Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
+import { isRaw, mendCampaign, mendGame, soundGame } from './saveCheck';
 import type { Settings } from './settings';
 
 /** Every key the game keeps in localStorage starts with this. */
@@ -91,15 +92,24 @@ export function onStorageError(fn: () => void): () => void {
   return () => storageErrorListeners.delete(fn);
 }
 
+/** With no storage at all (blocked by the browser) the player is told once, not at every step. */
+let toldBlocked = false;
+
 export function writeJSON(key: string, value: unknown): boolean {
   if (held(key)) return true;
+  const to = store();
   try {
-    store()?.setItem(key, JSON.stringify(value));
-    return true;
+    if (to) {
+      to.setItem(key, JSON.stringify(value));
+      return true;
+    }
+    if (toldBlocked) return false;
+    toldBlocked = true;
   } catch {
-    storageErrorListeners.forEach((f) => f());
-    return false;
+    // full, or refused
   }
+  storageErrorListeners.forEach((f) => f());
+  return false;
 }
 
 function remove(key: string) {
@@ -137,18 +147,26 @@ export interface QuestSave {
   wildGen?: number;
 }
 
-export const getActiveSlot = (): number => clampSlot(readJSON<number>(KEYS.activeSlot, 0));
+/**
+ * The slot this tab plays: read once, then its own. Another tab may change the stored one, and this
+ * one's progress must not land in that slot. (`of`: the storage it was read from.)
+ */
+let mine: { slot: number; of: Storage | null } | null = null;
+
+export const getActiveSlot = (): number => {
+  const of = store();
+  if (!mine || mine.of !== of) mine = { slot: clampSlot(readJSON<number>(KEYS.activeSlot, 0)), of };
+  return mine.slot;
+};
 
 export const setActiveSlot = (slot: number): number => {
   const s = clampSlot(slot);
+  if (!held(KEYS.activeSlot)) mine = { slot: s, of: store() };
   writeJSON(KEYS.activeSlot, s);
   return s;
 };
 
-export const loadCampaign = (slot = getActiveSlot()): Campaign | null => {
-  const c = readJSON<Campaign | null>(slotKeys(slot).campaign, null);
-  return c && c.v === 2 && Array.isArray(c.party) && Array.isArray(c.completed) ? c : null;
-};
+export const loadCampaign = (slot = getActiveSlot()): Campaign | null => mendCampaign(readJSON<unknown>(slotKeys(slot).campaign, null));
 export const saveCampaign = (c: Campaign, slot = getActiveSlot()) => writeJSON(slotKeys(slot).campaign, c);
 
 /** The generation of whatever makes a quest's board from its id (nothing: it is a written quest). */
@@ -160,14 +178,16 @@ const madeBy = (questId: string): Pick<QuestSave, 'delveGen' | 'wildGen'> =>
  * generator would come back as another map under the saved doors, chests and explored tiles (door
  * indices and all): treated as no save.
  */
-const playable = (q: QuestSave): boolean =>
-  Boolean(q.state && typeof q.state.questId === 'string' && q.state.v === 2) && Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen'] === gen);
+const playable = (q: unknown): q is QuestSave =>
+  isRaw(q) && isRaw(q.state) && typeof q.state.questId === 'string' && sameMaker(q as unknown as QuestSave) && soundGame(q.state);
+const sameMaker = (q: QuestSave): boolean => Object.entries(madeBy(q.state.questId)).every(([k, gen]) => q[k as 'delveGen' | 'wildGen'] === gen);
 
 export const loadQuest = (slot = getActiveSlot()): QuestSave | null => readQuest(slotKeys(slot).quest);
 
 function readQuest(key: string): QuestSave | null {
-  const q = readJSON<QuestSave | null>(key, null);
-  if (!q || !playable(q)) return null;
+  const q = readJSON<unknown>(key, null);
+  if (!playable(q)) return null;
+  q.state = mendGame(q.state);
   // validate chronicle log array entries so corrupt saves never crash Chronicle
   if (!Array.isArray(q.log)) q.log = [];
   else q.log = q.log.filter((item) => Boolean(item && typeof item === 'object' && 'id' in item && 'text' in item && item.text && typeof (item.text as { k?: unknown }).k === 'string'));
@@ -221,22 +241,46 @@ export function exportSaveData(): string {
   );
 }
 
-/** Reads an exported save into the active slot; false, and nothing changed, for one that is broken or from another version. */
+/** Reads an exported save into the active slot; false, and nothing changed, for one that is broken, from another version, or too big to store. */
 export function importSaveData(raw: string): boolean {
+  let data: unknown;
   try {
-    const data = JSON.parse(raw) as { version?: number; campaign?: Campaign | null; quest?: QuestSave | null; book?: object | null; settings?: Partial<Settings> };
-    if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return false;
-    const { campaign, quest } = data;
-    if (campaign && !(campaign.v === 2 && Array.isArray(campaign.party) && Array.isArray(campaign.completed))) return false;
-    if (quest && !playable(quest)) return false;
-    if (campaign) saveCampaign(campaign);
-    if (quest) saveQuest(quest);
-    else if (quest === null) clearQuest();
-    if (data.book && typeof data.book === 'object' && !Array.isArray(data.book)) writeJSON(KEYS.book, data.book);
-    if (data.settings && typeof data.settings === 'object') saveSettingsRaw(data.settings);
-    return true;
+    data = JSON.parse(raw);
   } catch {
     return false;
+  }
+  if (!isRaw(data) || data.version !== SAVE_VERSION) return false;
+  const campaign = data.campaign ? mendCampaign(data.campaign) : null;
+  if (data.campaign && !campaign) return false;
+  const quest = data.quest ?? null;
+  if (quest && !playable(quest)) return false;
+  const slot = slotKeys(getActiveSlot());
+  const was = [slot.campaign, slot.quest, KEYS.book, KEYS.settings].map((key) => [key, readRaw(key)] as const);
+  // (a quest under way first: it is the biggest, and what it replaces makes room)
+  if (data.quest === null) clearQuest();
+  const stored =
+    (!quest || saveQuest(quest as QuestSave)) &&
+    (!campaign || saveCampaign(campaign)) &&
+    (!isRaw(data.book) || writeJSON(KEYS.book, data.book)) &&
+    (!isRaw(data.settings) || saveSettingsRaw(data.settings));
+  if (!stored) for (const [key, v] of was) restoreRaw(key, v);
+  return stored;
+}
+
+const readRaw = (key: string): string | null => {
+  try {
+    return store()?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+};
+function restoreRaw(key: string, v: string | null) {
+  remove(key);
+  if (v === null || held(key)) return;
+  try {
+    store()?.setItem(key, v);
+  } catch {
+    /* it was there a moment ago */
   }
 }
 
