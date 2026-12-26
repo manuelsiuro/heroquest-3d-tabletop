@@ -128,7 +128,9 @@ exactly one model for each.
   the player gets a panel with Back and Try again.
 - `src/render/models/gltfRig.ts` turns a loaded model into a figure on the board: it plays
   the clips and adds the hit flash, the highlight ring, the contact shadow, the boss aura
-  and the ash dissolve. Figures off screen are not drawn.
+  and the ash dissolve; the setting's stage light, the rim of the base (the hero's colour; red
+  and notched for a foe), and the drive and knock-back of a blow. A blow lands at `STRIKE_AT` of
+  the attack clip (`models/motion.ts`). Figures off screen are not drawn.
 - A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`, which
   `npm run models` passes to Blender), a script in `blender/figures/`, and its place in the
   rules (`HeroClass` or `MonsterType` in `src/engine/types.ts`, then `src/content`).
@@ -182,7 +184,7 @@ Walls between the camera and the party sink to a knee-high stub (the cutaway sha
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
-squash to the stub's height. A doorway's stone frame is the end of its walls, so no wall post
+are cut a little above the stub (a secret one level with it); steles, dead trees and other tall things beyond the floor shrink (`bow`, `scene/cutaway.ts`). A doorway's stone frame is the end of its walls, so no wall post
 is built at its sides (it would poke through the frame's head), and an open door stops at 85°
 so its leaf stays clear of a side wall that starts at the jamb.
 
