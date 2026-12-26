@@ -70,6 +70,7 @@ function canLeave(s: GameState, o: Objective, h: HeroState): boolean {
       return s.collapse !== null;
     case 'slay':
     case 'seal':
+    case 'hold':
       return false;
   }
 }

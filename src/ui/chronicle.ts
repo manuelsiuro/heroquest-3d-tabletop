@@ -9,7 +9,7 @@ import { TALENT } from '../content/growth';
 import { TRINKET } from '../content/trinkets';
 import { LEVEL_BODY } from '../content/growth';
 import { foesAwake, monsterVisible, visibleOf } from '../engine/queries';
-import { BELT_ITEMS, type BeltItem, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, type ValuableId } from '../engine/types';
+import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, OPEN_AIR, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, heroName, monsterName, ref } from './text';
 import { goodsKey } from './goodsText';
@@ -74,6 +74,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
   };
   // a place of its own words: the gate of a graveyard, the quay of a drowned quarter
   const biome = questById(s.questId).biome;
+  const open = (OPEN_AIR as readonly Biome[]).includes(biome);
   for (const e of events) {
     // a search finds traps in an action of its own; traps found in a walk are the owl lens's
     if (e.t === 'step' && e.who.kind === 'hero') nar.stepped = e.who.id;
@@ -245,7 +246,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
         push(ref(e.key), 'danger');
         break;
       case 'free':
-        push(ref('log.free', { hero: heroName(e.hero), name: captiveName(s) }), 'victory');
+        push(ref(open ? 'log.free.road' : 'log.free', { hero: heroName(e.hero), name: captiveName(s) }), 'victory');
         break;
       case 'lead':
         push(ref('log.lead', { hero: heroName(e.hero), name: captiveName(s) }), 'info');
@@ -256,7 +257,7 @@ export function linesFor(events: GameEvent[], s: GameState, round = s.round, nar
       case 'escape':
         // out of a falling hall; by the gate of a graveyard, onto the quay of a drowned quarter
         push(
-          ref(s.collapse ? 'log.escapeCollapse' : biome === 'graveyard' || biome === 'sunken' ? `log.escape.${biome}` : 'log.escape', { who: actorName(s, e.who) }),
+          ref(s.collapse ? 'log.escapeCollapse' : biome === 'graveyard' || biome === 'sunken' ? `log.escape.${biome}` : open ? 'log.escape.road' : 'log.escape', { who: actorName(s, e.who) }),
           'victory'
         );
         break;

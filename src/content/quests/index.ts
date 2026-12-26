@@ -45,7 +45,7 @@ export function questById(id: string): QuestDef {
 
 function make(id: string): QuestDef | null {
   const world = parseWorldId(id);
-  if (world?.wild) return wildBoard(id, world.wild.land, world.level, validateQuest);
+  if (world?.wild) return wildBoard(id, world.wild.land, world.level, world.wild.seed, validateQuest);
   const place = world && WORLD_QUESTS.get(world.base);
   if (place) return { ...place, id, order: world.level };
   const spec = parseDelveId(id);

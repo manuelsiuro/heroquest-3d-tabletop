@@ -178,6 +178,7 @@ export function updateMonster(q: QuestDef, index: number, patch: Partial<Monster
   if (!next.phase2Summon?.length) delete next.phase2Summon;
   if (!next.key) delete next.key;
   if (!next.fixed) delete next.fixed;
+  if (!next.awake) delete next.awake;
   monsters[index] = next;
   return { ...q, monsters };
 }

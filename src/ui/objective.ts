@@ -31,6 +31,7 @@ export function objectiveProgress(s: GameState): string | null {
     if (m.aware && m.alive) return foeBodyLine(m);
     return t('objective.slay', { monster: tr(monsterName(m)) });
   }
+  if (o.kind === 'hold') return s.phase === 'won' ? null : t('objective.hold', { n: o.rounds - s.round + 1 });
   if (o.kind === 'rescue' && s.companion?.leader) return t('objective.ledBy', { hero: t(`hero.${s.companion.leader}.name`), name: tr(captiveName(s)) });
   if (o.kind === 'slay') {
     const m = s.monsters.find((mm) => mm.id === o.target || mm.name === o.target);

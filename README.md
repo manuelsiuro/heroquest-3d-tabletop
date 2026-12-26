@@ -85,6 +85,8 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
+| A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its case in `draft` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
+| An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `tests/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -339,17 +341,34 @@ four watches, meals, what each place's deed gave, and *facts*: short strings the
 add (`take:wolves`, `won:wolves`, `paid:wolves`) and everything else reads. `engine/journey.ts` is
 what the company does there: walk, camp, sleep, eat, pray, forage, dig.
 
-Its boards are ordinary quests under the open sky (the `village`, `forest` and `peaks` settings,
+Its boards are ordinary quests under the open sky (the `village`, `forest`, `peaks` and `streets` settings,
 `OPEN_AIR` in `engine/types.ts`), with ids that say all of it (`content/world/ids.ts`):
 `vale.<quest>@<level>` for a place's own, `wild.<land>@<level>.<seed>` for an ambush, made from its
-id like a delve floor (`content/world/wild.ts`). A `peaceful` board (the village) has no turns to
-fear and is left with `depart`.
+id like a delve floor. A `peaceful` board (the village) has no turns to fear and is left with `depart`.
+
+An ambush is a short, hard fight, not a quest. Its seed says what it asks (`wildKind`, `ids.ts`):
+
+| Kind | The company must | |
+| --- | --- | --- |
+| `break` | get one hero past the barricade to the far end | the rest of them close the road behind |
+| `hold` | last 7 rounds (8 from level 7), objective `hold` | three waves, from both ends of the road |
+| `slay` | kill the leader in his camp | his guards sleep until they see somebody |
+| `rescue` | free a carter and lead him to the far end | the best pay |
+| `toll` | carry the toll chest to the far end | always a find in it |
+
+The ground is `content/world/wildGround.ts`, three layouts a land: a ford, a clearing or a thicket;
+two ledges over a drop, a cleft with a rope bridge, or scree with one narrow saddle; crossroads, a
+square or a blocked street, among houses with lanes behind them. Everything else is `wild.ts`: who
+lies in wait (`RAIDERS`), how many (`FOES`), the attack dice they get on top of the level's (`EDGE`),
+and what it pays. Most foes are `awake`: they come at once. The numbers are tuned so that the test bot wins
+80 to 95% at every level and usually sees a hero or two go down; `npx tsx scripts/dev/valeRun.ts [seeds]
+[level…] [--only=<part of an id or kind>]` measures it by land, kind and level, and the vale's quests with it.
 
 East of the vale lies Varnhold, with a ruin over each of the campaign's ten chapters (a place's `story`).
 A chapter won, wherever it was played, is a `won:<chapter>` fact (`recall`) that opens the next ruin, and
 changes its own (`when` in `valeMap.ts`; its models are `render/models/ruins.ts`). A chapter begun on the
 map comes back to it (`World.chapter`, `setOutOn`, `fromMap`); from the camp's war table it is the same quest
-and counts the same. `scripts/dev/valeRun.ts` gives the bot's win rate on each.
+and counts the same.
 
 ## The Deep Vaults (generated floors) and big boards
 

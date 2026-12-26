@@ -66,7 +66,9 @@ export const captiveOf = (q: Pick<QuestDef, 'sidequests'>): string | undefined =
 export const captiveKey = (q: Pick<QuestDef, 'sidequests'> & { id?: string }): string => {
   const id = captiveOf(q);
   if (id) return `captive.${id}`;
-  if (q.id && parseWorldId(q.id)?.base === 'vale.burners') return 'companion.burner';
+  const place = q.id ? parseWorldId(q.id) : null;
+  if (place?.wild) return 'companion.carter';
+  if (place?.base === 'vale.burners') return 'companion.burner';
   return q.id === 'cartographer' ? 'companion.name' : 'side.prisoner.name';
 };
 
