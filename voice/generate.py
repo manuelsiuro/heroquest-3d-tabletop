@@ -96,13 +96,14 @@ def speak(m, job, k):
 def faults(job, m, wrong, ref_hz):
     out = [f'heard "{b}" for "{a}"' for a, b in wrong]
     n = len(words(job['text']))
-    if n > 6 and not 95 <= m['wpm'] <= 235:
+    # « l’auteur » counts for two words, so French seems faster than it is
+    if n > 6 and not 95 <= m['wpm'] <= (265 if job['lang'] == 'fr' else 235):
         out.append(f"{m['wpm']} words a minute")
     if m['longest'] > 1.3:
         out.append(f"a gap of {m['longest']} s")
     if m['clipped']:
         out.append('clipped')
-    if ref_hz and m['pitch'] and not 0.68 <= m['pitch'] / ref_hz <= 1.47:
+    if ref_hz and m['pitch'] and not 0.68 <= m['pitch'] / ref_hz <= 1.35:
         out.append(f"pitch {m['pitch']} Hz, its voice has {ref_hz}")
     return out
 

@@ -156,7 +156,7 @@ def sounds(ws, lang):
             w = re.sub('(ai|ei|é|è|ê)', 'e', w)
             w = plain(re.sub('e[nm](?=[^aeiouyn]|$)', 'an', w)).replace('h', '')
         else:
-            w = re.sub('^kn', 'n', w)
+            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new'}.get(w, re.sub('^kn', 'n', w))
             w = re.sub('(ei|ee|ea|ie)', 'i', plain(w))
             w = re.sub('e$', '', w)
         out.append(re.sub(r'(.)\1', r'\1', w))
@@ -176,6 +176,9 @@ def misheard(text, heard, lang):
         if op == 'equal':
             continue
         said, got = a[i:j], b[k:l]
+        # « son ombre » is said as « son nombre »
+        if lang == 'fr' and len(said) == len(got) and all(g == w or (g[0] in 'nzt' and g[1:] == w) for w, g in zip(said, got)):
+            continue
         if ''.join(said) == ''.join(got) or sounds(said, lang) == sounds(got, lang):
             continue
         named = any(p in n for w in said for p in [plain(w)] for n in names if len(p) > 2)

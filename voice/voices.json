@@ -99,7 +99,12 @@
     }
   },
   "pace": {
-    "narrator": 165
+    "narrator": 165,
+    "wendle": 165,
+    "priest": 165,
+    "stone": 130,
+    "ogre": 140,
+    "villain": 160
   },
   "refs": {
     "narrator": {
@@ -132,7 +137,7 @@
     },
     "shepherd": {
       "en": "Rain tomorrow. The ewes know it. They always know. Forty winters up here, and I have never once been right before a sheep.",
-      "fr": "Pluie demain. Les brebis le savent. Elles savent toujours. Quarante hivers là-haut, et pas une fois je n’ai eu raison avant une brebis."
+      "fr": "Pluie demain. Le troupeau le sait. Il sait toujours. Quarante hivers là-haut, et pas une fois je n’ai eu raison avant lui. Alors je regarde, et je me tais."
     },
     "burner": {
       "en": "I only went for water, and when I came back the fire was out and the door was open and nobody answered, and I called and I called until I had no voice left.",
@@ -314,11 +319,12 @@
       "role": "shepherd",
       "seed": 63,
       "pitch": [
-        95,
-        175
+        125,
+        200
       ],
       "name": "Old Cobb, dry and clipped",
-      "instruct": "A shepherd of nearly eighty, a man. Dry, thin, creaky old voice, weathered outdoors. Clipped, laconic, half swallowed, rural."
+      "instruct": "A shepherd of nearly eighty, a man. High, dry, creaky, cracked old voice with little breath, weathered outdoors. Clipped, laconic, rural, stubborn.",
+      "retune": 1
     },
     "burner-a": {
       "role": "burner",
@@ -334,11 +340,12 @@
       "role": "priest",
       "seed": 65,
       "pitch": [
-        80,
-        130
+        100,
+        150
       ],
       "name": "Brother Sorley, gentle and sly",
-      "instruct": "A country priest, a man of about fifty. Round, velvety, gentle low baritone, slow and soothing, with a sly smile behind the words."
+      "instruct": "A country priest, a man of about fifty. Round, smooth, gentle light baritone, soothing and musical, with a sly smile behind the words, almost a wink.",
+      "retune": 1
     },
     "innkeeper-a": {
       "role": "innkeeper",
@@ -395,11 +402,12 @@
       "role": "archivist",
       "seed": 71,
       "pitch": [
-        90,
-        150
+        128,
+        190
       ],
       "name": "Quill Ashby, courteous scholar",
-      "instruct": "An elderly scholar, a man of about seventy-five. Whispery, papery, refined voice, courteous full sentences, melancholy with dry wit, soft and careful."
+      "instruct": "An elderly scholar, a man of about seventy-five. Thin, reedy, light tenor voice, papery and refined, a slight quaver. Courteous full sentences, melancholy with dry wit, soft and careful.",
+      "retune": 1
     },
     "matron-a": {
       "role": "matron",

@@ -54,7 +54,7 @@ function pack(clear: boolean) {
   }
   writeFileSync(list, JSON.stringify(out) + '\n');
   console.log(`${take.length} lines from the takes, ${keep.length} kept, ${(bytes / 1e6).toFixed(1)} MB in public/voice`);
-  if (without.length) console.log(`${without.length} lines have no voice yet:\n${without.map((l) => `  ${l.lang}/${l.key}`).join('\n')}`);
+  if (without.length) console.log([`${without.length} lines have no voice yet:`, ...without.slice(0, 20).map((l) => `  ${l.lang}/${l.key}`), ...(without.length > 20 ? ['  …'] : [])].join('\n'));
 }
 
 if (process.argv[1]?.endsWith('pack.ts')) pack(process.argv.includes('--clear'));
