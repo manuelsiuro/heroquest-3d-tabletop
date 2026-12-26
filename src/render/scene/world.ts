@@ -9,6 +9,7 @@ import { ConsumableId, DX, DY, FolkDef, GameState, KeyColor, MonsterState, PropS
 import { folkHere } from '../../engine/folk';
 import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
+import type { Weather } from '../../content/world/weather';
 import { companionFigure } from '../../content/sidequests';
 import { createFx } from '../fx/fx';
 import { createPost, FpsGovernor, pickQuality } from '../post';
@@ -24,7 +25,7 @@ import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
 import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
-import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS } from '../biomes';
+import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS, underWeather } from '../biomes';
 import { FogOfWar } from './fog';
 import { OpenSky } from './sky';
 import { openGround } from './outside';
@@ -68,6 +69,8 @@ export interface WorldOptions {
   reducedMotion: boolean;
   shake: boolean;
   colorblind?: boolean;
+  /** The weather over an open-air board (content/world/weather.ts `weatherOver`). */
+  weather?: Weather;
   onPick(p: PickResult, kind: 'hover' | 'click'): void;
   onQuality?(q: Quality): void;
   onContextLost?(lost: boolean): void;
@@ -278,7 +281,7 @@ export class World {
     this.figs.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
     // the quest's setting: its stone, its light, its air (the mood owns the fog, sky and key light), at its hour
-    const biome = atHour(BIOME_DEFS[this.q.biome], s.hour);
+    const biome = underWeather(atHour(BIOME_DEFS[this.q.biome], s.hour), this.opts.weather);
     this.biome = biome;
     this.lights.setBiome(biome, biome.lamp);
     this.fog = new FogOfWar(b, biome.open ? biome.fog : undefined);
@@ -293,7 +296,8 @@ export class World {
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
     // a big board's air fills a window that follows the view (see followView), not the whole board
     const [aw, ah] = isBig(b) ? [AIR_WINDOW, AIR_WINDOW] : [b.w, b.h];
-    const motes = this.quality === 'low' ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
+    // (rain that hung still would be no rain)
+    const motes = this.quality === 'low' || (biome.air === 'rain' && this.opts.reducedMotion) ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
     if (motes) {
       this.air = new AirMotes(biome.air, biome.airColor, aw, ah, motes, b.w * 13 + b.h, this.fog);
       this.level.add(this.air.points);

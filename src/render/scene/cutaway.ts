@@ -54,8 +54,8 @@ export function tagCenter(g: THREE.BufferGeometry, cx: number, cz: number, drop:
 }
 
 /** mergeGeometries needs the same attribute set on every piece. */
-export function stripForMerge(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const keep = ['position', 'normal', 'uv', 'aCenter'];
+export function stripForMerge(g: THREE.BufferGeometry, colored = false): THREE.BufferGeometry {
+  const keep = ['position', 'normal', 'uv', 'aCenter', ...(colored ? ['color'] : [])];
   for (const name of Object.keys(g.attributes)) if (!keep.includes(name)) g.deleteAttribute(name);
   return g.index ? g.toNonIndexed() : g;
 }

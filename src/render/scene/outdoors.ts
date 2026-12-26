@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import { rng, smooth01, vnoise } from '../../lib/math';
 import { mergePlain } from '../geometry';
 import { radialTexture } from '../materials';
-import { building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
+import { asOneStone, building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
 import { boulder, fern, paintedMaterial, TREES, tuft, type TreeKind } from '../models/nature';
 import { columnFade, settle, stripForMerge, tagCenter } from './cutaway';
+import { deadStreets } from './deadStreets';
 import { earthMaterial, rockMaterial } from './environ';
 import { Kit } from './instances';
 import type { OutsideCtx, OutsideDressing } from './outside';
@@ -27,7 +28,7 @@ interface Plant {
 
 export function landOutside(ctx: OutsideCtx): OutsideDressing {
   const { b, rockTiles, quality, seed, fog, cut, open } = ctx;
-  const { land, trees } = ctx.biome.open!;
+  const { land, trees, houses } = ctx.biome.open!;
   const k = new Kit(fog, quality !== 'low');
   k.group.name = 'outside:land';
   const r = rng(seed + 907);
@@ -196,16 +197,24 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
   const built = new Map<BuildingMat, THREE.BufferGeometry[]>();
   const lights: NonNullable<OutsideDressing['lights']> = [];
   const smoke: Array<{ at: THREE.Vector3; tile: number }> = [];
-  open.scenery.forEach((s, n) => {
-    const [cx, cz] = [s.x + (s.w ?? 1) / 2 - hw, s.y + (s.h ?? 1) / 2 - hh];
-    const tile = s.y * b.w + s.x;
-    const made = building(s, seed + n * 17);
-    for (const [mat, g] of made.parts) {
-      g.translate(cx, 0, cz);
+  const raise = (parts: Map<BuildingMat, THREE.BufferGeometry>, cx: number, cz: number, y = 0) => {
+    for (const [kind, g] of parts) {
+      const mat = houses ? asOneStone(kind, g) : kind;
+      g.translate(cx, y, cz);
       tagCenter(g, cx, cz, 0);
       if (!built.has(mat)) built.set(mat, []);
       built.get(mat)!.push(g);
     }
+  };
+  if (houses) {
+    const isRock = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && !isFloor(x, y) && !plot[y * b.w + x];
+    for (const s of deadStreets({ w: b.w, h: b.h, isFloor, isRock }, BEYOND, seed)) raise(s.parts, s.x - hw, s.y - hh, Math.max(0, heightAt(s.x, s.y) - 0.08));
+  }
+  open.scenery.forEach((s, n) => {
+    const [cx, cz] = [s.x + (s.w ?? 1) / 2 - hw, s.y + (s.h ?? 1) / 2 - hh];
+    const tile = s.y * b.w + s.x;
+    const made = building(s, seed + n * 17);
+    raise(made.parts, cx, cz);
     for (const l of made.lights) {
       const lit = l.fire ? 1 : open.glow;
       // the tile it lights up is the one the heroes see it from
@@ -216,9 +225,12 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     for (const [x, y, z] of made.smoke) smoke.push({ at: new THREE.Vector3(cx + x, y, cz + z), tile });
   });
   for (const [mat, list] of built) {
-    const g = k.geo(mergePlainTagged(list));
+    const g = k.geo(mergePlainTagged(list, houses && mat === 'stone'));
     const skinOf = () => {
       const m = BUILDING_MATS[mat]().clone();
+      m.vertexColors = !!houses && mat === 'stone';
+      // plaster left to the weather for years
+      if (houses && mat === 'daub') m.color.multiplyScalar(0.7);
       if (mat === 'window') m.emissiveIntensity *= open.glow;
       return m;
     };
@@ -263,4 +275,4 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
 }
 
 /** One geometry out of pieces that carry their cutaway centre. */
-const mergePlainTagged = (list: THREE.BufferGeometry[]) => mergePlain(list.map(stripForMerge));
+const mergePlainTagged = (list: THREE.BufferGeometry[], colored?: boolean) => mergePlain(list.map((g) => stripForMerge(g, colored)));

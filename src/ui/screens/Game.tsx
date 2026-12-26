@@ -7,6 +7,8 @@ import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
 import { SKILLS } from '../../content/skills';
 import { Campaign, finishQuest } from '../../engine/campaign';
+import { worldOf } from '../../engine/journey';
+import { weatherOver } from '../../content/world/weather';
 import {
   activeHero,
   attackTargets,
@@ -183,6 +185,7 @@ export function Game(props: {
     tray: trayRef,
     state: sRef,
     settings,
+    weather: weatherOver(props.start.questId, quest.biome, worldOf(props.campaign).day),
     onPick: (p, k) => pickRef.current(p, k),
     onContextLost: (lost) => {
       if (lost) showToastRef.current(t('err.contextLost'));

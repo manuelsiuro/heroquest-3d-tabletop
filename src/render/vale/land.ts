@@ -39,12 +39,29 @@ export function roadLine(from: PlaceId, to: PlaceId): Pt[] {
   return t.a === from ? line : line.slice().reverse();
 }
 
+/** The lesser streets of Varnhold, off the roads that cross it: nobody travels them, but its houses stood along them. */
+const LANES: ReadonlyArray<Pt[]> = ([
+  [[99.6, 39.6], [105.6, 37.4], [112, 38.6], [118, 37.2], [124, 38.6]],
+  [[105.6, 37.4], [105, 41.4], [105.8, 45.4]],
+  [[112, 38.6], [111.4, 35.6], [110.2, 33], [109, 30.4]],
+  [[118, 37.2], [118.6, 41.6], [118.2, 45.3]],
+  [[98.4, 44], [98.2, 48.6], [99, 53.4], [99.6, 57.6]],
+  [[98.2, 48.6], [104.2, 50.6], [110, 51.6], [115.8, 51.4]],
+  [[104.2, 50.6], [105.2, 54.6], [105.4, 58]],
+  [[110, 51.6], [110.8, 55.6], [113, 58.4]],
+  [[121.4, 45.8], [122.8, 51.6], [120.6, 57]],
+] as Pt[][]).map((l) => sample(l, Math.ceil(l.length * 14)));
+/** Where they open into squares: the market's, with its fountain, and a small one with its statue. */
+export const SQUARES = [{ x: 112, y: 38.6, r: 2.5 }, { x: 104.2, y: 50.6, r: 1.7 }] as const;
+/** Every street of the city, lanes and roads, as lines of points. */
+export const streets = (): Pt[][] => [...LANES, ...[...LINES.values()].map((l) => l.filter(([x, y]) => cityAt(x, y) > 0.4)).filter((l) => l.length > 6)];
+
 const RIVER = sample([[63, 0], [62, 8], [55, 17], [47.5, 24], [44, 31], [35, 36], [28, 41.5], [17, 44], [8, 50], [0, 52]], 330);
 
 /** The flood over Varnhold's low streets, and the cleft the miners bridged. */
 export const LAKE = { x: 107, y: 65.4, r: 4.3 };
 export const CLEFT = sample([[109, 21], [113, 23.4], [117.5, 23], [123, 20.5]], 45);
-const lakeEdge = (x: number, y: number) => Math.hypot((x - LAKE.x) * 0.8, y - LAKE.y) - LAKE.r + (vnoise(x * 0.4, y * 0.4, 8) - 0.5) * 1.6;
+const lakeEdge = (x: number, y: number) => Math.hypot((x - LAKE.x) * 0.8, y - LAKE.y) - LAKE.r + (vnoise(x * 0.4, y * 0.4, 8) - 0.5) * 2.6 + (vnoise(x * 0.8, y * 0.8, 9) - 0.5) * 0.3;
 
 const bump = (x: number, y: number, cx: number, cy: number, r: number) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
 /** 0 in the lowland … 1 among the peaks. */
@@ -71,8 +88,10 @@ function reliefAt(x: number, y: number) {
 
 // ---- the fields, read off a grid two points to a tile
 const N = 2;
-const GW = SHEET.w * N + 1;
-const GH = SHEET.h * N + 1;
+/** The water's surface, under the level it was carved to. */
+const WATERLINE = 0.03;
+export const GW = SHEET.w * N + 1;
+export const GH = SHEET.h * N + 1;
 
 export interface Land {
   /** Height of the ground, in world units. */
@@ -84,6 +103,8 @@ export interface Land {
   cleft(x: number, y: number): number;
   /** Height of the flood's water. */
   lake: number;
+  /** How deep the water stands at each grid point (GW × GH; less than 0 on dry land). */
+  depth: Float32Array;
   mountain(x: number, y: number): number;
   /** The river's course with its water's height. */
   water: Array<{ at: Pt; y: number }>;
@@ -92,10 +113,10 @@ export interface Land {
 }
 
 export function surveyLand(): Land {
-  const all = [...LINES.values()].flat();
+  const all = [...LINES.values(), ...LANES].flat();
   let level = Infinity;
   const water = RIVER.map(([x, y]) => ({ at: [x, y] as Pt, y: (level = Math.min(level, floorAt(x, y) - 0.05)) }));
-  const [h, dRoad, dPlace, dRiver, dCleft] = [0, 0, 0, 0, 0].map(() => new Float32Array(GW * GH));
+  const [h, dRoad, dPlace, dRiver, dCleft, depth] = [0, 0, 0, 0, 0, 0].map(() => new Float32Array(GW * GH));
   const near = new Uint16Array(GW * GH);
   const REACH = 7;
   /** Each grid point's distance to a line of close points (up to REACH), and the nearest one's number. */
@@ -127,7 +148,8 @@ export function surveyLand(): Land {
       h[k] = mix(floorAt(x, y), reliefAt(x, y), smoothstep(0.8, 4.6, clear));
       h[k] = mix(water[near[k]].y - 0.1, h[k], smoothstep(0.35, 2.4, dRiver[k]));
       const shore = lakeEdge(x, y);
-      h[k] = mix(lake - 0.14, h[k], smoothstep(-0.8, 1.6, shore));
+      h[k] = mix(lake - 0.16, h[k], smoothstep(-1.6, 1.6, shore));
+      depth[k] = Math.max(dRiver[k] < 3 ? water[near[k]].y : -1, shore < 2 ? lake : -1) - WATERLINE - h[k];
       dRiver[k] = Math.min(dRiver[k], Math.max(0, shore));
       h[k] -= 0.75 * (1 - smoothstep(0.3, 1, dCleft[k]));
     }
@@ -150,7 +172,7 @@ export function surveyLand(): Land {
     const [p, q] = [line[best.n - 1], line[best.n + 1]];
     bridges.push({ at: line[best.n], y: water[best.w].y, turn: -Math.atan2(q[1] - p[1], q[0] - p[0]) });
   }
-  return { height: read(h), road: read(dRoad), place: read(dPlace), river: read(dRiver), cleft: read(dCleft), lake, mountain: peaks, water, bridges };
+  return { height: read(h), road: read(dRoad), place: read(dPlace), river: read(dRiver), cleft: read(dCleft), lake, depth, mountain: peaks, water, bridges };
 }
 
 /** Tilled ground round the village and the mill: a corner, two sides, the crop. */
@@ -174,13 +196,16 @@ export function woodAt(land: Land, x: number, y: number): number {
   return d * (1 - cityAt(x, y) * 0.9) * smoothstep(1, 2.4, land.cleft(x, y)) * smoothstep(0.7, 1.7, land.road(x, y)) * smoothstep(1.6, 3.6, land.place(x, y)) * smoothstep(0.7, 1.6, land.river(x, y));
 }
 
-/** The sheet's painted ground. */
+/** 0..1: how far the green has come back between the city's houses. */
+export const weedsAt = (x: number, y: number) => smoothstep(0.42, 0.68, vnoise(x * 0.2, y * 0.2, 51));
+
+/** The sheet's painted ground. (Bare rock and snow go by slope and height: `landMaterial` in ground.ts.) */
 export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   const S = 6;
   const [low, lg] = makeCanvas(SHEET.w * S, SHEET.h * S);
   const img = lg.createImageData(low.width, low.height);
   const hex = (s: string) => new THREE.Color(s).convertLinearToSRGB().toArray().map((v) => v * 255);
-  const [MEADOW, DRY, MOSS, ROCK, DARK, SNOW, SAND, ASH, PIT] = ['#737e44', '#9c935a', '#465130', '#77705f', '#565248', '#e8edf4', '#a8925f', '#625e56', '#16130f'].map(hex);
+  const [MEADOW, DRY, MOSS, ROCK, SAND, ASH, WEED, CHAR, PIT] = ['#737e44', '#9c935a', '#465130', '#77705f', '#857a52', '#6f695e', '#5d6638', '#3a3531', '#16130f'].map(hex);
   const c = [0, 0, 0];
   const to = (b: number[], t: number) => {
     for (let k = 0; k < 3; k++) c[k] = mix(c[k], b[k], t);
@@ -188,18 +213,18 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   for (let j = 0; j < low.height; j++)
     for (let i = 0; i < low.width; i++) {
       const [x, y] = [(i + 0.5) / S, (j + 0.5) / S];
-      const h = land.height(x, y);
       const n = vnoise(x * 0.7, y * 0.7, 31);
-      const steep = Math.hypot(land.height(x + 0.5, y) - h, land.height(x, y + 0.5) - h) * 5;
       const m = land.mountain(x, y);
       c.splice(0, 3, ...MEADOW);
       to(DRY, smoothstep(0.35, 0.8, vnoise(x * 0.13, y * 0.13, 33)) * 0.75);
       to(MOSS, Math.min(1, woodAt(land, x, y) * 1.1));
       to(ROCK, smoothstep(0.22, 0.55, m + (n - 0.5) * 0.25));
-      to(ASH, Math.min(1, cityAt(x, y) * (0.72 + n * 0.5)));
-      to(DARK, smoothstep(0.6, 1.9, steep) * 0.7);
-      to(SNOW, smoothstep(1.5, 1.75, h + (n - 0.5) * 0.5) * (1 - smoothstep(1.5, 2.6, steep) * 0.85));
-      to(SAND, 1 - smoothstep(0.6, 1.5, land.river(x, y) + (n - 0.5) * 0.7));
+      const c1 = cityAt(x, y);
+      to(ASH, Math.min(1, c1 * (0.72 + n * 0.5)));
+      // away from its streets the city goes back to weeds, but where it burned
+      to(WEED, c1 * weedsAt(x, y) * smoothstep(1, 2.2, land.road(x, y)) * 0.85);
+      to(CHAR, c1 * smoothstep(0.62, 0.8, vnoise(x * 0.24, y * 0.24, 52)) * 0.6);
+      to(SAND, 1 - smoothstep(0.5, 1.3, land.river(x, y) + (n - 0.5) * 0.9));
       to(PIT, 1 - smoothstep(0.35, 1.05, land.cleft(x, y)));
       const k = (j * low.width + i) * 4;
       const tone = 0.9 + n * 0.2;
@@ -242,24 +267,36 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
       line.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.stroke();
     }
-  // the king's road and the city's streets: worn paving over the earth
-  for (const line of LINES.values())
-    for (const [x, y] of line) {
-      const worn = cityAt(x, y);
-      if (worn < 0.05) continue;
-      g.fillStyle = `rgba(112,106,96,${(worn * 0.6).toFixed(2)})`;
-      g.beginPath();
-      g.arc(x, y, 0.34, 0, 6.3);
-      g.fill();
-    }
-  for (const line of LINES.values())
-    for (const [x, y] of line)
-      for (let k = 0; k < 4; k++) {
-        const [px, py] = [x + (r() - 0.5) * 0.62, y + (r() - 0.5) * 0.62];
-        if (r() > cityAt(px, py) * 1.1) continue;
-        g.fillStyle = `rgba(${r() < 0.5 ? '98,93,85' : '134,127,115'},0.6)`;
-        g.fillRect(px - 0.09, py - 0.07, 0.17, 0.13);
-      }
+  // the city's streets: a dark gutter, worn paving, its stones
+  const paved = streets();
+  const disc = (x: number, y: number, rad: number, style: string) => {
+    g.fillStyle = style;
+    g.beginPath();
+    g.arc(x, y, rad, 0, 6.3);
+    g.fill();
+  };
+  for (const [wide, tone, alpha] of [[0.56, '52,47,42', 0.5], [0.44, '133,126,113', 0.8]] as const) {
+    for (const line of paved) for (const [x, y] of line) disc(x, y, wide, `rgba(${tone},${(alpha * smoothstep(0.3, 0.8, cityAt(x, y))).toFixed(2)})`);
+    for (const q of SQUARES) disc(q.x, q.y, q.r + wide - 0.44, `rgba(${tone},${alpha})`);
+  }
+  const stone = (x: number, y: number, turn: number) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(turn);
+    const k = r();
+    g.fillStyle = k < 0.4 ? 'rgba(88,82,73,0.7)' : k < 0.8 ? 'rgba(158,150,134,0.7)' : 'rgba(96,104,66,0.6)';
+    g.fillRect(-0.07, -0.05, 0.14, 0.1);
+    g.restore();
+  };
+  for (const line of paved)
+    line.forEach(([x, y], n) => {
+      const [px, py] = line[Math.max(0, n - 1)];
+      const turn = Math.atan2(y - py, x - px);
+      if (n) for (let k = -2; k <= 2; k++) for (const s of [0.25, 0.75]) if (r() < 0.75 * cityAt(x, y)) stone(px + (x - px) * s - Math.sin(turn) * k * 0.17, py + (y - py) * s + Math.cos(turn) * k * 0.17, turn);
+    });
+  for (const q of SQUARES)
+    for (let ring = 0.4; ring < q.r; ring += 0.19)
+      for (let a = 0; a < 6.28; a += 0.2 / ring) if (r() < 0.7) stone(q.x + Math.cos(a) * ring, q.y + Math.sin(a) * ring, a + 1.57);
   // trodden earth where people live and meet
   for (const p of PLACE_IDS) {
     const { x, y, village } = PLACES[p];
@@ -278,7 +315,20 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
 export function landMeshes(land: Land, foot: number): { top: THREE.BufferGeometry; edge: THREE.BufferGeometry } {
   const top = new THREE.PlaneGeometry(SHEET.w * UNIT, SHEET.h * UNIT, GW - 1, GH - 1).rotateX(-Math.PI / 2);
   const pos = top.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setY(i, land.height(pos.getX(i) / UNIT + SHEET.w / 2, pos.getZ(i) / UNIT + SHEET.h / 2));
+  const uv = top.attributes.uv;
+  const peak = new Float32Array(pos.count);
+  const r = rng(61);
+  for (let i = 0; i < pos.count; i++) {
+    let [x, y] = [pos.getX(i) / UNIT + SHEET.w / 2, pos.getZ(i) / UNIT + SHEET.h / 2];
+    const m = land.mountain(x, y);
+    const [sx, sy] = [(r() - 0.5) * 0.36, (r() - 0.5) * 0.36];
+    // the grid is shaken among the peaks, or their slopes would show its rows as stripes
+    if (m > 0.2 && x > 0 && x < SHEET.w && y > 0 && y < SHEET.h) [x, y] = [x + sx, y + sy];
+    pos.setXYZ(i, (x - SHEET.w / 2) * UNIT, land.height(x, y), (y - SHEET.h / 2) * UNIT);
+    uv.setXY(i, x / SHEET.w, 1 - y / SHEET.h);
+    peak[i] = m;
+  }
+  top.setAttribute('peak', new THREE.BufferAttribute(peak, 1));
   top.computeVertexNormals();
 
   const rim: Pt[] = [];
@@ -312,9 +362,10 @@ export function landMeshes(land: Land, foot: number): { top: THREE.BufferGeometr
   return { top, edge };
 }
 
-/** The river's surface: a ribbon a little wider than its bed. */
+/** The river's surface: a ribbon a little wider than its bed; its uv runs with the stream, in tiles. */
 export function riverMesh(land: Land): THREE.BufferGeometry {
   const p: number[] = [];
+  const uv: number[] = [];
   const idx: number[] = [];
   land.water.forEach(({ at: [x, y], y: h }, n, all) => {
     const [q, s] = [all[Math.max(0, n - 1)].at, all[Math.min(all.length - 1, n + 1)].at];
@@ -322,12 +373,14 @@ export function riverMesh(land: Land): THREE.BufferGeometry {
     const [nx, ny] = [-(s[1] - q[1]) / len, (s[0] - q[0]) / len];
     for (const side of [-1.3, 1.3]) {
       const [wx, wz] = toWorld(Math.min(SHEET.w, Math.max(0, x + nx * side)), Math.min(SHEET.h, Math.max(0, y + ny * side)));
-      p.push(wx, h - 0.03, wz);
+      p.push(wx, h - WATERLINE, wz);
+      uv.push(side, n / 3);
     }
     if (n) idx.push(n * 2 - 2, n * 2, n * 2 - 1, n * 2 - 1, n * 2, n * 2 + 1);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -336,6 +389,6 @@ export function riverMesh(land: Land): THREE.BufferGeometry {
 /** The flood's surface: a sheet of water a little wider than its shore, which hides the rim. */
 export function lakeMesh(land: Land): THREE.BufferGeometry {
   const [x, z] = toWorld(LAKE.x, LAKE.y);
-  const r = (LAKE.r + 1.6) * UNIT;
-  return new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2).scale(1.25, 1, Math.min(1, ((SHEET.h - LAKE.y) * UNIT) / r)).translate(x, land.lake - 0.03, z);
+  const r = (LAKE.r + 2.2) * UNIT;
+  return new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2).scale(1.25, 1, Math.min(1, ((SHEET.h - LAKE.y) * UNIT) / r)).translate(x, land.lake - WATERLINE, z);
 }

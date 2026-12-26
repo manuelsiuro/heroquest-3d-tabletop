@@ -12,7 +12,7 @@ import { lumpy } from './nature';
 
 type Geo = THREE.BufferGeometry;
 
-export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'stone' | 'mossy' | 'earth' | 'canvas' | 'iron' | 'window' | 'fire';
+export type BuildingMat = 'daub' | 'timber' | 'plank' | 'thatch' | 'slate' | 'stone' | 'mossy' | 'earth' | 'canvas' | 'iron' | 'window' | 'fire' | 'brick' | 'soot' | 'char' | 'cloth';
 
 /** `window` and `fire` glow: windows by the hour, a fire always. */
 export const BUILDING_MATS: Record<BuildingMat, () => THREE.MeshStandardMaterial> = {
@@ -28,7 +28,26 @@ export const BUILDING_MATS: Record<BuildingMat, () => THREE.MeshStandardMaterial
   iron: () => metalMaterial('blackiron'),
   window: () => glowMaterial('#ffb45a', 1.6),
   fire: () => glowMaterial('#ff7a2a', 3),
+  // the dead city's
+  brick: () => stoneMaterial('#8a6a5a'),
+  soot: () => stoneMaterial('#4a4540'),
+  char: () => stoneMaterial('#2a2522'),
+  cloth: () => clothMaterial('#8a2f26'),
 };
+
+/** Stones that differ in colour alone can share one mesh and material (its `vertexColors` on), tinted against the plain one. */
+const STONES: Partial<Record<BuildingMat, string>> = { stone: '#8a8478', mossy: '#747a68', brick: '#8a6a5a', soot: '#4a4540', char: '#2a2522' };
+/** Tints a piece of any stone so that the plain one's material can wear it; tells which material it takes now. */
+export function asOneStone(m: BuildingMat, g: Geo): BuildingMat {
+  const hue = STONES[m];
+  if (!hue) return m;
+  const [c, base] = [new THREE.Color(hue), new THREE.Color(STONES.stone)];
+  const n = g.attributes.position.count;
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) out.set([c.r / base.r, c.g / base.g, c.b / base.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  return 'stone';
+}
 
 export interface Building {
   parts: Map<BuildingMat, Geo>;

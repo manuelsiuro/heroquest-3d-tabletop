@@ -9,7 +9,7 @@ import { rng } from '../../lib/math';
 type Geo = THREE.BufferGeometry;
 
 /** Colours a geometry's vertices: `foot` at its lowest point to `color` at its top, a little uneven. */
-function paint(g: Geo, color: string, foot = color, seed = 1, uneven = 0.12): Geo {
+export function paint(g: Geo, color: string, foot = color, seed = 1, uneven = 0.12): Geo {
   const n = plain(g);
   const r = rng(seed);
   const pos = n.attributes.position;

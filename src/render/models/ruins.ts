@@ -1,13 +1,16 @@
 // What is left of Varnhold, for the vale's map (render/vale): a broken watchtower, crypts, a pit
 // wheel, the smoking forge, drowned roofs, the archive's porch, the stewards' hall and its rubble, the
-// citadel, and the dead city's houses and wall. Built like buildings.ts: merged meshes by material,
+// citadel, the city's wall and its dead houses (deadHouses.ts), and the survivors' camp. Built like buildings.ts: merged meshes by material,
 // front to +Z. A name ending in `Fire` is the light of the one before it, set apart so it can go out.
 
 import * as THREE from 'three';
 import { Mason, type Building } from './buildings';
+import { blocks, DEAD, DEAD_KINDS } from './deadHouses';
 import { lumpy } from './nature';
 
-export const RUIN_KINDS = ['tower', 'wall', 'crypt', 'lamp', 'lampFire', 'shell', 'bell', 'grave', 'pithead', 'forge', 'forgeFire', 'drowned', 'archive', 'hall', 'rubble', 'citadel', 'citadelFire'] as const;
+export const RUIN_KINDS = [...DEAD_KINDS, 'tower', 'wall', 'crypt', 'lamp', 'lampFire', 'bell', 'grave', 'pithead', 'forge', 'forgeFire', 'drowned', 'archive', 'hall', 'rubble', 'citadel', 'citadelFire',
+  // the survivors' camp before the gate
+  'campfire', 'pyre', 'palisade', 'awning', 'banner', 'stores'] as const;
 export type RuinKind = (typeof RUIN_KINDS)[number];
 
 /** A wall along X from x0 to x1, its top broken into steps between `low` and `high`. */
@@ -33,14 +36,6 @@ function roof(m: Mason, w: number, d: number, y: number, rise: number, turned = 
   m.add('stone', turn(new THREE.BoxGeometry(0.14, 0.1, d + 0.3).translate(0, y + rise + 0.07, 0)));
 }
 
-/** Fallen blocks round a spot. */
-function blocks(m: Mason, n: number, w: number, d: number, size = 0.2, z = 0) {
-  for (let i = 0; i < n; i++) {
-    const s = size * (0.6 + m.r() * 0.9);
-    m.box('stone', s * 1.3, s, s, (m.r() - 0.5) * w, s * 0.35, z + (m.r() - 0.5) * d, [m.r() * 0.6, m.r() * 3, m.r() * 0.5]);
-  }
-}
-
 /** A round tower with a spire, for the citadel. */
 function spire(m: Mason, x: number, z: number, r: number, h: number) {
   m.add('stone', new THREE.CylinderGeometry(r * 0.9, r * 1.08, h, 10).translate(x, h / 2, z));
@@ -58,6 +53,7 @@ const CHIMNEYS: ReadonlyArray<[number, number, number]> = [[-0.95, -0.55, 2.9], 
 const TOPS: ReadonlyArray<[number, number, number, number]> = [[-1.7, 0.6, 0.42, 2.1], [1.7, 0.6, 0.42, 2.4], [-1.05, -0.8, 0.46, 3.3], [1.1, -0.9, 0.44, 2.9], [0, -0.5, 0.62, 4.6]];
 
 const BUILD: Record<RuinKind, (m: Mason, w: number, d: number) => void> = {
+  ...DEAD,
   tower: (m) => {
     m.add('stone', new THREE.CylinderGeometry(0.78, 0.98, 2.1, 12).translate(0, 1.05, 0));
     // the broken crown: a ring of courses, higher on one side
@@ -88,17 +84,6 @@ const BUILD: Record<RuinKind, (m: Mason, w: number, d: number) => void> = {
     m.add('stone', new THREE.ConeGeometry(0.28, 0.2, 4).rotateY(Math.PI / 4).translate(0, 1.25, 0));
   },
   lampFire: (m) => m.box('fire', 0.16, 0.2, 0.16, 0, 1.02, 0),
-  shell: (m, w, d) => {
-    const [x, z] = [w / 2 - 0.35, d / 2 - 0.45];
-    const tall = 0.6 + m.r() * 0.7;
-    broken(m, -x, x, -z, tall * 0.6, tall * 1.35);
-    broken(m, -x, x, z, 0.15, tall * 0.8);
-    broken(m, -z, z, -x, tall * 0.4, tall, 0.2, true);
-    broken(m, -z, z, x, tall * 0.25, tall * 0.9, 0.2, true);
-    // a few charred rafters still span it
-    if (m.r() < 0.28) for (let i = 0; i < 3; i++) m.box('timber', 0.08, 0.08, z * 2.1, -x * 0.5 + i * x * 0.45, tall * 0.8, 0, [0.12 * (m.r() - 0.5), 0, 0]);
-    blocks(m, 5, w, d, 0.17);
-  },
   bell: (m) => {
     for (const s of [-1, 1]) {
       m.box('timber', 0.1, 1.5, 0.1, s * 0.45, 0.75, 0);
@@ -187,6 +172,55 @@ const BUILD: Record<RuinKind, (m: Mason, w: number, d: number) => void> = {
   citadelFire: (m) => {
     const [x, z, r, h] = TOPS[TOPS.length - 1];
     m.box('fire', 0.2, 0.36, 0.08, x, h - 0.45, z + r * 0.92);
+  },
+  campfire: (m) => {
+    for (let i = 0; i < 8; i++) m.box('stone', 0.14, 0.12, 0.12, Math.cos(i * 0.785) * 0.3, 0.05, Math.sin(i * 0.785) * 0.3, [0, i, 0]);
+    for (let i = 0; i < 5; i++) m.add('char', new THREE.CylinderGeometry(0.035, 0.045, 0.42, 5).translate(0, 0.18, 0).rotateX(0.85).rotateY(i * 1.26));
+    m.smoke.push([0, 0.4, 0]);
+  },
+  pyre: (m) => {
+    // the great fire of Lastlight, laid crosswise, that is never let go out
+    for (let i = 0; i < 12; i++) m.box('stone', 0.24, 0.2, 0.2, Math.cos(i * 0.524) * 0.72, 0.08, Math.sin(i * 0.524) * 0.72, [0, i, 0]);
+    for (let k = 0; k < 4; k++) for (const s of [-1, 1]) m.add('char', new THREE.CylinderGeometry(0.07, 0.07, 1, 6).rotateX(Math.PI / 2).rotateY((k % 2) * (Math.PI / 2)).translate(k % 2 ? 0 : s * 0.3, 0.1 + k * 0.13, k % 2 ? s * 0.3 : 0));
+    for (let i = 0; i < 6; i++) m.add('timber', new THREE.CylinderGeometry(0.05, 0.06, 1.1, 5).translate(0, 0.5, 0).rotateX(0.5).translate(0, 0, -0.42).rotateY(i * 1.05));
+    m.smoke.push([0, 1.1, 0], [0.2, 1.3, 0.05]);
+  },
+  palisade: (m, w) => {
+    const n = Math.round(w / 0.17);
+    for (let i = 0; i < n; i++) {
+      const [x, h] = [((i + 0.5) / n - 0.5) * w, 0.75 + m.r() * 0.2];
+      const lean = (m.r() - 0.5) * 0.12;
+      m.add('timber', new THREE.CylinderGeometry(0.075, 0.085, h, 6).translate(0, h / 2, 0).rotateZ(lean).translate(x, 0, 0));
+      m.add('plank', new THREE.ConeGeometry(0.075, 0.17, 6).translate(0, h + 0.08, 0).rotateZ(lean).translate(x, 0, 0));
+    }
+    m.box('plank', w, 0.06, 0.04, 0, 0.42, 0.1);
+  },
+  awning: (m, w, d) => {
+    // a sheet over poles: the kitchen, the sick, whatever needs a roof
+    for (const x of [-1, 1]) for (const z of [-1, 1]) m.box('timber', 0.05, z < 0 ? 1 : 0.72, 0.05, (x * w) / 2 * 0.86, z < 0 ? 0.5 : 0.36, (z * d) / 2 * 0.8);
+    const g = new THREE.PlaneGeometry(w, d, 6, 4).rotateX(-Math.PI / 2);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setY(i, 0.88 - (pos.getZ(i) / d) * 0.3 - Math.cos((pos.getX(i) / w) * Math.PI) * 0.09);
+    g.computeVertexNormals();
+    m.add('canvas', g);
+    m.box('plank', w * 0.6, 0.05, 0.3, 0, 0.34, 0);
+    for (const s of [-1, 1]) m.box('timber', 0.05, 0.32, 0.26, s * w * 0.26, 0.17, 0);
+    m.add('iron', new THREE.SphereGeometry(0.12, 9, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(0.1, 0.5, 0));
+  },
+  banner: (m) => {
+    m.add('timber', new THREE.CylinderGeometry(0.03, 0.04, 2.2, 6).translate(0, 1.1, 0));
+    m.box('timber', 0.62, 0.04, 0.04, 0.2, 2.05, 0);
+    const g = new THREE.PlaneGeometry(0.5, 0.95, 4, 6).translate(0.24, 1.55, 0);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 9 + pos.getY(i) * 3) * 0.05);
+    g.computeVertexNormals();
+    m.add('cloth', g.clone().scale(1, 1, -1));
+    m.add('cloth', g);
+  },
+  stores: (m) => {
+    for (const [x, z, s] of [[-0.35, 0, 0.36], [0.06, -0.06, 0.32], [-0.18, 0.02, 0.28]]) m.box('plank', s, s, s, x, x === -0.18 ? 0.5 : s / 2, z, [0, x * 2, 0]);
+    for (const [x, z] of [[0.42, 0.1], [0.55, -0.2]]) m.add('plank', new THREE.CylinderGeometry(0.13, 0.12, 0.34, 9).translate(x, 0.17, z));
+    for (let i = 0; i < 3; i++) m.add('canvas', lumpy(new THREE.IcosahedronGeometry(0.14, 1), 0.2, i).scale(1.2, 0.7, 1).translate(-0.4 + i * 0.27, 0.08, 0.36));
   },
 };
 

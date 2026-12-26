@@ -798,6 +798,9 @@ const FLOORS: Record<FloorKind, FloorDef> = {
   street: { base: '#565e5a', alt: '#4a524e', grout: '#121a18', turn: true, uneven: 0.9, draw: street },
   ruined: { base: '#a8a296', alt: '#948e82', grout: '#1c1814', turn: true, uneven: 0.45, relief: 0.1, draw: ruinedMarble },
   // the open air (biomes.ts OpenAir)
+  cobbles: { base: '#857c6c', alt: '#716a5e', grout: '#26221c', turn: true, uneven: 0.8, draw: street },
+  scree: { base: '#a29d94', alt: '#8b857b', grout: '#57534c', turn: true, uneven: 0.6, draw: gravel },
+  flags: { base: '#8f8676', alt: '#7d7567', grout: '#1f1b16', turn: true, uneven: 0.5, relief: 0.1, draw: ruinedMarble },
   meadow: { base: '#63763a', alt: '#8a8a48', grout: '#414c26', turn: true, uneven: 0.7, draw: turf },
   moss: { base: '#4a5a30', alt: '#6a5a38', grout: '#2e361e', turn: true, uneven: 0.9, draw: turf },
   snow: { base: '#c4ccd4', alt: '#8c9298', grout: '#70767c', turn: true, uneven: 0.6, draw: snowfield },

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { paidReward } from '../../content/difficulty';
 import type { FindId } from '../../content/finds/finds';
 import { questById } from '../../content/quests';
+import { weatherOf } from '../../content/world/weather';
 import { BEDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
 import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, errands, explained, flee, makeCamp, nextErrand, questHere, returnBoard, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
@@ -131,7 +132,7 @@ export function ValeScreen(props: {
   const way = useMemo(() => (sel === w.at || w.ambush ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {
     lay();
-    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
+    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, weather: weatherOf(w.day), beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
     // `lay` reads the layout as it is
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [w, c.completed, way, walking, tall, quality]);
