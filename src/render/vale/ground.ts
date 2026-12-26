@@ -47,7 +47,9 @@ export function landMaterial(map: THREE.Texture, u: Skylight, veil: THREE.Textur
         // snow lies on what is level enough to hold it, lower on a snowy day
         float line = 1.34 - uSnow * 0.55;
         float lies = smoothstep(line, line + 0.22, vAt.y + (n - 0.5) * 0.5) * smoothstep(0.24, 0.5, vPeak + (n - 0.5) * 0.2) * smoothstep(0.38, 0.66, up + (n - 0.5) * 0.25);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.64, 0.71), lies * 0.95);
+        // and thinly over the lowland then, more of it nearer the mountains, blown together in patches
+        float thin = uSnow * smoothstep(0.44, 0.62, vnoise(at * 1.9 + 5.0) * 0.5 + n * 0.5 + vPeak * 0.35) * smoothstep(0.5, 0.85, up) * (0.34 + 0.4 * smoothstep(0.0, 0.3, vPeak));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.64, 0.71), max(lies * 0.95, thin));
         diffuseColor.rgb *= 1.0 - uRain * 0.22;
         float passing = smoothstep(0.52, 0.74, vnoise(vAt.xz * 0.42 + vec2(uTime * 0.035, uTime * 0.012)) * 0.7 + vnoise(vAt.xz * 1.1 + uTime * 0.03) * 0.3);
         float hid = texture2D(uVeil, onSheet(vAt.xz)).r;

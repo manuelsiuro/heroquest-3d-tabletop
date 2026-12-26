@@ -270,6 +270,8 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   };
   let seen: readonly PlaceId[] = [];
   let staged = '';
+  /** Whether the vale lies open, as seen from the Crown's fire. */
+  let fromCrown = false;
   const label = () => seen.forEach((p) => o.onLabel(p, ...onScreen(p)));
   const governor = o.auto ? new FpsGovernor(o.quality) : null;
   const resize = () => {
@@ -406,13 +408,14 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     clampGoal();
   };
 
-  if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__valeGl = renderer;
 
   return {
     show(s) {
-      if (s.seen !== seen) {
-        seen = s.seen;
-        clouds.uncover(seen, s.facts.includes('won:crown'));
+      // (all the trees of the vale at once are too many for the lesser qualities)
+      const wide = o.quality === 'high' && s.facts.includes('won:crown');
+      if (s.seen !== seen || wide !== fromCrown) {
+        [seen, fromCrown] = [s.seen, wide];
+        clouds.uncover(seen, wide);
         built.cull();
         life.settle(seen);
         lived = false;
@@ -445,10 +448,13 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
           heading = Math.atan2(ahead[0] - spot[0], ahead[1] - spot[1]);
           invite(s.met.who, ahead, s.met.size);
           if (started && !back) back = goal.d;
-          goal.d = DIST.met;
+          // (both must fit in a narrow view)
+          goal.d = DIST.met * (vw < vh ? 1.75 : 1);
           goal.tilt = PITCH.close;
           [goal.x, goal.z] = toWorld((spot[0] + ahead[0]) / 2, (spot[1] + ahead[1]) / 2);
           clampGoal();
+          // (at the height of their heads rather than their feet)
+          goal.y += 0.12 + ((s.met.size ?? 1) - 1) * 0.35;
         }
         place();
       }

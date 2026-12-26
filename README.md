@@ -355,6 +355,16 @@ there is no other place to buy. *Company* opens everywhere: talents, spells, fin
 ambush. It is higher at night, lower on the first day, along roads whose every place is won, with a
 beacon lit; a company that scouted the roads knows for certain. Food that will not last is told too.
 
+**Whom one meets.** A road without an ambush may bring somebody (`MEET`, `MEETINGS` in
+`content/world/meetings.ts`): when and where they stand, two things to do about them, what each costs, its
+odds and what it brings. `engine/meeting.ts` settles it; the luck is the campaign's own. A `mark` leaves a
+`road:<mark>` fact, and some come back because of it (`when`); each is met once. `held`: they are not to be
+walked away from. One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
+
+**Secret places** (`secret`: the eel weir, the hermit's rock, the dragon's bones) lie at the end of
+footpaths (`path` in `TRACKS`). They are on the map once somebody has told of them (`know:<place>`), or
+once the Crown is won.
+
 The screen is `ui/screens/Vale.tsx` with its parts in `ui/vale/`. `names.ts` finds room for the names: those
 that matter most in full, the next as a small sign, none under a panel. The arrow keys go from place to place,
 Enter does the first thing offered, Escape goes back to the company. The camp's *Travel there* opens the
@@ -386,13 +396,15 @@ and what it pays. Most foes are `awake`: they come at once. The numbers are tune
 The map (`render/vale/`): `land.ts` is the lie of the land, its roads and the city's lanes and squares,
 and its painted ground; `ground.ts` the skins of land and water (rock and snow by slope and height, foam
 and shimmer); `things.ts` what stands where (a place's own scene, Varnhold's houses in rows along its
-streets) and `build.ts` raises it, with woods and reeds; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
+streets; `when` names the facts it waits for or goes with), `landmarks.ts` the models only this map has, and
+`build.ts` raises it, with woods and reeds, one mesh a material made again when a fact changes something; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
 bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow of lamps and windows;
 `life.ts` birds, carts on the safe roads, sheep; `falling.ts` leaves, snow, rain; `hours.ts` the light of
 each watch and weather, as uniforms they all share. `valeMap.ts` ties them to the view, the company and
 the frame loop. Nearly all that moves is moved by its shader; shadows are drawn again only when the view, the light or
 the company change, so whatever lives there has a soft patch under it instead. A normal view is some 50 draw
 calls and 0.3 to 0.55 M triangles on high; trees under thick cloud are left out.
+With the Crown's beacon lit the cloud lifts off the whole vale, on high only: up to 0.9 M triangles.
 
 The weather (`content/world/weather.ts`) goes by the day alone and changes no rule: `weatherOf(day)` for the
 map, `weatherOn(day, land)` for a board (rain is snow in the peaks), given to the `World` as its `weather`

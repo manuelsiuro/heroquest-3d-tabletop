@@ -74,15 +74,18 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
   const { riddle, held } = MEETINGS[id];
   const box = useRef<HTMLElement>(null);
   // the keys go to what can be done now
-  useEffect(() => box.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true }), [done]);
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
+    box.current!.firstElementChild!.scrollTop = 0;
+  }, [done]);
   return (
     <article ref={box} role="dialog" aria-label={t(`meet.${id}`)} className={`f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px] ${className}`}>
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-7 pt-7 pb-2 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pt-5">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-7 pt-6 pb-2 sm:gap-3 sm:pt-7 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pt-5">
         <div>
           <p className="f-kicker !text-[0.62rem]">{t('meet.kicker')}</p>
-          <h2 className="f-title text-[1.4rem] leading-tight [@media(max-height:520px)]:text-[1.15rem]">{t(`meet.${id}`)}</h2>
+          <h2 className="f-title text-[1.2rem] sm:text-[1.4rem] leading-tight [@media(max-height:520px)]:text-[1.15rem]">{t(`meet.${id}`)}</h2>
         </div>
-        <p className="text-[1rem] leading-relaxed text-[#e9dabb] [@media(max-height:520px)]:text-[0.9rem] [@media(max-height:520px)]:leading-snug" aria-live="polite">
+        <p className="text-[0.92rem] leading-snug text-[#e9dabb] sm:text-[1rem] sm:leading-relaxed [@media(max-height:520px)]:!text-[0.88rem] [@media(max-height:520px)]:!leading-snug" aria-live="polite">
           {done ? t(`meet.${id}.${done.choice}.${done.ok ? 'ok' : 'bad'}`) : t(`meet.${id}.text`)}
         </p>
         {done ? (
@@ -92,14 +95,14 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
             ))}
           </ul>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-1.5 sm:gap-2">
             {ROAD_OPTIONS.map((o, i) => {
               const opt = meetOption(id, o);
               const why = cannotSettle(c, o);
               const costs = [opt.watches && t('vale.gives.time', { n: opt.watches }), opt.meals && t('meet.cost.meals', { n: opt.meals }), opt.gold && t('road.gain.gold', { n: roadGold(c, opt.gold) })].filter(Boolean);
               return (
                 <li key={o}>
-                  <button className="f-socket f-slot w-full !items-start !justify-start !gap-1 px-3.5 py-2.5 text-left disabled:opacity-55" disabled={Boolean(why)} onClick={() => onPick(o)} data-autofocus={i === 0 && !why ? true : undefined}>
+                  <button className="f-socket f-slot w-full !items-start !justify-start !gap-1 px-3.5 py-1.5 sm:py-2.5 text-left disabled:opacity-55" disabled={Boolean(why)} onClick={() => onPick(o)} data-first={i === 0 && !why ? true : undefined}>
                     <span className="block text-[0.95rem] leading-tight text-[#f0dcb4]">{t(`meet.${id}.${o}`)}</span>
                     <span className="flex flex-col gap-0.5 font-[family-name:var(--font-book)] font-normal tracking-normal normal-case">
                       {costs.length > 0 && <span className="text-[0.8rem] text-[#cdbb98]">− {costs.join(' · ')}</span>}
@@ -122,7 +125,7 @@ export function Meeting({ campaign: c, id, done, onPick, onDone, className }: {
       </div>
       <div className="flex shrink-0 justify-end px-7 pt-1.5 pb-5 [@media(max-height:520px)]:pb-4">
         {done ? (
-          <button className="f-btn f-btn-ember !min-h-12 w-full" onClick={onDone} data-autofocus>
+          <button className="f-btn f-btn-ember !min-h-12 w-full" onClick={onDone} data-first>
             <Icon name="boots" size={17} />
             {t('meet.on')}
           </button>

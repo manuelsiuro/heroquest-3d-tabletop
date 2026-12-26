@@ -45,8 +45,8 @@ export function placeThings(put: Put, light: Light, glow: Glow) {
     put('menhir', ...at('sisters', Math.cos(a) * 2.6, Math.sin(a) * 2.6), { scale: 1.9, turn: a });
   }
   // the ring sings until it is stilled; with its heartstone back it shines a little
-  glow(...at('sisters', 0, 0), { color: '#7a5cff', size: 0.85, up: 0.12, day: 0.12, when: '-won:sisters' });
-  glow(...at('sisters', 0, 0), { color: '#9fd4ff', size: 0.75, up: 0.1, day: 0.1, when: '+stone:given' });
+  glow(...at('sisters', 0, 0), { color: '#7a5cff', size: 0.6, up: 0.12, day: 0.1, when: '-won:sisters' });
+  glow(...at('sisters', 0, 0), { color: '#9fd4ff', size: 0.45, up: 0.1, day: 0.06, when: '+stone:given' });
   glow(...at('barrow', 0, -1.2), { color: '#6dff9a', size: 0.3, up: 0.08, day: 0.35, when: '-won:barrow' });
   for (const s of [-1, 1]) put('menhir', ...at('barrow', s * 0.62, -1.35), { scale: 1, turn: s });
   put('tent', ...at('pass', 2, -1.6), { w: 2, h: 2, scale: 1.6, turn: -0.5 });

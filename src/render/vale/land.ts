@@ -329,7 +329,8 @@ export function landMeshes(land: Land, foot: number): { top: THREE.BufferGeometr
     if (m > 0.2 && x > 0 && x < SHEET.w && y > 0 && y < SHEET.h) [x, y] = [x + sx, y + sy];
     pos.setXYZ(i, (x - SHEET.w / 2) * UNIT, land.height(x, y), (y - SHEET.h / 2) * UNIT);
     uv.setXY(i, x / SHEET.w, 1 - y / SHEET.h);
-    peak[i] = m;
+    // (among the streets there is no bare rock, and the snow of a snowy day only lies thin)
+    peak[i] = m * (1 - cityAt(x, y));
   }
   top.setAttribute('peak', new THREE.BufferAttribute(peak, 1));
   top.computeVertexNormals();

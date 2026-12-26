@@ -129,8 +129,8 @@ export function ValeScreen(props: {
   const lay = () => {
     const el = panel.current;
     // (on a phone, below the plates at the top too: they reach nearly half way down)
-    // (whoever is met has the view to themselves, but for the sheet)
-    if (el) map.current?.inset(tall ? 0 : el.offsetWidth, (tall ? el.offsetHeight : 0) - (!meeting && (tall || short) ? 90 : 0));
+    // (beside a sheet on a short one, nothing is above whoever is met)
+    if (el) map.current?.inset(tall ? 0 : el.offsetWidth, (tall ? el.offsetHeight : 0) - (tall || (short && !meeting) ? 90 : 0));
   };
   const layRef = useRef(lay);
   layRef.current = lay;
@@ -373,7 +373,7 @@ export function ValeScreen(props: {
         className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? `left-0 px-2 ${meeting ? 'max-h-[64%]' : 'max-h-[52%]'}` : `top-0 justify-end pr-4 ${short ? 'w-[min(340px,42%)]' : 'w-[min(400px,36%)]'}`}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
-        <div className={`flex justify-end gap-2 ${meeting ? 'invisible' : 'pointer-events-auto'} ${tall ? 'pr-1' : ''}`}>
+        <div className={`justify-end gap-2 ${meeting ? 'hidden' : 'pointer-events-auto flex'} ${tall ? 'pr-1' : ''}`}>
           <button className={`f-btn ${props.onTalents ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
             <Icon name={props.onTalents ? 'crown' : 'shield'} size={17} />
             {t('vale.company')}
@@ -389,7 +389,7 @@ export function ValeScreen(props: {
         {meeting ? (
           <Meeting
             key={meeting.id}
-            className={tall ? 'max-h-[56dvh]' : ''}
+            className={tall ? 'max-h-[62dvh]' : ''}
             campaign={met?.before ?? c}
             id={meeting.id}
             done={met?.done ?? null}
