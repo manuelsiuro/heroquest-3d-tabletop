@@ -22,24 +22,29 @@ export interface World {
   deeds: Partial<Record<PlaceId, number>>;
   /** Foes bar the road to `to`: fought on this board, or fled from. */
   ambush?: { quest: string; to: PlaceId };
+  /** The chapter the company set out on from its ruin (not from the camp): it comes back here. */
+  chapter?: string;
 }
 
 export const isNight = (w: World) => w.watch === VALE.night;
 
-const open = (p: PlaceId, facts: readonly string[]) => !PLACES[p].needs || facts.includes(PLACES[p].needs!);
+const open = ({ needs }: { needs?: string }, facts: readonly string[]) => !needs || facts.includes(needs);
 
 /** The roads from a place the company may take. */
 const tracksFrom = (w: World, at: PlaceId = w.at): Array<{ to: PlaceId; track: Track }> =>
   TRACKS.flatMap((track) => {
     const to = track.a === at ? track.b : track.b === at ? track.a : null;
-    return to && open(to, w.facts) ? [{ to, track }] : [];
+    return to && open(PLACES[to], w.facts) && open(track, w.facts) ? [{ to, track }] : [];
   });
 
 /** What can be seen from where the company stands, and what it was told of. */
 function look(w: World): World {
-  const seen = PLACE_IDS.filter((p) => w.seen.includes(p) || p === w.at || tracksFrom(w).some((x) => x.to === p) || w.facts.includes(`know:${PLACES[p].quest}`));
-  return { ...w, seen: seen.filter((p) => open(p, w.facts)) };
+  const seen = PLACE_IDS.filter((p) => w.seen.includes(p) || p === w.at || PLACES[p].known || tracksFrom(w).some((x) => x.to === p) || w.facts.includes(`know:${PLACES[p].quest}`));
+  return { ...w, seen: seen.filter((p) => open(PLACES[p], w.facts)) };
 }
+
+/** The vale as the company knows it with these chapters of its campaign won: each opens the next one's ruin. */
+export const recall = (w: World, chapters: readonly string[]): World => look({ ...w, facts: [...new Set([...w.facts, ...chapters.map((q) => `won:${q}`)])] });
 
 export const newWorld = (): World => look({ day: 1, watch: 0, at: VALE.start, seen: [], facts: [], food: VALE.food, deeds: {} });
 
@@ -107,6 +112,9 @@ export function deedReady(w: World, p: PlaceId = w.at): boolean {
   const last = w.deeds[p];
   return Boolean(deed) && (last === undefined || (deed!.days > 0 && w.day - last >= deed!.days));
 }
+
+/** The vale after a chapter was won: a watch later, if the company set out from its ruin. */
+export const afterChapter = (w: World, questId: string): World => (w.chapter === questId ? { ...passTime(w, 1).world, chapter: undefined } : w);
 
 /** The vale after one of its boards was played: a village talked with, a quest won, a road fought through. */
 export function worldAfter(w: World, end: GameState): World {

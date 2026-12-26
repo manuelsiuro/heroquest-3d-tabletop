@@ -38,7 +38,7 @@ export interface Building {
   smoke: Array<[number, number, number]>;
 }
 
-class Mason {
+export class Mason {
   private list = new Map<BuildingMat, Geo[]>();
   readonly lights: Building['lights'] = [];
   readonly smoke: Building['smoke'] = [];

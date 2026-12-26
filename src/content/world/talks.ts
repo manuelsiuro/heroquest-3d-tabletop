@@ -54,8 +54,9 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     ...errand('pass', 130, { when: { has: ['won:wolves'] } }),
     ...errand('crown', 260, { when: { has: ['won:pass'] } }).filter((n) => n.id !== 'crown.done'),
     { id: 'after', when: { has: ['paid:crown'] }, replies: [BYE] },
-    { id: 'idle', replies: [{ id: 'news', to: 'news' }, BYE] },
+    { id: 'idle', replies: [{ id: 'news', to: 'news' }, { id: 'east', to: 'east' }, BYE] },
     { id: 'news', sub: true, replies: [BYE] },
+    { id: 'east', sub: true, replies: [BYE] },
   ],
   shepherd: [
     ...errand('wolves', 80),

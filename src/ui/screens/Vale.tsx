@@ -2,7 +2,7 @@
 // there is to do where it stands. Rules: engine/vale.ts and engine/journey.ts.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { paidReward } from '../../content/difficulty';
-import { questById } from '../../content/quests';
+import { questById, QUESTS } from '../../content/quests';
 import { PLACE_IDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
 import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, makeCamp, questHere, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
@@ -55,6 +55,7 @@ export function ValeScreen(props: {
   onPlay(questId: string): void;
   onResume(): void;
   onDrop(): void;
+  onCamp(): void;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -130,10 +131,10 @@ export function ValeScreen(props: {
   const way = useMemo(() => (sel === w.at || w.ambush ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {
     lay();
-    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, beacon: w.facts.includes('won:crown'), way: walking ? [] : way, barred: w.ambush?.to });
+    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
     // `lay` reads the layout as it is
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, way, walking, tall, quality]);
+  }, [w, c.completed, way, walking, tall, quality]);
 
   // ---------------------------------------------------------------- doing things
   const change = (next: Campaign, words: string, sound = 'select') => {
@@ -166,8 +167,13 @@ export function ValeScreen(props: {
   // ---------------------------------------------------------------- the panel
   const here = sel === w.at;
   const place = PLACES[sel];
-  const won = place.quest !== undefined && w.facts.includes(`won:${place.quest}`);
-  const quest = place.quest && !won ? questById(boardId(c, place.quest)) : null;
+  const wonAt = (p: PlaceId) => w.facts.includes(`won:${PLACES[p].story ?? PLACES[p].quest}`);
+  const won = wonAt(sel);
+  const quest = won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
+  /** The next chapter of the campaign, and the ruin over it. */
+  const next = QUESTS.find((q) => !c.completed.includes(q.id));
+  const nextAt = PLACE_IDS.find((p) => next && PLACES[p].story === next.id);
+  const chapter = (order: number) => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
   const gold = companyGold(c);
   const dug = place.deed && here && !deedReady(w);
   const trip = way.length ? tripOf(w, way) : null;
@@ -238,6 +244,26 @@ export function ValeScreen(props: {
     </section>
   );
 
+  const story = (
+    <section>
+      <h3 className="f-kicker mb-1 !text-[0.62rem]">{t('vale.story')}</h3>
+      {next && nextAt ? (
+        <button className="f-choice flex min-h-11 w-full items-center gap-2.5 px-3 py-1 text-left" onClick={() => pick(nextAt)}>
+          <Icon name="flame" size={18} className="shrink-0 text-[#ff9a4a]" />
+          <span className="min-w-0 flex-1 text-[0.86rem] leading-tight">
+            <span className="block font-bold text-[#f0dcb4]">{questT(next.id, 'title')}</span>
+            <span className="block text-[0.78rem] text-[#a8977a]">
+              {chapter(next.order)} · {t(`place.${nextAt}.name`)}
+            </span>
+          </span>
+          <Icon name="forward" size={15} className="shrink-0 text-[#d9a35a]" />
+        </button>
+      ) : (
+        <p className="text-[0.86rem] text-[#a8977a] italic">{t('vale.story.over')}</p>
+      )}
+    </section>
+  );
+
   const chip = 'f-plate flex min-h-10 items-center gap-1.5 px-3 text-[0.86rem] text-[#eadbbf]';
   const status = (
     <ul className="pointer-events-auto flex flex-wrap gap-1.5">
@@ -274,9 +300,9 @@ export function ValeScreen(props: {
       <ul className={failed ? 'relative z-10 flex flex-wrap gap-1.5 px-4 pt-28' : 'pointer-events-none absolute inset-0'}>
         {w.seen.map((p) => {
           const q = PLACES[p].quest;
-          const done = q && w.facts.includes(`won:${q}`);
+          const done = wonAt(p);
           const due = PLACES[p].village && owed.some((x) => x.due);
-          const wanted = q && !done && w.facts.includes(`take:${q}`);
+          const wanted = p === nextAt || (q && !done && w.facts.includes(`take:${q}`));
           return (
             <li
               key={p}
@@ -316,6 +342,10 @@ export function ValeScreen(props: {
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
         <div className={`pointer-events-auto flex justify-end gap-2 ${tall ? 'pr-1' : ''}`}>
+          <button className="f-btn" onClick={props.onCamp} disabled={walking}>
+            <Icon name="swords" size={17} />
+            {t('vale.toCamp')}
+          </button>
           <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
             <Icon name="book" size={20} />
           </button>
@@ -336,7 +366,7 @@ export function ValeScreen(props: {
                 <span className="f-kicker mr-2 !text-[0.62rem] !text-[#ff9a4a]">{t('objective.label')}</span>
                 {questT(quest.id, 'goal')}
                 <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
-                  <span>{t('vale.level', { n: quest.order })}</span>
+                  <span>{place.story ? `${chapter(quest.order)} · ${questT(quest.id, 'title')}` : t('vale.level', { n: quest.order })}</span>
                   <span className="f-num flex items-center gap-1.5">
                     <Icon name="coin" size={13} />
                     {t('campaign.reward', { n: paidReward(quest.reward, c.difficulty) })}
@@ -350,6 +380,7 @@ export function ValeScreen(props: {
               </p>
             )}
             <div className="flex flex-col gap-1.5">{doings}</div>
+            {here && place.story !== next?.id && story}
             {here && promised}
           </div>
         </article>

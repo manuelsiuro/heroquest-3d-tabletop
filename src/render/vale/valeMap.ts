@@ -11,9 +11,10 @@ import { mergePlain, plain } from '../geometry';
 import { disposeMaterials, setAnisotropy, woodMaterial } from '../materials';
 import { building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
 import { createHeroRig, loadFigures, releaseFigures } from '../models';
+import { ruin, RUIN_KINDS, type RuinKind } from '../models/ruins';
 import { boulder, lumpy, paintedMaterial, TREES, type TreeKind } from '../models/nature';
 import type { Quality, Rig } from '../types';
-import { inField, landMeshes, paintLand, riverMesh, roadLine, SHEET, surveyLand, toWorld, UNIT, woodAt, type Pt } from './land';
+import { cityAt, CLEFT, inField, LAKE, lakeMesh, landMeshes, paintLand, riverMesh, roadLine, SHEET, surveyLand, toWorld, type Land, UNIT, woodAt, type Pt } from './land';
 
 /** What the map shows. */
 export interface ValeView {
@@ -23,6 +24,8 @@ export interface ValeView {
   watch: number;
   /** The old beacon burns. */
   beacon: boolean;
+  /** The campaign's chapters won: their ruins have changed. */
+  won: readonly string[];
   /** The way to the chosen place, as the places it goes through. */
   way: readonly PlaceId[];
   /** Stopped half way to this place: somebody bars the road. */
@@ -61,7 +64,9 @@ const SIGHT = 7.5;
 const PACE = 7;
 const TREE_STEP: Record<Quality, number> = { high: 1, medium: 1.3, low: 1.75 };
 
-type Put = (kind: SceneryKind, x: number, y: number, o?: { w?: number; h?: number; turn?: number; scale?: number; lift?: number }) => void;
+/** When a thing stands there: always, until a chapter is won (`ashgate`), or from then on (`!ashgate`). */
+type Phase = string;
+type Put = (kind: SceneryKind | RuinKind, x: number, y: number, o?: { w?: number; h?: number; turn?: number; scale?: number; lift?: number; when?: Phase }) => void;
 
 /** What stands at each place. */
 function placeThings(put: Put) {
@@ -88,7 +93,50 @@ function placeThings(put: Put) {
   put('tent', ...at('pass', -2, -1.8), { w: 2, h: 2, scale: 1.3, turn: 0.7 });
   put('beacon', ...at('crown', 0, -1.7), { w: 2, h: 2, scale: 2.1 });
   for (const s of [-1, 1]) put('menhir', ...at('crown', s * 2.4, -0.6), { scale: 1.7, turn: s });
+
+  // ---- Varnhold
+  put('tower', ...at('ashgate', 0.9, -2.2), { scale: 1.25 });
+  for (const [dx, dy, turn] of [[3.1, -2.6, -0.2], [-1.6, -2.5, 0.12]]) put('wall', ...at('ashgate', dx, dy), { turn });
+  put('crypt', ...at('lanterns', 0, -2.4), { scale: 1.1 });
+  for (const s of [-1, 1]) {
+    put('lamp', ...at('lanterns', s * 1.5, -1.3), { scale: 1.3 });
+    put('lampFire', ...at('lanterns', s * 1.5, -1.3), { scale: 1.3, when: 'lanterns' });
+  }
+  put('shell', ...at('bellfield', 1.5, -2.9), { w: 4, h: 3, scale: 1.25, turn: 0.15 });
+  put('bell', ...at('bellfield', 4.5, -2.2), { scale: 1.2, turn: -0.3 });
+  for (let i = 0; i < 11; i++) put('grave', ...at('bellfield', 1.7 + (i % 4) * 0.8, 1.7 + Math.floor(i / 4) * 1.1), { turn: Math.sin(i * 5) * 0.3 });
+  put('pithead', ...at('cartographer', 0.3, -2.4), { scale: 1.3, turn: 0.3 });
+  put('tent', ...at('cartographer', -2, -1.2), { w: 2, h: 2, scale: 1.4, turn: 0.8, when: 'cartographer' });
+  put('cart', ...at('cartographer', 2.2, -1), { turn: 0.4 });
+  put('forge', ...at('cinders', 0, -2.9), { scale: 1.25 });
+  put('forgeFire', ...at('cinders', 0, -2.9), { scale: 1.25, when: 'cinders' });
+  for (const [dx, dy, turn] of [[-1.4, 3.6, 0.4], [1.6, 4.6, -0.7], [3.8, 5.2, 1.2], [0.6, 7.2, 0.1], [3.2, 7.6, 2], [-0.8, 5.8, 1.5]]) put('drowned', ...at('sunken', dx, dy), { turn, scale: 1.1 });
+  put('archive', ...at('archive', 0, -2.7), { scale: 1.2 });
+  put('hall', ...at('fallinghall', 0, -3), { scale: 1.3, when: 'fallinghall' });
+  put('rubble', ...at('fallinghall', 0, -3), { scale: 1.3, when: '!fallinghall' });
+  put('citadel', ...at('throne', 0, -3.6), { scale: 1.5 });
+  put('citadelFire', ...at('throne', 0, -3.6), { scale: 1.5, when: 'throne' });
 }
+
+/** The dead city's houses, where its streets and ruins leave room, and what is left of its wall on the side of the vale. */
+function cityThings(put: Put, land: Land) {
+  const r = rng(909);
+  const free = (x: number, y: number, room: number) => land.road(x, y) > room && land.place(x, y) > 3.8 && land.river(x, y) > 1 && land.cleft(x, y) > 1.8;
+  // blocks of houses close together, with open ground between
+  for (let y = 26; y < 66; y += 2.35)
+    for (let x = 92; x < 134; x += 2.6) {
+      const [px, py] = [x + r() * 0.7, y + r() * 0.6];
+      const [w, size, turn, some] = [r() < 0.35 ? 4 : 3, 0.68 + r() * 0.3, Math.floor(r() * 4) * (Math.PI / 2) + (r() - 0.5) * 0.16, r()];
+      const built = smoothstep(0.24, 0.42, vnoise(px * 0.16, py * 0.16, 77));
+      if (some < 0.95 * built * cityAt(px, py) && free(px, py, 1.2)) put('shell', px, py, { w, h: 3, scale: size, turn });
+    }
+  for (let y = 33; y < 57; y += 1.75) {
+    const x = 92.4 - Math.sin(((y - 33) / 24) * Math.PI) * 1.6;
+    if (r() < 0.8 && free(x, y, 1.1)) put('wall', x, y, { turn: Math.PI / 2 + (r() - 0.5) * 0.15 });
+  }
+}
+
+const isRuin = (kind: SceneryKind | RuinKind): kind is RuinKind => (RUIN_KINDS as readonly string[]).includes(kind);
 
 /** A tuft of cotton wool, about 1 across the middle: a few round lumps, smooth, open below (nobody sees there). */
 function cottonBall(fine: boolean): THREE.BufferGeometry {
@@ -136,9 +184,10 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   mesh(top, own(new THREE.MeshStandardMaterial({ map: own(paintLand(land, o.quality === 'high' ? 2 : 1)), roughness: 0.96, flatShading: true })), true);
   mesh(edge, own(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })));
   mesh(riverMesh(land), own(new THREE.MeshStandardMaterial({ color: '#4d7884', roughness: 0.16, metalness: 0.1, side: THREE.DoubleSide })));
+  mesh(lakeMesh(land), own(new THREE.MeshStandardMaterial({ color: '#2c3f42', roughness: 0.12, metalness: 0.15 })));
   const [W, H] = [SHEET.w * UNIT, SHEET.h * UNIT];
   const wood = woodMaterial('dark');
-  const planks = mesh(new THREE.PlaneGeometry(70, 60).rotateX(-Math.PI / 2).translate(0, FOOT - 0.16, 0), wood);
+  const planks = mesh(new THREE.PlaneGeometry(80, 60).rotateX(-Math.PI / 2).translate(0, FOOT - 0.16, 0), wood);
   const uv = planks.geometry.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 12);
   const beam = (w: number, d: number, x: number, z: number) => new THREE.BoxGeometry(w, 0.34, d).translate(x, FOOT + 0.01, z);
@@ -147,21 +196,30 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   // ---------------------------------------------------------------- what grows, what was built
   const painted = own(paintedMaterial());
   const tmp = new THREE.Object3D();
+  /** Things sorted into strips of the sheet, so that those out of view are not drawn. */
+  const columns = <T extends { x: number }>(list: readonly T[]): T[][] => {
+    const out: T[][] = Array.from({ length: 6 }, () => []);
+    for (const p of list) out[Math.min(5, Math.floor((p.x / SHEET.w) * 6))].push(p);
+    return out.filter((l) => l.length);
+  };
   const inst = (g: THREE.BufferGeometry, m: THREE.Material, spots: Array<{ x: number; y: number; s: number; turn: number; tone: number }>, cast = true) => {
     if (!spots.length) return;
-    const it = own(new THREE.InstancedMesh(own(g), m, spots.length));
+    own(g);
     const c = new THREE.Color();
-    spots.forEach((p, i) => {
-      tmp.position.copy(ground(p.x, p.y, -0.01));
-      tmp.rotation.set(0, p.turn, 0);
-      tmp.scale.setScalar(p.s);
-      tmp.updateMatrix();
-      it.setMatrixAt(i, tmp.matrix);
-      it.setColorAt(i, c.setScalar(p.tone));
-    });
-    it.castShadow = cast;
-    it.receiveShadow = true;
-    scene.add(it);
+    for (const part of columns(spots)) {
+      const it = own(new THREE.InstancedMesh(g, m, part.length));
+      part.forEach((p, i) => {
+        tmp.position.copy(ground(p.x, p.y, -0.01));
+        tmp.rotation.set(0, p.turn, 0);
+        tmp.scale.setScalar(p.s);
+        tmp.updateMatrix();
+        it.setMatrixAt(i, tmp.matrix);
+        it.setColorAt(i, c.setScalar(p.tone));
+      });
+      it.castShadow = cast;
+      it.receiveShadow = true;
+      scene.add(it);
+    }
   };
   {
     const r = rng(1207);
@@ -173,7 +231,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         const pick = r();
         const [size, turn, tone] = [0.8 + r() * 0.5, r() * 6.3, 0.85 + r() * 0.3];
         // a lone tree stands in the meadows here and there
-        const lone = pick < 0.012 && land.road(px, py) > 1 && land.place(px, py) > 3.5 && land.river(px, py) > 1 && land.mountain(px, py) < 0.4 && !inField(px, py);
+        const lone = pick < 0.012 && land.road(px, py) > 1 && land.place(px, py) > 3.5 && land.river(px, py) > 1 && land.mountain(px, py) < 0.4 && cityAt(px, py) < 0.4 && !inField(px, py);
         if (!lone && r() > woodAt(land, px, py) * 0.85) continue;
         const cold = smoothstep(0.02, 0.2, land.mountain(px, py)) + smoothstep(30, 12, py) * smoothstep(48, 30, px) * 0.9;
         const kind: TreeKind = pick * 50 % 1 < cold ? 'spruce' : pick * 90 % 1 < 0.05 ? 'bare' : pick * 70 % 1 < 0.22 ? 'birch' : 'oak';
@@ -184,20 +242,26 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     spots.oak.push({ x: x - 0.4, y: y - 1.5, s: SMALL * 3.2, turn: 1, tone: 0.92 });
     for (const kind of Object.keys(spots) as TreeKind[]) inst(TREES[kind](7), painted, spots[kind]);
     const rocks: Parameters<typeof inst>[2] = [];
-    for (let n = 0; n < 420; n++) {
+    for (let n = 0; n < 570; n++) {
       const [px, py] = [r() * SHEET.w, r() * SHEET.h];
-      if (r() > smoothstep(0.12, 0.5, land.mountain(px, py)) + 0.04 || land.road(px, py) < 0.8 || land.place(px, py) < 2) continue;
+      if (r() > smoothstep(0.12, 0.5, land.mountain(px, py)) + 0.04 || land.road(px, py) < 0.8 || land.place(px, py) < 2 || cityAt(px, py) > 0.5 || land.cleft(px, py) < 1.2) continue;
       rocks.push({ x: px, y: py, s: 0.18 + r() * 0.42, turn: r() * 6, tone: 0.8 + r() * 0.35 });
     }
     inst(boulder(5, '#8d877b', '#5a554c'), painted, rocks);
   }
   const mats = new Map<BuildingMat, THREE.MeshStandardMaterial>();
-  const smokeAt: THREE.Vector3[] = [];
+  const smokeAt: Array<{ p: THREE.Vector3; when: Phase }> = [];
+  /** Meshes that stand only before or after a chapter is won. */
+  const phased: Array<{ it: THREE.Mesh; when: Phase }> = [];
+  let chapters: readonly string[] = [];
+  const stands = (when: Phase) => !when || (when[0] === '!' ? chapters.includes(when.slice(1)) : !chapters.includes(when));
   {
-    const parts = new Map<BuildingMat, THREE.BufferGeometry[]>();
+    const stages = new Map<Phase, Map<BuildingMat, THREE.BufferGeometry[]>>([['', new Map()]]);
     let seed = 3;
-    placeThings((kind, x, y, { w = 1, h = 1, turn = 0, scale = 1, lift = 0 } = {}) => {
-      const b = building({ kind, w, h }, seed++);
+    const put: Put = (kind, x, y, { w = 1, h = 1, turn = 0, scale = 1, lift = 0, when = '' } = {}) => {
+      const b = isRuin(kind) ? ruin(kind, w, h, seed++) : building({ kind, w, h }, seed++);
+      if (!stages.has(when)) stages.set(when, new Map());
+      const parts = stages.get(when)!;
       tmp.position.copy(ground(x, y, lift - 0.012));
       tmp.rotation.set(0, turn, 0);
       tmp.scale.setScalar(SMALL * scale);
@@ -208,8 +272,10 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         if (l) l.push(g);
         else parts.set(m, [g]);
       }
-      for (const p of b.smoke) smokeAt.push(new THREE.Vector3(...p).applyMatrix4(tmp.matrix));
-    });
+      for (const p of b.smoke) smokeAt.push({ p: new THREE.Vector3(...p).applyMatrix4(tmp.matrix), when });
+    };
+    placeThings(put);
+    cityThings(put, land);
     // plank bridges where roads cross the river
     for (const br of land.bridges) {
       tmp.position.copy(ground(...br.at)).setY(br.y + 0.075);
@@ -217,14 +283,28 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       tmp.scale.setScalar(1);
       tmp.updateMatrix();
       const deck = [new THREE.BoxGeometry(0.72, 0.03, 0.2), ...[-1, 1].map((s) => new THREE.BoxGeometry(0.72, 0.05, 0.02).translate(0, 0.045, s * 0.1))];
-      parts.get('plank')!.push(...deck.map((g) => plain(g, tmp.matrix)));
+      stages.get('')!.get('plank')!.push(...deck.map((g) => plain(g, tmp.matrix)));
     }
-    for (const [m, list] of parts) {
-      const mat = own(BUILDING_MATS[m]().clone());
-      mats.set(m, mat);
-      mesh(mergePlain(list), mat, m !== 'window' && m !== 'fire');
-      list.forEach((g) => g.dispose());
+    // rope bridges over the miners' cleft
+    for (const n of [10, 21, 32]) {
+      const [x, y] = CLEFT[n];
+      const side = (dy: number) => ground(x, y + dy, 0.03);
+      const [a, b] = [side(-1.35), side(1.35)];
+      tmp.position.copy(a).lerp(b, 0.5);
+      tmp.scale.setScalar(1);
+      tmp.lookAt(b);
+      tmp.updateMatrix();
+      const len = a.distanceTo(b);
+      const deck = [new THREE.BoxGeometry(0.09, 0.015, len), ...[-1, 1].map((s) => new THREE.BoxGeometry(0.012, 0.012, len).translate(s * 0.05, 0.07, 0)), ...[-1, 1].flatMap((s) => [-1, 1].map((e) => new THREE.BoxGeometry(0.02, 0.14, 0.02).translate(s * 0.05, 0.03, (e * len) / 2)))];
+      stages.get('')!.get('timber')!.push(...deck.map((g) => plain(g, tmp.matrix)));
     }
+    for (const [when, parts] of stages)
+      for (const [m, list] of parts) {
+        if (!mats.has(m)) mats.set(m, own(BUILDING_MATS[m]().clone()));
+        const it = mesh(mergePlain(list), mats.get(m)!, m !== 'window' && m !== 'fire');
+        if (when) phased.push({ it, when });
+        list.forEach((g) => g.dispose());
+      }
     // the thane's mound, green, with a dark door
     const { x, y } = PLACES.barrow;
     const mound = mesh(lumpy(new THREE.SphereGeometry(0.42, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0.05, 9).scale(1.15, 0.62, 1), own(new THREE.MeshStandardMaterial({ color: '#6d7c3c', roughness: 1 })), true);
@@ -257,12 +337,13 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   smoke.frustumCulled = false;
   scene.add(smoke);
   const drift = (time: number) => {
-    smokeAt.forEach((p, i) => {
+    smokeAt.forEach(({ p, when }, i) => {
+      const there = stands(when) ? 1 : 0;
       for (let k = 0; k < PUFFS; k++) {
         const t = (time * 0.11 + k / PUFFS + i * 0.37) % 1;
         tmp.position.set(p.x + t * 0.22 + Math.sin(t * 7 + i) * 0.02, p.y + t * 0.55, p.z - t * 0.05);
         tmp.rotation.set(0, t * 3, 0);
-        tmp.scale.setScalar(Math.sin(Math.min(1, t * 1.15) * Math.PI) * (0.5 + t * 1.2));
+        tmp.scale.setScalar(Math.sin(Math.min(1, t * 1.15) * Math.PI) * (0.5 + t * 1.2) * there);
         tmp.updateMatrix();
         smoke.setMatrixAt(i * PUFFS + k, tmp.matrix);
       }
@@ -291,31 +372,40 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       }
   }
   const cloudMat = own(new THREE.MeshStandardMaterial({ color: '#cfd3da', emissive: '#8790a0', emissiveIntensity: 0.22, roughness: 1 }));
-  const cloud = own(new THREE.InstancedMesh(own(cottonBall(o.quality === 'high')), cloudMat, puffs.length));
-  cloud.frustumCulled = false;
-  scene.add(cloud);
+  const tuft = own(cottonBall(o.quality === 'high'));
+  const clouds = columns(puffs).map((part) => {
+    const it = own(new THREE.InstancedMesh(tuft, cloudMat, part.length));
+    scene.add(it);
+    return { it, part };
+  });
   let clouding = true;
   const moveClouds = (dt: number) => {
     if (!clouding) return;
     clouding = false;
-    let n = 0;
-    for (const p of puffs) {
-      if (p.now < 0 || reduced) p.now = p.want;
-      const d = p.want - p.now;
-      p.now = Math.abs(d) < 0.01 ? p.want : p.now + d * Math.min(1, dt * 2.2);
-      if (p.now !== p.want) clouding = true;
-      if (p.now < 0.02) continue;
-      tmp.position.copy(p.at).setY(p.at.y + (1 - p.now) * 0.5);
-      tmp.rotation.set(0, p.turn, 0);
-      tmp.scale.setScalar(p.size * p.now);
-      tmp.updateMatrix();
-      cloud.setMatrixAt(n++, tmp.matrix);
+    for (const { it, part } of clouds) {
+      let n = 0;
+      for (const p of part) {
+        if (p.now < 0 || reduced) p.now = p.want;
+        const d = p.want - p.now;
+        p.now = Math.abs(d) < 0.01 ? p.want : p.now + d * Math.min(1, dt * 2.2);
+        if (p.now !== p.want) clouding = true;
+        if (p.now < 0.02) continue;
+        tmp.position.copy(p.at).setY(p.at.y + (1 - p.now) * 0.5);
+        tmp.rotation.set(0, p.turn, 0);
+        tmp.scale.setScalar(p.size * p.now);
+        tmp.updateMatrix();
+        it.setMatrixAt(n++, tmp.matrix);
+      }
+      it.count = n;
+      it.visible = n > 0;
+      it.instanceMatrix.needsUpdate = true;
+      it.computeBoundingSphere();
     }
-    cloud.count = n;
-    cloud.instanceMatrix.needsUpdate = true;
   };
   const lift = (seen: readonly PlaceId[]) => {
     const known: Pt[] = seen.map((p) => [PLACES[p].x, PLACES[p].y]);
+    // from the quay the company sees across the flood
+    if (seen.includes('sunken')) known.push([LAKE.x, LAKE.y]);
     for (const t of TRACKS) if (seen.includes(t.a) && seen.includes(t.b)) known.push(...roadLine(t.a, t.b).filter((_, i) => i % 6 === 0));
     for (const p of puffs) {
       const d = Math.min(...known.map(([x, y]) => Math.hypot(x - p.x, y - p.y)));
@@ -553,6 +643,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     if (moved) label();
     moved = false;
   };
+  for (const x of phased) x.it.visible = stands(x.when);
   drift(0);
   resize();
   frame = requestAnimationFrame(loop);
@@ -576,6 +667,12 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
         shade = started ? 1 : -1;
       }
       fire.visible = s.beacon;
+      if (s.won.join() !== chapters.join()) {
+        chapters = s.won;
+        for (const x of phased) x.it.visible = stands(x.when);
+        drift(last / 1000);
+        moved = true;
+      }
       markWay(s.at, s.way);
       if (!step) {
         const road = s.barred && roadLine(s.at, s.barred);

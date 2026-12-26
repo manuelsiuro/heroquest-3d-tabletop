@@ -14,7 +14,7 @@ import { campaignTalents, carriedGrowth } from './growth';
 import { withHero } from './party';
 import { hash, int } from './rng';
 import { freshParty } from './state';
-import { newWorld, worldAfter, type World } from './vale';
+import { afterChapter, newWorld, worldAfter, type World } from './vale';
 import { canForge, forgeCost, forged, type ForgeKind } from './gear';
 import { Difficulty, GameState, HeroClass, PartyHero, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
@@ -117,7 +117,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (isWorld(end.questId)) return homeFromVale(c, end, party);
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
-  const next: Campaign = { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined };
+  const next: Campaign = { ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end.questId) } : {}) };
   return completed === c.completed ? next : meetRoad(next);
 }
 

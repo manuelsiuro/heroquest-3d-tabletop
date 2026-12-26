@@ -42,7 +42,7 @@ import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
 import { createGame } from "./engine/state";
 import { delveId, parseDelveId } from "./content/delve/spec";
 import { isWorld } from "./content/world/ids";
-import { worldOf } from "./engine/journey";
+import { fromMap, setOutOn, worldOf } from "./engine/journey";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
 const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Game })));
@@ -185,8 +185,10 @@ export default function App() {
     setScreen({ id: "game", start: resume?.state ?? createGame(questById(d.questId), d.party, d.seed, { mutators: d.mutators }), resume, key: Date.now(), day });
   };
 
-  const startQuest = (questId: string, mutators?: DelveMutator[]) => {
+  /** `onMap`: set out from the vale's map, and back to it after. */
+  const startQuest = (questId: string, mutators?: DelveMutator[], onMap = false) => {
     clearQuest();
+    if (campaign) updateCampaign(setOutOn(campaign, questId, onMap));
     newGame(questId, mutators);
   };
 
@@ -232,6 +234,42 @@ export default function App() {
 
   const openHelp = () => setOverlay("help");
   const openSettings = () => setOverlay("settings");
+
+  /** What waits for the company between quests, at the camp and on the map alike: the road's scene, a talent to learn, a trinket. */
+  const waiting = (c: Campaign, away: boolean) => (
+    <>
+      {!c.pendingTrinket && ((c.road && !away) || onRoad) && (
+        <RoadScene
+          campaign={c}
+          onChange={(next) => {
+            setOnRoad(true);
+            updateCampaign(next);
+          }}
+          onDone={() => setOnRoad(false)}
+        />
+      )}
+      {!away && !c.pendingTrinket && !c.road && !onRoad && !talentsLater && learners(c)[0] && (
+        <TalentChoice
+          key={`${learners(c)[0]}${c.party.find((p) => p.cls === learners(c)[0])!.talents?.length ?? 0}`}
+          hero={c.party.find((p) => p.cls === learners(c)[0])!}
+          won={c.completed.length}
+          onPick={(cls, id) => {
+            audio.play("raise");
+            menuStage.play(cls, "cheer");
+            updateCampaign(learnTalent(c, cls, id));
+          }}
+          onLater={() => setTalentsLater(true)}
+        />
+      )}
+      {c.pendingTrinket && (
+        <TrinketOffer
+          offer={c.pendingTrinket}
+          worn={c.party.find((p) => p.cls === c.pendingTrinket!.hero)?.trinket}
+          onPick={(pick) => updateCampaign(resolvePendingTrinket(c, pick))}
+        />
+      )}
+    </>
+  );
 
   let body: React.ReactNode = null;
   switch (screen.id) {
@@ -291,36 +329,7 @@ export default function App() {
             onHelp={openHelp}
             onSettings={openSettings}
           />
-          {!campaign.pendingTrinket && ((campaign.road && !away) || onRoad) && (
-            <RoadScene
-              campaign={campaign}
-              onChange={(c) => {
-                setOnRoad(true);
-                updateCampaign(c);
-              }}
-              onDone={() => setOnRoad(false)}
-            />
-          )}
-          {!away && !campaign.pendingTrinket && !campaign.road && !onRoad && !talentsLater && learners(campaign)[0] && (
-            <TalentChoice
-              key={`${learners(campaign)[0]}${campaign.party.find((p) => p.cls === learners(campaign)[0])!.talents?.length ?? 0}`}
-              hero={campaign.party.find((p) => p.cls === learners(campaign)[0])!}
-              won={campaign.completed.length}
-              onPick={(cls, id) => {
-                audio.play("raise");
-                menuStage.play(cls, "cheer");
-                updateCampaign(learnTalent(campaign, cls, id));
-              }}
-              onLater={() => setTalentsLater(true)}
-            />
-          )}
-          {campaign.pendingTrinket && (
-            <TrinketOffer
-              offer={campaign.pendingTrinket}
-              worn={campaign.party.find((p) => p.cls === campaign.pendingTrinket!.hero)?.trinket}
-              onPick={(pick) => updateCampaign(resolvePendingTrinket(campaign, pick))}
-            />
-          )}
+          {waiting(campaign, away)}
         </>
       ) : null;
       break;
@@ -346,24 +355,30 @@ export default function App() {
         />
       );
       break;
-    case "vale":
+    case "vale": {
+      const away = loadQuest()?.state ?? null;
       body = campaign ? (
-        <ValeScreen
-          campaign={campaign}
-          away={loadQuest()?.state ?? null}
-          onCampaign={updateCampaign}
-          onPlay={(id) => startQuest(id)}
-          onResume={resumeQuest}
-          onDrop={() => {
-            clearQuest();
-            setScreen({ id: "vale" });
-          }}
-          onBack={() => setScreen({ id: "title" })}
-          onHelp={openHelp}
-          onSettings={openSettings}
-        />
+        <>
+          <ValeScreen
+            campaign={campaign}
+            away={away}
+            onCampaign={updateCampaign}
+            onPlay={(id) => startQuest(id, undefined, true)}
+            onResume={resumeQuest}
+            onDrop={() => {
+              clearQuest();
+              setScreen({ id: "vale" });
+            }}
+            onCamp={() => setScreen({ id: "camp" })}
+            onBack={() => setScreen({ id: "title" })}
+            onHelp={openHelp}
+            onSettings={openSettings}
+          />
+          {waiting(campaign, away !== null)}
+        </>
       ) : null;
       break;
+    }
     case "journal":
       body = <JournalScreen onBack={() => setScreen({ id: "title" })} />;
       break;
@@ -397,7 +412,7 @@ export default function App() {
     case "game": {
       const { custom, day } = screen;
       const party = day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign());
-      const home: Screen = { id: custom ? "custom" : day ? "daily" : isWorld(screen.start.questId) ? "vale" : "title" };
+      const home: Screen = { id: custom ? "custom" : day ? "daily" : fromMap(party, screen.start.questId) ? "vale" : "title" };
       body = (
         <FigureGate
           key={screen.key}
@@ -436,6 +451,7 @@ export default function App() {
     }
     case "results": {
       const activeCamp = screen.day ? screen.before : (campaign ?? screen.before);
+      const onMap = !screen.custom && !screen.day && fromMap(screen.before, screen.end.state.questId);
       body = (
         <Results
           end={screen.end}
@@ -445,15 +461,16 @@ export default function App() {
               deactivateCustomScenario(screen.end.state.questId);
               setScreen({ id: "custom" });
             } else if (screen.day) setScreen({ id: "daily" });
-            else setScreen({ id: isWorld(screen.end.state.questId) ? "vale" : "camp" });
+            else setScreen({ id: onMap ? "vale" : "camp" });
           }}
           onRetry={() => {
             if (screen.day) playDaily(screen.day);
             else if (screen.custom) newGame(screen.end.state.questId, undefined, true);
-            else startQuest(screen.end.state.questId, screen.end.state.mutators);
+            else startQuest(screen.end.state.questId, screen.end.state.mutators, onMap);
           }}
           onMarket={!screen.custom && !screen.day && !isWorld(screen.end.state.questId) ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}
+          onMap={onMap}
           custom={screen.custom || Boolean(screen.day)}
           day={screen.day}
           written={screen.written}

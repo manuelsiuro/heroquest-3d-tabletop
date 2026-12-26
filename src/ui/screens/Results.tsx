@@ -34,6 +34,7 @@ export function Results({
   custom,
   day,
   written,
+  onMap,
   onCamp,
   onRetry,
   onMarket,
@@ -50,6 +51,8 @@ export function Results({
   day?: string;
   /** What the company's book gained from it (none: a scenario of the library). */
   written?: Written;
+  /** The company set out from the vale's map. */
+  onMap?: boolean;
   onCamp(): void;
   onRetry(): void;
   onMarket?(): void;
@@ -62,8 +65,7 @@ export function Results({
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
-  const vale = isWorld(q.id);
-  const finale = end.won && !delve && !custom && !vale && q.order === QUESTS.length - 1;
+  const finale = end.won && !delve && !custom && !isWorld(q.id) && q.order === QUESTS.length - 1;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
@@ -235,7 +237,7 @@ export function Results({
             </>
           ) : (
             <button className="f-btn f-btn-ember !min-h-[52px] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
-              {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : vale ? 'result.toVale' : 'result.toCampaign')}
+              {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : onMap ? 'result.toVale' : 'result.toCampaign')}
             </button>
           )}
         </div>

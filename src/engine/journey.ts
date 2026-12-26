@@ -3,12 +3,21 @@
 // map's own state).
 
 import { PLACES, VALE, type PlaceId } from '../content/world/places';
-import { placeQuestId } from '../content/world/ids';
+import { isWorld, placeQuestId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { companyGold, companyPays, type Campaign } from './campaign';
-import { deedReady, newWorld, passTime, walkRoad, type World } from './vale';
+import { deedReady, newWorld, passTime, recall, walkRoad, type World } from './vale';
 
-export const worldOf = (c: Campaign): World => c.world ?? newWorld();
+export const worldOf = (c: Campaign): World => recall(c.world ?? newWorld(), c.completed);
+
+/** A quest the company comes back from onto the map: the vale's own, and a chapter begun at its ruin. */
+export const fromMap = (c: Campaign, questId: string): boolean => isWorld(questId) || c.world?.chapter === questId;
+
+/** Notes where the company sets out on a quest from: a chapter begun at its ruin, or anything from the camp. */
+export function setOutOn(c: Campaign, questId: string, onMap: boolean): Campaign {
+  const chapter = onMap && !isWorld(questId) ? questId : undefined;
+  return c.world?.chapter === chapter ? c : { ...c, world: { ...worldOf(c), chapter } };
+}
 
 const withWorld = (c: Campaign, world: World): Campaign => ({ ...c, world });
 
@@ -17,7 +26,7 @@ const fed = (c: Campaign, { world, hungry }: { world: World; hungry: boolean }):
 
 /** How far the company has come, as a campaign order: its chapters won, and half the vale's quests. */
 const companyLevel = (c: Campaign): number =>
-  Math.min(9, c.completed.length + Math.floor(worldOf(c).facts.filter((f) => f.startsWith('won:')).length / 2));
+  Math.min(9, c.completed.length + Math.floor(worldOf(c).facts.filter((f) => WORLD_QUESTS.has(f.replace('won:', 'vale.'))).length / 2));
 
 /** Walks to the next place of its way (refused with foes on the road). */
 export function walkTo(c: Campaign, to: PlaceId): Campaign {
@@ -76,11 +85,12 @@ export function doDeed(c: Campaign): Campaign {
 /** A place's board for the company as it stands: as hard as its own quest, or harder once they have come further. */
 export const boardId = (c: Campaign, quest: string): string => placeQuestId(`vale.${quest}`, Math.max(1, WORLD_QUESTS.get(`vale.${quest}`)!.order, companyLevel(c)));
 
-/** The board to play here now: the road's ambush, the village, or a place's quest not yet won. */
+/** The board to play here now: the road's ambush, the village, or a place's quest or chapter not yet won. */
 export function questHere(c: Campaign): string | null {
   const w = worldOf(c);
   if (w.ambush) return w.ambush.quest;
   const place = PLACES[w.at];
+  if (place.story) return w.facts.includes(`won:${place.story}`) ? null : place.story;
   const base = place.village ? w.at : place.quest && !w.facts.includes(`won:${place.quest}`) ? place.quest : null;
   return base && boardId(c, base);
 }

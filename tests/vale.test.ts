@@ -5,9 +5,9 @@ import { parseWorldId, placeQuestId, wildId, WILDS } from '../src/content/world/
 import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { TALKS } from '../src/content/world/talks';
-import { questById } from '../src/content/quests';
-import { finishQuest, newCampaign, type Campaign } from '../src/engine/campaign';
-import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, makeCamp, questHere, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
+import { questById, QUESTS } from '../src/content/quests';
+import { finishQuest, newCampaign, unlockedQuests, type Campaign } from '../src/engine/campaign';
+import { boardId, buyFood, canBuyFood, canSleep, doDeed, flee, fromMap, makeCamp, questHere, setOutOn, sleepAtInn, walkTo, worldOf } from '../src/engine/journey';
 import { step } from '../src/engine/reducer';
 import { greeting, promises, replies } from '../src/engine/talk';
 import { deedReady, newWorld, passTime, tripOf, walkRoad, wayTo, worldAfter, type World } from '../src/engine/vale';
@@ -54,6 +54,7 @@ describe('the boards of the vale', () => {
     for (const p of PLACE_IDS) {
       said(`place.${p}.name`);
       said(`place.${p}.text`);
+      if (PLACES[p].quest || PLACES[p].story) said(`place.${p}.after`);
       if (PLACES[p].deed) said(`vale.deed.${PLACES[p].deed!.id}`);
       if (PLACES[p].quest) expect(WORLD_QUESTS.has(`vale.${PLACES[p].quest}`)).toBe(true);
     }
@@ -147,14 +148,14 @@ describe('the talks', () => {
 
 describe('the roads', () => {
   it('leads everywhere once everything is known', () => {
-    const w = world({ seen: ALL, facts: ['know:barrow', 'won:pass'] });
+    const w = world({ seen: ALL, facts: ['know:barrow', 'won:pass', ...QUESTS.map((q) => `won:${q.id}`)] });
     for (const p of ALL) if (p !== w.at) expect(wayTo(w, p).at(-1), p).toBe(p);
     for (const { a, b } of TRACKS) expect(a).not.toBe(b);
   });
 
   it('knows only what the company has seen or heard of', () => {
     const w = newWorld();
-    expect(w.seen.slice().sort()).toEqual(['alderwick', 'mill', 'oak']);
+    expect(w.seen.slice().sort()).toEqual(['alderwick', 'ashgate', 'mill', 'oak', 'sisters']);
     expect(wayTo(w, 'crown')).toEqual([]);
     expect(wayTo({ ...w, seen: ALL }, 'crown')).toEqual([]);
   });
@@ -238,5 +239,62 @@ describe('the company on the map', () => {
   it('meets harder boards as it comes further, never easier than the place’s own', () => {
     expect(boardId(company(), 'crown')).toBe(`vale.crown@${WORLD_QUESTS.get('vale.crown')!.order}`);
     expect(boardId({ ...company(), completed: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }, 'wolves')).toBe('vale.wolves@7');
+  });
+});
+
+describe('the campaign’s chapters on the map', () => {
+  const won = (n: number) => QUESTS.slice(0, n).map((q) => q.id);
+  const ruin = (story: string) => PLACE_IDS.find((p) => PLACES[p].story === story)!;
+  const win = (c: Campaign, id: string) => {
+    const end = createGame(questById(id), c.party, 1);
+    end.phase = 'won';
+    return finishQuest(c, end, questById(id).reward);
+  };
+
+  it('has one ruin for each, and for nothing else', () => {
+    expect(PLACE_IDS.flatMap((p) => PLACES[p].story ?? []).sort()).toEqual(QUESTS.map((q) => q.id).sort());
+  });
+
+  it('opens them in the campaign’s order, each with a road that leads there', () => {
+    for (let n = 0; n <= QUESTS.length; n++) {
+      const c = { ...newCampaign(), completed: won(n) };
+      const w = worldOf(c);
+      expect(w.seen.flatMap((p) => PLACES[p].story ?? []).sort()).toEqual(unlockedQuests(c).sort());
+      for (const p of w.seen) if (p !== w.at) expect(wayTo(w, p).at(-1), `${p} after ${n}`).toBe(p);
+      for (const q of QUESTS) {
+        const at = { ...c, world: { ...w, at: ruin(q.id) } };
+        if (unlockedQuests(c).includes(q.id)) expect(questHere(at), `${q.id} after ${n}`).toBe(c.completed.includes(q.id) ? null : q.id);
+      }
+    }
+  });
+
+  it('knows a company that began before the ruins were on the map', () => {
+    const { seen: _, ...old } = world({ at: 'mill' });
+    const c = { ...company(), completed: won(3), world: { ...old, seen: ['alderwick', 'mill', 'oak'] as PlaceId[] } };
+    expect(worldOf(c).seen).toContain(ruin(QUESTS[3].id));
+  });
+
+  it('is the same story from its ruin or from the camp', () => {
+    const c = company({ at: ruin(QUESTS[0].id) });
+    const id = QUESTS[0].id;
+    const onMap = setOutOn(c, id, true);
+    expect([fromMap(onMap, id), fromMap(setOutOn(onMap, id, false), id), fromMap(c, id)]).toEqual([true, false, false]);
+    const [a, b] = [win(onMap, id), win(c, id)];
+    expect(a.completed).toEqual([id]);
+    expect({ ...a, world: 0 }).toEqual({ ...b, world: 0 });
+    // from the ruin it takes a watch, and the next chapter is not taken for one begun on the map
+    expect([worldOf(a).watch, worldOf(b).watch]).toEqual([1, 0]);
+    expect(fromMap(a, id)).toBe(false);
+    expect(questHere(a)).toBeNull();
+  });
+
+  it('leaves a company that never set out without a map', () => {
+    const c = newCampaign();
+    expect(setOutOn(c, 'ashgate', false)).toBe(c);
+    expect(win(c, 'ashgate').world).toBeUndefined();
+  });
+
+  it('counts a chapter once towards how hard the vale is', () => {
+    expect(boardId({ ...company(), completed: won(4) }, 'wolves')).toBe('vale.wolves@4');
   });
 });

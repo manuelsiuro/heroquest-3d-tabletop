@@ -1,14 +1,14 @@
 // The lie of the land on the vale's map: roads that wind between the places (content/world/places.ts),
-// a river down from the mountains, hills in the west and peaks in the north-east. Heights and colours
+// a river down from the mountains, hills in the west, peaks in the north-east, and fallen Varnhold beyond them. Heights and colours
 // come from the same few fields, so roads run on level ground and forests keep off them. Sheet
-// coordinates are the places' own (x east, y south, 100 × 72); world units are `toWorld`'s.
+// coordinates are the places' own (x east, y south, 136 × 72); world units are `toWorld`'s.
 
 import * as THREE from 'three';
 import { PLACE_IDS, PLACES, TRACKS, type PlaceId, type Track } from '../../content/world/places';
 import { hashStr, rng, smoothstep, vnoise } from '../../lib/math';
 import { canvasTexture, makeCanvas } from '../canvas';
 
-export const SHEET = { w: 100, h: 72 };
+export const SHEET = { w: 136, h: 72 };
 /** World units to a tile of the sheet. */
 export const UNIT = 0.2;
 export type Pt = [number, number];
@@ -41,19 +41,21 @@ export function roadLine(from: PlaceId, to: PlaceId): Pt[] {
 
 const RIVER = sample([[63, 0], [62, 8], [55, 17], [47.5, 24], [44, 31], [35, 36], [28, 41.5], [17, 44], [8, 50], [0, 52]], 330);
 
-/** Distance from a point to a line of close points. */
-const toLine = (x: number, y: number, line: readonly Pt[], cap: number) => {
-  let d = cap * cap;
-  for (const [px, py] of line) d = Math.min(d, (px - x) ** 2 + (py - y) ** 2);
-  return Math.sqrt(d);
-};
+/** The flood over Varnhold's low streets, and the cleft the miners bridged. */
+export const LAKE = { x: 107, y: 65.4, r: 4.3 };
+export const CLEFT = sample([[109, 21], [113, 23.4], [117.5, 23], [123, 20.5]], 45);
+const lakeEdge = (x: number, y: number) => Math.hypot((x - LAKE.x) * 0.8, y - LAKE.y) - LAKE.r + (vnoise(x * 0.4, y * 0.4, 8) - 0.5) * 1.6;
 
 const bump = (x: number, y: number, cx: number, cy: number, r: number) => Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r));
 /** 0 in the lowland … 1 among the peaks. */
 const peaks = (x: number, y: number) => smoothstep(7, 34, (x - 55) * 0.6 + (30 - y) * 0.9 + (vnoise(x * 0.09, y * 0.09, 4) - 0.5) * 9);
+/** 0..1: the ground Varnhold was built on, levelled and paved. */
+export const cityAt = (x: number, y: number) => smoothstep(1.15, 0.75, Math.hypot((x - 113) / 21, (y - 45) / 21) + (vnoise(x * 0.12, y * 0.12, 41) - 0.5) * 0.3);
 /** Level ground, where roads run: rolling, and climbing with the mountains. */
 const floorAt = (x: number, y: number) =>
   0.12 + vnoise(x * 0.055, y * 0.055, 1) * 0.34 + peaks(x, y) ** 1.4 * 0.85 + bump(x, y, PLACES.crown.x, PLACES.crown.y, 6) * 0.75 + bump(x, y, PLACES.sisters.x, PLACES.sisters.y, 6) * 0.3;
+/** East of Varnhold the hills are low, or the evening sun would never reach its streets. */
+const eastRim = (x: number, y: number) => smoothstep(112, 124, x) * smoothstep(30, 38, y);
 function reliefAt(x: number, y: number) {
   const m = peaks(x, y);
   let ridge = 0;
@@ -64,7 +66,7 @@ function reliefAt(x: number, y: number) {
     amp *= 0.46;
   }
   const west = smoothstep(16, 0, x) * 0.5 + smoothstep(12, 0, y) * 0.3 * (1 - m);
-  return floorAt(x, y) + vnoise(x * 0.16, y * 0.16, 2) * 0.12 + west * ridge * 0.6 + smoothstep(0.12, 0.6, m) * (ridge * ridge * 0.85 + vnoise(x * 0.55, y * 0.55, 6) * 0.55 + vnoise(x * 1.3, y * 1.3, 7) * 0.22);
+  return floorAt(x, y) + vnoise(x * 0.16, y * 0.16, 2) * 0.12 + west * ridge * 0.6 + smoothstep(0.12, 0.6, m) * (1 - cityAt(x, y) * 0.85) * (1 - eastRim(x, y) * 0.85) * (ridge * ridge * 0.85 + vnoise(x * 0.55, y * 0.55, 6) * 0.55 + vnoise(x * 1.3, y * 1.3, 7) * 0.22);
 }
 
 // ---- the fields, read off a grid two points to a tile
@@ -79,6 +81,9 @@ export interface Land {
   road(x: number, y: number): number;
   place(x: number, y: number): number;
   river(x: number, y: number): number;
+  cleft(x: number, y: number): number;
+  /** Height of the flood's water. */
+  lake: number;
   mountain(x: number, y: number): number;
   /** The river's course with its water's height. */
   water: Array<{ at: Pt; y: number }>;
@@ -90,24 +95,41 @@ export function surveyLand(): Land {
   const all = [...LINES.values()].flat();
   let level = Infinity;
   const water = RIVER.map(([x, y]) => ({ at: [x, y] as Pt, y: (level = Math.min(level, floorAt(x, y) - 0.05)) }));
-  const [h, dRoad, dPlace, dRiver] = [0, 0, 0, 0].map(() => new Float32Array(GW * GH));
+  const [h, dRoad, dPlace, dRiver, dCleft] = [0, 0, 0, 0, 0].map(() => new Float32Array(GW * GH));
+  const near = new Uint16Array(GW * GH);
+  const REACH = 7;
+  /** Each grid point's distance to a line of close points (up to REACH), and the nearest one's number. */
+  const measure = (out: Float32Array, line: readonly Pt[], nearest?: Uint16Array) => {
+    out.fill(REACH);
+    line.forEach(([px, py], n) => {
+      for (let j = Math.max(0, Math.ceil((py - REACH) * N)); j <= Math.min(GH - 1, (py + REACH) * N); j++)
+        for (let i = Math.max(0, Math.ceil((px - REACH) * N)); i <= Math.min(GW - 1, (px + REACH) * N); i++) {
+          const k = j * GW + i;
+          const d = Math.hypot(px - i / N, py - j / N);
+          if (d >= out[k]) continue;
+          out[k] = d;
+          if (nearest) nearest[k] = n;
+        }
+    });
+  };
+  measure(dRoad, all);
+  measure(dRiver, RIVER, near);
+  measure(dCleft, CLEFT);
+  let lake = Infinity;
+  for (let a = 0; a < 6.3; a += 0.3) lake = Math.min(lake, floorAt(LAKE.x + Math.cos(a) * 6, LAKE.y + Math.sin(a) * 5) - 0.05);
   for (let j = 0; j < GH; j++)
     for (let i = 0; i < GW; i++) {
       const [x, y] = [i / N, j / N];
       const k = j * GW + i;
-      dRoad[k] = toLine(x, y, all, 7);
       // (a village takes more room than a crossing)
       dPlace[k] = Math.min(...PLACE_IDS.map((p) => Math.max(0, Math.hypot(PLACES[p].x - x, PLACES[p].y - y) - (PLACES[p].village ? 5 : 0))));
       const clear = Math.min(dRoad[k], Math.max(0, dPlace[k] - 2.2));
       h[k] = mix(floorAt(x, y), reliefAt(x, y), smoothstep(0.8, 4.6, clear));
-      let near = 0;
-      let d = 49;
-      RIVER.forEach(([rx, ry], n) => {
-        const q = (rx - x) ** 2 + (ry - y) ** 2;
-        if (q < d) [d, near] = [q, n];
-      });
-      dRiver[k] = Math.sqrt(d);
-      h[k] = mix(water[near].y - 0.1, h[k], smoothstep(0.35, 2.4, dRiver[k]));
+      h[k] = mix(water[near[k]].y - 0.1, h[k], smoothstep(0.35, 2.4, dRiver[k]));
+      const shore = lakeEdge(x, y);
+      h[k] = mix(lake - 0.14, h[k], smoothstep(-0.8, 1.6, shore));
+      dRiver[k] = Math.min(dRiver[k], Math.max(0, shore));
+      h[k] -= 0.75 * (1 - smoothstep(0.3, 1, dCleft[k]));
     }
   const read = (f: Float32Array) => (x: number, y: number) => {
     const gx = Math.min(GW - 1.001, Math.max(0, x * N));
@@ -128,7 +150,7 @@ export function surveyLand(): Land {
     const [p, q] = [line[best.n - 1], line[best.n + 1]];
     bridges.push({ at: line[best.n], y: water[best.w].y, turn: -Math.atan2(q[1] - p[1], q[0] - p[0]) });
   }
-  return { height: read(h), road: read(dRoad), place: read(dPlace), river: read(dRiver), mountain: peaks, water, bridges };
+  return { height: read(h), road: read(dRoad), place: read(dPlace), river: read(dRiver), cleft: read(dCleft), lake, mountain: peaks, water, bridges };
 }
 
 /** Tilled ground round the village and the mill: a corner, two sides, the crop. */
@@ -149,7 +171,7 @@ export function woodAt(land: Land, x: number, y: number): number {
   const spots = bump(x, y, 17, 17, 11) * 1.1 + bump(x, y, 37, 13, 10) * 0.75 + bump(x, y, 60, 63, 9) * 0.5 + bump(x, y, 8, 62, 10) * 0.6;
   const wild = smoothstep(0.5, 0.72, vnoise(x * 0.085, y * 0.085, 21)) * 0.8;
   const d = Math.min(1, spots + wild + smoothstep(0.03, 0.2, m) * 0.5) * (1 - smoothstep(0.4, 0.72, m));
-  return d * smoothstep(0.7, 1.7, land.road(x, y)) * smoothstep(1.6, 3.6, land.place(x, y)) * smoothstep(0.7, 1.6, land.river(x, y));
+  return d * (1 - cityAt(x, y) * 0.9) * smoothstep(1, 2.4, land.cleft(x, y)) * smoothstep(0.7, 1.7, land.road(x, y)) * smoothstep(1.6, 3.6, land.place(x, y)) * smoothstep(0.7, 1.6, land.river(x, y));
 }
 
 /** The sheet's painted ground. */
@@ -158,7 +180,7 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   const [low, lg] = makeCanvas(SHEET.w * S, SHEET.h * S);
   const img = lg.createImageData(low.width, low.height);
   const hex = (s: string) => new THREE.Color(s).convertLinearToSRGB().toArray().map((v) => v * 255);
-  const [MEADOW, DRY, MOSS, ROCK, DARK, SNOW, SAND] = ['#737e44', '#9c935a', '#465130', '#77705f', '#565248', '#e8edf4', '#a8925f'].map(hex);
+  const [MEADOW, DRY, MOSS, ROCK, DARK, SNOW, SAND, ASH, PIT] = ['#737e44', '#9c935a', '#465130', '#77705f', '#565248', '#e8edf4', '#a8925f', '#625e56', '#16130f'].map(hex);
   const c = [0, 0, 0];
   const to = (b: number[], t: number) => {
     for (let k = 0; k < 3; k++) c[k] = mix(c[k], b[k], t);
@@ -174,9 +196,11 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
       to(DRY, smoothstep(0.35, 0.8, vnoise(x * 0.13, y * 0.13, 33)) * 0.75);
       to(MOSS, Math.min(1, woodAt(land, x, y) * 1.1));
       to(ROCK, smoothstep(0.22, 0.55, m + (n - 0.5) * 0.25));
+      to(ASH, Math.min(1, cityAt(x, y) * (0.72 + n * 0.5)));
       to(DARK, smoothstep(0.6, 1.9, steep) * 0.7);
       to(SNOW, smoothstep(1.5, 1.75, h + (n - 0.5) * 0.5) * (1 - smoothstep(1.5, 2.6, steep) * 0.85));
       to(SAND, 1 - smoothstep(0.6, 1.5, land.river(x, y) + (n - 0.5) * 0.7));
+      to(PIT, 1 - smoothstep(0.35, 1.05, land.cleft(x, y)));
       const k = (j * low.width + i) * 4;
       const tone = 0.9 + n * 0.2;
       for (let q = 0; q < 3; q++) img.data[k + q] = c[q] * tone;
@@ -191,7 +215,7 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   g.scale(P, P);
   const r = rng(77);
   // a fleck of brush here and there keeps the ground from looking airbrushed
-  for (let n = 0; n < 9000; n++) {
+  for (let n = 0; n < 12000; n++) {
     g.fillStyle = r() < 0.5 ? 'rgba(30,26,12,0.07)' : 'rgba(255,244,200,0.05)';
     g.beginPath();
     g.ellipse(r() * SHEET.w, r() * SHEET.h, 0.06 + r() * 0.3, 0.05 + r() * 0.12, r() * 3, 0, 6.3);
@@ -218,9 +242,28 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
       line.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.stroke();
     }
+  // the king's road and the city's streets: worn paving over the earth
+  for (const line of LINES.values())
+    for (const [x, y] of line) {
+      const worn = cityAt(x, y);
+      if (worn < 0.05) continue;
+      g.fillStyle = `rgba(112,106,96,${(worn * 0.6).toFixed(2)})`;
+      g.beginPath();
+      g.arc(x, y, 0.34, 0, 6.3);
+      g.fill();
+    }
+  for (const line of LINES.values())
+    for (const [x, y] of line)
+      for (let k = 0; k < 4; k++) {
+        const [px, py] = [x + (r() - 0.5) * 0.62, y + (r() - 0.5) * 0.62];
+        if (r() > cityAt(px, py) * 1.1) continue;
+        g.fillStyle = `rgba(${r() < 0.5 ? '98,93,85' : '134,127,115'},0.6)`;
+        g.fillRect(px - 0.09, py - 0.07, 0.17, 0.13);
+      }
   // trodden earth where people live and meet
   for (const p of PLACE_IDS) {
     const { x, y, village } = PLACES[p];
+    if (cityAt(x, y) > 0.5) continue;
     const rad = village ? 3.4 : 1.7;
     const grad = g.createRadialGradient(x, y, 0, x, y, rad);
     grad.addColorStop(0, 'rgba(168,140,96,0.9)');
@@ -288,4 +331,11 @@ export function riverMesh(land: Land): THREE.BufferGeometry {
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
+}
+
+/** The flood's surface: a sheet of water a little wider than its shore, which hides the rim. */
+export function lakeMesh(land: Land): THREE.BufferGeometry {
+  const [x, z] = toWorld(LAKE.x, LAKE.y);
+  const r = (LAKE.r + 1.6) * UNIT;
+  return new THREE.CircleGeometry(r, 40).rotateX(-Math.PI / 2).scale(1.25, 1, Math.min(1, ((SHEET.h - LAKE.y) * UNIT) / r)).translate(x, land.lake - 0.03, z);
 }

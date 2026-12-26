@@ -84,7 +84,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts |
-| A place in Harrow Vale | `PLACE_IDS`, `PLACES`, its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
+| A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`render/vale/valeMap.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -343,7 +343,13 @@ Its boards are ordinary quests under the open sky (the `village`, `forest` and `
 `OPEN_AIR` in `engine/types.ts`), with ids that say all of it (`content/world/ids.ts`):
 `vale.<quest>@<level>` for a place's own, `wild.<land>@<level>.<seed>` for an ambush, made from its
 id like a delve floor (`content/world/wild.ts`). A `peaceful` board (the village) has no turns to
-fear and is left with `depart`. `scripts/dev/valeRun.ts` gives the bot's win rate on each.
+fear and is left with `depart`.
+
+East of the vale lies Varnhold, with a ruin over each of the campaign's ten chapters (a place's `story`).
+A chapter won, wherever it was played, is a `won:<chapter>` fact (`recall`) that opens the next ruin, and
+changes its own (`when` in `valeMap.ts`; its models are `render/models/ruins.ts`). A chapter begun on the
+map comes back to it (`World.chapter`, `setOutOn`, `fromMap`); from the camp's war table it is the same quest
+and counts the same. `scripts/dev/valeRun.ts` gives the bot's win rate on each.
 
 ## The Deep Vaults (generated floors) and big boards
 
