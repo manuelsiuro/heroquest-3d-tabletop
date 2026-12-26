@@ -2688,7 +2688,7 @@ export const en = {
   'meet.leave': 'Walk on',
   'meet.on': 'Go on',
   'meet.noFood': 'Not enough food.',
-  'meet.riddle': 'What an answer brings, you will see.',
+  'meet.riddle': 'What that brings, you will see.',
   'meet.gain.mark': 'It will be remembered',
   'meet.gain.place': 'On the map: {place}',
   'meet.gain.scout': 'The roads scouted, {n} days',
