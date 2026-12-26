@@ -281,7 +281,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
     return [((v.x + 1) / 2) * vw, ((1 - v.y) / 2) * vh];
   };
   let seen: readonly PlaceId[] = [];
-  let staged = '';
+  let staged: string | null = null;
   /** Whether the vale lies open, as seen from the Crown's fire. */
   let fromCrown = false;
   const label = () => seen.forEach((p) => o.onLabel(p, ...onScreen(p)));
