@@ -1,0 +1,544 @@
+{
+  "_": "Every voice is invented: a description, read by the voice-design model, makes a short reference clip (`refs`), and that clip then speaks all of the role's lines. One clip per language, so that each is spoken without a foreign accent. `role` is what voice/lines.ts gives a line; `pitch`: the median pitch (Hz) its reference must have, else another seed is tried; `retune`: tries given up on, so that a voice can be made again (raise the number). `cast`: the voice the game uses for each role (a foe without its own takes the villain's). `pace`: words a minute at most.",
+  "cast": {
+    "narrator": {
+      "en": "narrator-a",
+      "fr": "narrator-a"
+    },
+    "reeve": {
+      "en": "reeve-c",
+      "fr": "reeve-c"
+    },
+    "sellsword": {
+      "en": "sellsword-a",
+      "fr": "sellsword-a"
+    },
+    "runesmith": {
+      "en": "runesmith-a",
+      "fr": "runesmith-a"
+    },
+    "villain": {
+      "en": "villain-a",
+      "fr": "villain-a"
+    },
+    "ranger": {
+      "en": "ranger-a",
+      "fr": "ranger-a"
+    },
+    "arcanist": {
+      "en": "arcanist-a",
+      "fr": "arcanist-a"
+    },
+    "shepherd": {
+      "en": "shepherd-a",
+      "fr": "shepherd-a"
+    },
+    "burner": {
+      "en": "burner-a",
+      "fr": "burner-a"
+    },
+    "priest": {
+      "en": "priest-a",
+      "fr": "priest-a"
+    },
+    "innkeeper": {
+      "en": "innkeeper-a",
+      "fr": "innkeeper-a"
+    },
+    "keeper": {
+      "en": "keeper-a",
+      "fr": "keeper-a"
+    },
+    "pell": {
+      "en": "pell-a",
+      "fr": "pell-a"
+    },
+    "wendle": {
+      "en": "wendle-a",
+      "fr": "wendle-a"
+    },
+    "odo": {
+      "en": "odo-a",
+      "fr": "odo-a"
+    },
+    "archivist": {
+      "en": "archivist-a",
+      "fr": "archivist-a"
+    },
+    "foe.lanterns": {
+      "en": "matron-a",
+      "fr": "matron-a"
+    },
+    "foe.cartographer": {
+      "en": "orc-a",
+      "fr": "orc-a"
+    },
+    "foe.galleries": {
+      "en": "orc-a",
+      "fr": "orc-a"
+    },
+    "foe.sunken": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.fallinghall": {
+      "en": "stone-a",
+      "fr": "stone-a"
+    },
+    "foe.vale.barrow": {
+      "en": "dead-a",
+      "fr": "dead-a"
+    },
+    "foe.vale.pass": {
+      "en": "ogre-a",
+      "fr": "ogre-a"
+    },
+    "foe.vale.crown": {
+      "en": "warlord-a",
+      "fr": "warlord-a"
+    }
+  },
+  "pace": {
+    "narrator": 165,
+    "wendle": 165,
+    "priest": 165,
+    "stone": 130,
+    "ogre": 140,
+    "villain": 160
+  },
+  "refs": {
+    "narrator": {
+      "en": "They say the road was busy once. Carts went down it in the morning, and songs came back up it at night. Now there is only the wind, and the door at the end of it, which somebody has left open.",
+      "fr": "On dit que cette route était fréquentée, autrefois. Les charrettes y descendaient le matin, et les chansons en remontaient le soir. Il n’y a plus que le vent, et tout au bout la porte, que quelqu’un a laissée ouverte."
+    },
+    "reeve": {
+      "en": "I have kept this village standing for twenty years, and I mean to keep it standing for twenty more. Sit down. Tell me what you saw, and leave nothing out.",
+      "fr": "Voilà vingt ans que je tiens ce village debout, et je compte bien continuer vingt ans de plus. Asseyez-vous. Dites-moi ce que vous avez vu, et n’oubliez rien."
+    },
+    "sellsword": {
+      "en": "Right. Same rules as last time. I go in first, you stay behind me, and nobody touches the silver before I have counted it.",
+      "fr": "Bon. Les mêmes règles que la dernière fois. Je passe devant, vous restez derrière moi, et personne ne touche à l’argent avant que je l’aie compté."
+    },
+    "runesmith": {
+      "en": "This wall has stood for six hundred years. My grandfather would have called it a fair start. Pass me the hammer, and mind your feet.",
+      "fr": "Ce mur tient debout depuis six cents ans. Mon grand-père aurait dit que c’est un bon début. Passe-moi le marteau, et attention à tes pieds."
+    },
+    "villain": {
+      "en": "You came all this way, down through the dark, to stand before an empty chair. Do look again. We have it here in writing that it was never empty.",
+      "fr": "Vous avez fait tout ce chemin, dans le noir, pour vous tenir devant un siège vide. Regardez mieux, je vous prie. Il est écrit ici qu’il n’a jamais été vide."
+    },
+    "ranger": {
+      "en": "Two came this way before us, and only one went back. The other stopped here, by the wall, and waited. Keep your lamp low. I will go ahead.",
+      "fr": "Deux sont passés par ici avant nous, et un seul est revenu. L’autre s’est arrêté là, contre le mur, et il a attendu. Baissez la lampe. Je passe devant."
+    },
+    "arcanist": {
+      "en": "Now, this is interesting. The inscription is older than the wall, which should not be possible. Hold my staff, would you? No, the other end.",
+      "fr": "Tiens, voilà qui est intéressant. L’inscription est plus vieille que le mur, ce qui ne devrait pas être possible. Tenez-moi ce bâton, voulez-vous ? Non, par l’autre bout."
+    },
+    "shepherd": {
+      "en": "Rain tomorrow. The ewes know it. They always know. Forty winters up here, and I have never once been right before a sheep.",
+      "fr": "Pluie demain. Le troupeau le sait. Il sait toujours. Quarante hivers là-haut, et pas une fois je n’ai eu raison avant lui. Alors je regarde, et je me tais."
+    },
+    "burner": {
+      "en": "I only went for water, and when I came back the fire was out and the door was open and nobody answered, and I called and I called until I had no voice left.",
+      "fr": "J’étais juste allé chercher de l’eau, et quand je suis revenu le feu était éteint, et la porte était ouverte, et personne ne répondait, et j’ai appelé, appelé, jusqu’à ne plus avoir de voix."
+    },
+    "priest": {
+      "en": "Come in, come in, the door is never locked. I confess I ate the last of the honey this morning. It was a small jar, and I have already forgiven myself.",
+      "fr": "Entrez, entrez, la porte n’est jamais fermée. J’avoue que j’ai fini le miel ce matin. C’était un petit pot, et je me suis déjà pardonné."
+    },
+    "innkeeper": {
+      "en": "There you are at last! Sit, sit! The stew is hot, the beer is cold, and if anybody tells you it is the other way round, they have not paid!",
+      "fr": "Ah, vous voilà enfin ! Asseyez-vous ! Le ragoût est chaud, la bière est froide, et si quelqu’un vous dit le contraire, c’est qu’il n’a pas payé !"
+    },
+    "keeper": {
+      "en": "Boots off. Bowls are on the left. You sleep in turns, and the one who wakes me had better be on fire. Now eat. That is an order.",
+      "fr": "Enlevez vos bottes. Les bols sont à gauche. Vous dormez à tour de rôle, et celui qui me réveille a intérêt à être en feu. Maintenant, mangez. C’est un ordre."
+    },
+    "pell": {
+      "en": "Sorry, sorry, I did not see you there. I was only looking, I did not touch anything. Well, I touched one thing. It was already broken. Mostly.",
+      "fr": "Pardon, pardon, je ne vous avais pas vus. Je regardais, c’est tout, je n’ai touché à rien. Enfin, si, à une chose. Elle était déjà cassée. Presque."
+    },
+    "wendle": {
+      "en": "The ground is hard this year. You go down slowly, and you do not think about the time. When it is deep enough, you know. Your hands know.",
+      "fr": "La terre est dure, cette année. On descend lentement, et on ne pense pas à l’heure. Quand c’est assez profond, on le sait. Les mains le savent."
+    },
+    "odo": {
+      "en": "One hundred and six steps, not one hundred and five, whatever my colleagues may have printed. I counted them twice. The second time in the dark, I might add.",
+      "fr": "Cent six marches, et non cent cinq, quoi qu’aient pu imprimer mes confrères. Je les ai comptées deux fois. La seconde fois dans le noir, si je puis me permettre."
+    },
+    "archivist": {
+      "en": "Do forgive the smell, it is only wet paper. I had tea ready for you, but I am afraid I have used it to stain a map. Please, sit wherever there are no books.",
+      "fr": "Pardonnez l’odeur, ce n’est que du papier mouillé. J’avais préparé du thé, mais je crains de m’en être servi pour teinter une carte. Je vous en prie, asseyez-vous là où il n’y a pas de livres."
+    },
+    "matron": {
+      "en": "Come closer, my dears, there is no need to be shy. I have kept the best places for you, by the wall, where nobody ever leaves.",
+      "fr": "Approchez, mes chéris, il ne faut pas être timides. Je vous ai gardé les meilleures places, contre le mur, là où personne ne se lève jamais."
+    },
+    "orc": {
+      "en": "Four of you. I have sold bigger for less. Put down the iron, and I may let you walk to the market.",
+      "fr": "Quatre. J’en ai vendu de plus gros pour moins cher. Posez la ferraille, et je vous laisserai peut-être aller au marché à pied."
+    },
+    "warlord": {
+      "en": "I held a gate for a king when you were not yet born. He promised me land. I am only here to take what was signed.",
+      "fr": "Je gardais une porte pour un roi quand vous n’étiez pas nés. Il m’a promis une terre. Je ne viens prendre que ce qui a été signé."
+    },
+    "ogre": {
+      "en": "Me sit here. Road is under me. So road is mine. You want road, you give shiny, or me stand up.",
+      "fr": "Moi assis ici. La route est dessous. Donc la route est à moi. Tu veux la route, tu donnes ce qui brille, ou je me lève."
+    },
+    "dead": {
+      "en": "It is late, and the door was shut. I shut it myself, from the inside. Whatever you are carrying, I believe it is mine.",
+      "fr": "Il est tard, et la porte était fermée. Je l’ai fermée moi-même, de l’intérieur. Quoi que vous emportiez, je crois que c’est à moi."
+    },
+    "stone": {
+      "en": "Six hundred years I have not moved. The roof rests on me. I do not hate you. Stand back, or stand under it.",
+      "fr": "Six cents ans que je n’ai pas bougé. Le toit repose sur moi. Je ne vous hais pas. Reculez, ou restez dessous."
+    }
+  },
+  "voices": {
+    "narrator-a": {
+      "role": "narrator",
+      "seed": 11,
+      "name": "Old storyteller",
+      "instruct": "An elderly man, about seventy, with a deep, warm, slightly gravelly voice. He tells a dark tale by the fire: slow, calm and clear, with quiet gravity and small pauses. Close to the microphone, no music, no echo.",
+      "pitch": [
+        70,
+        125
+      ]
+    },
+    "narrator-b": {
+      "role": "narrator",
+      "seed": 12,
+      "name": "Low female teller",
+      "instruct": "A woman in her fifties with a low, velvety, husky voice. She narrates a dark fantasy tale: unhurried, intimate, a little ominous, with very clear diction. Close to the microphone, no music, no echo.",
+      "pitch": [
+        140,
+        205
+      ]
+    },
+    "narrator-c": {
+      "role": "narrator",
+      "seed": 13,
+      "name": "Dry chronicler",
+      "instruct": "A man of about forty with a medium-deep, dry, composed voice. He reads an old chronicle aloud: steady pace, precise diction, restrained, with a hint of irony. Close to the microphone, no music, no echo.",
+      "pitch": [
+        80,
+        135
+      ]
+    },
+    "reeve-a": {
+      "role": "reeve",
+      "seed": 21,
+      "name": "Aldith, tired and firm",
+      "instruct": "A countrywoman of about fifty-five, a village leader. Firm, tired, kind underneath. Medium-low, slightly rough voice, plain speech, natural conversational pace."
+    },
+    "sellsword-a": {
+      "role": "sellsword",
+      "seed": 31,
+      "name": "Kaela, wry",
+      "instruct": "A female mercenary of about thirty. Confident, wry, a little husky, medium pitch. Short, punchy delivery with a smirk, energetic.",
+      "pitch": [
+        180,
+        250
+      ]
+    },
+    "sellsword-b": {
+      "role": "sellsword",
+      "seed": 32,
+      "name": "Kaela, tough and quick",
+      "instruct": "A woman soldier of about twenty-eight. Tough, quick, bold voice, medium pitch, an adult voice with some rasp, cocky and amused. Never childish, never shrill.",
+      "pitch": [
+        195,
+        270
+      ],
+      "retune": 1
+    },
+    "runesmith-a": {
+      "role": "runesmith",
+      "seed": 41,
+      "name": "Brannoc, gruff",
+      "instruct": "A stocky old dwarf craftsman, male, about sixty. Very deep, gruff, rumbling chest voice, blunt and good-humoured, short sentences.",
+      "pitch": [
+        70,
+        125
+      ]
+    },
+    "villain-a": {
+      "role": "villain",
+      "seed": 51,
+      "name": "Hollow King, cold whisper",
+      "instruct": "An ancient undead king, male. Very low, cold, hollow, breathy voice, close to a whisper. Unhurried, perfectly polite and patient, like a clerk reading out a debt. He never raises his voice.",
+      "pitch": [
+        60,
+        115
+      ]
+    },
+    "villain-b": {
+      "role": "villain",
+      "seed": 52,
+      "name": "Hollow King, courteous clerk",
+      "instruct": "An old king, male, with a deep, dry, refined, empty voice. Courteous and exact, like a banker closing an account: calm, faintly amused, chilling. Clear diction, never loud.",
+      "pitch": [
+        60,
+        110
+      ],
+      "retune": 1
+    },
+    "reeve-c": {
+      "role": "reeve",
+      "seed": 23,
+      "pitch": [
+        165,
+        235
+      ],
+      "name": "Aldith, upright and exact",
+      "instruct": "A woman of about sixty-five who has governed a village for twenty years. Upright, precise, dry voice, medium pitch, thinned by age but steady. She weighs each word; plain and direct, never sentimental."
+    },
+    "ranger-a": {
+      "role": "ranger",
+      "seed": 61,
+      "pitch": [
+        165,
+        225
+      ],
+      "name": "Sylwen, quiet hunter",
+      "instruct": "A woman hunter of about thirty-five. Soft, low, cool voice, close to a murmur, with breath in it. Calm and watchful, few words, no show."
+    },
+    "arcanist-a": {
+      "role": "arcanist",
+      "seed": 62,
+      "pitch": [
+        185,
+        265
+      ],
+      "name": "Maelis, bookish old lady",
+      "instruct": "A learned woman of about seventy. Thin, bright, slightly cracked old voice, quick and precise, delighted by her own thoughts, a little absent-minded. Educated, lively."
+    },
+    "shepherd-a": {
+      "role": "shepherd",
+      "seed": 63,
+      "pitch": [
+        125,
+        200
+      ],
+      "name": "Old Cobb, dry and clipped",
+      "instruct": "A shepherd of nearly eighty, a man. High, dry, creaky, cracked old voice with little breath, weathered outdoors. Clipped, laconic, rural, stubborn.",
+      "retune": 1
+    },
+    "burner-a": {
+      "role": "burner",
+      "seed": 64,
+      "pitch": [
+        90,
+        150
+      ],
+      "name": "Wat, anxious and breathless",
+      "instruct": "A charcoal burner, a man of about thirty-five. Rough smoky baritone, humble and anxious, speaking in one long worried breath, close to tears."
+    },
+    "priest-a": {
+      "role": "priest",
+      "seed": 65,
+      "pitch": [
+        100,
+        150
+      ],
+      "name": "Brother Sorley, gentle and sly",
+      "instruct": "A country priest, a man of about fifty. Round, smooth, gentle light baritone, soothing and musical, with a sly smile behind the words, almost a wink.",
+      "retune": 1
+    },
+    "innkeeper-a": {
+      "role": "innkeeper",
+      "seed": 66,
+      "pitch": [
+        105,
+        190
+      ],
+      "name": "Tam Oakes, jolly and loud",
+      "instruct": "A big jolly innkeeper, a man of about forty-five. Hearty, barrel-chested, warm baritone voice, a chuckle in it, a showman who enjoys his own stories. Bouncing rhythm, never shouting, never shrill.",
+      "retune": 1
+    },
+    "keeper-a": {
+      "role": "keeper",
+      "seed": 67,
+      "pitch": [
+        115,
+        190
+      ],
+      "name": "Hanne Stave, old sergeant",
+      "instruct": "An old woman, about seventy, who was a sergeant. Very low, hoarse, smoky contralto, rough as gravel, short firm sentences spoken like calm orders, kindness hidden underneath."
+    },
+    "pell-a": {
+      "role": "pell",
+      "seed": 68,
+      "pitch": [
+        130,
+        230
+      ],
+      "name": "Pell, nervous apprentice",
+      "instruct": "A boy of about seventeen, a magician's apprentice. Light, high young male voice that has just broken, nervous, hurried, stumbling, very polite and honest."
+    },
+    "wendle-a": {
+      "role": "wendle",
+      "seed": 69,
+      "pitch": [
+        70,
+        130
+      ],
+      "name": "Old Wendle, slow gravedigger",
+      "instruct": "A gravedigger, a man of about seventy-five. Slow, heavy, hollow, soft low voice, humble, long pauses, looking at the ground, haunted but gentle."
+    },
+    "odo-a": {
+      "role": "odo",
+      "seed": 70,
+      "pitch": [
+        115,
+        190
+      ],
+      "name": "Odo Wren, vain mapmaker",
+      "instruct": "A mapmaker, a small man of about sixty. Nasal, crisp, fussy, rather high tenor voice, vain and precise, rolling out figures with relish."
+    },
+    "archivist-a": {
+      "role": "archivist",
+      "seed": 71,
+      "pitch": [
+        128,
+        190
+      ],
+      "name": "Quill Ashby, courteous scholar",
+      "instruct": "An elderly scholar, a man of about seventy-five. Thin, reedy, light tenor voice, papery and refined, a slight quaver. Courteous full sentences, melancholy with dry wit, soft and careful.",
+      "retune": 1
+    },
+    "matron-a": {
+      "role": "matron",
+      "seed": 81,
+      "pitch": [
+        130,
+        230
+      ],
+      "name": "Ghoul Matron, sweet and foul",
+      "instruct": "A monstrous old hostess, female. Sticky sweet, wet, croaking voice, purring with hunger, slow and motherly."
+    },
+    "orc-a": {
+      "role": "orc",
+      "seed": 82,
+      "pitch": [
+        70,
+        150
+      ],
+      "name": "Orc chief, rasping",
+      "instruct": "A brutal orc chief, male. Harsh, rasping, guttural growl of a voice, scornful, short heavy phrases."
+    },
+    "warlord-a": {
+      "role": "warlord",
+      "seed": 83,
+      "pitch": [
+        80,
+        145
+      ],
+      "name": "The Mantle, hard captain",
+      "instruct": "A warlord of about fifty, a man, once a captain of the guard. Hard, clear, weathered baritone, proud and controlled, used to being obeyed."
+    },
+    "ogre-a": {
+      "role": "ogre",
+      "seed": 84,
+      "pitch": [
+        55,
+        115
+      ],
+      "name": "Ogre, slow and huge",
+      "instruct": "A huge ogre, male. Enormous, very deep, slow, thick, dim-witted voice, rumbling from the belly, mouth full."
+    },
+    "dead-a": {
+      "role": "dead",
+      "seed": 85,
+      "pitch": [
+        70,
+        160
+      ],
+      "name": "Old dead, drowned and dry",
+      "instruct": "A long-dead nobleman, male. Dry, distant, rattling whispery voice, as if from under earth, weary and jealous."
+    },
+    "stone-a": {
+      "role": "stone",
+      "seed": 86,
+      "pitch": [
+        50,
+        110
+      ],
+      "name": "Stone Seneschal, grinding",
+      "instruct": "A giant statue that speaks, male. Extremely deep, slow, grinding, solemn monotone voice, each word set down like a block of stone."
+    }
+  },
+  "samples": {
+    "narrator": [
+      "quest.ashgate.brief"
+    ],
+    "reeve": [
+      "talk.reeve.hello"
+    ],
+    "sellsword": [
+      "bark.start.sellsword.1",
+      "bark.hurt.sellsword.1"
+    ],
+    "runesmith": [
+      "bark.boss.runesmith.1"
+    ],
+    "villain": [
+      "foe.throne.line"
+    ],
+    "ranger": [
+      "bark.start.ranger.1",
+      "bark.find.ranger.1"
+    ],
+    "arcanist": [
+      "bark.start.arcanist.1",
+      "bark.find.arcanist.1"
+    ],
+    "shepherd": [
+      "talk.shepherd.wolves.ask"
+    ],
+    "burner": [
+      "talk.burner.burners.ask"
+    ],
+    "priest": [
+      "talk.priest.sisters.ask"
+    ],
+    "innkeeper": [
+      "talk.innkeeper.hello"
+    ],
+    "keeper": [
+      "talk.keeper.hello"
+    ],
+    "pell": [
+      "talk.pell.hello"
+    ],
+    "wendle": [
+      "talk.wendle.hello"
+    ],
+    "odo": [
+      "talk.odo.hello"
+    ],
+    "archivist": [
+      "talk.archivist.hello"
+    ],
+    "matron": [
+      "foe.lanterns.line"
+    ],
+    "orc": [
+      "foe.cartographer.line"
+    ],
+    "warlord": [
+      "foe.vale.crown.line"
+    ],
+    "ogre": [
+      "foe.vale.pass.line"
+    ],
+    "dead": [
+      "foe.sunken.line"
+    ],
+    "stone": [
+      "foe.fallinghall.line"
+    ]
+  }
+}

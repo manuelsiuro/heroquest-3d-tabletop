@@ -3,6 +3,7 @@ import { finishQuest, learners, learnTalent, newCampaign, resolvePendingTrinket,
 import { devBridge } from "./dev/bridge";
 import { audio } from "./game/audio";
 import { getSettings, useSettings } from "./game/settings";
+import { voice } from "./game/voice";
 import { renderPortraits } from "./render/portraits";
 import {
   SLOT_STORE,
@@ -135,6 +136,12 @@ export default function App() {
   useEffect(() => {
     audio.setVolumes(settings.music, settings.sfx, settings.muted);
   }, [settings.music, settings.sfx, settings.muted]);
+  useEffect(() => {
+    audio.setVoice(settings.voice);
+    voice.enable(settings.voice > 0 && !settings.muted);
+  }, [settings.voice, settings.muted]);
+  // what the last screen was saying stops with it (a cleanup: it runs before the new screen speaks)
+  useEffect(() => voice.stop, [screen.id]);
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = String(
       settings.reducedMotion,

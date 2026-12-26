@@ -1007,6 +1007,7 @@ export const en = {
   'settings.quality.high': 'High',
   'settings.music': 'Music volume',
   'settings.sfx': 'Effects volume',
+  'settings.voice': 'Voices volume',
   'settings.mute': 'Mute all sound',
   'settings.motion': 'Reduce motion',
   'settings.shake': 'Screen shake',

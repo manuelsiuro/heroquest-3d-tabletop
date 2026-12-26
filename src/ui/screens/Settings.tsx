@@ -4,6 +4,7 @@ import { exportSaveData, importSaveData, resetProgress } from '../../game/storag
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
+import { useVoicesExist } from '../../game/voice';
 import { CATALOGUE_MB } from '../../lib/catalogueUrl';
 import { downloadOfflinePack } from '../pwa';
 
@@ -72,6 +73,7 @@ function Segmented<T extends string>({ id, value, options, set }: { id: string; 
 export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset(): void }) {
   useLang();
   const s = useSettings();
+  const voiced = useVoicesExist();
   const [confirm, setConfirm] = useState(false);
   const [done, setDone] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -144,6 +146,11 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
       <Row label={t('settings.sfx')} id="set-sfx">
         <Slider id="set-sfx" value={s.sfx} set={(v) => updateSettings({ sfx: v })} onRelease={() => audio.play('hit')} />
       </Row>
+      {voiced && (
+        <Row label={t('settings.voice')} id="set-voice">
+          <Slider id="set-voice" value={s.voice} set={(v) => updateSettings({ voice: v })} />
+        </Row>
+      )}
       <Row label={t('settings.mute')} id="set-mute">
         <Toggle id="set-mute" on={s.muted} set={(v) => set({ muted: v })} />
       </Row>

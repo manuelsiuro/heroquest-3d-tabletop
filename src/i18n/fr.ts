@@ -996,6 +996,7 @@ const raw: Record<Key, string> = {
   'settings.quality.high': 'Haute',
   'settings.music': 'Volume de la musique',
   'settings.sfx': 'Volume des effets',
+  'settings.voice': 'Volume des voix',
   'settings.mute': 'Couper tout le son',
   'settings.motion': 'Réduire les animations',
   'settings.shake': 'Secousses de l’écran',

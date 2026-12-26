@@ -1,8 +1,8 @@
 // Procedural audio: every effect is synthesised with Web Audio. The background is
 // the synth soundscape (soundscape.ts) with a generated music track over it when
 // the setting has one (music.ts, files in public/music).
-// Buses: master → music (the background) and sfx. The
-// background ducks under fanfares. Effects and the background share one dark
+// Buses: master → music (the background), sfx and voice (spoken lines, voice.ts). The
+// background ducks under fanfares and while a line is spoken. Effects and the background share one dark
 // vault reverb.
 
 import { MusicTracks } from './music';
@@ -17,6 +17,9 @@ class AudioEngine {
   private musicSend!: GainNode;
   private sfx!: GainNode;
   private duck!: GainNode;
+  /** Down while a line is spoken (a fanfare's `duck` comes and goes on its own). */
+  private hush!: GainNode;
+  private voice!: GainNode;
   private noise!: AudioBuffer;
   private reverb!: ConvolverNode;
   private wet!: GainNode;
@@ -24,7 +27,7 @@ class AudioEngine {
   private scape: Soundscape | null = null;
   private tracks: MusicTracks | null = null;
   private timer: number | null = null;
-  private vol = { music: 0.5, sfx: 0.8, muted: false };
+  private vol = { music: 0.5, sfx: 0.8, voice: 0.9, muted: false };
   /** The background asked for; it starts as soon as the browser lets audio run. */
   private wanted: Ambience | null = null;
   private intensity = 0;
@@ -64,7 +67,10 @@ class AudioEngine {
     this.master.connect(c.destination);
     this.music = c.createGain();
     this.duck = c.createGain();
-    this.music.connect(this.duck).connect(this.master);
+    this.hush = c.createGain();
+    this.music.connect(this.duck).connect(this.hush).connect(this.master);
+    this.voice = c.createGain();
+    this.voice.connect(this.master);
     this.sfx = c.createGain();
     this.sfx.connect(this.master);
     // white noise buffer
@@ -85,11 +91,47 @@ class AudioEngine {
   }
 
   setVolumes(music: number, sfx: number, muted: boolean) {
-    this.vol = { music, sfx, muted };
+    this.vol = { ...this.vol, music, sfx, muted };
     this.applyVolumes();
     // a silent background is not worth synthesising
     if (this.silent) this.haltMusic();
     else if (this.wanted) this.startMusic(this.wanted);
+  }
+
+  setVoice(voice: number) {
+    this.vol.voice = voice;
+    this.applyVolumes();
+  }
+
+  /** Plays a spoken line's file over a lowered background. Resolves to what stops it, or null when it cannot be decoded. */
+  async speak(bytes: ArrayBuffer, onEnd: () => void): Promise<(() => void) | null> {
+    const c = this.ctx;
+    if (!c) return null;
+    const buffer = await c.decodeAudioData(bytes).catch(() => null);
+    if (!buffer) return null;
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    const out = c.createGain();
+    src.connect(out).connect(this.voice);
+    this.hush.gain.setTargetAtTime(0.35, c.currentTime, 0.15);
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      this.hush.gain.setTargetAtTime(1, c.currentTime, 0.5);
+    };
+    src.onended = () => {
+      done();
+      onEnd();
+    };
+    src.start();
+    return () => {
+      done();
+      src.onended = null;
+      // a short fade: cut dead, a voice clicks
+      out.gain.setTargetAtTime(0, c.currentTime, 0.03);
+      src.stop(c.currentTime + 0.15);
+    };
   }
 
   private get silent() {
@@ -103,6 +145,7 @@ class AudioEngine {
     this.music.gain.setTargetAtTime(this.vol.music * MUSIC_LEVEL, t, 0.1);
     this.musicSend.gain.setTargetAtTime(this.vol.music * MUSIC_LEVEL, t, 0.1);
     this.sfx.gain.setTargetAtTime(this.vol.sfx, t, 0.05);
+    this.voice.gain.setTargetAtTime(this.vol.voice, t, 0.05);
   }
 
   // ---------------------------------------------------------------- building blocks

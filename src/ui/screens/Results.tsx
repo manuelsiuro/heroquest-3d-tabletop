@@ -10,6 +10,7 @@ import { bestMoments } from '../../engine/tally';
 import type { Written } from '../../game/book';
 import { DEED_ICON } from '../camp/deedIcons';
 import { audio } from '../../game/audio';
+import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { Icon, IconName } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
@@ -66,6 +67,8 @@ export function Results({
   const delve = parseDelveId(q.id);
   const story = end.won && !custom && !day ? aftermath(q.id) : null;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
+  const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
+  useVoice(words);
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
   const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
@@ -108,7 +111,7 @@ export function Results({
           <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
           <div className="f-rule w-64" aria-hidden="true" />
           <p className="max-w-md text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-            {day ? t(end.won ? 'daily.won' : 'daily.lost') : story ? t(story) : delveDone ? t('result.delveDone') : end.won && delve ? t('result.delveWonText', { n: reward }) : end.won && custom ? t('result.customWon') : end.won ? t('result.wonText', { n: reward }) : t('result.lostText')}
+            {t(words, { n: reward })}
           </p>
           {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">

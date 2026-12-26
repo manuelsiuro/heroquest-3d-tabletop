@@ -113,3 +113,18 @@ it('every file of the catalogue the game loads has its hash, the finds’ models
   const files = catalogueFiles('public');
   for (const dir of ['bestiary', 'relics']) for (const f of readdirSync(`public/${dir}`)) expect(files[`${dir}/${f}`], f).toMatch(/^[0-9a-f]{8}$/);
 });
+
+describe('spoken lines', () => {
+  it('are kept once played, one recording a line, and an outdated one is never played', async () => {
+    const get = worker({});
+    site = { 'voice/en/a.ogg': 'first words' };
+    expect(await get('voice/en/a.ogg?v=1')).toBe('first words');
+    site = null;
+    expect(await get('voice/en/a.ogg?v=1')).toBe('first words');
+    // the line has changed since: better silent than other words than the screen's
+    await expect(get('voice/en/a.ogg?v=2')).rejects.toThrow('no network');
+    site = { 'voice/en/a.ogg': 'new words' };
+    expect(await get('voice/en/a.ogg?v=2')).toBe('new words');
+    expect(cache.entries).toHaveLength(1);
+  });
+});

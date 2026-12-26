@@ -15,6 +15,7 @@ import type { GameState } from '../../engine/types';
 import { daysToReturn, deedOpen, deedReady, isNight, tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
+import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { createValeMap, type ValeMap } from '../../render/vale/valeMap';
 import { blessingRule } from '../camp/Road';
@@ -227,6 +228,8 @@ export function ValeScreen(props: {
   const place = PLACES[sel];
   const won = wonAt(w, sel);
   const again = returnBoard(c, sel);
+  const words = again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`;
+  useVoice(words, { once: true });
   const quest = again ? questById(again) : won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
   const gold = companyGold(c);
   const trip = way.length ? tripOf(w, way, c.started) : null;
@@ -403,7 +406,7 @@ export function ValeScreen(props: {
               <p className="f-kicker !text-[0.66rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
               <h2 className={`f-title leading-tight ${short ? 'text-[1.2rem]' : 'text-[1.45rem]'}`}>{t(`place.${sel}.name`)}</h2>
             </div>
-            <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`)}</p>
+            <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(words)}</p>
             {quest && (
               <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">
                 <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>

@@ -26,6 +26,9 @@ export interface Bark {
   key: string;
 }
 
+/** How long a line stays up, in ms: long enough to read, and about as long as it takes to say. */
+export const barkMs = (words: string) => Math.max(3600, 1500 + words.length * 70);
+
 /** Quiet after a line, in ms. */
 const QUIET = 9000;
 
