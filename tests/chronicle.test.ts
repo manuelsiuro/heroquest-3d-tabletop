@@ -341,7 +341,7 @@ describe('chronicle 0.9', () => {
     expect(render(check({ t: 'masonry', tiles: [1] }, ['log.masonry'])[0].text, 'fr')).toContain('1 case');
     check({ t: 'masonryFall', tiles: [1, 2, 3] }, ['log.masonryFall']);
     // the undertow's effect has no line of its own: its card tells it
-    expect(render(check({ t: 'dungeon', card: 'undertow' }, ['log.eventDesc'])[0].text, 'en')).toContain(`${EVENTS.undertow} squares less`);
+    expect(render(check({ t: 'dungeon', card: 'undertow' }, ['log.eventDesc'])[0].text, 'en')).toContain(`${EVENTS.undertow} tiles less`);
     const yard = createGame(BELLFIELD, freshParty(), 1);
     expect(lines([{ t: 'lurk', id: yard.monsters[0].id, hero: 'arcanist' }], yard).map((l) => l.text.k)).toEqual(['log.lurk.grave']);
   });
