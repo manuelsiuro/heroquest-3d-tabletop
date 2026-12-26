@@ -227,7 +227,7 @@ function OfflinePack({ label, deep }: { label: string; deep: boolean }) {
       <button className="f-btn !min-h-11 !px-3 !text-[0.82rem]" disabled={at.state === 'busy'} onClick={start}>
         {at.state === 'busy' ? t('settings.offlineBusy', { done: at.done, total: at.total }) : label}
       </button>
-      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t('settings.offlineDone')}</span>}
+      {at.state === 'done' && <span className="text-[0.85rem] text-[#9fd08a]">{t(deep ? 'settings.offlineDone' : 'settings.offlineHalf')}</span>}
       {at.state === 'fail' && <span className="text-[0.85rem] text-[#ff9c86]">{t('settings.offlineFail')}</span>}
     </div>
   );
