@@ -54,9 +54,15 @@ export function Modal({
         }
         return;
       }
-      if (e.key === 'Tab' && el.contains(document.activeElement)) {
+      if (e.key === 'Tab') {
         const items = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input, select, [tabindex]:not([tabindex="-1"])')];
         if (!items.length) return;
+        // the button that had the focus is gone (an answer given, a thing sold): back in, never behind the dialog
+        if (!el.contains(document.activeElement)) {
+          e.preventDefault();
+          (el.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ?? items[0]).focus();
+          return;
+        }
         const a = items[0];
         const z = items[items.length - 1];
         if (e.shiftKey && document.activeElement === a) {
@@ -87,7 +93,7 @@ export function Modal({
         aria-label={title}
         className={`f-panel anim-rise flex max-h-[calc(100dvh-24px)] w-full flex-col [--fw:20px] ${wide ? 'max-w-4xl' : 'max-w-lg'}`}
       >
-        <header className="flex items-start gap-3 px-5 pt-6 pb-2 sm:px-8">
+        <header className="flex items-start gap-3 px-5 pt-6 pb-2 sm:px-8 [@media(max-height:520px)]:pt-4 [@media(max-height:520px)]:pb-1">
           <div className="min-w-0 flex-1">
             {kicker && <p className="f-kicker mb-1">{kicker}</p>}
             <h2 className="f-title text-[1.35rem] leading-tight">{title}</h2>
@@ -101,7 +107,7 @@ export function Modal({
         <div className="f-rule mx-5 sm:mx-8" aria-hidden="true" />
         {/* without a footer the frame's bottom border covers the last line: keep the same clearance a footer has */}
         <div className={`scroll-y flex-1 px-5 pt-4 text-[#e6d6b8] sm:px-8 ${footer ? 'pb-4' : 'pb-7'}`}>{children}</div>
-        {footer && <footer className="flex flex-wrap justify-end gap-2 px-5 pt-1 pb-7 sm:px-8">{footer}</footer>}
+        {footer && <footer className="flex flex-wrap justify-end gap-2 px-5 pt-1.5 pb-7 sm:px-8 [@media(max-height:520px)]:pb-5">{footer}</footer>}
       </div>
     </div>
   );

@@ -143,7 +143,7 @@ export function Results({
                 <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
                   <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
                   <span>
-                    <span className="f-kicker block !text-[0.56rem]">{t('result.deed')}</span>
+                    <span className="f-kicker block !text-[0.66rem]">{t('result.deed')}</span>
                     <span className="block font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
                   </span>
                 </li>

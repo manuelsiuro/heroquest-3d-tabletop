@@ -240,7 +240,8 @@ const BURNERS: QuestDef = {
   exit: [25, 14],
   doors: [],
   monsters: [
-    { id: 'slaver', type: 'leatherapron_slaver', boss: true, x: 21, y: 13, body: 4 },
+    // Corwen Oilcoat, who finds people for Dorgan of the old mine (cartographer.ts)
+    { id: 'slaver', type: 'oilcoat_bountyhunter', boss: true, x: 21, y: 13, body: 4 },
     { type: 'goblin', x: 8, y: 8, band: 'a' },
     { type: 'goblin', x: 9, y: 7, band: 'a' },
     { type: 'goblin', x: 7, y: 11, band: 'a' },

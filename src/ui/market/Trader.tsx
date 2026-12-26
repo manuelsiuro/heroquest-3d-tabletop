@@ -48,9 +48,9 @@ export function TraderWords({ id, portrait }: { id: TraderId; portrait?: number 
 }
 
 /** The camp's traders, one to pick. */
-export function TraderTabs({ ids, value, onPick }: { ids: readonly TraderId[]; value: TraderId; onPick(id: TraderId): void }) {
+export function TraderTabs({ ids, value, onPick, columns }: { ids: readonly TraderId[]; value: TraderId; onPick(id: TraderId): void; /** In a narrow place: this many to a row, the picture beside the name. */ columns?: number }) {
   return (
-    <div className="grid auto-cols-fr grid-flow-col gap-1" role="tablist" aria-label={t('market.traders')}>
+    <div className={`grid gap-1 ${columns ? '' : 'auto-cols-fr grid-flow-col'}`} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined} role="tablist" aria-label={t('market.traders')}>
       {ids.map((id) => (
         <button
           key={id}
@@ -63,8 +63,8 @@ export function TraderTabs({ ids, value, onPick }: { ids: readonly TraderId[]; v
             onPick(id);
           }}
         >
-          <TraderPortrait id={id} size={44} hot={id === value} />
-          <span className="max-w-full truncate font-display text-[0.58rem] font-bold tracking-normal sm:text-[0.72rem]">{t(`trader.${id}.title`)}</span>
+          <TraderPortrait id={id} size={columns ? 34 : 44} hot={id === value} />
+          <span className="max-w-full truncate font-display text-[0.64rem] font-bold tracking-[-0.02em] sm:text-[0.72rem]">{t(`trader.${id}.title`)}</span>
         </button>
       ))}
     </div>

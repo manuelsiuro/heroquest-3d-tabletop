@@ -115,6 +115,8 @@ export function PlaceNames({ marks, sel, list, onPick, measure, handle }: {
             title={t(`place.${id}.name`)}
             onClick={() => onPick(id)}
           >
+            {/* a finger’s reach past the small sign */}
+            <span className="absolute inset-x-0 -inset-y-1.5" aria-hidden="true" />
             <Icon name={icon} size={13} className={tint ?? 'hidden text-[#a8977a] group-data-[show=sign]:block'} />
             <span className="group-data-[show=sign]:hidden">{t(`place.${id}.name`)}</span>
           </button>

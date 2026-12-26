@@ -5,12 +5,13 @@
 
 import * as THREE from 'three';
 import { cloneState } from '../../engine/clone';
-import { boardOf, type Board } from '../../engine/board';
+import type { Board } from '../../engine/board';
 import { computeVisible } from '../../engine/los';
 import { HERO_ORDER, type Actor, type GameEvent, type GameState, type HeroClass } from '../../engine/types';
-import { monsterById, monsterVisible } from '../../engine/queries';
+import { boardOfState, monsterById, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import { captiveKey } from '../../content/sidequests';
+import { STRIKE_AT } from '../models/motion';
 import type { FigureKey, World } from '../scene/world';
 import type { DieSpec } from '../dice3d';
 import { t } from '../../i18n';
@@ -135,7 +136,7 @@ export const TEXT = {
 } as const;
 
 export function createCtx(world: World, prev: GameState, next: GameState, events: GameEvent[], hooks: AnimHooks, o: AnimOptions): AnimCtx {
-  const b = boardOf(questById(prev.questId));
+  const b = boardOfState(prev);
   // a hand copy: structuredClone costs several times more on a big floor (one entry a tile)
   const sh: GameState = cloneState(prev);
   const speed = o.fast ? 0.55 : 1;
@@ -176,7 +177,7 @@ export function createCtx(world: World, prev: GameState, next: GameState, events
       world.face(hero, tile[0], tile[1]);
       const far = Math.max(Math.abs(at[0] - tile[0]), Math.abs(at[1] - tile[1])) > 1;
       const d = world.anim(hero, shot && far ? 'shoot' : 'attack');
-      await pause(d * 0.45);
+      await pause(d * (shot && far ? 0.45 : STRIKE_AT));
       if (shot && far) {
         hooks.sound('bow');
         const flight = world.fx.bolt('arrow', world.chest(hero), world.chest(tile).setY(shotAt));

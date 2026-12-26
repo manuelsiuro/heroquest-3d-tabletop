@@ -1,3 +1,5 @@
+import { ROAD_OPTIONS } from '../src/content/road';
+import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { mergeSettings } from '../src/game/settings';
@@ -182,8 +184,17 @@ describe('the lines to be read', () => {
     expect(LINES.some((l) => l.key === questText('ashgate', 'brief').k)).toBe(true);
   });
 
+  it('tell every meeting on the road, and all that may come of it', () => {
+    const read = new Set(LINES.map((l) => l.key));
+    for (const id of MEETING_IDS) {
+      const told = ROAD_OPTIONS.flatMap((o) => ['ok', ...(MEETINGS[id][o].bad ? ['bad'] : [])].map((end) => `${o}.${end}`));
+      for (const part of ['text', ...told]) expect(read.has(`meet.${id}.${part}`), `${id} ${part}`).toBe(true);
+    }
+  });
+
   it('leave out answers the player picks, names, goals and numbers', () => {
     for (const key of ['talk.reeve.hello.who', 'talk.any.east', 'talk.gold', 'quest.ashgate.goal', 'place.mill.name', 'road.toll_bridge.a', 'vale.again.desc', 'result.won']) expect(roleOf(key), key).toBeNull();
+    expect(['meet.axle', 'meet.axle.a', 'meet.kicker'].map(roleOf)).toEqual([null, null, null]);
     expect(LINES.some((l) => l.key === 'result.wonText')).toBe(false);
     expect(['foe.throne.line', 'result.ashgate.spoken', 'msg.hounds', 'talk.reeve.hello', 'foe.elite.burning'].map(roleOf)).toEqual(['foe.throne', 'narrator', 'narrator', 'reeve', null]);
   });

@@ -22,6 +22,7 @@ npm test           # Vitest: engine, content, campaign, balance bot, i18n, stora
 npm run typecheck  # tsc over src, editor, dev, tests and scripts
 npm run deadcode   # knip: unused files, exports and dependencies (should print nothing)
 npm run cycles     # import cycles between modules (CI fails on any)
+npm run fuzz       # a random player: any legal action, game after game, and what must hold after each
 npm run rules:hash # fingerprint of the rules (the bot plays every quest; compare before and after)
 npm run build      # type-check + production build (with the offline service worker)
 npm run preview    # serve the production build at http://localhost:5292
@@ -130,7 +131,9 @@ exactly one model for each.
   the player gets a panel with Back and Try again.
 - `src/render/models/gltfRig.ts` turns a loaded model into a figure on the board: it plays
   the clips and adds the hit flash, the highlight ring, the contact shadow, the boss aura
-  and the ash dissolve. Figures off screen are not drawn.
+  and the ash dissolve; the setting's stage light, the rim of the base (the hero's colour; red
+  and notched for a foe), and the drive and knock-back of a blow. A blow lands at `STRIKE_AT` of
+  the attack clip (`models/motion.ts`). Figures off screen are not drawn.
 - A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`, which
   `npm run models` passes to Blender), a script in `blender/figures/`, and its place in the
   rules (`HeroClass` or `MonsterType` in `src/engine/types.ts`, then `src/content`).
@@ -184,7 +187,7 @@ Walls between the camera and the party sink to a knee-high stub (the cutaway sha
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
-squash to the stub's height. A doorway's stone frame is the end of its walls, so no wall post
+are cut a little above the stub (a secret one level with it); steles, dead trees and other tall things beyond the floor shrink (`bow`, `scene/cutaway.ts`). A doorway's stone frame is the end of its walls, so no wall post
 is built at its sides (it would poke through the frame's head), and an open door stops at 85°
 so its leaf stays clear of a side wall that starts at the jamb.
 
@@ -215,6 +218,13 @@ a Body bar (and a delve hero's XP bar), the level and the keys or boons the hero
 their column the portrait size comes from the height left under `--topbar-h`, so the four
 cards always fit (780×360 and 740×360, with a two-line title or side quest marks).
 Buttons wrap a label that does not fit rather than letting it spill out of the frame.
+There the actions stand in one row and the tutorial tip moves up under the title. Hover looks
+apply only where a pointer can hover (`data-hover` on the page, set in `textures.ts`).
+
+An action that cannot be done now is greyed but still takes a press, and a message says why.
+Undo stands in the place of Roll, so the other actions never move. While the foes play, the
+bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leaves the board its
+keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
 
 Stats have one engraved glyph and one colour each (`src/ui/forge/stats.tsx`: Body a heart,
 Mind a rune, Attack crossed swords, Defence a shield, Speed boots, Ranged a bow, Gold a
@@ -336,7 +346,7 @@ centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html
 
 ### Voices
 
-Texts can be read aloud: briefings, talks, places, the road, the heroes' lines, what a quest's
+Texts can be read aloud: briefings, talks, places, the road and whom one meets there, the heroes' lines, what a quest's
 trigger tells (`msg.*`), a victory. The words are always on screen; the voice only comes with them.
 `src/game/voice.ts` plays one line at a time, with the music lowered under it, and stops when the text
 goes, the screen changes or the page is hidden. `useVoice(key)` reads the text a component shows.
@@ -392,6 +402,16 @@ there is no other place to buy. *Company* opens everywhere: talents, spells, fin
 ambush. It is higher at night, lower on the first day, along roads whose every place is won, with a
 beacon lit; a company that scouted the roads knows for certain. Food that will not last is told too.
 
+**Whom one meets.** A road without an ambush may bring somebody (`MEET`, `MEETINGS` in
+`content/world/meetings.ts`): when and where they stand, two things to do about them, what each costs, its
+odds and what it brings. `engine/meeting.ts` settles it; the luck is the campaign's own. A `mark` leaves a
+`road:<mark>` fact, and some come back because of it (`when`); each is met once. `held`: they are not to be
+walked away from. One with an `at` waits at that place on the first visit. The screen is `ui/vale/Meeting.tsx`, over the map.
+
+**Secret places** (`secret`: the eel weir, the hermit's rock, the dragon's bones) lie at the end of
+footpaths (`path` in `TRACKS`). They are on the map once somebody has told of them (`know:<place>`), or
+once the Crown is won.
+
 The screen is `ui/screens/Vale.tsx` with its parts in `ui/vale/`. `names.ts` finds room for the names: those
 that matter most in full, the next as a small sign, none under a panel. The arrow keys go from place to place,
 Enter does the first thing offered, Escape goes back to the company. The camp's *Travel there* opens the
@@ -423,13 +443,15 @@ and what it pays. Most foes are `awake`: they come at once. The numbers are tune
 The map (`render/vale/`): `land.ts` is the lie of the land, its roads and the city's lanes and squares,
 and its painted ground; `ground.ts` the skins of land and water (rock and snow by slope and height, foam
 and shimmer); `things.ts` what stands where (a place's own scene, Varnhold's houses in rows along its
-streets) and `build.ts` raises it, with woods and reeds; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
+streets; `when` names the facts it waits for or goes with), `landmarks.ts` the models only this map has, and
+`build.ts` raises it, with woods and reeds, one mesh a material made again when a fact changes something; `puffs.ts` a tuft of cotton wool, `clouds.ts` the
 bank over the unknown, mist and smoke made of it; `fires.ts` flames and the glow of lamps and windows;
 `life.ts` birds, carts on the safe roads, sheep; `falling.ts` leaves, snow, rain; `hours.ts` the light of
 each watch and weather, as uniforms they all share. `valeMap.ts` ties them to the view, the company and
 the frame loop. Nearly all that moves is moved by its shader; shadows are drawn again only when the view, the light or
 the company change, so whatever lives there has a soft patch under it instead. A normal view is some 50 draw
 calls and 0.3 to 0.55 M triangles on high; trees under thick cloud are left out.
+With the Crown's beacon lit the cloud lifts off the whole vale, on high only: up to 0.9 M triangles.
 
 The weather (`content/world/weather.ts`) goes by the day alone and changes no rule: `weatherOf(day)` for the
 map, `weatherOn(day, land)` for a board (rain is snow in the peaks), given to the `World` as its `weather`
@@ -865,7 +887,9 @@ apart from the campaign's save. `editor/README.md` has the rest.
   of the file, so a new take replaces the old one.
 - The catalogue's creatures and finds work the same way: a second download in Settings, its size on
   the button.
-  Keeping a file drops the older version of it.
+- Every model, find's picture and loop is kept under its address with a hash of its content (`?v=`), so a
+  rebuilt file is fetched again and the older one dropped; offline, an older one still serves
+  (`tests/serviceWorker.test.ts` runs the worker against caches in memory).
 - `public/manifest.webmanifest` sets `id` to `/heroquest-3d-tabletop/`. Keep it unique:
   other apps on `manuelsiuro.github.io` must not share it, or Chrome treats them as one app.
 - Icons are drawn from `public/icon.svg` and `public/icon-maskable.svg` (`npm run icons`).

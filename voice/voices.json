@@ -96,6 +96,10 @@
     "foe.vale.crown": {
       "en": "warlord-a",
       "fr": "warlord-a"
+    },
+    "foe.vale.burners": {
+      "en": "hunter-a",
+      "fr": "hunter-a"
     }
   },
   "pace": {
@@ -104,7 +108,8 @@
     "priest": 165,
     "stone": 130,
     "ogre": 140,
-    "villain": 160
+    "villain": 160,
+    "hunter": 165
   },
   "refs": {
     "narrator": {
@@ -194,6 +199,10 @@
     "stone": {
       "en": "Six hundred years I have not moved. The roof rests on me. I do not hate you. Stand back, or stand under it.",
       "fr": "Six cents ans que je n’ai pas bougé. Le toit repose sur moi. Je ne vous hais pas. Reculez, ou restez dessous."
+    },
+    "hunter": {
+      "en": "Nothing personal. There is a price on the paper, and there you stand. I have walked nine days in the rain for less. Shall we do this quietly?",
+      "fr": "Rien de personnel. Il y a un prix sur le papier, et vous voilà. J’ai marché neuf jours sous la pluie pour moins que ça. On fait ça calmement ?"
     }
   },
   "voices": {
@@ -468,11 +477,24 @@
       ],
       "name": "Stone Seneschal, grinding",
       "instruct": "A giant statue that speaks, male. Extremely deep, slow, grinding, solemn monotone voice, each word set down like a block of stone."
+    },
+    "hunter-a": {
+      "role": "hunter",
+      "seed": 87,
+      "pitch": [
+        115,
+        175
+      ],
+      "name": "Corwen, dry and businesslike",
+      "instruct": "A bounty hunter of about thirty-five, a man. Dry, flat, slightly nasal tenor voice, thin and clear, unhurried and businesslike, as if reading a price list. Bored, precise, never raises his voice, no warmth.",
+      "retune": 1
     }
   },
   "samples": {
     "narrator": [
-      "quest.ashgate.brief"
+      "quest.ashgate.brief",
+      "meet.axle.text",
+      "meet.axle.a.ok"
     ],
     "reeve": [
       "talk.reeve.hello"
@@ -539,6 +561,9 @@
     ],
     "stone": [
       "foe.fallinghall.line"
+    ],
+    "hunter": [
+      "foe.vale.burners.line"
     ]
   }
 }

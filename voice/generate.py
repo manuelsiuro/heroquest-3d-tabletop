@@ -201,14 +201,16 @@ def lines(only):
         voice = cast and cast[l['lang']]
         if not voice or not re.search(only, l['key']):
             continue
+        # (the pace belongs to the voice: a master's line has a role of its own)
+        role = cfg['voices'][voice]['role']
         name = f"{l['lang']}/{l['key']}"
-        note = {'hash': l['hash'], 'voice': voice, 'from': ref_key(voice, l['lang']) + [cfg['pace'].get(l['role'])]}
+        note = {'hash': l['hash'], 'voice': voice, 'from': ref_key(voice, l['lang']) + [cfg['pace'].get(role)]}
         old = book.get(name, {})
         same = all(old.get(k) == v for k, v in note.items()) and (TAKES / 'lines' / f'{name}.ogg').exists()
         if same and old['ok']:
             continue
         # a line that failed goes on with seeds it has not had
-        jobs.append({'id': name, 'file': TAKES / 'lines' / f'{name}.ogg', 'voice': voice, 'role': l['role'], 'lang': l['lang'], 'text': l['text'], 'first': old['seed'] - old['seed'] % TRIES + TRIES if same else 0, 'note': note})
+        jobs.append({'id': name, 'file': TAKES / 'lines' / f'{name}.ogg', 'voice': voice, 'role': role, 'lang': l['lang'], 'text': l['text'], 'first': old['seed'] - old['seed'] % TRIES + TRIES if same else 0, 'note': note})
     print(len(jobs), 'lines to make')
     make(jobs, book, path)
     failed = [n for n, b in book.items() if not b['ok']]

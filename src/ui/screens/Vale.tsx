@@ -3,11 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { paidReward } from '../../content/difficulty';
 import type { FindId } from '../../content/finds/finds';
+import type { RoadChoice } from '../../content/road';
 import { questById } from '../../content/quests';
+import { MEETINGS } from '../../content/world/meetings';
 import { weatherOf } from '../../content/world/weather';
 import { BEDS, PLACES, VALE, type PlaceId } from '../../content/world/places';
 import { companyGold, type Campaign } from '../../engine/campaign';
 import { boardId, buyFood, canBuyFood, cannotDo, canSleep, deedDone, errands, explained, flee, makeCamp, nextErrand, questHere, returnBoard, sleepAtInn, walkTo, worldOf } from '../../engine/journey';
+import { settle } from '../../engine/meeting';
 import type { GameState } from '../../engine/types';
 import { daysToReturn, deedOpen, deedReady, isNight, tripOf, wayTo, wonAt } from '../../engine/vale';
 import { audio } from '../../game/audio';
@@ -26,6 +29,7 @@ import { questT } from '../text';
 import { Company } from '../vale/Company';
 import { DEED_ICON, deedNote, deedWords, Doing } from '../vale/Doing';
 import { chapterName, ERRAND_LOOK, Errands } from '../vale/Errands';
+import { Meeting, type Outcome } from '../vale/Meeting';
 import type { Box } from '../vale/names';
 import { PlaceNames, type NamesHandle, type PlaceMark } from '../vale/PlaceNames';
 import { TripCost } from '../vale/TripCost';
@@ -55,7 +59,11 @@ export function ValeScreen(props: {
   const settings = useSettings();
   const c = props.campaign;
   const w = useMemo(() => worldOf(c), [c]);
-  const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? props.to ?? w.at);
+  const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? w.meeting?.to ?? props.to ?? w.at);
+  /** What came of a meeting, still on screen: the campaign has moved on already, the company on the map has not. */
+  const [met, setMet] = useState<{ before: Campaign; done: Outcome } | null>(null);
+  /** The rest of the way, for after a meeting on it. */
+  const onward = useRef<PlaceId[]>([]);
   const [walking, setWalking] = useState(false);
   const [failed, setFailed] = useState(false);
   const [note, setNote] = useTransient<{ words: string; find?: FindId }>(5200);
@@ -70,8 +78,11 @@ export function ValeScreen(props: {
   const top = useRef<HTMLDivElement>(null);
   const mainButton = useRef<HTMLButtonElement>(null);
   const alive = useRef(true);
+  /** The company as the map shows it, and whom it has met. */
+  const seen = met ? worldOf(met.before) : w;
+  const meeting = walking ? undefined : seen.meeting;
   const pick = (p: PlaceId) => {
-    if (walking || w.ambush) return;
+    if (walking || w.ambush || meeting) return;
     if (p !== sel) audio.play('page');
     setSel(p);
     map.current?.focus(p);
@@ -119,7 +130,8 @@ export function ValeScreen(props: {
   const lay = () => {
     const el = panel.current;
     // (on a phone, below the plates at the top too: they reach nearly half way down)
-    if (el) map.current?.inset(tall ? 0 : el.offsetWidth, (tall ? el.offsetHeight : 0) - (tall || short ? 90 : 0));
+    // (beside a sheet on a short one, nothing is above whoever is met)
+    if (el) map.current?.inset(tall ? 0 : el.offsetWidth, (tall ? el.offsetHeight : 0) - (tall || (short && !meeting) ? 90 : 0));
   };
   const layRef = useRef(lay);
   layRef.current = lay;
@@ -133,16 +145,20 @@ export function ValeScreen(props: {
     return { free, over: over.map((b) => ({ x: b.x - all.x, y: b.y - all.y, w: b.width, h: b.height })) };
   };
 
-  const way = useMemo(() => (sel === w.at || w.ambush ? [] : wayTo(w, sel)), [w, sel]);
+  const way = useMemo(() => (sel === w.at || w.ambush || w.meeting ? [] : wayTo(w, sel)), [w, sel]);
   useEffect(() => {
     lay();
-    map.current?.show({ at: w.at, seen: w.seen, watch: w.watch, weather: weatherOf(w.day), beacon: w.facts.includes('won:crown'), won: c.completed, way: walking ? [] : way, barred: w.ambush?.to });
+    map.current?.show({
+      at: seen.at, seen: seen.seen, watch: seen.watch, weather: weatherOf(seen.day), facts: seen.facts, way: walking || met ? [] : way,
+      barred: seen.ambush?.to ?? (seen.meeting && !MEETINGS[seen.meeting.id].at ? seen.meeting.to : undefined),
+      met: meeting && { who: MEETINGS[meeting.id].who, size: MEETINGS[meeting.id].size },
+    });
     // `lay` reads the layout as it is
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w, c.completed, way, walking, tall, short, quality]);
+  }, [w, met, way, walking, tall, short, quality]);
   // sent here to look at a place: the map opens on it
   useEffect(() => {
-    if (sel !== w.at && !w.ambush) map.current?.focus(sel);
+    if (sel !== w.at && !w.ambush && !w.meeting) map.current?.focus(sel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quality]);
 
@@ -153,25 +169,51 @@ export function ValeScreen(props: {
     const hungry = next.blessing === 'omen' && c.blessing !== 'omen';
     setNote({ words: hungry ? `${words} ${t('vale.hungry')}` : words, find });
   };
-  const setOut = async () => {
-    if (walking || !way.length) return;
+  const setOut = async (along: readonly PlaceId[] = way, from: Campaign = c) => {
+    if (!along.length) return;
     audio.play('select');
     setWalking(true);
-    let now = c;
-    for (const p of way) {
+    let now = from;
+    for (const [i, p] of along.entries()) {
       const next = walkTo(now, p);
-      const barred = Boolean(worldOf(next).ambush);
-      await map.current?.walk(worldOf(now).at, p, barred);
+      const { ambush, meeting: stranger } = worldOf(next);
+      const barred = Boolean(ambush ?? (stranger && !MEETINGS[stranger.id].at));
+      await map.current?.walk(worldOf(now).at, p, barred ? 'half' : 'all');
       if (!alive.current) return;
       if (next.blessing === 'omen' && now.blessing !== 'omen') setNote({ words: t('vale.hungry') });
       now = next;
       props.onCampaign(now);
-      if (barred) {
-        audio.play('error');
+      if (ambush || stranger) {
+        onward.current = along.slice(i + 1);
+        audio.play(ambush ? 'error' : 'page');
         break;
       }
     }
     setWalking(false);
+  };
+  const answer = (choice: RoadChoice | null) => {
+    const r = settle(c, choice);
+    if (choice && !r.ok && !r.gains.length && r.campaign === c) return;
+    props.onCampaign(r.campaign);
+    if (choice) {
+      audio.play(!r.ok ? 'trap_pit' : r.gains.some((g) => g.t === 'gold') ? 'coins' : r.gains.some((g) => g.t === 'blessing') ? 'ward' : 'chest');
+      map.current?.greet(r.ok);
+      setMet({ before: c, done: { choice, ok: r.ok, gains: r.gains } });
+      if (r.campaign.blessing === 'omen' && !r.gains.some((g) => g.t === 'blessing') && c.blessing !== 'omen') setNote({ words: t('vale.hungry') });
+    } else void goOn(c, r.campaign);
+  };
+  /** The meeting is over: the rest of the road it was on, and of the way beyond. */
+  const goOn = async (before: Campaign, now: Campaign) => {
+    const { at, meeting: was } = worldOf(before);
+    setWalking(true);
+    setMet(null);
+    if (was && at !== was.to) await map.current?.walk(at, was.to, 'rest');
+    if (!alive.current) return;
+    setWalking(false);
+    const rest = onward.current;
+    onward.current = [];
+    // (someone else may wait at the place itself)
+    if (!worldOf(now).meeting) await setOut(rest, now);
   };
 
   const doDeed = () => {
@@ -187,7 +229,8 @@ export function ValeScreen(props: {
   const won = wonAt(w, sel);
   const again = returnBoard(c, sel);
   const words = again ? `vale.again.${sel}` : `place.${sel}.${won ? 'after' : 'text'}`;
-  useVoice(words, { once: true });
+  // (whoever is met here speaks first)
+  useVoice(meeting ? null : words, { once: true });
   const quest = again ? questById(again) : won ? null : place.story ? questById(place.story) : place.quest ? questById(boardId(c, place.quest)) : null;
   const gold = companyGold(c);
   const trip = way.length ? tripOf(w, way, c.started) : null;
@@ -199,7 +242,7 @@ export function ValeScreen(props: {
 
   /** What can be done here, the thing to do first at the head. */
   const doings: Array<Omit<Parameters<typeof Doing>[0], 'main' | 'button'>> = [];
-  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: trip || w.ambush ? undefined : t('vale.noRoad'), disabled: !trip, onClick: () => void setOut() });
+  if (!here) doings.push({ icon: 'boots', label: walking ? t('vale.walking') : t('vale.go'), note: trip || w.ambush || w.meeting ? undefined : t('vale.noRoad'), disabled: !trip || walking, onClick: () => void setOut() });
   else {
     if (village) {
       const meal = canBuyFood(c);
@@ -241,7 +284,7 @@ export function ValeScreen(props: {
   });
 
   useWindowKeys((e) => {
-    if (inFieldOrDialog(e) || document.querySelector('[role=dialog]') || walking) return;
+    if (inFieldOrDialog(e) || document.querySelector('[role=dialog]') || walking || meeting) return;
     const arrow = ARROWS[e.key];
     if (arrow) {
       const to = names.current?.toward(sel, ...arrow);
@@ -260,7 +303,7 @@ export function ValeScreen(props: {
     }
   });
 
-  const chip = 'f-plate flex min-h-10 items-center gap-1.5 px-3 text-[0.86rem] text-[#eadbbf]';
+  const chip = 'f-plate flex min-h-11 items-center gap-1.5 px-3 text-[0.86rem] text-[#eadbbf]';
   const status = (
     <ul className="pointer-events-auto flex flex-wrap gap-1.5">
       <li className={chip} title={t('vale.riskWhy')}>
@@ -298,7 +341,9 @@ export function ValeScreen(props: {
       {failed && <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_40%_40%,#3a3a1c_0%,#0b0a09_75%)]" />}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(8,6,5,0.6)_100%)]" />
 
-      <PlaceNames marks={marks} sel={sel} list={failed} onPick={pick} measure={measure} handle={names} />
+      <div className={meeting ? 'invisible' : ''}>
+        <PlaceNames marks={marks} sel={sel} list={failed} onPick={pick} measure={measure} handle={names} />
+      </div>
 
       <div className="f-wash-b pointer-events-none absolute inset-x-0 top-0 h-28 rotate-180" />
       <div
@@ -313,8 +358,8 @@ export function ValeScreen(props: {
           onBack={walking ? undefined : props.onBack}
         />
         {status}
-        {next && !w.ambush && (
-          <button className="f-plate pointer-events-auto flex min-h-10 items-center gap-2 px-3 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(next.at)} disabled={walking}>
+        {next && !w.ambush && !meeting && (
+          <button className="f-plate pointer-events-auto flex min-h-11 items-center gap-2 px-3 text-left text-[0.86rem] leading-tight text-[#ffe2ac]" onClick={() => pick(next.at)} disabled={walking}>
             <Icon name={ERRAND_LOOK[next.kind].icon} size={15} className={`shrink-0 ${ERRAND_LOOK[next.kind].tint}`} />
             {t(`vale.next.${next.kind}`, { place: t(`place.${next.at}.name`) })}
           </button>
@@ -329,10 +374,10 @@ export function ValeScreen(props: {
 
       <div
         ref={panel}
-        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? 'left-0 max-h-[52%] px-2' : `top-0 justify-end pr-4 ${short ? 'w-[min(340px,42%)]' : 'w-[min(400px,36%)]'}`}`}
+        className={`pointer-events-none absolute right-0 bottom-0 z-20 flex flex-col gap-2 ${tall ? `left-0 px-2 ${meeting ? 'max-h-[64%]' : 'max-h-[52%]'}` : `top-0 justify-end pr-4 ${short ? 'w-[min(340px,42%)]' : 'w-[min(400px,36%)]'}`}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)', paddingTop: tall ? 0 : 'calc(var(--safe-top) + 12px)' }}
       >
-        <div className={`pointer-events-auto flex justify-end gap-2 ${tall ? 'pr-1' : ''}`}>
+        <div className={`justify-end gap-2 ${meeting ? 'hidden' : 'pointer-events-auto flex'} ${tall ? 'pr-1' : ''}`}>
           <button className={`f-btn ${props.onTalents ? 'f-btn-ember' : ''}`} onClick={() => setCompany(true)} disabled={walking || props.away !== null}>
             <Icon name={props.onTalents ? 'crown' : 'shield'} size={17} />
             {t('vale.company')}
@@ -345,16 +390,27 @@ export function ValeScreen(props: {
           </button>
         </div>
         {!tall && <div className="flex-1" />}
+        {meeting ? (
+          <Meeting
+            key={meeting.id}
+            className={tall ? 'max-h-[62dvh]' : ''}
+            campaign={met?.before ?? c}
+            id={meeting.id}
+            done={met?.done ?? null}
+            onPick={answer}
+            onDone={() => met && void goOn(met.before, c)}
+          />
+        ) : (
         <article key={sel} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
           <div className={`scroll-y flex min-h-0 flex-col px-7 ${short ? 'gap-2 pt-5 pb-1' : 'gap-3 pt-7 pb-2'}`}>
             <div>
-              <p className="f-kicker !text-[0.62rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
+              <p className="f-kicker !text-[0.66rem]">{here ? t('vale.here') : trip ? t('vale.trip', { when: t(`vale.when.${trip.arrival}`) }) : ' '}</p>
               <h2 className={`f-title leading-tight ${short ? 'text-[1.2rem]' : 'text-[1.45rem]'}`}>{t(`place.${sel}.name`)}</h2>
             </div>
             <p className="text-[0.96rem] leading-relaxed text-[#e3d3b4]">{t(words)}</p>
             {quest && (
               <p className="text-[0.92rem] leading-snug text-[#e3d3b4]">
-                <span className="f-kicker mr-2 !text-[0.62rem] !text-[#ff9a4a]">{t('objective.label')}</span>
+                <span className="f-kicker mr-2 !text-[0.66rem] !text-[#ff9a4a]">{t('objective.label')}</span>
                 {questT(quest.id, 'goal')}
                 <span className="mt-1 flex flex-wrap items-center gap-x-4 text-[#e8c27a]">
                   <span>{place.story ? `${chapterName(quest.order)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
@@ -389,6 +445,7 @@ export function ValeScreen(props: {
             <Doing main button={mainButton} {...main} disabled={main.disabled || walking} />
           </div>
         </article>
+        )}
       </div>
 
       {company && (
@@ -405,7 +462,7 @@ export function ValeScreen(props: {
           }
         />
       )}
-      {!w.told && !props.away && !w.ambush && !c.road && settings.coach && (
+      {!w.told && !props.away && !w.ambush && !w.meeting && !met && !c.road && settings.coach && (
         <Modal title={t('vale.hint.title')} onClose={() => props.onCampaign(explained(c))}>
           <ul className="mb-4 flex flex-col gap-3 text-[1rem] leading-snug text-[#e3d3b4]">
             {(['search', 'bag', 'flame'] as const).map((icon, i) => (

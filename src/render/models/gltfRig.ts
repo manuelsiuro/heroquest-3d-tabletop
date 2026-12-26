@@ -11,6 +11,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { FigureLook, Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
 import { catalogueUrl } from '../../lib/catalogueUrl';
+import { lungeAt } from './motion';
 import { clamp01, rng } from '../../lib/math';
 import { canvasTexture, radialCanvas } from '../canvas';
 
@@ -172,6 +173,13 @@ interface RigUniforms {
   uGlow: { value: number };
   uOrigin: { value: THREE.Vector3 };
   uHeight: { value: number };
+  /** The stage light: fill on the figure's own colours, rim along its upper edges. */
+  uFill: { value: number };
+  uStage: { value: THREE.Color };
+  /** The ring round the base: its colour, radius, and whether it is notched (a foe's). */
+  uSide: { value: THREE.Color };
+  uSideR: { value: number };
+  uNotch: { value: number };
   [k: string]: THREE.IUniform;
 }
 
@@ -182,6 +190,11 @@ uniform vec3 uRim;
 uniform float uGlow;
 uniform vec3 uOrigin;
 uniform float uHeight;
+uniform float uFill;
+uniform vec3 uStage;
+uniform vec3 uSide;
+uniform float uSideR;
+uniform float uNotch;
 varying vec3 vRigPos;
 float rigHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float rigNoise(vec3 x) {
@@ -215,6 +228,15 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.026, 0.024), rigChar);
   // the base under the figure does not flash
   float rigAbove = smoothstep(0.055, 0.09, vRigPos.y - uOrigin.y);
   totalEmissiveRadiance += (uRim * rigFres * rigFres * rigFres + uFlash * (0.35 + 0.65 * rigFres)) * rigAbove;
+  // the stage light: a fill on its own colours, and a rim along the edges turned up (view space)
+  float rigUp = smoothstep(-0.15, 0.85, normal.y);
+  totalEmissiveRadiance += ((diffuseColor.rgb + 0.012) * uFill * (0.45 + 0.55 * rigUp) + uStage * rigFres * rigFres * rigUp) * rigAbove * (1.0 - rigChar);
+  // the ring round its base, notched on a foe
+  vec2 rigP = vRigPos.xz - uOrigin.xz;
+  float rigR = length(rigP) / uSideR;
+  float rigRing = smoothstep(0.8, 0.85, rigR) * (1.0 - rigAbove);
+  rigRing *= mix(1.0, smoothstep(-0.55, -0.35, sin(atan(rigP.y, rigP.x) * 8.0)), uNotch);
+  totalEmissiveRadiance += uSide * rigRing * (1.0 - rigChar);
 }
 totalEmissiveRadiance += vec3(1.0, 0.42, 0.1) * rigEdge * 3.2;
 `;
@@ -230,7 +252,7 @@ function patch(m: THREE.MeshStandardMaterial, U: RigUniforms) {
         .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_DISCARD)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FRAG_EMIT);
   };
-  m.customProgramCacheKey = () => 'ashen-figure-1';
+  m.customProgramCacheKey = () => 'ashen-figure-2';
 }
 
 const HL_VERT = /* glsl */ `
@@ -258,6 +280,8 @@ void main() {
 // ---------------------------------------------------------------- the rig
 
 const DISSOLVE = 1.0;
+/** How far a figure drives forward into a blow, in tiles. */
+const LUNGE = 0.2;
 const TINT = new THREE.Color();
 const ASH_COUNT = 48;
 
@@ -300,6 +324,9 @@ class GltfRig implements Rig {
   /** The rim the figure always has (a boss's ember rim), before any tint. */
   private baseRim = new THREE.Color(0, 0, 0);
   private bodyH: number;
+  /** Where a blow pushed it, off its tile's centre (world space), and how fast it slides. */
+  private push = new THREE.Vector2();
+  private pushV = new THREE.Vector2();
 
   constructor(private asset: Asset, private opts: RigOptions, style: FigureStyle) {
     const r = rng(opts.seed * 7919 + 13);
@@ -318,6 +345,11 @@ class GltfRig implements Rig {
       uGlow: { value: 1 },
       uOrigin: { value: new THREE.Vector3() },
       uHeight: { value: asset.height * scale },
+      uFill: { value: 0 },
+      uStage: { value: new THREE.Color(0, 0, 0) },
+      uSide: { value: new THREE.Color(0, 0, 0) },
+      uSideR: { value: asset.baseR * scale },
+      uNotch: { value: 0 },
     };
     if (opts.boss) this.U.uRim.value.set('#ff6a1a').multiplyScalar(0.25);
     this.baseRim.copy(this.U.uRim.value);
@@ -455,6 +487,7 @@ class GltfRig implements Rig {
     this.scaleG.scale.multiplyScalar(look.scale);
     this.height *= look.scale;
     this.U.uHeight.value *= look.scale;
+    this.U.uSideR.value *= look.scale;
     if (look.rim) {
       this.baseRim.add(TINT.set(look.rim).multiplyScalar(0.18));
       this.U.uRim.value.copy(this.baseRim);
@@ -544,6 +577,46 @@ class GltfRig implements Rig {
       return dur + DISSOLVE;
     }
     return dur;
+  }
+
+  knock(x: number, z: number) {
+    if (this.opts.reducedMotion) return;
+    // the spring in slide() peaks a little past a third of a pace per unit of speed
+    this.pushV.set(x, z).multiplyScalar(26);
+  }
+
+  /** The figure off its tile's centre: driving into its own blow, or pushed by another's. */
+  private slide(dt: number) {
+    const p = this.scaleG.position;
+    if (this.opts.reducedMotion) {
+      this.push.set(0, 0);
+      this.pushV.set(0, 0);
+      p.set(0, 0, 0);
+      return;
+    }
+    if (this.pushV.lengthSq() + this.push.lengthSq() > 1e-7) {
+      // a stiff, well damped spring back to the centre, in short steps so a slow frame stays stable
+      for (let left = dt; left > 0; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        this.pushV.addScaledVector(this.push, -140 * h).multiplyScalar(Math.max(0, 1 - 17 * h));
+        this.push.addScaledVector(this.pushV, h);
+      }
+    }
+    const a = this.root.rotation.y;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const drive = this.anim === 'attack' ? LUNGE * lungeAt(this.animT / this.animDur) : 0;
+    p.set(c * this.push.x - s * this.push.y, 0, s * this.push.x + c * this.push.y + drive);
+  }
+
+  setStageLight(fill: number, rim: THREE.ColorRepresentation, rimAmount: number) {
+    this.U.uFill.value = fill;
+    this.U.uStage.value.set(rim).multiplyScalar(rimAmount);
+  }
+
+  setSide(side: 'friend' | 'foe', color: THREE.ColorRepresentation) {
+    this.U.uSide.value.set(color).multiplyScalar(side === 'foe' ? 0.75 : 0.6);
+    this.U.uNotch.value = side === 'foe' ? 1 : 0;
   }
 
   setTint(color: THREE.ColorRepresentation | null, amount = 1) {
@@ -645,7 +718,8 @@ class GltfRig implements Rig {
       }
     }
 
-    this.root.getWorldPosition(this.U.uOrigin.value);
+    this.slide(dt);
+    this.scaleG.getWorldPosition(this.U.uOrigin.value);
   }
 
   private startAsh() {

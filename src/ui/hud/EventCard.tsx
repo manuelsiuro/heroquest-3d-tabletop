@@ -26,7 +26,7 @@ export function EventCard({ card }: { card: EventCardState }) {
           <Icon name={icon} size={20} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="f-kicker block !text-[0.6rem] !tracking-[0.22em]">{kicker}</span>
+          <span className="f-kicker block !text-[0.66rem] !tracking-[0.22em]">{kicker}</span>
           {card.kind === 'event' ? (
             <>
               <span className="f-title block text-[1rem] leading-tight" style={{ textShadow: `0 0 14px ${glow}` }}>

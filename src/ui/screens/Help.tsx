@@ -71,7 +71,7 @@ const PIECES = PIECE_TYPES;
 function FoeTable({ types, lore }: { types: readonly MonsterType[]; lore?: boolean }) {
   return (
     <table className="w-full text-left text-[0.9rem] text-[#e3d3b4]">
-      <thead className="f-kicker !text-[0.58rem] !tracking-[0.08em]">
+      <thead className="f-kicker !text-[0.66rem] !tracking-[0.08em]">
         <tr>
           <th className="py-1 font-normal">{t('help.foe')}</th>
           {(['body', 'attack', 'defence', 'mind', 'speed'] as const).map((k) => (
@@ -124,6 +124,12 @@ function FoeGroup({ title, types }: { title: string; types: readonly MonsterType
   );
 }
 
+/** The tab chosen comes into sight in the row (it slides sideways on phones). */
+const showTab = (el: HTMLElement | null) => {
+  const row = el?.parentElement;
+  if (row) row.scrollLeft = el.offsetLeft - row.offsetLeft - (row.clientWidth - el.offsetWidth) / 2;
+};
+
 export function Help({ onClose }: { onClose(): void }) {
   const lang = useLang();
   const pct = (p: number) => percent(p, lang);
@@ -131,7 +137,7 @@ export function Help({ onClose }: { onClose(): void }) {
   const [tab, setTab] = useState<Tab>('basics');
   return (
     <Modal title={t('help.title')} onClose={onClose} wide>
-      <div role="tablist" aria-label={t('help.title')} className="mb-4 flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label={t('help.title')} className="scroll-x mb-4 flex gap-1.5 sm:flex-wrap [@media(max-height:520px)]:flex-nowrap">
         {TABS.map((k) => (
           <button
             key={k}
@@ -139,7 +145,8 @@ export function Help({ onClose }: { onClose(): void }) {
             id={`tab-${k}`}
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
-            className={`f-choice min-h-10 px-3 font-display text-[0.8rem] font-bold tracking-wide ${tab === k ? 'is-on' : ''}`}
+            ref={tab === k ? showTab : undefined}
+            className={`f-choice min-h-11 shrink-0 px-3 font-display text-[0.8rem] font-bold tracking-wide ${tab === k ? 'is-on' : ''}`}
             onClick={() => setTab(k)}
           >
             {t(`help.tab.${k}`)}

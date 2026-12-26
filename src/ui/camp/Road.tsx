@@ -15,10 +15,10 @@ import { RoadArt } from './RoadArt';
 
 export const blessingRule = (id: BlessingId): string => t(`blessing.${id}.desc`, { n: BLESSING_N[id] });
 
-const EFFECT_ICON: Record<RoadEffect[0], IconName> = { gold: 'coin', item: 'flask', find: 'chest', wound: 'droplet', rest: 'heart', blessing: 'candle' };
+export const EFFECT_ICON: Record<RoadEffect[0], IconName> = { gold: 'coin', item: 'flask', find: 'chest', wound: 'droplet', rest: 'heart', blessing: 'candle' };
 
 /** What an option may bring, in a few words: "about 60 gold", "a wound". */
-const effectText = (c: Campaign, e: RoadEffect): string =>
+export const effectText = (c: Campaign, e: RoadEffect): string =>
   e[0] === 'gold' ? t('road.gain.gold', { n: roadGold(c, e[1]) }) : e[0] === 'item' ? t('road.gain.item', { n: e[2], item: t(`item.${e[1]}.name`) }) : e[0] === 'blessing' ? t(`blessing.${e[1]}`) : t(`road.gain.${e[0]}`);
 
 function Chance({ c, label, effects, bad }: { c: Campaign; label?: string; effects: readonly RoadEffect[]; bad?: boolean }) {
@@ -39,7 +39,7 @@ function Chance({ c, label, effects, bad }: { c: Campaign; label?: string; effec
   );
 }
 
-function Gain({ g }: { g: RoadGain }) {
+export function Gain({ g }: { g: RoadGain }) {
   const hero = 'hero' in g ? t(`hero.${g.hero}.name`) : '';
   const art = g.t === 'find' ? <FindArt id={g.id} size={44} /> : g.t === 'item' ? <ItemArt id={g.id} size={44} /> : <Icon name={g.t === 'averted' ? 'shield' : EFFECT_ICON[g.t]} size={26} className={g.t === 'wound' || (g.t === 'blessing' && g.id === 'omen') ? 'text-[#ff7a6a]' : 'text-[#ffcf7a]'} />;
   const words =
@@ -117,7 +117,7 @@ export function RoadScene({ campaign, onChange, onDone }: { campaign: Campaign; 
             return (
               <li key={o} className="min-w-0">
                 <button
-                  className="f-socket f-slot h-full w-full !items-start !justify-start !gap-1.5 px-3.5 py-3 text-left disabled:opacity-55"
+                  className="f-socket f-slot h-full w-full !items-start !justify-start !gap-1.5 px-3.5 py-3 text-left disabled:opacity-80"
                   disabled={Boolean(why)}
                   onClick={() => pick(o)}
                   data-autofocus={i === 0 && !why ? true : undefined}

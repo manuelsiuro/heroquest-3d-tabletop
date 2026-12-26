@@ -14,6 +14,7 @@ import {
   attackTargets,
   beltCount,
   beltTargets,
+  canAct,
   canUse,
   dreadLevel,
   heroById,
@@ -61,6 +62,7 @@ import { LevelUpChoice } from '../hud/Growth';
 import { folkNear } from '../../engine/talk';
 import { tradersNear } from '../../engine/trade';
 import type { FolkId } from '../../content/world/folk';
+import { Icon } from '../forge/icons';
 import { AskBar, ConfirmBar } from '../hud/ConfirmBar';
 import { TradePanel } from '../hud/TradePanel';
 import { TalkPanel } from '../hud/TalkPanel';
@@ -171,6 +173,9 @@ export function Game(props: {
   /** A delve hero's level choice: the hero it was opened for (the inventory, the developer tool), and the round it was put off in. */
   const [growFor, setGrowFor] = useState<HeroClass | null>(null);
   const [growLater, setGrowLater] = useState(0);
+  /** The foes' turn is playing (the state keeps the heroes' phase until the whole step has played). */
+  const [foesTurn, setFoesTurn] = useState(false);
+  const rollRef = useRef<Extract<GameEvent, { t: 'roll' }> | null>(null);
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, busy);
   const [view, setView] = useState(0);
@@ -242,7 +247,11 @@ export function Game(props: {
         const d6 = req.find((r) => r.kind === 'd6');
         setDiceCaption(null);
         await tray.current?.roll(req, { fast: st.fast, reducedMotion: st.reducedMotion, shapes: st.shapes });
-        if (d6 && d6.kind === 'd6') setDiceCaption(`${t('dice.move')} · ${d6.value}`);
+        if (d6 && d6.kind === 'd6') {
+          // the die and the hero's speed: the steps on their card are the sum
+          const r = rollRef.current;
+          setDiceCaption(`${t('dice.move')} · ${r && r.die === d6.value && r.base ? `${r.die} + ${r.base} = ${r.total}` : d6.value}`);
+        }
         if (hl) {
           tray.current?.highlight(hl.hits, 'hit');
           tray.current?.highlight(hl.blocks, 'block');
@@ -323,6 +332,8 @@ export function Game(props: {
           tray.current?.fadeOut(st.reducedMotion ? 0 : 450);
           setDiceCaption(null);
         }
+        if (e.t === 'phase') setFoesTurn(e.phase === 'enemies');
+        if (e.t === 'roll') rollRef.current = e;
         if (e.t === 'gather') lootGold.current += e.gold;
         if (e.t === 'dread') setLiveDread(e.value);
         // what a quest's trigger tells: read out, and on screen though the chronicle may be shut
@@ -357,6 +368,7 @@ export function Game(props: {
       sRef.current = res.state;
       setS(res.state);
       setLiveDread(null);
+      setFoesTurn(false);
       busyRef.current = false;
       setBusy(false);
       // music follows danger
@@ -575,11 +587,20 @@ export function Game(props: {
   };
 
   // ---------------------------------------------------------------- actions
+  const refused = useCallback(
+    (reason: string) => {
+      if (reason) showToast(reason);
+      audio.play('error');
+    },
+    [showToast]
+  );
   const act = useCallback(
     (name: ActId) => {
       const cur = sRef.current;
-      if (busyRef.current || cur.phase !== 'heroes') return;
+      if (busyRef.current || travelRef.current || cur.phase !== 'heroes') return;
       const hh = activeHero(cur);
+      // a key pressed for what is not possible now (its button is greyed out, or not there)
+      const refuse = (err: string) => refused(t(err));
       audio.play('click');
       switch (name) {
         case 'roll':
@@ -588,15 +609,18 @@ export function Game(props: {
         case 'attack': {
           // a lone foe is struck at once; a barrel is always picked on the board (its blast is wide)
           const tg = [...attackTargets(cur, hh).map((m) => m.id), ...pieceTargets(cur, hh)];
-          if (tg.length === 1 && !pieceById(cur, tg[0])) void dispatch({ a: 'attack', target: tg[0] });
+          if (!canAct(cur, hh)) refuse('err.acted');
+          else if (!tg.length) refuse('err.noTarget');
+          else if (tg.length === 1 && !pieceById(cur, tg[0])) void dispatch({ a: 'attack', target: tg[0] });
           else setMode((m) => (m?.kind === 'attack' ? null : { kind: 'attack' }));
           break;
         }
         case 'skill':
           if (SKILLS[HEROES[hh.cls].skill].target === 'self') void dispatch({ a: 'skill' });
+          else if (!skillTargets(cur, hh).length) refuse(hh.usedSkill ? 'err.skillUsed' : 'err.noTarget');
           else {
             const { skill } = HEROES[hh.cls];
-            setMode((m) => (m?.kind === 'skill' || !skillTargets(cur, hh).length ? null : { kind: 'skill', skill }));
+            setMode((m) => (m?.kind === 'skill' ? null : { kind: 'skill', skill }));
           }
           break;
         case 'undo':
@@ -621,18 +645,21 @@ export function Game(props: {
           const opts = useChoices(cur, hh);
           if (opts.length === 1) void dispatch(opts[0].action);
           else if (opts.length > 1) setChoices(opts);
+          else refuse('err.cannotInteract');
           break;
         }
         case 'door': {
           const opts = doorChoices(cur, hh);
           if (opts.length === 1) void dispatch(opts[0].action);
           else if (opts.length > 1) setChoices(opts);
+          else refuse('err.doorFar');
           break;
         }
         case 'bash': {
           const opts = bashChoices(cur, hh);
           if (opts.length === 1) void dispatch(opts[0].action);
           else if (opts.length > 1) setChoices(opts);
+          else refuse('err.noBash');
           break;
         }
         case 'drink':
@@ -656,7 +683,7 @@ export function Game(props: {
         }
       }
     },
-    [dispatch, endConfirm, openTalk, openTrade, undoMove]
+    [dispatch, endConfirm, openTalk, openTrade, refused, undoMove]
   );
 
   const cast = useCallback(
@@ -728,7 +755,7 @@ export function Game(props: {
 
   const selectHero = useCallback(
     (id: HeroClass) => {
-      if (busyRef.current) return;
+      if (busyRef.current || travelRef.current) return;
       const cur = sRef.current;
       if (cur.active === id) {
         // a second tap on the selected hero opens their inventory
@@ -783,6 +810,7 @@ export function Game(props: {
     escape: () => {
       if (travelRef.current) return stopTravel();
       if (choices) setChoices(null);
+      else if (endConfirm) setEndConfirm(null);
       else if (pendingMove != null) setPendingMove(null);
       else if (listShown) setBarMenu(null);
       else if (mode) setMode(null);
@@ -837,7 +865,7 @@ export function Game(props: {
         view={VIEWS[view]}
       />
 
-      <HeroCards state={s} busy={busy} plans={plans} onSelect={selectHero} />
+      <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} />
 
       {chronicleOpen && <Chronicle lines={log} calm={quest.peaceful} onClose={() => setChronicleOpen(false)} />}
 
@@ -856,12 +884,14 @@ export function Game(props: {
       <ActionBar
         state={s}
         busy={busy}
+        foes={foesTurn}
         mode={mode}
         canUndo={Boolean(DIFFICULTY_DEFS[difficultyOf(s.difficulty)].allowUndo && undoState && !busy && s.phase === 'heroes')}
         onAct={act}
         onCast={cast}
         onBelt={applyBelt}
         onCancel={leaveMode}
+        onRefused={refused}
         menu={barMenu}
         setMenu={setBarMenu}
       />
@@ -869,15 +899,16 @@ export function Game(props: {
       {choices && !busy && (
         <AskBar label={t('hud.chooseTarget')} column>
           <div className="flex items-center justify-between gap-3">
-            <span className="f-kicker !text-[0.62rem]">{t('hud.chooseTarget')}</span>
-            <button className="f-ghost !h-6 !w-6 text-[0.9rem]" aria-label={t('hud.cancel')} onClick={() => setChoices(null)}>
-              ×
+            <span className="f-kicker !text-[0.66rem]">{t('hud.chooseTarget')}</span>
+            <button className="f-ghost" aria-label={t('hud.cancel')} onClick={() => setChoices(null)}>
+              <Icon name="close" size={15} />
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {choices.map((opt) => (
+            {choices.map((opt, i) => (
               <button
                 key={opt.id}
+                autoFocus={i === 0}
                 className="f-btn !min-h-11 !px-3 !text-[0.8rem]"
                 onMouseEnter={() => setHover(opt.tile)}
                 onMouseLeave={() => setHover(null)}
@@ -929,7 +960,8 @@ export function Game(props: {
         />
       )}
 
-      {tip && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+      {/* (a question over the action bar and the foes' turn come before any lesson) */}
+      {tip && !foesTurn && !endConfirm && !choices && pendingMove == null && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
 
       {toast && (
         <div

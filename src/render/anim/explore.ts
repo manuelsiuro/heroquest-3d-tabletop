@@ -1,10 +1,9 @@
 // Moving through the dungeon: selecting and walking heroes, doors, sightings, traps, searches, chests, the companion, escapes, rooms and shrines.
 
 import { t } from '../../i18n';
-import { boardOf } from '../../engine/board';
 import { questById } from '../../content/quests';
 import type { GameEvent, GameState } from '../../engine/types';
-import { heroById, monsterById, terrainOf } from '../../engine/queries';
+import { boardOfState, heroById, monsterById, terrainOf } from '../../engine/queries';
 import { BUILDINGS, floorKindOf, ROOM_THEMES, type RoomTheme } from '../biomes';
 import { type AnimCtx, captiveT, type Handlers, keyOf, TEXT } from './context';
 import { doorOf, newShrine, propOf, trapOf, chestOf } from './mirror';
@@ -12,7 +11,7 @@ import { doorOf, newShrine, propOf, trapOf, chestOf } from './mirror';
 /** Surface-aware footstep sound key for tile (x, y). */
 export function stepSoundFor(s: GameState, x: number, y: number, monster: boolean): string {
   const q = questById(s.questId);
-  const b = boardOf(q);
+  const b = boardOfState(s);
   const idx = y * b.w + x;
   const code = terrainOf(s, idx);
   const reg = b.region[idx];

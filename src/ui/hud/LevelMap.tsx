@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { HEROES } from '../../content/heroes';
 import { questById } from '../../content/quests';
-import { EDGE_OPEN, EDGE_WALL, boardOf } from '../../engine/board';
-import { folkOf, visibleOf } from '../../engine/queries';
+import { EDGE_OPEN, EDGE_WALL } from '../../engine/board';
+import { boardOfState, folkOf, visibleOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
@@ -31,7 +31,7 @@ interface Box {
 
 /** The explored ground's bounds, two tiles around (a written quest's board is shown whole). */
 function exploredBox(s: GameState): Box {
-  const b = boardOf(questById(s.questId));
+  const b = boardOfState(s);
   let x0 = b.w;
   let y0 = b.h;
   let x1 = -1;
@@ -58,7 +58,7 @@ function exploredBox(s: GameState): Box {
  */
 function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Box) {
   const q = questById(s.questId);
-  const b = boardOf(q);
+  const b = boardOfState(s);
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.round(box.w * cell * dpr);
   cv.height = Math.round(box.h * cell * dpr);
@@ -195,7 +195,7 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
 export function LevelMap({ state, onFocus, onClose }: { state: GameState; onFocus(x: number, y: number): void; onClose(): void }) {
   useLang();
   const ref = useRef<HTMLCanvasElement>(null);
-  const b = boardOf(questById(state.questId));
+  const b = boardOfState(state);
   const box = useMemo(() => exploredBox(state), [state]);
   // the largest whole cell that fits the window (the modal's frame and title take about 200 px);
   // a vast explored part scrolls rather than shrinking below 5 px a tile

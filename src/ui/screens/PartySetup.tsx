@@ -13,7 +13,7 @@ import { FramedPortrait } from '../forge/parts';
 import { SpellArt } from '../forge/spellArt';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { heroBaseStats } from '../forge/stats';
-import { useMenuStage } from '../stage/menuStage';
+import { useMenuStage, useShort } from '../stage/menuStage';
 
 /** The company stands on plinths in the vault; one hero at a time is in the light. */
 export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Campaign): void }) {
@@ -27,6 +27,9 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
     arcanist: HEROES.arcanist.defaultSchools.slice(),
   }));
   const tall = useMenuStage('company', { hero: focus, wide: [-0.2, 0], tall: [0, -0.24] });
+
+  // a phone on its side: the hero on the left of the sheet, the start on its right
+  const short = useShort() && !tall;
 
   const toggle = (cls: HeroClass, s: School) => {
     audio.play('click');
@@ -60,8 +63,8 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
     <nav className="pointer-events-auto flex justify-center gap-2 sm:gap-4" role="tablist" aria-label={t('party.title')}>
       {HERO_ORDER.map((c) => (
         <button key={c} role="tab" aria-selected={c === focus} className="f-tab relative" onClick={() => pick(c)}>
-          <FramedPortrait cls={c} size={tall ? 54 : 62} hot={c === focus} dim={c !== focus} />
-          <span className="max-w-[78px] truncate">{t(`hero.${c}.name`)}</span>
+          <FramedPortrait cls={c} size={tall ? 54 : short ? 46 : 62} hot={c === focus} dim={c !== focus} />
+          <span className={short ? 'sr-only' : 'max-w-[78px] truncate'}>{t(`hero.${c}.name`)}</span>
           {missing(c) && <span className="absolute top-0 right-0 h-2.5 w-2.5 rotate-45 bg-[#ffb05a] shadow-[0_0_8px_#ff7a2a]" aria-label={t('party.schools')} />}
         </button>
       ))}
@@ -70,7 +73,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
 
   const begin = (
     <button
-      className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]"
+      className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem] [@media(max-height:520px)]:!px-2 [@media(max-height:520px)]:!text-[0.86rem]"
       disabled={!ready}
       onClick={() => {
         audio.play('select');
@@ -82,16 +85,17 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
   );
 
   const sheet = (
-    <section key={focus} className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]" aria-live="polite">
-      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-7 pb-3">
+    <section key={focus} className={`f-panel anim-rise pointer-events-auto flex min-h-0 [--fw:20px] ${short ? 'h-full' : 'flex-col'}`} aria-live="polite">
+      <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-6 [@media(max-height:520px)]:gap-2 pb-3 sm:px-6 sm:pt-7 [@media(max-height:520px)]:pt-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="f-kicker">{t(`hero.${focus}.class`)}</p>
-            <h2 className="f-title text-[1.7rem] leading-tight" style={{ color: `color-mix(in srgb, ${h.color} 45%, #f6e4c0)` }}>
+            <h2 className="f-title text-[1.7rem] leading-tight [@media(max-height:520px)]:text-[1.35rem]" style={{ color: `color-mix(in srgb, ${h.color} 45%, #f6e4c0)` }}>
               {t(`hero.${focus}.name`)}
             </h2>
           </div>
-          <div className="flex gap-1.5 pt-1">
+          {/* a phone on its side: the portraits are enough */}
+          <div className="flex gap-1.5 pt-1 [@media(max-height:520px)]:hidden">
             <button className="f-ghost h-10 w-10" onClick={() => step(-1)} aria-label={t('party.prev')}>
               <Icon name="back" size={18} />
             </button>
@@ -105,7 +109,8 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
             <StatSocket key={k} stat={k} label={t(`stat.abbr.${k}`)} value={k === 'speed' ? `${v}+` : v} title={t(`stat.${k}`)} />
           ))}
         </div>
-        <p className="text-[0.98rem] leading-snug text-[#e3d3b4]">{heroAbility(focus)}</p>
+        {/* phones: the choice to make comes before the words, or it would be out of sight */}
+        <p className="text-[0.98rem] leading-snug text-[#e3d3b4] max-sm:order-2">{heroAbility(focus)}</p>
         {h.schools > 0 && (
           <fieldset>
             <legend className="f-kicker mb-2">{t(h.schools === 1 ? 'party.pickOne' : 'party.pickTwo')}</legend>
@@ -140,17 +145,17 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
           </fieldset>
         )}
       </div>
-      <div className="flex flex-col gap-2 px-5 pt-1 pb-4">
+      <div className={`flex flex-col gap-2 ${short ? 'w-[38%] shrink-0 justify-between py-4 pr-5' : 'px-5 pt-1.5 pb-5 sm:px-6'}`}>
         <fieldset>
-          <legend className="f-kicker mb-1.5 !text-[0.6rem]">{t('difficulty.label')}</legend>
-          <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={t('difficulty.label')}>
+          <legend className="f-kicker mb-1.5 !text-[0.66rem]">{t('difficulty.label')}</legend>
+          <div className={`grid gap-1.5 ${short ? 'grid-cols-1' : 'grid-cols-3'}`} role="radiogroup" aria-label={t('difficulty.label')}>
             {DIFFICULTIES.map((d) => (
               <button
                 key={d}
                 type="button"
                 role="radio"
                 aria-checked={difficulty === d}
-                className={`f-choice min-h-9 px-2 font-display text-[0.76rem] font-bold tracking-wide ${difficulty === d ? 'is-on' : ''}`}
+                className={`f-choice min-h-11 px-1 text-center font-display text-[0.8rem] font-bold tracking-wide ${difficulty === d ? 'is-on' : ''}`}
                 onClick={() => {
                   audio.play('click');
                   setDifficulty(d);
@@ -160,7 +165,7 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
               </button>
             ))}
           </div>
-          <p className="mt-1 text-[0.76rem] leading-tight text-[#cdbb98] italic">{t(`difficulty.${difficulty}.desc`)}</p>
+          <p className="mt-1 text-[0.82rem] leading-tight text-[#cdbb98] italic">{t(`difficulty.${difficulty}.desc`)}</p>
         </fieldset>
         {begin}
       </div>
@@ -170,12 +175,12 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
   if (tall)
     return (
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
-        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[62%]" />
+        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[70%]" />
         <div className="relative px-4">
           <ScreenHeader kicker={t('menu.newCampaign')} title={t('party.title')} onBack={onBack} />
         </div>
         <div className="flex-1" />
-        <div className="relative flex max-h-[60%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
+        <div className="relative flex max-h-[68%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           {tabs}
           {sheet}
         </div>
@@ -189,10 +194,10 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
         <ScreenHeader kicker={t('menu.newCampaign')} title={t('party.title')} onBack={onBack} />
         <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t('party.intro')}</p>
       </div>
-      <div className="absolute bottom-0 left-0 w-[58%] px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+      <div className={`absolute bottom-0 left-0 ${short ? 'w-[38%] px-2' : 'w-[58%] px-6'}`} style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
         {tabs}
       </div>
-      <div className="absolute top-0 right-0 bottom-0 flex w-[min(440px,40%)] flex-col justify-center py-5 pr-5" style={{ paddingTop: 'calc(var(--safe-top) + 18px)', paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+      <div className={`absolute top-0 right-0 bottom-0 flex flex-col justify-center ${short ? 'w-[62%] pr-3' : 'w-[min(440px,40%)] pr-5'}`} style={{ paddingTop: `calc(var(--safe-top) + ${short ? 10 : 18}px)`, paddingBottom: `calc(var(--safe-bottom) + ${short ? 10 : 18}px)` }}>
         {sheet}
       </div>
     </div>

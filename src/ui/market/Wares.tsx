@@ -40,7 +40,7 @@ function Row({ goods, count, action, children }: { goods: Goods; count?: number;
           <span>
             {t(goodsKey(goods))} {count !== undefined && count > 1 && <span className="f-num text-[#e8c27a]">×{count}</span>}
           </span>
-          {kind && <span className="f-kicker !text-[0.55rem]">{kind}</span>}
+          {kind && <span className="f-kicker !text-[0.66rem]">{kind}</span>}
           {'item' in goods && <ItemStats id={goods.item} />}
         </h4>
         {rule && <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{rule}</p>}
@@ -157,7 +157,7 @@ function SellRow({ h, trader, goods, n, busy, onSell }: { h: PartyHero; trader: 
   );
 }
 
-const Heading = ({ children }: { children: ReactNode }) => <h3 className="f-kicker mt-1 !text-[0.62rem]">{children}</h3>;
+const Heading = ({ children }: { children: ReactNode }) => <h3 className="f-kicker mt-1 !text-[0.66rem]">{children}</h3>;
 
 export function Wares({
   h,

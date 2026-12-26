@@ -4,10 +4,10 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { Board, boardOf } from '../../engine/board';
+import type { Board } from '../../engine/board';
 import { ConsumableId, DX, DY, FolkDef, GameState, KeyColor, MonsterState, PropState, QuestDef, Terrain, TraderState, TrapType } from '../../engine/types';
 import { folkHere } from '../../engine/folk';
-import { brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
+import { boardOfState, brazierIndex, interactTargets, monsterVisible } from '../../engine/queries';
 import { questById } from '../../content/quests';
 import type { Weather } from '../../content/world/weather';
 import { companionFigure } from '../../content/sidequests';
@@ -25,7 +25,7 @@ import { AirMotes, TideAsh } from './air';
 import { EXPOSURE, TideMood } from './mood';
 import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
-import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS, underWeather } from '../biomes';
+import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS, stageLight, underWeather } from '../biomes';
 import { FogOfWar } from './fog';
 import { OpenSky } from './sky';
 import { openGround } from './outside';
@@ -277,7 +277,7 @@ export class World {
   load(s: GameState, visible: ArrayLike<number>) {
     this.clearLevel();
     this.q = questById(s.questId);
-    this.b = boardOf(this.q);
+    this.b = boardOfState(s);
     const b = this.b;
     this.figs.rigQuality = this.quality;
     this.loot.setBoard(b.w, this.quality, this.opts.reducedMotion);
@@ -285,6 +285,7 @@ export class World {
     const biome = underWeather(atHour(BIOME_DEFS[this.q.biome], s.hour), this.opts.weather);
     this.biome = biome;
     this.lights.setBiome(biome, biome.lamp);
+    this.figs.stage = stageLight(biome);
     this.fog = new FogOfWar(b, biome.open ? biome.fog : undefined);
     this.fog.set(visible, s.explored, true);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
@@ -528,6 +529,10 @@ export class World {
   }
   anim(key: FigureKey, a: RigAnim): number {
     return this.figs.anim(key, a);
+  }
+  /** A blow's push on a figure, away from who struck (`aside`: a step out of the way). */
+  knock(key: FigureKey, from: FigureKey, dist: number, aside = false) {
+    this.figs.knock(key, from, dist, aside);
   }
   /** Removes a figure after its death animation finished. */
   remove(key: FigureKey) {

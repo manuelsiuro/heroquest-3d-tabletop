@@ -8,6 +8,7 @@ import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spellTable';
 import { phaseKey, t } from '../../i18n';
 import type { BurstKind, RigAnim } from '../types';
+import { STRIKE_AT } from '../models/motion';
 import { findBolt } from './finds';
 import { type AnimCtx, type DiceRequest, type Handlers, figureOf, keyOf, TEXT } from './context';
 
@@ -129,7 +130,11 @@ export const combat = {
         hooks.sound(kind === 'ash' || kind === 'hex' ? 'ash' : kind === 'bolt' ? 'crossbow' : 'bow');
         const flight = world.fx.bolt(kind, world.chest(from), world.chest(to));
         await pause(flight * 0.85);
-      } else hooks.sound(`swing_${foley}`);
+      } else {
+        // the swing is heard as it starts forward, and lands as the weapon arrives
+        hooks.sound(`swing_${foley}`);
+        await pause(dur * (STRIKE_AT - 0.42));
+      }
     } else {
       await showAttackDice(cx, e);
     }
@@ -139,6 +144,9 @@ export const combat = {
     if (e.damage > 0) {
       hooks.sound(e.to.kind === 'hero' ? 'hurt' : `hit_${foley}`);
       world.anim(to, 'hit');
+      // the weight of it: the harder the blow, the further it drives them back and the longer the beat it lands on
+      world.knock(to, from, Math.min(0.26, 0.09 + e.damage * 0.05));
+      if (e.damage > 1) world.fx.burst('scuff', world.chest(to));
       world.floatText(world.head(to), `-${e.damage}`, TEXT.damage, e.damage > 1);
       if (e.crit) {
         // a critical: a bright star and rings on the target, a heavier shake and a real freeze
@@ -147,11 +155,15 @@ export const combat = {
         world.floatText(nameAt(to, 1), t('fx.crit'), TEXT.crit, true, { stroke: '#8a1a08', scale: 1.25, dur: 1.8 });
         world.shake(0.2 + e.damage * 0.04);
         if (!o.reducedMotion) world.hitStop(0.12);
-      } else world.shake(0.05 + e.damage * 0.03);
-      // hit-stop
+      } else {
+        world.shake(0.05 + e.damage * 0.03);
+        if (!o.reducedMotion && !o.fast) world.hitStop(Math.min(0.09, 0.03 + e.damage * 0.02));
+      }
       await pause(o.reducedMotion ? 0.05 : 0.12);
     } else {
       hooks.sound('block');
+      // a blow turned jars the shield arm; one that finds nothing is stepped out of
+      world.knock(to, from, e.hits ? 0.05 : 0.1, !e.hits);
       world.floatText(world.head(to), e.hits ? t('misc.blocked') : t('misc.miss'), TEXT.blocked);
     }
     await pause(0.35);

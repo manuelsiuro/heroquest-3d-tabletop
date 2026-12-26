@@ -5,7 +5,8 @@
 
 import type { FolkId } from '../../content/world/folk';
 import * as THREE from 'three';
-import type { EliteTrait, GameState, MonsterState, TraderState } from '../../engine/types';
+import { HEROES } from '../../content/heroes';
+import type { EliteTrait, GameState, HeroClass, MonsterState, TraderState } from '../../engine/types';
 import { createMonsterRig, createTraderRig, createFolkRig } from '../models';
 import { createEliteAura, type AuraProp } from '../models/eliteAura';
 import type { SetPiece } from '../models/pieceKit';
@@ -57,6 +58,9 @@ export interface Figure {
 /** Each elite trait's colour (its rim on the figure and its flare). */
 const ELITE_COLOR: Record<EliteTrait, string> = { burning: '#ff5a1a', armoured: '#7fa8ff', swift: '#bfffe8', vampiric: '#d01430' };
 const AURA_BASE = 0.8;
+/** The ring round a base: a foe's (a hero's is their own colour; everyone else on their side has a calm grey-green). */
+const FOE_RING = '#e0321c';
+const ALLY_RING = '#6fae8e';
 
 const TMP = new THREE.Vector3();
 
@@ -66,6 +70,8 @@ export class FigureLayer {
   /** The tier the quest's figures are made for: fixed at load, so a figure that joins after a
    *  mid-quest tier change needs no new shader. */
   rigQuality: Quality = 'high';
+  /** The setting's stage light on the figures (see Rig.setStageLight). */
+  stage: { fill: number; rim: THREE.ColorRepresentation; amount: number } = { fill: 0, rim: 0xffffff, amount: 0 };
 
   constructor(
     private level: THREE.Group,
@@ -87,6 +93,9 @@ export class FigureLayer {
     rig.root.traverse((o) => (o.userData.figure = key));
     // its parts are its own, never drawn as a big board's batched props (see batch.ts)
     rig.root.userData.noBatch = true;
+    rig.setStageLight?.(this.stage.fill, this.stage.rim, this.stage.amount);
+    const hero = key.startsWith('hero:') ? HEROES[key.slice(5) as HeroClass] : undefined;
+    rig.setSide?.(key.startsWith('monster:') ? 'foe' : 'friend', key.startsWith('monster:') ? FOE_RING : (hero?.color ?? ALLY_RING));
     this.level.add(rig.root);
     this.figures.set(key, { rig, x, y, shown, fade: shown ? 1 : 0, baseScale: rig.root.scale.x || 1 });
     // face the nearest open direction
@@ -253,6 +262,17 @@ export class FigureLayer {
       f.flare = 0;
     }
     return f.rig.play(a);
+  }
+
+  /** A blow from `from` pushes `key` back by `dist` tiles, or (`aside`) it steps out of the way; it settles by itself. */
+  knock(key: FigureKey, from: FigureKey, dist: number, aside = false) {
+    const f = this.figures.get(key);
+    const by = this.figures.get(from);
+    if (!f || !by || f === by) return;
+    TMP.subVectors(f.rig.root.position, by.rig.root.position).setY(0);
+    if (TMP.lengthSq() < 1e-4) return;
+    TMP.normalize().multiplyScalar(dist);
+    f.rig.knock?.(aside ? -TMP.z : TMP.x, aside ? TMP.x : TMP.z);
   }
 
   /** Removes a figure after its death animation finished. */

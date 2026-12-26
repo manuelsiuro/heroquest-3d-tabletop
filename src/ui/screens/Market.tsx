@@ -22,7 +22,7 @@ export function Market({ campaign, away, onChange, onDone }: { campaign: Campaig
   const [pack, setPack] = useState(false);
   const h = campaign.party.find((x) => x.cls === who)!;
   const tall = useMenuStage('company', { hero: who, wide: [-0.22, 0], tall: [0, -0.3] });
-  // a phone on its side has no room for a list of its own: the whole board scrolls
+  // a phone on its side: the trader on the left of the board, their goods on the right
   const short = useShort() && !tall;
   const change = (c: Campaign) => {
     // a hero who spent gold is pleased with it
@@ -30,18 +30,21 @@ export function Market({ campaign, away, onChange, onDone }: { campaign: Campaig
     onChange(c);
   };
 
-  const heroes = <HeroTabs party={campaign.party} who={who} onPick={setWho} size={tall ? 48 : 60} names />;
+  const heroes = <HeroTabs party={campaign.party} who={who} onPick={setWho} size={tall ? 48 : short ? 46 : 60} names={!short} />;
   const board = (
     <section className="f-panel pointer-events-auto flex min-h-0 flex-1 flex-col [--fw:20px]">
-      <div className={`flex min-h-0 flex-1 flex-col gap-2 px-6 pt-7 pb-5 ${short ? 'scroll-y' : ''}`}>
-        <TraderTabs ids={CAMP} value={trader} onPick={setTrader} />
-        <TraderWords id={trader} />
+      <div className={`flex min-h-0 flex-1 ${short ? 'gap-3 px-5 py-4' : 'flex-col gap-2 px-5 pt-6 pb-5 sm:px-6 sm:pt-7'}`}>
+        <div className={short ? 'scroll-y flex w-[37%] shrink-0 flex-col gap-2' : 'contents'}>
+          <TraderTabs ids={CAMP} value={trader} onPick={setTrader} columns={short ? 2 : undefined} />
+          <TraderWords id={trader} />
+          {short && !away && <HeroStats h={h} onPack={() => setPack(true)} />}
+        </div>
         {away ? (
           <p className="px-1 py-3 text-[0.95rem] leading-relaxed text-[#e8d8b8]">{t('market.away')}</p>
         ) : (
           <>
-            <HeroStats h={h} onPack={() => setPack(true)} />
-            <CampStall campaign={campaign} who={who} trader={trader} depth={campDepth(campaign)} scroll={!short} onChange={change} />
+            {!short && <HeroStats h={h} onPack={() => setPack(true)} />}
+            <CampStall campaign={campaign} who={who} trader={trader} depth={campDepth(campaign)} scroll onChange={change} />
           </>
         )}
       </div>
@@ -72,12 +75,12 @@ export function Market({ campaign, away, onChange, onDone }: { campaign: Campaig
         <ScreenHeader kicker={t('campaign.party')} title={t('campaign.market')} onBack={onDone} />
         <p className="mt-2 max-w-md text-[0.98rem] text-[#cdbb98] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">{t('market.intro')}</p>
       </div>
-      <div className="absolute bottom-0 left-0 w-[56%] px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
+      <div className={`absolute bottom-0 left-0 ${short ? 'w-[32%] px-1' : 'w-[56%] px-6'}`} style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
         {heroes}
       </div>
       <div
-        className="absolute top-0 right-0 bottom-0 flex w-[min(460px,42%)] flex-col pr-5"
-        style={{ paddingTop: 'calc(var(--safe-top) + 18px)', paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
+        className={`absolute top-0 right-0 bottom-0 flex flex-col ${short ? 'w-[68%] pr-3' : 'w-[min(460px,42%)] pr-5'}`}
+        style={{ paddingTop: `calc(var(--safe-top) + ${short ? 10 : 18}px)`, paddingBottom: `calc(var(--safe-bottom) + ${short ? 10 : 18}px)` }}
       >
         {board}
       </div>

@@ -37,6 +37,7 @@ import type { QuestEnd } from "./ui/screens/Game";
 import { Results } from "./ui/screens/Results";
 import { FigureGate } from "./ui/components/FigureGate";
 import { TrinketOffer } from "./ui/hud/TrinketOffer";
+import { questT } from "./ui/text";
 import { gameFigures } from "./render/models";
 import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
@@ -431,6 +432,7 @@ export default function App() {
         <FigureGate
           key={screen.key}
           ids={gameFigures(screen.start)}
+          title={questT(screen.start.questId, "title")}
           onBack={() => {
             if (custom) deactivateCustomScenario(screen.start.questId);
             setScreen(home);

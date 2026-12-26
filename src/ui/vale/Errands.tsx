@@ -49,7 +49,7 @@ function Row({ e, onPick }: { e: Errand; onPick(p: PlaceId): void }) {
 function Section({ title, rows, none, onPick }: { title: string; rows: Errand[]; none: string; onPick(p: PlaceId): void }) {
   return (
     <section>
-      <h3 className="f-kicker mb-1 !text-[0.62rem]">{title}</h3>
+      <h3 className="f-kicker mb-1 !text-[0.66rem]">{title}</h3>
       {rows.length ? (
         <ul className="flex flex-col gap-1">
           {rows.map((e) => (

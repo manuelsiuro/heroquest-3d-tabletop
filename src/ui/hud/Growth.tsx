@@ -63,7 +63,7 @@ export function GrowthSocket({ h, onChoose }: { h: HeroState; onChoose?: () => v
         </p>
       ))}
       {onChoose && pendingPicks(h) > 0 && h.alive && (
-        <button className="f-btn f-btn-ember !min-h-10 self-start !px-3 !text-[0.8rem]" onClick={onChoose}>
+        <button className="f-btn f-btn-ember !min-h-11 self-start !px-3 !text-[0.8rem]" onClick={onChoose}>
           {t('xp.choose')}
         </button>
       )}
@@ -121,7 +121,7 @@ export function LevelUpChoice({ hero: h, onPick, onLater }: { hero: HeroState; o
                 <GainIcon gain={gain} />
               </span>
               <span className="min-w-0">
-                {isTalent(gain) && <span className="f-kicker block !text-[0.56rem]">{t('grow.talent')}</span>}
+                {isTalent(gain) && <span className="f-kicker block !text-[0.66rem]">{t('grow.talent')}</span>}
                 <span className="block text-[0.9rem] leading-tight text-[#f0dcb4]">{gainName(gain)}</span>
                 <span className="mt-0.5 block font-[family-name:var(--font-book)] text-[0.78rem] leading-snug font-normal tracking-normal text-[#cdbb98] normal-case">
                   {gainRule(gain)}

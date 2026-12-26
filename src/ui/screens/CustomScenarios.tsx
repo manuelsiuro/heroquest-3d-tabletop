@@ -31,7 +31,8 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
         className="relative flex min-h-0 flex-1 flex-col gap-3 px-4 pt-2 sm:flex-row sm:gap-5 sm:px-6"
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}
       >
-        <nav className="scroll-y f-panel pointer-events-auto flex max-h-[38%] flex-col gap-1 p-5 sm:max-h-full sm:w-[320px] sm:shrink-0 [--fw:18px]" aria-label={t('custom.title')}>
+        <nav className="f-panel pointer-events-auto flex max-h-[38%] flex-col p-4 sm:max-h-full sm:w-[320px] sm:shrink-0 [--fw:18px]" aria-label={t('custom.title')}>
+          <div className="scroll-y flex min-h-0 flex-col gap-1 p-1">
           {packs.length === 0 && <p className="p-3 text-[0.9rem] text-[#cdbb98] italic">{t('custom.empty')}</p>}
           {packs.map((p) => {
             const ch = p.chapters[0];
@@ -49,6 +50,7 @@ export function CustomScenariosScreen(props: { onPlay(pack: ScenarioPack): void;
               </button>
             );
           })}
+          </div>
         </nav>
 
         {sel && sel.chapters[0] && (

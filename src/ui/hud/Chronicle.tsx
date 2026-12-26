@@ -33,7 +33,8 @@ export const Chronicle = memo(function Chronicle({ lines, calm, onClose }: { lin
   return (
     <aside
       className="forge-ui f-sheet anim-fade absolute right-2 z-10 flex w-[min(340px,calc(100vw-16px))] flex-col drop-shadow-[0_10px_20px_rgba(0,0,0,0.7)] sm:right-4"
-      style={{ top: 'var(--topbar-h, calc(var(--safe-top) + 70px))', bottom: 'calc(var(--safe-bottom) + var(--actionbar-h, 92px) + 150px)' }}
+      // as long as what it tells: the first rounds leave the board in sight, a long quest fills the side
+      style={{ top: 'var(--topbar-h, calc(var(--safe-top) + 70px))', maxHeight: 'calc(100dvh - var(--topbar-h, calc(var(--safe-top) + 70px)) - var(--safe-bottom) - var(--actionbar-h, 92px) - 150px)' }}
       aria-label={t('hud.chronicle')}
     >
       <header className="flex items-center px-4 pt-3 pb-1">
@@ -43,11 +44,11 @@ export const Chronicle = memo(function Chronicle({ lines, calm, onClose }: { lin
         </button>
       </header>
       <div className="mx-4 h-px bg-[linear-gradient(90deg,transparent,rgba(74,44,18,0.55),transparent)]" />
-      <ol className="scroll-y flex-1 px-4 pt-1 pb-4 text-[0.92rem] leading-snug" aria-live="polite">
+      <ol className="scroll-y min-h-0 flex-1 px-4 pt-1 pb-4 text-[0.92rem] leading-snug" aria-live="polite">
         {lines.map((l, i) => (
           <li key={l.id} className={`py-0.5 ${TONE[l.tone]}`}>
             {!calm && (i === 0 || lines[i - 1].round !== l.round) && (
-              <span className="mt-2 mb-0.5 block font-[family-name:var(--font-display)] text-[0.62rem] font-bold tracking-[0.25em] text-[#6b3c14] uppercase">
+              <span className="mt-2 mb-0.5 block font-[family-name:var(--font-display)] text-[0.66rem] font-bold tracking-[0.25em] text-[#5c3210] uppercase">
                 {t('hud.round', { n: l.round })}
               </span>
             )}

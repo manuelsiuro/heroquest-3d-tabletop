@@ -55,6 +55,7 @@ const ROLES: Record<string, string> = {
   dead: 'Masters: the Drowned Reeve and the thane of the barrow',
   ogre: 'Master: the ogre of the pass',
   warlord: 'Master: the Mantle',
+  hunter: 'Master: Corwen Oilcoat, bounty hunter',
 };
 const PICKS = 'dev-voice-picks';
 const picks: Record<string, string> = (() => {

@@ -30,7 +30,7 @@ export function TrinketOffer({ offer, worn, onPick }: { offer: Offer; worn?: Tri
         <div className="f-socket mb-3 flex items-center gap-2.5 px-3 py-2">
           <ItemArt id={worn} size={40} />
           <div className="min-w-0">
-            <p className="f-kicker !text-[0.56rem]">{t('offer.worn')}</p>
+            <p className="f-kicker !text-[0.66rem]">{t('offer.worn')}</p>
             <p className="font-display text-[0.86rem] leading-tight font-bold text-[#f0dcb4]">{t(`item.${worn}.name`)}</p>
             <p className="text-[0.76rem] leading-snug text-[#a8977a]">{t('offer.replaces')}</p>
           </div>

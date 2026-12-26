@@ -4,12 +4,14 @@
 import { DEED_IDS, DEEDS, type DeedFacts, type DeedId } from '../content/deeds';
 import { isWorld } from '../content/world/ids';
 import { parseDelveId } from '../content/delve/spec';
-import type { FindId } from '../content/finds/finds';
+import { FINDS, type FindId } from '../content/finds/finds';
+import { MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
 import type { Campaign } from '../engine/campaign';
 import { dailyScore } from '../engine/daily';
 import type { Tally } from '../engine/tally';
 import type { GameState, MonsterType, PartyHero } from '../engine/types';
+import { isRaw } from './saveCheck';
 import { KEYS, readJSON, writeJSON } from './storage';
 
 export interface QuestRecord {
@@ -39,20 +41,23 @@ export interface Book {
   bosses: number;
 }
 
-const EMPTY: Book = { foes: {}, finds: [], deeds: {}, quests: {}, delves: {}, days: {}, bosses: 0 };
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+const isRecord = (v: unknown): v is QuestRecord => isRaw(v) && isCount(v.wins) && [v.rounds, v.falls].every((n) => n === undefined || isCount(n));
+const isDay = (v: unknown): v is DayRecord => isRaw(v) && isCount(v.best) && isCount(v.tries) && typeof v.won === 'boolean';
 
-/** The book as saved; a part that is missing or damaged is empty. */
+/** The book as saved; what is missing, damaged or unknown to the game is left out. */
 export function loadBook(): Book {
-  const b = readJSON<Partial<Book>>(KEYS.book, {});
-  const map = <T extends object>(v: unknown, or: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : { ...or });
+  const b = readJSON<Record<string, unknown>>(KEYS.book, {});
+  const map = <T>(v: unknown, ok: (x: unknown) => x is T, key: (k: string) => boolean = () => true): Record<string, T> =>
+    Object.fromEntries(Object.entries(isRaw(v) ? v : {}).filter((e): e is [string, T] => key(e[0]) && ok(e[1])));
   return {
-    foes: map(b.foes, EMPTY.foes),
-    finds: Array.isArray(b.finds) ? b.finds : [],
-    deeds: map(b.deeds, EMPTY.deeds),
-    quests: map(b.quests, EMPTY.quests),
-    delves: map(b.delves, EMPTY.delves),
-    days: map(b.days, EMPTY.days),
-    bosses: typeof b.bosses === 'number' ? b.bosses : 0,
+    foes: map(b.foes, isCount, (k) => Object.hasOwn(MONSTERS, k)) as Book['foes'],
+    finds: Array.isArray(b.finds) ? [...new Set(b.finds.filter((id): id is FindId => typeof id === 'string' && Object.hasOwn(FINDS, id)))] : [],
+    deeds: map(b.deeds, isCount, (k) => Object.hasOwn(DEEDS, k)) as Book['deeds'],
+    quests: map(b.quests, isRecord),
+    delves: map(b.delves, isCount),
+    days: map(b.days, isDay),
+    bosses: isCount(b.bosses) ? b.bosses : 0,
   };
 }
 export const saveBook = (b: Book) => writeJSON(KEYS.book, b);
