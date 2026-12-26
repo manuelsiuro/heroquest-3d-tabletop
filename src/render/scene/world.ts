@@ -290,8 +290,8 @@ export class World {
     this.figs.stage = stageLight(biome);
     this.fog = new FogOfWar(b, biome);
     const veil = this.fog.veil();
-    if (veil) this.level.add(veil);
-    this.scene.userData.fogLookup = veil ? this.fog.lookup : undefined;
+    this.level.add(veil);
+    this.scene.userData.fogLookup = this.fog.lookup;
     this.fog.set(visible, s.explored, true);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
     const seed = s.questId.length * 31 + b.w * 7;
@@ -348,7 +348,7 @@ export class World {
     // past the land of an open-air board, more of the same land (round a dungeon, the veil)
     const under = (extra: number, y: number, color: THREE.ColorRepresentation) => {
       const geo = new THREE.PlaneGeometry(b.w + extra, b.h + extra).rotateX(-Math.PI / 2);
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 1 });
+      const mat = this.fog.apply(new THREE.MeshStandardMaterial({ color, roughness: 1 }));
       this.ownedGeo.push(geo);
       this.ownedMat.push(mat);
       const m = new THREE.Mesh(geo, mat);

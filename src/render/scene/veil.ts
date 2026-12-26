@@ -88,14 +88,14 @@ function patternTexture(): THREE.DataTexture {
 }
 
 export interface VeilUniforms {
-  uVeilTex: { value: THREE.Texture | null };
+  uVeilTex: { value: THREE.Texture };
   /** The rock's colour, the mist's, and what the distance fades to. */
   uVeilRock: { value: THREE.Color };
   uVeilMist: { value: THREE.Color };
   uVeilFar: { value: THREE.Color };
   /** 0 rock … 1 fallen masonry. */
   uVeilRuin: { value: number };
-  /** 0: no veil (open air: haze instead). */
+  /** 0: the open air (haze, `uHaze`), 1: under a roof. */
   uVeil: { value: number };
 }
 
@@ -114,7 +114,7 @@ export function veilUniforms(biome?: BiomeDef): VeilUniforms {
   // every setting equally dim, whatever its stone
   const level = (c: THREE.Color, to: number) => c.multiplyScalar(to / Math.max(0.001, 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b));
   return {
-    uVeilTex: { value: on ? patternTexture() : null },
+    uVeilTex: { value: patternTexture() },
     uVeilRock: { value: level(grey(rock.lerp(sky, 0.35)), 0.075) },
     uVeilMist: { value: level(grey(sky), 0.042) },
     uVeilFar: { value: new THREE.Color(biome?.background ?? 0) },
@@ -123,10 +123,10 @@ export function veilUniforms(biome?: BiomeDef): VeilUniforms {
   };
 }
 
-/** GLSL: `veilAt(eye, ray, time)`, the unexplored as this ray sees it. */
+/** GLSL: `unseenAt(eye, ray, time)`, the unexplored as this ray sees it. */
 export const VEIL_GLSL = /* glsl */ `
 uniform sampler2D uVeilTex;
-uniform vec3 uVeilRock, uVeilMist, uVeilFar;
+uniform vec3 uVeilRock, uVeilMist, uVeilFar, uHaze;
 uniform float uVeilRuin, uVeil;
 vec3 veilAt(vec3 eye, vec3 ray, float time) {
   float down = max(-ray.y, 0.02);
@@ -142,6 +142,22 @@ vec3 veilAt(vec3 eye, vec3 ray, float time) {
   m = smoothstep(0.32, 0.72, m);
   vec3 c = uVeilRock * form * (1.0 - 0.65 * m) + uVeilMist * m;
   return mix(uVeilFar, c, exp(-max(t - 7.0, 0.0) * 0.045));
+}
+/** In the open air: banks of haze drifting over the hint of rising ground. */
+vec3 hazeAt(vec3 eye, vec3 ray, float time) {
+  float down = max(-ray.y, 0.02);
+  float t = eye.y / down;
+  float lod = clamp(log2(t * 0.045), 0.0, 5.0);
+  vec2 p = eye.xz + ray.xz * t;
+  vec2 q = eye.xz + ray.xz * ((eye.y - 2.0) / down);
+  float form = textureLod(uVeilTex, p * 0.034, lod).r;
+  float m = textureLod(uVeilTex, q * 0.024 + time * vec2(0.004, 0.0027), lod).g * 0.6
+          + textureLod(uVeilTex, q * 0.061 - time * vec2(0.003, 0.0061), lod).g * 0.4;
+  m = smoothstep(0.3, 0.72, m);
+  return uHaze * mix(0.42 + 0.95 * form, 1.12, m);
+}
+vec3 unseenAt(vec3 eye, vec3 ray, float time) {
+  return uVeil > 0.5 ? veilAt(eye, ray, time) : hazeAt(eye, ray, time);
 }`;
 
 /** The veil behind everything: drawn only where nothing else is. */
@@ -162,7 +178,7 @@ varying vec3 vRay;
 uniform float uFogTime;
 ${VEIL_GLSL}
 void main() {
-  gl_FragColor = vec4(veilAt(cameraPosition, normalize(vRay), uFogTime), 1.0);
+  gl_FragColor = vec4(unseenAt(cameraPosition, normalize(vRay), uFogTime), 1.0);
 ${OUTPUT_GLSL}
 }`,
     depthWrite: false,

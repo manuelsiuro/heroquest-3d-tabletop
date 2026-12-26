@@ -22,7 +22,9 @@ function seenTint(biome?: BiomeDef): THREE.Color {
 function unseenHaze(hex: number): THREE.Color {
   const c = new THREE.Color(hex);
   const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-  return c.multiplyScalar(THREE.MathUtils.lerp(1.5, 0.5, THREE.MathUtils.smoothstep(lum, 0.015, 0.15)));
+  const day = THREE.MathUtils.smoothstep(lum, 0.015, 0.15);
+  // a night's haze is nearly grey, or it would read as deep water
+  return c.lerp(new THREE.Color(lum, lum, lum * 1.15), 0.6 * (1 - day)).multiplyScalar(THREE.MathUtils.lerp(1.5, 0.5, day));
 }
 
 export class FogOfWar {
@@ -36,7 +38,7 @@ export class FogOfWar {
   /** The tiles the last `set` made explored (a big board shows the chunks near them, see boardChunks.ts). */
   readonly fresh: number[] = [];
 
-  /** In the open air (`biome.open`) unseen land lies under its haze instead of the veil, and seen land keeps more of its light. */
+  /** In the open air (`biome.open`) unseen land lies under a pale haze instead of the dark plain, and seen land keeps more of its light. */
   constructor(
     private b: Board,
     biome?: BiomeDef,
@@ -114,9 +116,8 @@ export class FogOfWar {
     this.dirty = moving;
   }
 
-  /** What fills the screen round the board (none in the open air). */
-  veil(): THREE.Object3D | null {
-    if (!this.uniforms.uVeil.value) return null;
+  /** What fills the screen round the board. */
+  veil(): THREE.Object3D {
     return (this.backdrop ??= veilBackdrop({ ...this.uniforms }));
   }
 
@@ -159,7 +160,6 @@ varying vec3 vFogWorld;
 uniform sampler2D uFogTex;
 uniform vec2 uFogSize;
 uniform float uFogTime;
-uniform vec3 uHaze;
 uniform float uSeen;
 uniform vec3 uSeenTint;
 float fogKnown = 1.0;
@@ -191,18 +191,16 @@ float fogNoise(vec2 p) {
   vec2 warp = (vec2(n1, n2) - 0.5) * (0.38 / uFogSize) * edge;
   vec4 fv = texture2D(uFogTex, clamp(fuv + warp, vec2(0.0), vec2(1.0)));
   // what stands outside the board sinks into the veil further out: the table has no edge
-  fv.rg *= 1.0 - uVeil * smoothstep(1.5, 6.5, length(max(abs(vFogWorld.xz) - uFogSize * 0.5, 0.0)));
+  fv.rg *= 1.0 - smoothstep(mix(3.0, 1.5, uVeil), mix(11.0, 6.5, uVeil), length(max(abs(vFogWorld.xz) - uFogSize * 0.5, 0.0)));
   vec3 c = gl_FragColor.rgb;
   float lum = dot(c, vec3(0.299, 0.587, 0.114));
   vec3 dim = mix(vec3(lum), c, 0.45) * uSeenTint * uSeen;
   float visEdge = smoothstep(0.08 + (mist - 0.5) * 0.18, 0.92 + (mist - 0.5) * 0.14, fv.r);
   float expEdge = smoothstep(0.06 + (mist - 0.5) * 0.22, 0.94 + (mist - 0.5) * 0.16, fv.g);
   c = mix(dim, c, visEdge);
-  vec3 hidden = uHaze;
-  if (uVeil > 0.5) {
-    if (expEdge < 0.999) hidden = veilAt(cameraPosition, normalize(vFogWorld - cameraPosition), uFogTime);
-    fogKnown = expEdge;
-  }
+  vec3 hidden = vec3(0.0);
+  if (expEdge < 0.999) hidden = unseenAt(cameraPosition, normalize(vFogWorld - cameraPosition), uFogTime);
+  fogKnown = expEdge;
   c = mix(hidden, c, expEdge);
   float rim = fv.g * (1.0 - fv.g) * 4.0 * mist;
   c += uSeenTint * 0.1 * rim * (0.45 + 0.55 * visEdge);
@@ -212,7 +210,7 @@ float fogNoise(vec2 p) {
         // the air's own fog goes by depth, which would draw the hidden walls: none of it on the veil
         .replace('#include <fog_fragment>', `vec3 fogBare = gl_FragColor.rgb;\n#include <fog_fragment>\ngl_FragColor.rgb = mix(fogBare, gl_FragColor.rgb, fogKnown);`);
     };
-    m.customProgramCacheKey = () => `fog5:${prevKey ? prevKey() : ''}`;
+    m.customProgramCacheKey = () => `fog6:${prevKey ? prevKey() : ''}`;
     return m;
   }
 

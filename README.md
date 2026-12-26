@@ -43,7 +43,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
@@ -130,8 +130,9 @@ exactly one model for each.
 - `src/render/models/gltfRig.ts` turns a loaded model into a figure on the board: it plays
   the clips and adds the hit flash, the highlight ring, the contact shadow, the boss aura
   and the ash dissolve; the setting's stage light, the rim of the base (the hero's colour; red
-  and notched for a foe), and the drive and knock-back of a blow. A blow lands at `STRIKE_AT` of
-  the attack clip (`models/motion.ts`). Figures off screen are not drawn.
+  and notched for a foe), and the drive and knock-back of a blow. Each model's
+  blow, shot and cast land when its own clip's fastest stroke arrives (`beatOf` in `models/motion.ts`,
+  measured as it loads; handlers wait for it with `cx.strike`). Figures off screen are not drawn.
 - A new figure needs its id in `FIGURE_IDS` (`src/render/models/figureList.ts`, which
   `npm run models` passes to Blender), a script in `blender/figures/`, and its place in the
   rules (`HeroClass` or `MonsterType` in `src/engine/types.ts`, then `src/content`).
@@ -180,12 +181,17 @@ camera moves instant without shake or slow motion, and halves every particle eff
 density in `src/render/fx/fx.ts` (the tier's share, halved) counts every burst, stream and
 trail.
 
+What is not explored lies under a veil (`src/render/scene/veil.ts`): dim rock or ruin and drifting mist
+in the setting's colours, a picture made from the view ray alone, so nothing of the layout shows in it.
+The fog of war paints it over hidden tiles and a backdrop fills the rest of the screen; in the open air
+unexplored land lies under haze instead.
+
 Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
 `src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU); a Deep Vaults carved
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
-are cut a little above the stub (a secret one level with it); steles, dead trees and other tall things beyond the floor shrink (`bow`, `scene/cutaway.ts`). A doorway's stone frame is the end of its walls, so no wall post
+are cut a little above the stub (a secret one level with it); steles, dead trees and other tall things beyond the floor shrink (`bow`, `scene/cutaway.ts`), and tall furniture in front of the party fades above its foot (`tallFade`). A doorway's stone frame is the end of its walls, so no wall post
 is built at its sides (it would poke through the frame's head), and an open door stops at 85°
 so its leaf stays clear of a side wall that starts at the jamb.
 

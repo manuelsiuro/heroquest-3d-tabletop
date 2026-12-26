@@ -364,7 +364,8 @@ export class Floaters {
     AT.x = THREE.MathUtils.clamp(AT.x, -0.97 + hx, 0.97 - hx);
     // (above the action bar and, on an upright screen, below the heroes' cards)
     AT.y = THREE.MathUtils.clamp(AT.y, -0.72 + hy, (camera.aspect < 1 ? 0.44 : 0.9) - hy);
-    for (const [x, y, w, h] of placed) if (Math.abs(AT.x - x) < (hx + w) * 0.9 && Math.abs(AT.y - y) < (hy + h) * 0.72) AT.y = y - (hy + h) * 0.72;
+    // (twice: moved from under one, it may meet another)
+    for (const [x, y, w, h] of [...placed, ...placed]) if (Math.abs(AT.x - x) < (hx + w) * 0.9 && Math.abs(AT.y - y) < (hy + h) * 0.72) AT.y = y - (hy + h) * 0.72;
     placed.push([AT.x, AT.y, hx, hy]);
     f.sprite.position.copy(AT.unproject(camera));
   }
