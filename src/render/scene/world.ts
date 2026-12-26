@@ -78,6 +78,8 @@ export interface WorldOptions {
 
 export type { FloatStyle } from './overlay';
 
+/** How far down an upright screen the point looked at sits, below its middle (a share of its height). */
+const UPRIGHT_DROP = 0.055;
 const TMP = new THREE.Vector3();
 /** Where the key light stands from the point it lights (the board's centre, or on a big board the view's target). */
 const KEY_OFFSET = new THREE.Vector3(-6, 14, 8);
@@ -286,7 +288,10 @@ export class World {
     this.biome = biome;
     this.lights.setBiome(biome, biome.lamp);
     this.figs.stage = stageLight(biome);
-    this.fog = new FogOfWar(b, biome.open ? biome.fog : undefined);
+    this.fog = new FogOfWar(b, biome);
+    const veil = this.fog.veil();
+    if (veil) this.level.add(veil);
+    this.scene.userData.fogLookup = veil ? this.fog.lookup : undefined;
     this.fog.set(visible, s.explored, true);
     // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
     const seed = s.questId.length * 31 + b.w * 7;
@@ -340,7 +345,7 @@ export class World {
     this.furnish = new Furnishings({ b, q: this.q, level: this.level, fog: this.fog, quality: this.quality, biome, lights: this.lights, boardMeshes: this.boardMeshes, lazy: Boolean(this.chunked) });
     if (biome.shafts) this.furnish.addShafts(biome.shafts);
 
-    // dark ground beyond the map; past the land of an open-air board, more of the same land
+    // past the land of an open-air board, more of the same land (round a dungeon, the veil)
     const under = (extra: number, y: number, color: THREE.ColorRepresentation) => {
       const geo = new THREE.PlaneGeometry(b.w + extra, b.h + extra).rotateX(-Math.PI / 2);
       const mat = new THREE.MeshStandardMaterial({ color, roughness: 1 });
@@ -350,8 +355,10 @@ export class World {
       m.position.y = y;
       this.level.add(m);
     };
-    under(biome.open ? 2 * BEYOND - 1 : 60, -0.3, 0x080708);
-    if (biome.open) under(120, -0.32, biome.open.land.low);
+    if (biome.open) {
+      under(2 * BEYOND - 1, -0.3, 0x080708);
+      under(120, -0.32, biome.open.land.low);
+    }
 
     // shadow camera covers the board; a big board's follows the view instead (see followView)
     this.bigShadow = isBig(b);
@@ -413,7 +420,12 @@ export class World {
 
     // frame the party (no shake, lean or slow motion left over from the last quest)
     const start = s.heroes.find((h) => h.alive) ?? s.heroes[0];
-    this.cam.reset(b, tileToWorld(b, start.x, start.y));
+    const at = tileToWorld(b, start.x, start.y);
+    const seen = new THREE.Box3().setFromPoints([at]);
+    const REACH = 6;
+    for (let y = Math.max(0, start.y - REACH); y <= Math.min(b.h - 1, start.y + REACH); y++)
+      for (let x = Math.max(0, start.x - REACH); x <= Math.min(b.w - 1, start.x + REACH); x++) if (visible[y * b.w + x] && b.region[y * b.w + x] >= 0) seen.expandByPoint(this.world(x, y));
+    this.cam.reset(b, at, seen);
     this.renderer.compile(this.scene, this.camera);
   }
 
@@ -1348,6 +1360,9 @@ export class World {
     this.camera.aspect = w / h;
     // portrait screens: widen the view so the board still fits
     this.camera.fov = w < h ? 55 : 42;
+    // upright, more of the interface lies over the top than over the foot: the view's middle sits a little lower
+    if (w < h) this.camera.setViewOffset(w, h, 0, -Math.round(h * UPRIGHT_DROP), w, h);
+    else if (this.camera.view) this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     // post.setSize sizes the renderer and caps the pixel ratio for the tier
     this.post.setSize(w, h);
