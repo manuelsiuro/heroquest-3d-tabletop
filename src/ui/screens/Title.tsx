@@ -89,8 +89,10 @@ export function Title(props: {
           <p className="max-w-sm text-base text-[#c9b897] italic sm:text-lg">{t('game.tagline')}</p>
         </div>
 
+        {/* a first visit has nothing to choose from: the slots come with the first campaign */}
+        {slots.some((sl) => sl.campaign || sl.quest) && (
         <div className="anim-rise max-w-[380px]" style={{ animationDelay: '0.06s' }} role="group" aria-label={t('slots.title')}>
-          <p className="f-kicker mb-1.5 !text-[0.6rem]">{t('slots.title')}</p>
+          <p className="f-kicker mb-1.5 !text-[0.66rem]">{t('slots.title')}</p>
           <div className="grid grid-cols-3 gap-1.5">
             {slots.map((sl) => {
               const active = sl.slot === props.slot;
@@ -118,7 +120,7 @@ export function Title(props: {
                   {occupied && (
                     <button
                       type="button"
-                      className="absolute top-0 right-0 flex size-9 items-start justify-end rounded-sm p-2 text-[0.78rem] leading-none text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
+                      className="absolute top-0 right-0 flex size-11 items-start justify-end rounded-sm p-1.5 text-[#a89270] hover:bg-[rgba(255,90,70,0.2)] hover:text-[#ffb4a4]"
                       aria-label={t('slots.delete', { n: sl.slot + 1 })}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -126,7 +128,7 @@ export function Title(props: {
                         setConfirmDelSlot(sl.slot);
                       }}
                     >
-                      ×
+                      <Icon name="close" size={13} />
                     </button>
                   )}
                 </div>
@@ -134,6 +136,7 @@ export function Title(props: {
             })}
           </div>
         </div>
+        )}
 
         <nav className="anim-rise flex max-w-[380px] flex-col gap-0.5" style={{ animationDelay: '0.12s' }} aria-label={t('menu.title')} onKeyDown={menuKeys}>
           {save && props.campaign && (
@@ -197,7 +200,7 @@ export function Title(props: {
         </nav>
       </main>
 
-      <p className="f-num absolute right-4 z-10 text-[11px] tracking-[0.2em] text-[#8a7a62]" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>
+      <p className="f-num absolute right-4 z-10 text-[11px] tracking-[0.2em] text-[#9a8a70] [@media(max-height:520px)]:hidden" style={{ bottom: 'calc(var(--safe-bottom) + 10px)' }}>
         {t('game.version', { v: __APP_VERSION__ })}
       </p>
 
@@ -208,7 +211,7 @@ export function Title(props: {
         <Confirm
           title={t('slots.delete', { n: confirmDelSlot + 1 })}
           text={t('slots.deleteConfirm', { n: confirmDelSlot + 1 })}
-          yes={t('menu.confirm')}
+          yes={t('slots.delete', { n: confirmDelSlot + 1 })}
           onNo={() => setConfirmDelSlot(null)}
           onYes={() => {
             const target = confirmDelSlot;

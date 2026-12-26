@@ -189,7 +189,7 @@ function Deeds({ book }: { book: Book }) {
         {[...earned, ...DEED_IDS.filter((id) => book.deeds[id] === undefined)].map((id) => {
           const at = book.deeds[id];
           return (
-            <li key={id} className={`f-socket flex items-center gap-3 px-3 py-2.5 ${at === undefined ? 'opacity-55 saturate-50' : ''}`}>
+            <li key={id} className={`f-socket flex items-center gap-3 px-3 py-2.5 ${at === undefined ? 'opacity-75 saturate-50' : ''}`}>
               <Icon name={at === undefined ? 'lock' : DEED_ICON[id]} size={26} className={`shrink-0 ${at === undefined ? 'text-[#7d6f5d]' : 'text-[#ffcf7a]'}`} />
               <span className="min-w-0">
                 <span className="block font-display text-[0.92rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
@@ -220,7 +220,7 @@ function Records({ book }: { book: Book }) {
         {QUESTS.map((q) => {
           const r = book.quests[q.id];
           return (
-            <li key={q.id} className={`f-socket flex items-center gap-2 px-3 py-2 text-[0.84rem] ${r ? '' : 'opacity-55'}`}>
+            <li key={q.id} className={`f-socket flex items-center gap-2 px-3 py-2 text-[0.84rem] ${r ? '' : 'opacity-75'}`}>
               <span className="min-w-0 flex-1 font-display leading-tight font-bold text-[#f0dcb4]">{questT(q.id, 'title')}</span>
               {r ? (
                 <span className="f-num flex shrink-0 gap-3 text-[#d6c4a1]">

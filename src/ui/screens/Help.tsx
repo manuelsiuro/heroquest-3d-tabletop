@@ -71,7 +71,7 @@ const PIECES = PIECE_TYPES;
 function FoeTable({ types, lore }: { types: readonly MonsterType[]; lore?: boolean }) {
   return (
     <table className="w-full text-left text-[0.9rem] text-[#e3d3b4]">
-      <thead className="f-kicker !text-[0.58rem] !tracking-[0.08em]">
+      <thead className="f-kicker !text-[0.66rem] !tracking-[0.08em]">
         <tr>
           <th className="py-1 font-normal">{t('help.foe')}</th>
           {(['body', 'attack', 'defence', 'mind', 'speed'] as const).map((k) => (
@@ -139,7 +139,7 @@ export function Help({ onClose }: { onClose(): void }) {
             id={`tab-${k}`}
             aria-selected={tab === k}
             aria-controls={`panel-${k}`}
-            className={`f-choice min-h-10 px-3 font-display text-[0.8rem] font-bold tracking-wide ${tab === k ? 'is-on' : ''}`}
+            className={`f-choice min-h-11 px-3 font-display text-[0.8rem] font-bold tracking-wide ${tab === k ? 'is-on' : ''}`}
             onClick={() => setTab(k)}
           >
             {t(`help.tab.${k}`)}
