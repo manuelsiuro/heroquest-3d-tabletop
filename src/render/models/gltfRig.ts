@@ -11,6 +11,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { FigureLook, Rig, RigAnim, RigOptions } from '../types';
 import { CLIPS, FIGURE_IDS } from './figureList';
 import { catalogueUrl } from '../../lib/catalogueUrl';
+import { lungeAt } from './motion';
 import { clamp01, rng } from '../../lib/math';
 import { canvasTexture, radialCanvas } from '../canvas';
 
@@ -279,6 +280,8 @@ void main() {
 // ---------------------------------------------------------------- the rig
 
 const DISSOLVE = 1.0;
+/** How far a figure drives forward into a blow, in tiles. */
+const LUNGE = 0.2;
 const TINT = new THREE.Color();
 const ASH_COUNT = 48;
 
@@ -321,6 +324,9 @@ class GltfRig implements Rig {
   /** The rim the figure always has (a boss's ember rim), before any tint. */
   private baseRim = new THREE.Color(0, 0, 0);
   private bodyH: number;
+  /** Where a blow pushed it, off its tile's centre (world space), and how fast it slides. */
+  private push = new THREE.Vector2();
+  private pushV = new THREE.Vector2();
 
   constructor(private asset: Asset, private opts: RigOptions, style: FigureStyle) {
     const r = rng(opts.seed * 7919 + 13);
@@ -573,6 +579,36 @@ class GltfRig implements Rig {
     return dur;
   }
 
+  knock(x: number, z: number) {
+    if (this.opts.reducedMotion) return;
+    // the spring in slide() peaks a little past a third of a pace per unit of speed
+    this.pushV.set(x, z).multiplyScalar(26);
+  }
+
+  /** The figure off its tile's centre: driving into its own blow, or pushed by another's. */
+  private slide(dt: number) {
+    const p = this.scaleG.position;
+    if (this.opts.reducedMotion) {
+      this.push.set(0, 0);
+      this.pushV.set(0, 0);
+      p.set(0, 0, 0);
+      return;
+    }
+    if (this.pushV.lengthSq() + this.push.lengthSq() > 1e-7) {
+      // a stiff, well damped spring back to the centre, in short steps so a slow frame stays stable
+      for (let left = dt; left > 0; left -= 1 / 120) {
+        const h = Math.min(left, 1 / 120);
+        this.pushV.addScaledVector(this.push, -140 * h).multiplyScalar(Math.max(0, 1 - 17 * h));
+        this.push.addScaledVector(this.pushV, h);
+      }
+    }
+    const a = this.root.rotation.y;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const drive = this.anim === 'attack' ? LUNGE * lungeAt(this.animT / this.animDur) : 0;
+    p.set(c * this.push.x - s * this.push.y, 0, s * this.push.x + c * this.push.y + drive);
+  }
+
   setStageLight(fill: number, rim: THREE.ColorRepresentation, rimAmount: number) {
     this.U.uFill.value = fill;
     this.U.uStage.value.set(rim).multiplyScalar(rimAmount);
@@ -682,7 +718,8 @@ class GltfRig implements Rig {
       }
     }
 
-    this.root.getWorldPosition(this.U.uOrigin.value);
+    this.slide(dt);
+    this.scaleG.getWorldPosition(this.U.uOrigin.value);
   }
 
   private startAsh() {

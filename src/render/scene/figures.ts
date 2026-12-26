@@ -264,6 +264,17 @@ export class FigureLayer {
     return f.rig.play(a);
   }
 
+  /** A blow from `from` pushes `key` back by `dist` tiles, or (`aside`) it steps out of the way; it settles by itself. */
+  knock(key: FigureKey, from: FigureKey, dist: number, aside = false) {
+    const f = this.figures.get(key);
+    const by = this.figures.get(from);
+    if (!f || !by || f === by) return;
+    TMP.subVectors(f.rig.root.position, by.rig.root.position).setY(0);
+    if (TMP.lengthSq() < 1e-4) return;
+    TMP.normalize().multiplyScalar(dist);
+    f.rig.knock?.(aside ? -TMP.z : TMP.x, aside ? TMP.x : TMP.z);
+  }
+
   /** Removes a figure after its death animation finished. */
   remove(key: FigureKey) {
     const f = this.figures.get(key);

@@ -289,15 +289,15 @@ export function impact(k: FxKit, at: V3, damaged: boolean): number {
   at = k.front(at, undefined, 0.3);
   if (damaged) {
     k.burstP({
-      pool: 'add', count: 22, at, speed: [2, 4.5], life: [0.22, 0.45], size: [0.035, 0.05], c0: [FIRE_HOT, FIRE], c1: EMBER,
+      pool: 'add', count: 16, at, speed: [2, 4.5], life: [0.22, 0.45], size: [0.035, 0.05], c0: [FIRE_HOT, FIRE], c1: EMBER,
       gravity: -7, drag: 2, shape: Shape.Spark, stretch: 0.04,
     });
     k.burstP({
       pool: 'norm', count: 12, at, spread: 0.08, speed: [0.4, 1.3], life: [0.5, 0.8], size: [0.12, 0.16], grow: 2.6, c0: BLOOD,
       c1: BLOOD_END, alpha: 0.7, drag: 3, gravity: -0.6, shape: Shape.Smoke, rotVel: 1.5, fadeIn: 0.05,
     });
-    k.ring(at, { style: 'soft', color: HIT_RING, r0: 0.08, r1: 0.5, dur: 0.25, width: 0.05, billboard: true });
-    k.flash(at, 0xffb080, 4, 0.22);
+    k.ring(at, { style: 'soft', color: HIT_RING, r0: 0.06, r1: 0.38, dur: 0.2, width: 0.035, alpha: 0.6, billboard: true });
+    k.flash(at, 0xffb080, 2.6, 0.18);
     return 0.35;
   }
   k.burstP({
