@@ -16,7 +16,7 @@ mx.set_cache_limit(256 * 1024 * 1024)
 
 NAMES = ('Varnhold Alderwick Ashgate Lastlight Harrow Thornwood Bellfield Aldith Ralf Crane Hanne Stave Cobb Wat Ashdown Perrin Sorley Tam Oakes '
          'Pell Oversleeve Wendle Odo Wren Quill Ashby Greymuzzle Dorgan Hidewhip Isolde Scorchsilk Aldous Greatcoat Balgrun Runeshoulder Gulliver Croak '
-         'Gorgath Nib Dolorath Cendre Dernière-Lueur Museau-Gris Longues-manches').split()
+         'Gorgath Nib Dolorath Harl Joss Dunstan Pip Farrow Corwen Cendre Dernière-Lueur Museau-Gris Longues-manches').split()
 
 
 @contextmanager
@@ -127,6 +127,8 @@ def measure(path, text):
         'peak': float(re.search(r'Peak:\s+(-?[\d.]+) dBFS', tail)[1]),
         'clipped': int((np.abs(a) >= 0.999).sum()),
         'longest': round(max(gaps, default=0), 2),
+        # trim() leaves a little quiet after the last sound: a voice still loud here was cut short
+        'tail': round(float(np.sqrt(np.mean(b[-RATE // 25:] ** 2))), 3),
         'pitch': pitch(b),
         'wpm': round(len(words(text)) / secs * 60),
     }

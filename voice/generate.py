@@ -4,7 +4,7 @@
     npx tsx voice/lines.ts > voice/takes/lines.json          # what there is to say
     <venv>/bin/python voice/generate.py <models> audition    # samples of every voice (dev/voices.html)
     <venv>/bin/python voice/generate.py <models> lines       # every line of the game, by the `cast` of voices.json
-    <venv>/bin/python voice/generate.py <models> lines 'talk\\.pell'   # only the keys that match
+    <venv>/bin/python voice/generate.py <models> lines '^foe' 'talk\\.pell'   # only the keys that match, in this order
     npx tsx voice/pack.ts                                     # the good ones into public/voice
 
 Voices are invented: the VoiceDesign model speaks a reference clip from a written description, and
@@ -103,6 +103,10 @@ def faults(job, m, wrong, ref_hz):
         out.append(f"a gap of {m['longest']} s")
     if m['clipped']:
         out.append('clipped')
+    if m['tail'] > 0.02:
+        out.append('cut short')
+    if m['seconds'] > 1 and abs(m['lufs'] + 18) > 2:
+        out.append(f"{m['lufs']} LUFS")
     if ref_hz and m['pitch'] and not 0.68 <= m['pitch'] / ref_hz <= 1.35:
         out.append(f"pitch {m['pitch']} Hz, its voice has {ref_hz}")
     return out
@@ -192,14 +196,15 @@ def audition():
         print(f"{n:46} {s['seconds']:5.1f} s {s['wpm']:4} wpm {s['pitch']:4} Hz {s['lufs']:6.1f} LUFS  itself {s['self']:5.2f}  nearest other role {s['near']} {s['alike']:.2f}")
 
 
-def lines(only):
+def lines(order):
+    place = lambda key: next((i for i, o in enumerate(order) if re.search(o, key)), None)
     path = TAKES / 'book.json'
     book = read(path)
     jobs = []
-    for l in read(TAKES / 'lines.json'):
+    for l in sorted((l for l in read(TAKES / 'lines.json') if place(l['key']) is not None), key=lambda l: place(l['key'])):
         cast = cfg['cast'].get(l['role']) or (cfg['cast']['villain'] if l['role'].startswith('foe.') else None)
         voice = cast and cast[l['lang']]
-        if not voice or not re.search(only, l['key']):
+        if not voice:
             continue
         # (the pace belongs to the voice: a master's line has a role of its own)
         role = cfg['voices'][voice]['role']
@@ -219,6 +224,6 @@ def lines(only):
 
 TAKES.mkdir(exist_ok=True)
 if sys.argv[2:3] == ['lines']:
-    lines(sys.argv[3] if len(sys.argv) > 3 else '')
+    lines(sys.argv[3:] or [''])
 else:
     audition()
