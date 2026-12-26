@@ -491,10 +491,11 @@ export class FigureLayer {
     return this.host.fx.drain(this.chest(from), this.chest(to));
   }
 
-
-  /** The figure under a ray (each approximated as a sphere at chest height), and how far along the ray. */
-  pick(ray: THREE.Ray): { key: FigureKey; f: Figure; along: number } | null {
-    let best: { key: FigureKey; f: Figure; along: number } | null = null;
+  /**
+   * The figure under a ray (each approximated as a sphere at chest height), how far along the ray,
+   * and `edge`: how far from the middle of its body (1: at the rim of the sphere). */
+  pick(ray: THREE.Ray): { key: FigureKey; f: Figure; along: number; edge: number } | null {
+    let best: { key: FigureKey; f: Figure; along: number; edge: number } | null = null;
     for (const [k, f] of this.figures) {
       if (!f.shown || !f.rig.root.visible) continue;
       const c = TMP.copy(f.rig.root.position).setY(f.rig.height * 0.5);
@@ -502,15 +503,15 @@ export class FigureLayer {
       const d = ray.distanceSqToPoint(c);
       if (d < r * r) {
         const along = ray.origin.distanceTo(c);
-        if (along < (best?.along ?? Infinity)) best = { key: k, f, along };
+        if (along < (best?.along ?? Infinity)) best = { key: k, f, along, edge: Math.sqrt(d) / r };
       }
     }
     return best;
   }
 
   /** The foe shown on tile (x, y), if any. */
-  foeOn(x: number, y: number): { key: FigureKey; f: Figure; along: number } | null {
-    for (const [key, f] of this.figures) if (key.startsWith('monster:') && f.shown && f.rig.root.visible && f.x === x && f.y === y) return { key, f, along: Infinity };
+  foeOn(x: number, y: number): { key: FigureKey; f: Figure; along: number; edge: number } | null {
+    for (const [key, f] of this.figures) if (key.startsWith('monster:') && f.shown && f.rig.root.visible && f.x === x && f.y === y) return { key, f, along: Infinity, edge: 1 };
     return null;
   }
 
