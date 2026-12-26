@@ -9,7 +9,9 @@ export const PLACE_IDS = ['alderwick', 'mill', 'oak', 'thornwood', 'burners', 's
   // fallen Varnhold, east of the vale: a ruin over each chapter of the campaign, named as its quest
   'ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne',
   // the camp of those who came out alive, before the city's gate
-  'lastlight'] as const;
+  'lastlight',
+  // off the main roads, on the map once somebody has told of them
+  'weir', 'hermit', 'bones'] as const;
 export type PlaceId = (typeof PLACE_IDS)[number];
 
 /** What a deed brings: what a scene on the road may (content/road.ts), or something of the map's own. */
@@ -60,6 +62,8 @@ export interface Place {
   again?: { days: number; levels: number };
   /** Not on the map, nor open to travel, until the company holds this fact. */
   needs?: string;
+  /** On the map as soon as it is told of (`needs`), or once the beacon on the Crown burns: from there all of the vale is seen. */
+  secret?: true;
 }
 
 export const PLACES: Record<PlaceId, Place> = {
@@ -85,6 +89,10 @@ export const PLACES: Record<PlaceId, Place> = {
   fallinghall: { x: 124.5, y: 47, story: 'fallinghall', needs: 'won:archive', known: true, deed: { id: 'rubble', days: 0, watches: 1, gives: ['find'] } },
   throne: { x: 127, y: 34, story: 'throne', needs: 'won:fallinghall', known: true, deed: { id: 'hearth', days: 5, watches: 1, gives: ['blessing', 'vigour'] } },
   lastlight: { x: 80, y: 57, village: { bed: 'tents', meal: 10 }, varnhold: true, known: true },
+  // (who waits there on the first visit: ./meetings.ts)
+  weir: { x: 13.5, y: 50.5, needs: 'know:weir', secret: true, deed: { id: 'eels', days: 4, watches: 1, gives: ['food', 4] } },
+  hermit: { x: 27.5, y: 7.5, needs: 'know:hermit', secret: true, deed: { id: 'counsel', days: 4, watches: 1, gives: ['blessing', 'calm'] } },
+  bones: { x: 70, y: 8.5, needs: 'know:bones', secret: true, deed: { id: 'scales', days: 5, watches: 1, gives: ['purse', 30] } },
 };
 
 export interface Track {
@@ -97,6 +105,8 @@ export interface Track {
   land: Wild;
   /** Shut until the company holds this fact. */
   needs?: string;
+  /** A footpath: no cart goes there. */
+  path?: true;
 }
 
 export const TRACKS: readonly Track[] = [
@@ -111,6 +121,9 @@ export const TRACKS: readonly Track[] = [
   { a: 'barrow', b: 'sisters', watches: 1, risk: 0.2, land: 'forest' },
   { a: 'shrine', b: 'pass', watches: 1, risk: 0.26, land: 'peaks' },
   { a: 'pass', b: 'crown', watches: 2, risk: 0.34, land: 'peaks' },
+  { a: 'mill', b: 'weir', watches: 1, risk: 0.1, land: 'forest', path: true },
+  { a: 'burners', b: 'hermit', watches: 1, risk: 0.16, land: 'forest', path: true },
+  { a: 'pass', b: 'bones', watches: 1, risk: 0.24, land: 'peaks', path: true },
   // the king's road into Varnhold, and its broken streets
   { a: 'sisters', b: 'ashgate', watches: 1, risk: 0.12, land: 'forest' },
   { a: 'sisters', b: 'lastlight', watches: 1, risk: 0.12, land: 'forest' },

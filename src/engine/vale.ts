@@ -3,8 +3,11 @@
 // quests, engine/journey.ts.
 
 import { parseWorldId, wildId } from '../content/world/ids';
+import { MEET, MEETING_IDS, MEETINGS, type MeetingId } from '../content/world/meetings';
 import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId, type Track } from '../content/world/places';
-import { hash, next } from './rng';
+import { weatherOf } from '../content/world/weather';
+import { holds } from './folk';
+import { hash, int, next } from './rng';
 import type { GameState } from './types';
 
 export interface World {
@@ -22,6 +25,10 @@ export interface World {
   deeds: Partial<Record<PlaceId, number>>;
   /** Foes bar the road to `to`: fought on this board, or fled from. */
   ambush?: { quest: string; to: PlaceId };
+  /** Somebody stands on the road to `to`, or waits at it: settled before anything else (meeting.ts). */
+  meeting?: { id: MeetingId; to: PlaceId };
+  /** Those met so far. */
+  met?: MeetingId[];
   /** The chapter the company set out on from its ruin (not from the camp): it comes back here. */
   chapter?: string;
   /** The day each place's quest was last won: new foes come some days after. */
@@ -36,7 +43,7 @@ export interface World {
 
 export const isNight = (w: World) => w.watch === VALE.night;
 
-const open = ({ needs }: { needs?: string }, facts: readonly string[]) => !needs || facts.includes(needs);
+const open = ({ needs, secret }: { needs?: string; secret?: true }, facts: readonly string[]) => !needs || facts.includes(needs) || (secret === true && facts.includes('won:crown'));
 
 /** The roads from a place the company may take. */
 const tracksFrom = (w: World, at: PlaceId = w.at): Array<{ to: PlaceId; track: Track }> =>
@@ -47,7 +54,7 @@ const tracksFrom = (w: World, at: PlaceId = w.at): Array<{ to: PlaceId; track: T
 
 /** What can be seen from where the company stands, and what it was told of. */
 function look(w: World): World {
-  const seen = PLACE_IDS.filter((p) => w.seen.includes(p) || p === w.at || PLACES[p].known || tracksFrom(w).some((x) => x.to === p) || w.facts.includes(`know:${PLACES[p].quest}`));
+  const seen = PLACE_IDS.filter((p) => w.seen.includes(p) || p === w.at || PLACES[p].known || PLACES[p].secret || tracksFrom(w).some((x) => x.to === p) || w.facts.includes(`know:${PLACES[p].quest}`));
   return { ...w, seen: seen.filter((p) => open(PLACES[p], w.facts)) };
 }
 
@@ -148,7 +155,28 @@ export function walkRoad(w: World, to: PlaceId, luck: number, level: number): { 
   const met = next(dice) < ambushChance(w, track);
   const { world, hungry } = passTime(w, track.watches);
   if (met) return { world: { ...world, ambush: { quest: wildId(track.land, level, 1 + Math.floor(next(dice) * 99999)), to } }, hungry };
-  return { world: look({ ...world, at: to }), hungry };
+  const there = arrive(world, to);
+  // (one meeting at a time)
+  const stranger = there.meeting ? null : strangerOn(world, track, dice);
+  return { world: stranger ? { ...world, meeting: { id: stranger, to } } : there, hungry };
+}
+
+/** At a place at last, and whoever waits there for a first visit. */
+export function arrive(w: World, to: PlaceId): World {
+  const id = MEETING_IDS.find((m) => MEETINGS[m].at === to && !w.met?.includes(m));
+  return look({ ...w, at: to, ...(id ? { meeting: { id, to } } : {}) });
+}
+
+/** Whom the company meets on a road at this hour, foes aside: one not met yet, those it has dealings with before others. */
+function strangerOn(w: World, { land }: Track, dice: { rng: number }): MeetingId | null {
+  if (next(dice) >= MEET.chance) return null;
+  const about = MEETING_IDS.filter((id) => {
+    const m = MEETINGS[id];
+    if (m.at || w.met?.includes(id) || (m.land && !m.land.includes(land)) || !holds(m.when, w.facts)) return false;
+    return !m.only || (m.only === 'night' ? isNight(w) : weatherOf(w.day) === 'mist');
+  });
+  const hat = about.flatMap((id) => Array<MeetingId>(MEETINGS[id].when?.has?.some((f) => f.startsWith('road:')) ? MEET.again : 1).fill(id));
+  return hat.length ? hat[int(dice, hat.length)] : null;
 }
 
 /** Whether a place's deed is there to be done at all: where something is to be won, once it is. */
@@ -176,7 +204,7 @@ export const afterChapter = (w: World, questId: string): World => (w.chapter ===
 export function worldAfter(w: World, end: GameState): World {
   const id = parseWorldId(end.questId);
   if (!id || end.phase !== 'won') return w;
-  if (id.wild) return w.ambush?.quest === end.questId ? look({ ...w, at: w.ambush.to, ambush: undefined }) : w;
+  if (id.wild) return w.ambush?.quest === end.questId ? arrive({ ...w, ambush: undefined }, w.ambush.to) : w;
   const name = id.base.slice('vale.'.length);
   const facts = [...new Set([...w.facts, ...(end.facts ?? [])])];
   if (PLACES[w.at].village) return look({ ...w, facts });

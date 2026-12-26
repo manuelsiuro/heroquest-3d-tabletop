@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { PLACES } from '../../content/world/places';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rng, smoothstep, vnoise } from '../../lib/math';
 import { mergePlain, plain } from '../geometry';
 import { asOneStone, building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
@@ -13,7 +14,8 @@ import { createSmoke, type Clouds, type Plume } from './clouds';
 import { createFires, type Fire, type Halo } from './fires';
 import type { Skylight } from './hours';
 import { cityAt, CLEFT, inField, SHEET, toWorld, type Land, woodAt } from './land';
-import { cityThings, placeThings, wildYard, type Light, type Phase, type Put } from './things';
+import { isLandmark, landmark, LANDMARK_HUE } from './landmarks';
+import { cityThings, placeThings, wildYard, type Glow, type Light, type Phase, type Put } from './things';
 
 /** Trees, houses and stones share one scale; the company are large pieces on a small world. */
 const SMALL = 0.17;
@@ -30,8 +32,8 @@ export interface Stage {
   own: <T extends { dispose(): void }>(x: T) => T;
 }
 export interface Built {
-  /** The chapters won, and whether the beacon burns: what stands and what burns follows. */
-  stage(won: readonly string[], beacon: boolean): void;
+  /** What the company has done: what stands and what burns follows. */
+  stage(facts: readonly string[]): void;
   /** Leaves out what stands under thick cloud. */
   cull(): void;
   windows: THREE.MeshStandardMaterial;
@@ -63,14 +65,14 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
 
   // ---------------------------------------------------------------- what was built
   const mats = new Map<BuildingMat, THREE.MeshStandardMaterial>();
-  /** Meshes, plumes, fires and halos that are there only before or after a chapter is won. */
-  const phased: Array<{ it: THREE.Mesh; when: Phase }> = [];
+  /** One mesh a material, made again when the company changes something: what stands is as many draws at any time. */
+  const stone = new Map<BuildingMat, { it: THREE.Mesh; parts: Array<{ g: THREE.BufferGeometry; when: Phase }> }>();
   const plumes: Array<Plume & { when: Phase }> = [];
   const fires: Array<Fire & { when: Phase }> = [];
   const halos: Array<Halo & { when: Phase }> = [];
   const stages = new Map<Phase, Map<BuildingMat, THREE.BufferGeometry[]>>([['', new Map()]]);
-  const add = (m: BuildingMat, g: THREE.BufferGeometry, when: Phase = '') => {
-    m = asOneStone(m, g);
+  const add = (m: BuildingMat, g: THREE.BufferGeometry, when: Phase = '', hue?: string) => {
+    m = asOneStone(m, g, hue);
     if (!stages.has(when)) stages.set(when, new Map());
     const parts = stages.get(when)!;
     if (!parts.has(m)) parts.set(m, []);
@@ -78,12 +80,13 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
   };
   let seed = 3;
   const put: Put = (kind, x, y, { w = 1, h = 1, turn = 0, scale = 1, when = '' } = {}) => {
-    const b = isRuin(kind) ? ruin(kind, w, h, seed++) : building({ kind, w, h }, seed++);
+    const b = isLandmark(kind) ? landmark(kind, 7) : isRuin(kind) ? ruin(kind, w, h, seed++) : building({ kind, w, h }, seed++);
+    const hues = isLandmark(kind) ? LANDMARK_HUE[kind] : undefined;
     tmp.position.copy(ground(x, y, -0.012));
     tmp.rotation.set(0, turn, 0);
     tmp.scale.setScalar(SMALL * scale);
     tmp.updateMatrix();
-    for (const [m, g] of b.parts) add(m, g.applyMatrix4(tmp.matrix), when);
+    for (const [m, g] of b.parts) add(m, g.applyMatrix4(tmp.matrix), when, hues?.[m]);
     for (const p of b.smoke) plumes.push({ p: new THREE.Vector3(...p).applyMatrix4(tmp.matrix), size: kind === 'pyre' ? 2.4 : kind === 'forgeFire' ? 1.7 : kind === 'campfire' ? 0.6 : 1, when });
     for (const l of b.lights) halos.push({ at: new THREE.Vector3(l.x, l.y, l.z).applyMatrix4(tmp.matrix), size: 0.17 + l.intensity * 0.05, color: l.fire ? '#ff7a30' : '#ffab55', day: l.fire ? 0.25 : 0, flicker: l.fire ? 1 : 0, when });
     if (kind === 'lampFire' || kind === 'forgeFire' || kind === 'citadelFire') halos.push({ at: ground(x, y, kind === 'citadelFire' ? 1 : 0.18).add(new THREE.Vector3(0, 0, 0.12)), size: kind === 'lampFire' ? 0.3 : 0.55, color: '#ff8038', day: 0.2, flicker: 1, when });
@@ -92,7 +95,8 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
     fires.push({ at: ground(x, y, up), size, when });
     halos.push({ at: ground(x, y, up + 0.06), size: 0.22 + size, color: '#e86a28', day: 0.08, flicker: 1, when });
   };
-  placeThings(put, fire);
+  const glow: Glow = (x, y, { color, size, up, day = 0, when = '' }) => halos.push({ at: ground(x, y, up), size, color, day, flicker: 0, when });
+  placeThings(put, fire, glow);
   const builtUp = cityThings(put, fire, land);
   // plank bridges where roads cross the river
   for (const br of land.bridges) {
@@ -120,8 +124,8 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
     for (const [m, list] of parts) {
       if (!mats.has(m)) mats.set(m, own(BUILDING_MATS[m]().clone()));
       mats.get(m)!.vertexColors = m === 'stone';
-      const it = mesh(mergePlain(list), mats.get(m)!, m !== 'window' && m !== 'fire');
-      if (when) phased.push({ it, when });
+      if (!stone.has(m)) stone.set(m, { it: mesh(new THREE.BufferGeometry(), mats.get(m)!, m !== 'window' && m !== 'fire'), parts: [] });
+      stone.get(m)!.parts.push({ g: own(mergePlain(list)), when });
     }
   {
     // the thane's mound, green, with a dark door
@@ -233,9 +237,19 @@ export function buildAll({ scene, land, quality, light: u, wool, clouds, own }: 
         if (changed) fill(s);
       }
     },
-    stage(won, beacon) {
-      const stands = (when: Phase) => !when || (when === 'beacon' ? beacon : when[0] === '!' ? won.includes(when.slice(1)) : !won.includes(when));
-      for (const x of phased) x.it.visible = stands(x.when);
+    stage(facts) {
+      const stands = (when: Phase) => !when || when.split(' ').every((x) => facts.includes(x.slice(1)) === (x[0] === '+'));
+      for (const s of stone.values()) {
+        const up = s.parts.map(({ when }) => stands(when));
+        const key = up.join();
+        if (s.it.userData.up === key) continue;
+        s.it.userData.up = key;
+        const standing = s.parts.filter((_, i) => up[i]).map((x) => x.g);
+        const g = standing.length ? mergeGeometries(standing) : null;
+        s.it.geometry.dispose();
+        s.it.visible = Boolean(g);
+        if (g) s.it.geometry = own(g);
+      }
       smoke((i) => stands(plumes[i].when));
       burn((i) => stands(fires[i].when), (i) => stands(halos[i].when));
     },

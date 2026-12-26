@@ -96,7 +96,7 @@ describe('the talks', () => {
 
 describe('the roads', () => {
   it('leads everywhere once everything is known', () => {
-    const w = world({ seen: ALL, facts: ['know:barrow', 'won:pass', ...QUESTS.map((q) => `won:${q.id}`)] });
+    const w = world({ seen: ALL, facts: ['know:barrow', 'won:pass', 'won:crown', ...QUESTS.map((q) => `won:${q.id}`)] });
     for (const p of ALL) if (p !== w.at) expect(wayTo(w, p).at(-1), p).toBe(p);
     for (const { a, b } of TRACKS) expect(a).not.toBe(b);
   });

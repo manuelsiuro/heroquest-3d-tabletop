@@ -10,12 +10,15 @@ import { radialTexture } from '../materials';
 import { OUTPUT_GLSL } from '../glsl';
 import { lumpy, paint, paintedMaterial } from '../models/nature';
 import { onGround } from './build';
+import type { Rig } from '../types';
 import type { Skylight } from './hours';
 import { inField, roadLine, type Land, type Pt, woodAt } from './land';
 
 export interface Life {
   /** Who may be seen: birds, carts and sheep keep to what the company knows. */
   settle(seen: readonly PlaceId[]): void;
+  /** What the company has done: roads it opened have carts again, a wood it cleared has sheep. */
+  after(facts: readonly string[]): void;
   update(time: number): void;
 }
 
@@ -31,8 +34,14 @@ const FLOCKS: ReadonlyArray<{ over: PlaceId; dx: number; dy: number; n: number; 
   { over: 'sunken', dx: 1, dy: 6, n: 5, wide: 0.9, high: 0.8, size: 0.08, color: '#e4e2dc' },
 ];
 
-/** Roads quiet enough for a cart. */
+/** Roads quiet enough for a cart, and those the carters take again once the company has opened them. */
 const SAFE = 0.07;
+const OPENED: ReadonlyArray<{ a: PlaceId; b: PlaceId; when: string }> = [
+  { a: 'shrine', b: 'pass', when: 'won:pass' },
+  { a: 'pass', b: 'cartographer', when: 'won:pass' },
+  { a: 'oak', b: 'burners', when: 'won:burners' },
+  { a: 'sisters', b: 'ashgate', when: 'won:sisters' },
+];
 const CART_SPEED = 1.1;
 
 /** A bird a unit from wing tip to wing tip, its head to +Z. */
@@ -78,6 +87,57 @@ function sheep(): THREE.BufferGeometry {
   ];
   for (const x of [-0.13, 0.13]) for (const z of [-0.2, 0.2]) parts.push(paint(new THREE.BoxGeometry(0.06, 0.26, 0.06).translate(x, 0.13, z), '#3a322c'));
   return mergePlain(parts);
+}
+
+/** The goose of the thane's barrow, about one unit high, her bill to +Z. */
+function goose(): THREE.BufferGeometry {
+  const white = (g: THREE.BufferGeometry) => paint(g, '#f4f1ea', '#cfc8bb', 4, 0.05);
+  const parts = [
+    white(new THREE.SphereGeometry(0.3, 10, 7).scale(0.82, 0.8, 1.4).translate(0, 0.42, -0.05)),
+    white(new THREE.ConeGeometry(0.14, 0.42, 6).scale(1, 1, 0.5).rotateX(-1.9).translate(0, 0.52, -0.52)),
+    white(new THREE.CylinderGeometry(0.065, 0.11, 0.5, 7).rotateX(0.18).translate(0, 0.78, 0.33)),
+    white(new THREE.SphereGeometry(0.1, 8, 6).scale(0.9, 0.95, 1.2).translate(0, 1.05, 0.4)),
+    paint(new THREE.ConeGeometry(0.055, 0.2, 6).rotateX(Math.PI / 2).translate(0, 1.03, 0.59), '#e58a2c'),
+  ];
+  for (const s of [-1, 1]) {
+    parts.push(white(new THREE.SphereGeometry(0.24, 8, 6).scale(0.28, 0.7, 1.35).rotateX(0.12).translate(s * 0.23, 0.46, -0.12)));
+    parts.push(paint(new THREE.CylinderGeometry(0.025, 0.025, 0.2, 5).translate(s * 0.1, 0.1, 0), '#d97b22'));
+    parts.push(paint(new THREE.BoxGeometry(0.11, 0.02, 0.17).translate(s * 0.1, 0.012, 0.06), '#e58a2c'));
+    parts.push(paint(new THREE.SphereGeometry(0.018, 5, 4).translate(s * 0.075, 1.08, 0.45), '#14110f'));
+  }
+  return mergePlain(parts);
+}
+
+export const GOOSE = 'goose';
+/** The goose, met on the road: she looks about, stretches her neck, and beats the ground when she is cross. */
+export function createGoose(): Rig {
+  const root = new THREE.Group();
+  const [geo, mat] = [goose(), paintedMaterial()];
+  const it = new THREE.Mesh(geo, mat);
+  it.castShadow = it.receiveShadow = true;
+  it.scale.setScalar(0.8);
+  root.add(it);
+  let still = false;
+  let since = 9;
+  return {
+    root,
+    height: 0.9,
+    play: () => ((since = 0), 1.2),
+    setMoving() {},
+    setHighlight() {},
+    setReducedMotion: (v) => (still = v),
+    update(dt, time) {
+      since += dt;
+      const cross = since < 1.2 && !still ? Math.sin((since / 1.2) * Math.PI) : 0;
+      it.rotation.y = still ? 0 : Math.sin(time * 0.7) * 0.22 + Math.sin(time * 2.3) * 0.05;
+      it.position.y = Math.abs(Math.sin(since * 14)) * 0.12 * cross;
+      it.rotation.x = cross * 0.3;
+    },
+    dispose() {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
 }
 
 export function createLife(scene: THREE.Scene, land: Land, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): Life {
@@ -161,7 +221,7 @@ ${OUTPUT_GLSL}
     scene.add(it);
     return it;
   };
-  const roads = TRACKS.filter((t) => t.risk <= SAFE).map((t) => ({ t, line: roadLine(t.a, t.b), seen: true }));
+  const roads: Array<{ a: PlaceId; b: PlaceId; when?: string; line: Pt[]; seen: boolean }> = [...TRACKS.filter((t) => t.risk <= SAFE), ...OPENED].map((t) => ({ a: t.a, b: t.b, when: 'when' in t ? t.when : undefined, line: roadLine(t.a, t.b), seen: true }));
   const carts = herd(cart(), roads.length);
 
   // the flock grazes on the clearest meadow near the village
@@ -175,9 +235,18 @@ ${OUTPUT_GLSL}
       if (room > best) [best, meadow] = [room, [x, y]];
     }
   const SHEEP = 11;
+  /** The rest of them, let into Thornwood once its wolves are gone. */
+  const BOLD = 7;
   const grazing = Array.from({ length: SHEEP }, (_, i) => ({ x: meadow[0] + Math.cos(i * 2.4) * (0.5 + r() * 1.5), y: meadow[1] + Math.sin(i * 2.4) * (0.4 + r() * 1.1), a: r() * 6, s: 0.15 + r() * 0.035 }));
-  const flock = herd(sheep(), SHEEP);
-  const shade = own(new THREE.InstancedMesh(own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ map: radialTexture(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false })), roads.length + SHEEP));
+  for (let i = 0; i < BOLD; i++) grazing.push({ x: PLACES.thornwood.x + 1.8 + Math.cos(i * 2.4) * (0.4 + r() * 0.8), y: PLACES.thornwood.y + 2 + Math.sin(i * 2.4) * (0.3 + r() * 0.6), a: r() * 6, s: 0.15 + r() * 0.035 });
+  const flock = herd(sheep(), grazing.length);
+  const nest = new THREE.Mesh(own(goose()), painted);
+  nest.position.copy(onGround(land, PLACES.barrow.x + 0.35, PLACES.barrow.y - 0.95));
+  nest.rotation.y = 0.5;
+  nest.scale.setScalar(0.2);
+  nest.visible = false;
+  scene.add(nest);
+  const shade = own(new THREE.InstancedMesh(own(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), own(new THREE.MeshBasicMaterial({ map: radialTexture(), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false })), roads.length + grazing.length));
   shade.frustumCulled = false;
   scene.add(shade);
 
@@ -196,16 +265,23 @@ ${OUTPUT_GLSL}
   };
   const byDay = () => smoothstep(0.1, 0.3, u.uAwake.value);
   let village = true;
+  let wood = false;
+  let done: readonly string[] = [];
   return {
     settle(seen) {
       all.forEach((b, i) => (home[i * 4 + 3] = seen.includes(b.f.over) ? b.f.size : 0));
       homes.needsUpdate = true;
-      for (const x of roads) x.seen = seen.includes(x.t.a) && seen.includes(x.t.b);
+      for (const x of roads) x.seen = seen.includes(x.a) && seen.includes(x.b);
       village = seen.includes('alderwick');
+    },
+    after(facts) {
+      done = facts;
+      wood = facts.includes('won:wolves');
+      nest.visible = facts.includes('won:barrow');
     },
     update(time) {
       const day = byDay();
-      roads.forEach(({ line, seen }, i) => {
+      roads.forEach(({ line, seen, when }, i) => {
         // there and back again, with a halt at each end
         const n = line.length - 1;
         const trip = n / 3 / CART_SPEED;
@@ -221,7 +297,7 @@ ${OUTPUT_GLSL}
         const len = Math.hypot(dx, dy) || 1;
         // each keeps to its own side
         const [x, y] = [a[0] + (b[0] - a[0]) * (k * n - j) - (dy / len) * 0.16, a[1] + (b[1] - a[1]) * (k * n - j) + (dx / len) * 0.16];
-        stand(carts, i, x, y, Math.atan2(dx, dy), seen ? 0.125 * day : 0, i, 1.5, 4.2);
+        stand(carts, i, x, y, Math.atan2(dx, dy), seen && (!when || done.includes(when)) ? 0.125 * day : 0, i, 1.5, 4.2);
       });
       grazing.forEach((p, i) => {
         // a few steps, a long meal
@@ -230,7 +306,7 @@ ${OUTPUT_GLSL}
         const walk = smoothstep(0, 0.22, t - k);
         const at = (q: number): Pt => [p.x + Math.sin(q * 2.1 + p.a * 3) * 0.6, p.y + Math.cos(q * 1.7 + p.a * 5) * 0.45];
         const [a, b] = [at(k), at(k + 1)];
-        stand(flock, i, a[0] + (b[0] - a[0]) * walk, a[1] + (b[1] - a[1]) * walk, Math.atan2(b[0] - a[0], b[1] - a[1]), village ? p.s : 0, roads.length + i, 0.95, 1.2);
+        stand(flock, i, a[0] + (b[0] - a[0]) * walk, a[1] + (b[1] - a[1]) * walk, Math.atan2(b[0] - a[0], b[1] - a[1]), (i < SHEEP ? village : wood) ? p.s : 0, roads.length + i, 0.95, 1.2);
       });
       for (const it of [carts, flock, shade]) it.instanceMatrix.needsUpdate = true;
     },

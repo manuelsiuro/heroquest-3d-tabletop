@@ -14,9 +14,12 @@ const THICKENS = 4;
 /** The veil: how thick the cloud lies, one point to two tiles. */
 const [VW, VH] = [SHEET.w / 2, SHEET.h / 2];
 
+/** Points all over the vale, west of the dead city. */
+const VALE_WIDE: Pt[] = Array.from({ length: 12 * 9 }, (_, i): Pt => [3 + (i % 12) * 7.6, 3 + Math.floor(i / 12) * 8.2]);
+
 export interface Clouds {
   /** Tells what the company knows; the cloud lifts off it. */
-  uncover(seen: readonly PlaceId[]): void;
+  uncover(seen: readonly PlaceId[], fromCrown: boolean): void;
   /** Moves the cloud that is lifting; true while it does. */
   update(dt: number, atOnce: boolean): boolean;
   /** 0..1: how thick the cloud will lie over a spot. */
@@ -126,12 +129,14 @@ void main() {
   return {
     veil,
     over,
-    uncover(seen) {
+    uncover(seen, fromCrown) {
       known = seen.map((p) => [PLACES[p].x, PLACES[p].y]);
       // from the quay the company sees across the flood
       if (seen.includes('sunken')) known.push([LAKE.x, LAKE.y]);
       // and from the forge, all the squares between
       if (seen.includes('cinders')) known.push(...SQUARES.map(({ x, y }): Pt => [x, y]), [117.6, 36.4]);
+      // and from the burning beacon all of the vale, up to its hills
+      if (fromCrown) known.push(...VALE_WIDE);
       for (const t of TRACKS) if (seen.includes(t.a) && seen.includes(t.b)) known.push(...roadLine(t.a, t.b).filter((_, i) => i % 6 === 0));
       for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) want[0][j * VW + i] = over(i * 2 + 1, j * 2 + 1);
       spots.forEach((p, i) => (want[1][i] = over(p.x, p.y)));

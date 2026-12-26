@@ -212,7 +212,7 @@ describe('a trip', () => {
       for (const p of way) {
         c = walkTo(c, p);
         const w = worldOf(c);
-        if (w.ambush) c = { ...c, world: { ...w, at: p, ambush: undefined } };
+        if (w.ambush || w.meeting) c = { ...c, world: { ...w, at: p, ambush: undefined, meeting: undefined } };
       }
       expect([worldOf(c).watch, 4 - worldOf(c).food]).toEqual([trip.arrival, trip.meals]);
     }
