@@ -30,6 +30,8 @@ export function Modal({
     const first = el.querySelector<HTMLElement>('[data-autofocus]') ?? el.querySelector<HTMLElement>('button, [href], input, select, [tabindex]:not([tabindex="-1"])');
     first?.focus();
     const onKey = (e: KeyboardEvent) => {
+      // a dialog opened over this one takes the keys
+      if ([...document.querySelectorAll('[role="dialog"]')].pop() !== el) return;
       if (e.key === 'Escape' && closeRef.current) {
         e.stopPropagation();
         closeRef.current();

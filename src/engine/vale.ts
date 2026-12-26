@@ -24,6 +24,12 @@ export interface World {
   ambush?: { quest: string; to: PlaceId };
   /** The chapter the company set out on from its ruin (not from the camp): it comes back here. */
   chapter?: string;
+  /** The day each place's quest was last won: new foes come some days after. */
+  back?: Partial<Record<PlaceId, number>>;
+  /** Until this day the company knows who waits on the roads. */
+  scouted?: number;
+  /** The map was explained. */
+  told?: true;
 }
 
 export const isNight = (w: World) => w.watch === VALE.night;
@@ -76,41 +82,89 @@ export function passTime(w: World, watches: number): { world: World; hungry: boo
   return { world: { ...w, day: w.day + days, watch: total % VALE.watches, food: Math.max(0, food) }, hungry: food < 0 };
 }
 
+/** Whether a place's quest or chapter is won (a place with neither has nothing to win). */
+export const wonAt = (w: Pick<World, 'facts'>, p: PlaceId): boolean => w.facts.includes(`won:${PLACES[p].story ?? PLACES[p].quest}`);
+
 /** The chance of an ambush on a road, setting out now. */
-function ambushChance(w: World, track: Track): number {
-  const base = track.risk + (isNight(w) ? VALE.nightRisk : 0);
-  const facts = (w.facts.includes('stone:given') ? VALE.given : w.facts.includes('stone:sold') ? VALE.sold : 1) * (w.facts.includes('won:crown') ? VALE.beacon : 1);
-  return base * facts;
+function ambushChance(w: World, { a, b, risk }: Track): number {
+  const has = (fact: string) => w.facts.includes(fact);
+  const toWin = [a, b].filter((p) => PLACES[p].story ?? PLACES[p].quest);
+  let chance = risk + (isNight(w) ? VALE.nightRisk : 0);
+  if (has('stone:given')) chance *= VALE.given;
+  if (has('stone:sold')) chance *= VALE.sold;
+  if (has('won:crown')) chance *= VALE.beacon;
+  if (has('lit:ashgate') && PLACES[a].story && PLACES[b].story) chance *= VALE.lit;
+  if (toWin.length && toWin.every((p) => wonAt(w, p))) chance *= VALE.quiet;
+  return w.day === 1 ? chance * VALE.firstDay : chance;
 }
 
-/** What a way costs, setting out now: the watches it takes, the watch of arrival, and the chance that somebody waits along it. */
-export function tripOf(w: World, way: readonly PlaceId[]): { watches: number; arrival: number; risk: number } {
+/** The dice of a road walked now, the same however often a save is loaded. */
+const roadDice = (w: World, to: PlaceId, luck: number) => ({ rng: hash(`vale:${luck}:${w.day}:${w.watch}:${w.at}:${to}`) });
+
+export interface Trip {
+  watches: number;
+  /** The watch of arrival. */
+  arrival: number;
+  /** Meals eaten on the way; `hungry` when there are fewer. */
+  meals: number;
+  hungry: boolean;
+  /** Part of it is walked at night. */
+  dark: boolean;
+  /** The chance that somebody waits along it. */
+  risk: number;
+  /** The company has scouted all of it: `risk` is no guess. */
+  sure: boolean;
+  /** Somebody is known to wait on the road to this place. */
+  waits?: PlaceId;
+}
+
+/** What a way costs, setting out now. A company that has scouted the roads knows their `luck` (see walkRoad). */
+export function tripOf(w: World, way: readonly PlaceId[], luck?: number): Trip {
+  const trip: Trip = { watches: 0, arrival: w.watch, meals: 0, hungry: false, dark: false, risk: 0, sure: way.length > 0 };
   let now = w;
   let safe = 1;
   for (const p of way) {
     const track = trackTo(now, now.at, p);
-    safe *= 1 - ambushChance(now, track);
+    let chance = ambushChance(now, track);
+    if (luck !== undefined && now.day < (now.scouted ?? 0)) {
+      chance = next(roadDice(now, p, luck)) < chance ? 1 : 0;
+      if (chance) trip.waits ??= p;
+    } else trip.sure = false;
+    safe *= 1 - chance;
+    trip.dark ||= isNight(now);
+    trip.watches += track.watches;
     now = { ...passTime(now, track.watches).world, at: p };
   }
-  const watches = way.reduce((n, p, i) => n + trackTo(w, i ? way[i - 1] : w.at, p).watches, 0);
-  return { watches, arrival: now.watch, risk: 1 - safe };
+  const meals = now.day - w.day;
+  return { ...trip, arrival: now.watch, meals, hungry: meals > w.food, risk: 1 - safe };
 }
 
 /** One road walked: the time it takes, and whoever waits on it. `luck` is the company's own (its campaign's start). */
 export function walkRoad(w: World, to: PlaceId, luck: number, level: number): { world: World; hungry: boolean } {
   const track = trackTo(w, w.at, to);
-  const dice = { rng: hash(`vale:${luck}:${w.day}:${w.watch}:${w.at}:${to}`) };
+  const dice = roadDice(w, to, luck);
   const met = next(dice) < ambushChance(w, track);
   const { world, hungry } = passTime(w, track.watches);
   if (met) return { world: { ...world, ambush: { quest: wildId(track.land, level, 1 + Math.floor(next(dice) * 99999)), to } }, hungry };
   return { world: look({ ...world, at: to }), hungry };
 }
 
+/** Whether a place's deed is there to be done at all: where something is to be won, once it is. */
+export const deedOpen = (w: World, p: PlaceId = w.at): boolean => Boolean(PLACES[p].deed) && (!(PLACES[p].story ?? PLACES[p].quest) || wonAt(w, p));
+
 /** Whether a place's deed can be done now. */
 export function deedReady(w: World, p: PlaceId = w.at): boolean {
-  const deed = PLACES[p].deed;
   const last = w.deeds[p];
-  return Boolean(deed) && (last === undefined || (deed!.days > 0 && w.day - last >= deed!.days));
+  if (!deedOpen(w, p) || last === undefined) return deedOpen(w, p);
+  const { days } = PLACES[p].deed!;
+  return days > 0 && w.day - last >= days;
+}
+
+/** Days until new foes hold a place that was won (0: they are there), or null where none come back. */
+export function daysToReturn(w: World, p: PlaceId = w.at): number | null {
+  const { again } = PLACES[p];
+  if (!again || !wonAt(w, p)) return null;
+  return Math.max(0, again.days - (w.day - (w.back?.[p] ?? -again.days)));
 }
 
 /** The vale after a chapter was won: a watch later, if the company set out from its ruin. */
@@ -124,5 +178,5 @@ export function worldAfter(w: World, end: GameState): World {
   const name = id.base.slice('vale.'.length);
   const facts = [...new Set([...w.facts, ...(end.facts ?? [])])];
   if (PLACES[w.at].village) return look({ ...w, facts });
-  return look({ ...passTime({ ...w, facts: [...new Set([...facts, `won:${name}`])] }, 1).world });
+  return look({ ...passTime({ ...w, facts: [...new Set([...facts, `won:${name}`])], back: { ...w.back, [w.at]: w.day } }, 1).world });
 }

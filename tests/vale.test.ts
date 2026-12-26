@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId, placeQuestId, wildId, WILDS } from '../src/content/world/ids';
-import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
+import { BEDS, PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { TALKS } from '../src/content/world/talks';
 import { questById, QUESTS } from '../src/content/quests';
@@ -200,7 +200,7 @@ describe('the company on the map', () => {
     const c = { ...company({ watch: 2, food: 2 }), blessing: 'omen' as const };
     const after = sleepAtInn(c);
     expect([worldOf(after).day, worldOf(after).watch, worldOf(after).food, after.blessing]).toEqual([2, 0, 2, undefined]);
-    expect(after.party.reduce((n, h) => n + h.gold, 0)).toBe(240 - VALE.inn);
+    expect(after.party.reduce((n, h) => n + h.gold, 0)).toBe(240 - BEDS.inn.cost);
     expect(canSleep(company({}, 0))).toBe('shop.tooPoor');
     expect(sleepAtInn(company({ at: 'oak' })).party[0].gold).toBe(60);
     expect(worldOf(buyFood(c)).food).toBe(3);
@@ -214,11 +214,11 @@ describe('the company on the map', () => {
 
   it('does each place’s deed when it is ready, and not again too soon', () => {
     const mill = doDeed(company({ at: 'mill', food: 1 }));
-    expect(worldOf(mill).food).toBe(1 + VALE.forage);
+    expect(worldOf(mill).food).toBe(1 + 3);
     expect(doDeed(mill)).toBe(mill);
     expect(deedReady({ ...worldOf(mill), day: 1 + PLACES.mill.deed!.days })).toBe(true);
     const oak = doDeed(company({ at: 'oak' }));
-    expect(oak.party.reduce((n, h) => n + h.gold, 0)).toBe(240 + VALE.dig);
+    expect(oak.party.reduce((n, h) => n + h.gold, 0)).toBe(240 + 60);
     expect(deedReady({ ...worldOf(oak), day: 99 })).toBe(false);
     expect(doDeed(company({ at: 'shrine' })).blessing).toBe('calm');
   });

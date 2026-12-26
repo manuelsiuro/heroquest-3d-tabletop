@@ -42,6 +42,7 @@ import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
 import { createGame } from "./engine/state";
 import { delveId, parseDelveId } from "./content/delve/spec";
 import { isWorld } from "./content/world/ids";
+import type { PlaceId } from "./content/world/places";
 import { fromMap, setOutOn, worldOf } from "./engine/journey";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
@@ -61,9 +62,11 @@ export type Screen =
   | { id: "title" }
   | { id: "party" }
   | { id: "camp" }
-  | { id: "market" }
+  /** `back`: where the traders stand, if not at the camp: a village on the map. */
+  | { id: "market"; back?: "vale" }
   | { id: "delve" }
-  | { id: "vale" }
+  /** `to`: the place to look at first. */
+  | { id: "vale"; to?: PlaceId }
   | { id: "custom" }
   | { id: "descend"; questId: string; mutators?: DelveMutator[] }
   | { id: "journal" }
@@ -323,7 +326,7 @@ export default function App() {
             campaign={campaign}
             onStart={(id) => startQuest(id)}
             onMarket={() => setScreen({ id: "market" })}
-            onVale={() => setScreen({ id: "vale" })}
+            onVale={(to) => setScreen({ id: "vale", to })}
             onCampaign={updateCampaign}
             onTalents={!away && learners(campaign).length ? () => setTalentsLater(false) : undefined}
             onBack={() => setScreen({ id: "title" })}
@@ -341,7 +344,7 @@ export default function App() {
           campaign={campaign}
           away={loadQuest() !== null}
           onChange={updateCampaign}
-          onDone={() => setScreen({ id: "camp" })}
+          onDone={() => setScreen({ id: screen.back ?? "camp" })}
         />
       ) : null;
       break;
@@ -363,6 +366,7 @@ export default function App() {
           <ValeScreen
             campaign={campaign}
             away={away}
+            to={screen.to}
             onCampaign={updateCampaign}
             onPlay={(id) => startQuest(id, undefined, true)}
             onResume={resumeQuest}
@@ -370,7 +374,8 @@ export default function App() {
               clearQuest();
               setScreen({ id: "vale" });
             }}
-            onCamp={() => setScreen({ id: "camp" })}
+            onMarket={() => setScreen({ id: "market", back: "vale" })}
+            onTalents={!away && learners(campaign).length ? () => setTalentsLater(false) : undefined}
             onBack={() => setScreen({ id: "title" })}
             onHelp={openHelp}
             onSettings={openSettings}
@@ -469,7 +474,7 @@ export default function App() {
             else if (screen.custom) newGame(screen.end.state.questId, undefined, true);
             else startQuest(screen.end.state.questId, screen.end.state.mutators, onMap);
           }}
-          onMarket={!screen.custom && !screen.day && !isWorld(screen.end.state.questId) ? () => setScreen({ id: "market" }) : undefined}
+          onMarket={!screen.custom && !screen.day && !onMap ? () => setScreen({ id: "market" }) : undefined}
           before={screen.before}
           onMap={onMap}
           custom={screen.custom || Boolean(screen.day)}

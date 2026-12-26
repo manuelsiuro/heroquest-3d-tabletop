@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { paidReward } from '../../content/difficulty';
 import { QUESTS } from '../../content/quests';
+import type { PlaceId } from '../../content/world/places';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
+import { placeOf } from '../../engine/journey';
 import { heroDef, heroSpeed } from '../../engine/queries';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
@@ -20,8 +22,8 @@ export function CampaignScreen(props: {
   campaign: Campaign;
   onStart(id: string): void;
   onMarket(): void;
-  /** Out of the vaults, onto the vale's map. */
-  onVale(): void;
+  /** Out of the vaults, onto the vale's map (`to`: looking at this place). */
+  onVale(to?: PlaceId): void;
   onCampaign(c: Campaign): void;
   /** Opens the talent choice, while one waits. */
   onTalents?(): void;
@@ -38,11 +40,13 @@ export function CampaignScreen(props: {
   const q = QUESTS[idx];
   const open = unlocked.includes(sel);
   const done = c.completed.includes(sel);
+  const at = placeOf(sel);
   const allDone = QUESTS.every((qq) => c.completed.includes(qq.id));
   const mark = (id: string): QuestMark => (c.completed.includes(id) ? 'done' : unlocked.includes(id) ? 'open' : 'locked');
   const tall = useMenuStage('map', { quest: idx, marks: QUESTS.map((qq) => mark(qq.id)), wide: [-0.04, 0.03], tall: [0, -0.3] });
 
   const short = useShort();
+  const sideways = short && !tall;
   // ten quests: the chosen one scrolls into view in the side list (landscape phones show a few at a time)
   const listRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
@@ -75,14 +79,14 @@ export function CampaignScreen(props: {
 
   const tools = (
     <div className="pointer-events-auto flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
-      {short && !tall && (
+      {sideways && (
         <button className="f-btn" onClick={props.onMarket}>
           <Icon name="coin" size={18} />
           {t('campaign.market')}
         </button>
       )}
-      {short && !tall && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      <button className="f-btn max-sm:w-11 max-sm:!px-0" onClick={props.onVale} aria-label={t('vale.camp')}>
+      {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
+      <button className="f-btn max-sm:w-11 max-sm:!px-0" onClick={() => props.onVale()} aria-label={t('vale.camp')}>
         <Icon name="boots" size={18} />
         <span className="max-sm:hidden">{t('vale.camp')}</span>
       </button>
@@ -225,12 +229,23 @@ export function CampaignScreen(props: {
         <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
           <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: paidReward(q.reward, c.difficulty) })}</span>
         </p>
+        {at && open && (
+          <p className="flex items-center gap-1.5 text-[0.92rem] text-[#cdbb98]">
+            <Icon name="boots" size={14} /> {t('campaign.where', { place: t(`place.${at}.name`) })}
+          </p>
+        )}
       </div>
-      <div className="px-5 pt-1 pb-4">
-        <button className="f-btn f-btn-ember w-full !min-h-[52px] text-[1.02rem]" disabled={!open} onClick={() => props.onStart(q.id)}>
+      <div className={`flex gap-1.5 px-5 pt-1 pb-4 ${sideways ? '' : 'flex-col'}`}>
+        <button className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[52px] text-[1.02rem]" disabled={!open} onClick={() => props.onStart(q.id)}>
           {!open && <Icon name="lock" size={16} />}
           {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
         </button>
+        {at && open && !done && (
+          <button className={`f-btn ${sideways ? 'f-btn-icon !h-auto' : '!min-h-11'}`} onClick={() => props.onVale(at)} aria-label={t('campaign.travel')} title={t('campaign.travel')}>
+            <Icon name="boots" size={16} />
+            {!sideways && t('campaign.travel')}
+          </button>
+        )}
       </div>
     </article>
   );
@@ -238,13 +253,13 @@ export function CampaignScreen(props: {
   if (tall)
     return (
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
-        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[66%]" />
+        <div className="f-wash-b absolute inset-x-0 bottom-0 h-[74%]" />
         <div className="relative flex items-start justify-between gap-2 px-4">
           <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
           {tools}
         </div>
         <div className="flex-1" />
-        <div className="relative flex max-h-[66%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
+        <div className="relative flex max-h-[74%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           {chips}
           {detail}
           {(props.onTalents || c.blessing) && waiting}
