@@ -135,6 +135,12 @@ async function belongings(audit: Audit) {
     await wait(300);
     await readDown(audit, `finds: hero ${i}, relics and sets unfolded`);
   }
+  await press(t('talents.page'), 600, dialog()!);
+  await readDown(audit, 'talents');
+  dialog()!.querySelector<HTMLElement>('[aria-pressed]')?.click();
+  await wait(300);
+  await audit('talents: one read');
+  await closeDialog();
   await closeDialog();
   await press(t('trader.smith.title'), 400);
   tabs()[0].click(); // (the finds were left on the last hero)
@@ -272,10 +278,15 @@ async function boss(audit: Audit) {
     await press(t('act.guard'), 1500);
     await audit('boss: on guard');
   }
-  await game!.run(wakeRelic('ranger', 'shepherds_cast'));
+  // (looked at while they show: neither is waited for)
+  void game!.run((ctx) => void ctx.ev.push({ t: 'echo', id: 'pip_trades' }));
   await wait(1200);
+  await audit('an old deed answers');
+  await wait(9000);
+  void game!.run(wakeRelic('ranger', 'shepherds_cast'));
+  await wait(1100);
   await audit('relic: it wakes');
-  await wait(4000);
+  await wait(5000);
   await game!.run(winQuest());
   await wait(6000);
   await audit('results: relics and finds');

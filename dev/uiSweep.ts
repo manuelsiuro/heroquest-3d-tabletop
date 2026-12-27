@@ -169,7 +169,8 @@ async function quest(audit: Audit) {
   button(t('result.toCampaign')).click();
   await wait(2500);
   await audit('campaign after a win');
-  if (dialog()) button(t('grow.later'), dialog()!).click();
+  // (a level to choose, or somebody met on the road)
+  if (dialog()) (find(t('grow.later'), dialog()!) ?? button(t('road.leave'), dialog()!)).click();
   await wait(500);
   button(t('menu.back')).click();
   await wait(2000);
