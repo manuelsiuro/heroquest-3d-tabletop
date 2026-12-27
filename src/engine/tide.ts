@@ -15,8 +15,8 @@ import { hazardous, heroAt, isFree, monsterAt, onBoard, questOf, standable, terr
 import { int, shuffle, weighted } from './rng';
 import { addMonster, spawnOutOfSight } from './spawn';
 import { shuffledEvents } from './state';
-import { ConsumableId, DX, DY, HeroState, MonsterType, RoomKind } from './types';
-import { changeDread, exitTile, setTerrainTiles, stepsFrom } from './world';
+import { ConsumableId, HeroState, MonsterType, RoomKind } from './types';
+import { changeDread, exitTile, setTerrainTiles, shoreTiles, stepsFrom } from './world';
 
 // ---------------------------------------------------------------- places near the party
 
@@ -216,19 +216,10 @@ const PLAY: Record<EventCardId, (ctx: Ctx) => void> = {
 
 /** Up to n plain tiles next to water flood, those nearest the party first (rising water, swell). */
 function floodNearParty(ctx: Ctx, n: number) {
-  const { s, b } = ctx;
   const dist = stepsFrom(ctx, undefined, true);
-  const wet = (i: number) => terrainOf(s, i) === 'water';
-  const cand: number[] = [];
-  for (let i = 0; i < b.w * b.h; i++) {
-    if (!standable(s, b, i) || terrainOf(s, i) !== null || i === exitTile(ctx)) continue;
-    const x = i % b.w;
-    const y = (i - x) / b.w;
-    if ([0, 1, 2, 3].some((d) => passable(b, s.doors, x, y, d) && wet((y + DY[d]) * b.w + x + DX[d]))) cand.push(i);
-  }
   const far = (i: number) => (dist[i] < 0 ? 9999 : dist[i]);
   // the rooms the party stands in flood first
-  const picked = shuffle(s, cand)
+  const picked = shuffle(ctx.s, shoreTiles(ctx))
     .sort((a, c) => far(a) - far(c))
     .slice(0, n)
     .sort((a, c) => a - c);

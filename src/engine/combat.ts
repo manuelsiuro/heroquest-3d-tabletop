@@ -2,25 +2,24 @@
 // drop, a boss's trinket offer, a slay objective), healing, and barrels blowing up.
 
 import { findSum } from '../content/finds/sum';
-import { findGuard, findSaver, findWound } from './finds/blow';
+import { blowPierce, findGuard, findSaver, findWound } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
+import { TALENT } from '../content/growth';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
-import { heroActor, monsterActor } from './ctx';
 import { cheb } from './board';
-import type { Ctx } from './ctx';
+import { heroActor, monsterActor, type Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { dropHeroKeys, dropMonsterKey } from './doors';
 import { goDown } from './downed';
 import { awardKill, hasTalent, rushHeal } from './growth';
-import { TALENT } from '../content/growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
-import { hazardous, heroAt, heroById, isUndead, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, visibleOf } from './queries';
+import { hazardous, heroAt, heroById, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, visibleOf } from './queries';
 import { heroDef } from './stats';
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
@@ -69,9 +68,8 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   }
   const attacker = from.kind === 'hero' ? heroById(s, from.id) : undefined;
   const beast = from.kind === 'monster' ? monsterById(s, from.id) : undefined;
-  // the cinder ring bites through the guard of the dead
-  const ring = attacker?.trinket === 'cinder_ring' && to.kind === 'monster' && isUndead(monsterById(s, to.id)!) ? TRINKET.ringPierce : 0;
-  const effective = Math.max(0, blocks - (opts.pierce ?? 0) - ring - (attacker ? findSum(attacker, 'pierce') : 0));
+  const pierce = (opts.pierce ?? 0) + (attacker && to.kind === 'monster' ? blowPierce(attacker, monsterById(s, to.id)!) : 0);
+  const effective = Math.max(0, blocks - pierce);
   // a hero's critical: 3+ dice and 3+ Blades (either all Blades or paired with a Star) — scales up with stronger weapons
   let crit = from.kind === 'hero' && to.kind === 'monster' && dice >= 3 && hits >= 3 && (hits === atk.length || atk.includes('star'));
   let damage = crit ? Math.max(1, hits - effective) + CRIT_BONUS : Math.max(0, hits - effective);

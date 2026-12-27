@@ -4,7 +4,7 @@
 // they share sit below, in combat, spawn, outcome, loot and world (see ctx.ts for the layers).
 
 import { giveFind, recalls, shedFind, wearFind } from './finds/carry';
-import { findDice } from './finds/blow';
+import { blowDice } from './finds/blow';
 import { canUseFind, findTargets, useRule } from './finds/targets';
 import { useFind } from './finds/use';
 import { DREAD } from '../content/dread';
@@ -18,11 +18,10 @@ import { TALENT, XP } from '../content/growth';
 import { cheb, inside } from './board';
 import { takeCache } from './chests';
 import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from './combat';
-import { heroActor, monsterActor } from './ctx';
-import type { Ctx } from './ctx';
+import { heroActor, monsterActor, type Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
-import { echoes, fleetfoot, gainXp, grow, hasTalent, talentDice } from './growth';
+import { echoes, fleetfoot, gainXp, grow, hasTalent } from './growth';
 import { cloneState } from './clone';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
@@ -50,7 +49,6 @@ import {
   heroById,
   holyWaterTargets,
   interactTargets,
-  isConstruct,
   meleeTargets,
   monsterById,
   onBoard,
@@ -62,7 +60,7 @@ import {
   setWorking,
   visibleOf,
 } from './queries';
-import { heroAtk, heroRanged, heroSpeed } from './stats';
+import { heroSpeed } from './stats';
 import { canCast, spellTargets } from './spells';
 import { d6 } from './rng';
 import { spawnNear } from './spawn';
@@ -264,9 +262,7 @@ function doAttack(ctx: Ctx, h: HeroState, target: string): string | null {
   if (!melee && !ranged) return attackTargets(s, h).length ? 'err.badTarget' : 'err.noTarget';
   const usingCleave = h.turn.acted && h.turn.cleave === 1;
   if (usingCleave && !melee) return 'err.badTarget';
-  let dice = ranged ? heroRanged(h, m) : heroAtk(h, m);
-  if (isConstruct(m)) dice += HEROES[h.cls].constructDice ?? 0;
-  dice += talentDice(h, m) + findDice(s, h, m);
+  const dice = blowDice(s, h, m, ranged);
   // a kindled blow is fire (a skeleton it fells stays down)
   const fire = h.kindled;
   h.kindled = false;

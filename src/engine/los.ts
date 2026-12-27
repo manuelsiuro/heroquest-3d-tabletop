@@ -43,7 +43,6 @@ export function lineOfSight(
   let x = x0;
   let y = y0;
   // a ray crosses at most |dx| + |dy| tile edges: the guard only stops a numeric runaway
-  // (it used to stop at 256 and answer "seen", which a big map could reach)
   const limit = Math.abs(dx) + Math.abs(dy) + 2;
   let guard = 0;
   while ((x !== x1 || y !== y1) && guard++ < limit) {

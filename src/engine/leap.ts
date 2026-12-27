@@ -3,8 +3,7 @@
 import type { Ctx } from './ctx';
 import { eventful } from './foeWays';
 import { lineOfSight } from './los';
-import { questById } from '../content/quests';
-import { boardOfState, hazardous, isFree, visibleOf } from './queries';
+import { boardOfState, hazardous, isFree, questOf, visibleOf } from './queries';
 import type { GameState, HeroState } from './types';
 import { updateVision } from './world';
 
@@ -24,7 +23,7 @@ export function tilesInSight(s: GameState, h: HeroState, range: number): number[
 /** Where a hero may leap to. A leap is no step: never onto a tile where a step would do something. */
 export function leapTiles(s: GameState, h: HeroState, range: number): number[] {
   const b = boardOfState(s);
-  const ctx = { s, b, q: questById(s.questId), ev: [] };
+  const ctx = { s, b, q: questOf(s), ev: [] };
   return tilesInSight(s, h, range).filter((i) => {
     const x = i % b.w;
     const y = (i - x) / b.w;

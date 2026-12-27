@@ -5,7 +5,7 @@ import { DREAD, dreadLevelOf } from '../content/dread';
 import type { Board } from './board';
 import type { Ctx } from './ctx';
 import { computeVisible, passable } from './los';
-import { monsterVisible, onBoard, standable, terrainCode } from './queries';
+import { monsterVisible, onBoard, standable, terrainCode, terrainOf } from './queries';
 import { DX, DY, DreadCause, GameState, QuestDef, Terrain } from './types';
 
 // ---------------------------------------------------------------- vision
@@ -117,3 +117,16 @@ export function stepsOver(s: GameState, b: Board, sources: number[], through: (x
 
 /** The quest's exit tile, or -1. */
 export const exitTile = (ctx: Ctx) => (ctx.q.exit ? ctx.q.exit[1] * ctx.b.w + ctx.q.exit[0] : -1);
+
+/** Where rising water may spread: plain floor next to water, through open ways; never the exit. */
+export function shoreTiles(ctx: Ctx): number[] {
+  const { s, b } = ctx;
+  const out: number[] = [];
+  for (let i = 0; i < b.w * b.h; i++) {
+    if (!standable(s, b, i) || terrainOf(s, i) !== null || i === exitTile(ctx)) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    if ([0, 1, 2, 3].some((d) => passable(b, s.doors, x, y, d) && terrainOf(s, (y + DY[d]) * b.w + x + DX[d]) === 'water')) out.push(i);
+  }
+  return out;
+}
