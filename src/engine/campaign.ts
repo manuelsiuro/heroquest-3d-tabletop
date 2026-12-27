@@ -1,6 +1,6 @@
 import { BLESSING_COST, type BlessingId } from '../content/blessings';
 import { CAMPAIGN, MAX_LEVEL } from '../content/growth';
-import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, WOUND_HEAL_COST } from '../content/difficulty';
+import { DIFFICULTY_DEFS, difficultyOf, LESSONS, MAX_WOUNDS, WOUND_HEAL_COST } from '../content/difficulty';
 import { HEROES } from '../content/heroes';
 import { lootDepth } from '../content/depth';
 import { cycleOf, questPay, RECKONING, swore, type OathId } from '../content/reckoning';
@@ -14,14 +14,14 @@ import { isWorld, parseWorldId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { isRune, lookedAt, ownsFind, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { bondsAfter, type Bonds } from './bonds';
-import { carriedGrowth, nextChoice } from './growth';
+import { carriedGrowth, choicesDue, nextChoice, ownChoice } from './growth';
 import { withHero } from './party';
-import { emptyPouch, pouchAfter, type Pouch } from './pouch';
+import { emptyPouch, lessTrophies, pouchAfter, trophiesIn, type Pouch } from './pouch';
 import type { PastStory } from './reckoning';
 import { hash, int } from './rng';
 import { freshParty } from './state';
 import { afterChapter, newWorld, worldAfter, type World } from './vale';
-import { canForge, forgeCost, forged, type ForgeKind } from './gear';
+import { canForge, forgeCost, forged, forgeTrophies, type ForgeKind } from './gear';
 import { DIFFICULTIES, type Difficulty, GameState, HeroClass, PartyHero, RiseStat, School, SpellId, TalentId, TrinketId, TrinketOffer } from './types';
 
 export interface Campaign {
@@ -58,6 +58,16 @@ export interface Campaign {
   oaths?: OathId[];
   /** The stories it ended before this one (engine/reckoning.ts). */
   stories?: PastStory[];
+  /** Hard lessons: defeats in chapters not won yet, up to LESSONS.most. */
+  lessons?: number;
+  /** The levels' choices the heroes made alone after the last victory (CAMPAIGN.waits). */
+  ownWay?: OwnChoice[];
+}
+
+/** A level's choice a hero made alone. */
+export interface OwnChoice {
+  cls: HeroClass;
+  gain: RiseStat | TalentId;
 }
 
 /** When each line of the logbook was written, by the vale's days (0: nobody noted it), in their order, and how many of them were read. */
@@ -121,10 +131,10 @@ export function resolvePendingTrinket(c: Campaign, pick: TrinketId | null): Camp
  * found plus the quest's reward (split between the heroes who survived);
  * a fallen hero returns for the next quest but loses the gold and valuables they carried.
  * Finds and trinkets go with their heroes; `pick` answers an offer still pending (null
- * or absent: declined). A loss changes nothing: the party tries again as it set out.
+ * or absent: declined). After a loss the party tries again as it set out, a lesson the wiser.
  */
 export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: TrinketId | null): Campaign {
-  if (end.phase !== 'won') return c;
+  if (end.phase !== 'won') return teachable(c, end) ? { ...c, lessons: (c.lessons ?? 0) + 1 } : c;
   const offer = pendingOffer(end);
   const chosen = offer && pick && offer.options.includes(pick) ? pick : null;
   // (the quest's own: the camp's may have been changed since)
@@ -162,12 +172,16 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (c.pouch || end.hunt) c = { ...c, pouch: pouchAfter(c.pouch ?? emptyPouch(), end, firstWin(c, end.questId)) };
   // a walk through a village is no victory
   if (!isWalk(end.questId)) c = withDifficulty(c, difficultyOf(c.difficulty), easier(easiestOf(c) ?? effDiff, effDiff));
-  if (isWorld(end.questId)) return risen(homeFromVale(c, end, party));
+  if (isWorld(end.questId)) return settled(risen(homeFromVale(c, end, party)));
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
-  const next: Campaign = risen({ ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end) } : {}) });
+  const next: Campaign = settled(risen({ ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end) } : {}) }));
   return completed === c.completed ? next : meetRoad(next);
 }
+
+/** Whether this defeat is a hard lesson: in a chapter not won yet, below the most, and never on Grimdark. */
+const teachable = (c: Campaign, { phase, questId, difficulty }: GameState): boolean =>
+  phase === 'lost' && difficultyOf(difficulty) !== 'grimdark' && (c.lessons ?? 0) < LESSONS.most && QUESTS.some((q) => q.id === questId) && !c.completed.includes(questId);
 
 /** Not a first victory: a chapter or a place's quest won already, an ambush, a floor of the Deep Vaults. */
 function wonBefore(c: Campaign, questId: string): boolean {
@@ -218,11 +232,20 @@ const withGrowth = (questId: string, h: PartyHero) => {
   return growth ? { growth } : {};
 };
 
-/** A hero pays for a rune on their weapon, armour or focus. */
+/** Why this rune cannot be forged for a hero of the company, or null. */
+export const cannotForge = (c: Campaign, h: PartyHero, kind: ForgeKind): string | null =>
+  canForge(h, kind) ?? (trophiesIn(c.pouch?.held ?? {}) < forgeTrophies(h, kind) ? 'forge.noTrophies' : null);
+
+/** A hero pays for a rune on their weapon, armour or focus, and the company's pouch for the master's. */
 export function forgeUpgrade(c: Campaign, cls: HeroClass, kind: ForgeKind): Campaign {
   const hero = c.party.find((h) => h.cls === cls);
-  if (!hero || canForge(hero, kind)) return c;
-  return { ...c, party: c.party.map((h) => (h === hero ? { ...forged(h, kind), gold: h.gold - forgeCost(h, kind) } : h)) };
+  if (!hero || cannotForge(c, hero, kind)) return c;
+  const trophies = forgeTrophies(hero, kind);
+  return {
+    ...c,
+    party: c.party.map((h) => (h === hero ? { ...forged(h, kind), gold: h.gold - forgeCost(h, kind) } : h)),
+    ...(trophies ? { pouch: { ...c.pouch!, held: lessTrophies(c.pouch!.held, trophies) } } : {}),
+  };
 }
 
 /** Why the company cannot buy this blessing, or null. */
@@ -249,6 +272,21 @@ const levelAgain = (c: Campaign): number =>
 export function risen(c: Campaign): Campaign {
   const earned = cycleOf(c) > 1 ? levelAgain(c) : 1 + Math.min(MAX_LEVEL - 1, companyLevel(c) + (c.past ?? 0));
   return c.party.every((h) => (h.level ?? 1) >= earned) ? c : { ...c, party: c.party.map((h) => ({ ...h, level: Math.max(h.level ?? 1, earned) })) };
+}
+
+/** Each hero with more than CAMPAIGN.waits choices left waiting makes the oldest of them alone; what they took is noted for the company to read (`ownWay`), until the next victory. */
+function settled({ ownWay: _, ...c }: Campaign): Campaign {
+  let next: Campaign = c;
+  const took: OwnChoice[] = [];
+  for (const { cls } of c.party)
+    for (;;) {
+      const h = next.party.find((p) => p.cls === cls)!;
+      if (choicesDue(h).length <= CAMPAIGN.waits) break;
+      const gain = ownChoice(h, nextChoice(h)!);
+      took.push({ cls, gain });
+      next = choose(next, cls, gain);
+    }
+  return took.length ? { ...next, ownWay: took } : next;
 }
 
 /** The heroes with a level's choice to make, in the party's order. */

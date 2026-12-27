@@ -90,7 +90,7 @@ function holdingOf(party: PartyHero[]): Holding {
   return { purse: purse(party), all: all.length, worn: worn.length, tiers: [1, 2, 3, 4, 5].map((t) => all.filter((id) => tierOf(id) === t).length) };
 }
 
-const past = (c: Campaign, id: string): Past => ({ cycle: c.cycle, oaths: c.oaths, bonds: questBonds(c.bonds), hunt: huntOf(c, id), difficulty, plain });
+const past = (c: Campaign, id: string): Past => ({ cycle: c.cycle, oaths: c.oaths, lessons: c.lessons, bonds: questBonds(c.bonds), hunt: huntOf(c, id), difficulty, plain });
 
 /** One company plays the whole story once: null if it had to give up. */
 function play(c: Campaign, k: number, cycle: number, into: Played[]): { campaign: Campaign; kits: PartyHero[][] } | null {
@@ -112,7 +112,11 @@ function play(c: Campaign, k: number, cycle: number, into: Played[]): { campaign
         const chests = end.chests.filter((x) => !x.relic);
         Object.assign(row, { won: end.phase === 'won', rounds: end.round, deaths: end.heroes.filter((h) => !h.alive).length, chests: chests.filter((x) => x.opened).length, chestsOf: chests.length, casts: actions.filter((a) => a.a === 'cast').length });
       }
-      if (end.phase !== 'won') continue;
+      if (end.phase !== 'won') {
+        // (out of rounds is a defeat too)
+        c = finishQuest(c, { ...end, phase: 'lost' }, 0);
+        continue;
+      }
       row.trophies = end.hunt?.got ?? {};
       const before = holdingOf(c.party);
       c = finishQuest(c, end, q.reward, pendingOffer(end)?.options[0]);

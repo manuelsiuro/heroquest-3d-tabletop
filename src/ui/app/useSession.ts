@@ -85,7 +85,7 @@ export function useSession() {
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
     const c = campaign ?? newCampaign();
     const quest = questById(questId);
-    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), hunt: huntOf(c, questId), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts, cycle: c.cycle, oaths: c.oaths }), ...(isWorld(questId) ? { hour: worldOf(c).watch } : {}) });
+    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), hunt: huntOf(c, questId), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts, cycle: c.cycle, oaths: c.oaths, lessons: c.lessons }), ...(isWorld(questId) ? { hour: worldOf(c).watch } : {}) });
     setScreen({ id: 'game', start, resume: null, key: Date.now() });
   };
 

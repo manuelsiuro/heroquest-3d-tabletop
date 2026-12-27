@@ -9,7 +9,7 @@ import { WORLD_QUESTS } from '../content/world/quests';
 import { QUESTS } from '../content/quests';
 import type { BlessingId } from '../content/blessings';
 import { companyGets, companyGold, companyLevel, companyPays, type Campaign } from './campaign';
-import { canForge, forged } from './gear';
+import { canForge, forged, forgeTrophies } from './gear';
 import { withHero } from './party';
 import { heroAtk } from './stats';
 import { bring, type RoadGain } from './road';
@@ -107,7 +107,8 @@ export function buyFood(c: Campaign): Campaign {
 /** What a deed brought, for the screen to tell. */
 export type DeedGain = RoadGain | { t: 'food'; n: number } | { t: 'rune'; hero: HeroClass } | { t: 'scout' | 'fact' };
 
-const canTakeRune = (h: PartyHero) => canForge({ ...h, gold: Infinity }, 'weaponRune') === null;
+/** (the master's rune is the smith's own) */
+const canTakeRune = (h: PartyHero) => canForge({ ...h, gold: Infinity }, 'weaponRune') === null && !forgeTrophies(h, 'weaponRune');
 
 /** Who gets the forge's rune: of those whose weapon can still take one, the hero who strikes hardest. */
 export const runeFor = (c: Campaign): HeroClass | null => c.party.filter(canTakeRune).reduce<PartyHero | null>((a, b) => (a && heroAtk(a) >= heroAtk(b) ? a : b), null)?.cls ?? null;

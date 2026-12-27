@@ -13,7 +13,7 @@ import { answerAt, answerOf, isLesson, luckOf, type Again } from '../content/rec
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
 import { isRelic } from '../content/finds/legends';
-import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, hardenQuest } from '../content/elites';
+import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, hardenQuest, sharpness } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import type { Rand } from '../lib/draw';
 import { hashStr, rng } from '../lib/math';
@@ -94,8 +94,8 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   if (answer && written && !q.peaceful) {
     // (the first gate has three foes only: each brings one more)
     for (let more = answerAt(answer.more, q.order) + (q.tutorial ? 1 : 0); more > 0; more--) reinforce(q, monsters, more, r);
-    hardenAgain(monsters, answer, q.order, r);
-  } else if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss));
+    hardenAgain(monsters, answer, q.order, r, sharpness(again));
+  } else if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss), sharpness(again));
   // a place of the vale is played at any time: all its foes answer how far the company has come
   else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss));
   if (!written) {

@@ -57,6 +57,13 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
   },
 };
 
+/**
+ * Hard lessons: each defeat in a chapter not won yet teaches the company its foes, for the rest of the
+ * campaign. What the chapters' foes gained to answer it (HARDENED in ./elites.ts, ANSWERS in ./reckoning.ts)
+ * shrinks by `ease` for each lesson. None on Grimdark.
+ */
+export const LESSONS = { most: 4, ease: 0.2 };
+
 export interface MutatorDef {
   /** Added to the gold reward multiplier when active. */
   rewardBonus: number;

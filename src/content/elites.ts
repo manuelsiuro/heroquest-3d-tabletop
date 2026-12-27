@@ -1,5 +1,6 @@
 import type { MonsterPlacement } from '../engine/types';
-import { answerAt, RECKONING, type Answer } from './reckoning';
+import { LESSONS } from './difficulty';
+import { answerAt, RECKONING, type Again, type Answer } from './reckoning';
 import { FINDS } from './finds/finds';
 import { slotOf } from './finds/powers';
 import type { FindsOwner } from './finds/sum';
@@ -37,13 +38,16 @@ export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(
  * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
  */
 export const HARDENED = {
-  atk: [0, 0, 0.5, 1, 1.6, 2.5, 2.8, 3.4, 3.7, 3.5],
-  body: [0, 0, 0.4, 0.8, 1.4, 2.1, 2.9, 3.2, 3.2, 3.2],
+  atk: [0, 0, 0.5, 1.2, 2.2, 2.7, 3.5, 3.4, 5.1, 4.8],
+  body: [0, 0, 0.4, 0.8, 1.4, 2.1, 2.9, 3.2, 3.2, 2.9],
   /** No foe's attack is raised past this. */
-  maxAtk: 7,
+  maxAtk: 8,
   /** Bosses answer the company's talents too: Body more, by quest order. */
   boss: [0, 0, 1, 2, 3, 3, 4, 5, 6, 8],
 };
+
+/** The share of what a chapter's foes gain that is left after the company's hard lessons. */
+export const sharpness = ({ lessons = 0 }: Again): number => 1 - LESSONS.ease * Math.min(LESSONS.most, lessons);
 
 /** Gives each foe `atk` more attack dice (none past `max`) and `body` more Body, in place. */
 function harden(foes: readonly MonsterPlacement[], atk: number, body: number, max: number, r: Rand) {
@@ -56,19 +60,19 @@ function harden(foes: readonly MonsterPlacement[], atk: number, body: number, ma
   }
 }
 
-/** Hardens the ordinary foes of a campaign quest of this order (in place). */
-export function hardenQuest(foes: readonly MonsterPlacement[], order: number, r: Rand, bosses: readonly MonsterPlacement[] = []) {
+/** Hardens the ordinary foes of a campaign quest of this order (in place). `share`: how much of it (sharpness). */
+export function hardenQuest(foes: readonly MonsterPlacement[], order: number, r: Rand, bosses: readonly MonsterPlacement[] = [], share = 1) {
   const at = Math.max(0, Math.min(HARDENED.atk.length - 1, order));
-  harden(foes, HARDENED.atk[at], HARDENED.body[at], HARDENED.maxAtk, r);
-  for (const m of bosses) m.body = (m.body ?? MONSTERS[m.type].body) + HARDENED.boss[at];
+  harden(foes, share * HARDENED.atk[at], share * HARDENED.body[at], HARDENED.maxAtk, r);
+  for (const m of bosses) m.body = (m.body ?? MONSTERS[m.type].body) + Math.round(share * HARDENED.boss[at]);
 }
 
 /** Hardens all the foes of a quest of this order in a later Reckoning (in place): those of the story too, for the company has met them. */
-export function hardenAgain(foes: readonly MonsterPlacement[], answer: Answer, order: number, r: Rand) {
-  const at = (n: readonly [number, number]) => answerAt(n, order);
+export function hardenAgain(foes: readonly MonsterPlacement[], answer: Answer, order: number, r: Rand, share = 1) {
   const { atk, body, king } = order >= 9 ? answer.finale : { atk: 0, body: 0, king: 0 };
-  harden(foes.filter((m) => !m.boss), at(answer.atk) + atk, at(answer.body) + body, RECKONING.maxAtk, r);
-  harden(foes.filter((m) => m.boss), at(answer.bossAtk) + atk, at(answer.bossBody) + king, RECKONING.maxAtk, r);
+  const at = (n: readonly [number, number], last: number) => share * (answerAt(n, order) + last);
+  harden(foes.filter((m) => !m.boss), at(answer.atk, atk), at(answer.body, body), RECKONING.maxAtk, r);
+  harden(foes.filter((m) => m.boss), at(answer.bossAtk, atk), at(answer.bossBody, king), RECKONING.maxAtk, r);
 }
 
 /**

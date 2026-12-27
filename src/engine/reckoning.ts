@@ -57,6 +57,8 @@ export const CAMPAIGN_FATE: Record<keyof Campaign, Fate> = {
   cycle: 'own',
   oaths: 'own',
   stories: 'own',
+  lessons: 'afresh',
+  ownWay: 'afresh',
 };
 
 export const HERO_FATE: Record<keyof PartyHero, Fate> = {

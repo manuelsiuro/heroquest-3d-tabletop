@@ -45,9 +45,9 @@ export const MOVES = {
   // the hall itself obeys him, until he stops holding it up
   hallDown: move('Bring Down the Hall', 'Que la salle s’effondre', 3, 7, 'all', ['under', 0], [['hurt', 2], ['ground', 'rubble']]),
   letsGo: move('He Lets Go', 'Il lâche le toit', 3, 7, 'all', ['open'], [['hurt', 2], ['ground', 'rubble']]),
-  // the king speaks: wards break and fire answers; then he comes for one debtor
-  sentence: move('The King’s Sentence', 'La sentence du roi', 3, 7, 'all', ['under', 0], [['strip'], ['hurt', 2], ['ground', 'embers']]),
-  inPerson: move('We Collect in Person', 'Nous encaissons en personne', 3, 9, 'weakest', ['lone'], [['hurt', 4], ['heal', 2]]),
+  // the king speaks to all he sees: wards break, fire answers and the dead rise to it; then he comes for one debtor
+  sentence: move('The King’s Sentence', 'La sentence du roi', 2, 7, 'all', ['sight'], [['strip'], ['hurt', 3], ['ground', 'embers'], ['call', 'skeleton', 2]]),
+  inPerson: move('We Collect in Person', 'Nous encaissons en personne', 2, 9, 'weakest', ['lone'], [['hurt', 5], ['heal', 2]]),
   // the vale's
   pounce: move('The Long Leap', 'Le grand bond', 3, 6, 'farthest', ['under', 0], [['strike', 4]]),
   packCloses: move('The Pack Closes', 'La meute se referme', 3, 7, 'weakest', ['lone'], [['strike', 6], ['root']]),

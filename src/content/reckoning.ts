@@ -14,6 +14,8 @@ export interface Again {
   /** 2 and more (absent: the first time). */
   cycle?: number;
   oaths?: readonly OathId[];
+  /** Hard lessons learnt so far (LESSONS, ./difficulty.ts). */
+  lessons?: number;
 }
 
 export interface OathDef {

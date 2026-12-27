@@ -8,8 +8,9 @@ import { CAMPAIGN } from '../../content/growth';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS } from '../../content/spells';
 import type { TraderRule } from '../../content/traders';
-import { bless, canBless, canHealWound, canRetrain, choicesMade, forgeUpgrade, healWound, retrain, retrainCost, setHeroSchools, type Campaign } from '../../engine/campaign';
-import { canForge, forgeCost, forgedRunes, type ForgeKind } from '../../engine/gear';
+import { bless, canBless, canHealWound, cannotForge, canRetrain, choicesMade, forgeUpgrade, healWound, retrain, retrainCost, setHeroSchools, type Campaign } from '../../engine/campaign';
+import { forgeCost, forgedRunes, forgeTrophies, type ForgeKind } from '../../engine/gear';
+import { trophiesIn } from '../../engine/pouch';
 import type { HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
@@ -127,16 +128,20 @@ export function Services({ campaign, who, services, onChange }: { campaign: Camp
     <ul className="flex flex-col gap-2">
       {services
         .flatMap((s) => FORGE[s] ?? [])
-        .map((kind) => (
-          <ServiceRow
-            key={kind}
-            title={t(`shop.${kind}`, { n: forgedRunes(h, kind) + (canForge(h, kind) === 'shop.owned' ? 0 : 1) })}
-            rule={t(`shop.${kind}.desc`)}
-            cost={forgeCost(h, kind)}
-            why={canForge(h, kind)}
-            onBuy={() => pay('buy', forgeUpgrade(campaign, who, kind))}
-          />
-        ))}
+        .map((kind) => {
+          const why = cannotForge(campaign, h, kind);
+          const trophies = why === 'shop.owned' ? 0 : forgeTrophies(h, kind);
+          return (
+            <ServiceRow
+              key={kind}
+              title={t(`shop.${kind}`, { n: forgedRunes(h, kind) + (why === 'shop.owned' ? 0 : 1) })}
+              rule={trophies ? t('forge.master', { n: trophies, have: trophiesIn(campaign.pouch?.held ?? {}) }) : t(`shop.${kind}.desc`)}
+              cost={forgeCost(h, kind)}
+              why={why}
+              onBuy={() => pay('buy', forgeUpgrade(campaign, who, kind))}
+            />
+          );
+        })}
       {services.includes('salvage') && <BreakDown key={who} campaign={campaign} who={who} onChange={onChange} />}
       {services.includes('heal') && (
         <ServiceRow title={t('wound.heal')} rule={h.wounds ? t('wound.badge', { n: h.wounds }) : t('wound.heal.desc')} cost={WOUND_HEAL_COST} why={canHealWound(h)} onBuy={() => pay('heal', healWound(campaign, who))} />

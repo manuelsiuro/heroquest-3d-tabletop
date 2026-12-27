@@ -17,6 +17,7 @@ import { MONSTERS } from '../../content/monsters';
 import { ORDER_IDS } from '../../content/orders';
 import { TRADER_IDS } from '../../content/traders';
 import { VALE } from '../../content/world/places';
+import { MASTER_TROPHIES } from '../../engine/gear';
 import { MONSTER_TYPES } from '../../engine/types';
 import { MANA, SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
@@ -274,7 +275,7 @@ function Company() {
           </li>
         ))}
       </ul>
-      <Section title={t('help.runes.title')} body={t('help.runes.body')} />
+      <Section title={t('help.runes.title')} body={t('help.runes.body', { n: MASTER_TROPHIES })} />
       <Section title={t('journal.title')} body={t('help.journal.body')} />
       <Section title={t('daily.title')} body={t('help.daily.body')} />
       <Section title={t('help.reckoning.title')} body={t('help.reckoning.body', { purse: RECKONING.purse, level: MAX_LEVEL, every: RECKONING.levelEvery, max: CAMPAIGN.maxLevel })} />

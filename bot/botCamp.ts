@@ -11,18 +11,19 @@ import { findsHeld } from '../src/content/finds/sum';
 import { ITEMS } from '../src/content/items';
 import { ORDERS, orderPrice, type OrderId } from '../src/content/orders';
 import { TRADER_IDS, type TraderId } from '../src/content/traders';
+import { OWN_WAY } from '../src/content/growth';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
-import { bless, campDepth, canBless, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
-import { nextChoice } from '../src/engine/growth';
+import { bless, campDepth, canBless, cannotForge, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
+import { nextChoice, ownChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
 import { linkSets } from '../src/engine/finds/sets';
 import { bestFor, wearGain, wearing, worth } from '../src/engine/finds/worth';
-import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
+import { forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
 import { breakable, breakDown, cannotOrder, fillOrder, needsOf, openOrders, pouchOf } from '../src/engine/orders';
-import type { ConsumableId, Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
+import type { ConsumableId, Goods, HeroClass, PartyHero } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
@@ -119,6 +120,8 @@ export function useless(h: PartyHero, party: readonly PartyHero[] = [h]): Goods[
 
 /** Points of worth a coin must buy for the bot to part with it. */
 const WORTH_PER_GOLD = 0.004;
+/** The share of a purse that is spent without counting. */
+const EASY_SHARE = 0.33;
 
 /** What hero h gains by an offer worn at once (consumables: nothing). */
 export function offerGain(h: PartyHero, goods: Goods): number {
@@ -129,7 +132,7 @@ export function offerGain(h: PartyHero, goods: Goods): number {
   return worth(wearFree(h, goods.item)) - worth(h);
 }
 
-export const worthIt = (gain: number, cost: number): boolean => gain > 0.3 && gain >= cost * WORTH_PER_GOLD;
+export const worthIt = (gain: number, cost: number, purse = 0): boolean => gain > 0.3 && gain >= (cost - purse * EASY_SHARE) * WORTH_PER_GOLD;
 
 const gold = (c: Campaign) => c.party.reduce((n, h) => n + h.gold, 0);
 const heroOf = (c: Campaign, cls: HeroClass) => c.party.find((h) => h.cls === cls)!;
@@ -178,7 +181,7 @@ const hunted = (c: Campaign, traders: TraderId[]): OrderId[] =>
 /** Finds of no use are broken down, the plainest first, as long as an order worth its gold lacks nothing but fittings. */
 function breakForOrders(c: Campaign, traders: TraderId[]): Campaign {
   for (;;) {
-    const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(bestFor(c.party, id).gain, orderPrice(id)));
+    const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(bestFor(c.party, id).gain, orderPrice(id), gold(c)));
     const spare = !short ? [] : c.party.flatMap((h) => useless(h, c.party).flatMap((g) => ('find' in g && breakable(h).includes(g.find) ? [{ cls: h.cls, id: g.find }] : [])));
     if (!spare.length) return c;
     const { cls, id } = spare.reduce((a, b) => (gradeOf(b.id) < gradeOf(a.id) ? b : a));
@@ -196,7 +199,7 @@ function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
       if (gain > 0) out.push({ cls: h.cls, gain, cost: offerCost(h, o), kind: 'find' in o.goods ? 'finds' : 'gear', make: (cc) => campBuy(cc, h.cls, o) });
     }
     for (const kind of !forge ? [] : (['weaponRune', 'armorRune', 'focus'] as ForgeKind[])) {
-      if (canForge({ ...h, gold: 1e6 }, kind)) continue;
+      if (cannotForge(c, { ...h, gold: 1e6 }, kind)) continue;
       const gain = worth(forged(h, kind)) - worth(h);
       out.push({ cls: h.cls, gain, cost: forgeCost(h, kind), kind: 'gear', make: (cc) => forgeUpgrade(cc, h.cls, kind) });
     }
@@ -228,7 +231,7 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
   for (;;) {
     const purse = gold(c);
     const best = wares(c, stop)
-      .filter((p) => p.cost <= purse && worthIt(p.gain, p.cost))
+      .filter((p) => p.cost <= purse && worthIt(p.gain, p.cost, purse))
       .sort((a, b) => b.gain / Math.max(20, b.cost) - a.gain / Math.max(20, a.cost))[0];
     if (!best) break;
     c = best.make(lend(c, best.cls, best.cost));
@@ -257,29 +260,12 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
   return c;
 }
 
-/** What the bot makes of a hero's levels: the talents, best first (a capstone waits for its path), and the stats in turn. */
-export interface Build {
-  talents: TalentId[];
-  rises: RiseStat[];
-}
-export const BUILDS: Record<HeroClass, Build> = {
-  sellsword: { talents: ['blood_rush', 'first_blood', 'reaping', 'hard_edge', 'iron_hide', 'last_stand', 'hold_the_line'], rises: ['body', 'body', 'body', 'move', 'move', 'mind', 'mind', 'mind'] },
-  runesmith: { talents: ['stoneward', 'field_medic', 'living_wall', 'wide_aegis', 'grudge', 'rune_breaker', 'cracked_plate'], rises: ['body', 'move', 'body', 'move', 'body', 'mind', 'mind', 'mind'] },
-  ranger: { talents: ['keen_eye', 'needle_point', 'second_arrow', 'steady_aim', 'fleetfoot', 'barbed_shot', 'pathfinder'], rises: ['body', 'body', 'move', 'body', 'mind', 'move', 'mind', 'mind'] },
-  arcanist: { talents: ['deep_well', 'afterburn', 'wildfire', 'cinder_step', 'echo', 'ash_robe', 'heavy_words'], rises: ['mind', 'body', 'mind', 'body', 'mind', 'body', 'move', 'move'] },
-};
 /** A blessing is bought once the company has this much left over. */
 const BLESSING_PURSE = 500;
 
-/** Every choice the levels left waiting, made as the hero's build has it. */
-export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = BUILDS): Campaign {
-  for (const { cls } of c.party)
-    for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) {
-      const { rises = [] } = heroOf(c, cls);
-      const { talents, rises: wanted } = builds[cls];
-      const gain = next.kind === 'talent' ? talents.find((id) => next!.options.some((o) => o === id)) : wanted.find((st, i) => i >= rises.length && next!.options.some((o) => o === st));
-      c = choose(c, cls, gain ?? next.options[0]);
-    }
+/** Every choice the levels left waiting, made as the heroes themselves would (`ways`: another taste). */
+export function makeChoices(c: Campaign, ways: typeof OWN_WAY = OWN_WAY): Campaign {
+  for (const { cls } of c.party) for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) c = choose(c, cls, ownChoice(heroOf(c, cls), next, ways[cls]));
   return c;
 }
 
@@ -293,7 +279,7 @@ export function betweenQuests(c: Campaign, log: CampLog = noLog(), depth = campD
 }
 
 /**
- * The camp of a player who makes little of it: no choice of a level, no find bought, changed or made to
+ * The camp of a player who makes little of it: no choice of a level (their heroes make them alone, late), no find bought, changed or made to
  * order, no forge. They sell their valuables, buy plain gear better than what they have, and draughts.
  */
 export function plainCamp(c: Campaign, log: CampLog = noLog()): Campaign {

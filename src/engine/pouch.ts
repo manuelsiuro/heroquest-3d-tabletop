@@ -2,7 +2,7 @@
 // down (./orders.ts), and how much a won quest adds to it.
 
 import type { OrderId } from '../content/orders';
-import { PART_IDS, TROPHY, type PartId, type Parts } from '../content/trophies';
+import { PART_IDS, TROPHY, TROPHY_IDS, type PartId, type Parts } from '../content/trophies';
 import { delveRun, isDelve, parseDelveId } from '../content/delve/spec';
 import { isWorld, parseWorldId } from '../content/world/ids';
 import type { GameState } from './types';
@@ -25,6 +25,19 @@ export const partsIn = (parts: Parts): number => PART_IDS.reduce((n, id) => n + 
 /** Two lots of parts together (`sign` -1: the second taken from the first). */
 export const plusParts = (a: Parts, b: Parts, sign: 1 | -1 = 1): Parts =>
   Object.fromEntries(PART_IDS.map((id): [PartId, number] => [id, (a[id] ?? 0) + sign * (b[id] ?? 0)]).filter(([, n]) => n > 0));
+
+/** The trophies held, of all kinds (the fittings are none). */
+export const trophiesIn = (parts: Parts): number => TROPHY_IDS.reduce((n, id) => n + (parts[id] ?? 0), 0);
+
+/** The parts left once `n` trophies are given, of the kinds there are most of. */
+export function lessTrophies(parts: Parts, n: number): Parts {
+  const left = { ...parts };
+  for (let k = Math.min(n, trophiesIn(parts)); k > 0; k--) {
+    const most = TROPHY_IDS.reduce((a, b) => ((left[b] ?? 0) > (left[a] ?? 0) ? b : a));
+    left[most]! -= 1;
+  }
+  return plusParts(left, {});
+}
 
 /** A descent's floors count together. */
 const runOf = (questId: string): string => delveRun(parseDelveId(questId)!);

@@ -6,7 +6,7 @@
 // Layering: this module sits beside ctx and party (it imports only content and types), so the
 // queries, combat, the reducer and state may all call it.
 
-import { CAMPAIGN, CAPSTONE_NEEDS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, STAT_CAP_IN_ALL, TALENT, TALENT_LEVELS, TALENT_PATHS, XP, XP_FOR_LEVEL, classTalents, levelForXp, monsterXp } from '../content/growth';
+import { CAMPAIGN, CAPSTONE_NEEDS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, OWN_WAY, STAT_CAP, STAT_CAP_IN_ALL, TALENT, TALENT_LEVELS, TALENT_PATHS, XP, XP_FOR_LEVEL, classTalents, levelForXp, monsterXp } from '../content/growth';
 import { findSpellDice, findSum } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { MONSTERS } from '../content/monsters';
@@ -67,6 +67,12 @@ export function nextChoice(h: Riser): Choice | null {
   // (a delve's own talents are gone when it ends: they neither open nor shut anything here)
   const own = { cls: h.cls, talents: h.talents };
   return teaches(level) ? { level, kind: 'talent', options: openTalents(own) } : { level, kind: 'rise', options: RISE_STATS.filter((st) => raised({ rises: h.rises }, st) < CAMPAIGN.cap[st]) };
+}
+
+/** What the hero takes for this choice when nobody makes it for them (`way`: another taste than their own). */
+export function ownChoice({ cls, rises = [] }: Pick<Riser, 'cls' | 'rises'>, { kind, options }: Choice, way = OWN_WAY[cls]): RiseStat | TalentId {
+  const open = (gain: RiseStat | TalentId) => options.some((o) => o === gain);
+  return (kind === 'talent' ? way.talents.find(open) : way.rises.find((st, i) => i >= rises.length && open(st))) ?? options[0];
 }
 
 /** The level at which the hero's next talent comes (null: they have learnt all there are). */

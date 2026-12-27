@@ -59,7 +59,7 @@ export function createGame(written: QuestDef, party: PartyHero[], seed: number, 
   startGrowth(heroes, quest.id);
   startFinds(heroes);
   raiseWall(heroes);
-  const cast = castQuest(quest, party, seed, again);
+  const cast = castQuest(quest, party, seed, { ...again, lessons: opts?.lessons });
 
   const s: GameState = {
     v: 2,

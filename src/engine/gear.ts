@@ -8,8 +8,10 @@ import { TRADE } from '../content/traders';
 import { addConsumable } from './party';
 import type { ConsumableId, ItemId, PartyHero } from './types';
 
-/** What each rune in turn costs: plain gear takes one, a find two, a caster's focus two. */
-const FORGE_COST = { gear: [400], find: [400, 900], focus: [350, 900] } as const;
+/** What each rune in turn costs: plain gear takes one, a find or a caster's focus three. */
+const FORGE_COST = { gear: [400], find: [400, 900, 1800], focus: [350, 900, 1800] } as const;
+/** The third, the master's rune, asks for so many trophies too, of any kinds. */
+export const MASTER_TROPHIES = 10;
 export type ForgeKind = 'weaponRune' | 'armorRune' | 'focus';
 
 /** An item's price, with the rune forged on it when it is the weapon or the armour the hero wears. */
@@ -45,6 +47,9 @@ export function forgeCost(p: PartyHero, kind: ForgeKind): number {
   const on = forgeOn(p, kind);
   return on ? on.costs[Math.min(on.runes, on.costs.length - 1)] : FORGE_COST.gear[0];
 }
+
+/** The trophies the next rune asks for besides its gold. */
+export const forgeTrophies = (p: PartyHero, kind: ForgeKind): number => (forgedRunes(p, kind) >= 2 ? MASTER_TROPHIES : 0);
 
 /** Why a hero may not have a rune forged on their weapon, armour or focus, or null. */
 export function canForge(p: PartyHero, kind: ForgeKind): string | null {
