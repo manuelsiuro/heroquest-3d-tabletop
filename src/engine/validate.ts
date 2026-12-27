@@ -3,7 +3,6 @@ import { HABITATS } from '../content/bestiary/habitats';
 import { MAX_DEPTH } from '../content/depth';
 import { FOLK_IDS } from '../content/world/folk';
 import { PLACES } from '../content/world/places';
-import { TALKS } from '../content/world/talks';
 import { TRADERS } from '../content/traders';
 import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
@@ -14,8 +13,8 @@ import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_
 /** The facts only a quest gives: what may bring a villager onto a board of the vale (a word said there may not, their figure would not be loaded). */
 const FOUGHT = new Set(Object.values(PLACES).flatMap((p) => (p.quest ?? p.story ? [`won:${p.quest ?? p.story}`] : [])));
 
-/** The facts the people of a scenario's board give by their own words there. */
-const saidOn = (q: QuestDef) => new Set((q.folk ?? []).flatMap((f) => (q.talks?.[f.id] ?? TALKS[f.id] ?? []).flatMap((n) => n.replies.flatMap((r) => r.facts ?? []))));
+/** The facts the people of a scenario's board give by its own words for them (they have no others there). */
+const saidOn = (q: QuestDef) => new Set((q.folk ?? []).flatMap((f) => (q.talks?.[f.id] ?? []).flatMap((n) => n.replies.flatMap((r) => r.facts ?? []))));
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):

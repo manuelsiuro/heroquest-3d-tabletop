@@ -325,7 +325,7 @@ export const ActionBar = memo(function ActionBar(props: {
     : [];
   // in a peaceful place there is nobody to fight and nothing to search: only what one does in a village
   const calm = questOf(s).peaceful;
-  if (h && calm) btns.push({ id: 'depart', icon: 'boots', label: t('act.depart'), tip: t('tip.depart'), enabled: true, show: true });
+  if (h && calm) btns.push({ id: 'depart', icon: 'boots', label: t('act.depart'), tip: t(questOf(s).world ? 'tip.depart' : 'tip.departOn'), enabled: true, show: true });
   const shown = btns.filter((b) => b.show && (!calm || CALM.has(b.id)));
 
   return (

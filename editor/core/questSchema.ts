@@ -285,5 +285,14 @@ function questError(q: Raw, strays: Stray[]): string | null {
       face: optional(among(['N', 'E', 'S', 'W'])),
     } satisfies Shape<SceneryDef>), 'scenery')),
   };
-  return fields(shape)(q, '', strays);
+  return fields(shape)(q, '', strays) ?? coverError(q);
+}
+
+/** What is laid over far more tiles than any map has: a small file could hold the browser up for good. */
+function coverError(q: Raw): string | null {
+  for (const what of ['furniture', 'terrain', 'scenery']) {
+    const laid = (q[what] ?? []) as Array<{ w?: number; h?: number }>;
+    if (laid.reduce((n, o) => n + (o.w ?? 1) * (o.h ?? 1), 0) > MAP_MAX * MAP_MAX) return `${what} covers more tiles than the largest map has`;
+  }
+  return null;
 }

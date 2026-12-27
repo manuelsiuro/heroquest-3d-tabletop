@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ScenarioPack } from '../../../editor/core/types';
 import { deleteLibraryPack } from '../../../editor/core/storage';
-import { listScenarios, type ListedScenario } from '../../content/customScenarios';
+import { isPackId, listScenarios, type ListedScenario } from '../../content/customScenarios';
 import type { Campaign } from '../../engine/campaign';
 import { chapterOf, isCampaign, packPrint, type ScenarioRun } from '../../engine/scenario';
 import { audio } from '../../game/audio';
@@ -174,7 +174,7 @@ export function CustomScenariosScreen(props: {
             })}
           </div>
           <ImportPack
-            has={(id) => rows.some((r) => 'pack' in r && r.pack.id === id)}
+            has={isPackId}
             onKept={(id) => {
               setRows(readRows());
               setSelectedId(id);
