@@ -26,18 +26,18 @@ export function trophyWords(id: TrophyId, s: GameState, pouch: Pouch = emptyPouc
   return need ? `${left} ${t('trophy.toward', { have: need.have, need: need.need, item: t(`item.${pouch.goal}.name`) })}` : left;
 }
 
-/** What the pouch holds, each with its number. `all`: the kinds it has none of too. */
-export function PartCounts({ parts, all, label }: { parts: Parts; all?: boolean; label: string }) {
+/** What the pouch holds, each with its number. `all`: the kinds it has none of too; `named`: with their names beside them. */
+export function PartCounts({ parts, all, named, label }: { parts: Parts; all?: boolean; named?: boolean; label: string }) {
   const ids = PART_IDS.filter((id) => all || parts[id]);
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label={label}>
+    <ul className={named ? 'grid grid-cols-2 gap-1.5' : 'flex flex-wrap gap-1.5'} aria-label={label}>
       {ids.map((id) => {
         const n = parts[id] ?? 0;
         return (
           <li key={id} className={`flex items-center gap-1.5 ${n ? '' : 'opacity-50'}`} title={partName(id)}>
             <PartArt id={id} size={34} />
             <span className="f-num text-[0.9rem] font-bold text-[#f0dcb4]" aria-hidden="true">
-              {n}
+              {n} {named && <span className="font-sans text-[0.82rem] leading-tight font-normal text-[#cdbb98]">{partName(id, n)}</span>}
             </span>
             <span className="sr-only">{t('trophy.held', { n, what: partName(id, n) })}</span>
           </li>

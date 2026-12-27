@@ -7,7 +7,7 @@ import { ORDERS, ORDER_IDS, orderPrice, type OrderId } from '../content/orders';
 import { fittingsOf, PART_IDS, type PartId, type Parts } from '../content/trophies';
 import { companyGold, companyPays, firstWin, type Campaign } from './campaign';
 import { isRune, receiveFind, takeOne } from './finds/carry';
-import { wearGain } from './finds/worth';
+import { bestFor } from './finds/worth';
 import { withHero } from './party';
 import { emptyPouch, plusParts, trophiesLeft, type Pouch } from './pouch';
 import type { HeroClass, PartyHero } from './types';
@@ -77,7 +77,7 @@ export const breakable = (h: PartyHero): FindId[] => [...new Set([...h.finds.spa
 
 /** What to warn of before a find is broken down (text keys): it is great, or somebody would be better off wearing it. */
 export function breakWarnings(party: readonly PartyHero[], id: FindId): Array<'great' | 'better'> {
-  return [...(isGreat(id) ? (['great'] as const) : []), ...(party.some((h) => wearGain(h, id) > 0.01) ? (['better'] as const) : [])];
+  return [...(isGreat(id) ? (['great'] as const) : []), ...(bestFor(party, id).gain > 0.01 ? (['better'] as const) : [])];
 }
 
 /** The smith takes one find apart: its fittings go to the pouch. */

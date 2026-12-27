@@ -14,7 +14,7 @@ import { bless, campDepth, campGive, campWear, choose, forgeUpgrade, healWound, 
 import { nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
-import { wearGain, wearing, worth } from '../src/engine/finds/worth';
+import { bestFor, wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
 import { breakable, breakDown, cannotOrder, fillOrder, needsOf, openOrders, pouchOf } from '../src/engine/orders';
@@ -116,10 +116,6 @@ export interface Stop {
   forge: boolean;
 }
 
-/** Who gains the most by an order, and how much. */
-const orderGain = (c: Campaign, id: OrderId) =>
-  c.party.map((h) => ({ cls: h.cls, gain: wearGain(h, id) })).reduce((a, b) => (b.gain > a.gain ? b : a));
-
 /** The orders this stop's traders take now, whose trophies are all there. */
 const hunted = (c: Campaign, traders: TraderId[]): OrderId[] =>
   openOrders(c).filter((id) => traders.includes(ORDERS[id].trader) && needsOf(id, pouchOf(c).held).every((x) => x.part === 'fitting' || x.have >= x.need));
@@ -127,7 +123,7 @@ const hunted = (c: Campaign, traders: TraderId[]): OrderId[] =>
 /** Finds of no use are broken down, the plainest first, as long as an order worth its gold lacks nothing but fittings. */
 function breakForOrders(c: Campaign, traders: TraderId[]): Campaign {
   for (;;) {
-    const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(orderGain(c, id).gain, orderPrice(id)));
+    const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(bestFor(c.party, id).gain, orderPrice(id)));
     const spare = !short ? [] : c.party.flatMap((h) => useless(h).flatMap((g) => ('find' in g && breakable(h).includes(g.find) ? [{ cls: h.cls, id: g.find }] : [])));
     if (!spare.length) return c;
     const { cls, id } = spare.reduce((a, b) => (gradeOf(b.id) < gradeOf(a.id) ? b : a));
@@ -151,7 +147,7 @@ function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
     }
   }
   for (const id of hunted(c, traders)) {
-    const { cls, gain } = orderGain(c, id);
+    const { cls, gain } = bestFor(c.party, id);
     if (gain > 0 && !cannotOrder(c, id)) out.push({ cls, gain, cost: orderPrice(id), kind: 'finds', make: (cc) => fillOrder(cc, id, cls) });
   }
   return out;

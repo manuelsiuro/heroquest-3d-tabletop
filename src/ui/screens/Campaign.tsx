@@ -117,7 +117,7 @@ export function CampaignScreen(props: {
           {/* what rests on the company hangs under the title: the bottom is full */}
           <div className="flex min-w-0 flex-col items-start gap-2">
             <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
-            {carried}
+            <div className="flex flex-wrap gap-2">{carried}</div>
           </div>
           {tools}
         </div>

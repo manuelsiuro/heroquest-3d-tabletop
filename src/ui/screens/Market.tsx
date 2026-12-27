@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ORDERS, type OrderId } from '../../content/orders';
 import { TRADER_IDS, type TraderId } from '../../content/traders';
 import { campDepth, type Campaign } from '../../engine/campaign';
+import { bestFor } from '../../engine/finds/worth';
 import { bargainOf, campStock } from '../../engine/market';
 import type { HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
@@ -18,11 +19,11 @@ const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
 /**
  * The camp's market: the company in the vault, the hero who buys in the light; the traders and their goods on an iron board.
  * `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here.
- * `depth`: how deep the traders are stocked, if not as the campaign has it. `order`: opens on this order, at its trader.
+ * `depth`: how deep the traders are stocked, if not as the campaign has it. `order`: opens on this order, at its trader, with the hero it suits best.
  */
 export function Market({ campaign, away, depth = campDepth(campaign), order, onChange, onDone }: { campaign: Campaign; away: boolean; depth?: number; order?: OrderId; onChange(c: Campaign): void; onDone(): void }) {
   useLang();
-  const [who, setWho] = useState<HeroClass>('sellsword');
+  const [who, setWho] = useState<HeroClass>(() => (order ? bestFor(campaign.party, order).cls : 'sellsword'));
   const [trader, setTrader] = useState<TraderId>(() => (order ? ORDERS[order].trader : null) ?? CAMP.find((id) => campStock(campaign, id, depth).some((o) => bargainOf(o) > 0)) ?? 'smith');
   const [pack, setPack] = useState(false);
   const h = campaign.party.find((x) => x.cls === who)!;

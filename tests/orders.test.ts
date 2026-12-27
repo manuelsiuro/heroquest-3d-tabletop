@@ -291,7 +291,7 @@ describe('elsewhere', () => {
   it('the developer tool fills the pouch and drops a trophy', () => {
     expect(pouchOf(dev.campaignParts(chapter(2), 5)).held).toEqual(Object.fromEntries(PART_IDS.map((id) => [id, 5])));
     const s = createGame(QUESTS[1], freshParty(), 1);
-    const r = dev.devStep(s, dev.dropTrophy('ranger', 'scale'));
+    const r = dev.devStep(s, dev.dropLoot('ranger', 'scale'));
     expect(r.error).toBeUndefined();
     expect(r.state.loot.at(-1)!.trophies).toEqual(['scale']);
   });

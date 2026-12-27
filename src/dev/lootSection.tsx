@@ -104,7 +104,7 @@ export function LootSection({ d }: { d: QuestDrawer }) {
       </Row>
       <Row label="Trophy">
         {TROPHY_IDS.map((id) => (
-          <Btn key={id} disabled={busy} onClick={() => void cheat(dev.dropTrophy(sel, id))}>
+          <Btn key={id} disabled={busy} onClick={() => void cheat(dev.dropLoot(sel, id))}>
             {partName(id)}
           </Btn>
         ))}

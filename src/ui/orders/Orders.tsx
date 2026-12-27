@@ -1,7 +1,6 @@
 // What a trader of the camp makes to order: each find with the trophies, fittings and gold it takes,
 // what is still missing, and the mark of the one the company works towards.
 import { ordersOf, orderPrice, type OrderId } from '../../content/orders';
-import { TROPHY } from '../../content/trophies';
 import type { TraderId } from '../../content/traders';
 import type { Campaign } from '../../engine/campaign';
 import { cannotOrder, fillOrder, ordersIn, pouchOf, setGoal } from '../../engine/orders';
@@ -72,7 +71,7 @@ export function Orders({ trader, campaign, who, onChange }: { trader: TraderId; 
   const ids = ordersOf(trader).sort((a, b) => rank(a) - rank(b));
   return (
     <>
-      <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{t('order.intro', { hero: t(`hero.${who}.name`), chance: Math.round(TROPHY.chance * 100) })}</p>
+      <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{t('order.intro', { hero: t(`hero.${who}.name`) })}</p>
       <PartCounts parts={held} all label={t('trophy.pouch')} />
       <ul className="flex flex-col gap-2">
         {ids.map((id) => (

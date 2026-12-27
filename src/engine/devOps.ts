@@ -181,8 +181,8 @@ export const teleport = (who: HeroClass, x: number, y: number) => (ctx: Ctx) => 
   updateVision(ctx);
 };
 
-/** Drops a loot pile (gold and one of each belt item) on a free tile next to the hero, as a slain foe would. */
-export const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
+/** Drops a loot pile (gold and one of each belt item, or a little gold and this trophy) on a free tile next to the hero, as a slain foe would. */
+export const dropLoot = (who: HeroClass, trophy?: TrophyId) => (ctx: Ctx) => {
   const { s, b } = ctx;
   const h = heroById(s, who);
   if (!onBoard(h)) return 'the hero is not on the board';
@@ -190,19 +190,12 @@ export const dropLoot = (who: HeroClass) => (ctx: Ctx) => {
     const x = h.x + DX[d];
     const y = h.y + DY[d];
     if (!passable(b, s.doors, h.x, h.y, d) || !isFree(s, b, x, y) || s.loot.some((l) => l.x === x && l.y === y)) continue;
-    placeLoot(ctx, y * b.w + x, 25, BELT_ITEMS.slice(), '');
+    // (a quest that gives no trophies starts to)
+    if (trophy) s.hunt ??= { left: 0, common: 0, got: {} };
+    placeLoot(ctx, y * b.w + x, trophy ? 5 : 25, trophy ? [] : BELT_ITEMS.slice(), '', [], trophy);
     return;
   }
   return 'no free tile next to the hero';
-};
-
-/** A trophy of this kind falls at the hero's feet, as a slain foe's would (a quest that gives none starts to). */
-export const dropTrophy = (who: HeroClass, id: TrophyId) => (ctx: Ctx) => {
-  const { s, b } = ctx;
-  const h = heroById(s, who);
-  if (!onBoard(h)) return 'the hero is not on the board';
-  s.hunt ??= { left: 0, common: 0, got: {} };
-  placeLoot(ctx, h.y * b.w + h.x, 0, [], '', [], id);
 };
 
 export const setInvulnerable = (on: boolean) => (ctx: Ctx) => {

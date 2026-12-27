@@ -227,7 +227,7 @@ export function Wares({
             key={k}
             role="tab"
             aria-selected={k === side}
-            className={`f-choice min-h-11 text-center font-display font-bold ${sides.length > 3 ? 'px-0.5 text-[0.74rem] tracking-tight' : 'px-1.5 text-[0.8rem] tracking-wide'} ${k === side ? 'is-on' : ''}`}
+            className={`f-choice min-h-11 text-center font-display font-bold ${sides.length > 3 ? 'px-0.5 text-[0.74rem] tracking-tight max-[430px]:text-[0.66rem]' : 'px-1.5 text-[0.8rem] tracking-wide'} ${k === side ? 'is-on' : ''}`}
             onClick={() => {
               audio.play('click');
               setSide(k);

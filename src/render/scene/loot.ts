@@ -26,7 +26,7 @@ const ITEM_SCALE = 1.6;
 
 
 /** How large a trophy's picture stands over a heap. */
-const SIGN = 0.42;
+const SIGN = 0.62;
 /** How strong the light over a great find is. */
 const BEAM = 0.6;
 /** Bright at its foot and along its middle, gone at the top. */

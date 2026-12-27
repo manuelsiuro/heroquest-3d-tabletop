@@ -12,17 +12,13 @@ import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { Confirm } from '../components/Modal';
 import { GradeTag } from '../forge/grade';
-import { FindArt } from '../forge/itemArt';
-import { partName } from './parts';
+import { FindArt, PartArt } from '../forge/itemArt';
 
 export function BreakDown({ campaign, who, onChange }: { campaign: Campaign; who: HeroClass; onChange(c: Campaign): void }) {
   const [asked, setAsked] = useState<FindId | null>(null);
   const h = campaign.party.find((x) => x.cls === who)!;
   const ids = breakable(h).sort((a, b) => gradeOf(a) - gradeOf(b));
-  const words = (id: FindId) => {
-    const n = fittingsOf(gradeOf(id));
-    return { item: t(`item.${id}.name`), n, what: partName('fitting', n) };
-  };
+  const words = (id: FindId) => ({ item: t(`item.${id}.name`), n: fittingsOf(gradeOf(id)) });
   return (
     <>
       <li className="px-1 pt-2">
@@ -37,7 +33,8 @@ export function BreakDown({ campaign, who, onChange }: { campaign: Campaign; who
             <GradeTag grade={gradeOf(id)} />
           </div>
           <button className="f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem]" aria-label={t('salvage.for', words(id))} onClick={() => setAsked(id)}>
-            {t('salvage.gain', words(id))}
+            <span className="f-num">+{fittingsOf(gradeOf(id))}</span>
+            <PartArt id="fitting" size={28} />
           </button>
         </li>
       ))}
@@ -47,7 +44,8 @@ export function BreakDown({ campaign, who, onChange }: { campaign: Campaign; who
         createPortal(
           <Confirm
             title={t('salvage.title')}
-            text={[...breakWarnings(campaign.party, asked).map((w) => t(`salvage.warn.${w}`, words(asked))), t('salvage.sure', { ...words(asked), gold: sellPrice(h, 'smith', { find: asked }) })].join(' ')}
+            warnings={breakWarnings(campaign.party, asked).map((w) => t(`salvage.warn.${w}`, words(asked)))}
+            text={t('salvage.sure', { ...words(asked), gold: sellPrice(h, 'smith', { find: asked }) })}
             yes={t('salvage.yes')}
             onNo={() => setAsked(null)}
             onYes={() => {

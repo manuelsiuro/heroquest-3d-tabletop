@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ORDERS, type OrderId } from '../../content/orders';
-import { TROPHY_IDS } from '../../content/trophies';
+import { TROPHY, TROPHY_IDS } from '../../content/trophies';
 import type { Campaign } from '../../engine/campaign';
 import { cannotOrder, needsOf, openOrders, partsReady, pouchOf } from '../../engine/orders';
 import { partsIn } from '../../engine/pouch';
@@ -33,7 +33,8 @@ export function PouchChip({ campaign, onOrders }: { campaign: Campaign; onOrders
     <>
       <button className="f-choice pointer-events-auto flex min-h-11 max-w-full items-center gap-1.5 py-0.5 pr-3 pl-1.5 text-[0.84rem] text-[#ffe2ac]" aria-label={`${label} (${count})`} title={label} onClick={() => setOpen(true)}>
         <PartArt id={shown} size={32} />
-        <span className="min-w-0 truncate">{goal ? t(`item.${goal}.name`) : t('trophy.pouch')}</span>
+        {/* (a narrow phone has room for the number alone: the picture and the label say of what) */}
+        <span className="min-w-0 truncate max-[430px]:hidden">{goal ? t(`item.${goal}.name`) : t('trophy.pouch')}</span>
         <span className="f-num shrink-0 font-bold">{count}</span>
         {goal && !cannotOrder(campaign, goal) && <Icon name="check" size={14} className="shrink-0 text-[#9bd6a4]" />}
       </button>
@@ -49,8 +50,8 @@ export function PouchChip({ campaign, onOrders }: { campaign: Campaign; onOrders
               </button>
             }
           >
-            <p className="mb-3 text-[0.92rem] leading-snug text-[#cdbb98]">{t('trophy.intro')}</p>
-            <PartCounts parts={held} all label={t('trophy.pouch')} />
+            <p className="mb-3 text-[0.92rem] leading-snug text-[#cdbb98]">{t('trophy.intro', { chance: Math.round(TROPHY.chance * 100) })}</p>
+            <PartCounts parts={held} all named label={t('trophy.pouch')} />
             {goal ? (
               <section className="mt-4">
                 <h3 className="f-kicker mb-1.5">{t('order.isGoal')}</h3>
