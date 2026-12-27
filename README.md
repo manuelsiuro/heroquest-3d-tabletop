@@ -6,7 +6,7 @@ held by other creatures in each game; 283 creatures to meet and 243 finds to win
 with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
 own rooms, locks, treasure, side quests and levels for the heroes; and Harrow Vale, an open-air
 region to travel on a map, with two villages to talk in, quests, meetings and ambushes. The story is read aloud,
-and a level editor makes more. In English and French. Nothing is downloaded from an asset
+and a level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
 Stable Audio 3 from prompts kept in this repo (`music/`), the voices with Qwen3-TTS from descriptions in words
 (`voice/`), and the dungeon, its textures, the
@@ -40,8 +40,8 @@ npm run delve:wins # the bot's win rates on generated floors
 
 | Folder | What it holds |
 | --- | --- |
-| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `customScenarios` (the editor's scenarios in the game); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
+| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign (`scenario.ts`: one made in the level editor) and quest validation. No React, Three.js or DOM. |
+| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `customScenarios` (the editor's scenarios in the game: registered while they are played), `companies.json` (the companies they set out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
@@ -57,7 +57,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
-| `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build, but for the bundled scenarios and the checks the game reads them with (`core/`). |
+| `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build, but for the few modules of `core/` the game plays scenarios with (the bundled ones, the checks on a file, the next chapter, the text keys). |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
@@ -92,7 +92,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its case in `draft` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `tests/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
-| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
+| A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
@@ -509,8 +509,8 @@ and counts the same.
 
 The people of both villages follow the story (`content/world/talks.ts`). Lastlight begins with Hanne
 alone at her fire; the others come out of the city as chapters are won (`when` on the quest's `folk`,
-read by `folkHere` in `engine/folk.ts`: it may only name `won:` facts, which cannot change while the
-company stands there). A villager's `news` is said once, an `errand` or a `favour` is something they
+read by `folkHere` in `engine/folk.ts`: in the vale it may only name `won:` facts, which cannot change while
+the company stands there; a scenario's may name any fact not given on the same board). A villager's `news` is said once, an `errand` or a `favour` is something they
 ask for, and `ERRANDS` gives the steps of those that need only words. Four choices are remembered by
 others: the shrine's stone (`stone:`), what Wendle is told (`wendle:`), Pell's book (`book:`) and what
 the reeve learns of her brother (`aldith:`).
@@ -762,6 +762,8 @@ of the time) and checks that difficulty rises across the ten. The heroes' kits (
 prints a table per quest, and with `--kits` writes `tests/kits.json` and `src/content/companies.json` anew (do so after changing
 rewards, prices or foes). The ordinary foes harden with the quest's order (`HARDENED`,
 `content/elites.ts`).
+The level editor's simulation plays a scenario's chapters the same way (`editor/runtime/campaignSimulator.ts`),
+by the rules of `engine/scenario.ts` between them.
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 
@@ -800,7 +802,8 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 ## Saves
 
 All storage goes through `src/game/storage.ts`, which never throws. Progress is
-saved in three slots, a campaign and a quest under way in each. When a saved shape changes, bump
+saved in three slots, a campaign and a quest under way in each; the book, today's vault and the scenarios'
+progress are shared by all three (*Reset progress* erases the scenarios' for every slot). When a saved shape changes, bump
 `SAVE_VERSION`: progress saved by another version is dropped at the start (`dropOldSaves`), settings
 stay. A quest under way stores its whole state, so it comes back with the foes, finds and stock it
 drew. Settings only store the fields the player changed, so the rest (reduced motion, language)
@@ -921,7 +924,9 @@ apart from the campaign's save. A scenario of several chapters is played as a ca
 its own (`src/engine/scenario.ts` on top of `finishQuest`; the next chapter: `editor/core/campaign.ts`;
 the screens: `src/ui/screens/ScenarioPlay.tsx` and `src/ui/scenario/`), saved for each pack under
 `ashenvaults.scenario.<pack id>` and `ashenvaults.scenarioQuest.<pack id>`. The same screen imports a
-scenario's `.json`, so the live site plays what the editor makes. `editor/README.md` has the rest.
+scenario's `.json` (`src/ui/scenario/ImportPack.tsx`, at most 2 MB), so the live site plays what the editor
+makes: the file is checked whole and shown before it is kept. `editor/README.md` has the rest, a campaign
+step by step among it.
 
 ## Offline app (PWA)
 
@@ -967,7 +972,8 @@ scenario's `.json`, so the live site plays what the editor makes. `editor/README
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
-  - the editor: `tests/editor` (operations, quick fixes, hostile files, storage, the bundled scenarios);
+  - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);
+  - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
   - content and texts: `content`, `i18n` (French covers every key), `ui08` (texts quote the content's numbers);
