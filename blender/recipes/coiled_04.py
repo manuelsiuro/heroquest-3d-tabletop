@@ -6,7 +6,7 @@ from families import hafted, humanoid as hu, magic, ranged, weapons
 from families.folk import Folk
 from families.shapes import spike
 from lib import kit, surface
-from lib.kit import add, ball, limb, lerp, mul, ring, sheet, tube
+from lib.kit import add, ball, lerp, mul, ring, sheet, tube
 from lib.mats import paint
 from recipes import recipe
 
@@ -239,7 +239,7 @@ def mer(name, size, skin, pose='guard', tail=False, **kw):
     return Folk(name, size, kw.pop('base', 0.38 if tail else 0.32), skin, pose=pose, lower='none' if tail else 'legs', skin_kw=dict(rough=0.32, wash=0.75, edge=0.35), flare=kw.pop('flare', '#8af0e0'), **kw)
 
 
-def mer_skin(f, mat, low=0.3, high=0.0):
+def mer_skin(f, mat):
     """Fish scales up the legs and over shoulders and forearms, for body(dress=...)."""
     def dress(o, tree):
         J, k = f.J, f.k

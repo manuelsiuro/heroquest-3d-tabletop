@@ -3,75 +3,12 @@ robe and a torn cape, a fur mantle gone grey, a spiked crown on an open helm, a 
 
 import math
 
-import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 
-from lib import kit
+from lib import kit, surface
 from lib.anatomy import biped, boot, cape_weights, fist, head, mannequin, open_hand, plinth, skirt_weights
 from lib.figure import Figure
 from lib.kit import add, ball, blade, box, lathe, lerp, limb, mul, norm, plate, ring, sheet, smoothstep, sub, tube
 from lib.mats import paint
-
-
-# ---------------------------------------------------------------- helpers (figure coordinates)
-
-
-def bvh(o):
-    me = o.data
-    return BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-
-
-def groove(o, path, r, depth):
-    """Cuts one groove along a polyline (the depth does not pile up where segments meet)."""
-    a = kit.coords(o)
-    n = kit.normals(o)
-    dmin = np.full(len(a), 1e9)
-    for p0, p1 in zip(path, path[1:]):
-        A = np.array(kit.V(p0))
-        B = np.array(kit.V(p1))
-        ab = B - A
-        t = np.clip(((a - A) @ ab) / max(1e-9, ab @ ab), 0, 1)
-        dmin = np.minimum(dmin, np.linalg.norm(a - (A + t[:, None] * ab), axis=1))
-    x = np.clip(1 - (dmin / r) ** 2, 0, 1) ** 2
-    kit.set_coords(o, a - n * (x * depth)[:, None])
-
-
-def lay(tree, pts, ray=None, step=0.01):
-    """The polyline pressed onto the surface (along `ray`, or to the nearest point): [(point, normal), ...]."""
-    dense = []
-    for a, b in zip(pts, pts[1:]):
-        n = max(1, int(kit.dist(a, b) / step))
-        dense += [lerp(a, b, i / n) for i in range(n)]
-    dense.append(pts[-1])
-    out = []
-    for p in dense:
-        hit = tree.ray_cast(kit.V(p), kit.V(ray)) if ray else None
-        if not hit or hit[0] is None:
-            hit = tree.find_nearest(kit.V(p))
-        out.append((kit.F(hit[0]), kit.F(hit[1])))
-    return out
-
-
-def inlay(o, lines, r, ray=None, depth=0.0035, sink=0.4, wide=3.0):
-    """Cuts the lines into `o` and returns the glowing veins that lie in the cuts."""
-    tree = bvh(o)
-    laid = [lay(tree, pts, ray) for pts in lines]
-    for L in laid:
-        groove(o, [p for p, _ in L], r * wide, depth)
-    out = []
-    for L in laid:
-        path = [add(p, mul(n, -depth * sink)) for p, n in L]
-        out.append(tube(path, [r * 0.45] + [r] * max(1, len(path) - 2) + [r * 0.3], seg=4, samples=1, name='vein'))
-    return out
-
-
-def aim(o, at, up):
-    """Turns a shape built upright at the origin so its up axis points along `up`, and moves it to `at`."""
-    q = Vector(kit.V((0, 1, 0))).rotation_difference(Vector(kit.V(up)).normalized())
-    M = np.array(q.to_matrix())
-    kit.set_coords(o, kit.coords(o) @ M.T + np.array(kit.V(at)))
-    return o
 
 
 def build():
@@ -97,7 +34,7 @@ def build():
     veins = {}
 
     def crack(o, bone, lines, r=0.0032, ray=None):
-        veins.setdefault(bone, []).extend(inlay(o, lines, r, ray))
+        veins.setdefault(bone, []).extend(surface.inlay(o, lines, r, ray=ray))
 
     # ---- what shows between the plates: dark mail
     body = fig.skin('body', mail, voxel=0.006)
@@ -167,8 +104,8 @@ def build():
         r=0.0036,
         ray=R,
     )
-    hit = bvh(cuirass).ray_cast(kit.V((0.012, 0.79, z)), kit.V(R))
-    heart = kit.F(hit[0]) if hit[0] is not None else (0.012, 0.79, 0.15)
+    hit = surface.cast(surface.bvh(cuirass), (0.012, 0.79, z), R)
+    heart = hit[0] if hit else (0.012, 0.79, 0.15)
     kit.solidify(cuirass, 0.008, -1)
     fig.add(cuirass, iron, 'torso', detail=1.4)
     fig.add(ball(add(heart, (0, 0, -0.004)), 0.021, sq=(0.9, 1.25, 0.45), name='heart'), flame, 'torso')
@@ -201,7 +138,7 @@ def build():
         out = (k * 0.09, 0.02, 0.03)
         crack(vam, 'fore' + s, [[add(lerp(el, ha, 0.2), out), add(lerp(el, ha, 0.42), add(out, (0, 0, 0.03))), add(lerp(el, ha, 0.6), add(out, (0, 0, -0.01))), add(lerp(el, ha, 0.76), add(out, (0, 0, 0.02)))]], r=0.003)
         fig.add(vam, iron, 'fore' + s)
-        fig.add(aim(ring((0, 0, 0), 0.052, 0.0065, seg=18, flat=1.4, name='cuff'), lerp(el, ha, 0.8), d), gold, 'fore' + s)
+        fig.add(kit.aim(ring((0, 0, 0), 0.052, 0.0065, seg=18, flat=1.4, name='cuff'), d, lerp(el, ha, 0.8)), gold, 'fore' + s)
 
     # ---- cape: long, torn at the hem
     cape_top = 0.925
@@ -236,7 +173,7 @@ def build():
     fig.add(mantle, fur, 'torso', detail=1.3)
     for k in (-1, 1):
         fig.add(ball((k * 0.118, 0.902, 0.035), 0.02, sq=(1, 1, 0.55), rot=(0, k * 0.7, 0), name='clasp'), gold, 'torso')
-    chain = lay(bvh(cuirass), [(-0.118, 0.9, 0.4), (-0.06, 0.868, 0.4), (0, 0.858, 0.4), (0.06, 0.868, 0.4), (0.118, 0.9, 0.4)], ray=R)
+    chain = surface.lay(surface.bvh(cuirass), [(-0.118, 0.9, 0.4), (-0.06, 0.868, 0.4), (0, 0.858, 0.4), (0.06, 0.868, 0.4), (0.118, 0.9, 0.4)], ray=R)
     fig.add(tube([add(p, mul(n, 0.004)) for p, n in chain], 0.0055, seg=6, samples=1, name='chain'), gold, 'torso')
 
     # ---- head: a gaunt dead face in an open helm, the crown on top
@@ -274,10 +211,10 @@ def build():
     fig.add(kit.join(gems, 'gems'), flame, 'head')
 
     # ---- the greatsword: jagged, black, a seam of ember down the blade
-    fig.add(aim(limb((0, -0.09, 0), (0, 0.056, 0), 0.012, 0.012, seg=10, name='grip'), H, D), leather, 'itemR')
-    fig.add(aim(ball((0, -0.106, 0), 0.022, sq=(1, 0.85, 1), name='pommel'), H, D), gold, 'itemR')
+    fig.add(kit.aim(limb((0, -0.09, 0), (0, 0.056, 0), 0.012, 0.012, seg=10, name='grip'), D, H), leather, 'itemR')
+    fig.add(kit.aim(ball((0, -0.106, 0), 0.022, sq=(1, 0.85, 1), name='pommel'), D, H), gold, 'itemR')
     guard = plate([(-0.098, 0.0), (-0.078, 0.028), (-0.022, 0.014), (0, 0.022), (0.022, 0.014), (0.078, 0.028), (0.098, 0.0), (0.06, -0.014), (-0.06, -0.014)], 0.022, at=(0, 0.062, 0), bevel=0.004, name='guard')
-    fig.add(aim(guard, H, D), gold, 'itemR', detail=1.2)
+    fig.add(kit.aim(guard, D, H), gold, 'itemR', detail=1.2)
     steps = 28
     y0, y1 = 0.07, 0.71
     bl = blade((0, y0, 0), (0, y1, 0), 0.064, 0.012, taper=0.84, point=0.13, steps=steps, name='blade')
@@ -289,8 +226,8 @@ def build():
         return (p[0] + math.copysign(0.011 if i % 2 else -0.008, p[0]), p[1] - (0.01 if i % 2 else 0.0), p[2])
 
     kit.deform(bl, jag)
-    fig.add(aim(bl, H, D), black, 'itemR', detail=1.5)
-    fig.add(aim(tube([(0, 0.085, 0), (0, 0.36, 0), (0, 0.62, 0)], [0.012, 0.0095, 0.003], seg=8, sq=0.78, name='seam'), H, D), ember, 'itemR', detail=1.2)
+    fig.add(kit.aim(bl, D, H), black, 'itemR', detail=1.5)
+    fig.add(kit.aim(tube([(0, 0.085, 0), (0, 0.36, 0), (0, 0.62, 0)], [0.012, 0.0095, 0.003], seg=8, sq=0.78, name='seam'), D, H), ember, 'itemR', detail=1.2)
 
     for bone, objs in veins.items():
         fig.add(kit.join(objs, 'veins'), ember, bone, detail=1.2)

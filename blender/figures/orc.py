@@ -6,7 +6,7 @@ import math
 from lib import kit
 from lib.anatomy import biped, boot, fist, head, mannequin, plinth, skirt_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, limb, mul, plate, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, box, limb, mul, plate, ring, sheet, tube
 from lib.mats import paint
 
 

@@ -2,9 +2,9 @@
 
 import math
 
-from families import hafted, humanoid as hu, magic, ranged, weapons
-from families.folk import Folk
-from families.shapes import crystal, cut_gem, spike
+from families import hafted, humanoid as hu, magic, weapons
+from families.folk import Folk, mul3
+from families.shapes import crystal, spike
 from lib import kit, surface
 from lib.kit import add, ball, mul, ring, tube
 from lib.mats import paint
@@ -344,7 +344,7 @@ def grin(f, color='#efe4c0', w=0.5, n=9, y=-0.5):
     f.fig.add(kit.join(t, 'teeth'), paint(color, 'bone'), 'head', detail=0.9)
 
 
-def wings(f, skin, arm, size, shape='folded', z=None, thick=0.014, **kw):
+def wings(f, skin, arm, size, shape='folded', thick=0.014, **kw):
     from families import wings as wg
     m, a = paint(skin, 'leather', wash=0.85, edge=0.45, vary=0.1, scale=2) if isinstance(skin, str) else skin, paint(arm, 'skin') if isinstance(arm, str) else arm
     for s, q in (('L', 1), ('R', -1)):
@@ -352,7 +352,7 @@ def wings(f, skin, arm, size, shape='folded', z=None, thick=0.014, **kw):
         wg.membrane(f.fig, s, root, size, m, a, shape, arm=thick, **kw)
 
 
-def spade_tail(f, tip, curl=1.0, thick=1.0, mat=None):
+def spade_tail(f, tip, thick=1.0, mat=None):
     p = tail(f, [(0, -0.0, -0.06), (0.01, -0.12, -0.17), (0.08, -0.2, -0.26), (0.2, -0.13, -0.27), (0.25, 0.02, -0.22), (0.21, 0.1, -0.19)], [r * thick for r in (0.026, 0.018, 0.013, 0.011, 0.009, 0.008)], mat=mat)
     e, d = p[-1], kit.norm(kit.sub(p[-1], p[-2]))
     side = kit.norm(kit.F(kit.V(d).cross(kit.V((0, 0, 1)))))
@@ -430,7 +430,7 @@ def one_eyed_shepherd():
     f.done()
 
 
-def fleece(f, color='#d8cba8', half=True):
+def fleece(f, color='#d8cba8'):
     """A sheepskin over the shoulders, thick with curls."""
     J, sw, k = f.J, f.sw, f.k
     curls = []
@@ -491,7 +491,6 @@ def wolfmantle_warlord():
     f.fig.add(kit.join(crest, 'crest'), m, 'head', detail=0.8)
     f.cape('#3b2c26', 0.95, tatter=0.6, fur='#6d6860')
     f.loincloth('#5a1a18', long=0.3, tatter=0.5, belt=None, wrap=False)
-    edge = paint('#d08a3a', 'metal', rough=0.3, emit=0.0)
     blade = weapons.sword(0.6, 0.1, 0.024, 'fuller', guard='flared', guard_w=0.2, pommel='wheel', grip=0.16, metal=paint('#6d727a', 'metal', rough=0.34), fit=paint('bronze', 'metal', rough=0.34))
     glow = paint('#ff9a34', 'glow', emit=2.4)
     for k in (-1, 1):
@@ -536,7 +535,7 @@ def hellspark_orc():
     f.hands(neck=1.3, r=1.2, left='claw')
     f.robe('#2a2527', under='#7a1218', open_front=0.7, tatter=0.5, trim='#8a1c1c', trim_kind='cloth', cuff=0.07, hang=0.12, belt='#1c1614', sash='#ff6a1e')
     fn = f.robe_fn
-    runes = [tube([mul_xz(fn(u + dx, v), 1.02) for dx, v in ((0, 0.72), (0.012, 0.77), (-0.01, 0.8), (0.006, 0.87))], 0.0034, seg=5) for u in [i / 12 + 0.04 for i in range(12)] for v in (0,)]
+    runes = [tube([mul3(fn(u + dx, v), 1.02) for dx, v in ((0, 0.72), (0.012, 0.77), (-0.01, 0.8), (0.006, 0.87))], 0.0034, seg=5) for u in [i / 12 + 0.04 for i in range(12)] for v in (0,)]
     f.fig.add(kit.join(runes, 'runes'), paint('#ff5a1e', 'glow', emit=2.4), weights=f.robe_w, detail=0)
     f.mantle('#1f1b1d', r=0.14, drop=0.05, points=7, jag=0.06)
     bone = paint('#d9cba4', 'bone')
@@ -560,10 +559,6 @@ def hellspark_orc():
     parts.append((kit.join([ball(add(top, (f.rnd.uniform(-0.05, 0.05), f.rnd.uniform(0.05, 0.15), f.rnd.uniform(-0.05, 0.05))), 0.0045, sub=1) for _ in range(12)], 'sparks'), paint('#ffb04a', 'glow', emit=4.0), 0.9))
     f.staff(parts)
     f.done()
-
-
-def mul_xz(p, k):
-    return (p[0] * k, p[1], p[2] * k)
 
 
 @recipe('quarry_giant')

@@ -7,7 +7,7 @@ import math
 
 from families import gear, hafted
 from families.folk import Folk
-from families.shapes import band, chain, cut_gem, rivets
+from families.shapes import band, chain, cut_gem
 from lib import kit
 from lib.anatomy import robe_weights
 from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, sub, tube
@@ -355,7 +355,6 @@ def peddler():
     J, k = f.J, f.k
     f.body(arm=0.95, leg=0.95, belly=0.95, legs=False, hands=('fist', 'fist'))
     face(f, '#3a2a1a', age=0.6, jaw=1.05, nose=1.55, nose_w=1.35, cheek=1.15, chin=1.0, brows='#8a7a66')
-    P, r = f.P, f.r
     f.beard('#9a8468', 0.6, width=0.95)
     f.hair('#9a8468', 'short', 1.0)
     gear.hat(f, '#6a5236', brim=1.9, crown=0.72, sag=0.12, curl=0.25, wave=0.07, seed=4, y=0.5)

@@ -4,9 +4,8 @@ cluster of small pale eyes, black hooked fangs, and threads of web trailing to t
 
 import math
 
-from mathutils.bvhtree import BVHTree
 
-from lib import kit
+from lib import kit, surface
 from lib.anatomy import plinth
 from lib.figure import Figure
 from lib.kit import add, ball, lerp, limb, mul, tube
@@ -16,15 +15,9 @@ from lib.mats import paint
 LEGS = {1: (0.105, 0.1, 0.15), 2: (0.07, 0.04, 0.06), 3: (0.035, -0.04, -0.06), 4: (0.0, -0.09, -0.16)}
 
 
-def bvh(o):
-    me = o.data
-    return BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-
-
-def down_onto(tree, x, z, top=1.0):
+def down_onto(tree, x, z):
     """Where a ray straight down at (x, z) meets the surface: (point, normal), or None."""
-    hit = tree.ray_cast(kit.V((x, top, z)), kit.V((0, -1, 0)))
-    return (kit.F(hit[0]), kit.F(hit[1])) if hit[0] is not None else None
+    return surface.cast(tree, (x, 1.0, z), (0, -1, 0))
 
 
 def joints(i, k):
@@ -109,7 +102,7 @@ def build():
     ab.add(ball((0, 0.24, -0.28), 0.035, sq=(1, 0.8, 1), name='tip'), 'abdomen')
 
     def lure_marks(o):
-        tree = bvh(o)
+        tree = surface.bvh(o)
         marks = []
         # a chevron of glowing scales down the back, and two rows of dots either side
         for n in range(5):

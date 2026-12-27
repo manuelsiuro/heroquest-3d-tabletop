@@ -6,12 +6,12 @@ that was here before them: Odo Wren (figures/companion.py) and Quill Ashby (the 
 import math
 
 from families import gear, hafted
-from families.shapes import band, chain, rivets
+from families.shapes import chain
 from figures import traders
-from figures.traders import _on_robe, apron, bag, face, greet, lantern, strap
+from figures.traders import apron, bag, face, greet, lantern, strap
 from families.folk import Folk
 from lib import kit
-from lib.kit import add, ball, box, lathe, lerp, limb, mul, norm, ring, sheet, tube
+from lib.kit import add, ball, box, lathe, lerp, limb, ring, sheet, tube
 from lib.mats import paint
 from recipes.rogues_06 import patchwork
 

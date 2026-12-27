@@ -36,7 +36,7 @@ def tufts(rnd, spots, r=0.013):
     return kit.join(out, 'tufts')
 
 
-def wolf(fig, k=1.2, coat=None, ruff=None, belly=None, eye='#ffb020', bulk=1.15, mane=1.0, seed=3, scars=True):
+def wolf(fig, k=1.2, coat=None, ruff=None, eye='#ffb020', bulk=1.15, mane=1.0, seed=3, scars=True):
     """A heavy wolf: thick chest and neck, a ruff mane, a broad muzzle with oversized fangs."""
     rnd = random.Random(seed)
     TAIL = [(0, 0.34, -0.26), (0, 0.31, -0.35), (0, 0.24, -0.42), (0, 0.17, -0.46)]
@@ -74,7 +74,6 @@ def wolf(fig, k=1.2, coat=None, ruff=None, belly=None, eye='#ffb020', bulk=1.15,
 
     def coat_detail(o):
         tree = surface.bvh(o)
-        a = kit.coords(o)
         kit.noise_displace(o, 0.0025 * k, 0.02 * k, seed=seed)
         # a coat of short locks, baked onto the hide: they lie backwards and down
         V, N = kit.coords(o), kit.normals(o)

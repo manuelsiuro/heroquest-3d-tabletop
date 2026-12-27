@@ -232,7 +232,7 @@ def walking_slime():
 def striding_mangrove():
     wet, moss = paint('#3a2f26', 'wood', rough=0.4, wash=1.0, edge=0.6), paint('#5f7a34', 'fur', edge=0.6)
     f = Folk('striding_mangrove', 1.12, 0.45, wet, pose='hang', broad=1.45, legs=0.9, hunch=0.04, stance=0.07, tall=1.24, tris=8300, flare='#a8d060', upper=0.2, fore=0.22, armR=(-0.3, 0.6), foreR=(-0.75, 0.25), armL=(-0.15, 0.7), foreL=(-0.5, 0.35), motion=dict(attack='slam', heavy=0.75, cadence=1.0))
-    J, k = f.J, f.k
+    J = f.J
     t = f.body(arm=1.35, leg=1.0, belly=1.05, muscle=0.7, neck=2.2, hands=('none', 'none'), feet='none', dress=bark(f, wet, moss, 0.045))
     for s, q in (('L', 1), ('R', -1)):  # stilt roots arch out and down from each leg
         kn = J['knee' + s]
@@ -279,7 +279,7 @@ def briar_stalker():
     wood = paint('#3b2a22', 'wood', wash=1.0, edge=0.65)
     f = Folk('briar_stalker', 1.02, 0.34, wood, pose='claws', broad=0.92, legs=1.12, hunch=0.05, tall=1.24, stance=0.03, upper=0.2, fore=0.2, flare='#ffc85a', motion=dict(cadence=1.8, attack='claw'))
     f.claw = '#5a1f1c'
-    J, k = f.J, f.k
+    J = f.J
     f.body(arm=0.62, leg=0.62, belly=0.52, chest=0.85, muscle=0.6, neck=0.7, hands=('claw', 'claw'), hand=1.5, feet='claw')
     vine, thorn = paint('#4a5a2a', 'wood', edge=0.6), paint('#8a2f28', 'bone', wash=0.85, edge=0.8)
     for bone, a, b, r, turns in [('torso', J['hip'], J['neck'], f.sw * 0.62, 2.6)] + [x for s in 'LR' for x in (('arm' + s, J['shoulder' + s], J['elbow' + s], 0.027, 1.6), ('fore' + s, J['elbow' + s], J['hand' + s], 0.024, 1.8), ('leg' + s, J['hip' + s], J['knee' + s], 0.04, 1.6), ('shin' + s, J['knee' + s], J['ankle' + s], 0.03, 1.8))]:

@@ -80,7 +80,7 @@ def ashcoat_wolf():
 # ---------------------------------------------------------------- heavy grazers
 
 
-def shaggy(b, mats, y0=0.3, long=0.13, gap=0.034):
+def shaggy(b, mats, long=0.13, gap=0.034):
     """A coat that hangs to the hooves."""
     side = lambda p, n: 0.17 * b.k < p[1] < 0.36 * b.k and abs(n[0]) + abs(n[2]) > 0.55 and p[2] < 0.24 * b.k
     top = lambda p, n: p[1] >= 0.34 * b.k and n[1] > -0.1
@@ -366,7 +366,7 @@ def blackwater_alligator():
     b.done()
 
 
-def turtle(name, hide, k, shell_mat, size, rim=None, peaks=None, head_r=0.07, head_kw=None, spikes=None, **kw):
+def turtle(name, hide, k, shell_mat, size, rim=None, peaks=None, head_r=0.07, head_kw=None, **kw):
     b = Beast(name, hide, k=k, kind='scale', **{**dict(hip=(0.135, -0.13), withers=(0.14, 0.09), chest=0.09, loin=0.1, rump=0.085, wide=1.2, deep=0.7, x=0.1, sprawl=0.05, fore='lizard', hind='lizard', leg=0.05, shin=0.042, ankle=0.036, feet='claw', foot=0.034, toe=0.8, claw='#1c1712'), **kw})
     grain = paint('#2c2f22', 'scale', edge=0.5)
     b.body(neck=((0.15, 0.17, 0.07), (0.17, 0.235, 0.055)), tail=((0.13, -0.22, 0.04), (0.08, -0.3, 0.028), (0.04, -0.33, 0.014), (0.03, -0.36, 0.003)), dress=[b.scales([b.hide, grain], 0.02, lift=0.18, long=1.0)])
@@ -438,7 +438,7 @@ def slug_bones(fig, y, L):
     fig.socket('jaw', (0, y * 0.85, L * 1.12))
 
 
-def slug(name, hide, spots, frill, k=1.0, height=0.4, base=0.42, eye='#1a120c', stalk=0.1, back=None, flare='#c8f060', glow=0.0, y=0.21, wide=1.0, wet=0.12, coil=1.0):
+def slug(name, hide, spots, frill, k=1.0, height=0.4, base=0.42, eye='#1a120c', stalk=0.1, back=None, flare='#c8f060', glow=0.0, y=0.21, wide=1.0, wet=0.12):
     """A slug's body, its head raised, eyes on stalks. back(fig, tree) dresses the back."""
     fig = Figure(name, height=height, base_r=base, tris=8000, motion=dict(plan='serpent', cadence=1.0, heavy=0.4, flare=flare))
     plinth(fig, 'monster')
@@ -648,7 +648,6 @@ def phantom_crab():
 
 @recipe('cairn_beetle')
 def cairn_beetle():
-    from families.creepers import shell
     fig, S, J = scuttler('cairn_beetle', 1.05, height=0.5, body_y=0.13, legs={1: (0.09, 0.17, 0.25, 0.25, 0.1, 0.19), 2: (0.03, 0.04, 0.06, 0.34, 0.13, 0.2), 3: (-0.04, -0.06, -0.09, 0.34, 0.13, 0.2), 4: (-0.1, -0.18, -0.26, 0.27, 0.11, 0.19)}, motion=dict(cadence=1.4, heavy=0.6), flare='#e0c080')
     bronze, rock = paint('#6a4a26', 'metal', rough=0.36, wash=0.95), paint('#75736c', 'stone', wash=1.0, edge=0.8, vary=0.12)
     moss = paint('#6b8036', 'fur', edge=0.6)

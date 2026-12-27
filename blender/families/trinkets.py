@@ -53,7 +53,7 @@ def hoop(it, mat, R, r, tilt=(0, 0, 0), flat=1.8, seg=48, detail=0.9):
     it.add(ring((0, 0, 0), R, r, rot=tilt, seg=seg, flat=flat), mat, detail)
 
 
-def claws(it, mat, R=0.12, n=4, r=0.012, reach=0.75, base=-1.0, hook=0.0, seed=0):
+def claws(it, mat, R=0.12, n=4, r=0.012, reach=0.75, hook=0.0):
     """Talons rising round the orb from a foot under it."""
     for i in range(n):
         a = i / n * 6.283 + 0.4

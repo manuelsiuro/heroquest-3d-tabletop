@@ -2,44 +2,12 @@
 
 import math
 
-from mathutils import Vector
 
 from lib import kit
 from lib.anatomy import arm_dir, biped, boot, cape_weights, fist, mannequin, plinth, skirt_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, dist, lathe, lerp, limb, mul, norm, ring, sheet, smoothstep, sub, tube
+from lib.kit import add, ball, box, cross, curve, dist, lathe, lerp, limb, mul, norm, ring, sheet, smoothstep, sub, tube
 from lib.mats import paint
-
-
-def dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def aim(o, d, at=(0, 0, 0), x=None):
-    """Turns a shape built along +y at the origin so that +y points along d, then moves it to `at`.
-    `x` (optional) is where the shape's local x should point (made square to d)."""
-    d = norm(d)
-    if x is None:
-        q = Vector((0, 1, 0)).rotation_difference(Vector(d))
-        A = Vector(at)
-        return kit.deform(o, lambda p: tuple(q @ Vector(p) + A))
-    u = norm(sub(x, mul(d, dot(x, d))))
-    w = cross(u, d)
-    return kit.deform(o, lambda p: tuple(at[i] + u[i] * p[0] + d[i] * p[1] + w[i] * p[2] for i in range(3)))
-
-
-def curve(pts, y):
-    """Reads a value off a list of (y, value) points."""
-    if y <= pts[0][0]:
-        return pts[0][1]
-    for (y0, v0), (y1, v1) in zip(pts, pts[1:]):
-        if y <= y1:
-            return v0 + (v1 - v0) * (y - y0) / (y1 - y0)
-    return pts[-1][1]
 
 
 def reach(S, T, upper, fore, k, splay):
@@ -196,10 +164,10 @@ def build():
         fig.add(cou, steel, fo)
         out = norm(cross(sub(el, sh), sub(ha, el)))
         out = out if out[0] * k > 0 else mul(out, -1)
-        fig.add(aim(ball((0, 0, 0), 0.034, sq=(1.0, 0.28, 1.0), name='fan'), out, add(el, mul(out, 0.036))), iron, fo)
+        fig.add(kit.aim(ball((0, 0, 0), 0.034, sq=(1.0, 0.28, 1.0), name='fan'), out, add(el, mul(out, 0.036))), iron, fo)
         vb = limb(lerp(el, ha, 0.14), lerp(el, ha, 0.8), 0.04, 0.046, bulge=0.003, at=0.3, seg=16, name='vambrace')
         fig.add(vb, iron, fo, detail=1.1)
-        fig.add(aim(ring((0, 0, 0), 0.047, 0.006, flat=1.4, seg=20), sub(ha, el), lerp(el, ha, 0.8)), brass, fo)
+        fig.add(kit.aim(ring((0, 0, 0), 0.047, 0.006, flat=1.4, seg=20), sub(ha, el), lerp(el, ha, 0.8)), brass, fo)
         fist(gaunt, J, side, 0.035)
         gaunt.add(limb(lerp(el, ha, 0.78), ha, 0.036, 0.034, name='cuff'), 'item' + side)
 
@@ -260,12 +228,12 @@ def build():
     guard = box((0, 0, 0), (0.19, 0.02, 0.026), bevel=0.007, name='guard')
     kit.subdiv(guard, 1)
     kit.deform(guard, lambda p: (p[0], p[1] - abs(p[0]) * 0.12, p[2]))
-    fig.add(aim(guard, D, g, U), iron, 'itemR', detail=1.2)
+    fig.add(kit.aim_flat(guard, D, g, U), iron, 'itemR', detail=1.2)
     fig.add(ball(g, 0.016, sq=(1, 1, 1)), brass, 'itemR')
     L = 0.5
     bl = kit.blade((0, 0, 0), (0, L, 0), 0.052, 0.011, taper=0.8, point=0.13, steps=12)
-    fig.add(aim(bl, D, add(g, mul(D, 0.008)), U), paint('#8d919a', 'metal', rough=0.3, grain=0.4), 'itemR', detail=1.5)
+    fig.add(kit.aim_flat(bl, D, add(g, mul(D, 0.008)), U), paint('#8d919a', 'metal', rough=0.3, grain=0.4), 'itemR', detail=1.5)
     fuller = box((0, L * 0.36, 0), (0.011, L * 0.62, 0.0125), bevel=0.002, name='fuller')
-    fig.add(aim(fuller, D, add(g, mul(D, 0.008)), U), paint('#4c4f58', 'metal', rough=0.45), 'itemR')
+    fig.add(kit.aim_flat(fuller, D, add(g, mul(D, 0.008)), U), paint('#4c4f58', 'metal', rough=0.45), 'itemR')
     fig.socket('itemR', add(g, mul(D, 0.2)))
     fig.finish()

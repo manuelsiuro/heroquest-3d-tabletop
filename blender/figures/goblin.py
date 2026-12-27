@@ -1,7 +1,7 @@
 """Goblin Skulker: small, hunched, big-eared, in rags, with a jagged knife."""
 
 from lib import kit
-from lib.anatomy import biped, boot, fist, head, mannequin, open_hand, plinth, skirt_weights
+from lib.anatomy import biped, fist, head, mannequin, open_hand, plinth, skirt_weights
 from lib.figure import Figure
 from lib.kit import add, ball, blade, box, lathe, limb, ring, tube
 from lib.mats import paint

@@ -1,6 +1,6 @@
 """Builds catalogue models (recipes/): Blender --background --python blender/build_catalogue.py -- <id> [<id>...]
 
-`npm run catalogue` calls it with the recipes that changed. No .blend is kept: the recipe is the source.
+`npm run catalogue` calls it with the entries that have no model yet. No .blend is kept: the recipe is the source.
 """
 
 import os

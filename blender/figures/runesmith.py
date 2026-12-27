@@ -5,19 +5,8 @@ import math
 from lib import kit
 from lib.anatomy import biped, boot, fist, head, mannequin, plinth, skirt_weights
 from lib.figure import Figure
-from lib.kit import add, ball, box, lathe, limb, mul, ring, sheet, smoothstep, tube
+from lib.kit import add, ball, box, lathe, limb, mul, profile, ring, sheet, smoothstep, tube
 from lib.mats import paint
-
-
-def interp(pts, y):
-    """Piecewise-linear radius for a height, pts = [(radius, height), ...] from the top down."""
-    if y >= pts[0][1]:
-        return pts[0][0]
-    for (r0, y0), (r1, y1) in zip(pts, pts[1:]):
-        if y >= y1:
-            t = (y0 - y) / (y0 - y1)
-            return r0 + (r1 - r0) * t
-    return pts[-1][0]
 
 
 def strokes(lines, r):
@@ -82,7 +71,7 @@ def build():
         phi = (u - 0.5) * 2 * half
         t = smoothstep(0.33, 0.2, y)
         k = 1 + math.sin(phi * 8.5 + 0.6) * 0.04 * t
-        r = interp(prof, y)
+        r = profile(prof, y)
         return (math.sin(phi) * r * k, y + math.cos(phi * 5) * 0.009 * t, math.cos(phi) * r * 0.86 * k + 0.006)
 
     def apron_w(p):

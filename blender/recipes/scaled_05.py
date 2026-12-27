@@ -6,7 +6,7 @@ import random
 from families import dragon as dr, hafted, humanoid as hu, magic, serpent, weapons, wings
 from families.arachnid import hanging
 from families.beast import Beast
-from families.folk import Folk
+from families.folk import Folk, mul3
 from families.heads import HORNS
 from families.shapes import crystal, cut_gem, hull, rivets, spike
 from families.wings import feather
@@ -85,7 +85,7 @@ def fortress_dragon():
 def mercury_dragon():
     chrome, pale = paint('#eef3f8', 'metal', rough=0.24, edge=0.5, wash=0.45), paint('#d4e0ec', 'gem', rough=0.08, edge=0.6, wash=0.5)
     b = Beast('mercury_dragon', chrome, k=1.32, height=1.08, base=0.45, tris=12000, boss=True, claw='#eef4fa', hip=(0.33, -0.17), withers=(0.35, 0.08), chest=0.09, loin=0.07, rump=0.078, sag=0.01, leg=0.041, shin=0.03, ankle=0.021, feet='claw', foot=0.026, toe=1.0, flare='#eaf6ff', motion=dict(cadence=1.8, stride=0.4))
-    k, fig = b.k, b.fig
+    fig = b.fig
     b.body(neck=((0.41, 0.17, 0.064), (0.5, 0.235, 0.05), (0.6, 0.225, 0.042), (0.665, 0.215, 0.038)), tail=((0.33, -0.25, 0.05), (0.22, -0.34, 0.04), (0.09, -0.34, 0.031), (0.05, -0.2, 0.023), (0.045, -0.03, 0.016), (0.06, 0.12, 0.004)), tail_x=(0, 0.05, 0.17, 0.29, 0.31, 0.24), dress=[b.scales([chrome, pale], 0.021, pattern=lambda p, n: int(n[1] < -0.2 or math.sin(p[2] * 34 + p[1] * 20) > 0.75), lift=0.14, long=1.6)])
     fin = lambda u, v: (lambda t: b.S(0, 0.445 + 0.02 * math.cos(t * 5) + 0.062 * v * math.sin(u * math.pi) ** 0.6, 0.12 - 0.34 * t - 0.05 * v))(u)
     fig.add(sheet(fin, 24, 5, 0.007), pale, weights=b.near, detail=0.9)  # one long rippling fin
@@ -105,7 +105,7 @@ def crowned_golddrake():
     fig = Figure('crowned_golddrake', height=1.12, base_r=0.45, tris=12000, boss=True, motion=dict(plan='dragon', cadence=1.1, stride=0.34, heavy=0.65, flare='#ffcf5a'))
     plinth(fig, 'monster')
     gold, bright = paint('#a87a2a', 'metal', rough=0.36, edge=0.85, vary=0.1), paint('#e0b04a', 'metal', rough=0.24, edge=0.7)
-    dr.dragon(fig, k=1.03, hide=gold, plates=bright, belly=paint('#ecd48a', 'metal', rough=0.34, edge=0.5), wing=paint('#8a4a1c', 'leather', wash=0.85, edge=0.55, vary=0.12), horn=bright, claw=paint('#3a2410', 'bone', edge=0.8), glow='#ffa81e', cracks=False, seed=9, horns='swept', wing_ribs=4)
+    dr.dragon(fig, k=1.03, hide=gold, plates=bright, belly=paint('#ecd48a', 'metal', rough=0.34, edge=0.5), wing=paint('#8a4a1c', 'leather', wash=0.85, edge=0.55, vary=0.12), horn=bright, claw=paint('#3a2410', 'bone', edge=0.8), glow='#ffa81e', cracks=False, seed=9, horns='swept')
     at = mul((0, 0.8, 0.24), 1.03)
     P = lambda x, y, z: add(at, mul((x, y, z), 1.03))
     crown = []
@@ -275,7 +275,7 @@ def slatehide_draconian():
 @recipe('acidgland_draconian')
 def acidgland_draconian():
     f = drac('acidgland_draconian', 0.86, '#e0a81e', '#f0dc8a', '#8a5a1a', pose='guard', broad=0.96, horn=[(0.5, 0.65, 0.05), (0.95, 0.95, -0.3), (1.15, 0.75, -1.0), (0.95, 0.95, -1.65)], horn_c='#3a2214', thick=0.24, eyes='#c8ff2a', tail_r=0.85, wide=0.66, flare='#d8ff3a', stance=0.055, crouch=0.045, hunch=0.03, armR=(-0.75, 0.55), foreR=(-1.6, 0.2), armL=(-0.1, 0.75), foreL=(-0.75, 0.4), skin_kw=dict(rough=0.18), motion=dict(cadence=2.4, attack='claw'), body=dict(arm=0.82, leg=0.92, belly=0.68))
-    lime, n, k = paint('#c8f02a', 'glow', emit=1.2), f.J['neck'], f.k
+    lime, n = paint('#c8f02a', 'glow', emit=1.2), f.J['neck']
     f.fig.add(kit.join([ball(add(n, (q * x, y, z)), r, sub=3) for q in (-1, 1) for x, y, z, r in ((0.05, 0.004, 0.022, 0.024), (0.057, -0.022, 0.008, 0.018), (0.046, 0.03, 0.012, 0.016), (0.036, -0.022, 0.034, 0.013))], 'glands'), lime, 'torso', detail=0.9)
     spots = paint('#6a3a14', 'scale', rough=0.25)
     J = f.J
@@ -354,7 +354,7 @@ def stormscript_draconian():
         bolts.append(tube([mul3(p, 1.02) for p in pts], [0.001] + [0.0048] * 5 + [0.001], seg=5, samples=1))
     f.fig.add(kit.join(bolts, 'bolts'), glow, weights=w, detail=0.6)
     f.mantle('#8a98b8', r=0.125, drop=0.06, points=7, jag=0.045, trim='silver')
-    J, sw = f.J, f.sw
+    J = f.J
     for i, a0 in enumerate((2.6, 3.0, 3.5)):  # streamers in a wind of its own
         L = 0.36 - 0.05 * i
         f.fig.add(sheet(lambda u, v: (math.sin(a0) * (0.07 + L * v), J['chest'][1] + 0.02 - 0.05 * i + 0.04 * math.sin(v * 6 + i) + (u - 0.5) * 0.05 * (1 - 0.6 * v), math.cos(a0) * (0.08 + L * v)), 4, 18, 0.006), paint('#262a66', 'cloth', edge=0.6), 'torso', detail=0.7)
@@ -366,10 +366,6 @@ def stormscript_draconian():
     parts += [(kit.join([tube([(0, y, 0), (0, y + 0.1, 0), (0, y + 0.23, 0)], [0.013, 0.0135, 0.0006], seg=8)] + [tube([(0, y + 0.015, 0), (q * 0.05, y + 0.045, 0), (q * 0.062, y + 0.11, 0), (q * 0.05, y + 0.175, 0)], [0.011, 0.0115, 0.0095, 0.0006], seg=8) for q in (-1, 1)], 'trident'), silver, 1.3), (ball((0, y + 0.03, 0), 0.0235, sub=3), glow, 0.5), (kit.join([bolt((q * 0.055, y + 0.15, 0), (0, y + 0.2, 0), rnd, 0.0045, 4, 0.012) for q in (-1, 1)], 'arcs'), glow, 0.4)]
     f.staff(parts)
     f.done()
-
-
-def mul3(p, k):
-    return (p[0] * k, p[1], p[2] * k)
 
 
 @recipe('ringrune_shifter')
@@ -435,7 +431,6 @@ def saffron_drakemonk():
     f = drac('saffron_drakemonk', 0.91, '#8a6a3a', '#dcc48a', '#6a4a24', pose='guard', broad=1.14, horn='nub', horn_c='#3a2818', thick=0.22, eyes='#ffd86a', wide=0.68, flare='#ffc83a', stance=0.06, crouch=0.04, armR=(-0.35, 0.5), foreR=(-1.75, -0.1), armL=(-1.05, 0.3), foreL=(-1.75, -0.15), motion=dict(cadence=2.1, attack='claw', lean=0.03), body=dict(arm=1.05, leg=1.05, muscle=1.25, belly=0.75, hands=('fist', 'open')))
     saffron, crimson, cord = paint('#e09a1e', 'cloth', edge=0.55), paint('#8a1a1e', 'cloth', edge=0.55), paint('#e8dcc0', 'cloth', edge=0.5, wash=0.9)
     J, sw = f.J, f.sw
-    ch, h = J['chest'], J['hip']
     # the wrapped gi: left lapel over right, no sleeves
     on = f.vest(saffron, 'cloth', long=0.2, w=1.03)
     y0, y1 = J['waist'][1], J['shoulderL'][1]
@@ -514,7 +509,7 @@ def vitriol_shrike():
 # ---------------------------------------------------------------- orbs
 
 
-def orb(name, y=0.52, height=0.92, base=0.34, tris=8200, flare='#ffb04a', n=0, r=0.2, **motion):
+def orb(name, y=0.52, height=0.92, base=0.34, tris=8200, flare='#ffb04a', r=0.2, **motion):
     fig = Figure(name, height=height, base_r=base, tris=tris, motion={**dict(plan='floater', flare=flare, cadence=1.2, drop=0.24), **motion})
     plinth(fig, 'monster')
     fig.bone('hips', None, (0, y - r * 0.5, 0), (0, y, 0))

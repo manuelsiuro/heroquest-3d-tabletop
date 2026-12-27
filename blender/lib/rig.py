@@ -6,11 +6,10 @@ applied at its joint, as if every bone's rest orientation were the identity.
 to_pose() converts that to Blender's bone-local rotation.
 """
 
-import math
 
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 from .kit import V, rot_f, activate, coords
 
@@ -25,9 +24,6 @@ class Rig:
     def bone(self, name, parent, head, tail=None, deform=True):
         self.defs.append([name, parent, head, tail, deform])
         return head
-
-    def has(self, name):
-        return any(d[0] == name for d in self.defs)
 
     def head(self, name):
         return next(d[2] for d in self.defs if d[0] == name)
@@ -70,10 +66,6 @@ class Rig:
         obj.show_in_front = True
         self.obj = obj
         return obj
-
-    def segments(self):
-        """name -> (head, tail) in Blender coords, for distance-based weights."""
-        return {b.name: (np.array(b.head_local), np.array(b.tail_local)) for b in self.obj.data.bones}
 
     def set_pose(self, pose):
         """pose: bone -> figure Euler (x, y, z); '$rot' and '$pos' move the root."""

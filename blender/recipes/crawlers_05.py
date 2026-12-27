@@ -177,7 +177,6 @@ def mourning_moth():
     fig, S = hanging('mourning_moth', y=0.48, height=0.82, base=0.28, flare='#d8c8ff', motion=dict(flutter=False, cadence=1.6))
     white, lav = paint('#e8e4ee', 'fur', edge=0.5), paint('#b8aed0', 'cloth', edge=0.5)
     fig.add(kit.fuse([ball(S(0, 0.02, 0.05), 0.058, sq=(1, 1, 1.15)), tube([S(0, 0.0, 0.0), S(0, -0.04, -0.07), S(0, -0.11, -0.12), S(0, -0.18, -0.13)], [0.048, 0.05, 0.036, 0.006], seg=14)], 0.0045, 2), white, 'torso', detail=1.4)
-    rnd = random.Random(5)
     ruff = []
     for r in range(3):
         for i in range(15):
@@ -203,7 +202,7 @@ def mourning_moth():
     dark = paint('#3a1f58', 'cloth', edge=0.2)
     for s, q in (('L', 1), ('R', -1)):
         root = S(q * 0.035, 0.035, 0.03)
-        f1 = pane(fig, s, root, [(0.12, 0.14, 0), (0.28, 0.27, -0.03), (0.42, 0.3, -0.05), (0.4, 0.2, -0.05), (0.43, 0.12, -0.05), (0.34, 0.04, -0.03), (0.35, -0.02, -0.03), (0.2, -0.02, -0.01)], '#a89cc8', '#efeaf8', lav, alpha=0.72, glow=0.12, veins=6)
+        pane(fig, s, root, [(0.12, 0.14, 0), (0.28, 0.27, -0.03), (0.42, 0.3, -0.05), (0.4, 0.2, -0.05), (0.43, 0.12, -0.05), (0.34, 0.04, -0.03), (0.35, -0.02, -0.03), (0.2, -0.02, -0.01)], '#a89cc8', '#efeaf8', lav, alpha=0.72, glow=0.12, veins=6)
         low = S(q * 0.03, 0.0, 0.0)
         fig.bone('tip' + s, 'wing' + s, low, add(low, (q * 0.2, -0.15, 0)))
         pane(fig, s, low, [(0.16, 0.02, -0.02), (0.3, -0.05, -0.04), (0.31, -0.16, -0.05), (0.22, -0.18, -0.05), (0.22, -0.28, -0.06), (0.12, -0.2, -0.04)], '#9a8cc0', '#e8e0f6', lav, bone='tip', alpha=0.72, glow=0.12, veins=5, first=False)
@@ -328,7 +327,7 @@ def vitriol_blob():
 @recipe('sapphire_dome')
 def sapphire_dome():
     fig = slime('sapphire_dome', '#0f2fa8', '#5ab4ff', r=0.26, h=0.56, height=0.6, base=0.36, skirt=11, seed=3, core='#1a4ae0', alpha=(0.85, 0.6), bubble='#dff6ff', flare='#8ad8ff')
-    frost, rnd = paint('#a8f4ff', 'glow', emit=1.3), random.Random(6)
+    frost = paint('#a8f4ff', 'glow', emit=1.3)
     for i in range(5):  # ribbons of frost turning inside
         a0, y0 = i * 1.257, 0.08 + 0.05 * (i * 2 % 5)
         fn = lambda u, v, a0=a0, y0=y0, i=i: (lambda a, y: (math.sin(a) * (0.2 - 0.18 * (y / 0.56) ** 2), y + (u - 0.5) * 0.034, math.cos(a) * (0.2 - 0.18 * (y / 0.56) ** 2)))(a0 + v * 3.6, y0 + 0.26 * v)
@@ -378,7 +377,7 @@ def gravelgut_slime():
     fig.finish()
 
 
-def orb_bones(fig, y, r, n=0):
+def orb_bones(fig, y, r):
     fig.bone('hips', None, (0, y - r * 0.4, 0), (0, y, 0))
     fig.bone('head', 'hips', (0, y, 0), (0, y + r * 0.6, 0))
     fig.bone('torso', 'hips', (0, y - r * 0.4, 0), (0, y - r * 0.2, 0))
@@ -464,7 +463,7 @@ def smoking_mire():
     fig.finish()
 
 
-def debris(fig, rnd, spots, bone='torso'):
+def debris(fig, spots, bone='torso'):
     """Old bones and rusted arms hanging in a slime."""
     b, rust = paint('#d8ccaa', 'bone', wash=0.9), paint('#7a4a2c', 'metal', rough=0.6, vary=0.2)
     for i, (c, a) in enumerate(spots):
@@ -501,7 +500,7 @@ def drowned_armory():
             x, z = math.sin(a), math.cos(a)
             bone = ('lobe%d' % (1 if z > 0.7 else 2 if z < -0.7 else 3 if x > 0 else 4)) if ry < 0.1 else 'hips' if ry < 0.4 else 'torso' if ry < 0.6 else 'head'
             g.add(tube([(x * R * 0.75, ry + 0.09, z * R * 0.75), (x * R, ry + 0.02, z * R), (x * R * 1.08, max(0.03, ry - 0.06), z * R * 1.08)], [r * 0.7, r, r * 0.75], seg=12), bone)
-    debris(fig, rnd, [((0.1, 0.3, 0.2), 0.5), ((-0.15, 0.24, 0.18), 1.2), ((-0.05, 0.42, 0.15), 2.0), ((-0.12, 0.6, 0.1), 0.3), ((0.12, 0.5, 0.12), 2.6), ((0.0, 0.18, 0.27), 0.9), ((0.15, 0.4, -0.12), 1.0), ((-0.1, 0.35, -0.17), 3.0), ((0.04, 0.25, -0.22), 4.1)])
+    debris(fig, [((0.1, 0.3, 0.2), 0.5), ((-0.15, 0.24, 0.18), 1.2), ((-0.05, 0.42, 0.15), 2.0), ((-0.12, 0.6, 0.1), 0.3), ((0.12, 0.5, 0.12), 2.6), ((0.0, 0.18, 0.27), 0.9), ((0.15, 0.4, -0.12), 1.0), ((-0.1, 0.35, -0.17), 3.0), ((0.04, 0.25, -0.22), 4.1)])
     eye = paint('#e8ffb0', 'glow', emit=2.0)
     fig.add(kit.join([ball((q * 0.055, 0.78, 0.165), 0.0215, sq=(1.2, 0.8, 0.6), sub=2) for q in (-1, 1)], 'eyes'), eye, 'head', detail=0.6)
     glint = paint('#e0fff0', 'glow', emit=0.8)

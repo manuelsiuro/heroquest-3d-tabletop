@@ -82,7 +82,6 @@ def eyeball(fig, y=0.52, r=0.2, sclera='#e9dfc6', vein='#a3211f', iris=('#0c5a34
         lines.append(line)
         if i % 2:
             t0 = line[5]
-            d = kit.sub(t0, c)
             br = [t0]
             for j in range(3):
                 br.append(add(br[-1], (rnd.uniform(-0.02, 0.02), rnd.uniform(-0.02, 0.02), 0.018)))
@@ -134,7 +133,7 @@ def water_body(fig, J, low='#0b5f86', high='#5fd8dc', foam='#d3e6e8', seed=5):
     """A figure of water on a whirlpool: J from an upper body without legs."""
     rnd = random.Random(seed)
     sw = J['shoulderL'][0]
-    hip, waist, y1 = J['hip'], J['waist'], J['shoulderL'][1]
+    hip, waist = J['hip'], J['waist']
     g = fig.ghost_skin('water', low, voxel=0.0075, relax=3, top=high, alpha=(0.86, 0.66), glow=0.1, rough=0.05, weight_passes=10)
     # the whirlpool: a twisted cone with spiral ridges, in three bones
     H = hip[1]
@@ -167,7 +166,6 @@ def water_body(fig, J, low='#0b5f86', high='#5fd8dc', foam='#d3e6e8', seed=5):
         g.add(limb(el, ha, sw * 0.34, sw * 0.44), 'fore' + side)
         g.add(ball(ha, sw * 0.46), 'item' + side)
         # the wave: a crest curling over from the forearm
-        d = kit.norm(kit.sub(ha, el))
         curl = [lerp(el, ha, 0.2), add(lerp(el, ha, 0.8), (k * sw * 0.4, sw * 0.3, -0.01)), add(ha, (k * sw * 0.5, sw * 0.75, 0.05)), add(ha, (k * sw * 0.18, sw * 1.05, 0.12)), add(ha, (-k * sw * 0.02, sw * 0.8, 0.17)), add(ha, (0, sw * 0.5, 0.165))]
         g.add(tube(curl, [sw * 0.26, sw * 0.36, sw * 0.32, sw * 0.24, sw * 0.14, 0.004], seg=12, samples=5), 'item' + side)
         f = [add(p, (k * 0.012, sw * 0.24, 0.012)) for p in curl[1:5]]

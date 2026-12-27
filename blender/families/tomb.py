@@ -92,7 +92,7 @@ def wrap(f, mat, loose=5, tight=1.0, arms=True, legs=True, torso=True, head=True
         f.fig.add(sheet(lambda u, v: add(at, (x0 + q * 0.03 * v + 0.012 * math.sin(v * 7) + 0.004 * u, -L * v, z0 + (u - 0.5) * 2 * w * (1 - 0.4 * v) + 0.02 * v)), 3, 12, 0.004), mat, bone, detail=0.4)
 
 
-def glyphs(fig, at, mat, n, rnd, bone='torso', size=0.012, r=0.0018, weights=None):
+def glyphs(fig, at, mat, n, bone='torso', size=0.012, r=0.0018, weights=None):
     """Little signs drawn round points: at(i) -> (point, right, up)."""
     out = []
     for i in range(n):
