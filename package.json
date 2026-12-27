@@ -1,7 +1,7 @@
 {
   "name": "ashen-vaults",
   "private": true,
-  "version": "0.18.1",
+  "version": "0.19.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5291 --strictPort --host",
