@@ -4,13 +4,14 @@ import { paidReward } from '../../content/difficulty';
 import { PLACES, type PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
 import { errands, worldOf } from '../../engine/journey';
+import { logbookOf } from '../../engine/logbook';
 import type { QuestDef } from '../../engine/types';
 import { daysToReturn, deedOpen, type Trip } from '../../engine/vale';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { chapterName, questT } from '../text';
 import { DEED_ICON, deedNote, Doing, type DoingProps } from './Doing';
-import { Errands } from './Errands';
+import { Errands, storyOver } from './Errands';
 import { TripCost } from './TripCost';
 
 export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, again, words, trip, doings, button, onPick }: {
@@ -74,7 +75,7 @@ export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, agai
             ))}
           </div>
         )}
-        {here && <Errands all={errands(c)} at={w.at} onPick={onPick} />}
+        {here && <Errands all={errands(c)} at={w.at} over={storyOver(c)} heard={logbookOf(c).leads.filter((l) => !l.struck).length} onPick={onPick} />}
       </div>
       {/* the thing to do first is always in sight */}
       <div className={`flex shrink-0 flex-col gap-1.5 pt-1.5 ${short ? 'px-4 pb-3.5' : 'px-6 pb-5'}`}>

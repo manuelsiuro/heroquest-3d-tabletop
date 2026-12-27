@@ -2,6 +2,7 @@
 // leaving or reloading while that action still plays on the table changes nothing about it.
 import { questById } from '../content/quests';
 import { finishQuest, pendingOffer, type Campaign } from '../engine/campaign';
+import { noted } from '../engine/logbook';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
 import { loadBook, saveBook, writeQuest, type Written } from './book';
@@ -13,7 +14,7 @@ export function recordEnd(before: Campaign, s: GameState, o: { tally: Tally; gol
   let next = before;
   if (o.day) dailyStore(o.day).clear();
   else {
-    next = finishQuest(before, s, quest.reward);
+    next = noted(finishQuest(before, s, quest.reward));
     // the trinket a boss left, or one offered earlier and still to be chosen
     const offer = pendingOffer(s) ?? before.pendingTrinket;
     if (offer) next = { ...next, pendingTrinket: offer };

@@ -34,6 +34,7 @@ export function CampStall({
     <Wares
       key={trader}
       h={campaign.party.find((x) => x.cls === who)!}
+      party={campaign.party}
       trader={trader}
       stock={campStock(campaign, trader, depth)}
       scroll={scroll}

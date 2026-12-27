@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { aftermath, questT } from '../text';
 import { paidReward } from '../../content/difficulty';
 import { questById } from '../../content/quests';
@@ -15,7 +15,9 @@ import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
-import { BookGains, CompanyFeats, FindsGained } from './results/parts';
+import { JournalScreen } from './Journal';
+import { FindsGained } from './results/FindsGained';
+import { BookGains, CompanyFeats } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -37,6 +39,7 @@ export function Results({
   onMarket,
   onPick,
   onDescend,
+  onCampaign,
 }: {
   end: QuestEnd;
   campaign: Campaign;
@@ -60,10 +63,26 @@ export function Results({
   onPick(trinket: TrinketId | null): void;
   /** A delve floor won with more below: go down the stair. */
   onDescend?(): void;
+  /** The company changes who wears and carries what it found (none: it keeps nothing of it). */
+  onCampaign?(c: Campaign): void;
 }) {
   useLang();
   const offer = custom ? null : pendingOffer(end.state) ?? campaign.pendingTrinket ?? null;
   const [chosen, setChosen] = useState(false);
+  // the journal, open on the creatures just met
+  const [reading, setReading] = useState(false);
+  const journal = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!reading) {
+      opener.current?.focus();
+      return;
+    }
+    journal.current?.querySelector('button')?.focus();
+    const back = (e: KeyboardEvent) => e.key === 'Escape' && setReading(false);
+    window.addEventListener('keydown', back);
+    return () => window.removeEventListener('keydown', back);
+  }, [reading]);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
   const story = end.won && !day ? aftermath(q.id) : null;
@@ -71,7 +90,7 @@ export function Results({
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
   useVoice(words);
   const reward = paidReward(q.reward, end.state.difficulty, end.state.mutators);
-  const tall = useMenuStage('company', { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
+  const tall = useMenuStage(reading ? 'gate' : 'company', reading ? {} : { hero: null, wide: [0, -0.12], tall: [0, -0.3] });
   const short = useShort();
   useEffect(() => {
     audio.setIntensity(0);
@@ -101,65 +120,73 @@ export function Results({
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col items-center justify-end">
       <div className={`absolute inset-0 ${end.won ? 'bg-[radial-gradient(ellipse_at_50%_30%,transparent_30%,rgba(8,6,5,0.7)_85%)]' : 'bg-[radial-gradient(ellipse_at_50%_30%,rgba(40,8,6,0.35)_20%,rgba(8,6,5,0.85)_85%)]'}`} />
       <div className="f-wash-b absolute inset-x-0 bottom-0 h-[60%]" />
+      {/* what happened scrolls; the way on is always in reach under it */}
       <section
-        className={`anim-rise relative w-full px-4 text-center ${sideways ? 'grid max-w-4xl grid-cols-2 items-center gap-x-4 gap-y-2' : 'flex max-w-xl flex-col items-center gap-3'}`}
-        style={{ paddingBottom: `calc(var(--safe-bottom) + ${tall || short ? 14 : 28}px)` }}
+        className={`anim-rise relative flex max-h-full min-h-0 w-full flex-col items-center text-center ${sideways ? 'max-w-4xl' : 'max-w-xl'} ${reading ? 'invisible' : ''}`}
+        inert={reading}
+        style={{ paddingTop: 'calc(var(--safe-top) + 10px)', paddingBottom: `calc(var(--safe-bottom) + ${tall || short ? 14 : 28}px)` }}
         aria-live="polite"
       >
-        <div className={half}>
-          <p className="f-kicker">{questT(q.id, 'title')}</p>
-          <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
-          <div className="f-rule w-64" aria-hidden="true" />
-          {/* dark behind the words: the heroes stand there */}
-          <p className="max-w-md bg-[radial-gradient(closest-side,rgba(8,6,5,0.82)_55%,transparent)] text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
-            {t(words, { n: reward })}
-          </p>
-          {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t(custom ? 'result.customWon' : 'result.share', { n: reward })}</p>}
-          <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
-            {stats.map((s) => (
-              <StatSocket
-                key={s.label}
-                label={s.label}
-                value={
-                  <span className="flex items-center gap-1">
-                    <Icon name={s.icon} size={14} className="text-[#d9a35a]" />
-                    {s.value}
-                  </span>
-                }
-              />
-            ))}
-          </dl>
-          {written?.score !== undefined && (
-            <p className="f-plate anim-rise flex items-center gap-3 px-5 py-1.5">
-              <span className="f-kicker">{t('daily.scored')}</span>
-              <span className="f-num text-[1.6rem] leading-none font-bold text-[#ffcf7a]">{written.score}</span>
-              <span className="text-[0.82rem] text-[#cdbb98]">{written.records.includes('day') ? t('daily.newBest') : t('daily.bestIs', { n: written.book.days[day!].best })}</span>
-            </p>
-          )}
+        <div className={`scroll-y pointer-events-auto min-h-0 w-full bg-[linear-gradient(90deg,transparent,rgba(8,6,5,0.84)_7%,rgba(8,6,5,0.84)_93%,transparent)] px-4 pb-2 ${sideways ? 'grid grid-cols-2 items-start gap-x-4 gap-y-2' : 'flex flex-col items-center gap-3'}`} tabIndex={0} role="group" aria-label={t(end.won ? 'result.won' : 'result.lost')}>
+          <div className={half}>
+            <p className="f-kicker">{questT(q.id, 'title')}</p>
+            <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>
+            <div className="f-rule w-64 shrink-0" aria-hidden="true" />
+            {/* on parchment: the heroes stand behind the words */}
+            <div className="f-sheet w-full px-5 py-3 text-left">
+              {story && <h2 className="mb-1 font-display text-[0.78rem] font-bold tracking-[0.06em] text-[#7d2c0c] uppercase">{t('result.story')}</h2>}
+              <p className={`text-[1rem] leading-relaxed [@media(max-height:520px)]:text-[0.92rem] [@media(max-height:520px)]:leading-snug ${story ? '' : 'text-center text-balance'}`}>{t(words, { n: reward })}</p>
+              {story && <p className="mt-1.5 border-t border-[#7d2c0c]/30 pt-1.5 text-[0.9rem] font-bold text-[#6b2a10]">{t(custom ? 'result.customWon' : 'result.share', { n: reward })}</p>}
+            </div>
+            <dl className="grid w-full grid-cols-4 gap-1.5">
+              {stats.map((s) => (
+                <StatSocket
+                  key={s.label}
+                  label={s.label}
+                  value={
+                    <span className="flex items-center gap-1">
+                      <Icon name={s.icon} size={14} className="text-[#d9a35a]" />
+                      {s.value}
+                    </span>
+                  }
+                />
+              ))}
+            </dl>
+            {written?.score !== undefined && (
+              <p className="f-plate anim-rise flex items-center gap-3 px-5 py-1.5">
+                <span className="f-kicker">{t('daily.scored')}</span>
+                <span className="f-num text-[1.6rem] leading-none font-bold text-[#ffcf7a]">{written.score}</span>
+                <span className="text-[0.82rem] text-[#cdbb98]">{written.records.includes('day') ? t('daily.newBest') : t('daily.bestIs', { n: written.book.days[day!].best })}</span>
+              </p>
+            )}
+          </div>
+          <div className={half}>
+            {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
+            {end.stats.loot > 0 && (
+              <p className="flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000]">
+                <Icon name="coin" size={12} className="text-[#d9a35a]" />
+                {t('result.lootGold', { n: end.stats.loot })}
+              </p>
+            )}
+            {written && <BookGains written={written} onFoes={() => {
+                  opener.current = document.activeElement as HTMLElement;
+                  setReading(true);
+                }} />}
+            {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
+            {end.state.sidequests?.length ? (
+              <>
+                <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
+                  <SidequestList state={end.state} dark heading />
+                </div>
+                <div className="hidden max-w-full justify-center [@media(max-height:520px)]:flex">
+                  <SidequestChips state={end.state} />
+                </div>
+              </>
+            ) : null}
+            <CompanyFeats end={end} party={campaign.party} ownGold={day !== undefined} tall={tall} sideways={sideways} />
+          </div>
         </div>
-        <div className={half}>
-          {written && <BookGains written={written} />}
-          {end.stats.loot > 0 && (
-            <p className="-mt-1 flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
-              <Icon name="coin" size={12} className="text-[#d9a35a]" />
-              {t('result.lootGold', { n: end.stats.loot })}
-            </p>
-          )}
-          <FindsGained finds={finds} prize={prize} />
-          {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
-          {end.state.sidequests?.length ? (
-            <>
-              <div className="w-full max-w-md [@media(max-height:520px)]:hidden">
-                <SidequestList state={end.state} dark heading />
-              </div>
-              <div className="hidden max-w-full justify-center [@media(max-height:520px)]:flex">
-                <SidequestChips state={end.state} />
-              </div>
-            </>
-          ) : null}
-          <CompanyFeats end={end} party={campaign.party} ownGold={day !== undefined} tall={tall} sideways={sideways} />
-        </div>
-        <div className="pointer-events-auto col-span-2 flex flex-wrap justify-center gap-2 pt-1">
+        <div className="pointer-events-auto flex shrink-0 flex-wrap justify-center gap-2 px-4 pt-2">
           {(!end.won || day) && (
             <button className="f-btn" onClick={onRetry}>
               {t('result.retry')}
@@ -193,6 +220,11 @@ export function Results({
           )}
         </div>
       </section>
+      {reading && (
+        <div ref={journal} className="anim-screen pointer-events-auto absolute inset-0">
+          <JournalScreen met={written?.newFoes} back={t('journal.back')} onBack={() => setReading(false)} />
+        </div>
+      )}
       {offer && !chosen && (
         <div className="pointer-events-auto">
           <TrinketOffer

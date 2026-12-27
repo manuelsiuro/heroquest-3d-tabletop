@@ -1,7 +1,9 @@
 // The finds on the table (engine/finds): one found, worn, handed over or used, a foe
 // worn down, a blow turned, a hero who vanishes and appears.
 
-import { FINDS } from '../../content/finds/finds';
+import type * as THREE from 'three';
+import { FINDS, type FindId } from '../../content/finds/finds';
+import { GRADE_COLOR, gradeOf, greatest } from '../../content/finds/grades';
 import { t } from '../../i18n';
 import { onBoard } from '../../engine/queries';
 import { findLook, missileOf, stepLook, stepReach } from '../fx/findLooks';
@@ -10,6 +12,7 @@ import { TINTS, type TintId } from '../fx/tints';
 import type { GameEvent } from '../../engine/types';
 import type { ItemFx } from '../types';
 import { type AnimCtx, type Handlers, LET_GO, TEXT } from './context';
+import { chestOf } from './mirror';
 
 type Power = Extract<GameEvent, { t: 'findPower' }>['power'];
 type Using = NonNullable<AnimCtx['using']>;
@@ -51,15 +54,31 @@ export async function findBolt(cx: AnimCtx, u: Using) {
   if (shake) world.shake(shake);
 }
 
+/** A great find comes to light at `at`: its column of light and its chord (nothing for a lesser one). Returns how long to look at it. */
+export function greatFind({ world, hooks }: AnimCtx, ids: readonly FindId[], at: THREE.Vector3): number {
+  const best = greatest(ids);
+  if (!best) return 0;
+  const kind = gradeOf(best) === 5 ? 'peerless' : 'renowned';
+  hooks.sound(`find_${kind}`);
+  return world.fx.burst(kind, at) * 0.6;
+}
+
 export const finds = {
   findGain: async (e, cx) => {
     const { world, hooks, pause, nameAt } = cx;
     const hero = `hero:${e.hero}` as const;
     cx.mirror(e);
-    hooks.sound('gold');
-    world.fx.burst(FINDS[e.id].kind === 'rune' ? 'shaft' : 'gold', world.chest(hero));
-    world.floatText(nameAt(hero, 1), t(`item.${e.id}.name`), TEXT.gold, true);
-    await pause(0.5);
+    // the chest it was in has shone already
+    const shown = cx.events.slice(0, cx.i).some((o) => o.t === 'chest' && chestOf(cx.sh, o.id)?.finds?.includes(e.id));
+    const great = shown ? 0 : greatFind(cx, [e.id], world.chest(hero));
+    if (!great) {
+      hooks.sound('gold');
+      world.fx.burst(FINDS[e.id].kind === 'rune' ? 'shaft' : 'gold', world.chest(hero));
+    }
+    const grade = gradeOf(e.id);
+    world.floatText(nameAt(hero, 1), t(`item.${e.id}.name`), GRADE_COLOR[grade], true);
+    world.floatText(nameAt(hero, 0), t(`grade.${grade}`), GRADE_COLOR[grade]);
+    await pause(Math.max(0.5, great));
   },
 
   findWear: async (e, cx) => {

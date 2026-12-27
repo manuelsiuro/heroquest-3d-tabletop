@@ -7,6 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATALOGUE, CATALOGUE_BUDGET, modelPath, type CatalogueEntry } from '../src/content/catalogue';
+import type { Grade } from '../src/content/finds/grades';
+import { en } from '../src/i18n/en';
 import { freeModel, preloadFigures } from '../src/render/models/figureAssets';
 import { createGltfRig } from '../src/render/models/gltfRig';
 import { CLIPS } from '../src/render/models/figureList';
@@ -205,7 +207,7 @@ function fillSheet(e: CatalogueEntry, s: Shown) {
     h('h2', null, e.name.en),
     h('p', null, e.name.fr),
     h('p', null, `Made from “${row.name}”: ${row.text}`),
-    h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, tier ${e.tier}`), h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), size),
+    h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, ${e.kind === 'item' ? `grade ${e.tier} (${en[`grade.${e.tier as Grade}`]})` : `tier ${e.tier}`}`), h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), size),
     h('div', { class: 'cat-marks' }, good, redo),
     note
   );

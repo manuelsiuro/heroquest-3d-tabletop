@@ -1,6 +1,9 @@
 // What a hero wears and carries, on a phone: one grid of pictures; a tap tells of one, with what can
 // be done with it, in a sheet at the foot of the dialog (`PackSheet`).
 import { useEffect, useRef, type ReactNode } from 'react';
+import type { FindId } from '../../content/finds/finds';
+import { t } from '../../i18n';
+import { NewMark } from '../forge/grade';
 
 export interface PackItem {
   key: string;
@@ -10,7 +13,14 @@ export interface PackItem {
   note?: string;
   /** On the picture's corner. */
   badge?: string;
-  rule: string;
+  /** Its rule, or all its card says. */
+  rule: ReactNode;
+  /** Said with its name: its grade. */
+  spoken?: string;
+  /** The find it is. */
+  find?: FindId;
+  /** Gained, and not looked at yet. */
+  fresh?: boolean;
   why?: string;
   actions?: ReactNode;
   /** An empty slot. */
@@ -29,12 +39,13 @@ export function PackGrid({ items, open, onOpen }: { items: PackItem[]; open: str
         <li key={i.key} className="flex justify-center">
           <button
             className={`relative rounded-sm ${open === i.key ? 'ring-2 ring-[#ffb35c]' : ''} ${i.empty ? '[&_img]:opacity-20 [&_img]:grayscale' : ''}`}
-            aria-label={[i.name, i.note].filter(Boolean).join(', ')}
+            aria-label={[i.name, i.spoken, i.note, i.fresh && t('find.new')].filter(Boolean).join(', ')}
             aria-pressed={open === i.key}
             onClick={() => onOpen(open === i.key ? null : i.key)}
           >
             {i.art}
-            {i.badge && <span className="f-num absolute right-0.5 bottom-0.5 rounded-sm bg-[rgba(10,7,5,0.85)] px-1 text-[0.72rem] leading-tight text-[#f0c46a]">{i.badge}</span>}
+            {i.fresh && <NewMark className="absolute -top-1 -right-1 z-[2]" />}
+            {i.badge && <span className="f-num absolute right-0.5 bottom-0.5 z-[2] rounded-sm bg-[rgba(10,7,5,0.85)] px-1 text-[0.72rem] leading-tight text-[#f0c46a]">{i.badge}</span>}
           </button>
         </li>
       ))}
@@ -51,7 +62,7 @@ export function PackSheet({ item }: { item: PackItem }) {
           <p className="font-display text-[0.92rem] leading-tight font-bold text-[#f0dcb4]">
             {item.name} {item.note && <span className="f-num text-[0.8rem] text-[#e8c27a]">{item.note}</span>}
           </p>
-          <p className="text-[0.84rem] leading-snug text-[#cdbb98]">{item.rule}</p>
+          <div className="text-[0.84rem] leading-snug text-[#cdbb98]">{item.rule}</div>
           {item.why && <p className="text-[0.8rem] leading-snug text-[#d98a5a] italic">{item.why}</p>}
         </div>
         {item.actions && <div className="mt-1.5 flex flex-wrap gap-1.5 [@media(max-height:520px)]:mt-0">{item.actions}</div>}

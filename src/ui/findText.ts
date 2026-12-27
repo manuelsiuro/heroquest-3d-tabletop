@@ -1,21 +1,22 @@
 // A find's rule in words, every number taken from the rule itself (content/finds).
 import { FINDS, type FindId } from '../content/finds/finds';
-import type { PowerId, Powers, UseRule, UseStep } from '../content/finds/powers';
+import type { Powers, UseRule, UseStep } from '../content/finds/powers';
+import type { PowerPart } from '../engine/finds/compare';
 import { t } from '../i18n';
 import { tiles } from './creatureText';
 
 const list = (xs: string[]) => xs.join(', ');
 
 /** The numbers of a power's sentence (one number: `n`; the others say theirs). */
-function powerText<K extends PowerId>(k: K, v: NonNullable<Powers[K]>): string {
-  if (k === 'proof') return t('power.proof', { ails: list((v as string[]).map((a) => t(`ail.${a}.name`).toLowerCase())) });
-  if (k === 'school') return t('power.school', { school: t(`school.${(v as [string, number])[0]}`), n: (v as [string, number])[1] });
+export function powerText([k, v]: PowerPart): string {
+  if (k === 'proof') return t('power.proof', { ails: list(v.map((a) => t(`ail.${a}.name`).toLowerCase())) });
+  if (k === 'school') return t('power.school', { school: t(`school.${v[0]}`), n: v[1] });
   if (typeof v !== 'number') return t(`power.${k}`);
   // a weight has its own sign
   return t(v < 0 ? `power.${k}.less` : `power.${k}`, { n: Math.abs(v) });
 }
 
-const powerLines = (p: Powers): string[] => (Object.keys(p) as PowerId[]).map((k) => powerText(k, p[k]!));
+const powerLines = (p: Powers): string[] => (Object.entries(p) as PowerPart[]).map(powerText);
 
 function stepText(st: UseStep): string {
   switch (st[0]) {

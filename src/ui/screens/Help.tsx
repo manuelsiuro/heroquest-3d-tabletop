@@ -8,6 +8,7 @@ import { BELT_NUMBERS } from '../../content/items';
 import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
 import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/habitats';
 import { FIND_IDS } from '../../content/finds/finds';
+import { GRADES } from '../../content/finds/grades';
 import { MONSTERS } from '../../content/monsters';
 import { TRADER_IDS } from '../../content/traders';
 import { VALE } from '../../content/world/places';
@@ -30,6 +31,7 @@ import { heroBaseStats, StatIcon } from '../forge/stats';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TraderPortrait, tradesOf } from '../market/Trader';
+import { GradeTag } from '../forge/grade';
 import { ItemArt } from '../forge/itemArt';
 import { SpellArt } from '../forge/spellArt';
 import { beltRule, eliteRule, eventDesc, eventIsGood, foeBehaviour, gainName, gainRule, heroAbility, percent, pieceRule, placeRule, roomRule, skillDesc, spellDesc, terrainRule, trinketRule } from '../contentText';
@@ -257,6 +259,7 @@ function Company() {
         ))}
       </ul>
       <Section title={t('help.runes.title')} body={t('help.runes.body')} />
+      <Section title={t('logbook.title')} body={t('help.logbook.body')} />
       <Section title={t('journal.title')} body={t('help.journal.body')} />
       <Section title={t('daily.title')} body={t('help.daily.body')} />
     </>
@@ -325,6 +328,14 @@ function Finds() {
   return (
     <>
       <Section title={t('help.finds.title')} body={t('help.finds.body', { n: FIND_IDS.length })} />
+      <Section title={t('help.grades.title')} body={t('help.grades.body')} />
+      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5">
+        {GRADES.map((g) => (
+          <li key={g}>
+            <GradeTag grade={g} />
+          </li>
+        ))}
+      </ul>
       <Section title={t('help.wear.title')} body={t('help.wear.body')} />
       <Section title={t('help.gems.title')} body={t('help.gems.body')} />
       <Section title={t('help.traders.title')} body={t('help.traders.body')} />

@@ -518,7 +518,7 @@ describe('carrying them', () => {
     expect(kept.finds).not.toBe(h.finds);
     for (const q of [ASHGATE, THRONE, questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 5 })), questById(delveId({ size: 'long', floors: 3, floor: 1, seed: 6 }))]) {
       const o = hero(createGame(q, won.party, 3), h.id);
-      expect(o.finds, q.id).toEqual({ worn: { ring: 'oxblood_band' }, spare: [], pack: [{ id: 'squall_fan', left: 1 }] });
+      expect(o.finds, q.id).toMatchObject({ worn: { ring: 'oxblood_band' }, spare: [], pack: [{ id: 'squall_fan', left: 1 }] });
       const bare = hero(createGame(q, freshParty(), 3), h.id).maxBody;
       expect([o.maxBody, o.body], q.id).toEqual([bare + 1, bare + 1]);
     }

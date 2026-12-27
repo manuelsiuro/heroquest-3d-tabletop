@@ -1,9 +1,10 @@
 // Everything a hero wears and carries as one list, for the grid a phone shows.
+import { gradeOf } from '../../content/finds/grades';
 import { valuablesWorth } from '../../engine/market';
 import type { HeroState, ItemId } from '../../engine/types';
 import { t } from '../../i18n';
 import { itemDesc, trinketRule } from '../contentText';
-import { findText } from '../findText';
+import type { FindOrder } from '../finds/order';
 import { FindArt, ItemArt } from '../forge/itemArt';
 import type { BeltRow, InventoryUse } from './beltRows';
 import { findRows } from './Finds';
@@ -19,8 +20,22 @@ const gear = (slot: string, id: ItemId | undefined, ghost: ItemId): PackItem => 
   empty: !id,
 });
 
-export function packItems(h: HeroState, belt: BeltRow[], finds: Parameters<typeof findRows>[0], onUse: (what: InventoryUse) => void): PackItem[] {
+export function packItems(h: HeroState, belt: BeltRow[], finds: Parameters<typeof findRows>[0], onUse: (what: InventoryUse) => void, order: FindOrder): PackItem[] {
   const eq = h.equipment;
+  const found = findRows(finds, order).map((f): PackItem => ({
+    key: f.key,
+    art: <FindArt id={f.id} size={52} />,
+    name: t(`item.${f.id}.name`),
+    spoken: t(`grade.${gradeOf(f.id)}`),
+    fresh: f.fresh,
+    find: f.id,
+    note: f.group === 'spare' ? `${f.note} · ${t('find.spare')}` : f.note,
+    rule: f.lines,
+    why: f.why ?? finds.hint,
+    actions: f.actions,
+  }));
+  // one kind asked for: nothing else is shown
+  if (order.kind) return found;
   return [
     gear(t('inv.slot.weapon'), eq.weapon, 'short_sword'),
     gear(t('shop.slot.helm'), eq.helm ? 'helm' : undefined, 'helm'),
@@ -47,15 +62,7 @@ export function packItems(h: HeroState, belt: BeltRow[], finds: Parameters<typeo
         why: b.why,
         actions: b.use && <UseButton b={b} onUse={onUse} />,
       })),
-    ...findRows(finds).map((f) => ({
-      key: f.key,
-      art: <FindArt id={f.id} size={52} />,
-      name: t(`item.${f.id}.name`),
-      note: f.group === 'spare' ? `${f.note} · ${t('find.spare')}` : f.note,
-      rule: findText(f.id),
-      why: f.why ?? finds.hint,
-      actions: f.actions,
-    })),
+    ...found,
     ...h.valuables.map((v, i) => ({
       key: `valuable:${i}`,
       art: <ItemArt id={v} size={52} />,
