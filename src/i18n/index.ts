@@ -9,8 +9,11 @@ export type { Key };
 export const LANGS: Lang[] = ['en', 'fr'];
 
 const TABLES: Partial<Record<Lang, Record<Key, string>>> = { en };
+/** French sets a thin space before these signs, and a line never breaks at it. */
+const spaced = (table: Record<Key, string>) =>
+  Object.fromEntries(Object.entries(table).map(([k, s]) => [k, s.replace(/ (?=[:;?!»]|%(?!Key))|(?<=«) /g, '\u202f')])) as Record<Key, string>;
 const LOADERS: Partial<Record<Lang, () => Promise<Record<Key, string>>>> = {
-  fr: () => import('./fr').then((m) => m.fr),
+  fr: () => import('./fr').then((m) => spaced(m.fr)),
 };
 const loading = new Map<Lang, Promise<void>>();
 /** The catalogue creatures' names live with their entries (typographic apostrophes added here). */

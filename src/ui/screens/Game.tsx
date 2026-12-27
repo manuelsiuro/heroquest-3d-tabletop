@@ -263,7 +263,8 @@ export function Game(props: {
 
   const { banner, bark, eventCard, toast, diceCaption, foesTurn } = feedback;
   /** A question stands over the action bar. */
-  const asking = Boolean(endConfirm || guarding || choices || pendingMove || groundTip?.strike);
+  const question = Boolean(endConfirm || guarding || choices || pendingMove);
+  const asking = question || Boolean(groundTip?.strike);
   // the lessons belong to the first quest; Guard's comes once, wherever its moment does
   const tip = coach.hidden || !settings.coach || intro ? null : isLesson(quest, s) ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
   if (tip === 'guard') guardLesson.current = true;
@@ -377,7 +378,8 @@ export function Game(props: {
       {banner && <Banner banner={banner} />}
       {bark && <Bubble bark={bark} world={world} />}
       {eventCard && <EventCard card={eventCard} />}
-      {groundTip && !busy && (
+      {/* (a finger's tip stays open: a question takes its place, for both do not fit on a phone) */}
+      {groundTip && !busy && !(groundTip.touch && question) && (
         <GroundTip
           state={s}
           tip={groundTip}

@@ -24,6 +24,14 @@ function label(e: Element): string {
   return `${e.tagName.toLowerCase()}${c ? '.' + c.split(/\s+/).slice(0, 4).join('.') : ''}`;
 }
 
+const scrolls = (overflow: string) => overflow === 'auto' || overflow === 'scroll';
+
+/** Whether it lies in a row of the frame that slides sideways. */
+function slides(e: Element, frame: Element): boolean {
+  for (let p = e.parentElement; p && p !== frame; p = p.parentElement) if (scrolls(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth) return true;
+  return false;
+}
+
 export function uiAudit(): Finding[] {
   const out: Finding[] = [];
   const W = window.innerWidth;
@@ -42,13 +50,16 @@ export function uiAudit(): Finding[] {
     if (e.matches('button:enabled, select:enabled, input:enabled, a[href]') && s.pointerEvents === 'none') {
       out.push({ kind: 'no-taps', text: text || (e.getAttribute('aria-label') ?? ''), where });
     }
-    if (clipsX && e.scrollWidth > e.clientWidth + 1 && text) {
+    if (r.width <= 1) continue; // (for screen readers only at this size)
+    // (a layer over the whole window: the map's names slide out of it)
+    const layer = e.clientWidth >= W && e.clientHeight >= H && s.pointerEvents === 'none';
+    if (clipsX && !scrolls(s.overflowX) && e.scrollWidth > e.clientWidth + 1 && text && !layer) {
       out.push({ kind: s.textOverflow === 'ellipsis' ? 'ellipsis' : 'clipped-x', text, where });
     }
-    if (clipsY && e.scrollHeight > e.clientHeight + 2 && text) {
-      const clamp = s.getPropertyValue('-webkit-line-clamp');
-      out.push({ kind: clamp && clamp !== 'none' ? 'line-clamp' : 'clipped-y', text, where });
-    }
+    const clamp = s.getPropertyValue('-webkit-line-clamp');
+    const clamps = Boolean(clamp) && clamp !== 'none';
+    // (tight lines: a letter's tail may hang out of a box that holds every line)
+    if (clipsY && !layer && e.scrollHeight > e.clientHeight + (clamps ? (parseFloat(s.lineHeight) || 16) / 2 : 2) && text) out.push({ kind: clamps ? 'line-clamp' : 'clipped-y', text, where });
     if (hasOwnText(e)) {
       if (r.right > W + 1 || r.left < -1 || r.bottom > H + 1 || r.top < -1) {
         // text inside a scroll box may be scrolled out of view: only report what is past the screen with no scroll box between
@@ -64,8 +75,9 @@ export function uiAudit(): Finding[] {
         }
         if (!scrolled) out.push({ kind: 'off-screen', text, where });
       }
-      const frame = e.parentElement?.closest(FRAMES);
-      if (frame) {
+      // (a count or a mark pinned to a corner stands over the edge on purpose)
+      const frame = s.position === 'absolute' ? null : e.parentElement?.closest(FRAMES);
+      if (frame && !slides(e, frame)) {
         const f = frame.getBoundingClientRect();
         if (r.left < f.left - 1 || r.right > f.right + 1) out.push({ kind: 'outside-frame', text, where: `${where} in ${label(frame)}` });
       }

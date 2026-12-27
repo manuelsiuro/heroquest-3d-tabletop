@@ -88,6 +88,9 @@
     --fw: 14px;
     --frame: var(--frame-sheet);
     color: #3a2614;
+    @media (max-width: 480px), (max-height: 520px) {
+      --fw: 11px;
+    }
   }
   .f-sheet::before {
     background:
@@ -676,7 +679,8 @@
 }
 @supports (animation-timeline: scroll()) {
   .f-panel .scroll-y,
-  .f-sheet .scroll-y {
+  .f-sheet .scroll-y,
+  .f-fades {
     mask-image: linear-gradient(180deg, transparent, #000 var(--fade-top) calc(100% - var(--fade-end)), transparent);
     animation: f-scroll-fade linear both;
     animation-timeline: scroll(self);

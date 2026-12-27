@@ -33,8 +33,8 @@ export function PouchChip({ campaign, onOrders }: { campaign: Campaign; onOrders
     <>
       <button className="f-choice pointer-events-auto flex min-h-11 max-w-full items-center gap-1.5 py-0.5 pr-3 pl-1.5 text-[0.84rem] text-[#ffe2ac]" aria-label={`${label} (${count})`} title={label} onClick={() => setOpen(true)}>
         <PartArt id={shown} size={32} />
-        {/* (a narrow phone has room for the number alone: the picture and the label say of what) */}
-        <span className="min-w-0 truncate max-[430px]:hidden">{goal ? t(`item.${goal}.name`) : t('trophy.pouch')}</span>
+        {/* (a phone has room for the number alone: the picture and the label say of what) */}
+        <span className="min-w-0 truncate max-[430px]:hidden [@media(max-height:520px)]:hidden">{goal ? t(`item.${goal}.name`) : t('trophy.pouch')}</span>
         <span className="f-num shrink-0 font-bold">{count}</span>
         {goal && !cannotOrder(campaign, goal) && <Icon name="check" size={14} className="shrink-0 text-[#9bd6a4]" />}
       </button>

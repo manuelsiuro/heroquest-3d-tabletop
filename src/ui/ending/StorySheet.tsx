@@ -8,14 +8,14 @@ import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 
 /** The sheet's place: at the foot of a tall screen, at the right of a wide one. */
-export function StoryFrame({ children, panel }: { children: ReactNode; panel?: Ref<HTMLElement> }) {
+export function StoryFrame({ children, panel, tall }: { children: ReactNode; panel?: Ref<HTMLElement>; /** Much to read: on a tall screen it takes more of the scene. */ tall?: boolean }) {
   return (
     <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col justify-end [@media(min-aspect-ratio:9/10)]:flex-row [@media(min-aspect-ratio:9/10)]:items-center">
       <div className="f-wash-b absolute inset-x-0 bottom-0 h-[70%] [@media(min-aspect-ratio:9/10)]:hidden" />
       <div className="f-wash-r absolute inset-y-0 right-0 hidden w-[60%] [@media(min-aspect-ratio:9/10)]:block" />
       <section
         ref={panel}
-        className="relative flex max-h-[72%] min-h-0 w-full flex-col px-3 [@media(min-aspect-ratio:9/10)]:max-h-full [@media(min-aspect-ratio:9/10)]:w-[min(34rem,54%)] [@media(min-aspect-ratio:9/10)]:py-3 [@media(min-aspect-ratio:9/10)]:pr-5"
+        className={`relative flex ${tall ? 'max-h-[86%]' : 'max-h-[72%]'} min-h-0 w-full flex-col px-3 [@media(min-aspect-ratio:9/10)]:max-h-full [@media(min-aspect-ratio:9/10)]:w-[min(34rem,54%)] [@media(min-aspect-ratio:9/10)]:py-3 [@media(min-aspect-ratio:9/10)]:pr-5`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}
       >
         {children}
