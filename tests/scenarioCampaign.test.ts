@@ -7,7 +7,7 @@ import { parseScenario } from '../editor/core/parseScenario';
 import { EDITOR_KEYS } from '../editor/core/storage';
 import type { ScenarioPack } from '../editor/core/types';
 import companies from '../src/content/companies.json';
-import { activateCustomScenario, deactivateCustomScenario, faultsOf, keepPack, listScenarios, PACK_FILE_MAX, readPackFile } from '../src/content/customScenarios';
+import { activateCustomScenario, deactivateCustomScenario, faultsOf, isPackId, keepPack, listScenarios, PACK_FILE_MAX, readPackFile } from '../src/content/customScenarios';
 import { questById } from '../src/content/quests';
 import { learners, newCampaign } from '../src/engine/campaign';
 import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, newRun, onPack, packPrint, pastOf, type ScenarioRun } from '../src/engine/scenario';
@@ -177,6 +177,17 @@ describe('on the table', () => {
     expect([t('monster.goblin', undefined, 'en'), t('item.oathblade.name', undefined, 'en')]).toEqual([was, find]);
   });
 
+  it('texts never written are blank, not their keys', () => {
+    const none = { en: '', fr: '' };
+    activateCustomScenario(mills((p) => Object.assign(p.chapters[2].i18n, { title: none, brief: none, goal: none })), 2);
+    expect(['title', 'brief', 'goal'].map((x) => t(`quest.mill_king.${x}`, undefined, 'fr'))).toEqual(['mill_king', '', '']);
+  });
+
+  it('a chapter named like a place of the vale keeps its own words', () => {
+    const id = activateCustomScenario(mills((p) => (p.chapters[0].quest.id = 'vale.alderwick')));
+    expect(t(`quest.${id}.title`, undefined, 'en')).toBe('The Mill Road');
+  });
+
   it('faults are found before setting out', () => {
     expect(faultsOf(mills())).toEqual([]);
     expect(faultsOf(mills((p) => delete p.chapters[1].quest.exit))).toEqual([{ chapter: 1, why: 'broken' }]);
@@ -230,6 +241,20 @@ describe('a file from the device', () => {
   it('refuses one too big, and one without a chapter to play', () => {
     expect(readPackFile(' '.repeat(PACK_FILE_MAX + 1)).error).toBe('size');
     expect(readPackFile(JSON.stringify(mills((p) => p.chapters.forEach((c) => delete c.quest.exit)))).error).toBe('unplayable');
+  });
+
+  it('refuses one made to choke the reader', () => {
+    const deep = FILE.replace('"quest": {', `"quest": { "x": ${'['.repeat(200_000)}${']'.repeat(200_000)},`);
+    expect(readPackFile(deep).error).toBe('broken');
+    const heaped = mills((p) => (p.chapters[0].quest.terrain = Array.from({ length: 1500 }, () => ({ type: 'dark', x: 0, y: 0, w: 256, h: 256 }))));
+    expect(readPackFile(JSON.stringify(heaped))).toMatchObject({ error: 'broken', detail: expect.stringContaining('terrain covers') as string });
+  });
+
+  it('would take the place of a draft too, though the list leaves it out', () => {
+    localStorage.setItem(EDITOR_KEYS.library, JSON.stringify([mills((p) => p.chapters.forEach((c) => delete c.quest.exit))]));
+    expect(listScenarios().some((x) => x.pack.id === 'three_mills')).toBe(false);
+    expect(isPackId('three_mills')).toBe(true);
+    expect(isPackId('other')).toBe(false);
   });
 
   it('one with a broken chapter is shown with its fault', () => {

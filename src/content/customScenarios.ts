@@ -13,8 +13,8 @@ import { validateQuest } from '../engine/validate';
 import { FOLK_IDS } from './world/folk';
 import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
 
-/** A quest that bears the id of one of the game (a changed copy of it) plays under another. */
-const playedId = (questId: string): string => (isGameQuest(questId) ? `custom.${questId}` : questId);
+/** A quest that bears the id of one of the game (a changed copy of it), or of a place of the vale, whose words it would have, plays under another. */
+const playedId = (questId: string): string => (isGameQuest(questId) || isGameKey(`quest.${questId}.title`) ? `custom.${questId}` : questId);
 
 /** Why a chapter cannot be played: the engine finds fault with it, or it shares its id with one before. */
 export interface ChapterFault {
@@ -44,21 +44,28 @@ export interface ListedScenario {
 
 const isUnfinished = ({ pack, faults }: Pick<ListedScenario, 'pack' | 'faults'>) => faults.length === pack.chapters.length;
 
+/** The packs of the library that can be read. */
+function libraryPacks(): ScenarioPack[] {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(EDITOR_KEYS.library) : null;
+    const saved = raw ? (JSON.parse(raw) as unknown) : null;
+    return (Array.isArray(saved) ? saved : []).flatMap((item) => parseScenarioObject(item).pack ?? []);
+  } catch {
+    return []; // blocked or malformed editor storage
+  }
+}
+
+/** Whether a pack of this id would take another's place: one of the list, or a draft too unfinished to be on it. */
+export const isPackId = (id: string): boolean => [...getBundledScenarios(), ...libraryPacks()].some((p) => p.id === id);
+
 /** The bundled scenarios, and those of the library: it holds unfinished ones too, left out while no chapter of them can be played. */
 export function listScenarios(): ListedScenario[] {
   const byId = new Map<string, ListedScenario>();
   for (const pack of getBundledScenarios()) byId.set(pack.id, { pack, faults: [], own: false });
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(EDITOR_KEYS.library) : null;
-    const saved = raw ? (JSON.parse(raw) as unknown) : null;
-    for (const item of Array.isArray(saved) ? saved : []) {
-      const { pack } = parseScenarioObject(item);
-      if (!pack || isBundledCopy(pack)) continue;
-      const listed = { pack, faults: faultsOf(pack), own: true };
-      if (!isUnfinished(listed)) byId.set(pack.id, listed);
-    }
-  } catch {
-    /* ignore blocked or malformed editor storage */
+  for (const pack of libraryPacks()) {
+    if (isBundledCopy(pack)) continue;
+    const listed = { pack, faults: faultsOf(pack), own: true };
+    if (!isUnfinished(listed)) byId.set(pack.id, listed);
   }
   return [...byId.values()];
 }
@@ -74,7 +81,13 @@ export type PackFile = { pack: ScenarioPack; error?: undefined } | { pack?: unde
 /** Reads a pack somebody made. Nothing of it is trusted, and nothing is kept yet. */
 export function readPackFile(text: string): PackFile {
   if (text.length > PACK_FILE_MAX) return { error: 'size' };
-  const { pack, error } = parseScenario(text);
+  let read: ReturnType<typeof parseScenario>;
+  try {
+    read = parseScenario(text);
+  } catch {
+    return { error: 'broken' }; // lists nested so deep that nothing can copy them
+  }
+  const { pack, error } = read;
   if (!pack) return { error: 'broken', detail: error };
   return isUnfinished({ pack, faults: faultsOf(pack) }) ? { error: 'unplayable' } : { pack };
 }
@@ -117,9 +130,10 @@ export function activateCustomScenario(pack: ScenarioPack, chapter = 0): string 
       if (isGameKey(key) && !NAMES.test(key)) continue;
       // (a villager's words still to be written: better a silence than the vale's)
       const en = val.en || val.fr || (SAID.test(key) ? '…' : '');
-      if (en) {
-        words.en[key] = en;
-        words.fr[key] = val.fr || en;
+      // (a title or briefing never written: its key would be shown)
+      if (en || key.startsWith(`quest.${id}.`)) {
+        words.en[key] = en || (key.endsWith('.title') ? ch.quest.id : '');
+        words.fr[key] = val.fr || words.en[key];
       }
     }
   }

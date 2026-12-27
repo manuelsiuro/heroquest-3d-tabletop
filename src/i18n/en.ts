@@ -2333,6 +2333,7 @@ export const en = {
   'act.depart': 'Leave',
   'tip.talk': 'Talk with the villager next to you (free).',
   'tip.depart': 'The whole company goes back to the map.',
+  'tip.departOn': 'The whole company goes on its way.',
   'tip.folk': '{title}. Walk up to them to talk.',
   'tip.folkPlain': 'Walk up to them to talk.',
   'talk.none': 'They nod to you, and have nothing to say.',
