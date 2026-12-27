@@ -46,7 +46,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figures: `figureAssets.ts` loads and frees them, `gltfRig.ts` plays them, with `rigParts` and `rigShader`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), the room pieces, a file each (`barrel`, `chandelier`, `lever`, `statue`, `bridge`, `bonePile`, `ritualCircle`), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
@@ -168,7 +168,7 @@ models, and the names players will see, are original.
 - `tests/catalogue.test.ts` checks the links, the names and every file.
 - `catalogueUrl` (`src/lib/catalogueUrl.ts`) gives a file's address, with a hash of its content in
   a build, so a rebuilt model is fetched again. A game loads only the creatures it has (`gameFigures`), and those the
-  next one does not use are freed (`forgetCreatures`, `models/gltfRig.ts`, from `FigureGate`).
+  next one does not use are freed (`forgetCreatures`, `models/figureAssets.ts`, from `FigureGate`).
 
 ## Settings and rooms
 
@@ -305,8 +305,8 @@ shared cards plus two per setting), and the first step into a room may bring an 
 omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D side is
 `scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
 light and ash follow the tide) and the set pieces: `models/terrainPieces.ts` (the mine cart,
-rails and vents), `models/furnishPieces.ts` (shrines, portcullises) and `models/setpieces.ts`
-(the room pieces), previewed in the dev dashboard's Set pieces.
+rails and vents), `models/furnishPieces.ts` (shrines, portcullises) and
+a file for each room piece (`models/barrel.ts`…), previewed in the dev dashboard's Set pieces.
 
 ## Places beyond the dungeon
 
@@ -328,7 +328,7 @@ offers three to choose from, or none. From the second quest on, a few monsters c
 raise portcullises, statues to shove (into a chasm, to fill it) and rope bridges to cut.
 Monsters have ways of their own: skeletons rise again unless burnt or blessed, ghouls lie in
 wait by sarcophagi, hounds hunt in packs and cultists perform rituals. The rules sit in the
-engine; the 3D side is `scene/pieces.ts` with the models of `models/setpieces.ts`, and the
+engine; the 3D side is `scene/pieces.ts` with a model file each in `models/`, and the
 choice of trinket is `ui/hud/TrinketOffer.tsx`.
 
 ## Camp, traders and what each game draws
