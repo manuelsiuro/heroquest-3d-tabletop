@@ -53,6 +53,8 @@ function exploredBox(s: GameState): Box {
   return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
+const diamond = (r: number): Array<[number, number]> => [[0, -r], [r, 0], [0, r], [-r, 0]];
+
 /**
  * Draws what the company has explored, as a plan: rooms and corridors, the walls and doors they
  * know, the heroes, the foes in sight and the way out once seen. Pure: the state in, pixels out.
@@ -130,6 +132,17 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
       g.stroke();
     }
   };
+  /** A figure around the middle of a tile. */
+  const shape = (x: number, y: number, points: Array<[number, number]>, fill: string, ring: string, width: number) => {
+    g.beginPath();
+    for (const [dx, dy] of points) g.lineTo((x + 0.5) * cell + dx, (y + 0.5) * cell + dy);
+    g.closePath();
+    g.fillStyle = fill;
+    g.fill();
+    g.lineWidth = Math.max(1, width);
+    g.strokeStyle = ring;
+    g.stroke();
+  };
   // the way out, once seen
   if (q.exit && seen(q.exit[1] * b.w + q.exit[0])) {
     const [ex, ey] = q.exit;
@@ -151,42 +164,13 @@ function drawLevelMap(cv: HTMLCanvasElement, s: GameState, cell: number, box: Bo
     if (st.status !== 'open') continue;
     const [x, y] = sidequestSpot(s, q, def);
     if (def.kind === 'champion' ? !vis[y * b.w + x] : !seen(y * b.w + x)) continue;
-    const r = cell * 0.46;
-    g.beginPath();
-    g.moveTo((x + 0.5) * cell, (y + 0.5) * cell - r);
-    g.lineTo((x + 0.5) * cell + r, (y + 0.5) * cell);
-    g.lineTo((x + 0.5) * cell, (y + 0.5) * cell + r);
-    g.lineTo((x + 0.5) * cell - r, (y + 0.5) * cell);
-    g.closePath();
-    g.fillStyle = SIDE;
-    g.fill();
-    g.lineWidth = Math.max(1, cell / 8);
-    g.strokeStyle = '#1a120c';
-    g.stroke();
+    shape(x, y, diamond(cell * 0.46), SIDE, '#1a120c', cell / 8);
   }
   // foes in sight now (triangles for colorblind clarity, larger diamonds for bosses)
   for (const m of s.monsters) {
     if (!m.alive || !vis[m.y * b.w + m.x]) continue;
-    const cx = (m.x + 0.5) * cell;
-    const cy = (m.y + 0.5) * cell;
     const r = cell * (m.boss ? 0.44 : 0.34);
-    g.beginPath();
-    if (m.boss) {
-      g.moveTo(cx, cy - r);
-      g.lineTo(cx + r, cy);
-      g.lineTo(cx, cy + r);
-      g.lineTo(cx - r, cy);
-    } else {
-      g.moveTo(cx, cy - r);
-      g.lineTo(cx + r * 0.9, cy + r * 0.78);
-      g.lineTo(cx - r * 0.9, cy + r * 0.78);
-    }
-    g.closePath();
-    g.fillStyle = FOE;
-    g.fill();
-    g.lineWidth = Math.max(1, cell / 10);
-    g.strokeStyle = '#1a0a06';
-    g.stroke();
+    shape(m.x, m.y, m.boss ? diamond(r) : [[0, -r], [r * 0.9, r * 0.78], [-r * 0.9, r * 0.78]], FOE, '#1a0a06', cell / 10);
   }
   // the company
   for (const h of s.heroes) if (h.alive && h.x >= 0) dot(h.x, h.y, cell * 0.4, HEROES[h.cls].color, h.id === s.active ? '#fff3d6' : '#1a120c');
