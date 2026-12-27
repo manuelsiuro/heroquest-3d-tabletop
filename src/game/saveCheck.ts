@@ -8,7 +8,7 @@ import type { Signature } from '../content/bestiary/traits';
 import { BLESSING_IDS } from '../content/blessings';
 import { BOND, BOND_DEEDS, PAIR_IDS } from '../content/bonds';
 import { BOSS, type MoveId, moveOf, MOVES } from '../content/bosses';
-import { MAX_WOUNDS } from '../content/difficulty';
+import { LESSONS, MAX_WOUNDS } from '../content/difficulty';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { isRelic, RELICS } from '../content/finds/legends';
@@ -35,7 +35,7 @@ import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
 import type { Bonds, QuestBonds } from '../engine/bonds';
 import { echoed } from '../engine/echoes';
-import { risen, type Campaign, type LogDates } from '../engine/campaign';
+import { risen, type Campaign, type LogDates, type OwnChoice } from '../engine/campaign';
 import type { Pouch } from '../engine/pouch';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
@@ -213,6 +213,12 @@ const isQuest = (id: string): boolean => {
   }
 };
 
+/** The choices heroes made alone; only told on the results, so one that makes no sense is left out. */
+function mendOwnWay(v: unknown): OwnChoice[] | undefined {
+  const took = list(v).filter((o): o is OwnChoice => isRaw(o) && oneOf(HERO_ORDER, o.cls) && (oneOf(RISE_STATS, o.gain) || oneOf(classTalents(o.cls), o.gain)));
+  return took.length ? took : undefined;
+}
+
 /** A saved campaign the game can go on with, or null: it is not one. A sound one comes back as it was. */
 export function mendCampaign(raw: unknown): Campaign | null {
   if (!isRaw(raw) || raw.v !== 2 || !Array.isArray(raw.party) || !Array.isArray(raw.completed)) return null;
@@ -245,6 +251,8 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.bonds !== undefined) put(c, 'bonds', mendBonds(c.bonds));
   if (c.pouch !== undefined) put(c, 'pouch', mendPouch(c.pouch));
   if (c.past !== undefined) c.past = count(c.past);
+  if (c.lessons !== undefined) put(c, 'lessons', Math.min(LESSONS.most, count(c.lessons)) || undefined);
+  if (c.ownWay !== undefined) put(c, 'ownWay', mendOwnWay(c.ownWay));
   mendAgain(c);
   if (c.stories !== undefined) c.stories = list(c.stories).flatMap((x) => mendStory(x) ?? []);
   // (a company from before the campaign's levels: they come from what it won, and their choices wait)

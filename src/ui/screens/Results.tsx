@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { aftermath, questT, reckoningName } from '../text';
 import { cycleOf, cyclePay, oathPay, questPay } from '../../content/reckoning';
+import { LESSONS } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
@@ -21,7 +22,7 @@ import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
 import { RelicsWoken } from './results/RelicsWoken';
 import { TrophiesGained } from './results/TrophiesGained';
-import { BondsGained, BookGains, CompanyFeats, LevelGained } from './results/parts';
+import { BondsGained, BookGains, CompanyFeats, LevelGained, OwnChoices } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -94,6 +95,7 @@ export function Results({
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
   useVoice(words);
+  const { lessons = 0 } = campaign;
   const reward = questPay(q.reward, end.state);
   // what of it the Reckoning and its oaths brought
   const more = [['result.reckoning', cyclePay(end.state)], ['result.oaths', oathPay(end.state.oaths)]] as const;
@@ -144,6 +146,7 @@ export function Results({
               {story && <h2 className="mb-1 font-display text-[0.78rem] font-bold tracking-[0.06em] text-[#7d2c0c] uppercase">{t('result.story')}</h2>}
               <p className={`text-[1rem] leading-relaxed [@media(max-height:520px)]:text-[0.92rem] [@media(max-height:520px)]:leading-snug ${story ? '' : 'text-center text-balance'}`}>{t(words, { n: reward })}</p>
               {story && <p className="mt-1.5 border-t border-[#7d2c0c]/30 pt-1.5 text-[0.9rem] font-bold text-[#6b2a10]">{t(custom ? 'result.customWon' : 'result.share', { n: reward })}</p>}
+              {!end.won && lessons > (before.lessons ?? 0) && <p className="mt-1.5 border-t border-[#7d2c0c]/30 pt-1.5 text-[0.9rem] font-bold text-[#6b2a10]">{t('result.lesson', { n: lessons, max: LESSONS.most, ease: Math.round(lessons * LESSONS.ease * 100) })}</p>}
               {end.won && !custom && more.map(([key, share]) => share > 0 && (
                 <p key={key} className="text-[0.86rem] text-[#6b2a10]">{t(key, { n: Math.round(q.reward * share), name: reckoningName(cycleOf(end.state)) })}</p>
               ))}
@@ -172,6 +175,7 @@ export function Results({
           </div>
           <div className={half}>
             {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
+            {end.won && !custom && <OwnChoices campaign={campaign} />}
             {end.won && !custom && <RelicsWoken woken={wokenSince(before.party, end.state.heroes)} />}
             {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
             {end.won && !custom && <TrophiesGained end={end.state} campaign={campaign} />}

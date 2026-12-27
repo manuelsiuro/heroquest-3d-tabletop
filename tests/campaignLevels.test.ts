@@ -1,7 +1,7 @@
 // The campaign's levels: what earns one, the choice each asks for, the two paths of talents and their
 // capstones, taking the choices back, old saves; then the talents' rules in play.
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, STAT_CAP_IN_ALL, TALENT, TALENT_PATHS, classTalents } from '../src/content/growth';
+import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, OWN_WAY, STAT_CAP_IN_ALL, TALENT, TALENT_PATHS, classTalents } from '../src/content/growth';
 import { HEROES } from '../src/content/heroes';
 import { delveId } from '../src/content/delve/spec';
 import { questById, QUESTS } from '../src/content/quests';
@@ -88,6 +88,33 @@ describe('levels', () => {
     const h = { cls: 'ranger' as const, level: 10, talents: [], rises: Array(CAMPAIGN.cap.move).fill('move') };
     expect(nextChoice({ ...h, talents: classTalents('ranger').slice(0, 1) })).toMatchObject({ kind: 'talent' });
     expect(nextChoice({ ...h, talents: classTalents('ranger').slice(0, 4) })!.options).toEqual(['body', 'mind']);
+  });
+});
+
+describe('choices left waiting', () => {
+  it('may be so many; past that a victory has each hero make the oldest alone, and it is told until the next one', () => {
+    let c = newCampaign();
+    for (const q of QUESTS.slice(0, CAMPAIGN.waits)) c = beat(c, q.id);
+    expect(of1(c, 'ranger')).toMatchObject({ level: 1 + CAMPAIGN.waits });
+    expect(choicesDue(of1(c, 'ranger'))).toHaveLength(CAMPAIGN.waits);
+    expect(c.ownWay).toBeUndefined();
+    // one hero's are made: that one is left alone
+    c = makeChoices({ ...c, party: c.party.filter((h) => h.cls === 'sellsword') }).party.reduce((all, h) => ({ ...all, party: all.party.map((o) => (o.cls === h.cls ? h : o)) }), c);
+    c = beat(c, QUESTS[CAMPAIGN.waits].id);
+    expect(c.ownWay).toEqual(HERO_ORDER.filter((cls) => cls !== 'sellsword').map((cls) => ({ cls, gain: OWN_WAY[cls].rises[0] })));
+    expect(of1(c, 'ranger').rises).toEqual([OWN_WAY.ranger.rises[0]]);
+    expect(choicesDue(of1(c, 'ranger'))).toEqual([3, 4]);
+    expect(mendCampaign(JSON.parse(JSON.stringify(c)))).toEqual(c);
+    c = beat(makeChoices(c), QUESTS[CAMPAIGN.waits + 1].id);
+    expect(c.ownWay).toBeUndefined();
+  });
+
+  it('each hero’s own way fills every level there is', () => {
+    const c = makeChoices({ ...newCampaign(), party: newCampaign().party.map((h) => ({ ...h, level: CAMPAIGN.maxLevel })) });
+    for (const h of c.party) {
+      expect(nextChoice(h)).toBeNull();
+      expect(h.talents).toEqual(OWN_WAY[h.cls].talents);
+    }
   });
 });
 

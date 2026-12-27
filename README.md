@@ -109,7 +109,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A rarer belt item or a valuable | as any belt item, and `RARE_BELT_ITEMS` (`content/items.ts`); `VALUABLE_GOLD` (`content/chests.ts`) | `RARE_ITEM_MODELS` (`render/models/treasure.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
 | A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/foeWays.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/delve/upgrades.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `checkSidequests` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`bot/goals.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
-| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; the bot's taste in `BUILDS` (`bot/botCamp.ts`) |
+| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; the bot's taste in `OWN_WAY` (`content/growth.ts`), which is also what a hero left to choose alone takes |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A card or a line of the epilogue | `EPILOGUE` (`content/ending.ts`): its place and hour, whose face, and its lines with the facts they need (the first match is told; the last of a card's first list needs none) | `epilogue.<card>` and `epilogue.<card>.<line>` texts |
@@ -392,10 +392,10 @@ Between quests the company is at its camp (`ui/screens/Campaign.tsx`); **the tra
 
 | Trader | Deals in | Also |
 | --- | --- | --- |
-| Smith | arms and armour | forges a rune on a weapon or body armour, up to two on a find worn there |
+| Smith | arms and armour | forges a rune on a weapon or body armour, up to three on a find worn there (the third, for trophies too) |
 | Apothecary | remedies and throws | treats wounds, sells blessings |
 | Jeweller | jewels, gems, valuables | |
-| Scribe | staves, wands, scrolls, evokers | forges the arcanist's focus (twice), changes schools of magic |
+| Scribe | staves, wands, scrolls, evokers | forges the arcanist's focus (three times, the last for trophies too), changes schools of magic |
 | Peddler | a little of everything | the one met at a Deep Vaults stair |
 
 The smith, the jeweller and the scribe also make **finds to order** (`content/orders.ts`, `engine/orders.ts`,
@@ -860,10 +860,11 @@ deaths per quest; the third word, for either script, is what the company did in 
 `tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
 of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
 `bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
-[campaigns] [--kits]` plays the whole campaign with one kept company, finds and trade included,
+[campaigns] [--jobs=8] [--kits]` plays the whole campaign with one kept company, finds and trade included,
 prints a table per quest, and with `--kits` writes `bot/kits.json` and `src/content/companies.json` anew (do so after changing
 rewards, prices or foes). `--cycles=3` has each company play three Reckonings (aim: 85 to 95% of the chapters at the
-first try, 45 to 65% of the finale), `--oaths=lamp,cup` under oaths. The ordinary foes harden with the quest's order (`HARDENED`,
+first try, 45 to 65% of the finale), `--oaths=lamp,cup` under oaths, `--plain` by a player who
+makes little of what they have (`plainCamp`, `bot/botCamp.ts`), `--difficulty=story`. The ordinary foes harden with the quest's order (`HARDENED`,
 `content/elites.ts`).
 The level editor's simulation plays a scenario's chapters the same way (`editor/runtime/campaignSimulator.ts`),
 by the rules of `src/scenario/run.ts` between them.
@@ -875,7 +876,8 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 - **Levels** (`CAMPAIGN`, `content/growth.ts`; `companyLevel`, `risen`, `choose` in `engine/campaign.ts`): one for
   each chapter won for the first time and one for two of the vale's quests, from 1 to 10. Each asks every hero for
   one choice (`nextChoice`), kept for good in `PartyHero.rises` and `talents`: +1 Body, Mind or movement (each up to
-  a cap), or a talent at levels 3, 5, 7 and 9. A choice put off waits (`ui/camp/LevelUp.tsx`); the scribe gives a hero
+  a cap), or a talent at levels 3, 5, 7 and 9. A choice put off waits (`ui/camp/LevelUp.tsx`), up to `CAMPAIGN.waits` of them: past that a victory
+  has the hero make the oldest alone (`settled`, `OWN_WAY`; `Campaign.ownWay` tells the results). The scribe gives a hero
   every choice back for gold (`retrain`). An old save gets the levels its victories earned (`game/saveCheck.ts`).
 - **Talents** (`TALENT_PATHS`): each class has two paths of four; the last of a path changes a rule and asks for two
   others of it. `npx tsx scripts/dev/pathWins.ts [seeds] [quest orders] [class]` plays the late quests along each path.
@@ -916,6 +918,9 @@ What one company did, promised and was told of, over the camp, the map or a ques
 - **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`, and `downRounds` in
   `content/difficulty.ts`): a hero at 0 Body can be helped
   up by an ally beside them for a few rounds, fewer after each fall.
+- **Hard lessons** (`LESSONS`, `content/difficulty.ts`; `Campaign.lessons`): each defeat in a chapter not won yet takes a share
+  off what foes gain as the campaign goes on (`sharpness`, `content/elites.ts`), up to four, none on Grimdark. Story takes a
+  larger share off from the start (`foeShare`).
 - **Difficulty can change at the camp** (`setDifficulty`, `engine/campaign.ts`), from the next quest on. The campaign remembers
   the easiest one it won on (`easiest`): the Grimdark deed asks for every quest on Grimdark.
 - **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.

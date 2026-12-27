@@ -21,7 +21,7 @@ import { boardOf, furnitureTiles } from './board';
 import { isRune, ownsFind } from './finds/carry';
 import { leanOf } from './finds/sets';
 import { rationed, traderStock } from './market';
-import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
+import type { ChestDef, Difficulty, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
 
 export interface Cast {
   monsters: MonsterPlacement[];
@@ -48,7 +48,7 @@ export function bandOf(q: QuestDef, m: MonsterPlacement): string {
   return tile === ',' ? '.' : tile;
 }
 
-export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number, again: Again = {}): Cast {
+export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number, again: Again & { difficulty?: Difficulty } = {}): Cast {
   const r = rng(hashStr(`${q.id}:${seed}:cast`));
   const written = !isDelve(q.id);
   const answer = answerOf(again);
@@ -97,7 +97,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
     hardenAgain(monsters, answer, q.order, r, sharpness(again));
   } else if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss), sharpness(again));
   // a place of the vale is played at any time: all its foes answer how far the company has come
-  else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss));
+  else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss), sharpness(again));
   if (!written) {
     const borne = findsBorne(party);
     reinforce(q, monsters, borne * DELVE_ANSWER.more, r);

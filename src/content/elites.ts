@@ -1,5 +1,5 @@
-import type { MonsterPlacement } from '../engine/types';
-import { LESSONS } from './difficulty';
+import type { Difficulty, MonsterPlacement } from '../engine/types';
+import { DIFFICULTY_DEFS, difficultyOf, LESSONS } from './difficulty';
 import { answerAt, RECKONING, type Again, type Answer } from './reckoning';
 import { FINDS } from './finds/finds';
 import { slotOf } from './finds/powers';
@@ -46,8 +46,8 @@ export const HARDENED = {
   boss: [0, 0, 1, 2, 3, 3, 4, 5, 6, 8],
 };
 
-/** The share of what a chapter's foes gain that is left after the company's hard lessons. */
-export const sharpness = ({ lessons = 0 }: Again): number => 1 - LESSONS.ease * Math.min(LESSONS.most, lessons);
+/** The share of what foes gain that is left on this difficulty, after the company's hard lessons. */
+export const sharpness = ({ lessons = 0, difficulty }: Again & { difficulty?: Difficulty }): number => DIFFICULTY_DEFS[difficultyOf(difficulty)].foeShare * (1 - LESSONS.ease * Math.min(LESSONS.most, lessons));
 
 /** Gives each foe `atk` more attack dice (none past `max`) and `body` more Body, in place. */
 function harden(foes: readonly MonsterPlacement[], atk: number, body: number, max: number, r: Rand) {

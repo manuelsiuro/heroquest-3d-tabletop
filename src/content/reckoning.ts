@@ -55,7 +55,7 @@ export const RECKONING = {
   /** Past level 10 the company gains a level each time it has won this many chapters of a Reckoning. */
   levelEvery: 5,
   /** The most dice a foe's attack is raised to. */
-  maxAtk: 10,
+  maxAtk: 12,
 };
 
 /** How much harder a Reckoning is: each pair at the first chapter and at the last, and in between by even steps. */
@@ -82,9 +82,9 @@ export interface Answer {
 
 /** For the second, the third and the fourth. */
 const ANSWERS: readonly Answer[] = [
-  { atk: [5.3, 4.2], body: [4.2, 3.6], bossAtk: [2, 1], bossBody: [10, 14], finale: { atk: 3, body: 1, king: 26 }, elites: [0.3, 0.25], room: [4.5, 2.6], more: [1.3, 0.1], named: 0.4, depth: 1 },
-  { atk: [5.7, 4.2], body: [5, 4], bossAtk: [2, 1], bossBody: [12, 17], finale: { atk: 5, body: 3.4, king: 46 }, elites: [0.35, 0.3], room: [4.8, 2.5], more: [1.4, 0.05], named: 0.5, depth: 2 },
-  { atk: [6.1, 4.8], body: [5.4, 4.3], bossAtk: [2, 2], bossBody: [14, 20], finale: { atk: 5.5, body: 4, king: 52 }, elites: [0.4, 0.35], room: [5, 2.6], more: [1.6, 0.1], named: 0.6, depth: 2 },
+  { atk: [5.6, 5.2], body: [4.2, 3.6], bossAtk: [2, 1], bossBody: [8, 10], finale: { atk: 3, body: 1, king: 16 }, elites: [0.3, 0.25], room: [4.5, 2.6], more: [1.3, 0.4], named: 0.4, depth: 1 },
+  { atk: [6.4, 5.8], body: [5, 4.2], bossAtk: [2, 1], bossBody: [9, 12], finale: { atk: 5, body: 2, king: 22 }, elites: [0.35, 0.3], room: [4.8, 2.5], more: [1.5, 0.4], named: 0.5, depth: 2 },
+  { atk: [6.8, 6.2], body: [5.4, 4.4], bossAtk: [2, 2], bossBody: [10, 14], finale: { atk: 5.4, body: 2.4, king: 26 }, elites: [0.4, 0.35], room: [5, 2.6], more: [1.7, 0.45], named: 0.6, depth: 2 },
 ];
 
 export const cycleOf = (a: Again): number => a.cycle ?? 1;

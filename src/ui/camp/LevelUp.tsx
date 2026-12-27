@@ -133,6 +133,7 @@ function Moment({ h, choice, others, onPick, onLater }: { h: PartyHero; choice: 
         {after > 0 && <span className="text-[#cdbb98] italic"> {t('rise.left', { n: after })}.</span>}
       </p>
       {talent ? <TalentPaths h={{ cls: h.cls, level: h.level, talents: h.talents }} choosing sel={sel as TalentId | null} onSel={setSel} /> : <Stats h={h} sel={sel as RiseStat | null} onSel={setSel} />}
+      <p className="mt-3 text-[0.8rem] leading-snug text-[#a08f74]">{t('rise.wait', { n: CAMPAIGN.waits, hero })}</p>
       {others.length > 1 && (
         <p className="mt-3 text-center text-[0.8rem] text-[#a08f74]">
           {t('rise.who', { heroes: others.map((c) => t(`hero.${c}.name`)).join(', ') })}

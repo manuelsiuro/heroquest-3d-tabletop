@@ -10,6 +10,7 @@ import type { QuestMark } from '../../render/title';
 import { BlessingChip } from '../camp/BlessingChip';
 import { CampCompany } from '../camp/CampCompany';
 import { CampfireButton } from '../camp/Campfire';
+import { LessonsChip } from '../camp/LessonsChip';
 import { ChoicesButton } from '../camp/ChoicesButton';
 import { QuestChips, QuestList } from '../camp/QuestPicker';
 import { QuestSheet } from '../camp/QuestSheet';
@@ -105,8 +106,9 @@ export function CampaignScreen(props: {
     </div>
   );
 
-  const carried = (c.blessing || c.pouch) && (
+  const carried = (c.blessing || c.pouch || c.lessons) && (
     <>
+      {c.lessons && <LessonsChip n={c.lessons} />}
       {c.blessing && <BlessingChip id={c.blessing} />}
       <PouchChip campaign={c} onOrders={props.onMarket} />
     </>

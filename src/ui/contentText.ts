@@ -45,7 +45,7 @@ export function spellDesc(id: SpellId): string {
 export function difficultyDesc(d: Difficulty): string {
   const r = DIFFICULTY_DEFS[d];
   const pay = Math.round((r.rewardMult - 1) * 100);
-  return t(`difficulty.${d}.desc`, { body: r.heroBodyBonus, down: r.downRounds, dread: r.startDread, less: -pay, more: pay });
+  return t(`difficulty.${d}.desc`, { body: r.heroBodyBonus, down: r.downRounds, dread: r.startDread, less: -pay, more: pay, foes: Math.round((1 - r.foeShare) * 100) });
 }
 
 export function itemDesc(id: ItemId): string {

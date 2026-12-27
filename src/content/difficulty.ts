@@ -9,6 +9,8 @@ export interface DifficultyDef {
   dreadEvery: number;
   /** Multiplier applied to monster elite spawn chance. */
   eliteMult: number;
+  /** The share of what the foes of the chapters and of the vale gain as a campaign goes on (HARDENED in ./elites.ts, ANSWERS in ./reckoning.ts). */
+  foeShare: number;
   /** Starting Ash Tide dread value on non-tutorial quests. */
   startDread: number;
   /** Multiplier applied to quest completion gold reward. */
@@ -27,6 +29,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
     freeDraught: true,
     dreadEvery: 2,
     eliteMult: 0.5,
+    foeShare: 0.4,
     startDread: 0,
     rewardMult: 0.85,
     woundsOnFall: false,
@@ -38,6 +41,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
     freeDraught: false,
     dreadEvery: 1,
     eliteMult: 1,
+    foeShare: 1,
     startDread: 0,
     rewardMult: 1,
     woundsOnFall: false,
@@ -49,6 +53,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
     freeDraught: false,
     dreadEvery: 1,
     eliteMult: 1.5,
+    foeShare: 1,
     startDread: 2,
     rewardMult: 1.25,
     woundsOnFall: true,
@@ -59,8 +64,7 @@ export const DIFFICULTY_DEFS: Record<Difficulty, DifficultyDef> = {
 
 /**
  * Hard lessons: each defeat in a chapter not won yet teaches the company its foes, for the rest of the
- * campaign. What the chapters' foes gained to answer it (HARDENED in ./elites.ts, ANSWERS in ./reckoning.ts)
- * shrinks by `ease` for each lesson. None on Grimdark.
+ * campaign. What foes gain as it goes on (`foeShare`) shrinks by `ease` for each lesson. None on Grimdark.
  */
 export const LESSONS = { most: 4, ease: 0.2 };
 

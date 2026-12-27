@@ -8,12 +8,12 @@ import { slotOf } from '../src/content/finds/powers';
 import { QUESTS, questById } from '../src/content/quests';
 import { ROAD, ROAD_IDS, ROAD_OPTIONS, roadOption } from '../src/content/road';
 import { SKILL } from '../src/content/skills';
-import { bless, canBless, companyGold, finishQuest, forgeUpgrade, newCampaign, type Campaign } from '../src/engine/campaign';
+import { bless, canBless, cannotForge, companyGold, finishQuest, forgeUpgrade, newCampaign, type Campaign } from '../src/engine/campaign';
 import { damageHero } from '../src/engine/combat';
 import { roundsLeft } from '../src/engine/downed';
 import { heroStatParts } from '../src/engine/stats';
 import { putOnFind, receiveFind, wearable } from '../src/engine/finds/carry';
-import { canForge, forgeCost } from '../src/engine/gear';
+import { canForge, forgeCost, forgeTrophies, MASTER_TROPHIES } from '../src/engine/gear';
 import { heroAtk, heroDef, heroRanged } from '../src/engine/stats';
 import { cannotChoose, chooseRoad, roadGold } from '../src/engine/road';
 import { createGame } from '../src/engine/state';
@@ -22,7 +22,7 @@ import type { HeroClass, TalentId } from '../src/engine/types';
 import { ASHGATE } from './fixtures/quests';
 import { ctxOf, endRound, hero, kinds, of, ok, place, revive, sandbox } from './helpers';
 
-const rich = (gold = 3000): Campaign => {
+const rich = (gold = 5000): Campaign => {
   const c = newCampaign();
   return { ...c, started: 7, party: c.party.map((h) => ({ ...h, gold })) };
 };
@@ -93,7 +93,7 @@ describe('talents of the campaign', () => {
 });
 
 describe('runes on finds', () => {
-  it('a find worn in the hand takes two, dearer each time, for its bearer alone', () => {
+  it('a find worn in the hand takes three, dearer each time, for its bearer alone; the master’s asks for trophies too', () => {
     let c = rich();
     const h0 = structuredClone(c.party[0]);
     const blade = FIND_IDS.find((id) => slotOf(FINDS[id]) === 'weapon' && wearable(h0.cls, id))!;
@@ -107,6 +107,20 @@ describe('runes on finds', () => {
     expect(forgeCost(c.party[0], 'weaponRune')).toBeGreaterThan(first);
     c = forgeUpgrade(c, h0.cls, 'weaponRune');
     expect(heroAtk(c.party[0])).toBe(heroAtk(h0) + 2);
+    expect(forgeTrophies(c.party[0], 'weaponRune')).toBe(MASTER_TROPHIES);
+    // fittings are no trophies
+    for (const held of [undefined, { fitting: 30, bone: MASTER_TROPHIES - 1 }]) {
+      const poor = held ? { ...c, pouch: { held, filled: [] } } : c;
+      expect(cannotForge(poor, c.party[0], 'weaponRune')).toBe('forge.noTrophies');
+      expect(forgeUpgrade(poor, h0.cls, 'weaponRune')).toBe(poor);
+    }
+    const { gold } = c.party[0];
+    const cost = forgeCost(c.party[0], 'weaponRune');
+    c = forgeUpgrade({ ...c, pouch: { held: { bone: 8, claw: 5, fitting: 1 }, filled: ['tidefork'] } }, h0.cls, 'weaponRune');
+    // (from the kinds there are most of)
+    expect(c.pouch).toEqual({ held: { bone: 1, claw: 2, fitting: 1 }, filled: ['tidefork'] });
+    expect(c.party[0].gold).toBe(gold - cost);
+    expect(heroAtk(c.party[0])).toBe(heroAtk(h0) + 3);
     expect(canForge(c.party[0], 'weaponRune')).toBe('shop.owned');
   });
 });

@@ -2,6 +2,7 @@ import { ManaCost } from '../hud/Mana';
 import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
 import { BOSS } from '../../content/bosses';
+import { LESSONS } from '../../content/difficulty';
 import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
 import { GUARD, TOGETHER } from '../../content/guard';
 import { DOWNED } from '../../content/downed';
@@ -247,7 +248,8 @@ function Company() {
   return (
     <>
       <Section title={t('logbook.title')} body={t('help.logbook.body')} />
-      <Section title={t('help.talents.title')} body={t('help.talents.body', { max: MAX_LEVEL, levels: CAMPAIGN.talentLevels.filter((l) => l <= MAX_LEVEL).join(', '), needs: CAPSTONE_NEEDS })} />
+      <Section title={t('help.talents.title')} body={t('help.talents.body', { max: MAX_LEVEL, levels: CAMPAIGN.talentLevels.filter((l) => l <= MAX_LEVEL).join(', '), needs: CAPSTONE_NEEDS, waits: CAMPAIGN.waits })} />
+      <Section title={t('help.lessons.title')} body={t('help.lessons.body', { ease: LESSONS.ease * 100, max: LESSONS.most })} />
       <div className="mb-4 grid gap-2 sm:grid-cols-2">
         {HERO_ORDER.map((cls) => (
           <section key={cls} className="f-socket p-3">

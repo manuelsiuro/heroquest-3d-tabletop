@@ -1,8 +1,9 @@
 // What a difficulty and a delve's mutators change: Body, dread, wounds, sight, elites and the reward.
 import { describe, expect, it } from 'vitest';
-import { DIFFICULTY_DEFS, MAX_WOUNDS, MUTATOR_DEFS, rewardMultiplier, WOUND_HEAL_COST } from '../src/content/difficulty';
+import { DIFFICULTY_DEFS, LESSONS, MAX_WOUNDS, MUTATOR_DEFS, rewardMultiplier, WOUND_HEAL_COST } from '../src/content/difficulty';
 import { DREAD } from '../src/content/dread';
 import { HEROES } from '../src/content/heroes';
+import { delveId } from '../src/content/delve/spec';
 import { questById } from '../src/content/quests';
 import { boardOf } from '../src/engine/board';
 import { DEEDS } from '../src/content/deeds';
@@ -10,7 +11,7 @@ import { canHealWound, easiestOf, finishQuest, healWound, newCampaign, setDiffic
 import { tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
-import type { Difficulty, GameState } from '../src/engine/types';
+import type { Difficulty, GameState, QuestDef } from '../src/engine/types';
 import { mendCampaign } from '../src/game/saveCheck';
 import './fixtures/quests';
 
@@ -209,5 +210,38 @@ describe('a difficulty changed at the camp', () => {
     const grim = won(newCampaign(undefined, 'grimdark'), 'ashgate');
     const s = createGame(questById('vale.alderwick@1'), grim.party, 5, { difficulty: 'story' });
     expect(easiestOf(finishQuest(grim, { ...s, phase: 'won' }, 0))).toBe('grimdark');
+  });
+});
+
+describe('hard lessons', () => {
+  const lost = (c: Campaign, id: string, difficulty?: Difficulty) => finishQuest(c, { ...createGame(questById(id), c.party, 1, { difficulty }), phase: 'lost' }, 0);
+
+  it('one for each defeat in a chapter not won yet, up to the most; none on Grimdark, in the vale or in the Deep Vaults', () => {
+    let c = newCampaign();
+    for (let n = 1; n <= LESSONS.most + 1; n++) {
+      c = lost(c, 'lanterns');
+      expect(c.lessons).toBe(Math.min(LESSONS.most, n));
+    }
+    expect(mendCampaign(JSON.parse(JSON.stringify(c)))).toEqual(c);
+    expect(mendCampaign({ ...c, lessons: 99 })!.lessons).toBe(LESSONS.most);
+    for (const [id, difficulty, completed] of [['lanterns', 'grimdark', []], ['lanterns', 'standard', ['lanterns']], ['vale.barrow@3', 'standard', []], [delveId({ size: 'long', floors: 1, floor: 0, seed: 1 }), 'standard', []]] as const) {
+      const before = { ...newCampaign(), completed: [...completed] };
+      expect(lost(before, id, difficulty), id).toBe(before);
+    }
+  });
+
+  it('foes gain less for each, and less on Story, of their Body, their dice and a boss’s Body', () => {
+    // (the fixture has no creatures of its own)
+    const throne: QuestDef = { ...questById('throne'), habitats: ['crypts', 'orbhall'] };
+    const sum = (opts: { lessons?: number; difficulty?: Difficulty; cycle?: number }) =>
+      Array.from({ length: 12 }, (_, seed) => createGame(throne, newCampaign().party, seed + 1, opts).monsters.reduce((n, m) => n + m.maxBody + m.atk, 0)).reduce((a, b) => a + b, 0);
+    for (const cycle of [undefined, 2]) {
+      const all = [0, 1, LESSONS.most].map((lessons) => sum({ lessons, cycle }));
+      expect(all[1]).toBeLessThan(all[0]);
+      expect(all[2]).toBeLessThan(all[1]);
+      expect(sum({ difficulty: 'story', cycle })).toBeLessThan(all[1]);
+    }
+    // (more of them are elites there)
+    expect(sum({ difficulty: 'grimdark', lessons: 0 })).toBeGreaterThanOrEqual(sum({}));
   });
 });

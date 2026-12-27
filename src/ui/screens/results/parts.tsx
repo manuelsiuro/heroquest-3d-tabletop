@@ -8,6 +8,7 @@ import { t } from '../../../i18n';
 import { DEED_ICON } from '../../camp/deedIcons';
 import { Icon } from '../../forge/icons';
 import { FramedPortrait } from '../../forge/parts';
+import { gainName, isTalent } from '../../contentText';
 import { TrinketBadge } from '../../forge/trinket';
 import { pairName } from '../../text';
 import type { QuestEnd } from '../game/useQuestPlay';
@@ -26,6 +27,20 @@ export function LevelGained({ before, after }: { before: readonly PartyHero[]; a
         <span className="block text-[0.82rem] text-[#cdbb98]">{t('rise.gainedMore')}</span>
       </span>
     </p>
+  );
+}
+
+/** The levels' choices left waiting too long: who made theirs alone with this victory, and what they took. */
+export function OwnChoices({ campaign }: { campaign: Campaign }) {
+  const own = campaign.ownWay;
+  if (!own) return null;
+  return (
+    <ul className="flex max-w-md flex-col gap-1">
+      {campaign.party.map(({ cls }) => {
+        const gains = own.filter((o) => o.cls === cls).map(({ gain }) => (isTalent(gain) ? gainName(gain) : `+1 ${t(`rise.${gain}`)}`));
+        return gains.length > 0 && <li key={cls} className="text-[0.86rem] leading-snug text-[#e8c27a] [text-shadow:0_2px_6px_#000]">{t('rise.own', { hero: t(`hero.${cls}.name`), gains: gains.join(', ') })}</li>;
+      })}
+    </ul>
   );
 }
 

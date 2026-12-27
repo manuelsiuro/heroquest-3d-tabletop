@@ -97,7 +97,7 @@ function play(c: Campaign, k: number, cycle: number, into: Played[]): { campaign
   const kits: PartyHero[][] = [];
   const won = QUESTS.every((q, quest) => {
     kits.push(c.party);
-    const { monsters } = castQuest(q, c.party, k * 100 + 1, c);
+    const { monsters } = castQuest(q, c.party, k * 100 + 1, { ...c, difficulty });
     const numbers = (of: (m: MonsterPlacement) => boolean) => {
       const foes = monsters.filter(of);
       return { n: foes.length, body: mean(foes.map((m) => m.body ?? MONSTERS[m.type].body)), atk: mean(foes.map((m) => m.atk ?? MONSTERS[m.type].atk)) };
