@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import type { Board } from '../../engine/board';
-import { DX, DY, type ChestState, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
+import { DX, DY, type ChestState, type DoorState, type GameState, type PropState, type QuestDef, type TrapType } from '../../engine/types';
 import { createChestKind } from '../models/treasure';
 import { createWaymark } from '../models/waymark';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap, type SecretDoorWalls } from '../models/props';
@@ -189,11 +189,12 @@ export class Furnishings {
     this.wallHung = this.wallHung.filter((o) => !gone.has(o));
   }
 
-  /** Adds a prop to the level and the frame's updates (and to the chunk being built). */
-  private place(prop: Prop) {
+  /** Adds a prop to the level and the frame's updates (and to the chunk being built); it shows once one of `tiles` was explored. */
+  private place(prop: Prop, tiles: number[]) {
     this.level.add(prop.root);
     this.live.push(prop);
     this.collect?.props.push(prop);
+    this.gate(prop.root, tiles);
   }
 
   private world(x: number, y: number) {
@@ -222,12 +223,11 @@ export class Furnishings {
     prop.root.position.copy(c);
     prop.root.rotation.y = (-rot * Math.PI) / 2;
     this.applyTallFade(prop.root);
-    this.place(prop);
+    const tiles: number[] = [];
+    for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) tiles.push(yy * b.w + xx);
+    this.place(prop, tiles);
     this.furniture.set(i, prop);
     this.collect?.furniture.push(i);
-    const ft: number[] = [];
-    for (let yy = f.y; yy < f.y + h; yy++) for (let xx = f.x; xx < f.x + w; xx++) ft.push(yy * b.w + xx);
-    this.gate(prop.root, ft);
     if (prop.light) {
       const entry = this.lights.add(prop.light, f.y * b.w + f.x, prop.root);
       if (f.type === 'brazier') this.lights.addBrazier(`f${i}`, entry, prop.root, s.kindled.includes(`f${i}`));
@@ -286,6 +286,15 @@ export class Furnishings {
     });
   }
 
+  /** Hangs a door or a portcullis in its doorway, between its two tiles. */
+  private hang(prop: Prop, { x, y, d }: DoorState, secret: boolean) {
+    const p = this.world(x, y);
+    prop.root.position.set(p.x + DX[d] * 0.5, 0, p.z + DY[d] * 0.5);
+    prop.root.rotation.y = d === 1 || d === 3 ? Math.PI / 2 : 0;
+    this.applyDoorCutaway(prop.root, secret);
+    this.place(prop, [y * this.b.w + x, (y + DY[d]) * this.b.w + x + DX[d]]);
+  }
+
   /** `furniture`: false on a big board (its chunks build their own). */
   private buildProps(s: GameState, furniture: boolean) {
     const b = this.b;
@@ -295,15 +304,9 @@ export class Furnishings {
       if (d.portcullis) {
         // an iron grille in the doorway, worked from a lever
         const g = createPortcullis(this.quality);
-        const p = this.world(d.x, d.y);
-        g.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
-        g.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
         g.setOpen(d.open);
-        this.applyDoorCutaway(g.root);
-        this.level.add(g.root);
+        this.hang(g, d, false);
         this.gates.set(d.id, g);
-        this.live.push(g);
-        this.gate(g.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
         continue;
       }
       const walls = d.secret ? this.secretDoorWalls(d.x, d.y, d.d) : undefined;
@@ -311,16 +314,10 @@ export class Furnishings {
       const worked = createWorkedDoor({ ...d, hint: q.doors[s.doors.indexOf(d)]?.hint }, this.quality, walls);
       if (worked) this.worked.set(d.id, worked);
       const prop = worked ?? createDoor(d.secret, this.quality, walls);
-      const p = this.world(d.x, d.y);
-      prop.root.position.set(p.x + DX[d.d] * 0.5, 0, p.z + DY[d.d] * 0.5);
-      prop.root.rotation.y = d.d === 1 || d.d === 3 ? Math.PI / 2 : 0;
       prop.root.userData.door = d.id;
       prop.setOpen(d.open);
-      this.applyDoorCutaway(prop.root, d.secret);
-      this.level.add(prop.root);
+      this.hang(prop, d, d.secret);
       this.doors.set(d.id, prop);
-      this.live.push(prop);
-      this.gate(prop.root, [d.y * b.w + d.x, (d.y + DY[d.d]) * b.w + d.x + DX[d.d]]);
     }
     for (const c of s.chests) this.chest(c);
     for (const p of s.props) {
@@ -331,19 +328,15 @@ export class Furnishings {
       const prop = createAltar();
       prop.root.position.copy(this.world(p.x, p.y));
       prop.setSealed(p.sealed);
-      this.level.add(prop.root);
+      this.place(prop, [p.y * b.w + p.x]);
       this.altars.set(p.id, prop);
-      this.live.push(prop);
-      this.gate(prop.root, [p.y * b.w + p.x]);
       this.lights.add(prop.light, p.y * b.w + p.x, prop.root);
     }
     if (q.exit) {
       const st = this.biome.open ? createWaymark() : createStairs();
       st.root.position.copy(this.world(q.exit[0], q.exit[1]));
       st.root.rotation.y = this.facing(q.exit[0], q.exit[1]);
-      this.level.add(st.root);
-      this.live.push(st);
-      this.gate(st.root, [q.exit[1] * b.w + q.exit[0]]);
+      this.place(st, [q.exit[1] * b.w + q.exit[0]]);
     }
   }
 
@@ -393,8 +386,7 @@ export class Furnishings {
         }
         t.root.position.copy(sp.pos);
         t.root.rotation.y = sp.rotY;
-        this.place(t);
-        this.gate(t.root, [sp.tile]);
+        this.place(t, [sp.tile]);
         this.wallHung.push(t.root);
         this.lights.add(t.light, sp.tile, t.root, 1);
         this.lights.addTorchFlame(t.root);
@@ -414,19 +406,18 @@ export class Furnishings {
       d.root.position.copy(sp.pos);
       d.root.position.y = WALL_DECOR_MOUNT_Y[kind] ?? 0.9;
       d.root.rotation.y = sp.rotY;
-      this.place(d);
-      this.gate(d.root, [sp.tile]);
+      this.place(d, [sp.tile]);
       this.wallHung.push(d.root);
       wallDecor++;
     }
   }
 
   /**
-   * Decor on free floor tiles (`area`: one chunk's). A chunk keeps clear of what the quest
+   * The floor tiles decor keeps off (`area`: for one chunk). A chunk keeps clear of what the quest
    * places at the start (as written, not as it stands now: no bones, no tide shrine, the
    * companion where it waits), so it looks the same however late, and however often, it is built.
    */
-  private scatterDecor(s: GameState, area: Area | null, r: () => number) {
+  private busyTiles(s: GameState, area: Area | null): Set<number> {
     const b = this.b;
     const q = this.q;
     const busy = new Set<number>();
@@ -440,6 +431,7 @@ export class Furnishings {
       (q.pieces ?? []).forEach((p) => (p.type === 'bridge' && p.tiles ? p.tiles : [[p.x, p.y]]).forEach(([x, y]) => mark(x, y)));
       if (q.companion) mark(q.companion.x, q.companion.y);
     } else {
+      for (let i = 0; i < b.w * b.h; i++) if (s.terrain[i]) busy.add(i);
       s.heroes.forEach((h) => mark(h.x, h.y));
       s.monsters.forEach((m) => mark(m.x, m.y));
       s.chests.forEach((c) => mark(c.x, c.y));
@@ -451,69 +443,59 @@ export class Furnishings {
     q.start.forEach(([x, y]) => mark(x, y));
     if (q.exit) mark(q.exit[0], q.exit[1]);
     if (!area && s.companion) mark(s.companion.x, s.companion.y);
-    const tiles: number[] = [];
-    if (area) {
-      for (let y = area.y0; y < area.y1; y++) for (let x = area.x0; x < area.x1; x++) tiles.push(y * b.w + x);
-    } else {
-      for (let i = 0; i < b.w * b.h; i++) if (b.solid[i] || s.terrain[i]) busy.add(i);
-      for (let i = 0; i < b.w * b.h; i++) tiles.push(i);
-    }
-    for (const i of tiles) {
-      const reg = b.region[i];
-      if (reg < 0 || busy.has(i) || (area && b.solid[i])) continue;
-      const chance = reg === 0 ? 0.06 : 0.11;
-      if (r() > chance) continue;
-      const pool = this.delve ? DELVE_FLOOR_DECOR[b.themes[reg]] : (ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR);
-      const kind = pool[Math.floor(r() * pool.length)];
-      const x = i % b.w;
-      const y = (i - x) / b.w;
-      const d = createDecor(kind, Math.floor(r() * 1e6));
-      const p = this.world(x, y);
-      // push towards the corner nearest a wall so figures stay readable
-      let ox = 0;
-      let oz = 0;
-      for (let dd = 0; dd < 4; dd++) {
-        const nx = x + DX[dd];
-        const ny = y + DY[dd];
-        if (nx < 0 || ny < 0 || nx >= b.w || ny >= b.h || b.region[ny * b.w + nx] !== reg) {
-          ox += DX[dd] * 0.3;
-          oz += DY[dd] * 0.3;
-        }
+    return busy;
+  }
+
+  /** From the middle of a tile towards the walls next to it; [0, 0] in the open. */
+  private towardsWall(x: number, y: number): [number, number] {
+    const b = this.b;
+    let ox = 0;
+    let oz = 0;
+    for (let d = 0; d < 4; d++) {
+      const nx = x + DX[d];
+      const ny = y + DY[d];
+      if (nx < 0 || ny < 0 || nx >= b.w || ny >= b.h || b.region[ny * b.w + nx] !== b.region[y * b.w + x]) {
+        ox += DX[d] * 0.3;
+        oz += DY[d] * 0.3;
       }
-      if (ox === 0 && oz === 0) {
-        ox = (r() - 0.5) * 0.5;
-        oz = (r() - 0.5) * 0.5;
-        d.root.position.set(p.x + ox, 0, p.z + oz);
-        d.root.rotation.y = r() * Math.PI * 2;
-        this.place(d);
-        this.gate(d.root, [i]);
-      } else {
-        const vignettes = reg > 0 ? VIGNETTES[b.themes[reg]] : undefined;
-        if (vignettes && r() < 0.42) {
-          const cluster = vignettes[Math.floor(r() * vignettes.length)];
-          cluster.forEach((vk, vi) => {
-            const vd = vi === 0 ? d : createDecor(vk, Math.floor(r() * 1e6));
-            if (vi === 0) {
-              vd.root.position.set(p.x + ox, 0, p.z + oz);
-            } else {
-              const alongX = Math.abs(ox) >= Math.abs(oz);
-              const shift = (vi === 1 ? 1 : -1) * (0.2 + r() * 0.12);
-              const sc = 0.78 + r() * 0.24;
-              vd.root.position.set(p.x + ox + (alongX ? 0 : shift), 0, p.z + oz + (alongX ? shift : 0));
-              vd.root.scale.setScalar(sc);
-            }
-            vd.root.rotation.y = r() * Math.PI * 2;
-            this.place(vd);
-            this.gate(vd.root, [i]);
-          });
-        } else {
+    }
+    return [ox, oz];
+  }
+
+  /** Decor on free floor tiles (`area`: one chunk's), here and there a few things that belong together. */
+  private scatterDecor(s: GameState, area: Area | null, r: () => number) {
+    const b = this.b;
+    const busy = this.busyTiles(s, area);
+    const { x0, y0, x1, y1 } = area ?? { x0: 0, y0: 0, x1: b.w, y1: b.h };
+    for (let y = y0; y < y1; y++)
+      for (let x = x0; x < x1; x++) {
+        const i = y * b.w + x;
+        const reg = b.region[i];
+        if (reg < 0 || busy.has(i) || b.solid[i]) continue;
+        const chance = reg === 0 ? 0.06 : 0.11;
+        if (r() > chance) continue;
+        const pool = this.delve ? DELVE_FLOOR_DECOR[b.themes[reg]] : (ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR);
+        const kind = pool[Math.floor(r() * pool.length)];
+        const first = createDecor(kind, Math.floor(r() * 1e6));
+        const p = this.world(x, y);
+        // push towards the corner nearest a wall so figures stay readable
+        let [ox, oz] = this.towardsWall(x, y);
+        const inOpen = ox === 0 && oz === 0;
+        if (inOpen) [ox, oz] = [(r() - 0.5) * 0.5, (r() - 0.5) * 0.5];
+        const vignettes = !inOpen && reg > 0 ? VIGNETTES[b.themes[reg]] : undefined;
+        const cluster = vignettes && r() < 0.42 ? vignettes[Math.floor(r() * vignettes.length)] : [kind];
+        cluster.forEach((also, n) => {
+          const d = n === 0 ? first : createDecor(also, Math.floor(r() * 1e6));
           d.root.position.set(p.x + ox, 0, p.z + oz);
+          if (n > 0) {
+            // the others stand beside the first, along the wall
+            d.root.position[Math.abs(ox) >= Math.abs(oz) ? 'z' : 'x'] += (n === 1 ? 1 : -1) * (0.2 + r() * 0.12);
+            d.root.scale.setScalar(0.78 + r() * 0.24);
+          }
           d.root.rotation.y = r() * Math.PI * 2;
-          this.place(d);
-          this.gate(d.root, [i]);
-        }
+          this.place(d, [i]);
+        });
       }
-    }
   }
 
   private gate(obj: THREE.Object3D, tiles: number[]) {
@@ -588,10 +570,8 @@ export class Furnishings {
     prop.root.position.copy(this.world(c.x, c.y));
     prop.root.rotation.y = this.facing(c.x, c.y);
     prop.setOpen(c.opened);
-    this.level.add(prop.root);
+    this.place(prop, [c.y * b.w + c.x]);
     this.chests.set(c.id, prop);
-    this.live.push(prop);
-    this.gate(prop.root, [c.y * b.w + c.x]);
     // an opened chest glows from within
     this.lights.add(prop.light, c.y * b.w + c.x, prop.root);
     return prop;
@@ -605,10 +585,8 @@ export class Furnishings {
     sp.root.position.copy(this.world(p.x, p.y));
     sp.root.rotation.y = this.facing(p.x, p.y);
     sp.setUsed(p.sealed);
-    this.level.add(sp.root);
+    this.place(sp, [p.y * this.b.w + p.x]);
     this.shrines.set(p.id, sp);
-    this.live.push(sp);
-    this.gate(sp.root, [p.y * this.b.w + p.x]);
     this.lights.add(sp.light, p.y * this.b.w + p.x, sp.root);
     return sp;
   }
