@@ -1,5 +1,6 @@
 import { memo, useRef } from 'react';
 import { questT } from '../text';
+import { newFinds } from '../../engine/finds/carry';
 import { questOf } from '../../engine/queries';
 import type { GameState } from '../../engine/types';
 import { updateSettings, useSettings } from '../../game/settings';
@@ -7,6 +8,7 @@ import { keyLabel, t, useLang } from '../../i18n';
 import type { CameraView } from '../../render/scene/world';
 import { useCssVarHeight } from '../components/hooks';
 import { exitDistance, objectiveProgress, objectiveUrgent } from '../objective';
+import { NewDot } from '../forge/grade';
 import { Icon } from '../forge/icons';
 import { LogButton, type LogOpener } from '../log/LogButton';
 import { keyOf } from './keys';
@@ -50,6 +52,7 @@ export const TopBar = memo(function TopBar(props: {
   useLang();
   const settings = useSettings();
   const s = props.state;
+  const fresh = s.heroes.reduce((n, h) => n + newFinds(h).length, 0);
   const calm = questOf(s).peaceful;
   const progress = objectiveProgress(s);
   const urgent = objectiveUrgent(s);
@@ -98,8 +101,9 @@ export const TopBar = memo(function TopBar(props: {
           )}
         </div>
         <div className="pointer-events-auto ml-auto flex items-center gap-1 max-[420px]:w-full max-[420px]:justify-end">
-          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onInventory} aria-label={t('hud.inventory')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>
+          <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onInventory} aria-label={[t('hud.inventory'), fresh && t('find.newCount', { n: fresh })].filter(Boolean).join(', ')} title={`${t('hud.inventory')} (${keyLabel(keyOf('inventory'))})`}>
             <Icon name="bag" size={19} />
+            {fresh > 0 && <NewDot />}
           </button>
           <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onMap} aria-label={t('map.title')} title={`${t('map.title')} (${keyLabel(keyOf('map'))})`}>
             <Icon name="map" size={19} />

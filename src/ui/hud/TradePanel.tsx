@@ -37,6 +37,7 @@ export function TradePanel(props: {
       </div>
       <Wares
         h={h}
+        party={props.state.heroes.filter((o) => o.alive)}
         trader={trader.trader}
         stock={trader.stock}
         busy={props.busy}

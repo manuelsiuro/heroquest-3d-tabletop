@@ -7,7 +7,7 @@ import type { FindId } from '../content/finds/finds';
 import { ROAD_GOLD_GROWTH, roadOption, type RoadChoice, type RoadEffect, type RoadId } from '../content/road';
 import type { BlessingId } from '../content/blessings';
 import { campDepth, companyGets, companyGold, companyPays, roadRng, type Campaign } from './campaign';
-import { receiveFind } from './finds/carry';
+import { markNew, receiveFind } from './finds/carry';
 import { addConsumable, withHero } from './party';
 import { int, next } from './rng';
 import type { ConsumableId, HeroClass } from './types';
@@ -81,7 +81,10 @@ const EFFECTS: Record<RoadEffect[0], Does> = {
     const id = drawFind(campDepth(c), () => next(r), new Set());
     const hero = c.party[int(r, c.party.length)].cls;
     gains.push({ t: 'find', id, hero });
-    return withHero(c, hero, (h) => receiveFind(h, id));
+    return withHero(c, hero, (h) => {
+      receiveFind(h, id);
+      markNew(h, id);
+    });
   },
   wound: (c, _e, r, gains) => {
     const able = c.party.filter((h) => (h.wounds ?? 0) < MAX_WOUNDS);

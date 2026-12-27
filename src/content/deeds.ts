@@ -1,9 +1,10 @@
 // Deeds: things worth telling, earned once and written in the company's book. A picture and the
 // test each one takes; words: `deed.<id>` and `deed.<id>.desc` texts.
 
+import type { LedgerWay } from './ending';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
-import type { Campaign } from '../engine/campaign';
+import { easiestOf, type Campaign } from '../engine/campaign';
 
 /** What a deed is judged on, once a quest is over and the book is written. */
 export interface DeedFacts {
@@ -30,6 +31,9 @@ const falls = (f: DeedFacts) => heroes(f).reduce((n, h) => n + h.falls, 0);
 /** Past the prologue and the first quest, where everything is easy. */
 const real = (f: DeedFacts) => f.won && (f.order === null || f.order >= 2);
 
+/** What was decided about the king's ledger: earned as it is said (`earnDeed`, game/book.ts), or with the next quest. */
+const ledger = (way: LedgerWay) => (f: DeedFacts) => f.campaign.world?.facts.includes(`ledger:${way}`) ?? false;
+
 export const DEEDS = {
   first_light: (f) => f.won,
   all_home: (f) => real(f) && !f.tally.partial && falls(f) === 0,
@@ -45,7 +49,10 @@ export const DEEDS = {
   mender: (f) => heroes(f).some((h) => h.healed >= 10),
   lords: (f) => f.bosses >= 10,
   king: (f) => f.won && f.order === 9,
-  grim_king: (f) => f.won && f.order === 9 && f.end.difficulty === 'grimdark',
+  grim_king: (f) => f.won && f.order === 9 && f.end.difficulty === 'grimdark' && easiestOf(f.campaign) === 'grimdark',
+  ledger_burned: ledger('burned'),
+  ledger_read: ledger('read'),
+  ledger_kept: ledger('kept'),
   wayfarers: (f) => (f.campaign.roads?.length ?? 0) >= 6,
   masters: (f) => f.campaign.party.every((h) => (h.talents?.length ?? 0) >= 3),
   purse: (f) => f.campaign.party.reduce((n, h) => n + h.gold, 0) >= 1500,

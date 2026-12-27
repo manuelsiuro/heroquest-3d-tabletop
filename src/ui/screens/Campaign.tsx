@@ -23,6 +23,8 @@ export function CampaignScreen(props: {
   onMarket(): void;
   /** Out of the vaults, onto the vale's map (`to`: looking at this place). */
   onVale(to?: PlaceId): void;
+  /** The last choice once the king has fallen, and the ending to read again. */
+  onEnding(): void;
   onCampaign(c: Campaign): void;
   /** Opens the talent choice, while one waits. */
   onTalents?(): void;
@@ -62,7 +64,8 @@ export function CampaignScreen(props: {
   });
 
   const tools = (
-    <div className="pointer-events-auto relative flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
+    // (a narrow phone has no room for all four beside the title: two by two)
+    <div className={`pointer-events-auto flex gap-2 ${sideways ? '' : 'max-[430px]:grid max-[430px]:grid-cols-2'}`} style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {sideways && (
         <button className="f-btn" onClick={props.onMarket}>
           <Icon name="coin" size={18} />
@@ -70,14 +73,11 @@ export function CampaignScreen(props: {
         </button>
       )}
       {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-11 max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
+      <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
         <Icon name="boots" size={18} />
         {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
       </button>
-      {/* (a narrow phone has no room for it beside the title: it hangs under the others) */}
-      <span className={sideways ? '' : 'max-[430px]:absolute max-[430px]:top-full max-[430px]:right-0 max-[430px]:z-10 max-[430px]:mt-2'}>
-        <LogButton {...props.log} />
-      </span>
+      <LogButton {...props.log} />
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
       </button>
@@ -100,7 +100,7 @@ export function CampaignScreen(props: {
   );
 
   const company = <CampCompany campaign={c} tall={tall} onMarket={props.onMarket} onCampaign={props.onCampaign} />;
-  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} />;
+  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onCampaign={props.onCampaign} onEnding={props.onEnding} />;
 
   if (tall)
     return (

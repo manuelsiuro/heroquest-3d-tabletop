@@ -2,6 +2,8 @@
 import { questById } from '../../content/quests';
 import { PLACES, type PlaceId } from '../../content/world/places';
 import { ERRANDS } from '../../content/world/talks';
+import type { Campaign } from '../../engine/campaign';
+import { ledgerWaits } from '../../engine/ending';
 import { placeOf, type Errand } from '../../engine/journey';
 import { t } from '../../i18n';
 import { Icon, type IconName } from '../forge/icons';
@@ -29,6 +31,9 @@ export function errandTitle(quest: string): string {
   const at = placeOf(quest);
   return questT(at && PLACES[at].story ? quest : `vale.${quest}`, 'title');
 }
+
+/** What the story says once its last chapter is won. */
+export const storyOver = (c: Campaign): string => t(ledgerWaits(c) ? 'ending.waits' : 'vale.story.over');
 
 function Row({ e, onPick }: { e: Errand; onPick(p: PlaceId): void }) {
   const { icon, tint } = ERRAND_LOOK[e.kind];
@@ -63,13 +68,13 @@ function Section({ title, rows, none, onPick }: { title: string; rows: Errand[];
   );
 }
 
-/** `heard`: how many things the company was told of and has not looked into. */
-export function Errands({ all, at, heard, onPick }: { all: Errand[]; at: PlaceId; heard: number; onPick(p: PlaceId): void }) {
+/** `over`: what the story says when no chapter is left. `heard`: how many things the company was told of and has not looked into. */
+export function Errands({ all, at, over, heard, onPick }: { all: Errand[]; at: PlaceId; over: string; heard: number; onPick(p: PlaceId): void }) {
   const story = all.filter((e) => e.kind === 'story');
   return (
     <>
       {/* the chapter of the place where the company stands is told above */}
-      {story[0]?.at !== at && <Section title={t('vale.story')} rows={story} none={t('vale.story.over')} onPick={onPick} />}
+      {story[0]?.at !== at && <Section title={t('vale.story')} rows={story} none={over} onPick={onPick} />}
       <Section title={t('vale.promises')} rows={all.filter((e) => e.kind !== 'story')} none={heard ? t('vale.promise.heard', { n: heard }) : t('vale.promise.none')} onPick={onPick} />
     </>
   );

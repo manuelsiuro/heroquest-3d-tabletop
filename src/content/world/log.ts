@@ -58,6 +58,11 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ['won:throne', 'chapter'],
   ['heard:innkeeper.pot', 'choice'],
   ['heard:innkeeper.lights', 'choice'],
+  // the last word
+  ['ledger:burned', 'choice'],
+  ['ledger:read', 'choice'],
+  ['ledger:kept', 'choice'],
+  ['page:saved', 'meeting'],
   // what was built or lit for good
   ['lit:ashgate', 'work'],
   ['built:palisade', 'work'],

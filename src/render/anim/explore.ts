@@ -5,6 +5,7 @@ import type { GameEvent, GameState } from '../../engine/types';
 import { boardOfState, heroById, monsterById, questOf, terrainOf } from '../../engine/queries';
 import { BUILDINGS, floorKindOf, ROOM_THEMES, type RoomTheme } from '../biomes';
 import { type AnimCtx, captiveT, type Handlers, keyOf, TEXT } from './context';
+import { greatFind } from './finds';
 import { doorOf, newShrine, propOf, trapOf, chestOf } from './mirror';
 
 /** Surface-aware footstep sound key for tile (x, y). */
@@ -224,6 +225,8 @@ export const explore = {
       hooks.sound('gold');
     }
     if (e.relic) world.fx.burst('confetti', at);
+    // (told by the open chest only: nothing shows what a shut one holds)
+    await pause(greatFind(cx, c?.finds ?? [], at));
     // the gear worn from a rack, the valuables found
     const finds = [...(e.gear ? [t(`item.${e.gear}.name`)] : []), ...(e.valuables ?? []).map((v) => t(`valuable.${v}.name`))];
     finds.forEach((name, i) => world.floatText(at.clone().setY(1.25 + i * 0.22), name, TEXT.item));

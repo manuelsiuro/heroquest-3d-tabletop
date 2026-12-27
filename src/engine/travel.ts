@@ -3,6 +3,7 @@
 // pace. A leg ends early when anything happens. The way keeps off embers, marked ground, known
 // traps and the exit (unless that is where they go).
 
+import { HEROES } from '../content/heroes';
 import { TRAVEL } from '../content/travel';
 import type { Board } from './board';
 import type { Ctx } from './ctx';
@@ -10,16 +11,18 @@ import { stuckInWeb } from './foeWays';
 import { cheapest, costed, stepsTo } from './path';
 import { boardOfState, companionAt, foesInSight, hazardous, heroAt, heroById, isFree, monsterAt, moveCost, onBoard, questOf, standable, touching, wayOut } from './queries';
 import { heroSpeed } from './stats';
-import type { GameEvent, GameState, HeroClass, HeroState } from './types';
+import { DX, DY, type GameEvent, type GameState, type HeroClass, type HeroState, type TrapState } from './types';
 import { walk } from './walk';
 
 /** Whether the company may set out together now. */
 export const canTravel = (s: GameState): boolean => s.phase === 'heroes' && !s.collapse && !foesInSight(s);
 
-/** Known ground the company walks over on its way to `goal`. */
-function road(s: GameState, b: Board, goal: number): (i: number) => boolean {
+const knownTraps = (s: GameState) => s.traps.filter((t) => t.found && !t.spent);
+
+/** Known ground the company walks over on its way to `goal` (`bold`: over the traps it knows of too). */
+function road(s: GameState, b: Board, goal: number, bold = false): (i: number) => boolean {
   const { exit } = questOf(s);
-  const shut = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
+  const shut = new Set(bold ? [] : knownTraps(s).map((t) => t.y * b.w + t.x));
   if (exit) shut.add(exit[1] * b.w + exit[0]);
   shut.delete(goal);
   return (i) => s.explored[i] === 1 && standable(s, b, i) && !shut.has(i) && !hazardous(s, i);
@@ -33,7 +36,7 @@ export function travelPath(s: GameState, h: HeroState, goal: number): number[] |
   const b = boardOfState(s);
   const x = goal % b.w;
   const y = (goal - x) / b.w;
-  if (s.explored[goal] !== 1 || hazardous(s, goal) || s.traps.some((t) => t.found && !t.spent && t.x === x && t.y === y)) return null;
+  if (s.explored[goal] !== 1 || hazardous(s, goal) || knownTraps(s).some((t) => t.x === x && t.y === y)) return null;
   const from = h.y * b.w + h.x;
   if (from === goal) return [];
   const way = costed(b, s.doors, h.x, h.y, road(s, b, goal), (i) => moveCost(s, i));
@@ -46,6 +49,28 @@ export function travelPath(s: GameState, h: HeroState, goal: number): number[] |
     if ((i === from || isFree(s, b, tx, ty)) && touching(s, b, tx, ty, x, y)) best = i;
   }
   return best < 0 ? null : stepsTo(way, best);
+}
+
+/** The found trap that shuts hero h's only known way to tile `goal` (or lies on it), or null: something else does. */
+export function trapInWay(s: GameState, h: HeroState, goal: number): TrapState | null {
+  const traps = knownTraps(s);
+  if (!traps.length || s.explored[goal] !== 1 || travelPath(s, h, goal)) return null;
+  const b = boardOfState(s);
+  const way = costed(b, s.doors, h.x, h.y, road(s, b, goal, true), (i) => moveCost(s, i));
+  const ends = [goal, ...[0, 1, 2, 3].map((d) => goal + DY[d] * b.w + DX[d]).filter((i) => touching(s, b, i % b.w, Math.floor(i / b.w), goal % b.w, Math.floor(goal / b.w)))];
+  const end = ends.filter((i) => way.dist[i] > 0).sort((i, j) => way.dist[i] - way.dist[j])[0];
+  if (end === undefined) return null;
+  for (const i of stepsTo(way, end)) {
+    const trap = traps.find((t) => t.y * b.w + t.x === i);
+    if (trap) return trap;
+  }
+  return null;
+}
+
+/** Who can disarm a found trap: the runesmith by craft, else whoever carries a kit (none: null). */
+export function disarmer(s: GameState): HeroState | null {
+  const up = s.heroes.filter((h) => onBoard(h) && h.downed === undefined);
+  return up.find((h) => HEROES[h.cls].runecraft) ?? up.find((h) => h.trapKits > 0) ?? null;
 }
 
 /** Why the company cannot travel to `goal` behind h (an i18n key), or null. */

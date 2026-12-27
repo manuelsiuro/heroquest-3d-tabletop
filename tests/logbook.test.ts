@@ -1,6 +1,7 @@
 // The company's logbook: nothing that can happen goes unwritten, nothing untold is given away, and
 // old campaigns have their past in it.
 import { describe, expect, it } from 'vitest';
+import { LEDGER_WAYS } from '../src/content/ending';
 import { ECHOES } from '../src/content/world/echoes';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { LEADS, TALES } from '../src/content/world/log';
@@ -9,6 +10,7 @@ import { PLACE_IDS, PLACES, WORKS } from '../src/content/world/places';
 import { ERRANDS, TALKS } from '../src/content/world/talks';
 import { QUESTS, questById } from '../src/content/quests';
 import { newCampaign, type Campaign } from '../src/engine/campaign';
+import { settleLedger } from '../src/engine/ending';
 import { boardId, build, withWorld, worldOf } from '../src/engine/journey';
 import { allRead, logbookOf, noted, unread } from '../src/engine/logbook';
 import { folkOf } from '../src/engine/queries';
@@ -53,6 +55,7 @@ function allFacts(): string[] {
       ...effects.flatMap((e) => (e[0] === 'mark' ? [`road:${e[1]}`] : e[0] === 'place' ? [`know:${e[1]}`] : [])),
       ...PLACE_IDS.flatMap((p) => { const g = PLACES[p].deed?.gives; return g?.[0] === 'fact' ? [g[1]] : []; }),
       ...WORKS.map((w) => `built:${w.id}`),
+      ...LEDGER_WAYS.map((w) => `ledger:${w}`),
       ...MEETING_IDS.map((id) => `meet:${id}`),
       ...ECHOES.filter((e) => e.when).map((e) => `echo:${e.id}`),
     ]),
@@ -144,6 +147,12 @@ describe('the story so far', () => {
     const rich = withFacts(newCampaign(), 'won:burners');
     rich.party.forEach((h) => (h.gold = 500));
     expect(logbookOf(build(rich)).tales.map((x) => x.id)).toContain('built:palisade');
+  });
+
+  it('ends on what became of the ledger', () => {
+    const over = noted({ ...newCampaign(), completed: QUESTS.map((q) => q.id) });
+    expect(logbookOf(over).story).toBeNull();
+    expect(logbookOf(noted(settleLedger(over, 'kept'))).tales[0]).toMatchObject({ id: 'ledger:kept', kind: 'choice' });
   });
 
   it('marks what was not read, until the logbook is opened', () => {

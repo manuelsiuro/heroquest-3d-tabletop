@@ -7,6 +7,7 @@ import { maxMana } from '../engine/mana';
 import { BLESSING_IDS } from '../content/blessings';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { ownsFind } from '../engine/finds/carry';
 import { FIND_SLOTS } from '../content/finds/powers';
 import { MAX_LEVEL } from '../content/growth';
 import { HEROES } from '../content/heroes';
@@ -71,6 +72,7 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
     spare: list(f.spare).filter(isFind).filter((id) => FINDS[id].kind !== 'use'),
     pack: list(f.pack).filter((p): p is PartyHero['finds']['pack'][number] => isRaw(p) && isFind(p.id) && FINDS[p.id].kind === 'use' && isNum(p.left) && p.left > 0),
   };
+  if (f.fresh !== undefined) put(h.finds, 'fresh', Array.isArray(f.fresh) ? f.fresh.filter(isFind).filter((id) => ownsFind(h, id)) : undefined);
 
   const schools = known(SCHOOLS, h.schools);
   h.schools = schools.length === HEROES[h.cls].defaultSchools.length ? schools : fresh.schools;
@@ -148,6 +150,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   const m = isRaw(raw.market) ? raw.market : {};
   c.market = { ...m, visit: count(m.visit), sold: strings(m.sold) };
   if (!oneOf(DIFFICULTIES, c.difficulty)) delete c.difficulty;
+  if (!oneOf(DIFFICULTIES, c.easiest)) delete c.easiest;
   if (!isOffer(c.pendingTrinket)) delete c.pendingTrinket;
   if (!oneOf(BLESSING_IDS, c.blessing)) delete c.blessing;
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;

@@ -11,7 +11,7 @@ import { foesAwake, monsterVisible, questOf, visibleOf } from '../engine/queries
 import { BELT_ITEMS, type BeltItem, type Biome, type ConsumableId, type GameEvent, type GameState, type HeroClass, type ItemId, OPEN_AIR, type ValuableId } from '../engine/types';
 import { BELT_UI, EVENT_TOLD_BY_DESC, eventDescParams, eventIsGood, eventIsQuiet, gainKey, roomIsGood } from './contentText';
 import { TextRef, actorName, captiveName, folkName, heroName, monsterName, ref } from './text';
-import { goodsKey } from './goodsText';
+import { goodsKey, gradedName } from './goodsText';
 import { messageKey, phaseKey } from '../i18n';
 import { TIDE_EFFECTS } from './tide';
 import { sidequestTitle } from './sidequests';
@@ -36,7 +36,8 @@ export function lootList({ gold, items, finds = [], valuables = [], gear, relic 
   const parts: TextRef[] = [];
   if (gold) parts.push(ref('log.gold', { n: gold }));
   if (gear) parts.push(ref(`item.${gear}.name`));
-  for (const it of [...items, ...finds]) parts.push(ref(`item.${it}.name`));
+  for (const it of items) parts.push(ref(`item.${it}.name`));
+  for (const id of finds) parts.push(gradedName(id));
   for (const v of valuables) parts.push(ref(`valuable.${v}.name`));
   if (relic) parts.push(ref('log.relic', { relic: ref(`relic.${relic}`) }));
   return listed(parts);
@@ -145,7 +146,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
     else push(ref(e.ok ? 'log.lockpick' : 'log.lockpickFail', { hero: heroName(e.hero), die: e.die, bonus: e.bonus, need: e.need }), e.ok ? 'treasure' : 'info');
   },
   trade(e, { push, nar }) {
-    push(ref(e.sold ? 'log.sell' : e.gold < 0 ? 'log.swap' : 'log.buy', { hero: heroName(e.hero), what: ref(goodsKey(e.goods)), gold: Math.abs(e.gold) }), 'treasure');
+    push(ref(e.sold ? 'log.sell' : e.gold < 0 ? 'log.swap' : 'log.buy', { hero: heroName(e.hero), what: 'find' in e.goods ? gradedName(e.goods.find) : ref(goodsKey(e.goods)), gold: Math.abs(e.gold) }), 'treasure');
     if (!e.sold && 'find' in e.goods) nar.named = { hero: e.hero, finds: [e.goods.find] };
   },
   talk(e, { push, s }) {
@@ -303,7 +304,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   findGain(e, { push, nar }) {
     const at = nar.named?.hero === e.hero ? nar.named.finds.indexOf(e.id) : -1;
     if (at >= 0) nar.named!.finds.splice(at, 1);
-    else push(ref('log.find.gain', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
+    else push(ref('log.find.gain', { hero: heroName(e.hero), item: gradedName(e.id) }), 'treasure');
   },
   findWear(e, { push }) {
     if (e.id) push(ref('log.find.wear', { hero: heroName(e.hero), item: ref(`item.${e.id}.name`) }), 'treasure');
