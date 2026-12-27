@@ -1,26 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryStorage } from '../helpers';
 import { listScenarios } from '../../src/scenario/customScenarios';
 import { getBundledScenarios } from '../../src/scenario/bundled';
 import { createBlankScenario } from '../../editor/core/grid';
 import { EDITOR_KEYS, loadActiveScenario, saveActiveScenario } from '../../editor/core/storage';
 import { LIBRARY_KEYS, deleteLibraryPack, loadLibrary, restoreBundledLibrary, upsertLibraryPack } from '../../src/scenario/library';
 
-const store = new Map<string, string>();
+let store: Map<string, string>;
 let full = false;
 const stored = () => JSON.parse(store.get(LIBRARY_KEYS.library)!) as Array<{ id: string }>;
 
 beforeEach(() => {
-  store.clear();
   full = false;
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      if (full) throw new Error('QuotaExceededError');
-      store.set(k, v);
-    },
-  });
+  store = memoryStorage(() => !full);
 });
-afterEach(() => vi.unstubAllGlobals());
 
 describe('editor/core/storage', () => {
   it('seeds the library once, and restores deleted starter packs beside the user’s', () => {

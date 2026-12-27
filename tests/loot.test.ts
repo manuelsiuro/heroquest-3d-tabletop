@@ -1,10 +1,10 @@
-// 0.6: the richer treasure deck, monster loot, belt items, smoke, critical hits and kill streaks.
+// The treasure deck, monster loot, belt items, smoke, critical hits and kill streaks.
 import { describe, expect, it } from 'vitest';
 import { FIND_LOOT } from '../src/content/finds/placing';
 import { ITEMS } from '../src/content/items';
 import { LOOT, dropChance } from '../src/content/loot';
 import { ASHGATE, BOARDS } from './fixtures/quests';
-import { CACHE_GOLD, CACHE_POOL, CARDS } from '../src/content/treasure';
+import { CACHE_GOLD, CACHE_POOL, cachePoolFor, CARDS, chapterGoldScale, scaleTreasureGold } from '../src/content/treasure';
 import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { buy, canBuy, tradeInRefund } from '../src/engine/gear';
 import * as dev from '../src/engine/devOps';
@@ -117,6 +117,18 @@ describe('treasure deck', () => {
     const r = draw(s, 'cache');
     expect(r.events.find((e) => e.t === 'card')).toMatchObject({ card: 'cache', gold: CACHE_GOLD });
     expect(r.events.find((e) => e.t === 'card')).not.toHaveProperty('gear');
+  });
+
+  it('scales treasure gold and cache pool by quest chapter order', () => {
+    expect(chapterGoldScale(1)).toBe(1);
+    expect(chapterGoldScale(2)).toBe(1);
+    expect(chapterGoldScale(3)).toBe(1.25);
+    expect(chapterGoldScale(5)).toBe(1.5);
+    expect(chapterGoldScale(7)).toBe(1.75);
+    expect(scaleTreasureGold(40, 5)).toBe(60);
+    expect(cachePoolFor(4)).toEqual(CACHE_POOL);
+    expect(cachePoolFor(5)).toContain('war_axe');
+    expect(cachePoolFor(5)).toContain('plate');
   });
 });
 
@@ -366,7 +378,7 @@ describe('critical hits and streaks', () => {
     return e;
   }
 
-  it('every die a hit, with two dice or more: one more damage, at least 2', () => {
+  it('three dice, every one a hit: one more damage, at least 2', () => {
     let crits = 0;
     let blocked = 0;
     for (let seed = 1; seed <= 400; seed++) {

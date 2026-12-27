@@ -24,7 +24,7 @@ from recipes.vaults_05 import bolt
 HALF = math.pi / 2
 
 
-def back_ray(f, tree, y, x=0.0):
+def back_ray(tree, y, x=0.0):
     return surface.cast(tree, (x, y, -1), (0, 0, 1))
 
 
@@ -35,7 +35,7 @@ def ridge(f, mat, n=7, long=0.08, r=0.014, y0=0.05, up=0.6, xs=(0.0,), seg=5, de
         for x in xs:
             for i in range(n):
                 t = i / max(1, n - 1)
-                h = back_ray(f, tree, lerp(J['hip'], J['neck'], y0 + (0.98 - y0) * t)[1], x * f.k)
+                h = back_ray(tree, lerp(J['hip'], J['neck'], y0 + (0.98 - y0) * t)[1], x * f.k)
                 if h:
                     out.append(spike(add(h[0], (0, 0, 0.008)), kit.norm((x * 5, up, -1)), long * f.k * (0.6 + 0.5 * math.sin(t * math.pi)), r * f.k, seg))
         f.fig.add(kit.join(out, 'ridge'), mat, 'torso', detail=detail)
@@ -60,7 +60,7 @@ def burrback_demon():
         pl, sp = [], []
         for i in range(5):
             for x in (-0.09, 0, 0.09):
-                h = back_ray(f, tree, lerp(J['hip'], J['neck'], 0.12 + 0.2 * i)[1], x * k)
+                h = back_ray(tree, lerp(J['hip'], J['neck'], 0.12 + 0.2 * i)[1], x * k)
                 if h:
                     pl.append(kit.aim(ball((0, 0, 0), 0.05 * k, sq=(1.1, 0.5, 1.0), sub=3), h[1], h[0]))
                     sp.append(spike(add(h[0], mul(h[1], 0.018 * k)), kit.norm(add(h[1], (0, 0.35, 0))), (0.105 if x == 0 else 0.08) * k, 0.015 * k, 6))
@@ -94,7 +94,7 @@ def verdigris_clawling():
     for q in (-1, 1):  # ears like hooks
         f.fig.add(kit.fuse([tube([P(q * 0.75, 0.0, 0.0), P(q * 1.35, 0.25, -0.2), P(q * 1.95, 0.75, -0.5), P(q * 2.0, 1.25, -0.4), P(q * 1.75, 1.45, -0.25)], [r * 0.32, r * 0.36, r * 0.25, r * 0.12, r * 0.01], seg=10, sq=0.35, hint=(0, 1, 0))], 0.003, 1), f.skin, 'head', detail=0.8)
     f.fig.add(kit.join([spike(P(0, 0.95 - 0.1 * i, 0.3 - 0.4 * i), (0, 1, -0.8), r * (1.0 - 0.1 * i), r * 0.14, 5) for i in range(4)], 'crest'), moss, 'head', detail=0.5)
-    t = tail(f, [(0, 0.0, -0.05), (-0.02, -0.12, -0.16), (-0.1, -0.24, -0.2), (-0.2, -0.27, -0.14), (-0.24, -0.2, -0.08)], [0.03, 0.02, 0.014, 0.009, 0.002])
+    tail(f, [(0, 0.0, -0.05), (-0.02, -0.12, -0.16), (-0.1, -0.24, -0.2), (-0.2, -0.27, -0.14), (-0.24, -0.2, -0.08)], [0.03, 0.02, 0.014, 0.009, 0.002])
     f.done()
 
 
@@ -118,7 +118,7 @@ def slitgaze_shade():
     smoke = lambda p, d, L: tube([p, add(p, add(mul(d, L * 0.4), (0.02, 0.02, 0))), add(p, add(mul(d, L * 0.75), (-0.025, 0.05, 0))), add(p, add(mul(d, L), (0.02, 0.1, 0)))], [0.014, 0.027, 0.02, 0.001], seg=8, samples=4)
     for p, d, L, bone in ((add(J['chest'], (0.05, 0.05, -0.08)), (0.3, 0.2, -1), 0.2, 'torso'), (add(J['chest'], (-0.06, 0.0, -0.08)), (-0.4, 0.1, -1), 0.17, 'torso'), (add(J['waist'], (0, 0, -0.07)), (0.1, 0, -1), 0.17, 'torso'), (J['shoulderL'], (0.5, 0.4, -0.7), 0.15, 'armL'), (J['shoulderR'], (-0.5, 0.4, -0.7), 0.15, 'armR'), (J['kneeL'], (0.3, 0, -1), 0.13, 'legL'), (J['kneeR'], (-0.3, 0, -1), 0.13, 'legR')):
         f.fig.ghost(smoke(p, kit.norm(d), L), '#0c0a12', bone, top='#5a4a78', alpha=0.45, glow=0.04)
-    t = tail(f, [(0, 0.0, -0.05), (0.02, -0.12, -0.18), (0.1, -0.24, -0.26), (0.22, -0.22, -0.28), (0.3, -0.1, -0.24)], [0.028, 0.019, 0.014, 0.009, 0.001])
+    tail(f, [(0, 0.0, -0.05), (0.02, -0.12, -0.18), (0.1, -0.24, -0.26), (0.22, -0.22, -0.28), (0.3, -0.1, -0.24)], [0.028, 0.019, 0.014, 0.009, 0.001])
     f.done()
 
 
@@ -172,7 +172,7 @@ def scythearm_headsman():
     grin(f, '#e8dcb8', 0.4, 9)
     f.horns([(0.45, 0.72, 0.1), (0.9, 1.25, -0.2), (1.1, 1.75, -0.9), (0.8, 2.3, -1.4), (0.4, 2.4, -1.5)], '#d8cba8', 0.24, ridges=9)
     f.straps('#1c1416', studs='iron')
-    f.belt('#1c1416', 'iron', h=1.5, skull=True)
+    f.belt('#1c1416', 'iron', h=1.5)
     f.loincloth('#1c1416', 'leather', long=0.27, tatter=1.0, belt=None)
     f.done()
 
@@ -200,7 +200,6 @@ def icicleshoulder_fiend():
     J, k = f.J, f.k
     for s, q in (('L', 1), ('R', -1)):
         f.fig.add(kit.join([crystal(add(J['shoulder' + s], (q * (-0.02 + 0.024 * i), 0.03, 0.035 - 0.02 * i)), kit.norm((q * (0.1 + 0.3 * i), 1, 0.2 - 0.22 * i)), (0.21 - 0.035 * abs(i - 1)) * k, 0.019, 6) for i in range(5)], 'icicles'), ice, 'arm' + s, detail=1.3)
-        d = kit.norm(kit.sub(J['hand' + s], J['elbow' + s]))
         rnd = f.rnd
         f.fig.add(kit.join([ball(add(lerp(J['elbow' + s], J['hand' + s], rnd.uniform(0.62, 1.05)), (rnd.uniform(-0.022, 0.022), rnd.uniform(-0.01, 0.024), rnd.uniform(-0.022, 0.022))), rnd.uniform(0.009, 0.019), sub=2) for _ in range(20)], 'frost'), snow, 'fore' + s, detail=0.9)
         f.fig.add(crystal(J['knee' + s], (0, 0.6, 1), 0.07, 0.014, 5), ice, 'shin' + s, detail=0.3)
@@ -268,7 +267,7 @@ def bladelimb_wretch():
     def plates(o, tree):
         out = []
         for i in range(8):
-            h = back_ray(f, tree, lerp(J['hip'], J['neck'], 0.05 + 0.13 * i)[1])
+            h = back_ray(tree, lerp(J['hip'], J['neck'], 0.05 + 0.13 * i)[1])
             if h:
                 w = (0.055 + 0.03 * math.sin(i / 7 * math.pi)) * k
                 out.append(sheet(lambda u, v, h=h, w=w: add(h[0], ((u - 0.5) * 2 * w * (1 - 0.5 * v), 0.03 - 0.075 * v - 0.02 * abs(math.sin(u * 9)) * v, 0.02 * (2 * u - 1) ** 2 - 0.016 - 0.03 * v)), 9, 6, 0.008))
@@ -470,7 +469,7 @@ def blazecrown_warlord():
             cr.append(tube([(q * x, ch[1] + y, ch[2] + sw * 1.045 - 1.7 * x * x + min(0, y) * 0.12) for x, y in pts], [0.001] + [0.0085] * (len(pts) - 2) + [0.001], seg=7))
     f.fig.add(kit.join(cr, 'seams'), fire, 'torso', detail=0.9)
     f.loincloth('#5a120c', 'cloth', long=0.27, tatter=0.8, belt='#1c1410')
-    f.belt('#1c1410', 'gold', h=1.6, skull=True)
+    f.belt('#1c1410', 'gold', h=1.6)
     f.head(r=0.09, age=1.0, jaw=1.4, chin=1.3, nose=0.4, nose_w=1.6, brow=2.0, cheek=1.3, ears='point', ear=0.7, eyes='#ffd83a', eye_glow=3.6, eye_r=1.15)
     grin(f, '#f0d8a0', 0.48, 9)
     P, r = f.P, f.r
@@ -504,7 +503,7 @@ def pallsmoke_plaguelord():
     skull_face(f, bone, '#8aff6a', 0.082, 0.34)
     f.horns([(0.6, 0.65, 0.0), (1.2, 0.95, -0.1), (1.75, 0.75, 0.1), (2.1, 1.15, 0.45), (2.0, 1.75, 0.6)], '#1c1a18', 0.32, ridges=9)
     f.hood(black, peak=0.5, open_=1.15, tatter=0.8, size=1.18)
-    P, r = f.P, f.r
+    P = f.P
     for i in range(9):  # the sickness that wreathes the face
         a = i / 9 * 6.283
         p = P(math.sin(a) * 1.3, 0.1 + 1.0 * math.cos(a), 0.55)
@@ -636,7 +635,7 @@ def barbel_mudwalker():
 @recipe('gaugeeye_inspector')
 def gaugeeye_inspector():
     f = Folk('gaugeeye_inspector', 0.88, 0.37, '#8a4a22', 'metal', pose='claws', broad=1.4, legs=0.82, tall=1.02, tris=8300, flare='#ffe08a', headY=0.78, neckY=0.73, stance=0.045, armR=(-0.5, 0.65), foreR=(-1.35, 0.2), armL=(-0.25, 0.75), foreL=(-0.95, 0.3), motion=dict(attack='claw', heavy=0.4, cadence=1.4, twitch=0.3))
-    fig, J, k, sw, rnd = f.fig, f.J, f.k, f.sw, f.rnd
+    fig, J, k = f.fig, f.J, f.k
     rust, dark, brass = paint('#9a5228', 'metal', rough=0.7, edge=0.8, vary=0.3, wash=1.0), paint('#4a2c1c', 'metal', rough=0.7, edge=0.8, vary=0.25), paint('#c0903a', 'metal', rough=0.3, edge=0.8)
     c, h = J['chest'], J['hip']
     R = 0.145 * k

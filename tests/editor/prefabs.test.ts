@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { memoryStorage } from '../helpers';
 import { copyOf, mirroredPiece, turnedRight } from '../../editor/core/fragment';
 import { lay } from '../../editor/core/laying';
 import { createBlankChapter, resizeMap } from '../../editor/core/grid';
@@ -7,21 +8,12 @@ import { READY_PIECES } from '../../editor/core/readyPieces';
 import type { ScenarioChapter } from '../../src/scenario/pack';
 import { validateQuest } from '../../src/engine/validate';
 
-const store = new Map<string, string>();
+let store: Map<string, string>;
 let full = false;
 beforeEach(() => {
-  store.clear();
   full = false;
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => {
-      if (full) throw new Error('QuotaExceededError');
-      store.set(k, v);
-    },
-    removeItem: (k: string) => store.delete(k),
-  });
+  store = memoryStorage(() => !full);
 });
-afterEach(() => vi.unstubAllGlobals());
 
 /** The blank chapter with rock all round, big enough for any piece beside it. */
 const wide = (): ScenarioChapter => {

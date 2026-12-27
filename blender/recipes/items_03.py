@@ -4,13 +4,13 @@ import math
 import random
 
 from families import magic, trinkets as tk
-from families.shapes import band, blade, coil, crystal, cut_gem, hull, rivets, slab, spike
+from families.shapes import band, blade, coil, crystal, hull, rivets, slab, spike
 from families.signs import SIGNS, draw
-from families.stones import BRILLIANT, FLATSTONE, STEP, along_edge, cut, drop, gem, glyph, lens, ngon, on_stone, rim, rounded, shard, specks, tablet
+from families.stones import BRILLIANT, FLATSTONE, STEP, along_edge, cut, drop, gem, glyph, lens, ngon, on_stone, rim, rounded, shard, tablet
 from families.trinkets import gold, silver
 from lib import kit, surface
 from lib.kit import add, ball, box, lathe, lerp, limb, mul, ring, sheet, tube
-from lib.mats import paint
+from lib.mats import glow, metal, paint
 from lib.prop import Prop
 from recipes import item, made, recipe
 
@@ -107,14 +107,6 @@ def hooded_charm():
     it.add(lathe([(0, 0.004), (0.103, 0.004), (0.11, 0.0), (0.108, -0.009), (0, -0.009)], seg=48), bronze, 1.0)
     it.add(ring((0, 0.258, -0.004), 0.0105, 0.0032, rot=(math.pi / 2, 0, 0), seg=18), bronze, 0.5)
     it.finish()
-
-
-def metal(color, rough=0.32, **kw):
-    return paint(color, 'metal', rough=rough, **kw)
-
-
-def glow(color, emit=2.0):
-    return paint(color, 'glow', emit=emit)
 
 
 # ---------------------------------------------------------------- potions
@@ -323,7 +315,7 @@ def changelings_cup(it):
 
 @made('threefold_guard', 0.25, **POT)
 def threefold_guard(it):
-    top = magic.flask(it, [(0, 0), (0.07, 0.0), (0.076, 0.008), (0.076, 0.135), (0.034, 0.156), (0.03, 0.2)], '#1f9a94', glow=0.45, level=0.74, neck_r=0.03, sides=6, smooth=False, bubbles=0, vary=0.08)
+    magic.flask(it, [(0, 0), (0.07, 0.0), (0.076, 0.008), (0.076, 0.135), (0.034, 0.156), (0.03, 0.2)], '#1f9a94', glow=0.45, level=0.74, neck_r=0.03, sides=6, smooth=False, bubbles=0, vary=0.08)
     for y0, y1, col in ((0.004, 0.044, '#a81c1a'), (0.088, 0.131, '#c98a3a')):  # it settles in layers
         o = lathe([(0, y0), (0.0692, y0), (0.0692, y1), (0, y1)], seg=6)
         it.add(kit.shade_flat(kit.transform(o, rot=(0, math.pi / 6, 0))), glow(col, 0.5), 0.6)
@@ -774,7 +766,6 @@ def shardcrown_jade(it):
 @made('gnasher_talisman', 0.19, turn=(0, 0, 0.3))
 def gnasher_talisman(it):
     br, bone, gum = metal('#7c6236', 0.5, vary=0.12), paint('#efe6cc', 'bone', edge=0.6), paint('#6a1018', 'gem', rough=0.24)
-    sq = 0.82
     it.add(ring((0, 0, 0), 0.074, 0.017, sq=1, rot=(math.pi / 2, 0, 0), seg=48), br, 1.2)
     it.add(kit.transform(ball((0, 0, -0.012), 0.068, sq=(1, 1, 0.24), sub=3), scale=(1, 1, 1)), paint('#1c0508', 'gem', rough=0.4), 0.6)
     it.add(ring((0, 0, 0.004), 0.058, 0.0092, rot=(math.pi / 2, 0, 0), seg=40), gum, 0.8)
@@ -803,7 +794,6 @@ def voltcoil_eel(it):
     h, d = pts[0], kit.norm(kit.sub(pts[0], pts[1]))
     head = kit.fuse([ball(add(h, mul(d, 0.008)), 0.0205, sq=(1, 0.95, 0.9)), ball(add(h, mul(d, 0.026)), 0.0145, sq=(1.05, 0.9, 0.8))], 0.002, 1)
     it.add(head, m, 0.6)
-    nrm = (-d[1], d[0], 0)
     for z in (-1, 1):
         it.add(ball(add(h, add(mul(d, 0.018), (0, 0.004, z * 0.0145))), 0.0052, sub=2), glow('#ffe040', 2.4), 0.12)
     def fin(u, v):
@@ -1074,7 +1064,6 @@ def last_breath_charm(it):
 
 @made('thunderhead_pendant', 0.2, turn=(0, 0, 0.3))
 def thunderhead_pendant(it):
-    rnd = random.Random(5)
     cl = kit.fuse([ball((x, y, z), r) for x, y, z, r in ((0, 0.045, 0, 0.036), (-0.036, 0.036, 0.004, 0.028), (0.04, 0.034, 0, 0.03), (-0.068, 0.022, 0, 0.02), (0.07, 0.022, 0.002, 0.021), (-0.016, 0.022, 0.014, 0.026), (0.022, 0.018, 0.014, 0.025), (0.014, 0.068, 0, 0.024), (-0.022, 0.064, 0, 0.022))], 0.0032, 0)
     it.add(cl, paint('#2c3358', 'stone', rough=0.4, edge=0.7, wash=1.0), 1.8)
     swirls = [tube([(cx + math.cos(t * 6) * 0.02 * (1 - 0.7 * t), cy + math.sin(t * 6) * 0.02 * (1 - 0.7 * t), 0.034 + 0.006 * t) for t in [i / 12 for i in range(13)]], 0.002, seg=5, samples=1) for cx, cy in ((-0.03, 0.034), (0.034, 0.034), (0.002, 0.05))]
@@ -1093,7 +1082,6 @@ def thunderhead_pendant(it):
 def worldheart_orb(it):
     tk.orb(it, '#c8b0ff', 1.4, R=0.115, inner=0.84, glass='#ffe8b0', top='#ffffff', alpha=0.3, ribbons=[('#ffb42a', 2.4, 4, 0.0062), ('#ff5a8a', 2.0, 3, 0.0045), ('#3ae0c0', 2.0, 3, 0.0045), ('#4a8aff', 2.2, 3, 0.0045), ('#ffffff', 3.5, 5, 0.0028)])
     g = gold(0.2)
-    rnd = random.Random(3)
     for j, tilt in enumerate(((0.35, 0, 0.5), (math.pi / 2, 0, 0.9), (1.1, 0, -0.7))):  # arcs that touch nothing
         M = kit.rot_f(tilt)
         R = 0.142 + 0.008 * j
@@ -1236,7 +1224,6 @@ def sunken_cartouche(it):
 def sidelong_rune(it):
     ol = shard(21, 8, 0.32, 1.25)
     m = paint('#4a1c66', 'gem', rough=0.14, edge=0.6)
-    rnd = random.Random(4)
     for i, (y0, y1, dx, rot) in enumerate(((-1.3, -0.42, 0.012, 0.1), (-0.36, 0.18, -0.009, -0.07), (0.24, 0.62, 0.014, 0.09), (0.68, 1.3, -0.004, -0.14))):  # planes that slipped
         pts = []
         for a in [j / 40 * 6.283 for j in range(40)]:

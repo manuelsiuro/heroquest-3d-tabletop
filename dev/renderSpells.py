@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(ROOT, 'blender'))
 
 from lib import kit, mats  # noqa: E402
 from lib.bake import cycles_scene  # noqa: E402
-from lib.kit import V, add, ball, blade, box, lathe, limb, obj_from_bm, plate, ring, tube  # noqa: E402
+from lib.kit import V, ball, blade, box, lathe, limb, obj_from_bm, plate, ring, tube  # noqa: E402
 from lib.mats import paint  # noqa: E402
 
 OUT = os.path.join(HERE, 'spells')
@@ -725,7 +725,6 @@ def sculpted_tailwind(m):
         it.add(tube(spine, [0.012, 0.011, 0.008, 0.0025], seg=8), m['silver'])
         # 4 swept glowing wind feathers per wing
         for f in range(4):
-            t = 0.25 + f * 0.22
             fx = s * (0.032 + f * 0.026)
             fy = -0.032 + f * 0.03
             flen = 0.065 + (3 - f) * 0.012
@@ -804,12 +803,7 @@ def sculpted_verdant_veil(m):
             rads.append(0.008 * (1 - 0.5 * t) + 0.0025)
         it.add(tube(pts, rads, seg=7, samples=20), m['dark_wood'])
     # glowing leaf accents along the shroud
-    for p, rot_e in (
-        ((-0.075, 0.01, 0.03), (0.2, 0.3, 0.5)),
-        ((0.078, -0.02, 0.025), (0.1, -0.3, -0.6)),
-        ((-0.05, 0.072, 0.02), (0.3, 0.1, 0.8)),
-        ((0.052, 0.068, 0.022), (0.3, -0.1, -0.8)),
-    ):
+    for p in ((-0.075, 0.01, 0.03), (0.078, -0.02, 0.025), (-0.05, 0.072, 0.02), (0.052, 0.068, 0.022)):
         it.add(ball(p, 0.016, sq=(0.6, 1.45, 0.35)), m['grove_leaf'])
     return it
 

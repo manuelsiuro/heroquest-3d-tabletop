@@ -1,7 +1,7 @@
-// 0.6 chronicle lines (belt items, loot, smoke, critical hits, kill streaks, the new treasure cards),
-// 0.7 ones (the Ash Tide, event cards, terrain, rooms, braziers, shrines), 0.8 ones (trinkets, elites,
-// things to use in a room, monsters' own ways) and 0.9 ones (new places: the collapse, falling masonry,
-// rising water) give known keys, and read without a missing key or placeholder in both languages.
+// The chronicle's lines (belt items, loot, smoke, critical hits, kill streaks, treasure cards; the Ash
+// Tide, event cards, terrain, rooms, braziers, shrines; trinkets, elites, things to use in a room,
+// monsters' own ways; the collapse, falling masonry, rising water) give known keys, and read without
+// a missing key or placeholder in both languages.
 import { describe, expect, it } from 'vitest';
 import { ASHGATE, BELLFIELD, CINDERS, FALLINGHALL, SUNKEN } from './fixtures/quests';
 import { createGame, freshParty } from '../src/engine/state';
@@ -53,7 +53,7 @@ function check(e: GameEvent, expected: string[]) {
   return lines;
 }
 
-describe('chronicle 0.6', () => {
+describe('loot, belt items and critical hits', () => {
   it('narrates the belt items', () => {
     expect(check({ t: 'use', hero: 'sellsword', item: 'fire_flask', x: 3, y: 4 }, ['log.use.fire_flask'])[0].tone).toBe('combat');
     check({ t: 'use', hero: 'ranger', item: 'smoke_bomb', target: 'ranger' }, ['log.use.smoke_bomb']);
@@ -116,8 +116,8 @@ describe('chronicle 0.6', () => {
   });
 });
 
-// 0.7 chronicle lines: the Ash Tide, dungeon event cards, terrain, rooms, braziers and shrines.
-describe('chronicle 0.7', () => {
+// The Ash Tide, dungeon event cards, terrain, rooms, braziers and shrines.
+describe('the Ash Tide and what the rooms hold', () => {
   it('tells the tide only when it matters', () => {
     expect(check({ t: 'dread', value: 4, delta: -3, level: 0, cause: 'kindle' }, ['log.tideFalls'])[0].tone).toBe('magic');
     check({ t: 'dread', value: 2, delta: -2, level: 0, cause: 'shrine' }, ['log.tideFalls']);
@@ -233,8 +233,8 @@ describe('chronicle 0.7', () => {
   });
 });
 
-// 0.8 chronicle lines: trinkets, elites, things to use in a room, monsters with their own ways.
-describe('chronicle 0.8', () => {
+// Trinkets, elites, things to use in a room, monsters with their own ways.
+describe('trinkets, elites and things to use', () => {
   it('narrates trinket offers and choices', () => {
     const boss = check({ t: 'offer', hero: 'ranger', options: ['bloodstone', 'owl_lens', 'iron_knot'], source: 'boss' }, ['log.offer.boss']);
     expect(boss[0].tone).toBe('treasure');
@@ -309,9 +309,9 @@ function lines(events: GameEvent[], st: GameState) {
   return readable(linesFor(events, st, st.round, newNarration()));
 }
 
-// 0.9 chronicle lines and objectives: the collapse of a slay-and-escape quest, falling masonry,
+// The new places' lines and objectives: the collapse of a slay-and-escape quest, falling masonry,
 // rising water, the relics of the new places.
-describe('chronicle 0.9', () => {
+describe('the collapse and the rising water', () => {
   const hall = createGame(FALLINGHALL, freshParty(), 1);
   const falling = devStep(hall, beginCollapse()).state;
 
@@ -365,7 +365,7 @@ describe('chronicle 0.9', () => {
   });
 });
 
-describe('objective line 0.9', () => {
+describe('the objective line', () => {
   it('names the warden to slay, then counts who is still inside once the hall falls', () => {
     setLang('en');
     const hall = createGame(FALLINGHALL, freshParty(), 1);

@@ -3,7 +3,7 @@
 // session into a sandbox: progress is no longer saved, and a reload restores the real save.
 // English only: players never see it.
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { EVENT_CARDS } from '../content/events';
 import { newCampaign, type Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
@@ -18,9 +18,9 @@ import { DoorsSection } from './doorsSection';
 import { EnemiesSection } from './enemiesSection';
 import { FindsSection } from './findsSection';
 import { SidequestSection } from './sidequestSection';
-import { XRay } from './xray';
-import { RoomsSection, ShapeTint } from './roomsSection';
+import { RoomsSection } from './roomsSection';
 import { LootSection } from './lootSection';
+import { useViewingTools } from './viewingTools';
 import { XpSection } from './xpSection';
 
 export default function DevTool() {
@@ -28,10 +28,6 @@ export default function DevTool() {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [sel, setSel] = useState<HeroClass>('sellsword');
-  const [reveal, setReveal] = useState(false);
-  const [xray, setXray] = useState(false);
-  // the room shapes' tint (roomsSection.tsx): kept here, as the drawer unmounts when it closes
-  const [tint, setTint] = useState(false);
   // the next tap on the board: moves the selected hero there, or changes that tile's terrain
   const [picking, setPicking] = useState<Picking>(null);
   const [eventId, setEventId] = useState<string>(EVENT_CARDS[0].id);
@@ -40,7 +36,6 @@ export default function DevTool() {
   // rising water: how many tiles flood, and the chill dealt to heroes standing in water
   const [spread, setSpread] = useState('5');
   const [chill, setChill] = useState('1');
-  const xrayRef = useRef<XRay | null>(null);
 
   const game = b.game;
   const s = game?.state() ?? null;
@@ -60,36 +55,11 @@ export default function DevTool() {
     return () => window.removeEventListener('keydown', on);
   }, []);
 
-  // viewing tools follow the quest's 3D world (a new quest starts with them off)
+  const { reveal, xray, tint } = useViewingTools(world, s);
+  // a tap is waited for on this quest's board only
   useEffect(() => {
-    if (!world) {
-      setReveal(false);
-      setXray(false);
-      setPicking(null);
-    }
+    if (!world) setPicking(null);
   }, [world]);
-  useEffect(() => {
-    world?.setReveal(reveal);
-  }, [world, reveal]);
-  useEffect(() => {
-    if (!world || !xray) return;
-    const x = new XRay(world);
-    xrayRef.current = x;
-    return () => {
-      x.dispose();
-      xrayRef.current = null;
-    };
-  }, [world, xray]);
-  useEffect(() => {
-    if (s) xrayRef.current?.update(s);
-  }, [s, xray, world]);
-  const questId = s?.questId;
-  useEffect(() => {
-    if (!world || !tint || !s) return;
-    const t = new ShapeTint(world, s);
-    return () => t.dispose();
-    // the tint follows the floor, not every move
-  }, [world, tint, questId]);
 
   // a hero the drawer points at must be in this quest
   useEffect(() => {
@@ -118,7 +88,7 @@ export default function DevTool() {
   }, [picking, game, sel, ground]);
 
   const enterSandbox = () => {
-    if (!inSandbox()) setSandbox(true);
+    setSandbox(true);
     b.changed();
   };
   async function cheat(fn: (ctx: Ctx) => string | void) {
@@ -215,7 +185,7 @@ export default function DevTool() {
 
           {d && (
             <>
-              <MapSection d={d} reveal={[reveal, setReveal]} xray={[xray, setXray]} />
+              <MapSection d={d} reveal={reveal} xray={xray} />
               {h && <HeroSection d={d} h={h} />}
               {h && <XpSection d={d} h={h} />}
               <TurnSection d={d} picking={[picking, setPicking]} seed={[seed, setSeed]} restart={() => startQuest(d.s.questId)} />
@@ -235,7 +205,7 @@ export default function DevTool() {
             </>
           )}
 
-          <RoomsSection d={d} start={startQuest} tint={[tint, setTint]} />
+          <RoomsSection d={d} start={startQuest} tint={tint} />
           <SidequestSection d={d} start={(id) => (startQuest(id), setOpen(false))} />
 
           {!s && (

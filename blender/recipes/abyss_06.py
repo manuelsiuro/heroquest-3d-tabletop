@@ -5,7 +5,7 @@ import random
 
 from families import hafted, humanoid as hu, magic
 from families.creepers import scuttler, scuttler_leg
-from families.folk import Folk
+from families.folk import Folk, mul3
 from families.gear import halo
 from families.shapes import crystal, hull, spike
 from lib import kit, surface
@@ -23,7 +23,6 @@ HALF = math.pi / 2
 @recipe('withered_starling')
 def withered_starling():
     fig, c = orb('withered_starling', y=0.5, r=0.2, height=0.96, base=0.33, flare='#ff4ad0', attack='slam')
-    rnd = random.Random(3)
     flesh = paint('#b8a8a0', 'skin', wash=1.0, edge=0.45, rough=0.3, vary=0.2)
     t = fig.skin('star', flesh, voxel=0.0066, relax=3, detail=2.4)
     t.add(ball(c, 0.12, sq=(1.05, 0.95, 0.8)), 'head')
@@ -65,7 +64,7 @@ def withered_starling():
 def eyeless_thrasher():
     f = Folk('eyeless_thrasher', 0.86, 0.42, '#7a1f38', pose='claws', broad=1.4, hunch=0.13, crouch=0.06, stance=0.06, headY=0.7, neckY=0.69, tall=1.02, tris=8300, flare='#c85aff', upper=0.19, fore=0.2, armR=(-0.35, 0.95), foreR=(-1.25, 0.6), armL=(-0.8, 0.5), foreL=(-0.95, 0.05), skin_kw=dict(rough=0.25), motion=dict(attack='claw', cadence=2.3, twitch=0.5))
     f.claw = '#e0cda8'
-    violet, bone, J, k, sw = paint('#4a2a7a', 'skin', rough=0.25, edge=0.5), paint('#e0cda8', 'bone', edge=0.7), f.J, f.k, f.sw
+    violet, bone, J, k = paint('#4a2a7a', 'skin', rough=0.25, edge=0.5), paint('#e0cda8', 'bone', edge=0.7), f.J, f.k
 
     def dress(o, tree):  # flayed muscle: ridges that follow the limbs
         out = [[], []]
@@ -184,7 +183,7 @@ def floating(name, size, skin, **kw):
 @recipe('starmask_binder')
 def starmask_binder():
     f = floating('starmask_binder', 0.98, '#1a1426', flare='#b86aff', cape=(0.95, -0.1))
-    gold, glow = paint('gold', 'metal', rough=0.3), paint('#b85aff', 'glow', emit=2.2)
+    glow = paint('#b85aff', 'glow', emit=2.2)
     f.hands('fist', 'open', r=1.0)
     f.robe('#241f5e', trim='gold', under='#100c26', open_front=0.6, cuff=0.085, hang=0.17, folds=9, tatter=0.6, hem=0.04, weights=f.w, belt='#c89a3a', tabard=None)
     rnd, stars = f.rnd, []
@@ -399,10 +398,6 @@ def fractured_acolyte():
     f.staff([(wire[0], paint('#3a3a4a', 'metal', rough=0.3), 1.0), (wire[1], glow, 1.0), (kit.join([crystal((0, y1 - 0.02, 0), kit.norm((x, 1, z)), 0.12 - 0.05 * abs(x + z), 0.015, 5) for x, z in ((0, 0), (0.7, 0.1), (-0.6, 0.3), (0.1, -0.7))], 'shards'), glow, 0.9)])
     wisps(f, 5, 0.12, 0.2, 0.05, '#3a1040', '#4af0ff', alpha=0.3)
     f.done()
-
-
-def mul3(p, k):
-    return (p[0] * k, p[1], p[2] * k)
 
 
 @recipe('brokenhalo_herald')

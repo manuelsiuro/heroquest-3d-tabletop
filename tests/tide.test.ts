@@ -1,10 +1,11 @@
-// 0.7: terrain, the Ash Tide, the dungeon event deck and what a room holds when first entered.
+// Terrain, the Ash Tide, the dungeon event deck and what a room holds when first entered.
 import { describe, expect, it } from 'vitest';
 import { DREAD } from '../src/content/dread';
 import { EVENT_CARDS, EVENTS, ROOM, deckFor } from '../src/content/events';
 import { ITEMS } from '../src/content/items';
 import { consumableTable } from '../src/content/chests';
 import { MONSTERS } from '../src/content/monsters';
+import { questById } from '../src/content/quests';
 import { ARCHIVE, ASHGATE, BOARDS, LANTERNS } from './fixtures/quests';
 import * as dev from '../src/engine/devOps';
 import { costed } from '../src/engine/path';
@@ -28,6 +29,9 @@ import { createGame, freshParty } from '../src/engine/state';
 import { stepsFrom } from '../src/engine/world';
 import { GameEvent, GameState, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
+import { boardOf } from '../src/engine/board';
+import { newCampaign } from '../src/engine/campaign';
+import { playEvent } from '../src/engine/tide';
 import { kitFor, playQuest } from '../bot/bot';
 
 import { sandbox as board, ctxOf, endRound, hero, of, ok, place, revive, tile } from './helpers';
@@ -528,6 +532,52 @@ describe('the dungeon event deck', () => {
     const later = structuredClone(r.state);
     later.round += 1;
     expect(monsterAttackBonus(later)).toBe(0);
+  });
+
+  it('applies distinct secondary effects for biome event cards', () => {
+    const q = questById('bellfield');
+    const b = boardOf(q);
+
+    // collapse: +1 dread
+    const s1 = createGame(q, newCampaign().party, 11);
+    s1.dread = 0;
+    playEvent({ s: s1, b, q, ev: [] }, 'collapse');
+    expect(s1.dread).toBe(1);
+
+    // rockfall: marks masonry under a hero
+    const s2 = createGame(q, newCampaign().party, 11);
+    const ev2: GameEvent[] = [];
+    playEvent({ s: s2, b, q, ev: ev2 }, 'rockfall');
+    expect(s2.masonry.length).toBeGreaterThanOrEqual(1);
+    expect(ev2.some((e) => e.t === 'masonry')).toBe(true);
+
+    // echoes: wakes nearest unaware non-lurking monster
+    const s3 = createGame(q, newCampaign().party, 11);
+    for (const m of s3.monsters) {
+      m.aware = false;
+      m.lurking = false;
+    }
+    playEvent({ s: s3, b, q, ev: [] }, 'echoes');
+    expect(s3.monsters.filter((m) => m.aware).length).toBe(1);
+
+    // quake: strips 1 ward from heroes
+    const s4 = createGame(q, newCampaign().party, 11);
+    s4.heroes[0].ward = 2;
+    playEvent({ s: s4, b, q, ev: [] }, 'quake');
+    expect(s4.heroes[0].ward).toBe(1);
+
+    // restless_graves: stirs nearby lurking ghouls
+    const s5 = createGame(q, newCampaign().party, 11);
+    const ghoul = s5.monsters.find((m) => m.type === 'ghoul')!;
+    ghoul.lurking = true;
+    ghoul.aware = false;
+    ghoul.x = s5.heroes[0].x + 2;
+    ghoul.y = s5.heroes[0].y;
+    const ev5: GameEvent[] = [];
+    playEvent({ s: s5, b, q, ev: ev5 }, 'restless_graves');
+    expect(ghoul.lurking).toBe(false);
+    expect(ghoul.aware).toBe(true);
+    expect(ev5.some((e) => e.t === 'lurk' && e.id === ghoul.id)).toBe(true);
   });
 });
 

@@ -257,7 +257,7 @@ const fieldOf = (ctx: Ctx, m: MonsterState, field: () => Int16Array): Int16Array
   return hidden || (!MONSTERS[m.type].phases && opensDoors(m)) ? heroDistance(ctx, monsterDoors(ctx.s, m), hidden) : field();
 };
 
-/** Where foe m ends a walk of at most `steps`, and the walk (it moves nobody: the enemy phase and the forecast of plans.ts both ask). */
+/** Where foe m ends a walk of at most `steps`, and the walk (it moves nobody: the enemy phase and the forecast both ask). */
 function destination(ctx: Ctx, m: MonsterState, useField: Int16Array, steps: number): { best: number; walk: BfsResult } {
   const { s, b } = ctx;
   const ranged = Boolean(MONSTERS[m.type].ranged);

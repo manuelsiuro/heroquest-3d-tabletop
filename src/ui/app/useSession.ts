@@ -1,0 +1,173 @@
+// Where the player is and with what: the screen up, the slot's campaign, and every way from one quest
+// or screen to another that also writes progress.
+import { useCallback, useEffect, useState } from 'react';
+import { delveId, parseDelveId } from '../../content/delve/spec';
+import { questById } from '../../content/quests';
+import { isWorld } from '../../content/world/ids';
+import type { PlaceId } from '../../content/world/places';
+import { devBridge } from '../../dev/bridge';
+import { newCampaign, type Campaign } from '../../engine/campaign';
+import { dailyOf } from '../../engine/daily';
+import { setOutOn, worldOf } from '../../engine/journey';
+import { createGame } from '../../engine/state';
+import type { DelveMutator, GameState } from '../../engine/types';
+import type { Written } from '../../game/book';
+import { clearQuest, dailyStore, deleteSaveSlot, loadCampaign, loadDaily, loadQuest, saveCampaign, takeTheirs, type QuestSave } from '../../game/saves';
+import { getActiveSlot, setActiveSlot } from '../../game/storage';
+import { keepOurs } from '../../game/tabs';
+import { useOtherTab } from '../components/hooks';
+import type { QuestEnd } from '../screens/game/useQuestPlay';
+import type { ScenarioView } from '../screens/ScenarioPlay';
+import { questSeed } from './questSeed';
+
+export type Screen =
+  | { id: 'title' }
+  | { id: 'party' }
+  | { id: 'camp' }
+  /** `back`: where the traders stand, if not at the camp: a village on the map. */
+  | { id: 'market'; back?: 'vale' }
+  | { id: 'delve' }
+  /** `to`: the place to look at first. */
+  | { id: 'vale'; to?: PlaceId }
+  /** The scenarios, played from here to their end; `view`: what of them is up. */
+  | { id: 'custom'; view: ScenarioView }
+  | { id: 'descend'; questId: string; mutators?: DelveMutator[] }
+  | { id: 'journal' }
+  | { id: 'daily' }
+  | { id: 'game'; start: GameState; resume: QuestSave | null; key: number; day?: string; /** It is over and recorded, its last action still playing: the company as it set out. */ over?: { before: Campaign; written?: Written } }
+  | { id: 'results'; end: QuestEnd; before: Campaign; day?: string; written?: Written };
+
+export type Session = ReturnType<typeof useSession>;
+
+export function useSession() {
+  const [screen, setScreen] = useState<Screen>({ id: 'title' });
+  const [slot, setSlot] = useState(() => getActiveSlot());
+  const [campaign, setCampaign] = useState<Campaign | null>(() => loadCampaign());
+  /** Another tab went on with the slot, or today's vault, of the quest on this one's table: the player chooses whose progress stays. */
+  const [taken, setTaken] = useState(false);
+  /** Counts the changes other tabs made to today's vault while its screen is up: it is read again. */
+  const [dailyAt, setDailyAt] = useState(0);
+  /** The talent choice was put off: the war table's button opens it again. */
+  const [talentsLater, setTalentsLater] = useState(false);
+
+  /** The day of today's vault on the table or in the results. */
+  const tableDay = screen.id === 'game' || screen.id === 'results' ? screen.day : undefined;
+
+  // between quests everything is stored as it happens, so the other tab's progress is simply shown;
+  // a quest on the table (or its results) would be lost
+  useOtherTab((what) => {
+    // (a scenario sees to its own)
+    if (what === 'scenario') return;
+    const onTable = screen.id === 'game' || screen.id === 'results' ? (tableDay ? 'daily' : 'slot') : null;
+    if (onTable === what) setTaken(true);
+    else if (what === 'slot') setCampaign(takeTheirs());
+    else setDailyAt((n) => n + 1);
+  });
+
+  const updateCampaign = useCallback((c: Campaign) => {
+    setCampaign(c);
+    saveCampaign(c);
+  }, []);
+
+  /** A new game of a quest with the company (its creatures and loot are drawn here, before their models load). */
+  const newGame = (questId: string, mutators?: DelveMutator[]) => {
+    const c = campaign ?? newCampaign();
+    const quest = questById(questId);
+    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
+    setScreen({ id: 'game', start, resume: null, key: Date.now() });
+  };
+
+  /** `onMap`: set out from the vale's map, and back to it after. */
+  const startQuest = (questId: string, mutators?: DelveMutator[], onMap = false) => {
+    clearQuest();
+    if (campaign) updateCampaign(setOutOn(campaign, questId, onMap));
+    newGame(questId, mutators);
+  };
+
+  /** Back to the quest under way (the camp if there is none). */
+  const resumeQuest = () => {
+    const q = loadQuest();
+    if (q) setScreen({ id: 'game', start: q.state, resume: q, key: Date.now() });
+    else setScreen({ id: 'camp' });
+  };
+
+  /** Today's vault, from the start or where it was left. */
+  const playDaily = (day: string, resume: QuestSave | null = null) => {
+    const d = dailyOf(day);
+    if (!resume) {
+      // (a new start is the player's own choice: it goes over what another tab stored, which is then told)
+      loadDaily(day);
+      dailyStore(day).clear();
+    }
+    setScreen({ id: 'game', start: resume?.state ?? createGame(questById(d.questId), d.party, d.seed, { mutators: d.mutators }), resume, key: Date.now(), day });
+  };
+
+  /** A delve floor won with floors still below: the way down (the stair's short screen, then the next floor). */
+  const descendFrom = (end: QuestEnd) => {
+    const d = parseDelveId(end.state.questId);
+    if (!end.won || !d || d.floor >= d.floors - 1) return undefined;
+    return () => setScreen({ id: 'descend', questId: delveId({ ...d, floor: d.floor + 1 }), mutators: end.state.mutators });
+  };
+
+  /** A new company takes the slot. */
+  const begin = (c: Campaign) => {
+    clearQuest();
+    updateCampaign(c);
+    setScreen({ id: 'camp' });
+  };
+
+  const selectSlot = (n: number) => {
+    const next = setActiveSlot(n);
+    setSlot(next);
+    setCampaign(loadCampaign(next));
+    setTalentsLater(false);
+  };
+  const deleteSlot = (n: number) => {
+    deleteSaveSlot(n);
+    if (n === slot) setCampaign(null);
+  };
+
+  /** The two answers to `taken`. */
+  const keepOurTable = () => {
+    keepOurs(tableDay ? 'daily' : 'slot');
+    setTaken(false);
+  };
+  const takeTheirTable = () => {
+    setTaken(false);
+    if (tableDay) {
+      const theirs = loadDaily(tableDay);
+      if (theirs) playDaily(tableDay, theirs);
+      else setScreen({ id: 'daily' });
+      return;
+    }
+    setCampaign(takeTheirs());
+    resumeQuest();
+  };
+
+  // the developer drawer reaches the campaign and quest start through the bridge
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    devBridge.app = {
+      screen: () => screen.id,
+      campaign: () => campaign,
+      setCampaign: updateCampaign,
+      startQuest: (id, seed) => {
+        devBridge.nextSeed = seed ?? null;
+        startQuest(id);
+      },
+      newCampaign: () => begin(newCampaign()),
+    };
+    devBridge.changed();
+  });
+
+  // the campaign screen without a campaign (none yet, or progress just reset): a new company first
+  const campless = screen.id === 'camp' && !campaign;
+  useEffect(() => {
+    if (campless) setScreen({ id: 'party' });
+  }, [campless]);
+
+  return {
+    screen, setScreen, slot, campaign, setCampaign, updateCampaign, dailyAt, talentsLater, setTalentsLater,
+    startQuest, resumeQuest, playDaily, descendFrom, begin, selectSlot, deleteSlot, taken, keepOurTable, takeTheirTable,
+  };
+}

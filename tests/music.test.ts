@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMBAT_LEVEL, MusicTracks, TRACK_LEVEL } from '../src/game/music';
-import { AMBIENCES } from '../src/game/soundscape';
+import { AMBIENCES } from '../src/game/ambience/presets';
 
 
 // A stand-in for the bits of Web Audio MusicTracks uses: it records what was asked of it.
@@ -152,6 +152,17 @@ describe('generated music tracks', () => {
     expect(sources).toHaveLength(2); // gate + combat
     expect(asked.filter((u) => u.endsWith('gate.ogg'))).toHaveLength(1);
     expect(asked.filter((u) => u.endsWith('loops.json'))).toHaveLength(1);
+  });
+
+  it('keeps only the buffers of the track that plays, and none once stopped', async () => {
+    const { ctx } = fakeContext();
+    const m = new MusicTracks(ctx, {} as AudioNode, './', fakeFetch().fetcher);
+    await m.play('gate');
+    expect(m.cachedBufferIds.sort()).toEqual(['combat', 'gate']);
+    await m.play('forge');
+    expect(m.cachedBufferIds.sort()).toEqual(['combat', 'forge']);
+    m.stop();
+    expect(m.cachedBufferIds).toEqual([]);
   });
 
   it('supports beat-quantized intensity transitions and boss rate/gain boosting without stubbed playbackRate', async () => {

@@ -5,7 +5,7 @@ import { finishQuest, pendingOffer, type Campaign } from '../engine/campaign';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
 import { loadBook, saveBook, writeQuest, type Written } from './book';
-import { clearQuest, dailyStore, saveCampaign } from './storage';
+import { clearQuest, dailyStore, saveCampaign } from './saves';
 
 /** The campaign after quest `s`, won or lost (`before`: as the company set out), with the company's book. `day`: today's vault, which the campaign knows nothing of. */
 export function recordEnd(before: Campaign, s: GameState, o: { tally: Tally; gold: number; day?: string; now: number }): { next: Campaign; written?: Written } {

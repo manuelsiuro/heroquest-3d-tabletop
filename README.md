@@ -43,10 +43,10 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` and `stats.ts` (read-only questions the UI asks too), `reach.ts` (where a company can walk), `rounds.ts` (the turns), `interact.ts` (the things of a room), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
 | `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the ten that come with the game), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
-| `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
+| `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise); `draw.ts`: weighted picks and shuffles from a seeded stream; `catalogueUrl.ts`: the addresses of the catalogue's files. |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
-| `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
+| `src/game` | Storage (versioned, never throws: `storage.ts` reads and writes, `saves.ts` the slots, quests, daily vault and scenarios, `tabs.ts` two tabs at once, `transfer.ts` export and import), settings, audio (`audio.ts` plays the effects of `sounds.ts`, `soundscape.ts` with `ambience/` the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board` (`boardPlan`, then floor, walls, posts and pieces), `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures (`environ*`), a setting's own things (`dressing/`), air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figures: `figureAssets.ts` loads and frees them, `gltfRig.ts` plays them, with `rigParts` and `rigShader`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), the room pieces, a file each (`barrel`, `chandelier`, `lever`, `statue`, `bridge`, `bonePile`, `ritualCircle`), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop, its parts in `title*.ts`: `titleKit` the layout and shared pieces, `titleGate`, `titleKings`, `titleFires`…; the menus' own stages in `menu*.ts`). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
@@ -56,7 +56,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `public/music` | The loops the game plays (`<setting>.ogg`) and `loops.json` (loop points, take, prompt). |
 | `voice` | The voices' pipeline (see Voices): `voices.json` (each voice in words, and who speaks with which), `lines.ts` (which texts are read), `generate.py` and `speech.py` (speak them and check them), `pack.ts` (ships them). |
 | `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
-| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
+| `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `app/` holds what `App.tsx` keeps for the whole session, `screens/game/` the game screen's hooks and pure helpers (play, orders, picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
@@ -75,10 +75,10 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A belt item | `ITEMS`, `BELT_NUMBERS` (`content/items.ts`), `BELT_EFFECTS` (`engine/effects.ts`) | `BELT_UI` (`ui/contentText.ts`), `ITEM_MODELS` (`render/scene/loot.ts`), texts |
 | A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`), its numbers in `BEHAVIOUR` (`content/monsters.ts`) | a figure (see Figures), `monster.<id>.*` texts, a `MONSTER_SHOT` row (`render/anim/combat.ts`) if it shoots (else ash darts); Help shows the flags' rules |
 | A dungeon event card | `EVENT_CARDS` (at the end: saves index it), its numbers in `EVENTS`, its play in `PLAY` (`engine/tide.ts`) | `event.<id>` and `.desc` texts with `{n}` placeholders, filled from `EVENT_NUMBERS` (`ui/contentText.ts`; a test fails on a missing one) |
-| A usable find's look | `LOOKS` (`render/fx/findLooks.ts`: its tint, any step that shows something else) | a new kind of step: `STEP_LOOKS`, same file; a new effect: `ItemFx` (`render/types.ts`) and `ITEM_FX` (`render/fx/items.ts`), a new sound in `game/audio.ts`; try it on `/dev/fx.html` (Items) |
+| A usable find's look | `LOOKS` (`render/fx/findLooks.ts`: its tint, any step that shows something else) | a new kind of step: `STEP_LOOKS`, same file; a new effect: `ItemFx` (`render/types.ts`) and `ITEM_FX` (`render/fx/items.ts`), a new sound in `game/sounds.ts`; try it on `/dev/fx.html` (Items) |
 | A trap | `TRAPS` (`content/traps.ts`) | `TRAP_FX` (`render/fx/traps.ts`), its model in `createTrap` (`render/models/props.ts`), texts |
 | A terrain | `TERRAINS` (`engine/types.ts`), `TERRAIN_RULES` (`content/terrain.ts`) | `TERRAIN_LOOKS` (`render/scene/terrain.ts`) and `LAYERS` (`render/models/terrainTiles.ts`), texts |
-| A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/interact.ts`) and `interactTargets` (`engine/queries.ts`, which gives its kind and tiles) | `PIECES` (`render/scene/pieces.ts`), its button in `USE_OF` and `USE_ICON` (`ui/hud/ActionBar.tsx`), `act.<kind>` texts |
+| A room piece (barrel, lever…) | `PIECE_TYPES`, `content/pieces.ts`, its use in `INTERACT` (`engine/interact.ts`) and `interactTargets` (`engine/queries.ts`, which gives its kind and tiles) | `PIECES` (`render/scene/pieces.ts`), its button in `USE_OF` and `USE_ICON` (`ui/hud/heroButtons.ts`), `act.<kind>` texts |
 | Furniture or decor | the quest's `furniture` list | `FURNITURE` (`render/models/furniture.ts`), `DECOR` (`render/models/decor.ts`) |
 | A quest setting | `BIOMES` (`engine/types.ts`) | `BIOME_DEFS`, `ROOM_THEMES`, `BUILDINGS` (`render/biomes.ts`), `OUTSIDES` (`render/scene/dressing.ts`), `AIR` (`render/scene/air.ts`), a music loop |
 | A delve floor size or theme | `DELVE_SIZES` (`content/delve/spec.ts`), the biome, theme, furniture and monster tables in `content/delve/generate.ts`; `npx tsx scripts/dev/delve.ts <size> [floors] [seeds] --map` checks it, `scripts/dev/delveWins.ts` gives the bot's win rate | `delve.size.<id>` and `.desc` texts |
@@ -168,13 +168,13 @@ models, and the names players will see, are original.
 - `tests/catalogue.test.ts` checks the links, the names and every file.
 - `catalogueUrl` (`src/lib/catalogueUrl.ts`) gives a file's address, with a hash of its content in
   a build, so a rebuilt model is fetched again. A game loads only the creatures it has (`gameFigures`), and those the
-  next one does not use are freed (`forgetCreatures`, `models/gltfRig.ts`, from `FigureGate`).
+  next one does not use are freed (`forgetCreatures`, `models/figureAssets.ts`, from `FigureGate`).
 
 ## Settings and rooms
 
 Each quest has a `biome` (`src/engine/types.ts`), described in `src/render/biomes.ts`: its
 stone and rock colours, fog, light colours, what drifts in the air, and how worn it is.
-Each room theme has its own paving and wall style (`src/render/scene/environ.ts`); a wall
+Each room theme has its own paving and wall style (`environFloors.ts` and `environWalls.ts` in `src/render/scene`); a wall
 between two rooms shows each room its own side. Paving has four variants per pattern, and
 floor marks (cracks, moss, soot, straw…) are scattered by the quest's seed, so a quest
 always looks the same. The low quality tier leaves out marks, water and air.
@@ -305,8 +305,8 @@ shared cards plus two per setting), and the first step into a room may bring an 
 omen, a shrine or a hidden purse. The rules are in `src/engine/tide.ts`; the 3D side is
 `scene/terrain.ts` (terrain layers from `models/terrainTiles.ts`), `scene/mood.ts` (fog,
 light and ash follow the tide) and the set pieces: `models/terrainPieces.ts` (the mine cart,
-rails and vents), `models/furnishPieces.ts` (shrines, portcullises) and `models/setpieces.ts`
-(the room pieces), previewed in the dev dashboard's Set pieces.
+rails and vents), `models/furnishPieces.ts` (shrines, portcullises) and
+a file for each room piece (`models/barrel.ts`…), previewed in the dev dashboard's Set pieces.
 
 ## Places beyond the dungeon
 
@@ -316,7 +316,7 @@ rope bridges and narrow ledges. In the Sunken Quarter the water rises every few 
 repeating quest trigger with `flood`). In the Falling Hall, slaying the warden starts the
 collapse (objective `slayEscape`): each round a band of floor cracks and falls the next, and
 the party must reach the exit (`src/engine/collapse.ts`, numbers in `src/content/collapse.ts`).
-Each place has its own event cards, look (`biomes.ts`, `scene/environ.ts`) and soundscape.
+Each place has its own event cards, look (`biomes.ts`, `scene/environFloors.ts` and `environWalls.ts`, `scene/dressing/`) and soundscape.
 The campaign unlocks every completed quest plus the next one.
 
 ## Trinkets, elites, things to use and monster ways
@@ -328,7 +328,7 @@ offers three to choose from, or none. From the second quest on, a few monsters c
 raise portcullises, statues to shove (into a chasm, to fill it) and rope bridges to cut.
 Monsters have ways of their own: skeletons rise again unless burnt or blessed, ghouls lie in
 wait by sarcophagi, hounds hunt in packs and cultists perform rituals. The rules sit in the
-engine; the 3D side is `scene/pieces.ts` with the models of `models/setpieces.ts`, and the
+engine; the 3D side is `scene/pieces.ts` with a model file each in `models/`, and the
 choice of trinket is `ui/hud/TrinketOffer.tsx`.
 
 ## Camp, traders and what each game draws
@@ -366,7 +366,7 @@ plays them: it cross-fades between settings, loops only the seamless inner part 
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
 kept on the device once it has played, or all of them with the offline download in Settings.
 
-`src/game/soundscape.ts` builds a synth background from oscillators and noise: a low drone, an
+`src/game/soundscape.ts` (its layers and each place's settings in `ambience/`) builds a synth background from oscillators and noise: a low drone, an
 ambience per biome, a sparse low motif, and drums and a heartbeat in combat. Under the music it
 plays quietly (its motif and drums give way to the loops); if a setting has no loop, or the file
 cannot be loaded or decoded, it plays at full level instead. A second drone swells with each level
@@ -803,7 +803,7 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 
 ## Saves
 
-All storage goes through `src/game/storage.ts`, which never throws. Progress is
+All storage goes through `src/game/storage.ts`, which never throws (what is kept: `saves.ts`). Progress is
 saved in three slots, a campaign and a quest under way in each; the book, today's vault and the scenarios'
 progress are shared by all three (*Reset progress* erases the scenarios' for every slot). When a saved shape changes, bump
 `SAVE_VERSION`: progress saved by another version is dropped at the start (`dropOldSaves`), settings
@@ -969,7 +969,7 @@ step by step among it.
   while `npm run dev` runs. `chrome://inspect` on the computer shows its console.
   Audio only starts after a tap, as browsers require.
 - What the suites guard (`tests/`, `npm test`):
-  - the rules: `engine`, `rules-regressions` and `engineReview` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `places`, `chests`, `finds`, `bestiary`…);
+  - the rules: `engine`, `combat`, `foes`, `skills`, `downed`, `difficulty`, `rules-regressions` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `trinketsElitesPieces`, `places`, `chests`, `finds`, `bestiary`…);
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
@@ -978,7 +978,7 @@ step by step among it.
   - scenarios in the game: `customScenarios`, `scenarioCampaign` (company, camp, conditions, saves, import) and `scenarioTalks`;
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
-  - content and texts: `content`, `i18n` (French covers every key), `ui08` (texts quote the content's numbers);
+  - content and texts: `content`, `i18n` (French covers every key), `ruleTexts` (texts quote the content's numbers);
   - saves (`storage`, with `DELVE_GEN`), the dev cheats (`devOps`), the figure models (`models`), and the production build holding no dev code (`prodBuild`).
   Two fingerprints prove a clean-up changed nothing: `npm run rules:hash` (the rules, and the generated floors) and
   the scene fingerprint (`/dev/sceneHash.html`, every quest's world and the title scene); the dashboard's Checks page runs both.

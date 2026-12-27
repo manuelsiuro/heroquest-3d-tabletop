@@ -13,7 +13,7 @@ import { newCampaign } from '../src/engine/campaign';
 import { terrainCode, visibleOf } from '../src/engine/queries';
 import { delveId, isDelve } from '../src/content/delve/spec';
 import { boardOf } from '../src/engine/board';
-import { columnRoom } from '../src/render/scene/board';
+import { columnRoom } from '../src/render/scene/boardPlan';
 import { createGame } from '../src/engine/state';
 import { ROOM_SHAPES, type GameState } from '../src/engine/types';
 import { loadFigures, gameFigures } from '../src/render/models';

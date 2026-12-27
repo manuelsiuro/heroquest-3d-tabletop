@@ -5,7 +5,7 @@ import { isPackId, listScenarios, type ListedScenario } from '../../scenario/cus
 import type { Campaign } from '../../engine/campaign';
 import { chapterOf, isCampaign, packPrint, type ScenarioRun } from '../../scenario/run';
 import { audio } from '../../game/audio';
-import { forgetRun, listRuns } from '../../game/storage';
+import { forgetRun, listRuns } from '../../game/saves';
 import { t, useLang } from '../../i18n';
 import { Confirm } from '../components/Modal';
 import { Icon } from '../forge/icons';

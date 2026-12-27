@@ -45,7 +45,7 @@ def ring_band(it, metal, R=0.1, strands=2, wire=0.012, twist=5):
         it.add(tube(pts, wire, seg=10, samples=1, name='strand'), metal, 1.5)
 
 
-def flask(it, body, liquid, glow=1.2, level=0.72, neck_r=0.026, cork='#5a3d26', collar=None, label=None, wide=1.0, deep=1.0, bubbles=9, seed=2, sides=0, glass='#e6fff8', alpha=0.24, warp=None, spark='#eafff6', smooth=True, vary=0.2):
+def flask(it, body, liquid, glow=1.2, level=0.72, neck_r=0.026, cork='#5a3d26', collar=None, wide=1.0, deep=1.0, bubbles=9, seed=2, sides=0, glass='#e6fff8', alpha=0.24, warp=None, spark='#eafff6', smooth=True, vary=0.2):
     """A stoppered bottle. body: the glass profile [(radius, y), ...] from foot to lip. sides: a faceted one's;
     cork=None leaves the neck open; warp(p) bends the whole bottle. Returns the height of the lip."""
     if smooth:
@@ -84,10 +84,10 @@ def flask(it, body, liquid, glow=1.2, level=0.72, neck_r=0.026, cork='#5a3d26', 
     return top
 
 
-def scroll(it, paper='#d9c49a', length=0.34, r=0.042, burnt=False, cord='#8a1f1a', seal='#a3221c', seal_glow=0.0, emblem=None, seed=3, caps=None, seal_kind='paint', mark=None, band_w=None, flap=0.0):
+def scroll(it, paper='#d9c49a', length=0.34, r=0.042, burnt=False, cord='#8a1f1a', seal='#a3221c', seal_glow=0.0, emblem=None, seed=3, caps=None, seal_kind='paint', mark=None, band_w=None):
     """A rolled scroll lying along x, its free edge towards the front. caps: (style, material) of the rod's ends;
-    emblem: 'flame' or a sign pressed in the wax; band_w: a flat ribbon this wide instead of cords; flap: how far the
-    free end hangs down. Returns the roll's surface P(u, v)."""
+    emblem: 'flame' or a sign pressed in the wax; band_w: a flat ribbon this wide instead of cords.
+    Returns the roll's surface P(u, v)."""
     rnd = random.Random(seed)
     turns = 3.2
     wob = [rnd.uniform(-1, 1) for _ in range(60)]

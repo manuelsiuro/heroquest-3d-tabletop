@@ -7,6 +7,7 @@ import { rng, smoothstep, vnoise } from '../../lib/math';
 import type { Skylight } from './hours';
 import { LAKE, roadLine, SHEET, SQUARES, toWorld, type Land, type Pt } from './land';
 import { tufts } from './puffs';
+import type { Own } from './stage';
 
 /** Tiles the company sees round the places and roads it knows, and over how many the cloud thickens. */
 const SIGHT = 7.2;
@@ -30,7 +31,42 @@ export interface Clouds {
   veil: THREE.DataTexture;
 }
 
-export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): Clouds {
+/** Mist: wide, thin tufts lying over water, woods and the dead city. */
+function layMist(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skylight, own: Own) {
+  const low: number[] = [];
+  const m = rng(88);
+  for (let tries = 0; tries < 900 && low.length < 110 * 4; tries++) {
+    const [x, y] = [m() * SHEET.w, m() * SHEET.h];
+    const damp = smoothstep(7, 2, land.river(x, y)) * 0.8 + vnoise(x * 0.09, y * 0.09, 14) * 0.5;
+    if (m() > damp * (1 - land.mountain(x, y))) continue;
+    const [wx, wz] = toWorld(x, y);
+    low.push(wx, land.height(x, y) + 0.12 + m() * 0.1, wz, 1 + m() * 0.8);
+  }
+  const mist = tufts(
+    wool,
+    u,
+    low.length / 4,
+    /* glsl */ `
+attribute vec4 spot;
+uniform float uMist;
+void main() {
+  float t = uTime * 0.05 + look.w * 40.0;
+  vThin = 0.16;
+  vClear = uMist * (0.30 + 0.14 * sin(t * 1.7)) ;
+  stand(spot.xyz + vec3(sin(t) * 0.6, 0.0, cos(t * 0.7) * 0.2), uMist < 0.02 ? vec2(0.0) : vec2(spot.w * 1.25, spot.w * 0.5));
+}`,
+    { spot: new THREE.InstancedBufferAttribute(new Float32Array(low), 4) },
+    '#e9ecee',
+    6,
+    { uMist: u.uMist },
+  );
+  mist.renderOrder = 4;
+  own(mist.geometry);
+  own(mist.material);
+  scene.add(mist);
+}
+
+export function createClouds(scene: THREE.Scene, land: Land, wool: THREE.Texture, u: Skylight, own: Own): Clouds {
   // ---- the bank: far tufts first, so that each nearer one lies over them
   const r = rng(515);
   const spots: Array<{ x: number; y: number; at: THREE.Vector3; size: number }> = [];
@@ -95,38 +131,7 @@ void main() {
   const want = now.map((f) => f.slice());
   let lifting = true;
 
-  // ---- mist: wide, thin tufts lying over water, woods and the dead city
-  const low: number[] = [];
-  const m = rng(88);
-  for (let tries = 0; tries < 900 && low.length < 110 * 4; tries++) {
-    const [x, y] = [m() * SHEET.w, m() * SHEET.h];
-    const damp = smoothstep(7, 2, land.river(x, y)) * 0.8 + vnoise(x * 0.09, y * 0.09, 14) * 0.5;
-    if (m() > damp * (1 - land.mountain(x, y))) continue;
-    const [wx, wz] = toWorld(x, y);
-    low.push(wx, land.height(x, y) + 0.12 + m() * 0.1, wz, 1 + m() * 0.8);
-  }
-  const mist = tufts(
-    wool,
-    u,
-    low.length / 4,
-    /* glsl */ `
-attribute vec4 spot;
-uniform float uMist;
-void main() {
-  float t = uTime * 0.05 + look.w * 40.0;
-  vThin = 0.16;
-  vClear = uMist * (0.30 + 0.14 * sin(t * 1.7)) ;
-  stand(spot.xyz + vec3(sin(t) * 0.6, 0.0, cos(t * 0.7) * 0.2), uMist < 0.02 ? vec2(0.0) : vec2(spot.w * 1.25, spot.w * 0.5));
-}`,
-    { spot: new THREE.InstancedBufferAttribute(new Float32Array(low), 4) },
-    '#e9ecee',
-    6,
-    { uMist: u.uMist },
-  );
-  mist.renderOrder = 4;
-  own(mist.geometry);
-  own(mist.material);
-  scene.add(mist);
+  layMist(scene, land, wool, u, own);
 
   return {
     veil,
@@ -173,7 +178,7 @@ export interface Plume {
 const PUFFS = 7;
 
 /** Smoke over every plume; `burns` tells which of them do. */
-export function createSmoke(scene: THREE.Scene, plumes: readonly Plume[], wool: THREE.Texture, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): (burns: (i: number) => boolean) => void {
+export function createSmoke(scene: THREE.Scene, plumes: readonly Plume[], wool: THREE.Texture, u: Skylight, own: Own): (burns: (i: number) => boolean) => void {
   const from = new Float32Array(plumes.length * PUFFS * 4);
   const nth = new Float32Array(plumes.length * PUFFS * 2);
   plumes.forEach(({ p, size }, i) => {

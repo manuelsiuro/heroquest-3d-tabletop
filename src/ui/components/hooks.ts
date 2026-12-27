@@ -1,5 +1,6 @@
 // Small React hooks shared by the screens and the HUD.
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { onOtherTab, type Shared } from '../../game/tabs';
 
 /**
  * A value that clears itself `ms` after it is set (a toast, a caption, a flash). `ms` may depend on
@@ -57,6 +58,13 @@ export function useWindowKeys(onKey: (e: KeyboardEvent) => void) {
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, []);
+}
+
+/** Another tab played on with something this one plays too (game/tabs.ts); it always runs the latest `fn`. */
+export function useOtherTab(fn: (what: Shared) => void) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => onOtherTab((what) => ref.current(what)), []);
 }
 
 /** A key typed into a field, or pressed with the focus inside a dialog: not the screen's to take. */

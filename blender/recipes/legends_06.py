@@ -3,16 +3,16 @@
 import math
 import random
 
-from families import hafted, humanoid as hu, magic, quadruped, ranged, weapons, wings as wg
+from families import hafted, humanoid as hu, ranged, weapons, wings as wg
 from families.arachnid import pane
 from families.beast import Beast
 from families.folk import Folk
 from families.gear import cap, cheeks, halo
-from families.heads import HORNS, beast_head, horns
+from families.heads import beast_head
 from families.shapes import chain, coil, crystal, cut_gem, hull, rivets, spike
 from families.tomb import collar as tomb_collar, wrap
 from families.wings import feather
-from lib import kit, surface
+from lib import kit
 from lib.anatomy import plinth
 from lib.figure import Figure
 from lib.kit import add, ball, lathe, lerp, limb, mul, ring, sheet, tube
@@ -120,7 +120,7 @@ def runestone_geomancer():
     f.robe('#5a3f28', trim='bronze', under='#3a2a1c', open_front=0.4, cuff=0.07, hang=0.06, folds=9, belt='#3a2416', tabard='#3f4a52', tab_trim='bronze')
     slate = paint('#5a636c', 'stone', rough=0.4, edge=0.85, vary=0.15)
     glow, gold = paint('#ffb03a', 'glow', emit=2.0), paint('gold', 'metal', rough=0.28)
-    J, k = f.J, f.k
+    J = f.J
     for s, q in (('L', 1), ('R', -1)):  # slabs of living rock
         sh = J['shoulder' + s]
         rnd = random.Random(4 + q)
@@ -395,7 +395,7 @@ def coilshoulder_inventor():
     f.trousers('#2a2a30')
     f.boots('#1c1a1c', high=0.7)
     f.robe(slate, under='#8a7a5a', open_front=0.7, cuff=0.056, hang=0.03, folds=6, flare=0.82, hem=0.0, belt=None, kind='leather')
-    J, sw, k = f.J, f.sw, f.k
+    J, sw = f.J, f.sw
     y = [J['chest'][1] + 0.05 - 0.052 * i for i in range(5)]
     w = lambda yy: 1.1 if yy > J['waist'][1] + 0.05 else 0.98
     f.fig.add(kit.join([tube([(x, yy, J['chest'][2] + sw * w(yy) * 0.98 - 2.5 * x * x) for x in (-0.05, 0, 0.05)], 0.0075, seg=7, sq=0.6) for yy in y], 'straps'), f.leather('#2a2420'), 'torso', detail=0.6)
@@ -692,7 +692,6 @@ def mothback_lancer():
     fig.socket('mhead', S(0, 0.03, 0.24))
     white, lav = paint('#e4dcf0', 'fur', edge=0.5), paint('#a898cc', 'cloth', edge=0.5)
     fig.add(kit.fuse([ball(S(0, 0.0, 0.06), 0.062, sq=(1, 0.95, 1.2)), tube([S(0, 0.0, 0.02), S(0, -0.012, -0.07), S(0, -0.03, -0.16), S(0, -0.045, -0.25)], [0.05, 0.056, 0.044, 0.008], seg=14)], 0.005, 2), white, 'hips', detail=1.3)
-    rnd = random.Random(5)
     fluff = []
     for r in range(3):
         for i in range(15):
@@ -733,7 +732,7 @@ def mothback_lancer():
     iron = paint('#8a8e94', 'metal', rough=0.4, edge=0.9, vary=0.2)
     for s in 'LR':
         f.pauldron(s, iron, 'iron', r=0.075, lames=2)
-    J, k = f.J, f.k
+    J = f.J
     for s, q in (('L', 1), ('R', -1)):  # knees gripping the moth
         h = add(J['hip'], (q * 0.035, -0.005, 0.0))
         kn = add(h, (q * 0.055, -0.015, 0.085))

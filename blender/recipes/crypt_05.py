@@ -17,7 +17,7 @@ from lib.mats import paint
 from recipes import recipe
 from recipes.coiled_04 import neck_up, pole
 from recipes.elves_04 import collar as high_collar
-from recipes.folk_04 import furry, grin, tail
+from recipes.folk_04 import grin, tail
 
 HALF = math.pi / 2
 
@@ -206,8 +206,8 @@ def hopping_scholar():
     f = Folk('hopping_scholar', 0.88, 0.31, '#9aa88a', pose='reach', broad=0.98, tall=0.98, flare='#ffe04a', armR=(-1.5, 0.12), foreR=(-1.52, 0.0), armL=(-1.5, 0.12), foreL=(-1.52, 0.0), motion=dict(cadence=1.5, stride=0.12, attack='claw', armSwing=0.0, lean=0.0))
     f.claw = '#0e0c10'
     f.hands('claw', 'claw', r=1.1)
-    f.robe('#232a5e', trim='gold', under='#8a1a1a', cuff=0.075, hang=0.09, folds=6, flare=0.72, belt=None, collar=True, to=0.86)
-    J, k, sw = f.J, f.k, f.sw
+    f.robe('#232a5e', trim='gold', under='#8a1a1a', cuff=0.075, hang=0.09, folds=6, flare=0.72, belt=None, to=0.86)
+    J, sw = f.J, f.sw
     gold, dark = paint('gold', 'metal', rough=0.32), paint('#14182e', 'cloth', edge=0.5)
     c = add(J['chest'], (0, -0.012, sw * 0.86))  # the badge of rank
     f.fig.add(sheet(lambda u, v: add(c, ((u - 0.5) * 0.12, (0.5 - v) * 0.12, -0.35 * ((u - 0.5) * 0.36) ** 2 + 0.006)), 8, 8, 0.008), dark, 'torso', detail=0.6)
@@ -513,7 +513,7 @@ def velvet_bloodcount():
     f.body(arm=0.85, leg=0.86, belly=0.74, hands=('open', 'claw'), feet='none')
     f.trousers('#1f1c22')
     f.boots('#15121a', high=0.85)
-    red, char, silver = paint('#6a0f1c', 'cloth', edge=0.6, wash=0.95), paint('#26232a', 'cloth', edge=0.5), paint('silver', 'metal', rough=0.24)
+    red, char = paint('#6a0f1c', 'cloth', edge=0.6, wash=0.95), paint('#26232a', 'cloth', edge=0.5)
     f.vest(char, 'cloth', long=0.12, w=0.99, collar=False)
     f.vest(red, 'cloth', long=0.46, w=1.07, collar=True, trim='silver')
     J, sw = f.J, f.sw
@@ -716,9 +716,8 @@ def cobracollar_magus():
         f.fig.add(tube(pts, [0.017, 0.018, 0.018, 0.017, 0.018, 0.007], seg=10, samples=5), gold, 'torso', detail=1.0)
         f.fig.add(ball(add(c, (q * 0.026, 0.125, 0.012)), 0.038, sq=(1.05, 1.25, 0.35), sub=3), gold, 'torso', detail=0.6)
         f.fig.add(kit.join([ball(add(c, (q * 0.018 + x, 0.183, 0.062)), 0.0045, sub=1) for x in (-0.01, 0.01)], 'eyes'), paint('#5affa0', 'glow', emit=2.6), 'torso', detail=0.2)
-    rnd = f.rnd
     at = lambda i: (lambda a, y: ((math.sin(a) * sw * 0.86, y, J['chest'][2] * 0.6 + math.cos(a) * sw * 0.74), (math.cos(a), 0, -math.sin(a)), (0, 1, 0)))((i % 7 - 3) * 0.36, J['waist'][1] + 0.05 - 0.038 * (i // 7))
-    glyphs(f.fig, at, paint('#5a3a10', 'paint'), 28, rnd, 'torso', 0.013, 0.0024)
+    glyphs(f.fig, at, paint('#5a3a10', 'paint'), 28, 'torso', 0.013, 0.0024)
     f.bracers('gold')
     f.loincloth(f.linen, 'cloth', long=0.3, tatter=0.5, belt=None)
     f.belt('#1f46b0', 'gold', gem='#5affa0')
@@ -731,7 +730,7 @@ def lapis_godking():
     f.r, f.hb = 0.082, 'head'
     wrap(f, f.linen, head=False, torso=False, **f.wrap_kw)
     gold = god_mask(f, eyes='#8af0ff', glow=1.6)
-    P, r, J, sw, k = f.P, f.r, f.J, f.sw, f.k
+    P, r, J, sw = f.P, f.r, f.J, f.sw
     lapis, red = paint('#1f46b0', 'gem', rough=0.12), paint('#b0341a', 'gem', rough=0.15)
     f.fig.add(lathe([(0, 2.15 * r), (0.22 * r, 2.1 * r), (0.32 * r, 1.85 * r), (0.62 * r, 1.25 * r), (0.8 * r, 0.7 * r), (0.98 * r, 0.62 * r)], c=P(0, 0.05, -0.05), seg=34), gold, 'head', detail=1.0)
     for q in (-1, 1):  # wings sweep up from the crown
@@ -747,7 +746,7 @@ def lapis_godking():
     for s in 'LR':
         a, b = J['ankle' + s], J['knee' + s]
         f.fig.add(limb(lerp(a, b, 0.05), lerp(a, b, 0.4), f.leg_r * 0.8, f.leg_r * 0.92), gold, 'shin' + s, detail=0.5)
-    y, h = J['hip'][1] + 0.03, J['hip']
+    y = J['hip'][1] + 0.03
     f.loincloth(f.linen, 'cloth', long=0.26, tatter=0.0, belt=None, w=1.05)
     f.belt('#1f46b0', 'gold', h=1.5, gem='#ff5a2a')
     f.fig.add(sheet(lambda u, v: ((u - 0.5) * (0.075 + 0.06 * v), y - 0.3 * v, sw * 0.86 + 0.04 * v), 6, 14, 0.01), gold, 'hips', detail=0.7)
@@ -773,12 +772,12 @@ def faience_servant():
         hp, kn, an = J['hip' + s], J['knee' + s], J['ankle' + s]
         fig.add(kit.box(lerp(hp, kn, 0.5), (sw * 0.86, kit.dist(hp, kn) * 1.2, sw * 1.05), bevel=0.024), faience, 'leg' + s, detail=0.7)
         fig.add(kit.fuse([kit.box((kn[0], kn[1] * 0.5 + 0.01, an[2]), (sw * 0.86, kn[1] * 0.98, sw * 0.98), bevel=0.02), kit.box((an[0], 0.032, an[2] + 0.045), (sw * 0.84, 0.06, 0.15), bevel=0.018)], 0.006, 1), faience, 'shin' + s, detail=0.9)
-        glyphs(fig, lambda i, kn=kn, an=an: ((kn[0], kn[1] - 0.012 - 0.026 * i, an[2] + sw * 0.5 + 0.004), (1, 0, 0), (0, 1, 0)), gold, 4, f.rnd, 'shin' + s, 0.011, 0.0026)
+        glyphs(fig, lambda i, kn=kn, an=an: ((kn[0], kn[1] - 0.012 - 0.026 * i, an[2] + sw * 0.5 + 0.004), (1, 0, 0), (0, 1, 0)), gold, 4, 'shin' + s, 0.011, 0.0026)
         # the hoe each hand holds against the breast
         f.hold('L' if q > 0 else 'R', [(limb((0, -0.05, 0), (0, 0.1, 0), 0.0095, 0.0085, seg=8), gold, 0.5), (sheet(lambda u, v: ((u - 0.5) * 0.042, 0.095 + 0.006 * v, 0.055 * v), 4, 4, 0.008), gold, 0.4)], (0.1, 0, q * 0.35))
     y = J['waist'][1]
     fig.add(kit.join([tube([(-sw * 0.78, yy, sw * 0.71), (sw * 0.78, yy, sw * 0.71)], 0.0034, seg=5, samples=1) for yy in (y + 0.028, y - 0.008, y - 0.044, y - 0.08)], 'rules'), gold, 'torso', detail=0.3)
-    glyphs(fig, lambda i: (((i % 7 - 3) * sw * 0.23, y + 0.01 - 0.036 * (i // 7), sw * 0.715), (1, 0, 0), (0, 1, 0)), gold, 21, f.rnd, 'torso', 0.0125, 0.0028)
+    glyphs(fig, lambda i: (((i % 7 - 3) * sw * 0.23, y + 0.01 - 0.036 * (i // 7), sw * 0.715), (1, 0, 0), (0, 1, 0)), gold, 21, 'torso', 0.0125, 0.0028)
     f.head(r=0.074, age=0.0, jaw=1.05, chin=0.9, nose=0.8, nose_w=1.1, brow=0.7, cheek=1.0, ears='round', mouth=0.4, eyes='#ffd86a', eye_glow=1.6)
     nemes(fig, f.P, f.r, '#147a86', '#e0b04a', kind='gem', chest=0.7, snake=None)
     fig.add(tube([f.P(0, -0.95, 0.85), f.P(0, -1.5, 0.98)], [f.r * 0.17, f.r * 0.2], seg=9), faience, 'head', detail=0.4)
@@ -799,7 +798,6 @@ def dawnfire_heron():
     path = [S(0, 0.02, 0.09), S(0, 0.085, 0.155), S(0, 0.15, 0.15), S(0, 0.205, 0.11), S(0, 0.25, 0.13)]
     ww = lambda p: {'neck1': 1} if p[1] < S(0, 0.1, 0)[1] else {'neck2': 1} if p[1] < S(0, 0.215, 0)[1] else {'head': 1}
     fig.add(tube(path, [0.05, 0.036, 0.029, 0.026, 0.026], seg=14, samples=6), blue, weights=ww, detail=1.0)
-    rnd = random.Random(3)
     line = [kit.F(p) for p in kit._spline([kit.V(p) for p in path], 6)]
     pl = []
     for i, p in enumerate(line[1:-2]):
@@ -885,7 +883,7 @@ def rustblade_champion():
     f.fig.add(kit.join([sheet(lambda u, v, q=q: add(c, (q * sw * (0.12 + 0.6 * u), 0.065 - 0.1 * v - 0.03 * u, sw * (1.0 - 0.36 * u * u) + 0.004)), 6, 8, 0.011) for q in (-1, 1)], 'breast'), gilt, 'torso', detail=0.8)
     f.cape('#7a1418', long=1.0, tatter=1.0, w=1.05, clasp='bronze')
     f.loincloth('#7a1418', 'cloth', long=0.3, tatter=1.0, belt='#2a1c14')
-    f.belt('#2a1c14', 'bronze', h=1.5, skull=True)
+    f.belt('#2a1c14', 'bronze', h=1.5)
     skull_face(f, bone, '#ff7a2a', 0.066)
     hu.visor_helm(f.fig, J, f.r, gilt, iron, open_face=True, plume='#8a1a1e')
     hot, rust = paint('#ff7a1e', 'glow', emit=1.8), paint('#6a4632', 'metal', rough=0.55, vary=0.25, wash=1.0, edge=0.9)

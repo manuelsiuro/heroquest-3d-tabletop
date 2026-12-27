@@ -8,6 +8,7 @@ import type { Quality } from '../types';
 import { ON_SHEET } from './ground';
 import type { Skylight } from './hours';
 import { SHEET, toWorld, woodAt, type Land } from './land';
+import type { Own } from './stage';
 
 const MANY: Record<Quality, { leaves: number; flakes: number; drops: number }> = {
   high: { leaves: 420, flakes: 1500, drops: 1100 },
@@ -17,9 +18,8 @@ const MANY: Record<Quality, { leaves: number; flakes: number; drops: number }> =
 /** How far rain reaches round the middle of the view, by the camera's distance, and from how high it falls. */
 const BOX = 1.5;
 
-export function createFalling(scene: THREE.Scene, land: Land, quality: Quality, u: Skylight, veil: THREE.Texture, own: <T extends { dispose(): void }>(x: T) => T): { update(moving: boolean): void } {
-  const r = rng(1812);
-  const many = MANY[quality];
+/** Leaves over the woods and snow over the heights. */
+function createDrift(scene: THREE.Scene, land: Land, { leaves, flakes }: { leaves: number; flakes: number }, u: Skylight, veil: THREE.Texture, r: () => number, own: Own): THREE.Object3D {
   const p: number[] = [];
   const ways: number[] = [];
   const add = (n: number, share: (x: number, y: number) => number, kind: number) => {
@@ -32,8 +32,8 @@ export function createFalling(scene: THREE.Scene, land: Land, quality: Quality, 
       n--;
     }
   };
-  add(many.leaves, (x, y) => woodAt(land, x, y) * (1 - smoothstep(0.1, 0.4, land.mountain(x, y))), 0);
-  add(many.flakes, (x, y) => smoothstep(0.22, 0.6, land.mountain(x, y)), 1);
+  add(leaves, (x, y) => woodAt(land, x, y) * (1 - smoothstep(0.1, 0.4, land.mountain(x, y))), 0);
+  add(flakes, (x, y) => smoothstep(0.22, 0.6, land.mountain(x, y)), 1);
   const g = own(new THREE.BufferGeometry());
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
   g.setAttribute('ways', new THREE.Float32BufferAttribute(ways, 3));
@@ -83,15 +83,23 @@ ${OUTPUT_GLSL}
   drift.frustumCulled = false;
   drift.renderOrder = 7;
   scene.add(drift);
+  const size = new THREE.Vector2();
+  drift.onBeforeRender = (renderer, _s, cam) => {
+    renderer.getDrawingBufferSize(size);
+    drift.material.uniforms.uPx.value = size.y * cam.projectionMatrix.elements[5] * 0.5;
+  };
+  return drift;
+}
 
-  // ---- rain: short streaks in a box that goes with the view
-  const drops: number[] = [];
-  for (let i = 0; i < many.drops; i++) {
+/** Rain: short streaks in a box that goes with the view. */
+function createRain(scene: THREE.Scene, drops: number, u: Skylight, veil: THREE.Texture, r: () => number, own: Own): THREE.Object3D {
+  const ends: number[] = [];
+  for (let i = 0; i < drops; i++) {
     const at = [r(), r(), r(), r()];
-    drops.push(...at, 0, ...at, 1);
+    ends.push(...at, 0, ...at, 1);
   }
   const rain = own(new THREE.BufferGeometry());
-  const data = new THREE.InterleavedBuffer(new Float32Array(drops), 5);
+  const data = new THREE.InterleavedBuffer(new Float32Array(ends), 5);
   rain.setAttribute('position', new THREE.InterleavedBufferAttribute(data, 3, 0));
   rain.setAttribute('own', new THREE.InterleavedBufferAttribute(data, 2, 3));
   const streaks = new THREE.LineSegments(
@@ -135,12 +143,14 @@ ${OUTPUT_GLSL}
   streaks.frustumCulled = false;
   streaks.renderOrder = 8;
   scene.add(streaks);
+  return streaks;
+}
 
-  const size = new THREE.Vector2();
-  drift.onBeforeRender = (renderer, _s, cam) => {
-    renderer.getDrawingBufferSize(size);
-    drift.material.uniforms.uPx.value = size.y * cam.projectionMatrix.elements[5] * 0.5;
-  };
+export function createFalling(scene: THREE.Scene, land: Land, quality: Quality, u: Skylight, veil: THREE.Texture, own: Own): { update(moving: boolean): void } {
+  const r = rng(1812);
+  const many = MANY[quality];
+  const drift = createDrift(scene, land, many, u, veil, r, own);
+  const streaks = createRain(scene, many.drops, u, veil, r, own);
   return {
     update(moving) {
       drift.visible = moving;

@@ -3,13 +3,13 @@ import { ASHGATE } from './fixtures/quests';
 import { buildBoard, EDGE_OPEN, EDGE_WALL } from '../src/engine/board';
 import { countBlocks, countHits, rollRunes } from '../src/engine/dice';
 import { lineOfSight } from '../src/engine/los';
-import { heroById, reachable, visibleOf } from '../src/engine/queries';
+import { heroById, nearestHero, reachable, visibleOf } from '../src/engine/queries';
 import { step } from '../src/engine/reducer';
 import { d6 } from '../src/engine/rng';
 import { createGame, freshParty } from '../src/engine/state';
 import { QuestDef } from '../src/engine/types';
 
-import { ok } from './helpers';
+import { ok, sandbox } from './helpers';
 
 const game = (seed = 1, q: QuestDef = ASHGATE) => createGame(q, freshParty(), seed);
 
@@ -67,6 +67,18 @@ describe('vision and doors', () => {
     const b = buildBoard(ASHGATE);
     const vis = visibleOf(s);
     for (const i of b.roomTiles[1]) expect(vis[i]).toBe(1);
+  });
+
+  it('nearestHero: the nearest living hero, the first in order on a tie, none when all fell', () => {
+    const s = sandbox();
+    const [a, b2] = s.heroes;
+    [a.x, a.y] = [5, 5];
+    [b2.x, b2.y] = [7, 5];
+    for (const o of s.heroes.slice(2)) [o.x, o.y] = [30, 30];
+    expect(nearestHero(s, 6, 5)!.id).toBe(a.id);
+    expect(nearestHero(s, 7, 6)!.id).toBe(b2.id);
+    for (const o of s.heroes) o.alive = false;
+    expect(nearestHero(s, 6, 5)).toBeUndefined();
   });
 });
 

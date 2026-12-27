@@ -4,7 +4,9 @@
 // stands between the view and the heroes settles low or fades (cutaway.ts).
 
 import * as THREE from 'three';
+import type { Board } from '../../engine/board';
 import { rng, smooth01, vnoise } from '../../lib/math';
+import type { OpenAir } from '../biomes';
 import { mergePlain } from '../geometry';
 import { radialTexture } from '../materials';
 import { asOneStone, building, BUILDING_MATS, type BuildingMat } from '../models/buildings';
@@ -12,8 +14,9 @@ import { boulder, fern, paintedMaterial, TREES, tuft, type TreeKind } from '../m
 import { columnFade, settle, stripForMerge, tagCenter } from './cutaway';
 import { deadStreets } from './deadStreets';
 import { earthMaterial, rockMaterial } from './environ';
+import type { FogOfWar } from './fog';
 import { Kit } from './instances';
-import type { OutsideCtx, OutsideDressing } from './outside';
+import type { OpenGround, OutsideCtx, OutsideDressing } from './outside';
 
 /** How far the land goes on beyond the board, in tiles. */
 export const BEYOND = 9;
@@ -26,24 +29,21 @@ interface Plant {
   tone: number;
 }
 
-export function landOutside(ctx: OutsideCtx): OutsideDressing {
-  const { b, rockTiles, quality, seed, fog, cut, open } = ctx;
-  const { land, trees, houses } = ctx.biome.open!;
-  const k = new Kit(fog, quality !== 'low');
-  k.group.name = 'outside:land';
-  const r = rng(seed + 907);
-  const wind = { value: 0 };
-  const [hw, hh] = [b.w / 2, b.h / 2];
+/** Where smoke rises, and the tile it is seen from. */
+interface Smoke {
+  at: THREE.Vector3;
+  tile: number;
+}
 
-  // ---- how high the ground stands: flat on the floor and the plots, rising away from them
-  const flat = new Uint8Array(b.w * b.h);
-  const plot = new Uint8Array(b.w * b.h);
-  for (let i = 0; i < b.w * b.h; i++) flat[i] = b.region[i] >= 0 ? 1 : 0;
-  for (const s of open.scenery)
-    for (let y = s.y; y < s.y + (s.h ?? 1); y++)
-      for (let x = s.x; x < s.x + (s.w ?? 1); x++) flat[y * b.w + x] = plot[y * b.w + x] = 1;
-  /** From a point (board space) to the nearest flat tile, up to `far`. */
+const floorOf = (b: Board) => (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
+
+type Heights = (px: number, py: number) => number;
+
+/** How high the ground stands at a point (board space): flat on the floor and the `plot`s, rising away from them. */
+function landHeights(b: Board, plot: Uint8Array, land: OpenAir['land'], seed: number): Heights {
+  const flat = Uint8Array.from(plot, (p, i) => (p || b.region[i] >= 0 ? 1 : 0));
   const far = 5;
+  /** From a point (board space) to the nearest flat tile, up to `far`. */
   const away = (px: number, py: number) => {
     let best = far;
     const [cx, cy] = [Math.floor(px), Math.floor(py)];
@@ -56,7 +56,7 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
       }
     return best;
   };
-  const heightAt = (px: number, py: number) => {
+  return (px, py) => {
     const d = away(px, py);
     if (d <= 0) return 0;
     const n = vnoise(px * 0.45, py * 0.45, seed * 0.01);
@@ -65,9 +65,11 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     // the last tiles before the board ends rise less, so no wall of hills stands before the view
     return edge + land.hill * smooth01(Math.min(1, Math.max(0, d - 0.5) / 4)) * (0.35 + n * 0.9) + fine * 0.05 * Math.min(1, d);
   };
+}
 
-  // ---- the land: a grid over the board and beyond it, left open over the floor
-  const res = quality === 'high' ? 4 : quality === 'medium' ? 3 : 2;
+/** The land: a grid over the board and beyond it, left open over the floor. */
+function landGeometry(b: Board, land: OpenAir['land'], res: number, heightAt: Heights): THREE.BufferGeometry {
+  const [hw, hh] = [b.w / 2, b.h / 2];
   const [nx, ny] = [(b.w + 2 * BEYOND) * res, (b.h + 2 * BEYOND) * res];
   const pos = new Float32Array((nx + 1) * (ny + 1) * 3);
   const uv = new Float32Array((nx + 1) * (ny + 1) * 2);
@@ -86,7 +88,7 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
       const a = j * (nx + 1) + i;
       index.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2);
     }
-  const geo = k.geo(new THREE.BufferGeometry());
+  const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geo.setIndex(index);
@@ -104,18 +106,12 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     c.multiplyScalar(1.25 + n * 0.3).toArray(col, v * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const skin = (land.snow ? rockMaterial('#a8a8a8') : earthMaterial('#b4b4aa', true)).clone();
-  skin.vertexColors = true;
-  if (land.snow) skin.normalScale.setScalar(0.45);
-  const ground = new THREE.Mesh(geo, k.wear(settle(skin, cut, 'land', wind, fog)));
-  ground.name = 'land';
-  ground.receiveShadow = true;
-  ground.castShadow = quality !== 'low' && land.bank > 0.5;
-  ground.userData.noAO = true;
-  k.group.add(ground);
+  return geo;
+}
 
-  // ---- the woods
-  const share = quality === 'high' ? 1 : quality === 'medium' ? 0.7 : 0.35;
+/** Where the woods stand: on the rock tiles, small and upright next to the floor, and thinner on the land beyond. */
+function placeTrees(b: Board, rockTiles: readonly number[], plot: Uint8Array, trees: OpenAir['trees'], share: number, r: () => number): Record<TreeKind, Plant[]> {
+  const isFloor = floorOf(b);
   const wood: Record<TreeKind, Plant[]> = { spruce: [], oak: [], birch: [], bare: [] };
   const kinds = Object.keys(wood) as TreeKind[];
   const planted = (px: number, py: number, near: boolean, keep: number) => {
@@ -125,7 +121,6 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
       if (r() < keep) wood[kind].push({ x: px + ox, y: 0, z: py + oy, s, tone: 0.78 + r() * 0.4 });
     }
   };
-  const isFloor = (x: number, y: number) => x >= 0 && y >= 0 && x < b.w && y < b.h && b.region[y * b.w + x] >= 0;
   for (const i of rockTiles) {
     if (plot[i]) continue;
     const x = i % b.w;
@@ -136,67 +131,35 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
   }
   for (let y = -BEYOND + 1; y < b.h + BEYOND - 1; y++)
     for (let x = -BEYOND + 1; x < b.w + BEYOND - 1; x++) if (x < 0 || y < 0 || x >= b.w || y >= b.h) planted(x + 0.5, y + 0.5, false, share * 0.8);
-  const leaf = k.wear(settle(paintedMaterial(), cut, 'plant', wind, fog));
-  // a tree that shrinks out of the view's way takes its shadow with it
-  const leafDepth = settle(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), cut, 'plant', wind, fog);
-  const landDepth = settle(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), cut, 'land', wind, fog);
-  k.owned.push(leafDepth, landDepth);
-  ground.customDepthMaterial = landDepth;
-  const plant = (name: string, g: THREE.BufferGeometry, list: Plant[], cast: boolean) => {
-    const mesh = k.inst(
-      name,
-      k.geo(g),
-      leaf,
-      list.length,
-      (o, n) => {
-        const p = list[n];
-        o.position.set(p.x - hw, heightAt(p.x, p.z) - 0.03, p.z - hh);
-        o.rotation.set((r() - 0.5) * 0.08, r() * Math.PI * 2, (r() - 0.5) * 0.08);
-        o.scale.set(p.s, p.s * (0.88 + r() * 0.24), p.s);
-        return p.tone;
-      },
-      cast,
-    );
-    if (!mesh) return;
-    mesh.customDepthMaterial = leafDepth;
-    // the AO pass draws with a material of its own, which knows nothing of all this
-    mesh.userData.noAO = true;
-  };
-  for (const kind of kinds)
-    for (let t = 0; t < 2; t++)
-      plant(
-        `trees:${kind}${t}`,
-        TREES[kind](seed + t * 31),
-        wood[kind].filter((_, n) => n % 2 === t),
-        true,
-      );
+  return wood;
+}
 
-  // ---- on the open floor: tufts, ferns and stones at the tiles' edges, never on a trodden path
-  if (quality !== 'low') {
-    const small: Record<'tuft' | 'fern' | 'stone', Plant[]> = { tuft: [], fern: [], stone: [] };
-    const shady = trees.spruce + trees.oak > 0.6;
-    for (let i = 0; i < b.w * b.h; i++) {
-      if (b.region[i] !== 0 || b.solid[i] || open.trail.has(i) || open.broken.has(i)) continue;
-      const x = i % b.w;
-      const y = (i - x) / b.w;
-      for (let n = 0; n < 3; n++) {
-        const p = r();
-        const a = r() * Math.PI * 2;
-        const at = { x: x + 0.5 + Math.cos(a) * 0.42, y: 0, z: y + 0.5 + Math.sin(a) * 0.42, tone: 0.8 + r() * 0.4 };
-        if (p < (land.snow ? 0.06 : 0.42 * share)) small.tuft.push({ ...at, s: 0.8 + r() * 0.7 });
-        else if (shady && p > 0.9) small.fern.push({ ...at, s: 0.7 + r() * 0.6 });
-        else if (p > (land.snow ? 0.86 : 0.965)) small.stone.push({ ...at, s: 0.2 + r() * 0.3 });
-      }
+/** Tufts, ferns and stones on the open floor, at the tiles' edges, never on a trodden path. */
+function placeSmall(b: Board, open: OpenGround, shady: boolean, snow: boolean, share: number, r: () => number) {
+  const small: Record<'tuft' | 'fern' | 'stone', Plant[]> = { tuft: [], fern: [], stone: [] };
+  for (let i = 0; i < b.w * b.h; i++) {
+    if (b.region[i] !== 0 || b.solid[i] || open.trail.has(i) || open.broken.has(i)) continue;
+    const x = i % b.w;
+    const y = (i - x) / b.w;
+    for (let n = 0; n < 3; n++) {
+      const p = r();
+      const a = r() * Math.PI * 2;
+      const at = { x: x + 0.5 + Math.cos(a) * 0.42, y: 0, z: y + 0.5 + Math.sin(a) * 0.42, tone: 0.8 + r() * 0.4 };
+      if (p < (snow ? 0.06 : 0.42 * share)) small.tuft.push({ ...at, s: 0.8 + r() * 0.7 });
+      else if (shady && p > 0.9) small.fern.push({ ...at, s: 0.7 + r() * 0.6 });
+      else if (p > (snow ? 0.86 : 0.965)) small.stone.push({ ...at, s: 0.2 + r() * 0.3 });
     }
-    plant('tufts', land.snow ? tuft(3, '#a89c70', '#7c7458') : tuft(3, '#a3ac58', '#566a34'), small.tuft, false);
-    plant('ferns', fern(5), small.fern, false);
-    plant('stones', boulder(9, land.snow ? '#a8adb4' : '#8c8878', '#5c5a50'), small.stone, false);
   }
+  return small;
+}
 
-  // ---- what people built, merged by material; each piece fades whole when it hides the view
+/** What people built, merged by material; its lamps and fires; where its smoke rises. */
+function raiseBuildings(b: Board, open: OpenGround, plot: Uint8Array, houses: boolean, heightAt: Heights, seed: number) {
+  const [hw, hh] = [b.w / 2, b.h / 2];
+  const isFloor = floorOf(b);
   const built = new Map<BuildingMat, THREE.BufferGeometry[]>();
   const lights: NonNullable<OutsideDressing['lights']> = [];
-  const smoke: Array<{ at: THREE.Vector3; tile: number }> = [];
+  const smoke: Smoke[] = [];
   const raise = (parts: Map<BuildingMat, THREE.BufferGeometry>, cx: number, cz: number, y = 0) => {
     for (const [kind, g] of parts) {
       const mat = houses ? asOneStone(kind, g) : kind;
@@ -224,6 +187,102 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     }
     for (const [x, y, z] of made.smoke) smoke.push({ at: new THREE.Vector3(cx + x, y, cz + z), tile });
   });
+  return { built, lights, smoke };
+}
+
+/** Smoke over the chimneys and kilns, once their tile is explored. Returns its movement. */
+function raiseSmoke(k: Kit, smoke: readonly Smoke[], fog: FogOfWar): (time: number) => void {
+  const puffs: Array<{ sprite: THREE.Sprite; at: THREE.Vector3; tile: number; phase: number }> = [];
+  for (const s of smoke)
+    for (let n = 0; n < 5; n++) {
+      const m = new THREE.SpriteMaterial({ map: radialTexture(), color: 0xb8b0a8, transparent: true, depthWrite: false, opacity: 0 });
+      k.owned.push(m);
+      const sprite = new THREE.Sprite(m);
+      sprite.userData.noAO = true;
+      k.group.add(sprite);
+      puffs.push({ sprite, at: s.at, tile: s.tile, phase: n / 5 + s.at.x * 0.13 });
+    }
+  return (time) => {
+    for (const p of puffs) {
+      const t = (time * 0.09 + p.phase) % 1;
+      p.sprite.visible = fog.explored(p.tile);
+      p.sprite.position.set(p.at.x + t * 0.5 + Math.sin(time * 0.5 + p.phase * 9) * 0.06, p.at.y + t * 1.3, p.at.z - t * 0.2);
+      p.sprite.scale.setScalar(0.22 + t * 0.7);
+      (p.sprite.material as THREE.SpriteMaterial).opacity = 0.32 * Math.min(1, t * 6) * (1 - t);
+    }
+  };
+}
+
+export function landOutside(ctx: OutsideCtx): OutsideDressing {
+  const { b, rockTiles, quality, seed, fog, cut, open } = ctx;
+  const { land, trees, houses } = ctx.biome.open!;
+  const k = new Kit(fog, quality !== 'low');
+  k.group.name = 'outside:land';
+  const r = rng(seed + 907);
+  const wind = { value: 0 };
+  const [hw, hh] = [b.w / 2, b.h / 2];
+  const plot = new Uint8Array(b.w * b.h);
+  for (const s of open.scenery)
+    for (let y = s.y; y < s.y + (s.h ?? 1); y++)
+      for (let x = s.x; x < s.x + (s.w ?? 1); x++) plot[y * b.w + x] = 1;
+  const heightAt = landHeights(b, plot, land, seed);
+  const geo = k.geo(landGeometry(b, land, quality === 'high' ? 4 : quality === 'medium' ? 3 : 2, heightAt));
+  const skin = (land.snow ? rockMaterial('#a8a8a8') : earthMaterial('#b4b4aa', true)).clone();
+  skin.vertexColors = true;
+  if (land.snow) skin.normalScale.setScalar(0.45);
+  const ground = new THREE.Mesh(geo, k.wear(settle(skin, cut, 'land', wind, fog)));
+  ground.name = 'land';
+  ground.receiveShadow = true;
+  ground.castShadow = quality !== 'low' && land.bank > 0.5;
+  ground.userData.noAO = true;
+  k.group.add(ground);
+
+  // ---- what grows
+  const share = quality === 'high' ? 1 : quality === 'medium' ? 0.7 : 0.35;
+  const wood = placeTrees(b, rockTiles, plot, trees, share, r);
+  const leaf = k.wear(settle(paintedMaterial(), cut, 'plant', wind, fog));
+  // a tree that shrinks out of the view's way takes its shadow with it
+  const leafDepth = settle(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), cut, 'plant', wind, fog);
+  const landDepth = settle(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), cut, 'land', wind, fog);
+  k.owned.push(leafDepth, landDepth);
+  ground.customDepthMaterial = landDepth;
+  const plant = (name: string, g: THREE.BufferGeometry, list: Plant[], cast: boolean) => {
+    const mesh = k.inst(
+      name,
+      k.geo(g),
+      leaf,
+      list.length,
+      (o, n) => {
+        const p = list[n];
+        o.position.set(p.x - hw, heightAt(p.x, p.z) - 0.03, p.z - hh);
+        o.rotation.set((r() - 0.5) * 0.08, r() * Math.PI * 2, (r() - 0.5) * 0.08);
+        o.scale.set(p.s, p.s * (0.88 + r() * 0.24), p.s);
+        return p.tone;
+      },
+      cast,
+    );
+    if (!mesh) return;
+    mesh.customDepthMaterial = leafDepth;
+    // the AO pass draws with a material of its own, which knows nothing of all this
+    mesh.userData.noAO = true;
+  };
+  for (const kind of Object.keys(wood) as TreeKind[])
+    for (let t = 0; t < 2; t++)
+      plant(
+        `trees:${kind}${t}`,
+        TREES[kind](seed + t * 31),
+        wood[kind].filter((_, n) => n % 2 === t),
+        true,
+      );
+  if (quality !== 'low') {
+    const small = placeSmall(b, open, trees.spruce + trees.oak > 0.6, Boolean(land.snow), share, r);
+    plant('tufts', land.snow ? tuft(3, '#a89c70', '#7c7458') : tuft(3, '#a3ac58', '#566a34'), small.tuft, false);
+    plant('ferns', fern(5), small.fern, false);
+    plant('stones', boulder(9, land.snow ? '#a8adb4' : '#8c8878', '#5c5a50'), small.stone, false);
+  }
+
+  // ---- what people built; each piece fades whole when it hides the view
+  const { built, lights, smoke } = raiseBuildings(b, open, plot, Boolean(houses), heightAt, seed);
   for (const [mat, list] of built) {
     const g = k.geo(mergePlainTagged(list, houses && mat === 'stone'));
     const skinOf = () => {
@@ -244,31 +303,14 @@ export function landOutside(ctx: OutsideCtx): OutsideDressing {
     }
   }
 
-  // ---- smoke over the chimneys and kilns
-  const puffs: Array<{ sprite: THREE.Sprite; at: THREE.Vector3; tile: number; phase: number }> = [];
-  if (quality !== 'low')
-    for (const s of smoke)
-      for (let n = 0; n < 5; n++) {
-        const m = new THREE.SpriteMaterial({ map: radialTexture(), color: 0xb8b0a8, transparent: true, depthWrite: false, opacity: 0 });
-        k.owned.push(m);
-        const sprite = new THREE.Sprite(m);
-        sprite.userData.noAO = true;
-        k.group.add(sprite);
-        puffs.push({ sprite, at: s.at, tile: s.tile, phase: n / 5 + s.at.x * 0.13 });
-      }
+  const drift = quality === 'low' ? null : raiseSmoke(k, smoke, fog);
 
   return {
     group: k.group,
     lights,
     update(time) {
       wind.value = time;
-      for (const p of puffs) {
-        const t = (time * 0.09 + p.phase) % 1;
-        p.sprite.visible = fog.explored(p.tile);
-        p.sprite.position.set(p.at.x + t * 0.5 + Math.sin(time * 0.5 + p.phase * 9) * 0.06, p.at.y + t * 1.3, p.at.z - t * 0.2);
-        p.sprite.scale.setScalar(0.22 + t * 0.7);
-        (p.sprite.material as THREE.SpriteMaterial).opacity = 0.32 * Math.min(1, t * 6) * (1 - t);
-      }
+      drift?.(time);
     },
     dispose: () => k.dispose(),
   };

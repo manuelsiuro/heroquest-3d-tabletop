@@ -2,7 +2,7 @@
 import './kit/page';
 import { audio } from '../src/game/audio';
 import { COMBAT, type LoopInfo } from '../src/game/music';
-import { AMBIENCES, type Ambience } from '../src/game/soundscape';
+import { AMBIENCES, type Ambience } from '../src/game/ambience/presets';
 import { copyText, kept } from './kit/browser';
 
 /** An entry of music/loops.json: the loop the game reads, plus how it was made. */

@@ -4,75 +4,27 @@ Huge forearms and fists, a helm of a head sunk between its shoulders, moss in th
 import math
 import random
 
-import numpy as np
-from mathutils import Vector
-from mathutils.bvhtree import BVHTree
 
-from lib import kit
+from lib import kit, surface
 from lib.anatomy import biped, plinth
 from lib.figure import Figure
 from lib.kit import add, ball, box, lerp, mul, norm, sub, tube
 from lib.mats import paint
 
-
-# ---------------------------------------------------------------- helpers (figure coordinates)
-
-
-def bvh(o):
-    me = o.data
-    return BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-
-
-def groove(o, path, r, depth):
-    """Cuts one groove along a polyline (the depth does not pile up where segments meet)."""
-    a = kit.coords(o)
-    n = kit.normals(o)
-    dmin = np.full(len(a), 1e9)
-    for p0, p1 in zip(path, path[1:]):
-        A = np.array(kit.V(p0))
-        B = np.array(kit.V(p1))
-        ab = B - A
-        t = np.clip(((a - A) @ ab) / max(1e-9, ab @ ab), 0, 1)
-        dmin = np.minimum(dmin, np.linalg.norm(a - (A + t[:, None] * ab), axis=1))
-    x = np.clip(1 - (dmin / r) ** 2, 0, 1) ** 2
-    kit.set_coords(o, a - n * (x * depth)[:, None])
-
-
-def lay(tree, pts, ray=None, step=0.012):
-    """The polyline pressed onto the surface (along `ray`, or to the nearest point): [(point, normal), ...]."""
-    dense = []
-    for a, b in zip(pts, pts[1:]):
-        n = max(1, int(kit.dist(a, b) / step))
-        dense += [lerp(a, b, i / n) for i in range(n)]
-    dense.append(pts[-1])
-    out = []
-    for p in dense:
-        hit = tree.ray_cast(kit.V(p), kit.V(ray)) if ray else None
-        if not hit or hit[0] is None:
-            hit = tree.find_nearest(kit.V(p))
-        out.append((kit.F(hit[0]), kit.F(hit[1])))
-    return out
+STEP = 0.012  # between the points of a carved line
 
 
 def inlay(o, lines, r, ray=None, depth=0.006, sink=0.45, wide=2.3):
     """Carves the lines into `o` and returns the glowing strips that lie in the cuts."""
-    tree = bvh(o)
-    laid = [lay(tree, pts, ray) for pts in lines]
+    tree = surface.bvh(o)
+    laid = [surface.lay(tree, pts, STEP, ray) for pts in lines]
     for L in laid:
-        groove(o, [p for p, _ in L], r * wide, depth)
+        surface.groove(o, [p for p, _ in L], r * wide, depth)
     out = []
     for L in laid:
         path = [add(p, mul(n, -depth * sink)) for p, n in L]
         out.append(tube(path, r, seg=4, samples=1, name='rune'))
     return out
-
-
-def aim(o, at, up):
-    """Turns a shape built upright at the origin so its up axis points along `up`, and moves it to `at`."""
-    q = Vector(kit.V((0, 1, 0))).rotation_difference(Vector(kit.V(up)).normalized())
-    M = np.array(q.to_matrix())
-    kit.set_coords(o, kit.coords(o) @ M.T + np.array(kit.V(at)))
-    return o
 
 
 def block(size, seed, taper=(1.0, 1.0), bevel=0.009, voxel=0.0065, chips=4, cracks=2, rough=0.0026):
@@ -92,7 +44,7 @@ def block(size, seed, taper=(1.0, 1.0), bevel=0.009, voxel=0.0065, chips=4, crac
         kit.inflate(o, tuple(p), (rnd.uniform(0.05, 0.075) if big else rnd.uniform(0.028, 0.05)) * max(f, 0.5), -(rnd.uniform(0.018, 0.026) if big else rnd.uniform(0.008, 0.015)) * f)
     kit.noise_displace(o, rough, 0.07, seed=seed)
     kit.noise_displace(o, rough * 0.5, 0.016, seed=seed + 5)
-    tree = bvh(o)
+    tree = surface.bvh(o)
     for _ in range(cracks):
         ax = rnd.randrange(3)
         sgn = rnd.choice((-1, 1))
@@ -108,8 +60,8 @@ def block(size, seed, taper=(1.0, 1.0), bevel=0.009, voxel=0.0065, chips=4, crac
             p[u] = max(-half[u], min(half[u], p[u] + rnd.uniform(-0.03, 0.03)))
             p[v] += dv
             pts.append(tuple(p))
-        L = lay(tree, pts)
-        groove(o, [q for q, _ in L], 0.0075, 0.005)
+        L = surface.lay(tree, pts, STEP)
+        surface.groove(o, [q for q, _ in L], 0.0075, 0.005)
     if taper != (1.0, 1.0):
         top, bot = taper
 
@@ -154,23 +106,23 @@ def build():
 
     def mossy(o, bone, spots, seed):
         """Cushions of moss on the upward faces of a block."""
-        tree = bvh(o)
+        tree = surface.bvh(o)
         for i, (x, z, r) in enumerate(spots):
-            hit = tree.ray_cast(kit.V((x, 2.0, z)), kit.V((0, -1, 0)))
-            if hit[0] is None:
+            hit = surface.cast(tree, (x, 2.0, z), (0, -1, 0))
+            if not hit:
                 continue
-            m = ball(add(kit.F(hit[0]), (0, -r * 0.1, 0)), r, sq=(1, 0.42, 1), name='moss')
+            m = ball(add(hit[0], (0, -r * 0.1, 0)), r, sq=(1, 0.42, 1), name='moss')
             kit.noise_displace(m, r * 0.3, r * 0.5, seed=seed + i)
             fig.add(m, moss, bone, detail=0.8)
 
-    X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    X, Y = (1, 0, 0), (0, 1, 0)
 
     # ---- legs: columns on slab feet
     for s, k in (('L', 1), ('R', -1)):
         hp, kn, an = J['hip' + s], J['knee' + s], J['ankle' + s]
-        thigh = aim(block((0.135, 0.21, 0.145), 10 + k, taper=(1.1, 0.9)), lerp(hp, kn, 0.5), sub(hp, kn))
+        thigh = kit.aim(block((0.135, 0.21, 0.145), 10 + k, taper=(1.1, 0.9)), sub(hp, kn), lerp(hp, kn, 0.5))
         fig.add(thigh, stone, 'leg' + s)
-        shin = aim(block((0.14, 0.2, 0.15), 20 + k, taper=(0.9, 1.14)), lerp(kn, an, 0.52), sub(kn, an))
+        shin = kit.aim(block((0.14, 0.2, 0.15), 20 + k, taper=(0.9, 1.14)), sub(kn, an), lerp(kn, an, 0.52))
         carve(shin, 'shin' + s, glyph(G_ARROW if k > 0 else G_FORK, (kn[0] + k * 0.006, 0.132, 0.4), X, Y, 0.026, 0.042), (0, 0, -1))
         fig.add(shin, dark, 'shin' + s)
         fig.add(kit.transform(block((0.105, 0.085, 0.06), 30 + k, chips=2, cracks=0, bevel=0.016), at=add(kn, (0, 0.005, 0.07)), rot=(-0.15, 0, 0)), stone, 'shin' + s)
@@ -193,9 +145,9 @@ def build():
     for k in (-1, 1):
         carve(chest, 'torso', [[(k * 0.072, 0.722, 0.5), (k * 0.125, 0.722, 0.5), (k * 0.165, 0.765, 0.5)], [(k * 0.125, 0.722, 0.5), (k * 0.16, 0.685, 0.5)]], (0, 0, -1), r=0.005)
     carve(chest, 'torso', glyph(G_GATE, (0, 0.72, -0.5), X, Y, 0.06, 0.065), (0, 0, 1), r=0.006)
-    tc = bvh(chest)
-    L = lay(tc, [(-0.175, 0.805, 0.5), (0.175, 0.805, 0.5), (0.142, 0.64, 0.5), (-0.142, 0.64, 0.5), (-0.175, 0.805, 0.5)], ray=(0, 0, -1))
-    groove(chest, [q for q, _ in L], 0.006, 0.004)
+    tc = surface.bvh(chest)
+    L = surface.lay(tc, [(-0.175, 0.805, 0.5), (0.175, 0.805, 0.5), (0.142, 0.64, 0.5), (-0.142, 0.64, 0.5), (-0.175, 0.805, 0.5)], step=STEP, ray=(0, 0, -1))
+    surface.groove(chest, [q for q, _ in L], 0.006, 0.004)
     carve(chest, 'torso', glyph(G_FORK, (-0.135, 0.735, -0.5), X, Y, 0.022, 0.03) + glyph(G_ARROW, (0.135, 0.735, -0.5), X, Y, 0.022, 0.03), (0, 0, 1), r=0.0045)
     mossy(chest, 'torso', [(-0.185, -0.04, 0.036), (0.19, 0.0, 0.026)], 7)
     fig.add(chest, stone, 'torso', detail=1.2)
@@ -213,28 +165,28 @@ def build():
         fig.add(tier, dark, 'arm' + s)
         mossy(pad, 'arm' + s, [(sh[0] + k * 0.11, sh[2] + 0.03, 0.03)] if k < 0 else [], 15)
         fig.add(pad, stone, 'arm' + s, detail=1.1)
-        fig.add(aim(block((0.13, 0.17, 0.13), 70 + k, taper=(1.0, 0.9)), lerp(sh, el, 0.56), sub(sh, el)), dark, 'arm' + s)
+        fig.add(kit.aim(block((0.13, 0.17, 0.13), 70 + k, taper=(1.0, 0.9)), sub(sh, el), lerp(sh, el, 0.56)), dark, 'arm' + s)
         e = ball(el, 0.068, name='elbow')
         kit.noise_displace(e, 0.004, 0.04, seed=3)
         fig.add(e, dark, 'fore' + s, detail=0.6)
         d = norm(sub(el, ha))  # up the forearm
         fwd = norm((0, -d[2], d[1]))  # across it, towards the front
-        fore = aim(block((0.155, 0.21, 0.155), 80 + k, taper=(0.82, 1.15)), lerp(el, ha, 0.5), d)
+        fore = kit.aim(block((0.155, 0.21, 0.155), 80 + k, taper=(0.82, 1.15)), d, lerp(el, ha, 0.5))
         o0 = add(lerp(el, ha, 0.5), (k * 0.4, 0, 0))
         carve(fore, 'fore' + s, glyph(G_ZIG, o0, fwd, d, 0.03, 0.07), (-k, 0, 0))
         fig.add(fore, stone, 'fore' + s, detail=1.1)
-        fig.add(aim(block((0.188, 0.04, 0.188), 85 + k, chips=2, cracks=0), lerp(el, ha, 0.9), d), dark, 'fore' + s)
+        fig.add(kit.aim(block((0.188, 0.04, 0.188), 85 + k, chips=2, cracks=0), d, lerp(el, ha, 0.9)), dark, 'fore' + s)
         fc = add(ha, mul(d, -0.07))
-        fist = aim(block((0.19, 0.16, 0.2), 90 + k, taper=(0.94, 1.0), chips=3, cracks=1, bevel=0.022), fc, d)
+        fist = kit.aim(block((0.19, 0.16, 0.2), 90 + k, taper=(0.94, 1.0), chips=3, cracks=1, bevel=0.022), d, fc)
         # fingers: grooves across the knuckles
-        tf = bvh(fist)
+        tf = surface.bvh(fist)
         for i in (-1, 0, 1):
             a = add(fc, add(mul(fwd, 0.4), (i * 0.047, 0, 0)))
-            L = lay(tf, [add(a, mul(d, 0.02)), add(a, mul(d, -0.3))], ray=mul(fwd, -1))
-            groove(fist, [q for q, _ in L], 0.008, 0.007)
+            L = surface.lay(tf, [add(a, mul(d, 0.02)), add(a, mul(d, -0.3))], step=STEP, ray=mul(fwd, -1))
+            surface.groove(fist, [q for q, _ in L], 0.008, 0.007)
         carve(fist, 'item' + s, glyph(G_ARROW, add(fc, (k * 0.4, 0, 0)), fwd, d, 0.036, 0.042), (-k, 0, 0), r=0.005)
         fig.add(fist, stone, 'item' + s, detail=1.1)
-        thumb = aim(block((0.055, 0.09, 0.065), 95 + k, chips=1, cracks=0, bevel=0.014), add(fc, add(mul(fwd, 0.09), (-k * 0.078, 0, 0))), d)
+        thumb = kit.aim(block((0.055, 0.09, 0.065), 95 + k, chips=1, cracks=0, bevel=0.014), d, add(fc, add(mul(fwd, 0.09), (-k * 0.078, 0, 0))))
         fig.add(thumb, dark, 'item' + s, detail=0.7)
 
     # ---- head: a helm of stone with a brow, a slit of light for eyes, a crest
@@ -243,10 +195,10 @@ def build():
     skull = kit.transform(block((0.18, 0.15, 0.175), 100, taper=(0.84, 1.0), chips=3, cracks=1, voxel=0.005), at=hc, rot=(0.08, 0, 0))
     for k in (-1, 1):
         carve(skull, 'head', [[(k * 0.014, hc[1] + 0.006, 0.5), (k * 0.06, hc[1] + 0.02, 0.5)]], (0, 0, -1), r=0.008)
-    tk = bvh(skull)
+    tk = surface.bvh(skull)
     for i in (-1, 0, 1):  # a grille where a mouth would be
-        L = lay(tk, [(i * 0.028, hc[1] - 0.024, 0.5), (i * 0.028, hc[1] - 0.066, 0.5)], ray=(0, 0, -1))
-        groove(skull, [q for q, _ in L], 0.007, 0.006)
+        L = surface.lay(tk, [(i * 0.028, hc[1] - 0.024, 0.5), (i * 0.028, hc[1] - 0.066, 0.5)], step=STEP, ray=(0, 0, -1))
+        surface.groove(skull, [q for q, _ in L], 0.007, 0.006)
     fig.add(skull, dark, 'head', detail=1.6)
     fig.add(kit.transform(block((0.2, 0.042, 0.09), 101, chips=2, cracks=0, voxel=0.005), at=(0, hc[1] + 0.05, hc[2] + 0.058), rot=(0.24, 0, 0)), stone, 'head', detail=1.2)
     crest = kit.transform(block((0.046, 0.055, 0.21), 102, taper=(0.7, 1.0), chips=2, cracks=0, voxel=0.005), at=(0, hc[1] + 0.092, hc[2] - 0.012), rot=(0.12, 0, 0))

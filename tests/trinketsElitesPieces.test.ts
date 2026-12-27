@@ -1,4 +1,4 @@
-// 0.8: trinkets, elite monsters, things to use in a room, and monsters that behave differently.
+// Trinkets, elite monsters, things to use in a room, and monsters that behave differently.
 import { describe, expect, it } from 'vitest';
 import { ELITE, eliteChance } from '../src/content/elites';
 import { ROOM_WEIGHTS } from '../src/content/events';

@@ -3,69 +3,18 @@ along its mane, in its maw and at the tip of its raised tail."""
 
 import random
 
-import numpy as np
-from mathutils.bvhtree import BVHTree
 
-from lib import kit
+from lib import kit, surface
 from lib.anatomy import plinth
 from lib.figure import Figure
 from lib.kit import add, ball, lerp, limb, tube
 from lib.mats import paint
 
 
-# ---------------------------------------------------------------- helpers (figure coordinates)
-
-
-def bvh(o):
-    me = o.data
-    return BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-
-
-def cast(tree, origin, direction):
-    """Where a ray meets the surface, or None."""
-    hit = tree.ray_cast(kit.V(origin), kit.V(direction))
-    return kit.F(hit[0]) if hit[0] is not None else None
-
-
-def groove(o, path, r, depth):
-    """Cuts one groove along a polyline (the depth does not pile up where segments meet)."""
-    a = kit.coords(o)
-    n = kit.normals(o)
-    dmin = np.full(len(a), 1e9)
-    for p0, p1 in zip(path, path[1:]):
-        A = np.array(kit.V(p0))
-        B = np.array(kit.V(p1))
-        ab = B - A
-        t = np.clip(((a - A) @ ab) / max(1e-9, ab @ ab), 0, 1)
-        dmin = np.minimum(dmin, np.linalg.norm(a - (A + t[:, None] * ab), axis=1))
-    x = np.clip(1 - (dmin / r) ** 2, 0, 1) ** 2
-    kit.set_coords(o, a - n * (x * depth)[:, None])
-
-
-def lay(tree, pts, step=0.01):
-    """The polyline pressed onto the surface: [(point, normal), ...]."""
-    dense = []
-    for a, b in zip(pts, pts[1:]):
-        n = max(1, int(kit.dist(a, b) / step))
-        dense += [lerp(a, b, i / n) for i in range(n)]
-    dense.append(pts[-1])
-    out = []
-    for p in dense:
-        loc, nor, _, _ = tree.find_nearest(kit.V(p))
-        out.append((kit.F(loc), kit.F(nor)))
-    return out
-
-
-def inlay(o, tree, lines, r, depth=0.0035, sink=0.4, wide=3.0):
-    """Cuts the lines into `o` and returns the glowing veins that lie in the cuts."""
-    laid = [lay(tree, pts) for pts in lines]
-    for L in laid:
-        groove(o, [p for p, _ in L], r * wide, depth)
-    veins = []
-    for L in laid:
-        path = [add(p, kit.mul(n, -depth * sink)) for p, n in L]
-        veins.append(tube(path, [r * 0.45] + [r] * max(1, len(path) - 2) + [r * 0.3], seg=4, samples=1, name='vein'))
-    return veins
+def meet(tree, origin, direction, miss):
+    """The point where a ray meets the surface, or `miss`."""
+    hit = surface.cast(tree, origin, direction)
+    return hit[0] if hit else miss
 
 
 def spine_w(p):
@@ -139,7 +88,7 @@ def build():
         body.add(limb(TAIL[i], TAIL[i + 1], rad[i], rad[i + 1], name='tail'), bone)
 
     def carve(o):
-        tree = bvh(o)
+        tree = surface.bvh(o)
         rnd = random.Random(11)
         parts = {}
 
@@ -147,14 +96,14 @@ def build():
             parts.setdefault(key, []).extend(objs)
 
         def top(x, z):
-            return cast(tree, (x, 1.0, z), (0, -1, 0)) or (x, 0.4, z)
+            return meet(tree, (x, 1.0, z), (0, -1, 0), (x, 0.4, z))
 
         # ribs showing through the hide
         for k in (-1, 1):
             for i in range(4):
                 z = -0.012 + i * 0.036
-                L = lay(tree, [(k * 0.1, 0.375, z - 0.012), (k * 0.1, 0.32, z), (k * 0.09, 0.255, z + 0.02)])
-                groove(o, [p for p, _ in L], 0.011, 0.0035)
+                L = surface.lay(tree, [(k * 0.1, 0.375, z - 0.012), (k * 0.1, 0.32, z), (k * 0.09, 0.255, z + 0.02)])
+                surface.groove(o, [p for p, _ in L], 0.011, 0.0035)
 
         # ember mane: flame blades down the neck and spine, dark tufts either side
         n = 13
@@ -190,16 +139,16 @@ def build():
                 [(k * 0.09, 0.285, 0.03), (k * 0.07, 0.24, 0.045), (k * 0.045, 0.225, 0.02)],
                 [(k * 0.075, 0.37, 0.175), (k * 0.085, 0.36, 0.15)],
             ]
-            put(('trunk', 'ember'), inlay(o, tree, [[j(p) for p in line] for line in trunk], 0.003))
+            put(('trunk', 'ember'), surface.inlay(o, [[j(p) for p in line] for line in trunk], 0.003, tree=tree))
             thigh = [
                 [(k * 0.13, 0.32, -0.165), (k * 0.13, 0.275, -0.195), (k * 0.13, 0.24, -0.165), (k * 0.12, 0.2, -0.15)],
                 [(k * 0.13, 0.275, -0.195), (k * 0.13, 0.255, -0.225)],
             ]
-            put(('legB' + s, 'ember'), inlay(o, tree, [[j(p, 0.005) for p in line] for line in thigh], 0.0028))
+            put(('legB' + s, 'ember'), surface.inlay(o, [[j(p, 0.005) for p in line] for line in thigh], 0.0028, tree=tree))
             shoulder = [
                 [(k * 0.12, 0.275, 0.165), (k * 0.12, 0.245, 0.135), (k * 0.12, 0.21, 0.155), (k * 0.11, 0.185, 0.14)],
             ]
-            put(('legF' + s, 'ember'), inlay(o, tree, [[j(p, 0.005) for p in line] for line in shoulder], 0.0028))
+            put(('legF' + s, 'ember'), surface.inlay(o, [[j(p, 0.005) for p in line] for line in shoulder], 0.0028, tree=tree))
 
         # a tuft of flame at the tip of the tail
         tip = TAIL[4]
@@ -207,7 +156,7 @@ def build():
             b0 = add(tip, (0, -0.012, 0.002))
             e = add(tip, (dx, dy, dz))
             put(('tail3', 'ember' if dx == 0 else 'flame'), [tube([b0, add(lerp(b0, e, 0.5), (dx * 0.6, 0, -0.008)), e], [r, r * 0.9, 0.0006], seg=6, name='flame')])
-        put(('tail3', 'ember'), inlay(o, tree, [[(0.02, 0.36, -0.41), (0.02, 0.385, -0.45), (0.014, 0.42, -0.475)]], 0.0026))
+        put(('tail3', 'ember'), surface.inlay(o, [[(0.02, 0.36, -0.41), (0.02, 0.385, -0.45), (0.014, 0.42, -0.475)]], 0.0026, tree=tree))
 
         mats = dict(ember=ember, flame=flame, tuft=dark)
         for (bone, kind), objs in parts.items():
@@ -231,21 +180,21 @@ def build():
         head.add(tube([(k * 0.032, 0.44, 0.272), (k * 0.053, 0.484, 0.236), (k * 0.062, 0.508, 0.184)], [0.021, 0.016, 0.002], sq=0.45, seg=10, name='ear'), 'head')
 
     def face(o):
-        tree = bvh(o)
+        tree = surface.bvh(o)
         # snarl: wrinkles across the top of the muzzle
         for z in (0.352, 0.374, 0.396):
-            L = lay(tree, [(-0.022, 0.45, z), (0, 0.46, z + 0.004), (0.022, 0.45, z)], 0.006)
-            groove(o, [p for p, _ in L], 0.006, 0.003)
+            L = surface.lay(tree, [(-0.022, 0.45, z), (0, 0.46, z + 0.004), (0.022, 0.45, z)], 0.006)
+            surface.groove(o, [p for p, _ in L], 0.006, 0.003)
         for k in (-1, 1):
-            hit = cast(tree, (k * 0.028, 0.427, 0.6), (0, 0, -1)) or (k * 0.028, 0.427, 0.335)
+            hit = meet(tree, (k * 0.028, 0.427, 0.6), (0, 0, -1), (k * 0.028, 0.427, 0.335))
             kit.inflate(o, hit, 0.014, -0.0055)
             fig.add(ball(add(hit, (0, 0, -0.005)), 0.0078, sq=(1.25, 0.62, 0.8), rot=(0, k * 0.5, -k * 0.4), sub=2, name='eye'), flame, 'head', detail=1.5)
-            put = inlay(o, tree, [[(k * 0.03, 0.47, 0.31), (k * 0.047, 0.45, 0.275), (k * 0.05, 0.425, 0.25)], [(k * 0.047, 0.45, 0.275), (k * 0.06, 0.42, 0.285)]], 0.0024, depth=0.003)
+            put = surface.inlay(o, [[(k * 0.03, 0.47, 0.31), (k * 0.047, 0.45, 0.275), (k * 0.05, 0.425, 0.25)], [(k * 0.047, 0.45, 0.275), (k * 0.06, 0.42, 0.285)]], 0.0024, depth=0.003, tree=tree)
             fig.add(kit.join(put, 'vein'), ember, 'head')
             # upper teeth: a fang and a row behind it
             teeth = []
             for z, x, long in ((0.418, 0.014, 0.024), (0.4, 0.017, 0.011), (0.385, 0.018, 0.01), (0.37, 0.019, 0.009), (0.355, 0.02, 0.008)):
-                b0 = cast(tree, (k * x, 0.3, z), (0, 1, 0)) or (k * x, 0.384, z)
+                b0 = meet(tree, (k * x, 0.3, z), (0, 1, 0), (k * x, 0.384, z))
                 b0 = add(b0, (0, 0.004, 0))
                 teeth.append(tube([b0, add(b0, (0, -long, 0.002))], [0.0052 if long > 0.02 else 0.004, 0.0005], seg=5, name='tooth'))
             fig.add(kit.join(teeth, 'teeth'), tooth, 'head', detail=1.4)
@@ -274,16 +223,16 @@ def build():
         relax=2,
         name='jaw',
     )
-    tj = bvh(jaw)
+    tj = surface.bvh(jaw)
     fig.add(jaw, ash, 'jaw', detail=1.5)
     low = []
     for k in (-1, 1):
         for z, x, long in ((0.406, 0.0095, 0.02), (0.388, 0.012, 0.009), (0.372, 0.014, 0.008), (0.356, 0.015, 0.008)):
-            b0 = cast(tj, (k * x, 0.6, z), (0, -1, 0)) or (k * x, 0.37, z)
+            b0 = meet(tj, (k * x, 0.6, z), (0, -1, 0), (k * x, 0.37, z))
             b0 = add(b0, (0, -0.004, 0))
             low.append(tube([b0, add(b0, (0, long, 0.001))], [0.0048 if long > 0.015 else 0.0038, 0.0005], seg=5, name='tooth'))
     fig.add(kit.join(low, 'teeth'), tooth, 'jaw', detail=1.4)
-    t0 = cast(tj, (0, 0.6, 0.33), (0, -1, 0)) or (0, 0.385, 0.33)
-    t1 = cast(tj, (0, 0.6, 0.4), (0, -1, 0)) or (0, 0.372, 0.4)
+    t0 = meet(tj, (0, 0.6, 0.33), (0, -1, 0), (0, 0.385, 0.33))
+    t1 = meet(tj, (0, 0.6, 0.4), (0, -1, 0), (0, 0.372, 0.4))
     fig.add(limb(add(t0, (0, 0.001, 0)), add(t1, (0, 0.002, 0)), 0.013, 0.009, sq=0.4, hint=(0, 1, 0), name='tongue'), flame, 'jaw')
     fig.finish()

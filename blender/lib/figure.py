@@ -57,7 +57,7 @@ class Skin:
         return obj
 
     def then(self, fn):
-        """fn(obj) runs on the fused mesh: scripted sculpting (inflate, grab, crease…)."""
+        """fn(obj) runs on the fused mesh: scripted sculpting (inflate, crease…)."""
         self.sculpt.append(fn)
 
 
@@ -77,7 +77,6 @@ class Figure:
         self.rig.bone('base', None, (0, -PLINTH, 0), (0, -0.01, 0))
         self.parts = []  # dict(obj, mat, bone, weights, detail)
         self.skins = []
-        self.focus = None
         self.portrait = None  # (look at, show, turn): a draft also renders a bust of the sculpt for the menus (bake.portrait)
         self.ghost_share = 1 / 3  # the see-through layer's part of the triangles
         self.ghosts = []  # the see-through layer: dict(obj, bone, weights, color, top, alpha, glow, rough, detail)

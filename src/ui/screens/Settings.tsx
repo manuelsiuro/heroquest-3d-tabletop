@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, reloadSettings, resetSettings, updateSettings, useSettings } from '../../game/settings';
-import { exportSaveData, importSaveData, resetProgress } from '../../game/storage';
+import { resetProgress } from '../../game/saves';
+import { exportSaveData, importSaveData } from '../../game/transfer';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
@@ -98,14 +99,14 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     e.target.value = '';
     if (!f) return;
     const text = await f.text();
-    const done = importSaveData(text);
-    if (done === 'ok') {
+    const result = importSaveData(text);
+    if (result === 'ok') {
       reloadSettings();
       setSaveMsg(t('settings.importOk'));
       audio.play('buy');
       onReset();
     } else {
-      setSaveMsg(t(done === 'full' ? 'settings.importFull' : done === 'version' ? 'settings.importOld' : 'settings.importFail'));
+      setSaveMsg(t(result === 'full' ? 'settings.importFull' : result === 'version' ? 'settings.importOld' : 'settings.importFail'));
       audio.play('error');
     }
   };

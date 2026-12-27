@@ -7,12 +7,6 @@ from lib.kit import add, lerp, limb, mul, sheet, tube
 from lib.mats import paint
 
 
-def _at(path, t):
-    x = t * (len(path) - 1)
-    i = min(int(x), len(path) - 2)
-    return lerp(path[i], path[i + 1], x - i)
-
-
 # elbow, wrist, then finger tips from the leading edge inwards, and where the skin meets the back (x outwards)
 SHAPES = dict(
     folded=((0.13, 0.1, -0.09), (0.17, 0.33, -0.04), [(0.3, 0.44, -0.16), (0.33, 0.24, -0.24), (0.3, 0.06, -0.26), (0.2, -0.05, -0.22)], (0.02, -0.08, -0.03)),
@@ -56,13 +50,13 @@ def membrane(fig, side, root, k, skin, bone_mat, shape='folded', parent='torso',
         def web(u, v, f=f, g=g, i=i):
             s = math.sin(u * math.pi)
             torn = tatter * (0.35 * abs(math.sin(u * 9 + i * 2)) + 0.3 * abs(math.sin(u * 23 + i))) * s
-            p = lerp(_at(f, v * (1 - scallop * s - torn)), _at(g, v * (1 - scallop * s - torn)), u)
+            p = lerp(kit.on_path(f, v * (1 - scallop * s - torn)), kit.on_path(g, v * (1 - scallop * s - torn)), u)
             sag = s * v * 0.022 * k + 0.003 * k * math.sin(u * math.pi * 5) * v
             return add(p, (-q * sag * 0.4, 0, -sag))
         fig.add(sheet(web, 12, 12, 0.0042), skin, 'tip' + side if i < len(fingers) - 2 else 'wing' + side, detail=detail)
-    fig.add(sheet(lambda u, v: lerp(_at(lead, u), _at(inner, u), v), 14, 5, 0.0042), skin, 'wing' + side, detail=0.7 * detail)
+    fig.add(sheet(lambda u, v: lerp(kit.on_path(lead, u), kit.on_path(inner, u), v), 14, 5, 0.0042), skin, 'wing' + side, detail=0.7 * detail)
     if veins:
-        lines = [tube([add(lerp(_at(f, t), _at(g, t), s), (0, 0, 0.004)) for t, s in ((0.15, 0.5), (0.4, 0.42), (0.6, 0.56), (0.75, 0.48))], [0.003, 0.0026, 0.002, 0.0008], seg=5, samples=3) for f, g in zip(fingers, fingers[1:])]
+        lines = [tube([add(lerp(kit.on_path(f, t), kit.on_path(g, t), s), (0, 0, 0.004)) for t, s in ((0.15, 0.5), (0.4, 0.42), (0.6, 0.56), (0.75, 0.48))], [0.003, 0.0026, 0.002, 0.0008], seg=5, samples=3) for f, g in zip(fingers, fingers[1:])]
         fig.add(kit.join(lines, 'veins'), veins, 'tip' + side, detail=0)
 
 

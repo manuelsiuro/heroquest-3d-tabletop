@@ -1,5 +1,5 @@
 """What voice/generate.py is made of: the models (one in memory at a time), the sound, the check by ear."""
-import difflib, gc, json, re, subprocess, unicodedata
+import difflib, gc, re, subprocess, unicodedata
 from contextlib import contextmanager
 from pathlib import Path
 

@@ -1,5 +1,5 @@
 import { t } from '../../../src/i18n';
-import type { QuestEnd } from '../../../src/ui/screens/Game';
+import type { QuestEnd } from '../../../src/ui/screens/game/useQuestPlay';
 import { aftermath } from '../../../src/ui/text';
 import type { Playtest } from './usePlaytest';
 

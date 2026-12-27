@@ -1,7 +1,7 @@
 // The dead city's houses and what stood in its streets: gables with nothing between them, roofs half
 // fallen in, burnt frames round their chimneys, corner houses, terraces, arcades, a gateway, a dry
 // fountain, a toppled king, walled gardens. Built like buildings.ts (one plot, front to +Z); the
-// vale's map lines its streets with them (render/vale/city.ts) and the boards set in those streets
+// vale's map lines its streets with them (render/vale/things.ts) and the boards set in those streets
 // raise them on their rock (scene/deadStreets.ts).
 
 import * as THREE from 'three';
