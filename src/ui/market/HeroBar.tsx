@@ -15,7 +15,7 @@ export const Purse = ({ gold }: { gold: number }) => (
   </span>
 );
 
-export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero[]; who: HeroClass; onPick(c: HeroClass): void; size: number; names?: boolean }) {
+export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero[]; who: HeroClass | null; onPick(c: HeroClass): void; size: number; names?: boolean }) {
   return (
     <div className="pointer-events-auto flex justify-center gap-2 sm:gap-4 [@media(max-height:520px)]:gap-1.5" role="tablist" aria-label={t('campaign.party')}>
       {HERO_ORDER.map((c) => {
@@ -35,7 +35,7 @@ export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero
             }}
           >
             <span className="relative flex">
-              <FramedPortrait cls={c} size={size} hot={on} dim={!on} />
+              <FramedPortrait cls={c} size={size} hot={on} dim={who !== null && !on} />
               {h.trinket && <TrinketBadge id={h.trinket} size={22} />}
             </span>
             {names && <span className="max-w-[4.875rem] truncate">{t(`hero.${c}.name`)}</span>}

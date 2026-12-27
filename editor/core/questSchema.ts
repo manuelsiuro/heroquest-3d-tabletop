@@ -82,6 +82,9 @@ const TRIGGER_TIMES: Record<string, Check> = {
 const byKind = (kinds: Record<string, Check>): Check => (v, what) =>
   !isRaw(v) ? `${what} must be an object` : (keyOf(kinds)(v.kind, what) ?? kinds[v.kind as string](v, what));
 
+/** A chapter's condition, or none: the facts it asks for, and those it must not find. */
+export const conditionError = (v: unknown, what: string): string | null => optional(fields({ has: optional(list(name)), not: optional(list(name)) }))(v, what);
+
 function mapError(map: unknown): string | null {
   if (!Array.isArray(map) || !map.every((row) => typeof row === 'string')) return 'map must be a list of rows of text';
   const h = map.length;

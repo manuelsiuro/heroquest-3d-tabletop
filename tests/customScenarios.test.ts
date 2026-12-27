@@ -1,14 +1,14 @@
 // A scenario from the library, whatever its author wrote, stays apart from the game's own quests and words.
 import { afterEach, expect, it } from 'vitest';
 import type { ScenarioPack } from '../editor/core/types';
-import { activateCustomScenario, deactivateCustomScenario, listCustomScenarios } from '../src/content/customScenarios';
+import { activateCustomScenario, deactivateCustomScenario, listScenarios } from '../src/content/customScenarios';
 import { questById } from '../src/content/quests';
 import { t } from '../src/i18n';
 
 let id = '';
-afterEach(() => deactivateCustomScenario(id));
+afterEach(() => deactivateCustomScenario());
 const changed = (f: (p: ScenarioPack) => void): ScenarioPack => {
-  const p = structuredClone(listCustomScenarios()[0]);
+  const p = structuredClone(listScenarios()[0].pack);
   f(p);
   return p;
 };
@@ -34,6 +34,6 @@ it('its texts cannot replace the interface’s, only name what is its own', () =
   );
   expect([t('settings.reset', undefined, 'en'), t('menu.cancel', undefined, 'fr')]).toEqual(was);
   expect([t('msg.mine', undefined, 'en'), t('boss.king', undefined, 'fr')]).toEqual([words.en, words.fr]);
-  deactivateCustomScenario(id);
+  deactivateCustomScenario();
   expect(t('boss.king', undefined, 'fr')).not.toBe(words.fr);
 });

@@ -1,39 +1,59 @@
-// Loads standalone custom scenarios (the 10 bundled Studio packs + any user-created packs
-// saved under `asheneditor.library`) into the runtime quest registry without touching QUESTS
-// or the player's campaign save. Pure data imports only (no editor/ui or src/dev leaks).
+// The level editor's packs in the game: the bundled ones, and those of the library kept under
+// `asheneditor.library` (made in the editor, or imported from a file). While one is played its quests
+// and texts stand beside the game's own, which they never replace. Pure data imports only (no
+// editor/ui or src/dev leaks).
 
 import { getBundledScenarios, isBundledCopy } from '../../editor/core/bundledScenarios';
-import { parseScenarioObject } from '../../editor/core/parseScenario';
-import { EDITOR_KEYS } from '../../editor/core/storage';
-import type { ScenarioPack } from '../../editor/core/types';
-import { hasKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
+import { parseScenario, parseScenarioObject } from '../../editor/core/parseScenario';
+import { EDITOR_KEYS, upsertLibraryPack } from '../../editor/core/storage';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../editor/core/types';
+import { hasKey, removeI18nOverlayKeys, setI18nOverlay, t } from '../i18n';
 import { validateQuest } from '../engine/validate';
 import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
 
-/** The library holds unfinished scenarios too: only a chapter the engine finds no fault with is played. */
-function playable(pack: ScenarioPack): boolean {
-  try {
-    return validateQuest(pack.chapters[0].quest).length === 0;
-  } catch {
-    return false;
-  }
+/** A quest that bears the id of one of the game (a changed copy of it) plays under another. */
+export const playedId = (questId: string): string => (isGameQuest(questId) ? `custom.${questId}` : questId);
+
+/** Why a chapter cannot be played: the engine finds fault with it, or it shares its id with one before. */
+export interface ChapterFault {
+  chapter: number;
+  why: 'broken' | 'twice';
 }
 
-/** Returns bundled scenarios plus any playable user scenarios stored by the Level Editor. */
-export function listCustomScenarios(): ScenarioPack[] {
-  const bundled = getBundledScenarios();
-  const byId = new Map<string, ScenarioPack>();
-  for (const p of bundled) byId.set(p.id, p);
+export function faultsOf(pack: ScenarioPack): ChapterFault[] {
+  const ids = pack.chapters.map((c) => playedId(c.quest.id));
+  return pack.chapters.flatMap(({ quest }, chapter): ChapterFault[] => {
+    if (ids.indexOf(ids[chapter]) < chapter) return [{ chapter, why: 'twice' }];
+    try {
+      return validateQuest(quest).length ? [{ chapter, why: 'broken' }] : [];
+    } catch {
+      return [{ chapter, why: 'broken' }];
+    }
+  });
+}
+
+export interface ListedScenario {
+  pack: ScenarioPack;
+  /** It cannot be played while it has any. */
+  faults: ChapterFault[];
+  /** It is in the library, and may be taken out of it. */
+  own: boolean;
+}
+
+const isUnfinished = ({ pack, faults }: Pick<ListedScenario, 'pack' | 'faults'>) => faults.length === pack.chapters.length;
+
+/** The bundled scenarios, and those of the library: it holds unfinished ones too, left out while no chapter of them can be played. */
+export function listScenarios(): ListedScenario[] {
+  const byId = new Map<string, ListedScenario>();
+  for (const pack of getBundledScenarios()) byId.set(pack.id, { pack, faults: [], own: false });
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(EDITOR_KEYS.library) : null;
-    if (raw) {
-      const arr = JSON.parse(raw) as unknown;
-      if (Array.isArray(arr)) {
-        for (const item of arr) {
-          const { pack } = parseScenarioObject(item);
-          if (pack && !isBundledCopy(pack) && playable(pack)) byId.set(pack.id, pack);
-        }
-      }
+    const saved = raw ? (JSON.parse(raw) as unknown) : null;
+    for (const item of Array.isArray(saved) ? saved : []) {
+      const { pack } = parseScenarioObject(item);
+      if (!pack || isBundledCopy(pack)) continue;
+      const listed = { pack, faults: faultsOf(pack), own: true };
+      if (!isUnfinished(listed)) byId.set(pack.id, listed);
     }
   } catch {
     /* ignore blocked or malformed editor storage */
@@ -41,47 +61,75 @@ export function listCustomScenarios(): ScenarioPack[] {
   return [...byId.values()];
 }
 
-const activeOverlayKeys = new Map<string, string[]>();
+// ---------------------------------------------------------------- a pack from a file
 
-/** Registers a scenario's first chapter as a playable quest and installs its EN/FR i18n strings. */
-export function activateCustomScenario(pack: ScenarioPack): string {
-  const ch = pack.chapters[0];
-  // one that bears the id of a quest of the game (a changed copy of it) plays under another
-  const id = isGameQuest(ch.quest.id) ? `custom.${ch.quest.id}` : ch.quest.id;
-  registerCustomQuest({ ...ch.quest, id });
+/** The biggest file that is read: the browser's storage would not hold much more. */
+export const PACK_FILE_MAX = 2_000_000;
 
-  const enEntries: Record<string, string> = {};
-  const frEntries: Record<string, string> = {};
-  const keys: string[] = [];
-  const setBoth = (key: string, val: { en: string; fr: string }) => {
-    // a scenario names what is its own, or a boss, a relic or a trigger of the game; never the interface's words
-    if (hasKey(key) && !/^(boss|msg|relic|captive|champion)\./.test(key)) return;
-    const enVal = val.en || '';
-    const frVal = val.fr || enVal;
-    if (enVal) enEntries[key] = enVal;
-    if (frVal) frEntries[key] = frVal;
-    if (enVal || frVal) keys.push(key);
-  };
-  setBoth(`quest.${id}.title`, ch.i18n.title);
-  setBoth(`quest.${id}.brief`, ch.i18n.brief);
-  setBoth(`quest.${id}.goal`, ch.i18n.goal);
-  for (const [k, v] of Object.entries(ch.i18n.bosses ?? {})) setBoth(k, v);
-  for (const [k, v] of Object.entries(ch.i18n.relics ?? {})) setBoth(`relic.${k}`, v);
-  for (const [k, v] of Object.entries(ch.i18n.messages ?? {})) setBoth(k, v);
-  for (const [k, v] of Object.entries(ch.i18n.captives ?? {})) setBoth(`captive.${k}`, v);
-  for (const [k, v] of Object.entries(ch.i18n.champions ?? {})) setBoth(`champion.${k}`, v);
-  setI18nOverlay(enEntries, 'en');
-  setI18nOverlay(frEntries, 'fr');
-  activeOverlayKeys.set(id, keys);
-  return id;
+/** `detail`: what the reader found wrong, in English like the editor. */
+export type PackFile = { pack: ScenarioPack; error?: undefined } | { pack?: undefined; error: 'size' | 'broken' | 'unplayable'; detail?: string };
+
+/** Reads a pack somebody made. Nothing of it is trusted, and nothing is kept yet. */
+export function readPackFile(text: string): PackFile {
+  if (text.length > PACK_FILE_MAX) return { error: 'size' };
+  const { pack, error } = parseScenario(text);
+  if (!pack) return { error: 'broken', detail: error };
+  return isUnfinished({ pack, faults: faultsOf(pack) }) ? { error: 'unplayable' } : { pack };
 }
 
-/** Removes a custom quest and its registered i18n keys when exiting standalone play. */
-export function deactivateCustomScenario(questId: string): void {
-  unregisterCustomQuest(questId);
-  const keys = activeOverlayKeys.get(questId);
-  if (keys) {
-    removeI18nOverlayKeys(keys);
-    activeOverlayKeys.delete(questId);
+/** Keeps an imported pack in the library (false: the browser has no room for it). */
+export const keepPack = (pack: ScenarioPack): boolean => upsertLibraryPack(pack).ok;
+
+// ---------------------------------------------------------------- the pack on the table
+
+/** What is registered now, to be taken away again. */
+let active: { quests: string[]; keys: string[] } | null = null;
+
+/** Every text a chapter brings, by its key in the game. */
+function textsOf({ i18n }: ScenarioChapter, id: string): Array<[string, LocaleText]> {
+  const under = (prefix: string, table: Record<string, LocaleText> = {}) => Object.entries(table).map(([k, v]): [string, LocaleText] => [prefix + k, v]);
+  return [
+    [`quest.${id}.title`, i18n.title],
+    [`quest.${id}.brief`, i18n.brief],
+    [`quest.${id}.goal`, i18n.goal],
+    ...under('', i18n.bosses),
+    ...under('relic.', i18n.relics),
+    ...under('', i18n.messages),
+    ...under('captive.', i18n.captives),
+    ...under('champion.', i18n.champions),
+  ];
+}
+
+/**
+ * Puts all of a pack's quests and texts in the game, in place of the pack before. Where two chapters
+ * give one key different words, those of `chapter` (the one to be played) count. Returns the id it plays under.
+ */
+export function activateCustomScenario(pack: ScenarioPack, chapter = 0): string {
+  deactivateCustomScenario();
+  const words = { en: {} as Record<string, string>, fr: {} as Record<string, string> };
+  const order = [...pack.chapters.filter((_, i) => i !== chapter), pack.chapters[chapter]];
+  for (const ch of order) {
+    const id = playedId(ch.quest.id);
+    registerCustomQuest({ ...ch.quest, id });
+    for (const [key, val] of textsOf(ch, id)) {
+      // a scenario names what is its own, or a boss, a relic or a trigger of the game; never the interface's words, nor a creature's
+      const taken = hasKey(key) || t(key, undefined, 'en') !== key;
+      if (taken && !(hasKey(key) && /^(boss|msg|relic|captive|champion)\./.test(key))) continue;
+      if (val.en || val.fr) {
+        words.en[key] = val.en || val.fr;
+        words.fr[key] = val.fr || val.en;
+      }
+    }
   }
+  setI18nOverlay(words.en, 'en');
+  setI18nOverlay(words.fr, 'fr');
+  active = { quests: order.map((ch) => playedId(ch.quest.id)), keys: Object.keys(words.en) };
+  return playedId(pack.chapters[chapter].quest.id);
+}
+
+/** Takes the pack on the table away: its quests and its words. */
+export function deactivateCustomScenario(): void {
+  active?.quests.forEach(unregisterCustomQuest);
+  removeI18nOverlayKeys(active?.keys ?? []);
+  active = null;
 }

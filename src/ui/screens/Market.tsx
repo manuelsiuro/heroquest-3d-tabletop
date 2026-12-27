@@ -15,7 +15,8 @@ const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
 
 /** The camp's market: the company in the vault, the hero who buys in the light; the traders and their goods on an iron board. */
 /** `away`: the company is on a suspended quest with all it owns, so nothing can be traded or changed here. */
-export function Market({ campaign, away, onChange, onDone }: { campaign: Campaign; away: boolean; onChange(c: Campaign): void; onDone(): void }) {
+/** `depth`: how deep the traders are stocked, if not as the campaign has it. */
+export function Market({ campaign, away, depth = campDepth(campaign), onChange, onDone }: { campaign: Campaign; away: boolean; depth?: number; onChange(c: Campaign): void; onDone(): void }) {
   useLang();
   const [who, setWho] = useState<HeroClass>('sellsword');
   const [trader, setTrader] = useState<TraderId>('smith');
@@ -44,7 +45,7 @@ export function Market({ campaign, away, onChange, onDone }: { campaign: Campaig
         ) : (
           <>
             {!short && <HeroStats h={h} onPack={() => setPack(true)} />}
-            <CampStall campaign={campaign} who={who} trader={trader} depth={campDepth(campaign)} scroll onChange={change} />
+            <CampStall campaign={campaign} who={who} trader={trader} depth={depth} scroll onChange={change} />
           </>
         )}
       </div>

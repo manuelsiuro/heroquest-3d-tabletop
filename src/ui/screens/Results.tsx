@@ -35,7 +35,9 @@ export function Results({
   day,
   written,
   onMap,
+  to = day ? 'daily.title' : onMap ? 'result.toVale' : 'result.toCampaign',
   onCamp,
+  onLeave,
   onRetry,
   onMarket,
   onPick,
@@ -45,7 +47,7 @@ export function Results({
   campaign: Campaign;
   /** The campaign as the quest began: what the heroes have since is what they gained. */
   before: Campaign;
-  /** A scenario of the library: nothing of it goes to the campaign. */
+  /** A scenario of one chapter: its company keeps nothing of it. */
   custom?: boolean;
   /** Today's vault: the day. */
   day?: string;
@@ -53,7 +55,11 @@ export function Results({
   written?: Written;
   /** The company set out from the vale's map. */
   onMap?: boolean;
+  /** What the button to go on says. */
+  to?: string;
   onCamp(): void;
+  /** A scenario's campaign: leave it here for now. */
+  onLeave?(): void;
   onRetry(): void;
   onMarket?(): void;
   onPick(trinket: TrinketId | null): void;
@@ -65,7 +71,7 @@ export function Results({
   const [chosen, setChosen] = useState(false);
   const q = questById(end.state.questId);
   const delve = parseDelveId(q.id);
-  const story = end.won && !custom && !day ? aftermath(q.id) : null;
+  const story = end.won && !day ? aftermath(q.id) : null;
   const delveDone = end.won && delve !== null && delve.floor === delve.floors - 1;
   const words = day ? (end.won ? 'daily.won' : 'daily.lost') : (story ?? (delveDone ? 'result.delveDone' : end.won && delve ? 'result.delveWonText' : end.won && custom ? 'result.customWon' : end.won ? 'result.wonText' : 'result.lostText'));
   useVoice(words);
@@ -114,7 +120,7 @@ export function Results({
           <p className="max-w-md bg-[radial-gradient(closest-side,rgba(8,6,5,0.82)_55%,transparent)] text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
             {t(words, { n: reward })}
           </p>
-          {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
+          {story && !custom && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
             {stats.map((s) => (
               <StatSocket
@@ -223,6 +229,11 @@ export function Results({
               {t('result.retry')}
             </button>
           )}
+          {onLeave && (
+            <button className="f-btn" onClick={onLeave}>
+              {t('menu.back')}
+            </button>
+          )}
           {end.won && onMarket && (
             <button className="f-btn" onClick={onMarket}>
               <Icon name="coin" size={16} />
@@ -241,7 +252,7 @@ export function Results({
             </>
           ) : (
             <button className="f-btn f-btn-ember !min-h-[3.25rem] !px-8 text-[1.02rem]" onClick={onCamp} data-autofocus>
-              {t(day ? 'daily.title' : custom ? 'menu.customScenarios' : onMap ? 'result.toVale' : 'result.toCampaign')}
+              {t(to)}
             </button>
           )}
         </div>

@@ -2,8 +2,8 @@
 // they import only content the game has anyway, never the editor's own tables (nor the French texts).
 
 import type { QuestDef } from '../../src/engine/types';
-import { isRaw, questError } from './questSchema';
-import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
+import { conditionError, isRaw, questError } from './questSchema';
+import type { CampaignSettings, LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
 
 function emptyI18nForQuest(q: QuestDef): QuestLocalization {
   return {
@@ -39,11 +39,11 @@ export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error
     for (let i = 0; i < obj.chapters.length; i++) {
       const ch = obj.chapters[i] as unknown;
       if (!isRaw(ch) || !isRaw(ch.quest)) return { error: `Chapter ${i + 1} is missing a quest object.` };
-      const bad = questError(ch.quest);
+      const bad = questError(ch.quest) ?? conditionError(ch.when, 'when');
       if (bad) return { error: `Chapter ${i + 1}: ${bad}.` };
       const q = normalizeQuest(ch.quest);
       const i18n = normalizeI18n(ch.i18n, q);
-      chapters.push({ quest: q, i18n, notes: typeof ch.notes === 'string' ? ch.notes : '' });
+      chapters.push({ quest: q, i18n, notes: typeof ch.notes === 'string' ? ch.notes : '', ...(isRaw(ch.when) ? { when: structuredClone(ch.when) } : {}) });
     }
     const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : Date.now();
     const pack: ScenarioPack = {
@@ -57,6 +57,7 @@ export function parseScenarioObject(data: unknown): { pack?: ScenarioPack; error
           ? obj.partyPreset
           : 'chapter',
       chapters,
+      ...(isRaw(obj.campaign) ? { campaign: normalizeCampaign(obj.campaign) } : {}),
       updatedAt,
     };
     return { pack };
@@ -103,6 +104,13 @@ function normalizeLocale(v: unknown, fallback: string): LocaleText {
   }
   return { en: fallback, fr: fallback };
 }
+
+/** What is missing is as in a file without any settings. */
+const normalizeCampaign = (o: Record<string, unknown>): CampaignSettings => ({
+  camp: o.camp !== false,
+  prologue: normalizeLocale(o.prologue, ''),
+  epilogue: normalizeLocale(o.epilogue, ''),
+});
 
 function normalizeI18n(v: unknown, q: QuestDef): QuestLocalization {
   if (!v || typeof v !== 'object') return emptyI18nForQuest(q);
