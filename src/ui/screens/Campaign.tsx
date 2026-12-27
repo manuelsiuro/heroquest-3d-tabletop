@@ -13,7 +13,7 @@ import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
 import { ScreenHeader } from '../forge/screen';
-import { blessingRule } from '../camp/Road';
+import { BlessingChip } from '../camp/BlessingChip';
 import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
@@ -117,12 +117,7 @@ export function CampaignScreen(props: {
           {t('campaign.talents')}
         </button>
       )}
-      {c.blessing && (
-        <span className={`f-plate flex min-h-10 items-center gap-1.5 px-3 text-[0.84rem] ${c.blessing === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffe2ac]'}`} title={blessingRule(c.blessing)}>
-          <Icon name="candle" size={15} />
-          {t(`blessing.${c.blessing}`)}
-        </span>
-      )}
+      {c.blessing && <BlessingChip id={c.blessing} />}
     </div>
   );
 

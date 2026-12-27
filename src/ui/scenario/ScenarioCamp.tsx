@@ -8,7 +8,7 @@ import { chapterOf, type ScenarioRun } from '../../scenario/run';
 import type { HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
-import { blessingRule } from '../camp/Road';
+import { BlessingChip } from '../camp/BlessingChip';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { HeroPack } from '../market/HeroPack';
@@ -41,12 +41,7 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}
       >
         <div className={`flex min-w-0 flex-col items-center gap-3 ${tall ? 'order-2' : 'flex-1'}`}>
-          {c.blessing && (
-            <span className={`f-plate pointer-events-auto flex min-h-10 items-center gap-1.5 px-3 text-[0.84rem] ${c.blessing === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffe2ac]'}`} title={blessingRule(c.blessing)}>
-              <Icon name="candle" size={15} />
-              {t(`blessing.${c.blessing}`)}
-            </span>
-          )}
+          {c.blessing && <BlessingChip id={c.blessing} />}
           <HeroTabs party={c.party} who={bags} onPick={setBags} size={tall || short ? 46 : 58} />
           <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
             {later && learners(c).length > 0 && (

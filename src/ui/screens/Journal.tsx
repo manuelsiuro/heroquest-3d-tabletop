@@ -18,14 +18,13 @@ import { FindArt } from '../forge/itemArt';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { findText } from '../findText';
 import { useMenuStage, useShort } from '../stage/menuStage';
-import { questT } from '../text';
+import { cap, questT } from '../text';
 
 const TABS = ['foes', 'finds', 'deeds', 'records'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_ICON: Record<Tab, IconName> = { foes: 'skull', finds: 'bag', deeds: 'crown', records: 'hourglass' };
 
 const KINDS = Object.keys(MONSTERS) as MonsterType[];
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The creature on its stand: drag to turn it, tap to see it strike. */
 function Stand({ type }: { type: MonsterType }) {
