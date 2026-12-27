@@ -257,6 +257,7 @@ function Company() {
         ))}
       </ul>
       <Section title={t('help.runes.title')} body={t('help.runes.body')} />
+      <Section title={t('logbook.title')} body={t('help.logbook.body')} />
       <Section title={t('journal.title')} body={t('help.journal.body')} />
       <Section title={t('daily.title')} body={t('help.daily.body')} />
     </>

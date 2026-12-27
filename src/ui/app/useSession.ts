@@ -9,6 +9,7 @@ import { devBridge } from '../../dev/bridge';
 import { newCampaign, type Campaign } from '../../engine/campaign';
 import { dailyOf } from '../../engine/daily';
 import { setOutOn, worldOf } from '../../engine/journey';
+import { noted } from '../../engine/logbook';
 import { createGame } from '../../engine/state';
 import type { DelveMutator, GameState } from '../../engine/types';
 import type { Written } from '../../game/book';
@@ -32,7 +33,8 @@ export type Screen =
   /** The scenarios, played from here to their end; `view`: what of them is up. */
   | { id: 'custom'; view: ScenarioView }
   | { id: 'descend'; questId: string; mutators?: DelveMutator[] }
-  | { id: 'journal' }
+  /** `back`: where it was opened from, if not from the title. */
+  | { id: 'journal'; back?: 'camp' | 'vale' }
   | { id: 'daily' }
   | { id: 'game'; start: GameState; resume: QuestSave | null; key: number; day?: string; /** It is over and recorded, its last action still playing: the company as it set out. */ over?: { before: Campaign; written?: Written } }
   | { id: 'results'; end: QuestEnd; before: Campaign; day?: string; written?: Written };
@@ -64,7 +66,8 @@ export function useSession() {
     else setDailyAt((n) => n + 1);
   });
 
-  const updateCampaign = useCallback((c: Campaign) => {
+  const updateCampaign = useCallback((changed: Campaign) => {
+    const c = noted(changed);
     setCampaign(c);
     saveCampaign(c);
   }, []);

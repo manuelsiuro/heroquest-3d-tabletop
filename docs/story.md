@@ -55,6 +55,7 @@ Three places are on no map until somebody tells of them: **the eel weir** (*la p
 - **The Hollow King** (*le Roi Creux*): never shouts. Polite, "we", the words of a clerk: sum, account, remind, collect.
 - **Aldith Crane**, reeve (*prévôte*): upright, exact, forty years of held breath. Jokes only against herself.
 - **Hanne Stave**, keeper of the fire (*gardienne du feu*): counts everything; orders that are kindnesses.
+- **The logbook** (*le carnet de route*): the company itself, "we", past tense, one or two sentences. Says what happened and one thing they saw; never how to feel about it, never a secret nobody told them.
 - **Old Cobb** (*Vieux Cobb*), shepherd: clipped, verbless. Sheep first, people after.
 - **Wat Ashdown**, charcoal burner: one long breath, "and, and, and".
 - **Brother Sorley** (*Frère Sorley*): gentle, sly, admits to small sins.

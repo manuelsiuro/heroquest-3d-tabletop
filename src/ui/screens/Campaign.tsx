@@ -12,6 +12,7 @@ import { QuestSheet } from '../camp/QuestSheet';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
+import { LogButton, type LogOpener } from '../log/LogButton';
 import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
@@ -25,6 +26,7 @@ export function CampaignScreen(props: {
   onCampaign(c: Campaign): void;
   /** Opens the talent choice, while one waits. */
   onTalents?(): void;
+  log: LogOpener;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -60,7 +62,7 @@ export function CampaignScreen(props: {
   });
 
   const tools = (
-    <div className="pointer-events-auto flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
+    <div className="pointer-events-auto relative flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {sideways && (
         <button className="f-btn" onClick={props.onMarket}>
           <Icon name="coin" size={18} />
@@ -72,6 +74,10 @@ export function CampaignScreen(props: {
         <Icon name="boots" size={18} />
         {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
       </button>
+      {/* (a narrow phone has no room for it beside the title: it hangs under the others) */}
+      <span className={sideways ? '' : 'max-[430px]:absolute max-[430px]:top-full max-[430px]:right-0 max-[430px]:z-10 max-[430px]:mt-2'}>
+        <LogButton {...props.log} />
+      </span>
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
       </button>

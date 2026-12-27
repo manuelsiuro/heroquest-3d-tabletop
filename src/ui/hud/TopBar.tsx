@@ -8,6 +8,7 @@ import type { CameraView } from '../../render/scene/world';
 import { useCssVarHeight } from '../components/hooks';
 import { exitDistance, objectiveProgress, objectiveUrgent } from '../objective';
 import { Icon } from '../forge/icons';
+import { LogButton, type LogOpener } from '../log/LogButton';
 import { keyOf } from './keys';
 import { SidequestChips } from './Sidequests';
 import { TideGauge } from './TideGauge';
@@ -43,6 +44,8 @@ export const TopBar = memo(function TopBar(props: {
   chronicleOpen: boolean;
   onView(): void;
   view: CameraView;
+  /** The company's logbook (none: this company keeps none). */
+  log?: LogOpener;
 }) {
   useLang();
   const settings = useSettings();
@@ -115,6 +118,7 @@ export const TopBar = memo(function TopBar(props: {
           <button className="f-btn f-btn-icon max-[420px]:!h-9 max-[420px]:!w-9" onClick={props.onChronicle} aria-label={t('hud.chronicle')} aria-pressed={props.chronicleOpen}>
             <Icon name="scroll" size={19} />
           </button>
+          {props.log && <LogButton {...props.log} className="max-[420px]:!h-9 max-[420px]:!w-9" />}
         </div>
       </div>
       {urgent && <CollapseStrip state={s} />}

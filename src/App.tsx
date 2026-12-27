@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { learners, newCampaign, resolvePendingTrinket, type Campaign } from "./engine/campaign";
 import { audio } from "./game/audio";
 import { useSettings } from "./game/settings";
@@ -29,12 +29,15 @@ import { questById } from "./content/quests";
 import { MenuBackdrop } from "./ui/stage/MenuBackdrop";
 import { parseDelveId } from "./content/delve/spec";
 import { fromMap } from "./engine/journey";
+import { unread } from "./engine/logbook";
+import type { GameState } from "./engine/types";
 
 // Heavy secondary screens loaded on demand to keep initial App Shell fast
 const Game = lazy(() => import("./ui/screens/Game").then((m) => ({ default: m.Game })));
 const Help = lazy(() => import("./ui/screens/Help").then((m) => ({ default: m.Help })));
 const DelveScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DelveScreen })));
 const DescendScreen = lazy(() => import("./ui/screens/Delve").then((m) => ({ default: m.DescendScreen })));
+const Logbook = lazy(() => import("./ui/log/Logbook").then((m) => ({ default: m.Logbook })));
 const JournalScreen = lazy(() => import("./ui/screens/Journal").then((m) => ({ default: m.JournalScreen })));
 const ValeScreen = lazy(() => import("./ui/screens/Vale").then((m) => ({ default: m.ValeScreen })));
 const DailyScreen = lazy(() => import("./ui/screens/Daily").then((m) => ({ default: m.DailyScreen })));
@@ -49,6 +52,9 @@ export default function App() {
   const session = useSession();
   const { screen, setScreen, setCampaign } = session;
   const [overlay, setOverlay] = useState<null | "help" | "settings">(null);
+  /** The logbook is open, with the quest under way if there is one. */
+  const [log, setLog] = useState<{ quest: GameState | null } | null>(null);
+  const openLog = useCallback((quest: GameState | null) => setLog({ quest }), []);
   const [storageWarn, setStorageWarn] = useTransient<number>(5000);
   const update = useUpdate();
 
@@ -57,6 +63,8 @@ export default function App() {
   useSettingsAtWork(settings);
   // what the last screen was saying stops with it (a cleanup: it runs before the new screen speaks)
   useEffect(() => voice.stop, [screen.id]);
+  // nor does the logbook of a quest stay open over its results
+  useEffect(() => setLog(null), [screen.id]);
 
   const onVale = screen.id === "vale";
   // outside a quest the title's background plays, or the road song on the vale's map (it starts once a tap or key lets audio run)
@@ -77,9 +85,25 @@ export default function App() {
         {view !== "game" && view !== "vale" && <MenuBackdrop />}
         <Suspense fallback={null}>
           <div key={screen.id} className="anim-screen absolute inset-0">
-            <CurrentScreen session={session} onHelp={() => setOverlay("help")} onSettings={() => setOverlay("settings")} />
+            <CurrentScreen session={session} onLog={openLog} onHelp={() => setOverlay("help")} onSettings={() => setOverlay("settings")} />
           </div>
         </Suspense>
+        {log && session.campaign && (
+          <Suspense fallback={null}>
+            <Logbook
+              campaign={session.campaign}
+              quest={log.quest}
+              inside={screen.id === "game"}
+              onRead={session.updateCampaign}
+              onPlace={(to) => {
+                setLog(null);
+                setScreen({ id: "vale", to });
+              }}
+              onCollection={screen.id === "camp" || screen.id === "vale" ? () => setScreen({ id: "journal", back: screen.id }) : undefined}
+              onClose={() => setLog(null)}
+            />
+          </Suspense>
+        )}
         {overlay === "help" && (
           <Suspense fallback={null}>
             <Help onClose={() => setOverlay(null)} />
@@ -113,12 +137,14 @@ export default function App() {
 
 interface ScreenProps {
   session: Session;
+  /** Opens the company's logbook. */
+  onLog(quest: GameState | null): void;
   onHelp(): void;
   onSettings(): void;
 }
 
 /** The screen the session is on (its table and its results: below). */
-function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
+function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
   const { screen, setScreen, campaign, updateCampaign, startQuest, resumeQuest, playDaily } = session;
   const toTitle = () => setScreen({ id: "title" });
   switch (screen.id) {
@@ -146,7 +172,8 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
     case "camp": {
       if (!campaign) return null;
       // with a quest still under way the party that counts is the one down there: the road and the talents wait for it
-      const away = questUnderWay() !== null;
+      const quest = questUnderWay();
+      const away = quest !== null;
       return (
         <>
           <CampaignScreen
@@ -156,6 +183,7 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
             onVale={(to) => setScreen({ id: "vale", to })}
             onCampaign={updateCampaign}
             onTalents={talentsTo(session, campaign, away)}
+            log={{ unread: unread(campaign, quest?.facts), onOpen: () => onLog(quest) }}
             onBack={toTitle}
             onHelp={onHelp}
             onSettings={onSettings}
@@ -184,7 +212,8 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
           <ValeScreen
             campaign={campaign}
             away={away}
-            to={screen.to}
+            look={screen}
+            log={{ unread: unread(campaign, away?.facts), onOpen: () => onLog(away) }}
             onCampaign={updateCampaign}
             onPlay={(id) => startQuest(id, undefined, true)}
             onResume={resumeQuest}
@@ -203,7 +232,7 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
       );
     }
     case "journal":
-      return <JournalScreen onBack={toTitle} />;
+      return <JournalScreen onBack={() => setScreen({ id: screen.back ?? "title" })} />;
     case "daily":
       return <DailyScreen key={session.dailyAt} onPlay={(day) => playDaily(day)} onResume={(day) => playDaily(day, loadDaily(day))} onBack={toTitle} />;
     case "custom":
@@ -232,7 +261,7 @@ function CurrentScreen({ session, onHelp, onSettings }: ScreenProps) {
       );
     }
     case "game":
-      return <Table session={session} screen={screen} onHelp={onHelp} onSettings={onSettings} />;
+      return <Table session={session} screen={screen} onLog={onLog} onHelp={onHelp} onSettings={onSettings} />;
     case "results":
       return <Ending session={session} screen={screen} />;
   }
@@ -246,7 +275,7 @@ function CompanyWaiting({ session, campaign, away }: { session: Session; campaig
 }
 
 /** The quest on the table: the campaign's, a delve's, the vale's, or today's vault. */
-function Table({ session, screen, onHelp, onSettings }: ScreenProps & { screen: Extract<Screen, { id: "game" }> }) {
+function Table({ session, screen, onLog, onHelp, onSettings }: ScreenProps & { screen: Extract<Screen, { id: "game" }> }) {
   const { campaign, setCampaign, setScreen, setTalentsLater } = session;
   const { day } = screen;
   const party = screen.over?.before ?? (day ? { ...newCampaign(), party: dailyOf(day).party } : (campaign ?? newCampaign()));
@@ -260,6 +289,7 @@ function Table({ session, screen, onHelp, onSettings }: ScreenProps & { screen: 
         resume={screen.resume}
         store={day ? dailyStore(day) : SLOT_STORE}
         onExit={() => setScreen(home)}
+        onLog={campaign && !day ? onLog : undefined}
         onHelp={onHelp}
         onSettings={onSettings}
         onOver={(end) => {

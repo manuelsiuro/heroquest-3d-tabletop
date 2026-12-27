@@ -115,6 +115,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its entry in `STAGE` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
 | An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/goals.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
+| A line of the logbook | for a fact, a row in `TALES`; for something told that points to a place, one in `LEADS` (`content/world/log.ts`); a promise needs none | `tale.<fact>`, `lead.<id>`, and `todo.<fact>` for a step of `ERRANDS`; `tests/logbook.test.ts` fails for a fact with no line |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
 | A deed | `DEEDS` (`content/deeds.ts`): a test on what the quest and the book hold | `DEED_ICON` (`ui/camp/deedIcons.ts`), `deed.<id>` and `.desc` texts |
@@ -803,6 +804,15 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
   with two choices whose price and odds are shown, or none. Its luck comes from the campaign's own
   seed, so loading a save again changes nothing.
 - **Blessings** (`content/blessings.ts`): one at a time rests on the company until its next victory.
+
+## The logbook
+
+What one company did, promised and was told of, over the camp, the map or a quest (the quill, or J).
+
+- `engine/logbook.ts` reads all of it from what the campaign remembers, by the rows of
+  `content/world/log.ts`, so a campaign from before it has its past too. In a quest the facts said there count already.
+- Only the day of each line and how far the player has read are saved (`Campaign.log`).
+- `ui/log/` shows it. It is not the collection (`ui/screens/Journal.tsx`, below), which is for all companies.
 
 ## The company's book, deeds and today's vault
 

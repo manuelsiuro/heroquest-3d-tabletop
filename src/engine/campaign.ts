@@ -39,12 +39,20 @@ export interface Campaign {
   roads?: RoadId[];
   /** The company's travels in Harrow Vale (engine/vale.ts); none until it first sets out. */
   world?: World;
+  /** The company's logbook (engine/logbook.ts); a campaign from before there was one starts it as it goes on. */
+  log?: LogDates;
+}
+
+/** When each line of the logbook was written, by the vale's days (0: nobody noted it), in their order, and how many of them were read. */
+export interface LogDates {
+  lines: Array<[id: string, day: number]>;
+  read: number;
 }
 
 export function newCampaign(schools?: Partial<Record<HeroClass, School[]>>, difficulty: Difficulty = 'standard'): Campaign {
   const party = freshParty();
   for (const p of party) if (schools?.[p.cls]) p.schools = schools[p.cls]!.slice();
-  return { v: 2, party, completed: [], started: Date.now(), market: { visit: 0, sold: [] }, ...(difficulty !== 'standard' ? { difficulty } : {}) };
+  return { v: 2, party, completed: [], started: Date.now(), market: { visit: 0, sold: [] }, log: { lines: [], read: 0 }, ...(difficulty !== 'standard' ? { difficulty } : {}) };
 }
 
 /**

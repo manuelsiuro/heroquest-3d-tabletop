@@ -19,7 +19,7 @@ import { CARDS } from '../content/treasure';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
-import type { Campaign } from '../engine/campaign';
+import type { Campaign, LogDates } from '../engine/campaign';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
@@ -112,6 +112,12 @@ function mendWorld(v: unknown): World | undefined {
   return w;
 }
 
+function mendLog(v: unknown): LogDates | undefined {
+  if (!isRaw(v)) return undefined;
+  const lines = list(v.lines).flatMap((x): LogDates['lines'] => (Array.isArray(x) && typeof x[0] === 'string' ? [[x[0], count(x[1])]] : []));
+  return { lines, read: Math.min(lines.length, count(v.read)) };
+}
+
 const isQuest = (id: string): boolean => {
   try {
     return Boolean(questById(id));
@@ -146,6 +152,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;
   if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
+  if (c.log !== undefined) put(c, 'log', mendLog(c.log));
   if (c.past !== undefined) c.past = count(c.past);
   return c;
 }
