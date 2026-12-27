@@ -149,11 +149,11 @@ function Foes({ book, met }: { book: Book; met: readonly MonsterType[] }) {
               <span>{t('stat.abbr.mind')} {m.mind}</span>
               <span>{t('stat.abbr.speed')} {m.speed}</span>
             </p>
-            <p className="text-[0.86rem] leading-snug text-[#e3d3b4]">{foeBehaviour(sel)}</p>
-            <p className="mt-1.5 flex items-center gap-2 text-[0.84rem] leading-tight text-[#e8c27a]">
+            <p className="my-1.5 flex items-center gap-2 text-[0.84rem] leading-tight text-[#e8c27a]">
               <PartArt id={trophyOf(sel)} size={30} />
               {t(leavesAlways(sel) ? 'journal.leaves.always' : 'journal.leaves', { trophy: partName(trophyOf(sel)) })}
             </p>
+            <p className="text-[0.86rem] leading-snug text-[#e3d3b4]">{foeBehaviour(sel)}</p>
             <p className="mt-1 text-[0.8rem] text-[#a8977a] italic">{t('journal.felled', { n: book.foes[sel]! })}</p>
           </div>
         </article>
