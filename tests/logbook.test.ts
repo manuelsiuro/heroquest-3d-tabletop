@@ -2,6 +2,7 @@
 // old campaigns have their past in it.
 import { describe, expect, it } from 'vitest';
 import { LEDGER_WAYS } from '../src/content/ending';
+import { RELIC_IDS } from '../src/content/finds/legends';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { LEADS, TALES } from '../src/content/world/log';
 import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
@@ -56,10 +57,12 @@ function allFacts(): string[] {
       ...WORKS.map((w) => `built:${w.id}`),
       ...LEDGER_WAYS.map((w) => `ledger:${w}`),
       ...MEETING_IDS.map((id) => `meet:${id}`),
+      ...RELIC_IDS.flatMap((id) => [`relic:${id}`, `woke:${id}`]),
     ]),
   ];
 }
 
+const struck = new Set(LEADS.flatMap((l) => l.done));
 const tales = new Set(TALES.map(([f]) => f));
 const leadFacts = new Set(LEADS.flatMap((l) => l.heard.flatMap((w) => w.has ?? [])));
 const pledged = new Set(PLEDGES.map((p) => p.quest));
@@ -70,7 +73,7 @@ describe('nothing goes unwritten', () => {
   it('every fact has a tale, a promise or a lead, or a reason to have none', () => {
     const missing = allFacts().filter((f) => {
       const [kind, name] = f.split(':');
-      if (tales.has(f) || leadFacts.has(f) || QUIET[f]) return false;
+      if (tales.has(f) || leadFacts.has(f) || QUIET[f] || (f.startsWith('relic:') && struck.has(f))) return false;
       // promises have a list of their own; a blessing is gone with its quest; `late` only times an echo
       if (['take', 'paid', 'know'].includes(kind) && pledged.has(name)) return false;
       return !(kind === 'bless' || kind === 'late' || (kind === 'heard' && saidOnce(f)));

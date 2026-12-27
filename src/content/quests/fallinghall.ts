@@ -78,7 +78,7 @@ export const FALLINGHALL: QuestDef = {
   chests: [
     { x: 6, y: 11, gold: 100, items: ['draught'], finds: ['daybreak_wand'] },
     { x: 16, y: 13, gold: 80, items: ['holy_water'], kind: 'ornate', valuables: ['jade_idol'] },
-    { x: 22, y: 13, gold: 90, trap: 1, kind: 'trapped', valuables: ['gilt_chalice'], bounty: true },
+    { x: 22, y: 13, gold: 90, trap: 1, kind: 'trapped', valuables: ['gilt_chalice'], finds: ['threethroat'] },
   ],
   furniture: [
     { type: 'pillar', x: 8, y: 3 },

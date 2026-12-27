@@ -113,6 +113,9 @@ export const PLACES: Record<PlaceId, Place> = {
   bones: { x: 70, y: 8.5, needs: 'know:bones', secret: true, deed: { id: 'scales', days: 5, watches: 1, gives: ['purse', 30] } },
 };
 
+/** The place a quest is met at: the vale's own, or a chapter of the campaign. */
+export const placeOf = (quest: string): PlaceId | undefined => PLACE_IDS.find((p) => (PLACES[p].story ?? PLACES[p].quest) === quest);
+
 export interface Track {
   a: PlaceId;
   b: PlaceId;

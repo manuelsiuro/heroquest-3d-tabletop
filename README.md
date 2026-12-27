@@ -123,6 +123,8 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A moment heroes speak at | | `BARKS` and `barkMoment` (`ui/barks.ts`), `bark.<moment>.<class>.<n>` texts |
 | A trader | `TRADER_IDS`, `TRADERS` (`content/traders.ts`): the goods they deal in, what they always sell, how many finds, services at the camp | `trader.<id>.*` texts, a figure (see Figures; `blender/figures/traders.py`, `LIGHT_FIGURES`) and its portrait in `public/traders` |
 | A find | `FINDS` (`content/finds/finds.ts`): worn, used, gem or rune; no two alike (tested). What powers there are: `content/finds/powers.ts` | its row in `content/catalogue` and its recipe (see Catalogue); its rule text is made from its numbers. Its tier is the grade the player sees (`content/finds/grades.ts`) |
+| A relic | `RELICS` (`content/finds/legends.ts`): its quest, who tells of it, its deed, what it wakes | the find in a chest or as the prize of that quest; `legend.`, `tale.woke.`, `lead.relic.`, `talk.<teller>.relic.` texts; a new kind of deed: `DEED_KINDS`, `engine/finds/deeds.ts`, `relic.deed.*` |
+| A set | `SETS` (`content/finds/sets.ts`): two or three finds, each in one set only; `shared`: worn between the company | `set.<id>.name` |
 | A catalogue creature | its numbers and traits in `content/bestiary/creatures.ts`, and one home in `habitats.ts`: a habitat, `NAMED` or `LORDS` | its row in `content/catalogue` and its recipe (see Catalogue) |
 | An engine event's animation | the event in `engine/types.ts` | a handler in `render/anim/*.ts` (gathered by `render/animator.ts`); what it changes in the animator's copy of the state (fog, sightings) in `MIRROR` (`render/anim/mirror.ts`, `null` for nothing; `tests/animMirror.test.ts` checks it against the rules), applied by `cx.mirror(e)` where the change shows |
 | A key or a target mode | | `ui/hud/keys.ts`, `MODES` (`ui/screens/game/modes.ts`) |
@@ -307,6 +309,10 @@ writes it out. What an item card says is one component, `ui/finds/FindLines.tsx`
 loses against what they wear there (`wornChange`, `engine/finds/compare.ts`), and who would gain more (`betterFor`,
 `engine/finds/worth.ts`, the bot's own measure). A line for every card goes there. A find just gained is marked new
 until it is looked at in the bags (`HeroFinds.fresh`). A long list can be sorted by kind or grade, or cut to one kind.
+Twelve finds are relics: a deed done while wearing one wakes a second power (`countDeeds`, after each step). The count is
+in `HeroFinds.deeds` and goes with the find from hand to hand; a company never draws a second one. Set bonuses and woken
+powers go through `activePowers` (`content/finds/sum.ts`), so the dice, the comparison and the bot all count them. What
+companions wear of a shared set is noted in `HeroFinds.kin` (`linkSets`). Draws lean to the missing pieces of a set begun (`FIND_LOOT.set`).
 A great find (grade 4 or 5) stands in a column of light when its chest opens or it drops, and a thin light stays over its heap;
 a shut chest shows nothing.
 

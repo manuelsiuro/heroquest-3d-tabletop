@@ -68,7 +68,7 @@ export const SUNKEN: QuestDef = {
   chests: [
     { id: 'ledger_chest', x: 22, y: 13, gold: 120, relic: 'drowned_ledger' },
     { x: 10, y: 1, gold: 70, items: ['draught'], finds: ['tidefork'] },
-    { x: 1, y: 13, gold: 60, items: ['holy_water'], kind: 'strongbox', locked: true, valuables: ['coin_purse', 'moonstone'] },
+    { x: 1, y: 13, gold: 60, items: ['holy_water'], kind: 'strongbox', locked: true, valuables: ['coin_purse', 'moonstone'], finds: ['kindred_tear'] },
   ],
   furniture: [
     { type: 'table', x: 16, y: 10, w: 2 },

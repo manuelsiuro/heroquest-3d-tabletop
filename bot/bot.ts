@@ -11,7 +11,7 @@ import { createGame } from '../src/engine/state';
 import { tradersNear } from '../src/engine/trade';
 import { type Gain, type GameState, GROWTH_STATS, type GrowthStat, type HeroClass, type HeroState, type PartyHero, type QuestDef } from '../src/engine/types';
 import { drinkMana, tryAction } from './actions';
-import { bestWear, offerGain, useless, worthIt } from './botCamp';
+import { bestWear, MOST_CHANGES, offerGain, useless, worthIt } from './botCamp';
 import { unblockPrisoner, wayTo } from './doors';
 import { goalFor } from './goals';
 import kits from './kits.json';
@@ -93,7 +93,9 @@ function toBones(run: BotRun): boolean {
 function dressUp(run: BotRun) {
   const bags = run.state.heroes.map((h) => (h.alive ? h.finds.spare.join() : '')).join('|');
   if (bags === run.bags) return;
-  for (let w = bestWear(run.state.heroes.filter((h) => h.alive)); w; w = bestWear(run.state.heroes.filter((h) => h.alive))) {
+  for (let k = 0; k < MOST_CHANGES; k++) {
+    const w = bestWear(run.state.heroes.filter((h) => h.alive));
+    if (!w) break;
     if (w.from !== w.to && !act(run, { a: 'giveFind', hero: w.from, to: w.to, find: w.find })) break;
     if (!act(run, { a: 'wearFind', hero: w.to, find: w.find })) break;
   }
@@ -106,7 +108,7 @@ function trade(run: BotRun, who: HeroClass) {
   for (const { id } of tradersNear(run.state, boardOfState(run.state), me())) {
     const t = () => run.state.traders.find((x) => x.id === id)!;
     // a jeweller waits at the camp for the valuables a trader here pays less for
-    for (const goods of useless(me())) if (TRADERS[t().trader].trades.includes(tradeOf(goods))) act(run, { a: 'sell', hero: who, trader: id, goods });
+    for (const goods of useless(me(), run.state.heroes)) if (TRADERS[t().trader].trades.includes(tradeOf(goods))) act(run, { a: 'sell', hero: who, trader: id, goods });
     for (;;) {
       const h = me();
       const best = t()

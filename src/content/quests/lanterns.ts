@@ -54,7 +54,7 @@ export const LANTERNS: QuestDef = {
     { type: 'skeleton', x: 19, y: 4 },
   ],
   chests: [
-    { x: 9, y: 4, gold: 80, items: ['draught'], kind: 'ornate', valuables: ['moonstone'], bounty: true },
+    { x: 9, y: 4, gold: 80, items: ['draught'], kind: 'ornate', valuables: ['moonstone'], finds: ['oathblade'] },
     { x: 3, y: 8, gold: 40 },
     { x: 19, y: 8, gold: 60, items: ['holy_water', 'mana_vial'], finds: ['blank_page'] },
   ],

@@ -1,10 +1,13 @@
-// What a hero's finds add up to: what is worn in each slot. Content only, so
-// the stats, the trinkets and the engine may all ask.
+// What a hero's finds add up to: what is worn in each slot, a relic's second power once it is awake
+// (./legends.ts), and the sets (./sets.ts). Content only, so the stats, the trinkets and the engine may
+// all ask.
 
 import type { School } from '../../engine/types';
 import type { Ail } from '../bestiary/traits';
 import { FINDS, type FindId } from './finds';
+import { relicOf } from './legends';
 import { FIND_SLOTS, type FindSlot, type PowerId, type Powers } from './powers';
+import { setOf, setRule, type SetId } from './sets';
 
 /** One find in the pack that is used: the uses left, and for an evoker the round it is ready again. */
 export interface PackedFind {
@@ -24,20 +27,52 @@ export interface HeroFinds {
   /** This quest: spells the recall powers paid for, and the lives a saver gave back. */
   recalled?: number;
   saved?: FindId[];
+  /** How far a relic's deed is, for the relics the hero has: it goes with them from hand to hand. */
+  deeds?: Partial<Record<FindId, number>>;
+  /** The pieces of shared sets the companions wear (linkSets, engine/finds/relics.ts). */
+  kin?: FindId[];
 }
 
 export const noFinds = (): HeroFinds => ({ worn: {}, spare: [], pack: [] });
 
 export type FindsOwner = { finds: HeroFinds };
 
-/** The powers at work on the hero, each with the find it comes from. */
-export function activePowers(h: FindsOwner): Array<{ id: FindId; powers: Powers }> {
-  return FIND_SLOTS.flatMap((slot) => {
+/** Every find the hero has, worn or carried: one entry a slot, a place in the bags or a pile. */
+export const findsHeld = ({ finds }: FindsOwner): FindId[] => [...Object.values(finds.worn), ...finds.spare, ...finds.pack.map((p) => p.id)];
+
+/** Whether a hero's relic has woken. */
+export const isAwake = ({ finds }: FindsOwner, id: FindId): boolean => {
+  const relic = relicOf(id);
+  return relic !== null && (finds.deeds?.[id] ?? 0) >= relic.n;
+};
+
+/** The pieces of a set that count for the hero. */
+export function setPieces({ finds }: FindsOwner, set: SetId): FindId[] {
+  const { pieces, shared } = setRule(set);
+  return pieces.filter((id) => Object.values(finds.worn).includes(id) || (shared && finds.kin?.includes(id)));
+}
+
+/** The powers at work on the hero, each with the find or the set it comes from. */
+export function activePowers(h: FindsOwner): Array<{ id: FindId | SetId; powers: Powers }> {
+  const out: Array<{ id: FindId | SetId; powers: Powers }> = [];
+  const sets = new Set<SetId>();
+  for (const slot of FIND_SLOTS) {
     const id = h.finds.worn[slot];
-    if (!id) return [];
+    if (!id) continue;
     const r = FINDS[id];
-    return r.kind === 'use' ? [] : [{ id, powers: r.powers }];
-  });
+    if (r.kind === 'use') continue;
+    out.push({ id, powers: r.powers });
+    if (isAwake(h, id)) out.push({ id, powers: relicOf(id)!.wakes });
+    const set = setOf(id);
+    if (set) sets.add(set);
+  }
+  for (const id of sets) {
+    const { two, three } = setRule(id);
+    const n = setPieces(h, id).length;
+    if (n >= 2) out.push({ id, powers: two });
+    if (n >= 3 && three) out.push({ id, powers: three });
+  }
+  return out;
 }
 
 type NumberPower = { [K in PowerId]-?: NonNullable<Powers[K]> extends number ? K : never }[PowerId];

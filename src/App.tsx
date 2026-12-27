@@ -271,7 +271,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
         )
       );
     case "journal":
-      return <JournalScreen onBack={() => setScreen({ id: screen.back ?? "title" })} />;
+      return <JournalScreen party={campaign?.party} onBack={() => setScreen({ id: screen.back ?? "title" })} />;
     case "daily":
       return <DailyScreen key={session.dailyAt} onPlay={(day) => playDaily(day)} onResume={(day) => playDaily(day, loadDaily(day))} onBack={toTitle} />;
     case "custom":

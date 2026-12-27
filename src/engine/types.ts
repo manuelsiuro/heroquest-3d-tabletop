@@ -1179,6 +1179,8 @@ export type GameEvent =
   | { t: 'findFoe'; id: string; stat: 'atk' | 'def'; n: number }
   /** A find turns the blow that would fell its wearer, or makes it miss. */
   | { t: 'findSave'; hero: HeroClass; id: FindId | null }
+  /** The deed of a relic the hero wears is done: its second power wakes. */
+  | { t: 'relicWake'; hero: HeroClass; id: FindId }
   /** A hero vanishes and appears on (x, y). */
   | { t: 'warp'; hero: HeroClass; x: number; y: number }
   /** The target of a `slayEscape` quest fell: the place begins to collapse; every hero must reach the exit. */

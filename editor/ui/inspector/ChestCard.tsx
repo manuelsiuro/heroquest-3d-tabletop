@@ -52,7 +52,9 @@ export function ChestCard({ q, index, edit, tools }: CardProps) {
         )}
         <div className="ed-hint">
           {c.finds?.length
-            ? 'Always these, and nothing is drawn.'
+            ? c.finds.some((id) => FIND_CATALOG[id].relic)
+              ? 'Always these. A company that has the relic already finds something else in its place.'
+              : 'Always these, and nothing is drawn.'
             : c.bounty
               ? 'One is drawn anew each game, for the quest’s depth.'
               : c.relic || q.tutorial

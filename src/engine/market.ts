@@ -11,6 +11,7 @@ import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
 import type { Campaign } from './campaign';
 import { piled, receiveFind, takeOne } from './finds/carry';
+import { luckOf } from './finds/sets';
 import { buy, canBuy, gearWorth, tradeInRefund, unequip } from './gear';
 import { addConsumable, consumableCount, withHero } from './party';
 import type { ConsumableId, Goods, HeroClass, ItemId, Offer, PartyHero } from './types';
@@ -98,12 +99,13 @@ export interface CampOffer extends Offer {
   key: string;
 }
 
-/** What a trader of the camp has for sale since the last quest won, at this depth. */
+/** What a trader of the camp has for sale since the last quest won, at this depth (never a relic the company has). */
 export function campStock(c: Campaign, trader: TraderId, depth: number): CampOffer[] {
   const r = rng(hashStr(`${c.started}:${c.market.visit}:${trader}`));
   const stock: CampOffer[] = traderStock(trader, depth, r).map((o) => ({ ...o, key: `${trader}:${Object.values(o.goods)[0]}` }));
   if (c.market.visit === 1 && trader === BARGAIN.trader) stock.push({ goods: { item: BARGAIN.item }, price: BARGAIN.price, once: true, key: `${trader}:bargain` });
-  return stock.filter((o) => !c.market.sold.includes(o.key));
+  const { never } = luckOf(c.party);
+  return stock.filter((o) => !c.market.sold.includes(o.key) && !('find' in o.goods && never.has(o.goods.find)));
 }
 
 /** Pays for an offer: items are taken at once, a find is left to the caller. */

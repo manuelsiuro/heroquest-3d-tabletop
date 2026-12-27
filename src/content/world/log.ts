@@ -1,14 +1,16 @@
 // The company's logbook (engine/logbook.ts): what is written in it, as data. It is read from what the
 // vale remembers (./talks.ts on facts), so an old campaign has its past too. Beside those facts it knows
-// `meet:<meeting>` (met on the road) and `deed:<place>` (the place's deed was done).
+// `meet:<meeting>` (met on the road), `deed:<place>` (the place's deed was done), and of the relics
+// (../finds/legends.ts) `relic:<id>` (the company has it) and `woke:<id>`.
 // A new fact needs a row here, or a word in tests/logbook.test.ts on why it has none.
 
 import type { Condition, FolkId } from './folk';
 import { FOLK_HOME } from './folk';
-import type { PlaceId } from './places';
+import { RELIC_IDS, RELICS } from '../finds/legends';
+import { placeOf, type PlaceId } from './places';
 
 /** What sort of thing it was: its sign on the page. */
-export type TaleKind = 'chapter' | 'victory' | 'choice' | 'kept' | 'meeting' | 'work' | 'back';
+export type TaleKind = 'chapter' | 'victory' | 'choice' | 'kept' | 'meeting' | 'work' | 'back' | 'relic';
 
 /**
  * The story so far: a fact and its sort. Texts: `tale.<fact>`, with dots for its colons, one or two sentences
@@ -74,6 +76,8 @@ export const TALES: ReadonlyArray<readonly [fact: string, kind: TaleKind]> = [
   ['again:barrow', 'back'],
   ['again:pass', 'back'],
   ['again:crown', 'back'],
+  // the relics, awake
+  ...RELIC_IDS.map((id) => [`woke:${id}`, 'relic'] as const),
   // on the road
   ['road:axle', 'choice'],
   ['meet:axle_paid', 'meeting'],
@@ -147,4 +151,6 @@ export const LEADS: readonly Lead[] = [
   { id: 'bones', heard: fact('know:bones'), done: ['meet:bones'], at: 'bones' },
   ...ahead('keeper', 'ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'),
   ...ahead('odo', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'),
+  // where the relics lie
+  ...RELIC_IDS.map((id): Lead => ({ id: `relic.${id}`, heard: fact(`heard:${RELICS[id].teller}.relic.${id}`), done: [`relic:${id}`], at: placeOf(RELICS[id].home.replace('vale.', ''))!, who: RELICS[id].teller })),
 ];

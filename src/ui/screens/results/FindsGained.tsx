@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import type { FindId } from '../../../content/finds/finds';
 import { GRADE_COLOR, gradeOf, greatest, notable } from '../../../content/finds/grades';
+import { isAwake } from '../../../content/finds/sum';
 import { holdersOf, type Campaign } from '../../../engine/campaign';
 import { isRune } from '../../../engine/finds/carry';
 import { HERO_ORDER, type PartyHero } from '../../../engine/types';
@@ -72,7 +73,7 @@ function Card({ id, prize, delay, company }: { id: FindId; prize: boolean; delay
   const lands = delay !== undefined;
   return (
     <article className={`f-socket flex w-full items-start gap-3 px-3 py-3 text-left ${lands ? 'find-lands' : ''}`} style={{ '--grade': GRADE_COLOR[gradeOf(id)], animationDelay: lands ? `${delay}s` : undefined } as CSSProperties}>
-      <FindArt id={id} size={72} />
+      <FindArt id={id} size={72} awake={party.some((p) => isAwake(p, id))} />
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         {prize && <p className="f-kicker !text-[0.66rem]">{t('result.prize')}</p>}
         <h3 className="font-display text-[1rem] leading-tight font-bold text-[#f0dcb4]">{t(`item.${id}.name`)}</h3>

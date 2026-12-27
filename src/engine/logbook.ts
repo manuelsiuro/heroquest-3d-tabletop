@@ -2,17 +2,19 @@
 // of it is read from what the campaign remembers (content/world/log.ts says how); only the day of each
 // line, and how far the player has read, are kept (`Campaign.log`).
 
+import { RELIC_IDS } from '../content/finds/legends';
+import { isAwake } from '../content/finds/sum';
 import { parseWorldId } from '../content/world/ids';
 import { FOLK_HOME, type FolkId } from '../content/world/folk';
 import { LEADS, TALES, type Lead, type TaleKind } from '../content/world/log';
 import type { PlaceId } from '../content/world/places';
 import { ERRANDS } from '../content/world/talks';
 import type { Campaign } from './campaign';
+import { ownsFind } from './finds/carry';
 import { holds } from './folk';
 import { boardId, errands, nextErrand, withWorld, worldOf, type Errand } from './journey';
 import { PLEDGES, pledge, promises } from './talk';
 import type { ConsumableId } from './types';
-import type { World } from './vale';
 
 export interface TaleLine {
   /** The fact it tells of. */
@@ -63,7 +65,16 @@ const asOf = (c: Campaign, live: readonly string[] = []): Campaign => {
 };
 
 /** All the logbook goes by. */
-const factsOf = (w: World): string[] => [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts];
+function factsOf(c: Campaign): string[] {
+  const w = worldOf(c);
+  const relics = RELIC_IDS.flatMap((id) => {
+    const has = c.party.some((h) => ownsFind(h, id));
+    // (what is written stays, though the relic is gone)
+    const woke = `woke:${id}`;
+    return [...(has ? [`relic:${id}`] : []), ...(c.party.some((h) => isAwake(h, id)) || c.log?.lines.some(([line]) => line === woke) ? [woke] : [])];
+  });
+  return [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts, ...relics];
+}
 
 const heard = ({ heard }: Lead, facts: readonly string[]) => heard.some((when) => holds(when, facts));
 
@@ -73,7 +84,7 @@ const leadId = (id: string) => `lead:${id}`;
 
 /** Every line there is to write, in the order things happened as far as the campaign knows. */
 function linesOf(c: Campaign): string[] {
-  const facts = factsOf(worldOf(c));
+  const facts = factsOf(c);
   const written = new Set([...TALES.map(([f]) => f), ...PLEDGES.map((p) => promiseId(p.quest))]);
   // (a promise that is settled is old news: its tale is told)
   const old = (f: string) => f.startsWith('take:') && facts.includes(f.replace('take:', 'paid:'));
@@ -114,7 +125,7 @@ function rewardOf(c: Campaign, { folk, thanks }: (typeof PLEDGES)[number]): Prom
 export function logbookOf(campaign: Campaign, live?: readonly string[]): Logbook {
   const c = asOf(noted(campaign, live), live);
   const w = worldOf(c);
-  const facts = factsOf(w);
+  const facts = factsOf(c);
   const { lines, read } = c.log!;
   const at = new Map(lines.map(([id], i) => [id, i]));
   const fresh = (id: string) => at.get(id)! >= read;

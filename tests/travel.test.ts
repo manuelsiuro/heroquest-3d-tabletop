@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import { FOLK_HOME, FOLK_IDS } from '../src/content/world/folk';
 import { parseWorldId } from '../src/content/world/ids';
-import { BEDS, PLACE_IDS, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
+import { BEDS, PLACE_IDS, placeOf, PLACES, VALE, WORKS, type PlaceId } from '../src/content/world/places';
 import { WORLD_QUESTS } from '../src/content/world/quests';
 import { questById, QUESTS } from '../src/content/quests';
 import { companyGets, finishQuest, type Campaign } from '../src/engine/campaign';
-import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, placeOf, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, workHere, worldOf } from '../src/engine/journey';
+import { bedOf, boardId, build, buyFood, canBuyFood, cannotDo, canSleep, deedDone, doDeed, errands, explained, nextErrand, questHere, returnBoard, runeFor, sleepAtInn, villageSeed, walkTo, workHere, worldOf } from '../src/engine/journey';
 import { forgedRunes } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { daysToReturn, deedOpen, deedReady, tripOf, walkRoad, wayTo, type World } from '../src/engine/vale';

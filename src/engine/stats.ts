@@ -3,6 +3,7 @@
 
 import { TALENT } from '../content/growth';
 import type { FindId } from '../content/finds/finds';
+import type { SetId } from '../content/finds/sets';
 import { activePowers, findHas } from '../content/finds/sum';
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
@@ -18,7 +19,7 @@ type StatHero = Pick<HeroState, 'cls' | 'equipment' | 'trinket' | 'finds'> & Par
  * Where a stat comes from: the class base, gear, spells, the trinket. A part with `when` counts
  * only in that case (against a foe at full Body, against ranged attacks) and is not in the sum.
  */
-export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'might' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
+export type StatPart = { from: 'base' | 'bow' | 'kindled' | 'might' | 'ward' | 'floor' | 'level' | 'forge_rune' | 'ail.weak' | 'ail.sunder' | 'ail.slow' | ItemId | TrinketId | TalentId | FindId | SetId; n: number; when?: 'fullBody' | 'ranged' | 'wounded' };
 
 /** Runes on the find worn in a slot (honed for this hero's hand: engine/gear.ts). */
 const honedOn = (h: Pick<StatHero, 'finds' | 'honed'>, slot: 'weapon' | 'armour'): number => (h.finds.worn[slot] && h.honed?.[h.finds.worn[slot]]) || 0;

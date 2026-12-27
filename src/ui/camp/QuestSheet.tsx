@@ -1,7 +1,7 @@
 import { paidReward } from '../../content/difficulty';
 import type { PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
-import { placeOf } from '../../engine/journey';
+import { placeOf } from '../../content/world/places';
 import type { QuestDef } from '../../engine/types';
 import { t } from '../../i18n';
 import type { QuestMark } from '../../render/title';

@@ -9,6 +9,7 @@ import { findRegen, findSum, type PackedFind } from '../../content/finds/sum';
 import { foesAwake } from '../queries';
 import type { Ctx } from '../ctx';
 import { roundWard } from '../growth';
+import { linkSets } from './sets';
 import type { HeroClass, HeroState, PartyHero } from '../types';
 
 type Owner = Pick<PartyHero, 'cls' | 'equipment' | 'finds'>;
@@ -33,11 +34,17 @@ export const wearable = (cls: HeroClass, id: FindId): boolean => {
 export const ownsFind = ({ finds }: Pick<Owner, 'finds'>, id: FindId): boolean =>
   finds.spare.includes(id) || finds.pack.some((p) => p.id === id) || Object.values(finds.worn).includes(id);
 
-/** Puts a find in its owner's bags (`packed`: with its uses left, when it changes hands). */
-export function stowFind({ finds }: Owner, id: FindId, packed?: PackedFind) {
+/** A find between two owners: its uses left, and how far its deed is (a relic's). */
+interface Handed extends PackedFind {
+  deed?: number;
+}
+
+/** Puts a find in its owner's bags (`packed`: as it was, when it changes hands). */
+export function stowFind({ finds }: Owner, id: FindId, packed?: Handed) {
   const rule = FINDS[id];
   if (rule.kind !== 'use') {
     finds.spare.push(id);
+    if (packed?.deed) finds.deeds = { ...finds.deeds, [id]: Math.max(packed.deed, finds.deeds?.[id] ?? 0) };
     return;
   }
   const had = finds.pack.find((p) => p.id === id);
@@ -64,13 +71,18 @@ export function lookedAt({ finds }: Pick<Owner, 'finds'>, ids: readonly FindId[]
   else delete finds.fresh;
 }
 
-/** Takes a find that is not worn out of the bags (the whole pile of one that is used), or null when it is not there. */
-export function takeFind({ finds }: Owner, id: FindId): PackedFind | null {
+/** Takes a find that is not worn out of the bags (the whole pile of one that is used; a relic with its deed), or null when it is not there. */
+export function takeFind({ finds }: Owner, id: FindId): Handed | null {
   lookedAt({ finds }, [id]);
   const at = finds.spare.indexOf(id);
   if (at >= 0) {
     finds.spare.splice(at, 1);
-    return { id, left: 1 };
+    const deed = finds.deeds?.[id];
+    if (!deed || ownsFind({ finds }, id)) return { id, left: 1 };
+    const { [id]: _, ...others } = finds.deeds!;
+    if (Object.keys(others).length) finds.deeds = others;
+    else delete finds.deeds;
+    return { id, left: 1, deed };
   }
   const packed = finds.pack.findIndex((p) => p.id === id);
   return packed < 0 ? null : finds.pack.splice(packed, 1)[0];
@@ -89,7 +101,8 @@ export function putOnFind(h: Owner, id: FindId): string | null {
   const slot = FINDS[id] && slotOf(FINDS[id]);
   if (!slot || !h.finds.spare.includes(id)) return 'err.noFind';
   if (!wearable(h.cls, id)) return 'err.findForbidden';
-  takeFind(h, id);
+  lookedAt(h, [id]);
+  h.finds.spare.splice(h.finds.spare.indexOf(id), 1);
   takeOffFind(h, slot);
   h.finds.worn[slot] = id;
   return null;
@@ -147,6 +160,7 @@ function changing(h: HeroState, change: () => string | null): string | null {
 
 /** A quest begins: finds are rested, and what is worn starts to work. After startGrowth. */
 export function startFinds(heroes: HeroState[]) {
+  linkSets(heroes);
   for (const h of heroes) {
     delete h.finds.recalled;
     delete h.finds.saved;
@@ -192,8 +206,10 @@ export function wearFind(ctx: Ctx, who: HeroClass, id: FindId): string | null {
   const h = heroOf(ctx, who);
   if (!h) return 'err.noFind';
   const err = changing(h, () => putOnFind(h, id));
-  if (!err) ctx.ev.push({ t: 'findWear', hero: h.id, id, slot: slotOf(FINDS[id])! });
-  return err;
+  if (err) return err;
+  linkSets(ctx.s.heroes);
+  ctx.ev.push({ t: 'findWear', hero: h.id, id, slot: slotOf(FINDS[id])! });
+  return null;
 }
 
 /** Takes off what is worn in a slot (costs no action). */
@@ -201,8 +217,10 @@ export function shedFind(ctx: Ctx, who: HeroClass, slot: FindSlot): string | nul
   const h = heroOf(ctx, who);
   if (!h?.alive) return 'err.noFind';
   const err = changing(h, () => takeOffFind(h, slot));
-  if (!err) ctx.ev.push({ t: 'findWear', hero: h.id, slot });
-  return err;
+  if (err) return err;
+  linkSets(ctx.s.heroes);
+  ctx.ev.push({ t: 'findWear', hero: h.id, slot });
+  return null;
 }
 
 /** Hands a find that is not worn (nor a rune, which each hero knows) to another hero, wherever they stand (costs no action). Not while foes are awake. */

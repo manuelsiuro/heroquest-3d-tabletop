@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TRADE, TRADERS, type TraderId } from '../../content/traders';
 import { FINDS } from '../../content/finds/finds';
+import { isRelic, RELICS } from '../../content/finds/legends';
 import { slotOf } from '../../content/finds/powers';
 import { HEROES } from '../../content/heroes';
 import { ITEMS } from '../../content/items';
 import { wearable } from '../../engine/finds/carry';
+import { deedDone } from '../../engine/finds/deeds';
 import { tradeInRefund } from '../../engine/gear';
 import { bargainOf, buyError, offerCost, sellable, sellPrice, valuablesWorth } from '../../engine/market';
 import { consumableCount } from '../../engine/party';
@@ -40,7 +42,7 @@ interface Buyer {
 }
 
 /** A row of the counter: picture, name, rule, notes, and what to do with it. `buyer`: what it would change for them. */
-function Row({ goods, count, buyer, action, children }: { goods: Goods; count?: number; buyer?: Buyer; action: ReactNode; children?: ReactNode }) {
+function Row({ goods, count, buyer, party = buyer?.party, action, children }: { goods: Goods; count?: number; buyer?: Buyer; party?: readonly PartyHero[]; action: ReactNode; children?: ReactNode }) {
   const kind = goodsKind(goods);
   const rule = goodsRule(goods);
   return (
@@ -54,7 +56,7 @@ function Row({ goods, count, buyer, action, children }: { goods: Goods; count?: 
           {kind && <span className="f-kicker !text-[0.66rem]">{kind}</span>}
           {'item' in goods && <ItemStats id={goods.item} />}
         </h4>
-        {'find' in goods ? <FindLines id={goods.find} h={buyer?.h} party={buyer?.party} /> : rule && <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{rule}</p>}
+        {'find' in goods ? <FindLines id={goods.find} h={buyer?.h} party={party} /> : rule && <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{rule}</p>}
         {buyer && 'item' in goods && <Change h={buyer.h} goods={goods} />}
         {children}
       </div>
@@ -118,16 +120,18 @@ function BuyRow({ buyer, offer, busy, onBuy }: { buyer: Buyer; offer: Offer; bus
 }
 
 function SellRow({ h, trader, goods, n, busy, onSell }: { h: PartyHero; trader: TraderId; goods: Goods; n: number; busy: boolean; onSell(): void }) {
-  // gear worn is asked about first: the row turns into the question
+  // gear worn is asked about first, and a relic that has some of its deed: the row turns into the question
   const [asking, setAsking] = useState(false);
   const gold = sellPrice(h, trader, goods);
   const name = t(goodsKey(goods));
   const forged = 'item' in goods && ((goods.item === h.equipment.weapon && h.equipment.weaponRune) || (goods.item === h.equipment.body && h.equipment.armorRune));
+  const relic = 'find' in goods && isRelic(goods.find) ? { done: deedDone([h], goods.find), n: RELICS[goods.find].n } : null;
+  const question = relic ? t('relic.sell', { item: name, ...relic }) : t('market.askWorn', { item: name });
   if (asking)
     return (
-      <li className="f-socket flex flex-col gap-2 px-3 py-2.5" role="group" aria-label={t('market.askWorn', { item: name })}>
+      <li className="f-socket flex flex-col gap-2 px-3 py-2.5" role="group" aria-label={question}>
         <p className="text-[0.86rem] text-[#ffd5ce]">
-          {t('market.askWorn', { item: name })} {forged ? t('market.askRune') : ''}
+          {question} {forged ? t('market.askRune') : ''}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <button className="f-btn !min-h-11 !px-3 !text-[0.8rem]" autoFocus onClick={() => setAsking(false)}>
@@ -143,8 +147,9 @@ function SellRow({ h, trader, goods, n, busy, onSell }: { h: PartyHero; trader: 
     <Row
       goods={goods}
       count={n}
+      party={[h]}
       action={
-        <button className="f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem]" disabled={busy} aria-label={t('market.sellFor', { item: name, gold })} onClick={() => (isGear(goods) ? setAsking(true) : onSell())}>
+        <button className="f-btn shrink-0 !min-h-11 !px-2.5 !text-[0.82rem]" disabled={busy} aria-label={t('market.sellFor', { item: name, gold })} onClick={() => (isGear(goods) || relic?.done ? setAsking(true) : onSell())}>
           <Icon name="coin" size={13} />
           <span className="f-num">+{gold}</span>
         </button>

@@ -4,7 +4,10 @@
 // reducer would, so the 3D view, the chronicle and the end of a quest follow.
 
 import type { FindId } from '../content/finds/finds';
-import { gainFind } from './finds/carry';
+import { isRelic, RELICS } from '../content/finds/legends';
+import { SETS, type SetId } from '../content/finds/sets';
+import { gainFind, ownsFind } from './finds/carry';
+import { luckOf } from './finds/sets';
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
@@ -270,6 +273,20 @@ export const spawnFoe = (who: HeroClass, type: MonsterType, elite?: EliteTrait) 
 /** The hero gains any find. */
 export const giveAnyFind = (who: HeroClass, id: FindId) => (ctx: Ctx) => gainFind(ctx, who, id) ?? undefined;
 
+/** The hero's relic wakes, given to them first if they have it not. */
+export const wakeRelic = (who: HeroClass, id: FindId) => (ctx: Ctx) => {
+  if (!isRelic(id)) return 'not a relic';
+  const h = heroById(ctx.s, who);
+  if (!ownsFind(h, id)) gainFind(ctx, who, id);
+  h.finds.deeds = { ...h.finds.deeds, [id]: RELICS[id].n };
+  ctx.ev.push({ t: 'relicWake', hero: who, id });
+};
+
+/** The hero gains every piece of a set. */
+export const giveSet = (who: HeroClass, set: SetId) => (ctx: Ctx) => {
+  for (const id of SETS[set].pieces) gainFind(ctx, who, id);
+};
+
 // ---------------------------------------------------------------- trinkets
 
 /** The hero wears trinket `id` (null: takes theirs off). */
@@ -448,10 +465,11 @@ export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_
   // finds have dice of their own
   const found = rngOf(seed * 6101 + s.nextId);
   const met = new Set<FindId>();
+  const luck = luckOf(s.heroes);
   kinds.forEach((kind, k) => {
     const i = chosen[k];
     const def = fillChest(kind, i % b.w, Math.floor(i / b.w), depth, r);
-    const find = chestFind(kind, depth, found, met);
+    const find = chestFind(kind, depth, found, met, luck);
     if (find) met.add(find);
     s.chests.push({
       id: `dc${s.nextId++}`,

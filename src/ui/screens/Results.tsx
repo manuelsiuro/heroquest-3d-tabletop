@@ -4,6 +4,7 @@ import { paidReward } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
+import { wokenSince } from '../../engine/finds/deeds';
 import type { TrinketId } from '../../engine/types';
 import type { Written } from '../../game/book';
 import { audio } from '../../game/audio';
@@ -17,6 +18,7 @@ import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
+import { RelicsWoken } from './results/RelicsWoken';
 import { BookGains, CompanyFeats, LevelGained } from './results/parts';
 
 /**
@@ -162,6 +164,7 @@ export function Results({
           </div>
           <div className={half}>
             {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
+            {end.won && !custom && <RelicsWoken woken={wokenSince(before.party, end.state.heroes)} />}
             {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
             {end.stats.loot > 0 && (
               <p className="flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000]">
@@ -223,7 +226,7 @@ export function Results({
       </section>
       {reading && (
         <div ref={journal} className="anim-screen pointer-events-auto absolute inset-0">
-          <JournalScreen met={written?.newFoes} back={t('journal.back')} onBack={() => setReading(false)} />
+          <JournalScreen met={written?.newFoes} party={campaign.party} back={t('journal.back')} onBack={() => setReading(false)} />
         </div>
       )}
       {offer && !chosen && (

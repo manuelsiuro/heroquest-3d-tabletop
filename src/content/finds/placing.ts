@@ -15,7 +15,16 @@ export const FIND_LOOT = {
   /** Chance a slain foe that drops loot leaves one: an ordinary foe, and an elite (a boss or a named foe always does). */
   foe: 0.12,
   elite: 0.4,
+  /** Of the finds drawn for a company that has begun a set, at least this share are among its missing pieces (all its sets together). */
+  set: 0.15,
 };
+
+/** What a company brings to a draw (engine/finds/sets.ts): the finds never drawn for it, and those its luck leans toward. */
+export interface Luck {
+  never: ReadonlySet<FindId>;
+  toward: ReadonlySet<FindId>;
+}
+const NO_LUCK: Luck = { never: new Set(), toward: new Set() };
 
 type Group = 'arms' | 'jewels' | 'used' | 'gem';
 const groupOf = (id: FindId): Group | 'rune' => {
@@ -47,14 +56,25 @@ export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array
   return out;
 }
 
+/** A table as it is for a company: without what it is never given (nor what was `met`), and leaning toward the sets it has begun, as far as the table holds their pieces. */
+export function tableFor(table: Array<[FindId, number]>, { never, toward }: Luck, met?: ReadonlySet<FindId>): Array<[FindId, number]> {
+  const rows = table.filter(([id]) => !never.has(id) && !met?.has(id));
+  const wanted = rows.filter(([id]) => toward.has(id));
+  if (!wanted.length) return rows;
+  const sum = (list: Array<[FindId, number]>) => list.reduce((n, [, w]) => n + w, 0);
+  const lacks = (FIND_LOOT.set * sum(rows) - sum(wanted)) / (1 - FIND_LOOT.set);
+  const more = Math.max(0, Math.round(lacks / wanted.length));
+  return rows.map(([id, w]) => [id, toward.has(id) ? w + more : w]);
+}
+
 /** The find a chest of this kind holds at a depth, if any (none of those `met`). */
-export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>): FindId | null {
+export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>, luck = NO_LUCK): FindId | null {
   if (r() >= FIND_LOOT.chest[kind] + FIND_LOOT.perDepth * depth) return null;
-  return pick(r, findTable(depth, kind).filter(([k]) => !met.has(k)));
+  return pick(r, tableFor(findTable(depth, kind), luck, met));
 }
 
 /** A find of a depth or a little better, of any kind but a rune (none of those `met`). */
-export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>): FindId => pick(r, findTable(depth + 1).filter(([k]) => !met.has(k)));
+export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>, luck = NO_LUCK): FindId => pick(r, tableFor(findTable(depth + 1), luck, met));
 
 const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
 

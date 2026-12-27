@@ -348,6 +348,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   findPower: null,
   findFoe: null,
   findSave: null,
+  relicWake: null,
   warp: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
   ail: null,
   trait: null,

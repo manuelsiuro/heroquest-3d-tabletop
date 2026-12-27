@@ -3,7 +3,7 @@
 // map's own state).
 
 import type { FolkId } from '../content/world/folk';
-import { BEDS, PLACE_IDS, PLACES, VALE, WORKS, type DeedEffect, type PlaceDeed, type PlaceId, type Work } from '../content/world/places';
+import { BEDS, placeOf, PLACES, VALE, WORKS, type DeedEffect, type PlaceDeed, type PlaceId, type Work } from '../content/world/places';
 import { isWorld, placeQuestId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { QUESTS } from '../content/quests';
@@ -185,9 +185,6 @@ export function returnBoard(c: Campaign, at: PlaceId = worldOf(c).at): string | 
 }
 
 // ---------------------------------------------------------------- where to go next
-
-/** The place a quest is met at: the vale's own, or a chapter of the campaign. */
-export const placeOf = (quest: string): PlaceId | undefined => PLACE_IDS.find((p) => (PLACES[p].story ?? PLACES[p].quest) === quest);
 
 /** Something worth walking to: the campaign's next chapter, a promise to keep, or thanks to collect. */
 export interface Errand {

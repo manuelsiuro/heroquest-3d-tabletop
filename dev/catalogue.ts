@@ -7,7 +7,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATALOGUE, CATALOGUE_BUDGET, modelPath, type CatalogueEntry } from '../src/content/catalogue';
+import type { FindId } from '../src/content/finds/finds';
 import type { Grade } from '../src/content/finds/grades';
+import { isRelic } from '../src/content/finds/legends';
+import { setOf } from '../src/content/finds/sets';
 import { en } from '../src/i18n/en';
 import { freeModel, preloadFigures } from '../src/render/models/figureAssets';
 import { createGltfRig } from '../src/render/models/gltfRig';
@@ -201,13 +204,17 @@ function fillSheet(e: CatalogueEntry, s: Shown) {
   const note = h('textarea', { class: 'input', placeholder: 'What should change?', 'aria-label': 'Note' });
   note.value = marks[e.id]?.note ?? '';
   note.oninput = () => setMark(e.id, { note: note.value.trim() });
+  // an item that is a relic, or a piece of a set
+  const set = setOf(e.id as FindId);
+  const marksOf = [isRelic(e.id) && `relic: ${en[`legend.${e.id}`]}`, set && `set: ${en[`set.${set}.name`]}`].filter(Boolean).join(' · ');
+  const story = marksOf ? [h('dt', null, 'Story'), h('dd', null, marksOf)] : [];
   const fresh = h(
     'aside',
     { class: 'cat-sheet' },
     h('h2', null, e.name.en),
     h('p', null, e.name.fr),
     h('p', null, `Made from “${row.name}”: ${row.text}`),
-    h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, ${e.kind === 'item' ? `grade ${e.tier} (${en[`grade.${e.tier as Grade}`]})` : `tier ${e.tier}`}`), h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), size),
+    h('dl', null, h('dt', null, 'Id'), h('dd', { class: 'mono' }, e.id), h('dt', null, 'Family'), h('dd', null, `${e.family}, ${e.kind === 'item' ? `grade ${e.tier} (${en[`grade.${e.tier as Grade}`]})` : `tier ${e.tier}`}`), ...story, h('dt', null, 'Triangles'), h('dd', null, `${tris} of ${budget.tris}`), h('dt', null, 'Draw calls'), h('dd', null, String(draws)), h('dt', null, 'File'), size),
     h('div', { class: 'cat-marks' }, good, redo),
     note
   );
