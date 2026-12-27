@@ -177,16 +177,16 @@ export const finds = {
     await cx.pause(0.35);
   },
 
-  // a relic wakes: its light over the hero, and a banner with its name
+  // a relic wakes: its light over the hero, a banner with its name, then the word over the hero it woke for
   relicWake: async (e, cx) => {
     const { world, hooks, pause, nameAt } = cx;
     const hero = `hero:${e.hero}` as const;
     hooks.sound('find_peerless');
     world.fx.burst('peerless', world.chest(hero));
-    world.floatText(nameAt(hero, 0), t('relic.awake'), TEXT.gold, true);
     if (!cx.o.reducedMotion) world.anim(hero, 'cheer');
     await pause(0.5);
-    await hooks.banner(t('relic.banner', { item: t(`item.${e.id}.name`) }), 'victory');
+    await hooks.banner(t('relic.banner', { item: t(`item.${e.id}.name`) }), 'wonder');
+    world.floatText(nameAt(hero, 0), t('relic.awake'), TEXT.gold, true);
   },
 
   warp: async (e, cx) => {

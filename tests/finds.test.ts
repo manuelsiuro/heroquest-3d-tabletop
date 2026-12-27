@@ -561,7 +561,8 @@ describe('carrying them', () => {
     const s = sandbox();
     gainFind(ctxOf(s), 'ranger', 'oxblood_band');
     const c = newCampaign();
-    expect(finishQuest(c, { ...s, phase: 'lost' }, 100)).toBe(c);
+    // (but a lesson: tests/difficulty.test.ts)
+    expect(finishQuest(c, { ...s, phase: 'lost' }, 100)).toEqual({ ...c, lessons: 1 });
   });
 
   it('go to a companion when the chest’s trap fells who opened it', () => {

@@ -15,14 +15,18 @@ export function Modal({
   footer,
   top,
   kicker,
+  crest,
   closeKey,
 }: {
   title: string;
   /** A small line above the title (chapter, section). */
   kicker?: string;
+  /** Beside the title (a medal). */
+  crest?: ReactNode;
   onClose?: () => void;
   children: ReactNode;
-  wide?: boolean;
+  /** 'full': as wide as the screen lets it. */
+  wide?: boolean | 'full';
   footer?: ReactNode;
   /** Stays in sight above what scrolls. */
   top?: ReactNode;
@@ -106,11 +110,12 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`f-panel anim-rise flex max-h-[calc(100dvh-24px)] w-full flex-col [--fw:20px] ${wide ? 'max-w-4xl' : 'max-w-lg'}`}
+        className={`f-panel anim-rise flex max-h-[calc(100dvh-24px)] w-full flex-col [--fw:20px] ${wide === 'full' ? 'max-w-[84rem]' : wide ? 'max-w-4xl' : 'max-w-lg'}`}
       >
         <header className="flex items-start gap-3 px-5 pt-6 pb-2 sm:px-8 [@media(max-height:520px)]:pt-4 [@media(max-height:520px)]:pb-1">
+          {crest}
           <div className="min-w-0 flex-1">
-            {kicker && <p className="f-kicker mb-1">{kicker}</p>}
+            {kicker && <p className={`f-kicker mb-1 ${crest ? 'max-sm:!tracking-[0.1em]' : ''}`}>{kicker}</p>}
             <h2 className="f-title text-[1.35rem] leading-tight">{title}</h2>
           </div>
           {onClose && (

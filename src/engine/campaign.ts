@@ -14,7 +14,7 @@ import { isWorld, parseWorldId } from '../content/world/ids';
 import { WORLD_QUESTS } from '../content/world/quests';
 import { isRune, lookedAt, ownsFind, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { bondsAfter, type Bonds } from './bonds';
-import { carriedGrowth, choicesDue, nextChoice, ownChoice } from './growth';
+import { advised, carriedGrowth, choicesDue, nextChoice } from './growth';
 import { withHero } from './party';
 import { emptyPouch, lessTrophies, pouchAfter, trophiesIn, type Pouch } from './pouch';
 import type { PastStory } from './reckoning';
@@ -282,7 +282,7 @@ function settled({ ownWay: _, ...c }: Campaign): Campaign {
     for (;;) {
       const h = next.party.find((p) => p.cls === cls)!;
       if (choicesDue(h).length <= CAMPAIGN.waits) break;
-      const gain = ownChoice(h, nextChoice(h)!);
+      const gain = advised(h)!;
       took.push({ cls, gain });
       next = choose(next, cls, gain);
     }

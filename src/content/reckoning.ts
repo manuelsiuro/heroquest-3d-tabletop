@@ -23,19 +23,21 @@ export interface OathDef {
   pay: number;
   /** How much likelier a find is to be a great one, as a share of its chance. */
   luck: number;
+  /** Added to what foes gain in the Reckoning, as a share of it: an oath whose own rule can be played around still costs something. */
+  foes: number;
   /** One of the Deep Vaults' conditions, kept all campaign long (its own bonus is the pay). */
   mutator?: DelveMutator;
 }
 
 export const OATHS: Record<OathId, OathDef> = {
-  lamp: { pay: MUTATOR_DEFS.darker_vaults.rewardBonus, luck: 0.1, mutator: 'darker_vaults' },
-  water: { pay: MUTATOR_DEFS.rising_tide.rewardBonus, luck: 0.1, mutator: 'rising_tide' },
-  worthy: { pay: MUTATOR_DEFS.elite_patrols.rewardBonus, luck: 0.15, mutator: 'elite_patrols' },
-  bare: { pay: 0.1, luck: 0.05 },
-  scars: { pay: 0.15, luck: 0.1 },
-  cup: { pay: 0.1, luck: 0.05 },
-  stone: { pay: 0.05, luck: 0.05 },
-  drums: { pay: 0.15, luck: 0.1 },
+  lamp: { pay: MUTATOR_DEFS.darker_vaults.rewardBonus, luck: 0.1, foes: 0.08, mutator: 'darker_vaults' },
+  water: { pay: MUTATOR_DEFS.rising_tide.rewardBonus, luck: 0.1, foes: 0.05, mutator: 'rising_tide' },
+  worthy: { pay: MUTATOR_DEFS.elite_patrols.rewardBonus, luck: 0.15, foes: 0.03, mutator: 'elite_patrols' },
+  bare: { pay: 0.1, luck: 0.05, foes: 0.04 },
+  scars: { pay: 0.15, luck: 0.1, foes: 0.04 },
+  cup: { pay: 0.1, luck: 0.05, foes: 0.04 },
+  stone: { pay: 0.05, luck: 0.05, foes: 0.03 },
+  drums: { pay: 0.15, luck: 0.1, foes: 0.05 },
 };
 
 /** The Oath of the Drums: at the start of a round, foes this many steps away or fewer wake, shut doors or not. */
@@ -110,6 +112,8 @@ export const cyclePay = (a: Again): number => stepsHarder(a) * RECKONING.pay;
 
 /** How much likelier a find is a great one, as a share of its chance. */
 export const oathLuck = (oaths: readonly OathId[] = []): number => sum(oaths, (o) => o.luck);
+/** How much more foes gain, as a share of it. */
+export const oathFoes = (oaths: readonly OathId[] = []): number => sum(oaths, (o) => o.foes);
 export const luckOf = (a: Again): number => stepsHarder(a) * RECKONING.luck + oathLuck(a.oaths);
 
 /** The Deep Vaults' conditions these oaths bring to a quest. */

@@ -108,7 +108,7 @@ function Retraining({ campaign, who, onChange }: { campaign: Campaign; who: Hero
               }}
             />
           ) : (
-            <LevelUp campaign={campaign} who={who} onChange={onChange} onLater={() => setStep(null)} />
+            <LevelUp campaign={campaign} who={who} onChange={onChange} onLater={() => setStep(null)} onDone={() => setStep(null)} />
           ),
           document.body,
         )}

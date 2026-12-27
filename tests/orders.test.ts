@@ -112,7 +112,7 @@ describe('trophies', () => {
     expect(s.hunt!.got).toEqual({ [id]: 1 });
     expect(pouchOf(finishQuest(c, s, 100)).held).toEqual({ [id]: 1 });
     // a lost quest keeps nothing
-    expect(finishQuest(c, { ...s, phase: 'lost' }, 100)).toBe(c);
+    expect(pouchOf(finishQuest(c, { ...s, phase: 'lost' }, 100))).toEqual(pouchOf(c));
   });
 });
 

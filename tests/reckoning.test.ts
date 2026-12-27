@@ -8,6 +8,7 @@ import { CAMPAIGN, MAX_LEVEL } from '../src/content/growth';
 import { MONSTERS } from '../src/content/monsters';
 import { ORDER_IDS } from '../src/content/orders';
 import { questById, QUESTS } from '../src/content/quests';
+import { sharpness } from '../src/content/elites';
 import { answerOf, CUP_DRINKS, DRUMS_REACH, OATH_IDS, OATHS, oathPay, questPay, RECKONING, stepsHarder, type OathId } from '../src/content/reckoning';
 import { bless, canBless, canRetrain, choose, finishQuest, newCampaign, retrain, risen, type Campaign } from '../src/engine/campaign';
 import { castQuest } from '../src/engine/casting';
@@ -301,6 +302,12 @@ describe('the oaths', () => {
       expect(m.lurking).toBeFalsy();
       expect(Math.min(...heroes.map((h) => Math.max(Math.abs(h.x - m.x), Math.abs(h.y - m.y))))).toBeLessThanOrEqual(DRUMS_REACH);
     }
+  });
+
+  it('each hardens the foes a little too, whatever its rule', () => {
+    const power = (oaths: OathId[]) => Array.from({ length: 12 }, (_, seed) => game('throne', seed, 2, oaths).monsters.filter((m) => !m.elite).reduce((n, m) => n + m.atk, 0)).reduce((a, b) => a + b, 0);
+    for (const id of OATH_IDS) expect(sharpness({ cycle: 2, oaths: [id] }), id).toBeGreaterThan(sharpness({ cycle: 2 }));
+    expect(power(['stone', 'cup', 'bare', 'scars'])).toBeGreaterThan(power([]));
   });
 
   it('each pays once; one laid down pays no more', () => {

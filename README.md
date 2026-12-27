@@ -5,7 +5,9 @@ Four heroes, rune dice, twenty spells in four schools (a hero carries three of e
 held by other creatures in each game; 283 creatures to meet and 243 finds to win, wear and trade
 with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
 own rooms, locks, treasure, side quests and levels for the heroes; and Harrow Vale, an open-air
-region to travel on a map, with two villages to talk in, quests, meetings and ambushes. The story is read aloud,
+region to travel on a map, with two villages to talk in, quests, meetings and ambushes. The company gains levels
+and talents, grows close by the fire, has finds made to order and wakes relics; the story ends on a choice of the
+player's, and can be begun again, harder. It is read aloud,
 and a level editor makes whole campaigns of one's own, which the game imports and plays. In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
 Stable Audio 3 from prompts kept in this repo (`music/`), the voices with Qwen3-TTS from descriptions in words
@@ -43,9 +45,9 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways), `guard` (heroes on guard) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` and `stats.ts` (read-only questions the UI asks too), `reach.ts` (where a company can walk), `rounds.ts` (the turns), `interact.ts` (the things of a room), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
 | `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
 | `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the ten that come with the game), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
-| `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise); `draw.ts`: weighted picks and shuffles from a seeded stream; `catalogueUrl.ts`: the addresses of the catalogue's files. |
+| `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise); `draw.ts`: weighted picks and shuffles from a seeded stream; `catalogueUrl.ts`: the addresses of the catalogue's files; `words.ts`: a search that forgets accents and capitals. |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
-| `src/game` | Storage (versioned, never throws: `storage.ts` reads and writes, `saves.ts` the slots, quests, daily vault and scenarios, `tabs.ts` two tabs at once, `transfer.ts` export and import), settings, audio (`audio.ts` plays the effects of `sounds.ts`, `soundscape.ts` with `ambience/` the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
+| `src/game` | Storage (versioned, never throws: `storage.ts` reads and writes, `saves.ts` the slots, quests, daily vault and scenarios, `tabs.ts` two tabs at once, `transfer.ts` export and import), settings, audio (`audio.ts` plays the effects of `sounds.ts`, one fanfare at a time (`fanfares.ts`), `soundscape.ts` with `ambience/` the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
 | `src/render` | The 3D table: `scene/` (`world.ts` ties together `board` (`boardPlan`, then floor, walls, posts and pieces), `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures (`environ*`), a setting's own things (`dressing/`), air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figures: `figureAssets.ts` loads and frees them, `gltfRig.ts` plays them, with `rigParts` and `rigShader`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), the room pieces, a file each (`barrel`, `chandelier`, `lever`, `statue`, `bridge`, `bonePile`, `ritualCircle`), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop, its parts in `title*.ts`: `titleKit` the layout and shared pieces, `titleGate`, `titleKings`, `titleFires`…; the menus' own stages in `menu*.ts`). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
@@ -62,7 +64,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
 | `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
-| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` (layout check: `uiStory.ts` its looks at a company far into the story, `uiSteps.ts` how it walks, `uiAudit.ts` what it finds), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
 any other import:
@@ -109,7 +111,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A rarer belt item or a valuable | as any belt item, and `RARE_BELT_ITEMS` (`content/items.ts`); `VALUABLE_GOLD` (`content/chests.ts`) | `RARE_ITEM_MODELS` (`render/models/treasure.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
 | A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/foeWays.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/delve/upgrades.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
 | A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `checkSidequests` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`bot/goals.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
-| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; the bot's taste in `OWN_WAY` (`content/growth.ts`), which is also what a hero left to choose alone takes |
+| Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CAMPAIGN`, `TALENT_PATHS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` and `path.<id>.*` texts, `TALENT_ICON` (`ui/camp/Talents.tsx`), `ui/camp/LevelUp.tsx`, `ui/hud/Growth.tsx`; what the level-up screen suggests, and the bot takes, in `ADVICE` (`content/growth.ts`) |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A card or a line of the epilogue | `EPILOGUE` (`content/ending.ts`): its place and hour, whose face, and its lines with the facts they need (the first match is told; the last of a card's first list needs none) | `epilogue.<card>` and `epilogue.<card>.<line>` texts |
@@ -250,7 +252,7 @@ stay clear of them: `--topbar-h` (the top bar, whose title and objective may tak
 `--actionbar-h` (the whole action bar, spell list included) and `--toolbar-h` (the row of
 actions alone). The hero cards, chronicle and tutorial tip sit below `--topbar-h`; the dice
 tray and messages sit above `--actionbar-h`; the spell list and the tip measure against
-`--toolbar-h`, since measuring against a height that includes themselves would loop.
+`--toolbar-h`, as a height that includes themselves would loop.
 On a phone held sideways (a short screen, 520px or less) the hero cards shrink to the portrait,
 a Body bar (and a delve hero's XP bar), the level and the keys or boons the hero carries; in
 their column the portrait size comes from the height left under `--topbar-h`, so the four
@@ -259,12 +261,8 @@ Buttons wrap a label that does not fit rather than letting it spill out of the f
 There the actions stand in one row and the tutorial tip moves up under the title. Hover looks
 apply only where a pointer can hover (`data-hover` on the page, set in `textures.ts`).
 
-An action that cannot be done now is greyed but still takes a press, and a message says why.
-**Guard** (S; `GUARD`, `TOGETHER` in `content/guard.ts`, rules in `engine/guard.ts`) spends the action and
-ends the turn: the first foe to step beside the hero is stopped and struck, or shot when it comes into view
-if their weapon is ranged. On a boss the stop is a hold (`engine/hold.ts`). Guarded tiles show corners and a
-small shield, never the hatching of a boss's move. A bow's are painted only while the order is confirmed. The button comes with
-the first foe of the first quest, and lights only when nothing else is left to do (`guardMoment`, `ui/hud/Coach.tsx`). A melee blow at a foe that another standing hero touches has a die more.
+An action that cannot be done now is greyed but still takes a press, and a message says why. One button is lit, the
+next step (`nextStep`, `ui/hud/heroButtons.ts`).
 Undo stands in the place of Roll, so the other actions never move. While the foes play, the
 bar says so. A question over the bar (`ConfirmBar.tsx`, marked `data-ask`) leaves the board its
 keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall as what it holds.
@@ -312,26 +310,17 @@ items and finds are used from there, finds put on or taken off, and handed to an
 hero (`src/ui/hud/Finds.tsx`). On a phone all that is worn and carried stands in one grid of pictures, and
 a tap tells of one, with its buttons, at the foot of the dialog (`src/ui/hud/PackGrid.tsx`). Plain gear is bought and sold with the traders.
 
-A find's grade (Humble, Honest, Fine, Renowned, Peerless: its catalogue tier) shows wherever the find does: `FindArt`
-(`ui/forge/itemArt.tsx`) frames the picture in the grade's colour with one pip a grade, `GradeTag` (`ui/forge/grade.tsx`)
-writes it out. What an item card says is one component, `ui/finds/FindLines.tsx`: the grade, the rule, what the hero gains and
-loses against what they wear there (`wornChange`, `engine/finds/compare.ts`), and who would gain more (`betterFor`,
-`engine/finds/worth.ts`, the bot's own measure). A line for every card goes there. A find just gained is marked new
-until it is looked at in the bags (`HeroFinds.fresh`). A long list can be sorted by kind or grade, or cut to one kind.
-Twelve finds are relics: a deed done while wearing one wakes a second power (`countDeeds`, after each step). The count is
-in `HeroFinds.deeds` and goes with the find from hand to hand; a company never draws a second one. Set bonuses and woken
-powers go through `activePowers` (`content/finds/sum.ts`), so the dice, the comparison and the bot all count them. What
-companions wear of a shared set is noted in `HeroFinds.kin` (`linkSets`). Draws lean to the missing pieces of a set begun (`FIND_LOOT.set`).
-A great find (grade 4 or 5) stands in a column of light when its chest opens or it drops, and a thin light stays over its heap;
-a shut chest shows nothing.
-
 The top bar also carries the Ash Tide gauge (`src/ui/hud/TideGauge.tsx`; the round medal
 shows from 640 px up), and while a hall collapses a red strip under it gives the distance to
 the exit. The round's event card shows in `EventCard.tsx`. On desktop, hovering a tile tells
 its terrain, a seen foe (Body, elite trait, its ways) or a thing to use. Phones have no hover,
 so every danger that matters (cracks, falling stones, terrain) is also drawn on the board.
 
-## Loot and the belt
+How to play (`ui/screens/Help.tsx`) is short pages, listed in `ui/screens/help/pages.tsx`, with the long lists folded and a
+search over all of it, in either language, accents or not. A new rule goes on the page it belongs to; `tests/help.test.ts`
+keeps the pages short.
+
+## Loot, the belt and finds
 
 Slain monsters drop loot on their tile (`src/content/loot.ts`: a chance per monster, gold
 by its Body, sometimes a consumable; after a few empty kills the next one always drops).
@@ -346,6 +335,22 @@ draws the piles and `scene/smoke.ts` the clouds. Each belt item has its own smal
 (`ITEM_MODELS`; lantern oil is the tin oil can of its picture). An opened chest glows
 from inside: its light joins the scene's pool of point lights, which goes to the lit sources
 nearest the view (`src/render/scene/lights.ts`).
+
+### Grades, relics and sets
+
+A find's **grade** (Humble, Honest, Fine, Renowned, Peerless: its catalogue tier) shows wherever the find does: `FindArt`
+(`ui/forge/itemArt.tsx`) frames the picture in its colour with one pip a grade, `GradeTag` (`ui/forge/grade.tsx`) writes it
+out. A great find (grade 4 or 5) stands in a column of light when its chest opens or it drops; a shut chest shows nothing.
+
+What an **item card** says is one component, `ui/finds/FindLines.tsx`: the grade, the rule, what the hero gains and loses
+against what they wear there (`wornChange`, `engine/finds/compare.ts`), and who would gain more (`betterFor`,
+`engine/finds/worth.ts`, the bot's own measure). A find just gained is marked new until it is looked at (`HeroFinds.fresh`).
+
+Twelve finds are **relics**: a deed done while wearing one wakes a second power (`countDeeds`, after each step). The count
+(`HeroFinds.deeds`) goes with the find from hand to hand, and a company never draws a second one. **Sets** of two or three
+give a bonus to who wears them; what companions wear of a shared set is noted in `HeroFinds.kin` (`linkSets`), and draws
+lean to the missing pieces of a set begun (`FIND_LOOT.set`). Both go through `activePowers` (`content/finds/sum.ts`), so the
+dice, the comparison and the bot all count them.
 
 ## Terrain, the Ash Tide and dungeon events
 
@@ -385,6 +390,33 @@ wait by sarcophagi, hounds hunt in packs and cultists perform rituals. The rules
 engine; the 3D side is `scene/pieces.ts` with a model file each in `models/`, and the
 choice of trinket is `ui/hud/TrinketOffer.tsx`.
 
+## In play: down, together, foreseen, out loud
+
+- **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`, and `downRounds` in
+  `content/difficulty.ts`): a hero at 0 Body can be helped
+  up by an ally beside them for a few rounds, fewer after each fall.
+- **Hard lessons** (`LESSONS`, `content/difficulty.ts`; `Campaign.lessons`): each defeat in a chapter not won yet takes a share
+  off what foes gain as the campaign goes on (`sharpness`, `content/elites.ts`), up to four, none on Grimdark. Story takes a
+  larger share off from the start (`foeShare`).
+- **Difficulty can change at the camp** (`setDifficulty`, `engine/campaign.ts`), from the next quest on. The campaign remembers
+  the easiest one it won on (`easiest`): the Grimdark deed asks for every quest on Grimdark.
+- **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
+- **The way out is never blocked by a friend** (`wayOut`, `engine/queries.ts`): the hero who may end the quest
+  steps onto the exit even when an ally or the captive stands there.
+- **Guard** (`GUARD`, `TOGETHER` in `content/guard.ts`, rules in `engine/guard.ts`) spends the action and ends the turn: the
+  first foe to step beside the hero is stopped and struck, or shot as it comes into view if their weapon is ranged. On a
+  boss the stop is a hold. Guarded tiles show corners and a small shield, never the hatching of a boss's move. The button
+  comes with the first foe of the first quest. A melee blow at a foe that another standing hero touches has a die more.
+- **Bosses fight in two acts** (`content/bosses.ts`): `MOVES` is the library of their great moves, `BOSS_ACTS` gives each named
+  boss one for each act (a `move` / `move2` on its placement comes first: the level editor offers them), `LORD_SECOND` those of the
+  Deep Vaults' lords. No blow carries a boss past `phase2At`. A move with a `mark` is announced at the end of the boss's turn
+  (`engine/traits/omens.ts`: who and which tiles, how many wounds break it, when it falls) and hatched on the board
+  (`render/scene/omenMarks.ts`); one without comes at once. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
+  every hold): it takes the announced move, or its walk, and then nothing holds it for `BOSS.steadyRounds` rounds. A new move
+  needs its `sig.<id>` name and a different answer from the others; a named boss, its `<name>.phase` line.
+- **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
+  moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
+
 ## Camp, traders and what each game draws
 
 Between quests the company is at its camp (`ui/screens/Campaign.tsx`); **the traders** there
@@ -403,7 +435,7 @@ The smith, the jeweller and the scribe also make **finds to order** (`content/or
 named foe always, by another now and then, with its loot; its dice are its own, so a quest's stay the same.
 They all go to one pouch of the company's (`Campaign.pouch`, `engine/pouch.ts`), only for a quest won the first
 time, and up to a limit by quest, by delve and on the road (`TROPHY`). The smith breaks a spare find down into
-fittings. One order can be the company's goal: the camp, the logbook, the results and each trophy that falls tell how far it is.
+fittings. One order can be the company's goal, whose progress is told wherever a trophy counts.
 
 Before anything is won the camp shows only the way in, the settings and Help (`untried`, `ui/camp/untried.ts`): the
 stalls, spells, fire, vale and logbook come with the first victory, and the road's scenes with the second.
@@ -422,6 +454,26 @@ habitats, together about as hard to beat, and the lone foes of the corridors and
 Chests may hold a find (a `bounty` chest always does), an open prize and the traders' stock are drawn.
 The first quest's chests and a relic's chest never surprise. The same seed gives the same game.
 
+## The company between two quests
+
+- **Levels** (`CAMPAIGN`, `content/growth.ts`; `companyLevel`, `risen`, `choose` in `engine/campaign.ts`): one for
+  each chapter won for the first time and one for two of the vale's quests, from 1 to 10. Each asks every hero for
+  one choice (`nextChoice`), kept for good in `PartyHero.rises` and `talents`: +1 Body, Mind or movement (each up to
+  a cap), or a talent at levels 3, 5, 7 and 9. One screen asks the four at once (`ui/camp/LevelUp.tsx`), with the numbers
+  before and after and a suggestion (`advised`, `engine/growth.ts`); a choice put off waits at the camp, up to `CAMPAIGN.waits`
+  of them: past that a victory has the hero take the suggestion for the oldest (`settled`, `Campaign.ownWay`). The scribe gives a
+  hero every choice back for gold (`retrain`). An old save gets the levels its victories earned (`game/saveCheck.ts`).
+- **Talents** (`TALENT_PATHS`): each class has two paths of four; the last of a path changes a rule and asks for two
+  others of it. `npx tsx scripts/dev/pathWins.ts [seeds] [quest orders] [class]` plays the late quests along each path.
+- **The road** (`content/road.ts`, `engine/road.ts`, `ui/camp/Road.tsx`): a scene after each victory,
+  with two choices whose price and odds are shown, or none. Its luck comes from the campaign's own
+  seed, so loading a save again changes nothing.
+- **Bonds** (`content/bonds.ts`, `engine/bonds.ts`): each pair of heroes earns points in a quest won for a friend
+  raised, one tended, and foes felled side by side, each once a quest. A rank opens a talk by the fire
+  (`content/fireside.ts`, `engine/fireside.ts`, `ui/camp/Campfire.tsx`), at the camp or on the vale's map, and the
+  last two give a small perk. A quest keeps the ranks it began with (`GameState.bonds`); without them it counts nothing.
+- **Blessings** (`content/blessings.ts`): one at a time rests on the company until its next victory.
+
 ## Sound
 
 The music is dark medieval folk: one loop per setting (the title screen, the ten quest
@@ -439,6 +491,9 @@ of the Ash Tide (`audio.setDread`), and a tense layer holds while a hall collaps
 (`audio.setCollapse`), with or without the music. The dev dashboard's Soundscape page
 (`/dev/audio.html`) plays each synth ambience at both intensities and measures it (spectral
 centroid, energy below 250 Hz, peak), and its Music loops page (`/dev/music.html`) the loops.
+
+A moment with a tune of its own (a victory, a level, a great find, a relic that wakes, a boss's second act) is a
+fanfare (`FANFARES`, `src/game/fanfares.ts`): one plays at a time, the next waits for it, and all of them give way to a voice.
 
 ### Voices
 
@@ -589,16 +644,19 @@ brings others or nobody). `createGame` settles which are felt (`GameState.echoes
 fires. A company that never went to the vale has the board as written. Rows without a `when` are the small
 puzzles of two chapters, on every board. The dev drawer's Campaign section sets a past.
 
-**The end.** Once the throne is won, the campaign asks one last thing: what becomes of the king's ledger
+## The end, and the next Reckoning
+
+Once the throne is won, the campaign asks one last thing: what becomes of the king's ledger
 (`ledger:burned`, `read` or `kept`, `engine/ending.ts`), once for a campaign, with a deed for each way.
 The villagers have their `word` about it. Then the epilogue, nine cards told over the vale's own map:
 `EPILOGUE` (`content/ending.ts`) says which line each card takes for which facts, and has one for a
-company that never went there. The closing page gives the campaign's figures; foes and falls come from the
-company's book, for all campaigns together, as a campaign does not count them. The camp shows it all again,
-and offers the last choice to campaigns won before it existed. A new campaign opens on three pages (`OPENING`).
+company that never went there. The closing page gives the campaign's figures (foes and falls from the
+company's book, for all campaigns together). The camp shows it all again, and offers the last choice to campaigns won before it existed. A new campaign opens on three pages (`OPENING`).
 
-**Beginning again, harder** (the next Reckoning; `content/reckoning.ts` has every number, `engine/reckoning.ts` the
-way there). Once the last choice is made, the closing page and the camp offer the company the first chapter again.
+### Beginning again, harder
+
+The next Reckoning (`content/reckoning.ts` has every number, `engine/reckoning.ts` the
+way there): once the last choice is made, the closing page and the camp offer the company the first chapter again.
 What goes along and what starts afresh is classed field by field (`CAMPAIGN_FATE`, `HERO_FATE`): a new field of
 `Campaign` or `PartyHero` does not compile before it has its line there. The story it ended is kept
 (`Campaign.stories`), its epilogue to be read again. `castQuest` answers `Campaign.cycle` with `ANSWERS`: harder
@@ -606,7 +664,30 @@ foes, more of them, named ones and strangers from other habitats, up to the four
 Finds are the deepest from the first chest on, a chapter won again leaves its trophies again (`TROPHY`) and every order
 not yet made stays open, and levels go on to 16. Eight **oaths** (`OATHS`) are sworn on
 setting out and may only be laid down later; three are the Deep Vaults' own conditions. Neither the cycle nor an
-oath reaches the Deep Vaults. A first campaign draws the same dice as before all this.
+oath reaches the Deep Vaults.
+
+## The logbook
+
+What one company did, promised and was told of, over the camp, the map or a quest (the quill, or J).
+
+- `engine/logbook.ts` reads all of it from what the campaign remembers, by the rows of
+  `content/world/log.ts`, so a campaign from before it has its past too. In a quest the facts said there count already.
+- Only the day of each line and how far the player has read are saved (`Campaign.log`).
+- `ui/log/` shows it. It is not the collection (`ui/screens/Journal.tsx`, below), which is for all companies.
+
+## The company's book, deeds and today's vault
+
+- `engine/tally.ts` counts what each hero does in a quest from its events; the results tell each hero's
+  best moment (`bestMoments`).
+- The results give the notable finds (`notable`) a card each with the camp's own actions, and the others a chip
+  that opens one (`ui/screens/results/FindsGained.tsx`); new creatures link to the collection, which comes back to the results.
+- `game/book.ts` keeps the book for all the save slots: creatures met and felled, finds brought home,
+  the best rounds and falls of every quest, deeds (`content/deeds.ts`) and days. Scenarios of the
+  library are not written in it. `ui/screens/Journal.tsx` shows it, each creature live on a stand
+  (`render/figureStand.ts`).
+- **Today's vault** (`engine/daily.ts`, `ui/screens/Daily.tsx`): one long floor made from the date, with
+  a fixed company and one mutator, played for a score. It has a save of its own and never touches the
+  campaign. `npx tsx scripts/dev/dailyWins.ts 24` plays the coming days with the bot.
 
 ## The Deep Vaults (generated floors) and big boards
 
@@ -871,71 +952,6 @@ by the rules of `src/scenario/run.ts` between them.
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 
-### Between two quests
-
-- **Levels** (`CAMPAIGN`, `content/growth.ts`; `companyLevel`, `risen`, `choose` in `engine/campaign.ts`): one for
-  each chapter won for the first time and one for two of the vale's quests, from 1 to 10. Each asks every hero for
-  one choice (`nextChoice`), kept for good in `PartyHero.rises` and `talents`: +1 Body, Mind or movement (each up to
-  a cap), or a talent at levels 3, 5, 7 and 9. A choice put off waits (`ui/camp/LevelUp.tsx`), up to `CAMPAIGN.waits` of them: past that a victory
-  has the hero make the oldest alone (`settled`, `OWN_WAY`; `Campaign.ownWay` tells the results). The scribe gives a hero
-  every choice back for gold (`retrain`). An old save gets the levels its victories earned (`game/saveCheck.ts`).
-- **Talents** (`TALENT_PATHS`): each class has two paths of four; the last of a path changes a rule and asks for two
-  others of it. `npx tsx scripts/dev/pathWins.ts [seeds] [quest orders] [class]` plays the late quests along each path.
-- **The road** (`content/road.ts`, `engine/road.ts`, `ui/camp/Road.tsx`): a scene after each victory,
-  with two choices whose price and odds are shown, or none. Its luck comes from the campaign's own
-  seed, so loading a save again changes nothing.
-- **Bonds** (`content/bonds.ts`, `engine/bonds.ts`): each pair of heroes earns points in a quest won for a friend
-  raised, one tended, and foes felled side by side, each once a quest. A rank opens a talk by the fire
-  (`content/fireside.ts`, `engine/fireside.ts`, `ui/camp/Campfire.tsx`), at the camp or on the vale's map, and the
-  last two give a small perk. A quest keeps the ranks it began with (`GameState.bonds`); without them it counts nothing.
-- **Blessings** (`content/blessings.ts`): one at a time rests on the company until its next victory.
-
-## The logbook
-
-What one company did, promised and was told of, over the camp, the map or a quest (the quill, or J).
-
-- `engine/logbook.ts` reads all of it from what the campaign remembers, by the rows of
-  `content/world/log.ts`, so a campaign from before it has its past too. In a quest the facts said there count already.
-- Only the day of each line and how far the player has read are saved (`Campaign.log`).
-- `ui/log/` shows it. It is not the collection (`ui/screens/Journal.tsx`, below), which is for all companies.
-
-## The company's book, deeds and today's vault
-
-- `engine/tally.ts` counts what each hero does in a quest from its events; the results tell each hero's
-  best moment (`bestMoments`).
-- The results give the notable finds (`notable`) a card each with the camp's own actions, and the others a chip
-  that opens one (`ui/screens/results/FindsGained.tsx`); new creatures link to the collection, which comes back to the results.
-- `game/book.ts` keeps the book for all the save slots: creatures met and felled, finds brought home,
-  the best rounds and falls of every quest, deeds (`content/deeds.ts`) and days. Scenarios of the
-  library are not written in it. `ui/screens/Journal.tsx` shows it, each creature live on a stand
-  (`render/figureStand.ts`).
-- **Today's vault** (`engine/daily.ts`, `ui/screens/Daily.tsx`): one long floor made from the date, with
-  a fixed company and one mutator, played for a score. It has a save of its own and never touches the
-  campaign. `npx tsx scripts/dev/dailyWins.ts 24` plays the coming days with the bot.
-
-## In play: down, together, foreseen, out loud
-
-- **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`, and `downRounds` in
-  `content/difficulty.ts`): a hero at 0 Body can be helped
-  up by an ally beside them for a few rounds, fewer after each fall.
-- **Hard lessons** (`LESSONS`, `content/difficulty.ts`; `Campaign.lessons`): each defeat in a chapter not won yet takes a share
-  off what foes gain as the campaign goes on (`sharpness`, `content/elites.ts`), up to four, none on Grimdark. Story takes a
-  larger share off from the start (`foeShare`).
-- **Difficulty can change at the camp** (`setDifficulty`, `engine/campaign.ts`), from the next quest on. The campaign remembers
-  the easiest one it won on (`easiest`): the Grimdark deed asks for every quest on Grimdark.
-- **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
-- **The way out is never blocked by a friend** (`wayOut`, `engine/queries.ts`): the hero who may end the quest
-  steps onto the exit even when an ally or the captive stands there.
-- **Bosses fight in two acts** (`content/bosses.ts`): `MOVES` is the library of their great moves, `BOSS_ACTS` gives each named
-  boss one for each act (a `move` / `move2` on its placement comes first: the level editor offers them), `LORD_SECOND` those of the
-  Deep Vaults' lords. No blow carries a boss past `phase2At`. A move with a `mark` is announced at the end of the boss's turn
-  (`engine/traits/omens.ts`: who and which tiles, how many wounds break it, when it falls) and hatched on the board
-  (`render/scene/omenMarks.ts`); one without comes at once. A hold never costs a boss its turn (`engine/hold.ts`, the one door for
-  every hold): it takes the announced move, or its walk, and then nothing holds it for `BOSS.steadyRounds` rounds. A new move
-  needs its `sig.<id>` name and a different answer from the others; a named boss, its `<name>.phase` line.
-- **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
-  moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
-
 ## Saves
 
 All storage goes through `src/game/storage.ts`, which never throws (what is kept: `saves.ts`). Progress is
@@ -1099,7 +1115,7 @@ step by step among it.
   360×641 (a small phone such as a Galaxy S24), 412×915 portrait, 915×412 landscape, and a
   phone's landscape browser view (about 780×330, where the title screen goes side by side).
   The UI layout sweep (Checks page of the dev dashboard, or `dev/uiSweep.ts` in the game's
-  console) walks every screen, dialog and HUD state and lists text that is cut off, off
+  console) walks every screen, dialog and HUD state, the story's end and a boss's room included, and lists text that is cut off, off
   screen or spilling out of its frame; an empty result means nothing was found. It cannot
   judge looks: still read screenshots.
 - Narrow phones (under 640 px) get short action labels in a grid (one row up to six actions,

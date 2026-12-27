@@ -166,7 +166,7 @@ function Now({ campaign, book, quest, inside, short, onPlace, onEnding }: { camp
   const chapter = (e: Errand) => line('flame', errandWords(e), `${errandTitle(e.quest)}. ${questT(e.quest, 'goal')}`, e.at);
   return (
     <section className="f-socket min-w-0 flex-1 px-1.5 py-1.5">
-      <h3 className="f-kicker mb-0.5 px-3 !text-[0.68rem] !text-[#ff9a4a]">{t('logbook.now')}</h3>
+      <h3 className="f-kicker mt-1 mb-0.5 px-3 !text-[0.68rem] !text-[#ff9a4a]">{t('logbook.now')}</h3>
       {under && line('swords', `${t(inside ? 'logbook.quest' : 'vale.away')} · ${questT(under.questId, 'title')}`, objectiveProgress(under) ?? questT(under.questId, 'goal'))}
       {story ? story.quest !== under?.questId && !(under && short) && chapter(story) : !under && line('flame', t(ledger ? 'ending.open' : 'vale.story'), storyOver(campaign), undefined, ledger && onEnding ? { go: onEnding, icon: 'forward', label: t('ending.decideNow') } : undefined)}
       {goal && !(under && short) && line('hand', `${t('order.isGoal')} · ${t(`item.${goal}.name`)}`, orderWords(goal, heldWith(pouch, quest?.hunt?.got)))}

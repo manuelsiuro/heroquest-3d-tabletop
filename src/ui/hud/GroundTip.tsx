@@ -168,14 +168,16 @@ export function GroundTip({
   const strike = atkPrev && tip.strike;
   const speed = foe ? MONSTERS[foe.type].speed : 0;
   const scale = uiScale();
-  const W = 264 * scale;
+  // (a foe has much to tell: on a phone on its side it is told in fewer lines, over the action bar, and what is left scrolls)
+  const short = Boolean(tip.touch) && window.innerHeight <= 520;
+  const W = (short && foe ? 420 : 264) * scale;
   const left = Math.max(8, Math.min(tip.x + (tip.touch ? -W / 2 : 18), window.innerWidth - W - 8));
   const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece || omen ? 250 : 150) * scale));
   return (
     <div
       ref={ref}
-      className={`forge-ui f-plate anim-fade absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8] ${tip.touch ? 'pointer-events-auto' : 'pointer-events-none'}`}
-      style={{ left, top, width: W }}
+      className={`forge-ui f-plate anim-fade absolute ${short ? 'z-[31]' : 'z-20'} px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8] ${tip.touch ? 'pointer-events-auto' : 'pointer-events-none'} ${short ? 'scroll-y' : ''}`}
+      style={{ left, top, width: W, maxHeight: short ? 'calc(100% - 16px)' : undefined }}
       // (a question about a blow leaves the board its keys, like the ones over the action bar)
       {...(strike ? { role: 'dialog', 'data-ask': '', 'aria-label': t('hud.strikeAsk', { foe: tr(monsterName(foe!)) }) } : { role: 'tooltip' })}
     >

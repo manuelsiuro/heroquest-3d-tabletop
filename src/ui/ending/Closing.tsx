@@ -67,12 +67,12 @@ export function Closing({ campaign, way, doors, panel }: { campaign: Campaign; w
   const deed = `ledger_${way}` as const;
   const difficulty = t(`difficulty.${difficultyOf(campaign.difficulty)}`);
   return (
-    <StoryFrame panel={panel}>
+    <StoryFrame panel={panel} tall>
       <article className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
         <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-6 pb-2 text-center sm:px-6 [@media(max-height:520px)]:pt-4">
           <div className="flex flex-col items-center gap-1.5">
             <p className="f-kicker">{companyTitle(cycleOf(campaign)) ?? t('game.title')}</p>
-            <h1 className="f-title text-[1.6rem] leading-tight sm:text-[2rem]">{t('ending.closed')}</h1>
+            <h1 className="f-title text-[1.6rem] leading-tight sm:text-[2rem] [@media(max-height:520px)]:text-[1.25rem]">{t('ending.closed')}</h1>
             <div className="f-rule w-52" aria-hidden="true" />
             <p className="text-[0.98rem] text-balance text-[#e3d3b4] italic">{t('ending.closed.text')}</p>
           </div>
@@ -110,7 +110,7 @@ export function Closing({ campaign, way, doors, panel }: { campaign: Campaign; w
         </div>
         <nav className="grid grid-cols-2 gap-1.5 px-5 pt-2 pb-5 sm:px-6 [@media(max-height:520px)]:pb-3.5" aria-label={t('ending.on')}>
           {doors.map((d, i) => (
-            <button key={d.id} className={`f-btn !min-h-12 min-w-0 ${i ? (d.id === 'again' ? 'col-span-2' : '') : 'f-btn-ember col-span-2 text-[1.02rem]'}`} onClick={d.go} autoFocus={!i}>
+            <button key={d.id} className={`f-btn !min-h-12 min-w-0 [@media(max-height:520px)]:col-span-1 [@media(max-height:520px)]:!min-h-11 [@media(max-height:520px)]:!px-2 [@media(max-height:520px)]:!text-[0.8rem] [@media(max-height:520px)]:!tracking-[0.03em] ${i ? (d.id === 'again' ? 'col-span-2' : 'max-sm:!px-2 max-sm:!text-[0.84rem] max-sm:!tracking-[0.03em]') : 'f-btn-ember col-span-2 text-[1.02rem]'}`} onClick={d.go} autoFocus={!i}>
               <Icon name={d.icon} size={16} />
               {t(`ending.on.${d.id}`)}
             </button>

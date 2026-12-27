@@ -45,7 +45,7 @@ export function NextReckoning({ campaign: c, away, onBegin, onMarket, onBack }: 
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pt-2" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full min-h-0 w-full max-w-5xl flex-col [--fw:20px]">
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-2 px-4 pt-6 pb-2 sm:px-7 [@media(max-height:520px)]:pt-4">
-            <p className="f-sheet px-4 py-3 text-[1rem] leading-relaxed sm:px-5">{t('reckoning.text')}</p>
+            <p className="f-sheet px-4 py-3 text-[1rem] leading-relaxed sm:px-5 [@media(max-height:520px)]:py-2 [@media(max-height:520px)]:text-[0.88rem] [@media(max-height:520px)]:leading-snug">{t('reckoning.text')}</p>
             <div className="grid gap-2 md:grid-cols-2">
               <Part title={t('reckoning.kept')}>
                 <p>{t('reckoning.kept.text', { n: RECKONING.purse })}</p>

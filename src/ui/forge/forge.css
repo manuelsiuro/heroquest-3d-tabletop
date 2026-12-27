@@ -88,6 +88,9 @@
     --fw: 14px;
     --frame: var(--frame-sheet);
     color: #3a2614;
+    @media (max-width: 480px), (max-height: 520px) {
+      --fw: 11px;
+    }
   }
   .f-sheet::before {
     background:
@@ -244,6 +247,20 @@
     background:
       radial-gradient(80% 80% at 50% 40%, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.55)),
       var(--tex-iron, none) 0 0 / 256px #121010;
+  }
+
+  /* one choice of several, taken: plainly lit, and ticked */
+  .f-slot.is-pick[aria-pressed="true"]::before {
+    background:
+      radial-gradient(110% 100% at 0% 50%, rgba(255, 140, 50, 0.42), transparent 80%),
+      var(--tex-iron, none) 0 0 / 256px #2a1c12;
+  }
+  .f-slot.is-pick[aria-pressed="true"] {
+    box-shadow: inset 0 0 0 1px #ffb45a;
+  }
+  /* a hero in a row of them, their choice made */
+  .f-socket.is-chosen {
+    --frame: var(--frame-buttonHot);
   }
 
   /* portrait frames */
@@ -662,7 +679,8 @@
 }
 @supports (animation-timeline: scroll()) {
   .f-panel .scroll-y,
-  .f-sheet .scroll-y {
+  .f-sheet .scroll-y,
+  .f-fades {
     mask-image: linear-gradient(180deg, transparent, #000 var(--fade-top) calc(100% - var(--fade-end)), transparent);
     animation: f-scroll-fade linear both;
     animation-timeline: scroll(self);
@@ -747,6 +765,12 @@
   background: #d9c08c;
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
+[data-under="true"] > .hero-bubble::after {
+  top: auto;
+  bottom: 100%;
+  background: #f1e2bd;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
 /* a level, struck on a glowing medal */
 .f-level {
   display: inline-flex;
@@ -774,6 +798,40 @@
   100% { transform: none; }
 }
 :root[data-reduced-motion="true"] .f-level { animation: none; }
+/* the medal of a level just reached: light turns behind it (ui/camp/LevelUp.tsx) */
+.rise-crest {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+.rise-crest::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -3.4rem;
+  pointer-events: none;
+  background: repeating-conic-gradient(rgba(255, 196, 96, 0.5) 0 7deg, transparent 13deg 30deg);
+  mask-image: radial-gradient(circle, #000 28%, transparent 68%);
+  animation: rise-rays 26s linear infinite, fade-in 0.9s 0.25s both;
+}
+@keyframes rise-rays {
+  to { transform: rotate(1turn); }
+}
+/* a hero's gain: the cards light up one after the other */
+.rise-gain {
+  --frame: var(--frame-buttonHot);
+  animation: rise-gain 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.15) calc(var(--i) * 0.16s) both;
+}
+.rise-gain::before {
+  background:
+    radial-gradient(90% 60% at 50% 100%, rgba(255, 150, 50, 0.32), transparent 75%),
+    var(--tex-iron, none) 0 0 / 256px #1f1812;
+}
+@keyframes rise-gain {
+  0% { opacity: 0; transform: translateY(14px) scale(1.06); filter: brightness(2.6); }
+  60% { opacity: 1; transform: none; filter: brightness(1.5); }
+  100% { filter: none; }
+}
 .road-ash {
   animation: road-ash 9s linear infinite;
 }

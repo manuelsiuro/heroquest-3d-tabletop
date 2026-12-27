@@ -2,10 +2,12 @@
 // the synth soundscape (soundscape.ts) with a generated music track over it when
 // the setting has one (music.ts, files in public/music).
 // Buses: master → music (the background), sfx and voice (spoken lines, voice.ts). The
-// background ducks under fanfares and while a line is spoken. Effects and the background share one dark
+// background ducks under fanfares and while a line is spoken; fanfares (fanfares.ts) play one at a time, on a
+// bus of their own that is lowered under a spoken line too. Effects and the background share one dark
 // vault reverb.
 
 import type { Ambience } from './ambience/presets';
+import { createFanfares, FANFARES } from './fanfares';
 import { MusicTracks } from './music';
 import { SOUNDS, type HissOptions, type Kit, type ToneOptions } from './sounds';
 import { darkReverb, Soundscape } from './soundscape';
@@ -19,12 +21,17 @@ class AudioEngine {
   private duck!: GainNode;
   /** Down while a line is spoken (a fanfare's `duck` comes and goes on its own). */
   private hush!: GainNode;
+  /** The fanfares, down while a line is spoken. */
+  private tunes!: GainNode;
   private voice!: GainNode;
   private noise!: AudioBuffer;
   private reverb!: ConvolverNode;
   private wet!: GainNode;
-  /** Where the effect being built goes when it has a side (its panner). */
+  /** Where the effect being built goes when it is not straight to the effects: its panner, or the fanfares. */
   private side: AudioNode | null = null;
+  /** Seconds the effect being built waits: a fanfare behind another. */
+  private late = 0;
+  private fanfare = createFanfares();
   private kit: Kit = {
     tone: (freq, dur, o) => this.tone(freq, dur, o),
     hiss: (dur, o) => this.hiss(dur, o),
@@ -81,6 +88,8 @@ class AudioEngine {
     this.voice.connect(this.master);
     this.sfx = c.createGain();
     this.sfx.connect(this.master);
+    this.tunes = c.createGain();
+    this.tunes.connect(this.sfx);
     // white noise buffer
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
@@ -122,11 +131,13 @@ class AudioEngine {
     const out = c.createGain();
     src.connect(out).connect(this.voice);
     this.hush.gain.setTargetAtTime(0.35, c.currentTime, 0.15);
+    this.tunes.gain.setTargetAtTime(0.4, c.currentTime, 0.1);
     let over = false;
     const done = () => {
       if (over) return;
       over = true;
       this.hush.gain.setTargetAtTime(1, c.currentTime, 0.5);
+      this.tunes.gain.setTargetAtTime(1, c.currentTime, 0.5);
     };
     src.onended = () => {
       done();
@@ -161,7 +172,7 @@ class AudioEngine {
   private tone(freq: number, dur: number, o: ToneOptions = {}) {
     const c = this.ctx;
     if (!c) return;
-    const t = c.currentTime + (o.delay ?? 0);
+    const t = c.currentTime + this.late + (o.delay ?? 0);
     const osc = c.createOscillator();
     const g = c.createGain();
     osc.type = o.type ?? 'sine';
@@ -193,7 +204,7 @@ class AudioEngine {
   private hiss(dur: number, o: HissOptions = {}) {
     const c = this.ctx;
     if (!c) return;
-    const t = c.currentTime + (o.delay ?? 0);
+    const t = c.currentTime + this.late + (o.delay ?? 0);
     const src = c.createBufferSource();
     src.buffer = this.noise;
     src.loop = true;
@@ -218,7 +229,7 @@ class AudioEngine {
 
   private duckFor(sec: number) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + this.late;
     this.duck.gain.cancelScheduledValues(t);
     this.duck.gain.setTargetAtTime(0.25, t, 0.05);
     this.duck.gain.setTargetAtTime(1, t + sec, 0.6);
@@ -227,7 +238,18 @@ class AudioEngine {
   // ---------------------------------------------------------------- effects
 
   play(name: string, pan = 0) {
-    this.panned(pan, 4500, () => SOUNDS[name]?.(this.kit));
+    if (!FANFARES[name]) return this.panned(pan, 4500, () => SOUNDS[name]?.(this.kit));
+    if (!this.ctx || this.vol.muted) return;
+    const wait = this.fanfare(name, this.ctx.currentTime);
+    if (wait === null) return;
+    this.side = this.tunes;
+    this.late = wait;
+    try {
+      SOUNDS[name](this.kit);
+    } finally {
+      this.side = null;
+      this.late = 0;
+    }
   }
 
   /** Stereo-panned physical die bounce clack synced to the 3D dice tray impacts. */

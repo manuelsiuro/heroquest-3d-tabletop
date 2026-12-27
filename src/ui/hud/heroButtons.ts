@@ -52,6 +52,7 @@ export interface Btn {
   enabled: boolean;
   reason?: string | null;
   show: boolean;
+  /** The one clear next step (nextStep). */
   primary?: boolean;
   /** A count in the corner (belt items carried). */
   badge?: number;
@@ -95,6 +96,25 @@ const SKILL_ICON: Record<HeroSkillId, IconName> = { battle_cry: 'flame', rune_ae
 /** The actions shown in a peaceful place. */
 const CALM: ReadonlySet<Btn['id']> = new Set(['talk', 'trade', 'use', 'depart']);
 
+/** Things in a room that are a matter of tactics: never pointed at. */
+const TACTICAL: ReadonlySet<UseKind> = new Set(['chandelier', 'statue', 'bridge']);
+
+/**
+ * The one button that is lit: what most players would do next, a friend on the ground first. A step
+ * that costs nothing (the roll) comes before the door, the chest and the trader beside the hero.
+ */
+function nextStep(s: GameState, h: HeroState, use: UseKind, shown: readonly Btn[]): Btn['id'] | undefined {
+  const { rolled, moveLeft } = h.turn;
+  const can = (id: Btn['id']) => shown.some((b) => b.id === id && b.enabled);
+  if (use === 'helpUp' && can('use')) return 'use';
+  if (can('attack')) return 'attack';
+  if (guardMoment(s) && can('guard')) return 'guard';
+  if (can('roll')) return 'roll';
+  if (can('use') && !TACTICAL.has(use)) return 'use';
+  const beside = (['door', 'trade', 'talk'] as const).find(can);
+  return beside ?? (rolled != null && moveLeft === 0 && !canAct(s, h) ? 'end' : undefined);
+}
+
 /** The buttons shown for this hero, in their order. */
 export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[] {
   const acting = canAct(s, h);
@@ -125,7 +145,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       reason: 'err.rolled',
       // a step that can be taken back takes this place: the other actions stay where they are
       show: !canUndo,
-      primary: h.turn.rolled == null,
     },
     {
       id: 'undo',
@@ -146,7 +165,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       enabled: acting && strikes > 0,
       reason: !acting ? 'err.acted' : 'err.noTarget',
       show: true,
-      primary: acting && strikes > 0,
     },
     ...(skill
       ? [
@@ -174,8 +192,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       reason: guardBlock(s, h),
       // the first quest keeps it for its first foe: one new thing at a time
       show: s.questId !== QUESTS[0].id || foesInSight(s) || s.monsters.some((m) => !m.alive),
-      // the steps walked, nothing within reach and foes about: the action is not lost
-      primary: guardMoment(s),
     },
     {
       id: 'spells',
@@ -198,7 +214,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       code: keyOf('door'),
       enabled: doorsNear.length > 0,
       show: doorsNear.length > 0,
-      primary: true,
     },
     {
       id: 'bash',
@@ -218,7 +233,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       code: keyOf('use'),
       enabled: acting && (inter.length > 0 || disarmable(s, h).length > 0),
       show: inter.length > 0 || disarmable(s, h).length > 0,
-      primary: true,
     },
     {
       id: 'trade',
@@ -229,7 +243,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       code: keyOf('trade'),
       enabled: true,
       show: tradersNear(s, boardOfState(s), h).length > 0,
-      primary: true,
     },
     {
       id: 'talk',
@@ -239,7 +252,6 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       code: keyOf('talk'),
       enabled: true,
       show: folkNear(s, boardOfState(s), h).length > 0,
-      primary: true,
     },
     {
       id: 'treasure',
@@ -302,11 +314,12 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       code: keyOf('end'),
       enabled: true,
       show: true,
-      primary: !acting && (h.turn.rolled != null ? h.turn.moveLeft === 0 : false),
     },
   ];
   // in a peaceful place there is nobody to fight and nothing to search: only what one does in a village
   const calm = questOf(s).peaceful;
   if (calm) btns.push({ id: 'depart', icon: 'boots', label: t('act.depart'), tip: t(questOf(s).world ? 'tip.depart' : 'tip.departOn'), enabled: true, show: true });
-  return btns.filter((b) => b.show && (!calm || CALM.has(b.id)));
+  const shown = btns.filter((b) => b.show && (!calm || CALM.has(b.id)));
+  const next = nextStep(s, h, use, shown);
+  return shown.map((b) => (b.id === next ? { ...b, primary: true } : b));
 }

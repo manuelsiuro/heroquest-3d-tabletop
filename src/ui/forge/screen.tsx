@@ -23,7 +23,7 @@ export function ScreenHeader({ kicker, title, onBack, back = t('menu.back') }: {
         </button>
       )}
       <div className="min-w-0">
-        {kicker && <p className="f-kicker truncate">{kicker}</p>}
+        {kicker && <p className="f-kicker truncate max-[400px]:!tracking-[0.1em] [@media(max-height:520px)]:!tracking-[0.06em]">{kicker}</p>}
         <h1 className="f-title line-clamp-2 text-[1.6rem] leading-tight max-[400px]:text-[1.25rem] max-[400px]:leading-[1.1] max-[400px]:tracking-[0.02em] sm:text-[2rem] [@media(max-height:520px)]:text-[1.3rem]">{title}</h1>
       </div>
     </header>

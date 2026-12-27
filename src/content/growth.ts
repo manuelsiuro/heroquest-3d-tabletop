@@ -34,7 +34,7 @@ export const CAMPAIGN = {
   cap: { body: 3, mind: 3, move: 2 } satisfies Record<RiseStat, number>,
   /** Gold a trader asks to give a hero every choice back, for each choice made. */
   retrain: 25,
-  /** So many choices may wait; past that, a victory has the hero make the oldest ones alone (OWN_WAY). */
+  /** So many choices may wait; past that, a victory has the hero make the oldest ones as advised (ADVICE). */
   waits: 2,
 };
 
@@ -95,8 +95,13 @@ export const TALENT_PATHS: Record<HeroClass, readonly [TalentPath, TalentPath]> 
 /** The talents each class may learn, in the order the choice shows them. */
 export const classTalents = (cls: HeroClass): TalentId[] => TALENT_PATHS[cls].flatMap((p) => p.talents);
 
-/** What each hero takes when nobody chooses for them: the talents, best first (a capstone waits for its path), and the stats in turn. */
-export const OWN_WAY: Record<HeroClass, { talents: readonly TalentId[]; rises: readonly RiseStat[] }> = {
+/** A way to raise a hero: the talents, best first (a capstone waits for its path), and the stats in turn. */
+export interface Build {
+  talents: readonly TalentId[];
+  rises: readonly RiseStat[];
+}
+/** What a player who hesitates is advised, what a hero left to choose alone takes, and what the bot does. */
+export const ADVICE: Record<HeroClass, Build> = {
   sellsword: { talents: ['blood_rush', 'first_blood', 'reaping', 'hard_edge', 'iron_hide', 'last_stand', 'hold_the_line'], rises: ['body', 'body', 'body', 'move', 'move', 'mind', 'mind', 'mind'] },
   runesmith: { talents: ['stoneward', 'field_medic', 'living_wall', 'wide_aegis', 'grudge', 'rune_breaker', 'cracked_plate'], rises: ['body', 'move', 'body', 'move', 'body', 'mind', 'mind', 'mind'] },
   ranger: { talents: ['keen_eye', 'needle_point', 'second_arrow', 'steady_aim', 'fleetfoot', 'barbed_shot', 'pathfinder'], rises: ['body', 'body', 'move', 'body', 'mind', 'move', 'mind', 'mind'] },

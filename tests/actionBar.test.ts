@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hasKey, LANGS, setLang, t } from '../src/i18n';
-import { activeHero } from '../src/engine/queries';
+import { activeHero, adjacentDoors } from '../src/engine/queries';
 import { createGame, freshParty } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { ActionBar } from '../src/ui/hud/ActionBar';
@@ -18,7 +18,7 @@ import { untried } from '../src/ui/camp/untried';
 import { newCampaign } from '../src/engine/campaign';
 import { questById } from '../src/content/quests';
 import { ASHGATE } from './fixtures/quests';
-import { calm, revive, tile, W } from './helpers';
+import { calm, place, revive, tile, W } from './helpers';
 
 const no = () => {};
 const row = (s: GameState, o: { busy?: boolean; foes?: boolean; canUndo?: boolean } = {}) => {
@@ -116,6 +116,36 @@ it('the tide has its two rounds of the tutorial, whatever is rolled meanwhile', 
   expect(coachTip(s, c, true)).toBe('look');
 });
 
+describe('one button is lit at most', () => {
+  const lit = (s: GameState) => heroButtons(s, activeHero(s)!, false).filter((b) => b.primary).map((b) => b.id);
+  /** A closed door beside the hero. */
+  const atDoor = () => {
+    const s = calm();
+    const h = activeHero(s)!;
+    s.doors[0].open = false;
+    const at = s.explored.findIndex((_, i) => (place(s, h.id, i % W(s), Math.floor(i / W(s))), adjacentDoors(s, h).length > 0));
+    place(s, h.id, at % W(s), Math.floor(at / W(s)));
+    return { s, h };
+  };
+
+  it('the roll before a door beside the hero, then the door', () => {
+    const { s, h } = atDoor();
+    expect(lit(s)).toEqual(['roll']);
+    Object.assign(h.turn, { rolled: 4, moveLeft: 4 });
+    expect(lit(s)).toEqual(['door']);
+  });
+
+  it('a foe in reach before both, and a friend on the ground before all', () => {
+    const { s, h } = atDoor();
+    revive(s, 'm1', h.x + 1, h.y);
+    s.doors.forEach((d) => (d.open = true));
+    expect(lit(s)).toEqual(['attack']);
+    const friend = s.heroes.find((x) => x !== h)!;
+    Object.assign(friend, { x: h.x - 1, y: h.y, body: 0, downed: 3 });
+    expect(lit(s)).toEqual(['use']);
+  });
+});
+
 describe('standing guard is suggested', () => {
   /** This hero, their steps walked, with a foe in sight and out of reach. */
   const facing = (cls: 'sellsword' | 'arcanist') => {
@@ -132,7 +162,7 @@ describe('standing guard is suggested', () => {
     expect(guardMoment(s)).toBe(true);
     expect(lit()).toBe(true);
     h.turn.moveLeft = 2;
-    expect(lit()).toBe(false);
+    expect(lit()).toBeFalsy();
   });
 
   it('never in the place of a spell that can be cast, nor of a friend to help up', () => {

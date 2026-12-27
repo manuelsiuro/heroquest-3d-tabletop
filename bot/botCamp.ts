@@ -8,14 +8,14 @@ import { isRelic } from '../src/content/finds/legends';
 import { FIND_SLOTS, slotOf, type UseStep } from '../src/content/finds/powers';
 import { SET_IDS, setOf, setRule } from '../src/content/finds/sets';
 import { findsHeld } from '../src/content/finds/sum';
+import { ADVICE, type Build } from '../src/content/growth';
 import { ITEMS } from '../src/content/items';
 import { ORDERS, orderPrice, type OrderId } from '../src/content/orders';
 import { TRADER_IDS, type TraderId } from '../src/content/traders';
-import { OWN_WAY } from '../src/content/growth';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
 import { bless, campDepth, canBless, cannotForge, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
-import { nextChoice, ownChoice } from '../src/engine/growth';
+import { advised, nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
 import { linkSets } from '../src/engine/finds/sets';
@@ -263,9 +263,12 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
 /** A blessing is bought once the company has this much left over. */
 const BLESSING_PURSE = 500;
 
-/** Every choice the levels left waiting, made as the heroes themselves would (`ways`: another taste). */
-export function makeChoices(c: Campaign, ways: typeof OWN_WAY = OWN_WAY): Campaign {
-  for (const { cls } of c.party) for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) c = choose(c, cls, ownChoice(heroOf(c, cls), next, ways[cls]));
+/** Every choice the levels left waiting, made as advised. */
+export function makeChoices(c: Campaign, builds: Record<HeroClass, Build> = ADVICE): Campaign {
+  for (const { cls } of c.party)
+    for (let next = nextChoice(heroOf(c, cls)); next; next = nextChoice(heroOf(c, cls))) {
+      c = choose(c, cls, advised(heroOf(c, cls), builds[cls])!);
+    }
   return c;
 }
 

@@ -52,9 +52,9 @@ export function LastChoice({ onDecide, onLater }: { onDecide(way: LedgerWay): vo
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3 pt-2" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         <article className="f-panel anim-rise pointer-events-auto flex max-h-full min-h-0 w-full max-w-5xl flex-col [--fw:20px]">
           <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-4 pt-6 pb-2 sm:px-7 [@media(max-height:520px)]:pt-4">
-            <div className="f-sheet px-4 py-3 sm:px-5">
+            <div className="f-sheet px-4 py-3 sm:px-5 [@media(max-height:520px)]:py-2">
               {t('ending.text').split('\n').map((words, i) => (
-                <p key={i} className="mb-2 text-[1.02rem] leading-relaxed last:mb-0">{words}</p>
+                <p key={i} className="mb-2 text-[1.02rem] leading-relaxed last:mb-0 [@media(max-height:520px)]:mb-1 [@media(max-height:520px)]:text-[0.88rem] [@media(max-height:520px)]:leading-snug">{words}</p>
               ))}
             </div>
             <div ref={list} role="radiogroup" aria-label={t('ending.ways')} className="grid gap-2 pb-1 md:grid-cols-3" onKeyDown={step}>

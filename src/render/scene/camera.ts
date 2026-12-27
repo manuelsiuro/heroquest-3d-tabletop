@@ -107,6 +107,11 @@ export class CameraRig {
     return { x: ((FRAME_P.x + 1) / 2) * w, y: ((1 - FRAME_P.y) / 2) * h };
   }
 
+  /** Moves a point up the screen by so many tiles: where the top of a sprite that tall stands. */
+  raise(p: THREE.Vector3, tiles: number): THREE.Vector3 {
+    return p.addScaledVector(FRAME_P.setFromMatrixColumn(this.camera.matrixWorld, 1), tiles);
+  }
+
   /** The same, off the screen too: a point behind the camera is thrown out to the side it lies on. */
   directionOf(p: THREE.Vector3, w: number, h: number): { x: number; y: number } {
     FRAME_P.copy(p).applyMatrix4(this.camera.matrixWorldInverse);

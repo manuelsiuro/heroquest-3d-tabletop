@@ -6,7 +6,7 @@ import { t, getLang } from '../i18n';
 export const tiles = (n: number) => t('gap.tiles', { n });
 const every = (n: number) => t('trait.every', { n });
 const kind = (id: string) => t(`monster.${id}`);
-const ail = (a: Ail, n: number, r: number) => t(`ail.${a}.what`, { n, r });
+const ail = (a: Ail, n: number, r: number) => t(`ail.${a}.what`, { n, r, rounds: t('ail.rounds', { n: r }) });
 const school = (s: string) => t(`school.${s}.name`);
 
 /** The numbers each trait's sentence quotes. */

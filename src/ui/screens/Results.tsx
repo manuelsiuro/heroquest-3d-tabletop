@@ -136,7 +136,7 @@ export function Results({
         style={{ paddingTop: 'calc(var(--safe-top) + 10px)', paddingBottom: `calc(var(--safe-bottom) + ${tall || short ? 14 : 28}px)` }}
         aria-live="polite"
       >
-        <div className={`scroll-y pointer-events-auto min-h-0 w-full bg-[linear-gradient(90deg,transparent,rgba(8,6,5,0.84)_7%,rgba(8,6,5,0.84)_93%,transparent)] px-4 pb-2 ${sideways ? 'grid grid-cols-2 items-start gap-x-4 gap-y-2' : 'flex flex-col items-center gap-3'}`} tabIndex={0} role="group" aria-label={t(end.won ? 'result.won' : 'result.lost')}>
+        <div className={`scroll-y f-fades pointer-events-auto min-h-0 w-full bg-[linear-gradient(90deg,transparent,rgba(8,6,5,0.84)_7%,rgba(8,6,5,0.84)_93%,transparent)] px-4 pb-2 ${sideways ? 'grid grid-cols-2 items-start gap-x-4 gap-y-2' : 'flex flex-col items-center gap-3'}`} tabIndex={0} role="group" aria-label={t(end.won ? 'result.won' : 'result.lost')}>
           <div className={half}>
             <p className="f-kicker">{questT(q.id, 'title')}</p>
             <h1 className={`f-logo text-[3rem] sm:text-[4.4rem] [@media(max-height:520px)]:text-[2.4rem] ${end.won ? '' : 'grayscale-[0.6] hue-rotate-[-20deg]'}`}>{end.won ? t('result.won') : t('result.lost')}</h1>

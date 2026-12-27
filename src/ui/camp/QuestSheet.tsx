@@ -1,6 +1,7 @@
 import { questPay } from '../../content/reckoning';
 import type { PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
+import { ledgerWaits } from '../../engine/ending';
 import { placeOf } from '../../content/world/places';
 import type { QuestDef } from '../../engine/types';
 import { t } from '../../i18n';
@@ -37,7 +38,8 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
           </p>
           <h2 className={`f-title leading-tight ${sideways ? 'text-[1.25rem]' : 'text-[1.6rem] max-[400px]:text-[1.4rem]'}`}>{t(`quest.${q.id}.title`)}</h2>
         </div>
-        <div className="f-sheet px-4 py-3">
+        {/* (a phone has no room for it under the last choice, and it is done) */}
+        <div className={`f-sheet px-4 py-3 ${ledgerWaits(c) ? 'max-sm:hidden' : ''}`}>
           {/* the chapter's story is told, and read aloud, at the quest's own door: here, what is asked */}
           <h3 className="font-display text-[0.78rem] font-bold tracking-[0.06em] text-[#7d2c0c] uppercase">{t('objective.label')}</h3>
           <p className="text-[1.02rem] leading-relaxed">{t(`quest.${q.id}.goal`)}</p>

@@ -1,7 +1,7 @@
 // The campaign's levels: what earns one, the choice each asks for, the two paths of talents and their
 // capstones, taking the choices back, old saves; then the talents' rules in play.
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, OWN_WAY, STAT_CAP_IN_ALL, TALENT, TALENT_PATHS, classTalents } from '../src/content/growth';
+import { ADVICE, CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, STAT_CAP_IN_ALL, TALENT, TALENT_PATHS, classTalents } from '../src/content/growth';
 import { HEROES } from '../src/content/heroes';
 import { delveId } from '../src/content/delve/spec';
 import { questById, QUESTS } from '../src/content/quests';
@@ -13,7 +13,7 @@ import { canRetrain, choose, finishQuest, learners, newCampaign, retrain, retrai
 import { damageMonster, resolveAttack, type AttackOpts } from '../src/engine/combat';
 import { heroActor, monsterActor } from '../src/engine/ctx';
 import { castSpell } from '../src/engine/effects';
-import { choicesDue, gainOptions, nextChoice, openTalents, talentDice, talentNeeds, talentPierce, wordsMind } from '../src/engine/growth';
+import { advised, choicesDue, gainOptions, nextChoice, openTalents, talentDice, talentNeeds, talentPierce, wordsMind } from '../src/engine/growth';
 import { maxMana } from '../src/engine/mana';
 import { win } from '../src/engine/outcome';
 import { disarmable } from '../src/engine/queries';
@@ -101,8 +101,8 @@ describe('choices left waiting', () => {
     // one hero's are made: that one is left alone
     c = makeChoices({ ...c, party: c.party.filter((h) => h.cls === 'sellsword') }).party.reduce((all, h) => ({ ...all, party: all.party.map((o) => (o.cls === h.cls ? h : o)) }), c);
     c = beat(c, QUESTS[CAMPAIGN.waits].id);
-    expect(c.ownWay).toEqual(HERO_ORDER.filter((cls) => cls !== 'sellsword').map((cls) => ({ cls, gain: OWN_WAY[cls].rises[0] })));
-    expect(of1(c, 'ranger').rises).toEqual([OWN_WAY.ranger.rises[0]]);
+    expect(c.ownWay).toEqual(HERO_ORDER.filter((cls) => cls !== 'sellsword').map((cls) => ({ cls, gain: ADVICE[cls].rises[0] })));
+    expect(of1(c, 'ranger').rises).toEqual([ADVICE.ranger.rises[0]]);
     expect(choicesDue(of1(c, 'ranger'))).toEqual([3, 4]);
     expect(mendCampaign(JSON.parse(JSON.stringify(c)))).toEqual(c);
     c = beat(makeChoices(c), QUESTS[CAMPAIGN.waits + 1].id);
@@ -113,7 +113,7 @@ describe('choices left waiting', () => {
     const c = makeChoices({ ...newCampaign(), party: newCampaign().party.map((h) => ({ ...h, level: CAMPAIGN.maxLevel })) });
     for (const h of c.party) {
       expect(nextChoice(h)).toBeNull();
-      expect(h.talents).toEqual(OWN_WAY[h.cls].talents);
+      expect(h.talents).toEqual(ADVICE[h.cls].talents);
     }
   });
 });
@@ -151,6 +151,19 @@ describe('paths', () => {
     expect(h.growth!.picks.filter((p) => p === 'mind')).toHaveLength(STAT_CAP_IN_ALL.mind! - 3);
     expect(h.growth!.picks.filter((p) => p === 'move')).toHaveLength(STAT_CAP_IN_ALL.move! - 2);
   });
+});
+
+it('a hesitating player is advised something the choice offers, at every level, until nothing is left', () => {
+  for (const cls of HERO_ORDER) {
+    let c = risen({ ...newCampaign(), past: MAX_LEVEL });
+    c = { ...c, party: c.party.map((h) => ({ ...h, level: CAMPAIGN.maxLevel })) };
+    const of = () => c.party.find((h) => h.cls === cls)!;
+    for (let next = nextChoice(of()); next; next = nextChoice(of())) {
+      expect(next.options).toContain(advised(of()));
+      c = choose(c, cls, advised(of())!);
+    }
+    expect(advised(of())).toBeNull();
+  }
 });
 
 describe('taking the choices back', () => {
