@@ -54,7 +54,7 @@ export function EventsTab({ q, edit, tools }: { q: QuestDef; edit: EditQuest; to
             {tr.when.kind === 'every' && (
               <NumberField label="Start from round (≥ 2)" min={2} value={tr.when.from ?? tr.when.n} onChange={(n) => edit((q) => updateTrigger(q, ti, { when: { ...tr.when, kind: 'every', from: n } as TriggerWhen }), `trig:${ti}:from`)} />
             )}
-            <TextField label="Message Key" value={tr.message} placeholder="msg.wave1" onChange={(text) => edit((q) => updateTrigger(q, ti, { message: text || undefined }), `trig:${ti}:msg`)} />
+            <TextField label="Message Key" value={tr.message} placeholder="msg.wave1" options={[`msg.${q.id}.${tr.id}`, ...new Set((q.triggers ?? []).flatMap((t) => t.message ?? []))]} onChange={(text) => edit((q) => updateTrigger(q, ti, { message: text || undefined }), `trig:${ti}:msg`)} />
             <CheckField label="Rising water flood" checked={Boolean(tr.flood)} onChange={(on) => edit((q) => updateTrigger(q, ti, { flood: on ? { spread: 4, chill: 1 } : undefined }))} />
             {tr.flood && (
               <div className="ed-field-row">

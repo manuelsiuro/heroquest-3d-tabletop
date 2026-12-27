@@ -10,6 +10,7 @@ import type { MonsterType, PieceType, QuestDef, Terrain } from '../../src/engine
 import { validateQuest } from '../../src/engine/validate';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
+import { chapterTexts } from './chapterTexts';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
 
 const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
@@ -104,6 +105,11 @@ export function exportQuestTs(chapter: ScenarioChapter): string {
   if (q.sidequests?.length) {
     lines.push(`  sidequests: [\n${q.sidequests.map((sq) => `    ${fmtValue(sq)},`).join('\n')}\n  ],`);
   }
+  if (q.talks) {
+    lines.push('  talks: {');
+    for (const [folk, nodes] of Object.entries(q.talks)) lines.push(`    ${folk}: [`, ...nodes.map((n) => `      ${fmtValue(n)},`), '    ],');
+    lines.push('  },');
+  }
   lines.push(`  reward: ${q.reward},`);
   lines.push('};');
   return lines.join('\n') + '\n';
@@ -112,18 +118,7 @@ export function exportQuestTs(chapter: ScenarioChapter): string {
 /** The rows of `en.ts` and `fr.ts`. Keys and texts come from the author: both are escaped. */
 export function exportI18nSnippets(chapter: ScenarioChapter): { en: string; fr: string } {
   const { id } = chapter.quest;
-  const { i18n } = chapter;
-  const under = (prefix: string, rec: Record<string, LocaleText> = {}) => Object.entries(rec).map(([k, v]): [string, LocaleText] => [`${prefix}${k}`, v]);
-  const rows: Array<[string, LocaleText]> = [
-    [`quest.${id}.title`, i18n.title],
-    [`quest.${id}.brief`, i18n.brief],
-    [`quest.${id}.goal`, i18n.goal],
-    ...under('', i18n.bosses),
-    ...under('relic.', i18n.relics),
-    ...under('', i18n.messages),
-    ...under('captive.', i18n.captives),
-    ...under('champion.', i18n.champions),
-  ];
+  const rows = chapterTexts(chapter);
   const file = (lang: 'en' | 'fr') => `// src/i18n/${lang}.ts entries for ${id}\n${rows.map(([k, v]) => `  ${tsStr(k)}: ${JSON.stringify(v[lang])},\n`).join('')}`;
   return { en: file('en'), fr: file('fr') };
 }
@@ -237,7 +232,11 @@ function extractQuestI18n(quest: QuestDef, enTable: Record<string, string>, frTa
   }
   const messages: Record<string, LocaleText> = {};
   for (const tr of quest.triggers ?? []) {
-    if (tr.message) messages[tr.message] = { en: lookup(enTable, tr.message), fr: lookup(frTable, tr.message) };
+    if (!tr.message) continue;
+    // in the quest's own words when it has some (i18n `messageKey`)
+    const own = `${tr.message}.${quest.id}`;
+    const mk = own in enTable ? own : tr.message;
+    messages[tr.message] = { en: lookup(enTable, mk), fr: lookup(frTable, mk) };
   }
   const captives: Record<string, LocaleText> = {};
   const champions: Record<string, LocaleText> = {};
@@ -261,6 +260,9 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
   const enTable = en as unknown as Record<string, string>;
   const frTable = fr as unknown as Record<string, string>;
   const extracted = extractQuestI18n(quest, enTable, frTable);
+  const said = (key: string) => (key in enTable ? { en: lookup(enTable, key), fr: lookup(frTable, key) } : undefined);
+  const line = said(`foe.${id}.line`);
+  const spoken = said(`result.${id}.spoken`);
 
   return {
     quest,
@@ -269,6 +271,8 @@ export function importCampaignQuest(id: string): ScenarioChapter | null {
       brief: { en: lookup(enTable, `quest.${id}.brief`), fr: lookup(frTable, `quest.${id}.brief`) },
       goal: { en: lookup(enTable, `quest.${id}.goal`), fr: lookup(frTable, `quest.${id}.goal`) },
       ...extracted,
+      ...(line && { line }),
+      ...(spoken && { spoken }),
     },
     notes: `Imported from campaign quest "${id}".`,
   };

@@ -48,6 +48,7 @@ export type EdIconName =
   | 'undo'
   | 'redo'
   | 'play'
+  | 'speech'
   | 'download'
   | 'template'
   | 'library'
@@ -183,6 +184,7 @@ const PATHS: Record<EdIconName, ReactNode> = {
       <circle cx="12" cy="12" r="2.5" />
     </>
   ),
+  speech: <path d="M4 5h16v11h-9l-5 4v-4H4zM8 9h8M8 12h5" />,
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
 };

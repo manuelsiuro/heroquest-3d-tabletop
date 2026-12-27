@@ -120,7 +120,7 @@ export function Results({
           <p className="max-w-md bg-[radial-gradient(closest-side,rgba(8,6,5,0.82)_55%,transparent)] text-[1.02rem] text-balance text-[#e3d3b4] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.95rem]">
             {t(words, { n: reward })}
           </p>
-          {story && !custom && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t('result.share', { n: reward })}</p>}
+          {story && <p className="text-[0.92rem] text-[#e8c27a] [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:text-[0.85rem]">{t(custom ? 'result.customWon' : 'result.share', { n: reward })}</p>}
           <dl className="pointer-events-auto grid w-full grid-cols-4 gap-1.5">
             {stats.map((s) => (
               <StatSocket

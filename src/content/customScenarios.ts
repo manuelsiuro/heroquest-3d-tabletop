@@ -4,11 +4,13 @@
 // editor/ui or src/dev leaks).
 
 import { getBundledScenarios, isBundledCopy } from '../../editor/core/bundledScenarios';
+import { chapterTexts, isBlank, talkKeys } from '../../editor/core/chapterTexts';
 import { parseScenario, parseScenarioObject } from '../../editor/core/parseScenario';
 import { EDITOR_KEYS, upsertLibraryPack } from '../../editor/core/storage';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../editor/core/types';
-import { hasKey, removeI18nOverlayKeys, setI18nOverlay, t } from '../i18n';
+import { isGameKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
 import { validateQuest } from '../engine/validate';
+import { FOLK_IDS } from './world/folk';
 import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
 
 /** A quest that bears the id of one of the game (a changed copy of it) plays under another. */
@@ -85,24 +87,20 @@ export const keepPack = (pack: ScenarioPack): boolean => upsertLibraryPack(pack)
 /** What is registered now, to be taken away again. */
 let active: { quests: string[]; keys: string[] } | null = null;
 
-/** Every text a chapter brings, by its key in the game. */
-function textsOf({ i18n }: ScenarioChapter, id: string): Array<[string, LocaleText]> {
-  const under = (prefix: string, table: Record<string, LocaleText> = {}) => Object.entries(table).map(([k, v]): [string, LocaleText] => [prefix + k, v]);
-  return [
-    [`quest.${id}.title`, i18n.title],
-    [`quest.${id}.brief`, i18n.brief],
-    [`quest.${id}.goal`, i18n.goal],
-    ...under('', i18n.bosses),
-    ...under('relic.', i18n.relics),
-    ...under('', i18n.messages),
-    ...under('captive.', i18n.captives),
-    ...under('champion.', i18n.champions),
-  ];
+/** What is said with the people of the board, and what the company may answer. */
+const SAID = new RegExp(`^talk\\.(any|${FOLK_IDS.join('|')})\\.`);
+/** The game's own texts a scenario may put its words in place of, while it is played. */
+const NAMES = new RegExp(`^(boss|msg|relic|captive|champion)\\.|^folk\\.(${FOLK_IDS.join('|')})\\.(name|title)$|${SAID.source}`);
+
+/** Every text of a chapter by its key; an answer without words of its own, nor any the game knows, is there blank. */
+function textsOf(ch: ScenarioChapter, id: string): Array<[string, LocaleText]> {
+  const unsaid = talkKeys(ch.quest).answers.filter((ways) => !ways.some((k) => isGameKey(k) || !isBlank(ch.i18n.talks?.[k])));
+  return [...chapterTexts(ch, id), ...unsaid.map(([own]): [string, LocaleText] => [own, { en: '', fr: '' }])];
 }
 
 /**
- * Puts all of a pack's quests and texts in the game, in place of the pack before. Where two chapters
- * give one key different words, those of `chapter` (the one to be played) count. Returns the id it plays under.
+ * Puts all of a pack's quests and texts in the game, in place of the pack before. The names and the
+ * talks are those of `chapter` (the one to be played). Returns the id it plays under.
  */
 export function activateCustomScenario(pack: ScenarioPack, chapter = 0): string {
   deactivateCustomScenario();
@@ -111,13 +109,17 @@ export function activateCustomScenario(pack: ScenarioPack, chapter = 0): string 
   for (const ch of order) {
     const id = playedId(ch.quest.id);
     registerCustomQuest({ ...ch.quest, id });
+    const played = ch === pack.chapters[chapter];
     for (const [key, val] of textsOf(ch, id)) {
-      // a scenario names what is its own, or a boss, a relic or a trigger of the game; never the interface's words, nor a creature's
-      const taken = hasKey(key) || t(key, undefined, 'en') !== key;
-      if (taken && !(hasKey(key) && /^(boss|msg|relic|captive|champion)\./.test(key))) continue;
-      if (val.en || val.fr) {
-        words.en[key] = val.en || val.fr;
-        words.fr[key] = val.fr || val.en;
+      // of the other chapters only their own titles and briefings: a name or an answer may be worded otherwise there
+      if (!played && !key.startsWith('quest.')) continue;
+      // a scenario names what is its own, or a boss, a relic, a trigger or a villager of the game; never the interface's words, nor a creature's
+      if (isGameKey(key) && !NAMES.test(key)) continue;
+      // (a villager's words still to be written: better a silence than the vale's)
+      const en = val.en || val.fr || (SAID.test(key) ? '…' : '');
+      if (en) {
+        words.en[key] = en;
+        words.fr[key] = val.fr || en;
       }
     }
   }

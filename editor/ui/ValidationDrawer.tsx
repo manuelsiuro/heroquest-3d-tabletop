@@ -81,7 +81,7 @@ export function ValidationDrawer({ issues, open, onToggle, onJump, onFix }: Vali
             </div>
           ) : (
             visible.map((issue) => {
-              const clickable = Boolean(issue.tile || issue.selection);
+              const clickable = Boolean(issue.tile || issue.selection || issue.story);
               return (
                 <div
                   key={issue.id}

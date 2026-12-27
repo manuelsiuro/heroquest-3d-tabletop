@@ -4,6 +4,7 @@ import { parseDelveId } from '../content/delve/spec';
 import { parseWorldId, wildKind } from '../content/world/ids';
 import { questById } from '../content/quests';
 import { captiveKey } from '../content/sidequests';
+import type { FolkId } from '../content/world/folk';
 
 /** A piece of text that is translated when shown, so a language switch re-translates history. */
 export type TextRef = { k: string; p?: Record<string, TextParam> };
@@ -83,6 +84,17 @@ export function monsterName(m: Pick<MonsterState, 'name' | 'type' | 'elite'>): T
 
 /** The quest's prisoner by name ("Corwen Hale"), or "the captive" in a scenario, which gives them none. */
 export const captiveName = (s: Pick<GameState, 'questId'>): TextRef => ref(captiveKey(questById(s.questId)));
+
+/** A villager's name on this quest: a scenario may give them one of its own. */
+export const folkName = (questId: string, folk: FolkId): TextRef => ref(ownFolkName(questId, folk) ?? `folk.${folk}.name`);
+
+/** What they are ("Reeve of Alderwick"); null for one the scenario has renamed, who is someone else. */
+export const folkTitle = (questId: string, folk: FolkId): TextRef | null => {
+  const own = ownFolkName(questId, folk);
+  return own === undefined ? ref(`folk.${folk}.title`) : hasKey(`${own}.title`) ? ref(`${own}.title`) : null;
+};
+
+const ownFolkName = (questId: string, folk: FolkId) => questById(questId).folk?.find((f) => f.id === folk)?.name;
 
 export function actorName(s: GameState, a: Actor): TextRef {
   if (a.kind === 'hero') return heroName(a.id);

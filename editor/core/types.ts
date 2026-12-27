@@ -1,7 +1,7 @@
 // Pure editor data types (no DOM, React, or Three.js).
 
 import type { TraderId } from '../../src/content/traders';
-import type { Condition } from '../../src/content/world/folk';
+import type { Condition, FolkId } from '../../src/content/world/folk';
 import type {
   Biome,
   ChestKind,
@@ -201,13 +201,17 @@ export type QuickFixId =
   | 'move-traders'
   | 'drop-unfit-habitats';
 
+/** Where in the story workspace: a villager's talk (and one of its lines), or the table of texts (looking for a key). */
+export type StoryPlace = { tab: 'talks'; folk?: FolkId; node?: string } | { tab: 'texts'; find?: string };
+
 export interface EditorIssue {
   id: string;
   severity: IssueSeverity;
-  source: 'engine' | 'i18n' | 'design';
+  source: 'engine' | 'i18n' | 'design' | 'story';
   message: string;
   tile?: [number, number];
   selection?: Selection;
+  story?: StoryPlace;
   fixId?: QuickFixId;
   fixLabel?: string;
 }

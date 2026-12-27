@@ -11,8 +11,10 @@ import { progressReach, questGround, validateQuest } from '../../src/engine/vali
 import { fillStarts, pruneUnusedThemes, usedRoomLetters } from './grid';
 import { habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
 import { entityAtTile, updateQuestSettings, updateTrader } from './ops';
+import { diagnoseTalks } from './talks';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
-import type { EditorIssue, QuickFixId, ScenarioChapter, Selection } from './types';
+import { chapterTexts, isBlank, mapTexts } from './chapterTexts';
+import type { EditorIssue, LocaleText, QuickFixId, ScenarioChapter, ScenarioPack, Selection } from './types';
 
 const CAMPAIGN_QUEST_IDS = new Set(QUESTS.map((q) => q.id));
 
@@ -41,6 +43,9 @@ export function fixFrenchTypography(s: string): string {
     .replace(FR_APOSTROPHE_FIX_RE, '$1’$2')
     .replace(/ ([!?;:])/g, '\u202f$1');
 }
+
+/** The same text when there is nothing to put right. */
+export const frenchFixed = (v: LocaleText): LocaleText => (hasFrenchTypographyIssue(v.fr) ? { ...v, fr: fixFrenchTypography(v.fr) } : v);
 
 export function hasFrenchTypographyIssue(s: string): boolean {
   return FR_APOSTROPHE_TEST_RE.test(s) || / [!?;:]/.test(s);
@@ -191,7 +196,8 @@ function locateWithoutChasm(
   return { tile };
 }
 
-export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
+/** `pack`: the scenario it is a chapter of, whose other chapters give facts its people may ask for. */
+export function diagnoseChapter(chapter: ScenarioChapter, pack?: ScenarioPack): EditorIssue[] {
   const q = chapter.quest;
   const issues: EditorIssue[] = [];
   let seq = 0;
@@ -378,29 +384,19 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
   // i18n checks
   const { i18n } = chapter;
   if (!i18n.title.en.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing English quest title.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing English quest title.', story: { tab: 'texts', find: 'title' } });
   }
   if (!i18n.title.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing French quest title.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing French quest title.', story: { tab: 'texts', find: 'title' } });
   }
   if (!i18n.brief.en.trim() || !i18n.brief.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Briefing text missing in EN or FR.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Briefing text missing in EN or FR.', story: { tab: 'texts', find: 'brief' } });
   }
   if (!i18n.goal.en.trim() || !i18n.goal.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Objective goal text missing in EN or FR.' });
+    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Objective goal text missing in EN or FR.', story: { tab: 'texts', find: 'goal' } });
   }
 
-  const frStrings = [
-    i18n.title.fr,
-    i18n.brief.fr,
-    i18n.goal.fr,
-    ...Object.values(i18n.bosses).map((v) => v.fr),
-    ...Object.values(i18n.relics).map((v) => v.fr),
-    ...Object.values(i18n.messages).map((v) => v.fr),
-    ...Object.values(i18n.captives ?? {}).map((v) => v.fr),
-    ...Object.values(i18n.champions ?? {}).map((v) => v.fr),
-  ];
-  if (frStrings.some((s) => hasFrenchTypographyIssue(s))) {
+  if (chapterTexts(chapter).some(([, v]) => hasFrenchTypographyIssue(v.fr))) {
     issues.push({
       id: `i-${seq++}`,
       severity: 'warning',
@@ -419,6 +415,7 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for boss name "${m.name}".`,
+        story: { tab: 'texts', find: m.name },
       });
     }
   }
@@ -428,6 +425,7 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
       severity: 'warning',
       source: 'i18n',
       message: `Missing i18n entry for objective relic "${q.objective.relic}".`,
+      story: { tab: 'texts', find: q.objective.relic },
     });
   }
   for (const c of q.chests) {
@@ -437,6 +435,7 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for chest relic "${c.relic}".`,
+        story: { tab: 'texts', find: c.relic },
       });
     }
   }
@@ -447,6 +446,7 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for trigger message "${tr.message}".`,
+        story: { tab: 'texts', find: tr.message },
       });
     }
   }
@@ -457,9 +457,15 @@ export function diagnoseChapter(chapter: ScenarioChapter): EditorIssue[] {
         severity: 'warning',
         source: 'i18n',
         message: `Missing i18n entry for captive "${sq.captive}".`,
+        story: { tab: 'texts', find: sq.captive },
       });
     }
   }
+
+  if (!isBlank(i18n.line) && !q.monsters.some((m) => m.boss)) {
+    issues.push({ id: `w-${seq++}`, severity: 'warning', source: 'design', message: 'The boss’s line is never said: no monster is marked as a boss.', story: { tab: 'texts', find: 'line' } });
+  }
+  for (const { message, at } of diagnoseTalks(chapter, pack)) issues.push({ id: `t-${seq++}`, severity: 'warning', source: 'story', message, story: at });
 
   return issues;
 }
@@ -497,23 +503,8 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     case 'prune-unused-themes':
       return withQuest(pruneUnusedThemes(q));
 
-    case 'fix-fr-typography': {
-      const fixMap = (rec: Record<string, { en: string; fr: string }>) =>
-        Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, { en: v.en, fr: fixFrenchTypography(v.fr) }]));
-      return {
-        ...chapter,
-        i18n: {
-          title: { en: chapter.i18n.title.en, fr: fixFrenchTypography(chapter.i18n.title.fr) },
-          brief: { en: chapter.i18n.brief.en, fr: fixFrenchTypography(chapter.i18n.brief.fr) },
-          goal: { en: chapter.i18n.goal.en, fr: fixFrenchTypography(chapter.i18n.goal.fr) },
-          bosses: fixMap(chapter.i18n.bosses),
-          relics: fixMap(chapter.i18n.relics),
-          messages: fixMap(chapter.i18n.messages),
-          ...(chapter.i18n.captives ? { captives: fixMap(chapter.i18n.captives) } : {}),
-          ...(chapter.i18n.champions ? { champions: fixMap(chapter.i18n.champions) } : {}),
-        },
-      };
-    }
+    case 'fix-fr-typography':
+      return { ...chapter, i18n: mapTexts(chapter.i18n, frenchFixed) };
 
     case 'sync-strongbox-locks': {
       const chests = q.chests.map((c) => {

@@ -5,6 +5,7 @@ import { registerCustomQuest, unregisterCustomQuest } from '../../src/content/qu
 import type { QuestDef } from '../../src/engine/types';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
+import { chapterTexts } from '../core/chapterTexts';
 import type { ScenarioChapter } from '../core/types';
 
 export interface RegisteredQuest {
@@ -93,21 +94,7 @@ export function registerEditorQuest(chapter: ScenarioChapter): RegisteredQuest {
   setKey(`quest.${id}.brief`, briefEn, briefFr);
   setKey(`quest.${id}.goal`, goalEn, goalFr);
 
-  for (const [k, v] of Object.entries(i18n.bosses)) {
-    setKey(k, v.en || k, v.fr || v.en || k);
-  }
-  for (const [k, v] of Object.entries(i18n.relics)) {
-    setKey(`relic.${k}`, v.en || k, v.fr || v.en || k);
-  }
-  for (const [k, v] of Object.entries(i18n.messages)) {
-    setKey(k, v.en || k, v.fr || v.en || k);
-  }
-  for (const [k, v] of Object.entries(i18n.captives ?? {})) {
-    setKey(`captive.${k}`, v.en || k, v.fr || v.en || k);
-  }
-  for (const [k, v] of Object.entries(i18n.champions ?? {})) {
-    setKey(`champion.${k}`, v.en || k, v.fr || v.en || k);
-  }
+  for (const [k, v] of chapterTexts(chapter)) if (!overlay.en.has(k)) setKey(k, v.en || k, v.fr || v.en || k);
 
   activeOverlays.push(overlay);
   applyOverlays();
