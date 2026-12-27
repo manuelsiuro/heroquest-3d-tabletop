@@ -18,8 +18,9 @@ import type { BurstKind, FxSystem, ItemFx, ItemFxOptions, Quality, SpellVisual }
 import type { TrapType } from '../../engine/types';
 import { ParticlePool, Rate, Shape, type ParticleDef } from './particles';
 import { clamp01, easeOutCubic, pickRandom, rand } from '../../lib/math';
-import { L } from './palette';
-import { OUTPUT_GLSL, VNOISE_GLSL } from '../glsl';
+import { FlashLights } from './flashLights';
+import { coreMaterial, domeMaterial, iceMaterial, ribbonMaterial, ringMaterial, veilMaterial } from './materials';
+import { crystalGeometry, domeGeometry } from './shapes';
 import { Ribbon } from './ribbon';
 import { AXIS_Z, UP, _d, envelope, ground, lift, randomDir, type BurstOpts, type FlashOpts, type FxKit, type RGB, type RingOpts, type RingStyle, type Tick, type V3 } from './kit';
 import { SPELL_FX } from './spellTable';
@@ -41,264 +42,6 @@ const LIGHT_SCALE = 0.36;
 const RING_GAIN = 0.5;
 const _flashPos = new THREE.Vector3();
 
-/** Low-poly hemisphere with jittered vertices (crystalline facets) and a flat base ring at y = 0. */
-function domeGeometry(): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, 11, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-  const pos = g.attributes.position as THREE.BufferAttribute;
-  const v = new THREE.Vector3();
-  for (let i = 0; i < pos.count; i++) {
-    v.fromBufferAttribute(pos, i);
-    // Jitter keyed by position so seam duplicates move together.
-    const h = Math.sin(Math.round(v.x * 97) * 12.9898 + Math.round(v.z * 97) * 78.233 + Math.round(v.y * 97) * 37.719) * 43758.5453;
-    const k = 1 + ((h - Math.floor(h)) - 0.5) * 0.12;
-    if (v.y > 1e-3) v.multiplyScalar(k);
-    pos.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.computeVertexNormals();
-  return g.toNonIndexed();
-}
-
-// ------------------------------------------------------------------ shaders
-
-const RING_VERT = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-`;
-const RING_FRAG = /* glsl */ `
-uniform vec3 uColor;
-uniform float uAlpha, uR, uW, uTime, uStyle, uSeed;
-varying vec2 vUv;
-${VNOISE_GLSL}
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float d = length(p);
-  float ang = atan(p.y, p.x);
-  float a = 0.0;
-  vec3 col = uColor;
-  int style = int(uStyle + 0.5);
-  if (style == 0) {
-    float x = (d - uR) / max(uW, 1e-3);
-    a = exp(-x * x * 2.0) + smoothstep(uR, uR * 0.2, d) * 0.05;
-  } else if (style == 1) {
-    float n = vnoise(vec2(ang * 5.0 + uSeed, d * 7.0 - uTime * 4.0));
-    float n2 = vnoise(vec2(ang * 13.0 - uSeed, d * 13.0 - uTime * 7.0));
-    float x = (d - uR + (n - 0.5) * uW * 1.4) / max(uW, 1e-3);
-    float ring = exp(-x * x * 1.4);
-    float tongues = smoothstep(0.45, 1.0, n2) * smoothstep(uR + uW * 2.5, uR - uW, d) * step(uR - uW * 1.5, d);
-    a = ring * (0.55 + 0.8 * n) + tongues * 0.7 + smoothstep(uR, 0.0, d) * 0.08;
-    col = mix(uColor * vec3(1.0, 0.32, 0.1) * 0.55, uColor * 1.25, clamp(n * ring + n2 * 0.3, 0.0, 1.0));
-  } else if (style == 2) {
-    float rr = ang / 6.28318 + 0.5 + uTime * 0.05;
-    float outer = exp(-pow((d - uR) / (uW * 0.22), 2.0));
-    float inner = exp(-pow((d - uR * 0.8) / (uW * 0.18), 2.0));
-    float band = step(uR * 0.8, d) * step(d, uR);
-    float seg = floor(rr * 30.0);
-    float lc = fract(rr * 30.0);
-    float h = hash(vec2(seg, uSeed));
-    float h2 = hash(vec2(seg + 7.0, uSeed));
-    float rmid = uR * (0.84 + 0.12 * h2);
-    float tick = step(abs(lc - 0.5), 0.06 + 0.05 * h) * step(0.3, h);
-    float arc = step(abs(d - rmid), uW * 0.07) * step(abs(lc - 0.5), 0.36) * step(0.55, h2);
-    float dotm = step(length(vec2((lc - 0.5) * 6.28318 * d / 30.0, d - uR * 0.9)), uW * 0.11) * step(h, 0.3);
-    float glyph = band * clamp(tick + arc + dotm, 0.0, 1.0);
-    float fill = smoothstep(uR * 0.8, 0.0, d) * 0.12;
-    a = outer + inner * 0.8 + glyph * 0.95 + fill;
-  } else if (style == 3) {
-    float swirl = 0.5 + 0.5 * sin(ang * 3.0 + d * 14.0 / max(uR, 0.1) - uTime * 5.0);
-    float disc = smoothstep(uR, uR * 0.72, d);
-    float rim = exp(-pow((d - uR * 0.9) / max(uW * 0.6, 1e-3), 2.0));
-    col = mix(vec3(0.006, 0.0, 0.014), uColor * 0.18, pow(swirl, 2.0) * smoothstep(0.1 * uR, uR, d)) + uColor * rim * 1.6;
-    a = max(disc * (0.8 + 0.2 * swirl), rim);
-  } else {
-    a = exp(-pow(d / max(uR, 1e-3), 2.0) * 3.0);
-  }
-  a *= uAlpha * smoothstep(1.0, 0.94, d);
-  if (a < 0.003) discard;
-  gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
-  ${OUTPUT_GLSL}
-}
-`;
-
-const CORE_VERT = /* glsl */ `
-varying vec3 vN; varying vec3 vV; varying vec3 vP;
-void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * normal);
-  vV = normalize(-mv.xyz);
-  vP = position;
-  gl_Position = projectionMatrix * mv;
-}
-`;
-const CORE_FRAG = /* glsl */ `
-uniform vec3 uColor, uCore;
-uniform float uAlpha, uTime;
-varying vec3 vN; varying vec3 vV; varying vec3 vP;
-${VNOISE_GLSL}
-void main() {
-  float f = max(dot(normalize(vN), normalize(vV)), 0.0);
-  float n = vnoise(vP.xy * 3.5 + vec2(uTime * 5.0, -uTime * 3.0)) * 0.6 + vnoise(vP.zy * 6.0 - uTime * 6.0) * 0.4;
-  vec3 col = mix(uColor, uCore, pow(f, 2.5)) * (0.65 + 0.7 * n);
-  float a = pow(f, 1.3) * uAlpha;
-  gl_FragColor = vec4(col, a);
-  ${OUTPUT_GLSL}
-}
-`;
-
-const DOME_VERT = /* glsl */ `
-varying vec3 vLocal; varying vec3 vView;
-void main() {
-  vLocal = position;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vView = mv.xyz;
-  gl_Position = projectionMatrix * mv;
-}
-`;
-const DOME_FRAG = /* glsl */ `
-uniform vec3 uColor, uRim;
-uniform float uAlpha, uTime, uSweep;
-varying vec3 vLocal; varying vec3 vView;
-${VNOISE_GLSL}
-void main() {
-  vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
-  vec3 nl = normalize(cross(dFdx(vLocal), dFdy(vLocal)));
-  vec3 v = normalize(-vView);
-  float f = abs(dot(n, v));
-  float rim = pow(1.0 - f, 2.2);
-  float h = hash(floor(nl.xz * 23.0 + nl.y * 11.0));
-  float glint = pow(max(0.0, sin(uTime * 3.0 + h * 40.0)), 18.0);
-  float band = exp(-pow((vLocal.y - uSweep) * 6.0, 2.0));
-  float foot = smoothstep(0.1, 0.0, vLocal.y);
-  vec3 col = uColor * (0.3 + 0.5 * h) + uRim * (rim * 1.1 + band * 0.6 + glint * 1.4 + foot * 0.6);
-  float a = (0.08 + 0.1 * h + rim * 0.5 + band * 0.22 + glint * 0.4 + foot * 0.3) * uAlpha;
-  gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
-  ${OUTPUT_GLSL}
-}
-`;
-
-const VEIL_VERT = /* glsl */ `
-varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-void main() {
-  vUv = uv;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vN = normalize(normalMatrix * normal);
-  vV = normalize(-mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}
-`;
-const VEIL_FRAG = /* glsl */ `
-uniform vec3 uColor, uColor2;
-uniform float uAlpha, uTime, uSweep;
-varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-${VNOISE_GLSL}
-void main() {
-  float n1 = vnoise(vec2(vUv.x * 16.0, vUv.y * 2.5 - uTime * 1.2));
-  float n2 = vnoise(vec2(vUv.x * 37.0 + 5.0, vUv.y * 5.0 - uTime * 2.4));
-  float streams = pow(n1, 3.0) * 1.1 + pow(n2, 4.0) * 1.0;
-  float vfade = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.4, vUv.y);
-  float f = abs(dot(normalize(vN), normalize(vV)));
-  float rim = pow(1.0 - f, 1.5);
-  float sweep = exp(-pow((vUv.y - uSweep) * 7.0, 2.0));
-  float a = (streams + rim * 0.3 + 0.05 + sweep * 0.5) * vfade * uAlpha;
-  vec3 col = mix(uColor, uColor2, clamp(n2 * 1.3 + sweep * 0.5, 0.0, 1.0));
-  gl_FragColor = vec4(col, a);
-  ${OUTPUT_GLSL}
-}
-`;
-
-const RIBBON_VERT = /* glsl */ `
-attribute vec3 aUv; attribute vec4 aColor;
-varying vec3 vUv; varying vec4 vColor;
-void main() { vUv = aUv; vColor = aColor; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-`;
-const RIBBON_FRAG = /* glsl */ `
-varying vec3 vUv; varying vec4 vColor;
-void main() {
-  float y = vUv.y;
-  float core = exp(-y * y * 40.0);
-  float glow = exp(-y * y * 4.0) * (1.0 - smoothstep(0.85, 1.0, abs(y)));
-  float k = mix(glow, glow * 0.35 + core * 2.5, vUv.z);
-  float m = max(vColor.r, max(vColor.g, vColor.b));
-  vec3 col = mix(vColor.rgb, vec3(m), core * vUv.z * 0.6) * k;
-  if (vColor.a * k < 0.002) discard;
-  gl_FragColor = vec4(col, vColor.a);
-  ${OUTPUT_GLSL}
-}
-`;
-
-// ------------------------------------------------------------------ flash lights
-
-interface FlashState {
-  peak: number;
-  t: number;
-  dur: number;
-  hold: number;
-  flicker: number;
-  follow: V3 | null;
-}
-
-class FlashLights {
-  readonly lights: THREE.PointLight[] = [];
-  /** Reduced motion: the lights hold steady instead of flickering. */
-  steady = false;
-  private st: FlashState[] = [];
-
-  constructor(count: number) {
-    for (let i = 0; i < count; i++) {
-      const l = new THREE.PointLight(0xffffff, 0, 6, 2);
-      l.castShadow = false;
-      l.name = `fx-flash-${i}`;
-      this.lights.push(l);
-      this.st.push({ peak: 0, t: 1, dur: 0, hold: 0, flicker: 0, follow: null });
-    }
-  }
-
-  flash(at: V3, color: number, peak: number, dur: number, opts: { hold?: number; flicker?: number; follow?: V3 } = {}) {
-    if (!this.lights.length) return;
-    let best = 0;
-    let bestI = Infinity;
-    for (let i = 0; i < this.lights.length; i++) {
-      const s = this.st[i];
-      const idle = s.t >= s.dur;
-      const v = idle ? -1 : this.lights[i].intensity;
-      if (v < bestI) {
-        bestI = v;
-        best = i;
-      }
-    }
-    const l = this.lights[best];
-    l.color.setHex(color);
-    l.position.copy(at);
-    l.distance = 3 + Math.sqrt(peak) * 1.2;
-    this.st[best] = { peak, t: 0, dur, hold: opts.hold ?? 0, flicker: opts.flicker ?? 0, follow: opts.follow ?? null };
-  }
-
-  update(dt: number) {
-    for (let i = 0; i < this.lights.length; i++) {
-      const s = this.st[i];
-      const l = this.lights[i];
-      if (s.t >= s.dur) {
-        l.intensity = 0;
-        continue;
-      }
-      s.t += dt;
-      if (s.follow) l.position.copy(s.follow);
-      const attack = clamp01(s.t / 0.04);
-      const decay = s.t < s.hold ? 1 : Math.pow(1 - clamp01((s.t - s.hold) / Math.max(0.01, s.dur - s.hold)), 2);
-      const fl = s.flicker > 0 && !this.steady ? 1 - s.flicker * Math.random() : 1;
-      l.intensity = s.peak * attack * decay * fl;
-    }
-  }
-
-  dispose() {
-    for (const l of this.lights) {
-      l.removeFromParent();
-      l.dispose();
-    }
-  }
-}
-
-// ------------------------------------------------------------------ the system
-
 interface Running {
   t: number;
   tick: Tick;
@@ -309,9 +52,9 @@ const RING_STYLE: Record<RingStyle, number> = { soft: 0, fire: 1, rune: 2, porta
 
 class Fx implements FxSystem, FxKit {
   readonly root = new THREE.Group();
-  readonly add: ParticlePool;
-  readonly norm: ParticlePool;
-  private lights: FlashLights;
+  readonly add = new ParticlePool(5000, 'add');
+  readonly norm = new ParticlePool(2500, 'normal');
+  private lights = new FlashLights(3);
   private running: Running[] = [];
   quality: Quality;
   /** The quality tier's share of particles (density adds reduced motion). */
@@ -324,16 +67,16 @@ class Fx implements FxSystem, FxKit {
   private ringFlat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   private ringBill = new THREE.PlaneGeometry(2, 2);
   private sphere = new THREE.SphereGeometry(1, 18, 14);
-  readonly crystal: THREE.LatheGeometry;
+  readonly crystal = crystalGeometry();
   readonly dome = domeGeometry();
   readonly veil = new THREE.CylinderGeometry(0.5, 0.42, 1.25, 40, 1, true).translate(0, 0.625, 0);
-  private ringAdd: THREE.ShaderMaterial;
-  private ringNorm: THREE.ShaderMaterial;
-  private coreMat: THREE.ShaderMaterial;
-  readonly domeMat: THREE.ShaderMaterial;
-  readonly veilMat: THREE.ShaderMaterial;
-  private ribbonMat: THREE.ShaderMaterial;
-  readonly iceMat: THREE.MeshStandardMaterial;
+  private ringAdd = ringMaterial(this.uTime, THREE.AdditiveBlending);
+  private ringNorm = ringMaterial(this.uTime, THREE.NormalBlending);
+  private coreMat = coreMaterial(this.uTime);
+  readonly domeMat = domeMaterial(this.uTime);
+  readonly veilMat = veilMaterial(this.uTime);
+  private ribbonMat = ribbonMaterial();
+  readonly iceMat = iceMaterial();
   /** Missile and spear meshes, built on first use. */
   private cache = new Map<string, THREE.BufferGeometry[]>();
 
@@ -341,101 +84,9 @@ class Fx implements FxSystem, FxKit {
     this.root.name = 'fx';
     this.root.userData.noAO = true; // see post.ts: excluded from the GTAO depth/normal pass
     scene.add(this.root);
-    this.add = new ParticlePool(5000, 'add');
-    this.norm = new ParticlePool(2500, 'normal');
     this.root.add(this.norm.points, this.add.points);
     this.add.onCamera = (c) => this.cam.setFromMatrixPosition(c.matrixWorld);
-    this.lights = new FlashLights(3);
     this.quality = quality;
-
-    const mk = (vs: string, fs: string, uniforms: Record<string, THREE.IUniform>, blending: THREE.Blending, side: THREE.Side = THREE.DoubleSide) =>
-      new THREE.ShaderMaterial({
-        vertexShader: vs,
-        fragmentShader: fs,
-        uniforms: { ...uniforms, uTime: this.uTime },
-        transparent: true,
-        depthWrite: false,
-        blending,
-        side,
-      });
-    const ringU = () => ({
-      uColor: { value: new THREE.Vector3(1, 1, 1) },
-      uAlpha: { value: 1 },
-      uR: { value: 0.5 },
-      uW: { value: 0.1 },
-      uStyle: { value: 0 },
-      uSeed: { value: 0 },
-    });
-    this.ringAdd = mk(RING_VERT, RING_FRAG, ringU(), THREE.AdditiveBlending);
-    this.ringNorm = mk(RING_VERT, RING_FRAG, ringU(), THREE.NormalBlending);
-    this.coreMat = mk(
-      CORE_VERT,
-      CORE_FRAG,
-      { uColor: { value: new THREE.Vector3() }, uCore: { value: new THREE.Vector3() }, uAlpha: { value: 1 } },
-      THREE.AdditiveBlending,
-      THREE.FrontSide,
-    );
-    this.domeMat = mk(
-      DOME_VERT,
-      DOME_FRAG,
-      {
-        uColor: { value: new THREE.Vector3(...L('#6fa8e8', 0.5)) },
-        uRim: { value: new THREE.Vector3(...L('#bfe0ff', 1.15)) },
-        uAlpha: { value: 1 },
-        uSweep: { value: 0 },
-      },
-      THREE.NormalBlending,
-    );
-    this.veilMat = mk(
-      VEIL_VERT,
-      VEIL_FRAG,
-      {
-        uColor: { value: new THREE.Vector3(...L('#5fcf5a', 0.55)) },
-        uColor2: { value: new THREE.Vector3(...L('#e6f29a', 0.9)) },
-        uAlpha: { value: 1 },
-        uSweep: { value: 0 },
-      },
-      THREE.AdditiveBlending,
-    );
-    this.ribbonMat = new THREE.ShaderMaterial({
-      vertexShader: RIBBON_VERT,
-      fragmentShader: RIBBON_FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-
-    this.iceMat = new THREE.MeshStandardMaterial({
-      color: '#cfeaff',
-      roughness: 0.08,
-      metalness: 0.1,
-      emissive: '#2f6fd0',
-      emissiveIntensity: 0.55,
-      transparent: true,
-      opacity: 0.82,
-      flatShading: true,
-    });
-    this.iceMat.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(0.55, 0.85, 1.0) * 3.2 * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 3.0);`,
-      );
-    };
-    this.iceMat.customProgramCacheKey = () => 'fx-ice-rim';
-
-    this.crystal = new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0, -0.02),
-        new THREE.Vector2(0.07, 0.05),
-        new THREE.Vector2(0.1, 0.3),
-        new THREE.Vector2(0.075, 0.72),
-        new THREE.Vector2(0, 1),
-      ],
-      6,
-    );
-
     this.setQuality(quality);
   }
 
@@ -697,6 +348,7 @@ class Fx implements FxSystem, FxKit {
     if (dir.lengthSq() < 1e-6) return to.clone();
     return dir.normalize().multiplyScalar(by).add(to);
   }
+
   ribbon(n: number, core: number): Ribbon {
     const r = new Ribbon(n, this.ribbonMat, core);
     this.root.add(r.mesh);
@@ -744,7 +396,6 @@ class Fx implements FxSystem, FxKit {
     const gy = ground(at);
     return BURSTS[kind](this, at, gy, lift(at, gy));
   }
-
 
   // ---------------------------------------------------------------- lifecycle
 
