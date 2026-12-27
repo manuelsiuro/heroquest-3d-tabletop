@@ -15,6 +15,19 @@ export interface TitleKit {
   /** Shader time, shared by every animated material. */
   timeU: { value: number };
   q: Quality;
+  /** How many sides round things have. */
+  segs: number;
+}
+
+/** The materials the backdrop is built of. */
+export interface TitleStone {
+  arch: THREE.MeshStandardMaterial;
+  statue: THREE.MeshStandardMaterial;
+  dark: THREE.MeshStandardMaterial;
+  throne: THREE.MeshStandardMaterial;
+  wall: THREE.MeshStandardMaterial;
+  floor: THREE.MeshStandardMaterial;
+  iron: THREE.MeshStandardMaterial;
 }
 
 /** World x of the gate's centre (right of frame centre, leaving the left for the menu). */
@@ -23,8 +36,17 @@ export const ARCH_R = 2.6;
 export const ARCH_SPRING = 6;
 export const WALL_DEPTH = 2.4;
 export const CEILING = 15.5;
+/** The stair down from the gate, and the deep hall at its foot. */
+export const STEPS = 22;
+export const STEP_RISE = 0.19;
+export const STEP_RUN = 0.78;
+export const HALL_Y = -STEPS * STEP_RISE;
+export const STAIR_END = -WALL_DEPTH / 2 - STEPS * STEP_RUN;
 /** The ash throne sits off-axis, on the camera's line of sight through the gate. */
 export const THRONE_X = GX + 9.5;
+export const THRONE_Z = STAIR_END - 10;
+/** Which way the light falls through the cracks above. */
+export const RAY_DIR = new THREE.Vector3(0.32, -1, 0.42).normalize();
 
 export const NOISE = /* glsl */ `
 float hash12(vec2 p) {

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../types';
 import { SHEET, UNIT } from './land';
+import type { Own } from './stage';
 
 export interface Spot {
   x: number;
@@ -42,7 +43,7 @@ export interface Woods {
   look(view: THREE.Camera, sun: THREE.Camera): void;
 }
 
-export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants: readonly Plant[], quality: Quality, shadows: boolean, at: (s: Spot) => THREE.Vector3, own: <T extends { dispose(): void }>(x: T) => T): Woods {
+export function createWoods(scene: THREE.Scene, painted: THREE.Material, plants: readonly Plant[], quality: Quality, shadows: boolean, at: (s: Spot) => THREE.Vector3, own: Own): Woods {
   const tmp = new THREE.Object3D();
   const [cols, rows] = [Math.ceil(SHEET.w / CELL), Math.ceil(SHEET.h / CELL)];
   const kinds = plants.map(({ near, far, spots }) => {

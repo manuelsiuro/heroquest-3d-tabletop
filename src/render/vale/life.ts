@@ -9,7 +9,7 @@ import { mergePlain } from '../geometry';
 import { radialTexture } from '../materials';
 import { OUTPUT_GLSL } from '../glsl';
 import { lumpy, paint, paintedMaterial } from '../models/nature';
-import { onGround } from './build';
+import { onGround, type Own } from './stage';
 import type { Rig } from '../types';
 import type { Skylight } from './hours';
 import { inField, roadLine, type Land, type Pt, woodAt } from './land';
@@ -140,9 +140,8 @@ export function createGoose(): Rig {
   };
 }
 
-export function createLife(scene: THREE.Scene, land: Land, u: Skylight, own: <T extends { dispose(): void }>(x: T) => T): Life {
-  // ---------------------------------------------------------------- birds, moved by their shader alone
-  const r = rng(404);
+/** The flocks wheeling over their places, moved by their shader alone. */
+function createBirds(scene: THREE.Scene, land: Land, u: Skylight, r: () => number, own: Own): Pick<Life, 'settle'> {
   const all = FLOCKS.flatMap((f, k) => {
     const c = onGround(land, PLACES[f.over].x + f.dx, PLACES[f.over].y + f.dy, f.high);
     return Array.from({ length: f.n }, (_, i) => ({ f, c, wide: f.wide * (0.55 + r() * 0.6), speed: (0.32 + r() * 0.1) * (k % 2 ? 1 : -1), phase: (i / f.n) * 2.6 + r() * 0.5 + k, lift: (r() - 0.5) * 0.3 }));
@@ -211,6 +210,31 @@ ${OUTPUT_GLSL}
   // over the clouds' edge as well as under it
   birds.renderOrder = 7;
   scene.add(birds);
+  return {
+    settle(seen) {
+      all.forEach((b, i) => (home[i * 4 + 3] = seen.includes(b.f.over) ? b.f.size : 0));
+      homes.needsUpdate = true;
+    },
+  };
+}
+
+/** The clearest meadow near the village, where its flock grazes. */
+function findMeadow(land: Land): Pt {
+  let meadow: Pt = [PLACES.alderwick.x, PLACES.alderwick.y];
+  let best = -1;
+  for (let y = 34; y < 60; y += 0.7)
+    for (let x = 26; x < 52; x += 0.7) {
+      const d = Math.hypot(x - PLACES.alderwick.x, y - PLACES.alderwick.y);
+      if (d < 6 || d > 12 || [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.3], [0, -1.3]].some(([dx, dy]) => inField(x + dx, y + dy) || woodAt(land, x + dx, y + dy) > 0.1)) continue;
+      const room = Math.min(land.road(x, y), land.river(x, y), 3) - d * 0.08;
+      if (room > best) [best, meadow] = [room, [x, y]];
+    }
+  return meadow;
+}
+
+export function createLife(scene: THREE.Scene, land: Land, u: Skylight, own: Own): Life {
+  const r = rng(404);
+  const birds = createBirds(scene, land, u, r, own);
 
   // ---------------------------------------------------------------- carts and sheep
   const painted = own(paintedMaterial());
@@ -224,16 +248,7 @@ ${OUTPUT_GLSL}
   const roads: Array<{ a: PlaceId; b: PlaceId; when?: string; line: Pt[]; seen: boolean }> = [...TRACKS.filter((t) => t.risk <= SAFE), ...OPENED].map((t) => ({ a: t.a, b: t.b, when: 'when' in t ? t.when : undefined, line: roadLine(t.a, t.b), seen: true }));
   const carts = herd(cart(), roads.length);
 
-  // the flock grazes on the clearest meadow near the village
-  let meadow: Pt = [PLACES.alderwick.x, PLACES.alderwick.y];
-  let best = -1;
-  for (let y = 34; y < 60; y += 0.7)
-    for (let x = 26; x < 52; x += 0.7) {
-      const d = Math.hypot(x - PLACES.alderwick.x, y - PLACES.alderwick.y);
-      if (d < 6 || d > 12 || [[0, 0], [1.6, 0], [-1.6, 0], [0, 1.3], [0, -1.3]].some(([dx, dy]) => inField(x + dx, y + dy) || woodAt(land, x + dx, y + dy) > 0.1)) continue;
-      const room = Math.min(land.road(x, y), land.river(x, y), 3) - d * 0.08;
-      if (room > best) [best, meadow] = [room, [x, y]];
-    }
+  const meadow = findMeadow(land);
   const SHEEP = 11;
   /** The rest of them, let into Thornwood once its wolves are gone. */
   const BOLD = 7;
@@ -269,8 +284,7 @@ ${OUTPUT_GLSL}
   let done: readonly string[] = [];
   return {
     settle(seen) {
-      all.forEach((b, i) => (home[i * 4 + 3] = seen.includes(b.f.over) ? b.f.size : 0));
-      homes.needsUpdate = true;
+      birds.settle(seen);
       for (const x of roads) x.seen = seen.includes(x.a) && seen.includes(x.b);
       village = seen.includes('alderwick');
     },

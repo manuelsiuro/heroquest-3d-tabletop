@@ -1,10 +1,10 @@
 // The look of each quest's setting: stone, light, air. Room themes choose the
-// paving and the wall style inside it (see scene/environ.ts). No effect on the rules.
+// paving and the wall style inside it (see scene/environFloors.ts, environWalls.ts). No effect on the rules.
 
 import type { Weather } from '../content/world/weather';
 import type { Biome, Theme } from '../engine/types';
 import type { FloorDecor } from './models/decor';
-import type { Mark } from './scene/environ';
+import type { Mark } from './scene/environMarks';
 
 export type WallStyle = 'ashlar' | 'rubble' | 'brick' | 'ossuary' | 'carved' | 'panel' | 'soot' | 'mossy' | 'timber' | 'marble' | 'yard' | 'cave' | 'house' | 'colossal';
 export type Air = 'dust' | 'embers' | 'mist' | 'ash' | 'leaves' | 'snow' | 'rain';
@@ -486,7 +486,7 @@ export function stageLight(biome: BiomeDef & { lamp: number }): { fill: number; 
   return { fill: 0.22 + 0.16 * biome.lamp, rim: biome.sky, amount: 0.5 + 0.4 * biome.lamp };
 }
 
-/** What a room theme brings to any setting (its paving is FLOORS in scene/environ.ts). */
+/** What a room theme brings to any setting (its paving is FLOORS in scene/environFloors.ts). */
 export interface RoomThemeDef {
   /** Its wall style (none: the setting's own). A setting may override it (BiomeDef.wallOf). */
   wall?: WallStyle;

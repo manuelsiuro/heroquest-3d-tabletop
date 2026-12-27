@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { FindId } from '../../content/finds/finds';
 import { catalogueUrl } from '../../lib/catalogueUrl';
 import { clamp01, easeInQuad, easeOutBack } from '../../lib/math';
+import { freeModel } from '../models/figureAssets';
 import type { Quality } from '../types';
 import { Tasks } from '../tasks';
 
@@ -49,7 +50,7 @@ export class FindModels {
       this.loader.loadAsync(catalogueUrl(`relics/${id}.glb`)).then(
         ({ scene }) => {
           const size = new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3());
-          if (this.gone) free(scene);
+          if (this.gone) freeModel(scene);
           else {
             this.models.set(id, { scene, size });
             this.warm(id);
@@ -141,19 +142,8 @@ export class FindModels {
   dispose() {
     this.gone = true;
     this.clear();
-    for (const m of this.models.values()) free(m.scene);
+    for (const m of this.models.values()) freeModel(m.scene);
     this.models.clear();
     this.root.removeFromParent();
   }
-}
-
-function free(scene: THREE.Object3D) {
-  scene.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    m.geometry.dispose();
-    const mat = m.material as THREE.MeshStandardMaterial;
-    for (const t of [mat.map, mat.normalMap, mat.aoMap, mat.emissiveMap]) t?.dispose();
-    mat.dispose();
-  });
 }

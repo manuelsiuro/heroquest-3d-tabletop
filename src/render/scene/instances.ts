@@ -2,11 +2,8 @@
 // one place that disposes of them all.
 
 import * as THREE from 'three';
-import { bow, type CutawayUniforms } from './cutaway';
+import { bow, type CutawayUniforms, TALL } from './cutaway';
 import type { FogOfWar } from './fog';
-
-/** A kind whose pieces reach higher than this hides figures: it gives way to the view. */
-const TALL = 0.75;
 
 export class Kit {
   readonly group = new THREE.Group();

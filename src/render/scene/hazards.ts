@@ -121,6 +121,75 @@ interface Slab {
   from: THREE.Vector3;
 }
 
+/** The way out while the collapse runs: a pale column, a beating ring and a glow. */
+class ExitBeacon {
+  private group = new THREE.Group();
+  private mat: THREE.ShaderMaterial;
+  private column: THREE.BufferGeometry;
+  private ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private glow: THREE.Sprite;
+  private on = 0;
+  private target = 0;
+
+  /** `flat`: a tile lying on the ground, its owner's. Without an exit nothing is shown. */
+  constructor(root: THREE.Object3D, flat: THREE.BufferGeometry, exit: THREE.Vector3 | null) {
+    this.group.name = 'exit-beacon';
+    this.mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color('#ffe6a8') } },
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `uniform float uTime; uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv;
+void main(){
+  float s = 0.6 + 0.4 * sin(vUv.x * 18.85 + vUv.y * 4.0 - uTime * 2.0);
+  float a = uAlpha * pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.06, vUv.y) * s;
+  if (a < 0.003) discard;
+  gl_FragColor = vec4(uColor * a, a);
+${OUTPUT_GLSL}
+}`,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.column = new THREE.CylinderGeometry(0.36, 0.42, 3.2, 20, 1, true).translate(0, 1.6, 0);
+    const beam = new THREE.Mesh(this.column, this.mat);
+    beam.renderOrder = 9;
+    beam.userData.noAO = true;
+    this.ring = new THREE.Mesh(flat, decalMaterial(warnRingTex(), '#ffe0a0', true, 0));
+    this.ring.position.y = 0.03;
+    this.ring.renderOrder = 9;
+    this.ring.userData.noAO = true;
+    this.glow = glowSprite('#ffdc90', 1.6, 0);
+    this.glow.position.y = 0.5;
+    this.group.add(beam, this.ring, this.glow);
+    this.group.visible = false;
+    if (exit) {
+      this.group.position.copy(exit);
+      root.add(this.group);
+    }
+  }
+
+  show(on: boolean) {
+    this.target = on ? 1 : 0;
+    if (on) this.group.visible = true;
+  }
+
+  update(dt: number, t: number, rm: boolean) {
+    this.on += (this.target - this.on) * Math.min(1, dt * 2.5);
+    if (!this.group.visible) return;
+    const pulse = rm ? 0.8 : 0.65 + 0.35 * Math.sin(t * 3.4);
+    this.mat.uniforms.uTime.value = rm ? 0 : t;
+    this.mat.uniforms.uAlpha.value = 0.55 * this.on * pulse;
+    this.ring.material.opacity = this.on * (0.5 + 0.5 * pulse);
+    this.ring.scale.setScalar(0.8 + (rm ? 0.1 : 0.15 * Math.sin(t * 3.4)));
+    this.glow.material.opacity = 0.45 * this.on * pulse;
+    if (this.target === 0 && this.on < 0.01) this.group.visible = false;
+  }
+
+  dispose() {
+    for (const o of [this.column, this.mat, this.ring.material, this.glow.material]) o.dispose();
+  }
+}
+
 export class HazardLayer {
   readonly root = new THREE.Group();
   private cracks = new Map<number, CrackTile>();
@@ -143,13 +212,7 @@ export class HazardLayer {
   private falling: ReturnType<typeof makePool>;
   private dummy = new THREE.Object3D();
   private waits: Array<{ until: () => boolean; done: () => void }> = [];
-  /** The exit beacon (while the collapse runs). */
-  private beacon: THREE.Group;
-  private beaconMat: THREE.ShaderMaterial;
-  private beaconRing: THREE.Mesh;
-  private beaconGlow: THREE.Sprite;
-  private beaconOn = 0;
-  private beaconTarget = 0;
+  private beacon: ExitBeacon;
   /** The collapse: seconds of the heavy fall left, and whether the trickle runs. */
   private heavy = 0;
   private trickle = false;
@@ -198,45 +261,8 @@ export class HazardLayer {
     this.owned.push(this.stoneGeo, this.slabGeo, this.slabMat);
     this.pool = makePool(this.root, quality === 'low' ? 200 : 600, 'normal');
     this.falling = makePool(this.root, quality === 'low' ? 150 : 500, 'normal');
-    this.owned.push(this.pool, this.falling);
-
-    // the exit beacon
-    this.beacon = new THREE.Group();
-    this.beacon.name = 'exit-beacon';
-    this.beaconMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uColor: { value: new THREE.Color('#ffe6a8') } },
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform float uTime; uniform float uAlpha; uniform vec3 uColor; varying vec2 vUv;
-void main(){
-  float s = 0.6 + 0.4 * sin(vUv.x * 18.85 + vUv.y * 4.0 - uTime * 2.0);
-  float a = uAlpha * pow(1.0 - vUv.y, 1.6) * smoothstep(0.0, 0.06, vUv.y) * s;
-  if (a < 0.003) discard;
-  gl_FragColor = vec4(uColor * a, a);
-${OUTPUT_GLSL}
-}`,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-    const col = new THREE.CylinderGeometry(0.36, 0.42, 3.2, 20, 1, true).translate(0, 1.6, 0);
-    const beam = new THREE.Mesh(col, this.beaconMat);
-    beam.renderOrder = 9;
-    beam.userData.noAO = true;
-    const ringMat = decalMaterial(warnRingTex(), '#ffe0a0', true, 0);
-    this.beaconRing = new THREE.Mesh(flat, ringMat);
-    this.beaconRing.position.y = 0.03;
-    this.beaconRing.renderOrder = 9;
-    this.beaconRing.userData.noAO = true;
-    this.beaconGlow = glowSprite('#ffdc90', 1.6, 0);
-    this.beaconGlow.position.y = 0.5;
-    this.beacon.add(beam, this.beaconRing, this.beaconGlow);
-    this.owned.push(col, this.beaconMat, ringMat, this.beaconGlow.material);
-    this.beacon.visible = false;
-    if (exit) {
-      this.beacon.position.copy(exit);
-      this.root.add(this.beacon);
-    }
+    this.beacon = new ExitBeacon(this.root, flat, exit);
+    this.owned.push(this.pool, this.falling, this.beacon);
   }
 
   // ---------------------------------------------------------------- cracks
@@ -345,9 +371,8 @@ ${OUTPUT_GLSL}
 
   /** The collapse runs (the exit beacon shows; grit keeps falling); `start`: the hall begins to fall now. */
   setCollapse(on: boolean, start = false) {
-    this.beaconTarget = on ? 1 : 0;
+    this.beacon.show(on);
     this.trickle = on;
-    if (on) this.beacon.visible = true;
     if (start) {
       this.heavy = this.host.reduced() ? 1.2 : 3.2;
       this.host.shake(0.45);
@@ -364,72 +389,93 @@ ${OUTPUT_GLSL}
     if (this.disposed) return;
     const rm = this.host.reduced();
     const q = (this.quality === 'low' ? 0.4 : this.quality === 'medium' ? 0.7 : 1) * (rm ? 0.5 : 1);
+    this.beatCracks(dt, t, rm, q);
+    this.beatMasonry(dt, t, rm, q);
+    this.moveStones(dt);
+    this.moveSlabs(dt, rm);
+    this.fallDust(dt, q);
+    this.beacon.update(dt, t, rm);
+    this.pool.update(dt);
+    this.falling.update(dt);
+    for (let i = this.waits.length - 1; i >= 0; i--) {
+      if (!this.waits[i].until()) continue;
+      const w = this.waits.splice(i, 1)[0];
+      w.done();
+    }
+  }
+
+  /** The cracks beat like something straining underneath. (`rm`: reduced motion; `q`: how much of the grit is shown.) */
+  private beatCracks(dt: number, t: number, rm: boolean, q: number) {
+    if (!this.cracks.size) return;
     const d = this.dummy;
-    // cracks: they beat like something straining underneath
-    if (this.cracks.size) {
-      const beat = rm ? 0.75 : 0.55 + 0.45 * Math.pow(0.5 + 0.5 * Math.sin(t * 4.2), 2);
-      this.glowMat.color.setRGB(1.0, 0.56, 0.2).multiplyScalar(1.1 + 1.6 * beat);
-      for (const c of this.cracks.values()) {
-        c.age += dt;
-        const p = this.host.at(c.i);
-        const open = Math.min(1, c.age / 0.5);
-        const s = 0.5 + 0.5 * (1 - (1 - open) * (1 - open));
-        d.position.set(p.x, 0.012, p.z);
-        d.rotation.set(0, c.rot, 0);
-        d.scale.set(s * 0.98, 1, s * 0.98);
+    const beat = rm ? 0.75 : 0.55 + 0.45 * Math.pow(0.5 + 0.5 * Math.sin(t * 4.2), 2);
+    this.glowMat.color.setRGB(1.0, 0.56, 0.2).multiplyScalar(1.1 + 1.6 * beat);
+    for (const c of this.cracks.values()) {
+      c.age += dt;
+      const p = this.host.at(c.i);
+      const open = Math.min(1, c.age / 0.5);
+      const s = 0.5 + 0.5 * (1 - (1 - open) * (1 - open));
+      d.position.set(p.x, 0.012, p.z);
+      d.rotation.set(0, c.rot, 0);
+      d.scale.set(s * 0.98, 1, s * 0.98);
+      d.updateMatrix();
+      this.crackDark.setMatrixAt(c.k, d.matrix);
+      d.position.y = 0.016;
+      d.updateMatrix();
+      this.crackGlow.setMatrixAt(c.k, d.matrix);
+      // grit on the split, trembling
+      const r = rng(c.i * 7 + 3);
+      for (let n = 0; n < 4; n++) {
+        const jit = rm ? 0 : 0.006;
+        d.position.set(p.x + (r() - 0.5) * 0.7 + rand(-jit, jit), 0.02 + rand(0, jit), p.z + (r() - 0.5) * 0.7 + rand(-jit, jit));
+        d.rotation.set(r() * 6, r() * 6, r() * 6);
+        d.scale.setScalar(0.7 + r() * 0.8);
         d.updateMatrix();
-        this.crackDark.setMatrixAt(c.k, d.matrix);
-        d.position.y = 0.016;
-        d.updateMatrix();
-        this.crackGlow.setMatrixAt(c.k, d.matrix);
-        // grit on the split, trembling
-        const r = rng(c.i * 7 + 3);
-        for (let n = 0; n < 4; n++) {
-          const jit = rm ? 0 : 0.006;
-          d.position.set(p.x + (r() - 0.5) * 0.7 + rand(-jit, jit), 0.02 + rand(0, jit), p.z + (r() - 0.5) * 0.7 + rand(-jit, jit));
-          d.rotation.set(r() * 6, r() * 6, r() * 6);
-          d.scale.setScalar(0.7 + r() * 0.8);
-          d.updateMatrix();
-          this.chips.setMatrixAt(c.k * 4 + n, d.matrix);
-        }
-        if (this.host.explored(c.i) && Math.random() < dt * 0.9 * q) fxDust(this.pool, p.x + rand(-0.4, 0.4), 0.03, p.z + rand(-0.4, 0.4), rand(-0.1, 0.1), rand(-0.1, 0.1), 0.6);
+        this.chips.setMatrixAt(c.k * 4 + n, d.matrix);
       }
-      this.crackDark.instanceMatrix.needsUpdate = true;
-      this.crackGlow.instanceMatrix.needsUpdate = true;
-      this.chips.instanceMatrix.needsUpdate = true;
+      if (this.host.explored(c.i) && Math.random() < dt * 0.9 * q) fxDust(this.pool, p.x + rand(-0.4, 0.4), 0.03, p.z + rand(-0.4, 0.4), rand(-0.1, 0.1), rand(-0.1, 0.1), 0.6);
     }
-    // masonry: the shadow breathes, the ring turns and beats, grit trickles down
-    if (this.masonry.size) {
-      const beat = rm ? 0.7 : 0.5 + 0.5 * Math.sin(t * 5);
-      this.ringMat.color.setRGB(1, 0.62, 0.2).multiplyScalar(0.9 + 1.3 * beat);
-      let k = 0;
-      for (const m of this.masonry.values()) {
-        if (k >= 16) break;
-        m.age += dt;
-        const p = this.host.at(m.i);
-        const grow = Math.min(1, m.age / 0.6);
-        d.position.set(p.x, 0.014, p.z);
-        d.rotation.set(0, 0, 0);
-        d.scale.setScalar((0.6 + 0.35 * grow) * (rm ? 1 : 0.95 + 0.05 * Math.sin(t * 2 + m.i)));
-        d.updateMatrix();
-        this.shadows.setMatrixAt(k, d.matrix);
-        d.position.y = 0.018;
-        d.rotation.y = rm ? 0 : t * 0.6;
-        d.scale.setScalar(0.92 * grow + 0.05);
-        d.updateMatrix();
-        this.rings.setMatrixAt(k, d.matrix);
-        k++;
-        if (!this.host.explored(m.i)) continue;
-        // a thin stream of grit out of the dark above, a pebble now and then
-        if (Math.random() < dt * 14 * q)
-          emit(this.falling, { x: p.x + rand(-0.12, 0.12), y: 2.6, z: p.z + rand(-0.12, 0.12), vy: -1.2, gravity: -5, drag: 0.4, life: 0.75, size0: 0.05, size1: 0.1, r0: 0.16, g0: 0.15, b0: 0.13, r1: 0.12, g1: 0.11, b1: 0.1, alpha: 0.55, fadeIn: 0.15, fadeOut: 0.3, shape: Shape.Smoke });
-        if (Math.random() < dt * 1.5 * q)
-          emit(this.falling, { x: p.x + rand(-0.25, 0.25), y: 2.6, z: p.z + rand(-0.25, 0.25), vy: -2, gravity: -9.8, life: 0.62, size0: 0.04, size1: 0.04, r0: 0.08, g0: 0.075, b0: 0.07, r1: 0.08, g1: 0.075, b1: 0.07, alpha: 1, fadeIn: 0.05, fadeOut: 0.1, shape: Shape.Shard });
-      }
-      this.shadows.instanceMatrix.needsUpdate = true;
-      this.rings.instanceMatrix.needsUpdate = true;
+    this.crackDark.instanceMatrix.needsUpdate = true;
+    this.crackGlow.instanceMatrix.needsUpdate = true;
+    this.chips.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Where stones will fall the shadow breathes, the ring turns and beats, grit trickles down. */
+  private beatMasonry(dt: number, t: number, rm: boolean, q: number) {
+    if (!this.masonry.size) return;
+    const d = this.dummy;
+    const beat = rm ? 0.7 : 0.5 + 0.5 * Math.sin(t * 5);
+    this.ringMat.color.setRGB(1, 0.62, 0.2).multiplyScalar(0.9 + 1.3 * beat);
+    let k = 0;
+    for (const m of this.masonry.values()) {
+      if (k >= 16) break;
+      m.age += dt;
+      const p = this.host.at(m.i);
+      const grow = Math.min(1, m.age / 0.6);
+      d.position.set(p.x, 0.014, p.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.setScalar((0.6 + 0.35 * grow) * (rm ? 1 : 0.95 + 0.05 * Math.sin(t * 2 + m.i)));
+      d.updateMatrix();
+      this.shadows.setMatrixAt(k, d.matrix);
+      d.position.y = 0.018;
+      d.rotation.y = rm ? 0 : t * 0.6;
+      d.scale.setScalar(0.92 * grow + 0.05);
+      d.updateMatrix();
+      this.rings.setMatrixAt(k, d.matrix);
+      k++;
+      if (!this.host.explored(m.i)) continue;
+      // a thin stream of grit out of the dark above, a pebble now and then
+      if (Math.random() < dt * 14 * q)
+        emit(this.falling, { x: p.x + rand(-0.12, 0.12), y: 2.6, z: p.z + rand(-0.12, 0.12), vy: -1.2, gravity: -5, drag: 0.4, life: 0.75, size0: 0.05, size1: 0.1, r0: 0.16, g0: 0.15, b0: 0.13, r1: 0.12, g1: 0.11, b1: 0.1, alpha: 0.55, fadeIn: 0.15, fadeOut: 0.3, shape: Shape.Smoke });
+      if (Math.random() < dt * 1.5 * q)
+        emit(this.falling, { x: p.x + rand(-0.25, 0.25), y: 2.6, z: p.z + rand(-0.25, 0.25), vy: -2, gravity: -9.8, life: 0.62, size0: 0.04, size1: 0.04, r0: 0.08, g0: 0.075, b0: 0.07, r1: 0.08, g1: 0.075, b1: 0.07, alpha: 1, fadeIn: 0.05, fadeOut: 0.1, shape: Shape.Shard });
     }
-    // stones falling
+    this.shadows.instanceMatrix.needsUpdate = true;
+    this.rings.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Stones crash down, then sink into the rubble laid there. */
+  private moveStones(dt: number) {
     for (const s of this.stones) {
       if (s.landed) continue;
       if (s.delay > 0) {
@@ -463,7 +509,10 @@ ${OUTPUT_GLSL}
         this.stones = [];
       }
     }
-    // slabs dropping away
+  }
+
+  /** Slabs shudder, then drop away. */
+  private moveSlabs(dt: number, rm: boolean) {
     for (let i = this.slabs.length - 1; i >= 0; i--) {
       const sl = this.slabs[i];
       sl.t += dt;
@@ -485,53 +534,37 @@ ${OUTPUT_GLSL}
         this.slabs.splice(i, 1);
       }
     }
-    // dust over the hall
-    if (this.heavy > 0 || this.trickle) {
-      const rate = (this.heavy > 0 ? 260 : 10) * q;
-      this.heavy = Math.max(0, this.heavy - dt);
-      for (let n = Math.floor(rate * dt + Math.random()); n > 0; n--)
-        emit(this.falling, {
-          x: rand(-this.half.x, this.half.x),
-          y: 3 + rand(0, 1),
-          z: rand(-this.half.y, this.half.y),
-          vx: rand(-0.1, 0.1),
-          vy: rand(-1.2, -0.6),
-          vz: rand(-0.1, 0.1),
-          gravity: -1.5,
-          drag: 0.8,
-          life: rand(1.6, 2.4),
-          size0: 0.08,
-          size1: 0.3,
-          r0: 0.2,
-          g0: 0.19,
-          b0: 0.17,
-          r1: 0.14,
-          g1: 0.13,
-          b1: 0.12,
-          alpha: 0.4,
-          fadeIn: 0.2,
-          fadeOut: 0.4,
-          shape: Shape.Smoke,
-        });
-    }
-    // the exit beacon
-    this.beaconOn += (this.beaconTarget - this.beaconOn) * Math.min(1, dt * 2.5);
-    if (this.beacon.visible) {
-      const pulse = rm ? 0.8 : 0.65 + 0.35 * Math.sin(t * 3.4);
-      this.beaconMat.uniforms.uTime.value = rm ? 0 : t;
-      this.beaconMat.uniforms.uAlpha.value = 0.55 * this.beaconOn * pulse;
-      (this.beaconRing.material as THREE.MeshBasicMaterial).opacity = this.beaconOn * (0.5 + 0.5 * pulse);
-      this.beaconRing.scale.setScalar(0.8 + (rm ? 0.1 : 0.15 * Math.sin(t * 3.4)));
-      this.beaconGlow.material.opacity = 0.45 * this.beaconOn * pulse;
-      if (this.beaconTarget === 0 && this.beaconOn < 0.01) this.beacon.visible = false;
-    }
-    this.pool.update(dt);
-    this.falling.update(dt);
-    for (let i = this.waits.length - 1; i >= 0; i--) {
-      if (!this.waits[i].until()) continue;
-      const w = this.waits.splice(i, 1)[0];
-      w.done();
-    }
+  }
+
+  /** Dust over the hall. */
+  private fallDust(dt: number, q: number) {
+    if (this.heavy <= 0 && !this.trickle) return;
+    const rate = (this.heavy > 0 ? 260 : 10) * q;
+    this.heavy = Math.max(0, this.heavy - dt);
+    for (let n = Math.floor(rate * dt + Math.random()); n > 0; n--)
+      emit(this.falling, {
+        x: rand(-this.half.x, this.half.x),
+        y: 3 + rand(0, 1),
+        z: rand(-this.half.y, this.half.y),
+        vx: rand(-0.1, 0.1),
+        vy: rand(-1.2, -0.6),
+        vz: rand(-0.1, 0.1),
+        gravity: -1.5,
+        drag: 0.8,
+        life: rand(1.6, 2.4),
+        size0: 0.08,
+        size1: 0.3,
+        r0: 0.2,
+        g0: 0.19,
+        b0: 0.17,
+        r1: 0.14,
+        g1: 0.13,
+        b1: 0.12,
+        alpha: 0.4,
+        fadeIn: 0.2,
+        fadeOut: 0.4,
+        shape: Shape.Smoke,
+      });
   }
 
   dispose() {

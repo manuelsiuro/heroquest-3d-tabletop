@@ -2,7 +2,7 @@
 // tile in or next to the chunk is explored, and a chunk far from the view is freed again (built
 // anew, the same, if the view comes back). Each chunk is an ordinary board (board.ts) over its
 // part of the map. The world asks for the chunks it wants (`want`) and builds a few each frame
-// (`buildSome`), so walking into new ground never builds a whole floor at once; what a chunk
+// (World.loadChunks), so walking into new ground never builds a whole floor at once; what a chunk
 // holds besides its board (furniture, torches, decor) comes and goes with it through the hooks.
 //
 // Small boards (every written quest) are built whole, as they always were.
@@ -11,9 +11,10 @@ import * as THREE from 'three';
 import type { Board } from '../../engine/board';
 import type { Biome } from '../../engine/types';
 import type { Quality } from '../types';
-import { boardWallMaterial, buildBoardMeshes, warmBoardMaterials, type Area, type BoardMeshes } from './board';
-import { createCutawayUniforms, cutFactor } from './cutaway';
+import { boardWallMaterial, buildBoardMeshes, warmBoardMaterials, type BoardMeshes } from './board';
+import { aimCutaway, createCutawayUniforms, cutFactor } from './cutaway';
 import type { FogOfWar } from './fog';
+import type { Area } from './tiles';
 
 /** Tiles per chunk side: one builds in about 5 ms on a fast laptop (32 took 15 to 18 ms, a dropped frame on a phone), at the cost of a few more draw calls. */
 const CHUNK = 16;
@@ -88,7 +89,8 @@ export class ChunkedBoard implements BoardMeshes {
   /** Builds chunk `ci` now (nothing if it is built). */
   build(ci: number) {
     if (this.chunks.has(ci)) return;
-    const m = buildBoardMeshes(this.b, this.fog, this.quality, this.seed, this.biome, this.buildings, this.area(ci), this.columns, this.cutaway);
+    const { b, fog, quality, seed, biome: biomeId, buildings, columns, cutaway } = this;
+    const m = buildBoardMeshes({ b, fog, quality, seed, biomeId, buildings, columns, area: this.area(ci), cutaway });
     this.chunks.set(ci, m);
     m.setQuality(this.quality);
     if (this.hidden.length) m.setFloorHidden(this.hidden);
@@ -153,18 +155,10 @@ export class ChunkedBoard implements BoardMeshes {
     cut.camera = camera;
     cut.target = target;
     cut.enabled = enabled;
-    const dx = camera.position.x - target.x;
-    const dy = camera.position.y - target.y;
-    const dz = camera.position.z - target.z;
-    const len = Math.max(0.001, Math.hypot(dx, dy, dz));
-    const flat = Math.hypot(dx, dz) / len;
-    this.cutaway.uCam.value.set(camera.position.x, camera.position.z);
-    this.cutaway.uTarget.value.set(target.x, target.z);
-    this.cutaway.uAmount.value = enabled ? THREE.MathUtils.smoothstep(flat, 0.25, 0.6) : 0;
+    aimCutaway(this.cutaway, camera, target, enabled);
   }
 
   cutAt(x: number, z: number) {
-    if (this.cutaway.uAmount.value === 0) return 0;
     return cutFactor(this.cutaway, x, z);
   }
 

@@ -201,8 +201,8 @@ export function woodAt(land: Land, x: number, y: number): number {
 /** 0..1: how far the green has come back between the city's houses. */
 export const weedsAt = (x: number, y: number) => smoothstep(0.42, 0.68, vnoise(x * 0.2, y * 0.2, 51));
 
-/** The sheet's painted ground. (Bare rock and snow go by slope and height: `landMaterial` in ground.ts.) */
-export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
+/** The ground's colours alone, small and soft: meadow, moss, rock, sand and the dead city's ash. */
+function groundTones(land: Land): HTMLCanvasElement {
   const S = 6;
   const [low, lg] = makeCanvas(SHEET.w * S, SHEET.h * S);
   const img = lg.createImageData(low.width, low.height);
@@ -234,20 +234,10 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
       img.data[k + 3] = 255;
     }
   lg.putImageData(img, 0, 0);
+  return low;
+}
 
-  const P = 10 * detail;
-  const [cv, g] = makeCanvas(SHEET.w * P, SHEET.h * P);
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(low, 0, 0, cv.width, cv.height);
-  g.scale(P, P);
-  const r = rng(77);
-  // a fleck of brush here and there keeps the ground from looking airbrushed
-  for (let n = 0; n < 12000; n++) {
-    g.fillStyle = r() < 0.5 ? 'rgba(30,26,12,0.07)' : 'rgba(255,244,200,0.05)';
-    g.beginPath();
-    g.ellipse(r() * SHEET.w, r() * SHEET.h, 0.06 + r() * 0.3, 0.05 + r() * 0.12, r() * 3, 0, 6.3);
-    g.fill();
-  }
+function paintFields(g: CanvasRenderingContext2D) {
   for (const f of FIELDS) {
     g.save();
     g.translate(f.x, f.y);
@@ -260,6 +250,9 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
     for (let y = 0.12; y < f.h; y += 0.34) g.fillRect(0, y, f.w, 0.13);
     g.restore();
   }
+}
+
+function paintRoads(g: CanvasRenderingContext2D) {
   g.lineCap = g.lineJoin = 'round';
   for (const [width, style] of [[0.95, 'rgba(82,64,38,0.55)'], [0.62, '#a88c60'], [0.26, 'rgba(210,186,140,0.55)']] as const)
     for (const [track, line] of LINES) {
@@ -270,7 +263,10 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
       line.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y)));
       g.stroke();
     }
-  // the city's streets: a dark gutter, worn paving, its stones
+}
+
+/** The city's streets and squares: a dark gutter, worn paving, its stones. */
+function paintStreets(g: CanvasRenderingContext2D, r: () => number) {
   const paved = streets();
   const disc = (x: number, y: number, rad: number, style: string) => {
     g.fillStyle = style;
@@ -300,6 +296,26 @@ export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
   for (const q of SQUARES)
     for (let ring = 0.4; ring < q.r; ring += 0.19)
       for (let a = 0; a < 6.28; a += 0.2 / ring) if (r() < 0.7) stone(q.x + Math.cos(a) * ring, q.y + Math.sin(a) * ring, a + 1.57);
+}
+
+/** The sheet's painted ground. (Bare rock and snow go by slope and height: `landMaterial` in ground.ts.) */
+export function paintLand(land: Land, detail: 1 | 2): THREE.CanvasTexture {
+  const P = 10 * detail;
+  const [cv, g] = makeCanvas(SHEET.w * P, SHEET.h * P);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(groundTones(land), 0, 0, cv.width, cv.height);
+  g.scale(P, P);
+  const r = rng(77);
+  // a fleck of brush here and there keeps the ground from looking airbrushed
+  for (let n = 0; n < 12000; n++) {
+    g.fillStyle = r() < 0.5 ? 'rgba(30,26,12,0.07)' : 'rgba(255,244,200,0.05)';
+    g.beginPath();
+    g.ellipse(r() * SHEET.w, r() * SHEET.h, 0.06 + r() * 0.3, 0.05 + r() * 0.12, r() * 3, 0, 6.3);
+    g.fill();
+  }
+  paintFields(g);
+  paintRoads(g);
+  paintStreets(g, r);
   // trodden earth where people live and meet
   for (const p of PLACE_IDS) {
     const { x, y, village } = PLACES[p];

@@ -58,23 +58,19 @@ const INK_FOE: Record<Face, string> = { blade: '#f0b8b0', sun: '#f2d891', moon: 
 
 // ---------------------------------------------------------------- canvas helpers
 
-/** White glyph on a transparent canvas (unit coordinates 0..1). */
-function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
-  const [c, g] = makeCanvas(TEX);
-  const s = TEX;
-  g.fillStyle = '#fff';
-  g.strokeStyle = '#fff';
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  const P = (pts: Array<[number, number]>) => {
-    g.beginPath();
-    pts.forEach(([x, y], i) => (i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s)));
-    g.closePath();
-    g.fill();
-  };
-  if (face === 'blade') {
+/** Fills a shape given by its corners (0..1 across the face). */
+function fillShape(g: CanvasRenderingContext2D, pts: ReadonlyArray<readonly [number, number]>) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => (i ? g.lineTo(x * TEX, y * TEX) : g.moveTo(x * TEX, y * TEX)));
+  g.closePath();
+  g.fill();
+}
+
+/** Each face's glyph, drawn in the canvas's fill and stroke (`s`: the face's side in pixels). */
+const GLYPHS: Record<Face, (g: CanvasRenderingContext2D, s: number) => void> = {
+  blade(g, s) {
     // a straight sword, point up, with a fuller cut down the blade
-    P([
+    fillShape(g, [
       [0.5, 0.12],
       [0.556, 0.23],
       [0.548, 0.61],
@@ -82,7 +78,7 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
       [0.444, 0.23],
     ]);
     // swept crossguard
-    P([
+    fillShape(g, [
       [0.3, 0.6],
       [0.36, 0.615],
       [0.64, 0.615],
@@ -103,7 +99,8 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
     g.fillRect(0.488 * s, 0.7 * s, 0.024 * s, 0.006 * s);
     g.fillRect(0.488 * s, 0.75 * s, 0.024 * s, 0.006 * s);
     g.globalCompositeOperation = 'source-over';
-  } else if (face === 'sun') {
+  },
+  sun(g, s) {
     g.beginPath();
     g.arc(0.5 * s, 0.5 * s, 0.15 * s, 0, Math.PI * 2);
     g.fill();
@@ -113,7 +110,7 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
       const r0 = 0.19;
       const r1 = i % 2 ? 0.3 : 0.36;
       const w = i % 2 ? 0.09 : 0.11;
-      P([
+      fillShape(g, [
         [0.5 + Math.cos(a - w) * r0, 0.5 + Math.sin(a - w) * r0],
         [0.5 + Math.cos(a) * r1, 0.5 + Math.sin(a) * r1],
         [0.5 + Math.cos(a + w) * r0, 0.5 + Math.sin(a + w) * r0],
@@ -126,7 +123,8 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
     g.arc(0.5 * s, 0.5 * s, 0.09 * s, 0, Math.PI * 2);
     g.stroke();
     g.globalCompositeOperation = 'source-over';
-  } else if (face === 'moon') {
+  },
+  moon(g, s) {
     g.beginPath();
     g.arc(0.5 * s, 0.5 * s, 0.27 * s, 0, Math.PI * 2);
     g.fill();
@@ -144,7 +142,8 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
       g.arc(x * s, y * s, r * s, 0, Math.PI * 2);
       g.fill();
     }
-  } else {
+  },
+  star(g) {
     // four-pointed star with a small inner diamond cut out
     const pts: Array<[number, number]> = [];
     for (let i = 0; i < 8; i++) {
@@ -152,30 +151,43 @@ function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
       const r = i % 2 ? 0.085 : 0.35;
       pts.push([0.5 + Math.cos(a) * r, 0.5 + Math.sin(a) * r]);
     }
-    P(pts);
+    fillShape(g, pts);
     g.globalCompositeOperation = 'destination-out';
-    P([
+    fillShape(g, [
       [0.5, 0.455],
       [0.545, 0.5],
       [0.5, 0.545],
       [0.455, 0.5],
     ]);
     g.globalCompositeOperation = 'source-over';
+  },
+};
+
+/** The colour-blind aid: a border of a shape of its own round each glyph (none round the blade). */
+function borderShape(g: CanvasRenderingContext2D, face: Face, s: number) {
+  g.lineWidth = 0.035 * s;
+  g.beginPath();
+  if (face === 'sun') g.arc(0.5 * s, 0.5 * s, 0.43 * s, 0, Math.PI * 2);
+  else if (face === 'moon') g.rect(0.1 * s, 0.1 * s, 0.8 * s, 0.8 * s);
+  else if (face === 'star') {
+    g.moveTo(0.5 * s, 0.05 * s);
+    g.lineTo(0.95 * s, 0.5 * s);
+    g.lineTo(0.5 * s, 0.95 * s);
+    g.lineTo(0.05 * s, 0.5 * s);
+    g.closePath();
   }
-  if (shapes) {
-    g.lineWidth = 0.035 * s;
-    g.beginPath();
-    if (face === 'sun') g.arc(0.5 * s, 0.5 * s, 0.43 * s, 0, Math.PI * 2);
-    else if (face === 'moon') g.rect(0.1 * s, 0.1 * s, 0.8 * s, 0.8 * s);
-    else if (face === 'star') {
-      g.moveTo(0.5 * s, 0.05 * s);
-      g.lineTo(0.95 * s, 0.5 * s);
-      g.lineTo(0.5 * s, 0.95 * s);
-      g.lineTo(0.05 * s, 0.5 * s);
-      g.closePath();
-    }
-    g.stroke();
-  }
+  g.stroke();
+}
+
+/** White glyph on a transparent canvas. */
+function glyphMask(face: Face, shapes: boolean): HTMLCanvasElement {
+  const [c, g] = makeCanvas(TEX);
+  g.fillStyle = '#fff';
+  g.strokeStyle = '#fff';
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  GLYPHS[face](g, TEX);
+  if (shapes) borderShape(g, face, TEX);
   return c;
 }
 
@@ -324,6 +336,15 @@ const WHITE = new THREE.Color(0xffffff);
 const MISS_DIM = new THREE.Color(0x6b6660);
 const _m1 = new THREE.Matrix4();
 const _m2 = new THREE.Matrix4();
+
+/** The side of the cube that shows what was thrown (one of three for a blade). */
+function pickSide(spec: DieSpec): number {
+  if (spec.kind === 'rune') {
+    const options = RUNE_LAYOUT.map((f, k) => (f === spec.face ? k : -1)).filter((k) => k >= 0);
+    return options[Math.floor(Math.random() * options.length)];
+  }
+  return Math.max(0, D6_LAYOUT.indexOf(Math.min(6, Math.max(1, Math.round(spec.value)))));
+}
 
 function support(angle: number) {
   // half height of a rounded cube rotated about an edge-aligned horizontal axis
@@ -509,89 +530,8 @@ export class DiceTray {
 
     this.steady = !!opts.reducedMotion;
     const total = opts.reducedMotion ? 0 : opts.fast ? 0.45 : 0.9;
-    const rows = list.length <= 4 ? 1 : 2;
-    const perRow = Math.ceil(list.length / rows);
-    const rnd = Math.random;
-
     list.forEach((spec, i) => {
-      const row = Math.floor(i / perRow);
-      const inRow = row === rows - 1 ? list.length - row * perRow : perRow;
-      const col = i - row * perRow;
-      const final = new THREE.Vector3(
-        (col - (inRow - 1) / 2) * SPACING + (rnd() - 0.5) * 0.22 + (row % 2 ? 0.2 : -0.1),
-        HALF,
-        rows === 1 ? (rnd() - 0.5) * 0.25 : (row === 0 ? -0.82 : 0.82) + (rnd() - 0.5) * 0.18
-      );
-
-      // the face to show and its index on the cube
-      let topIndex: number;
-      if (spec.kind === 'rune') {
-        const options = RUNE_LAYOUT.map((f, k) => (f === spec.face ? k : -1)).filter((k) => k >= 0);
-        topIndex = options[Math.floor(rnd() * options.length)];
-      } else {
-        topIndex = Math.max(0, D6_LAYOUT.indexOf(Math.min(6, Math.max(1, Math.round(spec.value)))));
-      }
-
-      // orientation: chosen face up, glyph upright for the viewer, small yaw jitter
-      const n = NORMALS[topIndex];
-      const tu = this.faceUp[topIndex];
-      _m1.makeBasis(n, tu, new THREE.Vector3().crossVectors(n, tu));
-      const wN = _up;
-      const wU = new THREE.Vector3(0, 0, -1);
-      _m2.makeBasis(wN, wU, new THREE.Vector3().crossVectors(wN, wU));
-      _m2.multiply(_m1.transpose());
-      const yawJitter = (rnd() - 0.5) * 0.3;
-      const qFinal = new THREE.Quaternion().setFromAxisAngle(_up, yawJitter).multiply(new THREE.Quaternion().setFromRotationMatrix(_m2));
-
-      // thrown in from the left; the roll axis stays aligned with the die's
-      // edges (so it rises on them believably), travel is perpendicular to it
-      const axis = new THREE.Vector3(0, 0, -1).applyAxisAngle(_up, yawJitter);
-      const dir = new THREE.Vector3(-axis.z, 0, axis.x);
-      const travel = 2.2 + rnd() * 0.8;
-
-      const { mats, topMat } = this.materialsFor(spec, opts.shapes ?? false, topIndex);
-      const mesh = new THREE.Mesh(this.geometry, mats);
-      const shadow = new THREE.Mesh(this.planeGeo, this.shadowMat.clone());
-      shadow.rotation.x = -Math.PI / 2;
-      shadow.renderOrder = 1;
-      const haloMat = new THREE.MeshBasicMaterial({
-        map: this.haloTex,
-        transparent: true,
-        depthWrite: false,
-        opacity: 0,
-        color: '#ffffff',
-      });
-      const halo = new THREE.Mesh(this.planeGeo, haloMat);
-      halo.rotation.x = -Math.PI / 2;
-      halo.position.set(final.x, 0.004, final.z);
-      halo.scale.setScalar(2.1);
-      halo.visible = false;
-      halo.renderOrder = 2;
-      this.scene.add(shadow, halo, mesh);
-
-      const delay = total ? i * 0.03 * (total / 0.9) : 0;
-      const die: Die = {
-        mesh,
-        shadow,
-        halo,
-        haloMat,
-        topMat,
-        topIndex,
-        final,
-        qFinal,
-        dir,
-        axis,
-        travel,
-        drop: 2.6 + rnd() * 0.8,
-        turns: (3 + Math.floor(rnd() * 3)) * (Math.PI / 2) + rnd() * 0.6,
-        yaw: (rnd() - 0.5) * 2.2,
-        delay,
-        dur: Math.max(0.001, total - delay),
-        tone: 'none',
-        glowStart: 0,
-        kind: spec.kind === 'rune' ? spec.side : 'd6',
-        bounces: 0,
-      };
+      const die = this.throwDie(spec, i, list.length, total, opts.shapes ?? false);
       this.dice.push(die);
       this.pose(die, total ? 0 : 1);
     });
@@ -606,6 +546,87 @@ export class DiceTray {
       this.pending = resolve;
       this.kick();
     });
+  }
+
+  /** One die of `count` thrown in a roll of `total` seconds (0: it lies there at once): where it comes to rest, and how it gets there. */
+  private throwDie(spec: DieSpec, i: number, count: number, total: number, shapes: boolean): Die {
+    const rnd = Math.random;
+    const rows = count <= 4 ? 1 : 2;
+    const perRow = Math.ceil(count / rows);
+    const row = Math.floor(i / perRow);
+    const inRow = row === rows - 1 ? count - row * perRow : perRow;
+    const col = i - row * perRow;
+    const final = new THREE.Vector3(
+      (col - (inRow - 1) / 2) * SPACING + (rnd() - 0.5) * 0.22 + (row % 2 ? 0.2 : -0.1),
+      HALF,
+      rows === 1 ? (rnd() - 0.5) * 0.25 : (row === 0 ? -0.82 : 0.82) + (rnd() - 0.5) * 0.18
+    );
+    const topIndex = pickSide(spec);
+    // chosen face up, small yaw jitter
+    const yawJitter = (rnd() - 0.5) * 0.3;
+    const qFinal = new THREE.Quaternion().setFromAxisAngle(_up, yawJitter).multiply(this.uprightTurn(topIndex));
+
+    // thrown in from the left; the roll axis stays aligned with the die's
+    // edges (so it rises on them believably), travel is perpendicular to it
+    const axis = new THREE.Vector3(0, 0, -1).applyAxisAngle(_up, yawJitter);
+    const dir = new THREE.Vector3(-axis.z, 0, axis.x);
+    const travel = 2.2 + rnd() * 0.8;
+
+    const { mats, topMat } = this.materialsFor(spec, shapes, topIndex);
+    const mesh = new THREE.Mesh(this.geometry, mats);
+    const shadow = new THREE.Mesh(this.planeGeo, this.shadowMat.clone());
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.renderOrder = 1;
+    const haloMat = new THREE.MeshBasicMaterial({
+      map: this.haloTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0,
+      color: '#ffffff',
+    });
+    const halo = new THREE.Mesh(this.planeGeo, haloMat);
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.set(final.x, 0.004, final.z);
+    halo.scale.setScalar(2.1);
+    halo.visible = false;
+    halo.renderOrder = 2;
+    this.scene.add(shadow, halo, mesh);
+
+    const delay = total ? i * 0.03 * (total / 0.9) : 0;
+    return {
+      mesh,
+      shadow,
+      halo,
+      haloMat,
+      topMat,
+      topIndex,
+      final,
+      qFinal,
+      dir,
+      axis,
+      travel,
+      drop: 2.6 + rnd() * 0.8,
+      turns: (3 + Math.floor(rnd() * 3)) * (Math.PI / 2) + rnd() * 0.6,
+      yaw: (rnd() - 0.5) * 2.2,
+      delay,
+      dur: Math.max(0.001, total - delay),
+      tone: 'none',
+      glowStart: 0,
+      kind: spec.kind === 'rune' ? spec.side : 'd6',
+      bounces: 0,
+    };
+  }
+
+  /** The turn that brings a side up, its glyph upright for the viewer. */
+  private uprightTurn(topIndex: number): THREE.Quaternion {
+    const n = NORMALS[topIndex];
+    const tu = this.faceUp[topIndex];
+    _m1.makeBasis(n, tu, new THREE.Vector3().crossVectors(n, tu));
+    const wN = _up;
+    const wU = new THREE.Vector3(0, 0, -1);
+    _m2.makeBasis(wN, wU, new THREE.Vector3().crossVectors(wN, wU));
+    _m2.multiply(_m1.transpose());
+    return new THREE.Quaternion().setFromRotationMatrix(_m2);
   }
 
   /**

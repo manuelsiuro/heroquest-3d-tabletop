@@ -203,7 +203,7 @@ export class TileOverlay {
       const x = i % this.b.w;
       const y = (i - x) / this.b.w;
       const p = tileToWorld(this.b, x, y);
-      // Float above standing water (y = 0.03 in board.ts) so highlights never clip underneath
+      // Float above standing water (y = 0.03 in boardFloor.ts) so highlights never clip underneath
       m.makeTranslation(p.x, 0.045, p.z);
       this.mesh.setMatrixAt(k, m);
       this.mesh.setColorAt(k, c);
