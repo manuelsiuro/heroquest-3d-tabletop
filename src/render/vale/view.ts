@@ -19,8 +19,8 @@ export interface View {
   readonly opened: boolean;
   /** A finger is down, or it still glides. */
   busy(): boolean;
-  /** Towards a point of the sheet. */
-  follow(at: Pt): void;
+  /** Towards a point of the sheet (`far`: from this far off). */
+  follow(at: Pt, far?: number): void;
   /** Close to a point between the company and somebody of a size (1: a person). */
   approach(at: Pt, size: number): void;
   /** Back from there to where it was. */
@@ -115,7 +115,8 @@ export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: num
       return opened;
     },
     busy: () => touches.size > 0 || AXES.some((a) => Math.abs(goal[a] - eye[a]) >= 0.0005),
-    follow(at) {
+    follow(at, far) {
+      if (far) goal.d = far;
       [goal.x, goal.z] = toWorld(...at);
       clampGoal();
     },

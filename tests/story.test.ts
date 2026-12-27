@@ -1,6 +1,7 @@
 // The people of Alderwick and Lastlight along the whole story: who stands where, what they say as the
 // chapters are won, what they are owed, and what becomes of the company's choices.
 import { describe, expect, it } from 'vitest';
+import { LEDGER_WAYS } from '../src/content/ending';
 import { FOLK_HOME, FOLK_IDS, folkFigure, type FolkId } from '../src/content/world/folk';
 import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
 import { PLACE_IDS, PLACES } from '../src/content/world/places';
@@ -67,6 +68,8 @@ function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice
     if (next < fights.length) facts = [...facts, `won:${PLACES[fights[next]].quest}`];
     else if (chapters < QUESTS.length) facts = [...facts, `won:${QUESTS[chapters++].id}`];
     else if (!fights.length) break;
+    // the last choice, some time after the king's fall
+    if (chapters === QUESTS.length && !facts.some((f) => f.startsWith('ledger:')) && roll(road) < 0.5) facts = [...facts, `ledger:${LEDGER_WAYS[int(road, LEDGER_WAYS.length)]}`];
     // whom the company met on the roads meanwhile, and what they told
     if (roll(road) < 0.5) facts = [...new Set([...facts, HEARSAY[int(road, HEARSAY.length)]])];
     if (roll(dice) < 0.7) visit();

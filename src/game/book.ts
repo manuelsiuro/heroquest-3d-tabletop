@@ -62,6 +62,12 @@ export function loadBook(): Book {
 }
 export const saveBook = (b: Book) => writeJSON(KEYS.book, b);
 
+/** Writes a deed earned outside a quest. */
+export function earnDeed(id: DeedId, now: number) {
+  const b = loadBook();
+  if (b.deeds[id] === undefined) saveBook({ ...b, deeds: { ...b.deeds, [id]: now } });
+}
+
 const findsOf = (party: readonly PartyHero[]): FindId[] => party.flatMap(({ finds }) => [...Object.values(finds.worn), ...finds.spare, ...finds.pack.map((p) => p.id)]);
 export const slainIn = (b: Book): number => Object.values(b.foes).reduce((n, k) => n + k, 0);
 export const kindsIn = (b: Book): number => Object.values(b.foes).filter((n) => n > 0).length;

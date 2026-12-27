@@ -23,6 +23,8 @@ import { questSeed } from './questSeed';
 export type Screen =
   | { id: 'title' }
   | { id: 'party' }
+  /** A new campaign's first pages. */
+  | { id: 'opening' }
   | { id: 'camp' }
   /** `back`: where the traders stand, if not at the camp: a village on the map. */
   | { id: 'market'; back?: 'vale' }
@@ -32,6 +34,8 @@ export type Screen =
   /** The scenarios, played from here to their end; `view`: what of them is up. */
   | { id: 'custom'; view: ScenarioView }
   | { id: 'descend'; questId: string; mutators?: DelveMutator[] }
+  /** The king has fallen: the last choice, or what it led to. */
+  | { id: 'ending' }
   | { id: 'journal' }
   | { id: 'daily' }
   | { id: 'game'; start: GameState; resume: QuestSave | null; key: number; day?: string; /** It is over and recorded, its last action still playing: the company as it set out. */ over?: { before: Campaign; written?: Written } }

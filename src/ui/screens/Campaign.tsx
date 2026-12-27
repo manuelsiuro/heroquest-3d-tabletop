@@ -22,6 +22,8 @@ export function CampaignScreen(props: {
   onMarket(): void;
   /** Out of the vaults, onto the vale's map (`to`: looking at this place). */
   onVale(to?: PlaceId): void;
+  /** The last choice once the king has fallen, and the ending to read again. */
+  onEnding(): void;
   onCampaign(c: Campaign): void;
   /** Opens the talent choice, while one waits. */
   onTalents?(): void;
@@ -94,7 +96,7 @@ export function CampaignScreen(props: {
   );
 
   const company = <CampCompany campaign={c} tall={tall} onMarket={props.onMarket} onCampaign={props.onCampaign} />;
-  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} />;
+  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onEnding={props.onEnding} />;
 
   if (tall)
     return (
