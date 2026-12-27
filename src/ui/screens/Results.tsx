@@ -1,26 +1,21 @@
 import { useEffect, useState } from 'react';
-import { findText } from '../findText';
 import { aftermath, questT } from '../text';
 import { paidReward } from '../../content/difficulty';
 import { questById } from '../../content/quests';
 import { parseDelveId } from '../../content/delve/spec';
 import { findsGained, pendingOffer, type Campaign } from '../../engine/campaign';
 import type { TrinketId } from '../../engine/types';
-import { bestMoments } from '../../engine/tally';
 import type { Written } from '../../game/book';
-import { DEED_ICON } from '../camp/deedIcons';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
 import { t, useLang } from '../../i18n';
 import { Icon, IconName } from '../forge/icons';
-import { FindArt } from '../forge/itemArt';
-import { FramedPortrait } from '../forge/parts';
 import { StatSocket } from '../forge/screen';
-import { TrinketBadge } from '../forge/trinket';
 import { TrinketOffer } from '../hud/TrinketOffer';
 import { SidequestChips, SidequestList } from '../hud/Sidequests';
 import { menuStage, useMenuStage, useShort } from '../stage/menuStage';
 import type { QuestEnd } from './game/useQuestPlay';
+import { BookGains, CompanyFeats, FindsGained } from './results/parts';
 
 /**
  * Back in the vault with the company: they cheer a victory; a defeat is met in silence. A trinket
@@ -99,7 +94,6 @@ export function Results({
     { icon: 'swords', label: t('result.slain'), value: end.stats.slain },
     { icon: 'skull', label: t('result.fallen'), value: end.stats.fallen },
   ];
-  const moments = bestMoments(end.tally);
   // a phone on its side: what happened on the left, what it brought on the right
   const sideways = short && !tall;
   const half = sideways ? 'flex min-w-0 flex-col items-center gap-1.5' : 'contents';
@@ -144,53 +138,14 @@ export function Results({
           )}
         </div>
         <div className={half}>
-          {written && (written.deeds.length > 0 || written.records.length > 0 || written.newFoes.length > 0) && (
-            <ul className="scroll-y pointer-events-auto flex max-h-[max(17vh,4.75rem)] flex-wrap justify-center gap-1.5">
-              {written.deeds.map((id) => (
-                <li key={id} className="f-socket anim-rise flex items-center gap-2 py-1.5 pr-3 pl-2 text-left" title={t(`deed.${id}.desc`)}>
-                  <Icon name={DEED_ICON[id]} size={20} className="text-[#ffcf7a]" />
-                  <span>
-                    <span className="f-kicker block !text-[0.66rem] max-sm:sr-only [@media(max-height:520px)]:sr-only">{t('result.deed')}</span>
-                    <span className="block font-display text-[0.82rem] leading-tight font-bold text-[#f0dcb4]">{t(`deed.${id}`)}</span>
-                  </span>
-                </li>
-              ))}
-              {written.records.filter((r) => r !== 'day').map((r) => (
-                <li key={r} className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#e8c27a]">
-                  <Icon name="crown" size={15} />
-                  {t(`result.record.${r}`)}
-                </li>
-              ))}
-              {written.newFoes.length > 0 && (
-                <li className="f-socket flex items-center gap-2 px-3 py-1.5 text-[0.82rem] text-[#cdbb98]" title={written.newFoes.map((m) => t(`monster.${m}`)).join(', ')}>
-                  <Icon name="book" size={15} />
-                  {t('result.newFoes', { n: written.newFoes.length })}
-                </li>
-              )}
-            </ul>
-          )}
+          {written && <BookGains written={written} />}
           {end.stats.loot > 0 && (
             <p className="-mt-1 flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000] [@media(max-height:520px)]:hidden">
               <Icon name="coin" size={12} className="text-[#d9a35a]" />
               {t('result.lootGold', { n: end.stats.loot })}
             </p>
           )}
-          {finds.length > 0 && (
-            <div className="pointer-events-auto w-full">
-              <h2 className="f-kicker mb-1">{t('result.finds')}</h2>
-              <ul className="scroll-y flex max-h-[19vh] flex-wrap justify-center gap-1.5">
-                {finds.map((id, i) => (
-                  <li key={`${id}${i}`} className="f-socket flex items-center gap-1.5 py-1 pr-2.5 pl-1 text-left" title={findText(id)}>
-                    <FindArt id={id} size={34} />
-                    <span className="font-display text-[0.78rem] leading-tight font-bold text-[#f0dcb4]">
-                      {t(`item.${id}.name`)}
-                      {i === 0 && id === prize && <span className="block text-[0.66rem] text-[#e8c27a]">{t('result.prize')}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          <FindsGained finds={finds} prize={prize} />
           {/* a delve floor's side quests, done or not (a written quest has none: no wrapper, no gap) */}
           {end.state.sidequests?.length ? (
             <>
@@ -202,26 +157,7 @@ export function Results({
               </div>
             </>
           ) : null}
-          <ul className={`flex ${sideways ? 'gap-1' : 'gap-2 sm:gap-3'}`}>
-            {campaign.party.map((p) => {
-              const h = end.state.heroes.find((hh) => hh.id === p.cls)!;
-              return (
-                <li key={p.cls} className={`flex w-[4.75rem] flex-col items-center gap-0.5 ${sideways ? '' : 'sm:w-[6.5rem]'}`}>
-                  <span className="relative flex">
-                    <FramedPortrait cls={p.cls} size={tall || sideways ? 46 : 54} dim={!h.alive} hot={end.won && h.alive} />
-                    {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 22 : 24} />}
-                  </span>
-                  <span className="f-num flex items-center gap-1 text-[0.8rem] text-[#e8c27a]">
-                    <Icon name="coin" size={11} />
-                    {day ? h.gold : p.gold}
-                  </span>
-                  {moments[p.cls] && <span className="text-[0.72rem] leading-tight text-balance text-[#e3d3b4] [text-shadow:0_1px_4px_#000] sm:text-[0.8rem]">{t(`feat.${moments[p.cls]!.feat}`, { n: moments[p.cls]!.n })}</span>}
-                  {/* a delve hero's level, carried down the stair */}
-                  {h.growth && <span className="f-num text-[0.72rem] leading-none text-[#cdbb98]">{t('xp.levelShort', { n: h.growth.level })}</span>}
-                </li>
-              );
-            })}
-          </ul>
+          <CompanyFeats end={end} party={campaign.party} ownGold={day !== undefined} tall={tall} sideways={sideways} />
         </div>
         <div className="pointer-events-auto col-span-2 flex flex-wrap justify-center gap-2 pt-1">
           {(!end.won || day) && (
