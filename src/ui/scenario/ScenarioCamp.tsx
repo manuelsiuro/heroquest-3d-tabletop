@@ -16,7 +16,7 @@ import { HeroTabs } from '../market/HeroBar';
 import { SpellBookButton } from '../market/SpellBook';
 import { Market } from '../screens/Market';
 import { useMenuStage, useShort } from '../stage/menuStage';
-import { Waiting } from './Waiting';
+import { Waiting } from '../camp/Waiting';
 import { said } from './words';
 
 export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: ScenarioPack; run: ScenarioRun; onChange(c: Campaign): void; onStart(): void; onBack(): void }) {

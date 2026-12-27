@@ -4,22 +4,22 @@ import { useEffect, useRef, useState } from 'react';
 import type { ScenarioPack } from '../../scenario/pack';
 import { activateCustomScenario, deactivateCustomScenario } from '../../scenario/customScenarios';
 import { questById } from '../../content/quests';
-import { devBridge } from '../../dev/bridge';
 import { newCampaign, resolvePendingTrinket, type Campaign } from '../../engine/campaign';
-import { villageSeed } from '../../engine/journey';
 import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, isCampaign, newRun, onPack, type ScenarioRun } from '../../scenario/run';
 import { createGame } from '../../engine/state';
 import type { GameState } from '../../engine/types';
 import { chapterStore, chapterUnderWay, forgetRun, loadChapter, loadRun, saveRun, type QuestSave } from '../../game/saves';
-import { keepOurs, onOtherTab } from '../../game/tabs';
+import { keepOurs } from '../../game/tabs';
 import { voice } from '../../game/voice';
 import { useLang } from '../../i18n';
 import { gameFigures } from '../../render/models';
+import { questSeed } from '../app/questSeed';
 import { FigureGate } from '../components/FigureGate';
+import { useOtherTab } from '../components/hooks';
 import { TabsModal } from '../components/TabsModal';
 import { ScenarioCamp } from '../scenario/ScenarioCamp';
 import { StoryPage } from '../scenario/StoryPage';
-import { Waiting } from '../scenario/Waiting';
+import { Waiting } from '../camp/Waiting';
 import { said } from '../scenario/words';
 import { questT } from '../text';
 import { CustomScenariosScreen } from './CustomScenarios';
@@ -117,16 +117,15 @@ export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /**
     setPlay({ ...play, run });
   };
 
-  const onTaken = useRef<() => void>(() => {});
-  onTaken.current = () => {
+  useOtherTab((what) => {
+    if (what !== 'scenario') return;
     if (at.id === 'list') return setListAt((n) => n + 1);
     if (view !== 'menu') return setTaken(true);
     // between two chapters everything is stored as it happens: the other tab's progress is simply shown
     const theirs = play && loadRun(play.pack.id);
     if (!play || !theirs || theirs.done.length !== play.run.done.length || chapterUnderWay(play.pack.id)) toList();
     else setPlay({ ...play, run: theirs });
-  };
-  useEffect(() => onOtherTab((what) => what === 'scenario' && onTaken.current()), []);
+  });
 
   let body: React.ReactNode = null;
   if (at.id === 'list' || !play) body = <CustomScenariosScreen key={listAt} mine={mine} selected={play?.pack.id} onBegin={begin} onPlay={playOne} onContinue={resume} onBack={onBack} />;
@@ -220,6 +219,5 @@ export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /**
 function newGame(pack: ScenarioPack, run: ScenarioRun, chapter: number): GameState {
   const c = run.campaign;
   const quest = questById(activateCustomScenario(pack, chapter));
-  const seed = (import.meta.env.DEV ? devBridge.takeSeed() : null) ?? (quest.peaceful ? villageSeed(c, quest.id) : (Date.now() & 0x7fffffff) ^ 0x5bd1e995);
-  return createGame(quest, c.party, seed, { difficulty: c.difficulty, blessing: c.blessing, facts: run.facts });
+  return createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, blessing: c.blessing, facts: run.facts });
 }
