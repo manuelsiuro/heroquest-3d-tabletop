@@ -49,8 +49,8 @@ export interface ValeMap {
   walk(from: PlaceId, to: PlaceId, part: 'all' | 'half' | 'rest'): Promise<void>;
   /** Whoever was met takes it well, or does not. */
   greet(well: boolean): void;
-  /** Brings a place to the middle of the free part of the view. */
-  focus(p: PlaceId): void;
+  /** Brings a place to the middle of the free part of the view (`far`: seen from this far off). */
+  focus(p: PlaceId, far?: number): void;
   /** All of the land at once, in this many pixels (with `survey`). */
   whole(w: number, h: number): void;
   /** Pixels of the view covered by panels, right and bottom (below 0: that much at the top). */
@@ -263,7 +263,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       if (reduced) view.follow(company.at);
       return there;
     },
-    focus: (p) => view.follow([PLACES[p].x, PLACES[p].y]),
+    focus: (p, far) => view.follow([PLACES[p].x, PLACES[p].y], far),
     whole: (w, h) => view.whole(w, h),
     inset(right, bottom) {
       if (right === padR && bottom === padB) return;

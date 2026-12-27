@@ -1,5 +1,4 @@
 import { paidReward } from '../../content/difficulty';
-import { QUESTS } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
 import { placeOf } from '../../engine/journey';
@@ -7,12 +6,13 @@ import type { QuestDef } from '../../engine/types';
 import { t } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { Icon } from '../forge/icons';
+import { EndingNote } from '../ending/EndingNote';
 import { chapterName } from '../text';
 import { CampDifficulty } from './DifficultyButton';
 import { QuestStatus } from './QuestPicker';
 
 /** The chosen chapter: its briefing, goal and reward, and how to set out. */
-export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale, onCampaign }: {
+export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale, onCampaign, onEnding }: {
   campaign: Campaign;
   quest: QuestDef;
   mark: QuestMark;
@@ -21,6 +21,7 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
   onStart(id: string): void;
   onVale(to?: PlaceId): void;
   onCampaign(c: Campaign): void;
+  onEnding(): void;
 }) {
   const open = mark !== 'locked';
   const done = mark === 'done';
@@ -28,7 +29,7 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
   return (
     <article className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
       <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-6 pb-2 sm:px-6 sm:pt-7 [@media(max-height:520px)]:gap-2 [@media(max-height:520px)]:pt-4">
-        {QUESTS.every((qq) => c.completed.includes(qq.id)) && <p className="text-[0.92rem] text-[#e8c27a]">{t('campaign.allDone')}</p>}
+        <EndingNote campaign={c} onEnding={onEnding} />
         <div>
           <p className="f-kicker flex flex-wrap items-center gap-2">
             {chapterName(q.order)} <QuestStatus mark={mark} />
