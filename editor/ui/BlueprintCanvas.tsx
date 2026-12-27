@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
-import { buildBoard, DIR_OF, EDGE_WALL } from '../../src/engine/board';
+import { buildBoard, DIR_OF, EDGE_WALL, furnitureTiles } from '../../src/engine/board';
 import { isStoryFoe, type Cast } from '../../src/engine/casting';
 import { DX, DY, type QuestDef, type SceneryDef } from '../../src/engine/types';
 import { castAt } from '../core/cast';
@@ -1166,8 +1166,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
         const wTiles = tool === 'furniture' ? toolOpts.furnitureW : tool === 'scenery' ? toolOpts.sceneryW : size;
         const hTiles = tool === 'furniture' ? toolOpts.furnitureH : tool === 'scenery' ? toolOpts.sceneryH : size;
         // (these have a brush of one, so they start at the tile itself)
-        const gx = hover.x + off;
-        const gy = hover.y + off;
+        const changed = tool === 'scenery' ? quest.scenery?.find((s) => furnitureTiles(s).some(([x, y]) => x === hover.x && y === hover.y)) : undefined;
+        const gx = (changed?.x ?? hover.x) + off;
+        const gy = (changed?.y ?? hover.y) + off;
         const needsFloor =
           tool !== 'paint' &&
           tool !== 'rect' &&
@@ -1176,8 +1177,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
           tool !== 'erase' &&
           tool !== 'scenery' &&
           tool !== 'eyedropper';
-        const plot = { kind: toolOpts.sceneryKind, x: gx, y: gy, w: wTiles, h: hTiles, face: toolOpts.sceneryFace };
-        let ok = tool !== 'scenery' || placeScenery(quest, gx, gy, plot.kind, plot) !== null;
+        const placed = tool === 'scenery' ? placeScenery(quest, hover.x, hover.y, toolOpts.sceneryKind, { w: toolOpts.sceneryW, h: toolOpts.sceneryH, face: toolOpts.sceneryFace }) : null;
+        let ok = tool !== 'scenery' || placed !== null;
         if (needsFloor) {
           for (let dy = 0; dy < hTiles; dy++) {
             for (let dx = 0; dx < wTiles; dx++) {
@@ -1236,8 +1237,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
           } else if (tool === 'folk') {
             const { color, short } = FOLK_CATALOG[toolOpts.folkId];
             drawVillager(ctx, gcx, gcy, z, color, short, false);
-          } else if (tool === 'scenery') {
-            drawScenery(ctx, plot, z, false);
+          } else if (placed) {
+            drawScenery(ctx, placed.quest.scenery![placed.index], z, false);
           } else if (tool === 'trader') {
             const t = TRADER_CATALOG[toolOpts.traderType];
             ctx.fillStyle = t.color;
@@ -1661,7 +1662,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     if (t) return TRADER_CATALOG[t.trader].label;
     const f = quest.folk?.find((o) => o.x === x && o.y === y);
     if (f) return FOLK_CATALOG[f.id].label;
-    const s = quest.scenery?.find((o) => x >= o.x && y >= o.y && x < o.x + (o.w ?? 1) && y < o.y + (o.h ?? 1));
+    const s = quest.scenery?.find((o) => furnitureTiles(o).some(([sx, sy]) => sx === x && sy === y));
     if (s) return SCENERY_CATALOG[s.kind].label;
     const c = (cast?.chests ?? quest.chests).find((o) => o.x === x && o.y === y);
     if (c) return ['Chest', ...(c.finds ?? []).map((id) => FIND_CATALOG[id].label)].join(', ');

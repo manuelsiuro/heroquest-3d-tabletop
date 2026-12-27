@@ -45,7 +45,7 @@ export function FolkCard({ q, index, edit, tools, pack, chapterIndex, editChapte
           <select className="ed-select" value={f.id} onChange={(e) => edit((q) => updateFolk(q, index, { id: e.target.value as FolkId }))}>
             {FOLK_IDS.map((id) => (
               <option key={id} value={id} disabled={id !== f.id && q.folk!.some((o) => o.id === id)}>
-                {FOLK_CATALOG[id].label}, {FOLK_CATALOG[id].title.toLowerCase()}
+                {FOLK_CATALOG[id].label}, {FOLK_CATALOG[id].title}
               </option>
             ))}
           </select>

@@ -127,7 +127,7 @@ const tidy = (s: SceneryDef): SceneryDef => {
   return next;
 };
 
-/** Stands a new piece with its corner on a tile, or changes the one that stands there. Null: no room. */
+/** Stands a new piece with its corner on a tile, or changes the one that stands there, where it stands. Null: no room. */
 export function placeScenery(
   q: QuestDef,
   x: number,
@@ -138,7 +138,8 @@ export function placeScenery(
   const list = q.scenery ?? [];
   const hit = list.findIndex((s) => furnitureTiles(s).some(([sx, sy]) => sx === x && sy === y));
   const index = hit < 0 ? list.length : hit;
-  const quest = standScenery(q, index, tidy({ kind, x, y, ...opts }));
+  const at = list[hit] ?? { x, y };
+  const quest = standScenery(q, index, tidy({ kind, x: at.x, y: at.y, ...opts }));
   return quest && { quest, index };
 }
 

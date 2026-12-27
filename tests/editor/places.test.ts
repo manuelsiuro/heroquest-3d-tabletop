@@ -103,9 +103,11 @@ describe('scenery', () => {
     expect(q.scenery).toEqual([{ kind: 'cottage', x: 5, y: 2, w: 3, h: 2, face: 'E' }]);
     expect([q.map[2].slice(5, 8), q.map[3].slice(5, 8)]).toEqual(['###', '###']);
     expect(badScenery(q)).toEqual([]);
-    expect(placeScenery(q, 4, 3, 'menhir', { w: 2 })).toBeNull();
+    expect(placeScenery(q, 4, 3, 'menhir', { w: 2 })).toBeNull(); // over the cottage
     expect(placeScenery(q, 1, 7, 'menhir')).toBeNull(); // the exit
     expect(placeScenery(q, 12, 8, 'inn', { w: 5, h: 4 })).toBeNull(); // off the map
+    // on one that stands: that one is changed, where it is
+    expect(placeScenery(q, 6, 3, 'tent')!.quest.scenery).toEqual([{ kind: 'tent', x: 5, y: 2 }]);
     // moved: the meadow closes behind it
     const moved = moveScenery(q, 0, 8, 5);
     expect(moved.map[2]).toBe('#............#');

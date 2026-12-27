@@ -110,8 +110,8 @@ function addWallFrame(parent: THREE.Group, withGap: boolean, owned: Owned): void
 }
 
 /** Floor slabs with the game's own stones: their tops at `top`, centred on (ox, oy). */
-function addFloor(parent: THREE.Group, biome: Biome, theme: RoomTheme, tiles: Array<[number, number]>, ox: number, oy: number, top: number, thick: number, owned: Owned): THREE.InstancedMesh {
-  const set = floorSet(floorKindOf(theme, biome), 256);
+function addFloor(parent: THREE.Group, biome: Biome, theme: RoomTheme, tiles: Array<[number, number]>, ox: number, oy: number, top: number, thick: number, owned: Owned, kind = floorKindOf(theme, biome)): THREE.InstancedMesh {
+  const set = floorSet(kind, 256);
   const mat = atlas(set.material.clone(), 2);
   const geo = new THREE.BoxGeometry(0.99, thick, 0.99);
   const floor = new THREE.InstancedMesh(geo, mat, tiles.length);
@@ -164,11 +164,11 @@ function rockPreview(biome: Biome): BuiltPreview {
 }
 
 /** Four floor tiles of a room or corridor, and its walls on two sides. */
-function surfacePreview(biome: Biome, theme: RoomTheme, walls: boolean): BuiltPreview {
+function surfacePreview(biome: Biome, theme: RoomTheme, walls: boolean, path = false): BuiltPreview {
   const root = new THREE.Group();
   const owned: Owned = [];
   const def = BIOME_DEFS[biome];
-  addFloor(root, biome, theme, [[0, 0], [1, 0], [0, 1], [1, 1]], 0.5, 0.5, 0.1, 0.1, owned);
+  addFloor(root, biome, theme, [[0, 0], [1, 0], [0, 1], [1, 1]], 0.5, 0.5, 0.1, 0.1, owned, path ? def.open?.trail : undefined);
   if (ROOM_THEMES[theme].water) addWater(root, 1.96, 1.96, 0.118, owned);
   if (walls) {
     const h = WALL_HEIGHT * wallScaleOf(biome);
@@ -314,7 +314,7 @@ export function buildPreview(spec: PreviewSpec, look: PreviewLook): BuiltPreview
   switch (spec.kind) {
     case 'surface':
       // no walls stand about open ground
-      return spec.target === 'rock' ? rockPreview(spec.biome) : surfacePreview(spec.biome, spec.target === 'room' ? spec.theme : 'corridor', look.walls && !isOpenAir(spec.biome));
+      return spec.target === 'rock' ? rockPreview(spec.biome) : surfacePreview(spec.biome, spec.target === 'room' ? spec.theme : 'corridor', look.walls && !isOpenAir(spec.biome), spec.target === 'path');
     case 'shape':
       return shapePreview(spec, look.walls);
     case 'door':
