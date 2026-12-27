@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { MAX_DEPTH, questDepth } from '../../../src/content/depth';
-import type { Biome, Objective, QuestDef } from '../../../src/engine/types';
+import type { Objective, QuestDef } from '../../../src/engine/types';
 import { BIOME_CATALOG, HABITAT_MIN_KINDS, habitatFits, OBJECTIVE_CATALOG } from '../../core/catalog';
 import { mapSize } from '../../core/grid';
 import { toggleHabitat, updateQuestSettings } from '../../core/ops';
+import { setPeaceful } from '../../core/places';
 import { ALL_BIOMES } from '../../core/types';
+import { isOpenAir } from '../../runtime/previewCatalog';
 import { FindPicker, FindRow, MonsterSelect } from '../Pickers';
 import { MapGeometryCard } from './MapGeometryCard';
 import { CheckField, type EditQuest, NumberField, TextField } from './fields';
@@ -60,7 +62,7 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
       <div className="ed-card">
         <div className="ed-card-title">Habitats ({q.habitats?.length ?? 0})</div>
         <div className="ed-hint">
-          Each game draws one or two of these, and their creatures hold most rooms. A foe alone in a corridor may become one of them too. Story foes, bosses and key carriers stay. None: every foe stays as placed.
+          Each game draws one or two of these, and their creatures hold most {isOpenAir(q.biome) ? 'bands (see a monster’s card)' : 'rooms'}. A foe alone in a corridor may become one of them too. Story foes, bosses and key carriers stay. None: every foe stays as placed.
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: '16.25rem', overflowY: 'auto' }}>
           {habitatFits(q).map((f) => {
@@ -105,22 +107,35 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
 
       <div className="ed-card">
         <div className="ed-card-title">Biome Setting</div>
-        <div className="ed-chip-grid">
-          {ALL_BIOMES.map((bid) => {
-            const b = BIOME_CATALOG[bid];
-            return (
-              <button
-                key={bid}
-                type="button"
-                className={`ed-chip ${q.biome === bid ? 'is-on' : ''}`}
-                title={b.summary}
-                onClick={() => edit((q) => ({ ...q, biome: bid as Biome }))}
-              >
-                <span className="ed-swatch" style={{ background: b.stone, borderColor: b.accent }} />
-                {b.label}
-              </button>
-            );
-          })}
+        {[false, true].map((open) => (
+          <div key={String(open)} role="group" aria-label={open ? 'Open air' : 'Underground'}>
+            <div className="ed-section-label">{open ? 'Open air' : 'Underground'}</div>
+            <div className="ed-chip-grid">
+              {ALL_BIOMES.filter((bid) => isOpenAir(bid) === open).map((bid) => {
+                const b = BIOME_CATALOG[bid];
+                return (
+                  <button
+                    key={bid}
+                    type="button"
+                    className={`ed-chip ${q.biome === bid ? 'is-on' : ''}`}
+                    aria-pressed={q.biome === bid}
+                    title={b.summary}
+                    onClick={() => edit((q) => ({ ...q, biome: bid }))}
+                  >
+                    <span className="ed-swatch" style={{ background: b.stone, borderColor: b.accent }} />
+                    {b.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+        {isOpenAir(q.biome) && <div className="ed-hint">Under the open sky, rock is trees, cliffs or broken houses, and corridors are open ground. Paint paths, group foes in bands, and stand houses on the rock.</div>}
+        <CheckField label="Peaceful place" checked={Boolean(q.peaceful)} onChange={(on) => edit((q) => setPeaceful(q, on))} />
+        <div className="ed-hint">
+          {q.peaceful
+            ? 'No foes, triggers, events or wanderer, and all of it is in sight. The company talks, trades and leaves: by the way out, or from anywhere with “Take your leave”. Either way the chapter is done.'
+            : 'Tick for a village to walk through: people to meet, nobody to fight.'}
         </div>
       </div>
 
@@ -128,13 +143,13 @@ export function QuestTab({ q, edit }: { q: QuestDef; edit: EditQuest }) {
         <div className="ed-card-title">Objective</div>
         <label className="ed-field">
           <span className="ed-label">Goal Type</span>
-          <select className="ed-select" value={obj.kind} onChange={(e) => setObjectiveKind(e.target.value as Objective['kind'])}>
+          <select className="ed-select" value={obj.kind} disabled={q.peaceful && obj.kind === 'escape'} onChange={(e) => setObjectiveKind(e.target.value as Objective['kind'])}>
             {(Object.keys(OBJECTIVE_CATALOG) as Array<Objective['kind']>).map((k) => (
               <option key={k} value={k}>{OBJECTIVE_CATALOG[k].label}</option>
             ))}
           </select>
         </label>
-        <div style={{ fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>{OBJECTIVE_CATALOG[obj.kind].desc}</div>
+        <div style={{ fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>{q.peaceful ? 'A peaceful place is over when the company leaves it.' : OBJECTIVE_CATALOG[obj.kind].desc}</div>
         {(obj.kind === 'slay' || obj.kind === 'slayEscape') && (
           <TextField label="Target Monster ID" options={monsterIds} value={obj.target} onChange={(text) => edit((q) => ({ ...q, objective: { kind: obj.kind, target: text } }), 'quest:objTarget')} />
         )}

@@ -123,11 +123,11 @@ describe('the story in a file', () => {
   });
 
   it.each([
-    [{ nobody: [] }, 'talks, villager: unknown "nobody"'],
+    [{ nobody: [] }, 'talks: unknown "nobody"'],
     [{ constructor: [] }, 'unknown "constructor"'],
     [[], 'talks must be a table'],
     [{ pell: {} }, 'talks pell must be a list'],
-    [{ pell: [{ id: 'a' }] }, 'talks pell: line 1: replies must be a list'],
+    [{ pell: [{ id: 'a' }] }, 'talks pell: step 1: replies must be a list'],
     [{ pell: [{ id: 'a', replies: [] }, { id: 'a', replies: [] }] }, 'two lines are named "a"'],
     [{ pell: [{ id: 'a', when: { has: 'x' }, replies: [] }] }, 'has must be a list'],
     [{ pell: [{ id: 'a', replies: [{ id: 'r', gold: -5 }] }] }, 'gold must be a whole number'],

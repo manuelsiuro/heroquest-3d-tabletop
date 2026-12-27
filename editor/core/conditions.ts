@@ -1,24 +1,12 @@
 // The facts a campaign's chapters may ask for (`ScenarioChapter.when`), where each comes from, and whether a
 // condition can hold when its chapter's turn comes.
 
-import { TALKS } from '../../src/content/world/talks';
 import { holds } from '../../src/engine/folk';
-import type { QuestDef } from '../../src/engine/types';
+import { factsSaid } from './facts';
 import type { ScenarioChapter, ScenarioPack } from './types';
 
 const WON = 'won:';
 export const wonFact = (id: string) => `${WON}${id}`;
-
-/** The facts the answers given in a quest's conversations add: its own conversations, or the vale's for a villager who has none. */
-export function saidFacts(q: QuestDef): string[] {
-  const out = new Set<string>();
-  for (const { id } of q.folk ?? [])
-    for (const node of q.talks?.[id] ?? TALKS[id] ?? [])
-      for (const r of node.replies)
-        // a blessing is spent at once, it is nothing the company remembers
-        for (const f of r.facts ?? []) if (!f.startsWith('bless:')) out.add(f);
-  return [...out];
-}
 
 export interface KnownFact {
   fact: string;
@@ -38,7 +26,7 @@ export function knownFacts(pack: ScenarioPack): KnownFact[] {
   };
   pack.chapters.forEach((c, i) => {
     add(wonFact(c.quest.id), i, false);
-    for (const f of saidFacts(c.quest)) add(f, i, true);
+    for (const f of factsSaid(c.quest)) add(f, i, true);
   });
   return [...out.values()];
 }
@@ -46,7 +34,7 @@ export function knownFacts(pack: ScenarioPack): KnownFact[] {
 /** What a fact says, in words: the chapter won, or where it is said. */
 export function factLabel(pack: ScenarioPack, fact: string): string {
   if (!fact.startsWith(WON)) {
-    const at = pack.chapters.findIndex((c) => saidFacts(c.quest).includes(fact));
+    const at = pack.chapters.findIndex((c) => factsSaid(c.quest).includes(fact));
     return at < 0 ? fact : `${fact} (said in chapter ${at + 1})`;
   }
   const i = pack.chapters.findIndex((c) => wonFact(c.quest.id) === fact);
@@ -70,7 +58,7 @@ const MOST_FACTS = 12;
 export function pathOf(pack: ScenarioPack, answered: ReadonlySet<string>): number[] {
   const facts: string[] = [];
   const path: number[] = [];
-  const said = pack.chapters.map((c) => saidFacts(c.quest));
+  const said = pack.chapters.map((c) => factsSaid(c.quest));
   // each chapter's turn comes once: one whose condition does not hold then is passed over
   pack.chapters.forEach((c, i) => {
     if (!holds(c.when, facts)) return;

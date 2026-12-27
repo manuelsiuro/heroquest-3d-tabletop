@@ -1,7 +1,7 @@
 // The eyedropper: the tool, and its settings, that would make what stands on a tile.
 
 import type { QuestDef } from '../../src/engine/types';
-import { MONSTER_CATALOG, TRADER_CATALOG } from './catalog';
+import { FOLK_CATALOG, MONSTER_CATALOG, SCENERY_CATALOG, TRADER_CATALOG } from './catalog';
 import { isRoomChar } from './grid';
 import { entitiesAtTile } from './ops';
 import { terrainMapFromQuest } from './terrain';
@@ -17,7 +17,7 @@ function sampleObject(q: QuestDef, hit: Selection): Sample | null {
   switch (hit.kind) {
     case 'monster': {
       const m = q.monsters[hit.index];
-      return { tool: 'monster', opts: { monsterType: m.type, monsterBoss: Boolean(m.boss), monsterFixed: Boolean(m.fixed), monsterKey: m.key }, label: MONSTER_CATALOG[m.type].label };
+      return { tool: 'monster', opts: { monsterType: m.type, monsterBoss: Boolean(m.boss), monsterFixed: Boolean(m.fixed), monsterKey: m.key, monsterBand: m.band ?? '' }, label: MONSTER_CATALOG[m.type].label };
     }
     case 'furniture': {
       const f = q.furniture[hit.index];
@@ -30,6 +30,14 @@ function sampleObject(q: QuestDef, hit: Selection): Sample | null {
     case 'trader': {
       const { trader } = q.traders![hit.index];
       return { tool: 'trader', opts: { traderType: trader }, label: TRADER_CATALOG[trader].label };
+    }
+    case 'folk': {
+      const { id } = q.folk![hit.index];
+      return { tool: 'folk', opts: { folkId: id }, label: FOLK_CATALOG[id].label };
+    }
+    case 'scenery': {
+      const s = q.scenery![hit.index];
+      return { tool: 'scenery', opts: { sceneryKind: s.kind, sceneryW: s.w ?? 1, sceneryH: s.h ?? 1, sceneryFace: s.face ?? 'S' }, label: SCENERY_CATALOG[s.kind].label };
     }
     case 'trap': {
       const { type } = q.traps[hit.index];
@@ -65,6 +73,6 @@ export function sampleTile(q: QuestDef, x: number, y: number): Sample {
   const terrain = terrainMapFromQuest(q).get(`${x},${y}`);
   if (terrain) return { tool: 'terrain', opts: { terrainType: terrain }, label: `${terrain} terrain` };
   const ch = q.map[y]?.[x] ?? '#';
-  const opts: Partial<ToolOptions> = isRoomChar(ch) ? { paintTarget: 'room', roomLetter: ch, roomTheme: q.themes[ch] ?? 'hall' } : { paintTarget: ch === '.' ? 'corridor' : 'rock' };
+  const opts: Partial<ToolOptions> = isRoomChar(ch) ? { paintTarget: 'room', roomLetter: ch, roomTheme: q.themes[ch] ?? 'hall' } : { paintTarget: ch === '.' ? 'corridor' : ch === ',' ? 'path' : 'rock' };
   return { tool: 'paint', opts, label: `tile "${ch}"` };
 }

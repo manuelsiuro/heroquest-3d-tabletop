@@ -9,7 +9,8 @@ import type { MonsterType, PartyHero } from '../../src/engine/types';
 import { kitFor, playQuest } from '../../tests/bot';
 import { betweenQuests, findsOf, noLog } from '../../tests/botCamp';
 import { nextChapter } from '../core/campaign';
-import { saidFacts, wonFact } from '../core/conditions';
+import { wonFact } from '../core/conditions';
+import { factsSaid } from '../core/facts';
 import { mapSize } from '../core/grid';
 import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
 import { registerEditorQuest } from './questRegistry';
@@ -61,7 +62,7 @@ export function startingCompany(pack: ScenarioPack, preset: PartyPreset, seed: n
 }
 
 /** The answers a chapter's people may be given, among those asked for. */
-const answersIn = (c: ScenarioChapter, said: readonly string[]) => saidFacts(c.quest).filter((f) => said.includes(f));
+const answersIn = (c: ScenarioChapter, said: readonly string[]) => factsSaid(c.quest).filter((f) => said.includes(f));
 
 /** After a chapter is won: its rewards, its facts and, if there is one, the camp (stocked for the chapter to come). */
 export function afterWin(c: Campaign, end: Parameters<typeof finishQuest>[1], reward: number, camp: { depth: number } | null): Campaign {

@@ -23,10 +23,16 @@ const BASE_OPTS: ToolOptions = {
   monsterType: 'orc',
   monsterBoss: true,
   monsterFixed: false,
+  monsterBand: '',
   chestGold: 50,
   chestKind: 'ornate',
   chestBounty: false,
   traderType: 'jeweller',
+  folkId: 'reeve',
+  sceneryKind: 'inn',
+  sceneryW: 5,
+  sceneryH: 4,
+  sceneryFace: 'E',
   furnitureType: 'table',
   furnitureW: 2,
   furnitureH: 1,
@@ -48,8 +54,8 @@ const NON_3D_TOOLS: ToolId[] = [
 ];
 
 describe('editor/runtime/previewCatalog', () => {
-  it('identifies all 18 3D-model tools (including triggerSpawn) and excludes 3 non-3D tools', () => {
-    expect(MODEL_PREVIEW_TOOLS).toHaveLength(18);
+  it('identifies all 20 3D-model tools (including triggerSpawn) and excludes 3 non-3D tools', () => {
+    expect(MODEL_PREVIEW_TOOLS).toHaveLength(20);
     for (const t of MODEL_PREVIEW_TOOLS) {
       expect(hasModelPreview(t)).toBe(true);
       const spec = resolvePreviewSpec(t, BASE_OPTS, 'catacomb');

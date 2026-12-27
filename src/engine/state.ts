@@ -151,8 +151,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     ...(diff !== 'standard' ? { difficulty: diff } : {}),
     ...(muts ? { mutators: muts } : {}),
     ...(opts?.blessing ? { blessing: opts.blessing } : {}),
-    // what is said on the board is remembered: in the vale, and in a scenario with people of its own
-    ...(quest.world || quest.folk || quest.talks ? { facts: [...(opts?.facts ?? [])] } : {}),
+    // what the company knows: where somebody may speak of it
+    ...(quest.world || quest.folk?.length || quest.talks ? { facts: [...(opts?.facts ?? [])] } : {}),
     ...(quest.world ? { hour: opts?.hour ?? 1 } : {}),
   };
   s.deck = treasureDeck(s);

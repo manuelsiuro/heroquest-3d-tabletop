@@ -2,20 +2,23 @@
 
 import type { TraderId } from '../../src/content/traders';
 import type { Condition, FolkId } from '../../src/content/world/folk';
-import type {
-  Biome,
-  ChestKind,
-  DoorDef,
-  FurnitureType,
-  KeyColor,
-  MonsterType,
-  PieceType,
-  PropType,
-  QuestDef,
-  RoomShape,
-  Terrain,
-  Theme,
-  TrapType,
+import {
+  BIOMES,
+  type Biome,
+  type ChestKind,
+  type DoorDef,
+  type FurnitureType,
+  type KeyColor,
+  type MonsterType,
+  type PieceType,
+  type PropType,
+  type QuestDef,
+  type RoomShape,
+  type SceneryDef,
+  type SceneryKind,
+  type Terrain,
+  type Theme,
+  type TrapType,
 } from '../../src/engine/types';
 
 export interface LocaleText {
@@ -80,7 +83,11 @@ export interface ScenarioPack {
 /** Tiles a map may be wide or tall. */
 export const MAP_MAX = 256;
 
-export type PaintTarget = 'rock' | 'corridor' | 'room';
+/** Tiles a piece of scenery may be wide or deep. */
+export const SCENERY_MAX = 12;
+
+/** `path`: a corridor (open ground) that shows a trodden path. */
+export type PaintTarget = 'rock' | 'corridor' | 'path' | 'room';
 
 export type ToolId =
   | 'select'
@@ -94,6 +101,8 @@ export type ToolId =
   | 'monster'
   | 'chest'
   | 'trader'
+  | 'folk'
+  | 'scenery'
   | 'furniture'
   | 'trap'
   | 'prop'
@@ -123,10 +132,17 @@ export interface ToolOptions {
   /** A story foe: the same in every game. */
   monsterFixed: boolean;
   monsterKey?: KeyColor;
+  /** On open ground, the band it is drawn with; empty: none. */
+  monsterBand: string;
   chestGold: number;
   chestKind?: ChestKind;
   chestBounty: boolean;
   traderType: TraderId;
+  folkId: FolkId;
+  sceneryKind: SceneryKind;
+  sceneryW: number;
+  sceneryH: number;
+  sceneryFace: NonNullable<SceneryDef['face']>;
   furnitureType: FurnitureType;
   furnitureW: number;
   furnitureH: number;
@@ -150,6 +166,8 @@ export type Selection =
   | { kind: 'monster'; index: number }
   | { kind: 'chest'; index: number }
   | { kind: 'trader'; index: number }
+  | { kind: 'folk'; index: number }
+  | { kind: 'scenery'; index: number }
   | { kind: 'furniture'; index: number }
   | { kind: 'trap'; index: number }
   | { kind: 'prop'; index: number }
@@ -199,6 +217,9 @@ export type QuickFixId =
   | 'assign-missing-boss-id'
   | 'clear-chasm-conflicts'
   | 'move-traders'
+  | 'move-folk'
+  | 'settle-scenery'
+  | 'peaceful-rules'
   | 'drop-unfit-habitats';
 
 /** Where in the story workspace: a villager's talk (and one of its lines), or the table of texts (looking for a key). */
@@ -224,18 +245,7 @@ export interface ResizeAnchorOpt {
   anchor: 'nw' | 'center' | 'se';
 }
 
-export const ALL_BIOMES: readonly Biome[] = [
-  'gate',
-  'catacomb',
-  'mine',
-  'forge',
-  'flooded',
-  'throne',
-  'graveyard',
-  'cavern',
-  'sunken',
-  'ruin',
-];
+export const ALL_BIOMES: readonly Biome[] = BIOMES;
 
 export const ALL_THEMES: readonly Theme[] = [
   'hall',

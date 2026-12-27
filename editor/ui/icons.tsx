@@ -34,6 +34,8 @@ export type EdIconName =
   | 'monster'
   | 'chest'
   | 'trader'
+  | 'folk'
+  | 'scenery'
   | 'cast'
   | 'furniture'
   | 'trap'
@@ -98,6 +100,8 @@ const PATHS: Record<EdIconName, ReactNode> = {
     </>
   ),
   trader: <path d="M8 8a4 4 0 0 1 8 0M7 8h10l2 12H5L7 8zM12 12v4M10.5 13h3M10.5 15.5h3" />,
+  folk: <path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-4 2.5-6 6-6s6 2 6 6M15 5h6v5h-3l-2 2v-2h-1" />,
+  scenery: <path d="M3 12l9-7 9 7M5.5 10.5V20h13v-9.5M10 20v-5h4v5M16 8V4.5h2v5" />,
   cast: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="3" />

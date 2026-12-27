@@ -30,6 +30,7 @@ export function PlaytestModal({
   defaultPreset,
   initialSeed = 42,
   initialFinds = true,
+  facts,
   onClose,
 }: {
   chapter: ScenarioChapter;
@@ -39,6 +40,8 @@ export function PlaytestModal({
   initialSeed?: number;
   /** The heroes keep the finds of their kit, as in the balance simulator. */
   initialFinds?: boolean;
+  /** What the company may know from the chapters before this one. */
+  facts: readonly string[];
   onClose(): void;
 }) {
   /** The chapter being played, and what the company brings to it. */
@@ -49,6 +52,7 @@ export function PlaytestModal({
   const [preset, setPreset] = useState<PartyPreset>(defaultPreset);
   const [seed, setSeed] = useState(initialSeed);
   const [finds, setFinds] = useState(initialFinds);
+  const [knows, setKnows] = useState(true);
   const [runKey, setRunKey] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +127,7 @@ export function PlaytestModal({
     regRef.current = reg;
     const begin = async () => {
       const company = leg.company ?? { ...newCampaign(), party: partyForPreset(preset, chapter.quest.order, seedRef.current, finds) };
-      const game = createGame(reg.quest, company.party, seedRef.current, { blessing: company.blessing, facts: leg.facts });
+      const game = createGame(reg.quest, company.party, seedRef.current, { blessing: company.blessing, facts: run ? leg.facts : knows ? [...facts] : [] });
       setStart(game);
       setCampaign(company);
       await loadFigures(gameFigures(game));
@@ -142,7 +146,7 @@ export function PlaytestModal({
       regRef.current = null;
       setSandbox(false);
     };
-  }, [leg, chapter, preset, finds, runKey]);
+  }, [leg, chapter, preset, finds, facts, knows, runKey]);
 
   /** The chapter after a victory, or null at the end; what the game's people said counts too. */
   const nextLeg = () => {
@@ -207,6 +211,12 @@ export function PlaytestModal({
           Finds
           <input type="checkbox" checked={finds} onChange={(e) => setFinds(e.target.checked)} />
         </label>}
+        {!run && facts.length > 0 && (chapter.quest.folk || chapter.quest.talks) && (
+          <label className="ed-check" style={{ fontSize: '0.6875rem' }} title="On: every chapter before this one is won, and all that can be said there was said. Off: nothing was.">
+            Past known
+            <input type="checkbox" checked={knows} onChange={(e) => setKnows(e.target.checked)} />
+          </label>
+        )}
         <label style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: '0.6875rem', color: 'var(--ed-text-3)' }}>
           Seed
           <input

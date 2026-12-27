@@ -1,7 +1,9 @@
 import { FINDS } from '../content/finds/finds';
 import { HABITATS } from '../content/bestiary/habitats';
 import { MAX_DEPTH } from '../content/depth';
+import { FOLK_IDS } from '../content/world/folk';
 import { PLACES } from '../content/world/places';
+import { TALKS } from '../content/world/talks';
 import { TRADERS } from '../content/traders';
 import { MONSTERS } from '../content/monsters';
 import { SOLID_PIECE } from '../content/pieces';
@@ -9,8 +11,11 @@ import { Board, buildBoard, DIR_OF, EDGE_OPEN, EDGE_WALL, furnitureTiles, inside
 import { ITEMS } from '../content/items';
 import { BIOMES, CHEST_KINDS, ChestDef, DX, DY, KEY_COLORS, KeyColor, OBJECTIVE_NEEDS_EXIT, QuestDef, ROOM_SHAPES, SIDEQUEST_KINDS, TERRAINS, VALUABLES } from './types';
 
-/** The facts only a quest gives: what may bring a villager onto a board (a word said there may not, their figure would not be loaded). */
+/** The facts only a quest gives: what may bring a villager onto a board of the vale (a word said there may not, their figure would not be loaded). */
 const FOUGHT = new Set(Object.values(PLACES).flatMap((p) => (p.quest ?? p.story ? [`won:${p.quest ?? p.story}`] : [])));
+
+/** The facts the people of a scenario's board give by their own words there. */
+const saidOn = (q: QuestDef) => new Set((q.folk ?? []).flatMap((f) => (q.talks?.[f.id] ?? TALKS[f.id] ?? []).flatMap((n) => n.replies.flatMap((r) => r.facts ?? []))));
 
 /**
  * Checks a quest's data. Returns a list of problems (empty when valid):
@@ -30,7 +35,8 @@ const FOUGHT = new Set(Object.values(PLACES).flatMap((p) => (p.quest ?? p.story 
  * that door; a key lies on a tile of its own, never on terrain.
  * Chests hold known consumables, valuables and finds, gold and traps of whole numbers, a lock only
  * on a strongbox, gear only on a rack. Every monster kind, habitat, trader and prize exists, and
- * each trader stands where a hero can reach them; so does each villager, and only a quest won brings one there.
+ * each trader stands where a hero can reach them; so does each villager, there once at most. In the vale only a
+ * quest won brings one there; in a scenario any fact may, but for those said on that very board.
  */
 export function validateQuest(q: QuestDef): string[] {
   const errs: string[] = [];
@@ -242,9 +248,17 @@ export function validateQuest(q: QuestDef): string[] {
     if (!TRADERS[t.trader]) errs.push(`unknown trader ${String(t.trader)}`);
     if (!touchable(t.x, t.y, reach)) errs.push(`trader ${t.trader} cannot be reached`);
   }
+  const said = saidOn(q);
+  const met = new Set<string>();
   for (const f of q.folk ?? []) {
+    if (!FOLK_IDS.includes(f.id)) errs.push(`unknown villager ${String(f.id)}`);
+    if (met.has(f.id)) errs.push(`villager ${f.id} stands here twice`);
+    met.add(f.id);
     if (!touchable(f.x, f.y, reach)) errs.push(`villager ${f.id} cannot be reached`);
-    for (const fact of [...(f.when?.has ?? []), ...(f.when?.not ?? [])]) if (!FOUGHT.has(fact)) errs.push(`villager ${f.id} waits for ${fact}, which no quest gives`);
+    for (const fact of [...(f.when?.has ?? []), ...(f.when?.not ?? [])]) {
+      if (q.world && !FOUGHT.has(fact)) errs.push(`villager ${f.id} waits for ${fact}, which no quest gives`);
+      if (!q.world && said.has(fact)) errs.push(`villager ${f.id} waits for ${fact}, which is said on this very board`);
+    }
   }
   if (q.peaceful && (q.monsters.length || q.triggers?.length)) errs.push('a peaceful place has foes');
   for (const h of q.habitats ?? []) if (!HABITATS[h]) errs.push(`unknown habitat ${String(h)}`);

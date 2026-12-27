@@ -38,6 +38,12 @@ const CASTING = { share: 0.85, room: [1.2, 1.8, 2.5], corridor: 1.4, wanderer: 1
 /** A monster every game of the quest has. */
 const story = (m: MonsterPlacement) => Boolean(m.fixed || m.boss || m.key || m.id || m.name);
 
+/** The room, or on open ground the band, whose foes are drawn together with this one; '.' for one that stands alone in a corridor or on a path. */
+export function bandOf(q: QuestDef, m: MonsterPlacement): string {
+  const tile = m.band ?? q.map[m.y]?.[m.x] ?? '.';
+  return tile === ',' ? '.' : tile;
+}
+
 export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number): Cast {
   const r = rng(hashStr(`${q.id}:${seed}:cast`));
   const depth = questDepth(q);
@@ -55,7 +61,7 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   const monsters = q.monsters.map((m) => ({ ...m }));
   let habitats = q.habitats ?? [];
   if (written && habitats.length) {
-    const room = (m: MonsterPlacement) => (story(m) ? '.' : (m.band ?? q.map[m.y][m.x]));
+    const room = (m: MonsterPlacement) => (story(m) ? '.' : bandOf(q, m));
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
     habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, room: CASTING.room[depth], later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
