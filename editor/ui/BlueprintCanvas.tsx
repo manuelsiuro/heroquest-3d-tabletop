@@ -45,6 +45,8 @@ export interface BlueprintHandle {
   here(): Tile;
   /** Breaks off a line, a measure or a drag; false when there was none. */
   cancel(): boolean;
+  /** The middle of the view in tiles, and pixels a tile. */
+  camera(): { x: number; y: number; zoom: number };
 }
 
 /** What the workspace adds to the map: the piece in hand, what is hidden, and what the wider gestures do. */
@@ -310,7 +312,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     drawRef.current();
   }, []);
 
-  useImperativeHandle(props.ref, () => ({ fit, focusTile, zoomTo, zoomStep, pan, here, cancel: () => gestures.cancel() }), [fit, focusTile, zoomTo, zoomStep, pan, here, gestures]);
+  useImperativeHandle(props.ref, () => ({ fit, focusTile, zoomTo, zoomStep, pan, here, cancel: () => gestures.cancel(), camera: () => ({ ...camRef.current }) }), [fit, focusTile, zoomTo, zoomStep, pan, here, gestures]);
 
   // Fit ONLY on chapter/pack/dimension change (fitKey), never while typing quest.id
   const lastFitKeyRef = useRef<string>('');
@@ -371,6 +373,9 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
     const b = board;
     const cam = camRef.current;
+    // the map cannot be lost out of view
+    cam.x = Math.max(0, Math.min(mapW, cam.x));
+    cam.y = Math.max(0, Math.min(mapH, cam.y));
     const z = cam.zoom;
     const ox = vw / 2 - cam.x * z;
     const oy = vh / 2 - cam.y * z;
@@ -1408,6 +1413,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
   const waiting = useRef<React.PointerEvent<HTMLCanvasElement> | null>(null);
   const pair = useRef<{ x: number; y: number; d: number } | null>(null);
   const holding = useRef(0);
+  const heldStill = useRef(false);
   useEffect(() => () => clearTimeout(holding.current), []);
   const middle = () => {
     const [a, b] = [...fingers.current.values()];
@@ -1429,6 +1435,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
       if (!pickMode && !work.held)
         holding.current = window.setTimeout(() => {
           waiting.current = null;
+          heldStill.current = true;
           gestures.menu({ ...toTile(e.clientX, e.clientY), clientX: e.clientX, clientY: e.clientY });
         }, HOLD_MS);
       return;
@@ -1736,6 +1743,11 @@ export function BlueprintCanvas(props: BlueprintProps) {
           setHoverTile(null);
           drawRef.current();
         }}
+        onTouchEnd={(e) => {
+          // the browser's own click would fall on the menu just opened under the finger
+          if (heldStill.current) e.preventDefault();
+          heldStill.current = false;
+        }}
         onContextMenu={(e) => e.preventDefault()}
       />
 
@@ -1787,7 +1799,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
         </div>
       </div>
 
-      {work.minimap && <MiniMap ref={miniRef} quest={quest} onCentre={(x, y) => pan(x - camRef.current.x, y - camRef.current.y)} />}
+      {work.minimap && Math.max(mapW, mapH) > 32 && <MiniMap ref={miniRef} quest={quest} onCentre={(x, y) => pan(x - camRef.current.x, y - camRef.current.y)} />}
 
       {/* Pick-on-map banner */}
       {pickMode && (

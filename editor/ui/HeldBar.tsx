@@ -11,6 +11,7 @@ export function HeldBar({ studio }: { studio: MapStudio }) {
   const { held } = studio;
   if (!held) return null;
   const { w, h } = mapSize(held.fragment.quest);
+  const hasFloor = held.fragment.quest.map.some((r) => /[^ #]/.test(r));
   return (
     <div className="ed-held" role="toolbar" aria-label="The piece in hand">
       <span className={held.misfit ? 'is-bad' : ''} role="status" title={pieceSummary(held.fragment)}>
@@ -26,9 +27,9 @@ export function HeldBar({ studio }: { studio: MapStudio }) {
         <button type="button" className={`ed-btn ed-btn-sm ${held.over ? 'is-on' : ''}`} aria-pressed={held.over} title="What is under it gives way" onClick={() => studio.setHeldOption({ over: !held.over })}>
           Overwrite
         </button>
-        <button type="button" className={`ed-btn ed-btn-sm ${held.join ? 'is-on' : ''}`} aria-pressed={held.join} title="Dig a corridor to the rest of the map when nothing leads to it" onClick={() => studio.setHeldOption({ join: !held.join })}>
+        {hasFloor && <button type="button" className={`ed-btn ed-btn-sm ${held.join ? 'is-on' : ''}`} aria-pressed={held.join} title="Dig a corridor to the rest of the map when nothing leads to it" onClick={() => studio.setHeldOption({ join: !held.join })}>
           Dig a Way
-        </button>
+        </button>}
         <button type="button" className="ed-btn ed-btn-sm ed-btn-primary" disabled={Boolean(held.misfit)} title={titleOf('place')} onClick={() => studio.putDown()}>
           Place
         </button>

@@ -52,7 +52,7 @@
 .ed-held {
   position: absolute;
   left: 50%;
-  bottom: 2.5rem;
+  top: 4.25rem;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -303,6 +303,7 @@
 .ed-tool-help {
   margin: 0;
   padding-left: 1rem;
+  list-style: disc;
   color: var(--ed-text-2);
   font-size: 0.71875rem;
   line-height: 1.5;

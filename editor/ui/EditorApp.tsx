@@ -1,6 +1,6 @@
 // Main Ashen Vaults Level Editor & Scenario Studio workspace.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
 import { castOf } from '../core/cast';
 import { MONSTER_CATALOG } from '../core/catalog';
@@ -150,7 +150,7 @@ const narrow = () => matchMedia('(max-width: 760px)').matches;
 export function EditorApp() {
   const initialPrefs = useMemo(() => loadPrefs(), []);
   const [loaded] = useState(loadActiveScenario);
-  const { hist, editPack, editChapter, undo, redo, jump, endStroke } = usePackHistory(() => loaded.pack ?? createBlankScenario());
+  const { hist, editPack, editChapter, undo, redo, jump, current, endStroke } = usePackHistory(() => loaded.pack ?? createBlankScenario());
   const pack = hist.present;
   const [chapterIndex, setChapterIndex] = useState(0);
   const safeChapterIndex = Math.min(Math.max(0, chapterIndex), pack.chapters.length - 1);
@@ -220,7 +220,9 @@ export function EditorApp() {
     }
   }, [chapter.quest.triggers, opts.activeTriggerId]);
 
-  const issues = useMemo(() => diagnoseChapter(chapter), [chapter]);
+  // the checks take their time on a big map: a brush does not wait for them
+  const checked = useDeferredValue(chapter);
+  const issues = useMemo(() => diagnoseChapter(checked), [checked]);
   const cast = useMemo(() => (castShown || inspectorTab === 'cast' ? castOf(chapter.quest, castSeed) : null), [chapter.quest, castSeed, castShown, inspectorTab]);
   const mapCast = castShown ? cast : null;
   const reachability = useMemo(
@@ -500,12 +502,18 @@ export function EditorApp() {
     [chapter.quest, patchOpts, showToast]
   );
 
-  const undoStep = useCallback(() => {
-    if (undo()) showToast('Undo');
-  }, [undo, showToast]);
-  const redoStep = useCallback(() => {
-    if (redo()) showToast('Redo');
-  }, [redo, showToast]);
+  // What was selected at each step: undo brings it back with the map it was selected on
+  const selected = useRef(new WeakMap<ScenarioPack, Selection>());
+  useEffect(() => {
+    selected.current.set(pack, selection);
+  }, [pack, selection]);
+  const step = (move: () => boolean, said: string) => {
+    if (!move()) return;
+    setSelection(selected.current.get(current()) ?? { kind: 'none' });
+    showToast(said);
+  };
+  const undoStep = () => step(undo, 'Undo');
+  const redoStep = () => step(redo, 'Redo');
 
   // Debug handle
   useEffect(() => {
@@ -518,6 +526,7 @@ export function EditorApp() {
       setTool,
       setTab: setInspectorTab,
       openTemplates: () => setModal('templates'),
+      camera: () => blueprintRef.current?.camera(),
     };
     Object.assign(window, { __editor: api });
     return () => {
@@ -685,7 +694,7 @@ export function EditorApp() {
     redo: redoStep,
     cut: studio.cut,
     copy: () => !getSelection()?.toString() && studio.copy(),
-    paste: studio.paste,
+    paste: () => studio.paste(),
     duplicate: studio.duplicate,
     delete: studio.remove,
     rotate: () => {
@@ -1130,7 +1139,7 @@ export function EditorApp() {
       {modal === 'versions' && (
         <VersionsDialog
           hist={hist}
-          onJump={jump}
+          onJump={(n) => step(() => jump(n), n < 0 ? 'Went back' : 'Went forward')}
           onRestore={(old, name) => {
             openPack(old, 'Before going back to a version');
             setModal(null);
@@ -1141,7 +1150,7 @@ export function EditorApp() {
         />
       )}
       {studio.menu && (
-        <ContextMenu q={chapter.quest} at={studio.menu} selection={selection} canPick={(ref) => !work.shut(ref.kind)} onSelect={selectAndInspect} run={run} onClose={studio.closeMenu} />
+        <ContextMenu q={chapter.quest} at={studio.menu} selection={selection} canPick={(ref) => !work.shut(ref.kind)} onSelect={selectAndInspect} run={(id) => (id === 'paste' ? studio.paste(studio.menu?.tile) : run(id))} onClose={studio.closeMenu} />
       )}
 
       {toast && <div className="ed-toast" role="status">{toast}</div>}

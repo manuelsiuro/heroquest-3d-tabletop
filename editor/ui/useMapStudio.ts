@@ -112,10 +112,11 @@ export function useMapStudio(deps: StudioDeps) {
     return tryEdit((c) => moveObjects(c.quest, objectsOf(c.quest, selection), t), coalesceKey);
   };
 
-  const hold = (fragment: Fragment, brought = true) => {
+  /** Takes a piece in hand: over the pointer, or a tile. */
+  const hold = (fragment: Fragment, at?: Tile) => {
     const { w, h } = mapSize(fragment.quest);
-    const [x, y] = deps.blueprint.current?.here() ?? [0, 0];
-    setHand((was) => ({ fragment, x: x - Math.floor(w / 2), y: y - Math.floor(h / 2), over: was?.over ?? false, join: was?.join ?? brought }));
+    const [x, y] = at ?? deps.blueprint.current?.here() ?? [0, 0];
+    setHand((was) => ({ fragment, x: x - Math.floor(w / 2), y: y - Math.floor(h / 2), over: was?.over ?? false, join: was?.join ?? true }));
     deps.onShowMap();
   };
 
@@ -159,8 +160,8 @@ export function useMapStudio(deps: StudioDeps) {
       drop(selection);
       return true;
     },
-    paste: () => {
-      if (clipboard) hold(clipboard);
+    paste: (at?: Tile) => {
+      if (clipboard) hold(clipboard, at);
       else deps.onToast('Nothing was copied yet.');
     },
     duplicate: () => {
@@ -325,7 +326,6 @@ export function useMapStudio(deps: StudioDeps) {
     setDoorsOpen,
     refuses,
     keepVersion,
-    hasClipboard: clipboard !== null,
   };
 }
 export type MapStudio = ReturnType<typeof useMapStudio>;

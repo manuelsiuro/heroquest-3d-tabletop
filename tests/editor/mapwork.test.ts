@@ -9,8 +9,8 @@ import { copyOf, duplicate, lay, misfit, parseFragment } from '../../editor/core
 import { createBlankChapter, createBlankQuest, createBlankScenario, mapSize, relayMap, resizeSides } from '../../editor/core/grid';
 import { createHistory, jumpHistory, pushHistory } from '../../editor/core/history';
 import { measure, sightFrom } from '../../editor/core/measuring';
-import { inTurn, mirrored, objectOf, quarterTurn, shiftBy } from '../../editor/core/objects';
-import { placeMonster, placePiece, toggleOrPlaceDoor, updatePiece } from '../../editor/core/ops';
+import { inTurn, lockIds, mirrored, objectOf, quarterTurn, shiftBy } from '../../editor/core/objects';
+import { eraseAtTile, placeMonster, placePiece, toggleOrPlaceDoor, updatePiece } from '../../editor/core/ops';
 import { outline } from '../../editor/core/outline';
 import { presentIn, replaceType } from '../../editor/core/replace';
 import { allAlike, moveObjects, objectsIn, objectsInRoom, removeObjects, renameObject, selectionOf, toggled, turnArea } from '../../editor/core/selecting';
@@ -221,6 +221,21 @@ describe('a piece of the map', () => {
   });
 });
 
+describe('locks', () => {
+  it('spare what is locked from the eraser', () => {
+    const q = createBlankQuest();
+    expect(eraseAtTile(q, 13, 7).monsters).toHaveLength(1);
+    expect(eraseAtTile(q, 13, 7, (k) => k === 'monster')).toEqual(q);
+    const wet: QuestDef = { ...q, terrain: [{ type: 'water', x: 7, y: 4, w: 1, h: 1 }] };
+    expect(eraseAtTile(wet, 7, 4).terrain ?? []).toEqual([]);
+    expect(eraseAtTile(wet, 7, 4, (k) => k === 'terrain')).toBe(wet);
+  });
+  it('are read back from the browser with care', () => {
+    expect([...lockIds(['monster', 'tiles', 'nonsense', 4, '__proto__'])]).toEqual(['monster', 'tiles']);
+    expect(lockIds('monster').size).toBe(0);
+  });
+});
+
 describe('digging', () => {
   it('leads a corridor from room to room with a door at each end', () => {
     const q = { ...createBlankQuest(), doors: [] };
@@ -307,6 +322,9 @@ describe('the names of the steps', () => {
     expect(step((n) => ({ ...n, themes: { ...n.themes, A: 'crypt' } }))).toBe('Changed a room');
     expect(step((n) => ({ ...n, reward: 3 }))).toBe('Changed the quest’s settings');
     expect(step((n) => updatePiece(placePiece(n, 1, 5, 'barrel').quest, 0, {}))).toBe('Added Powder Barrel');
+    const wide = { ...pack, chapters: [{ ...pack.chapters[0], quest: { ...q, map: q.map.map((r) => r.padEnd(40, '#')) } }] };
+    const shifted = turnArea(wide.chapters[0].quest, { x: 12, y: 1, w: 4, h: 9 }, shiftBy(10, 0)).quest!;
+    expect(describeStep(wide, { ...wide, chapters: [{ ...wide.chapters[0], quest: shifted }] })).toMatch(/tiles|part of the map/);
     expect(step((n) => relayMap(n, quarterTurn(11), 11, 17))).toBe('Map 11×17');
     expect(describeStep(pack, { ...pack, chapters: [...pack.chapters, createBlankChapter('b')] })).toBe('Added a chapter');
   });

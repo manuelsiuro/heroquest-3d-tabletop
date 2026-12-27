@@ -36,7 +36,9 @@ function questStep(a: QuestDef, raw: QuestDef): string {
     if (row !== a.map[y]) for (let x = 0; x < row.length; x++) if (row[x] !== a.map[y][x]) tiles++;
   });
   const steps = ALL_ROWS.flatMap(([, row]) => listStep(row.plural, (o, i) => row.name(o, i), (o) => JSON.stringify(row.tiles(o)), row.list(a), row.list(b)) ?? []);
-  if (tiles) return steps.length ? `Changed ${some(tiles, 'a tile', 'tiles')} and what is on them` : `Painted ${some(tiles, 'a tile', 'tiles')}`;
+  const floors = (q: QuestDef) => q.map.join('').replace(/[# ]/g, '').length;
+  if (tiles && steps.length && floors(a) === floors(b) && steps.every((s) => s.startsWith('Moved'))) return 'Moved a part of the map';
+  if (tiles) return steps.length ? `Changed ${some(tiles, 'a tile', 'tiles')} and what is on ${tiles === 1 ? 'it' : 'them'}` : `Painted ${some(tiles, 'a tile', 'tiles')}`;
   if (steps.length === 1) return steps[0];
   if (steps.length) {
     const verbs = new Set(steps.map((s) => s.split(' ')[0]));

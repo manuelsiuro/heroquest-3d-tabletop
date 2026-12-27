@@ -524,7 +524,7 @@ export function drawRulers(ctx: CanvasRenderingContext2D, view: { w: number; h: 
   const { w, h, ox, oy, z } = view;
   const [left, top] = [RULER.w, RULER.h];
   ctx.save();
-  ctx.fillStyle = 'rgba(14, 12, 10, 0.92)';
+  ctx.fillStyle = '#0e0c0a';
   ctx.fillRect(0, 0, w, top);
   ctx.fillRect(0, 0, left, h);
   if (span) {

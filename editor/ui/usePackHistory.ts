@@ -34,6 +34,8 @@ export function usePackHistory(initial: () => ScenarioPack) {
         }, coalesceKey && `${idx}:${coalesceKey}`),
       undo: () => apply(undoHistory(live.current)),
       redo: () => apply(redoHistory(live.current)),
+      /** The scenario as the last edit left it, before the next render. */
+      current: () => live.current.present,
       /** Several steps back (below zero) or forward at once. */
       jump: (steps: number) => apply(jumpHistory(live.current, steps)),
       /** The next edit starts a new undo step, whatever its key. */

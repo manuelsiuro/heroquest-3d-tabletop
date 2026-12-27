@@ -31,7 +31,7 @@ const SHORT: Partial<Record<CommandId, string>> = {
   wallOff: 'Make a Room',
   clearObjects: 'Clear Objects',
   selectRoom: 'Select Contents',
-  doorsRound: 'Doors to Neighbours',
+  doorsRound: 'Add Doors',
 };
 
 /** What the selection holds, kind by kind; a press keeps only that kind. */

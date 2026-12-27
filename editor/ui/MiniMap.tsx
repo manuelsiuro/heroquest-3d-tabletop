@@ -11,7 +11,7 @@ export interface MiniMapHandle {
   show(view: Area): void;
 }
 
-/** Its longer side, in rem, and at most what share of the view. */
+/** Its longer side, in rem. */
 const LONG = 11;
 
 export function MiniMap({ quest, onCentre, ref }: { quest: QuestDef; onCentre(x: number, y: number): void; ref?: Ref<MiniMapHandle> }) {
