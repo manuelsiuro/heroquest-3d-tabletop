@@ -87,6 +87,11 @@ function patternTexture(): THREE.DataTexture {
   return (pattern = t);
 }
 
+/** Renderer teardown: frees the pattern on the graphics card (its pixels stay, for the next World). */
+export function disposeVeil() {
+  pattern?.dispose();
+}
+
 export interface VeilUniforms {
   uVeilTex: { value: THREE.Texture };
   /** The rock's colour, the mist's, and what the distance fades to. */

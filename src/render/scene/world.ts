@@ -27,6 +27,7 @@ import { TerrainScene } from './terrain';
 import { disposeEnviron, setEnvironAnisotropy } from './environ';
 import { atHour, BIOME_DEFS, BiomeDef, BUILDINGS, stageLight, underWeather } from '../biomes';
 import { FogOfWar } from './fog';
+import { disposeVeil } from './veil';
 import { OpenSky } from './sky';
 import { openGround } from './outside';
 import { BEYOND } from './outdoors';
@@ -1571,6 +1572,7 @@ export class World {
     disposeModelCaches();
     disposeMaterials();
     disposeEnviron();
+    disposeVeil();
     this.renderer.dispose();
     // release the context now rather than at GC, but only if the canvas has left the page:
     // a canvas that stays (hot reload) is reused, and a lost context would break the next World

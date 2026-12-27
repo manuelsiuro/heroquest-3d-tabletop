@@ -25,7 +25,7 @@ import { isDelve } from '../../content/delve/spec';
 import { DELVE_FLOOR_DECOR, DELVE_WALL_DECOR } from './delveDecor';
 import type { Area, BoardMeshes } from './board';
 import { doorCutaway, doorCutawayDepth, TALL, tallFade } from './cutaway';
-import { tileToWorld } from './tiles';
+import { terrainTiles, tileToWorld } from './tiles';
 import type { FogOfWar } from './fog';
 import type { LightRig } from './lights';
 import { LightShaft } from './sky';
@@ -432,6 +432,7 @@ export class Furnishings {
     const busy = new Set<number>();
     const mark = (x: number, y: number) => busy.add(y * b.w + x);
     if (area) {
+      terrainTiles(q).forEach((i) => busy.add(i));
       q.monsters.forEach((m) => mark(m.x, m.y));
       q.chests.forEach((c) => mark(c.x, c.y));
       q.traps.forEach((t) => mark(t.x, t.y));
@@ -459,7 +460,7 @@ export class Furnishings {
     }
     for (const i of tiles) {
       const reg = b.region[i];
-      if (reg < 0 || busy.has(i) || (area && (b.solid[i] || q.terrain?.[i]))) continue;
+      if (reg < 0 || busy.has(i) || (area && b.solid[i])) continue;
       const chance = reg === 0 ? 0.06 : 0.11;
       if (r() > chance) continue;
       const pool = this.delve ? DELVE_FLOOR_DECOR[b.themes[reg]] : (ROOM_THEMES[b.themes[reg]].decor ?? DECOR_FLOOR);
@@ -546,7 +547,6 @@ export class Furnishings {
     // Doors and portcullises clip cleanly in the fragment shader via doorCutaway().
   }
 
-  /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
   /** The walls of the two rooms a secret door stands between: its front faces local +Z (world +X or +Z). */
   private secretDoorWalls(x: number, y: number, d: number): SecretDoorWalls {
     const { b } = this;
@@ -555,6 +555,7 @@ export class Furnishings {
     return DX[d] + DY[d] > 0 ? { front: other, back: own } : { front: own, back: other };
   }
 
+  /** Pale shafts of light over some room tiles, spread apart (`per100` per hundred floor tiles). */
   addShafts({ per100, color }: NonNullable<BiomeDef['shafts']>) {
     const b = this.b;
     const r = rng(b.w * 29 + b.h * 7);

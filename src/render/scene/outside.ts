@@ -7,6 +7,7 @@ import type { BiomeDef } from '../biomes';
 import type { LightAnchor, Quality } from '../types';
 import type { CutawayUniforms } from './cutaway';
 import type { FogOfWar } from './fog';
+import { terrainTiles } from './tiles';
 
 export interface OutsideDressing {
   group: THREE.Group;
@@ -52,8 +53,5 @@ export interface OpenGround {
 export function openGround(q: QuestDef, glow: number): OpenGround {
   const trail = new Set<number>();
   q.map.forEach((row, y) => [...row].forEach((c, x) => c === ',' && trail.add(y * row.length + x)));
-  const w = q.map[0].length;
-  const broken = new Set<number>();
-  for (const t of q.terrain ?? []) for (let y = 0; y < (t.h ?? 1); y++) for (let x = 0; x < (t.w ?? 1); x++) broken.add((t.y + y) * w + t.x + x);
-  return { scenery: q.scenery ?? [], trail, broken, glow };
+  return { scenery: q.scenery ?? [], trail, broken: terrainTiles(q), glow };
 }
