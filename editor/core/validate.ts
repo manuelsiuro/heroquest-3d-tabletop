@@ -1,4 +1,4 @@
-// Validation diagnostics, quick fixes, French typography checks, and reachability overlay.
+// What is wrong or odd in a chapter, the quick fixes for it, and which tiles the heroes can reach.
 
 import { isDelve } from '../../src/content/delve/spec';
 import type { HabitatId } from '../../src/content/bestiary/habitats';
@@ -6,291 +6,75 @@ import { questDepth } from '../../src/content/depth';
 import { QUESTS } from '../../src/content/quests';
 import { buildBoard, furnitureTiles } from '../../src/engine/board';
 import { bandOf, isStoryFoe } from '../../src/engine/casting';
-import { OPEN_AIR, SCENERY, type QuestDef } from '../../src/engine/types';
-import { progressReach, questGround, validateQuest } from '../../src/engine/validate';
+import { OPEN_AIR, type QuestDef } from '../../src/engine/types';
+import { progressReach, questGround } from '../../src/engine/reach';
+import { validateQuest } from '../../src/engine/validate';
 import { fillStarts, pruneUnusedThemes, usedRoomLetters } from './grid';
 import { FOLK_CATALOG, habitatFits, HABITAT_LABELS, HABITAT_MIN_KINDS } from './catalog';
 import { entityAtTile, updateQuestSettings, updateTrader } from './ops';
 import { diagnoseTalks } from './talks';
 import { factsBefore } from './facts';
+import { frenchFixed, hasFrenchTypographyIssue } from './french';
+import { locateError } from './locateError';
 import { settleScenery, updateFolk } from './places';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
 import { chapterTexts, isBlank, mapTexts } from '../../src/scenario/chapterTexts';
-import type { EditorIssue, QuickFixId, Selection } from './types';
+import type { EditorIssue, IssueSeverity, QuickFixId, Selection } from './types';
 import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 const CAMPAIGN_QUEST_IDS = new Set(QUESTS.map((q) => q.id));
 
-const COORD_RE = /\((\d+)\s*,\s*(\d+)/;
-const DOOR_RE = /\b(?:door|portcullis|illusory\s+wall|rune\s+door)\s+(?:d)?(\d+)\b/i;
-const MONSTER_RE = /\bmonster\s+(?:m(?=\d))?([^\s:]+)/i;
-const CHEST_RE = /\bchest\s+([^\s:]+)/i;
-const FURNITURE_RE = /\bfurniture\s+(\d+)\b/i;
-const TRADER_RE = /^trader\s+(\S+)/i;
-const FOLK_RE = /^villager\s+(\S+)/i;
-const SCENERY_RE = new RegExp(`^(?:${SCENERY.join('|')}) at .* is not on free rock$`);
-const TRAP_RE = /\btrap\s+(\d+)\b/i;
-const PIECE_RE = /\bpiece\s+s(\d+)\b/i;
-const START_RE = /\bstart\s+(\d+)\b/i;
-const PROP_RE = /\b(?:prop|altar)\s+([^\s:]+)/i;
-const BRAZIER_RE = /\bbrazier\s+f(\d+)\b/i;
-const TRIGGER_RE = /\btrigger\s+([^\s:]+)/i;
-const SIDEQUEST_RE = /\bside\s*quest\s+([^\s:]+)/i;
-const ROOM_RE = /\broom\s+(\S+)\s+(?:has no theme|has no known shape|is split)/i;
+type Extra = Omit<EditorIssue, 'id' | 'severity' | 'source' | 'message'>;
+type Say = (message: string, extra?: Extra) => void;
 
-const FR_LETTERS = 'a-zA-ZéèêëàâäîïôöùûüçœæÉÈÊËÀÂÄÎÏÔÖÙÛÜÇŒÆ';
-const FR_APOSTROPHE_FIX_RE = new RegExp(`([${FR_LETTERS}])'([${FR_LETTERS}])`, 'g');
-const FR_APOSTROPHE_TEST_RE = new RegExp(`[${FR_LETTERS}]'[${FR_LETTERS}]`);
-
-/** Normalizes French typography to satisfy tests/i18n.test.ts rules. */
-export function fixFrenchTypography(s: string): string {
-  return s
-    .replace(FR_APOSTROPHE_FIX_RE, '$1’$2')
-    .replace(/ ([!?;:])/g, '\u202f$1');
+/** Collects the issues in the order they are found. */
+interface Report {
+  issues: EditorIssue[];
+  /** The quest cannot be played like this. */
+  error: Say;
+  /** It can, but probably not as meant. */
+  warn: Say;
+  /** A text is missing or badly written. */
+  text: Say;
+  /** Something about a conversation. */
+  talk: Say;
 }
 
-/** The same text when there is nothing to put right. */
-export const frenchFixed = (v: LocaleText): LocaleText => (hasFrenchTypographyIssue(v.fr) ? { ...v, fr: fixFrenchTypography(v.fr) } : v);
-
-export function hasFrenchTypographyIssue(s: string): boolean {
-  return FR_APOSTROPHE_TEST_RE.test(s) || / [!?;:]/.test(s);
-}
-
-function locateError(q: QuestDef, message: string): { tile?: [number, number]; selection?: Selection; fixId?: QuickFixId; fixLabel?: string } {
-  const coord = COORD_RE.exec(message);
-  const tile: [number, number] | undefined = coord ? [Number(coord[1]), Number(coord[2])] : undefined;
-
-  if (message.includes('chasm') && q.terrain?.some((t) => t.type === 'chasm')) {
-    const base = locateWithoutChasm(q, message, tile);
-    return { ...base, fixId: 'clear-chasm-conflicts', fixLabel: 'Clear chasm' };
-  }
-  return locateWithoutChasm(q, message, tile);
-}
-
-function locateWithoutChasm(
-  q: QuestDef,
-  message: string,
-  tile?: [number, number]
-): { tile?: [number, number]; selection?: Selection; fixId?: QuickFixId; fixLabel?: string } {
-  const traderM = TRADER_RE.exec(message);
-  if (traderM && q.traders?.length) {
-    const at = tile && q.traders.findIndex((t) => t.x === tile[0] && t.y === tile[1]);
-    const idx = at !== undefined && at >= 0 ? at : q.traders.findIndex((t) => t.trader === traderM[1]);
-    if (idx >= 0) {
-      const t = q.traders[idx];
-      return { tile: tile ?? [t.x, t.y], selection: { kind: 'trader', index: idx }, fixId: 'move-traders', fixLabel: 'Move trader' };
-    }
-  }
-  const folkM = FOLK_RE.exec(message);
-  const who = folkM ? (q.folk ?? []).findIndex((f) => f.id === folkM[1] && (!tile || (f.x === tile[0] && f.y === tile[1]))) : -1;
-  if (who >= 0) {
-    const f = q.folk![who];
-    // moving them mends where they stand, not what they wait for
-    const fix = /waits for|stands here twice/.test(message) ? {} : { fixId: 'move-folk' as const, fixLabel: 'Move villager' };
-    return { tile: tile ?? [f.x, f.y], selection: { kind: 'folk', index: who }, ...fix };
-  }
-  if (SCENERY_RE.test(message) && tile) {
-    const idx = (q.scenery ?? []).flatMap((s, i) => (furnitureTiles(s).some(([x, y]) => x === tile[0] && y === tile[1]) ? [i] : [])).pop();
-    if (idx !== undefined) return { tile, selection: { kind: 'scenery', index: idx }, fixId: 'settle-scenery', fixLabel: 'Give it rock' };
-  }
-  if (message === 'a peaceful place has foes') return { fixId: 'peaceful-rules', fixLabel: 'Take the foes away' };
-  const doorM = DOOR_RE.exec(message);
-  if (doorM) {
-    const idx = Number(doorM[1]) - 1;
-    if (idx >= 0 && idx < q.doors.length) {
-      return { tile: tile ?? [q.doors[idx].x, q.doors[idx].y], selection: { kind: 'door', index: idx } };
-    }
-  }
-  const monM = MONSTER_RE.exec(message);
-  if (monM) {
-    const token = monM[1];
-    let idx = q.monsters.findIndex((m) => m.id === token);
-    if (idx < 0 && /^\d+$/.test(token)) idx = Number(token) - 1;
-    if (idx >= 0 && idx < q.monsters.length) {
-      return { tile: tile ?? [q.monsters[idx].x, q.monsters[idx].y], selection: { kind: 'monster', index: idx } };
-    }
-  }
-  const chestM = CHEST_RE.exec(message);
-  if (chestM) {
-    const token = chestM[1];
-    if (token.toLowerCase() !== 'at') {
-      let idx = q.chests.findIndex((c) => c.id === token);
-      if (idx < 0 && /^\d+$/.test(token)) idx = Number(token) - 1;
-      if (idx >= 0 && idx < q.chests.length) {
-        return {
-          tile: tile ?? [q.chests[idx].x, q.chests[idx].y],
-          selection: { kind: 'chest', index: idx },
-          ...(message.includes('strongbox') ? { fixId: 'sync-strongbox-locks' as const, fixLabel: 'Fix locks' } : {}),
-        };
-      }
-    } else if (tile) {
-      const idx = q.chests.findIndex((c) => c.x === tile[0] && c.y === tile[1]);
-      if (idx >= 0) return { tile, selection: { kind: 'chest', index: idx } };
-    }
-  }
-  const furnM = FURNITURE_RE.exec(message);
-  if (furnM) {
-    const idx = Number(furnM[1]) - 1;
-    if (idx >= 0 && idx < q.furniture.length) {
-      return { tile: tile ?? [q.furniture[idx].x, q.furniture[idx].y], selection: { kind: 'furniture', index: idx } };
-    }
-  }
-  const brazM = BRAZIER_RE.exec(message);
-  if (brazM) {
-    const idx = Number(brazM[1]);
-    if (idx >= 0 && idx < q.furniture.length) {
-      return { tile: tile ?? [q.furniture[idx].x, q.furniture[idx].y], selection: { kind: 'furniture', index: idx } };
-    }
-  }
-  const trapM = TRAP_RE.exec(message);
-  if (trapM) {
-    const idx = Number(trapM[1]) - 1;
-    if (idx >= 0 && idx < q.traps.length) {
-      return { tile: tile ?? [q.traps[idx].x, q.traps[idx].y], selection: { kind: 'trap', index: idx } };
-    }
-  }
-  const pieceM = PIECE_RE.exec(message);
-  if (pieceM) {
-    const idx = Number(pieceM[1]) - 1;
-    const pieces = q.pieces ?? [];
-    if (idx >= 0 && idx < pieces.length) {
-      return { tile: tile ?? [pieces[idx].x, pieces[idx].y], selection: { kind: 'piece', index: idx } };
-    }
-  }
-  const propM = PROP_RE.exec(message);
-  if (propM && q.props?.length) {
-    const idx = q.props.findIndex((p) => p.id === propM[1]);
-    if (idx >= 0) {
-      return { tile: tile ?? [q.props[idx].x, q.props[idx].y], selection: { kind: 'prop', index: idx } };
-    }
-  }
-  const trM = TRIGGER_RE.exec(message);
-  if (trM && q.triggers?.length) {
-    const idx = q.triggers.findIndex((t) => t.id === trM[1]);
-    if (idx >= 0) {
-      const sp = q.triggers[idx].spawn[0];
-      return { tile: tile ?? (sp ? [sp.x, sp.y] : undefined), selection: { kind: 'trigger', index: idx } };
-    }
-  }
-  const sqM = SIDEQUEST_RE.exec(message);
-  if (sqM && q.sidequests?.length) {
-    const idx = q.sidequests.findIndex((sq) => sq.id === sqM[1]);
-    if (idx >= 0) {
-      return { tile: tile ?? [q.sidequests[idx].x, q.sidequests[idx].y], selection: { kind: 'sidequest', index: idx } };
-    }
-  }
-  if (message.toLowerCase().includes('key at') && tile && q.keys?.length) {
-    const idx = q.keys.findIndex((k) => k.x === tile[0] && k.y === tile[1]);
-    if (idx >= 0) return { tile, selection: { kind: 'key', index: idx } };
-  }
-  const startM = START_RE.exec(message);
-  if (startM) {
-    const idx = Number(startM[1]) - 1;
-    if (idx >= 0 && idx < q.start.length) {
-      return { tile: tile ?? q.start[idx], selection: { kind: 'start', index: idx } };
-    }
-  }
-  if (message === 'a quest needs 4 start tiles') {
-    return { fixId: 'fill-missing-starts', fixLabel: 'Auto-fill starts' };
-  }
-  if (
-    message.includes('slay target') &&
-    (message.includes('missing') || message.includes('no monster') || message.includes('not found')) &&
-    !message.includes('unreachable') &&
-    q.monsters.length > 0
-  ) {
-    return { fixId: 'assign-missing-boss-id', fixLabel: 'Link target' };
-  }
-  const roomM = ROOM_RE.exec(message);
-  if (roomM) {
-    return { selection: { kind: 'room', letter: roomM[1] } };
-  }
-  if (message.includes('exit') && q.exit) {
-    return { tile: q.exit, selection: { kind: 'exit' } };
-  }
-  if (message.includes('companion') && q.companion) {
-    return { tile: [q.companion.x, q.companion.y], selection: { kind: 'companion' } };
-  }
-  return { tile };
-}
-
-/** `pack`: the scenario it is a chapter of, whose other chapters give facts its people may ask for. */
-export function diagnoseChapter(chapter: ScenarioChapter, pack?: ScenarioPack): EditorIssue[] {
-  const at = pack?.chapters.indexOf(chapter) ?? -1;
-  const before = at < 0 ? undefined : factsBefore(pack!.chapters, at);
-  const q = chapter.quest;
-  const open = OPEN_AIR.some((b) => b === q.biome);
+function newReport(): Report {
   const issues: EditorIssue[] = [];
-  let seq = 0;
+  const say = (prefix: string, severity: IssueSeverity, source: EditorIssue['source']): Say => (message, extra) => {
+    issues.push({ id: `${prefix}-${issues.length}`, severity, source, message, ...extra });
+  };
+  return { issues, error: say('e', 'error', 'engine'), warn: say('w', 'warning', 'design'), text: say('i', 'warning', 'i18n'), talk: say('t', 'warning', 'story') };
+}
 
-  // Guard validateQuest against empty map or missing start tiles crashing buildBoard/progressReach
-  if (!q.map.length || !q.map[0].length) {
-    issues.push({
-      id: `e-${seq++}`,
-      severity: 'error',
-      source: 'engine',
-      message: 'Map is empty',
-    });
-    return issues;
-  }
+const isOpenAir = (q: QuestDef) => OPEN_AIR.some((b) => b === q.biome);
 
+/** What the engine itself refuses. */
+function engineErrors(q: QuestDef, { error }: Report): void {
+  // without a start tile the engine's own check has nowhere to begin
   if (q.start.length === 0) {
-    issues.push({
-      id: `e-${seq++}`,
-      severity: 'error',
-      source: 'engine',
-      message: 'a quest needs 4 start tiles',
-      fixId: 'fill-missing-starts',
-      fixLabel: 'Auto-fill starts',
-    });
-  } else {
-    try {
-      const errs = validateQuest(q);
-      for (const msg of errs) {
-        const loc = locateError(q, msg);
-        issues.push({
-          id: `e-${seq++}`,
-          severity: 'error',
-          source: 'engine',
-          message: msg,
-          ...loc,
-        });
-      }
-    } catch (err) {
-      issues.push({
-        id: `e-${seq++}`,
-        severity: 'error',
-        source: 'engine',
-        message: err instanceof Error ? err.message : String(err),
-      });
-    }
+    error('a quest needs 4 start tiles', { fixId: 'fill-missing-starts', fixLabel: 'Auto-fill starts' });
+    return;
   }
-
-  // Additional schema & design checks
-  if (!q.id.trim()) {
-    issues.push({ id: `e-${seq++}`, severity: 'error', source: 'engine', message: 'Quest ID cannot be empty.' });
-  } else if (CAMPAIGN_QUEST_IDS.has(q.id)) {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: `Quest ID "${q.id}" matches an official campaign quest (rename before exporting).`,
-    });
+  try {
+    for (const message of validateQuest(q)) error(message, locateError(q, message));
+  } catch (err) {
+    error(err instanceof Error ? err.message : String(err));
   }
+}
 
-  const checkDups = (kind: string, items: Array<{ id?: string }>) => {
+/** Ids, and things that wait for what cannot happen. */
+function ruleIssues(q: QuestDef, { error, warn }: Report): void {
+  if (!q.id.trim()) error('Quest ID cannot be empty.');
+  else if (CAMPAIGN_QUEST_IDS.has(q.id)) warn(`Quest ID "${q.id}" matches an official campaign quest (rename before exporting).`);
+
+  const checkDups = (kind: string, items: ReadonlyArray<{ id?: string }>) => {
     const seen = new Set<string>();
-    for (const it of items) {
-      if (!it.id) continue;
-      if (seen.has(it.id)) {
-        issues.push({
-          id: `e-${seq++}`,
-          severity: 'error',
-          source: 'engine',
-          message: `Duplicate ${kind} id "${it.id}".`,
-        });
-      }
-      seen.add(it.id);
+    for (const { id } of items) {
+      if (!id) continue;
+      if (seen.has(id)) error(`Duplicate ${kind} id "${id}".`);
+      seen.add(id);
     }
   };
   checkDups('monster', q.monsters);
@@ -298,246 +82,102 @@ export function diagnoseChapter(chapter: ScenarioChapter, pack?: ScenarioPack): 
   checkDups('prop', q.props ?? []);
   checkDups('trigger', q.triggers ?? []);
 
-  const altarCount = (q.props ?? []).filter((p) => p.type === 'ward_altar').length;
-  if (q.objective.kind === 'seal' && altarCount === 0) {
-    issues.push({
-      id: `e-${seq++}`,
-      severity: 'error',
-      source: 'engine',
-      message: 'Seal objective requires at least one ward_altar prop (shrines do not count).',
-    });
-  }
+  const altars = (q.props ?? []).filter((p) => p.type === 'ward_altar').length;
+  if (q.objective.kind === 'seal' && altars === 0) error('Seal objective requires at least one ward_altar prop (shrines do not count).');
 
-  q.monsters.forEach((m, i) => {
-    if (m.phase2Summon?.length && m.phase2At === undefined) {
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: `Boss monster ${m.id ?? i + 1} has phase2Summon without phase2At HP threshold.`,
-        tile: [m.x, m.y],
-        selection: { kind: 'monster', index: i },
-      });
-    }
+  q.monsters.forEach((m, index) => {
+    if (m.phase2Summon?.length && m.phase2At === undefined)
+      warn(`Boss monster ${m.id ?? index + 1} has phase2Summon without phase2At HP threshold.`, { tile: [m.x, m.y], selection: { kind: 'monster', index } });
   });
 
-  q.triggers?.forEach((tr, i) => {
-    if (tr.when.kind === 'round' && tr.when.n < 2) {
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: `Trigger "${tr.id}" has round ${tr.when.n} (< 2) and will never fire.`,
-        selection: { kind: 'trigger', index: i },
-      });
-    } else if (tr.when.kind === 'sealed' && tr.when.count > altarCount) {
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: `Trigger "${tr.id}" waits for ${tr.when.count} sealed altars, but only ${altarCount} exist.`,
-        selection: { kind: 'trigger', index: i },
-      });
-    }
+  q.triggers?.forEach(({ id, when }, index) => {
+    const selection: Selection = { kind: 'trigger', index };
+    if (when.kind === 'round' && when.n < 2) warn(`Trigger "${id}" has round ${when.n} (< 2) and will never fire.`, { selection });
+    else if (when.kind === 'sealed' && when.count > altars) warn(`Trigger "${id}" waits for ${when.count} sealed altars, but only ${altars} exist.`, { selection });
   });
+}
 
-  // What each game draws (engine/casting.ts)
-  if (q.habitats?.length) {
-    if (isDelve(q.id)) {
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: 'Habitats draw nothing here: a quest id starting with "delve-" plays as a generated floor, whose foes stay as placed.',
-      });
-    }
-    const unfit = unfitHabitats(q);
-    if (unfit.length) {
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: `Too few creatures of the right strength at depth ${questDepth(q)}: ${unfit.map((id) => HABITAT_LABELS[id]).join(', ')}`,
-        // dropping them all would leave the quest without any
-        ...(unfit.length < q.habitats.length ? { fixId: 'drop-unfit-habitats' as const, fixLabel: 'Drop them' } : {}),
-      });
-    }
-    if (q.monsters.length && !q.monsters.some((m) => !isStoryFoe(m) && bandOf(q, m) !== '.')) {
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: open
-          ? 'Habitats are set, but no foe belongs to a band: on open ground, only bands are drawn anew.'
-          : 'Habitats are set, but every foe is a story foe or stands in a corridor: no room is drawn anew.',
-      });
-    }
-  }
+/** Habitats that draw nothing, or too little (engine/casting.ts). */
+function castingIssues(q: QuestDef, { warn }: Report): void {
+  if (!q.habitats?.length) return;
+  if (isDelve(q.id)) warn('Habitats draw nothing here: a quest id starting with "delve-" plays as a generated floor, whose foes stay as placed.');
+  const unfit = unfitHabitats(q);
+  if (unfit.length)
+    warn(
+      `Too few creatures of the right strength at depth ${questDepth(q)}: ${unfit.map((id) => HABITAT_LABELS[id]).join(', ')}`,
+      // dropping them all would leave the quest without any
+      unfit.length < q.habitats.length ? { fixId: 'drop-unfit-habitats', fixLabel: 'Drop them' } : {}
+    );
+  if (q.monsters.length && !q.monsters.some((m) => !isStoryFoe(m) && bandOf(q, m) !== '.'))
+    warn(
+      isOpenAir(q)
+        ? 'Habitats are set, but no foe belongs to a band: on open ground, only bands are drawn anew.'
+        : 'Habitats are set, but every foe is a story foe or stands in a corridor: no room is drawn anew.'
+    );
+}
 
-  // Design warnings
+/** `facts`: those the chapters before may give; undefined when the chapter is looked at by itself. */
+function designIssues(q: QuestDef, facts: readonly string[] | undefined, { warn }: Report): void {
+  const open = isOpenAir(q);
   const usedRooms = new Set(usedRoomLetters(q));
   const unusedThemes = Object.keys(q.themes).filter((k) => !usedRooms.has(k));
-  if (unusedThemes.length > 0) {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: `Unused room theme(s): ${unusedThemes.join(', ')}`,
-      fixId: 'prune-unused-themes',
-      fixLabel: 'Prune themes',
-    });
-  }
+  if (unusedThemes.length) warn(`Unused room theme(s): ${unusedThemes.join(', ')}`, { fixId: 'prune-unused-themes', fixLabel: 'Prune themes' });
   // by day there is light enough
-  if (!open && !q.furniture.some((f) => f.type === 'brazier' || f.type === 'candelabrum')) {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: 'No braziers or candelabra placed — rooms may feel dark in 3D.',
+  if (!open && !q.furniture.some((f) => f.type === 'brazier' || f.type === 'candelabrum')) warn('No braziers or candelabra placed — rooms may feel dark in 3D.');
+  if (q.scenery?.length && !open) warn('Scenery only shows under the open sky: choose the village, forest, peaks or streets setting.', { selection: { kind: 'scenery', index: 0 } });
+  if (q.peaceful && q.objective.kind !== 'escape')
+    warn('A peaceful place is over when the company leaves it, whatever its objective says.', { fixId: 'peaceful-rules', fixLabel: 'Make it Escape' });
+  if (q.peaceful && !q.folk?.length && !q.traders?.length) warn('There is nobody to meet in this peaceful place.');
+  if (facts)
+    q.folk?.forEach((f, index) => {
+      for (const fact of [...(f.when?.has ?? []), ...(f.when?.not ?? [])])
+        if (!facts.includes(fact)) warn(`${FOLK_CATALOG[f.id].label} waits for "${fact}", which no chapter before this one gives.`, { tile: [f.x, f.y], selection: { kind: 'folk', index } });
     });
-  }
-  if (q.scenery?.length && !open) {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: 'Scenery only shows under the open sky: choose the village, forest, peaks or streets setting.',
-      selection: { kind: 'scenery', index: 0 },
-    });
-  }
-  if (q.peaceful && q.objective.kind !== 'escape') {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: 'A peaceful place is over when the company leaves it, whatever its objective says.',
-      fixId: 'peaceful-rules',
-      fixLabel: 'Make it Escape',
-    });
-  }
-  if (q.peaceful && !q.folk?.length && !q.traders?.length) {
-    issues.push({ id: `w-${seq++}`, severity: 'warning', source: 'design', message: 'There is nobody to meet in this peaceful place.' });
-  }
-  (q.folk ?? []).forEach((f, i) => {
-    for (const fact of before ? [...(f.when?.has ?? []), ...(f.when?.not ?? [])] : []) {
-      if (before!.includes(fact)) continue;
-      issues.push({
-        id: `w-${seq++}`,
-        severity: 'warning',
-        source: 'design',
-        message: `${FOLK_CATALOG[f.id].label} waits for "${fact}", which no chapter before this one gives.`,
-        tile: [f.x, f.y],
-        selection: { kind: 'folk', index: i },
-      });
-    }
+  if (q.monsters.length === 0 && !q.peaceful) warn('No monsters placed on this map.');
+}
+
+function textIssues(chapter: ScenarioChapter, { text }: Report): void {
+  const { quest: q, i18n } = chapter;
+  const find = (key: string): Extra => ({ story: { tab: 'texts', find: key } });
+  if (!i18n.title.en.trim()) text('Missing English quest title.', find('title'));
+  if (!i18n.title.fr.trim()) text('Missing French quest title.', find('title'));
+  if (!i18n.brief.en.trim() || !i18n.brief.fr.trim()) text('Briefing text missing in EN or FR.', find('brief'));
+  if (!i18n.goal.en.trim() || !i18n.goal.fr.trim()) text('Objective goal text missing in EN or FR.', find('goal'));
+  if (chapterTexts(chapter).some(([, v]) => hasFrenchTypographyIssue(v.fr)))
+    text('French text uses straight apostrophes or plain spaces before !?;:.', { fixId: 'fix-fr-typography', fixLabel: 'Fix FR typography' });
+
+  /** What the quest names must have its words. */
+  const named = (what: string, key: string | undefined, texts: Record<string, LocaleText> | undefined) => {
+    if (key && !texts?.[key]?.en) text(`Missing i18n entry for ${what} "${key}".`, find(key));
+  };
+  for (const m of q.monsters) named('boss name', m.name, i18n.bosses);
+  q.folk?.forEach((f, index) => {
+    if (f.name && !i18n.talks?.[f.name]?.en) text(`Missing text for the villager name "${f.name}".`, { selection: { kind: 'folk', index } });
   });
-  if (q.monsters.length === 0 && !q.peaceful) {
-    issues.push({
-      id: `w-${seq++}`,
-      severity: 'warning',
-      source: 'design',
-      message: 'No monsters placed on this map.',
-    });
-  }
+  if (q.objective.kind === 'retrieve') named('objective relic', q.objective.relic, i18n.relics);
+  for (const c of q.chests) named('chest relic', c.relic, i18n.relics);
+  for (const tr of q.triggers ?? []) named('trigger message', tr.message, i18n.messages);
+  for (const sq of q.sidequests ?? []) named('captive', sq.captive, i18n.captives);
+}
 
-  // i18n checks
-  const { i18n } = chapter;
-  if (!i18n.title.en.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing English quest title.', story: { tab: 'texts', find: 'title' } });
+/** `pack`: the scenario it is a chapter of, whose other chapters give facts its people may ask for. */
+export function diagnoseChapter(chapter: ScenarioChapter, pack?: ScenarioPack): EditorIssue[] {
+  const { quest: q, i18n } = chapter;
+  const report = newReport();
+  // nothing else can be said of it, and the engine's check needs a map
+  if (!q.map.length || !q.map[0].length) {
+    report.error('Map is empty');
+    return report.issues;
   }
-  if (!i18n.title.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Missing French quest title.', story: { tab: 'texts', find: 'title' } });
-  }
-  if (!i18n.brief.en.trim() || !i18n.brief.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Briefing text missing in EN or FR.', story: { tab: 'texts', find: 'brief' } });
-  }
-  if (!i18n.goal.en.trim() || !i18n.goal.fr.trim()) {
-    issues.push({ id: `i-${seq++}`, severity: 'warning', source: 'i18n', message: 'Objective goal text missing in EN or FR.', story: { tab: 'texts', find: 'goal' } });
-  }
-
-  if (chapterTexts(chapter).some(([, v]) => hasFrenchTypographyIssue(v.fr))) {
-    issues.push({
-      id: `i-${seq++}`,
-      severity: 'warning',
-      source: 'i18n',
-      message: 'French text uses straight apostrophes or plain spaces before !?;:.',
-      fixId: 'fix-fr-typography',
-      fixLabel: 'Fix FR typography',
-    });
-  }
-
-  // Referenced i18n key checks
-  for (const m of q.monsters) {
-    if (m.name && !i18n.bosses[m.name]?.en) {
-      issues.push({
-        id: `i-${seq++}`,
-        severity: 'warning',
-        source: 'i18n',
-        message: `Missing i18n entry for boss name "${m.name}".`,
-        story: { tab: 'texts', find: m.name },
-      });
-    }
-  }
-  (q.folk ?? []).forEach((f, i) => {
-    if (f.name && !i18n.talks?.[f.name]?.en) {
-      issues.push({
-        id: `i-${seq++}`,
-        severity: 'warning',
-        source: 'i18n',
-        message: `Missing text for the villager name "${f.name}".`,
-        selection: { kind: 'folk', index: i },
-      });
-    }
-  });
-  if (q.objective.kind === 'retrieve' && !i18n.relics[q.objective.relic]?.en) {
-    issues.push({
-      id: `i-${seq++}`,
-      severity: 'warning',
-      source: 'i18n',
-      message: `Missing i18n entry for objective relic "${q.objective.relic}".`,
-      story: { tab: 'texts', find: q.objective.relic },
-    });
-  }
-  for (const c of q.chests) {
-    if (c.relic && !i18n.relics[c.relic]?.en) {
-      issues.push({
-        id: `i-${seq++}`,
-        severity: 'warning',
-        source: 'i18n',
-        message: `Missing i18n entry for chest relic "${c.relic}".`,
-        story: { tab: 'texts', find: c.relic },
-      });
-    }
-  }
-  for (const tr of q.triggers ?? []) {
-    if (tr.message && !i18n.messages[tr.message]?.en) {
-      issues.push({
-        id: `i-${seq++}`,
-        severity: 'warning',
-        source: 'i18n',
-        message: `Missing i18n entry for trigger message "${tr.message}".`,
-        story: { tab: 'texts', find: tr.message },
-      });
-    }
-  }
-  for (const sq of q.sidequests ?? []) {
-    if (sq.captive && !i18n.captives?.[sq.captive]?.en) {
-      issues.push({
-        id: `i-${seq++}`,
-        severity: 'warning',
-        source: 'i18n',
-        message: `Missing i18n entry for captive "${sq.captive}".`,
-        story: { tab: 'texts', find: sq.captive },
-      });
-    }
-  }
-
-  if (!isBlank(i18n.line) && !q.monsters.some((m) => m.boss)) {
-    issues.push({ id: `w-${seq++}`, severity: 'warning', source: 'design', message: 'The boss’s line is never said: no monster is marked as a boss.', story: { tab: 'texts', find: 'line' } });
-  }
-  for (const { message, at } of diagnoseTalks(chapter, pack)) issues.push({ id: `t-${seq++}`, severity: 'warning', source: 'story', message, story: at });
-
-  return issues;
+  const at = pack?.chapters.indexOf(chapter) ?? -1;
+  engineErrors(q, report);
+  ruleIssues(q, report);
+  castingIssues(q, report);
+  designIssues(q, at < 0 ? undefined : factsBefore(pack!.chapters, at), report);
+  textIssues(chapter, report);
+  if (!isBlank(i18n.line) && !q.monsters.some((m) => m.boss)) report.warn('The boss’s line is never said: no monster is marked as a boss.', { story: { tab: 'texts', find: 'line' } });
+  for (const { message, at: story } of diagnoseTalks(chapter, pack)) report.talk(message, { story });
+  return report.issues;
 }
 
 const unfitHabitats = (q: QuestDef): HabitatId[] => {
@@ -565,6 +205,21 @@ function moveBad(q: QuestDef, list: 'traders' | 'folk', move: (q: QuestDef, inde
   return next;
 }
 
+/** Takes the chasm away from under whatever stands over one. */
+function clearChasmUnderThings(q: QuestDef): QuestDef {
+  const terrain = terrainMapFromQuest(q);
+  const one = (o: { x: number; y: number }): [number, number] => [o.x, o.y];
+  const taken: Array<[number, number]> = [
+    ...q.start,
+    ...(q.exit ? [q.exit] : []),
+    ...[...(q.companion ? [q.companion] : []), ...q.chests, ...(q.traders ?? []), ...(q.folk ?? []), ...(q.props ?? []), ...q.traps, ...(q.keys ?? [])].map(one),
+    ...q.furniture.flatMap(furnitureTiles),
+    ...(q.pieces ?? []).flatMap((p) => (p.type === 'bridge' && p.tiles) || [one(p)]),
+  ];
+  const conflicts = taken.filter(([x, y]) => terrain.get(`${x},${y}`) === 'chasm');
+  return conflicts.length ? clearTerrainOnTiles(q, conflicts) : q;
+}
+
 /** The chapter repaired, or the same one when this fix can do nothing for it. */
 export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): ScenarioChapter {
   const q = chapter.quest;
@@ -579,12 +234,9 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     case 'sync-strongbox-locks': {
       const chests = q.chests.map((c) => {
         if (c.kind === 'strongbox') return { ...c, locked: true };
-        if (c.locked) {
-          const copy = { ...c };
-          delete copy.locked;
-          return copy;
-        }
-        return c;
+        if (!c.locked) return c;
+        const { locked: _, ...rest } = c;
+        return rest;
       });
       return { ...chapter, quest: { ...q, chests } };
     }
@@ -595,43 +247,18 @@ export function applyQuickFix(chapter: ScenarioChapter, fixId: QuickFixId): Scen
     case 'assign-missing-boss-id': {
       if (q.objective.kind !== 'slay' && q.objective.kind !== 'slayEscape') return chapter;
       const bossIdx = Math.max(0, q.monsters.findIndex((m) => m.boss));
-      const targetMon = q.monsters[bossIdx];
-      if (!targetMon) return chapter;
-      const targetId = targetMon.id || q.objective.target || 'boss';
-      const monsters = q.monsters.slice();
-      monsters[bossIdx] = { ...targetMon, id: targetId, boss: true };
-      return {
-        ...chapter,
-        quest: {
-          ...q,
-          monsters,
-          objective: { kind: q.objective.kind, target: targetId },
-        },
-      };
+      const boss = q.monsters[bossIdx];
+      if (!boss) return chapter;
+      const target = boss.id || q.objective.target || 'boss';
+      return withQuest({
+        ...q,
+        monsters: q.monsters.map((m, i) => (i === bossIdx ? { ...m, id: target, boss: true } : m)),
+        objective: { kind: q.objective.kind, target },
+      });
     }
 
-    case 'clear-chasm-conflicts': {
-      const tMap = terrainMapFromQuest(q);
-      const conflictCoords: Array<[number, number]> = [];
-      const check = (x: number, y: number) => {
-        if (tMap.get(`${x},${y}`) === 'chasm') conflictCoords.push([x, y]);
-      };
-      for (const [x, y] of q.start) check(x, y);
-      if (q.exit) check(q.exit[0], q.exit[1]);
-      if (q.companion) check(q.companion.x, q.companion.y);
-      for (const c of q.chests) check(c.x, c.y);
-      for (const t of [...(q.traders ?? []), ...(q.folk ?? [])]) check(t.x, t.y);
-      for (const f of q.furniture) for (const [x, y] of furnitureTiles(f)) check(x, y);
-      for (const p of q.props ?? []) check(p.x, p.y);
-      for (const t of q.traps) check(t.x, t.y);
-      for (const k of q.keys ?? []) check(k.x, k.y);
-      for (const pc of q.pieces ?? []) {
-        const tiles = pc.type === 'bridge' ? (pc.tiles ?? [[pc.x, pc.y]]) : [[pc.x, pc.y]];
-        for (const [x, y] of tiles) check(x, y);
-      }
-      if (!conflictCoords.length) return chapter;
-      return { ...chapter, quest: clearTerrainOnTiles(q, conflictCoords) };
-    }
+    case 'clear-chasm-conflicts':
+      return withQuest(clearChasmUnderThings(q));
 
     case 'move-traders':
       return withQuest(moveBad(q, 'traders', updateTrader));

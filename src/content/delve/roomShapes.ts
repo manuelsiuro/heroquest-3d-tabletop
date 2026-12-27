@@ -4,7 +4,7 @@
 // rock inside their box too: 1-tile columns, a solid core. Every mask is one 4-connected piece.
 
 import { ROOM_SHAPES, type VaultBiome, type RoomShape, type Theme } from '../../engine/types';
-import { pick, type Rand } from './grid';
+import { pick, type Rand } from '../../lib/draw';
 
 export interface ShapedRoom {
   shape: RoomShape;
@@ -24,7 +24,6 @@ const SHAPES_OF: Record<VaultBiome, Partial<Record<RoomShape, number>>> = {
   cavern: { oval: 3, circle: 3, triangle: 2, diamond: 2, ell: 1, rect: 1, hex: 1, ring: 1.5 },
   flooded: { rect: 2.5, circle: 2, oval: 2, ring: 2.5, cross: 1, octagon: 1, diamond: 1.5, hex: 1, triangle: 1 },
   throne: { pillared: 2, rect: 3, octagon: 2, cross: 2, hex: 1, ring: 2, circle: 1, diamond: 1, triangle: 1, oval: 1 },
-  // settings added to Deep Vaults in Wave 3B
   graveyard: { rect: 3, cross: 2.5, octagon: 2, ell: 2, circle: 1.5, ring: 1.5, diamond: 1 },
   sunken: { rect: 2.5, ell: 2.5, ring: 2, oval: 2, circle: 1.5, cross: 1.5, octagon: 1 },
   ruin: { pillared: 3, rect: 3, octagon: 2, cross: 2, ring: 2, ell: 1.5, hex: 1 },
@@ -171,7 +170,7 @@ export function shapeMask(shape: RoomShape, w: number, h: number, variant: numbe
           break;
         }
         case 'pillared':
-          on = !(PILLAR(x, w) && PILLAR(y, h));
+          on = !(pillar(x, w) && pillar(y, h));
           break;
         case 'octagon': {
           const c = Math.max(1, Math.floor(Math.min(w, h) / 3));
@@ -190,7 +189,7 @@ export function shapeMask(shape: RoomShape, w: number, h: number, variant: numbe
 }
 
 /** Whether a row or column of a pillared hall holds columns: every other line from the third, one tile clear of the walls. */
-function PILLAR(v: number, n: number): boolean {
+function pillar(v: number, n: number): boolean {
   const last = 2 + 2 * Math.floor((n - 5) / 2);
   return v >= 2 && v <= last && v % 2 === 0;
 }

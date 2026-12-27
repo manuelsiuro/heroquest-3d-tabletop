@@ -7,8 +7,9 @@
 import { CHEST_DEPTH_SHIFT, CHEST_KINDS_OF, CHEST_LOOT, DELVE_TREASURE, RACK_ITEMS, consumableTable, valuableTable } from '../chests';
 import { DX, DY, type ChestDef, type ChestKind, type ConsumableId, type QuestDef, type Theme, type ValuableId } from '../../engine/types';
 import { rng } from '../../lib/math';
-import { doorTiles, occupancy, pick, roomStaysOpen, type Rand } from './grid';
+import { doorTiles, occupancy, roomStaysOpen } from './grid';
 import { floorRand, STREAM, type DelveSpec } from './spec';
+import { pick, type Rand } from '../../lib/draw';
 
 /** The kind of chest a room of this theme holds at this depth. */
 function chestKindFor(theme: Theme, depth: number, r: Rand): ChestKind {
@@ -54,7 +55,7 @@ export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: 
   const r = floorRand(spec, attempt, STREAM.loot);
   const H = q.map.length;
   const W = q.map[0].length;
-  const ch = (i: number) => q.map[Math.floor(i / W)][i % W];
+  const roomOf = (i: number) => q.map[Math.floor(i / W)][i % W];
   const isRoom = (c: string) => c !== '#' && c !== '.';
 
   // what stands where: `taken` holds anything (both sides of every door too), `solid` what nobody can stand on
@@ -71,14 +72,13 @@ export function dressLoot(q: QuestDef, spec: DelveSpec, attempt: number, depth: 
   // the rooms, by letter
   const rooms = new Map<string, number[]>();
   for (let i = 0; i < W * H; i++) {
-    const c = ch(i);
+    const c = roomOf(i);
     if (isRoom(c)) (rooms.get(c) ?? rooms.set(c, []).get(c)!).push(i);
   }
-  const roomOf = (i: number) => ch(i);
   const onWall = (i: number) => {
     const x = i % W;
     const y = (i - x) / W;
-    return [0, 1, 2, 3].some((d) => q.map[y + DY[d]]?.[x + DX[d]] !== ch(i));
+    return [0, 1, 2, 3].some((d) => q.map[y + DY[d]]?.[x + DX[d]] !== roomOf(i));
   };
   /** Whether room c's free tiles stay in one piece with `i` filled, and every solid tile keeps a free neighbour. */
   const staysOpen = (c: string, i: number) => roomStaysOpen(rooms.get(c)!, W, solid, [i]);

@@ -5,8 +5,8 @@
 import { FINDS, FIND_IDS, type FindId } from './finds';
 import type { ChestKind, QuestDef } from '../../engine/types';
 import { tierOf, tierWeight } from '../bestiary/haunting';
-import { pick } from '../delve/grid';
 import { delveObjective, floorRand, isLastFloor, STREAM, type DelveSpec } from '../delve/spec';
+import { pick, type Rand } from '../../lib/draw';
 
 export const FIND_LOOT = {
   /** Chance a chest of each kind holds a find, and what each floor deeper adds. */
@@ -48,13 +48,13 @@ export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array
 }
 
 /** The find a chest of this kind holds at a depth, if any (none of those `met`). */
-export function chestFind(kind: ChestKind, depth: number, r: () => number, met: ReadonlySet<FindId>): FindId | null {
+export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>): FindId | null {
   if (r() >= FIND_LOOT.chest[kind] + FIND_LOOT.perDepth * depth) return null;
   return pick(r, findTable(depth, kind).filter(([k]) => !met.has(k)));
 }
 
 /** A find of a depth or a little better, of any kind but a rune (none of those `met`). */
-export const drawFind = (depth: number, r: () => number, met: ReadonlySet<FindId>): FindId => pick(r, findTable(depth + 1).filter(([k]) => !met.has(k)));
+export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>): FindId => pick(r, findTable(depth + 1).filter(([k]) => !met.has(k)));
 
 const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
 

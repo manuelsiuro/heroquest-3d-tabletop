@@ -3,16 +3,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { floorMaterial, wallMaterial } from '../src/render/materials';
-import { createPost } from '../src/render/post';
-import type { LightAnchor, Quality } from '../src/render/types';
-import { WALL_HEIGHT, WALL_THICKNESS } from '../src/render/types';
+import { createPost, QUALITIES } from '../src/render/post';
+import { type LightAnchor, type Quality, WALL_HEIGHT, WALL_THICKNESS } from '../src/render/types';
 import { BOARD_RENDER_ORDER } from '../src/render/models/kit';
-import { QUALITIES } from '../src/render/post';
-import { query, type Section } from './kit/page';
+import { query, readout, type Section } from './kit/page';
 
+export interface Stage {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+}
 
 /** Renderer, scene, camera and orbit controls of the props and set-piece pages. */
-export function createStage(fov: number) {
+export function createStage(fov: number): Stage {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -98,3 +102,34 @@ export const startQuality = (fallback: Quality): Quality => {
   const q = query.get('q') as Quality | null;
   return q && QUALITIES.includes(q) ? q : fallback;
 };
+
+/** Console handle: puts the camera at a point, looking at another. */
+export const cameraAt =
+  ({ camera, controls }: Stage) =>
+  (x: number, y: number, z: number, tx = 0, ty = 0.3, tz = 0) => {
+    camera.position.set(x, y, z);
+    controls.target.set(tx, ty, tz);
+    controls.update();
+  };
+
+/** What the last frame cost, for a readout. The renderer must not reset its counts by itself (`autoReset`). */
+export const drawStats = ({ info }: THREE.WebGLRenderer) => `${info.render.calls} draw calls · ${info.render.triangles} triangles`;
+
+/** The page's frame loop: `tick` moves the pieces on and returns the seconds the picture advances (0: frozen). */
+export function runStage({ renderer, controls }: Stage, post: ReturnType<typeof createPost>, tick: (dt: number, time: number) => number, describe: () => string) {
+  const info = readout();
+  let frames = 0;
+  // count the whole frame (every post pass), not only the last one
+  renderer.info.autoReset = false;
+  const clock = new THREE.Timer();
+  const frame = () => {
+    clock.update();
+    const shown = tick(Math.min(clock.getDelta(), 0.05), clock.getElapsed());
+    controls.update();
+    renderer.info.reset();
+    post.render(shown);
+    if (frames++ % 30 === 0) info(`${describe()} · ${drawStats(renderer)}`);
+    requestAnimationFrame(frame);
+  };
+  frame();
+}

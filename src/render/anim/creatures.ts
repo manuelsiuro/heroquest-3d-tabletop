@@ -1,9 +1,8 @@
 // The catalogue creatures' ways (engine/traits): an ailment taking hold, a trait showing itself, a
 // lord's signature move, a leap from nowhere, a hero dragged or rooted.
 
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { moveOf } from '../../content/bosses';
-import { getLang } from '../../i18n';
 import { monsterById } from '../../engine/queries';
 import type { GameEvent } from '../../engine/types';
 import type { BurstKind } from '../types';

@@ -19,10 +19,11 @@ const KITS = 6;
 
 const n = Number(process.argv[2] ?? 20);
 const parties: PartyHero[][][] = [];
-const rows = QUESTS.map(() => ({ played: 0, first: 0, tries: 0, deaths: 0, chests: 0, chestsOf: 0, found: 0, earned: 0, sold: 0, gear: 0, finds: 0, supplies: 0, purse: 0, all: 0, worn: 0, tiers: [0, 0, 0, 0, 0, 0] }));
+const noHolding = () => ({ purse: 0, all: 0, worn: 0, tiers: [0, 0, 0, 0, 0, 0], n: 0 });
+const rows = QUESTS.map(() => ({ played: 0, first: 0, tries: 0, deaths: 0, chests: 0, chestsOf: 0, found: 0, earned: 0, sold: 0, gear: 0, finds: 0, supplies: 0 }));
 /** What the company holds, in the row of the quest it sets out for. */
-const holdings = rows.map(() => ({ purse: 0, all: 0, worn: 0, tiers: [0, 0, 0, 0, 0, 0], n: 0 }));
-const last = { purse: 0, all: 0, worn: 0, tiers: [0, 0, 0, 0, 0, 0], n: 0 };
+const holdings = rows.map(noHolding);
+const last = noHolding();
 let lost = 0;
 const purse = (p: readonly PartyHero[]) => p.reduce((t, h) => t + h.gold, 0);
 

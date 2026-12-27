@@ -13,7 +13,7 @@ import { finishQuest, newCampaign } from '../src/engine/campaign';
 import { slay } from '../src/engine/combat';
 import * as dev from '../src/engine/devOps';
 import { gainOptions, gainXp, matchFoes, pendingPicks, spellDice, talentDice } from '../src/engine/growth';
-import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/queries';
+import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { MONSTER_TYPES, type Gain, type GameState, type HeroClass, type HeroGrowth, type PartyHero } from '../src/engine/types';

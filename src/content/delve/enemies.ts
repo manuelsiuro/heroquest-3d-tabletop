@@ -8,8 +8,8 @@
 import { UPGRADE, DEEP_KINDS, VARIANTS, type Upgrade } from './upgrades';
 import { MONSTERS } from '../monsters';
 import type { MonsterPlacement, MonsterType } from '../../engine/types';
-import type { Rand } from './grid';
 import { floorRand, isLastFloor, STREAM, type DelveSpec } from './spec';
+import type { Rand } from '../../lib/draw';
 
 const chanceAt = (u: Upgrade, depth: number, k: number) => (depth < u.from ? 0 : Math.min(UPGRADE.chanceMax, u.chance + (depth - u.from) * u.perDepth) * k);
 

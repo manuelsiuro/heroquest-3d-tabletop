@@ -3,6 +3,7 @@ import './kit/page';
 import { audio } from '../src/game/audio';
 import { COMBAT, type LoopInfo } from '../src/game/music';
 import { AMBIENCES, type Ambience } from '../src/game/soundscape';
+import { copyText, kept } from './kit/browser';
 
 /** An entry of music/loops.json: the loop the game reads, plus how it was made. */
 interface Loop extends LoopInfo {
@@ -126,13 +127,7 @@ for (const [setting, ids] of groups) {
 
 // choosing: one take per setting, kept in this browser only (not the game's save keys)
 const PICKS = 'dev-music-picks';
-const picks: Record<string, number> = (() => {
-  try {
-    return JSON.parse(localStorage.getItem(PICKS) ?? '{}') as Record<string, number>;
-  } catch {
-    return {};
-  }
-})();
+const picks = kept<number>(PICKS);
 // a setting already in the game starts chosen with the take it was made from
 for (const [id, l] of Object.entries(loops)) if (id === ambienceOf(id) && !(id in picks)) picks[id] = l.seed;
 const settings = [...new Set(Object.keys(loops).map(ambienceOf))].sort((p, q) => rank(p) - rank(q));
@@ -158,17 +153,7 @@ function showPicks() {
     (left.length ? ` Keep the synth music for: ${left.join(', ')}.` : '');
   $('picksCount').textContent = `${chosen.length} of ${settings.length} chosen`;
 }
-$('copyPicks').onclick = async () => {
-  const text = $('picksText').textContent ?? '';
-  try {
-    await navigator.clipboard.writeText(text);
-    $('copyPicks').textContent = 'Copied';
-  } catch {
-    getSelection()?.selectAllChildren($('picksText')); // no clipboard access: select it for Ctrl/Cmd+C
-    $('copyPicks').textContent = 'Selected: press Ctrl/Cmd+C';
-  }
-  setTimeout(() => ($('copyPicks').textContent = 'Copy'), 2000);
-};
+$('copyPicks').onclick = () => copyText($('picksText').textContent ?? '', $('copyPicks'), $('picksText'));
 showPicks();
 $('seam').onclick = () => {
   if (!current) return;
@@ -269,4 +254,4 @@ $('check').onclick = async () => {
       .join('') +
     '</table></div>';
 };
-(window as unknown as { __checkLoops: typeof checkAll }).__checkLoops = checkAll;
+Object.assign(window, { __checkLoops: checkAll });

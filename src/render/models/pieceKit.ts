@@ -1,8 +1,33 @@
-// The set-piece kit: what set pieces (setpieces.ts, furnishPieces.ts, terrainPieces.ts), elite
-// auras (eliteAura.ts), terrain layers (terrainTiles.ts), hazards and the scene's pieces share:
-// the SetPiece shape and its lifecycle container (Base: root, animation
-// queue, flames, particle pools, owned resources), the particle presets and their quality budget,
-// glow sprites and floor decals.
+// The set-piece kit: what set pieces, elite auras (eliteAura.ts), terrain layers
+// (terrainTiles.ts), hazards and the scene's pieces share: the SetPiece shape and its lifecycle
+// container (Base: root, animation queue, flames, particle pools, owned resources), the particle
+// presets and their quality budget, glow sprites, floor decals and thrown debris.
+//
+// The set pieces are the room pieces worked by scene/pieces.ts (barrel.ts, chandelier.ts, lever.ts,
+// statue.ts, bridge.ts, bonePile.ts, ritualCircle.ts), shrines and portcullises (furnishPieces.ts,
+// for scene/furnish.ts), and the mine cart, rails and vents (terrainPieces.ts, for scene/terrain.ts).
+// The textures more than one of them draws are in setpieceKit.ts.
+//
+// CONVENTIONS
+// - Units: one tile = 1×1, floor at y = 0, a piece's origin is its tile centre on the floor.
+//   Multi-tile builders (createRails, createBridge, terrain layers) work in the GRID FRAME:
+//   tile [x, y] sits at local (x, 0, y); put their root where tile [0, 0]'s centre is
+//   (e.g. `tileToWorld(board, 0, 0)`), with no rotation.
+// - Every factory returns a `SetPiece`: `root`, optional `light` (a LightAnchor the scene may
+//   give one of its pooled point lights; its position is in root space and may move), an
+//   `update(dt, time)` that MUST be called every frame (it drives idle motion, particles
+//   and the animations), and `dispose()`.
+// - Animations are methods that return a Promise resolved when the animation has finished
+//   (they advance inside `update`, so they never resolve while update is not called).
+//   Calling one again while it runs restarts or is ignored, as documented per method.
+//   `reset()` serves the preview pages: the game builds a piece again instead.
+// - Static geometry is built once per (piece, quality) through the geometry kit (kit.ts:
+//   merged per material, shared canvas materials); instances only make meshes. `quality` trims
+//   segments, rivets, links and particle counts on 'low'.
+// - `setModelsReducedMotion(true)` (models/index.ts) calms everything that moves a lot
+//   (shakes, spins, particle storms, sways); states and key moments still read.
+// - Additive cards, sprites and particles are kept out of the GTAO pass (transparent or
+//   `userData.noAO`), like the rest of the props.
 
 import * as THREE from 'three';
 import { ParticlePool, Shape, type ParticleDef } from '../fx/particles';

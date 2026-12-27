@@ -14,18 +14,11 @@ import { createFurniture } from '../../src/render/models/furniture';
 import { createPortcullis, createShrine, type PortcullisProp, type ShrineProp } from '../../src/render/models/furnishPieces';
 import { BOARD_RENDER_ORDER } from '../../src/render/models/kit';
 import { createAltar, createChest, createDoor, createStairs, createTrap } from '../../src/render/models/props';
-import {
-  createBarrel,
-  createBridge,
-  createChandelier,
-  createLever,
-  createStatue,
-  type BarrelProp,
-  type BridgeProp,
-  type ChandelierProp,
-  type LeverProp,
-  type StatueProp,
-} from '../../src/render/models/setpieces';
+import { createBarrel, type BarrelProp } from '../../src/render/models/barrel';
+import { createBridge, type BridgeProp } from '../../src/render/models/bridge';
+import { createChandelier, type ChandelierProp } from '../../src/render/models/chandelier';
+import { createLever, type LeverProp } from '../../src/render/models/lever';
+import { createStatue, type StatueProp } from '../../src/render/models/statue';
 import { building, BUILDING_MATS } from '../../src/render/models/buildings';
 import { createWaymark } from '../../src/render/models/waymark';
 import { createTerrainLayer } from '../../src/render/models/terrainTiles';

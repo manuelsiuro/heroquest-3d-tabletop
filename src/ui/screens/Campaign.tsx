@@ -4,7 +4,7 @@ import { QUESTS } from '../../content/quests';
 import type { PlaceId } from '../../content/world/places';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { placeOf } from '../../engine/journey';
-import { heroDef, heroSpeed } from '../../engine/queries';
+import { heroDef, heroSpeed } from '../../engine/stats';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import type { QuestMark } from '../../render/title';

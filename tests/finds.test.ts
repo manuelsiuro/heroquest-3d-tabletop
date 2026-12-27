@@ -21,7 +21,8 @@ import { dawnWard, findRound, gainFind, giveFind, isRune, ownsFind, recalls, she
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
 import { gainXp, spellDice } from '../src/engine/growth';
 import { SPELLS } from '../src/content/spells';
-import { boardOfState, heroAtk, heroDef, heroRanged, heroSpeed, isFree, meleeTargets, terrainAt, touching } from '../src/engine/queries';
+import { boardOfState, isFree, meleeTargets, terrainAt, touching } from '../src/engine/queries';
+import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
 import { passable } from '../src/engine/los';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';

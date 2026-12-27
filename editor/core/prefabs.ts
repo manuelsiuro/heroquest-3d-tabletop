@@ -5,8 +5,6 @@ import { isRaw } from '../../src/scenario/questSchema';
 import { READY_PIECES, type Prefab } from './readyPieces';
 import { getStore } from '../../src/scenario/library';
 
-export type { Prefab } from './readyPieces';
-
 export const PREFAB_KEY = 'asheneditor.prefabs';
 
 /** One piece as stored or exported, or what is wrong with it. */
@@ -56,7 +54,7 @@ function changeOwn(change: (own: Prefab[]) => Prefab[]): boolean {
 const freshId = () => `own-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 /** Keeps a piece under a name; false when the browser has no room. */
-export const savePrefab = (name: string, fragment: Fragment, hint = ''): boolean => changeOwn((own) => [{ id: freshId(), name: name.trim() || 'Unnamed piece', hint, fragment }, ...own]);
+export const savePrefab = (name: string, fragment: Fragment): boolean => changeOwn((own) => [{ id: freshId(), name: name.trim() || 'Unnamed piece', hint: '', fragment }, ...own]);
 export const renamePrefab = (id: string, name: string): boolean => changeOwn((own) => own.map((p) => (p.id === id ? { ...p, name: name.trim() || p.name } : p)));
 export const deletePrefab = (id: string): boolean => changeOwn((own) => own.filter((p) => p.id !== id));
 

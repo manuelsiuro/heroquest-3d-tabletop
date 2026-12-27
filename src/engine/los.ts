@@ -43,7 +43,6 @@ export function lineOfSight(
   let x = x0;
   let y = y0;
   // a ray crosses at most |dx| + |dy| tile edges: the guard only stops a numeric runaway
-  // (it used to stop at 256 and answer "seen", which a big map could reach)
   const limit = Math.abs(dx) + Math.abs(dy) + 2;
   let guard = 0;
   while ((x !== x1 || y !== y1) && guard++ < limit) {
@@ -76,7 +75,7 @@ export function computeVisible(b: Board, s: GameState): Uint8Array {
   const vis = new Uint8Array(b.w * b.h);
   if (b.open) return vis.map((_, i) => Number(b.region[i] >= 0));
   const dark = hasMutator(s.mutators, 'darker_vaults');
-  const maxDist = dark ? (MUTATOR_DEFS.darker_vaults.visionRange ?? 5) : Infinity;
+  const maxDist = dark ? MUTATOR_DEFS.darker_vaults.visionRange : Infinity;
   const eyes = s.heroes.filter((h) => h.alive && !h.escaped);
   // a ray crosses only edges sight passes, so whatever a hero sees joins the hero's tile through
   // such edges: only the tiles of that patch need a ray, not the whole board. Heroes in the same

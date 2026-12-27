@@ -1,25 +1,30 @@
 // Dev preview for set pieces and terrain overlays (dashboard: /dev/#/setpieces).
 // Debug handle: window.spDebug (view presets, focus on a piece, pause/advance time, trigger animations, draw stats).
-import { panel, readout, query } from './kit/page';
+import { panel, query } from './kit/page';
 import * as THREE from 'three';
-import { ELITE_TRAITS } from '../src/engine/types';
+import { ELITE_TRAITS, KEY_COLORS, type DoorState } from '../src/engine/types';
 import { createTorch } from '../src/render/models/props';
-import { createBarrel, createBonePile, createBridge, createChandelier, createLever, createRitualCircle, createStatue } from '../src/render/models/setpieces';
+import { createBarrel } from '../src/render/models/barrel';
+import { createBonePile } from '../src/render/models/bonePile';
+import { createBridge } from '../src/render/models/bridge';
+import { createChandelier } from '../src/render/models/chandelier';
+import { createLever } from '../src/render/models/lever';
+import { createRitualCircle } from '../src/render/models/ritualCircle';
+import { createStatue } from '../src/render/models/statue';
 import { createPortcullis, createShrine } from '../src/render/models/furnishPieces';
 import { createMineCart, createRails, createVentMark } from '../src/render/models/terrainPieces';
 import { createEliteAura } from '../src/render/models/eliteAura';
 import { setModelsReducedMotion } from '../src/render/models';
 import { createTerrainLayer, type TerrainKind } from '../src/render/models/terrainTiles';
-import type { Quality } from '../src/render/types';
-import { WALL_THICKNESS } from '../src/render/types';
-import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySelect, stagePost, startQuality, syncLight } from './stage';
-import { type SetPiece, type Tile } from '../src/render/models/pieceKit';
-import { createKey, createRunestone, createSconce, createSecretSign, createWorkedDoor } from '../src/render/models/doorworks';
-import { KEY_COLORS, type DoorState } from '../src/engine/types';
+import { type Prop, type Quality, WALL_THICKNESS } from '../src/render/types';
+import { addBoardSlab, addPreviewLights, addWallSegment, cameraAt, createStage, qualitySelect, runStage, stagePost, startQuality, syncLight } from './stage';
+import type { Tile } from '../src/render/models/pieceKit';
+import { createKey, createRunestone, createSconce, createSecretSign, createWorkedDoor, type WorkedDoorSpec } from '../src/render/models/doorworks';
 
 let quality = startQuality('high');
 
-const { renderer, scene, camera, controls } = createStage(42);
+const stage = createStage(42);
+const { renderer, scene, camera, controls } = stage;
 
 const BW = 18;
 const BD = 12;
@@ -41,22 +46,27 @@ const post = stagePost(renderer, scene, camera, quality);
 
 interface Placed {
   name: string;
-  piece: SetPiece;
+  piece: Prop;
   pl?: THREE.PointLight;
 }
 let placed: Placed[] = [];
 
-function place<T extends SetPiece>(name: string, piece: T, pos: THREE.Vector3, ry = 0, y = 0): T {
+function place<T extends Prop>(name: string, piece: T, pos: THREE.Vector3, ry = 0, y = 0): T {
   piece.root.position.set(pos.x, y, pos.z);
   piece.root.rotation.y = ry;
   scene.add(piece.root);
+  enlist(name, piece);
+  return piece;
+}
+
+/** Keeps a piece standing in the scene: its frames, its light, its disposal. */
+function enlist(name: string, piece: Prop) {
   const p: Placed = { name, piece };
   if (piece.light) {
     p.pl = new THREE.PointLight(piece.light.color, 0, 4.5, 2);
     scene.add(p.pl);
   }
   placed.push(p);
-  return piece;
 }
 
 const TERRAIN: Record<TerrainKind, Tile[]> = {
@@ -129,7 +139,6 @@ function dummyFigure(color: string): THREE.Group {
   return g;
 }
 
-const P: Record<string, SetPiece> = {};
 const figures: THREE.Object3D[] = [];
 
 function build() {
@@ -142,44 +151,46 @@ function build() {
   figures.length = 0;
   const q = quality;
   const torchZ = WZ + WALL_THICKNESS / 2;
-  for (const x of [-7.5, -2.5, 1.5, 6.5]) place('torch', createTorch() as unknown as SetPiece, new THREE.Vector3(x, 0, torchZ), 0, 0.72);
-  for (const kind of Object.keys(TERRAIN) as TerrainKind[]) P[kind] = place(kind, createTerrainLayer(kind, TERRAIN[kind], q), G0);
-  P.rails = place('rails', createRails(RAILS, q), G0);
-  P.bridge = place(
-    'bridge',
-    createBridge(
-      [
-        [5, 2],
-        [6, 2],
-        [7, 2],
-      ],
-      q,
+  for (const x of [-7.5, -2.5, 1.5, 6.5]) place('torch', createTorch(), new THREE.Vector3(x, 0, torchZ), 0, 0.72);
+  for (const kind of Object.keys(TERRAIN) as TerrainKind[]) place(kind, createTerrainLayer(kind, TERRAIN[kind], q), G0);
+  const door = (spec: WorkedDoorSpec) => createWorkedDoor(spec, q)!;
+  const pieces = {
+    rails: place('rails', createRails(RAILS, q), G0),
+    bridge: place(
+      'bridge',
+      createBridge(
+        [
+          [5, 2],
+          [6, 2],
+          [7, 2],
+        ],
+        q,
+      ),
+      G0,
     ),
-    G0,
-  );
-  P.cart = place('cart', createMineCart(q), at(4, 9));
-  P.shrine = place('shrine', createShrine(q), at(10, 2));
-  P.vent = place('vent', createVentMark(q), at(12, 2));
-  P.barrel = place('barrel', createBarrel(q), at(14, 2), 0.4);
-  P.chandelier = place('chandelier', createChandelier(q), at(16, 2));
-  P.lever = place('lever', createLever(q), at(10, 5));
-  P.statue = place('statue', createStatue(q), at(12, 5));
-  P.bones = place('bones', createBonePile(q), at(14, 5));
-  P.ritual = place('ritual', createRitualCircle(q), at(16, 5));
-  P.portcullis = place('portcullis', createPortcullis(q), new THREE.Vector3(gapX, 0, WZ));
-  // the Deep Vaults' doors and secrets: four doors in the free band between the prop rows and
-  // the elite figures (in the default view, clear of the readout), keys and a rune stone between
-  // the two rows behind them, a sconce and the two signs of a secret door on the back wall
-  const door = (spec: Parameters<typeof createWorkedDoor>[0]) => createWorkedDoor(spec, q) as unknown as SetPiece;
-  P.locked = place('locked', door({ lock: 'brass', secret: false }), at(10, 6.5));
-  P.stuck = place('stuck', door({ stuck: true, secret: false }), at(12, 6.5));
-  P.rune = place('rune', door({ rune: true, secret: false }), at(14, 6.5));
-  P.illusory = place('illusory', door({ illusory: true, secret: true }), at(16, 6.5));
-  KEY_COLORS.forEach((k, i) => (P[`key:${k}`] = place(`key:${k}`, createKey(k, q), at(10 + i, 3.6))));
-  P.runestone = place('runestone', createRunestone(q), at(15, 3.6));
-  P.sconce = place('sconce', createSconce(q), at(3, 0));
-  P.cracks = place('cracks', createSecretSign('cracks', q), new THREE.Vector3(at(4, 0).x, 0, WZ));
-  P.draught = place('draught', createSecretSign('draught', q), new THREE.Vector3(at(8, 0).x, 0, WZ));
+    cart: place('cart', createMineCart(q), at(4, 9)),
+    shrine: place('shrine', createShrine(q), at(10, 2)),
+    vent: place('vent', createVentMark(q), at(12, 2)),
+    barrel: place('barrel', createBarrel(q), at(14, 2), 0.4),
+    chandelier: place('chandelier', createChandelier(q), at(16, 2)),
+    lever: place('lever', createLever(q), at(10, 5)),
+    statue: place('statue', createStatue(q), at(12, 5)),
+    bones: place('bones', createBonePile(q), at(14, 5)),
+    ritual: place('ritual', createRitualCircle(q), at(16, 5)),
+    portcullis: place('portcullis', createPortcullis(q), new THREE.Vector3(gapX, 0, WZ)),
+    // the Deep Vaults' doors and secrets: four doors in the free band between the prop rows and
+    // the elite figures (in the default view, clear of the readout), keys and a rune stone between
+    // the two rows behind them, a sconce and the two signs of a secret door on the back wall
+    locked: place('locked', door({ lock: 'brass', secret: false }), at(10, 6.5)),
+    stuck: place('stuck', door({ stuck: true, secret: false }), at(12, 6.5)),
+    rune: place('rune', door({ rune: true, secret: false }), at(14, 6.5)),
+    illusory: place('illusory', door({ illusory: true, secret: true }), at(16, 6.5)),
+    runestone: place('runestone', createRunestone(q), at(15, 3.6)),
+    sconce: place('sconce', createSconce(q), at(3, 0)),
+    cracks: place('cracks', createSecretSign('cracks', q), new THREE.Vector3(at(4, 0).x, 0, WZ)),
+    draught: place('draught', createSecretSign('draught', q), new THREE.Vector3(at(8, 0).x, 0, WZ)),
+  };
+  KEY_COLORS.forEach((k, i) => place(`key:${k}`, createKey(k, q), at(10 + i, 3.6)));
   // figures: one standing in the darkness, four wearing the elite auras
   const inDark = dummyFigure('#5a7a9a');
   inDark.position.copy(at(1, 9));
@@ -193,110 +204,106 @@ function build() {
     const aura = createEliteAura(t, q);
     aura.root.position.y = 0.05;
     f.add(aura.root);
-    const p: Placed = { name: `aura:${t}`, piece: aura };
-    if (aura.light) {
-      p.pl = new THREE.PointLight(aura.light.color, 0, 4.5, 2);
-      scene.add(p.pl);
-    }
-    placed.push(p);
-    P[`aura:${t}`] = aura;
+    enlist(`aura:${t}`, aura);
   });
+  return pieces;
 }
-build();
+let P = build();
+const rebuild = () => void (P = build());
+/** Any piece by its name (the console and the counts): also the terrain, keys and auras. */
+const named = (name: string) => placed.find((p) => p.name === name)?.piece;
 
 // ---------------------------------------------------------------- UI
 
 const ui = panel('Set pieces');
-type Any = Record<string, (...a: unknown[]) => unknown>;
-const call = (name: string, fn: string, ...args: unknown[]) => (P[name] as unknown as Any)[fn](...args);
 
 const render = ui.section('Render');
 const sel = qualitySelect(render, quality, (q) => {
   quality = q;
   post.setQuality(quality);
-  build();
+  rebuild();
 });
 const rmBox = render.switch('Reduced motion', query.flag('rm'), (on) => {
   query.set('rm', on);
   setModelsReducedMotion(on);
 });
 setModelsReducedMotion(rmBox.checked);
-render.button('Reset all', () => build());
+render.button('Reset all', rebuild);
 
 const act = (piece: string, actions: Array<[string, () => void]>) => {
   const sec = ui.section(piece);
   for (const [label, run] of actions) sec.button(label, run);
   return sec;
 };
-act('Shrine', [['Pray', () => call('shrine', 'pray')]]);
+act('Shrine', [['Pray', () => P.shrine.pray()]]);
 act('Mine cart', [
-  ['Run', () => call('cart', 'run', [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2]])],
-  ['Reset', () => call('cart', 'reset')],
+  ['Run', () => P.cart.run([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [4, 1], [4, 2]])],
+  ['Reset', () => P.cart.reset()],
 ]);
-act('Vent', [['Erupt', () => call('vent', 'erupt')]]);
+act('Vent', [['Erupt', () => P.vent.erupt()]]);
 act('Barrel', [
-  ['Explode', () => call('barrel', 'explode')],
-  ['Reset', () => call('barrel', 'reset')],
-]).button('Fuse lit', (on) => call('barrel', 'setLit', on), { toggle: true });
+  ['Explode', () => P.barrel.explode()],
+  ['Reset', () => P.barrel.reset()],
+]).button('Fuse lit', (on) => P.barrel.setLit(on), { toggle: true });
 act('Chandelier', [
-  ['Fall', () => call('chandelier', 'fall')],
-  ['Reset', () => call('chandelier', 'reset')],
+  ['Fall', () => P.chandelier.fall()],
+  ['Reset', () => P.chandelier.reset()],
 ]);
-act('Lever', [['Pull', () => call('lever', 'pull', !(P.lever as unknown as { on: boolean }).on)]]);
+act('Lever', [['Pull', () => P.lever.pull(!P.lever.on)]]);
 act('Portcullis', [
-  ['Raise', () => call('portcullis', 'raise')],
-  ['Lower', () => call('portcullis', 'lower')],
+  ['Raise', () => P.portcullis.raise()],
+  ['Lower', () => P.portcullis.lower()],
 ]);
 let dir = 1;
 act('Statue', [
   [
     'Slide',
     () => {
-      call('statue', 'slide', dir, 0);
+      P.statue.slide(dir, 0);
       dir = -dir;
     },
   ],
 ]);
 act('Bridge', [
-  ['Cut', () => call('bridge', 'cut')],
-  ['Reset', () => call('bridge', 'reset')],
+  ['Cut', () => P.bridge.cut()],
+  ['Reset', () => P.bridge.reset()],
 ]);
 act('Bones', [
-  ['Reassemble', () => call('bones', 'reassemble')],
-  ['Reset', () => call('bones', 'reset')],
+  ['Reassemble', () => P.bones.reassemble()],
+  ['Reset', () => P.bones.reset()],
 ]);
 const ritual = act('Ritual circle', [
-  ['Break', () => call('ritual', 'break')],
+  ['Break', () => P.ritual.break()],
   [
     'Reset',
     () => {
       slider.value = '0';
-      call('ritual', 'reset');
+      P.ritual.reset();
     },
   ],
 ]);
 const doorState = (o: Partial<DoorState>) => ({ open: false, found: false, ...o }) as DoorState;
 act('Locked door', [
-  ['Unlock', () => call('locked', 'unlock')],
-  ['Open', () => call('locked', 'setOpen', true)],
-  ['Bash', () => call('locked', 'bash')],
-  ['Break', () => call('locked', 'smash')],
+  ['Unlock', () => P.locked.unlock?.()],
+  ['Open', () => P.locked.setOpen(true)],
+  ['Bash', () => P.locked.bash?.()],
+  ['Break', () => P.locked.smash?.()],
 ]);
 act('Stuck door', [
-  ['Bash', () => call('stuck', 'bash')],
-  ['Break', () => call('stuck', 'smash')],
+  ['Bash', () => P.stuck.bash?.()],
+  ['Break', () => P.stuck.smash?.()],
 ]);
 act('Rune seal', [
-  ['Paired colour', () => (call('rune', 'sync', doorState({}), '#c88cff'), call('runestone', 'setColor', '#c88cff'))],
-  ['Unseal', () => call('rune', 'unseal')],
+  ['Paired colour', () => (P.rune.sync(doorState({}), '#c88cff'), P.runestone.setColor('#c88cff'))],
+  ['Unseal', () => P.rune.unseal?.()],
 ]);
-act('Illusory wall', [['Found', () => call('illusory', 'sync', doorState({ open: true, found: true }))]]);
-act('Rune stone', [['Touch', () => call('runestone', 'work')]]);
+act('Illusory wall', [['Found', () => P.illusory.sync(doorState({ open: true, found: true }))]]);
+act('Rune stone', [['Touch', () => P.runestone.work()]]);
 act('Sconce', [
-  ['Found', () => call('sconce', 'setColor', 'found')],
-  ['Pull', () => call('sconce', 'work')],
+  ['Found', () => P.sconce.setColor('found')],
+  ['Pull', () => P.sconce.work()],
 ]);
-const slider = ritual.slider('Progress', { min: 0, max: 1, step: 0.01, value: 0 }, (v) => call('ritual', 'progress', v));
+const slider = ritual.slider('Progress', { min: 0, max: 1, step: 0.01, value: 0 }, (v) => P.ritual.progress(v));
 slider.id = 'ritual-progress';
 
 // ---------------------------------------------------------------- camera & debug
@@ -310,6 +317,7 @@ function orbit(target: THREE.Vector3, polar: number, dist: number, az = 0) {
 orbit(new THREE.Vector3(0, 0, 0.5), 0.72, 14.5);
 
 // a warm work lamp that follows the orbit target (off by default; spDebug.lamp(true))
+const LAMP_OFFSET = new THREE.Vector3(0.6, 1.4, 0.9);
 const lamp = new THREE.PointLight('#ffc890', 0, 5, 2);
 scene.add(lamp);
 
@@ -318,20 +326,16 @@ let simTime = 0;
 function step(dt: number) {
   simTime += dt;
   for (const p of placed) {
-    p.piece.update(dt, simTime);
+    p.piece.update?.(dt, simTime);
     if (p.piece.light && p.pl) syncLight(p.pl, p.piece.light, p.piece.root);
   }
 }
 
-(window as unknown as Record<string, unknown>).spDebug = {
-  view(x: number, y: number, z: number, tx = 0, ty = 0.3, tz = 0) {
-    camera.position.set(x, y, z);
-    controls.target.set(tx, ty, tz);
-    controls.update();
-  },
+const spDebug = {
+  view: cameraAt(stage),
   /** Game-like camera on a piece: polar ~0.72 (table) .. 0.95; distance in units. */
   focus(name: string, dist = 4.5, polar = 0.78, az = 0) {
-    const p = P[name];
+    const p = named(name);
     const t = p ? p.root.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
     if (p && name in TERRAIN) {
       const tiles = TERRAIN[name as TerrainKind];
@@ -357,22 +361,22 @@ function step(dt: number) {
     const n = Math.round(sec * 60);
     for (let i = 0; i < n; i++) step(1 / 60);
   },
-  call,
-  rebuild: build,
+  /** Calls a method of a piece by its name. */
+  call: (name: string, fn: string, ...args: unknown[]) => (named(name) as unknown as Record<string, (...a: unknown[]) => unknown>)[fn](...args),
+  rebuild,
   setQuality(q: Quality) {
     quality = q;
     sel.value = q;
     post.setQuality(q);
-    build();
+    rebuild();
   },
   reduced(v: boolean) {
     rmBox.checked = v;
     setModelsReducedMotion(v);
   },
-  /** Draw calls and triangles of one piece rendered alone (from the current camera). */
   /** Static count of one piece: draw calls (visible meshes, points, sprites) and triangles, ignoring shadow passes. */
   measure(name: string) {
-    const p = P[name];
+    const p = named(name);
     if (!p) return null;
     let calls = 0;
     let triangles = 0;
@@ -392,23 +396,19 @@ function step(dt: number) {
   },
   stats: () => ({ ...renderer.info.render }),
   scene,
-  P,
+  get P() {
+    return P;
+  },
 };
+Object.assign(window, { spDebug });
 
-const info = readout();
-let frames = 0;
-// count the whole frame (every post pass), not only the last one
-renderer.info.autoReset = false;
-const clock = new THREE.Timer();
-function frame() {
-  clock.update();
-  const dt = Math.min(clock.getDelta(), 0.05);
-  if (!paused) step(dt);
-  controls.update();
-  lamp.position.copy(controls.target).add(new THREE.Vector3(0.6, 1.4, 0.9));
-  renderer.info.reset();
-  post.render(paused ? 0 : dt);
-  if (frames++ % 30 === 0) info(`quality ${quality} · ${placed.length} pieces · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
-  requestAnimationFrame(frame);
-}
-frame();
+runStage(
+  stage,
+  post,
+  (dt) => {
+    if (!paused) step(dt);
+    lamp.position.copy(controls.target).add(LAMP_OFFSET);
+    return paused ? 0 : dt;
+  },
+  () => `quality ${quality} · ${placed.length} pieces`,
+);

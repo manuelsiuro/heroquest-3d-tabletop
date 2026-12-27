@@ -5,7 +5,7 @@
 import { buildBoard, DIR_OF } from '../../src/engine/board';
 import type { FolkId } from '../../src/content/world/folk';
 import { DX, DY, KEY_COLORS, type FolkDef, type KeyColor, type QuestDef } from '../../src/engine/types';
-import { progressReach, questGround } from '../../src/engine/validate';
+import { progressReach, questGround } from '../../src/engine/reach';
 import { cheapestWay, clearArea, digWay, doorFits, edgeKey, regionAt, setTiles } from './digging';
 import { ensureUniqueId, isRoomChar, mapSize, nextFreeRoomLetter, pruneUnusedThemes } from './grid';
 import { ALL_ROWS, boxOf, inArea, KINDS, mirrored, nameOf, quarterTurn, rebuild, refKey, refTo, relink, shiftBy, standing, trimmed, turnMap, type Tile } from './objects';

@@ -219,7 +219,7 @@ const BUILD: Record<SceneryKind, (m: Mason, w: number, d: number) => void> = {
     m.box('stone', w - 0.5, 1.05, back, 0, 0.52, -d / 2 + back / 2 + 0.12);
     const roof = new THREE.BoxGeometry(w - 0.1, 0.07, d - 0.1, 4, 1, 4).rotateX(0.2).translate(0, 1.36, -0.05);
     m.add('slate', roof, 0.9);
-    for (const sx of [-1, 1]) m.box('stone', 0.3, 0.44, back, sx * 0.0 + sx * ((w - 0.5) / 2 - 0.15), 1.2, -d / 2 + back / 2 + 0.12);
+    for (const sx of [-1, 1]) m.box('stone', 0.3, 0.44, back, sx * ((w - 0.5) / 2 - 0.15), 1.2, -d / 2 + back / 2 + 0.12);
     for (const x of [-1, 0.1, 1]) m.box('timber', 0.1, 1.08, 0.1, x * (w / 2 - 0.4), 0.54, d / 2 - 0.35);
     m.box('timber', w - 0.6, 0.09, 0.1, 0, 1.08, d / 2 - 0.35);
     m.box('stone', 0.8, 0.5, 0.5, w * 0.2, 0.25, 0.28);
