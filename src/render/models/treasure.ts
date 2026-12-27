@@ -8,9 +8,9 @@ import type { RARE_BELT_ITEMS } from '../../content/items';
 import type { ChestKind, ValuableId } from '../../engine/types';
 import { rng, smooth01 } from '../../lib/math';
 import type { ChestProp, LightAnchor, Quality } from '../types';
-import { excludeFromOverride } from './flame';
 import { box, cached, cyl, instance, lathe, rbox, sphere, T, torus, type Kit } from './kit';
-import { glowTex } from './kitMaterials';
+import { towards } from './motion';
+import { glowSprite } from './pieceKit';
 import { createChest } from './props';
 
 type ItemBuild = (k: Kit, s: number) => void;
@@ -329,20 +329,9 @@ export function createChestKind(kind: ChestKind, quality: Quality): ChestProp & 
     instance(cached(`chestKindLid:${kind}`, quality, def.lid).parts, pivot);
     root.add(pivot);
   }
-  const glowMat = new THREE.SpriteMaterial({
-    map: glowTex('rgba(255,255,255,1)'),
-    color: def.glow,
-    blending: THREE.AdditiveBlending,
-    transparent: true,
-    depthWrite: false,
-    opacity: 0,
-  });
-  const glow = new THREE.Sprite(glowMat);
-  glow.scale.setScalar(0.7);
+  const glow = glowSprite(def.glow, 0.7, 0);
   glow.position.set(0, def.glowY, 0.02);
-  glow.renderOrder = 10;
   root.add(glow);
-  excludeFromOverride(glow);
   const light: LightAnchor = { position: new THREE.Vector3(0, def.glowY + 0.1, 0), color: def.light, intensity: 0, flicker: 0.15 };
   let state = 0;
   let target = 0;
@@ -356,7 +345,7 @@ export function createChestKind(kind: ChestKind, quality: Quality): ChestProp & 
       // the heap is picked over: a brief glint, then it settles lower
       root.scale.y = 1 - e * 0.45;
     } else pivot.rotation.x = -e * (kind === 'ornate' ? 1.7 : 1.95);
-    glowMat.opacity = e * 0.45 * (kind === 'pile' || kind === 'rack' ? 1 - e * 0.6 : 1);
+    glow.material.opacity = e * 0.45 * (kind === 'pile' || kind === 'rack' ? 1 - e * 0.6 : 1);
     glow.visible = e > 0.01;
     light.intensity = e * def.peak;
   };
@@ -369,12 +358,11 @@ export function createChestKind(kind: ChestKind, quality: Quality): ChestProp & 
     },
     update(dt: number) {
       if (state === target) return;
-      const step = dt / 0.7;
-      state = target > state ? Math.min(target, state + step) : Math.max(target, state - step);
+      state = towards(state, target, dt / 0.7);
       apply();
     },
     dispose() {
-      glowMat.dispose();
+      glow.material.dispose();
       root.removeFromParent();
     },
   };

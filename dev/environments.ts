@@ -15,7 +15,7 @@ import { delveId, isDelve } from '../src/content/delve/spec';
 import { boardOf } from '../src/engine/board';
 import { columnRoom } from '../src/render/scene/board';
 import { createGame } from '../src/engine/state';
-import { ROOM_SHAPES } from '../src/engine/types';
+import { ROOM_SHAPES, type GameState } from '../src/engine/types';
 import { loadFigures, gameFigures } from '../src/render/models';
 import * as THREE from 'three';
 import { CameraView, World } from '../src/render/scene/world';
@@ -47,6 +47,8 @@ const canvas = document.getElementById('c') as HTMLCanvasElement;
 const info = readout();
 const party = newCampaign().party;
 let world: World | null = null;
+/** The game the world shows. */
+let state: GameState | null = null;
 
 async function show(index: number) {
   current = index;
@@ -67,7 +69,8 @@ async function show(index: number) {
   world.controls.maxDistance = 80;
   world.scene.add(workLight);
   world.setView(view);
-  Object.assign(window, { __world: world, __state: () => s });
+  state = s;
+  Object.assign(window, { __world: world, __state: () => state });
   label = `${quest.id} · ${quest.map[0].length}×${quest.map.length} · setting: ${quest.biome} · quality ${quality}`;
   info(label);
   query.set('quest', index < QUESTS.length ? index : SCENES[index]);
@@ -231,7 +234,7 @@ addEventListener('keydown', (e) => {
 });
 // the hazards, to look at without playing: cracks and their fall, falling masonry, rising water
 const tiles = () => {
-  const s = (window as unknown as { __state: () => import('../src/engine/types').GameState }).__state();
+  const s = state!;
   const q = questById(s.questId);
   const w = q.map[0].length;
   const out: number[] = [];

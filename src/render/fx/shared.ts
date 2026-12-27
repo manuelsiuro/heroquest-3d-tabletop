@@ -1,10 +1,10 @@
 // Effects built from the kit that several others share: fire trails, explosions, ice shards,
-// lightning, wind streaks and the fire bloom of a landing blast.
+// lightning, wind streaks, the fire bloom of a landing blast and the warding dome.
 
 import * as THREE from 'three';
 import { Rate, Shape } from './particles';
 import { clamp01, rand } from '../../lib/math';
-import { type FxKit, type RGB, type V3, _d, envelope, lift, randomDir } from './kit';
+import { type FxKit, type RGB, type V3, _d, envelope, ground, lift, randomDir } from './kit';
 import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FLAME_HOT, FLAME, FLAME_DEEP, SMOKE, SMOKE_END, FROST_CORE, FROST, FROST_DEEP, MIST } from './palette';
 import { jagged, type Ribbon } from './ribbon';
 
@@ -201,4 +201,29 @@ export function fireBloom(k: FxKit, to: V3, gy: number) {
     grow: 2.2, c0: SMOKE, c1: SMOKE_END, alpha: 0.45, drag: 1.5, shape: Shape.Smoke, fadeIn: 0.2, rotVel: 0.8,
   });
   k.flash(to, 0xff7a2a, 20, 0.8, { flicker: 0.2 });
+}
+
+/**
+ * The crystalline dome closing over a figure for `dur` seconds: `tick` sizes it and drives its shine
+ * (`uAlpha`, `uSweep`). Returns its own material, to colour it.
+ */
+export function domeOver(k: FxKit, to: V3, dur: number, tick: (t: number, dome: THREE.Mesh, u: THREE.ShaderMaterial['uniforms']) => void): THREE.ShaderMaterial {
+  const mat = k.domeMat.clone();
+  mat.uniforms.uTime = k.uTime;
+  const dome = new THREE.Mesh(k.dome, mat);
+  dome.position.set(to.x, ground(to), to.z);
+  dome.renderOrder = 9;
+  dome.frustumCulled = false;
+  k.root.add(dome);
+  k.run(
+    (t) => {
+      tick(t, dome, mat.uniforms);
+      return t < dur;
+    },
+    () => {
+      dome.removeFromParent();
+      mat.dispose();
+    },
+  );
+  return mat;
 }

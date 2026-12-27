@@ -6,12 +6,18 @@ import * as THREE from 'three';
 import { createTitleScene } from '../src/render/title';
 import { qualitySelect, startQuality } from './stage';
 
+declare global {
+  interface Window {
+    camOverride?: { pos: [number, number, number]; target: [number, number, number] };
+  }
+}
+
 const origLookAt = THREE.Object3D.prototype.lookAt;
 THREE.Object3D.prototype.lookAt = function (this: THREE.Object3D, ...args: unknown[]) {
-  const o = (window as unknown as { camOverride?: { pos: number[]; target: number[] } }).camOverride;
+  const o = window.camOverride;
   if (o && this instanceof THREE.PerspectiveCamera) {
-    this.position.set(o.pos[0], o.pos[1], o.pos[2]);
-    return origLookAt.call(this, o.target[0], o.target[1], o.target[2]);
+    this.position.set(...o.pos);
+    return origLookAt.call(this, ...o.target);
   }
   return (origLookAt as (...a: unknown[]) => void).apply(this, args);
 } as typeof origLookAt;

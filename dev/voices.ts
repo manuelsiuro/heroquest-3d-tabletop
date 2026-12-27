@@ -1,6 +1,7 @@
 // Audition page for the spoken lines' voices (voice/generate.py); dashboard: /dev/#/voices.
 import './kit/page';
 import { audio } from '../src/game/audio';
+import { copyText, kept } from './kit/browser';
 
 /** An entry of samples.json (voice/generate.py audition). */
 interface Sample {
@@ -58,13 +59,7 @@ const ROLES: Record<string, string> = {
   hunter: 'Master: Corwen Oilcoat, bounty hunter',
 };
 const PICKS = 'dev-voice-picks';
-const picks: Record<string, string> = (() => {
-  try {
-    return JSON.parse(localStorage.getItem(PICKS) ?? '{}') as Record<string, string>;
-  } catch {
-    return {};
-  }
-})();
+const picks = kept<string>(PICKS);
 
 let lang = 'en';
 let bed = false;
@@ -166,14 +161,5 @@ $('bed').onclick = () => {
   audio.setVolumes(0.5 * 0.35, 0.8, false);
   audio.startMusic('gate');
 };
-$('copy').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText($('picksText').textContent ?? '');
-    $('copy').textContent = 'Copied';
-  } catch {
-    getSelection()?.selectAllChildren($('picksText'));
-    $('copy').textContent = 'Selected: press Ctrl/Cmd+C';
-  }
-  setTimeout(() => ($('copy').textContent = 'Copy'), 2000);
-};
+$('copy').onclick = () => copyText($('picksText').textContent ?? '', $('copy'), $('picksText'));
 render();

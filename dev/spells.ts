@@ -1,5 +1,5 @@
 // Spell icon gallery & live forged-iron Spellbook preview; dashboard: /dev/#/spells.
-import './kit/page';
+import { query } from './kit/page';
 import '@fontsource/cinzel/700.css';
 import '@fontsource/alegreya/400.css';
 import '@fontsource/alegreya/400-italic.css';
@@ -9,8 +9,8 @@ import type { School, SpellDef, SpellId } from '../src/engine/types';
 import { getLang, setLang, t, type Lang } from '../src/i18n';
 import { spellDesc } from '../src/ui/contentText';
 import { installForge } from '../src/ui/forge/textures';
+import { copyText, kept } from './kit/browser';
 import { h } from './kit/dom';
-import { query } from './kit/page';
 
 // Install forged-iron CSS variables (--frame-panel, --frame-socket, --tex-iron) without importing game forge.css.
 installForge();
@@ -19,7 +19,7 @@ type SpellArtStyle = 'painted' | 'painted_medallion' | 'sigil' | 'sculpted';
 type SchoolFilter = 'all' | School;
 type PreviewSize = '44' | '64' | '128';
 type PresetId = 'arcanist_ef' | 'arcanist_sg' | 'ranger_g' | 'all';
-type ArtMode = 'sigil' | 'sculpted' | 'painted' | 'painted_medallion' | 'chosen' | 'svg';
+type ArtMode = SpellArtStyle | 'chosen' | 'svg';
 type SlotState = 'mixed' | 'castable' | 'dimmed';
 
 const STYLES: readonly { id: SpellArtStyle; label: string; note: string }[] = [
@@ -103,17 +103,6 @@ const SPELL_PROMPTS: Record<SpellId, string> = Object.fromEntries(
   ]),
 ) as Record<SpellId, string>;
 
-async function copyText(text: string, btn: HTMLButtonElement, targetEl: HTMLElement, idleLabel: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    btn.textContent = 'Copied';
-  } catch {
-    getSelection()?.selectAllChildren(targetEl);
-    btn.textContent = 'Selected: press Ctrl/Cmd+C';
-  }
-  setTimeout(() => (btn.textContent = idleLabel), 2000);
-}
-
 const PRESETS: Record<PresetId, () => SpellDef[]> = {
   arcanist_ef: () => [...spellsOfSchool('ember'), ...spellsOfSchool('frost')],
   arcanist_sg: () => [...spellsOfSchool('storm'), ...spellsOfSchool('grove')],
@@ -155,28 +144,15 @@ function spellChips(sp: SpellDef): string[] {
 
 // ---------------------------------------------------------------- state
 
-const picks: Partial<Record<SpellId, SpellArtStyle>> = (() => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, string>;
-    const clean: Partial<Record<SpellId, SpellArtStyle>> = {};
-    for (const [k, v] of Object.entries(raw)) {
-      if (k in SPELLS && VALID_STYLES.has(v)) clean[k as SpellId] = v as SpellArtStyle;
-    }
-    return clean;
-  } catch {
-    return {};
-  }
-})();
-
-function savePicks() {
-  localStorage.setItem(PICKS_KEY, JSON.stringify(picks));
-}
+const picks: Partial<Record<SpellId, SpellArtStyle>> = Object.fromEntries(
+  Object.entries(kept<string>(PICKS_KEY)).filter(([id, style]) => id in SPELLS && VALID_STYLES.has(style)),
+);
 
 const initSchool = query.get('school');
 const initSize = query.get('size');
 const initLang = query.get('lang');
 const initPreset = query.get('preset');
-const initMode = query.get('mode');
+const initMode = query.get('mode') ?? '';
 const initState = query.get('state');
 
 let schoolFilter: SchoolFilter = initSchool && (initSchool === 'all' || SCHOOLS.includes(initSchool as School)) ? (initSchool as SchoolFilter) : 'all';
@@ -184,13 +160,8 @@ let thumbSize: PreviewSize = initSize === '44' || initSize === '64' || initSize 
 let lang: Lang = initLang === 'fr' || initLang === 'en' ? initLang : getLang();
 let preset: PresetId = initPreset && initPreset in PRESETS ? (initPreset as PresetId) : 'arcanist_ef';
 let artMode: ArtMode =
-  initMode === 'sigil' ||
-  initMode === 'sculpted' ||
-  initMode === 'painted' ||
-  initMode === 'painted_medallion' ||
-  initMode === 'chosen' ||
-  initMode === 'svg'
-    ? initMode
+  VALID_STYLES.has(initMode) || initMode === 'chosen' || initMode === 'svg'
+    ? (initMode as ArtMode)
     : Object.keys(picks).length > 0
       ? 'chosen'
       : 'sigil';
@@ -229,6 +200,13 @@ function setArtMode(next: ArtMode) {
   query.set('mode', next === 'sigil' ? null : next);
 }
 
+function picksChanged() {
+  localStorage.setItem(PICKS_KEY, JSON.stringify(picks));
+  syncPicksUI();
+  renderSpellbook();
+  syncLightboxUse();
+}
+
 function choose(id: SpellId, style: SpellArtStyle | null) {
   if (style !== null && !hasArt(id, style)) return;
   if (style === null || picks[id] === style) delete picks[id];
@@ -236,10 +214,7 @@ function choose(id: SpellId, style: SpellArtStyle | null) {
     picks[id] = style;
     if (artMode !== 'chosen') setArtMode('chosen');
   }
-  savePicks();
-  syncPicksUI();
-  renderSpellbook();
-  syncLightboxUse();
+  picksChanged();
 }
 
 function chooseAll(style: SpellArtStyle) {
@@ -247,139 +222,78 @@ function chooseAll(style: SpellArtStyle) {
     if (hasArt(sp.id, style)) picks[sp.id] = style;
   }
   setArtMode('chosen');
-  savePicks();
-  syncPicksUI();
-  renderSpellbook();
-  syncLightboxUse();
+  picksChanged();
 }
 
 function clearAll() {
   for (const sp of ALL_SPELLS) delete picks[sp.id];
-  savePicks();
-  syncPicksUI();
-  renderSpellbook();
-  syncLightboxUse();
+  picksChanged();
 }
 
 // ---------------------------------------------------------------- toolbar
 
-function renderToolbar() {
-  const filters: { id: SchoolFilter; label: string; color?: string }[] = [
-    { id: 'all', label: `All (${ALL_SPELLS.length})` },
-    ...SCHOOLS.map((s) => ({
-      id: s as SchoolFilter,
-      label: `${SCHOOL_NAMES[s][lang]} (${spellsOfSchool(s).length})`,
-      color: SCHOOL_COLORS[s],
-    })),
-  ];
+/** One choice of a toolbar group: pressed when it is the current one. */
+const choice = (label: string, on: boolean, pick: () => void, dot?: string) =>
+  h(
+    'button',
+    { class: `btn btn-sm${on ? ' is-on' : ''}`, type: 'button', 'aria-pressed': String(on), onclick: pick },
+    dot ? h('span', { class: 'sp-dot', style: `background:${dot};color:${dot}` }) : null,
+    label,
+  );
 
+function renderToolbar() {
+  const filter = (id: SchoolFilter, label: string, color?: string) =>
+    choice(
+      label,
+      schoolFilter === id,
+      () => {
+        schoolFilter = id;
+        query.set('school', id === 'all' ? null : id);
+        renderToolbar();
+        renderGallery();
+      },
+      color,
+    );
   schoolFiltersEl.replaceChildren(
-    ...filters.map((f) => {
-      const btn = h(
-        'button',
-        {
-          class: `btn btn-sm${schoolFilter === f.id ? ' is-on' : ''}`,
-          type: 'button',
-          'aria-pressed': String(schoolFilter === f.id),
-          onclick: () => {
-            schoolFilter = f.id;
-            query.set('school', f.id === 'all' ? null : f.id);
-            renderToolbar();
-            renderGallery();
-          },
-        },
-        f.color ? h('span', { class: 'sp-dot', style: `background:${f.color};color:${f.color}` }) : null,
-        f.label,
-      );
+    filter('all', `All (${ALL_SPELLS.length})`),
+    ...SCHOOLS.map((s) => filter(s, `${SCHOOL_NAMES[s][lang]} (${spellsOfSchool(s).length})`, SCHOOL_COLORS[s])),
+  );
+
+  sizeTogglesEl.replaceChildren(
+    ...(['44', '64', '128'] as PreviewSize[]).map((sz) => {
+      const btn = choice(`${sz} px`, thumbSize === sz, () => {
+        thumbSize = sz;
+        query.set('size', sz === '128' ? null : sz);
+        applyThumbSize();
+        renderToolbar();
+      });
+      btn.title = sz === '44' ? 'In-game socket scale (44 px)' : `${sz} px preview`;
       return btn;
     }),
   );
 
-  sizeTogglesEl.replaceChildren(
-    ...(['44', '64', '128'] as PreviewSize[]).map((sz) =>
-      h(
-        'button',
-        {
-          class: `btn btn-sm${thumbSize === sz ? ' is-on' : ''}`,
-          type: 'button',
-          title: sz === '44' ? 'In-game socket scale (44 px)' : `${sz} px preview`,
-          'aria-pressed': String(thumbSize === sz),
-          onclick: () => {
-            thumbSize = sz;
-            query.set('size', sz === '128' ? null : sz);
-            applyThumbSize();
-            renderToolbar();
-          },
-        },
-        `${sz} px`,
-      ),
-    ),
-  );
-
   bulkActionsEl.replaceChildren(
-    h(
-      'button',
-      {
-        class: 'btn btn-sm',
-        type: 'button',
-        title: 'Select Sigil for all 12 spells',
-        onclick: () => chooseAll('sigil'),
-      },
-      'All Sigil (12)',
-    ),
-    h(
-      'button',
-      {
-        class: 'btn btn-sm',
-        type: 'button',
-        title: 'Select Sculpted for all 12 spells',
-        onclick: () => chooseAll('sculpted'),
-      },
-      'All Sculpted (12)',
-    ),
-    h(
-      'button',
-      {
-        class: 'btn btn-sm',
-        type: 'button',
-        title: 'Select the 3 available Painted oil samples',
-        onclick: () => chooseAll('painted'),
-      },
-      `Painted (${AVAILABLE_PAINTED.size})`,
-    ),
-    h(
-      'button',
-      {
-        class: 'btn btn-sm',
-        type: 'button',
-        title: 'Select the 3 available Painted Medallion renders',
-        onclick: () => chooseAll('painted_medallion'),
-      },
-      `Painted Medallion (${AVAILABLE_PAINTED.size})`,
-    ),
+    ...STYLES.map((st) => {
+      const n = ALL_SPELLS.filter((sp) => hasArt(sp.id, st.id)).length;
+      return h(
+        'button',
+        { class: 'btn btn-sm', type: 'button', title: `Select ${st.label} for the ${n} spells that have it`, onclick: () => chooseAll(st.id) },
+        `${st.label} (${n})`,
+      );
+    }),
     h('button', { class: 'btn btn-sm btn-ghost', type: 'button', onclick: clearAll }, 'Clear'),
   );
 
   langTogglesEl.replaceChildren(
     ...(['en', 'fr'] as Lang[]).map((l) =>
-      h(
-        'button',
-        {
-          class: `btn btn-sm${lang === l ? ' is-on' : ''}`,
-          type: 'button',
-          'aria-pressed': String(lang === l),
-          onclick: () => {
-            lang = l;
-            setLang(l);
-            query.set('lang', l === 'en' ? null : l);
-            renderToolbar();
-            renderSpellbook();
-            renderGallery();
-            syncPicksUI();
-          },
-        },
-        l.toUpperCase(),
-      ),
+      choice(l.toUpperCase(), lang === l, () => {
+        lang = l;
+        setLang(l);
+        query.set('lang', l === 'en' ? null : l);
+        renderToolbar();
+        renderSpellbook();
+        renderGallery();
+      }),
     ),
   );
 }
@@ -390,9 +304,14 @@ function applyThumbSize() {
 
 // ---------------------------------------------------------------- live spellbook replica
 
-function isMixedCastable(id: SpellId): boolean {
-  // Mirrors the uploaded screenshot: Kindle (ember #3) and Glacial Ward (frost #3) lit, the rest dimmed.
-  return id === 'kindle' || id === 'glacial_ward' || id === 'tailwind' || id === 'renewal';
+/** The spells lit in the "mixed" state (one of each school); the rest are dimmed. */
+const MIXED_CASTABLE = new Set<SpellId>(['kindle', 'glacial_ward', 'tailwind', 'renewal']);
+
+/** The art the preview shows for a spell; undefined: the plain SVG sign. */
+function previewArt(id: SpellId): SpellArtStyle | undefined {
+  if (artMode === 'svg') return undefined;
+  if (artMode === 'chosen') return picks[id];
+  return hasArt(id, artMode) ? artMode : undefined;
 }
 
 function renderSpellbook() {
@@ -401,23 +320,8 @@ function renderSpellbook() {
     'div',
     { class: 'sb-grid', role: 'list' },
     ...list.map((sp) => {
-      const castable = slotState === 'castable' ? true : slotState === 'dimmed' ? false : isMixedCastable(sp.id);
-      const picked: SpellArtStyle | undefined =
-        artMode === 'sigil'
-          ? 'sigil'
-          : artMode === 'sculpted'
-            ? 'sculpted'
-            : artMode === 'painted'
-              ? hasArt(sp.id, 'painted')
-                ? 'painted'
-                : undefined
-              : artMode === 'painted_medallion'
-                ? hasArt(sp.id, 'painted_medallion')
-                  ? 'painted_medallion'
-                  : undefined
-                : artMode === 'chosen'
-                  ? picks[sp.id]
-                  : undefined;
+      const castable = slotState === 'castable' ? true : slotState === 'dimmed' ? false : MIXED_CASTABLE.has(sp.id);
+      const picked = previewArt(sp.id);
       const artEl = picked
         ? h(
             'span',
@@ -623,17 +527,7 @@ function syncPicksUI() {
     (left.length && chosen.length ? ` Keep current SVG for: ${left.map((sp) => sp.id).join(', ')}.` : '');
 }
 
-copyPicksBtn.onclick = async () => {
-  const text = picksTextEl.textContent ?? '';
-  try {
-    await navigator.clipboard.writeText(text);
-    copyPicksBtn.textContent = 'Copied';
-  } catch {
-    getSelection()?.selectAllChildren(picksTextEl);
-    copyPicksBtn.textContent = 'Selected: press Ctrl/Cmd+C';
-  }
-  setTimeout(() => (copyPicksBtn.textContent = 'Copy'), 2000);
-};
+copyPicksBtn.onclick = () => copyText(picksTextEl.textContent ?? '', copyPicksBtn, picksTextEl);
 
 clearPicksBtn.onclick = clearAll;
 

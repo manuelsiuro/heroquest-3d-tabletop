@@ -8,7 +8,7 @@ import { BURSTS } from './bursts';
 import { type FxKit, type V3, UP, _d, envelope, ground, lift, randomDir } from './kit';
 import { ASH, DUST, DUST_END, LEAF, LEAF2, MIST, SMOKE_DARK, SMOKE_GREY, STONE } from './palette';
 import { Rate, Shape } from './particles';
-import { explode, fireBloom, lightning, streak } from './shared';
+import { domeOver, explode, fireBloom, lightning, streak } from './shared';
 import { OWN_SPELLS } from './spells';
 import { drain } from './strikes';
 import { byTier } from './tiers';
@@ -551,29 +551,15 @@ export const ITEM_FX: Record<ItemFx, ItemEffect> = {
     // a dome in the item's colour closes over the hero
     play: ({ k, to, tint, size }) => {
       const gy = ground(to);
-      const mat = k.domeMat.clone();
-      mat.uniforms.uTime = k.uTime;
+      const dur = 1;
+      const mat = domeOver(k, to, dur, (t, dome, u) => {
+        const g = 0.56 * size * easeOutBack(t / 0.3);
+        dome.scale.set(g, g * 1.55, g);
+        u.uAlpha.value = envelope(t, 0, 0.06, dur, 0.4);
+        u.uSweep.value = t * 1.2;
+      });
       (mat.uniforms.uColor.value as THREE.Vector3).set(...tint.deep).multiplyScalar(0.5);
       (mat.uniforms.uRim.value as THREE.Vector3).set(...tint.main).multiplyScalar(0.4);
-      const dome = new THREE.Mesh(k.dome, mat);
-      dome.position.set(to.x, gy, to.z);
-      dome.renderOrder = 9;
-      dome.frustumCulled = false;
-      k.root.add(dome);
-      const dur = 1;
-      k.run(
-        (t) => {
-          const g = 0.56 * size * easeOutBack(t / 0.3);
-          dome.scale.set(g, g * 1.55, g);
-          mat.uniforms.uAlpha.value = envelope(t, 0, 0.06, dur, 0.4);
-          mat.uniforms.uSweep.value = t * 1.2;
-          return t < dur;
-        },
-        () => {
-          dome.removeFromParent();
-          mat.dispose();
-        },
-      );
       k.ring(lift(to, gy), { style: 'rune', color: tint.main, r0: 0.35, r1: 0.62 * size, dur, width: 0.12, alpha: 0.7 });
       k.flash(to, tint.light, 5, 0.8);
       return 0.45;
