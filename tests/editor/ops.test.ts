@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { duplicate } from '../../editor/core/fragment';
+import { duplicate } from '../../editor/core/laying';
+import { relink } from '../../editor/core/objects';
 import { createBlankChapter, createBlankQuest } from '../../editor/core/grid';
 import { canRedo, canUndo, createHistory, pushHistory, redoHistory, resetCoalesce, undoHistory } from '../../editor/core/history';
 import {
@@ -198,5 +199,11 @@ describe('editor/core/ops', () => {
     const dup = duplicate({ ...createBlankChapter(), quest: q }, { kind: 'monster', index: 0 });
     expect(dup.chapter!.quest.monsters.length).toBe(q.monsters.length + 1);
     expect(entitiesAtTile(q, q.monsters[0].x, q.monsters[0].y).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('renumbers the braziers a side quest names, and keeps a name it does not know for the checks to show', () => {
+    const q = { ...createBlankQuest(), sidequests: [{ id: 's', kind: 'braziers' as const, x: 1, y: 1, gold: 10, braziers: ['f0', 'f2', 'odd'] }] };
+    const next = relink(q, (i) => i, (i) => (i === 0 ? undefined : i - 1));
+    expect(next.sidequests![0].braziers).toEqual(['f1', 'odd']);
   });
 });

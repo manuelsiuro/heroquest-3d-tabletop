@@ -201,14 +201,11 @@ export function updateChest(q: QuestDef, index: number, patch: Partial<ChestDef>
     delete next.gear;
     delete next.trinket;
   } else {
-    next.locked = next.kind === 'strongbox' ? true : undefined;
-    if (!next.locked) delete next.locked;
-    if (next.kind === 'rack') {
-      if (patch.kind === 'rack' && patch.gear === undefined) next.gear = true;
-      if (next.gear === false) delete next.gear;
-    } else {
-      delete next.gear;
-    }
+    if (next.kind === 'strongbox') next.locked = true;
+    else delete next.locked;
+    // a rack is made with gear on it
+    if (next.kind === 'rack' && patch.kind === 'rack' && patch.gear === undefined) next.gear = true;
+    if (next.kind !== 'rack' || next.gear === false) delete next.gear;
     if (!next.trinket) delete next.trinket;
   }
   return put(q, 'chest', index, next).quest;

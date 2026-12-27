@@ -3,9 +3,9 @@
 import { shapeMask } from '../../src/content/delve/roomShapes';
 import { furnitureTiles } from '../../src/engine/board';
 import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
-import { shiftBy, turnMap, type Turn } from './objects';
-import { type PaintTarget, type ResizeAnchorOpt } from './types';
 import { MAP_MAX, type ScenarioChapter, type ScenarioPack } from '../../src/scenario/pack';
+import { bridgeTiles, shiftBy, turnMap, type Turn } from './objects';
+import type { PaintTarget, ResizeAnchorOpt } from './types';
 
 const ROOM_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -61,50 +61,50 @@ export function resolveChar(target: PaintTarget, letter: string): string {
   return letter && isRoomChar(letter) ? letter[0] : 'A';
 }
 
+/** Two rooms at the ends of a corridor, for a blank map of any size. */
+function twoRooms(id: string, order: number, askedW: number, askedH: number): QuestDef {
+  const w = Math.max(11, Math.min(MAP_MAX, askedW));
+  const h = Math.max(7, Math.min(MAP_MAX, askedH));
+  const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
+  const cy = Math.floor(h / 2);
+  for (let y = Math.max(1, cy - 2); y <= Math.min(h - 2, cy + 2); y++) {
+    for (let x = 1; x <= 4; x++) grid[y][x] = 'A';
+    for (let x = w - 5; x <= w - 2; x++) grid[y][x] = 'B';
+  }
+  for (let x = 5; x <= w - 6; x++) grid[cy][x] = '.';
+  const sy = Math.max(1, cy - 1);
+  return {
+    id,
+    order,
+    map: grid.map((r) => r.join('')),
+    themes: { A: 'hall', B: 'crypt' },
+    biome: 'gate',
+    start: [
+      [2, sy],
+      [3, sy],
+      [2, sy + 1],
+      [3, sy + 1],
+    ],
+    exit: [w - 3, cy],
+    doors: [
+      { x: 4, y: cy, d: 'E' },
+      { x: w - 6, y: cy, d: 'E' },
+    ],
+    monsters: [{ type: 'goblin', x: w - 4, y: cy }],
+    chests: [{ x: w - 3, y: Math.max(1, cy - 2), gold: 40, items: ['draught'] }],
+    furniture: [{ type: 'brazier', x: 1, y: Math.max(1, cy - 2) }],
+    traps: [],
+    objective: { kind: 'escape' },
+    wanderer: 'goblin',
+    reward: 100,
+  };
+}
+
 export function createBlankQuest(opts: { id?: string; order?: number; w?: number; h?: number } = {}): QuestDef {
   const id = opts.id ?? 'custom_quest';
   const order = opts.order ?? 0;
-  // If user requested a custom size, generate a clean two-room layout
-  const reqW = opts.w ?? 17;
-  const reqH = opts.h ?? 11;
-  if (reqW !== 17 || reqH !== 11) {
-    const w = Math.max(11, Math.min(MAP_MAX, reqW));
-    const h = Math.max(7, Math.min(MAP_MAX, reqH));
-    const grid = Array.from({ length: h }, () => Array.from({ length: w }, () => '#'));
-    const cy = Math.floor(h / 2);
-    for (let y = Math.max(1, cy - 2); y <= Math.min(h - 2, cy + 2); y++) {
-      for (let x = 1; x <= 4; x++) grid[y][x] = 'A';
-      for (let x = w - 5; x <= w - 2; x++) grid[y][x] = 'B';
-    }
-    for (let x = 5; x <= w - 6; x++) grid[cy][x] = '.';
-    const finalMap = grid.map((r) => r.join(''));
-    const sy = Math.max(1, cy - 1);
-    return {
-      id,
-      order,
-      map: finalMap,
-      themes: { A: 'hall', B: 'crypt' },
-      biome: 'gate',
-      start: [
-        [2, sy],
-        [3, sy],
-        [2, sy + 1],
-        [3, sy + 1],
-      ],
-      exit: [w - 3, cy],
-      doors: [
-        { x: 4, y: cy, d: 'E' },
-        { x: w - 6, y: cy, d: 'E' },
-      ],
-      monsters: [{ type: 'goblin', x: w - 4, y: cy }],
-      chests: [{ x: w - 3, y: Math.max(1, cy - 2), gold: 40, items: ['draught'] }],
-      furniture: [{ type: 'brazier', x: 1, y: Math.max(1, cy - 2) }],
-      traps: [],
-      objective: { kind: 'escape' },
-      wanderer: 'goblin',
-      reward: 100,
-    };
-  }
+  const { w = 17, h = 11 } = opts;
+  if (w !== 17 || h !== 11) return twoRooms(id, order, w, h);
   return {
     id,
     order,
@@ -223,7 +223,6 @@ export function paintTile(
       if (q.map[ty][tx] === ch) continue;
       if (!rows) rows = q.map.slice();
       const row = rows[ty];
-      if (row[tx] === ch) continue;
       rows[ty] = row.slice(0, tx) + ch + row.slice(tx + 1);
     }
   }
@@ -371,7 +370,7 @@ export function takenTiles(q: QuestDef): Set<string> {
       ...(q.exit ? [q.exit] : []),
       ...[q.companion ?? [], q.monsters, q.chests, q.traders ?? [], q.folk ?? [], q.traps, q.props ?? [], q.keys ?? [], ...(q.triggers ?? []).map((t) => t.spawn)].flat().map(at),
       ...[...q.furniture, ...(q.terrain ?? [])].flatMap(furnitureTiles),
-      ...(q.pieces ?? []).flatMap((p) => p.tiles ?? [at(p)]),
+      ...(q.pieces ?? []).flatMap(bridgeTiles),
     ].map(([x, y]) => `${x},${y}`)
   );
 }

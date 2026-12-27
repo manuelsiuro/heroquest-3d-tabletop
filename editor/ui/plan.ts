@@ -6,7 +6,7 @@ import { TERRAIN_CATALOG, THEME_CATALOG } from '../core/catalog';
 import { regionAt } from '../core/digging';
 import { isRoomChar, mapSize } from '../core/grid';
 import { ALL_ROWS } from '../core/objects';
-import { terrainMapFromQuest } from '../core/terrain';
+import { terrainMapFromQuest, tileOf } from '../core/terrain';
 import type { ObjectKind } from '../core/types';
 
 /** Draws floors, walls, terrain, doors and objects at the canvas's origin, `z` pixels a tile. */
@@ -20,7 +20,7 @@ export function drawPlan(ctx: CanvasRenderingContext2D, q: QuestDef, z: number) 
       ctx.fillRect(x * z, y * z, z, z);
     }
   for (const [k, type] of terrainMapFromQuest(q)) {
-    const [x, y] = k.split(',').map(Number);
+    const [x, y] = tileOf(k);
     ctx.fillStyle = TERRAIN_CATALOG[type].color;
     ctx.fillRect(x * z, y * z, z, z);
   }

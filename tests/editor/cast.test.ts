@@ -21,7 +21,7 @@ import {
 } from '../../editor/core/catalog';
 import { exportAsciiOverview, exportQuestTs, serializeScenario } from '../../editor/core/codec';
 import { parseScenario } from '../../src/scenario/parseScenario';
-import { duplicate } from '../../editor/core/fragment';
+import { duplicate } from '../../editor/core/laying';
 import { autoCropMap, createBlankChapter, createBlankQuest, createBlankScenario, resizeMap, shiftMap } from '../../editor/core/grid';
 import {
   entityAtTile,
