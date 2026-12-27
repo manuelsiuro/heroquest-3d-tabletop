@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { dropUnused, exportCsv, fixAllFrench, importCsv, lacks, rowId, setRowText, TEXT_KINDS, type TextKind, type TextRow, textRows } from '../../core/textTable';
 import type { ScenarioPack } from '../../core/types';
 import { frenchFixed, hasFrenchTypographyIssue } from '../../core/validate';
+import { downloadText } from '../download';
 import { EdIcon } from '../icons';
 
 const KIND_LABELS: Record<TextKind, string> = {
@@ -71,13 +72,9 @@ export function TextTable({ pack, find = '', editPack, onToast }: TextTableProps
     onToast(count ? done(count) : none);
   };
   const download = () => {
-    const url = URL.createObjectURL(new Blob([exportCsv(pack)], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${pack.id}.texts.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onToast(`Downloaded ${a.download}`);
+    const name = `${pack.id}.texts.csv`;
+    downloadText(name, exportCsv(pack), 'text/csv;charset=utf-8');
+    onToast(`Downloaded ${name}`);
   };
 
   return (

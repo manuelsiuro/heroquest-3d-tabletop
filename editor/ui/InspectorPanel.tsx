@@ -96,7 +96,7 @@ export function InspectorPanel(props: InspectorProps) {
       <div className="ed-inspector-scroll" key={chapterIndex}>
         {tab === 'inspect' && <InspectTab {...props} />}
         {tab === 'outline' && props.outliner}
-        {tab === 'quest' && <QuestTab q={q} edit={edit} />}
+        {tab === 'quest' && <QuestTab pack={pack} chapterIndex={chapterIndex} editPack={props.editPack} edit={edit} />}
         {tab === 'events' && <EventsTab q={q} edit={edit} tools={tools} />}
         {tab === 'cast' && props.castPanel}
         {tab === 'scenario' && <ScenarioTab {...props} />}

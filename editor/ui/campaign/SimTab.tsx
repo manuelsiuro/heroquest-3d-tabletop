@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { MONSTER_CATALOG } from '../../core/catalog';
 import { setLevel } from '../../core/chapters';
-import { chapterTitle, knownFacts } from '../../core/conditions';
+import { chapterTitle } from '../../core/conditions';
+import { AnswersField } from './AnswersField';
 import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../../core/types';
 import { playsTheSame, tune, type CampaignReport } from '../../runtime/campaignSimulator';
 import { EdIcon } from '../icons';
@@ -37,7 +38,6 @@ export function SimTab({ pack, sim, broken, said, onSaid, onEditChapter, onOpen,
   const [tries, setTries] = useState(3);
   const [maxRounds, setMaxRounds] = useState(60);
   const [shown, setShown] = useState<PartyPreset>('fresh');
-  const answers = knownFacts(pack).filter((f) => f.said);
   const { reports, progress, error } = sim;
   const report = reports.find((r) => r.options.preset === shown) ?? reports[0];
   const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
@@ -64,16 +64,7 @@ export function SimTab({ pack, sim, broken, said, onSaid, onEditChapter, onOpen,
             </label>
           ))}
         </fieldset>
-        {answers.length > 0 && (
-          <fieldset>
-            <legend className="ed-label">Answers the company gives in conversations</legend>
-            {answers.map(({ fact }) => (
-              <label key={fact} className="ed-pick">
-                <input type="checkbox" checked={said.includes(fact)} onChange={() => onSaid(toggle(said, fact))} /> <code>{fact}</code>
-              </label>
-            ))}
-          </fieldset>
-        )}
+        <AnswersField pack={pack} said={said} onSaid={onSaid} />
         <div className="ed-sim-numbers">
           <label className="ed-field">
             <span className="ed-label">Campaigns each</span>

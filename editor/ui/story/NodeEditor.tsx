@@ -5,46 +5,17 @@ import type { FolkId } from '../../../src/content/world/folk';
 import type { Reply, TalkNode } from '../../../src/content/world/talks';
 import { pledge } from '../../../src/engine/talk';
 import {
-  addNode, addReply, answerText, BLANK, deleteNode, deleteReply, duplicateNode, duplicateReply, type KnownFact, moveNode, moveReply, nodeIdError, nodesOf,
+  addNode, addReply, answerText, BLANK, deleteNode, deleteReply, duplicateNode, duplicateReply, moveNode, moveReply, nodeIdError, nodesOf,
   patchNode, patchReply, renameNode, renameReply, replyIdError, replyKey, saidKey, setTalkText, talkText,
 } from '../../core/talks';
+import type { FactChoice } from '../../core/conditions';
 import type { ScenarioChapter } from '../../core/types';
 import { EdIcon, type EdIconName } from '../icons';
-import { ItemCounter, OptionalNumberField } from '../inspector/fields';
+import { ItemCounter, NameField, OptionalNumberField } from '../inspector/fields';
 import { ConditionFields, FactList } from './FactFields';
 import { LocalePair } from './LocalePair';
 
 type EditChapter = (change: (c: ScenarioChapter) => ScenarioChapter, coalesceKey?: string) => boolean;
-
-/** A name that takes effect when the field is left: texts and links go by it, and half a name must not be one. */
-function NameField({ label, value, error, onRename }: { label: string; value: string; error(name: string): string | null; onRename(name: string): void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const bad = draft !== null && draft !== value ? error(draft.trim()) : null;
-  const commit = () => {
-    if (draft !== null && !bad && draft.trim() !== value) onRename(draft.trim());
-    setDraft(null);
-  };
-  return (
-    <label className="ed-field" style={{ flex: 1, minWidth: 0 }}>
-      <span className="ed-label">{label}</span>
-      <input
-        className="ed-input ed-mono"
-        value={draft ?? value}
-        aria-invalid={bad !== null}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit();
-          if (e.key === 'Escape' && draft !== null) {
-            e.stopPropagation();
-            setDraft(null);
-          }
-        }}
-      />
-      {bad && <span className="ed-hint" style={{ color: 'var(--ed-fail)' }}>{bad}</span>}
-    </label>
-  );
-}
 
 function IconButton({ icon, label, disabled, danger, onClick }: { icon: EdIconName; label: string; disabled?: boolean; danger?: boolean; onClick(): void }) {
   return (
@@ -58,7 +29,7 @@ interface NodeProps {
   chapter: ScenarioChapter;
   folk: FolkId;
   node: TalkNode;
-  known: KnownFact[];
+  known: FactChoice[];
   editChapter: EditChapter;
   onSelect(node: string | null): void;
   onPlay(): void;
@@ -196,7 +167,7 @@ function ReplyCard({ chapter, folk, node, known, editChapter, onSelect, reply: r
           <OptionalNumberField label="Pays the company" min={1} value={r.gold} placeholder="0" onChange={(gold) => edit({ gold }, 'gold')} />
           <OptionalNumberField label="Costs the hero" min={1} value={r.cost} placeholder="0" onChange={(cost) => edit({ cost }, 'cost')} />
         </div>
-        {paid > 0 && paid !== r.gold && <div className="ed-hint">{paid} gold in this chapter: what is paid grows with the quest’s order.</div>}
+        {paid > 0 && paid !== r.gold && <div className="ed-hint">{paid} gold in this chapter: what is paid grows with the chapter’s level.</div>}
         <span className="ed-label">Hands over</span>
         <ItemCounter items={r.items ?? []} onChange={(items) => edit({ items })} />
         <ConditionFields when={r.when} known={known} onChange={(when) => edit({ when })} />

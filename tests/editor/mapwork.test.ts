@@ -15,6 +15,7 @@ import { outline } from '../../editor/core/outline';
 import { presentIn, replaceType } from '../../editor/core/replace';
 import { allAlike, moveObjects, objectsIn, objectsInRoom, removeObjects, renameObject, selectionOf, toggled, turnArea } from '../../editor/core/selecting';
 import type { ScenarioChapter } from '../../editor/core/types';
+import { storyPack } from '../fixtures/storyPack';
 
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 const chapterOf = (quest: QuestDef): ScenarioChapter => ({ ...createBlankChapter(quest.id), quest });
@@ -202,6 +203,20 @@ describe('a piece of the map', () => {
     const f = copyOf(chapterOf({ ...q, doors: lock(q.doors.slice(0, 1), 'iron') }), { kind: 'area', x: 0, y: 0, w: 6, h: 6 })!;
     const to = chapterOf({ ...q, map: q.map.map((r) => r.padEnd(40, '#')), doors: lock(q.doors, 'iron', 'brass', 'bone') });
     expect(lay(to, f, 20, 1, { over: false, join: false }).reason).toMatch(/key colour/);
+  });
+
+  it('brings a villager’s words only with the villager', () => {
+    const { chapters } = storyPack();
+    const f = copyOf(chapters[0], { kind: 'folk', index: 0 })!;
+    const words = (c: ScenarioChapter) => Object.keys(c.i18n.talks ?? {}).filter((k) => k.startsWith('talk.')).length;
+    const free = lay(createBlankChapter('empty'), f, 3, 4, { over: false, join: false }).chapter!;
+    expect(words(free)).toBe(words(chapters[0]));
+    expect(free.quest.talks!.shepherd).toHaveLength(4);
+    // somebody else comes where the ferryman stands already
+    const taken = { ...createBlankChapter('taken'), quest: { ...createBlankQuest(), folk: [{ id: 'shepherd' as const, x: 4, y: 3 }] } };
+    const other = lay(taken, f, 3, 4, { over: false, join: false }).chapter!;
+    expect(other.quest.folk!.map((v) => v.id)).toHaveLength(2);
+    expect(words(other)).toBe(0);
   });
 
   it('is duplicated beside itself: objects on free floor, a room in free rock', () => {

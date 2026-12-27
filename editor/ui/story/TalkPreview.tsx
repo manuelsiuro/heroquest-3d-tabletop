@@ -5,7 +5,8 @@ import type { FolkId } from '../../../src/content/world/folk';
 import type { Reply } from '../../../src/content/world/talks';
 import { greeting, nodeOf, pledge, replies } from '../../../src/engine/talk';
 import { consumableLabel } from '../../core/catalog';
-import { answerText, factsToOpen, folkLabel, type KnownFact, nodesOf, saidKey, talkFacts, talkText } from '../../core/talks';
+import type { FactChoice } from '../../core/conditions';
+import { answerText, factsToOpen, folkLabel, nodesOf, saidKey, talkFacts, talkText } from '../../core/talks';
 import type { LocaleText, ScenarioChapter } from '../../core/types';
 
 const PURSE = 50;
@@ -21,7 +22,7 @@ interface Play {
 
 const begin = (facts: string[], at: string | null = null): Play => ({ facts, at, gold: PURSE, log: [], over: false });
 
-export function TalkPreview({ chapter, folk, known, from, onLine }: { chapter: ScenarioChapter; folk: FolkId; known: KnownFact[]; from: string | null; onLine(node: string): void }) {
+export function TalkPreview({ chapter, folk, known, from, onLine }: { chapter: ScenarioChapter; folk: FolkId; known: FactChoice[]; from: string | null; onLine(node: string): void }) {
   const nodes = nodesOf(chapter, folk);
   const [play, setPlay] = useState<Play>(() => {
     const node = from === null ? undefined : nodeOf(nodes, from);
@@ -82,7 +83,7 @@ export function TalkPreview({ chapter, folk, known, from, onLine }: { chapter: S
         <div className="ed-hint">Tick what has happened before the talk. The hero has {play.gold} gold.</div>
         {[...new Set([...asked, ...given, ...play.facts])].sort().map((f) => (
           <label key={f} className="ed-check">
-            <span className="ed-mono" title={known.find((k) => k.fact === f)?.from}>{f}</span>
+            <span className="ed-mono" title={known.find((k) => k.fact === f)?.label}>{f}</span>
             <input
               type="checkbox"
               checked={play.facts.includes(f)}

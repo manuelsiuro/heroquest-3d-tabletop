@@ -50,9 +50,11 @@ export function CampaignStudio(props: StudioProps) {
   useEffect(() => headRef.current?.focus(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return onClose();
+      const field = (e.target as HTMLElement).closest?.<HTMLElement>('input, textarea, select');
+      // out of the field first, then out of the studio
+      if (e.key === 'Escape') return field ? field.blur() : onClose();
       // a field undoes its own typing
-      if (!(e.metaKey || e.ctrlKey) || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
+      if (!(e.metaKey || e.ctrlKey) || field) return;
       const redo = e.code === 'KeyY' || (e.code === 'KeyZ' && e.shiftKey);
       if (!redo && e.code !== 'KeyZ') return;
       e.preventDefault();

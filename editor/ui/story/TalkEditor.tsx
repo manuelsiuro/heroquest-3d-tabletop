@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { FOLK_IDS, folkFigure, type FolkId } from '../../../src/content/world/folk';
-import { addNode, applyDraft, BLANK, deleteTalk, diagnoseTalks, folkLabel, gameText, knownFacts, nodesOf, setFolkName, type TalkDraft, talkText, valeDraft, withoutUnmet } from '../../core/talks';
+import { factChoices } from '../../core/conditions';
+import { addNode, applyDraft, BLANK, deleteTalk, diagnoseTalks, folkLabel, gameText, nodesOf, setFolkName, type TalkDraft, talkText, valeDraft, withoutUnmet } from '../../core/talks';
 import { TALK_TEMPLATES } from '../../core/talkTemplates';
 import type { ScenarioChapter, ScenarioPack } from '../../core/types';
 import { EdIcon } from '../icons';
@@ -39,7 +40,7 @@ export function TalkEditor({ pack, chapterIndex, editChapter, onToast, ...first 
   /** Each run of the preview from somewhere is a new one. */
   const [run, setRun] = useState<{ n: number; from: string | null }>({ n: 0, from: null });
 
-  const known = useMemo(() => knownFacts(pack, chapterIndex), [pack, chapterIndex]);
+  const known = useMemo(() => factChoices(pack, chapterIndex, true), [pack, chapterIndex]);
   const faults = useMemo(() => diagnoseTalks(chapter, pack), [chapter, pack]);
   const mine = faults.filter((f) => f.at.folk === folk);
   const nodes = folk ? nodesOf(chapter, folk) : [];
@@ -225,7 +226,7 @@ function StartFrom({ chapter, folk, known, onStart }: { chapter: ScenarioChapter
     <div className="ed-card">
       <div className="ed-card-title">Start from a template</div>
       {TALK_TEMPLATES.map((x) => (
-        <div key={x.id} className="ed-template">
+        <div key={x.id} className="ed-talk-template">
           <span>
             <b>{x.label}</b>
             <i>{x.hint}</i>
@@ -235,7 +236,7 @@ function StartFrom({ chapter, folk, known, onStart }: { chapter: ScenarioChapter
       ))}
       <div className="ed-card-title">Or from the vale</div>
       <div className="ed-hint">What someone of Alderwick or Lastlight says in the game, in both languages, for you to adapt.</div>
-      <div className="ed-template">
+      <div className="ed-talk-template">
         <select className="ed-select" aria-label="Whose talk" value={source} onChange={(e) => setSource(e.target.value as FolkId)}>
           {FOLK_IDS.map((f) => <option key={f} value={f}>{gameText(`folk.${f}.name`)!.en}</option>)}
         </select>

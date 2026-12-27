@@ -4,8 +4,9 @@ import { createGame } from '../../src/engine/state';
 import type { FolkDef } from '../../src/engine/types';
 import { BUNDLED_SCENARIOS } from '../../editor/core/bundledScenarios';
 import { nextChapter } from '../../editor/core/campaign';
-import { addChapter, deleteChapter, duplicateChapter, levelsByPosition, moveChapter, setCondition, setLevel } from '../../editor/core/chapters';
-import { checkConditions, knownFacts, pathOf } from '../../editor/core/conditions';
+import { addChapter, chapterAfterStep, deleteChapter, duplicateChapter, levelsByPosition, loadChapter, moveChapter, questIdError, renameQuest, setCondition, setLevel } from '../../editor/core/chapters';
+import { checkConditions, factChoices, pathOf } from '../../editor/core/conditions';
+import { factName, factsBefore, knownFacts } from '../../editor/core/facts';
 import { createBlankChapter } from '../../editor/core/grid';
 import { preflight } from '../../editor/core/preflight';
 import { chapterStats, goalDistance, packStats } from '../../editor/core/stats';
@@ -55,6 +56,60 @@ describe('the chapters of a pack', () => {
     expect(addChapter(p).chapters.at(-1)!.quest.order).toBe(4);
   });
 
+  it('a renamed quest is followed by all that waits for it to be won, and by its own messages', () => {
+    const base = withTalk(blank(undefined, { has: ['won:a'] }, { not: ['won:a', 'x'] }), 1);
+    const p: ScenarioPack = {
+      ...base,
+      chapters: base.chapters.map((c, i) => {
+        if (!i) return { ...c, quest: { ...c.quest, triggers: [{ id: 't', when: { kind: 'round', n: 2 }, spawn: [], message: 'msg.gate' }] }, i18n: { ...c.i18n, messages: { 'msg.gate': { en: 'x', fr: 'x' }, 'msg.gate.a': { en: 'y', fr: 'y' } } } };
+        if (i > 1) return c;
+        const talks = { keeper: [{ id: 'hello', when: { not: ['won:a'] }, replies: [{ id: 'yes', when: { has: ['won:a'] } }] }] };
+        return { ...c, quest: { ...c.quest, folk: [{ ...c.quest.folk![0], when: { has: ['won:a'] } }], talks } };
+      }),
+    };
+    const next = renameQuest(p, 0, 'gate');
+    expect(JSON.stringify(next)).not.toContain('won:a"');
+    expect(next.chapters.map((c) => c.when)).toEqual([undefined, { has: ['won:gate'] }, { not: ['won:gate', 'x'] }]);
+    expect(next.chapters[1].quest.folk![0].when).toEqual({ has: ['won:gate'] });
+    expect(next.chapters[1].quest.talks!.keeper![0]).toEqual({ id: 'hello', when: { not: ['won:gate'] }, replies: [{ id: 'yes', when: { has: ['won:gate'] } }] });
+    expect(Object.keys(next.chapters[0].i18n.messages!)).toEqual(['msg.gate', 'msg.gate.gate']);
+    // a map that says nothing of it is still the one that was measured
+    expect(next.chapters[2].quest).toBe(p.chapters[2].quest);
+    expect(renameQuest(p, 2, 'end').chapters[1]).toBe(p.chapters[1]);
+    expect(renameQuest(next, 0, 'a')).toEqual(p);
+  });
+
+  it('refuse an id that is taken or not one, and leave twins’ conditions alone', () => {
+    const p = blank(undefined, { has: ['won:a'] });
+    expect(renameQuest(p, 0, 'b')).toBe(p);
+    expect(questIdError(p, 0, 'b')).toMatch(/Chapter 2/);
+    expect(['', 'a b', 'é'].every((id) => questIdError(p, 0, id))).toBe(true);
+    const twins = { ...p, chapters: [p.chapters[0], ...p.chapters] };
+    expect(renameQuest(twins, 0, 'c').chapters[2].when).toEqual({ has: ['won:a'] });
+  });
+
+  it('take a ready chapter after the last one, or in place of one, whose turn it takes', () => {
+    const p = setLevel(createBlankChapter('z'), 9);
+    const full = { ...blank(undefined, { has: ['won:a'] }), chapters: [...blank(undefined, { has: ['won:a'] }).chapters, p] };
+    const added = loadChapter(full, createBlankChapter('a', 3));
+    expect(added.chapters.at(-1)!.quest).toMatchObject({ order: 9 });
+    expect(added.chapters.at(-1)!.quest.id).not.toBe('a');
+    const put = loadChapter(full, createBlankChapter('new', 3), 0);
+    expect(put.chapters[1].when).toEqual({ has: ['won:new'] });
+    expect(loadChapter(full, createBlankChapter('new', 3), 1).chapters[1]).toMatchObject({ when: { has: ['won:a'] }, quest: { id: 'new', order: 3 } });
+  });
+
+  it('show the one a step back or forward changed', () => {
+    const p = blank(undefined, undefined, undefined);
+    const edited = { ...p, chapters: p.chapters.map((c, i) => (i === 2 ? setLevel(c, 7) : c)) };
+    expect(chapterAfterStep(edited, p, 0)).toBe(2);
+    expect(chapterAfterStep(edited, p, 2)).toBe(2);
+    // moved: the one on screen stays there; added and undone: the last one left
+    expect(chapterAfterStep(moveChapter(p, 0, 2), p, 2)).toBe(0);
+    expect(chapterAfterStep(addChapter(p), p, 3)).toBe(2);
+    expect(chapterAfterStep(deleteChapter(p, 1), p, 0)).toBe(1);
+  });
+
   it('drop an empty condition', () => {
     const c = setCondition(createBlankChapter('a'), { has: ['won:b'], not: [] });
     expect(c.when).toEqual({ has: ['won:b'] });
@@ -75,20 +130,27 @@ describe('what comes next', () => {
 describe('conditions', () => {
   it('know the facts of chapters won and of the answers given', () => {
     const p = withTalk(blank(undefined, undefined), 0);
-    expect(knownFacts(p)).toEqual([
-      { fact: 'won:a', from: [0], said: false },
-      { fact: 'oath:kept', from: [0], said: true },
-      { fact: 'oath:broken', from: [0], said: true },
-      { fact: 'won:b', from: [1], said: false },
+    expect(knownFacts(p.chapters)).toEqual([
+      { fact: 'won:a', from: [0] },
+      { fact: 'oath:kept', from: [0], said: 'keeper' },
+      { fact: 'oath:broken', from: [0], said: 'keeper' },
+      { fact: 'won:b', from: [1] },
     ]);
+    expect(factsBefore(p.chapters, 1)).toEqual(['won:a', 'oath:kept', 'oath:broken']);
+    // what is said in a chapter is known to its later talks, not as it begins
+    const known = (inTalk: boolean) => factChoices(p, 0, inTalk).filter((f) => !f.later).map((f) => f.fact);
+    expect([known(false), known(true)]).toEqual([[], ['oath:kept', 'oath:broken']]);
+    expect(factName('  oath  kept ')).toBe('oath_kept');
   });
 
   it('say which chapters are branches', () => {
     const p = withTalk(blank(undefined, { has: ['oath:kept'] }, { not: ['won:b'] }, undefined), 0);
     expect(checkConditions(p).map((c) => c.verdict)).toEqual(['always', 'sometimes', 'sometimes', 'always']);
     expect(checkConditions(p).flatMap((c) => c.problems)).toEqual([]);
-    expect(pathOf(p, new Set(['oath:kept']))).toEqual([0, 1, 3]);
-    expect(pathOf(p, new Set())).toEqual([0, 2, 3]);
+    expect(pathOf(p, new Set(['oath:kept'])).path).toEqual([0, 1, 3]);
+    expect(pathOf(p, new Set()).path).toEqual([0, 2, 3]);
+    // the company that comes to the third chapter
+    expect(pathOf(p, new Set(['oath:kept']), 2).facts).toEqual(['won:a', 'oath:kept', 'won:b']);
   });
 
   it('warn of one that never holds, always holds, or looks ahead', () => {

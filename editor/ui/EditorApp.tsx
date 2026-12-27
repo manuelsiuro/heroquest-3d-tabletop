@@ -10,7 +10,6 @@ import { factsBefore } from '../core/facts';
 import { moveFolk, moveScenery, placeFolk, placeScenery } from '../core/places';
 import {
   createBlankScenario,
-  ensureUniqueId,
   floodFillTile,
   mapSize,
   paintRect,
@@ -58,13 +57,11 @@ import {
   loadLibrary,
   loadPrefs,
   restoreBundledLibrary,
-  saveActiveScenario,
   savePrefs,
   upsertLibraryPack,
 } from '../core/storage';
 import { replaceType } from '../core/replace';
 import { boundsOf, renameObject } from '../core/selecting';
-import { freeAutoSnapshots } from '../core/snapshots';
 import { paintTerrainTile } from '../core/terrain';
 import {
   DEFAULT_LAYERS,
@@ -103,9 +100,10 @@ import { PlaytestModal } from './PlaytestModal';
 import { ReplaceDialog } from './ReplaceDialog';
 import { COMMAND_IDS, COMMANDS, titleOf, type Actions, type CommandId } from './shortcuts';
 import { StoryWorkspace } from './story/StoryWorkspace';
-import { PlaytestSetup } from './PlaytestSetup';
+import { PlaytestSetup, type SetupChoices } from './PlaytestSetup';
 import { turnScenery } from './PlacePalettes';
 import { ToolPalette } from './ToolPalette';
+import { type SaveState, useAutosave } from './useAutosave';
 import { useMapStudio } from './useMapStudio';
 import { usePackHistory } from './usePackHistory';
 import { useShortcuts } from './useShortcuts';
@@ -151,6 +149,12 @@ const INITIAL_OPTS: ToolOptions = {
   activeTriggerId: null,
 };
 
+const SAVE_STATES: Record<SaveState, [string, string]> = {
+  saved: ['Saved', 'Saved in this browser'],
+  saving: ['Saving…', 'Saving…'],
+  error: ['Not saved', 'The browser’s storage is full or blocked: export the scenario to keep it'],
+  elsewhere: ['Paused', 'Another tab saved its work: choose which to keep'],
+};
 const STORAGE_FULL = 'Not saved: the browser’s storage is full or blocked.';
 
 type ActiveModal =
@@ -199,13 +203,12 @@ export function EditorApp() {
   /** What the simulated games did on each map, by quest id, and the map they were played on. */
   const [heats, setHeats] = useState<Record<string, { quest: QuestDef; trace: Trace; games: number }>>({});
   const [heatKind, setHeatKind] = useState<HeatKind | null>(null);
-  const [playWhole, setPlayWhole] = useState(false);
+  const [setup, setSetup] = useState<SetupChoices>({ company: 'fresh', chain: false, seed: 42 });
   const sim = useCampaignSim(([report]) =>
     setHeats((prev) => ({ ...prev, ...Object.fromEntries(report.chapters.flatMap((c, i) => (c.games ? [[report.pack.chapters[i].quest.id, { quest: report.pack.chapters[i].quest, trace: c.trace, games: c.games }]] : []))) })),
   );
   const [castSeed, setCastSeed] = useState(1);
   const [castShown, setCastShown] = useState(false);
-  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [pickMode, setPickMode] = useState<'door' | 'tile' | null>(null);
   const pickCbRef = useRef<((target: { kind: 'door'; doorId: string } | { kind: 'tile'; x: number; y: number }) => void) | null>(null);
   const [cacheEpoch, setCacheEpoch] = useState(0);
@@ -263,31 +266,7 @@ export function EditorApp() {
     [chapter.quest, layers.reachability]
   );
 
-  // Autosave with dirty state & beforeunload protection
-  const savePendingRef = useRef(false);
-  useEffect(() => {
-    savePendingRef.current = true;
-    setSaveState('saving');
-    const t = setTimeout(() => {
-      // the scenario comes before its automatic versions when the browser is full
-      const ok = saveActiveScenario(pack) || (freeAutoSnapshots() && saveActiveScenario(pack));
-      savePendingRef.current = false;
-      setSaveState(ok ? 'saved' : 'error');
-      if (!ok) showToast(STORAGE_FULL);
-    }, 350);
-    return () => clearTimeout(t);
-  }, [pack, showToast]);
-
-  useEffect(() => {
-    const onUnload = (e: BeforeUnloadEvent) => {
-      if (savePendingRef.current) {
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    };
-    window.addEventListener('beforeunload', onUnload);
-    return () => window.removeEventListener('beforeunload', onUnload);
-  }, []);
+  const autosave = useAutosave(pack, useCallback(() => showToast(STORAGE_FULL), [showToast]));
 
   const editThisChapter = useCallback(
     (change: (c: ScenarioChapter) => ScenarioChapter, coalesceKey?: string) => editChapter(safeChapterIndex, change, coalesceKey),
@@ -560,18 +539,24 @@ export function EditorApp() {
     [chapter.quest, patchOpts, showToast]
   );
 
-  // What was selected at each step: undo brings it back with the map it was selected on
-  const selected = useRef(new WeakMap<ScenarioPack, Selection>());
+  // What was selected at each step, and in which chapter: undo brings it back with the map it was selected on
+  const selected = useRef(new WeakMap<ScenarioPack, { chapter: number; selection: Selection }>());
   useEffect(() => {
-    selected.current.set(pack, selection);
-  }, [pack, selection]);
+    selected.current.set(pack, { chapter: safeChapterIndex, selection });
+  }, [pack, safeChapterIndex, selection]);
   const step = useCallback(
     (move: () => boolean, said: string) => {
+      const was = current();
       if (!move()) return;
-      setSelection(selected.current.get(current()) ?? { kind: 'none' });
-      showToast(said);
+      const now = current();
+      const then = selected.current.get(now);
+      // what was undone must be seen: another chapter's change brings that chapter on screen
+      const at = then && was.id !== now.id ? then.chapter : chaptersOf.chapterAfterStep(was, now, safeChapterIndex);
+      if (at !== safeChapterIndex) show(at);
+      setSelection(then?.chapter === at ? then.selection : { kind: 'none' });
+      showToast(at === safeChapterIndex ? said : `${said}: chapter ${at + 1}`);
     },
-    [current, showToast]
+    [current, safeChapterIndex, show, showToast]
   );
   const undoStep = useCallback(() => step(undo, 'Undo'), [step, undo]);
   const redoStep = useCallback(() => step(redo, 'Redo'), [step, redo]);
@@ -616,7 +601,19 @@ export function EditorApp() {
   const openPack = (next: ScenarioPack, why = 'Before opening another') => {
     studio.keepVersion(why);
     editPack(() => next);
+    // the same scenario from a file or an older version: its chapter stays on screen
+    if (next.id === pack.id) return show(safeChapterIndex);
     show(0);
+    // what was measured on another scenario says nothing of this one, whatever its quests are called
+    setHeats({});
+    setSaid([]);
+    sim.clear();
+  };
+  const takeOtherTab = () => {
+    const { pack: theirs, error } = loadActiveScenario();
+    if (!theirs) return showToast(error ?? 'There is nothing to load.');
+    openPack(theirs, 'Before loading the other tab’s work');
+    autosave.yield(current());
   };
 
   // Chapter management
@@ -647,12 +644,10 @@ export function EditorApp() {
 
   const handleLoadTemplate = (ch: ScenarioChapter, mode: 'replace' | 'add') => {
     const at = mode === 'add' ? pack.chapters.length : safeChapterIndex;
-    const id = ensureUniqueId(ch.quest.id, pack.chapters.filter((_, i) => i !== at).map((c) => c.quest.id));
     if (mode === 'replace') studio.keepVersion('Before loading a template');
-    const loaded: ScenarioChapter = { ...ch, quest: { ...ch.quest, id, order: mode === 'add' ? at : ch.quest.order } };
-    editPack((p) => ({ ...p, chapters: [...p.chapters.slice(0, at), loaded, ...p.chapters.slice(at + 1)] }));
+    editPack((p) => chaptersOf.loadChapter(p, ch, mode === 'add' ? undefined : at));
     show(at);
-    showToast(`${mode === 'add' ? 'Added' : 'Loaded'} "${id}"`);
+    showToast(`${mode === 'add' ? 'Added' : 'Loaded'} "${current().chapters[at].quest.id}"`);
   };
 
   const handleQuickFix = (fixId: QuickFixId) => {
@@ -693,7 +688,7 @@ export function EditorApp() {
     const fault = pack.chapters.map((_, k) => (k === i || (whole && k > i) ? faultOf(k) : null)).find(Boolean);
     if (fault) return showToast(fault);
     if (i !== safeChapterIndex) show(i);
-    setPlayWhole(whole);
+    setSetup({ company: i ? 'before' : 'fresh', chain: whole, seed: 42 });
     setModal('setup');
   };
   const startSetup = (seed: number, run: PlaytestRun) => {
@@ -866,7 +861,8 @@ export function EditorApp() {
   const run = (id: CommandId) => void actions[id]();
 
   return (
-    <div className="ed-shell" data-pane={pane}>
+    // typing in a field again, later, is another undo step
+    <div className="ed-shell" data-pane={pane} onFocus={endStroke}>
       {/* Top Studio Bar */}
       <header className="ed-topbar">
         <div className="ed-brand">
@@ -890,8 +886,8 @@ export function EditorApp() {
           <button type="button" className="ed-btn ed-btn-sm" onClick={() => openStory({ tab: 'talks' })} title="Conversations, and every text in English and French">
             <EdIcon name="speech" size={13} /> Story
           </button>
-          <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('io')} title="Import or Export scenario & TS/i18n code">
-            <EdIcon name="download" size={13} /> Export
+          <button type="button" className="ed-btn ed-btn-sm" onClick={() => setModal('io')} title="Import or export: the scenario as a file, or its TypeScript and texts">
+            <EdIcon name="download" size={13} /> Import / Export
           </button>
           <button
             type="button"
@@ -929,9 +925,7 @@ export function EditorApp() {
           <span>{chapter.i18n.title.en || chapter.quest.id}</span>
         </button>
 
-        <span className="ed-save-state" title={saveState === 'error' ? 'Storage quota exceeded' : saveState === 'saving' ? 'Autosaving…' : 'Saved locally'}>
-          {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Save Err' : 'Saved'}
-        </span>
+        <span className="ed-save-state" title={SAVE_STATES[autosave.state][1]}>{SAVE_STATES[autosave.state][0]}</span>
 
         <div className="ed-topbar-spacer" />
 
@@ -951,10 +945,19 @@ export function EditorApp() {
         >
           <EdIcon name="play" size={12} /> Playtest
         </button>
-        <button type="button" className="ed-btn" title="Play from a tile, with the company of the chapters before, or to the end of the campaign" onClick={() => openSetup(safeChapterIndex, false)}>
+        <button type="button" className="ed-btn ed-play-from" title="Play from a tile, with the company of the chapters before, or to the end of the campaign" onClick={() => openSetup(safeChapterIndex, false)}>
           Play from…
         </button>
       </header>
+
+      {autosave.state === 'elsewhere' && (
+        <div className="ed-elsewhere" role="alert">
+          <EdIcon name="warn" size={13} />
+          <span>Another tab of the editor saved its work after this one. Nothing is saved here until you choose.</span>
+          <button type="button" className="ed-btn ed-btn-sm" onClick={takeOtherTab}>Load the other tab’s</button>
+          <button type="button" className="ed-btn ed-btn-sm" onClick={autosave.keep}>Keep this one</button>
+        </div>
+      )}
 
       {/* Main Workspace */}
       <div className="ed-workspace">
@@ -1291,7 +1294,9 @@ export function EditorApp() {
           chapter={safeChapterIndex}
           tile={selection.kind === 'tile' ? [selection.x, selection.y] : null}
           said={said}
-          whole={playWhole}
+          choices={setup}
+          onChoices={setSetup}
+          onSaid={setSaid}
           onPickTile={() => {
             setModal(null);
             showMap();

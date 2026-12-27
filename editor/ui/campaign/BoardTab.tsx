@@ -64,7 +64,7 @@ export function BoardTab({ pack, current, chapters, editPack, onOpen, onPlay }: 
             Levels by position
           </button>
         </div>
-        <ol ref={listRef} className="ed-line" aria-label="Chapters in order">
+        <ol ref={listRef} className="ed-board-line" aria-label="Chapters in order">
           {pack.chapters.map((c, i) => (
             <Card
               // a moved card stays the same one, and keeps the keyboard's focus

@@ -2,43 +2,34 @@
 // condition can hold when its chapter's turn comes.
 
 import { holds } from '../../src/engine/folk';
-import { factsSaid } from './facts';
+import { factsSaid, inTime, type KnownFact, knownFacts, WON, wonFact } from './facts';
+import { folkLabel } from './talks';
 import type { ScenarioChapter, ScenarioPack } from './types';
 
-const WON = 'won:';
-const wonFact = (id: string) => `${WON}${id}`;
-
-export interface KnownFact {
+/** A fact to choose for a chapter, as the editor shows it. */
+export interface FactChoice {
   fact: string;
-  /** Chapters that give it (indices). */
-  from: number[];
+  label: string;
   /** Said in a conversation: it depends on the player. */
   said: boolean;
+  /** Nobody can have it yet. */
+  later: boolean;
 }
 
-/** Every fact the pack's chapters can give, in the order they are met. */
-export function knownFacts(pack: ScenarioPack): KnownFact[] {
-  const out = new Map<string, KnownFact>();
-  const add = (fact: string, i: number, said: boolean) => {
-    const k = out.get(fact);
-    if (!k) out.set(fact, { fact, from: [i], said });
-    else if (!k.from.includes(i)) k.from.push(i);
-  };
-  pack.chapters.forEach((c, i) => {
-    add(wonFact(c.quest.id), i, false);
-    for (const f of factsSaid(c.quest)) add(f, i, true);
-  });
-  return [...out.values()];
-}
+/** Every fact of the pack for the chapter at `index` (`inTalk`: for its conversations), those that can be known by then first. */
+export const factChoices = (pack: ScenarioPack, index: number, inTalk = false): FactChoice[] =>
+  knownFacts(pack.chapters)
+    .map((k) => ({ fact: k.fact, label: labelOf(pack, k), said: k.said !== undefined, later: !inTime(k, index, inTalk) }))
+    .sort((a, b) => Number(a.later) - Number(b.later));
 
 /** What a fact says, in words: the chapter won, or where it is said. */
 export function factLabel(pack: ScenarioPack, fact: string): string {
-  if (!fact.startsWith(WON)) {
-    const at = pack.chapters.findIndex((c) => factsSaid(c.quest).includes(fact));
-    return at < 0 ? fact : `${fact} (said in chapter ${at + 1})`;
-  }
-  const i = pack.chapters.findIndex((c) => wonFact(c.quest.id) === fact);
-  return i < 0 ? `${fact.slice(WON.length)} won` : `chapter ${i + 1} won (${chapterTitle(pack.chapters[i])})`;
+  const k = knownFacts(pack.chapters).find((x) => x.fact === fact);
+  return k ? labelOf(pack, k) : fact.startsWith(WON) ? `${fact.slice(WON.length)} won` : fact;
+}
+function labelOf(pack: ScenarioPack, { fact, from: [i], said }: KnownFact): string {
+  const c = pack.chapters[i];
+  return said ? `${fact} (${folkLabel(c, said)}, chapter ${i + 1})` : `chapter ${i + 1} won (${chapterTitle(c)})`;
 }
 
 export const chapterTitle = (c: ScenarioChapter): string => c.i18n.title.en || c.quest.id;
@@ -54,28 +45,27 @@ export interface ConditionCheck {
 /** Conversation facts tried in all their combinations: past this, nothing is said for sure. */
 const MOST_FACTS = 12;
 
-/** The chapters played by a company that wins them all and gives the answers `answered`. */
-export function pathOf(pack: ScenarioPack, answered: ReadonlySet<string>): number[] {
+/** The chapters before `end` played by a company that wins them all and gives the answers `answered`, and what it then remembers. */
+export function pathOf(pack: ScenarioPack, answered: ReadonlySet<string>, end = pack.chapters.length): { path: number[]; facts: string[] } {
   const facts: string[] = [];
   const path: number[] = [];
-  const said = pack.chapters.map((c) => factsSaid(c.quest));
   // each chapter's turn comes once: one whose condition does not hold then is passed over
-  pack.chapters.forEach((c, i) => {
+  pack.chapters.slice(0, end).forEach((c, i) => {
     if (!holds(c.when, facts)) return;
     path.push(i);
-    facts.push(wonFact(c.quest.id), ...said[i].filter((f) => answered.has(f)));
+    facts.push(wonFact(c.quest.id), ...factsSaid(c.quest).filter((f) => answered.has(f)));
   });
-  return path;
+  return { path, facts };
 }
 
 /** What is wrong with each chapter's condition, chapter by chapter. */
 export function checkConditions(pack: ScenarioPack): ConditionCheck[] {
-  const known = new Map(knownFacts(pack).map((k) => [k.fact, k]));
+  const known = new Map(knownFacts(pack.chapters).map((k) => [k.fact, k]));
   const asked = new Set(pack.chapters.flatMap((c) => [...(c.when?.has ?? []), ...(c.when?.not ?? [])]));
   const open = [...asked].filter((f) => known.get(f)?.said);
   const played = pack.chapters.map(() => 0);
   const runs = open.length > MOST_FACTS ? 0 : 2 ** open.length;
-  for (let k = 0; k < runs; k++) for (const i of pathOf(pack, new Set(open.filter((_, b) => k & (1 << b))))) played[i]++;
+  for (let k = 0; k < runs; k++) for (const i of pathOf(pack, new Set(open.filter((_, b) => k & (1 << b)))).path) played[i]++;
 
   return pack.chapters.map((c, i) => {
     const has = c.when?.has ?? [];
@@ -86,7 +76,7 @@ export function checkConditions(pack: ScenarioPack): ConditionCheck[] {
     for (const f of new Set([...has, ...not])) {
       const k = known.get(f);
       if (!k) problems.push({ severity: has.includes(f) ? 'error' : 'warning', message: `Nothing in this campaign gives “${factLabel(pack, f)}”.` });
-      else if (k.from.every((j) => j >= i)) {
+      else if (!inTime(k, i)) {
         const later = k.from[0] === i ? 'only this chapter itself gives it' : `only chapter ${k.from[0] + 1}, a later one, gives it`;
         problems.push({ severity: has.includes(f) ? 'error' : 'warning', message: `“${factLabel(pack, f)}” is not known yet: ${later}.` });
       }

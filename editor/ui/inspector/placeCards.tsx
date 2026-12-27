@@ -3,14 +3,14 @@
 import type { FolkId } from '../../../src/content/world/folk';
 import { SCENERY, type SceneryDef, type SceneryKind } from '../../../src/engine/types';
 import { FOLK_CATALOG, FOLK_IDS, SCENERY_CATALOG } from '../../core/catalog';
-import { factsBefore } from '../../core/facts';
+import { factChoices } from '../../core/conditions';
 import { badScenery, moveFolk, moveScenery, rotateScenery, updateFolk, updateScenery } from '../../core/places';
 import { setFolkName } from '../../core/talks';
 import { SCENERY_MAX, type LocaleText, type ScenarioChapter, type ScenarioPack, type StoryPlace } from '../../core/types';
 import { isOpenAir } from '../../runtime/previewCatalog';
 import { EdIcon } from '../icons';
 import { FACE_LABELS, FolkPortrait } from '../PlacePalettes';
-import { ConditionField } from './ConditionField';
+import { ConditionFields } from '../story/FactFields';
 import { type CardProps, CoordRow, NumberField, ObjectHead, TextField } from './fields';
 
 interface FolkCardProps extends CardProps {
@@ -56,7 +56,7 @@ export function FolkCard({ q, index, edit, tools, pack, chapterIndex, editChapte
       </button>
 
       <div className="ed-section-label" style={{ margin: 0 }}>Is here</div>
-      <ConditionField value={f.when} known={factsBefore(pack.chapters, chapterIndex)} onChange={(when) => edit((q) => updateFolk(q, index, { when }))} />
+      <ConditionFields when={f.when} known={factChoices(pack, chapterIndex)} onChange={(when) => edit((q) => updateFolk(q, index, { when }))} />
       <div className="ed-hint">
         {f.when ? 'Decided as the chapter begins, by what the company won and said in the chapters before it.' : 'Always here. Give a fact and they only come once it is so: “won:” and a quest ID, or a fact from a conversation.'}
       </div>

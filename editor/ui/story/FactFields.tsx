@@ -2,15 +2,16 @@
 
 import { useId, useState } from 'react';
 import type { Condition } from '../../../src/content/world/folk';
-import type { KnownFact } from '../../core/talks';
+import type { FactChoice } from '../../core/conditions';
+import { factName } from '../../core/facts';
 import { EdIcon } from '../icons';
 
 /** Facts as chips, and a field that offers the known ones while typing. */
-export function FactList({ label, facts = [], known, onChange }: { label: string; facts: string[] | undefined; known: KnownFact[]; onChange(next: string[]): void }) {
+export function FactList({ label, facts = [], known, onChange }: { label: string; facts: string[] | undefined; known: FactChoice[]; onChange(next: string[]): void }) {
   const [draft, setDraft] = useState('');
   const listId = useId();
   const add = (text: string) => {
-    const fact = text.trim().replace(/\s+/g, '_');
+    const fact = factName(text);
     if (fact && !facts.includes(fact)) onChange([...facts, fact]);
     setDraft('');
   };
@@ -21,7 +22,7 @@ export function FactList({ label, facts = [], known, onChange }: { label: string
         {facts.map((f) => {
           const from = known.find((k) => k.fact === f);
           return (
-            <span key={f} className={`ed-fact ${!from || from.later ? 'is-unknown' : ''}`} title={from ? from.from : 'Nobody gives this fact'}>
+            <span key={f} className={`ed-fact ${!from || from.later ? 'is-unknown' : ''}`} title={!from ? 'Nobody gives this fact' : from.later ? `Not known yet: ${from.label}` : from.label}>
               {f}
               <button type="button" aria-label={`Remove ${f} from: ${label}`} onClick={() => onChange(facts.filter((x) => x !== f))}>
                 <EdIcon name="close" size={9} />
@@ -53,14 +54,14 @@ export function FactList({ label, facts = [], known, onChange }: { label: string
           onBlur={() => add(draft)}
         />
         <datalist id={listId}>
-          {known.filter((k) => !facts.includes(k.fact)).map((k) => <option key={k.fact} value={k.fact}>{k.from}{k.later ? ' (later)' : ''}</option>)}
+          {known.filter((k) => !facts.includes(k.fact)).map((k) => <option key={k.fact} value={k.fact}>{k.label}{k.later ? ' (later)' : ''}</option>)}
         </datalist>
       </div>
     </div>
   );
 }
 
-export function ConditionFields({ when, known, onChange }: { when: Condition | undefined; known: KnownFact[]; onChange(next: Condition): void }) {
+export function ConditionFields({ when, known, onChange }: { when: Condition | undefined; known: FactChoice[]; onChange(next: Condition): void }) {
   return (
     <div className="ed-field-row">
       <FactList label="Only if" facts={when?.has} known={known} onChange={(has) => onChange({ ...when, has })} />

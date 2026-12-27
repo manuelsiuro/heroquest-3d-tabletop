@@ -90,7 +90,7 @@ export function ImportExportModal({
   onToast(msg: string): void;
   onClose(): void;
 }) {
-  const [tab, setTab] = useState<'ts' | 'i18n' | 'json' | 'ascii' | 'import'>('ts');
+  const [tab, setTab] = useState<'ts' | 'i18n' | 'json' | 'ascii' | 'import'>('json');
   const [importText, setImportText] = useState('');
   const [importErr, setImportErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -560,9 +560,9 @@ export function BalanceModal({
           <span className="ed-label">Party Equipment Kit</span>
           <select className="ed-select" value={preset} onChange={(e) => setPreset(e.target.value as PartyPreset)}>
             <option value="fresh">Fresh (No Gear)</option>
-            <option value="chapter">By Chapter Order ({chapter.quest.order})</option>
-            <option value="mid">Mid-Campaign (Order 4)</option>
-            <option value="veteran">Veteran (Order 9)</option>
+            <option value="chapter">By Chapter Level ({chapter.quest.order})</option>
+            <option value="mid">Mid-Campaign (Level 4)</option>
+            <option value="veteran">Veteran (Level 9)</option>
           </select>
         </label>
         <label className="ed-field">
