@@ -6,6 +6,7 @@
     <venv>/bin/python voice/generate.py <models> lines       # every line of the game, by the `cast` of voices.json
     <venv>/bin/python voice/generate.py <models> lines '^foe' 'talk\\.pell'   # only the keys that match, in this order
     <venv>/bin/python voice/generate.py <models> check       # all of them together: voices, names, pace
+    <venv>/bin/python voice/generate.py <models> retake en/daily.won   # made again by the next `lines`
     npx tsx voice/pack.ts                                     # the good ones into public/voice
 
 Voices are invented: the VoiceDesign model speaks a reference clip from a written description, and
@@ -30,6 +31,8 @@ from speech import HERE, LANG, NAMES, PAUSE, RATE, TAKES, audio, encode, listen,
 
 MODELS = Path(sys.argv[1])
 TRIES = 4
+# words a minute; « l’auteur » counts for two, so French seems faster than it is
+FASTEST = {'en': 230, 'fr': 260}
 BATCH = 24  # clips made before they are listened to: a stopped run loses no more than these
 cfg = json.loads((HERE / 'voices.json').read_text())
 
@@ -88,8 +91,7 @@ def speak(m, job, k):
         mx.random.seed(d['seed'] + 7919 * k + i)
         # about 12 characters a second at the slowest, 12.5 tokens each: a clip that runs on is cut there
         a = trim(audio(m.generate(text=spoken(p), ref_audio=str(ref_path(job['voice'], job['lang'])), ref_text=said, lang_code=LANG[job['lang']], max_tokens=int(len(p) / 7 * 12.5) + 40)))
-        if job['role'] in cfg['pace']:
-            a = slow(a, len(words(p)), cfg['pace'][job['role']])
+        a = slow(a, len(words(p)), cfg['pace'].get(job['role'], FASTEST[job['lang']]))
         parts += [np.zeros(int(PAUSE * RATE), np.float32), a] if parts else [a]
     return np.concatenate(parts)
 
@@ -97,8 +99,7 @@ def speak(m, job, k):
 def faults(job, m, wrong, ref_hz):
     out = [f'heard "{b}" for "{a}"' for a, b in wrong]
     n = len(words(job['text']))
-    # « l’auteur » counts for two words, so French seems faster than it is
-    if n > 6 and not 95 <= m['wpm'] <= (265 if job['lang'] == 'fr' else 235):
+    if n > 6 and not 95 <= m['wpm'] <= FASTEST[job['lang']] + 5:
         out.append(f"{m['wpm']} words a minute")
     if m['longest'] > 1.3:
         out.append(f"a gap of {m['longest']} s")
@@ -215,7 +216,7 @@ def lines(order):
         old = book.get(name, {})
         same = all(old.get(k) == v for k, v in note.items()) and (TAKES / 'lines' / f'{name}.ogg').exists()
         # a take turned down before is judged again: the listener may have learnt a name or a homophone since
-        if same and not old['ok']:
+        if same and not old['ok'] and not old.get('again'):
             old['faults'] = faults(l, old, misheard(l['text'], old['heard'], l['lang']), read(TAKES / 'refs.json')[f"{voice}.{l['lang']}"]['pitch'])
             old['ok'] = passes(l, old['faults'])
         if same and old['ok']:
@@ -227,6 +228,14 @@ def lines(order):
     make(jobs, book, path)
     failed = [n for n, b in book.items() if not b['ok']]
     print(f'{len(book) - len(failed)} good, {len(failed)} failed' + ''.join(f"\n  {n}: {'; '.join(book[n]['faults'])}" for n in failed))
+
+
+def retake(names):
+    """Good enough for the check, not for whoever listened: made again with other seeds by the next `lines`."""
+    book = read(TAKES / 'book.json')
+    for n in names:
+        book[n].update(ok=False, again=True)
+    write(TAKES / 'book.json', book)
 
 
 def check():
@@ -286,6 +295,8 @@ def check():
 TAKES.mkdir(exist_ok=True)
 if sys.argv[2:3] == ['check']:
     check()
+elif sys.argv[2:3] == ['retake']:
+    retake(sys.argv[3:])
 elif sys.argv[2:3] == ['lines']:
     lines(sys.argv[3:] or [''])
 else:

@@ -153,20 +153,25 @@ def sounds(ws, lang):
         if lang == 'fr':
             for a, b in (('ç', 's'), ('ph', 'f'), ('qu', 'k'), ('eau', 'o'), ('au', 'o')):
                 w = w.replace(a, b)
+            w = {'est': 'è', 'et': 'è', 'ait': 'è', 'haie': 'è'}.get(w, re.sub('(er|ez|ées?|és)$', 'é', w))
             w = re.sub('c(?=[eiyéè])', 's', w)
-            w = re.sub('(ent|es|e|s|t|d|x|z|p)+$', '', w) or w
+            w = re.sub('(ent|es|e|s|t|d|x|z|p)+$', '', w) or w.rstrip('s')
+            w = re.sub('(?<=[rt])e(?=[rt])', '', w)  # charretier, monterai: that e is not said
             w = re.sub('(ai|ei|é|è|ê)', 'e', w)
             w = plain(re.sub('e[nm](?=[^aeiouyn]|$)', 'an', w)).replace('h', '')
         else:
-            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new', 'torque': 'torc', 'smolder': 'smoulder', 'draft': 'draught'}.get(w, re.sub('^kn', 'n', w))
+            w = {'veil': 'vale', 'ore': 'or', 'steal': 'steel', 'knew': 'new', 'torque': 'torc', 'smolder': 'smoulder', 'draft': 'draught', 'to': 'two', 'too': 'two', 'suns': 'sons', 'scool': 'school'}.get(w, re.sub('ou(?=r(s|ed)?$)', 'o', re.sub('^kn', 'n', w)))
             w = re.sub('(ei|ee|ea|ie)', 'i', plain(w))
             w = re.sub('e$', '', w)
         out.append(re.sub(r'(.)\1', r'\1', w))
     return ''.join(out)
 
 
-NUMBERS = {'en': {'11': 'eleven', '9': 'nine', '8': 'eight', '3': 'three', '4': 'four', '2': 'two', '31': 'thirtyone', '412': 'fourhundredandtwelve'},
+NUMBERS = {'en': {'11': 'eleven', '9': 'nine', '8': 'eight', '3': 'three', '4': 'four', '2': 'two', '31': 'thirtyone', '412': 'fourhundredandtwelve', '40': 'forty'},
            'fr': {'11': 'onze', '9': 'neuf', '8': 'huit', '3': 'trois', '4': 'quatre', '2': 'deux', '31': 'trenteetun', '412': 'quatrecentdouze'}}
+
+
+SAME = {('l essieu', 'les cieux'), ('l essieu grince', 'les cieux grincent')}
 
 
 def misheard(text, heard, lang):
@@ -181,7 +186,7 @@ def misheard(text, heard, lang):
         # « son ombre » is said as « son nombre »
         if lang == 'fr' and len(said) == len(got) and all(g == w or (g[0] in 'nzt' and g[1:] == w) for w, g in zip(said, got)):
             continue
-        if ''.join(said) == ''.join(got) or sounds(said, lang) == sounds(got, lang):
+        if (' '.join(said), ' '.join(got)) in SAME or ''.join(said) == ''.join(got) or sounds(said, lang) == sounds(got, lang):
             continue
         named = any(p in n for w in said for p in [plain(w)] for n in names if len(p) > 2)
         if named and difflib.SequenceMatcher(None, plain(''.join(said)), plain(''.join(got))).ratio() >= 0.5:
