@@ -55,7 +55,7 @@ export const THRONE: QuestDef = {
       y: 2,
       name: 'boss.king',
       boss: true,
-      body: 12,
+      body: 14,
       atk: 6,
       def: 4,
       phase2At: 5,

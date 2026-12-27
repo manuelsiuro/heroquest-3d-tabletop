@@ -12,7 +12,7 @@ import { heroSpells } from '../src/engine/spells';
 import { createGame } from '../src/engine/state';
 import type { GameState } from '../src/engine/types';
 import { kindsIn, loadBook, slainIn } from '../src/game/book';
-import { mendCampaign, soundGame } from '../src/game/saveCheck';
+import { mendCampaign, mendGame, soundGame } from '../src/game/saveCheck';
 import { mergeSettings } from '../src/game/settings';
 import { rng } from '../src/lib/math';
 import { kitFor } from '../bot/bot';
@@ -183,6 +183,11 @@ describe('the relics and sets of a save', () => {
     for (const h of s.heroes) delete h.finds.kin;
     expect(soundGame(s)).toBe(true);
     expect(step(s, { a: 'roll' }).error).toBeUndefined();
+    // the pieces of a shared set worn in it count from then on
+    for (const h of s.heroes) h.finds.worn = {};
+    s.heroes[0].finds.worn = { amulet: 'kindred_tear' };
+    s.heroes[1].finds.worn = { amulet: 'vowkeeper_medal' };
+    expect(mendGame(s).heroes.map((h) => h.finds.kin)).toEqual([['vowkeeper_medal'], ['kindred_tear'], ['kindred_tear', 'vowkeeper_medal'], ['kindred_tear', 'vowkeeper_medal']]);
   });
 });
 

@@ -329,6 +329,7 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
     if (h.guard && !isNum(h.guard.at)) delete h.guard;
   }
+  linkSets(heroes);
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
   const out = { ...s, heroes, monsters: s.monsters.map((m) => mendBoss(m, s)), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
   for (const k of ['facts', 'echoes'] as const) if (s[k] !== undefined) out[k] = strings(s[k]);
