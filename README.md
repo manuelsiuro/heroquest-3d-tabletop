@@ -45,7 +45,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
-| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings and room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
+| `src/render` | The 3D table: `scene/` (`world.ts` ties together `board`, `tiles`, `cutaway`, `lights`, `veil`, `camera`, `overlay`, `furnish` (furniture, doors, chests), `figures`, `pieces`, `terrain`, `hazards`, `loot`, environment textures, air, fog of war; on big boards `boardChunks` and `chunks` (the board built per chunk), `stream` (far things parked), `batch` (props instanced); the Deep Vaults' `delveDecor`, `keys`, `webs`), `biomes.ts` (the ten quest settings, the four open-air ones and the room themes), `models/` (figure loader `gltfRig.ts`; `kit*.ts` and `pieceKit.ts` are the shared parts, materials and cache; `furniture` (with `furnitureMore`), `props` (doors, chests, traps, altars, stairs, torches; `propShell` what both share), `decor` (with `decorMore`), `setpieces` (the room pieces), `furnishPieces` (shrine, portcullis), `terrainPieces` (mine cart, rails, vents), `terrainTiles` the things built from them (`setpieceKit` the textures the set pieces share); `eliteAura` (the elite figures' auras); the Deep Vaults' `doorworks`, `column`, `variants` (monster variants' looks), `captive`), `fx/` (particles and the effect tables), `anim/` (one handler per engine event, `animator.ts` plays them; `mirror.ts` what each event changes in the copy of the state they draw the fog from), `post.ts` (quality tiers), `tasks.ts` (timed per-frame jobs), `canvas.ts`, `geometry.ts`, `glsl.ts` (shared canvas, mesh and shader helpers), `dice3d.ts`, `title.ts` (the menus' backdrop: `titleKit` its layout and shared pieces, `titleAtmosphere` its god-rays, embers and fog). |
 | `blender` | The figure pipeline: `lib/` (helpers), `figures/<id>.py` (one script per figure), `src/*.blend` (editable scenes), `previews/*.jpg`. See `blender/README.md`. |
 | `public/models` | The packed figures the game loads (`<id>.glb`). |
 | `public/bestiary`, `public/relics` | The catalogue's creatures, and its items with their pictures (see Catalogue). |
@@ -357,8 +357,8 @@ The first quest's chests and a relic's chest never surprise. The same seed gives
 
 ## Sound
 
-The music is dark medieval folk: one loop per setting (the title screen and the ten quest
-settings) and a percussion loop for combat, generated with Stable Audio 3 in ComfyUI Desktop
+The music is dark medieval folk: one loop per setting (the title screen, the ten quest
+settings, Harrow Vale's map and its four open-air settings) and a percussion loop for combat, generated with Stable Audio 3 in ComfyUI Desktop
 (`music/README.md` has the prompts, and how to make or replace a track). `src/game/music.ts`
 plays them: it cross-fades between settings, loops only the seamless inner part of each file,
 and brings the war drums in when foes are in sight and out slowly after the fight. A loop is
@@ -522,7 +522,8 @@ campaign's company: a size (long, about 16 rooms; vast, about 40; huge, about 90
 stress map and the 256×256 colossal one on the dev server only), one to three floors and a seed. A floor's id says all of it
 (`delve-<size>-<floors>-<floor>-<seed>`, `content/delve/spec.ts`), and `questById` makes the
 floor from it (`content/delve/generate.ts`, checked by `validateQuest`, kept once made), so a
-saved game resumes without storing the map. Each floor but the last ends at a stair down (in the
+saved game resumes without storing the map. The first floor of a longer delve asks only for the stair; a middle one may ask
+instead to seal its altars, or to bring out a relic or a captive (`delveObjective`). But for the last floor and one of altars (won with the last seal), a floor has a stair down (in the
 farthest room, or on the biggest floors about 110 steps from the start, `exitWalk`, so the Ash
 Tide leaves time to reach it; the rest of the floor is there for its treasure); a
 win shows Results with **Descend**, a short stair screen, then the next floor with the company
@@ -728,8 +729,8 @@ to every living hero alike). Any rule may call `gainXp(ctx, hero | 'party',
 amount, reason)`: it does nothing to a hero without growth, so outside the Deep Vaults it is
 always safe. Levels 1 to 10 (40, 100, 180, 290 … 1140 XP): each gives +1 Body at once and a
 choice (the `grow` action, no action spent): +1 attack die (melee and ranged), +1 defence die,
-+1 Mind or +1 movement (each up to a cap), and at levels 3, 6 and 9 the class's talents (Blood
-Rush and Iron Hide, Rune Breaker and Stoneward, Keen Eye and Fleetfoot, Deep Well and Echo).
++1 Mind or +1 movement (each up to a cap), and at levels 3, 6 and 9 the class's talents (four a class,
+`CLASS_TALENTS`; the campaign's heroes learn from the same lists).
 The choice opens at a calm moment in the quest (after the step, with no trinket offer waiting);
 *Later* puts it off for the round, and the inventory opens it again. Hero cards show the level
 (a + while a choice waits) and an XP bar.
@@ -787,7 +788,8 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 
 ## In play: down, together, foreseen, out loud
 
-- **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`): a hero at 0 Body can be helped
+- **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`, and `downRounds` in
+  `content/difficulty.ts`): a hero at 0 Body can be helped
   up by an ally beside them for a few rounds, fewer after each fall.
 - **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
 - **The way out is never blocked by a friend** (`wayOut`, `engine/queries.ts`): the hero who may end the quest

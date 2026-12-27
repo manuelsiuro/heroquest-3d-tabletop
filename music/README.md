@@ -165,6 +165,46 @@ In the game: seed 303, looping every 53 s (`public/music/ruin.ogg`)
 Dark medieval folk ambient, a wide slow melody on a distant bagpipe chanter and a low flute, a plucked lute, a deep drone, a sparse frame drum, B flat dorian, 58 BPM, a vast fallen hall, desolate and epic, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
 ```
 
+### The map of Harrow Vale and Varnhold (`vale`)
+
+In the game: seed 202, looping every 80 s (`public/music/vale.ogg`)
+
+```text
+Dark medieval folk ambient, a hopeful wandering travel melody on a wooden flute and a bowed vielle, a strummed cittern keeping a walking pace, a soft frame drum, a light hurdy-gurdy drone, G dorian, 84 BPM, an old road song, wide open hills under a big sky, brave and a little sad, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
+```
+
+### Alderwick and Lastlight (`village`)
+
+In the game: seed 303, looping every 45 s (`public/music/village.ogg`)
+
+```text
+Medieval folk ambient, a warm gentle melody on a recorder over a plucked lute, a soft fiddle answering, a quiet hand drum, G mixolydian, 80 BPM, evening in a small thatched village, hearth smoke and lantern light, homely with a shadow of worry, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
+```
+
+### Woods and forest roads (`forest`)
+
+In the game: seed 101, looping every 61 s (`public/music/forest.ogg`)
+
+```text
+Dark medieval folk ambient, a watchful winding melody on a low wooden flute, a plucked harp, a bowed psaltery shimmering behind, a soft hand drum, F dorian, 68 BPM, an old spruce wood at dusk, mysterious and uneasy, something follows between the trees, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
+```
+
+### The Harrow Pass and the Crown (`peaks`)
+
+In the game: seed 303, looping every 60 s (`public/music/peaks.ogg`)
+
+```text
+Dark medieval folk ambient, a high lonely melody on a tin whistle over a deep bagpipe drone, a slow bowed vielle, a heavy frame drum far away, D dorian, 60 BPM, a snowy mountain pass, cold wind, vast and proud, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
+```
+
+### The dead streets of Varnhold (`streets`)
+
+In the game: seed 303, looping every 64 s (`public/music/streets.ogg`)
+
+```text
+Dark medieval folk ambient, a broken mournful melody on a nyckelharpa, a sparsely plucked lute, a muffled bell far away, a low hurdy-gurdy drone, a slow frame drum like footsteps, C minor, 62 BPM, empty streets of a ruined city, haunted and tense, instrumental, no vocals, steady throughout, no intro, no ending, no fade.
+```
+
 ### Combat layer (plays over any setting) (`combat`)
 
 In the game: seed 101, looping every 80 s (`public/music/combat.ogg`)
