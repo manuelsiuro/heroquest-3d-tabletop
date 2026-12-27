@@ -10,6 +10,7 @@ import { DOWNED } from '../content/downed';
 import { TRINKET } from '../content/trinkets';
 import { LOCK } from '../content/chests';
 import { TALENT } from '../content/growth';
+import { GUARD } from '../content/guard';
 import { ELITE } from '../content/elites';
 import { PIECE } from '../content/pieces';
 import { COLLAPSE } from '../content/collapse';
@@ -256,6 +257,9 @@ export function skillDesc(id: HeroSkillId): string {
   };
   return t(`skill.${id}.desc`, n[id]);
 }
+
+/** What standing guard does, with a blade or (`shoots`) a bow. */
+export const guardTip = (shoots: boolean): string => (shoots ? t('tip.guard.shoot', { n: GUARD.range }) : t('tip.guard'));
 
 /** The Use button's rule for what it would do. */
 export function interactTip(use: UseKind): string {

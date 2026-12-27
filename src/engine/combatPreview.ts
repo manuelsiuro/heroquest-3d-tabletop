@@ -2,7 +2,8 @@
 // Computes exact hit/block/crit/kill probabilities from the rune die without touching RNG.
 
 import { findSum } from '../content/finds/sum';
-import { blowDice, blowPierce } from './finds/blow';
+import type { FoePlan } from './ai';
+import { besideFoe, blowDice, blowPierce } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
 import { boardOfState, heroById, meleeTargets, monsterById, rangedTargets, steady } from './queries';
@@ -16,6 +17,8 @@ export interface AttackPreview {
   pierce: number;
   fire: boolean;
   ranged: boolean;
+  /** The hero whose place beside the foe is worth a die. */
+  beside?: HeroClass;
   avgDamage: number;
   critChance: number;
   killChance: number;
@@ -123,13 +126,27 @@ export function previewAttack(s: GameState, heroId: HeroClass, targetId: string)
   if (!h || !m || !m.alive) return null;
   // as the attack itself chooses (reducer.ts): a blow when one reaches
   const ranged = !meleeTargets(s, h).some((t) => t.id === m.id) && rangedTargets(s, h).some((t) => t.id === m.id);
+  return oddsOf(s, h, m, ranged);
+}
+
+/** The odds of the guard's answer to foe `met` (ai.ts foePlans) on the tile where they meet; null when their blow is spent on another. */
+export function previewMet(s: GameState, targetId: string, met: NonNullable<FoePlan['met']>): AttackPreview | null {
+  const h = heroById(s, met.by);
+  const m = monsterById(s, targetId);
+  if (!h || !m || !met.strikes) return null;
+  const { w } = boardOfState(s);
+  return oddsOf(s, h, { ...m, x: met.tile % w, y: Math.floor(met.tile / w) }, met.ranged);
+}
+
+function oddsOf(s: GameState, h: HeroState, m: MonsterState, ranged: boolean): AttackPreview {
   const dice = blowDice(s, h, m, ranged);
   const atkDice = Math.max(Math.min(1, dice), dice - gloomOn(s, h));
   const pierce = blowPierce(h, m);
   const fire = h.kindled;
   const defDice = foeDefence(s, m, ranged);
   const odds = attackOdds(atkDice, defDice, m.body, pierce, waysOf(h, m, fire ? 'ember' : undefined));
-  return { atkDice, defDice, pierce, fire, ranged, ...odds };
+  const beside = ranged ? undefined : besideFoe(s, h, m)?.id;
+  return { atkDice, defDice, pierce, fire, ranged, ...(beside ? { beside } : {}), ...odds };
 }
 
 /** Square Chebyshev AoE tile indices inside the board around (cx, cy). */

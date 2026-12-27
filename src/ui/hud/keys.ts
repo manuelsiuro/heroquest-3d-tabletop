@@ -7,6 +7,7 @@ export const KEYS = {
   roll: ['KeyR'],
   attack: ['KeyF'],
   skill: ['KeyQ'],
+  guard: ['KeyS'],
   spells: ['KeyC'],
   treasure: ['KeyT'],
   traps: ['KeyP'],

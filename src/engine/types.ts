@@ -688,6 +688,8 @@ export interface HeroState extends PartyHero {
   echoed?: boolean;
   /** Last Stand has kept this hero up once. */
   stood?: boolean;
+  /** On guard until their next turn (engine/guard.ts): the tile they took the stance on; `struck`: its one blow is spent. */
+  guard?: { at: number; struck?: true };
 }
 
 /** A boss's move announced ahead. */
@@ -1020,6 +1022,8 @@ export type Action =
   | { a: 'travel'; hero: HeroClass; x: number; y: number }
   | { a: 'door'; id: string }
   | { a: 'attack'; target: string }
+  /** Stand guard until the hero's next turn (the hero's action, and the end of their turn). */
+  | { a: 'guard' }
   | { a: 'cast'; spell: SpellId; target?: string; x?: number; y?: number }
   | { a: 'searchTreasure' }
   | { a: 'searchTraps' }
@@ -1075,6 +1079,9 @@ export type GameEvent =
       /** A hero's critical: it always wounds, and deals CRIT_BONUS more (combat.ts). */
       crit?: boolean;
     }
+  | { t: 'guard'; hero: HeroClass }
+  /** A foe's step meets a hero on guard; their blow or shot follows (one who Holds the Line may have spent it). */
+  | { t: 'guardMeets'; hero: HeroClass; id: string; ranged?: true; stops?: boolean }
   | { t: 'damage'; to: Actor; amount: number; cause: HeroDamageCause }
   | { t: 'heal'; to: HeroClass; amount: number; cause: 'spell' | 'draught' | 'event' | 'trinket' | 'item' | 'talent' }
   /** A hero's death: nobody helped them up in time. `by`: the hero who felled a monster; `streak`: that hero's kills this turn, when 2 or more. */

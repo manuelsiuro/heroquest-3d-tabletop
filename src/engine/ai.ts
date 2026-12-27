@@ -11,6 +11,7 @@
 // leader), the catalogue's creatures in traits/.
 // A hero inside a smoke cloud is struck only by a foe already next to them: nobody
 // shoots them or walks to them (with every hero hidden, the foes hold still).
+// A hero on guard meets a foe on its way (guard.ts): stopped there, it strikes whom it can reach.
 
 import { ELITE } from '../content/elites';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
@@ -39,6 +40,7 @@ import { finalDeath, resolveAttack } from './combat';
 import type { Ctx } from './ctx';
 import { afterBlow, castWeb, ghostDoors, leaderDice, webTarget } from './foeWays';
 import { hasTalent } from './growth';
+import { meet, meeting, walksOn } from './guard';
 import { gatherAt } from './loot';
 import { afterWound, leaveTrail, plannedPower, skims, traitTurn } from './traits/active';
 import { plotOmen } from './traits/omens';
@@ -338,6 +340,8 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   ctx.ev.push({ t: 'monsterRoll', id: m.id, die, total: steps });
   const start = m.y * b.w + m.x;
   const { best, walk } = destination(ctx, m, useField, steps);
+  // where the walk ends: `best`, unless a guard cuts it short
+  let at = start;
 
   if (best !== start) {
     let px = m.x;
@@ -354,16 +358,22 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
         }
       }
       ctx.ev.push({ t: 'step', who: { kind: 'monster', id: m.id }, x, y });
-      px = x;
-      py = y;
+      m.x = px = x;
+      m.y = py = y;
+      const met = meeting(s, b, m, at, i);
+      at = i;
+      if (!met) continue;
+      meet(ctx, m, met);
+      if (s.phase !== 'enemies') return;
+      if ((met.stops && !m.boss) || !walksOn(ctx, m, i)) break;
     }
-    m.x = best % b.w;
-    m.y = (best - m.x) / b.w;
-    leaveTrail(ctx, m, start);
+    if (m.alive) leaveTrail(ctx, m, start);
+    // felled, stunned, or gone from where it was struck: that was its turn
+    if (!m.alive || m.frozen || m.y * b.w + m.x !== at) return;
   }
 
   if (ranged && shoot(ctx, m)) return;
-  strike(ctx, m, best === start && meleeNear.length > 0, best === start ? 0 : walk.dist[best]);
+  strike(ctx, m, at === start && meleeNear.length > 0, at === start ? 0 : walk.dist[at]);
 }
 
 // ---------------------------------------------------------------- what they mean to do
@@ -378,10 +388,29 @@ export interface FoePlan {
   id: string;
   kind: 'strike' | 'shoot' | 'power' | 'omen' | 'ritual' | 'approach' | 'held';
   hero?: HeroClass;
+  /** The hero on guard who will meet it on its way: on which tile, whether with a shot, whether they have a blow left for it, and whether it stops there. */
+  met?: { by: HeroClass; tile: number; ranged: boolean; strikes: boolean; stops: boolean };
 }
 
 /** An average roll of the movement die. */
 const LIKELY_DIE = 4;
+
+/** Where foe m's walk would end on an average roll, and the guard who meets it on the way (the one who stops it, if any does). */
+function likelyWalk(ctx: Ctx, m: MonsterState, field: Int16Array, spent: Set<string>): { end: number; met?: FoePlan['met'] } {
+  const { s, b } = ctx;
+  const { best, walk } = destination(ctx, m, field, stepsOf(s, m, LIKELY_DIE));
+  let at = m.y * b.w + m.x;
+  let met: FoePlan['met'];
+  for (const i of stepsTo(walk, best)) {
+    const g = meeting(s, b, m, at, i, spent);
+    at = i;
+    if (!g) continue;
+    spent.add(g.by.id);
+    met = { by: g.by.id, tile: at, ranged: g.ranged, strikes: g.strikes, stops: g.stops };
+    if (met.stops) break;
+  }
+  return { end: at, met };
+}
 
 export function foePlans(s: GameState): FoePlan[] {
   if (s.phase !== 'heroes' || !s.heroes.some(onBoard)) return [];
@@ -389,6 +418,8 @@ export function foePlans(s: GameState): FoePlan[] {
   const vis = visibleOf(s);
   let field: Int16Array | null = null;
   let ghost: Int16Array | null = null;
+  // the guards whose blow a foe before it will have drawn
+  const spent = new Set<string>();
   return s.monsters.filter((m) => m.aware && monsterVisible(s, vis, m)).map((m): FoePlan => {
     const { id } = m;
     if (m.frozen) return { id, kind: 'held' };
@@ -405,14 +436,15 @@ export function foePlans(s: GameState): FoePlan[] {
     const shot = shootTargets(ctx, m);
     if (shot.length) return { id, kind: 'shoot', hero: weakest(shot).id };
     const useField = fieldOf(ctx, m, () => (MONSTERS[m.type].phases ? (ghost ??= heroDistance(ctx, ghostDoors(s))) : (field ??= heroDistance(ctx))));
-    const { best } = destination(ctx, m, useField, stepsOf(s, m, LIKELY_DIE));
-    const x = best % ctx.b.w;
-    const there = { x, y: (best - x) / ctx.b.w };
+    const { end, met } = likelyWalk(ctx, m, useField, spent);
+    const x = end % ctx.b.w;
+    const there = { x, y: (end - x) / ctx.b.w };
+    const guard = met ? { met } : {};
     const shots = shootTargets(ctx, m, there.x, there.y);
-    if (shots.length) return { id, kind: 'shoot', hero: weakest(shots).id };
+    if (shots.length) return { id, kind: 'shoot', hero: weakest(shots).id, ...guard };
     const stays = there.x === m.x && there.y === m.y;
     const reached = s.heroes.filter((h) => (stays ? onBoard(h) : exposed(ctx, h)) && touching(s, ctx.b, there.x, there.y, h.x, h.y));
-    if (reached.length) return { id, kind: 'strike', hero: prey(m, reached).id };
-    return pinned(s, m) ? { id, kind: 'held' } : { id, kind: 'approach' };
+    if (reached.length) return { id, kind: 'strike', hero: prey(m, reached).id, ...guard };
+    return pinned(s, m) ? { id, kind: 'held' } : { id, kind: 'approach', ...guard };
   });
 }

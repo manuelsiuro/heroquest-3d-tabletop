@@ -243,6 +243,12 @@ export const SOUNDS: Readonly<Record<string, (k: Kit) => void>> = {
   buff({ tone }) {
     [440, 554, 659].forEach((f, i) => tone(f, 0.36, { type: 'triangle', vol: 0.06, delay: i * 0.05, rev: 0.45 }));
   },
+  // a blade brought up against a shield's rim
+  guard({ tone, hiss }) {
+    hiss(0.12, { freq: 2600, sweep: 1.6, q: 2.2, vol: 0.12 });
+    tone(620, 0.28, { type: 'triangle', vol: 0.09, delay: 0.07, rev: 0.35 });
+    tone(1240, 0.2, { type: 'sine', vol: 0.05, delay: 0.07, rev: 0.4 });
+  },
   battle_cry({ tone, hiss, duck }) {
     duck(0.8);
     tone(147, 0.5, { type: 'sawtooth', vol: 0.11, slide: 1.25, filter: 900, rev: 0.45 });

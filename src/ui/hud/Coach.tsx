@@ -6,6 +6,7 @@ import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
 import { Icon } from '../forge/icons';
+import { mayGuard } from '../screens/game/leftUndone';
 import { keyOf } from './keys';
 import { MANA } from '../../content/spells';
 
@@ -40,6 +41,8 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
     case 'card':
     case 'empty':
       return coachDone(c, 'treasure');
+    case 'guard':
+      return coachDone(c, 'guard');
     case 'disarm':
       return coachDone(c, 'disarm');
     case 'found':
@@ -48,6 +51,13 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
     default:
       return c;
   }
+}
+
+/** The first good moment to stand guard: foes in sight, an action left, no step left to take and nothing in reach. */
+export function guardMoment(s: GameState): boolean {
+  if (s.phase !== 'heroes') return false;
+  const h = activeHero(s);
+  return h.turn.rolled != null && h.turn.moveLeft === 0 && mayGuard(s, h);
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
@@ -73,6 +83,7 @@ export function coachTip(s: GameState, c: CoachState, touch = false): string | n
   if (s.heroes.some((x) => x.downed !== undefined)) return 'fallen';
   // a caster with a foe in sight: what the blue gems are, until a first spell is cast
   if (foes && !done('spell') && canAct(s, h) && heroSpells(h).some((sp) => !canCast(s, h, sp.id) && spellTargets(s, h, sp.id).length)) return 'spell';
+  if (!done('guard') && guardMoment(s)) return 'guard';
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';

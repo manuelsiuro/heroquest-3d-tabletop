@@ -105,6 +105,7 @@ function onHero(ctx: Ctx, m: MonsterState, h: HeroState, step: SigStep) {
       h.ward = 0;
       h.veil = false;
       h.kindled = false;
+      delete h.guard;
       delete h.might;
       return;
     case 'pilfer':

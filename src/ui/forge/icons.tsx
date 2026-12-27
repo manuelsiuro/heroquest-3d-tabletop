@@ -143,6 +143,13 @@ const ICONS = {
   ),
   check: <path d="M3.2 12.6 L5.8 10 L10 14.2 L18.2 6 L20.8 8.6 L10 19.4 Z" />,
   shield: <path d="M12 2.4 L20.2 5.4 V11 C20.2 16.1 16.6 19.9 12 21.6 C7.4 19.9 3.8 16.1 3.8 11 V5.4 Z" />,
+  // a shield with a blade crossing it: standing guard
+  guard: (
+    <path
+      fillRule="evenodd"
+      d="M12 2.4 L20.2 5.4 V11 C20.2 16.1 16.6 19.9 12 21.6 C7.4 19.9 3.8 16.1 3.8 11 V5.4 Z M12 5.4 L13.6 7.6 V13.2 H16.2 V15 H13.2 V18.4 H10.8 V15 H7.8 V13.2 H10.4 V7.6 Z"
+    />
+  ),
   crown: <path d="M2.6 7.6 L7.4 11.8 L12 4.6 L16.6 11.8 L21.4 7.6 L19.6 18.4 H4.4 Z M4.4 19.6 H19.6 V21.4 H4.4 Z" />,
   boots: (
     <>

@@ -10,6 +10,9 @@ import type { EliteTrait, GameState, HeroClass, MonsterState, TraderState } from
 import { createMonsterRig, createTraderRig, createFolkRig } from '../models';
 import { createEliteAura, type AuraProp } from '../models/eliteAura';
 import type { SetPiece } from '../models/pieceKit';
+import { boardOfState } from '../../engine/queries';
+import { onGuard } from '../../engine/guard';
+import { disposeGuardMark, guardSprite } from './guardMark';
 import { createTraderStall } from '../models/traderStall';
 import type { Quality, Rig, RigAnim, SceneHost } from '../types';
 import { STRIKE_AT } from '../models/motion';
@@ -39,6 +42,8 @@ export interface Figure {
   fade: number;
   ice?: THREE.Mesh;
   ward?: THREE.Mesh;
+  /** A hero on guard: the shield over their shoulder. */
+  guard?: THREE.Sprite;
   /** A hero held by a gloom weaver's web. */
   web?: THREE.Group;
   /** An elite's trait: its aura at the base and a faint rim of its colour. */
@@ -205,6 +210,7 @@ export class FigureLayer {
   /** A hero lies where they fell until somebody helps them up. */
   setDown(key: FigureKey, down: boolean) {
     const f = this.figures.get(key);
+    if (down) this.setGuard(key, false);
     f?.rig.setDown?.(down);
     if (f && down) f.rig.setHighlight(0);
   }
@@ -245,6 +251,8 @@ export class FigureLayer {
   async slide(key: FigureKey, x: number, y: number, dur: number) {
     const f = this.figures.get(key);
     if (!f) return;
+    // thrown or dragged off the tile they guarded
+    this.setGuard(key, false);
     const from = f.rig.root.position.clone();
     const to = this.host.world(x, y);
     f.x = x;
@@ -290,6 +298,7 @@ export class FigureLayer {
     f.rig.dispose();
     f.ice?.geometry.dispose();
     f.ward?.geometry.dispose();
+    f.guard?.material.dispose();
     if (f.web) disposeWeb(f.web);
     this.figures.delete(key);
   }
@@ -352,10 +361,27 @@ export class FigureLayer {
     }
   }
 
+  /** A hero on guard holds their weapon ready, a shield over their shoulder. */
+  setGuard(key: FigureKey, on: boolean) {
+    const f = this.figures.get(key);
+    if (!f || on === Boolean(f.guard)) return;
+    f.rig.setGuard?.(on);
+    if (on) {
+      f.guard = guardSprite();
+      f.guard.position.y = f.rig.height + 0.02;
+      f.rig.root.add(f.guard);
+    } else {
+      f.guard!.removeFromParent();
+      f.guard!.material.dispose();
+      f.guard = undefined;
+    }
+  }
+
   /** A gloom weaver's web round a hero's legs, while it holds them. */
   setWebbed(key: FigureKey, on: boolean) {
     const f = this.figures.get(key);
     if (!f) return;
+    if (on) this.setGuard(key, false);
     if (on && !f.web) {
       f.web = webMesh(f.rig.height);
       f.rig.root.add(f.web);
@@ -530,6 +556,7 @@ export class FigureLayer {
       this.setShown(key, (h.alive || down) && !h.escaped);
       this.setDown(key, down);
       this.setWard(key, h.alive && (h.ward > 0 || h.veil));
+      this.setGuard(key, onGuard(s, boardOfState(s), h));
       this.setWebbed(key, h.alive && h.webbed !== undefined && h.webbed >= s.round);
       const isDone = s.phase === 'heroes' && h.turn.done;
       if (f.done !== isDone) {
@@ -602,6 +629,7 @@ export class FigureLayer {
       f.rig.dispose();
       f.ice?.geometry.dispose();
       f.ward?.geometry.dispose();
+      f.guard?.material.dispose();
       if (f.web) disposeWeb(f.web);
     }
     this.figures.clear();
@@ -615,6 +643,7 @@ export function disposeFigureCaches() {
   ice = null;
   ward = null;
   disposeWebCache();
+  disposeGuardMark();
 }
 
 let ice: THREE.MeshPhysicalMaterial | null = null;

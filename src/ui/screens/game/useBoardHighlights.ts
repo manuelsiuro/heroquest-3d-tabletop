@@ -3,9 +3,11 @@
 import { useEffect, type RefObject } from 'react';
 import { SPELLS } from '../../../content/spells';
 import { blastTiles } from '../../../engine/combatPreview';
-import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, foesNear, pieceTargets } from '../../../engine/queries';
+import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, foesNear, meleeTargets, pieceTargets } from '../../../engine/queries';
+import { besideFoe } from '../../../engine/finds/blow';
+import { guardTiles, onGuard } from '../../../engine/guard';
 import { canTravel, travelPath } from '../../../engine/travel';
-import { HERO_ORDER, type GameState, type HeroClass, type HeroState } from '../../../engine/types';
+import { HERO_ORDER, type GameState, type HeroClass, type HeroState, type MonsterState } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
 import { isTileTarget, modePicksTile, type Mode } from './modes';
 
@@ -27,18 +29,27 @@ const figureTargets = (s: GameState, targets: string[]): string[] =>
 
 export function useBoardHighlights(
   world: RefObject<World | null>,
-  o: { s: GameState; h: HeroState | null; reach: Map<number, number[]> | null; mode: Mode; targets: string[]; hover: number | null; busy: boolean }
+  o: { s: GameState; h: HeroState | null; reach: Map<number, number[]> | null; mode: Mode; targets: string[]; hover: number | null; /** Standing guard waits for a yes: show its tiles. */ guarding: boolean; busy: boolean }
 ) {
-  const { s, h, reach, mode, targets, hover, busy } = o;
+  const { s, h, reach, mode, targets, hover, guarding, busy } = o;
   useEffect(() => {
     const w = world.current;
     if (!w) return;
+    const b = boardOfState(s);
+    // the tiles watched stay lit while the foes move
+    const guarded = s.heroes.filter((x) => onGuard(s, b, x)).flatMap((x) => guardTiles(s, b, x));
     if (busy || !h) {
-      w.setHighlights({});
+      w.setHighlights({ guarded });
       w.setTargets([]);
       return;
     }
-    const b = boardOfState(s);
+    if (guarding) {
+      w.setHighlights({ guarded: [...guarded, ...guardTiles(s, b, h)], selected: h.y * b.w + h.x });
+      w.setTargets([]);
+      return;
+    }
+    /** Who makes a blow at the foes struck together with h: where they stand. */
+    const beside = (foes: MonsterState[]) => foes.filter((m) => meleeTargets(s, h).includes(m)).flatMap((m) => besideFoe(s, h, m) ?? []).map((a) => a.y * b.w + a.x);
     const xy = (tile: number): [number, number] => [tile % b.w, Math.floor(tile / b.w)];
     if (mode) {
       const tt = targetTiles(s, targets);
@@ -76,7 +87,8 @@ export function useBoardHighlights(
         w.setTargets(foes.map((m) => `monster:${m.id}`));
         return;
       }
-      w.setHighlights(modePicksTile(mode) ? { tiles: tt, hover } : { targets: tt, hover });
+      const allies = mode.kind === 'attack' ? beside(meleeTargets(s, h)) : [];
+      w.setHighlights(modePicksTile(mode) ? { tiles: tt, hover } : { targets: tt, allies, hover });
       w.setTargets(figureTargets(s, targets));
       return;
     }
@@ -88,7 +100,10 @@ export function useBoardHighlights(
       hover != null && canAct(s, h)
         ? s.pieces?.find((p) => !p.gone && p.type === 'barrel' && p.y * b.w + p.x === hover && pieceTargets(s, h).includes(p.id))
         : undefined;
+    const aimed = canAct(s, h) ? s.monsters.filter((m) => m.alive && m.y * b.w + m.x === hover) : [];
     w.setHighlights({
+      guarded,
+      allies: beside(aimed),
       reach: reach ? reach.keys() : [],
       path: path || undefined,
       aoe: hoveredBarrel ? blastTiles(s, hoveredBarrel.x, hoveredBarrel.y, 1) : undefined,
@@ -96,5 +111,5 @@ export function useBoardHighlights(
       hover,
       selected: h.y * b.w + h.x,
     });
-  }, [world, s, h, reach, mode, targets, hover, busy]);
+  }, [world, s, h, reach, mode, targets, hover, guarding, busy]);
 }
