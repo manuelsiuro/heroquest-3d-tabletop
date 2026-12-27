@@ -307,9 +307,9 @@ export function tideRound(ctx: Ctx) {
   const rising = hasMutator(s.mutators, 'rising_tide');
   const calm = s.blessing === 'calm' && s.round <= BLESSING.calmRounds;
   if (!calm && s.round >= DREAD.roundFrom && (s.round - DREAD.roundFrom) % diff.dreadEvery === 0) {
-    changeDread(ctx, DREAD.round + (rising ? (MUTATOR_DEFS.rising_tide.dreadBonus ?? 1) : 0), 'round');
+    changeDread(ctx, DREAD.round + (rising ? MUTATOR_DEFS.rising_tide.dreadBonus : 0), 'round');
   }
-  const tideEvery = rising ? (MUTATOR_DEFS.rising_tide.tideEvery ?? 4) : DREAD.tideEvery;
+  const tideEvery = rising ? MUTATOR_DEFS.rising_tide.tideEvery : DREAD.tideEvery;
   if (dreadLevelOf(s.dread) >= DREAD_EFFECT_LEVEL.tide && s.round % tideEvery === 0) {
     spawnOutOfSight(ctx, ctx.s.wanderer, 'tide');
   }

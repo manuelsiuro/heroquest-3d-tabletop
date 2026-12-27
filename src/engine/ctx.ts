@@ -3,7 +3,7 @@
 // only those before it (no import cycles; `npm run cycles` checks):
 //   ctx, growth → queries → world, loot, traits/passive → doors, spawn, finds/blow → sidequest
 //   → outcome → combat → chests, collapse, effects, foeWays, tide → traits/active, finds/targets
-//   → finds/use, ai → reducer → devOps
+//   → finds/use, ai → rounds → interact → reducer → devOps
 // (board, clone, los, path, rng and dice sit under all of them; combatPreview over finds/blow).
 // What a hero owns has layers of its own, also used between quests:
 //   party → gear, finds/carry → market → trade (in a quest), casting → state → campaign
