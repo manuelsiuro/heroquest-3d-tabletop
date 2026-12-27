@@ -37,6 +37,8 @@ export interface ValeView {
   way: readonly PlaceId[];
   /** Stopped half way to this place: somebody bars the road. */
   barred?: PlaceId;
+  /** No cloud anywhere (the dev map). */
+  bare?: boolean;
   /** Somebody stands before the company (`who`: content/world/meetings.ts), and the view comes close. */
   met?: { who?: string; size?: number };
 }
@@ -49,6 +51,8 @@ export interface ValeMap {
   greet(well: boolean): void;
   /** Brings a place to the middle of the free part of the view. */
   focus(p: PlaceId): void;
+  /** All of the land at once, in this many pixels (with `survey`). */
+  whole(w: number, h: number): void;
   /** Pixels of the view covered by panels, right and bottom (below 0: that much at the top). */
   inset(right: number, bottom: number): void;
   resize(): void;
@@ -63,6 +67,8 @@ export interface ValeMapOptions {
   /** Draws fewer pixels, at last without shadows, where the frames come too slowly. */
   auto?: boolean;
   reducedMotion: boolean;
+  /** The view may stand far enough off to hold all of the land (the dev map). */
+  survey?: boolean;
   onPick(p: PlaceId): void;
   /** Where a place's name goes on screen, at each change of the view. */
   onLabel(p: PlaceId, x: number, y: number): void;
@@ -125,7 +131,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       })
       .sort((a, b) => a.d - b.d)[0];
     if (near && near.d < 56) o.onPick(near.p);
-  });
+  }, o.survey);
 
   // ---- the land on its table, and all that stands, lives and falls on it
   const light = skylight();
@@ -212,12 +218,13 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
   let staged: string | null = null;
   /** Whether the vale lies open, as seen from the Crown's fire. */
   let fromCrown = false;
+  let bare = false;
   return {
     show(s) {
       const wide = s.facts.includes('won:crown');
-      if (s.seen !== seen || wide !== fromCrown) {
-        [seen, fromCrown] = [s.seen, wide];
-        clouds.uncover(seen, wide);
+      if (s.seen !== seen || wide !== fromCrown || Boolean(s.bare) !== bare) {
+        [seen, fromCrown, bare] = [s.seen, wide, Boolean(s.bare)];
+        clouds.uncover(seen, wide, bare);
         built.cull();
         life.settle(seen);
         lived = false;
@@ -257,6 +264,7 @@ export function createValeMap(canvas: HTMLCanvasElement, o: ValeMapOptions): Val
       return there;
     },
     focus: (p) => view.follow([PLACES[p].x, PLACES[p].y]),
+    whole: (w, h) => view.whole(w, h),
     inset(right, bottom) {
       if (right === padR && bottom === padB) return;
       [padR, padB] = [right, bottom];

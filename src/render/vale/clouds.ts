@@ -19,8 +19,8 @@ const [VW, VH] = [SHEET.w / 2, SHEET.h / 2];
 const VALE_WIDE: Pt[] = Array.from({ length: 12 * 9 }, (_, i): Pt => [3 + (i % 12) * 7.6, 3 + Math.floor(i / 12) * 8.2]);
 
 export interface Clouds {
-  /** Tells what the company knows; the cloud lifts off it. */
-  uncover(seen: readonly PlaceId[], fromCrown: boolean): void;
+  /** Tells what the company knows; the cloud lifts off it (`bare`: off all of the land). */
+  uncover(seen: readonly PlaceId[], fromCrown: boolean, bare: boolean): void;
   /** Moves the cloud that is lifting; true while it does. */
   update(dt: number, atOnce: boolean): boolean;
   /** Whether it is lifting. */
@@ -137,7 +137,7 @@ void main() {
     veil,
     over,
     lifting: () => lifting,
-    uncover(seen, fromCrown) {
+    uncover(seen, fromCrown, bare) {
       known = seen.map((p) => [PLACES[p].x, PLACES[p].y]);
       // from the quay the company sees across the flood
       if (seen.includes('sunken')) known.push([LAKE.x, LAKE.y]);
@@ -146,8 +146,8 @@ void main() {
       // and from the burning beacon all of the vale, up to its hills
       if (fromCrown) known.push(...VALE_WIDE);
       for (const t of TRACKS) if (seen.includes(t.a) && seen.includes(t.b)) known.push(...roadLine(t.a, t.b).filter((_, i) => i % 6 === 0));
-      for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) want[0][j * VW + i] = over(i * 2 + 1, j * 2 + 1);
-      spots.forEach((p, i) => (want[1][i] = over(p.x, p.y)));
+      for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) want[0][j * VW + i] = bare ? 0 : over(i * 2 + 1, j * 2 + 1);
+      spots.forEach((p, i) => (want[1][i] = bare ? 0 : over(p.x, p.y)));
       lifting = true;
     },
     update(dt, atOnce) {

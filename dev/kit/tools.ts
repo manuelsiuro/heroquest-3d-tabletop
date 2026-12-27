@@ -83,6 +83,15 @@ export const TOOLS: Tool[] = [
     handles: ['__world', '__state()'],
   },
   {
+    id: 'vale',
+    title: 'World map',
+    group: '3D previews',
+    path: '/dev/vale.html',
+    icon: 'map',
+    summary: 'All of Harrow Vale and Varnhold on one map, without its clouds: every place and road with what it holds, at any point of the campaign, hour and weather.',
+    handles: ['__vale'],
+  },
+  {
     id: 'fx',
     title: 'Effects',
     group: '3D previews',

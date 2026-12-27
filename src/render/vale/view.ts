@@ -6,7 +6,7 @@ import { SHEET, toWorld, UNIT, type Land, type Pt } from './land';
 
 /** How steeply the view looks down: over the land, and close to somebody met. */
 const PITCH = { over: 0.92, close: 0.66 };
-const DIST = { min: 4.5, start: 9.5, max: 17, maxTall: 26, met: 3.7 };
+const DIST = { min: 4.5, start: 9.5, max: 17, maxTall: 26, survey: 120, met: 3.7 };
 const AXES = ['x', 'z', 'd', 'y', 'tilt'] as const;
 
 export interface View {
@@ -27,6 +27,8 @@ export interface View {
   withdraw(): void;
   /** Its first look, at once; `met`: it is close to somebody already. */
   open(at: Pt, met: boolean): void;
+  /** Far enough off for all of the land to stand in `w` × `h` pixels round the middle of the view. */
+  whole(w: number, h: number): void;
   /** Glides a share `k` of the way. */
   ease(k: number): void;
   /** Puts the camera where it is now. */
@@ -38,9 +40,9 @@ export interface View {
   dispose(): void;
 }
 
-/** `onTap`: the canvas was touched at these pixels, without a drag. */
-export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: number, y: number) => void): View {
-  const cam = new THREE.PerspectiveCamera(32, 1, 0.5, 60);
+/** `onTap`: the canvas was touched at these pixels, without a drag. `survey`: it may stand as far off as `whole` needs. */
+export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: number, y: number) => void, survey = false): View {
+  const cam = new THREE.PerspectiveCamera(32, 1, 0.5, survey ? 160 : 60);
   const [W, H] = [SHEET.w * UNIT, SHEET.h * UNIT];
   const eye = { x: 0, z: 0, d: DIST.start, y: 0.4, tilt: PITCH.over };
   const goal = { ...eye };
@@ -50,7 +52,7 @@ export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: num
   let opened = false;
   const v = new THREE.Vector3();
   const clampGoal = () => {
-    goal.d = Math.min(vw < vh ? DIST.maxTall : DIST.max, Math.max(back ? DIST.met : DIST.min, goal.d));
+    goal.d = Math.min(survey ? DIST.survey : vw < vh ? DIST.maxTall : DIST.max, Math.max(back ? DIST.met : DIST.min, goal.d));
     goal.x = Math.min(W / 2 - 0.5, Math.max(-W / 2 + 0.5, goal.x));
     goal.z = Math.min(H / 2 + 0.4, Math.max(-H / 2 + 0.6, goal.z));
     // the view rises with the land, or a high place would not be where one looks
@@ -141,6 +143,14 @@ export function createView(canvas: HTMLCanvasElement, land: Land, onTap: (x: num
       }
       Object.assign(eye, goal);
       view.moved = true;
+    },
+    whole(w, h) {
+      // the near edge asks for the most room: a unit there is `pixels / (d - near)` wide
+      const near = (H / 2) * Math.cos(PITCH.over);
+      const pixels = vh / 2 / Math.tan((cam.fov * Math.PI) / 360);
+      goal.d = near + pixels * Math.max(W / w, (H * Math.sin(PITCH.over)) / h) * 1.03;
+      [goal.x, goal.z] = [0, 0];
+      clampGoal();
     },
     ease(k) {
       for (const a of AXES) {

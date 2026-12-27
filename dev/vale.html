@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World map · Ashen Vaults dev</title>
+    <style>
+      #c { width: 100%; height: 100%; touch-action: none; }
+      #names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+      .pin, .place { position: absolute; top: 0; left: 0; cursor: pointer; pointer-events: auto; }
+      .pin { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 3px; border: 1.5px solid #14100c; border-radius: 10px; background: var(--kind); color: #14100c; font: 700 11px var(--font); }
+      .pin:hover, .pin[aria-pressed='true'] { outline: 2px solid #fff; outline-offset: 0; z-index: 4; }
+      .place { height: 24px; margin-top: 3px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: rgb(14 13 12 / 0.84); color: var(--text); font: 12px var(--font); white-space: nowrap; }
+      .place:hover { border-color: var(--accent); z-index: 2; }
+      .place[aria-pressed='true'] { border-color: var(--accent-strong); background: #3a2414; z-index: 3; }
+      .campaign { --kind: #e8833a; }
+      .village { --kind: #72c483; }
+      .quest { --kind: #7fb0ea; }
+      .spot { --kind: #b7ac9e; }
+      .secret { --kind: #c79be8; }
+      #info { position: fixed; z-index: 10; top: 10px; right: 10px; width: 312px; max-height: calc(100% - 20px); overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgb(22 20 18 / 0.9); box-shadow: var(--shadow); }
+      #info h1 { margin: 0; font: 700 17px var(--display); }
+      #info h2 { margin: 14px 0 4px; color: var(--text-3); font: 600 10.5px var(--font); letter-spacing: 0.06em; text-transform: uppercase; }
+      #info p { margin: 4px 0; color: var(--text-2); }
+      #info .kind { margin: 0 0 2px; color: var(--text-3); font-size: 12px; }
+      #info table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      #info td { padding: 3px 4px 3px 0; border-top: 1px solid var(--line); color: var(--text-2); vertical-align: top; }
+      #info td:last-child { padding-right: 0; text-align: right; white-space: nowrap; }
+      #info td button { padding: 0; border: 0; background: none; color: var(--accent-strong); font: inherit; text-align: left; cursor: pointer; }
+      #info .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+      output.dk-readout { right: auto; left: 284px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="names"></div>
+    <aside id="info" aria-label="The chosen place" aria-live="polite"></aside>
+    <script type="module" src="./vale.ts"></script>
+  </body>
+</html>

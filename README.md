@@ -62,7 +62,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest (`goals.ts` where to go, `actions.ts` what to do there, `doors.ts`, `sidequests.ts`), `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
 | `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
-| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+| `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `vale` (the world map), `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
 any other import:
@@ -903,6 +903,11 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
   figures (draw calls, triangles, frame rate). Errors in a tool show as a red count in the
   dashboard's bar. Each still opens alone (`/dev/fx.html`), and keeps its console handle
   (`fxDebug`, `spDebug`…), listed on the overview.
+- **World map** (`/dev/#/vale`): all of Harrow Vale and Varnhold at once, on the game's own map without its
+  clouds. Every place has a pin (the chapters by number); a click tells what it holds, what opens it, its roads
+  and their ambush risk, and the way there from where the company stands, with a link to its board. The
+  controls set the chapters and quests won, what was built, the hour, the weather and the language; *Clouds, as the
+  company sees it* gives back what a company knows at that point.
 - **The Deep Vaults in the previews**: the props page's front rows hold the delve furniture and
   decor (its front wall the delve wall decor) and the treasure (each chest kind, the valuables, the
   delve belt items); set pieces show the locked, stuck, rune-sealed and illusory doors, the keys,
