@@ -410,7 +410,8 @@ describe('the last floor won in the same blast that fells a champion', () => {
     const def = questById(id).sidequests!.find((d) => d.kind === 'champion')!;
     const warden = s.monsters.find((m) => m.id === 'deep_warden')!;
     revive(s, warden.id);
-    warden.body = 1;
+    // (in its second act: no blow fells it in the first)
+    Object.assign(warden, { body: 1, phase: 2 });
     const [cx, cy] = besides(s, warden.x, warden.y);
     const champ = revive(s, def.target!, cx, cy);
     champ.body = 1;

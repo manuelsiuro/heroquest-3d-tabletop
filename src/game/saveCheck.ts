@@ -5,6 +5,7 @@
 
 import { maxMana } from '../engine/mana';
 import { BLESSING_IDS } from '../content/blessings';
+import { type MoveId, moveOf, MOVES } from '../content/bosses';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { ownsFind } from '../engine/finds/carry';
@@ -25,7 +26,7 @@ import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
   BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, TALENTS, TRINKETS, VALUABLES,
-  type GameState, type HeroClass, type HeroGrowth, type PartyHero, type TrinketOffer, type WeaponId,
+  type GameState, type HeroClass, type HeroGrowth, type MonsterState, type PartyHero, type TrinketOffer, type WeaponId,
 } from '../engine/types';
 import { newWorld, type World } from '../engine/vale';
 
@@ -213,6 +214,15 @@ export function soundGame(raw: unknown): raw is GameState {
   return s.offer === null || isOffer(s.offer);
 }
 
+/** A boss's announced move and what it was given: left out when damaged, or not known any more. */
+function mendBoss(m: MonsterState): MonsterState {
+  const { move, move2, omen, steady, ...rest } = m;
+  const known = (id: unknown): id is MoveId => typeof id === 'string' && Object.hasOwn(MOVES, id);
+  const sound = isRaw(omen) && isNum(omen.due) && isNum(omen.left) && Array.isArray(omen.tiles) && omen.tiles.every(isNum) && (omen.hero === undefined || oneOf(HERO_ORDER, omen.hero));
+  const kept: MonsterState = { ...rest, ...(known(move) ? { move } : {}), ...(known(move2) ? { move2 } : {}), ...(isNum(steady) ? { steady } : {}) };
+  return sound && moveOf(kept)?.mark ? { ...kept, omen } : kept;
+}
+
 /** A sound game with what an older save lacks, and without cards that are no longer in the packs. */
 export function mendGame(s: GameState): GameState {
   const fresh = freshParty();
@@ -225,5 +235,5 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
-  return { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  return { ...s, heroes, monsters: s.monsters.map(mendBoss), deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
 }

@@ -31,12 +31,14 @@ import {
   pieceTargets,
   poulticeAllies,
   questOf,
+  steady,
   visibleOf,
   heroById,
 } from '../src/engine/queries';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
 import type { GameState, HeroClass, HeroState, MonsterState } from '../src/engine/types';
+import { worthHolding } from './omens';
 import { act, type BotRun } from './run';
 import { heldWarden, openSidequests, relicSearch, vaultChest } from './sidequests';
 
@@ -127,7 +129,7 @@ const healFriend: Try = ({ run, s, h }) => {
 /** A poultice on badly hurt friends, glare powder in two faces or more, warding salt when cornered. */
 const useItems: Try = ({ run, s, h }) => {
   if (!canUse(s, h, 'poultice') && poulticeAllies(s, h).some((x) => x.body <= x.maxBody / 2) && act(run, { a: 'use', item: 'poultice' })) return true;
-  if (!canUse(s, h, 'glare_powder') && glareVictims(s, h).length >= 2 && act(run, { a: 'use', item: 'glare_powder' })) return true;
+  if (!canUse(s, h, 'glare_powder') && glareVictims(s, h).filter((m) => worthHolding(s, m)).length >= 2 && act(run, { a: 'use', item: 'glare_powder' })) return true;
   if (!canUse(s, h, 'warding_salt') && meleeTargets(s, h).length >= 2 && h.body <= h.maxBody / 2 && act(run, { a: 'use', item: 'warding_salt' })) return true;
   return false;
 };
@@ -173,7 +175,7 @@ const useSkill: Try = ({ run, s, h, spare }) => {
   const melee = meleeTargets(s, h);
   if (h.cls === 'sellsword' && (melee.some((m) => m.body >= 2 || m.boss) || melee.length >= 2)) act(run, { a: 'skill' });
   else if (h.cls === 'ranger') {
-    const t = s.monsters.filter((m) => m.id !== spare && !MONSTERS[m.type].ranged && (m.boss || m.body >= 3) && skillTargets(s, h).includes(m.id)).sort((a, c) => Number(c.boss) - Number(a.boss) || c.atk - a.atk)[0];
+    const t = s.monsters.filter((m) => m.id !== spare && !MONSTERS[m.type].ranged && !steady(s, m) && (m.boss || m.body >= 3) && skillTargets(s, h).includes(m.id)).sort((a, c) => Number(c.boss) - Number(a.boss) || c.atk - a.atk)[0];
     if (t) act(run, { a: 'skill', target: t.id });
   } else if (h.cls === 'arcanist') stepAway(run, h);
   else if (h.cls === 'runesmith' && (h.webbed !== undefined || melee.length >= 2 || melee.some((m) => m.boss) || h.body <= h.maxBody * 0.5)) act(run, { a: 'skill' });
@@ -186,10 +188,10 @@ const strike: Try = ({ run, s, h }) => {
   return m !== undefined && act(run, { a: 'attack', target: m.id });
 };
 
-/** Breaks a cultist's ritual: an arrow, else a bolt. */
+/** Breaks a cultist's ritual, or a boss's announced move: an arrow, else a bolt. */
 const breakRitual: Try = (look) => {
   const { run, s, h } = look;
-  const rites = s.monsters.filter((m) => m.alive && m.ritual !== undefined);
+  const rites = s.monsters.filter((m) => m.alive && (m.ritual !== undefined || m.omen !== undefined));
   if (!rites.length) return false;
   const t = shots(look).find((m) => rites.includes(m));
   if (t && act(run, { a: 'attack', target: t.id })) return true;
@@ -215,7 +217,7 @@ const light: Try = ({ run, s, h, inter }) => {
 const spreadSpell: Try = ({ run, s, h, spare }) => {
   for (const sp of heroSpells(h)) {
     if (sp.target !== 'self' || sp.heal || canCast(s, h, sp.id)) continue;
-    const foes = foesNear(s, h.x, h.y, sp.radius ?? Infinity);
+    const foes = foesNear(s, h.x, h.y, sp.radius ?? Infinity).filter((m) => !sp.mindSave || worthHolding(s, m));
     if (sp.radius && foes.length >= 2 && !foes.some((m) => m.id === spare) && act(run, { a: 'cast', spell: sp.id })) return true;
     if (sp.id === 'rallying_blaze' && foes.length && s.heroes.filter(onBoard).length >= 2 && act(run, { a: 'cast', spell: sp.id })) return true;
   }
@@ -229,7 +231,7 @@ const castAtFoe: Try = ({ run, s, h, spare }) => {
     const def = SPELLS[sp.id];
     if (def.target === 'foe') {
       const ids = spellTargets(s, h, sp.id);
-      const t = toughest(s.monsters.filter((m) => ids.includes(m.id) && m.id !== spare));
+      const t = toughest(s.monsters.filter((m) => ids.includes(m.id) && m.id !== spare && (!def.mindSave || worthHolding(s, m))));
       if (t && (t.body >= 2 || t.boss) && (!def.rend || t.def >= 3) && act(run, { a: 'cast', spell: sp.id, target: t.id })) return true;
     }
     if (def.target === 'tile' && !def.leap) {
@@ -267,7 +269,7 @@ const spendItems: Try = ({ run, s, h, spare }) => {
   }
   if (!canUse(s, h, 'snare_net')) {
     const ids = beltTargets(s, h, 'snare_net');
-    const t = s.monsters.filter((m) => ids.includes(m.id)).sort((a, c) => c.body - a.body)[0];
+    const t = s.monsters.filter((m) => ids.includes(m.id) && worthHolding(s, m)).sort((a, c) => c.body - a.body)[0];
     if (t && t.body >= 3 && act(run, { a: 'use', item: 'snare_net', target: t.id })) return true;
   }
   if (!canUse(s, h, 'bull_tonic') && s.monsters.some((m) => monsterVisible(s, visibleOf(s), m)) && act(run, { a: 'use', item: 'bull_tonic' })) return true;

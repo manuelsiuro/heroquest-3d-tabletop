@@ -38,6 +38,7 @@ import { LootLayer } from './loot';
 import { SmokeLayer } from './smoke';
 import { PieceLayer } from './pieces';
 import { KeyMarks } from './keys';
+import { type OmenSign, OmenMarks } from './omenMarks';
 import { PlanMarks } from './planMarks';
 import type { FoePlan } from '../../engine/ai';
 import { isDelve } from '../../content/delve/spec';
@@ -163,6 +164,7 @@ export class World {
   private contextLost = false;
   private floaters = new Floaters(this.scene);
   private plans = new PlanMarks((id) => this.figs.get(`monster:${id}`));
+  private omens = new OmenMarks((id) => this.figs.get(`monster:${id}`), (i) => this.world(i % this.b.w, Math.floor(i / this.b.w)));
   private raf = 0;
   private last = 0;
   private time = 0;
@@ -502,6 +504,7 @@ export class World {
     this.level.clear();
     this.floaters.clear();
     this.plans.set([]);
+    this.omens.set([]);
     this.loot.clear();
     this.finds.clear();
     this.smoke.clear();
@@ -1064,6 +1067,17 @@ export class World {
     this.plans.set(plans);
   }
 
+  /** The moves the bosses announce, and which of them shake holds off (none: an empty list). */
+  setOmens(signs: readonly OmenSign[]) {
+    if (!this.omens.root.parent) this.scene.add(this.omens.root);
+    this.omens.set(signs);
+  }
+
+  /** A boss's announced move fell or broke. */
+  dropOmen(id: string) {
+    this.omens.drop(id);
+  }
+
   /** Just over a figure's head, in the canvas's CSS pixels (null: not in view). */
   screenOf(key: FigureKey): { x: number; y: number } | null {
     const f = this.figs.get(key);
@@ -1442,6 +1456,7 @@ export class World {
     this.pieces?.update(dt, this.time);
     this.keyMarks?.update(dt, this.time);
     this.plans.update(this.time, reduced);
+    this.omens.update(this.time, reduced);
     this.terrain?.update(dt, this.time);
     this.hazards?.update(dt, this.time);
     this.mood.update(dt, this.time, reduced);
@@ -1571,6 +1586,7 @@ export class World {
     this.realTasks.cancel();
     this.floaters.dispose();
     this.plans.dispose();
+    this.omens.dispose();
     this.clearLevel();
     this.loot.dispose();
     this.finds.dispose();

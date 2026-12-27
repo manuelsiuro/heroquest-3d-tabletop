@@ -2,16 +2,18 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { uiScale } from '../forge/rem';
 import { placeTip } from '../screens/game/placeTip';
 import { COLLAPSE } from '../../content/collapse';
-import { moveOf } from '../../content/bosses';
+import { moveKey, moveOf } from '../../content/bosses';
 import { EVENTS } from '../../content/events';
 import type { FoePlan } from '../../engine/ai';
 import { MONSTERS, isCreature } from '../../content/monsters';
+import { SPELLS } from '../../content/spells';
 import { previewAttack, previewSpell } from '../../engine/combatPreview';
-import { attackTargets, boardOfState, canAct, folkOf, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
-import type { GameState, PieceState, SpellId } from '../../engine/types';
+import { attackTargets, boardOfState, canAct, folkOf, monsterVisible, steady, terrainOf, visibleOf } from '../../engine/queries';
+import { omens, omenTiles } from '../../engine/traits/omens';
+import type { GameState, MonsterState, PieceState, SpellId } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
 import { lootList } from '../chronicle';
-import { signatureText } from '../creatureText';
+import { markText, signatureText, stepsText } from '../creatureText';
 import { Icon } from '../forge/icons';
 import { eliteRule, foeBehaviour, pieceRule } from '../contentText';
 import { cap, folkName, folkTitle, monsterName, tr } from '../text';
@@ -45,6 +47,7 @@ export function groundTipAt(s: GameState, i: number) {
     cracked: s.cracks?.includes(i),
     masonry: s.masonry?.includes(i),
     foe: tipFoe(s, i),
+    omen: s.explored[i] === 1 ? omens(s).find((m) => omenTiles(s, m).includes(i)) : undefined,
     piece: tipPiece(s, i),
     loot: tipLoot(s, i),
     chest: s.chests.find((c) => !c.opened && c.y * w + c.x === i),
@@ -64,9 +67,26 @@ function Entry({ title, tint = '', children }: { title: string; tint?: string; c
   );
 }
 
+/** A boss's announced move in words: what it does, when it falls, how to answer it, what breaks it. */
+function OmenLines({ s, m }: { s: GameState; m: MonsterState }) {
+  const { due, hero, left } = m.omen!;
+  const sg = moveOf(m)!;
+  return (
+    <>
+      <span className="block">{cap(stepsText(sg))}.</span>
+      <span className="block text-[#ffb08c]">
+        {t('omen.when', { n: due - s.round + 1 })}
+        {hero && ` ${t('omen.target', { hero: t(`hero.${hero}.name`) })}`}
+      </span>
+      <span className="block">{markText(sg.mark!)}</span>
+      <span className="block">{t('omen.break', { n: left })}</span>
+    </>
+  );
+}
+
 /**
  * Hover or touch-tap inspector: the name, full stats, analytical Combat Preview, and rules of
- * what is on the tile (a foe, a trader, a villager, a chest, loot, a thing to use, terrain, vent, crack, falling stones).
+ * what is on the tile (a boss's move about to fall, a foe, a trader, a villager, a chest, loot, a thing to use, terrain, vent, crack, falling stones).
  */
 export function GroundTip({
   state: s,
@@ -98,7 +118,7 @@ export function GroundTip({
     const next = onScreen?.(x + 1, y);
     const tile = next ? Math.hypot(next.x - at.x, next.y - at.y) : 50;
     const o = root.getBoundingClientRect();
-    const keepOff = [...root.querySelectorAll('.coach, .hero-cards, [role="toolbar"], .dice-caption')].map((k) => {
+    const keepOff = [...root.querySelectorAll('.coach, .hero-cards, .omen-bar, [role="toolbar"], .dice-caption')].map((k) => {
       const r = k.getBoundingClientRect();
       return { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top };
     });
@@ -109,10 +129,12 @@ export function GroundTip({
   });
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
-  const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader, folk } = at;
+  const { terrain, vent, cracked, masonry, omen, foe, piece, loot, chest, trader, folk } = at;
   const folkWho = folk && folkTitle(s.questId, folk.id);
-  const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
-  const move = foe?.boss && !isCreature(foe.type) ? moveOf(foe) : undefined;
+  const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type, !foe.boss) : null;
+  const move = foe?.boss ? moveOf(foe) : undefined;
+  const braced = foe && steady(s, foe);
+  const holdable = foe?.boss && spell && SPELLS[spell].mindSave && !braced;
   const plan = foe && plans.find((p) => p.id === foe.id);
   const active = s.phase === 'heroes' ? s.heroes.find((h) => h.id === s.active) : undefined;
   const spellPrev = foe && active && spell ? previewSpell(s, active.id, spell, foe.id) : null;
@@ -124,7 +146,7 @@ export function GroundTip({
   const scale = uiScale();
   const W = 264 * scale;
   const left = Math.max(8, Math.min(tip.x + (tip.touch ? -W / 2 : 18), window.innerWidth - W - 8));
-  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece ? 250 : 150) * scale));
+  const top = Math.max(8, Math.min(tip.y + (tip.touch ? -160 : 20), window.innerHeight - (foe || piece || omen ? 250 : 150) * scale));
   return (
     <div
       ref={ref}
@@ -161,12 +183,13 @@ export function GroundTip({
                   <span>{t('preview.kill', { n: Math.round(spellPrev.killChance * 100) })}</span>
                 </>
               ) : (
-                <span>{t('preview.save', { n: Math.round(spellPrev.landChance * 100) })}</span>
+                <span>{spellPrev.steady ? t('preview.steady') : t('preview.save', { n: Math.round(spellPrev.landChance * 100) })}</span>
               )}
+              {holdable && <span>{t(foe.omen ? 'preview.omen' : 'preview.walk')}</span>}
             </span>
           )}
           {tip.why && <span className="mt-1 block text-[#ffd9a0]">{t(tip.why)}</span>}
-          {plan && (
+          {plan && plan.kind !== 'omen' && (
             <span className="mt-1 flex items-center gap-1.5 text-[#ffb08c]">
               <Icon name="eye" size={13} className="shrink-0" />
               {t(plan.kind === 'power' && !plan.hero ? 'plan.powerAll' : `plan.${plan.kind}`, { hero: plan.hero ? t(`hero.${plan.hero}.name`) : '' })}
@@ -180,9 +203,28 @@ export function GroundTip({
               {eliteRule(foe.elite)}
             </span>
           )}
-          {move && <span className="mt-0.5 block text-[#d6c6a8] italic">{signatureText(move)}</span>}
+          {foe.omen && (
+            <span className="mt-1 block border-l-2 border-[#ff3b52] pl-2">
+              <span className="f-title block text-[0.8rem] text-[#ff9a8a]">{t(moveKey(foe)!)}</span>
+              <OmenLines s={s} m={foe} />
+            </span>
+          )}
+          {braced && <span className="mt-1 block text-[#a9e4ff]">{t('omen.steady', { n: foe.steady! - s.round + 1 })}</span>}
+          {foe.boss && (
+            <span className="mt-0.5 block text-[#d6c6a8]">
+              {foe.phase === 1 && foe.phase2At !== undefined && `${t('omen.next', { n: foe.phase2At })} `}
+              {!braced && t('omen.hold')}
+            </span>
+          )}
+          {move && !foe.omen && <span className="mt-0.5 block text-[#d6c6a8] italic">{signatureText(move)}</span>}
           {ways && <span className="mt-0.5 block text-[#d6c6a8] italic">{ways}</span>}
         </span>
+      )}
+      {omen && omen !== foe && (
+        <Entry title={t(moveKey(omen)!)} tint="text-[#ff7a7a]">
+          <span className="block text-[#d6c6a8]">{cap(tr(monsterName(omen)))}</span>
+          <OmenLines s={s} m={omen} />
+        </Entry>
       )}
       {piece && !foe && (
         <Entry title={t(`piece.${piece.type}`)}>

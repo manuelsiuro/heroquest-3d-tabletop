@@ -40,6 +40,7 @@ import type { Ctx } from './ctx';
 import { afterBlow, castWeb, ghostDoors, leaderDice, webTarget } from './foeWays';
 import { gatherAt } from './loot';
 import { afterWound, leaveTrail, plannedPower, skims, traitTurn } from './traits/active';
+import { plotOmen } from './traits/omens';
 import { foeDice, traitsOf } from './traits/passive';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
@@ -82,6 +83,7 @@ export function runEnemyPhase(ctx: Ctx) {
     }
     if (MONSTERS[m.type].phases) monsterTurn(ctx, m, (ghost ??= heroDistance(ctx, ghostDoors(s))));
     else monsterTurn(ctx, m, field);
+    if (m.boss) plotOmen(ctx, m);
   }
   // a delve floor's freed prisoner: foes left next to them strike them (engine/sidequest.ts)
   if (s.sidequests && s.phase === 'enemies') prisonerPeril(ctx, thawed);
@@ -364,11 +366,12 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
 /**
  * What a foe the party sees is about to do, as the board stands now: a forecast, not a promise (the
  * heroes will have moved, and its walk is rolled). `hero`: whom it means to reach; none for a move
- * that is not aimed at one hero.
+ * that is not aimed at one hero. An `omen` is the exception: a boss's announced move, sure to fall
+ * this round unless it is broken (traits/omens.ts).
  */
 export interface FoePlan {
   id: string;
-  kind: 'strike' | 'shoot' | 'power' | 'ritual' | 'approach' | 'held';
+  kind: 'strike' | 'shoot' | 'power' | 'omen' | 'ritual' | 'approach' | 'held';
   hero?: HeroClass;
 }
 
@@ -384,6 +387,7 @@ export function foePlans(s: GameState): FoePlan[] {
   return s.monsters.filter((m) => m.aware && monsterVisible(s, vis, m)).map((m): FoePlan => {
     const { id } = m;
     if (m.frozen) return { id, kind: 'held' };
+    if (m.omen && m.omen.due <= s.round) return { id, kind: 'omen', ...(m.omen.hero ? { hero: m.omen.hero } : {}) };
     const power = plannedPower(ctx, m);
     if (power) return { id, kind: 'power', ...(power.hero ? { hero: power.hero.id } : {}) };
     const ranged = Boolean(MONSTERS[m.type].ranged);

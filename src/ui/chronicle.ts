@@ -295,6 +295,11 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   crush: (e, { push, mon }) => push(ref('log.crush', { hero: heroName(e.hero), monster: mon(e.id) }), 'victory'),
   lurk: (e, { push, mon, biome }) => push(ref(biome === 'graveyard' ? 'log.lurk.grave' : 'log.lurk', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger'),
   ritual: (e, { push, mon }) => push(ref(`log.ritual.${e.stage}`, { monster: mon(e.id) }), e.stage === 'broken' ? 'combat' : 'danger'),
+  omen(e, { push, mon }) {
+    if (e.stage === 'begin') push(ref('log.omen.begin', { monster: mon(e.id), move: ref(e.move) }), 'danger');
+    else push(ref(e.stage === 'broken' && e.held ? 'log.omen.held' : `log.omen.${e.stage}`, { monster: mon(e.id) }), 'combat');
+  },
+  steady: (e, { push, mon }) => push(ref('log.steady', { monster: mon(e.id) }), 'danger'),
   // the later monsters' ways
   web: (e, { push, mon }) => push(ref('log.web', { monster: mon(e.id), hero: heroName(e.hero) }), 'danger'),
   stuck: (e, { push }) => push(ref('log.stuck', { hero: heroName(e.hero) }), 'danger'),

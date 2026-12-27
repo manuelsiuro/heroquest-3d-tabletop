@@ -161,7 +161,7 @@ export function placeMonster(
 
 export function updateMonster(q: QuestDef, index: number, patch: Partial<MonsterPlacement>): QuestDef {
   if (!q.monsters[index]) return q;
-  const next = tidy({ ...q.monsters[index], ...patch }, ['id', 'name', 'boss', 'phase2Summon', 'key', 'fixed', 'awake', 'band'], ['body', 'atk', 'def', 'phase2At']);
+  const next = tidy({ ...q.monsters[index], ...patch }, ['id', 'name', 'boss', 'phase2Summon', 'move', 'move2', 'key', 'fixed', 'awake', 'band'], ['body', 'atk', 'def', 'phase2At']);
   return put(q, 'monster', index, next).quest;
 }
 

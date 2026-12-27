@@ -23,7 +23,8 @@ import { hazardous, heroAt, heroById, monsterAt, monsterById, nearestHero, onBoa
 import { heroDef } from './stats';
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
-import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
+import { breakOmen, plotOmen, woundOmen } from './traits/omens';
+import { actFloor, did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
 import { TRINKETS, Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
 import { changeDread, exitTile, setTerrainTiles } from './world';
 
@@ -211,7 +212,9 @@ export function damageMonster(
   // fire that is not a blow (a flask, a blast, embers): a creature's bond with the ember school counts
   if (cause === 'fire') amount = soak(m, amount, 'ember', false);
   if (amount <= 0) return;
-  m.body = Math.max(0, m.body - amount);
+  // no blow carries a boss past its second act: what it deals beyond is lost
+  const before = m.body;
+  m.body = Math.max(actFloor(m), m.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
   // a creature that gets up once more
   const second = traitsOf(m)?.second;
@@ -230,8 +233,12 @@ export function damageMonster(
     m.ritual = undefined;
     ctx.ev.push({ t: 'ritual', id: m.id, stage: 'broken' });
   }
+  woundOmen(ctx, m, before - m.body);
   whenHurt(ctx, m);
   if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
+    // its first move is behind it
+    if (m.omen) breakOmen(ctx, m);
+    if (m.did) delete m.did.signature;
     m.phase = 2;
     m.atk += BEHAVIOUR.bossPhaseAtk;
     ctx.ev.push({ t: 'bossPhase', id: m.id });
@@ -242,6 +249,8 @@ export function damageMonster(
       }
     }
     for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
+    // the second act opens with its new move
+    plotOmen(ctx, m, true);
   }
 }
 
@@ -254,6 +263,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   const { s } = ctx;
   m.alive = false;
   m.ritual = undefined;
+  delete m.omen;
   m.frozen = false;
   const killer = by ? heroById(s, by) : undefined;
   if (killer) {

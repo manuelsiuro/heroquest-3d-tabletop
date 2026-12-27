@@ -79,6 +79,15 @@ export const foesAwake = (s: GameState): boolean => s.monsters.some((m) => m.ali
 /** A foe that cannot leave its tile this round. */
 export const pinned = (s: GameState, m: MonsterState): boolean => m.pinned !== undefined && m.pinned >= s.round;
 
+/** A boss held not long ago: it shakes off every hold (engine/hold.ts). */
+export const steady = (s: GameState, m: MonsterState): boolean => m.steady !== undefined && m.steady >= s.round;
+
+/** One of them stands in sight: why a thing that holds may have no target. */
+export const steadyInSight = (s: GameState): boolean => {
+  const vis = visibleOf(s);
+  return s.monsters.some((m) => steady(s, m) && monsterVisible(s, vis, m));
+};
+
 export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
 
 // ---------------------------------------------------------------- terrain
@@ -583,21 +592,21 @@ function manaTargets(s: GameState, h: HeroState): string[] {
     .map((o) => o.id);
 }
 
-/** Foes a pinch of glare powder dazzles: awake or not, within reach and in sight, never a boss. */
+/** Foes a pinch of glare powder dazzles: awake or not, within reach and in sight. */
 export function glareVictims(s: GameState, h: HeroState): MonsterState[] {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters.filter(
-    (m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= BELT_NUMBERS.glareReach && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
+    (m) => monsterVisible(s, vis, m) && !m.frozen && !steady(s, m) && cheb(m.x, m.y, h.x, h.y) <= BELT_NUMBERS.glareReach && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y)
   );
 }
 
-/** Foes a snare net may be thrown at: seen, in sight, within range, not a boss, not already held. */
+/** Foes a snare net may be thrown at: seen, in sight, within range, not already held, not a boss that would shake it off. */
 function netTargets(s: GameState, h: HeroState): string[] {
   const b = boardOfState(s);
   const vis = visibleOf(s);
   return s.monsters
-    .filter((m) => monsterVisible(s, vis, m) && !m.boss && !m.frozen && cheb(m.x, m.y, h.x, h.y) <= BELT_NUMBERS.netRange && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
+    .filter((m) => monsterVisible(s, vis, m) && !m.frozen && !steady(s, m) && cheb(m.x, m.y, h.x, h.y) <= BELT_NUMBERS.netRange && lineOfSight(b, s.doors, h.x, h.y, m.x, m.y))
     .map((m) => m.id);
 }
 
@@ -623,7 +632,7 @@ function flaskTiles(s: GameState, h: HeroState): string[] {
 export function canUse(s: GameState, h: HeroState, item: BeltItem): string | null {
   if (FREE_BELT.has(item) ? s.phase !== 'heroes' || !onBoard(h) : !canTakeAction(s, h)) return 'err.acted';
   if (beltCount(h, item) <= 0) return 'err.noItem';
-  if (!beltTargets(s, h, item).length) return 'err.noTarget';
+  if (!beltTargets(s, h, item).length) return (item === 'snare_net' || item === 'glare_powder') && steadyInSight(s) ? 'err.steady' : 'err.noTarget';
   return null;
 }
 

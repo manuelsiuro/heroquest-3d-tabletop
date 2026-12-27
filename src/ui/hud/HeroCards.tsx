@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { maxMana } from '../../engine/mana';
 import { roundsLeft } from '../../engine/downed';
 import type { FoePlan } from '../../engine/ai';
+import { omenHeroes, omens } from '../../engine/traits/omens';
 import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
@@ -13,6 +14,8 @@ import { pendingPicks } from '../../engine/growth';
 
 export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect }: { state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
+  // whom a boss's announced move would catch at the end of this round
+  const marked = new Set(omens(s).filter((m) => m.omen!.due <= s.round).flatMap((m) => omenHeroes(s, m).map((h) => h.id)));
   return (
     <nav
       className="hero-cards forge-ui pointer-events-none absolute left-2 z-10 flex gap-1.5 sm:left-4 sm:flex-col sm:gap-2"
@@ -43,7 +46,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
             className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[14rem] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${pool ? 'has-mana' : ''} ${active ? 'is-active' : ''} ${(h.turn.done || foes) && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
-            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${pool ? ` · ${t('stat.manaShort', { n: h.mana, max: pool })}` : ''}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
+            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${pool ? ` · ${t('stat.manaShort', { n: h.mana, max: pool })}` : ''}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${marked.has(h.id) ? ` · ${t('hud.marked')}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
             aria-current={active}
           >
             <span className="relative">
@@ -61,6 +64,12 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
                 <span className="f-num absolute top-[38%] -right-1.5 z-[2] flex items-center gap-px rounded-sm bg-[#6e1509]/95 px-1 text-[0.7rem] leading-[1.15rem] text-[#ffd9c4] shadow-[0_0_0_1px_#2a0804,0_0_7px_rgba(255,70,30,0.5)]" title={t('hud.threats', { n: threats })} aria-hidden="true">
                   <Icon name="swords" size={9} />
                   {threats}
+                </span>
+              )}
+              {/* where a boss's move is about to fall */}
+              {marked.has(h.id) && (
+                <span className="f-num absolute bottom-[38%] -left-1.5 z-[2] flex h-[1.15rem] min-w-[1.15rem] items-center justify-center rounded-sm bg-[#c4122e] text-[0.85rem] font-bold text-white shadow-[0_0_0_1px_#2a0804,0_0_7px_rgba(255,40,60,0.7)]" title={t('hud.marked')} aria-hidden="true">
+                  !
                 </span>
               )}
               {/* a delve hero's level (a + while a level's choice waits) */}

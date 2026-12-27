@@ -1,13 +1,13 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroAt, heroById, interactTargets, onBoard, pieceById, pieceTargets, questOf, reachable, touching, wayOut, type InteractKind } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroAt, heroById, interactTargets, monsterById, onBoard, pieceById, pieceTargets, questOf, reachable, steady, touching, wayOut, type InteractKind } from '../../../engine/queries';
 import { canTravel, travelPath } from '../../../engine/travel';
 import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
 import type { FolkId } from '../../../content/world/folk';
 import { DX, DY, type Action, type DoorState, type GameState, type HeroClass, type HeroState, type PieceState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
-import { modeAction, modePicksTile, type Mode } from './modes';
+import { modeAction, modeHolds, modePicksTile, type Mode } from './modes';
 
 /** Someone to deal with: a trader (their id), or a villager. */
 export type Met = { trade: string } | { talk: FolkId };
@@ -105,7 +105,10 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
     // a powder barrel is struck by tapping its tile
     if (mode.kind === 'attack' && !target && tileId != null) target = barrelAt(s, tileId)?.id ?? null;
     if (modePicksTile(mode) && tileId != null) target = String(tileId);
-    return target && targets.includes(target) ? { dispatch: modeAction(mode, target, b.w) } : { cancelMode: true };
+    if (target && targets.includes(target)) return { dispatch: modeAction(mode, target, b.w) };
+    // a boss that shakes holds off, aimed at with something that only holds
+    const foe = target && modeHolds(mode) ? monsterById(s, target) : undefined;
+    return foe && steady(s, foe) ? { toast: 'err.steady', error: true } : { cancelMode: true };
   }
   const { exit } = questOf(s);
   const out = tileId != null && exit !== undefined && exit[1] * b.w + exit[0] === tileId && s.explored[tileId] === 1;
