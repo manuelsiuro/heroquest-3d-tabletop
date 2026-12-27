@@ -156,6 +156,8 @@ export const ROOM = {
   omen: 1,
   /** shrine: praying heals this much (and lowers dread by DREAD.shrine). */
   shrineHeal: 2,
+  /** and gives a caster this much mana (a caster with none to regain, or anyone else: their class skill). */
+  shrineMana: 4,
   /** cache: gold = cacheMin + cacheStep × a random 0..cacheSteps (20–40). */
   cacheMin: 20,
   cacheStep: 5,

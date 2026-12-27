@@ -649,7 +649,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           ],
           chests: [
             { x: 1, y: 9, gold: 80, key: 'brass', items: ['holy_water'] },
-            { x: 21, y: 1, gold: 100, items: ['draught', 'draught'], kind: 'ornate', valuables: ['moonstone'], bounty: true },
+            { x: 21, y: 1, gold: 100, items: ['draught', 'mana_vial'], kind: 'ornate', valuables: ['moonstone'], bounty: true },
           ],
           furniture: [
             { type: 'brazier', x: 1, y: 1 },
@@ -891,7 +891,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           ],
           chests: [
             { x: 21, y: 1, gold: 100, items: ['draught', 'warding_salt'], kind: 'ornate', valuables: ['star_sapphire'] },
-            { x: 1, y: 8, gold: 90, items: ['draught', 'holy_water'], bounty: true },
+            { x: 1, y: 8, gold: 90, items: ['draught', 'mana_vial'], bounty: true },
           ],
           furniture: [
             { type: 'brazier', x: 1, y: 1 },
@@ -1184,7 +1184,7 @@ export const BUNDLED_SCENARIOS: readonly ScenarioPack[] = [
           ],
           chests: [
             { x: 1, y: 8, gold: 150, items: ['draught', 'draught', 'warding_salt'], kind: 'strongbox', locked: true, valuables: ['star_sapphire'], bounty: true },
-            { x: 22, y: 1, gold: 120, items: ['draught', 'fire_flask'], valuables: ['gilt_chalice'] },
+            { x: 22, y: 1, gold: 120, items: ['draught', 'mana_elixir'], valuables: ['gilt_chalice'] },
           ],
           furniture: [
             { type: 'brazier', x: 1, y: 1 },

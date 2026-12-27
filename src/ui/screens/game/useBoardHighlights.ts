@@ -3,7 +3,7 @@
 import { useEffect, type RefObject } from 'react';
 import { SPELLS } from '../../../content/spells';
 import { blastTiles } from '../../../engine/combatPreview';
-import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, pieceTargets } from '../../../engine/queries';
+import { attackTargets, barrelBlast, boardOfState, canAct, flaskArea, flaskVictims, foesNear, pieceTargets } from '../../../engine/queries';
 import { canTravel, travelPath } from '../../../engine/travel';
 import { HERO_ORDER, type GameState, type HeroClass, type HeroState } from '../../../engine/types';
 import type { World } from '../../../render/scene/world';
@@ -68,6 +68,13 @@ export function useBoardHighlights(
           w.setTargets(figureTargets(s, targets));
           return;
         }
+      }
+      // a spell that spreads round its caster: how far, and who is in it
+      if (mode.kind === 'spell' && SPELLS[mode.spell].target === 'self' && SPELLS[mode.spell].radius) {
+        const foes = foesNear(s, h.x, h.y, SPELLS[mode.spell].radius!);
+        w.setHighlights({ aoe: blastTiles(s, h.x, h.y, SPELLS[mode.spell].radius!), targets: foes.map((m) => m.y * b.w + m.x), hover });
+        w.setTargets(foes.map((m) => `monster:${m.id}`));
+        return;
       }
       w.setHighlights(modePicksTile(mode) ? { tiles: tt, hover } : { targets: tt, hover });
       w.setTargets(figureTargets(s, targets));

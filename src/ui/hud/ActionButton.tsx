@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { keyLabel } from '../../i18n';
+import { keyLabel, t } from '../../i18n';
 import { Icon } from '../forge/icons';
 import type { Btn } from './heroButtons';
 import { keyOf } from './keys';
@@ -25,7 +25,7 @@ export function ActionButton({ b, live, on, reason, pressed, quiet, onHover, onC
       disabled={!live}
       aria-disabled={!on || undefined}
       aria-pressed={b.id === 'attack' || b.id === 'spells' || b.id === 'belt' ? pressed : undefined}
-      aria-label={`${b.label}${b.badge != null ? ` ×${b.badge}` : ''}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
+      aria-label={`${b.label}${b.badge != null ? (b.mana ? ` · ${t('stat.mana')} ${b.badge}` : ` ×${b.badge}`) : ''}${b.code ? ` (${keyLabel(b.code)})` : ''}`}
       onPointerEnter={onHover}
       onClick={onClick}
     >
@@ -34,7 +34,7 @@ export function ActionButton({ b, live, on, reason, pressed, quiet, onHover, onC
         <span className="relative">
           <Icon name={b.icon} size={24} />
           <span
-            className="f-num absolute -top-1.5 -right-2.5 min-w-[1.05rem] rounded-full bg-[#7a2e10] px-1 text-center text-[0.66rem] leading-[1.05rem] tracking-normal text-[#ffe2b0] shadow-[0_0_0_1px_#2a1208,0_0_6px_rgba(255,120,40,0.45)] group-aria-disabled:opacity-50"
+            className={`f-num absolute -top-1.5 -right-2.5 min-w-[1.05rem] rounded-full px-1 text-center text-[0.66rem] leading-[1.05rem] tracking-normal group-aria-disabled:opacity-50 ${b.mana ? 'bg-[#1b4fb4] text-[#e2efff] shadow-[0_0_0_1px_#081a44,0_0_6px_rgba(80,150,255,0.55)]' : 'bg-[#7a2e10] text-[#ffe2b0] shadow-[0_0_0_1px_#2a1208,0_0_6px_rgba(255,120,40,0.45)]'}`}
             aria-hidden="true"
           >
             {b.badge}

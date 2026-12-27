@@ -1,6 +1,7 @@
 // Using a potion, a scroll, a wand, an evoker or a missile: its steps, in order. One case a step:
 // a new step does not compile until it has one.
 
+import { giveMana } from '../mana';
 import type { FindId } from '../../content/finds/finds';
 import type { UseStep } from '../../content/finds/powers';
 import { damageMonster, heal, igniteBarrels, resolveAttack } from '../combat';
@@ -73,9 +74,8 @@ function run(ctx: Ctx, h: HeroState, step: UseStep, m: MonsterState | undefined,
       return;
     case 'lore':
       return gainXp(ctx, h.id, step[1], 'chest');
-    case 'recall':
-      h.usedSpells.splice(-step[1], step[1]);
-      return;
+    case 'manaAll':
+      return company().forEach((o) => giveMana(ctx, o, step[1]));
     case 'draught':
       h.draughts += step[1];
       return;

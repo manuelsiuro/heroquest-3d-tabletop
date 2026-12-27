@@ -4,6 +4,7 @@ import { BELT_NUMBERS } from '../src/content/items';
 import { MONSTERS } from '../src/content/monsters';
 import { SPELLS } from '../src/content/spells';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
+import { maxMana } from '../src/engine/mana';
 import { lineOfSight } from '../src/engine/los';
 import {
   activeHero,
@@ -31,10 +32,11 @@ import {
   poulticeAllies,
   questOf,
   visibleOf,
+  heroById,
 } from '../src/engine/queries';
 import { skillTargets } from '../src/engine/skills';
 import { canCast, heroSpells, spellTargets } from '../src/engine/spells';
-import type { GameState, HeroState, MonsterState } from '../src/engine/types';
+import type { GameState, HeroClass, HeroState, MonsterState } from '../src/engine/types';
 import { act, type BotRun } from './run';
 import { heldWarden, openSidequests, relicSearch, vaultChest } from './sidequests';
 
@@ -299,7 +301,7 @@ const useFind: Try = ({ run, s, h }) => {
         (foes.length >= 2 && ['hurtAll', 'freezeAll', 'cowAll', 'wardAll', 'mightAll', 'banish', 'ward', 'might'].some(does) && !does('cost')) ||
         does('gold') ||
         (does('lore') && !foes.length) ||
-        (does('recall') && h.usedSpells.length > 0) ||
+        (does('manaAll') && s.heroes.some((o) => onBoard(o) && maxMana(o) - o.mana >= 3)) ||
         (does('tide') && s.dread >= 6);
       if (good && act(run, { a: 'useFind', find: p.id })) return true;
     } else if (foes.length && !does('blink')) {
@@ -312,6 +314,19 @@ const useFind: Try = ({ run, s, h }) => {
   }
   return false;
 };
+
+/** With foes in sight, a mana potion for a caster who cannot pay for most spells: the hero, or one next to them. An action is not spent. */
+export function drinkMana(run: BotRun, id: HeroClass) {
+  const s = run.state;
+  const vis = visibleOf(s);
+  if (!s.monsters.some((m) => monsterVisible(s, vis, m))) return;
+  for (const item of ['mana_vial', 'mana_elixir'] as const) {
+    const h = heroById(run.state, id);
+    if (canUse(run.state, h, item)) continue;
+    const dry = beltTargets(run.state, h, item).find((o) => heroById(run.state, o as HeroClass).mana < 3);
+    if (dry && act(run, { a: 'use', item, target: dry })) return;
+  }
+}
 
 /** An arcanist in reach of a blade vanishes to the tile farthest from every foe. */
 function stepAway(run: BotRun, h: HeroState) {

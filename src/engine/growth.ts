@@ -179,9 +179,12 @@ export const talentDice = (h: HeroState, m: MonsterState): number =>
 export const spellDice = (h: HeroState, spell: SpellDef): number =>
   spell.dice! + (hasTalent(h, 'deep_well') ? TALENT.wellDice : 0) + (h.equipment.focus ?? 0) + findSpellDice(h, spell.school);
 
-/** Echo: the first spell on a floor is kept. True when this cast is the one (and marks it used). */
+/** Echo: whether the next spell is the first on this floor, which costs nothing. */
+export const echoReady = (h: HeroState): boolean => hasTalent(h, 'echo') && !h.echoed;
+
+/** Echo at work: true when this cast is the free one (and marks it used). */
 export function echoes(h: HeroState): boolean {
-  if (!hasTalent(h, 'echo') || h.echoed) return false;
+  if (!echoReady(h)) return false;
   h.echoed = true;
   return true;
 }

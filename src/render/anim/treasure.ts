@@ -60,6 +60,15 @@ export const treasure = {
     await pause(0.35);
   },
 
+  mana: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const hero = `hero:${e.to}` as const;
+    hooks.sound('item_insight');
+    world.fx.item('insight', world.chest(hero), world.chest(hero), 'sapphire');
+    world.floatText(world.head(hero), t('misc.mana', { n: e.amount }), TEXT.mana);
+    await pause(0.45);
+  },
+
   flare: async (e, cx) => {
     const { world, hooks, sh, explored, pause, refreshVision } = cx;
     world.fx.burst('flare', world.chest([e.x, e.y]));
@@ -113,6 +122,16 @@ export async function rareUse(e: Extract<GameEvent, { t: 'use' }>, cx: AnimCtx) 
       await pause(flight);
       hooks.sound('snap');
       world.fx.burst('dust', world.chest([tp[0], tp[1]]));
+      break;
+    }
+    case 'mana_vial':
+    case 'mana_elixir': {
+      // (handed to another caster: the hero turns to them)
+      const to = e.target && e.target !== e.hero ? world.tileOf(`hero:${e.target}`) : null;
+      if (to) world.face(hero, to[0], to[1]);
+      world.anim(hero, 'cheer');
+      hooks.sound('glass');
+      await pause(0.3);
       break;
     }
     case 'bull_tonic':

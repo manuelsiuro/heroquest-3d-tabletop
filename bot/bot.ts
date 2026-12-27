@@ -10,7 +10,7 @@ import { activeHero, adjacentDoors, boardOfState, canDrink, interactables, melee
 import { createGame } from '../src/engine/state';
 import { tradersNear } from '../src/engine/trade';
 import { type Gain, type GameState, GROWTH_STATS, type GrowthStat, type HeroClass, type HeroState, type PartyHero, type QuestDef } from '../src/engine/types';
-import { tryAction } from './actions';
+import { drinkMana, tryAction } from './actions';
 import { bestWear, offerGain, useless, worthIt } from './botCamp';
 import { unblockPrisoner, wayTo } from './doors';
 import { goalFor } from './goals';
@@ -180,6 +180,7 @@ export function heroTurn(run: BotRun) {
   dressUp(run);
   let h = activeHero(run.state);
   if (h.body <= 2 && canDrink(run.state, h)) act(run, { a: 'drink' });
+  drinkMana(run, h.id);
   if (meleeTargets(run.state, h).length) tryAction(run);
   if (run.state.phase !== 'heroes') return;
   act(run, { a: 'roll' });

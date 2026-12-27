@@ -4,7 +4,7 @@ import '@fontsource/cinzel/700.css';
 import '@fontsource/alegreya/400.css';
 import '@fontsource/alegreya/400-italic.css';
 import './spells.css';
-import { SCHOOLS, SPELLS, spellsOfSchool } from '../src/content/spells';
+import { MANA, SCHOOLS, SPELLS, spellsOfSchool } from '../src/content/spells';
 import type { School, SpellDef, SpellId } from '../src/engine/types';
 import { getLang, setLang, t, type Lang } from '../src/i18n';
 import { spellDesc } from '../src/ui/contentText';
@@ -348,14 +348,14 @@ function renderSpellbook() {
         h(
           'span',
           { class: 'sb-copy' },
-          h('span', { class: 'sb-name' }, t(`spell.${sp.id}.name`)),
+          h('span', { class: 'sb-name' }, `${t(`spell.${sp.id}.name`)} · ${sp.mana}`),
           h('span', { class: 'sb-desc' }, spellDesc(sp.id)),
         ),
       );
     }),
   );
 
-  spellbookEl.replaceChildren(grid, h('p', { class: 'sb-once' }, t('spell.once')));
+  spellbookEl.replaceChildren(grid, h('p', { class: 'sb-once' }, t('mana.back', { n: MANA.perRound })));
 }
 
 // ---------------------------------------------------------------- gallery

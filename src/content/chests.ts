@@ -38,6 +38,8 @@ const CONSUMABLE_ROWS: Array<Row<ConsumableId>> = [
   ['warding_salt', 1, 0.8, 1],
   ['bull_tonic', 1, 0.7, 1],
   ['ember_scroll', 0.5, 0.6, 2],
+  ['mana_vial', 5, 0],
+  ['mana_elixir', 0.5, 0.6, 1],
 ];
 
 /** Valuables by depth: garnets and purses near the top, sapphires deep down. */

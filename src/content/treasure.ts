@@ -47,6 +47,8 @@ export const CARDS: CardDef[] = [
   { id: 'wanderer', wanderer: true },
   { id: 'nothing', empty: true },
   { id: 'nothing', empty: true },
+  { id: 'mana_vial', item: 'mana_vial' },
+  { id: 'mana_vial', item: 'mana_vial' },
 ];
 
 /** Gear a cache may hold, if the hero may wear it and it is an upgrade. */

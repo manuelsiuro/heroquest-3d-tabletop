@@ -31,7 +31,7 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 9,
+    "x": 5,
     "y": 2,
   },
   {
@@ -42,14 +42,44 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 7,
+    "x": 4,
     "y": 2,
+  },
+  {
+    "a": "attack",
+    "target": "m1",
   },
   {
     "a": "end",
   },
   {
     "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 3,
+    "y": 2,
+  },
+  {
+    "a": "cast",
+    "spell": "ember_burst",
+    "x": 6,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "attack",
+    "target": "m1",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 2,
   },
   {
     "a": "move",
@@ -62,14 +92,8 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 10,
-    "y": 3,
-  },
-  {
-    "a": "cast",
-    "spell": "ember_burst",
     "x": 11,
-    "y": 2,
+    "y": 3,
   },
   {
     "a": "end",
@@ -80,13 +104,7 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   {
     "a": "move",
     "x": 9,
-    "y": 3,
-  },
-  {
-    "a": "end",
-  },
-  {
-    "a": "roll",
+    "y": 2,
   },
   {
     "a": "end",
@@ -96,8 +114,8 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 8,
-    "y": 2,
+    "x": 10,
+    "y": 3,
   },
   {
     "a": "attack",
@@ -111,12 +129,86 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
+    "x": 9,
+    "y": 3,
+  },
+  {
+    "a": "cast",
+    "spell": "ember_burst",
+    "x": 11,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "attack",
+    "target": "m2",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
     "x": 13,
     "y": 1,
   },
   {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 12,
+    "y": 2,
+  },
+  {
+    "a": "searchTreasure",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 13,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 11,
+    "y": 2,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
     "a": "interact",
     "id": "c1",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "move",
+    "x": 9,
+    "y": 6,
   },
   {
     "a": "end",
@@ -149,7 +241,19 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   {
     "a": "move",
     "x": 9,
-    "y": 7,
+    "y": 3,
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
+  },
+  {
+    "a": "end",
+  },
+  {
+    "a": "roll",
   },
   {
     "a": "door",
@@ -165,6 +269,11 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
     "target": "m3",
   },
   {
+    "a": "move",
+    "x": 12,
+    "y": 8,
+  },
+  {
     "a": "end",
   },
   {
@@ -172,19 +281,11 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
   },
   {
     "a": "move",
-    "x": 9,
-    "y": 3,
-  },
-  {
-    "a": "end",
-  },
-  {
-    "a": "roll",
-  },
-  {
-    "a": "move",
-    "x": 11,
+    "x": 15,
     "y": 7,
+  },
+  {
+    "a": "searchTreasure",
   },
   {
     "a": "end",
@@ -201,30 +302,12 @@ exports[`every quest is winnable and the curve rises > a seeded playthrough of t
     "a": "end",
   },
   {
-    "a": "attack",
-    "target": "m3",
-  },
-  {
     "a": "roll",
   },
   {
     "a": "move",
-    "x": 12,
-    "y": 8,
-  },
-  {
-    "a": "end",
-  },
-  {
-    "a": "roll",
-  },
-  {
-    "a": "move",
-    "x": 12,
+    "x": 9,
     "y": 7,
-  },
-  {
-    "a": "searchTreasure",
   },
   {
     "a": "end",

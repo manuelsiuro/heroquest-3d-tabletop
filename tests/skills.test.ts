@@ -1,4 +1,5 @@
 // Each class's skill, once a quest, and the shrine that gives it back.
+import { ROOM } from '../src/content/events';
 import { describe, expect, it } from 'vitest';
 import { SKILL } from '../src/content/skills';
 import { SPELL_NUMBERS } from '../src/content/spells';
@@ -39,15 +40,15 @@ describe('the martial skills and the shrine', () => {
     expect(hero(r.state, 'arcanist').webbed).toBe(s.round);
   });
 
-  it('shrine restores 1 spent spell or resets usedSkill', () => {
+  it('a shrine gives a caster mana, or resets usedSkill', () => {
     const s = calm();
     s.props.push({ id: 'shrine_t', type: 'shrine', x: 4, y: 2, sealed: false });
     s.active = 'arcanist';
     place(s, 'arcanist', 3, 2);
-    hero(s, 'arcanist').usedSpells.push('cinder_bolt');
+    hero(s, 'arcanist').mana = 1;
     const r1 = ok(s, { a: 'interact', id: 'shrine_t' });
-    expect(hero(r1.state, 'arcanist').usedSpells).toEqual([]);
-    expect(of(r1.events, 'pray')[0].restored).toBe('cinder_bolt');
+    expect(hero(r1.state, 'arcanist').mana).toBe(1 + ROOM.shrineMana);
+    expect(of(r1.events, 'pray')[0]).toMatchObject({ mana: ROOM.shrineMana });
 
     const s2 = calm();
     s2.props.push({ id: 'shrine_t', type: 'shrine', x: 4, y: 2, sealed: false });

@@ -7,7 +7,6 @@ import { SKILLS } from '../../../content/skills';
 import { canUseFind, findTargets, useRule } from '../../../engine/finds/targets';
 import { activeHero, attackTargets, beltTargets, canAct, canUse, holyWaterTargets, pieceById, pieceTargets } from '../../../engine/queries';
 import { skillTargets } from '../../../engine/skills';
-import { heroSpells, spellTargets } from '../../../engine/spells';
 import type { BeltItem, SpellId } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import { t } from '../../../i18n';
@@ -127,19 +126,13 @@ export function useOrders(
     [dispatch, endConfirm, openTalk, openTrade, refused, setChoices, setEndConfirm, setMode, table]
   );
 
+  /** A spell picked in the book: always shown first (its effect, its price, its targets), cast by a second tap. */
   const cast = useCallback(
     (spell: SpellId) => {
-      const s = table.state();
-      const h = activeHero(s);
-      const tg = spellTargets(s, h, spell);
       audio.play('click');
-      if (tg.length === 1 && (tg[0] === h.id || heroSpells(h).find((x) => x.id === spell)?.target === 'self')) {
-        void dispatch({ a: 'cast', spell, target: tg[0] === h.id ? h.id : undefined });
-        return;
-      }
       setMode({ kind: 'spell', spell });
     },
-    [dispatch, setMode, table]
+    [setMode]
   );
 
   /** A belt item: one used on the hero acts at once, the others ask for a target (a lone foe is taken at once). */
@@ -152,7 +145,7 @@ export function useOrders(
       const err = canUse(s, h, item);
       if (err) return refused(t(beltError(item, err)));
       const { aim } = BELT_UI[item];
-      const tg = aim === 'foe' ? beltTargets(s, h, item) : [];
+      const tg = aim === 'foe' || aim === 'ally' ? beltTargets(s, h, item) : [];
       if (aim === 'self') void dispatch({ a: 'use', item });
       else if (tg.length === 1) void dispatch({ a: 'use', item, target: tg[0] });
       else setMode({ kind: 'belt', item });

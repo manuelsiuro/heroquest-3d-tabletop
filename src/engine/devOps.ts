@@ -7,6 +7,7 @@ import type { FindId } from '../content/finds/finds';
 import { gainFind } from './finds/carry';
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
+import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
 import type { Campaign } from './campaign';
@@ -108,8 +109,8 @@ export const unequipSlot = (who: HeroClass, slot: GearSlot) => (ctx: Ctx) => {
   ctx.s.heroes[i] = unequip(ctx.s.heroes[i], slot);
 };
 
-export const restoreSpells = (who: Who) => (ctx: Ctx) => {
-  for (const h of heroesOf(ctx.s, who)) h.usedSpells = [];
+export const fillMana = (who: Who) => (ctx: Ctx) => {
+  for (const h of heroesOf(ctx.s, who)) h.mana = maxMana(h);
 };
 
 // a delve hero's experience (a floor of the Deep Vaults only: nobody else has any)
@@ -140,6 +141,7 @@ export const setLevel = (who: Who, level: number) => (ctx: Ctx) => {
     h.maxBody -= (g.level - lv) * LEVEL_BODY;
     h.body = Math.max(1, Math.min(h.body, h.maxBody));
     g.level = lv;
+    h.mana = Math.min(h.mana, maxMana(h));
     g.xp = XP_FOR_LEVEL[lv - 1];
   }
 };

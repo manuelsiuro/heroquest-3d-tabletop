@@ -28,6 +28,7 @@ import { t } from '../../i18n';
 import { interactTip, skillDesc } from '../contentText';
 import type { IconName } from '../forge/icons';
 import { keyOf } from './keys';
+import { manaLine } from './Mana';
 
 /** The list open above the action row: the spellbook or the belt. */
 export type Menu = null | 'spells' | 'belt';
@@ -50,6 +51,8 @@ export interface Btn {
   primary?: boolean;
   /** A count in the corner (belt items carried). */
   badge?: number;
+  /** The count is the hero's mana. */
+  mana?: boolean;
 }
 
 export type UseKind = 'helpUp' | 'kindle' | 'pray' | 'interact' | 'chandelier' | 'lever' | 'statue' | 'bridge' | 'runestone' | 'sconce' | 'picklock';
@@ -94,7 +97,7 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
   // belt items carried, and whether the hero may still use one this turn (the rows say why not)
   const belt = BELT_ITEMS.filter((it) => beltCount(h, it) > 0);
   const beltTotal = belt.reduce((a, it) => a + beltCount(h, it), 0);
-  const beltErr = belt.map((it) => canUse(s, h, it)).find((e) => e === 'err.acted') ?? null;
+  const beltErr = belt.map((it) => canUse(s, h, it)).every((e) => e === 'err.acted') ? 'err.acted' : null;
   // the Use action names what it does to the first thing within reach
   const inter = interactTargets(s, h);
   const use = interactKind(s, inter[0]);
@@ -160,11 +163,13 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
       id: 'spells',
       icon: 'rune',
       label: t('act.spells'),
-      tip: t('tip.spells'),
+      tip: `${t('tip.spells')} ${manaLine(h)}`,
       code: keyOf('spells'),
-      enabled: acting && hasSpells,
-      reason: 'err.acted',
+      // always open to read: each spell says why it cannot be cast
+      enabled: hasSpells,
       show: hasSpells,
+      badge: h.mana,
+      mana: true,
     },
     {
       id: 'door',

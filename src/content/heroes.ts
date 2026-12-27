@@ -19,6 +19,8 @@ export interface HeroClassDef {
   constructDice?: number;
   /** Draughts a new party's hero sets out with. */
   startDraughts?: number;
+  /** And its mana vials. */
+  startVials?: number;
   /** A free extra strike after a kill, once per turn. */
   cleave?: boolean;
   /** The class skill: free, once a quest (content/skills.ts). */
@@ -77,6 +79,7 @@ export const HEROES: Record<HeroClass, HeroClassDef> = {
     schools: 2,
     defaultSchools: ['ember', 'frost'],
     startDraughts: 1,
+    startVials: 1,
     skill: 'ash_step',
     color: '#3b6fd8',
   },

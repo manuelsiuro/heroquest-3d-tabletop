@@ -34,7 +34,7 @@ ITEMS = ['short_sword', 'staff', 'broadsword', 'war_axe', 'crossbow', 'helm', 'b
 # small magical keepsakes, rendered the same way to the same folder
 TRINKETS = ['wayfarer_buckle', 'bloodstone', 'owl_lens', 'iron_knot', 'cinder_ring', 'gamblers_coin', 'ward_sigil', 'hunters_fang', 'lantern_shard', 'quickdraw_glove']
 # found only in the Deep Vaults: belt items, trinkets and valuables (sold for gold at the end of a floor)
-DELVE = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band',
+DELVE = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'mana_vial', 'mana_elixir', 'magpie_charm', 'picklock_ring', 'herb_pouch', 'thorn_band',
          'garnet', 'moonstone', 'coin_purse', 'jade_idol', 'gilt_chalice', 'star_sapphire']
 ALL = ITEMS + TRINKETS + DELVE
 
@@ -915,6 +915,42 @@ def bull_tonic(m):
     return it
 
 
+def mana_vial(m):
+    it = Item('mana_vial')
+    # a slim tube of glowing blue water, corked, bound with a silver collar and a twist of cord
+    tube_ = [(0.0, 0.0), (0.022, 0.003), (0.034, 0.02), (0.036, 0.06), (0.034, 0.15), (0.022, 0.172), (0.02, 0.2), (0.026, 0.208), (0.02, 0.21)]
+    o = lathe(tube_, c=(0, 0, 0), seg=40)
+    kit.solidify(o, 0.003)
+    it.add(o, glass((0.9, 0.95, 1.0)))
+    it.add(lathe([(0.0, 0.006), (0.018, 0.008), (0.03, 0.022), (0.032, 0.06), (0.03, 0.135), (0.0, 0.135)], c=(0, 0, 0), seg=40), liquid((0.03, 0.2, 0.95), 1.6))
+    it.add(lathe([(0.0, 0.19), (0.018, 0.19), (0.02, 0.235), (0.016, 0.243), (0.0, 0.243)], c=(0, 0, 0), seg=20), m['cork'])
+    it.add(ring((0, 0.176, 0), 0.025, 0.004, seg=24, rseg=6), m['silver'])
+    it.add(ring((0, 0.05, 0), 0.037, 0.003, seg=32, rseg=6), m['silver'])
+    it.add(tube([(0.024, 0.176, 0.0), (0.042, 0.14, 0.014), (0.044, 0.1, 0.024)], 0.002, seg=6), m['string'])
+    return it
+
+
+def mana_elixir(m):
+    it = Item('mana_elixir')
+    # a wide round flask full of blue light, in a gilt cage, stoppered with a cut crystal
+    flask = [(0.0, 0.0), (0.05, 0.004), (0.088, 0.036), (0.1, 0.085), (0.088, 0.132), (0.05, 0.165), (0.028, 0.18), (0.025, 0.215), (0.033, 0.226), (0.026, 0.23)]
+    o = lathe(flask, c=(0, 0, 0), seg=48)
+    kit.solidify(o, 0.003)
+    it.add(o, glass((0.9, 0.95, 1.0)))
+    it.add(lathe([(0.0, 0.006), (0.047, 0.01), (0.083, 0.04), (0.095, 0.085), (0.084, 0.128), (0.0, 0.128)], c=(0, 0, 0), seg=48), liquid((0.05, 0.16, 1.0), 2.2))
+    it.add(ring((0, 0.085, 0), 0.103, 0.005, seg=48, rseg=8), m['gold'])
+    it.add(ring((0, 0.185, 0), 0.031, 0.005, seg=28, rseg=8), m['gold'])
+    it.add(ring((0, 0.008, 0), 0.056, 0.007, seg=36, rseg=8), m['gold'])
+    for i in range(4):
+        q = i / 4 * math.pi * 2 + math.pi / 4
+        c, s = math.cos(q), math.sin(q)
+        it.add(tube([(c * 0.055, 0.01, s * 0.055), (c * 0.1, 0.06, s * 0.1), (c * 0.095, 0.125, s * 0.095), (c * 0.031, 0.184, s * 0.031)], 0.0035, seg=8), m['gold'])
+    gem = lathe([(0.0, 0.222), (0.018, 0.236), (0.03, 0.262), (0.018, 0.29), (0.0, 0.305)], c=(0, 0, 0), seg=6)
+    kit.shade_flat(gem)
+    it.add(gem, liquid((0.3, 0.55, 1.0), 1.4))
+    return it
+
+
 def magpie_charm(m):
     it = Item('magpie_charm')
     # a black-and-white feather and a bright coin bound together on a silver wire loop
@@ -1036,6 +1072,7 @@ BUILD = dict(short_sword=short_sword, staff=staff, broadsword=broadsword, war_ax
              gamblers_coin=gamblers_coin, ward_sigil=ward_sigil, hunters_fang=hunters_fang, lantern_shard=lantern_shard,
              quickdraw_glove=quickdraw_glove,
              poultice=poultice, glare_powder=glare_powder, warding_salt=warding_salt, cave_flare=cave_flare, snare_net=snare_net, bull_tonic=bull_tonic,
+             mana_vial=mana_vial, mana_elixir=mana_elixir,
              magpie_charm=magpie_charm, picklock_ring=picklock_ring, herb_pouch=herb_pouch, thorn_band=thorn_band,
              garnet=garnet, moonstone=moonstone, coin_purse=coin_purse, jade_idol=jade_idol, gilt_chalice=gilt_chalice, star_sapphire=star_sapphire)
 
@@ -1073,6 +1110,8 @@ SHOW = dict(
     cave_flare=((0.0, -0.6, 0.35), 0.9),
     snare_net=((0.5, 0.0, 0.3), 0.88),
     bull_tonic=((0.0, 0.0, 0.3), 0.82),
+    mana_vial=((0.0, -0.22, 0.3), 0.84),
+    mana_elixir=((0.0, 0.0, 0.3), 0.86),
     magpie_charm=((0.1, 0.0, 0.3), 0.86),
     picklock_ring=((0.4, 0.0, 0.5), 0.84),
     herb_pouch=((0.0, 0.0, 0.3), 0.84),

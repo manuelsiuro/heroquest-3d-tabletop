@@ -147,8 +147,12 @@
     --pb: 12px;
     padding: 4px 4px var(--pb) !important;
   }
-  .hero-card.has-xp {
+  .hero-card.has-xp,
+  .hero-card.has-mana {
     --pb: 16px;
+  }
+  .hero-card.has-xp.has-mana {
+    --pb: 21px;
   }
   .hero-card .f-portrait {
     display: block;
@@ -166,6 +170,9 @@
   .hero-card .hero-xp {
     bottom: 11px !important;
     height: 3px !important;
+  }
+  .hero-card.has-mana .hero-xp {
+    bottom: 16px !important;
   }
   .hero-fx {
     display: flex !important;

@@ -1,7 +1,7 @@
 // Which spells a caster carries: of each school they know, as many as SPELLS_CARRIED, changed for free between quests.
 import { useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { carriedSpells, SPELLS_CARRIED, spellsOfSchool } from '../../content/spells';
+import { carriedSpells, MANA, SPELLS_CARRIED, spellsOfSchool } from '../../content/spells';
 import { setCarriedSpells, type Campaign } from '../../engine/campaign';
 import type { HeroClass, School, SpellId } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import { SchoolIcon, schoolColor } from '../components/art';
 import { Modal } from '../components/Modal';
 import { spellDesc } from '../contentText';
+import { ManaCost } from '../hud/Mana';
 import { Icon } from '../forge/icons';
 import { SpellArt } from '../forge/spellArt';
 
@@ -52,7 +53,9 @@ function SchoolChoice({ campaign, who, school, onChange }: { campaign: Campaign;
             >
               <SpellArt id={sp.id} size={40} className={taken ? '' : '[&>img]:opacity-60'} />
               <span className="min-w-0 flex-1">
-                <span className="block font-display text-[0.85rem] font-bold">{t(`spell.${sp.id}.name`)}</span>
+                <span className="flex items-center gap-2 font-display text-[0.85rem] font-bold">
+                  {t(`spell.${sp.id}.name`)} <ManaCost n={sp.mana} />
+                </span>
                 <span className="block text-[0.8rem] leading-snug text-[#cdbb98]">{spellDesc(sp.id)}</span>
               </span>
               {taken && <Icon name="check" size={15} className="shrink-0 text-[#ffcf8a]" />}
@@ -81,7 +84,7 @@ export function SpellBookButton({ campaign, onChange, icon, className = '' }: { 
         // out of the panel it stands in, whose rise animation would hold a fixed box inside it
         createPortal(
           <Modal title={label} kicker={t('campaign.party')} wide onClose={() => setOpen(false)}>
-            <p className="mb-4 text-[0.95rem] leading-snug text-[#e3d3b4]">{t('spells.intro', { n: SPELLS_CARRIED })}</p>
+            <p className="mb-4 text-[0.95rem] leading-snug text-[#e3d3b4]">{t('spells.intro', { n: SPELLS_CARRIED })} {t('mana.how', { n: MANA.perRound })}</p>
             <div className="flex flex-col gap-3">
               {campaign.party.flatMap((h) => h.schools.map((sc) => <SchoolChoice key={`${h.cls}.${sc}`} campaign={campaign} who={h.cls} school={sc} onChange={onChange} />))}
             </div>

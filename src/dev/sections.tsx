@@ -1,5 +1,6 @@
 // The sections of the developer drawer: the map, the selected hero, the turn, the tide and
 // terrain (during a quest) and the campaign (between quests).
+import { maxMana } from '../engine/mana';
 import type { Dispatch, SetStateAction } from 'react';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
@@ -202,8 +203,8 @@ export function HeroSection({ d, h }: { d: QuestDrawer; h: HeroState }) {
         </Btn>
       </Row>
       <Row>
-        <Btn onClick={() => void cheat(dev.restoreSpells(sel))} disabled={!h.usedSpells.length}>
-          Restore spells
+        <Btn onClick={() => void cheat(dev.fillMana(sel))} disabled={h.mana >= maxMana(h)}>
+          Fill mana
         </Btn>
         <Btn on={Boolean(s.dev?.invulnerable)} onClick={() => void cheat(dev.setInvulnerable(!s.dev?.invulnerable))}>
           Invulnerable (all)

@@ -125,6 +125,7 @@ export const captiveT = (questId: string): string => t(captiveKey(questById(ques
 export const TEXT = {
   damage: '#ff5a4a',
   heal: '#8fe39a',
+  mana: '#7fb8ff',
   gold: '#ffd27a',
   item: '#ffe2a0',
   nothing: '#c8c0b0',

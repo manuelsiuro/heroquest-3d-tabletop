@@ -104,6 +104,34 @@ export const RARE_ITEM_MODELS: Record<(typeof RARE_BELT_ITEMS)[number], ItemBuil
     k.add('waxRed', T(cyl(0.017, 0.016, 0.02, s), 0, 0.135, 0));
     k.add('bone', T(torus(0.018, 0.005, 4, 10, Math.PI), 0, 0.055, 0.041, 0, 0, Math.PI));
   },
+  mana_vial: (k, s) => {
+    // a slim tube of glowing blue water, corked, a silver collar at its neck
+    k.add(
+      'glow|#2f7dff|1.1',
+      lathe(
+        [
+          [0, 0.002],
+          [0.018, 0.004],
+          [0.024, 0.02],
+          [0.024, 0.095],
+          [0.015, 0.11],
+          [0.015, 0.125],
+          [0, 0.125],
+        ],
+        s,
+      ),
+    );
+    k.add('steel', T(torus(0.018, 0.004, 4, s), 0, 0.11, 0, Math.PI / 2));
+    k.add('wood', T(cyl(0.015, 0.013, 0.025, s), 0, 0.135, 0));
+  },
+  mana_elixir: (k, s) => {
+    // a round flask of blue light in a gilt cage, stoppered with a cut crystal
+    k.add('glow|#2a6cff|1.4', T(sphere(0.05, s, s - 4), 0, 0.055, 0));
+    k.add('gold', T(torus(0.052, 0.004, 4, s), 0, 0.055, 0, Math.PI / 2));
+    for (let i = 0; i < 2; i++) k.add('gold', T(torus(0.052, 0.003, 4, s), 0, 0.055, 0, 0, i * (Math.PI / 2), 0));
+    k.add('gold', T(cyl(0.017, 0.02, 0.025, s), 0, 0.11, 0));
+    k.add('glow|#a8d4ff|1.6', T(new THREE.OctahedronGeometry(0.018, 0), 0, 0.14, 0, 0, 0, 0, 1, 1.4, 1));
+  },
 };
 
 /** A rarer belt item's model on its own (the props page; the loot layer builds its own copies). */

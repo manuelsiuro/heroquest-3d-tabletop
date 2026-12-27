@@ -16,7 +16,7 @@ import { ASHGATE } from './fixtures/quests';
 const no = () => {};
 const row = (s: GameState, o: { busy?: boolean; foes?: boolean; canUndo?: boolean } = {}) => {
   const html = renderToStaticMarkup(
-    createElement(ActionBar, { state: s, busy: false, foes: false, mode: null, onAct: no, onCast: no, onBelt: no, onCancel: no, onRefused: no, menu: null, setMenu: no, ...o })
+    createElement(ActionBar, { state: s, busy: false, foes: false, mode: null, targets: [], onConfirm: no, onAct: no, onCast: no, onBelt: no, onCancel: no, onRefused: no, menu: null, setMenu: no, ...o })
   );
   const buttons = [...html.matchAll(/<button([^>]*)>/g)].map((m) => ({
     name: /aria-label="([^"(×]*)/.exec(m[1])![1].trim(),

@@ -247,7 +247,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
   ],
   odo: [
     { id: 'hello', when: { not: ['met:odo'] }, replies: [{ id: 'walked', facts: ['met:odo'] }] },
-    ...favour('supper', 70, ['lantern_oil', 'ember_scroll']),
+    ...favour('supper', 70, ['lantern_oil', 'mana_vial']),
     heardOf('odo', 'bones', { has: ['know:bones'] }),
     { id: 'end', when: { has: ['won:throne'] }, replies: ODO },
     { id: 'hall', when: { has: ['won:fallinghall'] }, replies: ODO },

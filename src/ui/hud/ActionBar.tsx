@@ -1,3 +1,4 @@
+import { cap, monsterName, tr } from '../text';
 import { memo, useRef, useState, type CSSProperties } from 'react';
 import { activeHero, beltCount } from '../../engine/queries';
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
@@ -7,6 +8,10 @@ import { Icon } from '../forge/icons';
 import { modePicksTile, type Mode } from '../screens/game/modes';
 import { ActionButton } from './ActionButton';
 import { BeltList, SpellList } from './ActionLists';
+import { manaCost } from '../../engine/mana';
+import { spellDesc } from '../contentText';
+import { SpellArt } from '../forge/spellArt';
+import { ManaCost } from './Mana';
 import { heroButtons, type ActId, type Btn, type Menu } from './heroButtons';
 
 export const ActionBar = memo(function ActionBar(props: {
@@ -15,11 +20,15 @@ export const ActionBar = memo(function ActionBar(props: {
   /** The foes' turn is playing. */
   foes: boolean;
   mode: Mode;
+  /** What the target mode can pick. */
+  targets: readonly string[];
   canUndo?: boolean;
   onAct(id: ActId): void;
   onCast(spell: SpellId): void;
   onBelt(item: BeltItem): void;
   onCancel(): void;
+  /** Casts the spell picked on its only target. */
+  onConfirm(target: string): void;
   /** An action that cannot be done now was pressed: say why (a finger sees no tooltip). */
   onRefused(reason: string): void;
   /** The list open above the row, kept by the game (the keyboard opens and closes it too). */
@@ -46,6 +55,12 @@ export const ActionBar = memo(function ActionBar(props: {
   useCssVarHeight(tools, '--toolbar-h');
 
   const belt = h ? BELT_ITEMS.filter((it) => beltCount(h, it) > 0) : [];
+  const spell = props.mode?.kind === 'spell' ? props.mode.spell : null;
+  /** The one figure the picked spell can go to: a button casts it. */
+  const sole = spell && props.mode && !modePicksTile(props.mode) && props.targets.length === 1 ? props.targets[0] : null;
+  const soleFoe = sole ? s.monsters.find((m) => m.id === sole) : undefined;
+  const soleName = soleFoe ? cap(tr(monsterName(soleFoe))) : sole && sole !== h?.id ? t(`hero.${sole}.name`) : null;
+  const pickText = props.mode && modePicksTile(props.mode) ? t('hud.pickTile') : t('hud.pick');
   const shown = h ? heroButtons(s, h, Boolean(props.canUndo)) : [];
 
   return (
@@ -55,10 +70,26 @@ export const ActionBar = memo(function ActionBar(props: {
       style={{ paddingBottom: 'calc(var(--safe-bottom) + 8px)' }}
     >
       {props.mode && (
-        <div className="f-plate pointer-events-auto anim-rise flex items-center gap-3 py-1.5 pr-1.5 pl-4">
-          <span className="text-[#e6d6b8] italic">
-            {modePicksTile(props.mode) ? t('hud.pickTile') : t('hud.pick')}
-          </span>
+        <div className={`f-plate pointer-events-auto anim-rise flex max-w-full items-center gap-3 py-1.5 pr-1.5 pl-4 ${spell ? 'flex-wrap justify-end gap-y-2 !pt-2.5 sm:!pt-1.5' : ''}`}>
+          {spell && h ? (
+            <span className="flex min-w-0 flex-1 basis-full items-center sm:basis-52 gap-2.5 sm:max-w-[26rem]">
+              <SpellArt id={spell} size={40} />
+              <span className="min-w-0 text-[0.85rem] leading-snug text-[#cdbb98]">
+                <span className="flex items-center gap-2 font-display font-bold text-[#f0dcb4]">
+                  {t(`spell.${spell}.name`)} <ManaCost n={manaCost(h, spell)} />
+                </span>
+                {spellDesc(spell)}
+                {!sole && <span className="block text-[#ffcf8a] italic">{pickText}</span>}
+              </span>
+            </span>
+          ) : (
+            <span className="text-[#e6d6b8] italic">{pickText}</span>
+          )}
+          {sole && (
+            <button className="f-btn f-btn-ember !min-h-11 !px-3 !text-[0.8rem]" onClick={() => props.onConfirm(sole)} autoFocus>
+              {soleName ? t('hud.castOn', { who: soleName }) : t('hud.cast')}
+            </button>
+          )}
           <button className="f-btn !min-h-11 !px-3 !text-[0.8rem]" onClick={props.onCancel}>
             <Icon name="close" size={14} /> {t('hud.cancel')} <span className="f-key">Esc</span>
           </button>

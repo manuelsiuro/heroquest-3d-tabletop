@@ -79,6 +79,8 @@ export type SpellTarget = 'foe' | 'ally' | 'self' | 'tile';
 export interface SpellDef {
   id: SpellId;
   school: School;
+  /** What casting it costs. */
+  mana: number;
   target: SpellTarget;
   /** Attack dice rolled against the target's defence. */
   dice?: number;
@@ -93,6 +95,8 @@ export interface SpellDef {
   /** Changes the ground of the tiles it spreads over: aimed at any tile with ground to change. */
   ground?: boolean;
   heal?: number;
+  /** Frees its target of webs and ailments. */
+  cures?: true;
   /** Foe rolls its Mind in dice; any block resists. */
   mindSave?: boolean;
   /** Burns: a skeleton it fells does not rise, and a tile spell's blast sets off the barrels it reaches. */
@@ -108,7 +112,7 @@ export type Face = 'blade' | 'sun' | 'moon' | 'star';
 export type WeaponId = 'short_sword' | 'broadsword' | 'war_axe' | 'crossbow' | 'staff';
 export type ArmorId = 'helm' | 'buckler' | 'chain_mail' | 'plate';
 /** Consumables any hero may carry on the belt and use as their action. */
-export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil', 'poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const;
+export const BELT_ITEMS = ['fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil', 'poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'mana_vial', 'mana_elixir'] as const;
 export type BeltItem = (typeof BELT_ITEMS)[number];
 export type ConsumableId = 'draught' | 'holy_water' | 'trap_kit' | BeltItem;
 export type ItemId = WeaponId | ArmorId | ConsumableId;
@@ -631,7 +635,8 @@ export interface HeroState extends PartyHero {
   body: number;
   maxBody: number;
   mind: number;
-  usedSpells: SpellId[];
+  /** Left to cast spells with (the most: engine/mana.ts maxMana). */
+  mana: number;
   /** The once-per-quest class skill is spent. */
   usedSkill?: boolean;
   turn: HeroTurn;
@@ -1093,7 +1098,9 @@ export type GameEvent =
   /** The stones fall on the marked tiles (damage follows; the tiles turn to rubble). */
   | { t: 'masonryFall'; tiles: number[] }
   | { t: 'room'; hero: HeroClass; room: number; kind: RoomKind }
-  | { t: 'pray'; hero: HeroClass; id: string; heal: number; restored?: SpellId | 'skill' }
+  | { t: 'pray'; hero: HeroClass; id: string; heal: number; mana?: number; restored?: 'skill' }
+  /** A caster gets mana back (what comes with each round is not told). */
+  | { t: 'mana'; to: HeroClass; amount: number }
   /** Trinkets offered to a hero; a `pick` event follows the choice. */
   | { t: 'offer'; hero: HeroClass; options: TrinketId[]; source: 'boss' | 'reliquary' }
   | { t: 'pick'; hero: HeroClass; trinket: TrinketId | null }

@@ -19,7 +19,7 @@ export interface HeroFinds {
   /** Wearable finds carried but not worn (gems and runes too). */
   spare: FindId[];
   pack: PackedFind[];
-  /** This quest: spells the recall powers kept, and the lives a saver gave back. */
+  /** This quest: spells the recall powers paid for, and the lives a saver gave back. */
   recalled?: number;
   saved?: FindId[];
 }

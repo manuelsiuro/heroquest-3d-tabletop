@@ -2,6 +2,7 @@
 // The rules on a party hero come first (the camp uses them too); in a quest the same moves also
 // change Body and Mind at once, and tell the table.
 
+import { maxMana } from '../mana';
 import { FINDS, type FindId } from '../../content/finds/finds';
 import { slotOf, type FindSlot } from '../../content/finds/powers';
 import { findRegen, findSum, type PackedFind } from '../../content/finds/sum';
@@ -124,6 +125,7 @@ function changing(h: HeroState, change: () => string | null): string | null {
   h.maxBody = Math.max(1, h.maxBody + body);
   if (h.alive) h.body += body;
   h.mind = Math.max(0, h.mind + mind);
+  h.mana = Math.min(h.mana, maxMana(h));
   return null;
 }
 
@@ -136,6 +138,7 @@ export function startFinds(heroes: HeroState[]) {
     h.maxBody = Math.max(1, h.maxBody + findSum(h, 'body'));
     h.body = h.maxBody;
     h.mind = Math.max(0, h.mind + findSum(h, 'mind'));
+    h.mana = maxMana(h);
     h.ward = dawnWard(h);
   }
 }
@@ -198,11 +201,4 @@ export function giveFind(ctx: Ctx, from: HeroClass, to: HeroClass, id: FindId): 
   if (a.finds.saved?.includes(id)) (b.finds.saved ??= []).push(id);
   ctx.ev.push({ t: 'findGive', hero: from, to, id });
   return null;
-}
-
-/** The recall powers keep the first spells of a quest. True when this one is kept. */
-export function recalls(h: HeroState): boolean {
-  if ((h.finds.recalled ?? 0) >= findSum(h, 'recall')) return false;
-  h.finds.recalled = (h.finds.recalled ?? 0) + 1;
-  return true;
 }

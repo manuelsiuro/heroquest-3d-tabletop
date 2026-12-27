@@ -8,11 +8,12 @@ import { heal, slay, strikeTiles } from './combat';
 import type { Ctx } from './ctx';
 import { workSwitch } from './doors';
 import { helpUp } from './downed';
+import { refill } from './mana';
 import { holdingWin, win } from './outcome';
 import { chandelierTiles, heroById, InteractKind, onBoard, pieceById, sealProgress, statueDestination } from './queries';
 import { brazierLit } from './sidequest';
 import { kindleBrazier } from './tide';
-import { HeroClass, HeroState, SpellId } from './types';
+import { HeroClass, HeroState } from './types';
 import { changeDread, setTerrainTiles, updateVision } from './world';
 import { fireTriggers } from './rounds';
 
@@ -47,17 +48,14 @@ export const INTERACT: Record<InteractKind, Use> = {
     return null;
   },
   shrine: (ctx, h, id) => {
-    // a prayed shrine is marked sealed: it heals, lowers Dread, and restores 1 spent spell or class skill
+    // a prayed shrine is marked sealed: it heals, lowers Dread, and gives a caster mana, or anyone their spent class skill
     const prop = ctx.s.props.find((p) => p.id === id)!;
     h.turn.acted = true;
     prop.sealed = true;
-    let restored: SpellId | 'skill' | undefined;
-    if (h.usedSpells.length > 0) restored = h.usedSpells.pop();
-    else if (h.usedSkill) {
-      h.usedSkill = false;
-      restored = 'skill';
-    }
-    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal), ...(restored ? { restored } : {}) });
+    const mana = refill(h, ROOM.shrineMana);
+    const restored = !mana && h.usedSkill;
+    if (restored) h.usedSkill = false;
+    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal), ...(mana ? { mana } : {}), ...(restored ? { restored: 'skill' } : {}) });
     changeDread(ctx, DREAD.shrine, 'shrine');
     return null;
   },

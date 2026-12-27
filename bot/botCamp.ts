@@ -73,7 +73,7 @@ export function bestWear(party: readonly PartyHero[]): { from: HeroClass; to: He
 
 /** The steps of used finds the bot knows how to play (see useSome in ./bot.ts): a find of others only is sold. */
 const PLAYED: ReadonlySet<UseStep[0]> = new Set([
-  'heal', 'healAll', 'might', 'mightAll', 'ward', 'wardAll', 'tide', 'gold', 'lore', 'recall', 'bolt', 'hurt', 'drain',
+  'heal', 'healAll', 'might', 'mightAll', 'ward', 'wardAll', 'tide', 'gold', 'lore', 'manaAll', 'bolt', 'hurt', 'drain',
   'freeze', 'weaken', 'rend', 'betray', 'hurtAll', 'freezeAll', 'cowAll', 'banish', 'blast',
 ]);
 
@@ -197,6 +197,15 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
       if (heroOf(c, cls).draughts >= k || gold(c) < draught.price) continue;
       c = campBuy(lend(c, cls, draught.price), cls, draught);
       log.supplies += draught.price;
+    }
+  // a vial for each caster, where they are sold
+  const vials = stop.traders.find((t) => TRADERS[t].items.includes('mana_vial'));
+  const vial = vials && campStock(c, vials, stop.depth).find((o) => 'item' in o.goods && o.goods.item === 'mana_vial');
+  if (vial && draughtsFor(c.completed.length))
+    for (const { cls, schools } of c.party) {
+      if (!schools.length || heroOf(c, cls).belt.mana_vial || gold(c) < vial.price) continue;
+      c = campBuy(lend(c, cls, vial.price), cls, vial);
+      log.supplies += vial.price;
     }
   return c;
 }

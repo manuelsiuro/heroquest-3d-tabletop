@@ -3,6 +3,7 @@
 import { carriedSpells, SPELLS } from '../content/spells';
 import { leapTiles, tilesInSight } from './leap';
 import { lineOfSight } from './los';
+import { manaCost } from './mana';
 import { boardOfState, canTakeAction, companionAt, foesNear, heroAt, monsterVisible, onBoard, questOf, standable, visibleOf } from './queries';
 import type { GameState, HeroState, SpellDef, SpellId } from './types';
 
@@ -12,7 +13,7 @@ export const heroSpells = (h: HeroState): SpellDef[] => h.schools.flatMap((sc) =
 export function canCast(s: GameState, h: HeroState, spell: SpellId): string | null {
   if (!canTakeAction(s, h)) return 'err.acted';
   if (!heroSpells(h).some((sp) => sp.id === spell)) return 'err.unknownSpell';
-  if (h.usedSpells.includes(spell)) return 'err.spellUsed';
+  if (h.mana < manaCost(h, spell)) return 'err.noMana';
   return null;
 }
 
@@ -31,22 +32,29 @@ export function coalTiles(s: GameState, x: number, y: number, r: number): number
   return out;
 }
 
+/** Whether a healing spell would do hero `o` any good. */
+const needsCure = (def: SpellDef, o: HeroState) => o.body < o.maxBody || Boolean(def.cures && (o.webbed !== undefined || Object.keys(o.ails ?? {}).length));
+
 /** Monster ids, hero ids, or tile indices a spell may target. */
 export function spellTargets(s: GameState, h: HeroState, spell: SpellId): string[] {
   const def = SPELLS[spell];
   // one that spreads round its caster needs somebody to reach
-  if (def.target === 'self') return def.radius && !foesNear(s, h.x, h.y, def.radius).length ? [] : [h.id];
-  if (def.leap) return leapTiles(s, h, def.leap).map(String);
   const b = boardOfState(s);
+  const seen = (o: HeroState) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y);
+  if (def.target === 'self') {
+    const idle = def.radius ? !foesNear(s, h.x, h.y, def.radius).length : def.heal && !s.heroes.some((o) => seen(o) && needsCure(def, o));
+    return idle ? [] : [h.id];
+  }
+  if (def.leap) return leapTiles(s, h, def.leap).map(String);
   if (def.target === 'foe') {
     return foesNear(s, h.x, h.y, Infinity)
       .filter((m) => !def.rend || m.def > 0)
       .map((m) => m.id);
   }
   if (def.target === 'ally') {
-    // haste only helps a hero who still has a turn to move in
+    // haste only helps a hero who still has a turn to move in, healing one who needs it
     return s.heroes
-      .filter((o) => onBoard(o) && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y) && (!def.needsTurn || !o.turn.done))
+      .filter((o) => seen(o) && (!def.needsTurn || !o.turn.done) && (!def.heal || needsCure(def, o)))
       .map((o) => o.id);
   }
   if (def.ground) return tilesInSight(s, h, Infinity).filter((i) => coalTiles(s, i % b.w, Math.floor(i / b.w), def.radius!).length).map(String);

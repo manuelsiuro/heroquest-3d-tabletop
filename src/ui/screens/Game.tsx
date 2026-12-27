@@ -4,7 +4,7 @@ import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
-import { activeHero, beltCount, reachable } from '../../engine/queries';
+import { activeHero, beltCount, boardOfState, reachable } from '../../engine/queries';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import type { QuestSave, QuestStore } from '../../game/saves';
@@ -30,7 +30,7 @@ import { ChoiceBar } from './game/ChoiceBar';
 import type { DisambigOption } from './game/disambiguate';
 import { GamePanels } from './game/GamePanels';
 import { nextSpot } from './game/goal';
-import { modeTargets, type Mode } from './game/modes';
+import { modeAction, modeTargets, type Mode } from './game/modes';
 import { startTableAudio } from './game/tableAudio';
 import { useBoardHighlights } from './game/useBoardHighlights';
 import { useDevLink } from './game/useDevLink';
@@ -254,6 +254,8 @@ export function Game(props: {
         busy={busy}
         foes={foesTurn}
         mode={mode}
+        targets={targets}
+        onConfirm={(target) => mode && void dispatch(modeAction(mode, target, boardOfState(s).w))}
         canUndo={canUndo}
         onAct={orders.act}
         onCast={orders.cast}

@@ -1,5 +1,6 @@
 // The turn flow: from hero to hero, the foes, and all a new round brings (the quest's triggers among it).
 
+import { manaRound } from './mana';
 import { dawnWard, findRound } from './finds/carry';
 import { runEnemyPhase } from './ai';
 import { collapseRound, floodRise } from './collapse';
@@ -79,6 +80,7 @@ export function startRound(ctx: Ctx) {
     h.ward = dawnWard(h);
     h.veil = false;
   }
+  manaRound(s.heroes);
   ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
   for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
   s.smoke = s.smoke.filter((cl) => cl.until >= s.round);

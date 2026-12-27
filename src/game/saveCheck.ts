@@ -3,6 +3,7 @@
 // not know is left out, what is missing starts as it would for a new company); a game under way is
 // taken whole or not at all, for its board and its figures must agree.
 
+import { maxMana } from '../engine/mana';
 import { BLESSING_IDS } from '../content/blessings';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
@@ -192,7 +193,7 @@ export function soundGame(raw: unknown): raw is GameState {
   // (the developer tool adds chests, a room its shrine)
   for (const k of ['doors', 'traps', 'chests', 'props'] as const) if (!Array.isArray(s[k]) || s[k].length < (q[k]?.length ?? 0) || !s[k].every((o) => placed(o, w, h) && typeof o.id === 'string')) return false;
   if (!Array.isArray(s.heroes) || s.heroes.length !== HERO_ORDER.length || !HERO_ORDER.every((id) => s.heroes.some((x) => isRaw(x) && x.id === id && x.cls === id))) return false;
-  if (!s.heroes.every((x) => placed(x, w, h, 'body', 'maxBody', 'mind', 'ward') && isRaw(x.turn) && Array.isArray(x.usedSpells))) return false;
+  if (!s.heroes.every((x) => placed(x, w, h, 'body', 'maxBody', 'mind', 'ward') && isRaw(x.turn))) return false;
   if (!oneOf(HERO_ORDER, s.active)) return false;
   if (!Array.isArray(s.monsters) || !s.monsters.every((m) => placed(m, w, h, 'body', 'maxBody', 'atk', 'def', 'mind') && typeof m.id === 'string' && Object.hasOwn(MONSTERS, String(m.type)))) return false;
   if (![...s.pieces, ...s.bones, ...s.loot, ...s.dropped, ...s.traders, ...s.smoke].every((o) => placed(o, w, h))) return false;
@@ -207,7 +208,13 @@ export function soundGame(raw: unknown): raw is GameState {
 export function mendGame(s: GameState): GameState {
   const fresh = freshParty();
   const heroes = structuredClone(s.heroes);
-  for (const h of heroes) mendHero(h as unknown as PartyHero & Raw, fresh.find((f) => f.cls === h.cls)!);
+  for (const h of heroes) {
+    mendHero(h as unknown as PartyHero & Raw, fresh.find((f) => f.cls === h.cls)!);
+    // (a quest begun when each spell was cast once: the pool is full)
+    const most = maxMana(h);
+    h.mana = isNum(h.mana) ? Math.max(0, Math.min(most, h.mana)) : most;
+    delete (h as unknown as Raw).usedSpells;
+  }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
   return { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
 }

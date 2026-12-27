@@ -91,7 +91,7 @@ export const THRONE: QuestDef = {
     { x: 3, y: 17, gold: 100, items: ['draught'] },
     { x: 25, y: 17, gold: 100, items: ['holy_water'], kind: 'ornate', valuables: ['star_sapphire'], bounty: true },
     { x: 25, y: 7, gold: 80, trap: 1, kind: 'trapped' },
-    { x: 3, y: 11, gold: 60, items: ['draught'], bounty: true },
+    { x: 3, y: 11, gold: 60, items: ['draught', 'mana_vial'], bounty: true },
   ],
   furniture: [
     { type: 'throne', x: 13, y: 1 },

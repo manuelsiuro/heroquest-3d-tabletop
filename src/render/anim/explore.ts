@@ -335,5 +335,9 @@ export const explore = {
       hooks.sound('heal');
       await pause(0.4);
     }
+    if (e.mana) {
+      world.floatText(world.head(hero), t('misc.mana', { n: e.mana }), TEXT.mana);
+      await pause(0.4);
+    }
   },
 } satisfies Partial<Handlers>;

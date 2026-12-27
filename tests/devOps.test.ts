@@ -58,7 +58,7 @@ describe('developer cheats', () => {
     s = run(s, dev.giveConsumable('ranger', 'ember_scroll', 1)).state;
     expect(heroById(s, 'ranger').belt).toEqual({ fire_flask: 0, ember_scroll: 1 });
     const c = dev.campaignConsumable(newCampaign(), 'arcanist', 'smoke_bomb', 2);
-    expect(c.party.find((p) => p.cls === 'arcanist')!.belt).toEqual({ smoke_bomb: 2 });
+    expect(c.party.find((p) => p.cls === 'arcanist')!.belt).toEqual({ mana_vial: 1, smoke_bomb: 2 });
     expect(c.party.find((p) => p.cls === 'ranger')!.belt).toEqual({});
   });
 

@@ -67,7 +67,7 @@ export const ARCHIVE: QuestDef = {
     { type: 'ghoul', x: 17, y: 13 },
   ],
   chests: [
-    { x: 19, y: 12, gold: 80, items: ['holy_water'], kind: 'ornate', bounty: true },
+    { x: 19, y: 12, gold: 80, items: ['holy_water', 'mana_elixir'], kind: 'ornate', bounty: true },
     { x: 3, y: 15, gold: 60, valuables: ['garnet'] },
     { x: 6, y: 1, gold: 40, items: ['draught'], finds: ['nullwater_phial'] },
   ],

@@ -102,6 +102,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     if (e.to.kind === 'monster') unhide(sh, e.to.id);
   },
   heal: null,
+  mana: null,
   // a monster's ritual ends; the slain prisoner leaves the board
   death: (sh, e) => {
     const who = e.who;

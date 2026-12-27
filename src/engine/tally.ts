@@ -108,7 +108,7 @@ export function tally(tl: Tally, events: readonly GameEvent[], s: GameState) {
 }
 
 /** How much of each feat is worth telling: the more times over this, the better the story. */
-const PAR: Record<Feat, number> = { slain: 3, dealt: 12, blow: 4, blocked: 8, healed: 5, raised: 0.8, spells: 6, traps: 2.5, gold: 70 };
+const PAR: Record<Feat, number> = { slain: 3, dealt: 12, blow: 4, blocked: 8, healed: 5, raised: 0.8, spells: 8, traps: 2.5, gold: 70 };
 
 /** Each hero's best moment, no two alike (null: a quiet quest). */
 export function bestMoments(tl: Tally): Record<HeroClass, { feat: Feat; n: number } | null> {

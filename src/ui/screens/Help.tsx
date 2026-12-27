@@ -1,8 +1,10 @@
+import { ManaCost } from '../hud/Mana';
 import { useState, type ReactElement } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
 import { CAMPAIGN_TALENTS, CLASS_TALENTS } from '../../content/growth';
 import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
+import { BELT_NUMBERS } from '../../content/items';
 import { CRIT_BONUS, dropChance, LOOT } from '../../content/loot';
 import { HABITATS, HABITAT_IDS, LORD_IDS, NAMED } from '../../content/bestiary/habitats';
 import { FIND_IDS } from '../../content/finds/finds';
@@ -10,7 +12,7 @@ import { MONSTERS } from '../../content/monsters';
 import { TRADER_IDS } from '../../content/traders';
 import { VALE } from '../../content/world/places';
 import { MONSTER_TYPES } from '../../engine/types';
-import { SCHOOLS, spellsOfSchool } from '../../content/spells';
+import { MANA, SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
 import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
@@ -264,7 +266,7 @@ function Company() {
 function Magic() {
   return (
     <>
-      <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.magic.body')}</p>
+      <p className="mb-3 text-[0.95rem] leading-relaxed text-[#e3d3b4]">{t('help.magic.body', { n: MANA.perRound, vial: BELT_NUMBERS.vialMana, shrine: ROOM.shrineMana })}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {SCHOOLS.map((sc) => (
           <section key={sc} className="f-socket p-3">
@@ -276,7 +278,7 @@ function Magic() {
                 <li key={sp.id} className="flex items-center gap-2.5 text-[0.9rem]">
                   <SpellArt id={sp.id} size={38} />
                   <span className="min-w-0">
-                    <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
+                    <span className="font-bold text-[#f0dcb4]">{t(`spell.${sp.id}.name`)}</span> <ManaCost n={sp.mana} className="mx-1" /> <span className="text-[#cdbb98]">{spellDesc(sp.id)}</span>
                   </span>
                 </li>
               ))}

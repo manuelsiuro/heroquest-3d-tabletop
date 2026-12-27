@@ -1,4 +1,7 @@
 // The parts of the inventory: vitals, stats, spells, what is worn, the belt, valuables and effects.
+import { MANA } from '../../content/spells';
+import { manaCost, maxMana } from '../../engine/mana';
+import { ManaCost } from './Mana';
 import type { ReactNode } from 'react';
 import { carriedSpells } from '../../content/spells';
 import { valuablesWorth } from '../../engine/market';
@@ -97,6 +100,15 @@ export function Vitals({ h }: { h: HeroState }) {
           <span className="font-display text-[0.86rem] font-bold text-[#e8d6b2]">{t('stat.mind')}</span>
           <span className="f-num ml-auto text-[1.1rem] leading-none text-[#f6e2bb]">{h.mind}</span>
         </div>
+        {maxMana(h) > 0 && (
+          <div className="f-socket col-span-2 flex items-center gap-2.5 px-2.5 py-2">
+            <span className="font-display text-[0.86rem] font-bold text-[#e8d6b2]">{t('stat.mana')}</span>
+            <Gems n={h.mana} max={maxMana(h)} size={10} mana />
+            <span className="f-num ml-auto text-[1.1rem] leading-none text-[#cfe3ff]">
+              {h.mana}/{maxMana(h)}
+            </span>
+          </div>
+        )}
       </div>
     </Section>
   );
@@ -129,23 +141,23 @@ export function Spells({ h }: { h: HeroState }) {
             </p>
             <ul className="flex flex-wrap gap-1.5">
               {carriedSpells(h, sc).map((sp) => {
-                const used = h.usedSpells.includes(sp.id);
+                const short = manaCost(h, sp.id) > h.mana;
                 return (
                   <li
                     key={sp.id}
-                    className={`inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${used ? 'text-[#9c8c75] line-through' : 'text-[#e8d6b2]'}`}
+                    className={`inline-flex items-center gap-1.5 rounded-sm bg-black/35 px-2 py-1 text-[0.78rem] shadow-[inset_0_1px_2px_#000] ${short ? 'text-[#a99a80]' : 'text-[#e8d6b2]'}`}
                     title={spellDesc(sp.id)}
                   >
-                    <img src={spellPicture(sp.id)} alt="" width={20} height={20} loading="lazy" decoding="async" draggable={false} className={`pointer-events-none shrink-0 select-none ${used ? 'opacity-45 grayscale' : ''}`} />
+                    <img src={spellPicture(sp.id)} alt="" width={20} height={20} loading="lazy" decoding="async" draggable={false} className={`pointer-events-none shrink-0 select-none ${short ? 'opacity-45 grayscale' : ''}`} />
                     {t(`spell.${sp.id}.name`)}
-                    {used && <span className="sr-only"> ({t('inv.used')})</span>}
+                    <ManaCost n={manaCost(h, sp.id)} short={short} />
                   </li>
                 );
               })}
             </ul>
           </div>
         ))}
-        <p className="text-[0.74rem] text-[#a08f74] italic">{t('spell.once')}</p>
+        <p className="text-[0.74rem] text-[#a08f74] italic">{t('mana.how', { n: MANA.perRound })}</p>
       </div>
     </Section>
   );

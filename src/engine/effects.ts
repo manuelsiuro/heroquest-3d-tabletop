@@ -19,6 +19,7 @@ import { leap } from './leap';
 import { lineOfSight, passable } from './los';
 import { flaskVictims, foesNear, glareVictims, hazardous, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainOf, terrainRule, visibleOf } from './queries';
 import { coalTiles } from './spells';
+import { giveMana } from './mana';
 import { soak } from './traits/passive';
 import { BeltItem, DX, DY, HeroClass, HeroState, MonsterState, SpellDef, SpellId, SpellTarget } from './types';
 import { changeDread, setTerrainTiles } from './world';
@@ -290,6 +291,8 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
     h.might = BELT_NUMBERS.tonicDice;
     ctx.ev.push({ t: 'buff', to: h.id, buff: 'might', amount: BELT_NUMBERS.tonicDice });
   },
+  mana_vial: (ctx, _h, target) => giveMana(ctx, heroById(ctx.s, target as HeroClass), BELT_NUMBERS.vialMana),
+  mana_elixir: (ctx, _h, target) => giveMana(ctx, heroById(ctx.s, target as HeroClass), Infinity),
 };
 
 /**

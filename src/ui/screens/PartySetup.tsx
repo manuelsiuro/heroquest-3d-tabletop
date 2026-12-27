@@ -169,7 +169,7 @@ function SchoolChoice({ cls, chosen, onToggle }: { cls: HeroClass; chosen: Schoo
               aria-pressed={on}
               onClick={() => onToggle(s)}
               title={spellsOfSchool(s)
-                .map((sp) => `${t(`spell.${sp.id}.name`)}: ${spellDesc(sp.id)}`)
+                .map((sp) => `${t(`spell.${sp.id}.name`)} (${t('mana.cost', { n: sp.mana })}): ${spellDesc(sp.id)}`)
                 .join('\n')}
             >
               <span className="flex items-center gap-1.5 font-display text-[0.92rem] font-bold tracking-wide">

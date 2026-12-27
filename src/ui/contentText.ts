@@ -46,8 +46,8 @@ export function itemDesc(id: ItemId): string {
 interface BeltUi {
   /** The inventory button's verb. */
   verb: 'inv.throw' | 'inv.read' | 'inv.burn' | 'inv.apply' | 'inv.drink' | 'inv.scatter' | 'inv.light';
-  /** What it is used on: the hero (at once), a foe (a lone one is taken at once) or a tile picked on the board. */
-  aim: 'self' | 'foe' | 'tile';
+  /** What it is used on: the hero (at once), a foe or an ally (a lone one is taken at once) or a tile picked on the board. */
+  aim: 'self' | 'foe' | 'ally' | 'tile';
   /** The chronicle's colour for its use. */
   tone: Tone;
   /** Its rule in one line, its numbers from BELT_NUMBERS. */
@@ -75,6 +75,8 @@ export const BELT_UI: Record<BeltItem, BeltUi> = {
   cave_flare: { verb: 'inv.light', aim: 'self', tone: 'info', rule: () => t('tip.belt.cave_flare', { n: BELT_NUMBERS.flareReach }) },
   snare_net: { verb: 'inv.throw', aim: 'foe', tone: 'combat', rule: () => t('tip.belt.snare_net', { n: BELT_NUMBERS.netRange }) },
   bull_tonic: { verb: 'inv.drink', aim: 'self', tone: 'combat', rule: () => t('tip.belt.bull_tonic', { n: BELT_NUMBERS.tonicDice }), noTarget: 'err.tonicTaken' },
+  mana_vial: { verb: 'inv.drink', aim: 'ally', tone: 'magic', rule: () => t('tip.belt.mana_vial', { n: BELT_NUMBERS.vialMana }), noTarget: 'err.manaFull' },
+  mana_elixir: { verb: 'inv.drink', aim: 'ally', tone: 'magic', rule: () => t('tip.belt.mana_elixir'), noTarget: 'err.manaFull' },
 };
 
 export const beltRule = (id: BeltItem) => BELT_UI[id].rule();

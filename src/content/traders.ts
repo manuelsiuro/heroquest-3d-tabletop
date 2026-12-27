@@ -32,13 +32,13 @@ export const TRADERS: Record<TraderId, TraderRule> = {
   },
   apothecary: {
     trades: ['remedies'],
-    items: ['draught', 'poultice', 'holy_water', 'fire_flask', 'smoke_bomb', 'glare_powder', 'warding_salt', 'bull_tonic'],
+    items: ['draught', 'mana_vial', 'mana_elixir', 'poultice', 'holy_water', 'fire_flask', 'smoke_bomb', 'glare_powder', 'warding_salt', 'bull_tonic'],
     finds: 2,
     services: ['heal', 'blessing'],
   },
   jeweller: { trades: ['jewels'], items: [], finds: 3 },
-  scribe: { trades: ['arcana'], items: ['ember_scroll'], finds: 2, services: ['focus', 'schools'] },
-  peddler: { trades: ['arms', 'remedies', 'jewels', 'arcana'], items: ['draught', 'lantern_oil', 'trap_kit', 'cave_flare', 'snare_net'], finds: 2 },
+  scribe: { trades: ['arcana'], items: ['ember_scroll', 'mana_vial'], finds: 2, services: ['focus', 'schools'] },
+  peddler: { trades: ['arms', 'remedies', 'jewels', 'arcana'], items: ['draught', 'mana_vial', 'lantern_oil', 'trap_kit', 'cave_flare', 'snare_net'], finds: 2 },
 };
 
 export const TRADE = {

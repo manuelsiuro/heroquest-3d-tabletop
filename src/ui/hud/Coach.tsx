@@ -1,10 +1,13 @@
-import { activeHero, adjacentDoors, boardOfState, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
+import { maxMana } from '../../engine/mana';
+import { canCast, heroSpells, spellTargets } from '../../engine/spells';
+import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
 import { canTravel } from '../../engine/travel';
 import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
 import { updateSettings } from '../../game/settings';
 import { Icon } from '../forge/icons';
 import { keyOf } from './keys';
+import { MANA } from '../../content/spells';
 
 export interface CoachState {
   done: string[];
@@ -23,6 +26,8 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
       return coachDone(c.done.includes('treasure') ? coachDone(c, 'look') : c, 'travel');
     case 'door':
       return coachDone(c, 'move');
+    case 'cast':
+      return coachDone(c, 'spell');
     case 'attack':
       return e.from.kind === 'hero' ? coachDone(c, 'attack') : c;
     case 'phase':
@@ -59,10 +64,13 @@ export function coachTip(s: GameState, c: CoachState, touch = false): string | n
     (k === 'move' && opened) ||
     (k === 'attack' && fought) ||
     (k === 'end' && s.round > 1) ||
+    (k === 'spell' && (s.round > 6 || s.heroes.some((hh) => hh.mana < maxMana(hh)))) ||
     (k === 'treasure' && s.searchedRooms.length > 0) ||
     // the tide tip has its moment in rounds 3 and 4, or until the meter is opened
     (k === 'tide' && s.round > 4);
   if (s.heroes.some((x) => x.downed !== undefined)) return 'fallen';
+  // a caster with a foe in sight: what the blue gems are, until a first spell is cast
+  if (foes && !done('spell') && canAct(s, h) && heroSpells(h).some((sp) => !canCast(s, h, sp.id) && spellTargets(s, h, sp.id).length)) return 'spell';
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';
@@ -94,7 +102,7 @@ export function Coach({ tip, onHide }: { tip: string; onHide(): void }) {
       </span>
       <p className="self-center text-[0.95rem] leading-snug text-pretty text-[#eadbbf]" key={tip}>
         {/* the key hint only makes sense with a keyboard */}
-        {t(`coach.${tip}`, { key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel(keyOf('roll'))})` : '' })}
+        {t(`coach.${tip}`, { n: MANA.perRound, key: matchMedia('(pointer: fine)').matches ? ` (${keyLabel(keyOf('roll'))})` : '' })}
       </p>
       <button
         className="f-ghost"

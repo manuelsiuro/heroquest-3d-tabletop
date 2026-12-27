@@ -28,7 +28,7 @@ const CHANCE = { illusory: 0.3, passage: 0.3, hint: 0.5, loopIllusory: 0.35, key
 
 /** Secret room themes. */
 const CACHE_THEMES: Theme[] = ['crypt', 'cell', 'library', 'shrine'];
-const CACHE_ITEMS: ConsumableId[] = ['draught', 'holy_water', 'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil'];
+const CACHE_ITEMS: ConsumableId[] = ['draught', 'holy_water', 'fire_flask', 'smoke_bomb', 'ember_scroll', 'lantern_oil', 'mana_vial'];
 /** The floor sizes with a portcullis worked by a lever. */
 const LEVERED: ReadonlySet<DelveSize> = new Set(['long', 'vast', 'huge']);
 /** Ordinary doors looked at for locks, seals or swelling. */

@@ -24,6 +24,8 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   cave_flare: { id: 'cave_flare', slot: 'consumable', price: 70 },
   snare_net: { id: 'snare_net', slot: 'consumable', price: 100 },
   bull_tonic: { id: 'bull_tonic', slot: 'consumable', price: 120 },
+  mana_vial: { id: 'mana_vial', slot: 'consumable', price: 80 },
+  mana_elixir: { id: 'mana_elixir', slot: 'consumable', price: 180 },
 };
 
 /** What is used up when used, the draughts and all the belt holds (ITEMS order). */
@@ -35,7 +37,7 @@ export const DRAUGHT_HEAL = 4;
 export const HOLY_WATER_BOSS_DAMAGE = 3;
 
 /** The rarer belt items (their pictures and models are listed apart). */
-export const RARE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic'] as const satisfies readonly BeltItem[];
+export const RARE_BELT_ITEMS = ['poultice', 'glare_powder', 'warding_salt', 'cave_flare', 'snare_net', 'bull_tonic', 'mana_vial', 'mana_elixir'] as const satisfies readonly BeltItem[];
 
 /** What each belt item is aimed at, as a spell is (a tile, the hero themselves, a foe). */
 export const BELT_TARGET: Record<BeltItem, SpellTarget> = {
@@ -49,7 +51,13 @@ export const BELT_TARGET: Record<BeltItem, SpellTarget> = {
   cave_flare: 'self',
   snare_net: 'foe',
   bull_tonic: 'self',
+  // drunk by a caster, or handed to one next to the hero
+  mana_vial: 'ally',
+  mana_elixir: 'ally',
 };
+
+/** Used without spending the hero's action, as a draught is. */
+export const FREE_BELT: ReadonlySet<BeltItem> = new Set(['mana_vial', 'mana_elixir']);
 
 /** Numbers quoted by the belt items' texts. */
 export const BELT_NUMBERS = {
@@ -75,4 +83,7 @@ export const BELT_NUMBERS = {
   netRange: 3,
   /** Bull tonic: attack dice added to the hero's next attack. */
   tonicDice: 2,
+  /** Mana a vial gives back (an elixir: all of it), to the hero or a caster within reach. */
+  vialMana: 3,
+  manaReach: 1,
 };

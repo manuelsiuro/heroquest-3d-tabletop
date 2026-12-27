@@ -44,7 +44,9 @@ export interface Powers {
   // ---- spells
   spell?: number;
   school?: [School, number];
-  /** The first spells of each quest are kept. */
+  /** More mana in the wearer's pool. */
+  mana?: number;
+  /** The first spells of each quest cost no mana. */
   recall?: number;
   // ---- when a blow or a shot wounds
   pierce?: number;
@@ -108,7 +110,8 @@ export type UseStep =
   | ['tide', number]
   | ['gold', number]
   | ['lore', number]
-  | ['recall', number]
+  /** Mana, to every caster of the company. */
+  | ['manaAll', number]
   | ['draught', number]
   /** Costs its user Body (never the last). */
   | ['cost', number]

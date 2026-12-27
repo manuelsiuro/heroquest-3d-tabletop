@@ -1,6 +1,7 @@
 // Experience and levels in the Deep Vaults: the worth of a foe, the thresholds, levels and their
 // choice, the run's growth going down the stair (and never into the campaign or a written quest),
 // the talents, the bot's choices and the developer's cheats.
+import { maxMana } from '../src/engine/mana';
 import { describe, expect, it } from 'vitest';
 import { CLASS_TALENTS, FOE_MATCH, LEVEL_BODY, MAX_LEVEL, STAT_CAP, TALENT, TALENT_LEVELS, XP, XP_FOR_LEVEL, levelForXp, monsterXp } from '../src/content/growth';
 import { HEROES } from '../src/content/heroes';
@@ -208,9 +209,9 @@ describe('talents', () => {
       return ok(st, { a: 'cast', spell: 'kindle', target: 'arcanist' }).state;
     };
     let t = cast(a);
-    expect(hero(t, 'arcanist').usedSpells).toEqual([]);
+    expect(hero(t, 'arcanist').mana).toBe(maxMana(hero(t, 'arcanist')));
     t = cast(t);
-    expect(hero(t, 'arcanist').usedSpells).toEqual(['kindle']);
+    expect(hero(t, 'arcanist').mana).toBe(maxMana(hero(t, 'arcanist')) - SPELLS.kindle.mana);
   });
 
   it('Blood Rush heals a kill; Fleetfoot keeps the better of two dice', () => {

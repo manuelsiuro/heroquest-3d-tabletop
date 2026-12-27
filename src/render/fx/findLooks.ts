@@ -40,7 +40,7 @@ export const STEP_LOOKS: Record<StepKind, StepLook> = {
   tide: { fx: 'lightwave', on: 'user', sound: 'ebb', tint: 'dawn' },
   gold: { fx: 'coins', on: 'user', sound: 'coins', tint: 'gold' },
   lore: { fx: 'insight', on: 'user', sound: 'item_insight', tint: 'gold' },
-  recall: { fx: 'insight', on: 'user', sound: 'item_insight', tint: 'sapphire' },
+  manaAll: { fx: 'insight', on: 'party', sound: 'item_insight', tint: 'sapphire' },
   draught: { fx: 'swirl', on: 'user', tint: 'jade' },
   // the wound that follows tells it
   cost: { fx: null, on: 'user', tint: 'blood' },

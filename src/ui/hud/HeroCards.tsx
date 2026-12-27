@@ -1,10 +1,12 @@
 import { memo } from 'react';
+import { maxMana } from '../../engine/mana';
 import { roundsLeft } from '../../engine/downed';
 import type { FoePlan } from '../../engine/ai';
 import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait, Gems } from '../forge/parts';
+import { manaLine } from './Mana';
 import { heroEffects } from './effects';
 import { growthLabel, LevelBadge, XpBar } from './Growth';
 import { pendingPicks } from '../../engine/growth';
@@ -21,6 +23,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
         const active = !foes && s.phase === 'heroes' && s.active === h.id;
         const gone = !h.alive || h.escaped;
         const effects = heroEffects(h);
+        const pool = maxMana(h);
         const threats = plans.filter((p) => p.hero === h.id).length;
         const left = roundsLeft(s, h);
         const status = left
@@ -37,10 +40,10 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
         return (
           <button
             key={h.id}
-            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[14rem] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${active ? 'is-active' : ''} ${(h.turn.done || foes) && !active ? 'opacity-65 saturate-50' : ''}`}
+            className={`hero-card f-plate pointer-events-auto relative flex items-center gap-2.5 p-1.5 text-left transition sm:w-[14rem] sm:py-2 sm:pr-3 sm:pl-2 ${h.growth ? 'has-xp' : ''} ${pool ? 'has-mana' : ''} ${active ? 'is-active' : ''} ${(h.turn.done || foes) && !active ? 'opacity-65 saturate-50' : ''}`}
             onClick={() => onSelect(h.id)}
             disabled={busy || gone || s.phase !== 'heroes'}
-            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
+            aria-label={`${t('hud.selectHero', { hero: t(`hero.${h.id}.name`) })} · ${t('stat.bodyShort', { n: h.body, max: h.maxBody })}${pool ? ` · ${t('stat.manaShort', { n: h.mana, max: pool })}` : ''}${status ? ` · ${status}` : ''}${threats ? ` · ${t('hud.threats', { n: threats })}` : ''}${growthLabel(h)}${active ? ` · ${t('hud.inventoryHint')}` : ''}`}
             aria-current={active}
           >
             <span className="relative">
@@ -84,6 +87,11 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
               <span className="mt-1 block">
                 <Gems n={Math.max(0, h.body)} max={h.maxBody} size={9} />
               </span>
+              {pool > 0 && (
+                <span className="mt-0.5 block" title={manaLine(h)}>
+                  <Gems n={h.mana} max={pool} size={9} mana />
+                </span>
+              )}
               {h.growth && <XpBar g={h.growth} className="mt-1 h-1 w-full" />}
               <span className="mt-0.5 flex items-center gap-1 text-[0.78rem] leading-tight text-[#bfae8e] italic">
                 {h.turn.rolled != null && !h.turn.done && h.alive && <Icon name="boots" size={11} />}
@@ -101,6 +109,11 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
                 {effects.map((e) => (
                   <Icon key={e.id} name={e.icon} size={10} className={e.cls} />
                 ))}
+              </span>
+            )}
+            {pool > 0 && (
+              <span className="hero-bar absolute inset-x-2 bottom-[11px] h-1 overflow-hidden bg-black/70 shadow-[inset_0_1px_2px_#000] sm:hidden" aria-hidden="true">
+                <span className="block h-full bg-[linear-gradient(180deg,#63b1ff,#1b56c9)]" style={{ width: `${(h.mana / pool) * 100}%` }} />
               </span>
             )}
             {/* phones: a compact body bar under the portrait (and a delve hero's experience above it) */}

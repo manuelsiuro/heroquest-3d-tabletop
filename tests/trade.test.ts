@@ -170,8 +170,8 @@ describe('buying and selling back', () => {
     const smith = offers('smith').filter((o) => 'item' in o.goods);
     for (const cls of ['sellsword', 'arcanist'] as const)
       for (const a of smith) for (const b of smith) for (const c of smith) {
-        // (without the draughts a class starts with)
-        const h = { ...rich(cls), draughts: 0 };
+        // (without the potions a class starts with)
+        const h = { ...rich(cls), draughts: 0, belt: {} };
         for (const o of [a, b, c]) if (!buyError(h, o)) take(h, o);
         for (const x of sellable(h)) sellGoods(h, 'smith', x.goods);
         expect(h.gold).toBeLessThanOrEqual(5000);

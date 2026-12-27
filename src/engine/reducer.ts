@@ -3,13 +3,13 @@
 // Here: the actions. What the things of a room do is in interact.ts, the turn flow in rounds.ts; the rules
 // they share sit below, in combat, spawn, outcome, loot and world (see ctx.ts for the layers).
 
-import { giveFind, recalls, shedFind, wearFind } from './finds/carry';
+import { giveFind, shedFind, wearFind } from './finds/carry';
 import { blowDice } from './finds/blow';
 import { canUseFind, findTargets, useRule } from './finds/targets';
 import { useFind } from './finds/use';
 import { DREAD } from '../content/dread';
 import { HEROES } from '../content/heroes';
-import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
+import { BELT_TARGET, FREE_BELT, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
 import { SKILL, SKILLS } from '../content/skills';
 import { SPELL_NUMBERS, SPELLS } from '../content/spells';
 import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
@@ -21,10 +21,11 @@ import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from '.
 import { heroActor, monsterActor, type Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
-import { echoes, fleetfoot, gainXp, grow, hasTalent } from './growth';
+import { fleetfoot, gainXp, grow, hasTalent } from './growth';
 import { cloneState } from './clone';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
+import { payMana } from './mana';
 import { holdingWin, win } from './outcome';
 import { skillTargets } from './skills';
 import { travelLeg } from './travel';
@@ -332,7 +333,7 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   const aimed = aim(BELT_TARGET[item], beltTargets(ctx.s, h, item), h, ctx.b.w, { target, x: tx, y: ty });
   if ('err' in aimed) return aimed.err;
   h.belt = { ...h.belt, [item]: (h.belt[item] ?? 0) - 1 };
-  h.turn.acted = true;
+  if (!FREE_BELT.has(item)) h.turn.acted = true;
   ctx.ev.push({ t: 'use', hero: h.id, item, target: aimed.target, x: tx, y: ty });
   holdingWin(ctx, () => useBeltItem(ctx, h, item, aimed.target, tx, ty));
   return null;
@@ -400,8 +401,7 @@ function doCast(ctx: Ctx, h: HeroState, spellId: SpellId, target?: string, tx?: 
   const spell = SPELLS[spellId];
   const aimed = aim(spell.target, spellTargets(ctx.s, h, spellId), h, ctx.b.w, { target, x: tx, y: ty });
   if ('err' in aimed) return aimed.err;
-  // a delve arcanist's Echo keeps the first spell of the floor
-  if (!echoes(h) && !recalls(h)) h.usedSpells.push(spellId);
+  payMana(h, spellId);
   h.turn.acted = true;
   ctx.ev.push({ t: 'cast', hero: h.id, spell: spellId, target: aimed.target, x: tx, y: ty });
   holdingWin(ctx, () => castSpell(ctx, h, spell, aimed.target, tx, ty));

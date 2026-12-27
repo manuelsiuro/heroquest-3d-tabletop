@@ -263,6 +263,8 @@ export const combat = {
     const tp = e.target ? world.tileOf(figureOf(e.target)) : e.x != null ? [e.x, e.y!] : null;
     if (tp && e.target !== e.hero) world.face(caster, tp[0], tp[1]);
     const dur = world.anim(caster, 'cast');
+    // whose spell this is, and which
+    world.floatText(world.head(caster), t(`spell.${e.spell}.name`), TEXT.mana);
     hooks.sound(SPELL_FX[e.spell].sound ?? `spell_${SPELLS[e.spell].school}`);
     await pause(dur * 0.45);
     const fxDur = world.fx.spell(e.spell, world.chest(caster), to);

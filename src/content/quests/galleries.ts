@@ -70,7 +70,7 @@ export const GALLERIES: QuestDef = {
     { type: 'goblin', x: 10, y: 9 },
   ],
   chests: [
-    { x: 22, y: 1, gold: 60, items: ['draught'], valuables: ['jade_idol'] },
+    { x: 22, y: 1, gold: 60, items: ['draught', 'mana_vial'], valuables: ['jade_idol'] },
     { x: 4, y: 11, gold: 60, kind: 'pile' },
     { x: 17, y: 8, gold: 80, items: ['fire_flask'], trap: 1, kind: 'trapped', bounty: true },
   ],

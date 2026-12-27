@@ -17,8 +17,9 @@ import { downRound } from '../src/engine/downed';
 import { previewAttack } from '../src/engine/combatPreview';
 import type { Ctx } from '../src/engine/ctx';
 import { findDice } from '../src/engine/finds/blow';
-import { dawnWard, findRound, gainFind, giveFind, isRune, ownsFind, recalls, shedFind, wearFind, wearable } from '../src/engine/finds/carry';
+import { dawnWard, findRound, gainFind, giveFind, isRune, ownsFind, shedFind, wearFind, wearable } from '../src/engine/finds/carry';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
+import { maxMana, payMana } from '../src/engine/mana';
 import { gainXp, spellDice } from '../src/engine/growth';
 import { SPELLS } from '../src/content/spells';
 import { boardOfState, isFree, meleeTargets, terrainAt, touching } from '../src/engine/queries';
@@ -200,8 +201,14 @@ describe('powers', () => {
     expect(spellDice(f.h, SPELLS.rime_lance)).toBe(SPELLS.rime_lance.dice! + 1);
     expect(spellDice(f.h, spell)).toBe(spell.dice);
     const r = withPower('recall', true, 'arcanist');
-    for (let i = 0; i < r.powers.recall!; i++) expect(recalls(r.h)).toBe(true);
-    expect(recalls(r.h)).toBe(false);
+    r.h.mana = maxMana(r.h);
+    for (let i = 0; i < r.powers.recall!; i++) payMana(r.h, 'kindle');
+    expect(r.h.mana).toBe(maxMana(r.h));
+    payMana(r.h, 'kindle');
+    expect(r.h.mana).toBe(maxMana(r.h) - SPELLS.kindle.mana);
+    const plain = maxMana(duel('arcanist').h);
+    const well = withPower('mana', true, 'arcanist');
+    expect(maxMana(well.h)).toBe(plain + well.powers.mana!);
   });
 
   it('a wound: sear, stun, leech, cleave, rend, cow', () => {
@@ -366,7 +373,7 @@ describe('used finds', () => {
     // something left to light up
     if (rule.steps.some((st) => st[0] === 'flare')) s.explored.fill(0);
     h.body = 20;
-    h.usedSpells = ['kindle'];
+    h.mana = 0;
     h.ails = { slow: { n: 1, left: 2 } };
     s.dread = 6;
     gainFind(ctx, h.id, id);
@@ -439,7 +446,7 @@ describe('used finds', () => {
 
   it('every step of the vocabulary is held by a find', () => {
     const held = new Set(USED.flatMap((id) => useRule(id)!.steps.map((st: UseStep) => st[0])));
-    for (const k of ['blink', 'smoke', 'flare', 'veil', 'freezeAll', 'cowAll', 'wardAll', 'mightAll', 'healAll', 'recall', 'lore'] as const) expect(held.has(k), k).toBe(true);
+    for (const k of ['blink', 'smoke', 'flare', 'veil', 'freezeAll', 'cowAll', 'wardAll', 'mightAll', 'healAll', 'manaAll', 'lore'] as const) expect(held.has(k), k).toBe(true);
   });
 });
 

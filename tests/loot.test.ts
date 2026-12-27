@@ -40,13 +40,13 @@ function kill(s: GameState, id: string, prep?: (s: GameState) => void) {
 }
 
 describe('treasure deck', () => {
-  it('has 24 cards, at most two blanks, and the agreed mix', () => {
-    expect(CARDS.length).toBe(24);
+  it('has 26 cards, at most two blanks, and the agreed mix', () => {
+    expect(CARDS.length).toBe(26);
     expect(CARDS.filter((c) => c.empty).length).toBeLessThanOrEqual(2);
     const count = (id: string) => CARDS.filter((c) => c.id === id).length;
     expect(CARDS.filter((c) => c.gold).length).toBe(10);
     expect([count('coins_small'), count('coins'), count('purse'), count('gem'), count('jewel'), count('relic_shard')]).toEqual([2, 3, 2, 1, 1, 1]);
-    expect([count('draught'), count('holy_water'), count('fire_flask'), count('smoke_bomb'), count('ember_scroll')]).toEqual([2, 1, 1, 1, 1]);
+    expect([count('draught'), count('holy_water'), count('fire_flask'), count('smoke_bomb'), count('ember_scroll'), count('mana_vial')]).toEqual([2, 1, 1, 1, 1, 2]);
     expect([count('cache'), count('ash_vent'), count('falling_stones'), count('wanderer'), count('nothing')]).toEqual([2, 1, 1, 2, 2]);
     for (const c of CARDS.filter((cc) => cc.item)) expect(c.id).toBe(c.item);
   });
@@ -430,17 +430,17 @@ describe('belt items and the campaign', () => {
     p = buy(p, 'fire_flask');
     p = buy(p, 'ember_scroll');
     expect(p.gold).toBe(500 - 2 * ITEMS.fire_flask.price - ITEMS.ember_scroll.price);
-    expect(p.belt).toEqual({ fire_flask: 2, ember_scroll: 1 });
+    expect(p.belt).toEqual({ mana_vial: 1, fire_flask: 2, ember_scroll: 1 });
 
     const party = c.party.map((q, i) => (i === 3 ? p : q));
     const s = createGame(ASHGATE, party, 1);
-    expect(hero(s, 'arcanist').belt).toEqual({ fire_flask: 2, ember_scroll: 1 });
+    expect(hero(s, 'arcanist').belt).toEqual({ mana_vial: 1, fire_flask: 2, ember_scroll: 1 });
 
     s.phase = 'won';
     hero(s, 'arcanist').belt!.smoke_bomb = 1;
     const next = finishQuest(c, s, 100);
     const a = next.party.find((q) => q.cls === 'arcanist')!;
-    expect(a.belt).toEqual({ fire_flask: 2, ember_scroll: 1, smoke_bomb: 1 });
+    expect(a.belt).toEqual({ mana_vial: 1, fire_flask: 2, ember_scroll: 1, smoke_bomb: 1 });
     hero(s, 'arcanist').belt!.fire_flask = 0;
     expect(a.belt!.fire_flask).toBe(2); // a copy
   });

@@ -91,7 +91,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 
 | To add | Rules | 3D and text |
 | --- | --- | --- |
-| A spell | `SPELLS`, `SPELL_NUMBERS` (`content/spells.ts`), its effect in `SPELL_EFFECTS` (`engine/effects.ts`), what it may be aimed at in `spellTargets` (`engine/spells.ts`) | `SPELL_FX` (`render/fx/spellTable.ts`), its picture `public/spells/<id>.webp` (`dev/renderSpells.py`), `spell.<id>.*` in `i18n/en.ts` and `fr.ts`, its number in `spellDesc` (`ui/contentText.ts`) |
+| A spell | `SPELLS` (its mana cost too), `SPELL_NUMBERS` (`content/spells.ts`), its effect in `SPELL_EFFECTS` (`engine/effects.ts`), what it may be aimed at in `spellTargets` (`engine/spells.ts`) | `SPELL_FX` (`render/fx/spellTable.ts`), its picture `public/spells/<id>.webp` (`dev/renderSpells.py`), `spell.<id>.*` in `i18n/en.ts` and `fr.ts`, its number in `spellDesc` (`ui/contentText.ts`) |
 | A belt item | `ITEMS`, `BELT_NUMBERS` (`content/items.ts`), `BELT_EFFECTS` (`engine/effects.ts`) | `BELT_UI` (`ui/contentText.ts`), `ITEM_MODELS` (`render/scene/loot.ts`), texts |
 | A monster | `MONSTER_TYPES` (`engine/types.ts`), `MONSTERS` (`content/monsters.ts`); a way of its own is a flag there (`rises`, `lurks`, `pack`, `ritual`) read by the engine (`ai.ts`, `combat.ts`, `state.ts`), its numbers in `BEHAVIOUR` (`content/monsters.ts`) | a figure (see Figures), `monster.<id>.*` texts, a `MONSTER_SHOT` row (`render/anim/combat.ts`) if it shoots (else ash darts); Help shows the flags' rules |
 | A dungeon event card | `EVENT_CARDS` (at the end: saves index it), its numbers in `EVENTS`, its play in `PLAY` (`engine/tide.ts`) | `event.<id>` and `.desc` texts with `{n}` placeholders, filled from `EVENT_NUMBERS` (`ui/contentText.ts`; a test fails on a missing one) |
@@ -634,6 +634,12 @@ stream, called once from `build()`. A written quest places the same kinds of che
   same consumable table.
 - **Valuables** (garnet, coin purse, moonstone, jade idol, gilt chalice, star sapphire) are
   carried in the inventory until a trader buys them; a hero who fell loses theirs, and their gold.
+- **Mana** (`engine/mana.ts`): what spells cost (`mana` in `SPELLS`, 2 to 4). A caster's pool is their Mind with what levels
+  and finds add (`maxMana`), full as a quest or a floor starts; `MANA.perRound` comes back every round, more from a shrine
+  (`ROOM.shrineMana`). The **mana vial** and **mana elixir** are belt items that spend no action (`FREE_BELT`): a caster drinks
+  one, or any hero hands it to a caster beside them. Echo and the `recall` powers make a quest's first spells free. The interface
+  always says why a spell cannot be cast and in how many rounds it can (`ui/hud/Mana.tsx`); a tap in the spellbook only picks a
+  spell, a second one casts it.
 - **Rarer belt items**, found there or bought from the traders: healing poultice (heals the hero and allies beside them),
   glare powder (dazzles the foes next to the hero), warding salt (defence dice for the hero and
   allies beside them), cave flare (lights the room, finds hidden traps and doors), snare net (pins
@@ -850,7 +856,7 @@ French keyboard, opens it too). The live site has none of it: `src/dev/` is load
   chests), whole map (looks down on the board), the monster list with Body, attack, defence
   and state, and the chests with what they hold. Look moves the camera there.
 - **Hero** (the hero picked at the top): gold, Body (Full also revives a fallen hero), belt
-  items, any gear the class may wear (the shop's rules, free), restore used spells, and
+  items, any gear the class may wear (the shop's rules, free), fill mana, and
   invulnerable heroes (attacks and traps do no damage).
 - **Turn and quest**: +6 movement, a fresh action, move a hero to any free tile (tap it),
   kill a monster or all of them (a boss through its second phase, so slay quests are won),

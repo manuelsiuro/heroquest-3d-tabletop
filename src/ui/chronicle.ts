@@ -104,6 +104,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
     else if (e.cause === 'fire' || e.cause === 'hazard' || (e.cause === 'spell' && e.to.kind === 'monster')) push(ref('log.damage', { who: actorName(s, e.to), n: e.amount }), e.to.kind === 'hero' ? 'danger' : 'combat');
   },
   heal: (e, { push }) => push(ref(e.cause === 'trinket' ? 'log.healTrinket' : e.cause === 'item' ? 'log.healPoultice' : e.cause === 'talent' ? 'log.healTalent' : 'log.heal', { hero: heroName(e.to), n: e.amount }), 'treasure'),
+  mana: (e, { push }) => push(ref('log.mana', { hero: heroName(e.to), n: e.amount }), 'magic'),
   death(e, { push, s }) {
     if (e.who.kind === 'monster' && e.by) push(ref('log.deathBy', { hero: heroName(e.by), who: actorName(s, e.who) }), 'combat');
     else push(ref(e.who.kind === 'hero' ? 'log.heroDeath' : 'log.death', { who: actorName(s, e.who) }), e.who.kind === 'hero' ? 'danger' : 'combat');
@@ -254,7 +255,7 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
   pray(e, { push }) {
     push(e.heal ? ref('log.pray', { hero: heroName(e.hero), n: e.heal }) : ref('log.prayNoHeal', { hero: heroName(e.hero) }), 'magic');
     if (e.restored === 'skill') push(ref('log.prayRestoredSkill', { hero: heroName(e.hero) }), 'magic');
-    else if (e.restored) push(ref('log.prayRestored', { hero: heroName(e.hero), spell: ref(`spell.${e.restored}.name`) }), 'magic');
+    if (e.mana) push(ref('log.mana', { hero: heroName(e.hero), n: e.mana }), 'magic');
   },
   kindle: (e, { push }) => push(ref('log.kindleBrazier', { hero: heroName(e.hero) }), 'magic'),
   fall: (e, { push, mon }) => push(ref('log.fall', { monster: mon(e.id) }), 'combat'),

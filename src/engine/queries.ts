@@ -4,7 +4,8 @@
 import { HEROES } from '../content/heroes';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENTS } from '../content/events';
-import { BELT_NUMBERS } from '../content/items';
+import { BELT_NUMBERS, FREE_BELT } from '../content/items';
+import { maxMana } from './mana';
 import { MONSTERS } from '../content/monsters';
 import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
 import { PIECE, SOLID_PIECE } from '../content/pieces';
@@ -565,12 +566,21 @@ const BELT_TARGETS: Record<BeltItem, (s: GameState, h: HeroState) => string[]> =
   cave_flare: (_s, h) => [h.id],
   snare_net: netTargets,
   bull_tonic: (_s, h) => (h.might ? [] : [h.id]),
+  mana_vial: manaTargets,
+  mana_elixir: manaTargets,
 };
 
 /** The hero and the allies a poultice reaches (Chebyshev, in sight). */
 export function poulticeAllies(s: GameState, h: HeroState, reach = BELT_NUMBERS.poulticeReach): HeroState[] {
   const b = boardOfState(s);
   return s.heroes.filter((o) => onBoard(o) && cheb(o.x, o.y, h.x, h.y) <= reach && lineOfSight(b, s.doors, h.x, h.y, o.x, o.y));
+}
+
+/** Casters short of mana a potion can go to: the hero, or one next to them. */
+function manaTargets(s: GameState, h: HeroState): string[] {
+  return poulticeAllies(s, h, BELT_NUMBERS.manaReach)
+    .filter((o) => o.mana < maxMana(o))
+    .map((o) => o.id);
 }
 
 /** Foes a pinch of glare powder dazzles: awake or not, within reach and in sight, never a boss. */
@@ -611,7 +621,7 @@ function flaskTiles(s: GameState, h: HeroState): string[] {
 
 /** Why the hero cannot use a belt item now (an i18n key), or null. */
 export function canUse(s: GameState, h: HeroState, item: BeltItem): string | null {
-  if (!canTakeAction(s, h)) return 'err.acted';
+  if (FREE_BELT.has(item) ? s.phase !== 'heroes' || !onBoard(h) : !canTakeAction(s, h)) return 'err.acted';
   if (beltCount(h, item) <= 0) return 'err.noItem';
   if (!beltTargets(s, h, item).length) return 'err.noTarget';
   return null;

@@ -6,11 +6,11 @@ import type { HeroClass } from '../../engine/types';
 import { HeroPortrait } from '../components/HeroPortrait';
 
 /** Body points as faceted rubies set in an iron groove; lost points are dark sockets. */
-export function Gems({ n, max, size = 9 }: { n: number; max: number; size?: number }) {
+export function Gems({ n, max, size = 9, mana }: { n: number; max: number; size?: number; /** Blue: mana, not Body. */ mana?: boolean }) {
   return (
     <span className="f-gems" style={{ '--gem': rem(size) } as CSSProperties} aria-hidden="true">
       {Array.from({ length: max }, (_, i) => (
-        <span key={i} className={`f-gem ${i < n ? '' : 'is-lost'}`} />
+        <span key={i} className={`f-gem ${mana ? 'is-mana' : ''} ${i < n ? '' : 'is-lost'}`} />
       ))}
     </span>
   );
