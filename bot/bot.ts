@@ -36,7 +36,6 @@ import {
   glareVictims,
   hazardous,
   heroAt,
-  heroAtk,
   holyWaterTargets,
   interactables,
   meleeTargets,
@@ -55,6 +54,7 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
+import { heroAtk } from '../src/engine/stats';
 import { MONSTERS } from '../src/content/monsters';
 import type { BlessingId } from '../src/content/blessings';
 import { roundsLeft } from '../src/engine/downed';

@@ -1,7 +1,7 @@
 // The working context every rule receives: the step's own copy of the state, its board and
 // quest, and the events it emits. The rule modules are layered, from the bottom up, each importing
 // only those before it (no import cycles; `npm run cycles` checks):
-//   ctx, growth → queries → world, loot, traits/passive → doors, spawn, finds/blow → sidequest
+//   ctx, growth → stats → queries → world, loot, traits/passive → doors, spawn, finds/blow → sidequest
 //   → outcome → combat → chests, collapse, effects, foeWays, tide → traits/active, finds/targets
 //   → finds/use, ai → rounds → interact → reducer → devOps
 // (board, clone, los, path, rng and dice sit under all of them; combatPreview over finds/blow).

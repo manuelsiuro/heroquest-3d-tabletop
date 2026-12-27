@@ -11,7 +11,7 @@ import type { BlessingId } from '../content/blessings';
 import { companyGets, companyGold, companyPays, type Campaign } from './campaign';
 import { canForge, forged } from './gear';
 import { withHero } from './party';
-import { heroAtk } from './queries';
+import { heroAtk } from './stats';
 import { bring, type RoadGain } from './road';
 import { hash } from './rng';
 import { promises } from './talk';

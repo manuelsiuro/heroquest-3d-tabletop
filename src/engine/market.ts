@@ -13,7 +13,7 @@ import type { Campaign } from './campaign';
 import { piled, putOnFind, receiveFind, stowFind, takeOne } from './finds/carry';
 import { buy, canBuy, gearWorth, tradeInRefund, unequip, wearFree } from './gear';
 import { addConsumable, consumableCount, withHero } from './party';
-import { heroAtk, heroDef, heroSpeed } from './queries';
+import { heroAtk, heroDef, heroSpeed } from './stats';
 import type { ConsumableId, Goods, HeroClass, ItemId, Offer, PartyHero } from './types';
 import { pick, type Rand } from '../lib/draw';
 

@@ -47,10 +47,7 @@ import {
   canSearchTreasure,
   disarmable,
   doorBlock,
-  heroAtk,
   heroById,
-  heroRanged,
-  heroSpeed,
   holyWaterTargets,
   interactTargets,
   isConstruct,
@@ -65,6 +62,7 @@ import {
   setWorking,
   visibleOf,
 } from './queries';
+import { heroAtk, heroRanged, heroSpeed } from './stats';
 import { canCast, spellTargets } from './spells';
 import { d6 } from './rng';
 import { spawnNear } from './spawn';

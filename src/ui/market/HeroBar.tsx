@@ -1,6 +1,6 @@
 // The company at a trader's: who buys (their purse under the portrait), and the chosen hero's dice.
 import { HERO_ORDER, type HeroClass, type PartyHero } from '../../engine/types';
-import { heroAtk, heroDef, heroSpeed } from '../../engine/queries';
+import { heroAtk, heroDef, heroSpeed } from '../../engine/stats';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';

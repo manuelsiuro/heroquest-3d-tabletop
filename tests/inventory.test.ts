@@ -5,7 +5,7 @@ import { HEROES } from '../src/content/heroes';
 import { ITEMS } from '../src/content/items';
 import { SPELL_NUMBERS } from '../src/content/spells';
 import { ASHGATE } from './fixtures/quests';
-import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/queries';
+import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/stats';
 import { createGame, freshParty } from '../src/engine/state';
 import { TRINKETS, VALUABLES, type Equipment, type HeroState, type ItemDef, type ItemId, type WeaponId } from '../src/engine/types';
 
