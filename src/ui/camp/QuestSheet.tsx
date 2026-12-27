@@ -8,10 +8,11 @@ import { t } from '../../i18n';
 import type { QuestMark } from '../../render/title';
 import { Icon } from '../forge/icons';
 import { chapterName } from '../text';
+import { CampDifficulty } from './DifficultyButton';
 import { QuestStatus } from './QuestPicker';
 
 /** The chosen chapter: its briefing, goal and reward, and how to set out. */
-export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale }: {
+export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onVale, onCampaign }: {
   campaign: Campaign;
   quest: QuestDef;
   mark: QuestMark;
@@ -19,6 +20,7 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
   sideways: boolean;
   onStart(id: string): void;
   onVale(to?: PlaceId): void;
+  onCampaign(c: Campaign): void;
 }) {
   const open = mark !== 'locked';
   const done = mark === 'done';
@@ -30,11 +32,6 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
         <div>
           <p className="f-kicker flex flex-wrap items-center gap-2">
             {chapterName(q.order)} <QuestStatus mark={mark} />
-            {c.difficulty && c.difficulty !== 'standard' && (
-              <span className="rounded-sm border border-[rgba(255,154,74,0.45)] bg-[rgba(90,34,14,0.55)] px-1.5 py-0.5 text-[0.66rem] tracking-[0.14em] text-[#ffd4a6]">
-                {t(`difficulty.${c.difficulty}`)}
-              </span>
-            )}
           </p>
           <h2 className={`f-title leading-tight ${sideways ? 'text-[1.25rem]' : 'text-[1.6rem] max-[400px]:text-[1.4rem]'}`}>{t(`quest.${q.id}.title`)}</h2>
         </div>
@@ -50,6 +47,7 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
         <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
           <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: paidReward(q.reward, c.difficulty) })}</span>
         </p>
+        <CampDifficulty campaign={c} onCampaign={onCampaign} />
         {at && open && (
           <p className="flex items-center gap-1.5 text-[0.92rem] text-[#cdbb98]">
             <Icon name="boots" size={14} /> {t('campaign.where', { place: t(`place.${at}.name`) })}

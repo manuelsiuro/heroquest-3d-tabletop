@@ -1,6 +1,7 @@
 // The scene's own bookkeeping, without a browser: what it leaves clear, what it lets go.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
+import { aimCutaway, behindTarget, createCutawayUniforms, cutFactor } from '../src/render/scene/cutaway';
 import { terrainTiles } from '../src/render/scene/tiles';
 import { disposeVeil, veilUniforms } from '../src/render/scene/veil';
 
@@ -28,5 +29,25 @@ describe('the veil', () => {
     expect(freed).toBe(1);
     expect(veilUniforms().uVeilTex.value).toBe(pattern);
     expect((pattern as THREE.DataTexture).image.data).toBeTruthy();
+  });
+});
+
+describe('the walls in front of the acting hero', () => {
+  const at = (x: number, z: number) => new THREE.Vector3(x, 0, z);
+  const camera = new THREE.Vector3(0, 9, 8);
+
+  it('give way as far back as the hero stands, seen from the camera', () => {
+    expect(behindTarget(camera, at(0, 0), at(2, -3))).toBeCloseTo(3);
+    // nearer than what the view looks at, or gone from the view: nothing more gives way
+    expect(behindTarget(camera, at(0, 0), at(0, 2))).toBe(0);
+    expect(behindTarget(camera, at(0, 0), at(0, -9))).toBe(0);
+  });
+
+  it('are the ones between: what stands behind the hero stays up', () => {
+    const u = createCutawayUniforms();
+    const back = behindTarget(camera, at(0, 0), at(0, -2));
+    aimCutaway(u, { position: camera } as THREE.Camera, at(0, -back), true);
+    expect(cutFactor(u, 0, -1.5)).toBeGreaterThan(0.8);
+    expect(cutFactor(u, 0, -2.5)).toBe(0);
   });
 });

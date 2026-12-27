@@ -5,6 +5,7 @@ import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { activeHero, beltCount, boardOfState, reachable } from '../../engine/queries';
+import { disarmer } from '../../engine/travel';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import type { QuestSave, QuestStore } from '../../game/saves';
@@ -19,6 +20,7 @@ import { Chronicle } from '../hud/Chronicle';
 import { advanceCoach, Coach, coachDone, coachTip, type CoachState } from '../hud/Coach';
 import { AskBar, ConfirmBar } from '../hud/ConfirmBar';
 import { EventCard } from '../hud/EventCard';
+import { FolkNames, nearestFolk } from '../hud/FolkNames';
 import { GoalPointer, useFollowHero } from '../hud/GoalPointer';
 import { GroundTip } from '../hud/GroundTip';
 import { HeroCards } from '../hud/HeroCards';
@@ -131,6 +133,17 @@ export function Game(props: {
   const reach = useMemo(() => (h && h.alive && h.turn.rolled != null && h.turn.moveLeft > 0 ? reachable(s, h.id) : null), [s, h]);
   const spot = useMemo(() => nextSpot(s), [s]);
   useFollowHero(world, h, !busy && !intro);
+  // into a village: the view opens on the company and the villager nearest to it
+  useEffect(() => {
+    const near = quest.peaceful && !intro && !props.resume ? nearestFolk(props.start) : undefined;
+    if (!near) return;
+    const from = activeHero(props.start);
+    // half way, with the company still in view on a narrow phone
+    const half = (d: number, most: number) => Math.max(-most, Math.min(most, d / 2));
+    world.current?.focus(from.x + half(near.x - from.x, 2.2), from.y + half(near.y - from.y, 3));
+    // once, as the company arrives
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intro]);
   const targets = useMemo((): string[] => (h && mode ? modeTargets(s, h, mode) : []), [s, h, mode]);
   useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove?.tile ?? hover, busy });
 
@@ -175,14 +188,14 @@ export function Game(props: {
     [dispatch, setInventory, table, world]
   );
 
-  const orders = useOrders(table, { setMode, setChoices, endConfirm, setEndConfirm, openTrade: panels.openTrade, openTalk: panels.openTalk });
-  const { onPick, walk, pointerProps } = usePicking(table, {
+  const { onPick, walk, strike, pointerProps } = usePicking(table, {
     root: rootRef,
     settings: settingsRef,
     mode,
     targets,
     blocked: covered,
     pendingMove,
+    groundTip,
     setHover,
     setGroundTip,
     setPendingMove,
@@ -190,6 +203,7 @@ export function Game(props: {
     leaveMode,
     meet: panels.meet,
   });
+  const orders = useOrders(table, { setMode, setChoices, endConfirm, setEndConfirm, openTrade: panels.openTrade, openTalk: panels.openTalk, strike });
   fromBoard.current = { onPick, say: table.showToast };
 
   // the open list as the player sees it (the belt shows only with something in it)
@@ -213,6 +227,7 @@ export function Game(props: {
       if (choices) setChoices(null);
       else if (endConfirm) setEndConfirm(null);
       else if (pendingMove) setPendingMove(null);
+      else if (groundTip?.strike) setGroundTip(null);
       else if (listShown) setBarMenu(null);
       else if (mode) setMode(null);
       else setMenu(true);
@@ -223,7 +238,7 @@ export function Game(props: {
 
   const { banner, bark, eventCard, toast, diceCaption, foesTurn } = feedback;
   /** A question stands over the action bar. */
-  const asking = Boolean(endConfirm || choices || pendingMove);
+  const asking = Boolean(endConfirm || choices || pendingMove || groundTip?.strike);
   const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
 
   return (
@@ -300,10 +315,12 @@ export function Game(props: {
 
       {/* (a question over the action bar and the foes' turn come before any lesson) */}
       {/* a phone on its side has no room for the lesson and a tip */}
-      {tip && !(short && groundTip?.touch) && !foesTurn && !asking && <Coach tip={tip} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
+      {tip && !(short && groundTip?.touch) && !foesTurn && !asking && <Coach tip={tip} hero={t(`hero.${disarmer(s)?.id ?? s.active}.name`)} onHide={() => setCoach((c) => ({ ...c, hidden: true }))} />}
 
       {/* (never beside a question or while a target is picked) */}
       {spot && !busy && panels.clear && !mode && !asking && !s.offer && !panels.grower && <GoalPointer spot={spot} world={world} />}
+
+      {quest.peaceful && panels.clear && !asking && <FolkNames state={s} world={world} onPick={(x, y) => onPick({ tile: y * boardOfState(s).w + x, figure: null, door: null }, 'click')} />}
 
       {toast && (
         <div
@@ -325,6 +342,7 @@ export function Game(props: {
           tip={groundTip}
           plans={plans}
           spell={mode?.kind === 'spell' ? mode.spell : undefined}
+          onStrike={(a) => void dispatch(a)}
           onDismiss={() => setGroundTip(null)}
           onScreen={(x, y) => world.current?.tileOnScreen(x, y) ?? null}
         />

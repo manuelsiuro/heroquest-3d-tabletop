@@ -1,17 +1,20 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { uiScale } from '../forge/rem';
+import type { GroundTipAt } from '../screens/game/usePicking';
 import { placeTip } from '../screens/game/placeTip';
 import { COLLAPSE } from '../../content/collapse';
 import { moveOf } from '../../content/bosses';
 import { EVENTS } from '../../content/events';
+import { unheardFrom } from '../../engine/talk';
 import type { FoePlan } from '../../engine/ai';
 import { MONSTERS, isCreature } from '../../content/monsters';
-import { previewAttack, previewSpell } from '../../engine/combatPreview';
+import { previewAttack, previewSpell, type SpellPreview } from '../../engine/combatPreview';
 import { attackTargets, boardOfState, canAct, folkOf, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
 import { lootList } from '../chronicle';
 import { signatureText } from '../creatureText';
+import { FolkMark } from './FolkNames';
 import { Icon } from '../forge/icons';
 import { eliteRule, foeBehaviour, pieceRule } from '../contentText';
 import { cap, folkName, folkTitle, monsterName, tr } from '../text';
@@ -64,6 +67,23 @@ function Entry({ title, tint = '', children }: { title: string; tint?: string; c
   );
 }
 
+/** What a spell does to a foe on average, or how often it takes hold. */
+export function SpellOdds({ p }: { p: SpellPreview }) {
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-[#1b1530]/90 px-2 py-1 text-[0.74rem] text-[#e2d4ff] shadow-[0_0_0_1px_rgba(180,140,255,0.4)]">
+      {p.atkDice != null ? (
+        <>
+          <span className="font-bold">{p.atkDice}⚔ vs {p.defDice}⛨</span>
+          <span>{t('preview.avg', { n: p.avgDamage.toFixed(1) })}</span>
+          <span>{t('preview.kill', { n: Math.round(p.killChance * 100) })}</span>
+        </>
+      ) : (
+        <span>{t('preview.save', { n: Math.round(p.landChance * 100) })}</span>
+      )}
+    </span>
+  );
+}
+
 /**
  * Hover or touch-tap inspector: the name, full stats, analytical Combat Preview, and rules of
  * what is on the tile (a foe, a trader, a villager, a chest, loot, a thing to use, terrain, vent, crack, falling stones).
@@ -73,16 +93,17 @@ export function GroundTip({
   tip,
   spell,
   plans,
+  onStrike,
   onDismiss,
   onScreen,
 }: {
   state: GameState;
-  /** `why`: why the tap on it did nothing. */
-  tip: { tile: number; x: number; y: number; touch?: boolean; why?: string };
+  tip: GroundTipAt;
   spell?: SpellId;
   /** What the foes in sight mean to do (none: not shown). */
   plans: readonly FoePlan[];
-  onDismiss?(): void;
+  onStrike(a: NonNullable<GroundTipAt['strike']>): void;
+  onDismiss(): void;
   /** Where a tile stands on the screen. */
   onScreen?(x: number, y: number): { x: number; y: number } | null;
 }) {
@@ -110,6 +131,7 @@ export function GroundTip({
   const at = groundTipAt(s, tip.tile);
   if (!at) return null;
   const { terrain, vent, cracked, masonry, foe, piece, loot, chest, trader, folk } = at;
+  const told = folk && unheardFrom(s, folk.id);
   const folkWho = folk && folkTitle(s.questId, folk.id);
   const ways = foe && (!foe.boss || isCreature(foe.type)) ? foeBehaviour(foe.type) : null;
   const move = foe?.boss && !isCreature(foe.type) ? moveOf(foe) : undefined;
@@ -120,6 +142,7 @@ export function GroundTip({
     foe && active && !spell && canAct(s, active) && attackTargets(s, active).some((m) => m.id === foe.id)
       ? previewAttack(s, active.id, foe.id)
       : null;
+  const strike = atkPrev && tip.strike;
   const speed = foe ? MONSTERS[foe.type].speed : 0;
   const scale = uiScale();
   const W = 264 * scale;
@@ -130,7 +153,8 @@ export function GroundTip({
       ref={ref}
       className={`forge-ui f-plate anim-fade absolute z-20 px-3.5 py-2 text-[0.84rem] leading-snug text-[#e6d6b8] ${tip.touch ? 'pointer-events-auto' : 'pointer-events-none'}`}
       style={{ left, top, width: W }}
-      role="tooltip"
+      // (a question about a blow leaves the board its keys, like the ones over the action bar)
+      {...(strike ? { role: 'dialog', 'data-ask': '', 'aria-label': t('hud.strikeAsk', { foe: tr(monsterName(foe!)) }) } : { role: 'tooltip' })}
     >
       {foe && (
         <span className="mb-1 block">
@@ -152,20 +176,7 @@ export function GroundTip({
               <span>{t('preview.kill', { n: Math.round(atkPrev.killChance * 100) })}</span>
             </span>
           )}
-          {spellPrev && (
-            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-[#1b1530]/90 px-2 py-1 text-[0.74rem] text-[#e2d4ff] shadow-[0_0_0_1px_rgba(180,140,255,0.4)]">
-              {spellPrev.atkDice != null ? (
-                <>
-                  <span className="font-bold">{spellPrev.atkDice}⚔ vs {spellPrev.defDice}⛨</span>
-                  <span>{t('preview.avg', { n: spellPrev.avgDamage.toFixed(1) })}</span>
-                  <span>{t('preview.kill', { n: Math.round(spellPrev.killChance * 100) })}</span>
-                </>
-              ) : (
-                <span>{t('preview.save', { n: Math.round(spellPrev.landChance * 100) })}</span>
-              )}
-            </span>
-          )}
-          {tip.why && <span className="mt-1 block text-[#ffd9a0]">{t(tip.why)}</span>}
+          {spellPrev && <SpellOdds p={spellPrev} />}
           {plan && (
             <span className="mt-1 flex items-center gap-1.5 text-[#ffb08c]">
               <Icon name="eye" size={13} className="shrink-0" />
@@ -198,6 +209,12 @@ export function GroundTip({
       {folk && (
         <Entry title={tr(folkName(s.questId, folk.id))}>
           <span className="block">{folkWho ? t('tip.folk', { title: tr(folkWho) }) : t('tip.folkPlain')}</span>
+          {told && (
+            <span className="mt-0.5 flex items-center gap-1.5 text-[#ffd9a0]">
+              <FolkMark kind={told} size={14} />
+              {cap(t(`folk.mark.${told}`))}
+            </span>
+          )}
         </Entry>
       )}
       {/* a trapped chest looks like a plain one: it has no name of its own */}
@@ -233,10 +250,18 @@ export function GroundTip({
           <span className="block">{t(`terrain.${terrain}.desc`)}</span>
         </>
       )}
-      {tip.touch && onDismiss && (
-        <button className="mt-1.5 w-full rounded-sm bg-white/10 py-1 text-center font-display text-[0.7rem] tracking-[0.06em] text-[#ffd9a0] uppercase" onClick={onDismiss}>
-          {t('hud.dismiss')}
-        </button>
+      {tip.why && <span className="mt-1 block text-[#ffd9a0]">{tip.why}</span>}
+      {tip.touch && (
+        <span className="mt-2 flex gap-2">
+          <button className="f-btn !min-h-11 flex-1 !px-2 !text-[0.8rem]" onClick={onDismiss}>
+            {t(strike ? 'hud.cancel' : 'hud.dismiss')}
+          </button>
+          {strike && (
+            <button className="f-btn f-btn-ember !min-h-11 flex-1 !px-2 !text-[0.8rem]" onClick={() => onStrike(strike)} autoFocus>
+              {t(atkPrev.ranged ? 'hud.shoot' : 'hud.strike')}
+            </button>
+          )}
+        </span>
       )}
     </div>
   );

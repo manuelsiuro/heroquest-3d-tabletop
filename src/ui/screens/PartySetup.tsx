@@ -2,18 +2,23 @@ import { CSSProperties, useState } from 'react';
 import { HEROES } from '../../content/heroes';
 import { SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { Campaign, newCampaign } from '../../engine/campaign';
-import { DIFFICULTIES, Difficulty, HERO_ORDER, HeroClass, School } from '../../engine/types';
+import { Difficulty, HERO_ORDER, HeroClass, School } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
+import { DifficultyButton } from '../camp/DifficultyButton';
 import { SchoolIcon, schoolColor } from '../components/art';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { heroAbility, spellDesc } from '../contentText';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { SpellArt } from '../forge/spellArt';
+import { ManaCost } from '../hud/Mana';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { heroBaseStats } from '../forge/stats';
 import { useMenuStage, useShort } from '../stage/menuStage';
+
+/** The heroes who know magic: two, as `party.casters` names them. */
+const CASTERS = HERO_ORDER.filter((c) => HEROES[c].schools > 0);
 
 /** The company stands on plinths in the vault; one hero at a time is in the light. */
 export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Campaign): void }) {
@@ -114,9 +119,15 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
         {h.schools > 0 && (
           <SchoolChoice cls={focus} chosen={schools[focus]} onToggle={(school) => toggle(focus, school)} />
         )}
+        {h.schools === 0 && (
+          <p className="flex items-start gap-2 text-[0.88rem] leading-snug text-[#cdbb98] max-sm:order-3">
+            <Icon name="book" size={15} className="mt-0.5 shrink-0" />
+            <span>{t('party.casters', { a: t(`hero.${CASTERS[0]}.name`), b: t(`hero.${CASTERS[1]}.name`) })}</span>
+          </p>
+        )}
       </div>
       <div className={`flex flex-col gap-2 ${short ? 'w-[38%] shrink-0 justify-between py-4 pr-5' : 'px-5 pt-1.5 pb-5 sm:px-6'}`}>
-        <DifficultyChoice value={difficulty} onChange={setDifficulty} column={short} />
+        <DifficultyButton value={difficulty} note={t('party.difficultyLater')} easiest={null} onPick={setDifficulty} />
         {begin}
       </div>
     </section>
@@ -155,6 +166,8 @@ export function PartySetup({ onBack, onBegin }: { onBack(): void; onBegin(c: Cam
 }
 
 function SchoolChoice({ cls, chosen, onToggle }: { cls: HeroClass; chosen: School[]; onToggle(s: School): void }) {
+  /** The school whose spells are told: the last one touched. */
+  const [shown, setShown] = useState<School>(chosen[0] ?? SCHOOLS[0]);
   return (
     <fieldset>
       <legend className="f-kicker mb-2">{t(HEROES[cls].schools === 1 ? 'party.pickOne' : 'party.pickTwo')}</legend>
@@ -167,10 +180,10 @@ function SchoolChoice({ cls, chosen, onToggle }: { cls: HeroClass; chosen: Schoo
               className="f-choice flex min-h-[4rem] flex-col items-start gap-0.5 px-3 py-2"
               style={{ '--c': schoolColor(s) } as CSSProperties}
               aria-pressed={on}
-              onClick={() => onToggle(s)}
-              title={spellsOfSchool(s)
-                .map((sp) => `${t(`spell.${sp.id}.name`)} (${t('mana.cost', { n: sp.mana })}): ${spellDesc(sp.id)}`)
-                .join('\n')}
+              onClick={() => {
+                setShown(s);
+                onToggle(s);
+              }}
             >
               <span className="flex items-center gap-1.5 font-display text-[0.92rem] font-bold tracking-wide">
                 <SchoolIcon school={s} size={16} /> {t(`school.${s}`)}
@@ -186,32 +199,25 @@ function SchoolChoice({ cls, chosen, onToggle }: { cls: HeroClass; chosen: Schoo
           );
         })}
       </div>
-    </fieldset>
-  );
-}
-
-function DifficultyChoice({ value, onChange, column }: { value: Difficulty; onChange(d: Difficulty): void; column: boolean }) {
-  return (
-    <fieldset>
-      <legend className="f-kicker mb-1.5 !text-[0.66rem]">{t('difficulty.label')}</legend>
-      <div className={`grid gap-1.5 ${column ? 'grid-cols-1' : 'grid-cols-3'}`} role="radiogroup" aria-label={t('difficulty.label')}>
-        {DIFFICULTIES.map((d) => (
-          <button
-            key={d}
-            type="button"
-            role="radio"
-            aria-checked={value === d}
-            className={`f-choice min-h-11 px-1 text-center font-display text-[0.8rem] font-bold tracking-wide ${value === d ? 'is-on' : ''}`}
-            onClick={() => {
-              audio.play('click');
-              onChange(d);
-            }}
-          >
-            {t(`difficulty.${d}`)}
-          </button>
-        ))}
+      <div className="mt-2.5" aria-live="polite">
+        <p className="f-kicker mb-1.5 flex items-center gap-1.5 !text-[0.66rem]">
+          <SchoolIcon school={shown} size={13} /> {t('party.spellsOf', { school: t(`school.${shown}`) })}
+        </p>
+        <ul className="flex flex-col gap-2">
+          {spellsOfSchool(shown).map((sp) => (
+            <li key={sp.id} className="flex items-start gap-2.5">
+              <SpellArt id={sp.id} size={34} />
+              <span className="min-w-0 text-[0.82rem] leading-snug text-[#cdbb98]">
+                <span className="flex items-center gap-2 font-display font-bold text-[#f0dcb4]">
+                  {t(`spell.${sp.id}.name`)} <ManaCost n={sp.mana} />
+                </span>
+                {spellDesc(sp.id)}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <p className="mt-1 text-[0.82rem] leading-tight text-[#cdbb98] italic">{t(`difficulty.${value}.desc`)}</p>
+      <p className="mt-2.5 text-[0.82rem] leading-snug text-[#cdbb98] italic">{t('party.schoolsLater', { trader: t('trader.scribe.name') })}</p>
     </fieldset>
   );
 }

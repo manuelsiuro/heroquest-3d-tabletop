@@ -6,7 +6,7 @@ import { tierOf } from '../content/bestiary/haunting';
 import { findTable } from '../content/finds/placing';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { CONSUMABLES, ITEMS } from '../content/items';
-import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '../content/traders';
+import { BARGAIN, TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '../content/traders';
 import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
 import type { Campaign } from './campaign';
@@ -79,9 +79,15 @@ export function wornChange(h: PartyHero, g: Goods): { attack: number; defence: n
 /** What this trader pays for all the valuables a hero carries. */
 export const valuablesWorth = (h: PartyHero, trader: TraderId): number => h.valuables.reduce((n, valuable) => n + sellPrice(h, trader, { valuable }), 0);
 
+/** What an offer takes off the usual price of an item. */
+export const bargainOf = (o: Offer): number => ('item' in o.goods ? ITEMS[o.goods.item].price - o.price : 0);
+
+/** The hero with that much more in hand, to pay the usual price. */
+const rebated = (h: PartyHero, o: Offer): PartyHero => (bargainOf(o) ? { ...h, gold: h.gold + bargainOf(o) } : h);
+
 /** Why the hero cannot buy an offer (a text key), or null. */
 export function buyError(h: PartyHero, o: Offer): string | null {
-  if ('item' in o.goods) return canBuy(h, o.goods.item);
+  if ('item' in o.goods) return canBuy(rebated(h, o), o.goods.item);
   return h.gold < o.price ? 'shop.tooPoor' : null;
 }
 
@@ -110,14 +116,14 @@ export interface CampOffer extends Offer {
 /** What a trader of the camp has for sale since the last quest won, at this depth. */
 export function campStock(c: Campaign, trader: TraderId, depth: number): CampOffer[] {
   const r = rng(hashStr(`${c.started}:${c.market.visit}:${trader}`));
-  return traderStock(trader, depth, r)
-    .map((o) => ({ ...o, key: `${trader}:${Object.values(o.goods)[0]}` }))
-    .filter((o) => !c.market.sold.includes(o.key));
+  const stock: CampOffer[] = traderStock(trader, depth, r).map((o) => ({ ...o, key: `${trader}:${Object.values(o.goods)[0]}` }));
+  if (c.market.visit === 1 && trader === BARGAIN.trader) stock.push({ goods: { item: BARGAIN.item }, price: BARGAIN.price, once: true, key: `${trader}:bargain` });
+  return stock.filter((o) => !c.market.sold.includes(o.key));
 }
 
 /** Pays for an offer: items are taken at once, a find is left to the caller. */
 export function payOffer(h: PartyHero, o: Offer) {
-  if ('item' in o.goods) Object.assign(h, buy(h, o.goods.item));
+  if ('item' in o.goods) Object.assign(h, buy(rebated(h, o), o.goods.item));
   else h.gold -= o.price;
 }
 

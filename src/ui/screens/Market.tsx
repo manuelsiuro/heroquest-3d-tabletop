@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TRADER_IDS, type TraderId } from '../../content/traders';
 import { campDepth, type Campaign } from '../../engine/campaign';
+import { bargainOf, campStock } from '../../engine/market';
 import type { HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { ScreenHeader } from '../forge/screen';
@@ -21,7 +22,7 @@ const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
 export function Market({ campaign, away, depth = campDepth(campaign), onChange, onDone }: { campaign: Campaign; away: boolean; depth?: number; onChange(c: Campaign): void; onDone(): void }) {
   useLang();
   const [who, setWho] = useState<HeroClass>('sellsword');
-  const [trader, setTrader] = useState<TraderId>('smith');
+  const [trader, setTrader] = useState<TraderId>(() => CAMP.find((id) => campStock(campaign, id, depth).some((o) => bargainOf(o) > 0)) ?? 'smith');
   const [pack, setPack] = useState(false);
   const h = campaign.party.find((x) => x.cls === who)!;
   const tall = useMenuStage('company', { hero: who, wide: [-0.22, 0], tall: [0, -0.3] });

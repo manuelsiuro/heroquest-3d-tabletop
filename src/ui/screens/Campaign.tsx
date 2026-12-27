@@ -94,7 +94,7 @@ export function CampaignScreen(props: {
   );
 
   const company = <CampCompany campaign={c} tall={tall} onMarket={props.onMarket} onCampaign={props.onCampaign} />;
-  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} />;
+  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onCampaign={props.onCampaign} />;
 
   if (tall)
     return (

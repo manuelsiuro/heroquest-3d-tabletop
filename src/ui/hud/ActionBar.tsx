@@ -1,5 +1,6 @@
 import { cap, monsterName, tr } from '../text';
 import { memo, useRef, useState, type CSSProperties } from 'react';
+import { previewSpell } from '../../engine/combatPreview';
 import { activeHero, beltCount } from '../../engine/queries';
 import { BELT_ITEMS, type BeltItem, type GameState, type SpellId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
@@ -12,6 +13,7 @@ import { manaCost } from '../../engine/mana';
 import { spellDesc } from '../contentText';
 import { SpellArt } from '../forge/spellArt';
 import { ManaCost } from './Mana';
+import { SpellOdds } from './GroundTip';
 import { heroButtons, type ActId, type Btn, type Menu } from './heroButtons';
 
 export const ActionBar = memo(function ActionBar(props: {
@@ -60,6 +62,7 @@ export const ActionBar = memo(function ActionBar(props: {
   const sole = spell && props.mode && !modePicksTile(props.mode) && props.targets.length === 1 ? props.targets[0] : null;
   const soleFoe = sole ? s.monsters.find((m) => m.id === sole) : undefined;
   const soleName = soleFoe ? cap(tr(monsterName(soleFoe))) : sole && sole !== h?.id ? t(`hero.${sole}.name`) : null;
+  const odds = h && spell && soleFoe ? previewSpell(s, h.id, spell, soleFoe.id) : null;
   const pickText = props.mode && modePicksTile(props.mode) ? t('hud.pickTile') : t('hud.pick');
   const shown = h ? heroButtons(s, h, Boolean(props.canUndo)) : [];
 
@@ -79,6 +82,7 @@ export const ActionBar = memo(function ActionBar(props: {
                   {t(`spell.${spell}.name`)} <ManaCost n={manaCost(h, spell)} />
                 </span>
                 {spellDesc(spell)}
+                {odds && <SpellOdds p={odds} />}
                 {!sole && <span className="block text-[#ffcf8a] italic">{pickText}</span>}
               </span>
             </span>

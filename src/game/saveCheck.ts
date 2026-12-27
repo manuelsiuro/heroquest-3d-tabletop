@@ -141,6 +141,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   const m = isRaw(raw.market) ? raw.market : {};
   c.market = { ...m, visit: count(m.visit), sold: strings(m.sold) };
   if (!oneOf(DIFFICULTIES, c.difficulty)) delete c.difficulty;
+  if (!oneOf(DIFFICULTIES, c.easiest)) delete c.easiest;
   if (!isOffer(c.pendingTrinket)) delete c.pendingTrinket;
   if (!oneOf(BLESSING_IDS, c.blessing)) delete c.blessing;
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;

@@ -3,7 +3,7 @@
 
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
-import type { Campaign } from '../engine/campaign';
+import { easiestOf, type Campaign } from '../engine/campaign';
 
 /** What a deed is judged on, once a quest is over and the book is written. */
 export interface DeedFacts {
@@ -45,7 +45,7 @@ export const DEEDS = {
   mender: (f) => heroes(f).some((h) => h.healed >= 10),
   lords: (f) => f.bosses >= 10,
   king: (f) => f.won && f.order === 9,
-  grim_king: (f) => f.won && f.order === 9 && f.end.difficulty === 'grimdark',
+  grim_king: (f) => f.won && f.order === 9 && f.end.difficulty === 'grimdark' && easiestOf(f.campaign) === 'grimdark',
   wayfarers: (f) => (f.campaign.roads?.length ?? 0) >= 6,
   masters: (f) => f.campaign.party.every((h) => (h.talents?.length ?? 0) >= 3),
   purse: (f) => f.campaign.party.reduce((n, h) => n + h.gold, 0) >= 1500,
