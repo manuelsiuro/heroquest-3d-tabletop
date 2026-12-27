@@ -1,6 +1,6 @@
 // Dev preview for props, furniture and decor (dashboard: /dev/#/props, or /dev/props.html?q=low).
 // The front rows and the front wall hold the Deep Vaults' own furniture, decor and treasure (generated floors only).
-import { panel, readout } from './kit/page';
+import { panel } from './kit/page';
 import * as THREE from 'three';
 import { CHEST_KINDS, VALUABLES, type FurnitureType } from '../src/engine/types';
 import { RARE_BELT_ITEMS } from '../src/content/items';
@@ -8,16 +8,15 @@ import { createChestKind, createRareItem, createValuable } from '../src/render/m
 import { createDecor, DECOR_FLOOR, DECOR_FLOOR_ALL, DECOR_WALL, DECOR_WALL_ALL, WALL_DECOR_MOUNT_Y, setDecorQuality } from '../src/render/models/decor';
 import { createAltar, createChest, createDoor, createStairs, createTorch, createTrap } from '../src/render/models/props';
 import { createFurniture } from '../src/render/models/furniture';
-import type { LightAnchor, Prop } from '../src/render/types';
-import { WALL_THICKNESS } from '../src/render/types';
-import { addBoardSlab, addPreviewLights, addWallSegment, createStage, qualitySelect, stagePost, startQuality, syncLight } from './stage';
+import { type AltarProp, type ChestProp, type DoorProp, type LightAnchor, type Prop, WALL_THICKNESS } from '../src/render/types';
+import { addBoardSlab, addPreviewLights, addWallSegment, cameraAt, createStage, qualitySelect, runStage, stagePost, startQuality, syncLight } from './stage';
 
 let quality = startQuality('high');
 
-const { renderer, scene, camera, controls } = createStage(40);
-camera.position.set(0, 15, 17);
-controls.target.set(0, 0.3, 3.6);
-controls.update();
+const stage = createStage(40);
+const { renderer, scene, camera } = stage;
+const view = cameraAt(stage);
+view(0, 15, 17, 0, 0.3, 3.6);
 
 addBoardSlab(scene, 18, 20);
 // Back wall at z = -4.5 with two door gaps (x = -6 and x = -4).
@@ -36,16 +35,16 @@ interface Placed {
   light?: { anchor: LightAnchor; pl: THREE.PointLight };
 }
 let placed: Placed[] = [];
-const doors: Array<ReturnType<typeof createDoor>> = [];
-const chests: Array<ReturnType<typeof createChest> | ReturnType<typeof createChestKind>> = [];
-let altar: ReturnType<typeof createAltar> | null = null;
+const doors: DoorProp[] = [];
+const chests: ChestProp[] = [];
+let altar: AltarProp | null = null;
 
-function place(prop: Prop, x: number, z: number, ry = 0, y = 0) {
+function place<T extends Prop>(prop: T, x: number, z: number, ry = 0, y = 0): T {
   prop.root.position.set(x, y, z);
   prop.root.rotation.y = ry;
   scene.add(prop.root);
   const p: Placed = { prop };
-  const anchor = (prop as Partial<{ light: LightAnchor }>).light;
+  const anchor = prop.light;
   if (anchor) {
     const pl = new THREE.PointLight(anchor.color, anchor.intensity * 3, 4.5, 2);
     syncLight(pl, anchor, prop.root);
@@ -67,8 +66,8 @@ function build() {
   setDecorQuality(quality);
   const q = quality;
   // wall row
-  doors.push(place(createDoor(false, q), -6, WZ) as ReturnType<typeof createDoor>);
-  doors.push(place(createDoor(true, q), -4, WZ) as ReturnType<typeof createDoor>);
+  doors.push(place(createDoor(false, q), -6, WZ));
+  doors.push(place(createDoor(true, q), -4, WZ));
   const face = WZ + WALL_THICKNESS / 2;
   for (const x of [-7.5, -2.5, 3.5, 7.5]) place(createTorch(), x, face, 0, 0.72);
   place(createFurniture('bookcase', 3, 1, 1, q), -1.0, WZ + 0.5);
@@ -95,9 +94,9 @@ function build() {
   place(createFurniture('pillar', 1, 1, 3, q), -6, 0.2);
   place(createFurniture('pillar', 1, 1, 4, q), -5, 0.2);
   place(createFurniture('rubble', 2, 2, 6, q), -3.3, 0.2);
-  chests.push(place(createChest(false, q), -1.4, 0.2, 0.3) as ReturnType<typeof createChest>);
-  chests.push(place(createChest(true, q), -0.4, 0.2, -0.3) as ReturnType<typeof createChest>);
-  altar = place(createAltar(), 1.2, 0.2) as ReturnType<typeof createAltar>;
+  chests.push(place(createChest(false, q), -1.4, 0.2, 0.3));
+  chests.push(place(createChest(true, q), -0.4, 0.2, -0.3));
+  altar = place(createAltar(), 1.2, 0.2);
   place(createStairs(), 3, 0.5);
   place(createTrap('pit'), 4.5, 0.5);
   place(createTrap('spear'), 6, 0.5);
@@ -136,7 +135,7 @@ function build() {
   }
   // the Deep Vaults' treasure: a chest of each kind (a trapped one looks plain), then the
   // valuables and the belt items found down there, shown twice their size as on a loot heap
-  CHEST_KINDS.forEach((kind, i) => chests.push(place(createChestKind(kind, q), -7.5 + i * 1.3, 7.7) as ReturnType<typeof createChestKind>));
+  CHEST_KINDS.forEach((kind, i) => chests.push(place(createChestKind(kind, q), -7.5 + i * 1.3, 7.7)));
   const small = (o: THREE.Object3D, px: number, pz: number) => {
     o.scale.setScalar(2);
     const g = new THREE.Group();
@@ -162,11 +161,7 @@ qualitySelect(ui.section('Render'), quality, (q) => {
 });
 
 const propsDebug = {
-  view(x: number, y: number, z: number, tx = 0, ty = 0.3, tz = 0) {
-    camera.position.set(x, y, z);
-    controls.target.set(tx, ty, tz);
-    controls.update();
-  },
+  view,
   setOpen(v: boolean) {
     openBtn.classList.toggle('is-on', v);
     doors.forEach((d) => d.setOpen(v));
@@ -181,23 +176,15 @@ const propsDebug = {
 };
 Object.assign(window, { propsDebug });
 
-const info = readout();
-let frames = 0;
-// count the whole frame (every post pass), not only the last one
-renderer.info.autoReset = false;
-const clock = new THREE.Timer();
-function frame() {
-  clock.update();
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.getElapsed();
-  for (const p of placed) {
-    p.prop.update?.(dt, t);
-    if (p.light) syncLight(p.light.pl, p.light.anchor, p.prop.root);
-  }
-  controls.update();
-  renderer.info.reset();
-  post.render(dt);
-  if (frames++ % 30 === 0) info(`quality ${quality} · ${placed.length} props · ${renderer.info.render.calls} draw calls · ${renderer.info.render.triangles} triangles`);
-  requestAnimationFrame(frame);
-}
-frame();
+runStage(
+  stage,
+  post,
+  (dt, t) => {
+    for (const p of placed) {
+      p.prop.update?.(dt, t);
+      if (p.light) syncLight(p.light.pl, p.light.anchor, p.prop.root);
+    }
+    return dt;
+  },
+  () => `quality ${quality} · ${placed.length} props`,
+);

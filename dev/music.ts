@@ -269,4 +269,4 @@ $('check').onclick = async () => {
       .join('') +
     '</table></div>';
 };
-(window as unknown as { __checkLoops: typeof checkAll }).__checkLoops = checkAll;
+Object.assign(window, { __checkLoops: checkAll });

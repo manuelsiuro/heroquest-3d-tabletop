@@ -397,16 +397,15 @@ if (first) await show(first);
 
 let paused = false;
 let simT = 0;
-const handles = window as unknown as Record<string, unknown>;
-handles.__show = show;
 /** Play a clip and freeze `t` seconds into it (for screenshots); no clip resumes. */
-handles.__scrub = (a: RigAnim | null, t = 0, yaw = 0) => {
+const scrub = (a: RigAnim | null, t = 0, yaw = 0) => {
   paused = a !== null;
   if (!a || !shown?.rig) return;
   shown.root.rotation.y = yaw;
   shown.rig.play(a);
   for (let k = 0; k < t / 0.02; k++) shown.rig.update(0.02, (simT += 0.02));
 };
+Object.assign(window, { __show: show, __scrub: scrub });
 const info = readout();
 const clock = new THREE.Timer();
 let frames = 0;
