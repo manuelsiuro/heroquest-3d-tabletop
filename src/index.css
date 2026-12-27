@@ -5,18 +5,11 @@
   --font-sans: "Alegreya", Georgia, serif;
   --font-book: "Alegreya", Georgia, serif;
   --color-ink: #0b0a09;
-  --color-coal: #14110e;
-  --color-panel: #1b1612;
-  --color-brass: #c9a66b;
-  --color-brass-hi: #e8cf9f;
   --color-ember: #ff7a2a;
   --color-ember-hi: #ffb347;
   --color-bone: #f1e9dc;
-  --color-ash: #a89c8a;
-  --color-blood: #e0533d;
   --color-moss: #7ccf8a;
   --color-frost: #8fc2ff;
-  --color-arcane: #b48cff;
 }
 
 :root {

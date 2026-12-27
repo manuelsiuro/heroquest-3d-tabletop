@@ -4,7 +4,7 @@ import { questById } from '../src/content/quests';
 import { createGame } from '../src/engine/state';
 import { MusicTracks } from '../src/game/music';
 import { DEFAULTS, mergeSettings } from '../src/game/settings';
-import { ensureLang, isLangLoaded } from '../src/i18n';
+import { ensureLang, t } from '../src/i18n';
 import { bashChoices, doorChoices, useChoices } from '../src/ui/screens/game/disambiguate';
 import { memoryStorage } from './helpers';
 
@@ -171,9 +171,9 @@ describe('Wave 3C: disambiguation, settings & lazy i18n', () => {
     expect(mergeSettings({ tapToConfirm: 'yes' as unknown as boolean }).tapToConfirm).toBe(false);
   });
 
-  it('exposes ensureLang and isLangLoaded for active-locale lazy loading', async () => {
+  it('ensureLang loads the words of another language', async () => {
     await ensureLang('fr');
-    expect(isLangLoaded('en')).toBe(true);
-    expect(isLangLoaded('fr')).toBe(true);
+    expect(t('menu.close', undefined, 'fr')).toBe('Fermer');
+    expect(t('menu.close', undefined, 'en')).toBe('Close');
   });
 });
