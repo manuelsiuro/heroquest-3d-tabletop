@@ -2,8 +2,12 @@
 import { FIRE_IDS, FIRESIDE } from '../src/content/fireside';
 import { TALKS } from '../src/content/world/talks';
 import { fixedText, textHash } from '../src/game/voice';
+import { ensureLang } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { fr } from '../src/i18n/fr';
+
+// (the words as the game shows them, thin spaces and all: a voice is known by their hash)
+await ensureLang('fr');
 
 export interface Line {
   key: string;

@@ -10,8 +10,11 @@ export const LANGS: Lang[] = ['en', 'fr'];
 
 const TABLES: Partial<Record<Lang, Record<Key, string>>> = { en };
 /** French sets a thin space before these signs, and a line never breaks at it. */
-const spaced = (table: Record<Key, string>) =>
-  Object.fromEntries(Object.entries(table).map(([k, s]) => [k, s.replace(/ (?=[:;?!»]|%(?!Key))|(?<=«) /g, '\u202f')])) as Record<Key, string>;
+const spaced = (table: Record<Key, string>) => {
+  // (in place: a scenario writes its own words into this very table)
+  for (const k in table) table[k as Key] = table[k as Key].replace(/ (?=[:;?!»]|%(?!Key))|(?<=«) /g, '\u202f');
+  return table;
+};
 const LOADERS: Partial<Record<Lang, () => Promise<Record<Key, string>>>> = {
   fr: () => import('./fr').then((m) => spaced(m.fr)),
 };

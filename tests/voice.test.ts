@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mergeSettings } from '../src/game/settings';
 import { createVoice, fixedText, textHash, voicePath, type VoiceDeps, type VoiceManifest } from '../src/game/voice';
 import { fr } from '../src/i18n/fr';
+import { ensureLang, t, type Key } from '../src/i18n';
 import { en } from '../src/i18n/en';
 import { questText } from '../src/ui/text';
 import { LINES, roleOf } from '../voice/lines';
@@ -246,6 +247,11 @@ describe('packing', () => {
 });
 
 describe('shipped voices', () => {
+  it('are known by the words as the game shows them, in both languages', async () => {
+    await ensureLang('fr');
+    for (const l of LINES) expect(l.hash, `${l.lang} ${l.key}`).toBe(textHash(t(l.key as Key, undefined, l.lang)));
+  });
+
   const manifest = JSON.parse(readFileSync('public/voice/manifest.json', 'utf8')) as VoiceManifest;
   const tables: Record<string, Record<string, string>> = { en, fr };
 
