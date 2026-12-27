@@ -8,6 +8,7 @@ import {
   OPEN_AIR,
   type Biome,
   type ChestKind,
+  type DoorDef,
   type FurnitureType,
   type HeroClass,
   type KeyColor,
@@ -40,35 +41,6 @@ import {
 } from '../core/catalog';
 import type { DoorPreset, PaintTarget, Selection, ToolId, ToolOptions } from '../core/types';
 
-export const MODEL_PREVIEW_TOOLS: readonly ToolId[] = [
-  'paint',
-  'rect',
-  'shape',
-  'fill',
-  'door',
-  'monster',
-  'chest',
-  'trader',
-  'folk',
-  'scenery',
-  'furniture',
-  'trap',
-  'prop',
-  'terrain',
-  'piece',
-  'key',
-  'start',
-  'exit',
-  'companion',
-  'triggerSpawn',
-];
-
-const MODEL_PREVIEW_SET = new Set<ToolId>(MODEL_PREVIEW_TOOLS);
-
-export function hasModelPreview(tool: ToolId): boolean {
-  return MODEL_PREVIEW_SET.has(tool);
-}
-
 const HERO_LABELS: Record<HeroClass, string> = {
   sellsword: 'Sellsword',
   runesmith: 'Runesmith',
@@ -76,43 +48,50 @@ const HERO_LABELS: Record<HeroClass, string> = {
   arcanist: 'Arcanist',
 };
 
-export type PreviewSpec =
-  | {
-      kind: 'surface';
-      tool: 'paint' | 'rect' | 'fill';
-      target: PaintTarget;
-      theme: Theme;
-      biome: Biome;
-      roomLetter: string;
-      title: string;
-      badge: string;
-    }
-  | {
-      kind: 'shape';
-      shape: RoomShape;
-      w: number;
-      h: number;
-      variant: number;
-      theme: Theme;
-      biome: Biome;
-      title: string;
-      badge: string;
-    }
-  | { kind: 'door'; preset: DoorPreset; lock: KeyColor; title: string; badge: string }
-  | { kind: 'monster'; type: MonsterType; boss: boolean; title: string; badge: string }
-  | { kind: 'chest'; chestKind?: ChestKind; title: string; badge: string }
-  | { kind: 'trader'; trader: TraderId; title: string; badge: string }
-  | { kind: 'folk'; folk: FolkId; title: string; badge: string }
-  | { kind: 'scenery'; def: Required<Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>>; title: string; badge: string }
-  | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3; title: string; badge: string }
-  | { kind: 'trap'; type: TrapType; title: string; badge: string }
-  | { kind: 'prop'; type: PropType; title: string; badge: string }
-  | { kind: 'terrain'; type: Exclude<Terrain, 'bridge'>; brushSize: 1 | 2 | 3; biome: Biome; title: string; badge: string }
-  | { kind: 'piece'; type: PieceType; title: string; badge: string }
-  | { kind: 'key'; color: KeyColor; title: string; badge: string }
-  | { kind: 'start'; hero: HeroClass; slot: 0 | 1 | 2 | 3; title: string; badge: string }
-  | { kind: 'exit'; open: boolean; title: string; badge: string }
-  | { kind: 'companion'; title: string; badge: string };
+/** What the preview shows, and what it is called. */
+export type PreviewSpec = { title: string; badge: string } & (
+  | { kind: 'surface'; target: PaintTarget; theme: Theme; biome: Biome }
+  | { kind: 'shape'; shape: RoomShape; w: number; h: number; variant: number; theme: Theme; biome: Biome }
+  | { kind: 'door'; preset: DoorPreset; lock: KeyColor }
+  | { kind: 'monster'; type: MonsterType; boss: boolean }
+  | { kind: 'chest'; chestKind?: ChestKind }
+  | { kind: 'trader'; trader: TraderId }
+  | { kind: 'folk'; folk: FolkId }
+  | { kind: 'scenery'; def: Required<Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>> }
+  | { kind: 'furniture'; type: FurnitureType; w: number; h: number; rot: 0 | 1 | 2 | 3 }
+  | { kind: 'trap'; type: TrapType }
+  | { kind: 'prop'; type: PropType }
+  | { kind: 'terrain'; type: Exclude<Terrain, 'bridge'>; brushSize: 1 | 2 | 3; biome: Biome }
+  | { kind: 'piece'; type: PieceType }
+  | { kind: 'key'; color: KeyColor }
+  | { kind: 'start'; hero: HeroClass }
+  | { kind: 'exit'; open: boolean }
+  | { kind: 'companion' }
+);
+
+export const isOpenAir = (biome: Biome): boolean => OPEN_AIR.some((b) => b === biome);
+
+// ---------------------------------------------------------------- one kind of thing each
+
+const roomSpec = (theme: Theme, letter: string, biome: Biome, badge = BIOME_CATALOG[biome].label.toUpperCase()): PreviewSpec => ({
+  kind: 'surface', target: 'room', theme, biome, title: `${THEME_CATALOG[theme].label} Room ${letter}`, badge,
+});
+
+function paintSpec(tool: 'paint' | 'rect' | 'fill', { paintTarget: target, roomTheme: theme, roomLetter, brushSize }: ToolOptions, biome: Biome): PreviewSpec {
+  if (target === 'room') return roomSpec(theme, roomLetter, biome, tool === 'paint' ? `${brushSize}×${brushSize}` : undefined);
+  const open = isOpenAir(biome);
+  const [name, badge] = { rock: ['Rock', 'ROCK'], corridor: open ? ['Ground', 'OPEN'] : ['Corridor', 'HALL'], path: ['Path', 'PATH'] }[target];
+  return { kind: 'surface', target, theme, biome, title: `${name} (${BIOME_CATALOG[biome].label})`, badge };
+}
+
+const monsterBadge = (type: MonsterType, boss: boolean, body?: number): string => {
+  const { tier, stats } = MONSTER_CATALOG[type];
+  return boss ? 'BOSS' : tier ? `TIER ${tier}` : `HP ${body ?? stats.body}`;
+};
+
+const monsterSpec = (type: MonsterType, boss: boolean, badge = monsterBadge(type, boss), title = MONSTER_CATALOG[type].label): PreviewSpec => ({ kind: 'monster', type, boss, title, badge });
+
+const chestSpec = (chestKind: ChestKind | undefined, badge: string): PreviewSpec => ({ kind: 'chest', chestKind, title: chestKind ? CHEST_KIND_LABELS[chestKind] : 'Standard Chest', badge });
 
 const traderSpec = (trader: TraderId): PreviewSpec => ({ kind: 'trader', trader, title: TRADER_CATALOG[trader].label, badge: 'trader' });
 
@@ -123,46 +102,41 @@ function scenerySpec(s: Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>): PreviewS
   return { kind: 'scenery', def, title: SCENERY_CATALOG[s.kind].label, badge: `${def.w}×${def.h}` };
 }
 
-export const isOpenAir = (biome: Biome): boolean => OPEN_AIR.some((b) => b === biome);
+const furnitureSpec = (type: FurnitureType, w: number, h: number, rot: 0 | 1 | 2 | 3): PreviewSpec => ({ kind: 'furniture', type, w, h, rot, title: FURNITURE_CATALOG[type].label, badge: `${w}×${h}` });
+
+const trapSpec = (type: TrapType): PreviewSpec => ({ kind: 'trap', type, title: TRAP_CATALOG[type].label, badge: type });
+
+const propSpec = (type: PropType): PreviewSpec => ({ kind: 'prop', type, title: PROP_CATALOG[type].label, badge: type === 'ward_altar' ? 'altar' : 'shrine' });
+
+const pieceSpec = (type: PieceType): PreviewSpec => ({ kind: 'piece', type, title: PIECE_CATALOG[type].label, badge: type });
+
+const keySpec = (color: KeyColor): PreviewSpec => ({ kind: 'key', color, title: KEY_CATALOG[color].label, badge: color });
+
+const startSpec = (slot: 0 | 1 | 2 | 3): PreviewSpec => ({ kind: 'start', hero: HERO_ORDER[slot], title: HERO_LABELS[HERO_ORDER[slot]], badge: `SLOT ${slot + 1}` });
 
 /** Under the open sky the way out is a finger post. */
 const exitSpec = (biome: Biome): PreviewSpec => (isOpenAir(biome) ? { kind: 'exit', open: true, title: 'Finger Post', badge: 'way out' } : { kind: 'exit', open: false, title: 'Exit Stair', badge: 'escape' });
 
+const COMPANION: PreviewSpec = { kind: 'companion', title: 'Companion / Captive', badge: 'npc' };
+
+function doorPreset(d: DoorDef): DoorPreset {
+  if (d.rune) return d.secret ? 'runeSecret' : 'rune';
+  if (d.illusory) return 'illusory';
+  if (d.secret) return 'secret';
+  if (d.portcullis) return 'portcullis';
+  if (d.lock) return 'locked';
+  return d.stuck ? 'stuck' : 'wood';
+}
+
+// ---------------------------------------------------------------- what is shown
+
+/** What the tool in hand would make; null for a tool that makes nothing to look at. */
 export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome = 'gate'): PreviewSpec | null {
   switch (tool) {
     case 'paint':
     case 'rect':
-    case 'fill': {
-      const target = opts.paintTarget;
-      const title =
-        target === 'rock'
-          ? `Rock (${BIOME_CATALOG[biome].label})`
-          : target === 'corridor'
-            ? `${isOpenAir(biome) ? 'Ground' : 'Corridor'} (${BIOME_CATALOG[biome].label})`
-            : target === 'path'
-              ? `Path (${BIOME_CATALOG[biome].label})`
-            : `${THEME_CATALOG[opts.roomTheme].label} Room ${opts.roomLetter}`;
-      const badge =
-        target === 'rock'
-          ? 'ROCK'
-          : target === 'corridor'
-            ? isOpenAir(biome) ? 'OPEN' : 'HALL'
-            : target === 'path'
-              ? 'PATH'
-            : tool === 'paint'
-              ? `${opts.brushSize}×${opts.brushSize}`
-              : BIOME_CATALOG[biome].label.toUpperCase();
-      return {
-        kind: 'surface',
-        tool,
-        target,
-        theme: opts.roomTheme,
-        biome,
-        roomLetter: opts.roomLetter,
-        title,
-        badge,
-      };
-    }
+    case 'fill':
+      return paintSpec(tool, opts, biome);
     case 'shape':
       return {
         kind: 'shape',
@@ -176,181 +150,60 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
         badge: `${opts.shapeW}×${opts.shapeH}`,
       };
     case 'door':
-      return {
-        kind: 'door',
-        preset: opts.doorPreset,
-        lock: opts.doorLock,
-        title: DOOR_PRESET_CATALOG[opts.doorPreset].label,
-        badge: opts.doorPreset === 'locked' ? opts.doorLock : 'door',
-      };
-    case 'monster': {
-      const m = MONSTER_CATALOG[opts.monsterType];
-      return {
-        kind: 'monster',
-        type: opts.monsterType,
-        boss: opts.monsterBoss,
-        title: m.label,
-        badge: opts.monsterBoss ? 'BOSS' : m.tier ? `TIER ${m.tier}` : `HP ${m.stats.body}`,
-      };
-    }
+      return { kind: 'door', preset: opts.doorPreset, lock: opts.doorLock, title: DOOR_PRESET_CATALOG[opts.doorPreset].label, badge: opts.doorPreset === 'locked' ? opts.doorLock : 'door' };
+    case 'monster':
+      return monsterSpec(opts.monsterType, opts.monsterBoss);
     case 'chest':
-      return {
-        kind: 'chest',
-        chestKind: opts.chestKind,
-        title: opts.chestKind ? CHEST_KIND_LABELS[opts.chestKind] : 'Standard Chest',
-        badge: opts.chestKind ?? 'chest',
-      };
+      return chestSpec(opts.chestKind, opts.chestKind ?? 'chest');
     case 'trader':
       return traderSpec(opts.traderType);
     case 'folk':
       return folkSpec(opts.folkId);
     case 'scenery':
       return scenerySpec({ kind: opts.sceneryKind, w: opts.sceneryW, h: opts.sceneryH, face: opts.sceneryFace });
-    case 'furniture': {
-      const f = FURNITURE_CATALOG[opts.furnitureType];
-      return {
-        kind: 'furniture',
-        type: opts.furnitureType,
-        w: opts.furnitureW,
-        h: opts.furnitureH,
-        rot: opts.furnitureRot,
-        title: f.label,
-        badge: `${opts.furnitureW}×${opts.furnitureH}`,
-      };
-    }
+    case 'furniture':
+      return furnitureSpec(opts.furnitureType, opts.furnitureW, opts.furnitureH, opts.furnitureRot);
     case 'trap':
-      return {
-        kind: 'trap',
-        type: opts.trapType,
-        title: TRAP_CATALOG[opts.trapType].label,
-        badge: opts.trapType,
-      };
+      return trapSpec(opts.trapType);
     case 'prop':
-      return {
-        kind: 'prop',
-        type: opts.propType,
-        title: PROP_CATALOG[opts.propType].label,
-        badge: opts.propType === 'ward_altar' ? 'altar' : 'shrine',
-      };
+      return propSpec(opts.propType);
     case 'terrain':
-      return {
-        kind: 'terrain',
-        type: opts.terrainType,
-        brushSize: opts.brushSize,
-        biome,
-        title: TERRAIN_CATALOG[opts.terrainType].label,
-        badge: `${opts.brushSize}×${opts.brushSize}`,
-      };
+      return { kind: 'terrain', type: opts.terrainType, brushSize: opts.brushSize, biome, title: TERRAIN_CATALOG[opts.terrainType].label, badge: `${opts.brushSize}×${opts.brushSize}` };
     case 'piece':
-      return {
-        kind: 'piece',
-        type: opts.pieceType,
-        title: PIECE_CATALOG[opts.pieceType].label,
-        badge: opts.pieceType,
-      };
+      return pieceSpec(opts.pieceType);
     case 'key':
-      return {
-        kind: 'key',
-        color: opts.keyColor,
-        title: KEY_CATALOG[opts.keyColor].label,
-        badge: opts.keyColor,
-      };
-    case 'start': {
-      const hero = HERO_ORDER[opts.startIndex];
-      return {
-        kind: 'start',
-        hero,
-        slot: opts.startIndex,
-        title: HERO_LABELS[hero],
-        badge: `SLOT ${opts.startIndex + 1}`,
-      };
-    }
+      return keySpec(opts.keyColor);
+    case 'start':
+      return startSpec(opts.startIndex);
     case 'exit':
       return exitSpec(biome);
     case 'companion':
-      return {
-        kind: 'companion',
-        title: 'Companion / Captive',
-        badge: 'npc',
-      };
-    case 'triggerSpawn': {
-      const m = MONSTER_CATALOG[opts.monsterType];
-      return {
-        kind: 'monster',
-        type: opts.monsterType,
-        boss: false,
-        title: `${m.label} (Wave)`,
-        badge: 'SPAWN',
-      };
-    }
+      return COMPANION;
+    case 'triggerSpawn':
+      return monsterSpec(opts.monsterType, false, 'SPAWN', `${MONSTER_CATALOG[opts.monsterType].label} (Wave)`);
     default:
       return null;
   }
 }
 
+/** The object selected; `who` says what the chapter calls a villager. */
 export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | null, who?: (folk: FolkId) => string): PreviewSpec | null {
-  if (!sel || sel.kind === 'none' || sel.kind === 'tile') return null;
-  switch (sel.kind) {
-    case 'room': {
-      const theme = quest.themes[sel.letter] ?? 'hall';
-      return {
-        kind: 'surface',
-        tool: 'fill',
-        target: 'room',
-        theme,
-        biome: quest.biome,
-        roomLetter: sel.letter,
-        title: `${THEME_CATALOG[theme].label} Room ${sel.letter}`,
-        badge: BIOME_CATALOG[quest.biome].label.toUpperCase(),
-      };
-    }
+  switch (sel?.kind) {
+    case 'room':
+      return roomSpec(quest.themes[sel.letter] ?? 'hall', sel.letter, quest.biome);
     case 'door': {
       const d = quest.doors[sel.index];
       if (!d) return null;
-      const preset: DoorPreset = d.rune && d.secret
-        ? 'runeSecret'
-        : d.rune
-          ? 'rune'
-          : d.illusory
-            ? 'illusory'
-            : d.secret
-              ? 'secret'
-              : d.portcullis
-                ? 'portcullis'
-                : d.lock
-                  ? 'locked'
-                  : d.stuck
-                    ? 'stuck'
-                    : 'wood';
-      return {
-        kind: 'door',
-        preset,
-        lock: d.lock ?? 'iron',
-        title: `${DOOR_PRESET_CATALOG[preset].label} (d${sel.index + 1})`,
-        badge: d.lock ?? preset,
-      };
+      const preset = doorPreset(d);
+      return { kind: 'door', preset, lock: d.lock ?? 'iron', title: `${DOOR_PRESET_CATALOG[preset].label} (d${sel.index + 1})`, badge: d.lock ?? preset };
     }
     case 'monster': {
       const m = quest.monsters[sel.index];
-      if (!m) return null;
-      const meta = MONSTER_CATALOG[m.type];
-      return {
-        kind: 'monster',
-        type: m.type,
-        boss: Boolean(m.boss),
-        title: meta.label,
-        badge: m.boss ? 'BOSS' : meta.tier ? `TIER ${meta.tier}` : `HP ${m.body ?? meta.stats.body}`,
-      };
+      return m ? monsterSpec(m.type, Boolean(m.boss), monsterBadge(m.type, Boolean(m.boss), m.body)) : null;
     }
     case 'chest': {
       const c = quest.chests[sel.index];
-      if (!c) return null;
-      return {
-        kind: 'chest',
-        chestKind: c.kind,
-        title: c.kind ? CHEST_KIND_LABELS[c.kind] : 'Standard Chest',
-        badge: c.relic ? 'RELIC' : `${c.gold}g`,
-      };
+      return c ? chestSpec(c.kind, c.relic ? 'RELIC' : `${c.gold}g`) : null;
     }
     case 'trader': {
       const t = quest.traders?.[sel.index];
@@ -366,91 +219,41 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
     }
     case 'furniture': {
       const f = quest.furniture[sel.index];
-      if (!f) return null;
-      const fw = f.w ?? 1;
-      const fh = f.h ?? 1;
-      return {
-        kind: 'furniture',
-        type: f.type,
-        w: fw,
-        h: fh,
-        rot: f.rot ?? 0,
-        title: FURNITURE_CATALOG[f.type].label,
-        badge: `${fw}×${fh}`,
-      };
+      return f ? furnitureSpec(f.type, f.w ?? 1, f.h ?? 1, f.rot ?? 0) : null;
     }
     case 'trap': {
       const t = quest.traps[sel.index];
-      if (!t) return null;
-      return {
-        kind: 'trap',
-        type: t.type,
-        title: TRAP_CATALOG[t.type].label,
-        badge: t.type,
-      };
+      return t ? trapSpec(t.type) : null;
     }
     case 'prop': {
       const p = quest.props?.[sel.index];
-      if (!p) return null;
-      return {
-        kind: 'prop',
-        type: p.type,
-        title: PROP_CATALOG[p.type].label,
-        badge: p.type === 'ward_altar' ? 'altar' : 'shrine',
-      };
+      return p ? propSpec(p.type) : null;
     }
     case 'piece': {
       const p = quest.pieces?.[sel.index];
-      if (!p) return null;
-      return {
-        kind: 'piece',
-        type: p.type,
-        title: PIECE_CATALOG[p.type].label,
-        badge: p.type,
-      };
+      return p ? pieceSpec(p.type) : null;
     }
     case 'key': {
       const k = quest.keys?.[sel.index];
-      if (!k) return null;
-      return {
-        kind: 'key',
-        color: k.key,
-        title: KEY_CATALOG[k.key].label,
-        badge: k.key,
-      };
+      return k ? keySpec(k.key) : null;
     }
-    case 'start': {
-      const slot = Math.min(3, Math.max(0, sel.index)) as 0 | 1 | 2 | 3;
-      const hero = HERO_ORDER[slot];
-      return {
-        kind: 'start',
-        hero,
-        slot,
-        title: HERO_LABELS[hero],
-        badge: `SLOT ${slot + 1}`,
-      };
-    }
+    case 'start':
+      return startSpec(Math.min(3, Math.max(0, sel.index)) as 0 | 1 | 2 | 3);
     case 'exit':
       return exitSpec(quest.biome);
     case 'companion':
-      return { kind: 'companion', title: 'Companion / Captive', badge: 'npc' };
+      return COMPANION;
     case 'trigger': {
       const tr = quest.triggers?.[sel.index];
       const first = tr?.spawn[0];
-      if (!tr || !first) return null;
-      return {
-        kind: 'monster',
-        type: first.type,
-        boss: false,
-        title: `${tr.id} (${MONSTER_CATALOG[first.type].label})`,
-        badge: 'TRIGGER',
-      };
+      return first ? monsterSpec(first.type, false, 'TRIGGER', `${tr.id} (${MONSTER_CATALOG[first.type].label})`) : null;
     }
     default:
       return null;
   }
 }
 
+/** The same for two specs that show the same model. */
 export function previewSpecKey(spec: PreviewSpec): string {
   switch (spec.kind) {
     case 'surface':
