@@ -73,11 +73,11 @@ const STRENGTH = [1.8, 2.2, 2.5];
 /** No foe's attack is raised past this, by depth. */
 const MAX_ATK = [6, 7, 7];
 const EDGE: Record<WildKind, number[]> = {
-  break: [2.3, 2.8, 1.7, 2.5, 1.8, 2.8, 2, 2.1, 2.9],
-  hold: [2.1, 2.2, 1.1, 1.5, 1.8, 2.3, 1.1, 0.7, 1],
-  slay: [1.5, 1.9, 0.8, 1.8, 2, 3, 1.7, 1.4, 2.5],
-  rescue: [2.2, 3.1, 1.9, 2.7, 2.2, 3, 2.6, 2.3, 2.8],
-  toll: [2.7, 3.2, 1.8, 2.6, 2.3, 3, 2.8, 2, 3.1],
+  break: [2.6, 3.1, 2, 2.8, 2.1, 3.1, 2.3, 2.4, 3.2],
+  hold: [2.4, 2.5, 1.4, 1.8, 2.1, 2.6, 1.4, 1, 1.3],
+  slay: [1.8, 2.2, 1.1, 2.1, 2.3, 3.3, 2, 1.7, 2.8],
+  rescue: [2.5, 3.4, 2.2, 3, 2.5, 3.3, 2.9, 2.6, 3.1],
+  toll: [3, 3.5, 2.1, 2.9, 2.6, 3.3, 3.1, 2.3, 3.4],
 };
 
 /** The leader's Body, attack and defence more than his kind's, by level: he answers how far the company has come. */

@@ -1,6 +1,7 @@
 import { maxMana } from '../../engine/mana';
 import { canCast, heroSpells, spellTargets } from '../../engine/spells';
-import { activeHero, adjacentDoors, boardOfState, canAct, canSearchTraps, canSearchTreasure, visibleOf } from '../../engine/queries';
+import { activeHero, adjacentDoors, attackTargets, boardOfState, canAct, canSearchTraps, canSearchTreasure, foesInSight, visibleOf } from '../../engine/queries';
+import { guardBlock } from '../../engine/guard';
 import { canTravel, disarmer } from '../../engine/travel';
 import type { GameEvent, GameState } from '../../engine/types';
 import { keyLabel, t, useLang } from '../../i18n';
@@ -40,6 +41,8 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
     case 'card':
     case 'empty':
       return coachDone(c, 'treasure');
+    case 'guard':
+      return coachDone(c, 'guard');
     case 'disarm':
       return coachDone(c, 'disarm');
     case 'found':
@@ -48,6 +51,13 @@ export function advanceCoach(c: CoachState, e: GameEvent): CoachState {
     default:
       return c;
   }
+}
+
+/** The first good moment to stand guard: foes in sight, an action left, no step left to take and nothing in reach. */
+export function guardMoment(s: GameState): boolean {
+  if (s.phase !== 'heroes') return false;
+  const h = activeHero(s);
+  return !guardBlock(s, h) && foesInSight(s) && h.turn.rolled != null && h.turn.moveLeft === 0 && !attackTargets(s, h).length;
 }
 
 /** The tutorial tip that fits the moment, or null. Tips retire once the player has done the thing. */
@@ -73,6 +83,7 @@ export function coachTip(s: GameState, c: CoachState, touch = false): string | n
   if (s.heroes.some((x) => x.downed !== undefined)) return 'fallen';
   // a caster with a foe in sight: what the blue gems are, until a first spell is cast
   if (foes && !done('spell') && canAct(s, h) && heroSpells(h).some((sp) => !canCast(s, h, sp.id) && spellTargets(s, h, sp.id).length)) return 'spell';
+  if (!done('guard') && guardMoment(s)) return 'guard';
   if (foes && !done('attack')) return 'attack';
   if (!done('roll') && h.turn.rolled == null) return 'roll';
   if (!done('move') && adjacentDoors(s, h).length) return 'door';

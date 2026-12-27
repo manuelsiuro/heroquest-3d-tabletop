@@ -18,6 +18,7 @@ import { newCampaign, finishQuest } from '../src/engine/campaign';
 import { receiveFind } from '../src/engine/finds/carry';
 import { canUseFind, findTargets, useRule } from '../src/engine/finds/targets';
 import { gainOptions, pendingPicks } from '../src/engine/growth';
+import { guardBlock } from '../src/engine/guard';
 import { buyError, sellable } from '../src/engine/market';
 import {
   activeHero, adjacentDoors, attackTargets, bashTargets, beltTargets, boardOfState, canDrink, canSearchTraps, canSearchTreasure, canUse, canUseSkill, disarmable, holyWaterTargets,
@@ -50,6 +51,7 @@ function legalActions(s: GameState, r: Rand): Action[][] {
   add([...reachable(s, h.id).keys()].map((i) => ({ a: 'move', ...xy(i) })));
   add(adjacentDoors(s, h).map((id) => ({ a: 'door', id })));
   add(bashTargets(s, h).map((id) => ({ a: 'bash', id })));
+  if (!guardBlock(s, h)) add([{ a: 'guard' }]);
   add([...attackTargets(s, h).map((m) => m.id), ...pieceTargets(s, h)].map((target) => ({ a: 'attack', target })));
   /** One action for each thing it may be aimed at. */
   const aimed = (kind: 'self' | 'foe' | 'ally' | 'tile', targets: string[]) =>
@@ -92,7 +94,7 @@ const gearActions = (s: GameState, h: HeroState): Action[] => {
 };
 
 /** How often a kind of action is drawn; one that ends the turn or only shuffles gear, seldom. */
-const WEIGHT: Partial<Record<Action['a'], number>> = { end: 0.4, select: 0.3, move: 5, door: 6, roll: 6, attack: 6, interact: 4, travel: 0.8, wearFind: 0.2, depart: 0.02 };
+const WEIGHT: Partial<Record<Action['a'], number>> = { end: 0.4, select: 0.3, move: 5, door: 6, roll: 6, attack: 6, interact: 4, travel: 0.8, wearFind: 0.2, depart: 0.02, guard: 0.5 };
 
 export function randomAction(s: GameState, r: Rand): Action | null {
   const kinds = legalActions(s, r);

@@ -1,4 +1,5 @@
 // A find's rule in words, every number taken from the rule itself (content/finds).
+import { TOGETHER } from '../content/guard';
 import { FINDS, type FindId } from '../content/finds/finds';
 import type { Powers, UseRule, UseStep } from '../content/finds/powers';
 import type { PowerPart } from '../engine/finds/compare';
@@ -13,7 +14,7 @@ export function powerText([k, v]: PowerPart): string {
   if (k === 'school') return t('power.school', { school: t(`school.${v[0]}`), n: v[1] });
   if (typeof v !== 'number') return t(`power.${k}`);
   // a weight has its own sign
-  return t(v < 0 ? `power.${k}.less` : `power.${k}`, { n: Math.abs(v) });
+  return t(v < 0 ? `power.${k}.less` : `power.${k}`, { n: Math.abs(v), most: TOGETHER.most });
 }
 
 const powerLines = (p: Powers): string[] => (Object.entries(p) as PowerPart[]).map(powerText);

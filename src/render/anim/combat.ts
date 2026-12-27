@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import type { Actor, GameEvent, HeroSkillId, MonsterType, WeaponId } from '../../engine/types';
 import { countBlocks, countHits } from '../../engine/dice';
 import { SPELLS } from '../../content/spells';
+import { holdsOn } from '../../engine/guard';
 import { heroById, monsterById } from '../../engine/queries';
 import { SPELL_FX } from '../fx/spellTable';
 import { phaseKey, t } from '../../i18n';
@@ -141,6 +142,32 @@ export const combat = {
       world.floatText(world.head(to), e.hits ? t('misc.blocked') : t('misc.miss'), TEXT.blocked);
     }
     await pause(0.35);
+  },
+
+  // a hero takes their stance; it shows until it is spent or broken
+  guard: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `hero:${e.hero}` as const;
+    hooks.sound('guard');
+    world.setGuard(key, true);
+    world.floatText(world.head(key), t('fx.guard'), TEXT.buff, true);
+    await pause(0.45);
+  },
+
+  // a foe walks into a hero's guard: the view goes there if it is out of sight, a word over the guard, then their blow
+  guardMeets: async (e, cx) => {
+    const { world, hooks, pause, sh } = cx;
+    const key = `hero:${e.hero}` as const;
+    const foe = `monster:${e.id}` as const;
+    const at = world.tileOf(foe);
+    world.keepInView(foe);
+    if (at) world.face(key, at[0], at[1]);
+    const h = heroById(sh, e.hero);
+    if (!h || !holdsOn(h)) world.setGuard(key, false);
+    hooks.sound('guard');
+    world.floatText(world.head(key), t(e.ranged ? 'fx.guard.shoots' : `fx.guard.${e.stop ?? 'stopped'}`), TEXT.buff, true);
+    if (e.stop) world.fx.burst('dust', world.chest(foe));
+    await pause(0.4);
   },
 
   damage: async (e, cx) => {

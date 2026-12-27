@@ -228,6 +228,7 @@ export function mendGame(s: GameState): GameState {
     const most = maxMana(h);
     h.mana = isNum(h.mana) ? Math.max(0, Math.min(most, h.mana)) : most;
     delete (h as unknown as Raw).usedSpells;
+    if (h.guard && !isNum(h.guard.at)) delete h.guard;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
   return { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };

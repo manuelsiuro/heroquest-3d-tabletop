@@ -98,6 +98,8 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   attack: (sh, e) => {
     if (e.to.kind === 'monster' && e.damage > 0) unhide(sh, e.to.id);
   },
+  guard: null,
+  guardMeets: null,
   damage: (sh, e) => {
     if (e.to.kind === 'monster') unhide(sh, e.to.id);
   },
@@ -348,7 +350,12 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   findPower: null,
   findFoe: null,
   findSave: null,
-  warp: (sh, e) => moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y),
+  // (what held the hero stays behind)
+  warp: (sh, e) => {
+    moveTo(sh, { kind: 'hero', id: e.hero }, e.x, e.y);
+    const h = heroById(sh, e.hero);
+    if (h) delete h.webbed;
+  },
   ail: null,
   trait: null,
   signature: null,

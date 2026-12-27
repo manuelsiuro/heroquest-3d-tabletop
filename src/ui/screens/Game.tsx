@@ -4,13 +4,14 @@ import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
+import { guardShoots } from '../../engine/guard';
 import { unread } from '../../engine/logbook';
 import { activeHero, beltCount, boardOfState, reachable } from '../../engine/queries';
 import { disarmer } from '../../engine/travel';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import type { QuestSave, QuestStore } from '../../game/saves';
-import { useSettings } from '../../game/settings';
+import { updateSettings, useSettings } from '../../game/settings';
 import { t, useLang } from '../../i18n';
 import type { CameraView, PickResult } from '../../render/scene/world';
 import { ActionBar } from '../hud/ActionBar';
@@ -18,7 +19,7 @@ import type { Menu } from '../hud/heroButtons';
 import { Banner } from '../hud/Banner';
 import { Bubble } from '../hud/Bubble';
 import { Chronicle } from '../hud/Chronicle';
-import { advanceCoach, Coach, coachDone, coachTip, type CoachState } from '../hud/Coach';
+import { advanceCoach, Coach, coachDone, coachTip, guardMoment, type CoachState } from '../hud/Coach';
 import { AskBar, ConfirmBar } from '../hud/ConfirmBar';
 import { EventCard } from '../hud/EventCard';
 import { FolkNames, nearestFolk } from '../hud/FolkNames';
@@ -33,6 +34,7 @@ import { ChoiceBar } from './game/ChoiceBar';
 import type { DisambigOption } from './game/disambiguate';
 import { GamePanels } from './game/GamePanels';
 import { nextSpot } from './game/goal';
+import { mayGuard } from './game/leftUndone';
 import { modeAction, modeTargets, type Mode } from './game/modes';
 import { startTableAudio } from './game/tableAudio';
 import { useBoardHighlights } from './game/useBoardHighlights';
@@ -76,11 +78,15 @@ export function Game(props: {
   const [groundTip, setGroundTip] = useState<GroundTipAt | null>(null);
   /** Ending the turn waits for a yes: what the hero could still do (an i18n key). */
   const [endConfirm, setEndConfirm] = useState<string | null>(null);
+  /** Standing guard waits for a yes, its tiles lit on the board. */
+  const [guarding, setGuarding] = useState(false);
   const [choices, setChoices] = useState<DisambigOption[] | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingMove | null>(null);
   const [view, setView] = useState(0);
   const [chronicleOpen, setChronicleOpen] = useState(() => window.innerWidth >= 1536);
-  const [coach, setCoach] = useState<CoachState>({ done: [], hidden: !settings.coach });
+  const [coach, setCoach] = useState<CoachState>({ done: settings.guardTold ? ['guard'] : [], hidden: !settings.coach });
+  /** The lesson about standing guard was on screen: the end of the round retires it for good. */
+  const guardLesson = useRef(false);
   const short = useShort();
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -116,6 +122,7 @@ export function Game(props: {
     tray,
     onOrder: () => {
       setEndConfirm(null);
+      setGuarding(false);
       setChoices(null);
       setPendingMove(null);
       setGroundTip(null);
@@ -124,7 +131,10 @@ export function Game(props: {
       setMode(null);
       setBarMenu(null);
     },
-    onEvent: (e) => setCoach((c) => advanceCoach(c, e)),
+    onEvent: (e) => {
+      setCoach((c) => advanceCoach(c, e));
+      if (!settingsRef.current.guardTold && (e.t === 'guard' || (e.t === 'phase' && guardLesson.current))) updateSettings({ guardTold: true });
+    },
     onOver: props.onOver,
     onEnd: props.onEnd,
   });
@@ -148,7 +158,7 @@ export function Game(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intro]);
   const targets = useMemo((): string[] => (h && mode ? modeTargets(s, h, mode) : []), [s, h, mode]);
-  useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove?.tile ?? hover, busy });
+  useBoardHighlights(world, { s, h, reach, mode, targets, hover: pendingMove?.tile ?? (groundTip?.strike ? groundTip.tile : hover), guarding, busy });
 
   // what the foes in sight mean to do, over their heads and on the hero cards
   const plans = useMemo(() => (settings.plans && !busy ? foePlans(s) : NO_PLANS), [s, busy, settings.plans]);
@@ -208,7 +218,7 @@ export function Game(props: {
     leaveMode,
     meet: panels.meet,
   });
-  const orders = useOrders(table, { setMode, setChoices, endConfirm, setEndConfirm, openTrade: panels.openTrade, openTalk: panels.openTalk, strike });
+  const orders = useOrders(table, { setMode, setChoices, endConfirm, setEndConfirm, guarding, setGuarding, openTrade: panels.openTrade, openTalk: panels.openTalk, strike });
   fromBoard.current = { onPick, say: table.showToast };
 
   // the open list as the player sees it (the belt shows only with something in it)
@@ -231,6 +241,7 @@ export function Game(props: {
       if (table.travelling()) return stopTravel();
       if (choices) setChoices(null);
       else if (endConfirm) setEndConfirm(null);
+      else if (guarding) setGuarding(false);
       else if (pendingMove) setPendingMove(null);
       else if (groundTip?.strike) setGroundTip(null);
       else if (listShown) setBarMenu(null);
@@ -243,8 +254,10 @@ export function Game(props: {
 
   const { banner, bark, eventCard, toast, diceCaption, foesTurn } = feedback;
   /** A question stands over the action bar. */
-  const asking = Boolean(endConfirm || choices || pendingMove || groundTip?.strike);
-  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
+  const asking = Boolean(endConfirm || guarding || choices || pendingMove || groundTip?.strike);
+  // the lessons belong to the first quest; Guard's comes once, wherever its moment does
+  const tip = coach.hidden || !settings.coach || intro ? null : quest.tutorial ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
+  if (tip === 'guard') guardLesson.current = true;
 
   return (
     <div ref={rootRef} className="relative h-full w-full overflow-hidden bg-ink select-none" {...pointerProps}>
@@ -315,7 +328,11 @@ export function Game(props: {
             setEndConfirm(null);
             void dispatch({ a: 'end' });
           }}
+          other={mayGuard(s, h) ? { label: t('act.guard'), icon: 'guard', onClick: () => orders.act('guard') } : undefined}
         />
+      )}
+      {guarding && h && !busy && (
+        <ConfirmBar text={t(guardShoots(h) ? 'hud.guardAsk.shoot' : 'hud.guardAsk', { hero: t(`hero.${h.id}.name`) })} yes={t('act.guard')} no={t('hud.cancel')} onNo={() => setGuarding(false)} onYes={() => orders.act('guard')} />
       )}
 
       {/* (a question over the action bar and the foes' turn come before any lesson) */}

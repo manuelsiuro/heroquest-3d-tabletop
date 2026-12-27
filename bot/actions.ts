@@ -43,6 +43,8 @@ import { heldWarden, openSidequests, relicSearch, vaultChest } from './sidequest
 
 /** The bot kindles a brazier it touches once dread is at least this. */
 const KINDLE_AT = 5;
+/** The bot stands guard with an awake foe this near (in squares). */
+const GUARD_AT = 12;
 
 /** What the hero to act sees: each try reads this and acts on the game, at most once with success. */
 interface Look {
@@ -274,6 +276,18 @@ const spendItems: Try = ({ run, s, h, spare }) => {
   if (!canUse(s, h, 'bull_tonic') && s.monsters.some((m) => monsterVisible(s, visibleOf(s), m)) && act(run, { a: 'use', item: 'bull_tonic' })) return true;
   return false;
 };
+
+/** With nothing better done and a foe near enough to come: stands guard, which ends the hero's turn. */
+export function standGuard(run: BotRun): boolean {
+  const s = run.state;
+  if (s.phase !== 'heroes') return false;
+  const h = activeHero(s);
+  if (h.turn.acted || s.collapse) return false;
+  const spare = heldWarden(s)?.id;
+  const vis = visibleOf(s);
+  const coming = s.monsters.some((m) => m.id !== spare && m.aware && monsterVisible(s, vis, m) && Math.abs(m.x - h.x) + Math.abs(m.y - h.y) <= GUARD_AT);
+  return coming && act(run, { a: 'guard' });
+}
 
 /** Opens a chest, or searches the room. */
 const search: Try = ({ run, s, h, inter }) => {

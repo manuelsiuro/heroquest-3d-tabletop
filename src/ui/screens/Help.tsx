@@ -2,6 +2,7 @@ import { ManaCost } from '../hud/Mana';
 import { useState, type ReactElement } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
 import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
+import { GUARD, TOGETHER } from '../../content/guard';
 import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
 import { BELT_NUMBERS } from '../../content/items';
@@ -189,6 +190,8 @@ function Combat() {
         ))}
       </div>
       <Section title={t('help.melee.title')} body={t('help.melee.body')} />
+      <Section title={t('help.together.title')} body={t('help.together.body', { n: TOGETHER.dice, max: TOGETHER.most })} />
+      <Section title={t('help.guard.title')} body={t('help.guard.body', { n: GUARD.range, slow: GUARD.bossSlow })} />
       <Section title={t('help.plans.title')} body={t('help.plans.body')} />
       <Section title={t('help.body.title')} body={t('help.body.body', { n: DOWNED.body })} />
       <Section title={t('help.crit.title')} body={t('help.crit.body', { n: CRIT_BONUS })} />

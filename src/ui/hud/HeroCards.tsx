@@ -36,6 +36,8 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
           ? t('hud.fallen')
           : h.escaped
             ? t('hud.escaped')
+            : h.guard
+            ? t('hud.onGuard')
             : h.turn.done
               ? t('hud.done')
               : steps

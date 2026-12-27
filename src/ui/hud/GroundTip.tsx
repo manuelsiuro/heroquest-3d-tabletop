@@ -5,10 +5,11 @@ import { placeTip } from '../screens/game/placeTip';
 import { COLLAPSE } from '../../content/collapse';
 import { moveOf } from '../../content/bosses';
 import { EVENTS } from '../../content/events';
+import { TOGETHER } from '../../content/guard';
 import { unheardFrom } from '../../engine/talk';
 import type { FoePlan } from '../../engine/ai';
 import { MONSTERS, isCreature } from '../../content/monsters';
-import { previewAttack, previewSpell, type SpellPreview } from '../../engine/combatPreview';
+import { previewAttack, previewMet, previewSpell, type SpellPreview } from '../../engine/combatPreview';
 import { attackTargets, boardOfState, canAct, folkOf, monsterVisible, terrainOf, visibleOf } from '../../engine/queries';
 import type { GameState, PieceState, SpellId } from '../../engine/types';
 import { hasKey, t } from '../../i18n';
@@ -142,6 +143,7 @@ export function GroundTip({
     foe && active && !spell && canAct(s, active) && attackTargets(s, active).some((m) => m.id === foe.id)
       ? previewAttack(s, active.id, foe.id)
       : null;
+  const metOdds = foe && plan?.met ? previewMet(s, foe.id, plan.met) : null;
   const strike = atkPrev && tip.strike;
   const speed = foe ? MONSTERS[foe.type].speed : 0;
   const scale = uiScale();
@@ -171,6 +173,7 @@ export function GroundTip({
           {atkPrev && (
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-sm bg-[#2d1a0e]/90 px-2 py-1 text-[0.74rem] text-[#ffe1a6] shadow-[0_0_0_1px_rgba(201,166,107,0.35)]">
               <span className="font-bold">{atkPrev.atkDice}⚔ vs {atkPrev.defDice}⛨</span>
+              {atkPrev.beside && <span className="font-bold text-[#a6efaf]">{t('preview.together', { n: TOGETHER.dice, hero: t(`hero.${atkPrev.beside}.name`) })}</span>}
               <span>{t('preview.avg', { n: atkPrev.avgDamage.toFixed(1) })}</span>
               <span>{t('preview.crit', { n: Math.round(atkPrev.critChance * 100) })}</span>
               <span>{t('preview.kill', { n: Math.round(atkPrev.killChance * 100) })}</span>
@@ -181,6 +184,15 @@ export function GroundTip({
             <span className="mt-1 flex items-center gap-1.5 text-[#ffb08c]">
               <Icon name="eye" size={13} className="shrink-0" />
               {t(plan.kind === 'power' && !plan.hero ? 'plan.powerAll' : `plan.${plan.kind}`, { hero: plan.hero ? t(`hero.${plan.hero}.name`) : '' })}
+            </span>
+          )}
+          {plan?.met && (
+            <span className="mt-1 flex items-start gap-1.5 text-[#a8d4ff]">
+              <Icon name="guard" size={13} className="mt-0.5 shrink-0" />
+              <span>
+                {t(plan.met.ranged ? 'plan.met.shoots' : plan.met.stops ? 'plan.met.stops' : 'plan.met.slows', { hero: t(`hero.${plan.met.by}.name`) })}
+                {metOdds && ` ${metOdds.atkDice}⚔ vs ${metOdds.defDice}⛨ · ${t('preview.kill', { n: Math.round(metOdds.killChance * 100) })}`}
+              </span>
             </span>
           )}
           {foe.elite && (

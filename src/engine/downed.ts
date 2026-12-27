@@ -22,6 +22,7 @@ export function goDown(ctx: Ctx, h: HeroState) {
   const rounds = Math.max(1, DIFFICULTY_DEFS[difficultyOf(ctx.s.difficulty)].downRounds + mercy - (h.falls ?? 0));
   h.falls = (h.falls ?? 0) + 1;
   h.alive = false;
+  delete h.guard;
   // (on the heroes' turn the round under way is the first of them)
   h.downed = ctx.s.round + rounds - (ctx.s.phase === 'heroes' ? 1 : 0);
   ctx.ev.push({ t: 'down', hero: h.id, rounds });
