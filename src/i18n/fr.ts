@@ -2276,6 +2276,8 @@ const raw: Record<Key, string> = {
   'tip.talk': 'Parle au villageois à côté de toi (gratuit).',
   'tip.depart': 'Toute la compagnie retourne à la carte.',
   'tip.folk': '{title}. Approche-toi pour lui parler.',
+  'tip.folkPlain': 'Approche-toi pour lui parler.',
+  'talk.none': 'On vous salue d’un signe de tête, sans rien avoir à vous dire.',
   'map.folk': 'villageois',
   'err.noFolk': 'Cette personne n’a rien à répondre.',
   'help.key.talk': 'Parler au villageois à côté de toi',

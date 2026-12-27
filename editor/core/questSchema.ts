@@ -8,6 +8,7 @@ import { FINDS, type FindId } from '../../src/content/finds/finds';
 import { ITEMS } from '../../src/content/items';
 import { MONSTERS } from '../../src/content/monsters';
 import { TRADERS } from '../../src/content/traders';
+import { FOLK_IDS } from '../../src/content/world/folk';
 import { BIOMES, CHEST_KINDS, ELITE_TRAITS, KEY_COLORS, PIECE_TYPES, ROOM_SHAPES, SIDEQUEST_KINDS, TERRAINS, VALUABLES } from '../../src/engine/types';
 import { ALL_FURNITURE, ALL_PROPS, ALL_THEMES, ALL_TRAPS, MAP_MAX } from './types';
 
@@ -81,6 +82,36 @@ const TRIGGER_TIMES: Record<string, Check> = {
 /** One of the shapes above, told by its `kind`. */
 const byKind = (kinds: Record<string, Check>): Check => (v, what) =>
   !isRaw(v) ? `${what} must be an object` : (keyOf(kinds)(v.kind, what) ?? kinds[v.kind as string](v, what));
+
+const condition = optional(fields({ has: optional(list(name)), not: optional(list(name)) }));
+const talkNode = fields({
+  id: name,
+  when: condition,
+  sub: optional(onlyTrue),
+  replies: list(fields({
+    id: name,
+    when: condition,
+    facts: optional(list(name)),
+    gold: optional(whole(1)),
+    cost: optional(whole(1)),
+    items: consumables,
+    to: optional(name),
+    bye: optional(onlyTrue),
+  }), 'answer'),
+});
+/** A quest's own conversations: by villager, each of their lines under an id of its own. */
+const talks: Check = (v, what) => {
+  if (!isRaw(v)) return `${what} must be a table`;
+  for (const [folk, nodes] of Object.entries(v)) {
+    const at = `${what} ${folk}`;
+    const bad = among(FOLK_IDS)(folk, `${what}, villager`) ?? list(talkNode, `${at}: line`)(nodes, at);
+    if (bad) return bad;
+    const ids = (nodes as Array<{ id: string }>).map((n) => n.id);
+    const twice = ids.find((id, i) => ids.indexOf(id) !== i);
+    if (twice !== undefined) return `${at}: two lines are named ${shown(twice)}`;
+  }
+  return null;
+};
 
 function mapError(map: unknown): string | null {
   if (!Array.isArray(map) || !map.every((row) => typeof row === 'string')) return 'map must be a list of rows of text';
@@ -191,5 +222,6 @@ export function questError(q: Raw): string | null {
     prize: optional((v, what) => (v === 'random' ? null : keyOf(FINDS)(v, what))),
     rune: optional(rune),
     traders: optional(list(fields({ ...at, trader: keyOf(TRADERS) }), 'trader')),
+    talks: optional(talks),
   })(q, '');
 }

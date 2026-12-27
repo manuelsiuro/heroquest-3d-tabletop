@@ -3,11 +3,13 @@
 // or the player's campaign save. Pure data imports only (no editor/ui or src/dev leaks).
 
 import { getBundledScenarios, isBundledCopy } from '../../editor/core/bundledScenarios';
+import { chapterTexts, isBlank, talkKeys } from '../../editor/core/chapterTexts';
 import { parseScenarioObject } from '../../editor/core/parseScenario';
 import { EDITOR_KEYS } from '../../editor/core/storage';
 import type { ScenarioPack } from '../../editor/core/types';
-import { hasKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
+import { isGameKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
 import { validateQuest } from '../engine/validate';
+import { FOLK_IDS } from './world/folk';
 import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
 
 /** The library holds unfinished scenarios too: only a chapter the engine finds no fault with is played. */
@@ -41,6 +43,11 @@ export function listCustomScenarios(): ScenarioPack[] {
   return [...byId.values()];
 }
 
+/** What is said with the people of the board, and what the company may answer. */
+const SAID = new RegExp(`^talk\\.(any|${FOLK_IDS.join('|')})\\.`);
+/** The game's own texts a scenario may put its words in place of, while it is played. */
+const NAMES = new RegExp(`^(boss|msg|relic|captive|champion)\\.|^folk\\.(${FOLK_IDS.join('|')})\\.(name|title)$|${SAID.source}`);
+
 const activeOverlayKeys = new Map<string, string[]>();
 
 /** Registers a scenario's first chapter as a playable quest and installs its EN/FR i18n strings. */
@@ -53,23 +60,18 @@ export function activateCustomScenario(pack: ScenarioPack): string {
   const enEntries: Record<string, string> = {};
   const frEntries: Record<string, string> = {};
   const keys: string[] = [];
-  const setBoth = (key: string, val: { en: string; fr: string }) => {
-    // a scenario names what is its own, or a boss, a relic or a trigger of the game; never the interface's words
-    if (hasKey(key) && !/^(boss|msg|relic|captive|champion)\./.test(key)) return;
-    const enVal = val.en || '';
+  // an answer without words of its own is one the game knows, or still to be written
+  const unsaid = talkKeys(ch.quest).answers.filter((ways) => !ways.some((k) => isGameKey(k) || !isBlank(ch.i18n.talks?.[k])));
+  for (const [key, val] of [...chapterTexts(ch, id), ...unsaid.map(([own]) => [own, { en: '', fr: '' }] as const)]) {
+    // a scenario names what is its own, or a boss, a relic, a trigger or a villager of the game; never the interface's words
+    if (isGameKey(key) && !NAMES.test(key)) continue;
+    // (a villager's words still to be written: better a silence than the vale's)
+    const enVal = val.en || (SAID.test(key) ? val.fr || '…' : '');
     const frVal = val.fr || enVal;
     if (enVal) enEntries[key] = enVal;
     if (frVal) frEntries[key] = frVal;
     if (enVal || frVal) keys.push(key);
-  };
-  setBoth(`quest.${id}.title`, ch.i18n.title);
-  setBoth(`quest.${id}.brief`, ch.i18n.brief);
-  setBoth(`quest.${id}.goal`, ch.i18n.goal);
-  for (const [k, v] of Object.entries(ch.i18n.bosses ?? {})) setBoth(k, v);
-  for (const [k, v] of Object.entries(ch.i18n.relics ?? {})) setBoth(`relic.${k}`, v);
-  for (const [k, v] of Object.entries(ch.i18n.messages ?? {})) setBoth(k, v);
-  for (const [k, v] of Object.entries(ch.i18n.captives ?? {})) setBoth(`captive.${k}`, v);
-  for (const [k, v] of Object.entries(ch.i18n.champions ?? {})) setBoth(`champion.${k}`, v);
+  }
   setI18nOverlay(enEntries, 'en');
   setI18nOverlay(frEntries, 'fr');
   activeOverlayKeys.set(id, keys);

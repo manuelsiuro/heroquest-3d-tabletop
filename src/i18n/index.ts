@@ -19,18 +19,21 @@ const findNames = (l: Lang) => Object.fromEntries(CATALOGUE.filter((e) => e.kind
 const moveNames = (l: Lang) => Object.fromEntries(Object.entries(CREATURE_RULES).flatMap(([id, r]) => (r.signature ? [[`sig.${id}`, r.signature.name[l]]] : [])).concat(Object.entries(BOSS_MOVES).map(([name, m]) => [`sig.${name}`, m.name[l]])));
 const OVERLAY: Record<Lang, Record<string, string>> = { en: { ...creatureNames('en'), ...findNames('en'), ...moveNames('en') }, fr: { ...creatureNames('fr'), ...findNames('fr'), ...moveNames('fr') } };
 
+/** The words of the scenario being played: they stand before the game's own, which are there again once they go. */
+const SCENARIO: Record<Lang, Record<string, string>> = { en: {}, fr: {} };
+
 export function setI18nOverlay(entries: Record<string, string>, l?: Lang) {
-  if (l) Object.assign(OVERLAY[l], entries);
+  if (l) Object.assign(SCENARIO[l], entries);
   else {
-    Object.assign(OVERLAY.en, entries);
-    Object.assign(OVERLAY.fr, entries);
+    Object.assign(SCENARIO.en, entries);
+    Object.assign(SCENARIO.fr, entries);
   }
 }
 
 export function removeI18nOverlayKeys(keys: Iterable<string>) {
   for (const k of keys) {
-    delete OVERLAY.en[k];
-    delete OVERLAY.fr[k];
+    delete SCENARIO.en[k];
+    delete SCENARIO.fr[k];
   }
 }
 
@@ -104,11 +107,14 @@ export type Params = Record<string, string | number>;
 /** Translate a key. "{x}" placeholders, "one|many" plurals by {n}, "%KeyR%" key labels. */
 export function t(key: Key | string, params?: Params, l: Lang = lang): string {
   let s: string =
+    SCENARIO[l][key] ??
     OVERLAY[l][key] ??
     (TABLES[l] as Record<string, string> | undefined)?.[key] ??
     OVERLAY.en[key] ??
     (en as Record<string, string>)[key] ??
     key;
+  // a scenario's author may have named a boss "constructor"
+  if (typeof s !== 'string') s = key;
   if (s.includes('|') && params && typeof params.n === 'number') {
     const [one, many] = s.split('|');
     const n = params.n;
@@ -118,8 +124,11 @@ export function t(key: Key | string, params?: Params, l: Lang = lang): string {
   return s.replace(/%(\w+)%/g, (_, code: string) => keyLabel(code));
 }
 
+/** Whether the game itself has this text, whatever a scenario adds. */
+export const isGameKey = (key: string): boolean => key in en || Object.hasOwn(OVERLAY.en, key);
+
 export function hasKey(key: string): boolean {
-  return key in en;
+  return key in en || Object.hasOwn(SCENARIO.en, key);
 }
 
 /** A quest's trigger message (`msg.*`), in the words of that quest when it has its own (`msg.<id>.<quest>`). */

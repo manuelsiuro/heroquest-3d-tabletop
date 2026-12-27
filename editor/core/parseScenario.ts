@@ -109,11 +109,7 @@ function normalizeI18n(v: unknown, q: QuestDef): QuestLocalization {
   const o = v as Record<string, unknown>;
   const mapRecord = (r: unknown): Record<string, LocaleText> => {
     if (!r || typeof r !== 'object' || Array.isArray(r)) return {};
-    const out: Record<string, LocaleText> = {};
-    for (const [k, val] of Object.entries(r as Record<string, unknown>)) {
-      out[k] = normalizeLocale(val, '');
-    }
-    return out;
+    return Object.fromEntries(Object.entries(r).map(([k, val]) => [k, normalizeLocale(val, '')]));
   };
   return {
     title: normalizeLocale(o.title, q.id),
@@ -124,5 +120,8 @@ function normalizeI18n(v: unknown, q: QuestDef): QuestLocalization {
     messages: mapRecord(o.messages),
     captives: mapRecord(o.captives),
     champions: mapRecord(o.champions),
+    ...(isRaw(o.line) && { line: normalizeLocale(o.line, '') }),
+    ...(isRaw(o.spoken) && { spoken: normalizeLocale(o.spoken, '') }),
+    ...(isRaw(o.talks) && { talks: mapRecord(o.talks) }),
   };
 }
