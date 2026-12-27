@@ -328,6 +328,31 @@ export function isFree(s: GameState, b: Board, x: number, y: number): boolean {
   return standable(s, b, i) && !heroAt(s, x, y) && !monsterAt(s, x, y) && !companionAt(s, x, y);
 }
 
+/** Whether hero h may leave by the exit now: it completes the quest (or, in a collapse, saves them). */
+export function mayLeave(s: GameState, h: HeroState): boolean {
+  const o = questOf(s).objective;
+  switch (o.kind) {
+    case 'escape':
+      return true;
+    case 'retrieve':
+      return h.relic === o.relic;
+    case 'rescue':
+      return s.companion !== null && s.companion.freed && s.companion.leader === h.id;
+    case 'slayEscape':
+      return s.collapse !== null;
+    case 'slay':
+    case 'seal':
+    case 'hold':
+      return false;
+  }
+}
+
+/** Whether tile i is hero h's way out now: a friend who stands on it is in nobody's way. */
+export function wayOut(s: GameState, h: HeroState, i: number): boolean {
+  const { exit } = questOf(s);
+  return exit !== undefined && exit[1] * boardOfState(s).w + exit[0] === i && onBoard(h) && mayLeave(s, h);
+}
+
 /** Orthogonally adjacent with no wall or closed door between. */
 export function touching(s: GameState, b: Board, ax: number, ay: number, bx: number, by: number) {
   const d = dirBetween(ax, ay, bx, by);
@@ -371,7 +396,7 @@ export function reachable(s: GameState, id: HeroClass): Map<number, number[]> {
     if (r.dist[i] <= 0) continue;
     const x = i % b.w;
     const y = (i - x) / b.w;
-    if (heroAt(s, x, y) || companionAt(s, x, y) || seenFoe.has(i)) continue;
+    if (seenFoe.has(i) || ((heroAt(s, x, y) || companionAt(s, x, y)) && !wayOut(s, h, i))) continue;
     out.set(i, stepsTo(r, i));
   }
   return out;

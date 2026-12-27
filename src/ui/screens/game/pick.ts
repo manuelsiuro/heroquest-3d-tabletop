@@ -1,6 +1,6 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
-import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroById, interactTargets, onBoard, pieceById, pieceTargets, reachable, touching, type InteractKind } from '../../../engine/queries';
+import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroAt, heroById, interactTargets, onBoard, pieceById, pieceTargets, questOf, reachable, touching, wayOut, type InteractKind } from '../../../engine/queries';
 import { canTravel, travelPath } from '../../../engine/travel';
 import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
@@ -13,8 +13,8 @@ import { modeAction, modePicksTile, type Mode } from './modes';
 export type Met = { trade: string } | { talk: FolkId };
 
 export type PickOutcome =
-  /** `met`: a walk to someone's side, to deal with them on arrival. */
-  | { dispatch: Action; met?: Met }
+  /** `met`: a walk to someone's side, to deal with them on arrival. `say`: a word for the player with it. */
+  | { dispatch: Action; met?: Met; say?: string }
   /** Someone beside the hero. */
   | { met: Met }
   /** Says what stands on this tile. */
@@ -71,6 +71,27 @@ function travelToDoor(s: GameState, h: HeroState, d: DoorState): PickOutcome {
   return ways.length ? travelPick(s, h, ways.sort((a, c) => a.n - c.n)[0].i) : null;
 }
 
+/**
+ * A tap on the exit. The hero whose leaving ends the quest goes, whoever has the turn and whoever stands
+ * there; without one (or with foes about) the tap does what it would do anywhere, and says what is missing.
+ */
+function exitPick(s: GameState, h: HeroState, i: number, else_: () => PickOutcome): PickOutcome {
+  const w = boardOfState(s).w;
+  if (wayOut(s, h, i)) return reachable(s, h.id).has(i) ? { dispatch: { a: 'move', x: i % w, y: Math.floor(i / w) } } : else_();
+  const who = s.heroes.find((o) => wayOut(s, o, i));
+  const way = who && travelPick(s, who, i);
+  if (way) return way;
+  const say = exitNeeds(s);
+  const out = i === h.y * w + h.x ? null : else_();
+  return out && 'dispatch' in out ? { ...out, say } : { toast: say };
+}
+
+/** What a hero must have done to leave, as a text key (screens/Game.tsx fills in the names). */
+function exitNeeds(s: GameState): string {
+  const { kind } = questOf(s).objective;
+  return kind === 'retrieve' ? 'hud.exit.relic' : kind === 'rescue' ? 'hud.exit.friend' : 'hud.exit.notYet';
+}
+
 /** `targets`: what the current mode can pick (see modes.ts). */
 export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: PickResult): PickOutcome {
   const b = boardOfState(s);
@@ -86,6 +107,11 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
     if (modePicksTile(mode) && tileId != null) target = String(tileId);
     return target && targets.includes(target) ? { dispatch: modeAction(mode, target, b.w) } : { cancelMode: true };
   }
+  const { exit } = questOf(s);
+  const out = tileId != null && exit !== undefined && exit[1] * b.w + exit[0] === tileId && s.explored[tileId] === 1;
+  // a friend on the stairs does not hide them from the one who may leave
+  const onStairs = out && p.figure?.startsWith('hero:') && heroAt(s, exit[0], exit[1])?.id === p.figure.slice(5);
+  if (onStairs && wayOut(s, hh, tileId)) return exitPick(s, hh, tileId, () => groundPick(s, hh, exit[0], exit[1]));
   if (p.figure?.startsWith('hero:')) {
     const id = p.figure.slice(5) as HeroClass;
     if (heroById(s, id).downed !== undefined) {
@@ -126,6 +152,13 @@ export function pickOutcome(s: GameState, mode: Mode, targets: string[], p: Pick
   if (folk) return metPick(s, hh, folk, folkNear(s, b, hh).includes(folk), { talk: folk.id });
   const x = tileId % b.w;
   const y = Math.floor(tileId / b.w);
+  if (out && !p.figure?.startsWith('monster:')) return exitPick(s, hh, tileId, () => groundPick(s, hh, x, y));
+  return groundPick(s, hh, x, y);
+}
+
+/** A tap on plain ground or on a thing standing on it. */
+function groundPick(s: GameState, hh: HeroState, x: number, y: number): PickOutcome {
+  const tileId = y * boardOfState(s).w + x;
   // what the hero can use on the tapped tile (any tile of its footprint), as the engine lists it
   const there = interactTargets(s, hh).filter((t) => t.tiles.includes(tileId));
   const nowAll = there.filter((t) => !OVER_FLOOR[t.kind]);

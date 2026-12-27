@@ -24,6 +24,7 @@ import {
   reachable,
   visibleOf,
   boardOfState,
+  questOf,
 } from '../../engine/queries';
 import { heroSpells, spellTargets } from '../../engine/spells';
 import { foePlans, type FoePlan } from '../../engine/ai';
@@ -42,7 +43,7 @@ import { animate, type DiceHighlight, type DiceRequest } from '../../render/anim
 import { CameraView, PickResult } from '../../render/scene/world';
 import { lootGoldOf, linesFor, LogLine, newNarration } from '../chronicle';
 import { BELT_UI, beltError } from '../contentText';
-import { ref, questT, questText } from '../text';
+import { captiveName, ref, questT, questText, tr } from '../text';
 import { ActionBar, interactKind, type ActId, type Menu } from '../hud/ActionBar';
 import { HeroCards } from '../hud/HeroCards';
 import { Chronicle } from '../hud/Chronicle';
@@ -101,6 +102,12 @@ function bossAudioLevel(s: GameState, vis: ArrayLike<number>, w: number): 0 | 1 
   }
   return lvl;
 }
+
+/** A tap's word for the player; those about the exit name what must be brought out. */
+const exitWord = (s: GameState, key: string) => {
+  const o = questOf(s).objective;
+  return t(key, { relic: o.kind === 'retrieve' ? t(`relic.${o.relic}`) : '', name: o.kind === 'rescue' ? tr(captiveName(s)) : '' });
+};
 
 /** The chronicle keeps this many lines. */
 const LOG_LINES = 200;
@@ -590,6 +597,7 @@ export function Game(props: {
         }
         setPendingMove(null);
       }
+      if (out.say) showToast(exitWord(cur, out.say));
       void walk(out.dispatch, out.met);
     } else if ('met' in out) {
       audio.play('click');
@@ -606,7 +614,7 @@ export function Game(props: {
     } else if ('confirm' in out) confirmTap(out.confirm, out.action);
     else if ('cancelMode' in out) setMode(null);
     else {
-      showToast(t(out.toast));
+      showToast(exitWord(cur, out.toast));
       if (out.error) audio.play('error');
     }
   };

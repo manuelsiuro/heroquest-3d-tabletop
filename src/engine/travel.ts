@@ -8,7 +8,7 @@ import type { Board } from './board';
 import type { Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { cheapest, costed, stepsTo } from './path';
-import { boardOfState, companionAt, foesInSight, hazardous, heroAt, heroById, heroSpeed, isFree, moveCost, onBoard, questOf, standable, touching } from './queries';
+import { boardOfState, companionAt, foesInSight, hazardous, heroAt, heroById, heroSpeed, isFree, monsterAt, moveCost, onBoard, questOf, standable, touching, wayOut } from './queries';
 import type { GameEvent, GameState, HeroClass, HeroState } from './types';
 import { walk } from './walk';
 
@@ -36,7 +36,7 @@ export function travelPath(s: GameState, h: HeroState, goal: number): number[] |
   const from = h.y * b.w + h.x;
   if (from === goal) return [];
   const way = costed(b, s.doors, h.x, h.y, road(s, b, goal), (i) => moveCost(s, i));
-  if (isFree(s, b, x, y)) return way.dist[goal] >= 0 ? stepsTo(way, goal) : null;
+  if (isFree(s, b, x, y) || (wayOut(s, h, goal) && !monsterAt(s, x, y))) return way.dist[goal] >= 0 ? stepsTo(way, goal) : null;
   let best = -1;
   for (let i = 0; i < way.dist.length; i++) {
     if (way.dist[i] < 0 || (best >= 0 && way.dist[i] >= way.dist[best])) continue;
@@ -91,7 +91,7 @@ function within(s: GameState, b: Board, h: HeroState, path: number[], steps: num
     const x = path[k] % b.w;
     const y = (path[k] - x) / b.w;
     const taken = heroAt(s, x, y);
-    if ((!taken || taken === h) && !companionAt(s, x, y)) n = k + 1;
+    if (((!taken || taken === h) && !companionAt(s, x, y)) || wayOut(s, h, path[k])) n = k + 1;
   }
   return path.slice(0, n);
 }

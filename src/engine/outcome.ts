@@ -6,9 +6,9 @@ import type { Ctx } from './ctx';
 import { carryOut } from './downed';
 import { gainFind } from './finds/carry';
 import { gatherAll } from './loot';
-import { onBoard } from './queries';
+import { mayLeave, onBoard } from './queries';
 import { championSlain, closeSidequests } from './sidequest';
-import { GameState, HeroClass, HeroState, MonsterState, Objective } from './types';
+import { HeroClass, HeroState, MonsterState } from './types';
 
 export function win(ctx: Ctx) {
   if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
@@ -56,31 +56,12 @@ export function atExit(ctx: Ctx, h: HeroState): boolean {
   return Boolean(ex && ex[0] === h.x && ex[1] === h.y);
 }
 
-/** Whether hero h, on the exit, may leave now: it completes the quest (or, in a collapse, saves them). */
-function canLeave(s: GameState, o: Objective, h: HeroState): boolean {
-  const comp = s.companion;
-  switch (o.kind) {
-    case 'escape':
-      return true;
-    case 'retrieve':
-      return h.relic === o.relic;
-    case 'rescue':
-      return comp !== null && comp.freed && comp.leader === h.id;
-    case 'slayEscape':
-      return s.collapse !== null;
-    case 'slay':
-    case 'seal':
-    case 'hold':
-      return false;
-  }
-}
-
 /** A hero on the exit leaves if that completes the quest (or, in a collapse, to save themselves). */
 export function tryEscape(ctx: Ctx, h: HeroState): boolean {
   const { s, q } = ctx;
   const o = q.objective;
   const comp = s.companion;
-  if (!canLeave(s, o, h)) return false;
+  if (!mayLeave(s, h)) return false;
   h.escaped = true;
   ctx.ev.push({ t: 'escape', who: heroActor(h.id) });
   // fleeing the collapse: won once nobody is left on the board
