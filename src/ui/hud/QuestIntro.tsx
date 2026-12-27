@@ -5,8 +5,10 @@ import { QUESTS, questById } from '../../content/quests';
 import { runeInChest } from '../../content/finds/placing';
 import { isDelve } from '../../content/delve/spec';
 import { isWorld } from '../../content/world/ids';
+import { deedsFelt } from '../../engine/echoes';
 import { isRune } from '../../engine/finds/carry';
 import { findText } from '../findText';
+import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { Modal } from '../components/Modal';
 import type { GameState } from '../../engine/types';
@@ -17,13 +19,15 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
   useLang();
   useVoice(questText(questId, 'brief').k);
   const q = questById(questId);
+  const delve = isDelve(questId);
   // a delve floor's rune, unless the company knew it and something else took its place
   const inChest = runeInChest({ rune: q.rune, chests: state.chests }) ? q.rune! : null;
   const prize = inChest ?? state.prize;
+  const deeds = deedsFelt(state).length;
   return (
     <Modal
       title={questT(questId, 'title')}
-      kicker={isDelve(questId) ? t('delve.kicker') : isWorld(questId) ? t(q.biome === 'streets' ? 'vale.region.varnhold' : 'vale.title') : !QUESTS.includes(q) ? t('menu.customScenarios') : chapterName(q.order)}
+      kicker={delve ? t('delve.kicker') : isWorld(questId) ? t(q.biome === 'streets' ? 'vale.region.varnhold' : 'vale.title') : !QUESTS.includes(q) ? t('menu.customScenarios') : chapterName(q.order)}
       footer={
         <button className="f-btn f-btn-ember min-h-14 w-full px-6 text-[1.05rem] sm:w-auto sm:px-10" onClick={onBegin} data-autofocus>
           {t(q.peaceful ? 'vale.enter' : isWorld(questId) ? 'vale.begin' : 'menu.pressStart')}
@@ -66,8 +70,17 @@ export function QuestIntro({ questId, state, onBegin }: { questId: string; state
             </p>
           </div>
         )}
-        {/* a delve floor's side quests */}
-        {state.sidequests?.length ? (
+        {deeds > 0 && (
+          <p className="mt-3 flex items-start gap-2 text-[0.95rem]">
+            <Icon name="hand" size={18} className="mt-0.5 shrink-0 text-[#7a2a0c]" />
+            <span>
+              <span className="font-[family-name:var(--font-display)] text-[0.8rem] font-bold tracking-[0.12em] text-[#7a2a0c] uppercase">{t('hud.echo')} · </span>
+              {t('intro.echo', { n: deeds })}
+            </span>
+          </p>
+        )}
+        {/* a floor's side quests: a chapter's is a puzzle, and says itself where it starts */}
+        {delve && state.sidequests?.length ? (
           <div className="mt-3">
             <p className="mb-1 text-[0.9rem] italic">{t('side.intro')}</p>
             <SidequestList state={state} />

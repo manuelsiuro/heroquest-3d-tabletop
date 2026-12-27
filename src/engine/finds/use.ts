@@ -6,8 +6,9 @@ import type { FindId } from '../../content/finds/finds';
 import type { UseStep } from '../../content/finds/powers';
 import { damageMonster, heal, igniteBarrels, resolveAttack } from '../combat';
 import { heroActor, monsterActor, type Ctx } from '../ctx';
-import { flare, freeze, haul, push, weaken } from '../effects';
+import { flare, haul, push, weaken } from '../effects';
 import { gainXp } from '../growth';
+import { hold } from '../hold';
 import { leap } from '../leap';
 import { foesNear, isUndead, monsterById, onBoard } from '../queries';
 import { type HeroState, type MonsterState, type School, type SpellId } from '../types';
@@ -99,7 +100,7 @@ function run(ctx: Ctx, h: HeroState, step: UseStep, m: MonsterState | undefined,
       damageMonster(ctx, alive, step[1], 'hazard', h.id);
       return cure(h, step[1]);
     case 'freeze':
-      if (alive) freeze(ctx, alive);
+      if (alive) hold(ctx, alive);
       return;
     case 'weaken':
       if (alive) weaken(ctx, alive, 'atk', step[1]);
@@ -120,7 +121,7 @@ function run(ctx: Ctx, h: HeroState, step: UseStep, m: MonsterState | undefined,
       for (const o of foesNear(s, h.x, h.y, step[2])) damageMonster(ctx, o, step[1], 'hazard', h.id);
       return;
     case 'freezeAll':
-      for (const o of foesNear(s, h.x, h.y, step[1])) freeze(ctx, o);
+      for (const o of foesNear(s, h.x, h.y, step[1])) hold(ctx, o);
       return;
     case 'cowAll':
       for (const o of foesNear(s, h.x, h.y, step[2])) weaken(ctx, o, 'atk', step[1]);

@@ -14,6 +14,9 @@ export const flow = {
     await hooks.banner(t(messageKey(e.key, cx.next.questId)), 'danger');
   },
 
+  // its words are on the event card (ui/screens/game/useFeedback.ts)
+  echo: (_, { hooks }) => hooks.sound('found'),
+
   phase: async (e, cx) => {
     const { world, hooks, sh, next } = cx;
     cx.mirror(e);

@@ -88,6 +88,8 @@ function ruleIssues(q: QuestDef, { error, warn }: Report): void {
   q.monsters.forEach((m, index) => {
     if (m.phase2Summon?.length && m.phase2At === undefined)
       warn(`Boss monster ${m.id ?? index + 1} has phase2Summon without phase2At HP threshold.`, { tile: [m.x, m.y], selection: { kind: 'monster', index } });
+    if (m.move2 && m.phase2At === undefined)
+      warn(`Boss monster ${m.id ?? index + 1} has a second move but no phase2At HP threshold: it never changes.`, { tile: [m.x, m.y], selection: { kind: 'monster', index } });
   });
 
   q.triggers?.forEach(({ id, when }, index) => {

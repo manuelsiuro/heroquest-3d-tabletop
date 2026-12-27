@@ -8,6 +8,7 @@ import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
 import { LevelBadge } from '../hud/Growth';
 import { SpellBookButton } from '../market/SpellBook';
+import { CampfireButton } from './Campfire';
 
 /** Phones: an icon button with its name under it, on the line of the heroes' gold. */
 const Named = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -22,8 +23,8 @@ const Named = ({ label, children }: { label: string; children: ReactNode }) => (
 /** The company under the war table: its wounds, trinkets and gold, the market and the spell book. */
 export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campaign: Campaign; tall: boolean; onMarket(): void; onCampaign(c: Campaign): void }) {
   return (
-    <div className="pointer-events-auto flex items-end gap-2">
-      <ul className="flex gap-1.5" aria-label={t('campaign.party')}>
+    <div className={`pointer-events-auto flex items-end ${tall ? 'gap-1.5' : 'flex-wrap justify-center gap-x-2'}`}>
+      <ul className={`flex ${tall ? 'gap-1' : 'gap-1.5'}`} aria-label={t('campaign.party')}>
         {c.party.map((p) => {
           const def = heroDef(p);
           const gear = [p.equipment.weapon && t(`item.${p.equipment.weapon}.name`), p.equipment.body && t(`item.${p.equipment.body}.name`), p.trinket && t(`item.${p.trinket}.name`)]
@@ -36,7 +37,7 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
               title={`${t(`hero.${p.cls}.name`)} — ${gear || t(`hero.${p.cls}.class`)}${p.level ? ` · ${t('xp.level', { n: p.level })}` : ''} · ${t('stat.defence')} ${def} · ${t('stat.speed')} ${heroSpeed(p)}+${p.wounds ? ` · ${t('wound.badge', { n: p.wounds })}` : ''}`}
             >
               <span className="relative flex">
-                <FramedPortrait cls={p.cls} size={tall ? 44 : 52} />
+                <FramedPortrait cls={p.cls} size={tall ? 40 : 52} />
                 {p.level && <LevelBadge level={p.level} waiting={choicesDue(p).length > 0} className="absolute -top-1 -left-1 z-10" />}
                 {p.trinket && <TrinketBadge id={p.trinket} size={tall ? 20 : 22} />}
                 {Boolean(p.wounds) && (
@@ -63,7 +64,7 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
           </button>
         </Named>
       ) : (
-        <button className="f-btn mb-5 ml-1" onClick={onMarket}>
+        <button className="f-btn mb-5" onClick={onMarket}>
           <Icon name="coin" size={18} />
           {t('campaign.market')}
         </button>
@@ -74,6 +75,13 @@ export function CampCompany({ campaign: c, tall, onMarket, onCampaign }: { campa
         </Named>
       ) : (
         <SpellBookButton className="mb-5" campaign={c} onChange={onCampaign} />
+      )}
+      {tall ? (
+        <Named label={t('fire.name')}>
+          <CampfireButton icon campaign={c} onChange={onCampaign} />
+        </Named>
+      ) : (
+        <CampfireButton className="mb-5" campaign={c} onChange={onCampaign} />
       )}
     </div>
   );

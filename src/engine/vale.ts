@@ -6,6 +6,7 @@ import { parseWorldId, wildId } from '../content/world/ids';
 import { MEET, MEETING_IDS, MEETINGS, SERIES, type MeetingId } from '../content/world/meetings';
 import { PLACE_IDS, PLACES, TRACKS, VALE, type PlaceId, type Track } from '../content/world/places';
 import { weatherOf } from '../content/world/weather';
+import { echoesMet } from './echoes';
 import { holds } from './folk';
 import { hash, int, next } from './rng';
 import type { GameState } from './types';
@@ -210,8 +211,11 @@ export function daysToReturn(w: World, p: PlaceId = w.at): number | null {
   return Math.max(0, again.days - (w.day - (w.back?.[p] ?? -again.days)));
 }
 
-/** The vale after a chapter was won: a watch later, if the company set out from its ruin (the winners eat what the losers had: nobody goes hungry of a victory). */
-export const afterChapter = (w: World, questId: string): World => (w.chapter === questId ? { ...passTime(w, 1).world, chapter: undefined } : w);
+/** The vale after a chapter was won: a watch later, if the company set out from its ruin (the winners eat what the losers had: nobody goes hungry of a victory). What it came upon there is remembered. */
+export function afterChapter(w: World, end: GameState): World {
+  const next = { ...w, facts: [...new Set([...w.facts, ...echoesMet(end)])] };
+  return w.chapter === end.questId ? { ...passTime(next, 1).world, chapter: undefined } : next;
+}
 
 /** The vale after one of its boards was played: a village talked with, a quest won, a road fought through. */
 export function worldAfter(w: World, end: GameState): World {

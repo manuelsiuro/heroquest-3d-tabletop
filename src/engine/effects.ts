@@ -15,9 +15,10 @@ import { heroActor, monsterActor } from './ctx';
 import type { Ctx } from './ctx';
 import { countBlocks, rollRunes } from './dice';
 import { eventful } from './foeWays';
+import { hold } from './hold';
 import { leap } from './leap';
 import { lineOfSight, passable } from './los';
-import { flaskVictims, foesNear, glareVictims, hazardous, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, terrainOf, terrainRule, visibleOf } from './queries';
+import { flaskVictims, foesNear, glareVictims, hazardous, heroById, isFree, monsterById, monsterVisible, onBoard, poulticeAllies, steady, terrainOf, terrainRule, visibleOf } from './queries';
 import { coalTiles } from './spells';
 import { giveMana } from './mana';
 import { soak } from './traits/passive';
@@ -54,11 +55,6 @@ const bolt: SpellEffect = (ctx, h, spell, target) => {
   resolveAttack(ctx, heroActor(h.id), monsterActor(target!), spellDice(h, spell), { spell: spell.id, pierce: spell.pierce });
 };
 
-/** The foe is frozen: it skips its next turn. */
-export const freeze = (ctx: Ctx, m: MonsterState) => {
-  m.frozen = true;
-  ctx.ev.push({ t: 'frozen', id: m.id });
-};
 
 /** Foe m loses attack or defence dice for good (never its last attack die). */
 export const weaken = (ctx: Ctx, m: MonsterState, stat: 'atk' | 'def', n: number) => {
@@ -128,11 +124,11 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
       .sort((a, c) => dist(a, fx, fy) - dist(c, fx, fy) || a.id.localeCompare(c.id))[0];
     if (jump) resolveAttack(ctx, heroActor(h.id), monsterActor(jump.id), spellDice(h, spell), { spell: spell.id });
   },
-  frostbind: (ctx, _h, _spell, target) => freeze(ctx, monsterById(ctx.s, target!)!),
+  frostbind: (ctx, _h, _spell, target) => hold(ctx, monsterById(ctx.s, target!)!),
   gale: (ctx, h, _spell, target) => {
     const m = monsterById(ctx.s, target!)!;
     push(ctx, m, h, SPELL_NUMBERS.galePush);
-    if (m.alive) freeze(ctx, m);
+    if (m.alive) hold(ctx, m);
   },
   kindle: (ctx, _h, _spell, target) => {
     const a = heroById(ctx.s, target as HeroClass);
@@ -174,7 +170,7 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
     }
   },
   frost_wave: (ctx, h, spell) => {
-    for (const m of foesNear(ctx.s, h.x, h.y, spell.radius!)) if (!resists(ctx, h, m, spell)) freeze(ctx, m);
+    for (const m of foesNear(ctx.s, h.x, h.y, spell.radius!)) if (steady(ctx.s, m) || !resists(ctx, h, m, spell)) hold(ctx, m);
   },
   brittle: (ctx, _h, spell, target) => weaken(ctx, monsterById(ctx.s, target!)!, 'def', spell.rend!),
   tempest: (ctx, h, spell) => {
@@ -277,7 +273,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
     }
   },
   glare_powder: (ctx, h) => {
-    for (const m of glareVictims(ctx.s, h)) freeze(ctx, m);
+    for (const m of glareVictims(ctx.s, h)) hold(ctx, m);
   },
   warding_salt: (ctx, h) => {
     for (const a of poulticeAllies(ctx.s, h, BELT_NUMBERS.saltReach)) {
@@ -286,7 +282,7 @@ const BELT_EFFECTS: Record<BeltItem, BeltEffect> = {
     }
   },
   cave_flare: (ctx, h) => flare(ctx, h),
-  snare_net: (ctx, _h, target) => freeze(ctx, monsterById(ctx.s, target!)!),
+  snare_net: (ctx, _h, target) => hold(ctx, monsterById(ctx.s, target!)!),
   bull_tonic: (ctx, h) => {
     h.might = BELT_NUMBERS.tonicDice;
     ctx.ev.push({ t: 'buff', to: h.id, buff: 'might', amount: BELT_NUMBERS.tonicDice });

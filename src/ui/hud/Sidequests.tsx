@@ -1,5 +1,5 @@
 // A delve floor's side quests: a row of small marks under the objective in the top bar, and a
-// list with their full titles (the floor's briefing, the results). Nothing on a written quest.
+// list with their full titles (the floor's briefing, the results). A written quest has one only for a puzzle.
 
 import type { GameState } from '../../engine/types';
 import { t, useLang } from '../../i18n';

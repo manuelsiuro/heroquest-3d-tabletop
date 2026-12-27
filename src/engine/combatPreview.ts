@@ -6,9 +6,9 @@ import type { FoePlan } from './ai';
 import { besideFoe, blowDice, blowPierce } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { SPELLS } from '../content/spells';
-import { boardOfState, heroById, meleeTargets, monsterById, rangedTargets } from './queries';
+import { boardOfState, heroById, meleeTargets, monsterById, rangedTargets, steady } from './queries';
 import { burnDamage, spellDice, wordsMind } from './growth';
-import { did, foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
+import { actFloor, did, foeDefence, gloomOn, soak, traitsOf } from './traits/passive';
 import type { GameState, HeroClass, HeroState, MonsterState, School, SpellId } from './types';
 
 export interface AttackPreview {
@@ -25,7 +25,7 @@ export interface AttackPreview {
 }
 
 /** A spell on a foe: its dice and odds, or the chance the foe does not shake it off. */
-export type SpellPreview = ({ landChance?: undefined; atkDice: number; defDice: number; pierce: number } & Odds) | { landChance: number; atkDice?: undefined };
+export type SpellPreview = ({ landChance?: undefined; atkDice: number; defDice: number; pierce: number } & Odds) | { landChance: number; atkDice?: undefined; /** A boss that resists holds just now. */ steady?: true; /** What the hold takes from a boss: the move it prepares, or its walk. */ takes?: 'omen' | 'walk' };
 
 type Odds = Pick<AttackPreview, 'avgDamage' | 'critChance' | 'killChance'>;
 
@@ -39,6 +39,8 @@ interface FoeWays {
   sear?: number;
   /** It gets up once more with this much Body. */
   second?: number;
+  /** A boss in its first act: no blow fells it. */
+  acts?: boolean;
 }
 
 /** Binomial distribution P(X = k) for n fair trials with success probability p. */
@@ -58,9 +60,9 @@ export function attackOdds(atkDice: number, defDice: number, targetBody: number,
   // what a creature's hide leaves of a blow, and the chance it slips it altogether
   const take = foe.take ?? ((x: number) => x);
   const sear = foe.sear ?? 0;
-  const fells = (dmg: number) => (foe.second ? dmg >= hp && sear >= foe.second : dmg > 0 && dmg + sear >= hp);
+  const fells = (dmg: number) => (foe.acts ? false : foe.second ? dmg >= hp && sear >= foe.second : dmg > 0 && dmg + sear >= hp);
   // (a foe the blow itself fells does not burn)
-  const dealt = (dmg: number) => dmg + (dmg > 0 && (dmg < hp || foe.second) ? sear : 0);
+  const dealt = (dmg: number) => dmg + (dmg > 0 && (dmg < hp || foe.second || foe.acts) ? sear : 0);
   const lands = 1 - (foe.dodge ?? 0) / 100;
   const n = Math.max(0, atkDice);
   const d = Math.max(0, defDice);
@@ -114,6 +116,7 @@ const waysOf = (h: HeroState, m: MonsterState, school: School | undefined, burn 
   dodge: traitsOf(m)?.dodge,
   sear: soak(m, findSum(h, 'sear'), 'ember', false) + soak(m, burn, 'ember', false),
   second: did(m, 'second') ? undefined : traitsOf(m)?.second,
+  acts: actFloor(m) > 0,
 });
 
 /** Exact preview for a hero's weapon/bow attack against monster `targetId`. */
@@ -168,8 +171,10 @@ export function previewSpell(s: GameState, heroId: HeroClass, spellId: SpellId, 
   const h = heroById(s, heroId);
   const m = monsterById(s, targetId);
   const def = SPELLS[spellId];
+  // a boss held not long ago shakes the hold off, whatever its Mind
+  if (m && def.mindSave && steady(s, m)) return { landChance: 0, steady: true };
   // a foe resists on any Moon or Star, one die for each Mind (2 faces in 6)
-  if (m && def.mindSave) return { landChance: (4 / 6) ** wordsMind(h, m) };
+  if (m && def.mindSave) return { landChance: (4 / 6) ** wordsMind(h, m), ...(m.boss ? { takes: m.omen ? 'omen' : 'walk' } : {}) };
   if (!m || !def.dice) return null;
   const atkDice = spellDice(h, def);
   const pierce = (def.pierce ?? 0) + blowPierce(h, m);

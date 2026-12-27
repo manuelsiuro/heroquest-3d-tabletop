@@ -12,8 +12,8 @@ import { getPortrait } from '../portraits';
 import type { Figure } from './figures';
 import { paintShield } from './guardMark';
 
-/** (a foe that only comes closer has a mark when a guard will stop it: the shield alone) */
-type Sign = FoePlan['kind'];
+/** (a foe that only comes closer has a mark when a guard will stop it, the shield alone; an announced move has marks of its own: omenMarks.ts) */
+type Sign = Exclude<FoePlan['kind'], 'omen'>;
 
 const SIZE = 128;
 const SIGN_COLOR: Record<Sign, string> = { strike: '#ff6a4a', shoot: '#ffc05a', power: '#ff9ad8', ritual: '#ff4a2a', held: '#9fe0ff', approach: '#a8d4ff' };
@@ -125,8 +125,8 @@ export class PlanMarks {
   set(plans: readonly FoePlan[]) {
     const keep = new Set<string>();
     for (const p of plans) {
+      if (p.kind === 'omen' || (p.kind === 'approach' && !p.met?.stops)) continue;
       const look = { kind: p.kind, hero: p.hero, stopped: Boolean(p.met?.stops) };
-      if (p.kind === 'approach' && !look.stopped) continue;
       keep.add(p.id);
       const key = `${p.kind}|${p.hero ?? ''}|${look.stopped}`;
       const m = this.marks.get(p.id);

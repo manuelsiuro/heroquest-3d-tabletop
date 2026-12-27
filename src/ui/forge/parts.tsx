@@ -34,3 +34,11 @@ export function FramedPortrait({ cls, size = 60, hot, dim }: { cls: HeroClass; s
     </span>
   );
 }
+
+/** How many things wait behind a button, on its corner (its label says so too); nothing for none. */
+export const Waiting = ({ n }: { n: number }) =>
+  n > 0 && (
+    <span className="f-num pointer-events-none absolute -top-1 -right-1 z-10 flex h-[1.15rem] min-w-[1.15rem] items-center justify-center rounded-full bg-[#ff8a3a] px-1 text-[0.68rem] leading-none font-bold text-[#1c0d04] shadow-[0_0_0_2px_#14100d]" aria-hidden="true">
+      {n > 9 ? '9+' : n}
+    </span>
+  );

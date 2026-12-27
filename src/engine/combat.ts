@@ -6,11 +6,13 @@ import { blowDice, blowPierce, findGuard, findSaver, findWound } from './finds/b
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
 import { TALENT } from '../content/growth';
+import { BOND } from '../content/bonds';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { cheb } from './board';
+import { easing, pairOf } from './bonds';
 import { heroActor, monsterActor, type Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { dropHeroKeys, dropMonsterKey } from './doors';
@@ -19,11 +21,13 @@ import { awardKill, burnDamage, hasTalent, rushHeal } from './growth';
 import { rollDrop } from './loot';
 import { lineOfSight } from './los';
 import { checkLoss, holdingWin, onSlain, pickNextHero } from './outcome';
-import { hazardous, heroAt, heroById, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, visibleOf } from './queries';
+import { hazardous, heroAt, heroById, monsterAt, monsterById, nearestHero, onBoard, pinned, monsterVisible, steady, visibleOf } from './queries';
+import { pin } from './hold';
 import { heroDef } from './stats';
 import { next, shuffle } from './rng';
 import { nearestFree, spawnNear } from './spawn';
-import { did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
+import { breakOmen, plotOmen, woundOmen } from './traits/omens';
+import { actFloor, did, foeDefence, gloomOn, heroGap, mark, setAil, soak, traitsOf } from './traits/passive';
 import { TRINKETS, Actor, GameEvent, HeroClass, HeroDamageCause, HeroState, MonsterDamageCause, MonsterState, MonsterType, PieceState, SpellId } from './types';
 import { changeDread, exitTile, setTerrainTiles } from './world';
 
@@ -88,6 +92,9 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   const landed = damage;
   if (to.kind === 'hero') damage = findGuard(ctx, heroById(s, to.id), damage);
   const slipped = landed > 0 && damage === 0;
+  // a friend at their side takes the edge off it
+  const friend = to.kind === 'hero' && !s.dev?.invulnerable ? easing(ctx, heroById(s, to.id), damage) : undefined;
+  if (friend) damage -= BOND.ease;
   // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
   if (to.kind === 'hero' && s.dev?.invulnerable) damage = 0;
   ctx.ev.push({
@@ -105,6 +112,10 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   });
   if (dodged) ctx.ev.push({ t: 'trait', id: struck!.id, trait: 'dodge' });
   if (slipped && to.kind === 'hero') ctx.ev.push({ t: 'findSave', hero: to.id, id: null });
+  if (friend && to.kind === 'hero') {
+    s.bonds!.eased.push(pairOf(friend.id, to.id));
+    ctx.ev.push({ t: 'bond', hero: to.id, friend: friend.id, how: 'ease', n: BOND.ease });
+  }
   if (to.kind === 'hero') {
     const h = heroById(s, to.id);
     if (damage > 0) damageHero(ctx, h, damage, null);
@@ -177,10 +188,7 @@ function talentWound(ctx: Ctx, h: HeroState, m: MonsterState, { spell, ranged }:
   if (s.phase === 'won' || s.phase === 'lost') return;
   if (!spell && !ranged && hasTalent(h, 'aftershock')) for (const o of near(h)) damageMonster(ctx, o, TALENT.shockDamage, 'hazard', h.id);
   if (spell && !m.alive && hasTalent(h, 'wildfire')) for (const o of near(m)) damageMonster(ctx, o, TALENT.wildDamage, 'fire', h.id);
-  if (ranged && !spell && m.alive && !pinned(s, m) && hasTalent(h, 'hobble')) {
-    m.pinned = s.round;
-    ctx.ev.push({ t: 'pinned', id: m.id });
-  }
+  if (ranged && !spell && m.alive && !pinned(s, m) && !steady(s, m) && hasTalent(h, 'hobble')) pin(ctx, m, 1);
 }
 
 export function damageHero(ctx: Ctx, h: HeroState, amount: number, cause: HeroDamageCause | null) {
@@ -240,7 +248,9 @@ export function damageMonster(
   // fire that is not a blow (a flask, a blast, embers): a creature's bond with the ember school counts
   if (cause === 'fire') amount = soak(m, amount, 'ember', false);
   if (amount <= 0) return;
-  m.body = Math.max(0, m.body - amount);
+  // no blow carries a boss past its second act: what it deals beyond is lost
+  const before = m.body;
+  m.body = Math.max(actFloor(m), m.body - amount);
   if (cause) ctx.ev.push({ t: 'damage', to: monsterActor(m.id), amount, cause });
   // a creature that gets up once more
   const second = traitsOf(m)?.second;
@@ -259,8 +269,12 @@ export function damageMonster(
     m.ritual = undefined;
     ctx.ev.push({ t: 'ritual', id: m.id, stage: 'broken' });
   }
+  woundOmen(ctx, m, before - m.body);
   whenHurt(ctx, m);
   if (m.boss && m.phase === 1 && m.phase2At !== undefined && m.body <= m.phase2At) {
+    // its first move is behind it
+    if (m.omen) breakOmen(ctx, m);
+    if (m.did) delete m.did.signature;
     m.phase = 2;
     m.atk += BEHAVIOUR.bossPhaseAtk;
     ctx.ev.push({ t: 'bossPhase', id: m.id });
@@ -271,6 +285,8 @@ export function damageMonster(
       }
     }
     for (const type of m.phase2Summon ?? []) spawnNear(ctx, type, m.x, m.y, 'boss');
+    // the second act opens with its new move
+    plotOmen(ctx, m, true);
   }
 }
 
@@ -283,6 +299,7 @@ export function slay(ctx: Ctx, m: MonsterState, by: HeroClass | undefined, drop:
   const { s } = ctx;
   m.alive = false;
   m.ritual = undefined;
+  delete m.omen;
   m.frozen = false;
   const killer = by ? heroById(s, by) : undefined;
   if (killer) {

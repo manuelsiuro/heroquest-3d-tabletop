@@ -1,7 +1,9 @@
 // Prints quest maps with their contents overlaid, and any validation problems.
-// Usage: npx tsx scripts/showquest.ts [questId] (a delve floor's id too, e.g. delve-shapes-1-0-1)
+// Usage: npx tsx scripts/showquest.ts [questId|all] [none|good|other]: the last, what the company did in the vale (PASTS in content/world/echoes.ts); (a delve floor's id too, e.g. delve-shapes-1-0-1)
 import { isDelve } from '../src/content/delve/spec';
 import { QUESTS, questById } from '../src/content/quests';
+import { PASTS } from '../src/content/world/echoes';
+import { echoed, echoIds } from '../src/engine/echoes';
 import { buildBoard, DIR_OF, furnitureTiles, pieceTiles } from '../src/engine/board';
 import type { MonsterType, PieceType, Terrain } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
@@ -14,8 +16,10 @@ const MON: Partial<Record<MonsterType, string>> = {
 const GROUND: Record<Terrain, string> = { water: '~', rubble: ':', chasm: '_', embers: '*', dark: '░', bridge: '=' };
 const PIECE: Record<PieceType, string> = { barrel: 'b', chandelier: '¤', lever: '/', statue: '&', bridge: '=', runestone: 'ᚱ', sconce: 'ı' };
 
-for (const q of process.argv[2] && isDelve(process.argv[2]) ? [questById(process.argv[2])] : QUESTS) {
-  if (process.argv[2] && q.id !== process.argv[2]) continue;
+const past = PASTS[(process.argv[3] ?? 'none') as keyof typeof PASTS] ?? [];
+for (const written of process.argv[2] && isDelve(process.argv[2]) ? [questById(process.argv[2])] : QUESTS) {
+  if (process.argv[2] && process.argv[2] !== 'all' && written.id !== process.argv[2]) continue;
+  const q = echoed(written, echoIds(written.id, past));
   const b = buildBoard(q);
   const grid = q.map.map((r) => r.split('').map((c) => (c === '#' ? '█' : c === '.' ? '·' : c.toLowerCase() === c ? c : ' ')));
   // show room tiles as dim letter only at room's first tile

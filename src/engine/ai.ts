@@ -1,5 +1,5 @@
 // The enemy phase. Every aware monster acts in order: a frozen one thaws and
-// skips, a monster next to a hero strikes, a caster shoots when it has a line,
+// skips (a boss is only ever pinned: hold.ts), a monster next to a hero strikes, a caster shoots when it has a line,
 // the rest walk (speed + 1d6) as close as the corridors allow, then strike.
 // Water and rubble cost 2 to enter, monsters never walk over embers or into a chasm,
 // and the Ash Tide makes them walk further and strike harder (content/dread.ts).
@@ -14,7 +14,6 @@
 // A hero on guard meets a foe on its way (guard.ts): stopped there, it strikes whom it can reach.
 
 import { ELITE } from '../content/elites';
-import { GUARD } from '../content/guard';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { lineOfSight } from './los';
 import { cheapest, costed, stepsTo, type BfsResult } from './path';
@@ -44,6 +43,7 @@ import { hasTalent } from './growth';
 import { meet, meeting, walksOn } from './guard';
 import { gatherAt } from './loot';
 import { afterWound, leaveTrail, plannedPower, skims, traitTurn } from './traits/active';
+import { plotOmen } from './traits/omens';
 import { foeDice, traitsOf } from './traits/passive';
 import { checkLoss } from './outcome';
 import { d6, next } from './rng';
@@ -86,6 +86,7 @@ export function runEnemyPhase(ctx: Ctx) {
     }
     if (MONSTERS[m.type].phases) monsterTurn(ctx, m, (ghost ??= heroDistance(ctx, ghostDoors(s))));
     else monsterTurn(ctx, m, field);
+    if (m.boss) plotOmen(ctx, m);
   }
   // a delve floor's freed prisoner: foes left next to them strike them (engine/sidequest.ts)
   if (s.sidequests && s.phase === 'enemies') prisonerPeril(ctx, thawed);
@@ -317,13 +318,6 @@ function destination(ctx: Ctx, m: MonsterState, useField: Int16Array, steps: num
   return { best, walk };
 }
 
-/** What is left of a boss's `way` once a guard met it on its `k`th tile: fewer squares, and an end nobody stands on. */
-function slowed(s: GameState, w: number, m: MonsterState, way: number[], k: number, walk: BfsResult, steps: number): number[] {
-  let end = k;
-  for (let j = k + 1; j < way.length && walk.dist[way[j]] <= steps - GUARD.bossSlow; j++) if (!s.monsters.some((o) => o !== m && o.alive && o.y * w + o.x === way[j])) end = j;
-  return way.slice(0, end + 1);
-}
-
 function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   const { s, b } = ctx;
   if (!s.heroes.some(onBoard)) return;
@@ -352,9 +346,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
   if (best !== start) {
     let px = m.x;
     let py = m.y;
-    let way = stepsTo(walk, best);
-    for (let k = 0; k < way.length; k++) {
-      const i = way[k];
+    for (const i of stepsTo(walk, best)) {
       const x = i % b.w;
       const y = (i - x) / b.w;
       if (canOpen) {
@@ -373,8 +365,7 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
       if (!met) continue;
       meet(ctx, m, met);
       if (s.phase !== 'enemies') return;
-      if (met.stop === 'stopped' || !walksOn(ctx, m, i)) break;
-      if (met.stop === 'slowed') way = slowed(s, b.w, m, way, k, walk, steps);
+      if ((met.stops && !m.boss) || !walksOn(ctx, m, i)) break;
     }
     if (m.alive) leaveTrail(ctx, m, start);
     // felled, stunned, or gone from where it was struck: that was its turn
@@ -390,11 +381,12 @@ function monsterTurn(ctx: Ctx, m: MonsterState, field: Int16Array) {
 /**
  * What a foe the party sees is about to do, as the board stands now: a forecast, not a promise (the
  * heroes will have moved, and its walk is rolled). `hero`: whom it means to reach; none for a move
- * that is not aimed at one hero.
+ * that is not aimed at one hero. An `omen` is the exception: a boss's announced move, sure to fall
+ * this round unless it is broken (traits/omens.ts).
  */
 export interface FoePlan {
   id: string;
-  kind: 'strike' | 'shoot' | 'power' | 'ritual' | 'approach' | 'held';
+  kind: 'strike' | 'shoot' | 'power' | 'omen' | 'ritual' | 'approach' | 'held';
   hero?: HeroClass;
   /** The hero on guard who will meet it on its way: on which tile, whether with a shot, whether they have a blow left for it, and whether it stops there. */
   met?: { by: HeroClass; tile: number; ranged: boolean; strikes: boolean; stops: boolean };
@@ -406,19 +398,16 @@ const LIKELY_DIE = 4;
 /** Where foe m's walk would end on an average roll, and the guard who meets it on the way (the one who stops it, if any does). */
 function likelyWalk(ctx: Ctx, m: MonsterState, field: Int16Array, spent: Set<string>): { end: number; met?: FoePlan['met'] } {
   const { s, b } = ctx;
-  const steps = stepsOf(s, m, LIKELY_DIE);
-  const { best, walk } = destination(ctx, m, field, steps);
-  let way = stepsTo(walk, best);
+  const { best, walk } = destination(ctx, m, field, stepsOf(s, m, LIKELY_DIE));
   let at = m.y * b.w + m.x;
   let met: FoePlan['met'];
-  for (let k = 0; k < way.length; k++) {
-    const g = meeting(s, b, m, at, way[k], spent);
-    at = way[k];
+  for (const i of stepsTo(walk, best)) {
+    const g = meeting(s, b, m, at, i, spent);
+    at = i;
     if (!g) continue;
     spent.add(g.by.id);
-    met = { by: g.by.id, tile: at, ranged: g.ranged, strikes: g.strikes, stops: g.stop === 'stopped' };
+    met = { by: g.by.id, tile: at, ranged: g.ranged, strikes: g.strikes, stops: g.stops };
     if (met.stops) break;
-    if (g.stop) way = slowed(s, b.w, m, way, k, walk, steps);
   }
   return { end: at, met };
 }
@@ -434,6 +423,7 @@ export function foePlans(s: GameState): FoePlan[] {
   return s.monsters.filter((m) => m.aware && monsterVisible(s, vis, m)).map((m): FoePlan => {
     const { id } = m;
     if (m.frozen) return { id, kind: 'held' };
+    if (m.omen && m.omen.due <= s.round) return { id, kind: 'omen', ...(m.omen.hero ? { hero: m.omen.hero } : {}) };
     const power = plannedPower(ctx, m);
     if (power) return { id, kind: 'power', ...(power.hero ? { hero: power.hero.id } : {}) };
     const ranged = Boolean(MONSTERS[m.type].ranged);

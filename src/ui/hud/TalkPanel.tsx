@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FolkId } from '../../content/world/folk';
 import type { Reply, TalkNode } from '../../content/world/talks';
 import { questOf } from '../../engine/queries';
-import { greeting, nodeOf, pledge, replies, talksOf } from '../../engine/talk';
+import { greeting, nodeOf, pledge, replies, speakers, talksOf } from '../../engine/talk';
 import type { GameState, HeroState } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
@@ -13,6 +13,7 @@ import { replyText } from '../contentText';
 import { folkName, folkTitle, tr } from '../text';
 import { Modal } from '../components/Modal';
 import { Icon } from '../forge/icons';
+import { FramedPortrait } from '../forge/parts';
 import { Purse } from '../market/HeroBar';
 import { TraderPortrait } from '../market/Trader';
 import { useShort } from '../stage/menuStage';
@@ -36,7 +37,7 @@ export function TalkPanel(props: {
   const nodes = talksOf(quest, folk);
   const node = (at && nodeOf(nodes, at)) || greeting(nodes, facts);
   const words = node ? `talk.${folk}.${node.id}` : 'talk.none';
-  const choices = node ? replies(node, facts) : [];
+  const choices = node ? replies(node, facts, speakers(s)) : [];
   useVoice(words);
   const title = folkTitle(s.questId, folk);
 
@@ -90,7 +91,11 @@ export function TalkPanel(props: {
           return (
             <li key={`${node.id}.${r.id}`}>
               <button className="f-choice flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left" disabled={props.busy || poor} onClick={() => void answer(node, r)} data-autofocus={i === 0 ? true : undefined}>
-                <span className="min-w-0 flex-1 text-[0.98rem] leading-snug text-[#f0dcb4]">{replyText(folk, node.id, r.id)}</span>
+                {r.hero && <FramedPortrait cls={r.hero} size={40} hot />}
+                <span className="min-w-0 flex-1 text-[0.98rem] leading-snug text-[#f0dcb4]">
+                  {r.hero && <span className="f-kicker block !text-[0.66rem]">{t(`hero.${r.hero}.name`)}</span>}
+                  {replyText(folk, node.id, r.id)}
+                </span>
                 {gain && <span className="shrink-0 text-right text-[0.8rem] leading-tight text-[#e8c27a]">{gain}</span>}
                 {r.cost !== undefined && (
                   <span className={`f-num flex shrink-0 items-center gap-1 text-[0.86rem] ${poor ? 'text-[#ff9c86]' : 'text-[#e8c27a]'}`} title={poor ? t('shop.tooPoor') : undefined}>

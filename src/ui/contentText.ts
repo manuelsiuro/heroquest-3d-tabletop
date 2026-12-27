@@ -225,8 +225,8 @@ export function pieceRule(type: PieceType): string {
   return t(`help.piece.${type}`);
 }
 
-/** Monsters with ways of their own (BEHAVIOUR's numbers); null for the others. */
-export function foeBehaviour(type: MonsterType): string | null {
+/** Monsters with ways of their own (BEHAVIOUR's numbers); null for the others. `move`: with a lord's own move (a boss's is told apart: it changes). */
+export function foeBehaviour(type: MonsterType, move = true): string | null {
   const m = MONSTERS[type];
   const rules = [
     m.rises && t('help.foe.rises', { n: BEHAVIOUR.riseBody }),
@@ -242,7 +242,7 @@ export function foeBehaviour(type: MonsterType): string | null {
     m.leads && t('help.foe.leads', { n: BEHAVIOUR.alphaDice, r: BEHAVIOUR.alphaRange }),
     // a catalogue creature's traits, and a lord's own move
     ...(m.traits ? traitLines(m.traits) : []),
-    m.signature && signatureText(m.signature),
+    move && m.signature && signatureText(m.signature),
   ].filter(Boolean);
   return rules.length ? rules.join(' ') : null;
 }

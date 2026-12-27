@@ -4,8 +4,6 @@
 export const GUARD = {
   /** How far off (in squares, no diagonals) a guard with a bow shoots whoever comes into view. */
   range: 6,
-  /** A boss is not stopped by a guard: it loses this many squares of its walk. */
-  bossSlow: 3,
 };
 
 export const TOGETHER = {

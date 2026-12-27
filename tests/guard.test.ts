@@ -79,7 +79,7 @@ describe('standing guard', () => {
     hero(s, 'arcanist').body = 1;
     const m = orc(s, 'm1', 6, 2);
     const r = guardRound(s, 'sellsword');
-    expect(of(r.events, 'guardMeets')).toEqual([{ t: 'guardMeets', hero: 'sellsword', id: m.id, stop: 'stopped' }]);
+    expect(of(r.events, 'guardMeets')).toEqual([{ t: 'guardMeets', hero: 'sellsword', id: m.id, stops: true }]);
     expect(blowsOf(r.events, 'sellsword')).toHaveLength(1);
     expect(touches(at(r.state, m.id), 3, 2)).toBe(true);
     // it strikes whom it can from there: the guard, not the frail one behind
@@ -99,31 +99,34 @@ describe('standing guard', () => {
     }
   });
 
-  it('strikes a boss and slows it, without stopping it', () => {
-    let [met, slower] = [0, 0];
-    for (let seed = 1; seed <= 12; seed++) {
-      const walked = [false, true].map((guard) => {
-        const s = company('sellsword', 'arcanist');
-        s.rng = seed;
-        // a staff reaches past the door's corner: the boss meets it a step before it can strike
-        place(s, 'sellsword', 1, 4);
-        place(s, 'arcanist', 3, 1).equipment.weapon = 'staff';
-        orc(s, 'm1', 6, 2).boss = true;
-        if (guard) hero(s, 'arcanist').guard = { at: tile(s, 3, 1) };
-        s.phase = 'enemies';
-        const ctx = ctxOf(s);
-        runEnemyPhase(ctx);
-        for (const e of of(ctx.ev, 'guardMeets')) {
-          expect(e.stop).toBe('slowed');
-          met++;
-        }
-        return of(ctx.ev, 'step').length;
-      });
-      expect(walked[1]).toBeLessThanOrEqual(walked[0]);
-      if (walked[1] < walked[0]) slower++;
-    }
-    expect(met).toBeGreaterThan(0);
-    expect(slower).toBeGreaterThan(0);
+  it('holds a boss like any other hold: its walk, or the move it prepares, then nothing for a while', () => {
+    const met = (more: Partial<MonsterState>) => {
+      const s = company('sellsword', 'arcanist');
+      place(s, 'sellsword', 1, 4);
+      // a staff reaches past the door's corner: the boss meets it a step before it can strike
+      place(s, 'arcanist', 3, 1).equipment.weapon = 'staff';
+      Object.assign(orc(s, 'm1', 6, 2), { boss: true, ...more });
+      hero(s, 'arcanist').guard = { at: tile(s, 3, 1) };
+      const plan = foePlans(s).find((p) => p.id === 'm1');
+      s.phase = 'enemies';
+      const ctx = ctxOf(s);
+      runEnemyPhase(ctx);
+      const [e] = of(ctx.ev, 'guardMeets');
+      expect(plan?.met?.stops ?? false).toBe(e.stops ?? false);
+      expect(blowsOf(ctx.ev, 'arcanist')).toHaveLength(1);
+      return { stops: e.stops, at: at(s, 'm1'), m: s.monsters.find((x) => x.id === 'm1')! };
+    };
+    const held = met({});
+    expect(held.stops).toBe(true);
+    expect(held.at).toEqual([4, 2]);
+    expect(held.m.steady).toBeGreaterThan(0);
+    const steady = met({ steady: 99 });
+    expect(steady.stops).toBeUndefined();
+    expect(steady.at).not.toEqual([4, 2]);
+    const plotting = met({ omen: { due: 99, tiles: [], left: 9 } });
+    expect(plotting.stops).toBeUndefined();
+    expect(plotting.m.omen).toBeUndefined();
+    expect(plotting.at).not.toEqual([4, 2]);
   });
 
   it('a bow shoots the first foe to come into view and range, and stops nobody', () => {

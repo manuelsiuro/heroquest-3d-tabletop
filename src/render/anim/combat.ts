@@ -165,8 +165,8 @@ export const combat = {
     const h = heroById(sh, e.hero);
     if (!h || !holdsOn(h)) world.setGuard(key, false);
     hooks.sound('guard');
-    world.floatText(world.head(key), t(e.ranged ? 'fx.guard.shoots' : `fx.guard.${e.stop ?? 'stopped'}`), TEXT.buff, true);
-    if (e.stop) world.fx.burst('dust', world.chest(foe));
+    world.floatText(world.head(key), t(e.ranged ? 'fx.guard.shoots' : e.stops ? 'fx.guard.stopped' : 'fx.guard.meets'), TEXT.buff, true);
+    if (e.stops) world.fx.burst('dust', world.chest(foe));
     await pause(0.4);
   },
 
@@ -274,6 +274,15 @@ export const combat = {
     cx.refreshVision();
   },
 
+  bond: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `hero:${e.hero}`;
+    world.fx.burst(e.how === 'ease' ? 'ward' : 'mend', world.chest(`hero:${e.friend}`));
+    hooks.sound('buff');
+    world.floatText(world.head(key), t(`fx.bond.${e.how}`, { friend: t(`hero.${e.friend}.name`), n: e.n }), TEXT.buff, true, { dur: 1.8 });
+    await pause(0.5);
+  },
+
   pinned: async (e, cx) => {
     const { world, pause } = cx;
     const key = `monster:${e.id}` as const;
@@ -379,11 +388,17 @@ export const combat = {
 
   bossPhase: async (e, cx) => {
     const { world, hooks } = cx;
+    const key = `monster:${e.id}` as const;
+    // the second act: all eyes on the boss, its name, its words
+    const at = world.tileOf(key);
+    if (at) world.focus(at[0], at[1]);
     hooks.sound('boss');
     world.shake(0.4);
-    world.fx.burst('spawn', world.chest(`monster:${e.id}`));
-    world.anim(`monster:${e.id}`, 'cast');
-    await hooks.banner(t(phaseKey(monsterById(cx.next, e.id)?.name, 'misc.bossPhase')), 'danger');
+    world.fx.burst('spawn', world.chest(key));
+    world.anim(key, 'cast');
+    const m = monsterById(cx.next, e.id);
+    const name = m && t(m.name ?? `monster.${m.type}`);
+    await hooks.banner(t(phaseKey(m?.name, 'misc.bossPhase')), 'danger', name && name.charAt(0).toUpperCase() + name.slice(1));
   },
 
   holyWater: async (e, cx) => {

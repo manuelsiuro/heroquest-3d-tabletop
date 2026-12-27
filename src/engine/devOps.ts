@@ -3,6 +3,7 @@
 // Game cheats run like an action: on a working copy, pushing the same events the
 // reducer would, so the 3D view, the chronicle and the end of a quest follow.
 
+import { BOND, PAIR_IDS } from '../content/bonds';
 import type { FindId } from '../content/finds/finds';
 import { gainFind } from './finds/carry';
 import { EVENT_CARDS, EventCardId } from '../content/events';
@@ -10,6 +11,7 @@ import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
+import { PASTS } from '../content/world/echoes';
 import { risen, type Campaign } from './campaign';
 import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
@@ -23,6 +25,7 @@ import { withConsumable } from './party';
 import { openChest } from './chests';
 import { runStep } from './reducer';
 import { startRound } from './rounds';
+import { withWorld, worldOf } from './journey';
 import { questDepth } from '../content/depth';
 import { chestFind } from '../content/finds/placing';
 import { fillChest } from '../content/delve/loot';
@@ -347,9 +350,22 @@ export const setTerrain = (x: number, y: number, terrain: Terrain | null) => (ct
 
 // ---------------------------------------------------------------- campaign
 
+/** The company did this in the vale, and none of the other things the chapters answer to (content/world/echoes.ts). */
+export function campaignPast(c: Campaign, facts: readonly string[]): Campaign {
+  const w = worldOf(c);
+  const felt = new Set(Object.values(PASTS).flat());
+  return withWorld(c, { ...w, facts: [...w.facts.filter((f) => !felt.has(f)), ...facts] });
+}
+
 export const campaignGold = (c: Campaign, n: number): Campaign => ({
   ...c,
   party: c.party.map((p) => ({ ...p, gold: Math.max(0, p.gold + n) })),
+});
+
+/** Every pair's bond at this rank, its talks still to be had. */
+export const campaignBonds = (c: Campaign, rank: number): Campaign => ({
+  ...c,
+  bonds: { points: Object.fromEntries(PAIR_IDS.map((p) => [p, rank ? BOND.ranks[rank - 1] : 0])), told: {} },
 });
 
 /** Sets the company's campaign level; the choices past it go, those up to it wait. (What it won gives its levels back at the next victory.) */

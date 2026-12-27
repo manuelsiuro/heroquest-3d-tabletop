@@ -30,6 +30,8 @@ export function useFeedback(o: {
   const [barker] = useState(() => createBarker((b) => settings.current.voices && setBark(b), undefined, undefined, o.resumed ? bossesInSight(o.resumed) : []));
   /** A dungeon event card drawn or a room's surprise, shown a few seconds while the step plays on. */
   const [eventCard, setEventCard] = useTransient<EventCardState>(() => (settings.current.fast ? 2600 : 3800));
+  /** What the company comes upon that it brought about, or a clue: after any event card, and long enough to be read. */
+  const [echoCard, setEchoCard] = useTransient<EventCardState & { kind: 'echo' }>((c) => c.echoes.reduce((ms, id) => ms + t(`echo.${id}`).length * 45, 1500), eventCard !== null);
   const [toast, setToast] = useTransient<{ text: string; id: number }>((x) => Math.max(2600, x.text.length * 65));
   /** The last roll in words, kept until a while after the step has played. */
   const [diceCaption, setDiceCaption] = useTransient<string>(3500, o.busy);
@@ -65,12 +67,13 @@ export function useFeedback(o: {
           await world.current?.wait(st.fast ? 0.25 : 0.5);
         }
       },
-      banner: (text, tone) =>
+      banner: (text, tone, title) =>
         new Promise<void>((done) => {
           const st = settings.current;
-          const dur = st.reducedMotion ? 700 : st.fast ? 900 : 1400;
+          const read = title ? text.length * (st.fast ? 22 : 40) : 0;
+          const dur = Math.max(read, st.reducedMotion ? 700 : st.fast ? 900 : 1400);
           const id = ++bannerId.current;
-          setBanner({ text, tone, id, ms: dur });
+          setBanner({ text, title, tone, id, ms: dur });
           setTimeout(() => {
             // (a later banner may be up by now)
             setBanner((b) => (b?.id === id ? null : b));
@@ -106,6 +109,7 @@ export function useFeedback(o: {
       // an event card (a quiet one only makes a chronicle line) and a room's surprise
       if (e.t === 'dungeon' && e.card !== 'quiet') setEventCard({ id: Date.now(), kind: 'event', card: e.card as EventCardId });
       if (e.t === 'room') setEventCard({ id: Date.now(), kind: 'room', room: e.kind, hero: e.hero });
+      if (e.t === 'echo') setEchoCard((c) => ({ id: Date.now(), kind: 'echo', echoes: [...(c?.echoes ?? []), e.id] }));
       // the warden fell: the place comes down (the top bar keeps a strip until everyone is out)
       if (e.t === 'collapse') void hooks.banner(t('hud.collapse'), 'danger');
       if (e.t === 'bossPhase') {
@@ -113,7 +117,7 @@ export function useFeedback(o: {
         voice.say(phaseKey(next.monsters.find((m) => m.id === e.id)?.name, 'misc.bossPhase'));
       }
     },
-    [barker, hooks, setDiceCaption, setEventCard, settings, showToast, tray]
+    [barker, hooks, setDiceCaption, setEchoCard, setEventCard, settings, showToast, tray]
   );
   /** The step has played: the state says the rest. */
   const settle = useCallback(() => {
@@ -121,5 +125,5 @@ export function useFeedback(o: {
     setFoesTurn(false);
   }, []);
 
-  return { banner, bark, eventCard, toast, diceCaption, liveDread, foesTurn, hooks, tell, settle, showToast, speak: barker.speak };
+  return { banner, bark, eventCard: eventCard ?? echoCard, toast, diceCaption, liveDread, foesTurn, hooks, tell, settle, showToast, speak: barker.speak };
 }

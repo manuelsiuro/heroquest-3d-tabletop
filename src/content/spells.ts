@@ -9,7 +9,7 @@ export const SPELLS: Record<SpellId, SpellDef> = {
   rallying_blaze: { id: 'rallying_blaze', school: 'ember', mana: 3, target: 'self' },
   // Frost: control and protection
   rime_lance: { id: 'rime_lance', school: 'frost', mana: 3, target: 'foe', dice: 3, pierce: 1 },
-  frostbind: { id: 'frostbind', school: 'frost', mana: 3, target: 'foe', mindSave: true },
+  frostbind: { id: 'frostbind', school: 'frost', mana: 3, target: 'foe', mindSave: true, holds: true },
   glacial_ward: { id: 'glacial_ward', school: 'frost', mana: 2, target: 'ally' },
   frost_wave: { id: 'frost_wave', school: 'frost', mana: 4, target: 'self', radius: 2, mindSave: true },
   brittle: { id: 'brittle', school: 'frost', mana: 2, target: 'foe', rend: 2 },

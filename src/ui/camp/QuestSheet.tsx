@@ -56,7 +56,8 @@ export function QuestSheet({ campaign: c, quest: q, mark, sideways, onStart, onV
         )}
       </div>
       <div className={`flex gap-1.5 px-5 pt-1.5 pb-5 sm:px-6 ${sideways ? '' : 'flex-col'}`}>
-        <button className={`f-btn f-btn-ember min-w-0 flex-1 ${sideways ? '!min-h-12' : '!min-h-[3.25rem] text-[1.02rem]'}`} disabled={!open} onClick={() => onStart(q.id)}>
+        {/* (a quest won already asks for nothing: what glows is what waits) */}
+        <button className={`f-btn min-w-0 flex-1 ${done ? '' : 'f-btn-ember'} ${sideways ? '!min-h-12' : done ? '!min-h-11' : '!min-h-[3.25rem] text-[1.02rem]'}`} disabled={!open} onClick={() => onStart(q.id)}>
           {!open && <Icon name="lock" size={16} />}
           {done ? t('campaign.replay') : open ? t('campaign.start') : t('campaign.locked')}
         </button>
