@@ -35,7 +35,7 @@ def model(path, kind='tts'):
 # ---------------------------------------------------------------- sound
 
 # words the model reads wrongly whatever the seed, spelt for it as they are said
-SPELT = {'gît': 'gi', 'battant': 'batant'}
+SPELT = {'gît': 'gi', 'battant': 'battante'}
 
 
 def spoken(text):

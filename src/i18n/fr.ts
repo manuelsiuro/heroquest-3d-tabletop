@@ -805,7 +805,7 @@ const raw: Record<Key, string> = {
 
   // ---------------------------------------------------------------- new places: quests, bosses, relics, dungeon events (0.9)
   'quest.bellfield.title': 'Le Clos de la Cloche',
-  'quest.bellfield.brief': 'Derrière la chapelle en ruine s’étend le Clos de la Cloche, où Varnhold enterrait ses morts sous une cloche qui sonnait pour chacun. Puis quelqu’un a enfermé le battant d’argent de la cloche dans le mausolée. Plus de cloche, plus de repos : les tombes commencent à s’ouvrir. Le vieux Wendle, le fossoyeur, fauche toujours l’enclos est et ne distingue plus les vivants des mauvaises herbes. Un apothicaire s’abrite dans la chapelle. Rapportez le battant, et filez par la porte du fossoyeur.',
+  'quest.bellfield.brief': 'Derrière la chapelle en ruine s’étend le Clos de la Cloche, où Varnhold enterrait ses morts sous une cloche qui sonnait pour chacun. Puis quelqu’un a enfermé le battant d’argent de la cloche dans le mausolée. Plus de cloche, plus de repos : les tombes commencent à s’ouvrir. Le vieux Wendle, le fossoyeur, fauche toujours l’enclos de l’est et ne distingue plus les vivants des mauvaises herbes. Un apothicaire s’abrite dans la chapelle. Rapportez le battant, et filez par la porte du fossoyeur.',
   'quest.bellfield.goal': 'Prenez le battant d’argent et sortez par la porte du fossoyeur.',
   'result.bellfield.spoken': 'Ce soir-là, la cloche sonne sur le Clos, et les tombes se referment. Un vieil homme pose sa faux contre un mur et regarde ses mains. Au loin, tout en haut d’une tour noire, quelqu’un éclaire une fenêtre.',
   'quest.galleries.title': 'Les Galeries suspendues',
