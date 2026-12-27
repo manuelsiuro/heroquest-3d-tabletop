@@ -5,7 +5,6 @@
 
 import { giveFind, shedFind, wearFind } from './finds/carry';
 import { countDeeds } from './finds/deeds';
-import { blowDice } from './finds/blow';
 import { canUseFind, findTargets, useRule } from './finds/targets';
 import { useFind } from './finds/use';
 import { DREAD } from '../content/dread';
@@ -19,14 +18,15 @@ import { TALENT, XP } from '../content/growth';
 import { cheb, inside } from './board';
 import { countBonds } from './bonds';
 import { takeCache } from './chests';
-import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from './combat';
-import { heroActor, monsterActor, type Ctx } from './ctx';
+import { damageHero, damageMonster, explodeBarrel, heal, heroBlow } from './combat';
+import type { Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
 import { fleetfoot, gainXp, grow, hasTalent, needsKit } from './growth';
 import { cloneState } from './clone';
 import { meetSeen } from './echoes';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
+import { guardBlock, standGuard } from './guard';
 import { leap } from './leap';
 import { payMana } from './mana';
 import { pin } from './hold';
@@ -182,6 +182,13 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       return doHolyWater(ctx, h, act.target);
     case 'use':
       return doUse(ctx, h, act.item, act.target, act.x, act.y);
+    case 'guard': {
+      const e = guardBlock(s, h);
+      if (e) return e;
+      standGuard(ctx, h);
+      endHeroTurn(ctx, h);
+      return null;
+    }
     case 'end':
       endHeroTurn(ctx, h);
       return null;
@@ -271,15 +278,9 @@ function doAttack(ctx: Ctx, h: HeroState, target: string): string | null {
   const ranged = !melee && rangedTargets(s, h).some((t) => t.id === m.id);
   if (!melee && !ranged) return attackTargets(s, h).length ? 'err.badTarget' : 'err.noTarget';
   const usingCleave = h.turn.acted && h.turn.cleave === 1;
-  const dice = blowDice(s, h, m, ranged);
-  // a kindled blow is fire (a skeleton it fells stays down)
-  const fire = h.kindled;
-  h.kindled = false;
-  // a bull tonic's strength goes into this one blow
-  if (h.might) delete h.might;
   h.turn.acted = true;
   if (usingCleave) h.turn.cleave = 2;
-  const killed = resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
+  const killed = heroBlow(ctx, h, m, ranged);
   // once a turn; a Reaping sellsword's never stop
   const again = ranged ? hasTalent(h, 'second_arrow') : HEROES[h.cls].cleave;
   if (killed && again && (h.turn.cleave === 0 || (!ranged && hasTalent(h, 'reaping'))) && s.phase === 'heroes') {

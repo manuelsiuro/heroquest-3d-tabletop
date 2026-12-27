@@ -81,6 +81,7 @@ export function startRound(ctx: Ctx) {
     h.turn = freshTurn();
     h.ward = dawnWard(h);
     h.veil = false;
+    delete h.guard;
   }
   raiseWall(s.heroes);
   manaRound(s.heroes);

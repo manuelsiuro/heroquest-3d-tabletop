@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { BLESSING_IDS } from '../../content/blessings';
 import { BOSS } from '../../content/bosses';
 import { CAMPAIGN, CAPSTONE_NEEDS, MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
+import { GUARD, TOGETHER } from '../../content/guard';
 import { DOWNED } from '../../content/downed';
 import { HEROES } from '../../content/heroes';
 import { BELT_NUMBERS } from '../../content/items';
@@ -193,6 +194,8 @@ function Combat() {
         ))}
       </div>
       <Section title={t('help.melee.title')} body={t('help.melee.body')} />
+      <Section title={t('help.together.title')} body={t('help.together.body', { n: TOGETHER.dice, max: TOGETHER.most })} />
+      <Section title={t('help.guard.title')} body={t('help.guard.body', { n: GUARD.range })} />
       <Section title={t('help.plans.title')} body={t('help.plans.body')} />
       <Section title={t('help.bosses.title')} body={t('help.bosses.body')} />
       <Section title={t('help.holds.title')} body={t('help.holds.body', { n: BOSS.steadyRounds })} />

@@ -27,6 +27,8 @@ export interface Rig {
   beat?(anim: RigAnim): number;
   /** A hero lies where they fell (not dissolved), or gets up again. */
   setDown?(down: boolean): void;
+  /** A hero on guard keeps their weapon raised (a blow or a walk plays over it). */
+  setGuard?(on: boolean): void;
   /** True while walking between tiles (drives the walk cycle). */
   setMoving(moving: boolean): void;
   /** Highlight for selection / targeting (0 = none, 1 = selected hero, 2 = valid target). */

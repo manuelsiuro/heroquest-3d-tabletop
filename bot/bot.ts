@@ -4,14 +4,17 @@
 import type { BlessingId } from '../src/content/blessings';
 import { questById } from '../src/content/quests';
 import { tradeOf, TRADERS } from '../src/content/traders';
+import { besideFoe } from '../src/engine/finds/blow';
 import type { QuestBonds } from '../src/engine/bonds';
 import { gainOptions, hasTalent, pendingPicks, statPicks } from '../src/engine/growth';
+import { guardShoots } from '../src/engine/guard';
 import { offerCost } from '../src/engine/market';
-import { activeHero, adjacentDoors, attackTargets, boardOfState, canDrink, interactables, meleeTargets, monsterVisible, onBoard, rangedTargets, reachable, visibleOf } from '../src/engine/queries';
+import { activeHero, adjacentDoors, attackTargets, boardOfState, canDrink, interactables, meleeTargets, monsterVisible, onBoard, rangedTargets, reachable, touching, visibleOf } from '../src/engine/queries';
 import { createGame } from '../src/engine/state';
+import { heroAtk } from '../src/engine/stats';
 import { tradersNear } from '../src/engine/trade';
 import { type Gain, type GameState, GROWTH_STATS, type GrowthStat, type HeroClass, type HeroState, type PartyHero, type QuestDef } from '../src/engine/types';
-import { drinkMana, tryAction } from './actions';
+import { drinkMana, standGuard, tryAction } from './actions';
 import { bestWear, MOST_CHANGES, offerGain, useless, worthIt } from './botCamp';
 import { unblockPrisoner, wayTo } from './doors';
 import { goalFor } from './goals';
@@ -19,7 +22,7 @@ import kits from './kits.json';
 import { dirTo, hazardsOn } from './plan';
 import { dodge, markedNow } from './omens';
 import { act, type BotRun, moveTo } from './run';
-import { heldExit, tideHighNow } from './sidequests';
+import { heldExit, heldWarden, tideHighNow } from './sidequests';
 
 /** A pending trinket offer: the bot takes the first one. */
 function takeOffer(run: BotRun) {
@@ -125,6 +128,26 @@ function trade(run: BotRun, who: HeroClass) {
   }
 }
 
+/** Of the tiles within reach beside a foe where an ally stands already, the nearest: a blow from there has a die more. -1: none. */
+function sharedPlace(s: GameState, h: HeroState): number {
+  const b = boardOfState(s);
+  const vis = visibleOf(s);
+  const spare = heldWarden(s)?.id;
+  const held = heldExit(s);
+  const foes = s.monsters.filter((m) => m.id !== spare && monsterVisible(s, vis, m) && besideFoe(s, h, m));
+  if (!foes.length) return -1;
+  const found = new Set(s.traps.filter((t) => t.found && !t.spent).map((t) => t.y * b.w + t.x));
+  let best = -1;
+  let len = Infinity;
+  for (const [i, walk] of reachable(s, h.id)) {
+    if (walk.length >= len || found.has(i) || hazardsOn(s, walk) || walk.includes(held)) continue;
+    if (!foes.some((m) => touching(s, b, i % b.w, Math.floor(i / b.w), m.x, m.y))) continue;
+    best = i;
+    len = walk.length;
+  }
+  return best;
+}
+
 /** How much of a blocked hero's way the others leave free. */
 const WANTED_STEPS = 5;
 
@@ -214,6 +237,10 @@ export function heroTurn(run: BotRun) {
     if (s.sidequests) run.tideHigh = tideHighNow(s, run.tideHigh ?? false);
     const goal = goalFor(run, h);
     if (!goal) break;
+    if (run.hunting && !h.turn.acted && !s.collapse && !guardShoots(h) && heroAtk(h) > 1) {
+      const place = sharedPlace(s, h);
+      if (place >= 0 && moveTo(run, place)) continue;
+    }
     const pull = s.pieces.find((o) => o.type === 'lever' && !o.on && o.x === goal[0] && o.y === goal[1]);
     if (pull && interactables(s, h).includes(pull.id) && act(run, { a: 'interact', id: pull.id })) continue;
     const way = wayTo(run, h, goal);
@@ -223,6 +250,7 @@ export function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes' && onBoard(activeHero(run.state)) && !activeHero(run.state).turn.acted) {
     tryAction(run);
   }
+  if (standGuard(run)) return;
   takeOffer(run);
   // free strikes (or a shot), as long as there are any
   while (run.state.phase === 'heroes' && activeHero(run.state).turn.cleave === 1) {

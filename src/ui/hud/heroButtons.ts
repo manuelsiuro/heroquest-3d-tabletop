@@ -12,6 +12,7 @@ import {
   canSearchTreasure,
   canUse,
   disarmable,
+  foesInSight,
   holyWaterTargets,
   interactTargets,
   type InteractKind,
@@ -19,13 +20,14 @@ import {
   pieceTargets,
   questOf,
 } from '../../engine/queries';
+import { guardBlock, guardShoots } from '../../engine/guard';
 import { skillTargets } from '../../engine/skills';
 import { heroSpells } from '../../engine/spells';
 import { folkNear } from '../../engine/talk';
 import { tradersNear } from '../../engine/trade';
 import { BELT_ITEMS, type GameState, type HeroSkillId, type HeroState } from '../../engine/types';
 import { t } from '../../i18n';
-import { interactTip, skillDesc } from '../contentText';
+import { guardTip, interactTip, skillDesc } from '../contentText';
 import type { IconName } from '../forge/icons';
 import { keyOf } from './keys';
 import { manaLine } from './Mana';
@@ -34,7 +36,7 @@ import { manaLine } from './Mana';
 export type Menu = null | 'spells' | 'belt';
 
 /** The actions the bar asks the game to do (the spellbook and the belt open its own lists). */
-export type ActId = 'roll' | 'attack' | 'skill' | 'undo' | 'door' | 'bash' | 'use' | 'trade' | 'talk' | 'depart' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
+export type ActId = 'roll' | 'attack' | 'skill' | 'guard' | 'undo' | 'door' | 'bash' | 'use' | 'trade' | 'talk' | 'depart' | 'treasure' | 'traps' | 'drink' | 'holy' | 'end';
 
 export interface Btn {
   id: ActId | NonNullable<Menu>;
@@ -159,6 +161,19 @@ export function heroButtons(s: GameState, h: HeroState, canUndo: boolean): Btn[]
           },
         ]
       : []),
+    {
+      id: 'guard',
+      icon: 'guard',
+      label: t('act.guard'),
+      short: t('act.short.guard'),
+      tip: guardTip(guardShoots(h)),
+      code: keyOf('guard'),
+      enabled: guardBlock(s, h) == null,
+      reason: guardBlock(s, h),
+      show: true,
+      // nothing within reach and foes about: the action is not lost
+      primary: acting && strikes === 0 && foesInSight(s),
+    },
     {
       id: 'spells',
       icon: 'rune',

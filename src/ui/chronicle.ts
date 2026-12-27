@@ -98,6 +98,8 @@ const LINES: { [T in Exclude<GameEvent['t'], Untold>]: (e: Extract<GameEvent, { 
     } else if (e.ranged) line(ref(e.damage ? 'log.shoot' : 'log.shootMiss', { from, to, damage: e.damage }), tone);
     else line(ref(e.damage ? 'log.hit' : 'log.miss', { from, to, damage: e.damage }), tone);
   },
+  guard: (e, { push }) => push(ref('log.guard', { hero: heroName(e.hero) })),
+  guardMeets: (e, { push, mon }) => push(ref(e.ranged ? 'log.guard.shoots' : e.stops ? 'log.guard.stopped' : 'log.guard.meets', { hero: heroName(e.hero), monster: mon(e.id) }), 'combat'),
   damage(e, { push, s }) {
     if (e.cause === 'chest' && e.to.kind === 'hero') push(ref('log.chestTrap', { hero: heroName(e.to.id), n: e.amount }), 'danger');
     else if (e.cause === 'poison' && e.to.kind === 'hero') push(ref('log.poison', { hero: heroName(e.to.id), n: e.amount }), 'danger');
