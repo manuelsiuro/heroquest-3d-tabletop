@@ -1,5 +1,5 @@
 // The set pieces the terrain (scene/terrain.ts) builds: the mine cart, its rails and the vent
-// mark. Conventions as in setpieces.ts; what they share with the other pieces is in
+// mark. Conventions as in pieceKit.ts; what they share with the other pieces is in
 // pieceKit.ts and setpieceKit.ts.
 
 import * as THREE from 'three';

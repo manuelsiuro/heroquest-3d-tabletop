@@ -1,5 +1,5 @@
 // The set pieces the furnishings (scene/furnish.ts) build: the wayside shrine and the
-// portcullis. Conventions as in setpieces.ts; what they share with the other pieces is in
+// portcullis. Conventions as in pieceKit.ts; what they share with the other pieces is in
 // pieceKit.ts.
 
 import * as THREE from 'three';

@@ -4,7 +4,7 @@
 // through, the keys (told apart by colour and the shape of their bow), the rune stone and the
 // hidden sconce that open sealed ways, and the faint signs of a secret door (cracks, a draught).
 // The doors are built on the ordinary door (createDoor), so its frame and leaf stay as they are.
-// Same conventions as setpieces.ts: one tile = 1, origin on the floor, update(dt, t) every frame.
+// Same conventions as in pieceKit.ts: one tile = 1, origin on the floor, update(dt, t) every frame.
 
 import * as THREE from 'three';
 import type { DoorState, GameState, KeyColor } from '../../engine/types';

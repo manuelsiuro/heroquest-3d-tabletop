@@ -1,6 +1,5 @@
 // Elite auras: the trait's glow and particles round an elite figure's base (scene/figures.ts).
-// Built like a set piece (pieceKit.ts: SetPiece, particles, decals), conventions as in
-// setpieces.ts.
+// Built like a set piece (pieceKit.ts: SetPiece, particles, decals), conventions as in pieceKit.ts.
 
 import * as THREE from 'three';
 import { Rate, Shape } from '../fx/particles';
