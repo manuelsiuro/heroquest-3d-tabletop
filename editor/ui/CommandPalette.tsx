@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { MONSTER_CATALOG } from '../core/catalog';
+import { folkLabel } from '../core/talks';
 import { matches, outline } from '../core/outline';
 import type { ScenarioPack, Selection } from '../core/types';
 import type { MonsterType } from '../../src/engine/types';
@@ -36,7 +37,7 @@ export function CommandPalette({ pack, chapterIndex, run, onChapter, onGoTo, onM
   const entries = useMemo((): Entry[] => {
     const commands = COMMAND_IDS.filter((id) => id !== 'palette').map((id): Entry => ({ id, label: COMMANDS[id].label, group: COMMANDS[id].group, hint: keyOf(id), icon: COMMANDS[id].icon, go: () => run(id) }));
     const chapters = pack.chapters.map((c, i): Entry => ({ id: `chapter:${i}`, label: `Chapter ${i + 1}: ${c.i18n.title.en || c.quest.id}`, group: 'Chapters', icon: 'template', go: () => onChapter(i) }));
-    const things = outline(pack.chapters[chapterIndex].quest).flatMap((g) => g.rows.map((r): Entry => ({ id: r.key, label: r.id ? `${r.name} · ${r.id}` : r.name, group: g.label, hint: r.at?.join(','), icon: 'select', go: () => onGoTo(r.sel, r.at) })));
+    const things = outline(pack.chapters[chapterIndex].quest, [], '', (id) => folkLabel(pack.chapters[chapterIndex], id)).flatMap((g) => g.rows.map((r): Entry => ({ id: r.key, label: r.id ? `${r.name} · ${r.id}` : r.name, group: g.label, hint: r.at?.join(','), icon: 'select', go: () => onGoTo(r.sel, r.at) })));
     const monsters = Object.values(MONSTER_CATALOG).map((m): Entry => ({ id: `place:${m.id}`, label: `Place ${m.label}`, group: 'Monsters', icon: 'monster', go: () => onMonster(m.id) }));
     return [...commands, ...chapters, ...things, ...monsters];
   }, [pack, chapterIndex, run, onChapter, onGoTo, onMonster]);

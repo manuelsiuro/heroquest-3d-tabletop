@@ -1,6 +1,7 @@
 // High-DPI 2D Dungeon Blueprint Editor Canvas with pan/zoom, wiring links,
 // reachability heatmap, drag painting, entity dragging, stacked cycling, and rich ghost previews.
 
+import type { FolkId } from '../../src/content/world/folk';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { shapeMask } from '../../src/content/delve/roomShapes';
 import { buildBoard, DIR_OF, EDGE_WALL, furnitureTiles, type Board } from '../../src/engine/board';
@@ -10,6 +11,7 @@ import { castAt } from '../core/cast';
 import {
   DOOR_PRESET_CATALOG,
   FOLK_CATALOG,
+  initials,
   FURNITURE_CATALOG,
   KEY_CATALOG,
   MONSTER_CATALOG,
@@ -66,6 +68,8 @@ export interface MapWork extends Omit<GestureHost, 'quest' | 'tool' | 'opts' | '
 
 interface BlueprintProps {
   quest: QuestDef;
+  /** What this chapter calls a villager. */
+  who(folk: FolkId): string;
   fitKey: string;
   tool: ToolId;
   toolOpts: ToolOptions;
@@ -281,7 +285,7 @@ function drawScenery(ctx: CanvasRenderingContext2D, s: SceneryDef, z: number, se
 }
 
 export function BlueprintCanvas(props: BlueprintProps) {
-  const { quest, fitKey, tool, toolOpts, selection, layers, reachability, cast, heat, pickMode, work } = props;
+  const { quest, who, fitKey, tool, toolOpts, selection, layers, reachability, cast, heat, pickMode, work } = props;
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const layersWrapRef = useRef<HTMLDivElement>(null);
@@ -827,8 +831,8 @@ export function BlueprintCanvas(props: BlueprintProps) {
 
       quest.folk?.forEach((f, idx) => {
         if (!vis('folk', f.x, f.y)) return;
-        const { color, short } = FOLK_CATALOG[f.id];
-        drawVillager(ctx, (f.x + 0.5) * z, (f.y + 0.5) * z, z, color, short, selection.kind === 'folk' && selection.index === idx);
+        const { color } = FOLK_CATALOG[f.id];
+        drawVillager(ctx, (f.x + 0.5) * z, (f.y + 0.5) * z, z, color, initials(who(f.id)), selection.kind === 'folk' && selection.index === idx);
         if (f.when) {
           // a ring for one who is not always here
           ctx.strokeStyle = '#f5e4c3';
@@ -1394,7 +1398,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     miniRef.current?.show({ x: -ox / z, y: -oy / z, w: vw / z, h: vh / z });
 
     ctx.restore();
-  }, [quest, cast, heat, board, walls, letterSpots, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH, gestures, work.held, work.hidden, work.doorsOpen]);
+  }, [quest, who, cast, heat, board, walls, letterSpots, terrainMap, layers, reachability, selection, tool, toolOpts, pickMode, mapW, mapH, gestures, work.held, work.hidden, work.doorsOpen]);
 
   // One drawing a frame, however many moves of the pointer ask for it
   const latestDraw = useRef(draw);
@@ -1789,7 +1793,7 @@ export function BlueprintCanvas(props: BlueprintProps) {
     const t = quest.traders?.find((o) => o.x === x && o.y === y);
     if (t) return TRADER_CATALOG[t.trader].label;
     const f = quest.folk?.find((o) => o.x === x && o.y === y);
-    if (f) return FOLK_CATALOG[f.id].label;
+    if (f) return who(f.id);
     const s = quest.scenery?.find((o) => furnitureTiles(o).some(([sx, sy]) => sx === x && sy === y));
     if (s) return SCENERY_CATALOG[s.kind].label;
     const c = (cast?.chests ?? quest.chests).find((o) => o.x === x && o.y === y);

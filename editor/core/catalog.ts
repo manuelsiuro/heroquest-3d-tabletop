@@ -153,7 +153,7 @@ const LORD_SET = new Set<string>(LORD_IDS);
 const habitatColor = (id: HabitatId): string => `hsl(${Math.round((HABITAT_IDS.indexOf(id) * 360) / HABITAT_IDS.length)}, 42%, 60%)`;
 
 /** "Mudcreek Goblin": MG. */
-const initials = (label: string): string => {
+export const initials = (label: string): string => {
   const words = label.split(/[^A-Za-z]+/).filter(Boolean);
   return words.length > 1 ? words[0][0] + words[words.length - 1][0] : label.slice(0, 2);
 };

@@ -1,6 +1,7 @@
 // The Outline tab: everything in the chapter by kind, to find, select, rename, hide and lock.
 
 import { useMemo, useState } from 'react';
+import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
 import { isObject, KINDS, refKey, type LockId } from '../core/objects';
 import { outline, type OutlineGroup, type OutlineRow } from '../core/outline';
@@ -40,8 +41,10 @@ function RenameField({ id, onDone }: { id: string; onDone(next: string | null): 
   );
 }
 
-export function Outliner({ q, issues, selection, studio, onSelect, onFocusTile, onRename }: {
+export function Outliner({ q, who, issues, selection, studio, onSelect, onFocusTile, onRename }: {
   q: QuestDef;
+  /** What this chapter calls a villager. */
+  who(folk: FolkId): string;
   issues: readonly EditorIssue[];
   selection: Selection;
   studio: MapStudio;
@@ -52,7 +55,7 @@ export function Outliner({ q, issues, selection, studio, onSelect, onFocusTile, 
   const [search, setSearch] = useState('');
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
-  const groups = useMemo(() => outline(q, issues, search), [q, issues, search]);
+  const groups = useMemo(() => outline(q, issues, search, who), [q, issues, search, who]);
   const lines = useMemo(
     () => groups.flatMap((group): Line[] => [{ id: `head:${group.kind}`, group }, ...(closed.has(group.kind) && !search ? [] : group.rows.map((row) => ({ id: row.key, group, row })))]),
     [groups, closed, search]

@@ -1,6 +1,7 @@
 // Left vertical tool rail + contextual sub-palette for the active tool.
 
 import { useState, type ReactNode } from 'react';
+import type { FolkId } from '../../src/content/world/folk';
 import {
   ALL_FURNITURE,
   ALL_PROPS,
@@ -75,6 +76,8 @@ const TOOLS: Array<{ id: ToolId; sepAfter?: boolean }> = [
 
 interface ToolPaletteProps {
   quest: QuestDef;
+  /** What this chapter calls a villager. */
+  who(folk: FolkId): string;
   selection: Selection | null;
   tool: ToolId;
   opts: ToolOptions;
@@ -88,13 +91,13 @@ interface ToolPaletteProps {
   mapPanel: ReactNode;
 }
 
-export function ToolPalette({ quest, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge, mapPanel }: ToolPaletteProps) {
+export function ToolPalette({ quest, who, selection, tool, opts, quality, cacheEpoch, hidePreview, onTool, onOpts, onNewBridge, mapPanel }: ToolPaletteProps) {
   const [furnSearch, setFurnSearch] = useState('');
   const usedLetters = usedRoomLetters(quest);
   const previewSpec = hidePreview
     ? null
     : tool === 'select'
-      ? resolveSelectionPreviewSpec(quest, selection)
+      ? resolveSelectionPreviewSpec(quest, selection, who)
       : resolvePreviewSpec(tool, opts, quest.biome);
 
   return (

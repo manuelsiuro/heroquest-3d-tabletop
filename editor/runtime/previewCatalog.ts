@@ -116,7 +116,7 @@ export type PreviewSpec =
 
 const traderSpec = (trader: TraderId): PreviewSpec => ({ kind: 'trader', trader, title: TRADER_CATALOG[trader].label, badge: 'trader' });
 
-const folkSpec = (folk: FolkId): PreviewSpec => ({ kind: 'folk', folk, title: FOLK_CATALOG[folk].label, badge: 'villager' });
+const folkSpec = (folk: FolkId, title = FOLK_CATALOG[folk].label): PreviewSpec => ({ kind: 'folk', folk, title, badge: 'villager' });
 
 function scenerySpec(s: Pick<SceneryDef, 'kind' | 'w' | 'h' | 'face'>): PreviewSpec {
   const def = { kind: s.kind, w: s.w ?? 1, h: s.h ?? 1, face: s.face ?? 'S' };
@@ -288,7 +288,7 @@ export function resolvePreviewSpec(tool: ToolId, opts: ToolOptions, biome: Biome
   }
 }
 
-export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | null): PreviewSpec | null {
+export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | null, who?: (folk: FolkId) => string): PreviewSpec | null {
   if (!sel || sel.kind === 'none' || sel.kind === 'tile') return null;
   switch (sel.kind) {
     case 'room': {
@@ -358,7 +358,7 @@ export function resolveSelectionPreviewSpec(quest: QuestDef, sel: Selection | nu
     }
     case 'folk': {
       const f = quest.folk?.[sel.index];
-      return f ? folkSpec(f.id) : null;
+      return f ? folkSpec(f.id, who?.(f.id)) : null;
     }
     case 'scenery': {
       const s = quest.scenery?.[sel.index];

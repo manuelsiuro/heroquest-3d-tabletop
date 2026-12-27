@@ -1,11 +1,13 @@
 // Main Ashen Vaults Level Editor & Scenario Studio workspace.
 
+import type { FolkId } from '../../src/content/world/folk';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { QuestDef } from '../../src/engine/types';
 import { castOf } from '../core/cast';
 import * as chaptersOf from '../core/chapters';
 import { chapterTitle } from '../core/conditions';
 import { MONSTER_CATALOG, SCENERY_CATALOG } from '../core/catalog';
+import { folkLabel } from '../core/talks';
 import { factsBefore } from '../core/facts';
 import { moveFolk, moveScenery, placeFolk, placeScenery } from '../core/places';
 import {
@@ -262,6 +264,7 @@ export function EditorApp() {
   const checked = useDeferredValue(pack);
   const issues = useMemo(() => diagnoseChapter(checked.chapters[safeChapterIndex] ?? chapter, checked), [checked, safeChapterIndex, chapter]);
   const cast = useMemo(() => (castShown || inspectorTab === 'cast' ? castOf(chapter.quest, castSeed) : null), [chapter.quest, castSeed, castShown, inspectorTab]);
+  const who = useCallback((folk: FolkId) => folkLabel(chapter, folk), [chapter]);
   const mapCast = castShown ? cast : null;
   const reachability = useMemo(
     () => (layers.reachability ? computeReachability(chapter.quest) : null),
@@ -972,6 +975,7 @@ export function EditorApp() {
       <div className="ed-workspace">
         <ToolPalette
           quest={chapter.quest}
+          who={who}
           selection={selection}
           tool={tool}
           opts={opts}
@@ -996,6 +1000,7 @@ export function EditorApp() {
                 <BlueprintCanvas
                   ref={blueprintRef}
                   quest={chapter.quest}
+                  who={who}
                   fitKey={fitKey}
                   tool={tool}
                   toolOpts={opts}
@@ -1102,6 +1107,7 @@ export function EditorApp() {
           outliner={
             <Outliner
               q={chapter.quest}
+              who={who}
               issues={issues}
               selection={selection}
               studio={studio}

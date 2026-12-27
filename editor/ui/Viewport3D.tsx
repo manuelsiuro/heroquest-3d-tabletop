@@ -1,5 +1,6 @@
 // Live 3D Tabletop Viewport wrapping the game's REAL Three.js World class.
 
+import type { FolkId } from '../../src/content/world/folk';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { XRay } from '../../src/dev/xray';
@@ -14,6 +15,7 @@ import { fillStarts, mapSize } from '../core/grid';
 import { tilesOf } from '../core/objects';
 import { tileToWorld } from '../../src/render/scene/tiles';
 import { FOLK_CATALOG, TRADER_CATALOG } from '../core/catalog';
+import { folkLabel } from '../core/talks';
 import { asWritten } from '../core/cast';
 import type { ScenarioChapter, Selection } from '../core/types';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
@@ -152,10 +154,10 @@ function computeSelectionHighlights(
 }
 
 /** Names floating over the traders and villagers, to find them at a glance. */
-function nameLabels(q: QuestDef): THREE.Group {
+function nameLabels(q: QuestDef, who: (folk: FolkId) => string): THREE.Group {
   const root = new THREE.Group();
   const b = buildBoard(q);
-  const named = [...(q.traders ?? []).map((t) => ({ x: t.x, y: t.y, ...TRADER_CATALOG[t.trader] })), ...(q.folk ?? []).map((f) => ({ x: f.x, y: f.y, ...FOLK_CATALOG[f.id] }))];
+  const named = [...(q.traders ?? []).map((t) => ({ x: t.x, y: t.y, ...TRADER_CATALOG[t.trader] })), ...(q.folk ?? []).map((f) => ({ x: f.x, y: f.y, color: FOLK_CATALOG[f.id].color, label: who(f.id) }))];
   for (const { x, y, label, color } of named) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -468,7 +470,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
       regAdopted = true;
       stateRef.current = s;
       if (labelsRef.current) disposeLabels(labelsRef.current);
-      w.scene.add((labelsRef.current = nameLabels(reg.quest)));
+      w.scene.add((labelsRef.current = nameLabels(reg.quest, (id) => folkLabel(chapterRef.current, id))));
       if (xrayOnRef.current) {
         if (!xrayRef.current) xrayRef.current = new XRay(w);
         xrayRef.current.update(s);
@@ -503,6 +505,15 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(function
     }, 240);
     return () => clearTimeout(t);
   }, [chapter.quest, castSeed, rebuild]);
+
+  // a villager renamed: only the names are drawn again
+  const names = (chapter.quest.folk ?? []).map((f) => folkLabel(chapter, f.id)).join('|');
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w || !labelsRef.current) return;
+    disposeLabels(labelsRef.current);
+    w.scene.add((labelsRef.current = nameLabels(chapterRef.current.quest, (id) => folkLabel(chapterRef.current, id))));
+  }, [names]);
 
   const focusStart = () => {
     const w = worldRef.current;

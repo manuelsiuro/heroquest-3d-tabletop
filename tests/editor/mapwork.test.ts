@@ -321,6 +321,8 @@ describe('replacing, measuring, listing', () => {
     const groups = outline(q, [{ id: 'e', severity: 'error', source: 'engine', message: 'bad', selection: { kind: 'monster', index: 1 } }]);
     expect(groups.find((g) => g.kind === 'monster')!.rows[1]).toMatchObject({ name: 'Skeleton', at: [13, 7], problem: { severity: 'error' } });
     expect(outline(q, [], 'skel').flatMap((g) => g.rows)).toHaveLength(1);
+    const met = { ...q, folk: [{ id: 'reeve' as const, x: 1, y: 1 }] };
+    expect(outline(met, [], 'maud', () => 'Maud Sallow').flatMap((g) => g.rows)).toMatchObject([{ name: 'Maud Sallow' }]);
     expect(outline(q, [], 'crypt')).toMatchObject([{ kind: 'room' }]);
   });
 });

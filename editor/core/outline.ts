@@ -1,7 +1,8 @@
 // Everything in a chapter as a list: what the outliner shows, and what the command palette finds.
 
+import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
-import { THEME_CATALOG } from './catalog';
+import { FOLK_CATALOG, THEME_CATALOG } from './catalog';
 import { usedRoomLetters } from './grid';
 import { idOf, KINDS, nameOf, OBJECT_KINDS, refKey, refTo, tilesOf, type Tile } from './objects';
 import type { EditorIssue, ObjectKind, Selection } from './types';
@@ -42,7 +43,7 @@ export const matches = (text: string, search: string): boolean => {
 };
 
 /** The chapter's things grouped by kind; a search keeps what answers it by name, id, kind or tile. */
-export function outline(q: QuestDef, issues: readonly EditorIssue[] = [], search = ''): OutlineGroup[] {
+export function outline(q: QuestDef, issues: readonly EditorIssue[] = [], search = '', who: (folk: FolkId) => string = (id) => FOLK_CATALOG[id].label): OutlineGroup[] {
   const problems = problemsBy(issues);
   const first = new Map<string, Tile>();
   q.map.forEach((row, y) => {
@@ -58,7 +59,7 @@ export function outline(q: QuestDef, issues: readonly EditorIssue[] = [], search
     label: KINDS[kind].plural,
     rows: KINDS[kind].list(q).map((_, i) => {
       const ref = refTo(kind, i);
-      return { key: refKey(ref), sel: ref, name: nameOf(q, ref), id: idOf(q, ref), at: tilesOf(q, ref)[0], problem: problems.get(refKey(ref)) };
+      return { key: refKey(ref), sel: ref, name: ref.kind === 'folk' ? who(q.folk![ref.index].id) : nameOf(q, ref), id: idOf(q, ref), at: tilesOf(q, ref)[0], problem: problems.get(refKey(ref)) };
     }),
   }))];
   const wanted = search.trim();
