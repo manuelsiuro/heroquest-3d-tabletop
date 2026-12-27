@@ -9,6 +9,7 @@ import { EVENT_CARDS } from '../content/events';
 import { CONSUMABLES } from '../content/items';
 import { MAX_LEVEL } from '../content/growth';
 import { QUESTS, questById } from '../content/quests';
+import { PASTS } from '../content/world/echoes';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
 import { dreadLevel, onBoard, steady, terrainAt } from '../engine/queries';
@@ -437,6 +438,13 @@ export function CampaignSection(props: {
           </Row>
           <Row>
             <Btn onClick={() => camp(dev.unlockAll)}>Unlock all quests</Btn>
+          </Row>
+          <Row label="Done in the vale">
+            {Object.entries(PASTS).map(([name, facts]) => (
+              <Btn key={name} onClick={() => camp((c) => dev.campaignPast(c, facts))}>
+                {name}
+              </Btn>
+            ))}
           </Row>
           <Row label="Seed">
             <SeedInput value={seed} onChange={setSeed} />

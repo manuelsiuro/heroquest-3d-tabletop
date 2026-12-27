@@ -11,6 +11,7 @@ import { TERRAIN, TERRAIN_RULES, TerrainRule } from '../content/terrain';
 import { PIECE, SOLID_PIECE } from '../content/pieces';
 import { questById } from '../content/quests';
 import { Board, boardFor, cheb, dirBetween, EDGE_OPEN, furnitureTiles, inside } from './board';
+import { echoed } from './echoes';
 import { folkHere } from './folk';
 import { computeVisible, lineOfSight, passable } from './los';
 import { costed, stepsTo } from './path';
@@ -32,7 +33,8 @@ import {
   TERRAINS,
 } from './types';
 
-export const questOf = (s: GameState): QuestDef => questById(s.questId);
+/** The quest as this company plays it (engine/echoes.ts); `questById` for what is the same in every game of it: its texts, its setting. */
+export const questOf = (s: Pick<GameState, 'questId' | 'echoes'>): QuestDef => echoed(questById(s.questId), s.echoes);
 export const boardOfState = (s: GameState): Board => boardFor(questOf(s), s.facts);
 /** The people who stand on the map. */
 export const folkOf = (s: GameState): FolkDef[] => folkHere(questOf(s), s.facts);

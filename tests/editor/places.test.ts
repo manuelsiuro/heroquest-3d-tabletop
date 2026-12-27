@@ -89,7 +89,11 @@ describe('villagers on the map', () => {
     expect(here(['won:first'])).toEqual(['reeve']);
     expect(here()).toEqual(['innkeeper']);
     reg.dispose();
-    for (const q of QUESTS) expect(createGame(q, freshParty(), 1, { facts: ['a'] })).not.toHaveProperty('facts');
+    // a chapter keeps them only where its board answers to them (content/world/echoes.ts)
+    for (const q of QUESTS) {
+      const s = createGame(q, freshParty(), 1, { facts: ['a'] });
+      expect(s.facts).toEqual(s.echoes ? ['a'] : undefined);
+    }
   });
 
   it('may wait for the chapters before, not for others', () => {

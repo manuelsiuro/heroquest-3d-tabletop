@@ -84,7 +84,7 @@ function travelError(s: GameState, h: HeroState, goal: number): string | null {
 
 /** Events that end a journey: something met, hurt, found or changed. */
 const HALTS: ReadonlySet<GameEvent['t']> = new Set([
-  'spotted', 'ambush', 'attack', 'damage', 'trap', 'found', 'down', 'death', 'lurk', 'spawn', 'message', 'dungeon', 'room', 'offer', 'levelUp', 'web', 'stuck', 'vents',
+  'spotted', 'ambush', 'attack', 'damage', 'trap', 'found', 'down', 'death', 'lurk', 'spawn', 'message', 'echo', 'dungeon', 'room', 'offer', 'levelUp', 'web', 'stuck', 'vents',
   'masonry', 'collapse', 'cracks', 'tumble', 'pickup', 'sidequest', 'warp', 'ail', 'won', 'lost',
 ]);
 const halted = (ev: readonly GameEvent[]) => ev.some((e) => HALTS.has(e.t) && !(e.t === 'dungeon' && e.card === 'quiet'));

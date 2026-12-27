@@ -152,7 +152,7 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   if (isWorld(end.questId)) return risen(homeFromVale(c, end, party));
   // a delve floor is not a campaign quest: its gold and finds stay, the campaign's chapters do not move
   const completed = isDelve(end.questId) || c.completed.includes(end.questId) ? c.completed : [...c.completed, end.questId];
-  const next: Campaign = risen({ ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end.questId) } : {}) });
+  const next: Campaign = risen({ ...c, party, completed, market: { visit: c.market.visit + 1, sold: [] }, pendingTrinket: undefined, blessing: undefined, ...(c.world ? { world: afterChapter(c.world, end) } : {}) });
   return completed === c.completed ? next : meetRoad(next);
 }
 

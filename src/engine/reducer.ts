@@ -24,6 +24,7 @@ import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
 import { fleetfoot, gainXp, grow, hasTalent, needsKit } from './growth';
 import { cloneState } from './clone';
+import { meetSeen } from './echoes';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
 import { payMana } from './mana';
@@ -91,6 +92,7 @@ export function runStep(state: GameState, fn: (ctx: Ctx) => string | null | void
   const err = fn(ctx);
   if (!err) {
     settle(ctx);
+    if (s.echoes) meetSeen(ctx);
     countBonds(ctx);
   }
   setWorking(s, false);

@@ -2,12 +2,12 @@
 // figure is a Blender model (public/models/<id>.glb, built by the scripts in blender/). Also the
 // switches shared by every model module: reduced motion and the teardown of their caches.
 import { moveOf } from '../../content/bosses';
-import { questById } from '../../content/quests';
 import { MONSTERS, figureKind, isCreature } from '../../content/monsters';
 import { modelPath } from '../../content/catalogue';
 import { folkFigure, type FolkId } from '../../content/world/folk';
 import type { TraderId } from '../../content/traders';
 import { folkHere } from '../../engine/folk';
+import { questOf } from '../../engine/queries';
 import type { BaseMonster, HeroClass, MonsterType, GameState } from '../../engine/types';
 import type { Rig, RigOptions } from '../types';
 import { disposeFlameMaterials } from './flame';
@@ -71,7 +71,7 @@ export function monsterFigures(type: MonsterType): string[] {
  * the quest's triggers or the tide may bring, the companion (on a delve floor, a rescue's captive), the traders and villagers on its map.
  */
 export function gameFigures(s: GameState): string[] {
-  const quest = questById(s.questId);
+  const quest = questOf(s);
   const ids = new Set<string>(s.heroes.map((h) => h.cls));
   const add = (type: MonsterType) => monsterFigures(type).forEach((id) => ids.add(id));
   for (const f of folkHere(quest, s.facts)) ids.add(folkFigure(f.id));

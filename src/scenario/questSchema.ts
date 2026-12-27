@@ -207,6 +207,8 @@ function questError(q: Raw, strays: Stray[]): string | null {
       rune: optional(flag),
       illusory: optional(flag),
       hint: optional(among(['draught', 'cracks'])),
+      open: optional(onlyTrue),
+      known: optional(onlyTrue),
     } satisfies Shape<DoorDef>), 'door'),
     monsters: list(fields({
       ...at,

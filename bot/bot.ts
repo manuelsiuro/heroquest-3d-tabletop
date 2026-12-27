@@ -232,9 +232,15 @@ export function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
-export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, bonds?: QuestBonds): BotRun {
+/** What a company comes with: what it did in the vale, and what its heroes are to each other. */
+export interface Past {
+  facts?: readonly string[];
+  bonds?: QuestBonds;
+}
+
+export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, past: Past = {}): BotRun {
   const q = questById(questId);
-  const run: BotRun = { state: createGame(q, party, seed, { blessing, bonds }), events: [], actions: [] };
+  const run: BotRun = { state: createGame(q, party, seed, { blessing, ...past }), events: [], actions: [] };
   let guard = 0;
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;
@@ -253,13 +259,13 @@ export function kitFor(order: number, seed = 0): PartyHero[] {
   return structuredClone(held[seed % held.length]);
 }
 
-/** How the bot fares in quest q over seeds 1..n: win rate, heroes fallen per run, rounds per win. */
-export function measureQuest(q: QuestDef, seeds: number, bonds?: QuestBonds): { win: number; deaths: number; rounds: number } {
+/** How the bot fares in quest q over seeds 1..n, with a company of this past (none: nothing behind it): win rate, heroes fallen per run, rounds per win. */
+export function measureQuest(q: QuestDef, seeds: number, past?: Past): { win: number; deaths: number; rounds: number } {
   let wins = 0;
   let deaths = 0;
   let rounds = 0;
   for (let seed = 1; seed <= seeds; seed++) {
-    const run = playQuest(q.id, kitFor(q.order, seed), seed, undefined, undefined, bonds);
+    const run = playQuest(q.id, kitFor(q.order, seed), seed, undefined, undefined, past);
     if (run.state.phase === 'won') {
       wins++;
       rounds += run.state.round;
