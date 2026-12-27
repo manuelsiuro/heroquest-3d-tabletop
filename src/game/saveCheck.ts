@@ -7,6 +7,7 @@ import { maxMana } from '../engine/mana';
 import { BLESSING_IDS } from '../content/blessings';
 import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
+import { ownsFind } from '../engine/finds/carry';
 import { FIND_SLOTS } from '../content/finds/powers';
 import { classTalents, MAX_LEVEL } from '../content/growth';
 import { HEROES } from '../content/heroes';
@@ -19,7 +20,7 @@ import { CARDS } from '../content/treasure';
 import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
-import { risen, type Campaign } from '../engine/campaign';
+import { risen, type Campaign, type LogDates } from '../engine/campaign';
 import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
@@ -70,6 +71,7 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
     spare: list(f.spare).filter(isFind).filter((id) => FINDS[id].kind !== 'use'),
     pack: list(f.pack).filter((p): p is PartyHero['finds']['pack'][number] => isRaw(p) && isFind(p.id) && FINDS[p.id].kind === 'use' && isNum(p.left) && p.left > 0),
   };
+  if (f.fresh !== undefined) put(h.finds, 'fresh', Array.isArray(f.fresh) ? f.fresh.filter(isFind).filter((id) => ownsFind(h, id)) : undefined);
 
   const schools = known(SCHOOLS, h.schools);
   h.schools = schools.length === HEROES[h.cls].defaultSchools.length ? schools : fresh.schools;
@@ -115,6 +117,12 @@ function mendWorld(v: unknown): World | undefined {
   return w;
 }
 
+function mendLog(v: unknown): LogDates | undefined {
+  if (!isRaw(v)) return undefined;
+  const lines = list(v.lines).flatMap((x): LogDates['lines'] => (Array.isArray(x) && typeof x[0] === 'string' ? [[x[0], count(x[1])]] : []));
+  return { lines, read: Math.min(lines.length, count(v.read)) };
+}
+
 const isQuest = (id: string): boolean => {
   try {
     return Boolean(questById(id));
@@ -149,6 +157,7 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (!oneOf(ROAD_IDS, c.road)) delete c.road;
   if (c.roads !== undefined) c.roads = known(ROAD_IDS, c.roads);
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
+  if (c.log !== undefined) put(c, 'log', mendLog(c.log));
   if (c.past !== undefined) c.past = count(c.past);
   // (a company from before the campaign's levels: they come from what it won, and their choices wait)
   return risen(c);

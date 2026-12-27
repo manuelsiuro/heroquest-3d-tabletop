@@ -165,6 +165,9 @@ export type BurstKind =
   | 'ward'
   /** A soft golden shaft of light falling on a figure (a trinket offered). */
   | 'shaft'
+  /** A column of light over a find of the fourth grade (`at`: a figure, a chest or a heap), and a taller one for the fifth. */
+  | 'renowned'
+  | 'peerless'
   /** A small blood-red glint on a figure (the bloodstone drinking a kill). */
   | 'bloodglint'
   /** Bones shattering on a tile (crushed underfoot). */

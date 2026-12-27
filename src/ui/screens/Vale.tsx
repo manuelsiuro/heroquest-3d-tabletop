@@ -19,6 +19,7 @@ import { inFieldOrDialog, useTransient, useViewport, useWindowKeys } from '../co
 import { Icon } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { ScreenHeader } from '../forge/screen';
+import { LogButton, type LogOpener } from '../log/LogButton';
 import { useShort } from '../stage/menuStage';
 import { Company } from '../vale/Company';
 import { Ambush, Away, Hint } from '../vale/dialogs';
@@ -38,8 +39,9 @@ export function ValeScreen(props: {
   campaign: Campaign;
   /** A quest left half way (any quest of the campaign): the vale waits for it. */
   away: GameState | null;
-  /** The place to look at first (none: where the company stands). */
-  to?: PlaceId;
+  /** The place to look at first (none: where the company stands); another object asks again. */
+  look: { to?: PlaceId };
+  log: LogOpener;
   onCampaign(c: Campaign): void;
   onPlay(questId: string): void;
   onResume(): void;
@@ -56,7 +58,7 @@ export function ValeScreen(props: {
   const settings = useSettings();
   const c = props.campaign;
   const w = useMemo(() => worldOf(c), [c]);
-  const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? w.meeting?.to ?? props.to ?? w.at);
+  const [sel, setSel] = useState<PlaceId>(w.ambush?.to ?? w.meeting?.to ?? props.look.to ?? w.at);
   const [note, setNote] = useTransient<{ words: string; find?: FindId }>(5200);
   const [company, setCompany] = useState(false);
   const tall = useViewport((vw, vh) => vw / Math.max(1, vh) < 0.9);
@@ -97,6 +99,15 @@ export function ValeScreen(props: {
     if (sel !== w.at && !w.ambush && !w.meeting) map.current?.focus(sel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.quality]);
+
+  // asked from the logbook, with the map up already
+  const asked = useRef(props.look);
+  useEffect(() => {
+    if (asked.current === props.look) return;
+    asked.current = props.look;
+    if (props.look.to) pick(props.look.to);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.look]);
 
   // ---------------------------------------------------------------- doing things
   const change = (next: Campaign, words: string, sound = 'select', find?: FindId) => {
@@ -189,6 +200,7 @@ export function ValeScreen(props: {
             {t('vale.company')}
             {props.waiting && <span className="sr-only">, {t('rise.waits')}</span>}
           </button>
+          <LogButton {...props.log} disabled={walking} />
           <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
             <Icon name="book" size={20} />
           </button>

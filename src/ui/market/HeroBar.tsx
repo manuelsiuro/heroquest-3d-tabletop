@@ -2,8 +2,10 @@
 import { HERO_ORDER, type HeroClass, type PartyHero } from '../../engine/types';
 import { choicesDue } from '../../engine/growth';
 import { heroAtk, heroDef, heroSpeed } from '../../engine/stats';
+import { newFinds } from '../../engine/finds/carry';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
+import { NewDot } from '../forge/grade';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { TrinketBadge } from '../forge/trinket';
@@ -52,6 +54,7 @@ export function HeroTabs({ party, who, onPick, size, names }: { party: PartyHero
 
 /** The hero's dice, wounds, and the way into their bags. */
 export function HeroStats({ h, onPack }: { h: PartyHero; onPack?(): void }) {
+  const fresh = newFinds(h).length;
   return (
     <div className="flex items-center gap-x-3 text-[0.78rem] text-[#cdbb98] [@media(max-height:520px)]:flex-wrap [@media(max-height:520px)]:gap-y-2">
       <div className="flex min-w-0 flex-auto flex-wrap gap-x-3 gap-y-0.5 font-display text-[0.74rem] tracking-[0.04em]">
@@ -70,6 +73,12 @@ export function HeroStats({ h, onPack }: { h: PartyHero; onPack?(): void }) {
         <button className="f-btn shrink-0 !min-h-11 !px-3 !text-[0.8rem]" onClick={onPack}>
           <Icon name="bag" size={16} />
           {t('market.pack')}
+          {fresh > 0 && (
+            <>
+              <NewDot />
+              <span className="sr-only">, {t('find.newCount', { n: fresh })}</span>
+            </>
+          )}
         </button>
       )}
     </div>

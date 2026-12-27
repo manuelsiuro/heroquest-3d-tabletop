@@ -4,6 +4,7 @@ import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
+import { unread } from '../../engine/logbook';
 import { activeHero, beltCount, boardOfState, reachable } from '../../engine/queries';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -56,6 +57,8 @@ export function Game(props: {
   onOver?(end: QuestEnd): void;
   /** The table is still again: time for the results. */
   onEnd(end: QuestEnd): void;
+  /** Opens the company's logbook over the quest as it stands (none: this company keeps none). */
+  onLog?(s: GameState): void;
   onHelp(): void;
   onSettings(): void;
 }) {
@@ -152,6 +155,8 @@ export function Game(props: {
     }),
     [setInventory, setLevelMap, setMenu, table]
   );
+  const { onLog, campaign } = props;
+  const logOpener = useMemo(() => onLog && { unread: unread(campaign, s.facts), onOpen: () => onLog(table.state()) }, [onLog, campaign, s.facts, table]);
   const nextView = useCallback(() => {
     setView((v) => {
       const n = (v + 1) % VIEWS.length;
@@ -233,7 +238,7 @@ export function Game(props: {
       </div>
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(0,0,0,0.55)_100%)]" />
 
-      <TopBar state={s} dread={feedback.liveDread ?? s.dread ?? 0} {...bar} chronicleOpen={chronicleOpen} onView={nextView} view={VIEWS[view]} />
+      <TopBar state={s} dread={feedback.liveDread ?? s.dread ?? 0} {...bar} chronicleOpen={chronicleOpen} onView={nextView} view={VIEWS[view]} log={logOpener} />
       <HeroCards state={s} busy={busy} foes={foesTurn} plans={plans} onSelect={selectHero} />
       {chronicleOpen && <Chronicle lines={log} calm={quest.peaceful} onClose={() => setChronicleOpen(false)} />}
 

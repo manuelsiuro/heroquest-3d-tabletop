@@ -1104,8 +1104,8 @@ export class World {
   // ---------------------------------------------------------------- loot, belt items, smoke
 
   /** A slain foe's drop flies out of `from` and lands as (or onto) the heap at (x, y). Returns its length. */
-  dropLoot(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3): number {
-    return this.loot.spill(id, x, y, gold, items, from);
+  dropLoot(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3, finds: readonly FindId[] = []): number {
+    return this.loot.spill(id, x, y, gold, items, from, finds);
   }
 
   /** A hero gathers a heap: its coins stream into them. Returns the time until the last coin arrives. */

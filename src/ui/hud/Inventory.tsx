@@ -4,6 +4,7 @@
 // or the I key. Gear itself is bought from a trader: at the camp, or on the quest's map.
 import { useState } from 'react';
 import type { FindId } from '../../content/finds/finds';
+import { newFinds } from '../../engine/finds/carry';
 import { canUseFind } from '../../engine/finds/targets';
 import { foesAwake, heroById, onBoard } from '../../engine/queries';
 import { HERO_ORDER, type GameState, type HeroClass } from '../../engine/types';
@@ -15,6 +16,8 @@ import { heroAbility } from '../contentText';
 import { FramedPortrait } from '../forge/parts';
 import { StatIcon } from '../forge/stats';
 import { beltRows, type InventoryUse } from './beltRows';
+import { useFindOrder } from '../finds/FindOrderBar';
+import { NewDot } from '../forge/grade';
 import { Finds, type FindActions } from './Finds';
 import { GrowthSocket } from './Growth';
 import { Belt, Effects, Spells, Stats, Valuables, Vitals, Worn } from './InventoryParts';
@@ -43,6 +46,7 @@ export function Inventory(props: {
   const belt = beltRows(s, h, mine, notYet);
   const finds = {
     h,
+    party: s.heroes.filter((o) => o.alive),
     others: foesAwake(s) ? [] : s.heroes.filter((o) => o.id !== h.id && o.alive).map((o) => o.id),
     hint: foesAwake(s) ? t('err.findFight') : undefined,
     free: s.phase === 'heroes' && h.alive && !props.busy,
@@ -52,8 +56,13 @@ export function Inventory(props: {
   // a phone: everything worn and carried in one grid, one of them told of at a time
   const small = useViewport((w, vh) => w < 768 || vh < 520);
   const [open, setOpen] = useState<string | null>(null);
-  const carried = small ? packItems(h, belt, finds, props.onUse) : [];
+  const { order, bar } = useFindOrder(h);
+  const carried = small ? packItems(h, belt, finds, props.onUse, order) : [];
   const told = carried.find((i) => i.key === open);
+  const newCount = (c: HeroClass) => {
+    const n = newFinds(heroById(s, c)).length;
+    return n ? t('find.newCount', { n }) : '';
+  };
   const status = !h.alive ? t('hud.fallen') : h.escaped ? t('hud.escaped') : '';
 
   return (
@@ -65,8 +74,8 @@ export function Inventory(props: {
             key={c}
             role="tab"
             aria-selected={c === h.id}
-            aria-label={t(`hero.${c}.name`)}
-            className={`rounded-sm transition ${c === h.id ? '' : 'opacity-60 hover:opacity-100'}`}
+            aria-label={[t(`hero.${c}.name`), newCount(c)].filter(Boolean).join(', ')}
+            className={`relative rounded-sm transition ${c === h.id ? '' : 'opacity-60 hover:opacity-100'}`}
             onClick={() => {
               setOpen(null);
               props.onSwitch(c);
@@ -74,6 +83,7 @@ export function Inventory(props: {
             data-autofocus={c === h.id ? true : undefined}
           >
             <FramedPortrait cls={c} size={48} hot={c === h.id} dim={!onBoard(heroById(s, c))} />
+            {newCount(c) && <NewDot />}
           </button>
         ))}
       </div>
@@ -93,7 +103,16 @@ export function Inventory(props: {
 
       {small && (
         <div className="mb-4">
-          <PackGrid items={carried} open={open} onOpen={setOpen} />
+          {bar}
+          <PackGrid
+            items={carried}
+            open={open}
+            onOpen={(key) => {
+              setOpen(key);
+              const item = carried.find((i) => i.key === key);
+              if (item?.fresh) props.finds.look(h.id, [item.find!]);
+            }}
+          />
         </div>
       )}
 

@@ -64,10 +64,10 @@ describe('storage', () => {
 
   it('an exported save comes back whole; one from another version, or broken, changes nothing', async () => {
     const st = await saveModules();
-    const { newCampaign } = await import('../src/engine/campaign');
+    const { newCampaign, risen } = await import('../src/engine/campaign');
     const { createGame, freshParty } = await import('../src/engine/state');
     const { questById } = await import('../src/content/quests');
-    const mine = { ...newCampaign(), completed: ['ashgate'] };
+    const mine = risen({ ...newCampaign(), completed: ['ashgate'] });
     st.saveCampaign(mine);
     st.saveQuest({ state: createGame(questById('delve-long-1-0-1'), freshParty(), 1), log: [], savedAt: 1 });
     st.saveSettingsRaw({ muted: true });

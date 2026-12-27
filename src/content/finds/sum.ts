@@ -19,6 +19,8 @@ export interface HeroFinds {
   /** Wearable finds carried but not worn (gems and runes too). */
   spare: FindId[];
   pack: PackedFind[];
+  /** Gained, and not looked at in the bags yet. */
+  fresh?: FindId[];
   /** This quest: spells the recall powers paid for, and the lives a saver gave back. */
   recalled?: number;
   saved?: FindId[];

@@ -168,7 +168,8 @@ describe('return visits', () => {
     const later = { ...first, world: { ...worldOf(first), day: 10 + PLACES.thornwood.again!.days } };
     const second = win(later, returnBoard(later)!);
     expect(returnBoard(second)).toBeNull();
-    expect(worldOf(second).facts).toEqual(worldOf(first).facts);
+    // only the logbook has a word on it
+    expect(worldOf(second).facts).toEqual([...worldOf(first).facts, 'again:wolves']);
   });
 
   it('never goes past the last level', () => {

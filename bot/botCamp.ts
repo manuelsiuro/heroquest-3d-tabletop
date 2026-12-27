@@ -3,8 +3,7 @@
 // in one. It plays as a sensible player would: no hoarding, no peeking at stock not drawn yet.
 
 import { FINDS, type FindId } from '../src/content/finds/finds';
-import { FIND_SLOTS, slotOf, type PowerId, type UseStep } from '../src/content/finds/powers';
-import { activePowers } from '../src/content/finds/sum';
+import { FIND_SLOTS, type UseStep } from '../src/content/finds/powers';
 import { ITEMS } from '../src/content/items';
 import { TRADER_IDS, TRADERS, type TraderId } from '../src/content/traders';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
@@ -12,47 +11,14 @@ import { ROAD_OPTIONS } from '../src/content/road';
 import { bless, campDepth, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
 import { nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
-import { isRune, putOnFind, wearable } from '../src/engine/finds/carry';
+import { isRune, wearable } from '../src/engine/finds/carry';
+import { wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
-import { heroAtk, heroDef, heroRanged, heroSpeed } from '../src/engine/stats';
 import type { Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
-
-/** What one more of a power is worth beside the stats' dice (an attack or defence die: 2). */
-const POWER_WORTH: Partial<Record<PowerId, number>> = {
-  body: 1,
-  undead: 0.7, construct: 0.4, lord: 0.4, fresh: 0.8, cull: 0.6, solo: 0.5, gang: 0.7, brink: 0.5, gloam: 0.4,
-  guard: 0.5, brace: 0.8, pierce: 1.2, sear: 2, stun: 0.06, leech: 1.2, cleave: 0.5, rend: 0.7, cow: 0.7,
-  feast: 1, spoils: 0.05, hush: 0.4, surge: 0.2, spikes: 0.6, grit: 0.8, slip: 0.08, saver: 1.5, ward: 2, herbs: 0.4,
-  purse: 0.01, eyes: 0.3, mind: 0.3,
-};
-const CASTER: Partial<Record<HeroClass, number>> = { arcanist: 1.6, ranger: 0.7 };
-
-/** How much a hero is worth as equipped, roughly: what the bot compares two pieces by. */
-function worth(h: PartyHero): number {
-  const caster = CASTER[h.cls] ?? 0;
-  let n = heroDef(h) * 2 + heroSpeed(h) * 0.3 + (h.equipment.focus ?? 0) * caster;
-  // the arcanist casts more than they strike
-  n += h.cls === 'ranger' ? Math.max(heroRanged(h), heroAtk(h)) * 2 : heroAtk(h) * (h.cls === 'arcanist' ? 1 : 2);
-  for (const { powers } of activePowers(h)) {
-    for (const [k, v] of Object.entries(powers)) {
-      if (typeof v === 'number') n += k === 'spell' ? v * caster : k === 'recall' ? v * caster * 0.4 : k === 'regen' ? 4 / v : (POWER_WORTH[k as PowerId] ?? 0) * v;
-      else if (k === 'school') n += h.schools.includes((v as [PartyHero['schools'][number], number])[0]) ? (v as [string, number])[1] * caster * 0.6 : 0;
-      else n += k === 'proof' ? 0.3 * (v as string[]).length : 0.4;
-    }
-  }
-  return n;
-}
-
-/** The hero with find `id` on (from anyone's bags). */
-function wearing(h: PartyHero, id: FindId): PartyHero {
-  const n = { ...h, finds: { ...h.finds, worn: { ...h.finds.worn }, spare: [...h.finds.spare, id] } };
-  putOnFind(n, id);
-  return n;
-}
 
 /** The change of hands that helps most: a carried find somebody is better off wearing. Null when none is. */
 export function bestWear(party: readonly PartyHero[]): { from: HeroClass; to: HeroClass; find: FindId } | null {
@@ -103,7 +69,7 @@ const WORTH_PER_GOLD = 0.004;
 /** What hero h gains by an offer worn at once (consumables: nothing). */
 export function offerGain(h: PartyHero, goods: Goods): number {
   if ('valuable' in goods) return 0;
-  if ('find' in goods) return slotOf(FINDS[goods.find]) && wearable(h.cls, goods.find) ? worth(wearing(h, goods.find)) - worth(h) : 0;
+  if ('find' in goods) return wearGain(h, goods.find);
   const def = ITEMS[goods.item];
   if (def.slot === 'consumable' || def.forbidden?.includes(h.cls)) return 0;
   return worth(wearFree(h, goods.item)) - worth(h);

@@ -9,6 +9,7 @@
 // bellfield), `book:burned|kept` (Pell's), `aldith:truth|kind` (how her brother died). On the way to the last:
 // `tally:seen` (the keeper knows the Mantle's wage tally) and `page:read` (its line in the drowned ledger).
 // `oakes:known`: where the inn's lanterns came from. `late:<folk>`: a choice made after the forge went cold.
+// What the logbook writes of them, and of what is `heard`: ./log.ts.
 
 import type { ConsumableId } from '../../engine/types';
 import type { Condition, FolkId } from './folk';
@@ -75,19 +76,19 @@ const inTime = (folk: FolkId, id: string, fact: string, to: string): Reply[] => 
 
 /** What waits in the next chapter, from someone who can tell. */
 const CHAPTERS = ['ashgate', 'lanterns', 'bellfield', 'cartographer', 'galleries', 'cinders', 'sunken', 'archive', 'fallinghall', 'throne'];
-const ahead = (from: string): Reply[] =>
-  CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => ({ id: 'ahead', when: { has: CHAPTERS.slice(0, CHAPTERS.indexOf(q)).slice(-1).map((x) => `won:${x}`), not: [`won:${q}`] }, to: `ahead.${q}` }));
+const ahead = (folk: FolkId, from: string): Reply[] =>
+  CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => ({ id: 'ahead', when: { has: CHAPTERS.slice(0, CHAPTERS.indexOf(q)).slice(-1).map((x) => `won:${x}`), not: [`won:${q}`] }, facts: [`heard:${folk}.ahead.${q}`], to: `ahead.${q}` }));
 const hints = (from: string) => about(...CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => `ahead.${q}`));
 
-const EAST: Reply[] = [{ id: 'east', when: { not: ['won:ashgate'] }, to: 'east' }, { id: 'east', when: { has: ['won:ashgate'], not: ['won:throne'] }, to: 'east.back' }];
-const KEEPER: Reply[] = [...ahead('ashgate'), ...need('flour'), { id: 'king', to: 'king' }, { id: 'others', when: { has: ['won:lanterns'] }, to: 'others' }, BYE];
+const EAST: Reply[] = [{ id: 'east', when: { not: ['won:ashgate'] }, facts: ['heard:reeve.east'], to: 'east' }, { id: 'east', when: { has: ['won:ashgate'], not: ['won:throne'] }, to: 'east.back' }];
+const KEEPER: Reply[] = [...ahead('keeper', 'ashgate'), ...need('flour'), { id: 'king', to: 'king' }, { id: 'others', when: { has: ['won:lanterns'] }, to: 'others' }, BYE];
 const PELL: Reply[] = [{ id: 'king', to: 'king' }, ...asIt('wendle', 'wendle', ['told', 'spared']), BYE];
 const WENDLE: Reply[] = [...need('names'), { id: 'king', to: 'king' }, ...asIt('stone', 'stone', ['given', 'sold']), BYE];
-const ODO: Reply[] = [...ahead('galleries'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), BYE];
+const ODO: Reply[] = [...ahead('odo', 'galleries'), ...need('supper'), { id: 'king', to: 'king' }, ...asIt('pell', 'book', ['burned', 'kept']), BYE];
 const QUILL: Reply[] = [{ id: 'ledger', when: { not: ['won:throne'] }, facts: ['oakes:known'], to: 'ledger' }, { id: 'ledger', when: { has: ['won:throne'] }, facts: ['oakes:known'], to: 'ledger.closed' }, { id: 'king', to: 'king' }, ...asIt('crane', 'aldith', ['truth', 'kind']), BYE];
-const TAM: Reply[] = [{ id: 'news', to: 'news' }, { id: 'lanterns', when: { has: ['oakes:known'] }, to: 'lanterns' }, BYE];
+const TAM: Reply[] = [{ id: 'news', facts: ['heard:innkeeper.news'], to: 'news' }, { id: 'lanterns', when: { has: ['oakes:known'] }, facts: ['heard:innkeeper.lanterns'], to: 'lanterns' }, BYE];
 const ROUND: Reply[] = [{ id: 'round', cost: 10, facts: ['met:innkeeper', 'know:barrow'], to: 'rumour' }, ...TAM];
-const SORLEY: Reply[] = [{ id: 'shrine', to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
+const SORLEY: Reply[] = [{ id: 'shrine', facts: ['heard:priest.shrine'], to: 'shrine' }, ...asIt('aldith', 'aldith', ['truth', 'kind']), BYE];
 
 /** An errand for someone of the vale: each fact it still wants, in turn, and who has it. */
 export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId, needs?: string]>>> = {
@@ -99,7 +100,7 @@ export const ERRANDS: Partial<Record<string, Array<[fact: string, from: FolkId, 
 
 export const TALKS: Record<FolkId, TalkNode[]> = {
   reeve: [
-    { id: 'hello', when: { not: ['met:reeve'] }, replies: ['who', 'work'].flatMap((id) => [{ id, when: { not: ['won:wolves'] }, facts: ['met:reeve'], to: 'trouble' }, { id, when: { has: ['won:wolves'] }, facts: ['met:reeve'] }]) },
+    { id: 'hello', when: { not: ['met:reeve'] }, replies: ['who', 'work'].flatMap((id) => [{ id, when: { not: ['won:wolves'] }, facts: ['met:reeve', 'heard:reeve.trouble'], to: 'trouble' }, { id, when: { has: ['won:wolves'] }, facts: ['met:reeve'] }]) },
     { id: 'trouble', sub: true, replies: [{ id: 'ask' }, BYE] },
     news('reeve', 'end', ['won:throne']),
     news('reeve', 'smoke', ['won:cinders'], ['won:throne']),
@@ -138,7 +139,7 @@ export const TALKS: Record<FolkId, TalkNode[]> = {
     ...errand('wolves', 80),
     heardOf('shepherd', 'wolf', { has: ['road:wolf'] }),
     { id: 'after', when: { has: ['won:crown'] }, replies: [BYE] },
-    { id: 'idle', replies: [{ id: 'pass', to: 'pass' }, BYE] },
+    { id: 'idle', replies: [{ id: 'pass', facts: ['heard:shepherd.pass'], to: 'pass' }, BYE] },
     { id: 'pass', sub: true, replies: [BYE] },
   ],
   burner: [

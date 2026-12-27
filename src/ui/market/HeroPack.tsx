@@ -1,10 +1,11 @@
 // A hero's finds between quests: worn, taken off, handed to a companion; and their gold, shared.
 import { useState, type ReactNode } from 'react';
-import { campGive, campShed, campWear, transferGold, type Campaign } from '../../engine/campaign';
+import { transferGold, type Campaign } from '../../engine/campaign';
 import { HERO_ORDER, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { Modal } from '../components/Modal';
+import { campActions } from '../finds/campActions';
 import { Finds, hasFinds } from '../hud/Finds';
 import { HeroLevel } from '../camp/LevelUp';
 import { HeroStats, HeroTabs } from './HeroBar';
@@ -52,10 +53,6 @@ function GiveGold({ campaign, who, onChange }: { campaign: Campaign; who: HeroCl
 /** `children`: what else the screen it opens on has to show of the hero. */
 export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: { campaign: Campaign; who: HeroClass; onWho(c: HeroClass): void; onChange(c: Campaign): void; onClose(): void; children?: ReactNode }) {
   const h = campaign.party.find((x) => x.cls === who)!;
-  const change = (next: Campaign) => {
-    audio.play('click');
-    onChange(next);
-  };
   return (
     <Modal title={t(`hero.${who}.name`)} kicker={t('market.pack')} onClose={onClose}>
       <HeroTabs party={campaign.party} who={who} onPick={onWho} size={48} />
@@ -67,13 +64,10 @@ export function HeroPack({ campaign, who, onWho, onChange, onClose, children }: 
       {hasFinds(h) ? (
         <Finds
           h={h}
+          party={campaign.party}
           others={HERO_ORDER.filter((c) => c !== who)}
           free
-          on={{
-            wear: (c, id) => change(campWear(campaign, c, id)),
-            shed: (c, slot) => change(campShed(campaign, c, slot)),
-            give: (c, to, id) => change(campGive(campaign, c, to, id)),
-          }}
+          on={campActions(campaign, onChange)}
         />
       ) : (
         <p className="text-[0.92rem] text-[#cdbb98] italic">{t('market.noFinds')}</p>

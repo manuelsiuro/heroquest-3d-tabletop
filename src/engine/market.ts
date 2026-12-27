@@ -10,10 +10,9 @@ import { TRADE, tradable, tradeOf, tradeOfFind, TRADERS, type TraderId } from '.
 import { TRINKET } from '../content/trinkets';
 import { hashStr, rng } from '../lib/math';
 import type { Campaign } from './campaign';
-import { piled, putOnFind, receiveFind, stowFind, takeOne } from './finds/carry';
-import { buy, canBuy, gearWorth, tradeInRefund, unequip, wearFree } from './gear';
+import { piled, receiveFind, takeOne } from './finds/carry';
+import { buy, canBuy, gearWorth, tradeInRefund, unequip } from './gear';
 import { addConsumable, consumableCount, withHero } from './party';
-import { heroAtk, heroDef, heroSpeed } from './stats';
 import type { ConsumableId, Goods, HeroClass, ItemId, Offer, PartyHero } from './types';
 import { pick, type Rand } from '../lib/draw';
 
@@ -61,20 +60,6 @@ export const sameGoods = (a: Goods, b: Goods): boolean => JSON.stringify(a) === 
 
 /** What an offer costs this hero: gear takes what it replaces in part payment (below zero, the hero gets the difference back). */
 export const offerCost = (h: PartyHero, o: Offer): number => ('item' in o.goods ? o.price - tradeInRefund(h, o.goods.item) : o.price);
-
-/** What the hero's dice and speed gain or lose with something bought and worn, or null when they do not wear it. */
-export function wornChange(h: PartyHero, g: Goods): { attack: number; defence: number; speed: number } | null {
-  if ('valuable' in g) return null;
-  let n = structuredClone(h);
-  if ('item' in g) {
-    if (ITEMS[g.item].slot === 'consumable' || ITEMS[g.item].forbidden?.includes(h.cls)) return null;
-    n = wearFree(n, g.item);
-  } else {
-    stowFind(n, g.find);
-    if (putOnFind(n, g.find)) return null;
-  }
-  return { attack: heroAtk(n) - heroAtk(h), defence: heroDef(n) - heroDef(h), speed: heroSpeed(n) - heroSpeed(h) };
-}
 
 /** What this trader pays for all the valuables a hero carries. */
 export const valuablesWorth = (h: PartyHero, trader: TraderId): number => h.valuables.reduce((n, valuable) => n + sellPrice(h, trader, { valuable }), 0);
