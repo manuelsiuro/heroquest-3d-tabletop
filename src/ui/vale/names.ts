@@ -29,8 +29,8 @@ const EDGE = 4;
 
 const meet = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** `free`: the part of the view that panels leave; `over`: what else covers it. */
-export function layNames<Id extends string>(names: ReadonlyArray<PlaceName<Id>>, free: Box, over: readonly Box[]): Map<Id, Shown> {
+/** `free`: the part of the view that panels leave; `over`: what else covers it. `at`: how far below its place a name may stand, the best first; `h`: how high it is. */
+export function layNames<Id extends string>(names: ReadonlyArray<PlaceName<Id>>, free: Box, over: readonly Box[], { at = [DROP, -RISE - NAME_H], h = NAME_H }: { at?: readonly number[]; h?: number } = {}): Map<Id, Shown> {
   const out = new Map<Id, Shown>();
   const taken: Box[] = [...over];
   for (const n of [...names].sort((a, b) => a.rank - b.rank)) {
@@ -38,15 +38,14 @@ export function layNames<Id extends string>(names: ReadonlyArray<PlaceName<Id>>,
     const tryAs = (show: 'full' | 'sign', w: number, y: number): boolean => {
       // a name near the edge moves in from it
       const x = Math.min(free.x + free.w - w / 2 - EDGE, Math.max(free.x + w / 2 + EDGE, n.x));
-      const box = { x: x - w / 2, y, w, h: NAME_H };
-      if (y < free.y || y + NAME_H > free.y + free.h || taken.some((t) => meet(t, box))) return false;
+      const box = { x: x - w / 2, y, w, h };
+      if (y < free.y || y + h > free.y + free.h || taken.some((t) => meet(t, box))) return false;
       taken.push(box);
       out.set(n.id, { show, x, y });
       return true;
     };
-    const [below, above] = [n.y + DROP, n.y - RISE - NAME_H];
-    const placed = inView && (tryAs('full', n.w, below) || tryAs('full', n.w, above) || tryAs('sign', NAME_H, below) || tryAs('sign', NAME_H, above));
-    if (!placed) out.set(n.id, { show: 'none', x: n.x, y: below });
+    const placed = inView && (at.some((d) => tryAs('full', n.w, n.y + d)) || at.some((d) => tryAs('sign', h, n.y + d)));
+    if (!placed) out.set(n.id, { show: 'none', x: n.x, y: n.y + at[0] });
   }
   return out;
 }

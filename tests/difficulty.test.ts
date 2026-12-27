@@ -5,10 +5,13 @@ import { DREAD } from '../src/content/dread';
 import { HEROES } from '../src/content/heroes';
 import { questById } from '../src/content/quests';
 import { boardOf } from '../src/engine/board';
-import { canHealWound, finishQuest, healWound, newCampaign } from '../src/engine/campaign';
+import { DEEDS } from '../src/content/deeds';
+import { canHealWound, easiestOf, finishQuest, healWound, newCampaign, setDifficulty, type Campaign } from '../src/engine/campaign';
 import { tideRound } from '../src/engine/tide';
 import { computeVisible } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
+import type { Difficulty, GameState } from '../src/engine/types';
+import { mendCampaign } from '../src/game/saveCheck';
 import './fixtures/quests';
 
 describe('difficulty modes', () => {
@@ -144,5 +147,67 @@ describe('delve mutators', () => {
       const elites = s.monsters.filter((m) => !m.boss && m.elite);
       expect(elites.length).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe('a difficulty changed at the camp', () => {
+  const won = (c: Campaign, id: string) => {
+    const s = createGame(questById(id), c.party, 5, { difficulty: c.difficulty });
+    return finishQuest(c, { ...s, phase: 'won' }, 100);
+  };
+  /** Whether felling the king now, on the camp's difficulty, earns the deed. */
+  const deed = (c: Campaign) => {
+    const s = createGame(questById('throne'), c.party, 5, { difficulty: c.difficulty });
+    const end: GameState = { ...s, phase: 'won' };
+    return DEEDS.grim_king({ won: true, order: 9, end, campaign: finishQuest(c, end, 100) } as Parameters<(typeof DEEDS)['grim_king']>[0]);
+  };
+
+  it('holds from the next quest on: one under way keeps its own, its reward too', () => {
+    const c = newCampaign();
+    const under = createGame(questById('ashgate'), c.party, 5, { difficulty: c.difficulty });
+    const now = setDifficulty(c, 'grimdark');
+    expect(now.difficulty).toBe('grimdark');
+    expect(finishQuest(now, { ...under, phase: 'won' }, 100).party).toEqual(finishQuest(c, { ...under, phase: 'won' }, 100).party);
+  });
+
+  it('changes nothing for a company that has won nothing yet', () => {
+    const c = newCampaign();
+    expect(easiestOf(c)).toBeNull();
+    expect(setDifficulty(setDifficulty(c, 'grimdark'), 'standard')).toEqual(c);
+    expect(deed(setDifficulty(c, 'grimdark'))).toBe(true);
+  });
+
+  it('is remembered: the grimmest deed wants every victory on Grimdark', () => {
+    const grim = won(newCampaign(undefined, 'grimdark'), 'ashgate');
+    expect(easiestOf(grim)).toBe('grimdark');
+    expect(deed(grim)).toBe(true);
+    // a look at another difficulty costs nothing; a quest won on it does
+    expect(deed(setDifficulty(setDifficulty(grim, 'story'), 'grimdark'))).toBe(true);
+    const eased = setDifficulty(won(setDifficulty(grim, 'story'), 'lanterns'), 'grimdark');
+    expect(easiestOf(eased)).toBe('story');
+    expect(deed(eased)).toBe(false);
+    // one switched to it for the last quest
+    expect(deed(setDifficulty(won(newCampaign(), 'ashgate'), 'grimdark'))).toBe(false);
+  });
+
+  it('counts a quest begun on an easier one and won after the change', () => {
+    const c = won(newCampaign(undefined, 'grimdark'), 'ashgate');
+    const easy = createGame(questById('lanterns'), c.party, 5, { difficulty: 'story' });
+    expect(easiestOf(finishQuest(c, { ...easy, phase: 'won' }, 100))).toBe('story');
+  });
+
+  it('reads an old campaign as won on the difficulty it was begun on, and mends a damaged one', () => {
+    const old = { ...newCampaign(undefined, 'grimdark'), completed: ['ashgate'] };
+    expect([easiestOf(old), deed(old)]).toEqual(['grimdark', true]);
+    const plain = { ...newCampaign(), completed: ['ashgate'] };
+    expect([easiestOf(plain), deed(setDifficulty(plain, 'grimdark'))]).toEqual(['standard', false]);
+    expect(mendCampaign({ ...old, easiest: 'nightmare' as Difficulty })?.easiest).toBeUndefined();
+    expect(mendCampaign({ ...old, easiest: 'story' })?.easiest).toBe('story');
+  });
+
+  it('forgets nothing over a peaceful visit, which is no victory', () => {
+    const grim = won(newCampaign(undefined, 'grimdark'), 'ashgate');
+    const s = createGame(questById('vale.alderwick@1'), grim.party, 5, { difficulty: 'story' });
+    expect(easiestOf(finishQuest(grim, { ...s, phase: 'won' }, 0))).toBe('grimdark');
   });
 });

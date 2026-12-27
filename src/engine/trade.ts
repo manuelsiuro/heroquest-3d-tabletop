@@ -1,7 +1,7 @@
 // Trading with a trader who stands on the quest's map: next to them, without an action.
 
 import type { Ctx } from './ctx';
-import { gainFind } from './finds/carry';
+import { gainFind, lookedAt } from './finds/carry';
 import { buyError, offerCost, payOffer, sellGoods } from './market';
 import { heroById, onBoard, touching } from './queries';
 import type { Board } from './board';
@@ -28,7 +28,11 @@ export function buyFrom(ctx: Ctx, who: HeroClass, trader: string, offer: number)
   payOffer(h, o);
   if (o.once) t.stock.splice(offer, 1);
   ctx.ev.push({ t: 'trade', hero: h.id, trader: t.id, goods: o.goods, gold: cost });
-  return 'find' in o.goods ? gainFind(ctx, h.id, o.goods.find) : null;
+  if (!('find' in o.goods)) return null;
+  const refused = gainFind(ctx, h.id, o.goods.find);
+  // what was chosen at the counter is nothing new
+  lookedAt(h, [o.goods.find]);
+  return refused;
 }
 
 export function sellTo(ctx: Ctx, who: HeroClass, trader: string, goods: Goods): string | null {

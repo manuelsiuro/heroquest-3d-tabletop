@@ -2,13 +2,16 @@
 // the chronicle, then saved), the undo of a walk, the company's journeys, and its end.
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DIFFICULTY_DEFS, difficultyOf } from '../../../content/difficulty';
+import type { FindId } from '../../../content/finds/finds';
 import { questById } from '../../../content/quests';
 import type { Campaign } from '../../../engine/campaign';
+import { cloneState } from '../../../engine/clone';
 import { boardOfState, visibleOf } from '../../../engine/queries';
+import { lookedAt } from '../../../engine/finds/carry';
 import { step } from '../../../engine/reducer';
 import { newTally, tally, type Tally } from '../../../engine/tally';
 import { travelGoesOn } from '../../../engine/travel';
-import type { Action, GameEvent, GameState, StepResult } from '../../../engine/types';
+import type { Action, GameEvent, GameState, HeroClass, StepResult } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import type { QuestSave, QuestStore } from '../../../game/saves';
 import type { Settings } from '../../../game/settings';
@@ -203,6 +206,23 @@ export function useQuestPlay(o: {
   }, []);
   useEffect(() => stopTravel, [stopTravel]);
 
+  /** The player looks at finds of a hero's: nothing of the game moves, only their mark goes. */
+  const look = useCallback(
+    (hero: HeroClass, ids: FindId[]) => {
+      if (busyRef.current) return;
+      const seen = (s: GameState) => {
+        const next = cloneState(s);
+        lookedAt(next.heroes.find((h) => h.id === hero)!, ids);
+        return next;
+      };
+      goOnWith(seen(sRef.current));
+      // (a walk taken back does not make them new again)
+      if (undoRef.current) setUndo(seen(undoRef.current));
+      if (!isOver(sRef.current)) save();
+    },
+    [goOnWith, save, setUndo]
+  );
+
   const undoMove = useCallback(() => {
     const prev = undoRef.current;
     if (!prev || busyRef.current || !mayUndo(sRef.current)) return;
@@ -223,11 +243,12 @@ export function useQuestPlay(o: {
       travel,
       stopTravel,
       undoMove,
+      look,
       play,
       over,
       showToast,
     }),
-    [dispatch, over, play, showToast, stopTravel, travel, undoMove]
+    [dispatch, look, over, play, showToast, stopTravel, travel, undoMove]
   );
   return { s, busy, travelling, log, canUndo: Boolean(mayUndo(s) && undoState && !busy && s.phase === 'heroes'), feedback, table };
 }

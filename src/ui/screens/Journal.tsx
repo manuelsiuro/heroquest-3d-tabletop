@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DEED_IDS } from '../../content/deeds';
 import { FIND_IDS, type FindId } from '../../content/finds/finds';
+import { gradeOf } from '../../content/finds/grades';
 import { MONSTERS } from '../../content/monsters';
 import { QUESTS } from '../../content/quests';
 import type { MonsterType } from '../../engine/types';
@@ -13,10 +14,11 @@ import { getLang, t, useLang } from '../../i18n';
 import { createFigureStand, type FigureStand } from '../../render/figureStand';
 import { DEED_ICON } from '../camp/deedIcons';
 import { foeBehaviour } from '../contentText';
+import { NewMark } from '../forge/grade';
 import { Icon, type IconName } from '../forge/icons';
 import { FindArt } from '../forge/itemArt';
 import { ScreenHeader, StatSocket } from '../forge/screen';
-import { findText } from '../findText';
+import { FindLines } from '../finds/FindLines';
 import { useMenuStage, useShort } from '../stage/menuStage';
 import { cap, questT } from '../text';
 
@@ -99,12 +101,18 @@ function Split({ list, page }: { list: React.ReactNode; page: React.ReactNode })
   );
 }
 
-function Foes({ book }: { book: Book }) {
+function Foes({ book, met }: { book: Book; met: readonly MonsterType[] }) {
+  const first = met[0];
   const known = useMemo(
     () => KINDS.filter((m) => book.foes[m] !== undefined).sort((a, b) => t(`monster.${a}`).localeCompare(t(`monster.${b}`), getLang())),
     [book]
   );
-  const [sel, setSel] = useState<MonsterType | null>(known[0] ?? null);
+  const [sel, setSel] = useState<MonsterType | null>(first ?? known[0] ?? null);
+  // the page opens on the first of those just met: the list shows it too
+  const into = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    into.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
   if (!sel) return <Nothing text={t('journal.noFoes')} />;
   const m = MONSTERS[sel];
   return (
@@ -115,8 +123,8 @@ function Foes({ book }: { book: Book }) {
           <ul className="grid gap-1 [@media(min-width:1000px)]:grid-cols-2">
             {known.map((k) => (
               <li key={k}>
-                <button className={`f-choice flex min-h-11 w-full items-center gap-2 px-3 py-1 text-left ${k === sel ? 'is-on' : ''}`} aria-pressed={k === sel} onClick={() => { audio.play('page'); setSel(k); }}>
-                  <span className="min-w-0 flex-1 font-display text-[0.84rem] leading-tight font-bold text-[#f0dcb4]">{cap(t(`monster.${k}`))}</span>
+                <button ref={k === first ? into : undefined} className={`f-choice flex min-h-11 w-full items-center gap-2 px-3 py-1 text-left ${k === sel ? 'is-on' : ''}`} aria-pressed={k === sel} onClick={() => { audio.play('page'); setSel(k); }}>
+                  <span className="min-w-0 flex-1 font-display text-[0.84rem] leading-tight font-bold text-[#f0dcb4]">{cap(t(`monster.${k}`))} {met.includes(k) && <NewMark />}</span>
                   <span className="f-num flex shrink-0 items-center gap-1 text-[0.74rem] text-[#b8a582]">
                     <Icon name="skull" size={11} />
                     {book.foes[k]}
@@ -160,7 +168,7 @@ function Finds({ book }: { book: Book }) {
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(56px,1fr))] gap-1.5">
             {known.map((id) => (
               <li key={id}>
-                <button className={`f-choice flex aspect-square w-full items-center justify-center p-0 ${id === sel ? 'is-on' : ''}`} aria-pressed={id === sel} aria-label={t(`item.${id}.name`)} title={t(`item.${id}.name`)} onClick={() => { audio.play('click'); setSel(id); }}>
+                <button className={`f-choice flex aspect-square w-full items-center justify-center p-0 ${id === sel ? 'is-on' : ''}`} aria-pressed={id === sel} aria-label={t('grade.named', { item: t(`item.${id}.name`), grade: t(`grade.${gradeOf(id)}`) })} title={t(`item.${id}.name`)} onClick={() => { audio.play('click'); setSel(id); }}>
                   <FindArt id={id} size={46} />
                 </button>
               </li>
@@ -172,7 +180,9 @@ function Finds({ book }: { book: Book }) {
         <article className="f-socket flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-4 text-center">
           <FindArt id={sel} size={150} />
           <h2 className="f-title text-[1.15rem] leading-tight">{t(`item.${sel}.name`)}</h2>
-          <p className="max-w-sm text-[0.9rem] leading-snug text-[#e3d3b4]">{findText(sel)}</p>
+          <div className="flex max-w-sm flex-col items-center gap-2">
+            <FindLines id={sel} />
+          </div>
         </article>
       }
     />
@@ -264,7 +274,8 @@ function Progress({ n, of, text }: { n: number; of: number; text: string }) {
   );
 }
 
-export function JournalScreen({ onBack }: { onBack(): void }) {
+/** `met`: the creatures just met, marked new, the first of them open; `back`: where its back button leads, when it is not the menu. */
+export function JournalScreen({ onBack, met = [], back }: { onBack(): void; met?: readonly MonsterType[]; back?: string }) {
   useLang();
   useMenuStage('gate');
   const short = useShort();
@@ -274,7 +285,7 @@ export function JournalScreen({ onBack }: { onBack(): void }) {
     <div className="forge-ui relative flex h-full w-full flex-col">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(8,6,5,0.6)_15%,rgba(8,6,5,0.92)_85%)]" />
       <div className={`relative px-4 ${short ? 'flex items-center justify-between gap-3' : ''}`}>
-        <ScreenHeader kicker={t('journal.kicker')} title={t('journal.title')} onBack={onBack} />
+        <ScreenHeader kicker={t('journal.kicker')} title={t('journal.title')} onBack={onBack} back={back} />
         <div role="tablist" aria-label={t('journal.title')} className={`grid grid-cols-4 gap-1.5 ${short ? 'pt-3' : 'mx-auto mt-3 max-w-3xl'}`}>
           {TABS.map((id) => (
             <button key={id} role="tab" aria-selected={tab === id} className={`f-choice flex min-h-11 items-center justify-center gap-1.5 px-1 font-display text-[0.78rem] font-bold max-[430px]:text-[0.7rem] max-[430px]:tracking-tight sm:px-4 sm:text-[0.86rem] ${tab === id ? 'is-on' : ''}`} onClick={() => { audio.play('page'); setTab(id); }}>
@@ -285,7 +296,7 @@ export function JournalScreen({ onBack }: { onBack(): void }) {
         </div>
       </div>
       <div className="relative mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col px-4 pt-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
-        {tab === 'foes' && <Foes book={book} />}
+        {tab === 'foes' && <Foes book={book} met={met} />}
         {tab === 'finds' && <Finds book={book} />}
         {tab === 'deeds' && <Deeds book={book} />}
         {tab === 'records' && <Records book={book} />}

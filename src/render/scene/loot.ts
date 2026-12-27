@@ -4,12 +4,16 @@
 // It knows nothing about rules: the World tells it what to show.
 
 import * as THREE from 'three';
+import type { FindId } from '../../content/finds/finds';
+import { GRADE_COLOR, gradeOf, greatest, type Grade } from '../../content/finds/grades';
 import type { ConsumableId, LootState } from '../../engine/types';
 import type { BurstKind, Quality } from '../types';
 import { clamp01, easeInQuad, easeOutCubic, hashStr, rng } from '../../lib/math';
 import { Tasks } from '../tasks';
 import { cached, cyl, instance, lathe, sphere, T, torus, tube, type Kit } from '../models/kit';
 import { glowTex } from '../models/kitMaterials';
+import { cachedTex } from '../models/kitCache';
+import { drawTexture } from '../canvas';
 import { RARE_ITEM_MODELS } from '../models/treasure';
 
 /** Coins a heap can show; more gold just makes the heap fuller up to this. */
@@ -19,6 +23,23 @@ const COIN_H = 0.012;
 /** Belt items on a heap are shown a little larger than life, to read from the table view. */
 const ITEM_SCALE = 1.6;
 
+
+/** How strong the light over a great find is. */
+const BEAM = 0.6;
+/** Bright at its foot and along its middle, gone at the top. */
+const beamTex = () =>
+  cachedTex('lootBeam', () =>
+    drawTexture(32, 128, (c, w, h) => {
+      for (let y = 0; y < h; y++) {
+        const up = 1 - y / h;
+        const g = c.createLinearGradient(0, 0, w, 0);
+        const a = (1 - up) ** 1.4 * Math.min(1, up * 14);
+        for (const [x, k] of [[0, 0], [0.32, 0.22], [0.5, 1], [0.68, 0.22], [1, 0]] as const) g.addColorStop(x, `rgba(255,255,255,${(a * k).toFixed(3)})`);
+        c.fillStyle = g;
+        c.fillRect(0, y, w, 1);
+      }
+    })
+  );
 
 /** How many coins a heap of this much gold shows. */
 function coinCount(gold: number) {
@@ -46,6 +67,8 @@ interface Pile {
   /** Where each coin is now (pile space), so a gather can start from mid-flight. */
   cur: THREE.Vector3[];
   itemObjs: THREE.Object3D[];
+  /** A great find lies here: a thin light stands over the heap, in its grade's colour. */
+  beam: THREE.Sprite | null;
   /** Animations running on it; it stays shown while any runs. */
   busy: number;
   /** Bumped by a gather: older spill animations stop. */
@@ -68,6 +91,7 @@ export class LootLayer {
   private coinMat: THREE.MeshStandardMaterial;
   private glowGeo = new THREE.PlaneGeometry(0.8, 0.8).rotateX(-Math.PI / 2);
   private glowMat: THREE.MeshBasicMaterial;
+  private beams = new Map<Grade, THREE.SpriteMaterial>();
   private quality: Quality = 'high';
   private reduced = false;
   private boardW = 1;
@@ -154,6 +178,7 @@ export class LootLayer {
         const np = this.create(l.id, l.x, l.y);
         this.layout(np, coinCount(l.gold), l.items);
         np.gold = l.gold;
+        this.light(np, l.finds);
       } else if (!p.busy && (p.gold !== l.gold || p.items.length !== l.items.length)) {
         this.layout(p, coinCount(l.gold), l.items);
         p.gold = l.gold;
@@ -202,6 +227,7 @@ export class LootLayer {
       slots: makeSlots(seed),
       cur: Array.from({ length: MAX_COINS }, () => new THREE.Vector3()),
       itemObjs: [],
+      beam: null,
       busy: 0,
       gen: 0,
       explored: true,
@@ -221,6 +247,28 @@ export class LootLayer {
     while (p.itemObjs.length > items.length) p.itemObjs.pop()!.removeFromParent();
     p.items = items.slice();
     p.glow.scale.setScalar(0.75 + n / MAX_COINS);
+  }
+
+  /** Stands a light over a heap that holds a great find. */
+  private light(p: Pile, finds: readonly FindId[] = []) {
+    const best = greatest(finds);
+    p.beam?.removeFromParent();
+    p.beam = best && new THREE.Sprite(this.beamMat(gradeOf(best)));
+    if (!p.beam) return;
+    // (a sprite's foot at the heap: it needs no turning, and is one draw)
+    p.beam.center.set(0.5, 0.04);
+    p.beam.scale.set(0.5, gradeOf(best!) === 5 ? 2.1 : 1.6, 1);
+    p.beam.userData.noAO = true;
+    p.root.add(p.beam);
+  }
+
+  private beamMat(grade: Grade): THREE.SpriteMaterial {
+    let m = this.beams.get(grade);
+    if (!m) {
+      m = new THREE.SpriteMaterial({ map: beamTex(), color: GRADE_COLOR[grade], transparent: true, opacity: BEAM, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      this.beams.set(grade, m);
+    }
+    return m;
   }
 
   private setCoin(p: Pile, i: number, pos: THREE.Vector3, q: THREE.Quaternion, s: number) {
@@ -264,7 +312,7 @@ export class LootLayer {
    * A slain foe's drop: coins (and items) fly out of `from` in short arcs and land as the heap.
    * A drop on a heap already there just adds to it. Returns the time until the last coin lands.
    */
-  spill(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3): number {
+  spill(id: string, x: number, y: number, gold: number, items: ConsumableId[], from: THREE.Vector3, finds: readonly FindId[] = []): number {
     const p = this.piles.get(id) ?? this.create(id, x, y);
     const k0 = p.n;
     const n = Math.max(k0, coinCount(gold));
@@ -332,6 +380,7 @@ export class LootLayer {
       if (!landed && t >= firstLand) {
         landed = true;
         this.burst('coins', p.root.position.clone().setY(0.5));
+        this.light(p, finds);
       }
       if (t >= total) {
         p.busy--;
@@ -355,6 +404,7 @@ export class LootLayer {
     p.gen++;
     p.busy++;
     p.root.visible = true;
+    this.light(p);
     const target = p.root.worldToLocal(to.clone());
     const r = rng(hashStr(id) + 99);
     const reduced = this.reduced;
@@ -475,6 +525,7 @@ export class LootLayer {
     this.tasks.tick(dt);
     // a slow warm glint over the gold, and now and then one coin catches the light
     this.coinMat.emissiveIntensity = this.reduced ? 0.32 : 0.26 + 0.12 * (0.5 + 0.5 * Math.sin(this.time * 1.3));
+    for (const m of this.beams.values()) m.opacity = this.reduced ? BEAM : BEAM * (0.85 + 0.15 * Math.sin(this.time * 2));
     for (const p of this.piles.values()) {
       if (p.busy || !p.root.visible || !p.n) continue;
       p.sparkleIn -= dt;
@@ -499,6 +550,7 @@ export class LootLayer {
     this.coinMat.dispose();
     this.glowGeo.dispose();
     this.glowMat.dispose();
+    for (const m of this.beams.values()) m.dispose();
     this.root.removeFromParent();
   }
 }

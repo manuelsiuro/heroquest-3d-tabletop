@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FolkId } from '../../content/world/folk';
 import type { Reply, TalkNode } from '../../content/world/talks';
 import { questOf } from '../../engine/queries';
-import { greeting, nodeOf, pledge, replies, talksOf } from '../../engine/talk';
+import { greeting, nodeOf, pledge, replies, speakers, talksOf } from '../../engine/talk';
 import type { GameState, HeroState } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { useVoice } from '../../game/voice';
@@ -37,7 +37,7 @@ export function TalkPanel(props: {
   const nodes = talksOf(quest, folk);
   const node = (at && nodeOf(nodes, at)) || greeting(nodes, facts);
   const words = node ? `talk.${folk}.${node.id}` : 'talk.none';
-  const choices = node ? replies(node, facts) : [];
+  const choices = node ? replies(node, facts, speakers(s)) : [];
   useVoice(words);
   const title = folkTitle(s.questId, folk);
 

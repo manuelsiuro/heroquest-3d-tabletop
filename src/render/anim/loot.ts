@@ -2,6 +2,7 @@
 
 import { t } from '../../i18n';
 import { type Handlers, LET_GO, TEXT } from './context';
+import { greatFind } from './finds';
 import { rareUse } from './treasure';
 import { heroGlint } from './growth';
 
@@ -9,9 +10,10 @@ export const loot = {
   loot: async (e, cx) => {
     const { world, hooks, pause } = cx;
     // coins burst out of the fallen foe and land as a heap (a drop on a heap grows it)
-    const dur = world.dropLoot(e.id, e.x, e.y, e.gold, e.items, world.chest([e.x, e.y]).setY(0.7));
+    const dur = world.dropLoot(e.id, e.x, e.y, e.gold, e.items, world.chest([e.x, e.y]).setY(0.7), e.finds);
     hooks.sound('coins');
     await pause(Math.min(0.6, dur * 0.85));
+    await pause(greatFind(cx, e.finds ?? [], world.chest([e.x, e.y])));
   },
 
   gather: async (e, cx) => {

@@ -7,6 +7,7 @@ import { questById } from '../../content/quests';
 import type { TaleKind } from '../../content/world/log';
 import type { PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
+import { ledgerWaits } from '../../engine/ending';
 import type { Errand } from '../../engine/journey';
 import { allRead, logbookOf, type LeadLine, type Logbook as Book, type PromiseLine, type TaleLine } from '../../engine/logbook';
 import type { GameState } from '../../engine/types';
@@ -19,7 +20,7 @@ import { TraderPortrait } from '../market/Trader';
 import { objectiveProgress } from '../objective';
 import { useShort } from '../stage/menuStage';
 import { chapterName, pairName, questT } from '../text';
-import { errandTitle, errandWords } from '../vale/Errands';
+import { errandTitle, errandWords, storyOver } from '../vale/Errands';
 
 const TABS = ['tales', 'promises', 'leads'] as const;
 type Tab = (typeof TABS)[number];
@@ -134,10 +135,11 @@ function LeadRow({ l, onPlace }: { l: LeadLine; onPlace?(at: PlaceId): void }) {
 }
 
 /** What to do now: the quest under way, else the story's next chapter and a promise that is nearer. */
-function Now({ book, quest, inside, short, onPlace }: { book: Book; quest: GameState | null; inside: boolean; short: boolean; onPlace?(at: PlaceId): void }) {
+function Now({ campaign, book, quest, inside, short, onPlace, onEnding }: { campaign: Campaign; book: Book; quest: GameState | null; inside: boolean; short: boolean; onPlace?(at: PlaceId): void; /** To the last choice. */ onEnding?(): void }) {
   const { story, aside } = book;
+  const ledger = ledgerWaits(campaign);
   const under = quest && !questById(quest.questId).peaceful ? quest : null;
-  const line = (icon: IconName, head: string, words?: string, at?: PlaceId) => {
+  const line = (icon: IconName, head: string, words?: string, at?: PlaceId, act = at && onPlace && { go: () => onPlace(at), icon: 'map' as IconName, label: t('logbook.show', { place: t(`place.${at}.name`) }) }) => {
     const body = (
       <>
         <Icon name={icon} size={18} className="mt-0.5 shrink-0 text-[#ff9a4a]" />
@@ -148,10 +150,10 @@ function Now({ book, quest, inside, short, onPlace }: { book: Book; quest: GameS
       </>
     );
     const look = 'flex min-h-11 w-full items-start gap-2.5 px-3 py-1.5 text-left';
-    return at && onPlace ? (
-      <button className={`f-choice ${look}`} title={t('logbook.show', { place: t(`place.${at}.name`) })} onClick={() => onPlace(at)}>
+    return act ? (
+      <button className={`f-choice ${look}`} title={act.label} onClick={act.go}>
         {body}
-        <Icon name="map" size={16} label={t('logbook.show', { place: t(`place.${at}.name`) })} className="mt-1 shrink-0 text-[#d9a35a]" />
+        <Icon name={act.icon} size={16} label={act.label} className="mt-1 shrink-0 text-[#d9a35a]" />
       </button>
     ) : (
       <div className={look}>{body}</div>
@@ -162,7 +164,7 @@ function Now({ book, quest, inside, short, onPlace }: { book: Book; quest: GameS
     <section className="f-socket min-w-0 flex-1 px-1.5 py-1.5">
       <h3 className="f-kicker mb-0.5 px-3 !text-[0.68rem] !text-[#ff9a4a]">{t('logbook.now')}</h3>
       {under && line('swords', `${t(inside ? 'logbook.quest' : 'vale.away')} · ${questT(under.questId, 'title')}`, objectiveProgress(under) ?? questT(under.questId, 'goal'))}
-      {story ? story.quest !== under?.questId && !(under && short) && chapter(story) : !under && line('flame', t('vale.story'), t('vale.story.over'))}
+      {story ? story.quest !== under?.questId && !(under && short) && chapter(story) : !under && line('flame', t(ledger ? 'ending.open' : 'vale.story'), storyOver(campaign), undefined, ledger && onEnding ? { go: onEnding, icon: 'forward', label: t('ending.decideNow') } : undefined)}
       {aside && !under && !short && line('forward', `${t('logbook.aside')} · ${errandTitle(aside.quest)}`, undefined, aside.at)}
     </section>
   );
@@ -178,6 +180,8 @@ export function Logbook(props: {
   onRead(c: Campaign): void;
   /** Shows a place on the vale's map. */
   onPlace(p: PlaceId): void;
+  /** To the last choice, while it waits. */
+  onEnding(): void;
   /** To the player's book for all their companies (not from the middle of a quest). */
   onCollection?(): void;
   onClose(): void;
@@ -231,7 +235,7 @@ export function Logbook(props: {
       closeKey={keyOf('log')}
       top={
         <div className={short ? 'flex items-center gap-2' : ''}>
-          <Now book={book} quest={props.quest} inside={props.inside} short={short} onPlace={onPlace} />
+          <Now campaign={props.campaign} book={book} quest={props.quest} inside={props.inside} short={short} onPlace={onPlace} onEnding={props.quest ? undefined : props.onEnding} />
           {tabs}
         </div>
       }

@@ -1,6 +1,7 @@
 // The people of Alderwick and Lastlight along the whole story: who stands where, what they say as the
 // chapters are won, what they are owed, and what becomes of the company's choices.
 import { describe, expect, it } from 'vitest';
+import { LEDGER_WAYS } from '../src/content/ending';
 import { FOLK_HOME, FOLK_IDS, folkFigure, type FolkId } from '../src/content/world/folk';
 import { MEETING_IDS, MEETINGS } from '../src/content/world/meetings';
 import { PLACE_IDS, PLACES } from '../src/content/world/places';
@@ -14,7 +15,7 @@ import { worldOf } from '../src/engine/journey';
 import { boardOfState, folkOf } from '../src/engine/queries';
 import { int, next as roll } from '../src/engine/rng';
 import { createGame, freshParty } from '../src/engine/state';
-import { folkNear, greeting, nodeOf, promises, replies } from '../src/engine/talk';
+import { folkNear, greeting, nodeOf, promises, replies, unheard } from '../src/engine/talk';
 import { validateQuest } from '../src/engine/validate';
 import { LANGS, messageKey, phaseKey, t } from '../src/i18n';
 import { en } from '../src/i18n/en';
@@ -67,6 +68,8 @@ function play(pick: (open: Reply[], node: TalkNode, folk: FolkId) => Reply, dice
     if (next < fights.length) facts = [...facts, `won:${PLACES[fights[next]].quest}`];
     else if (chapters < QUESTS.length) facts = [...facts, `won:${QUESTS[chapters++].id}`];
     else if (!fights.length) break;
+    // the last choice, some time after the king's fall
+    if (chapters === QUESTS.length && !facts.some((f) => f.startsWith('ledger:')) && roll(road) < 0.5) facts = [...facts, `ledger:${LEDGER_WAYS[int(road, LEDGER_WAYS.length)]}`];
     // whom the company met on the roads meanwhile, and what they told
     if (roll(road) < 0.5) facts = [...new Set([...facts, HEARSAY[int(road, HEARSAY.length)]])];
     if (roll(dice) < 0.7) visit();
@@ -261,5 +264,47 @@ describe('who stands at Lastlight', () => {
     s = ok(s, say).state;
     expect(s.facts).toContain('wendle:told');
     expect(greeting(TALKS.wendle, s.facts!)?.id).toBe('idle');
+  });
+});
+
+describe('the mark over a villager', () => {
+  // (each stage of the story, with and without the vale's own fights)
+  const vale = FIGHTS.map((p) => `won:${PLACES[p].quest}`);
+  const stages = Array.from({ length: QUESTS.length + 1 }, (_, n) => [won(n), [...won(n), ...vale]]).flat();
+
+  it('stands for thanks, work or news, and goes once they have been heard', () => {
+    const kinds = new Set<string>();
+    for (const folk of FOLK_IDS)
+      for (const at of stages) {
+        let facts = [...worldOf(newCampaign()).facts, ...at];
+        for (let i = 0; ; i++) {
+          const kind = unheard(TALKS[folk], facts);
+          if (!kind) break;
+          kinds.add(kind);
+          expect(i, `${folk} never runs dry after ${at.length}`).toBeLessThan(40);
+          // some answer they give now (to their first words or to a question) brings something new
+          const open = new Set([greeting(TALKS[folk], facts)!]);
+          let fresh: string[] = [];
+          for (const n of open)
+            for (const r of replies(n, facts)) {
+              if (!fresh.length) fresh = (r.facts ?? []).filter((f) => !facts.includes(f));
+              const to = r.to && !r.facts && nodeOf(TALKS[folk], r.to);
+              if (to) open.add(to);
+            }
+          expect(fresh.length, `${folk}: ${kind} with nothing to hear after ${at.length}`).toBeGreaterThan(0);
+          facts = [...facts, ...fresh];
+        }
+      }
+    expect([...kinds].sort()).toEqual(['news', 'reward', 'work']);
+  });
+
+  it('tells a reward before the rest, and nothing from someone with no words', () => {
+    expect(unheard(TALKS.reeve, ['met:reeve', 'won:wolves', 'heard:reeve.gate', 'won:pass', 'take:pass'])).toBe('reward');
+    // what one hero alone has to say is unheard while they are there to say it
+    const heard = ['met:keeper', 'won:ashgate', 'won:flour', 'paid:flour', 'heard:keeper.ahead.lanterns'];
+    expect(unheard(TALKS.keeper, heard)).toBe('news');
+    expect(unheard(TALKS.keeper, heard, ['sellsword', 'ranger'])).toBeNull();
+    expect(unheard(TALKS.keeper, [...heard, 'gate:told'])).toBeNull();
+    expect(unheard([], [])).toBeNull();
   });
 });

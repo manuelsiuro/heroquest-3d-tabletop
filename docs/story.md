@@ -33,6 +33,14 @@ Forty years ago Varnhold died in one night. Its king did not. He lent to everybo
 | 8 The Falling Hall | the way to the citadel | | gates open, four chairs |
 | 9 Throne of the Hollow King | the end | every line settled; bread in the forge, an open gate | he speaks |
 
+**The last choice**, once the king has fallen: what becomes of the ledger. Its lines are settled, but it still says who borrowed and who sold whom. None of the three is right.
+
+- *Burn it* (Hanne): nobody can ever claim on it, and nobody can look for their own in it. The tally page, if Quill was given it, was never in the fire.
+- *Read every name aloud* (Wendle): the missing are called once, and so are those who hoped it was not known.
+- *Keep it, under lock* (Quill): what was done stays written, and a book that is kept can be opened.
+
+The epilogue then goes from place to place: the ledger, Aldith, Wendle, Pell, Lastlight, the Sisters, Alderwick, the road, the four. It pays off what the company did, and says without reproach what it did not.
+
 The vale's own quests (wolves, kilns, Sisters, barrow, pass, beacon) can be played before or beside it. The beacon leads to Ralf and joins the two.
 
 **The trade in people:** Corwen Oilcoat (*Manteau-ciré*), bounty hunter in an oiled coat, finds them; he leads the raid on the kilns. Dorgan Hidewhip buys them and keeps them in the old mine. Two men, two quests; each dies once.

@@ -188,9 +188,13 @@ describe('storage', () => {
     expect(st.loadCampaign(2)).toEqual(real);
   });
 
-  it('defaults tapToConfirm to false and persists it via mergeSettings', () => {
+  it('keeps the taps to confirm and the text size, and drops a value it does not know', () => {
     expect(DEFAULTS.tapToConfirm).toBe(false);
     expect(mergeSettings({ tapToConfirm: true }).tapToConfirm).toBe(true);
+    expect(DEFAULTS.strikeConfirm).toBe(true);
+    expect(mergeSettings({ strikeConfirm: false }).strikeConfirm).toBe(false);
+    expect(mergeSettings({ textSize: 'huge' as never }).textSize).toBe('normal');
+    expect(mergeSettings({ textSize: 'large' }).textSize).toBe('large');
     expect(mergeSettings({ tapToConfirm: 'yes' as unknown as boolean }).tapToConfirm).toBe(false);
   });
 });

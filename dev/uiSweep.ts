@@ -6,6 +6,7 @@
 // browser profile whose save does not matter (the Checks page copies the save and puts it back).
 // From a first visit (no campaign yet) it makes one first.
 
+import { OPENING } from '../src/content/ending';
 import { t } from '../src/i18n';
 import { type Finding, uiAudit } from './uiAudit';
 
@@ -55,8 +56,18 @@ async function firstVisit(audit: Audit) {
   await wait(2500);
   button(t('party.begin')).click();
   await wait(2500);
+  await opening(audit);
   button(t('menu.back')).click();
   await wait(2000);
+}
+
+/** The pages before a new campaign's first camp. */
+async function opening(audit: Audit) {
+  for (let i = 0; i < OPENING.length; i++) {
+    audit(`opening: page ${i}`);
+    button(t(i < OPENING.length - 1 ? 'ending.next' : 'opening.begin')).click();
+    await wait(1500);
+  }
 }
 
 async function settings(audit: Audit) {
@@ -204,6 +215,7 @@ async function partySetup(audit: Audit) {
   }
   button(t('party.begin')).click();
   await wait(2500);
+  await opening(audit);
 }
 
 /** The new campaign's first quest, with the coach; it is abandoned. */

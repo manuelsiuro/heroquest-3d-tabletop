@@ -1,8 +1,9 @@
 // The pointer over the board: the tips of the ground under it, and what a tap does (pick.ts says what
 // it means; a tap to confirm or one that could hurt the company asks first).
-import { useRef, type Dispatch, type PointerEvent, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type PointerEvent, type RefObject, type SetStateAction } from 'react';
 import { devBridge } from '../../../dev/bridge';
 import { activeHero, boardOfState, questOf } from '../../../engine/queries';
+import { disarmer, trapInWay } from '../../../engine/travel';
 import type { Action, GameState, PieceState } from '../../../engine/types';
 import { audio } from '../../../game/audio';
 import type { Settings } from '../../../game/settings';
@@ -22,8 +23,13 @@ export interface GroundTipAt {
   x: number;
   y: number;
   touch?: boolean;
+  /** Why the tap on it did nothing, in words. */
   why?: string;
+  /** The blow a second tap on the same foe strikes. */
+  strike?: Strike;
 }
+
+type Strike = Extract<Action, { a: 'attack' }>;
 
 /** Tap to confirm: the walk (its tile) waiting for a yes, and whoever stands at its end. */
 export interface PendingMove {
@@ -32,10 +38,17 @@ export interface PendingMove {
   met?: Met;
 }
 
-/** A tap's word for the player; those about the exit name what must be brought out. */
-const exitWord = (s: GameState, key: string) => {
+/** A tap's word for the player; those about the exit name what must be brought out, those about a trap in the way to `tile` who can disarm it. */
+const tapWord = (s: GameState, key: string, tile: number | null) => {
   const o = questOf(s).objective;
-  return t(key, { relic: o.kind === 'retrieve' ? t(`relic.${o.relic}`) : '', name: o.kind === 'rescue' ? tr(captiveName(s)) : '' });
+  const trap = tile != null && trapInWay(s, activeHero(s), tile);
+  const who = trap && disarmer(s);
+  return t(key, {
+    relic: o.kind === 'retrieve' ? t(`relic.${o.relic}`) : '',
+    name: o.kind === 'rescue' ? tr(captiveName(s)) : '',
+    trap: trap ? t('hud.trapLabel', { type: t(`trap.${trap.type}`) }) : '',
+    hero: who ? t(`hero.${who.id}.name`) : '',
+  });
 };
 
 export function usePicking(
@@ -49,6 +62,7 @@ export function usePicking(
     /** The quest intro or the game menu is up: the board takes no taps. */
     blocked: boolean;
     pendingMove: PendingMove | null;
+    groundTip: GroundTipAt | null;
     setHover(tile: number | null): void;
     setGroundTip: Dispatch<SetStateAction<GroundTipAt | null>>;
     setPendingMove(m: PendingMove | null): void;
@@ -62,6 +76,22 @@ export function usePicking(
   const pointer = useRef({ x: 0, y: 0 });
   const pointerType = useRef<string>('mouse');
   const armed = useRef<{ id: string; at: number } | null>(null);
+
+  const tipShown = useRef(o.groundTip);
+  tipShown.current = o.groundTip;
+  const { settings, setGroundTip } = o;
+
+  /** Strikes a foe. A finger sees the odds first, and strikes with a second tap: a mouse has seen them already. */
+  const strike = useCallback(
+    (a: Strike, shown = tipShown.current?.strike) => {
+      const s = table.state();
+      const foe = s.monsters.find((m) => m.id === a.target);
+      if (!foe || pointerType.current === 'mouse' || !settings.current.strikeConfirm || shown?.target === a.target) return void dispatch(a);
+      audio.play('click');
+      setGroundTip({ tile: foe.y * boardOfState(s).w + foe.x, ...pointer.current, touch: true, strike: a });
+    },
+    [dispatch, setGroundTip, settings, table]
+  );
 
   /** Carries out a tap's action; a walk to someone's side ends in dealing with them. */
   const walk = async (a: Action, met?: Met) => {
@@ -98,14 +128,14 @@ export function usePicking(
   const onNothing = (s: GameState, p: PickResult) => {
     const about = pointerType.current !== 'mouse' && p.tile != null && s.explored[p.tile] === 1 ? groundTipAt(s, p.tile) : null;
     if (about) {
-      const why = about.foe && whyNothing(s, o.mode, { ...p, figure: `monster:${about.foe.id}` });
+      const why = whyNothing(s, o.mode, about.foe ? { ...p, figure: `monster:${about.foe.id}` } : p);
       // the tip is about this one foe, not about any
-      o.setGroundTip({ tile: p.tile!, ...pointer.current, touch: true, why: why === 'err.noTarget' ? 'err.badTarget' : (why ?? undefined) });
+      o.setGroundTip({ tile: p.tile!, ...pointer.current, touch: true, why: why ? tapWord(s, why === 'err.noTarget' ? 'err.badTarget' : why, p.tile) : undefined });
       return;
     }
     o.setGroundTip(null);
     const why = whyNothing(s, o.mode, p);
-    if (why) showToast(t(why));
+    if (why) showToast(tapWord(s, why, p.tile));
   };
 
   const onTap = (p: PickResult) => {
@@ -114,6 +144,9 @@ export function usePicking(
     if (table.travelling()) return table.stopTravel();
     if (table.busy() || s.phase !== 'heroes' || o.blocked) return;
     const out = pickOutcome(s, o.mode, o.targets, p);
+    // a finger's tip closes with the next tap, whatever that one does
+    const shown = o.groundTip?.strike;
+    if (pointerType.current !== 'mouse') o.setGroundTip(null);
     if (!out) onNothing(s, p);
     else if ('dispatch' in out) {
       if ((out.dispatch.a === 'move' || out.dispatch.a === 'travel') && o.settings.current.tapToConfirm) {
@@ -125,8 +158,9 @@ export function usePicking(
         }
         o.setPendingMove(null);
       }
-      if (out.say) showToast(exitWord(s, out.say));
-      void walk(out.dispatch, out.met);
+      if (out.say) showToast(tapWord(s, out.say, p.tile));
+      if (out.dispatch.a === 'attack') strike(out.dispatch, shown);
+      else void walk(out.dispatch, out.met);
     } else if ('met' in out) {
       audio.play('click');
       o.meet(out.met);
@@ -141,7 +175,7 @@ export function usePicking(
     } else if ('confirm' in out) confirmTap(out.confirm, out.action);
     else if ('cancelMode' in out) o.leaveMode();
     else {
-      showToast(exitWord(s, out.toast));
+      showToast(tapWord(s, out.toast, p.tile));
       if (out.error) audio.play('error');
     }
   };
@@ -154,6 +188,7 @@ export function usePicking(
   return {
     onPick: (p: PickResult, kind: 'hover' | 'click') => (kind === 'hover' ? onHover(p.tile) : onTap(p)),
     walk,
+    strike,
     /** For the element round the board: they run before the board's own listeners, so a hover knows where the pointer is. */
     pointerProps: {
       onPointerDownCapture: track,

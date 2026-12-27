@@ -2,13 +2,13 @@
 // of it is read from what the campaign remembers (content/world/log.ts says how); only the day of each
 // line, and how far the player has read, are kept (`Campaign.log`).
 
-import { PAIR_IDS } from '../content/bonds';
 import { parseWorldId } from '../content/world/ids';
 import { FOLK_HOME, type FolkId } from '../content/world/folk';
 import { LEADS, TALES, type Lead, type TaleKind } from '../content/world/log';
 import type { PlaceId } from '../content/world/places';
 import { ERRANDS } from '../content/world/talks';
 import type { Campaign } from './campaign';
+import { settledBonds } from './fireside';
 import { holds } from './folk';
 import { boardId, errands, nextErrand, withWorld, worldOf, type Errand } from './journey';
 import { PLEDGES, pledge, promises } from './talk';
@@ -63,7 +63,7 @@ const asOf = (c: Campaign, live: readonly string[] = []): Campaign => {
 };
 
 /** All the logbook goes by. */
-const factsOf = (c: Campaign, w = worldOf(c)): string[] => [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts, ...PAIR_IDS.filter((p) => c.bonds?.told[`${p}.3`]).map((p) => `bond:${p}`)];
+const factsOf = (c: Campaign, w = worldOf(c)): string[] => [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts, ...settledBonds(c)];
 
 const heard = ({ heard }: Lead, facts: readonly string[]) => heard.some((when) => holds(when, facts));
 

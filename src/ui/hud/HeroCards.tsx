@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { maxMana } from '../../engine/mana';
 import { roundsLeft } from '../../engine/downed';
 import type { FoePlan } from '../../engine/ai';
+import { questOf } from '../../engine/queries';
 import type { GameState, HeroClass } from '../../engine/types';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
@@ -13,6 +14,7 @@ import { pendingPicks } from '../../engine/growth';
 
 export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, onSelect }: { state: GameState; busy: boolean; /** The foes' turn is playing: no hero is up. */ foes: boolean; plans: readonly FoePlan[]; onSelect(id: HeroClass): void }) {
   useLang();
+  const { peaceful } = questOf(s);
   return (
     <nav
       className="hero-cards forge-ui pointer-events-none absolute left-2 z-10 flex gap-1.5 sm:left-4 sm:flex-col sm:gap-2"
@@ -26,6 +28,8 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
         const pool = maxMana(h);
         const threats = plans.filter((p) => p.hero === h.id).length;
         const left = roundsLeft(s, h);
+        // a village has no turns, so no steps to count
+        const steps = h.turn.rolled != null && !peaceful;
         const status = left
           ? t('hud.down', { n: left })
           : !h.alive
@@ -34,7 +38,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
             ? t('hud.escaped')
             : h.turn.done
               ? t('hud.done')
-              : h.turn.rolled != null
+              : steps
                 ? t('hud.steps', { n: h.turn.moveLeft })
                 : '';
         return (
@@ -67,7 +71,7 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
               {h.growth && <LevelBadge g={h.growth} waiting={pendingPicks(h) > 0} className="absolute -top-2 -left-2 z-[2]" />}
               {/* the selected hero: a second tap opens the inventory */}
               {active && (
-                <span className="f-plate absolute -top-1.5 -right-1.5 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center text-[#ffd28a]" aria-hidden="true">
+                <span className="f-plate is-small absolute -top-1.5 -right-1.5 inline-flex h-[1.375rem] w-[1.375rem] items-center justify-center text-[#ffd28a]" aria-hidden="true">
                   <Icon name="bag" size={13} />
                 </span>
               )}
@@ -94,12 +98,12 @@ export const HeroCards = memo(function HeroCards({ state: s, busy, foes, plans, 
               )}
               {h.growth && <XpBar g={h.growth} className="mt-1 h-1 w-full" />}
               <span className="mt-0.5 flex items-center gap-1 text-[0.78rem] leading-tight text-[#bfae8e] italic">
-                {h.turn.rolled != null && !h.turn.done && h.alive && <Icon name="boots" size={11} />}
+                {steps && !h.turn.done && h.alive && <Icon name="boots" size={11} />}
                 <span className="truncate">{status}</span>
               </span>
             </span>
             {/* portrait phones & short landscape: remaining move steps + active effects over the portrait */}
-            {h.turn.rolled != null && !h.turn.done && h.alive && !h.escaped && (
+            {steps && !h.turn.done && h.alive && !h.escaped && (
               <span className="f-num pointer-events-none absolute top-0.5 left-0.5 z-[2] inline-flex items-center gap-0.5 rounded-sm bg-black/80 px-1 text-[0.6875rem] leading-tight text-[#ffe2a0] sm:hidden" aria-hidden="true">
                 {h.turn.moveLeft}
               </span>

@@ -19,6 +19,9 @@ export function useSettingsAtWork(settings: Settings) {
   useEffect(() => {
     document.documentElement.dataset.reducedMotion = String(settings.reducedMotion);
   }, [settings.reducedMotion]);
+  useEffect(() => {
+    document.documentElement.dataset.textSize = settings.textSize;
+  }, [settings.textSize]);
 }
 
 /** A faint scrape when a mouse passes onto a forged control (not on touch: there is no hover). */

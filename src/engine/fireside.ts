@@ -53,6 +53,9 @@ export function bondsOf(c: Campaign): BondLine[] {
 /** The talks waiting for a fire, one a pair at most. */
 export const talksWaiting = (c: Campaign): FireId[] => bondsOf(c).flatMap((b) => b.waits ?? []);
 
+/** `bond:<pair>` for each two who have had their last talk. */
+export const settledBonds = (c: Campaign): string[] => PAIR_IDS.filter((p) => c.bonds?.told[talkId(p, 3)]).map((p) => `bond:${p}`);
+
 /** What is said, as things stand: up to the player's choice, or with one made (`way`) to the end. */
 export function fireLines(id: FireId, facts: readonly string[], way?: FireWay): FireLine[] {
   const { lines, ask, end = [] } = FIRESIDE[id];

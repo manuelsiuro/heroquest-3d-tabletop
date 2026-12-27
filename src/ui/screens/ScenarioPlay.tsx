@@ -90,6 +90,7 @@ export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /**
               to={!several || (!end.won && !toCamp) ? 'menu.customScenarios' : run.over ? 'scenario.toEnd' : toCamp ? 'result.toCampaign' : 'scenario.nextChapter'}
               onLeave={several && (end.won || toCamp) ? toList : undefined}
               onRetry={() => (several ? setOut(pack, run) : playOne(pack))}
+              onCampaign={several ? change : undefined}
               onPick={(pick) => change(resolvePendingTrinket(run.campaign, pick))}
             />
             {several && !toCamp && !run.over && !run.campaign.pendingTrinket && <Waiting campaign={run.campaign} later={later} onLater={() => setLater(true)} onChange={change} />}

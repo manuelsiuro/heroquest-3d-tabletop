@@ -73,12 +73,12 @@ function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: Retu
   );
 }
 
-/** A menu entry with a line under its name. */
-function Entry({ title, sub, onClick }: { title: string; sub: string; onClick(): void }) {
+/** A way to play, with a line under its name that says what it is. */
+function Entry({ title, sub, main, onClick }: { title: string; sub: string; main?: boolean; onClick(): void }) {
   return (
-    <button className="f-menu-item flex-col !items-start !gap-0" onClick={onClick}>
+    <button className={`f-menu-item flex-col !items-start !gap-0 ${main ? 'is-main' : ''}`} onClick={onClick}>
       <span>{title}</span>
-      <small className="truncate [@media(max-height:900px)]:hidden">{sub}</small>
+      <small className="leading-tight [@media(max-height:640px)]:hidden">{sub}</small>
     </button>
   );
 }
@@ -169,19 +169,11 @@ export function Title(props: {
               <small className="truncate">{t('menu.continueSub', { quest: questT(save.state.questId, 'title'), round: save.state.round })}</small>
             </button>
           )}
-          {props.campaign && (
-            <button className={`f-menu-item ${save ? '' : 'is-main'}`} onClick={click(props.onCampaign)}>
-              {t('menu.campaign')}
-            </button>
-          )}
+          {props.campaign && <Entry title={t('menu.campaign')} sub={t('menu.campaignSub', { n: QUESTS.length })} main={!save} onClick={click(props.onCampaign)} />}
           {props.campaign && <Entry title={t('vale.title')} sub={t('vale.menuSub')} onClick={click(props.onVale)} />}
           {props.campaign && <Entry title={t('delve.title')} sub={t('delve.menuSub')} onClick={click(props.onDelve)} />}
           {props.campaign && <Entry title={t('daily.title')} sub={today ? t('daily.menuBest', { n: today.best }) : t('daily.menuSub')} onClick={click(props.onDaily)} />}
-          {!props.campaign && (
-            <button className="f-menu-item is-main" onClick={click(props.onNew)}>
-              {t('menu.pressStart')}
-            </button>
-          )}
+          {!props.campaign && <Entry title={t('menu.pressStart')} sub={t('menu.campaignSub', { n: QUESTS.length })} main onClick={click(props.onNew)} />}
           <div className="grid grid-cols-2 gap-x-1">
             {props.campaign && (
               <button className="f-menu-item !text-[0.92rem] !tracking-[0.06em]" onClick={click(() => setConfirmNew(true))}>

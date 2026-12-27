@@ -23,7 +23,7 @@ const fill = (g: HeroGrowth) => {
 export function LevelBadge({ g, waiting, className = '' }: { g: HeroGrowth; waiting: boolean; className?: string }) {
   return (
     <span
-      className={`f-plate f-num pointer-events-none inline-flex h-[1.125rem] min-w-[1.375rem] items-center justify-center px-1 text-[0.66rem] leading-none ${waiting ? 'text-[#fff1c4] shadow-[0_0_8px_#ffb54a]' : 'text-[#e8c27a]'} ${className}`}
+      className={`f-plate is-small f-num pointer-events-none inline-flex h-[1.125rem] min-w-[1.375rem] items-center justify-center px-1 text-[0.66rem] leading-none ${waiting ? 'text-[#fff1c4] shadow-[0_0_8px_#ffb54a]' : 'text-[#e8c27a]'} ${className}`}
       aria-hidden="true"
     >
       {g.level}

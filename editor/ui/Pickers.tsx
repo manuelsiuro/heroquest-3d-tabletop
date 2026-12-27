@@ -1,10 +1,12 @@
 // Pickers for the long lists: 300 monsters, 243 finds. Only the rows on screen are built, and so
 // only their pictures are loaded.
 
+import { GradePips } from '../../src/ui/forge/grade';
 import { uiScale } from '../../src/ui/forge/rem';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { HABITAT_IDS, type HabitatId } from '../../src/content/bestiary/habitats';
 import type { FindId } from '../../src/content/finds/finds';
+import { GRADE_COLOR, gradeOf, GRADES, type Grade } from '../../src/content/finds/grades';
 import { figureKind, isCreature } from '../../src/content/monsters';
 import type { MonsterType } from '../../src/engine/types';
 import { catalogueUrl } from '../../src/lib/catalogueUrl';
@@ -20,6 +22,7 @@ import {
   type MonsterFilter,
   type MonsterMeta,
 } from '../core/catalog';
+import { EN } from '../core/gameText';
 import { EdIcon } from './icons';
 
 /** A creature's picture: the first of its five views in the sheets Blender made (dev server only, as the editor). */
@@ -34,7 +37,7 @@ export function CreaturePicture({ type, size = 32 }: { type: MonsterType; size?:
 }
 
 export function FindPicture({ id, size = 32 }: { id: FindId; size?: number }) {
-  return <img className="ed-picture" src={catalogueUrl(`relics/${id}.webp`)} alt="" width={size} height={size} draggable={false} />;
+  return <img className="ed-picture" src={catalogueUrl(`relics/${id}.webp`)} alt="" width={size} height={size} draggable={false} style={{ borderColor: GRADE_COLOR[gradeOf(id)], borderWidth: 2 }} />;
 }
 
 export function TierBadge({ tier }: { tier: number }) {
@@ -94,11 +97,12 @@ export function WindowedList<T extends { id: string }>({ items, rowHeight: drawn
   );
 }
 
-function TierChips({ value, onChange }: { value: number; onChange(t: number): void }) {
+/** `grades`: of finds, whose tiers the game names. */
+function TierChips({ value, onChange, grades }: { value: number; onChange(t: number): void; grades?: boolean }) {
   return (
-    <div className="ed-segmented" role="group" aria-label="Filter by tier" style={{ width: '100%' }}>
+    <div className="ed-segmented" role="group" aria-label={grades ? 'Filter by grade' : 'Filter by tier'} style={{ width: '100%' }}>
       {[0, 1, 2, 3, 4, 5].map((t) => (
-        <button key={t} type="button" style={{ flex: 1, padding: 0 }} className={value === t ? 'is-active' : ''} title={t ? `Tier ${t}` : 'Every tier'} onClick={() => onChange(t)}>
+        <button key={t} type="button" style={{ flex: 1, padding: 0 }} className={value === t ? 'is-active' : ''} title={grades ? (t ? `Grade ${t}: ${EN[`grade.${t}`]}` : 'Every grade') : t ? `Tier ${t}` : 'Every tier'} onClick={() => onChange(t)}>
           {t || 'All'}
         </button>
       ))}
@@ -198,6 +202,16 @@ export function MonsterSelect({ value, label, onChange }: { value: MonsterType; 
   );
 }
 
+/** A find's grade as the game shows it: its pips and its name. */
+export function GradeBadge({ grade }: { grade: Grade }) {
+  return (
+    <span className="ed-grade" style={{ color: GRADE_COLOR[grade] }} title={`Grade ${grade} of ${GRADES.length}`}>
+      <GradePips grade={grade} size={7} />
+      {EN[`grade.${grade}`]}
+    </span>
+  );
+}
+
 export function FindRow({ id }: { id: FindId }) {
   const f = FIND_CATALOG[id];
   return (
@@ -206,7 +220,7 @@ export function FindRow({ id }: { id: FindId }) {
       <span style={{ minWidth: 0, flex: 1 }}>
         <span className="ed-row-title">
           <span className="ed-ellipsis">{f.label}</span>
-          <TierBadge tier={f.tier} />
+          <GradeBadge grade={gradeOf(id)} />
           <span className="ed-palette-card-meta">{FIND_CATEGORY_LABELS[f.category]}</span>
         </span>
         <span className="ed-find-rule">{findText(id)}</span>
@@ -229,7 +243,7 @@ export function FindPicker({ onPick }: { onPick(id: FindId): void }) {
           <option key={c} value={c}>{FIND_CATEGORY_LABELS[c]}</option>
         ))}
       </select>
-      <TierChips value={tier} onChange={setTier} />
+      <TierChips value={tier} onChange={setTier} grades />
       <div className="ed-hint">{list.length} of {Object.keys(FIND_CATALOG).length}</div>
       <WindowedList items={list} rowHeight={62} style={{ flex: '1 1 12.5rem', minHeight: '10rem' }}>
         {(f) => (

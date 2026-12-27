@@ -49,8 +49,24 @@ export function stowFind({ finds }: Owner, id: FindId, packed?: PackedFind) {
   }
 }
 
+/** A find just gained: marked in the bags until the player looks at it. */
+export function markNew({ finds }: Pick<Owner, 'finds'>, id: FindId) {
+  if (!finds.fresh?.includes(id)) finds.fresh = [...(finds.fresh ?? []), id];
+}
+
+/** Those the player has not looked at yet, of all the hero still has. */
+export const newFinds = (h: Pick<Owner, 'finds'>): FindId[] => (h.finds.fresh ?? []).filter((id) => ownsFind(h, id));
+
+/** The player has looked at these finds. */
+export function lookedAt({ finds }: Pick<Owner, 'finds'>, ids: readonly FindId[]) {
+  const left = finds.fresh?.filter((id) => !ids.includes(id));
+  if (left?.length) finds.fresh = left;
+  else delete finds.fresh;
+}
+
 /** Takes a find that is not worn out of the bags (the whole pile of one that is used), or null when it is not there. */
 export function takeFind({ finds }: Owner, id: FindId): PackedFind | null {
+  lookedAt({ finds }, [id]);
   const at = finds.spare.indexOf(id);
   if (at >= 0) {
     finds.spare.splice(at, 1);
@@ -166,6 +182,7 @@ export function gainFind(ctx: Ctx, who: HeroClass, id: FindId): string | null {
     if (isRune(id) && ownsFind(o, id)) continue;
     stowFind(o, id);
     if (wearsAtOnce(o, id)) wearFind(ctx, o.id, id);
+    markNew(o, id);
   }
   return null;
 }

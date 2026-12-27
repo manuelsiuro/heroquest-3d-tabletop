@@ -756,6 +756,15 @@
   color: var(--ed-brass);
 }
 
+.ed-grade {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
 .ed-badge-xs {
   flex: none;
   height: 0.875rem;
