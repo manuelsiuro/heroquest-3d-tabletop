@@ -3542,6 +3542,7 @@ export const en = {
   'talk.archivist.page.saved.read': 'Read it.',
   'talk.archivist.page.two': '“To R. Crane, keeper of the beacon: two hundred crowns, to see nothing for one night.” The night the city fell. And in the margin, another hand: “Crane at the gate with the purse. Wishes to return it. Gate shut.”\nHanne was the sergeant on that gate. Ask her. Do it gently, I have no gift for it. Take the page with you.',
   'talk.archivist.crane.truth': 'The reeve asked to see the whole ledger. She read for an hour, and then she corrected the spelling of her brother’s name.\nWe burned the debts together, the vale’s half. I do not burn books. But she held the tongs, and I looked the other way with great care.',
+  'talk.archivist.crane.whole': 'The reeve asked to see the whole ledger. She read for an hour, and then she corrected the spelling of her brother’s name.\nThen she closed it herself, very gently, and asked whether I had eaten.',
   'talk.archivist.crane.kind': 'You brought it back to me, so I have it. I do not burn pages. I have put it in the wrong place, among the bakers, and for an archivist that is nearly the same thing.\nNearly. Somebody always reads the bakers in the end.',
   'talk.archivist.crane.ash': 'It went into the fire among the bakers. I knew which one it was. I handed it over face down.\nNow nobody can read it, and I believe that was the idea. When she visits, I talk a great deal about the weather.',
   // ---- the logbook (content/world/log.ts): written by the company itself
