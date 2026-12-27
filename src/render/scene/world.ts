@@ -296,7 +296,7 @@ export class World {
     this.level.add(veil);
     this.scene.userData.fogLookup = this.fog.lookup;
     this.fog.set(visible, s.explored, true);
-    // the floor draws first so pits and the stairwell can cut real holes into it (board.ts sets the order)
+    // the floor draws first so pits and the stairwell can cut real holes into it (boardFloor.ts sets the order)
     const seed = s.questId.length * 31 + b.w * 7;
     // a delve floor's pillars stand as carved columns (a written quest's board stays as it was)
     const columns = isDelve(this.q.id);
@@ -307,18 +307,7 @@ export class World {
       buildBoardMeshes({ b, fog: this.fog, quality: this.quality, seed, biomeId: this.q.biome, buildings, columns, open: biome.open ? openGround(this.q, biome.glow) : undefined });
     this.level.add(this.boardMeshes.group);
     this.boardMeshes.setExplored((i) => this.reveal || this.fog.explored(i));
-    // a big board's air fills a window that follows the view (see followView), not the whole board
-    const [aw, ah] = isBig(b) ? [AIR_WINDOW, AIR_WINDOW] : [b.w, b.h];
-    this.raining = biome.air === 'rain';
-    const motes = this.quality === 'low' ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
-    if (motes) {
-      this.air = new AirMotes(biome.air, biome.airColor, aw, ah, motes, b.w * 13 + b.h, this.fog);
-      this.level.add(this.air.points);
-      this.showAir();
-      // the Ash Tide's ash, shown as the tide rises
-      this.ash = new TideAsh(aw, ah, Math.round(motes * 1.1), b.w * 7 + b.h * 5, this.fog);
-      this.level.add(this.ash.points);
-    }
+    this.addAir();
     this.mood.setBase(biome, this.ash);
     this.mood.set(s.dread, true);
     setDecorQuality(this.quality);
@@ -341,72 +330,103 @@ export class World {
     this.hazards.setMasonry(s.masonry);
     this.hazards.setCollapse(Boolean(s.collapse));
     // the open sky over a churchyard; pale shafts of light into a ruined hall
-    if (biome.night) {
-      this.sky = new OpenSky(biome.night.zenith, biome.night.horizon, biome.night.moon);
-      this.scene.add(this.sky.mesh);
-    } else if (biome.open) {
-      this.sky = new OpenSky(biome.sky, biome.fog, biome.key, biome.lamp < 1);
-      this.scene.add(this.sky.mesh);
-    }
+    const sky = biome.night ? new OpenSky(biome.night.zenith, biome.night.horizon, biome.night.moon) : biome.open ? new OpenSky(biome.sky, biome.fog, biome.key, biome.lamp < 1) : null;
+    this.sky = sky;
+    if (sky) this.scene.add(sky.mesh);
     this.furnish = new Furnishings({ b, q: this.q, level: this.level, fog: this.fog, quality: this.quality, biome, lights: this.lights, boardMeshes: this.boardMeshes, lazy: Boolean(this.chunked) });
     if (biome.shafts) this.furnish.addShafts(biome.shafts);
 
-    // past the land of an open-air board, more of the same land (round a dungeon, the veil)
-    const under = (extra: number, y: number, color: THREE.ColorRepresentation) => {
-      const geo = new THREE.PlaneGeometry(b.w + extra, b.h + extra).rotateX(-Math.PI / 2);
-      const mat = this.fog.apply(new THREE.MeshStandardMaterial({ color, roughness: 1 }));
-      this.ownedGeo.push(geo);
-      this.ownedMat.push(mat);
-      const m = new THREE.Mesh(geo, mat);
-      m.position.y = y;
-      this.level.add(m);
-    };
     if (biome.open) {
-      under(2 * BEYOND - 1, -0.3, 0x080708);
-      under(120, -0.32, biome.open.land.low);
+      // past its land, more of the same (round a dungeon, the veil)
+      this.addGround(2 * BEYOND - 1, -0.3, 0x080708);
+      this.addGround(120, -0.32, biome.open.land.low);
     }
 
     // shadow camera covers the board; a big board's follows the view instead (see followView)
     this.bigShadow = isBig(b);
     this.stream = this.bigShadow ? new SceneStream(this.level) : null;
-    const half = this.bigShadow ? SHADOW_HALF : Math.max(b.w, b.h) * 0.62;
-    const sc = this.key.shadow.camera;
-    sc.left = -half;
-    sc.right = half;
-    sc.top = half;
-    sc.bottom = -half;
-    sc.near = 1;
-    sc.far = 60;
-    sc.updateProjectionMatrix();
+    this.setShadowBox(this.bigShadow ? SHADOW_HALF : Math.max(b.w, b.h) * 0.62);
 
     this.overlay = new TileOverlay(b);
     this.overlay.setColorblind(Boolean(this.opts.colorblind));
     this.scene.add(this.overlay.mesh);
     this.furnish.build(s);
-    if (this.chunked) {
-      // a chunk brings its furniture, torches and decor, and takes them when it is freed
-      this.chunked.hooks = {
-        built: (ci, area, m) => {
-          for (const root of this.furnish?.buildChunk(ci, area, m.torchSpots, this.synced?.s ?? s) ?? []) dropSmallCasters(root);
-        },
-        dropped: (ci) => this.furnish?.dropChunk(ci, (root) => this.batcher?.forget(root)),
-      };
-      // the party's surroundings now; the rest as the view reaches it
-      const h = s.heroes.find((hh) => hh.alive) ?? s.heroes[0];
-      for (const ci of this.chunked.want(h.x, h.y, 20, KEEP_TILES)) this.chunked.build(ci);
-    }
-    if (this.bigShadow) {
-      dropSmallCasters(this.level);
-      const batcher = (this.batcher = new PropBatcher(this.level, this.stream?.parked));
-      this.level.add(batcher.root);
-      batcher.scan();
-      // after three.js has updated the world matrices, before anything is drawn (once a frame)
-      // the first pass of a frame draws with the view's camera (shadow maps do not call this)
-      this.scene.onBeforeRender = (_r, _s, cam) => batcher.update(cam);
-      // its shadow-only copies: the key light's shadow camera draws that layer too
-      this.key.shadow.camera.layers.enable(SHADOW_LAYER);
-    }
+    if (this.chunked) this.startChunks(this.chunked, s);
+    if (this.bigShadow) this.startBatches();
+    this.addFigures(s, visible);
+    this.sync(s, visible);
 
+    this.frameParty(s, visible);
+    this.renderer.compile(this.scene, this.camera);
+  }
+
+  /** Motes, rain or snow in the air, and the Ash Tide's ash, shown as the tide rises. */
+  private addAir() {
+    const b = this.b;
+    const biome = this.biome;
+    // a big board's air fills a window that follows the view (see followView), not the whole board
+    const [aw, ah] = isBig(b) ? [AIR_WINDOW, AIR_WINDOW] : [b.w, b.h];
+    this.raining = biome.air === 'rain';
+    const motes = this.quality === 'low' ? 0 : Math.round(aw * ah * (this.quality === 'high' ? 0.7 : 0.35));
+    if (motes) {
+      this.air = new AirMotes(biome.air, biome.airColor, aw, ah, motes, b.w * 13 + b.h, this.fog);
+      this.level.add(this.air.points);
+      this.showAir();
+      this.ash = new TideAsh(aw, ah, Math.round(motes * 1.1), b.w * 7 + b.h * 5, this.fog);
+      this.level.add(this.ash.points);
+    }
+  }
+
+  /** A sheet of ground under the board, `extra` tiles wider than it. */
+  private addGround(extra: number, y: number, color: THREE.ColorRepresentation) {
+    const geo = new THREE.PlaneGeometry(this.b.w + extra, this.b.h + extra).rotateX(-Math.PI / 2);
+    const mat = this.fog.apply(new THREE.MeshStandardMaterial({ color, roughness: 1 }));
+    this.ownedGeo.push(geo);
+    this.ownedMat.push(mat);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    this.level.add(m);
+  }
+
+  /** The key light's shadows reach `half` tiles each way. */
+  private setShadowBox(half: number) {
+    const sc = this.key.shadow.camera;
+    sc.left = sc.bottom = -half;
+    sc.right = sc.top = half;
+    sc.near = 1;
+    sc.far = 60;
+    sc.updateProjectionMatrix();
+  }
+
+  /** A big board: chunks bring and take what stands on them; those round the party are built now, the rest as the view reaches them. */
+  private startChunks(chunked: ChunkedBoard, s: GameState) {
+    // a chunk brings its furniture, torches and decor, and takes them when it is freed
+    chunked.hooks = {
+      built: (ci, area, m) => {
+        for (const root of this.furnish?.buildChunk(ci, area, m.torchSpots, this.synced?.s ?? s) ?? []) dropSmallCasters(root);
+      },
+      dropped: (ci) => this.furnish?.dropChunk(ci, (root) => this.batcher?.forget(root)),
+    };
+    const h = s.heroes.find((hh) => hh.alive) ?? s.heroes[0];
+    for (const ci of chunked.want(h.x, h.y, 20, KEEP_TILES)) chunked.build(ci);
+  }
+
+  /** A big board: its props are drawn as batches, and small parts cast no shadow. */
+  private startBatches() {
+    dropSmallCasters(this.level);
+    const batcher = (this.batcher = new PropBatcher(this.level, this.stream?.parked));
+    this.level.add(batcher.root);
+    batcher.scan();
+    // after three.js has updated the world matrices, before anything is drawn (once a frame)
+    // the first pass of a frame draws with the view's camera (shadow maps do not call this)
+    this.scene.onBeforeRender = (_r, _s, cam) => batcher.update(cam);
+    // its shadow-only copies: the key light's shadow camera draws that layer too
+    this.key.shadow.camera.layers.enable(SHADOW_LAYER);
+  }
+
+  /** Everybody on the board: heroes, monsters, the companion, traders and the vale's people. */
+  private addFigures(s: GameState, visible: ArrayLike<number>) {
+    const b = this.b;
     for (const h of s.heroes) {
       const rig = createHeroRig(h.cls, { seed: hashStr(h.id), quality: this.figs.rigQuality, reducedMotion: this.opts.reducedMotion });
       this.figs.add(`hero:${h.id}`, rig, h.x, h.y, (h.alive || h.downed !== undefined) && !h.escaped);
@@ -422,9 +442,11 @@ export class World {
     for (const t of s.traders) this.figs.addTrader(t, t.y * b.w + t.x, facingIntoRegion(b, t.x, t.y));
     this.folk = folkHere(this.q, s.facts);
     for (const f of this.folk) this.figs.addFolk(f.id, f.x, f.y, facingIntoRegion(b, f.x, f.y));
-    this.sync(s, visible);
+  }
 
-    // frame the party (no shake, lean or slow motion left over from the last quest)
+  /** Frames the party (no shake, lean or slow motion left over from the last quest). */
+  private frameParty(s: GameState, visible: ArrayLike<number>) {
+    const b = this.b;
     const start = s.heroes.find((h) => h.alive) ?? s.heroes[0];
     const at = tileToWorld(b, start.x, start.y);
     const seen = new THREE.Box3().setFromPoints([at]);
@@ -432,7 +454,6 @@ export class World {
     for (let y = Math.max(0, start.y - REACH); y <= Math.min(b.h - 1, start.y + REACH); y++)
       for (let x = Math.max(0, start.x - REACH); x <= Math.min(b.w - 1, start.x + REACH); x++) if (visible[y * b.w + x] && b.region[y * b.w + x] >= 0) seen.expandByPoint(this.world(x, y));
     this.cam.reset(b, at, seen);
-    this.renderer.compile(this.scene, this.camera);
   }
 
   private clearLevel() {
@@ -1499,12 +1520,7 @@ export class World {
     // about one view distance past the target, and shadows beyond it fade into the dark
     const near = this.camera.position.distanceTo(t);
     const half = Math.min(SHADOW_HALF, Math.max(8, Math.ceil((Math.min(reach, near) + 2) / 2) * 2));
-    const sc = this.key.shadow.camera;
-    if (sc.right !== half) {
-      sc.left = sc.bottom = -half;
-      sc.right = sc.top = half;
-      sc.updateProjectionMatrix();
-    }
+    if (this.key.shadow.camera.right !== half) this.setShadowBox(half);
     this.batcher?.setShadowRect(t.x - half - pad, t.x + half + pad, t.z - half - pad, t.z + half + pad);
     const texel = (half * 2) / this.key.shadow.mapSize.x;
     const x = Math.round(t.x / texel) * texel;

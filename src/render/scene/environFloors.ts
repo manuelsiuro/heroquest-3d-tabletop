@@ -210,7 +210,7 @@ function wetFloor(p: Pen, d: FloorDef, v: number) {
     p.c.arc(r() * S, r() * S, 3 + r() * 7, 0, Math.PI * 2);
     p.c.fill();
   }
-  // damp patches: darker and glossier, with soft edges (the water itself is a sheet in board.ts)
+  // damp patches: darker and glossier, with soft edges (the water itself is a sheet in boardFloor.ts)
   for (let i = 0; i < 2 + v; i++) {
     damp(p, S * (0.15 + r() * 0.7), S * (0.15 + r() * 0.7), 30 + r() * 50, '14,30,34', 0.4, 0.12);
   }
