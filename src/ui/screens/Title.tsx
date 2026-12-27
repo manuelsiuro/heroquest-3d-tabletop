@@ -3,7 +3,7 @@ import { questT } from '../text';
 import { QUESTS } from '../../content/quests';
 import type { Campaign } from '../../engine/campaign';
 import { audio } from '../../game/audio';
-import { listSaveSlots, loadQuest } from '../../game/storage';
+import { listSaveSlots, loadQuest } from '../../game/saves';
 import { dayOf } from '../../engine/daily';
 import { loadBook } from '../../game/book';
 import { t, useLang } from '../../i18n';

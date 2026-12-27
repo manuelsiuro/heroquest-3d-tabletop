@@ -11,19 +11,15 @@ import {
   loadDaily,
   clearQuest,
   deleteSaveSlot,
-  getActiveSlot,
   loadCampaign,
   loadQuest,
-  keepOurs,
-  onOtherTab,
-  onStorageError,
   questUnderWay,
   takeTheirs,
-  QuestSave,
-  type Shared,
+  type QuestSave,
   saveCampaign,
-  setActiveSlot,
-} from "./game/storage";
+} from "./game/saves";
+import { getActiveSlot, onStorageError, setActiveSlot } from "./game/storage";
+import { keepOurs, onOtherTab, type Shared } from "./game/tabs";
 import type { DelveMutator, GameState } from "./engine/types";
 import { setLang, t, useLang } from "./i18n";
 import { ErrorBoundary } from "./ui/components/ErrorBoundary";

@@ -7,6 +7,7 @@ import { DEFAULTS, mergeSettings } from '../src/game/settings';
 import { ensureLang, t } from '../src/i18n';
 import { bashChoices, doorChoices, useChoices } from '../src/ui/screens/game/disambiguate';
 import { memoryStorage } from './helpers';
+import { saveModules } from './saveModules';
 
 describe('Wave 3C: multi-slot saves', () => {
   beforeEach(() => {
@@ -14,7 +15,7 @@ describe('Wave 3C: multi-slot saves', () => {
   });
 
   it('keeps slot 0 on legacy keys, isolates slots 1-2, lists and deletes cleanly', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const c0 = { ...newCampaign(), completed: ['ashgate'] };
     const c1 = { ...newCampaign(), completed: ['ashgate', 'lanterns'] };
 
@@ -42,7 +43,7 @@ describe('Wave 3C: multi-slot saves', () => {
   });
 
   it('sandbox mode protects all save slots and activeSlot', async () => {
-    const st = await import('../src/game/storage');
+    const st = await saveModules();
     const real = newCampaign();
     st.saveCampaign(real, 0);
     st.saveCampaign(real, 2);

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { LANG_SETTINGS, QUALITY_SETTINGS, QualitySetting, Settings, reloadSettings, resetSettings, updateSettings, useSettings } from '../../game/settings';
-import { exportSaveData, importSaveData, resetProgress } from '../../game/storage';
+import { resetProgress } from '../../game/saves';
+import { exportSaveData, importSaveData } from '../../game/transfer';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';

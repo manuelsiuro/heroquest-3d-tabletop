@@ -5,7 +5,7 @@ import './ui/forge/forge.css';
 import App from './App';
 import { registerServiceWorker } from './ui/pwa';
 import { getSettings } from './game/settings';
-import { dropOldSaves } from './game/storage';
+import { dropOldSaves } from './game/saves';
 import { ensureLang, getLang, loadKeyboardLayout, setLang } from './i18n';
 import { installForge } from './ui/forge/textures';
 

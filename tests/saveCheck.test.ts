@@ -13,11 +13,13 @@ import type { GameState } from '../src/engine/types';
 import { kindsIn, loadBook, slainIn } from '../src/game/book';
 import { mendCampaign, soundGame } from '../src/game/saveCheck';
 import { mergeSettings } from '../src/game/settings';
-import * as st from '../src/game/storage';
 import { rng } from '../src/lib/math';
 import { kitFor } from '../bot/bot';
 import { memoryStorage } from './helpers';
 import { randomAction } from '../bot/fuzz';
+import { saveModules } from './saveModules';
+
+const st = await saveModules();
 
 let mem: Map<string, string>;
 beforeEach(() => {

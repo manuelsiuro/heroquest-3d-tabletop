@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { DAILY_SCORE, dailyOf, dayOf } from '../../engine/daily';
 import { loadBook } from '../../game/book';
-import { loadDaily } from '../../game/storage';
+import { loadDaily } from '../../game/saves';
 import { getLang, t, useLang } from '../../i18n';
 import { TALENT_ICON } from '../camp/Talents';
 import { gainName, gainRule } from '../contentText';

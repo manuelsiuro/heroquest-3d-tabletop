@@ -36,7 +36,7 @@ import { devStep } from '../../engine/devOps';
 import { devBridge } from '../../dev/bridge';
 import { audio } from '../../game/audio';
 import { useSettings } from '../../game/settings';
-import { type QuestSave, type QuestStore } from '../../game/storage';
+import type { QuestSave, QuestStore } from '../../game/saves';
 import { newTally, tally, type Tally } from '../../engine/tally';
 import { messageKey, phaseKey, t, useLang } from '../../i18n';
 import { animate, type DiceHighlight, type DiceRequest } from '../../render/animator';
