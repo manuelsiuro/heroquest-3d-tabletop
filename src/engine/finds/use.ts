@@ -13,6 +13,7 @@ import { leap } from '../leap';
 import { foesNear, isUndead, monsterById, onBoard } from '../queries';
 import { type HeroState, type MonsterState, type School, type SpellId } from '../types';
 import { changeDread, setTerrainTiles } from '../world';
+import { lookedAt } from './carry';
 import { useRule } from './targets';
 
 /** A bolt of a school looks, and burns or freezes, as that school's own bolt spell. */
@@ -158,6 +159,8 @@ export function useFind(ctx: Ctx, h: HeroState, id: FindId, target: string | und
   const p = pack.find((o) => o.id === id)!;
   if (use.every) p.ready = s.round + use.every;
   else if (--p.left <= 0) pack.splice(pack.indexOf(p), 1);
+  // (used is seen: one spent leaves no mark behind)
+  lookedAt(h, [id]);
   h.turn.acted = true;
   const m = use.aim === 'foe' ? monsterById(s, target!) : undefined;
   ctx.ev.push({ t: 'findUse', hero: h.id, id, ...(use.aim === 'foe' ? { target } : use.aim === 'tile' ? { x, y } : {}) });

@@ -392,6 +392,8 @@ describe('used finds', () => {
       r.state.round += rule.every;
       expect(canUseFind(r.state, { ...hero(r.state, 'arcanist'), turn: h.turn }, id)).not.toBe('err.findResting');
     } else expect(left?.left ?? 0).toBe(rule.uses! - 1);
+    // used is seen: no mark of something new is left, least of all on one that is spent
+    expect(hero(r.state, 'arcanist').finds.fresh).toBeUndefined();
     // the hero acted: no second one this turn
     expect(step(r.state, { a: 'useFind', find: id }).error).toBeDefined();
   });

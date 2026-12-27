@@ -55,7 +55,6 @@ const bolt: SpellEffect = (ctx, h, spell, target) => {
   resolveAttack(ctx, heroActor(h.id), monsterActor(target!), spellDice(h, spell), { spell: spell.id, pierce: spell.pierce });
 };
 
-
 /** Foe m loses attack or defence dice for good (never its last attack die). */
 export const weaken = (ctx: Ctx, m: MonsterState, stat: 'atk' | 'def', n: number) => {
   const down = Math.min(n, m[stat] - (stat === 'atk' ? 1 : 0));
@@ -102,7 +101,8 @@ const SPELL_EFFECTS: Record<SpellId, SpellEffect> = {
     const hit = s.monsters.filter(
       (m) => monsterVisible(s, vis, m) && Math.abs(m.x - tx) <= r && Math.abs(m.y - ty) <= r && lineOfSight(b, s.doors, tx, ty, m.x, m.y)
     );
-    for (const m of hit) resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), spellDice(h, spell), { spell: spell.id });
+    // (the fire of one that fell may have felled the next)
+    for (const m of hit) if (m.alive) resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), spellDice(h, spell), { spell: spell.id });
     igniteBarrels(ctx, tx, ty, r, h.id);
   },
   chain_lightning: (ctx, h, spell, target) => {

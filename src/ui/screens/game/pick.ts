@@ -1,10 +1,10 @@
 // What a tap on the board means on the heroes' turn: a pure function of the state, the target
 // mode and what the tap hit, so the game screen only carries it out.
 import { activeHero, adjacentDoors, atDoor, attackTargets, barrelBlast, boardOfState, canAct, doorBlock, folkOf, heroAt, heroById, interactTargets, monsterById, onBoard, pieceById, pieceTargets, questOf, reachable, steady, touching, wayOut, type InteractKind } from '../../../engine/queries';
+import { needsKit } from '../../../engine/growth';
 import { canTravel, disarmer, travelPath, trapInWay } from '../../../engine/travel';
 import { folkNear } from '../../../engine/talk';
 import { tradersNear } from '../../../engine/trade';
-import { HEROES } from '../../../content/heroes';
 import type { FolkId } from '../../../content/world/folk';
 import { DX, DY, type Action, type DoorState, type GameState, type HeroClass, type HeroState, type PieceState } from '../../../engine/types';
 import type { PickResult } from '../../../render/scene/world';
@@ -182,7 +182,7 @@ function groundPick(s: GameState, hh: HeroState, x: number, y: number): PickOutc
 /** What to do about a found trap in the way: whoever can disarm it, or the hard way. */
 function trapAdvice(s: GameState): string {
   const who = disarmer(s);
-  return !who ? 'err.trapWay.none' : HEROES[who.cls].runecraft ? 'err.trapWay.craft' : 'err.trapWay.kit';
+  return !who ? 'err.trapWay.none' : !needsKit(who) ? 'err.trapWay.craft' : 'err.trapWay.kit';
 }
 
 /** Why a tap `pickOutcome` had no answer for did nothing: a foe out of reach, ground too far, a found trap in the way (null: nothing worth saying). */
