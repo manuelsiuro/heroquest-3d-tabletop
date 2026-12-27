@@ -6,11 +6,14 @@ import { Icon } from './icons';
 import { frameOf, rem } from './rem';
 import { catalogueUrl } from '../../lib/catalogueUrl';
 import type { FindId } from '../../content/finds/finds';
+import type { PartId } from '../../content/trophies';
 import type { Goods, ItemId, TrinketId, ValuableId } from '../../engine/types';
 
 const BASE = import.meta.env.BASE_URL;
 
 export const itemPicture = (id: ItemId | TrinketId | ValuableId) => `${BASE}items/${id}.webp`;
+
+const partPicture = (id: PartId) => `${BASE}items/trophy_${id}.webp`;
 
 const findPicture = (id: FindId) => catalogueUrl(`relics/${id}.webp`);
 
@@ -28,14 +31,19 @@ export function FindArt({ id, size = 56, awake, unknown }: { id: FindId; size?: 
   );
 }
 
-/** An item's picture in a socket. Decorative: the item's name is always written next to it. */
-export function ItemArt({ id, size = 56, className = '' }: { id: ItemId | TrinketId | ValuableId; size?: number; className?: string }) {
+/** A picture in a socket. Decorative: the thing's name is always written next to it. */
+function Framed({ src, size, className = '' }: { src: string; size: number; className?: string }) {
   return (
     <span className={`f-socket f-item relative inline-flex shrink-0 items-center justify-center ${className}`} style={{ width: rem(size), height: rem(size), '--fw': frameOf(size) } as CSSProperties}>
-      <img src={itemPicture(id)} alt="" style={{ width: rem(size - 6), height: rem(size - 6) }} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
+      <img src={src} alt="" style={{ width: rem(size - 6), height: rem(size - 6) }} loading="lazy" decoding="async" draggable={false} className="pointer-events-none select-none" />
     </span>
   );
 }
+
+export const ItemArt = ({ id, size = 56, className }: { id: ItemId | TrinketId | ValuableId; size?: number; className?: string }) => <Framed src={itemPicture(id)} size={size} className={className} />;
+
+/** A trophy's picture, or the fittings'. */
+export const PartArt = ({ id, size }: { id: PartId; size: number }) => <Framed src={partPicture(id)} size={size} />;
 
 /** The picture of anything a trader deals in. */
 export const GoodsArt = ({ goods, size }: { goods: Goods; size: number }) =>

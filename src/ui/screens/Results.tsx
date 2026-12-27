@@ -20,6 +20,7 @@ import type { QuestEnd } from './game/useQuestPlay';
 import { JournalScreen } from './Journal';
 import { FindsGained } from './results/FindsGained';
 import { RelicsWoken } from './results/RelicsWoken';
+import { TrophiesGained } from './results/TrophiesGained';
 import { BondsGained, BookGains, CompanyFeats, LevelGained } from './results/parts';
 
 /**
@@ -168,6 +169,7 @@ export function Results({
             {end.won && !custom && <LevelGained before={before.party} after={campaign.party} />}
             {end.won && !custom && <RelicsWoken woken={wokenSince(before.party, end.state.heroes)} />}
             {onCampaign && <FindsGained finds={finds} prize={prize} campaign={campaign} before={before.party} onCampaign={onCampaign} />}
+            {end.won && !custom && <TrophiesGained end={end.state} campaign={campaign} />}
             {end.stats.loot > 0 && (
               <p className="flex items-center gap-1.5 text-[0.86rem] text-[#cdbb98] italic [text-shadow:0_2px_6px_#000]">
                 <Icon name="coin" size={12} className="text-[#d9a35a]" />

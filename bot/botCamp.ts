@@ -3,11 +3,13 @@
 // in one. It plays as a sensible player would: no hoarding, no peeking at stock not drawn yet.
 
 import { FINDS, type FindId } from '../src/content/finds/finds';
+import { gradeOf } from '../src/content/finds/grades';
 import { isRelic } from '../src/content/finds/legends';
 import { FIND_SLOTS, slotOf, type UseStep } from '../src/content/finds/powers';
 import { SET_IDS, setOf, setRule } from '../src/content/finds/sets';
 import { findsHeld } from '../src/content/finds/sum';
 import { ITEMS } from '../src/content/items';
+import { ORDERS, orderPrice, type OrderId } from '../src/content/orders';
 import { TRADER_IDS, TRADERS, type TraderId } from '../src/content/traders';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
@@ -16,9 +18,10 @@ import { nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
 import { linkSets } from '../src/engine/finds/sets';
-import { wearGain, wearing, worth } from '../src/engine/finds/worth';
+import { bestFor, wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
+import { breakable, breakDown, cannotOrder, fillOrder, needsOf, openOrders, pouchOf } from '../src/engine/orders';
 import type { Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
@@ -168,6 +171,21 @@ export interface Stop {
   forge: boolean;
 }
 
+/** The orders this stop's traders take now, whose trophies are all there. */
+const hunted = (c: Campaign, traders: TraderId[]): OrderId[] =>
+  openOrders(c).filter((id) => traders.includes(ORDERS[id].trader) && needsOf(id, pouchOf(c).held).every((x) => x.part === 'fitting' || x.have >= x.need));
+
+/** Finds of no use are broken down, the plainest first, as long as an order worth its gold lacks nothing but fittings. */
+function breakForOrders(c: Campaign, traders: TraderId[]): Campaign {
+  for (;;) {
+    const short = hunted(c, traders).some((id) => needsOf(id, pouchOf(c).held).some((x) => x.have < x.need) && orderPrice(id) <= gold(c) && worthIt(bestFor(c.party, id).gain, orderPrice(id)));
+    const spare = !short ? [] : c.party.flatMap((h) => useless(h, c.party).flatMap((g) => ('find' in g && breakable(h).includes(g.find) ? [{ cls: h.cls, id: g.find }] : [])));
+    if (!spare.length) return c;
+    const { cls, id } = spare.reduce((a, b) => (gradeOf(b.id) < gradeOf(a.id) ? b : a));
+    c = breakDown(c, cls, id);
+  }
+}
+
 /** Everything on offer that makes a hero better. */
 function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
   const out: Purchase[] = [];
@@ -183,17 +201,22 @@ function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
       out.push({ cls: h.cls, gain, cost: forgeCost(h, kind), kind: 'gear', make: (cc) => forgeUpgrade(cc, h.cls, kind) });
     }
   }
+  for (const id of hunted(c, traders)) {
+    const { cls, gain } = bestFor(c.party, id);
+    if (gain > 0 && !cannotOrder(c, id)) out.push({ cls, gain, cost: orderPrice(id), kind: 'finds', make: (cc) => fillOrder(cc, id, cls) });
+  }
   return out;
 }
 
 /** Draughts each hero sets out with once the company can pay for them, by the quests won. */
 const draughtsFor = (won: number): number => (won < 2 ? 0 : won < 6 ? 1 : 2);
 
-/** One stay at the camp (or another stop): dress, sell what is of no use, buy what helps most for its price, then supplies. */
+/** One stay at the camp (or another stop): dress, break down or sell what is of no use, buy (or have made) what helps most for its price, then supplies. */
 export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { traders: CAMP, depth: campDepth(c), forge: true }): Campaign {
   const sell = () => {
     const before = gold(c);
     c = dress(c);
+    if (stop.traders.includes('smith')) c = breakForOrders(c, stop.traders);
     for (const h of c.party)
       for (const goods of useless(h, c.party)) {
         const best = stop.traders.reduce((a, t) => (sellPrice(h, t, goods) > sellPrice(h, a, goods) ? t : a));

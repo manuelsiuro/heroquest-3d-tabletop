@@ -6,11 +6,13 @@ import { questById } from '../../content/quests';
 import { isWorld } from '../../content/world/ids';
 import type { PlaceId } from '../../content/world/places';
 import { devBridge } from '../../dev/bridge';
+import type { OrderId } from '../../content/orders';
 import { questBonds } from '../../engine/bonds';
 import { newCampaign, type Campaign } from '../../engine/campaign';
 import { dailyOf } from '../../engine/daily';
 import { setOutOn, worldOf } from '../../engine/journey';
 import { noted } from '../../engine/logbook';
+import { huntOf } from '../../engine/orders';
 import { createGame } from '../../engine/state';
 import type { DelveMutator, GameState } from '../../engine/types';
 import type { Written } from '../../game/book';
@@ -29,7 +31,7 @@ export type Screen =
   | { id: 'opening' }
   | { id: 'camp' }
   /** `back`: where the traders stand, if not at the camp: a village on the map. */
-  | { id: 'market'; back?: 'vale' }
+  | { id: 'market'; back?: 'vale'; order?: OrderId }
   | { id: 'delve' }
   /** `to`: the place to look at first. */
   | { id: 'vale'; to?: PlaceId }
@@ -81,7 +83,7 @@ export function useSession() {
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
     const c = campaign ?? newCampaign();
     const quest = questById(questId);
-    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts }), ...(isWorld(questId) ? { hour: worldOf(c).watch } : {}) });
+    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), hunt: huntOf(c, questId), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts }), ...(isWorld(questId) ? { hour: worldOf(c).watch } : {}) });
     setScreen({ id: 'game', start, resume: null, key: Date.now() });
   };
 

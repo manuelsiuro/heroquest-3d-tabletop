@@ -5,10 +5,12 @@ import { CONSUMABLES } from '../content/items';
 import { VALUABLE_GOLD } from '../content/chests';
 import { questDepth } from '../content/depth';
 import { questById } from '../content/quests';
+import { TROPHY_IDS } from '../content/trophies';
 import { rollLootTable } from '../content/delve/loot';
 import * as dev from '../engine/devOps';
 import { CHEST_KINDS, ChestKind, ConsumableId, ItemId, TRINKETS, TrinketId, VALUABLES, ValuableId } from '../engine/types';
 import { t } from '../i18n';
+import { partName } from '../ui/orders/parts';
 import { Btn, heroName, itemName, Row, Section, SeedInput, selectCls } from './controls';
 import type { QuestDrawer } from './sections';
 
@@ -99,6 +101,13 @@ export function LootSection({ d }: { d: QuestDrawer }) {
         <Btn disabled={busy || s.phase !== 'heroes'} onClick={() => void cheat(dev.openAllChests(sel))}>
           Open all chests
         </Btn>
+      </Row>
+      <Row label="Trophy">
+        {TROPHY_IDS.map((id) => (
+          <Btn key={id} disabled={busy} onClick={() => void cheat(dev.dropLoot(sel, id))}>
+            {partName(id)}
+          </Btn>
+        ))}
       </Row>
       <ul className="flex flex-col gap-1 text-[0.76rem]">
         {s.chests

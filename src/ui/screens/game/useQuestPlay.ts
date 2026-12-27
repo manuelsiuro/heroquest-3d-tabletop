@@ -84,7 +84,7 @@ export function useQuestPlay(o: {
   const tallyRef = useRef<Tally>(resume?.tally ?? { ...newTally(), ...(resume ? { partial: true } : {}) });
   // gold gathered from the fallen, for the results (a resumed quest counts its saved chronicle)
   const lootGold = useRef(resume ? lootGoldOf(log) : 0);
-  const feedback = useFeedback({ world, tray, settings, busy, resumed: resume ? o.start : null });
+  const feedback = useFeedback({ world, tray, settings, busy, resumed: resume ? o.start : null, pouch: o.campaign.pouch });
   const { hooks, tell, settle, showToast } = feedback;
 
   const over = useCallback((end: GameState): QuestEnd => {

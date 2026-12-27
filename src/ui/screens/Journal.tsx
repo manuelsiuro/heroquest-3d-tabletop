@@ -6,6 +6,7 @@ import { FIND_IDS, type FindId } from '../../content/finds/finds';
 import { gradeOf } from '../../content/finds/grades';
 import { isAwake } from '../../content/finds/sum';
 import { MONSTERS } from '../../content/monsters';
+import { leavesAlways, trophyOf } from '../../content/trophies';
 import { QUESTS } from '../../content/quests';
 import type { MonsterType, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -17,7 +18,8 @@ import { DEED_ICON } from '../camp/deedIcons';
 import { foeBehaviour } from '../contentText';
 import { NewMark } from '../forge/grade';
 import { Icon, type IconName } from '../forge/icons';
-import { FindArt } from '../forge/itemArt';
+import { FindArt, PartArt } from '../forge/itemArt';
+import { partName } from '../orders/parts';
 import { ScreenHeader, StatSocket } from '../forge/screen';
 import { FindLines } from '../finds/FindLines';
 import { RelicShelf, SetShelf } from './journal/shelves';
@@ -148,6 +150,10 @@ function Foes({ book, met }: { book: Book; met: readonly MonsterType[] }) {
               <span>{t('stat.abbr.defence')} {m.def}</span>
               <span>{t('stat.abbr.mind')} {m.mind}</span>
               <span>{t('stat.abbr.speed')} {m.speed}</span>
+            </p>
+            <p className="my-1.5 flex items-center gap-2 text-[0.84rem] leading-tight text-[#e8c27a]">
+              <PartArt id={trophyOf(sel)} size={30} />
+              {t(leavesAlways(sel) ? 'journal.leaves.always' : 'journal.leaves', { trophy: partName(trophyOf(sel)) })}
             </p>
             <p className="text-[0.86rem] leading-snug text-[#e3d3b4]">{foeBehaviour(sel)}</p>
             <p className="mt-1 text-[0.8rem] text-[#a8977a] italic">{t('journal.felled', { n: book.foes[sel]! })}</p>

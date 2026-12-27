@@ -29,7 +29,7 @@ export interface HeroFinds {
   saved?: FindId[];
   /** How far a relic's deed is, for the relics the hero has: it goes with them from hand to hand. */
   deeds?: Partial<Record<FindId, number>>;
-  /** The pieces of shared sets the companions wear (linkSets, engine/finds/relics.ts). */
+  /** The pieces of shared sets the companions wear (linkSets, engine/finds/sets.ts). */
   kin?: FindId[];
 }
 

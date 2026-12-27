@@ -55,6 +55,10 @@ export function wearing(h: PartyHero, id: FindId, owner: FindsOwner = h): PartyH
 /** What a hero gains by wearing a find: nothing if it is not worn, or not by them. */
 export const wearGain = (h: PartyHero, id: FindId, owner?: FindsOwner): number => (slotOf(FINDS[id]) && wearable(h.cls, id) ? worth(wearing(h, id, owner)) - worth(h) : 0);
 
+/** Who in the company gains the most by wearing a find, and how much. */
+export const bestFor = (party: readonly PartyHero[], id: FindId): { cls: HeroClass; gain: number } =>
+  party.map((h) => ({ cls: h.cls, gain: wearGain(h, id) })).reduce((a, b) => (b.gain > a.gain ? b : a));
+
 /** The companion who gains more than hero `h` from a find that may change hands, or null. */
 export function betterFor(party: readonly PartyHero[], h: PartyHero, id: FindId): HeroClass | null {
   if (isRune(id)) return null;
