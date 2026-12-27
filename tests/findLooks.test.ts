@@ -1,10 +1,11 @@
 // What the finds show as they are used (render/fx/findLooks.ts): every usable one has a look of its own,
 // an effect to see, a model to hold or throw, and sounds the game can play.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE } from '../src/content/catalogue';
 import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import type { UseStep } from '../src/content/finds/powers';
+import { SOUNDS } from '../src/game/sounds';
 import { findLook, hasLook, missileOf, STEP_LOOKS, stepLook, stepReach } from '../src/render/fx/findLooks';
 import { ITEM_FX } from '../src/render/fx/items';
 import { TINTS } from '../src/render/fx/tints';
@@ -58,8 +59,7 @@ describe('what a used find shows', () => {
   });
 
   it('every sound is one the game makes', () => {
-    const audio = readFileSync('src/game/audio.ts', 'utf8');
     const sounds = USABLE.flatMap((id) => stepsOf(id).map((s) => (s[0] === 'bolt' ? missileOf(id, s[2]).sound : stepLook(id, s).sound)));
-    for (const s of new Set([...sounds, 'item_drink', 'item_raise', 'item_vanish'])) if (s) expect(audio, s).toContain(`case '${s}':`);
+    for (const s of new Set([...sounds, 'item_drink', 'item_raise', 'item_vanish'])) if (s) expect(SOUNDS).toHaveProperty(s);
   });
 });

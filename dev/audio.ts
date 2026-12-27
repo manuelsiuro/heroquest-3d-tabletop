@@ -1,7 +1,8 @@
 // Audition and measurement page for the background (see src/game/soundscape.ts); dashboard: /dev/#/audio.
 import './kit/page';
 import { audio } from '../src/game/audio';
-import { AMBIENCES, Ambience, darkReverb, Soundscape } from '../src/game/soundscape';
+import { AMBIENCES, type Ambience } from '../src/game/ambience/presets';
+import { darkReverb, Soundscape } from '../src/game/soundscape';
 import { rng } from '../src/lib/math';
 
 const SR = 44100;
