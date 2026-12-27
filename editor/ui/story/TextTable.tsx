@@ -1,7 +1,7 @@
 // Every text of the scenario in one table, English and French side by side, and its CSV for translators.
 
 import { useMemo, useRef, useState } from 'react';
-import { type CsvImport, dropUnused, exportCsv, fixAllFrench, importCsv, lacks, rowId, setRowText, TEXT_KINDS, type TextKind, type TextRow, textRows } from '../../core/textTable';
+import { dropUnused, exportCsv, fixAllFrench, importCsv, lacks, rowId, setRowText, TEXT_KINDS, type TextKind, type TextRow, textRows } from '../../core/textTable';
 import type { ScenarioPack } from '../../core/types';
 import { frenchFixed, hasFrenchTypographyIssue } from '../../core/validate';
 import { EdIcon } from '../icons';
@@ -9,6 +9,8 @@ import { EdIcon } from '../icons';
 const KIND_LABELS: Record<TextKind, string> = {
   pack: 'Scenario', chapter: 'Chapter', boss: 'Boss', relic: 'Relic', message: 'Message', captive: 'Captive', champion: 'Champion', talk: 'Conversation', name: 'Villager',
 };
+/** Those whose key does not say what they are. */
+const CHAPTER_LABELS: Partial<Record<string, string>> = { line: 'the boss’s line', spoken: 'words of victory' };
 const STATES = [
   ['all', 'All', () => true],
   ['missing', 'Missing', lacks],
@@ -30,7 +32,9 @@ interface TextTableProps {
 export function TextTable({ pack, find = '', editPack, onToast }: TextTableProps) {
   const [filter, setFilter] = useState<{ chapter: string; kind: TextKind | ''; state: State; search: string }>({ chapter: '', kind: '', state: 'all', search: find });
   const [limit, setLimit] = useState(PAGE);
-  const [sheet, setSheet] = useState<(CsvImport & { name: string }) | { error: string } | null>(null);
+  const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+  // Read again at each change: what is written meanwhile is not lost
+  const sheet = useMemo(() => file && importCsv(pack, file.text), [pack, file]);
   const [epoch, setEpoch] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -119,20 +123,20 @@ export function TextTable({ pack, find = '', editPack, onToast }: TextTableProps
             e.target.value = '';
             if (!f) return;
             f.text().then(
-              (text) => setSheet({ ...importCsv(pack, text), name: f.name }),
-              () => setSheet({ error: 'The file cannot be read.' })
+              (text) => setFile({ name: f.name, text }),
+              () => onToast('The file cannot be read')
             );
           }}
         />
       </div>
 
-      {sheet && (
+      {file && sheet && (
         <div className="ed-card ed-sheet" role="alert">
           {'error' in sheet ? (
             <span style={{ color: 'var(--ed-fail)' }}>{sheet.error}</span>
           ) : (
             <>
-              <b>{sheet.name}: {sheet.changed ? `${sheet.changed} text${sheet.changed > 1 ? 's' : ''} would change.` : 'nothing would change.'}</b>
+              <b>{file.name}: {sheet.changed ? `${sheet.changed} text${sheet.changed > 1 ? 's' : ''} would change.` : 'nothing would change.'}</b>
               {sheet.notes.length > 0 && <ul>{sheet.notes.slice(0, 50).map((n, i) => <li key={i}>{n}</li>)}{sheet.notes.length > 50 && <li>And {sheet.notes.length - 50} more.</li>}</ul>}
             </>
           )}
@@ -144,14 +148,14 @@ export function TextTable({ pack, find = '', editPack, onToast }: TextTableProps
                 onClick={() => {
                   editPack(() => sheet.pack);
                   setEpoch((n) => n + 1);
-                  onToast(`Took ${sheet.changed} text${sheet.changed > 1 ? 's' : ''} from ${sheet.name}`);
-                  setSheet(null);
+                  onToast(`Took ${sheet.changed} text${sheet.changed > 1 ? 's' : ''} from ${file.name}`);
+                  setFile(null);
                 }}
               >
                 Take them
               </button>
             )}
-            <button type="button" className="ed-btn ed-btn-sm" onClick={() => setSheet(null)}>{'error' in sheet || !sheet.changed ? 'Close' : 'Cancel'}</button>
+            <button type="button" className="ed-btn ed-btn-sm" onClick={() => setFile(null)}>{'error' in sheet || !sheet.changed ? 'Close' : 'Cancel'}</button>
           </div>
         </div>
       )}
@@ -173,7 +177,7 @@ function TextLine({ row, place, onChange }: { row: TextRow; place: string; onCha
     <div className={`ed-text-row ${lacks(row) ? 'is-missing' : ''}`}>
       <div className="ed-text-key">
         <span>{place}{KIND_LABELS[row.kind]}</span>
-        <b className="ed-mono">{row.key}</b>
+        {row.kind === 'chapter' && CHAPTER_LABELS[row.key] ? <b>{CHAPTER_LABELS[row.key]}</b> : <b className="ed-mono">{row.key}</b>}
         <span style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
           {row.unused && <span className="ed-badge ed-badge-warn">not used</span>}
           {row.unused && <button type="button" className="ed-btn ed-btn-sm" aria-label={`Remove ${row.key}`} onClick={() => onChange(null, true)}>Remove</button>}

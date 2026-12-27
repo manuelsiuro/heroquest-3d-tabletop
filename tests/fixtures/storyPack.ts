@@ -16,7 +16,7 @@ export function storyPack(): ScenarioPack {
     shepherd: [
       { id: 'fare', when: { not: ['fare:paid', 'fare:owed'] }, replies: [{ id: 'pay', cost: 5, facts: ['fare:paid'], items: ['draught'], to: 'aboard' }, { id: 'refuse', facts: ['fare:owed'] }, { id: 'think', bye: true }] },
       { id: 'aboard', sub: true, replies: [{ id: 'bye', bye: true }] },
-      { id: 'debt', when: { has: ['fare:owed'] }, replies: [{ id: 'work', facts: ['fare:paid'], gold: 20, bye: true }, { id: 'bye', bye: true }] },
+      { id: 'debt', when: { has: ['fare:owed'], not: ['fare:paid'] }, replies: [{ id: 'work', facts: ['fare:paid'], gold: 20, bye: true }, { id: 'bye', bye: true }] },
       { id: 'again', replies: [{ id: 'bye', bye: true }] },
     ],
   };

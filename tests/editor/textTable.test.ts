@@ -154,7 +154,7 @@ describe('the story in a file', () => {
     expect(en).toContain(`'foe.ferry.line': "Everyone pays."`);
     expect(fr).toContain(`'result.ferry.spoken': "La corde`);
     expect(fr).toContain(`'talk.shepherd.again': "Attention à la marche."`);
-    expect(exportQuestTs(c)).toContain(`{ id: 'debt', when: { has: ['fare:owed'] }, replies:`);
+    expect(exportQuestTs(c)).toContain(`{ id: 'debt', when: { has: ['fare:owed'], not: ['fare:paid'] }, replies:`);
   });
 
   it('a chapter of the campaign brings its own spoken words', () => {

@@ -417,6 +417,7 @@ export function talkFaults(nodes: readonly TalkNode[]): Array<{ node?: string; m
   for (const n of nodes) {
     if (!seen.has(n.id)) out.push({ node: n.id, message: n.sub ? 'is never said: no answer leads to it' : 'is never said: a line before it always comes first, or its condition contradicts itself' });
     for (const r of n.replies) if (r.to && !nodes.some((x) => x.id === r.to)) out.push({ node: n.id, message: `has an answer “${r.id}” that leads to “${r.to}”, which is not there` });
+    for (const r of n.replies) if (endless(nodes, n, r)) out.push({ node: n.id, message: `gives gold or items for “${r.id}” as often as one asks: make the answer remember a fact, and the line wait for its absence` });
     if (!n.replies.length) out.push({ node: n.id, message: 'has no answer' });
     else if (!free.has(n.id)) out.push({ node: n.id, message: 'has no way out: none of its answers comes to an end of the talk (for free)' });
     else {
@@ -425,6 +426,14 @@ export function talkFaults(nodes: readonly TalkNode[]): Array<{ node?: string; m
     }
   }
   return out;
+}
+
+/** Whether an answer that gives something for nothing can be given again after it. (Of a line one is led to, only sure when nothing is remembered.) */
+function endless(nodes: readonly TalkNode[], n: TalkNode, r: Reply): boolean {
+  if (r.cost || !(r.gold || r.items?.length) || (n.sub && r.facts?.length)) return false;
+  const first = openers(nodes);
+  const before = n.sub ? [] : first.slice(0, first.indexOf(n)).map((x) => x.when);
+  return factsFor(joined(joined(n.when, r.when), { has: r.facts }), before) !== null;
 }
 
 /** Whether, each time the line opens the talk with no answer left, another before it is said instead. */

@@ -22,7 +22,9 @@ interface TalkViewProps {
 /** The chosen line stays in sight, wherever it was chosen. */
 function useInSight(selected: string | null) {
   const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [selected]);
+  useEffect(() => {
+    void ref.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selected]);
   return ref;
 }
 

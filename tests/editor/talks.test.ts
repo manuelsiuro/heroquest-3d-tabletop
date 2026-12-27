@@ -152,6 +152,10 @@ describe('what is wrong with a talk', () => {
     expect(faults({ id: 'a', replies: [{ id: 'x' }] })).toEqual([expect.stringContaining('no way out')]);
     expect(faults({ id: 'a', replies: [{ id: 'x', to: 'b' }] }, { id: 'b', sub: true, replies: [{ id: 'y', to: 'a' }] })).toHaveLength(2);
     expect(faults({ id: 'a', replies: [{ id: 'x', cost: 5, bye: true }] })).toEqual([expect.stringContaining('no way out')]);
+    // gold without end, until the line knows it has been given
+    const gift = (when: TalkNode['when']): TalkNode[] => [{ id: 'a', when, replies: [{ id: 'x', gold: 5, facts: ['f'] }, bye] }, { id: 'b', replies: [bye] }];
+    expect(faults(...gift({ has: ['g'] }))).toEqual([expect.stringContaining('as often as one asks')]);
+    expect(faults(...gift({ not: ['f'] }))).toEqual([]);
     expect(faults({ id: 'a', when: { has: ['f'] }, replies: [bye] })).toEqual([expect.stringContaining('when nothing has happened yet')]);
     expect(faults({ id: 'a', when: { not: ['f'] }, replies: [bye] })).toEqual([expect.stringContaining('once “f” holds')]);
     expect(faults({ id: 'a', replies: [{ ...bye, when: { has: ['f'] } }] })).toEqual([expect.stringContaining('may leave nothing to answer')]);
