@@ -1,38 +1,31 @@
 // The only way a game state changes: step(state, action) → { state, events }.
 // Each step works on a deep copy, so earlier states stay valid (undo, replays, tests).
-// Here: the actions and the turn flow. The rules they share sit below, in combat, spawn, outcome,
-// loot and world (see ctx.ts for the layers).
+// Here: the actions. What the things of a room do is in interact.ts, the turn flow in rounds.ts; the rules
+// they share sit below, in combat, spawn, outcome, loot and world (see ctx.ts for the layers).
 
-import { dawnWard, findRound, giveFind, recalls, shedFind, wearFind } from './finds/carry';
-import { findDice } from './finds/blow';
+import { giveFind, recalls, shedFind, wearFind } from './finds/carry';
+import { blowDice } from './finds/blow';
 import { canUseFind, findTargets, useRule } from './finds/targets';
 import { useFind } from './finds/use';
 import { DREAD } from '../content/dread';
-import { ROOM } from '../content/events';
 import { HEROES } from '../content/heroes';
 import { BELT_TARGET, DRAUGHT_HEAL, HOLY_WATER_BOSS_DAMAGE } from '../content/items';
-import { PIECE } from '../content/pieces';
 import { SKILL, SKILLS } from '../content/skills';
 import { SPELL_NUMBERS, SPELLS } from '../content/spells';
 import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
 import { foundGold, herbHeal } from '../content/trinkets';
 import { TALENT, XP } from '../content/growth';
-import { runEnemyPhase } from './ai';
 import { cheb, inside } from './board';
-import { openChest, takeCache } from './chests';
-import { collapseRound, floodRise } from './collapse';
-import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack, slay, strikeTiles } from './combat';
-import { heroActor, monsterActor } from './ctx';
-import type { Ctx } from './ctx';
+import { takeCache } from './chests';
+import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from './combat';
+import { heroActor, monsterActor, type Ctx } from './ctx';
 import { stuckInWeb } from './foeWays';
-import { aim, castSpell, coolCoals, useBeltItem } from './effects';
-import { echoes, fleetfoot, gainXp, grow, hasTalent, matchFoes, talentDice } from './growth';
-import { ailRound } from './traits/active';
+import { aim, castSpell, useBeltItem } from './effects';
+import { echoes, fleetfoot, gainXp, grow, hasTalent } from './growth';
 import { cloneState } from './clone';
-import { bashDoor, revealHidden, unlockDoor, workSwitch } from './doors';
-import { downRound, helpUp } from './downed';
+import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
-import { holdingWin, pickNextHero, win } from './outcome';
+import { holdingWin, win } from './outcome';
 import { skillTargets } from './skills';
 import { travelLeg } from './travel';
 import { walk } from './walk';
@@ -49,19 +42,13 @@ import {
   canUse,
   canUseSkill,
   canDrink,
-  chandelierTiles,
   canSearchTraps,
   canSearchTreasure,
   disarmable,
   doorBlock,
-  heroAtk,
   heroById,
-  heroRanged,
-  heroSpeed,
   holyWaterTargets,
   interactTargets,
-  InteractKind,
-  isConstruct,
   meleeTargets,
   monsterById,
   onBoard,
@@ -70,32 +57,20 @@ import {
   questOf,
   rangedTargets,
   reachable,
-  sealProgress,
   setWorking,
-  statueDestination,
   visibleOf,
 } from './queries';
+import { heroSpeed } from './stats';
 import { canCast, spellTargets } from './spells';
 import { d6 } from './rng';
-import { brazierLit } from './sidequest';
 import { spawnNear } from './spawn';
 import { treasureDeck } from './state';
 import { buyFrom, sellTo } from './trade';
 import { talkTo } from './talk';
-import { kindleBrazier, tideRound } from './tide';
-import {
-  Action,
-  BeltItem,
-  ConsumableId,
-  GameState,
-  HeroClass,
-  HeroSkillId,
-  HeroState,
-  SpellId,
-  StepResult,
-  TriggerWhen,
-} from './types';
-import { changeDread, setTerrainTiles, updateVision } from './world';
+import { Action, BeltItem, ConsumableId, GameState, HeroClass, HeroSkillId, HeroState, SpellId, StepResult, TrinketId } from './types';
+import { changeDread, updateVision } from './world';
+import { endHeroTurn, endRound, settle } from './rounds';
+import { INTERACT } from './interact';
 
 export function step(state: GameState, action: Action): StepResult {
   if (state.phase === 'won' || state.phase === 'lost') return { state, events: [], error: 'err.over' };
@@ -123,16 +98,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
   const h = activeHero(s);
 
   switch (act.a) {
-    case 'pick': {
-      const o = s.offer;
-      if (!o) return 'err.noOffer';
-      if (act.trinket !== null && !o.options.includes(act.trinket)) return 'err.badTarget';
-      const t = heroById(s, o.hero);
-      if (act.trinket) t.trinket = act.trinket;
-      s.offer = null;
-      ctx.ev.push({ t: 'pick', hero: t.id, trinket: act.trinket });
-      return null;
-    }
+    case 'pick':
+      return doPick(ctx, act.trinket);
     case 'wearFind':
       return wearFind(ctx, act.hero, act.find);
     case 'shedFind':
@@ -149,14 +116,8 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       if (!ctx.q.peaceful) return 'err.notYourTurn';
       win(ctx);
       return null;
-    case 'useFind': {
-      const e = canUseFind(s, h, act.find);
-      if (e) return e;
-      const aimed = aim(useRule(act.find)!.aim, findTargets(s, h, act.find), h, ctx.b.w, act);
-      if ('err' in aimed) return aimed.err;
-      holdingWin(ctx, () => useFind(ctx, h, act.find, aimed.target, act.x, act.y));
-      return null;
-    }
+    case 'useFind':
+      return doUseFind(ctx, h, act);
     case 'grow':
       return grow(ctx, act.hero, act.gain);
     case 'select': {
@@ -166,81 +127,22 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       ctx.ev.push({ t: 'select', hero: t.id });
       return null;
     }
-    case 'roll': {
-      if (!onBoard(h) || h.turn.done) return 'err.cannotSelect';
-      if (h.turn.rolled !== null) return 'err.rolled';
-      // caught in a gloom weaver's web: no movement this turn
-      if (h.webbed === s.round) return stuckInWeb(ctx, h);
-      let die = d6(s);
-      // a delve ranger's Fleetfoot: the better of two
-      if (fleetfoot(h)) die = Math.max(die, d6(s));
-      const base = heroSpeed(h);
-      // never below 1 (an undertow takes squares away)
-      const total = Math.max(1, base + die + h.turn.moveBonus);
-      h.turn.rolled = total;
-      h.turn.moveLeft = total;
-      h.turn.moveBonus = 0;
-      ctx.ev.push({ t: 'roll', hero: h.id, die, base, total });
-      return null;
-    }
+    case 'roll':
+      return doRoll(ctx, h);
     case 'move':
       return doMove(ctx, h, act.x, act.y);
     case 'travel':
       return doTravel(ctx, act.hero, act.x, act.y);
-    case 'door': {
-      if (s.doors.some((d) => d.id === act.id && d.portcullis)) return 'err.gate';
-      // the Deep Vaults' doors: locked without its key, stuck, or sealed
-      const at = s.doors.find((d) => d.id === act.id && !d.open && atDoor(d, h) && !(d.secret && !d.found));
-      const blocked = at ? doorBlock(at, h) : null;
-      if (blocked) return blocked;
-      if (!adjacentDoors(s, h).includes(act.id)) return 'err.doorFar';
-      const door = s.doors.find((d) => d.id === act.id)!;
-      unlockDoor(ctx, h, door);
-      door.open = true;
-      ctx.ev.push({ t: 'door', hero: h.id, id: door.id });
-      updateVision(ctx);
-      return null;
-    }
+    case 'door':
+      return doDoor(ctx, h, act.id);
     case 'bash': {
       const door = s.doors.find((d) => d.id === act.id);
       if (!door || !bashTargets(s, h).includes(door.id)) return !canAct(s, h) ? 'err.acted' : door?.rune ? 'err.sealed' : 'err.noBash';
       bashDoor(ctx, h, door);
       return null;
     }
-    case 'attack': {
-      const piece = pieceById(s, act.target);
-      if (piece) {
-        if (!pieceTargets(s, h).includes(piece.id)) return canAct(s, h) ? 'err.badTarget' : 'err.acted';
-        h.kindled = false;
-        h.turn.acted = true;
-        explodeBarrel(ctx, piece, h.id);
-        return null;
-      }
-      const m = monsterById(s, act.target);
-      if (!m) return 'err.noTarget';
-      const melee = meleeTargets(s, h).some((t) => t.id === m.id);
-      const ranged = !melee && rangedTargets(s, h).some((t) => t.id === m.id);
-      if (!melee && !ranged) return attackTargets(s, h).length ? 'err.badTarget' : 'err.noTarget';
-      const usingCleave = h.turn.acted && h.turn.cleave === 1;
-      if (usingCleave && !melee) return 'err.badTarget';
-      let dice = ranged ? heroRanged(h, m) : heroAtk(h, m);
-      if (isConstruct(m)) dice += HEROES[h.cls].constructDice ?? 0;
-      dice += talentDice(h, m) + findDice(s, h, m);
-      // a kindled blow is fire (a skeleton it fells stays down)
-      const fire = h.kindled;
-      h.kindled = false;
-      // a bull tonic's strength goes into this one blow
-      if (h.might) delete h.might;
-      h.turn.acted = true;
-      if (usingCleave) h.turn.cleave = 2;
-      const killed = resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
-      if (killed && HEROES[h.cls].cleave && h.turn.cleave === 0 && !ranged && s.phase === 'heroes') {
-        h.turn.cleave = 1;
-        ctx.ev.push({ t: 'cleave', hero: h.id });
-        if (meleeTargets(s, h).length === 0) h.turn.cleave = 2;
-      }
-      return null;
-    }
+    case 'attack':
+      return doAttack(ctx, h, act.target);
     case 'cast':
       return doCast(ctx, h, act.spell, act.target, act.x, act.y);
     case 'skill':
@@ -257,39 +159,17 @@ function dispatch(ctx: Ctx, act: Action): string | null {
       doSearchTraps(ctx, h);
       return null;
     }
-    case 'disarm': {
-      if (!disarmable(s, h).includes(act.trap)) return 'err.cannotDisarm';
-      const t = s.traps.find((tt) => tt.id === act.trap)!;
-      const kit = !HEROES[h.cls].runecraft;
-      if (kit) h.trapKits -= 1;
-      t.spent = true;
-      h.turn.acted = true;
-      ctx.ev.push({ t: 'disarm', hero: h.id, trap: t.id, kit });
-      return null;
-    }
+    case 'disarm':
+      return doDisarm(ctx, h, act.trap);
     case 'interact': {
       const target = interactTargets(s, h).find((t) => t.id === act.id);
       if (!target) return 'err.cannotInteract';
       return INTERACT[target.kind](ctx, h, target.id);
     }
-    case 'drink': {
-      if (!canDrink(s, h)) return h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody';
-      h.draughts -= 1;
-      const amount = heal(h, herbHeal(h, DRAUGHT_HEAL));
-      // a draught washes poison out
-      if (h.ails?.poison) delete h.ails.poison;
-      ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'draught' });
-      return null;
-    }
-    case 'holyWater': {
-      if (!holyWaterTargets(s, h).includes(act.target)) return 'err.noTarget';
-      const m = monsterById(s, act.target)!;
-      h.holyWater -= 1;
-      h.turn.acted = true;
-      ctx.ev.push({ t: 'holyWater', hero: h.id, target: m.id });
-      damageMonster(ctx, m, m.boss ? HOLY_WATER_BOSS_DAMAGE : m.body, 'spell', h.id, true);
-      return null;
-    }
+    case 'drink':
+      return doDrink(ctx, h);
+    case 'holyWater':
+      return doHolyWater(ctx, h, act.target);
     case 'use':
       return doUse(ctx, h, act.item, act.target, act.x, act.y);
     case 'end':
@@ -298,7 +178,26 @@ function dispatch(ctx: Ctx, act: Action): string | null {
   }
 }
 
-// ---------------------------------------------------------------- movement
+// ---------------------------------------------------------------- movement and doors
+
+function doRoll(ctx: Ctx, h: HeroState): string | null {
+  const { s } = ctx;
+  if (!onBoard(h) || h.turn.done) return 'err.cannotSelect';
+  if (h.turn.rolled !== null) return 'err.rolled';
+  // caught in a gloom weaver's web: no movement this turn
+  if (h.webbed === s.round) return stuckInWeb(ctx, h);
+  let die = d6(s);
+  // a delve ranger's Fleetfoot: the better of two
+  if (fleetfoot(h)) die = Math.max(die, d6(s));
+  const base = heroSpeed(h);
+  // never below 1 (an undertow takes squares away)
+  const total = Math.max(1, base + die + h.turn.moveBonus);
+  h.turn.rolled = total;
+  h.turn.moveLeft = total;
+  h.turn.moveBonus = 0;
+  ctx.ev.push({ t: 'roll', hero: h.id, die, base, total });
+  return null;
+}
 
 function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
   if (h.turn.rolled === null) return 'err.rollFirst';
@@ -306,6 +205,22 @@ function doMove(ctx: Ctx, h: HeroState, x: number, y: number): string | null {
   const path = reachable(ctx.s, h.id).get(y * ctx.b.w + x);
   if (!path) return 'err.unreachable';
   walk(ctx, h, path);
+  return null;
+}
+
+function doDoor(ctx: Ctx, h: HeroState, id: string): string | null {
+  const { s } = ctx;
+  if (s.doors.some((d) => d.id === id && d.portcullis)) return 'err.gate';
+  // the Deep Vaults' doors: locked without its key, stuck, or sealed
+  const at = s.doors.find((d) => d.id === id && !d.open && atDoor(d, h) && !(d.secret && !d.found));
+  const blocked = at ? doorBlock(at, h) : null;
+  if (blocked) return blocked;
+  if (!adjacentDoors(s, h).includes(id)) return 'err.doorFar';
+  const door = s.doors.find((d) => d.id === id)!;
+  unlockDoor(ctx, h, door);
+  door.open = true;
+  ctx.ev.push({ t: 'door', hero: h.id, id: door.id });
+  updateVision(ctx);
   return null;
 }
 
@@ -319,8 +234,7 @@ function doTravel(ctx: Ctx, who: HeroClass, x: number, y: number): string | null
     h.turn.done = true;
     h.turn.moveLeft = 0;
   }
-  runEnemyPhase(ctx);
-  if (s.phase === 'enemies') startRound(ctx);
+  endRound(ctx);
   // the same hero goes on in front
   if (s.phase === 'heroes' && s.active !== who && onBoard(heroById(s, who))) {
     s.active = who;
@@ -329,7 +243,88 @@ function doTravel(ctx: Ctx, who: HeroClass, x: number, y: number): string | null
   return null;
 }
 
-// ---------------------------------------------------------------- belt items
+// ---------------------------------------------------------------- blows
+
+function doAttack(ctx: Ctx, h: HeroState, target: string): string | null {
+  const { s } = ctx;
+  const piece = pieceById(s, target);
+  if (piece) {
+    if (!pieceTargets(s, h).includes(piece.id)) return canAct(s, h) ? 'err.badTarget' : 'err.acted';
+    h.kindled = false;
+    h.turn.acted = true;
+    explodeBarrel(ctx, piece, h.id);
+    return null;
+  }
+  const m = monsterById(s, target);
+  if (!m) return 'err.noTarget';
+  const melee = meleeTargets(s, h).some((t) => t.id === m.id);
+  const ranged = !melee && rangedTargets(s, h).some((t) => t.id === m.id);
+  if (!melee && !ranged) return attackTargets(s, h).length ? 'err.badTarget' : 'err.noTarget';
+  const usingCleave = h.turn.acted && h.turn.cleave === 1;
+  if (usingCleave && !melee) return 'err.badTarget';
+  const dice = blowDice(s, h, m, ranged);
+  // a kindled blow is fire (a skeleton it fells stays down)
+  const fire = h.kindled;
+  h.kindled = false;
+  // a bull tonic's strength goes into this one blow
+  if (h.might) delete h.might;
+  h.turn.acted = true;
+  if (usingCleave) h.turn.cleave = 2;
+  const killed = resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
+  if (killed && HEROES[h.cls].cleave && h.turn.cleave === 0 && !ranged && s.phase === 'heroes') {
+    h.turn.cleave = 1;
+    ctx.ev.push({ t: 'cleave', hero: h.id });
+    if (meleeTargets(s, h).length === 0) h.turn.cleave = 2;
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------- what a hero carries
+
+/** Takes one of the trinkets offered, or none. */
+function doPick(ctx: Ctx, trinket: TrinketId | null): string | null {
+  const { s } = ctx;
+  const o = s.offer;
+  if (!o) return 'err.noOffer';
+  if (trinket !== null && !o.options.includes(trinket)) return 'err.badTarget';
+  const t = heroById(s, o.hero);
+  if (trinket) t.trinket = trinket;
+  s.offer = null;
+  ctx.ev.push({ t: 'pick', hero: t.id, trinket });
+  return null;
+}
+
+function doHolyWater(ctx: Ctx, h: HeroState, target: string): string | null {
+  const { s } = ctx;
+  if (!holyWaterTargets(s, h).includes(target)) return 'err.noTarget';
+  const m = monsterById(s, target)!;
+  h.holyWater -= 1;
+  h.turn.acted = true;
+  ctx.ev.push({ t: 'holyWater', hero: h.id, target: m.id });
+  damageMonster(ctx, m, m.boss ? HOLY_WATER_BOSS_DAMAGE : m.body, 'spell', h.id, true);
+  return null;
+}
+
+function doDrink(ctx: Ctx, h: HeroState): string | null {
+  const { s } = ctx;
+  if (!canDrink(s, h)) return h.draughts <= 0 ? 'err.noDraught' : 'err.fullBody';
+  h.draughts -= 1;
+  const amount = heal(h, herbHeal(h, DRAUGHT_HEAL));
+  // a draught washes poison out
+  if (h.ails?.poison) delete h.ails.poison;
+  ctx.ev.push({ t: 'heal', to: h.id, amount, cause: 'draught' });
+  return null;
+}
+
+function doUseFind(ctx: Ctx, h: HeroState, act: Extract<Action, { a: 'useFind' }>): string | null {
+  const { s } = ctx;
+  const e = canUseFind(s, h, act.find);
+  if (e) return e;
+  const aimed = aim(useRule(act.find)!.aim, findTargets(s, h, act.find), h, ctx.b.w, act);
+  if ('err' in aimed) return aimed.err;
+  holdingWin(ctx, () => useFind(ctx, h, act.find, aimed.target, act.x, act.y));
+  return null;
+}
 
 function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: number, ty?: number): string | null {
   const err = canUse(ctx.s, h, item);
@@ -342,6 +337,8 @@ function doUse(ctx: Ctx, h: HeroState, item: BeltItem, target?: string, tx?: num
   holdingWin(ctx, () => useBeltItem(ctx, h, item, aimed.target, tx, ty));
   return null;
 }
+
+// ---------------------------------------------------------------- class skills
 
 function doSkill(ctx: Ctx, h: HeroState, target?: string, x?: number, y?: number): string | null {
   const { s } = ctx;
@@ -411,7 +408,7 @@ function doCast(ctx: Ctx, h: HeroState, spellId: SpellId, target?: string, tx?: 
   return null;
 }
 
-// ---------------------------------------------------------------- search & interact
+// ---------------------------------------------------------------- searches
 
 function doSearchTreasure(ctx: Ctx, h: HeroState) {
   const { s, b } = ctx;
@@ -464,218 +461,14 @@ function doSearchTraps(ctx: Ctx, h: HeroState) {
   gainXp(ctx, h.id, secrets * XP.secret, 'secret');
 }
 
-/** What using each kind of thing does (`id`: an interactTargets id the hero may use). An error refuses it. */
-const INTERACT: Record<InteractKind, (ctx: Ctx, h: HeroState, id: string) => string | null> = {
-  fallen: (ctx, h, id) => {
-    if (!helpUp(ctx, h, heroById(ctx.s, id as HeroClass))) return 'err.cannotInteract';
-    h.turn.acted = true;
-    return null;
-  },
-  chest: (ctx, h, id) => {
-    openChest(ctx, h, ctx.s.chests.find((c) => c.id === id)!);
-    return null;
-  },
-  altar: (ctx, h, id) => {
-    const prop = ctx.s.props.find((p) => p.id === id)!;
-    h.turn.acted = true;
-    prop.sealed = true;
-    const { sealed, total } = sealProgress(ctx.s);
-    ctx.ev.push({ t: 'seal', hero: h.id, id: prop.id, sealed, total });
-    changeDread(ctx, DREAD.seal, 'seal');
-    fireTriggers(ctx, (w) => w.kind === 'sealed' && w.count === sealed);
-    if (ctx.q.objective.kind === 'seal' && sealed === total) win(ctx);
-    return null;
-  },
-  shrine: (ctx, h, id) => {
-    // a prayed shrine is marked sealed: it heals, lowers Dread, and restores 1 spent spell or class skill
-    const prop = ctx.s.props.find((p) => p.id === id)!;
-    h.turn.acted = true;
-    prop.sealed = true;
-    let restored: SpellId | 'skill' | undefined;
-    if (h.usedSpells.length > 0) restored = h.usedSpells.pop();
-    else if (h.usedSkill) {
-      h.usedSkill = false;
-      restored = 'skill';
-    }
-    ctx.ev.push({ t: 'pray', hero: h.id, id: prop.id, heal: heal(h, ROOM.shrineHeal), ...(restored ? { restored } : {}) });
-    changeDread(ctx, DREAD.shrine, 'shrine');
-    return null;
-  },
-  brazier: (ctx, h, id) => {
-    h.turn.acted = true;
-    kindleBrazier(ctx, h, id);
-    if (ctx.s.sidequests) brazierLit(ctx, h, id);
-    return null;
-  },
-  companion: (ctx, h) => {
-    const c = ctx.s.companion!;
-    h.turn.acted = true;
-    const wasFree = c.freed;
-    c.freed = true;
-    c.leader = h.id;
-    ctx.ev.push(wasFree ? { t: 'lead', hero: h.id } : { t: 'free', hero: h.id });
-    return null;
-  },
-  lever: (ctx, h, id) => {
-    const { s } = ctx;
-    const p = pieceById(s, id)!;
-    h.turn.acted = true;
-    p.on = !p.on;
-    const door = s.doors.find((d) => d.id === p.door);
-    ctx.ev.push({ t: 'lever', id: p.id, on: p.on });
-    if (door) {
-      door.open = p.on;
-      ctx.ev.push({ t: 'gate', id: door.id, open: door.open });
-    }
-    updateVision(ctx);
-    return null;
-  },
-  statue: (ctx, h, id) => {
-    const { s, b } = ctx;
-    const p = pieceById(s, id)!;
-    h.turn.acted = true;
-    const to = statueDestination(s, p, h)!;
-    p.x = to.x;
-    p.y = to.y;
-    if (to.filled) {
-      p.gone = true;
-      ctx.ev.push({ t: 'shove', id: p.id, x: to.x, y: to.y, filled: true });
-      setTerrainTiles(ctx, [to.y * b.w + to.x], 'rubble');
-    } else {
-      ctx.ev.push({ t: 'shove', id: p.id, x: to.x, y: to.y });
-    }
-    return null;
-  },
-  chandelier: (ctx, h, id) => {
-    const { s, b } = ctx;
-    const p = pieceById(s, id)!;
-    h.turn.acted = true;
-    p.gone = true;
-    ctx.ev.push({ t: 'chandelier', id: p.id, x: p.x, y: p.y });
-    strikeTiles(ctx, chandelierTiles(s, p).map(([x, y]) => y * b.w + x), PIECE.chandelierDamage, h.id);
-    return null;
-  },
-  runestone: (ctx, h, id) => {
-    workSwitch(ctx, h, pieceById(ctx.s, id)!);
-    return null;
-  },
-  sconce: (ctx, h, id) => {
-    workSwitch(ctx, h, pieceById(ctx.s, id)!);
-    return null;
-  },
-  bridge: (ctx, h, id) => {
-    const { s, b } = ctx;
-    const p = pieceById(s, id)!;
-    const tiles = p.tiles ?? [];
-    const on = (o: { x: number; y: number }) => tiles.includes(o.y * b.w + o.x);
-    const comp = s.companion;
-    // never with anyone (or the dropped relic) on it: refused, so the hero may still act
-    if (s.heroes.some((o) => onBoard(o) && on(o)) || (comp && !comp.escaped && on(comp)) || s.dropped.some(on)) return 'err.onBridge';
-    h.turn.acted = true;
-    p.gone = true;
-    ctx.ev.push({ t: 'cut', id: p.id, tiles: tiles.slice() });
-    setTerrainTiles(ctx, tiles, 'chasm');
-    s.bones = s.bones.filter((o) => !on(o));
-    holdingWin(ctx, () => {
-      for (const m of s.monsters) {
-        if (!m.alive || !on(m)) continue;
-        ctx.ev.push({ t: 'fall', id: m.id });
-        slay(ctx, m, h.id, false);
-      }
-    });
-    s.loot = s.loot.filter((l) => !on(l));
-    updateVision(ctx);
-    return null;
-  },
-};
-
-// ---------------------------------------------------------------- triggers
-/** Whether a trigger's condition holds at the start of `round` (`every`: r ≥ from, (r - from) % n === 0). */
-export function firesAtRound(w: TriggerWhen, round: number): boolean {
-  if (w.kind === 'round') return w.n === round;
-  if (w.kind !== 'every' || w.n < 1) return false;
-  const from = w.from ?? w.n;
-  return round >= from && (round - from) % w.n === 0;
-}
-
-/** Fires the quest's triggers that match: a message, rising water, then monsters. Only `every` triggers fire again. */
-function fireTriggers(ctx: Ctx, match: (w: TriggerWhen) => boolean) {
-  for (const tr of ctx.q.triggers ?? []) {
-    const again = tr.when.kind === 'every';
-    if ((!again && ctx.s.fired.includes(tr.id)) || !match(tr.when)) continue;
-    if (!again) ctx.s.fired.push(tr.id);
-    if (tr.message) ctx.ev.push({ t: 'message', key: tr.message });
-    if (tr.flood) floodRise(ctx, tr.flood.spread, tr.flood.chill ?? 0);
-    if (ctx.s.phase === 'won' || ctx.s.phase === 'lost') return;
-    for (const sp of tr.spawn) {
-      const m = spawnNear(ctx, sp.type, sp.x, sp.y, 'trigger');
-      if (m && sp.body) m.body = m.maxBody = sp.body;
-      if (m && sp.atk) m.atk = sp.atk;
-    }
-  }
-}
-
-// ---------------------------------------------------------------- turn flow
-
-function endHeroTurn(ctx: Ctx, h: HeroState) {
+function doDisarm(ctx: Ctx, h: HeroState, trap: string): string | null {
   const { s } = ctx;
-  h.turn.done = true;
-  h.turn.moveLeft = 0;
-  h.veil = false;
-  if (!pickNextHero(ctx)) {
-    runEnemyPhase(ctx);
-    if (s.phase === 'enemies') startRound(ctx);
-  }
+  if (!disarmable(s, h).includes(trap)) return 'err.cannotDisarm';
+  const t = s.traps.find((tt) => tt.id === trap)!;
+  const kit = !HEROES[h.cls].runecraft;
+  if (kit) h.trapKits -= 1;
+  t.spent = true;
+  h.turn.acted = true;
+  ctx.ev.push({ t: 'disarm', hero: h.id, trap: t.id, kit });
+  return null;
 }
-
-/**
- * After any action: if the active hero has left the board (fell or escaped) and
- * nobody else still has a turn, the foes act now instead of the game stalling.
- */
-function settle(ctx: Ctx) {
-  const { s } = ctx;
-  if (s.phase !== 'heroes' || onBoard(activeHero(s))) return;
-  if (pickNextHero(ctx)) return;
-  runEnemyPhase(ctx);
-  // runEnemyPhase changes the phase (TypeScript still sees the narrowed 'heroes')
-  if ((s.phase as GameState['phase']) === 'enemies') startRound(ctx);
-}
-
-export function startRound(ctx: Ctx) {
-  const { s } = ctx;
-  const o = ctx.q.objective;
-  // held out to the end of the last round
-  if (o.kind === 'hold' && s.round >= o.rounds) return win(ctx);
-  s.round += 1;
-  s.phase = 'heroes';
-  for (const h of s.heroes) {
-    h.turn = { rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 };
-    h.ward = dawnWard(h);
-    h.veil = false;
-  }
-  ctx.ev.push({ t: 'phase', phase: 'heroes', round: s.round });
-  for (const c of s.smoke.filter((cl) => cl.until < s.round)) ctx.ev.push({ t: 'smokeFade', x: c.x, y: c.y });
-  s.smoke = s.smoke.filter((cl) => cl.until >= s.round);
-  coolCoals(ctx);
-  // those nobody helped up in time
-  downRound(ctx);
-  // what the creatures left on the heroes
-  ailRound(ctx);
-  findRound(ctx);
-  if (s.phase !== 'heroes') return;
-  // the collapse goes first: the marked ground falls, the next band cracks
-  collapseRound(ctx);
-  if (s.phase !== 'heroes') return;
-  fireTriggers(ctx, (w) => firesAtRound(w, s.round));
-  if (s.phase !== 'heroes') return;
-  tideRound(ctx);
-  updateVision(ctx);
-  // foes not met yet grow with the company's levels, which only a delve gives (growth.ts)
-  matchFoes(ctx);
-  const first = s.heroes.find(onBoard);
-  if (first) {
-    s.active = first.id;
-    ctx.ev.push({ t: 'select', hero: first.id });
-  }
-}
-

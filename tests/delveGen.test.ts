@@ -5,7 +5,8 @@ import { delveId, parseDelveId, type DelveSize } from '../src/content/delve/spec
 import { questById } from '../src/content/quests';
 import { buildBoard, DIR_OF } from '../src/engine/board';
 import { DX, DY, type QuestDef } from '../src/engine/types';
-import { progressReach, questGround, validateQuest } from '../src/engine/validate';
+import { progressReach, questGround } from '../src/engine/reach';
+import { validateQuest } from '../src/engine/validate';
 
 /** Whether the company reaches the Deep Warden with every locked and sealed door held shut (and no secret found). */
 function wardenInTheClear(q: QuestDef): boolean {

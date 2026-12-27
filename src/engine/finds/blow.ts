@@ -3,11 +3,15 @@
 
 import { type FindId } from '../../content/finds/finds';
 import { activePowers, findSum } from '../../content/finds/sum';
+import { HEROES } from '../../content/heroes';
 import { MONSTERS } from '../../content/monsters';
+import { TRINKET } from '../../content/trinkets';
 import { cheb } from '../board';
 import type { Ctx } from '../ctx';
+import { talentDice } from '../growth';
 import { dreadLevel, onBoard } from '../queries';
 import { next } from '../rng';
+import { heroAtk, heroRanged } from '../stats';
 import type { GameState, HeroState, MonsterState } from '../types';
 import { did, mark } from '../traits/passive';
 
@@ -27,6 +31,13 @@ export function findDice(s: GameState, h: HeroState, m: MonsterState): number {
   if (dreadLevel(s) >= 2) n += findSum(h, 'gloam');
   return n;
 }
+
+/** All the attack dice of hero h's own blow (or, `ranged`, shot) at foe m, before any gloom. */
+export const blowDice = (s: GameState, h: HeroState, m: MonsterState, ranged: boolean): number =>
+  (ranged ? heroRanged(h, m) : heroAtk(h, m)) + (MONSTERS[m.type].construct ? (HEROES[h.cls].constructDice ?? 0) : 0) + talentDice(h, m) + findDice(s, h, m);
+
+/** The blocks of foe m that whatever hero h strikes with goes through: the cinder ring's (the dead only), the finds'. */
+export const blowPierce = (h: HeroState, m: MonsterState): number => (h.trinket === 'cinder_ring' && MONSTERS[m.type].undead ? TRINKET.ringPierce : 0) + findSum(h, 'pierce');
 
 /** What is left of a blow at hero h: a slip (a die drawn only by a wearer of one), then grit. */
 export function findGuard(ctx: Ctx, h: HeroState, damage: number): number {

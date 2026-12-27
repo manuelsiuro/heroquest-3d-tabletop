@@ -16,11 +16,6 @@ import {
   barrelBlast,
   boardOfState,
   chandelierVictims,
-  heroAtk,
-  heroDef,
-  heroRanged,
-  heroSpeed,
-  heroStatParts,
   interactables,
   interactTargets,
   monsterVisible,
@@ -31,6 +26,7 @@ import {
   terrainAt,
   visibleOf,
 } from '../src/engine/queries';
+import { heroAtk, heroDef, heroRanged, heroSpeed, heroStatParts } from '../src/engine/stats';
 import { damageHero, damageMonster, resolveAttack } from '../src/engine/combat';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';

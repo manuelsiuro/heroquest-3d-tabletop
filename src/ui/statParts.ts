@@ -1,5 +1,5 @@
 // The inventory's stat breakdown: where each point of a fighting stat comes from.
-import type { StatPart } from '../engine/queries';
+import type { StatPart } from '../engine/stats';
 import type { Gain } from '../engine/types';
 import { t } from '../i18n';
 import { isTalent } from './contentText';

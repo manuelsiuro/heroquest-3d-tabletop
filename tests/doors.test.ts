@@ -6,11 +6,13 @@ import { SPELL_NUMBERS } from '../src/content/spells';
 import { questById } from '../src/content/quests';
 import { boardOf, EDGE_OPEN } from '../src/engine/board';
 import { cloneState } from '../src/engine/clone';
-import { bashTargets, heroAtk, reachable } from '../src/engine/queries';
+import { bashTargets, reachable } from '../src/engine/queries';
+import { heroAtk } from '../src/engine/stats';
 import { step } from '../src/engine/reducer';
 import { createGame, freshParty } from '../src/engine/state';
 import { DX, DY, type DoorState, type GameState, type QuestDef } from '../src/engine/types';
-import { progressReach, questGround, validateQuest } from '../src/engine/validate';
+import { progressReach, questGround } from '../src/engine/reach';
+import { validateQuest } from '../src/engine/validate';
 import { kitFor, playQuest } from '../bot/bot';
 
 /** The first long floor (seeds 1..40, floors 0..1) whose quest passes `test`. */

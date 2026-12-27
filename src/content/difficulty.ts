@@ -72,11 +72,11 @@ export interface MutatorDef {
   minElites?: number;
 }
 
-export const MUTATOR_DEFS: Record<DelveMutator, MutatorDef> = {
+export const MUTATOR_DEFS = {
   darker_vaults: { rewardBonus: 0.15, visionRange: 5 },
   rising_tide: { rewardBonus: 0.15, dreadBonus: 1, tideEvery: 4 },
   elite_patrols: { rewardBonus: 0.2, minEliteChance: 0.35, minElites: 2 },
-};
+} satisfies Record<DelveMutator, MutatorDef>;
 
 /** Gold cost at the camp to tend one Grimdark battle wound. */
 export const WOUND_HEAL_COST = 150;
