@@ -173,7 +173,7 @@ export function goalDistance(q: QuestDef): number | null {
 const wordsIn = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 
 /** Every text of a chapter, wherever it stands in its table. */
-export function textsOf(c: ScenarioChapter): LocaleText[] {
+function textsOf(c: ScenarioChapter): LocaleText[] {
   const isText = (v: LocaleText | Record<string, LocaleText>): v is LocaleText => typeof v.en === 'string' && typeof v.fr === 'string';
   return Object.values(c.i18n).flatMap((v: LocaleText | Record<string, LocaleText> | undefined) => (!v ? [] : isText(v) ? [v] : Object.values(v)));
 }
