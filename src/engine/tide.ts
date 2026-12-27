@@ -2,6 +2,7 @@
 // time a hero steps in. Called by the reducer and the enemy phase; pure like them.
 
 import { DIFFICULTY_DEFS, difficultyOf, hasMutator, MUTATOR_DEFS } from '../content/difficulty';
+import { DRUMS_REACH, isLesson, swore } from '../content/reckoning';
 import { BLESSING } from '../content/blessings';
 import { DREAD, DREAD_EFFECT_LEVEL, dreadLevelOf } from '../content/dread';
 import { EVENT_CARDS, EVENTS, EventCardId, ROOM, ROOM_WEIGHTS } from '../content/events';
@@ -71,7 +72,7 @@ function giftNearHero(ctx: Ctx, items: ConsumableId[]) {
 /** Draws the next card (reshuffling an empty pile) and plays it. */
 function drawDungeonEvent(ctx: Ctx) {
   const { s, q } = ctx;
-  if (q.tutorial) return;
+  if (isLesson(q, s)) return;
   if (!s.events.length) s.events = shuffledEvents(s, q);
   const i = s.events.shift();
   if (i === undefined) return;
@@ -305,7 +306,18 @@ export function tideRound(ctx: Ctx) {
     spawnOutOfSight(ctx, ctx.s.wanderer, 'tide');
   }
   if (s.phase !== 'heroes') return;
+  if (swore(s, 'drums')) hearDrums(ctx);
   if (s.round >= EVENTS.fromRound) drawDungeonEvent(ctx);
+}
+
+/** The Oath of the Drums: the foes near enough hear the company, whatever stands between (those that lie in wait stay where they are). */
+function hearDrums(ctx: Ctx) {
+  const { s, b } = ctx;
+  const dist = stepsFrom(ctx, undefined, true);
+  for (const m of s.monsters) {
+    const d = dist[m.y * b.w + m.x];
+    if (m.alive && !m.lurking && d >= 0 && d <= DRUMS_REACH) m.aware = true;
+  }
 }
 
 // ---------------------------------------------------------------- rooms
@@ -318,7 +330,7 @@ export function enterRoom(ctx: Ctx, h: HeroState, room: number): boolean {
   const { s, b, q } = ctx;
   if (room <= 0 || s.entered.includes(room)) return false;
   s.entered.push(room);
-  if (q.tutorial) return false;
+  if (isLesson(q, s)) return false;
   if (s.monsters.some((m) => m.alive && m.boss && b.region[m.y * b.w + m.x] === room)) return false;
   const kind = weighted(s, ROOM_WEIGHTS);
   const tiles = b.roomTiles[room];

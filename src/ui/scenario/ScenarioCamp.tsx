@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { ScenarioPack } from '../../scenario/pack';
 import { questDepth } from '../../content/depth';
-import { paidReward } from '../../content/difficulty';
+import { questPay } from '../../content/reckoning';
 import { learners, type Campaign } from '../../engine/campaign';
 import { chapterOf, type ScenarioRun } from '../../scenario/run';
 import type { HeroClass } from '../../engine/types';
@@ -72,7 +72,7 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
             </p>
             {next.quest.reward > 0 && (
               <p className="flex items-center gap-1.5 text-[0.92rem] text-[#e8c27a]">
-                <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: paidReward(next.quest.reward, c.difficulty) })}</span>
+                <Icon name="coin" size={14} /> <span className="f-num">{t('campaign.reward', { n: questPay(next.quest.reward, c) })}</span>
               </p>
             )}
           </div>

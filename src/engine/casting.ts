@@ -6,18 +6,19 @@
 import type { CreatureId } from '../content/bestiary/creatures';
 import type { HabitatId } from '../content/bestiary/habitats';
 import { threatOf } from '../content/bestiary/threat';
-import { hauntRooms } from '../content/bestiary/haunting';
+import { habitatsFor, hauntRooms } from '../content/bestiary/haunting';
 import { chestFind, drawFind } from '../content/finds/placing';
-import { questDepth } from '../content/depth';
+import { lootDepth, questDepth } from '../content/depth';
+import { answerAt, answerOf, isLesson, luckOf, type Again } from '../content/reckoning';
 import { isDelve } from '../content/delve/spec';
 import type { FindId } from '../content/finds/finds';
-import { DELVE_ANSWER, findsBorne, hardenFloor, hardenQuest } from '../content/elites';
+import { DELVE_ANSWER, findsBorne, hardenAgain, hardenFloor, hardenQuest } from '../content/elites';
 import { isCreature } from '../content/monsters';
 import type { Rand } from '../lib/draw';
 import { hashStr, rng } from '../lib/math';
 import { boardOf, furnitureTiles } from './board';
 import { isRune, ownsFind } from './finds/carry';
-import { traderStock } from './market';
+import { rationed, traderStock } from './market';
 import type { ChestDef, MonsterPlacement, MonsterType, PartyHero, QuestDef, TraderState } from './types';
 
 export interface Cast {
@@ -45,26 +46,35 @@ export function bandOf(q: QuestDef, m: MonsterPlacement): string {
   return tile === ',' ? '.' : tile;
 }
 
-export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number): Cast {
+export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number, again: Again = {}): Cast {
   const r = rng(hashStr(`${q.id}:${seed}:cast`));
-  const depth = questDepth(q);
   const written = !isDelve(q.id);
+  const answer = answerOf(again);
+  const depth = questDepth(q);
+  const riches = lootDepth(q, again);
+  const luck = luckOf(again);
   const met = new Set<FindId>(q.chests.flatMap((c) => c.finds ?? []));
   if (q.prize && q.prize !== 'random') met.add(q.prize);
   const draw = () => {
-    const id = drawFind(depth, r, met);
+    const id = drawFind(riches, r, met, luck);
     met.add(id);
     return id;
   };
-  // a rune the whole company knows makes way for another find
-  const fresh = (id: FindId) => (isRune(id) && party.every((h) => ownsFind(h, id)) ? draw() : id);
+  // a rune the whole company knows makes way for another find, and in a later Reckoning whatever it has already
+  const known = (id: FindId) => (isRune(id) ? party.every((h) => ownsFind(h, id)) : answer !== null && party.some((h) => ownsFind(h, id)));
+  const fresh = (id: FindId) => (known(id) ? draw() : id);
 
   const monsters = q.monsters.map((m) => ({ ...m }));
+  // the lesson is over: its foes are cast as any other's
+  if (answer && q.tutorial) for (const m of monsters) delete m.fixed;
   let habitats = q.habitats ?? [];
   if (written && habitats.length) {
     const room = (m: MonsterPlacement) => (isStoryFoe(m) ? '.' : bandOf(q, m));
     const later = [q.wanderer, ...(q.triggers ?? []).flatMap((t) => t.spawn.map((x) => x.type))];
-    habitats = hauntRooms(monsters, { r, depth, homes: habitats, share: CASTING.share, named: 0, room: CASTING.room[depth], later, roomOf: room });
+    // a later Reckoning lets in strangers from other habitats, and named foes
+    const wild = answer ? Math.max(depth, answer.depth) : depth;
+    const homes = answer ? strangers(q, habitats, wild, r) : habitats;
+    habitats = hauntRooms(monsters, { r, depth: wild, homes, share: CASTING.share, named: answer?.named ?? 0, room: answer ? answerAt(answer.room, q.order) : CASTING.room[depth], later, roomOf: room });
     // the corridors are walked by the kinds the rooms hold
     for (const m of monsters) {
       if (room(m) !== '.' || isStoryFoe(m) || r() >= CASTING.share) continue;
@@ -78,9 +88,13 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
   }
 
   // (a quest without habitats stays as its author wrote it)
-  if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss));
+  if (answer && written && !q.peaceful) {
+    // (the first gate has three foes only: each brings one more)
+    for (let more = answerAt(answer.more, q.order) + (q.tutorial ? 1 : 0); more > 0; more--) reinforce(q, monsters, more, r);
+    hardenAgain(monsters, answer, q.order, r);
+  } else if (written && q.habitats?.length) hardenQuest(monsters.filter((m) => !isStoryFoe(m)), q.order, r, monsters.filter((m) => m.boss));
   // a place of the vale is played at any time: all its foes answer how far the company has come
-  if (q.world && !q.habitats?.length) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss));
+  else if (q.world) hardenQuest(monsters.filter((m) => !m.boss), q.order, r, monsters.filter((m) => m.boss));
   if (!written) {
     const borne = findsBorne(party);
     reinforce(q, monsters, borne * DELVE_ANSWER.more, r);
@@ -89,17 +103,23 @@ export function castQuest(q: QuestDef, party: readonly PartyHero[], seed: number
 
   const chests = q.chests.map((c): ChestDef => {
     if (c.finds) return { ...c, finds: c.finds.map(fresh) };
-    if (!written || c.relic || q.tutorial) return c.bounty ? { ...c, finds: [draw()] } : c;
-    const id = c.bounty ? draw() : chestFind(c.kind ?? 'small', depth, r, met);
+    if (!written || c.relic || isLesson(q, again)) return c.bounty ? { ...c, finds: [draw()] } : c;
+    const id = c.bounty ? draw() : chestFind(c.kind ?? 'small', riches, r, met, luck);
     if (id) met.add(id);
     return id ? { ...c, finds: [id] } : c;
   });
 
   const prize = q.prize === 'random' ? draw() : q.prize ? fresh(q.prize) : null;
-  return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, depth, r) };
+  return { monsters, chests, habitats, wanderer: written ? localOf(q.wanderer, CASTING.wanderer, monsters, r) : q.wanderer, prize, traders: tradersOf(q, riches, r, again) };
 }
 
-/** Some foes of a delve floor's rooms (`share` of them) are joined by another of their kind, on a free tile next to them. */
+/** The habitats of a quest with as many others that suit its setting: which of them hold the rooms is drawn from both. */
+function strangers(q: QuestDef, own: readonly HabitatId[], depth: number, r: Rand): HabitatId[] {
+  const others = habitatsFor(q.biome, depth).filter((id) => !own.includes(id));
+  return [...own, ...own.flatMap(() => others.splice(Math.floor(r() * others.length), 1))];
+}
+
+/** Some foes of the rooms (`share` of them) are joined by another of their kind, on a free tile next to them. */
 function reinforce(q: QuestDef, monsters: MonsterPlacement[], share: number, r: Rand) {
   const b = boardOf(q);
   const taken = new Set([...monsters, ...q.chests, ...q.traps, ...(q.props ?? []), ...(q.pieces ?? []), ...(q.keys ?? []), ...(q.companion ? [q.companion] : [])].map((o) => o.y * b.w + o.x));
@@ -126,7 +146,7 @@ function localOf(type: MonsterType, harder: number, monsters: readonly MonsterPl
   return kinds.length ? kinds[Math.floor(r() * kinds.length)] : type;
 }
 
-const tradersOf = (q: QuestDef, depth: number, r: Rand): TraderState[] =>
-  (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: traderStock(t.trader, depth, r) }));
+const tradersOf = (q: QuestDef, depth: number, r: Rand, again: Again): TraderState[] =>
+  (q.traders ?? []).map((t, i) => ({ ...t, id: `v${i + 1}`, stock: rationed(traderStock(t.trader, depth, r), again) }));
 
 // the editor marks them, and shows them apart from what is drawn

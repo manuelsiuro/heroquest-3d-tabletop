@@ -2,7 +2,7 @@
 
 import { BLESSING } from '../content/blessings';
 import { consumableTable } from '../content/chests';
-import { questDepth } from '../content/depth';
+import { lootDepth } from '../content/depth';
 import { LOOT, dropChance } from '../content/loot';
 import type { CreatureId } from '../content/bestiary/creatures';
 import { NAMED } from '../content/bestiary/habitats';
@@ -48,7 +48,7 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   const luck = s.blessing === 'fortune' ? BLESSING.gold : 1;
   const gold = Math.round((LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0)) * luck);
   const items: ConsumableId[] = [];
-  const depth = questDepth(ctx.q);
+  const depth = lootDepth(ctx.q, s);
   if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, consumableTable(depth)));
   const leaves = m.boss || named || next(s) < (m.elite ? FIND_LOOT.elite : FIND_LOOT.foe);
   placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, findTable(depth))] : []);

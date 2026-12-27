@@ -11,6 +11,7 @@ import { maxMana } from './mana';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { QUESTS } from '../content/quests';
 import { risen, type Campaign } from './campaign';
+import { settleLedger } from './ending';
 import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
 import { damageMonster, makeOffer } from './combat';
@@ -366,6 +367,9 @@ export const unlockAll = (c: Campaign): Campaign => risen({
   ...c,
   completed: [...new Set([...c.completed, ...QUESTS.slice(0, -1).map((q) => q.id)])],
 });
+
+/** Every quest won and the king's ledger settled, so that the company may begin again. */
+export const endStory = (c: Campaign): Campaign => settleLedger(risen({ ...c, completed: QUESTS.map((q) => q.id) }), 'kept');
 
 export const campaignEquip = (c: Campaign, cls: HeroClass, item: ItemId): Campaign => ({
   ...c,

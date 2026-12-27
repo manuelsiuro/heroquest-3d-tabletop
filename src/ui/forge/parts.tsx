@@ -31,6 +31,7 @@ export function FramedPortrait({ cls, size = 60, hot, dim }: { cls: HeroClass; s
       >
         <HeroPortrait cls={cls} size={size - inset * 2} dim={dim} />
       </span>
+      <span className="f-studs" />
     </span>
   );
 }

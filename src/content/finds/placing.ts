@@ -15,7 +15,12 @@ export const FIND_LOOT = {
   /** Chance a slain foe that drops loot leaves one: an ordinary foe, and an elite (a boss or a named foe always does). */
   foe: 0.12,
   elite: 0.4,
+  /** However lucky a company is, no more often than this is a find a great one. */
+  luckMost: 0.9,
 };
+
+/** The tier from which a find is a great one (content/finds/grades.ts). */
+export const GREAT_TIER = 4;
 
 type Group = 'arms' | 'jewels' | 'used' | 'gem';
 const groupOf = (id: FindId): Group | 'rune' => {
@@ -47,14 +52,29 @@ export function findTable(depth: number, from: ChestKind | 'any' = 'any'): Array
   return out;
 }
 
+/**
+ * A find from a table (none of those `met`). `luck`: how much likelier than the table has it a great one
+ * is (0.25: a quarter), up to nine times in ten.
+ */
+function pickFind(table: Array<[FindId, number]>, r: Rand, met: ReadonlySet<FindId>, luck: number): FindId {
+  const left = table.filter(([id]) => !met.has(id));
+  if (!luck) return pick(r, left);
+  const weight = (rows: typeof left) => rows.reduce((n, [, w]) => n + w, 0);
+  const great = left.filter(([id]) => tierOf(id) >= GREAT_TIER);
+  const plain = left.filter(([id]) => tierOf(id) < GREAT_TIER);
+  if (!great.length || !plain.length) return pick(r, left);
+  const chance = Math.min(FIND_LOOT.luckMost, (weight(great) / weight(left)) * (1 + luck));
+  return pick(r, r() < chance ? great : plain);
+}
+
 /** The find a chest of this kind holds at a depth, if any (none of those `met`). */
-export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>): FindId | null {
+export function chestFind(kind: ChestKind, depth: number, r: Rand, met: ReadonlySet<FindId>, luck = 0): FindId | null {
   if (r() >= FIND_LOOT.chest[kind] + FIND_LOOT.perDepth * depth) return null;
-  return pick(r, findTable(depth, kind).filter(([k]) => !met.has(k)));
+  return pickFind(findTable(depth, kind), r, met, luck);
 }
 
 /** A find of a depth or a little better, of any kind but a rune (none of those `met`). */
-export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>): FindId => pick(r, findTable(depth + 1).filter(([k]) => !met.has(k)));
+export const drawFind = (depth: number, r: Rand, met: ReadonlySet<FindId>, luck = 0): FindId => pickFind(findTable(depth + 1), r, met, luck);
 
 const RUNES = FIND_IDS.filter((id) => groupOf(id) === 'rune');
 

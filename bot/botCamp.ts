@@ -5,17 +5,17 @@
 import { FINDS, type FindId } from '../src/content/finds/finds';
 import { FIND_SLOTS, type UseStep } from '../src/content/finds/powers';
 import { ITEMS } from '../src/content/items';
-import { TRADER_IDS, TRADERS, type TraderId } from '../src/content/traders';
+import { TRADER_IDS, type TraderId } from '../src/content/traders';
 import { WOUND_HEAL_COST } from '../src/content/difficulty';
 import { ROAD_OPTIONS } from '../src/content/road';
-import { bless, campDepth, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
+import { bless, campDepth, canBless, campGive, campWear, choose, forgeUpgrade, healWound, transferGold, type Campaign } from '../src/engine/campaign';
 import { nextChoice } from '../src/engine/growth';
 import { cannotChoose, chooseRoad } from '../src/engine/road';
 import { isRune, wearable } from '../src/engine/finds/carry';
 import { wearGain, wearing, worth } from '../src/engine/finds/worth';
 import { canForge, forgeCost, forged, unequip, wearFree, type ForgeKind, type GearSlot } from '../src/engine/gear';
 import { bargainOf, campBuy, campSell, campStock, offerCost, sellable, sellPrice, type CampOffer } from '../src/engine/market';
-import type { Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
+import type { ConsumableId, Goods, HeroClass, PartyHero, RiseStat, TalentId } from '../src/engine/types';
 
 /** The traders who stay at the camp. */
 const CAMP: TraderId[] = TRADER_IDS.filter((id) => id !== 'peddler');
@@ -131,8 +131,8 @@ function wares(c: Campaign, { traders, depth, forge }: Stop): Purchase[] {
   return out;
 }
 
-/** Draughts each hero sets out with once the company can pay for them, by the quests won. */
-const draughtsFor = (won: number): number => (won < 2 ? 0 : won < 6 ? 1 : 2);
+/** Draughts each hero sets out with once the company can pay for them, by the quests won (a company that set out again knows better than to go without). */
+const draughtsFor = ({ cycle, completed: { length: won } }: Campaign): number => (cycle ? 2 : won < 2 ? 0 : won < 6 ? 1 : 2);
 
 /** One stay at the camp (or another stop): dress, sell what is of no use, buy what helps most for its price, then supplies. */
 export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { traders: CAMP, depth: campDepth(c), forge: true }): Campaign {
@@ -157,30 +157,25 @@ export function campTurn(c: Campaign, log: CampLog = noLog(), stop: Stop = { tra
     log[best.kind] += purse - gold(c);
     sell();
   }
-  const seller = stop.traders.find((t) => TRADERS[t].items.includes('draught'))!;
-  const draught = campStock(c, seller, stop.depth).find((o) => 'item' in o.goods && o.goods.item === 'draught')!;
+  const drink = (item: ConsumableId, wanted: (h: PartyHero) => boolean) => {
+    for (const { cls } of c.party) {
+      // (looked for anew each time: under the Oath of the Cup a trader has one only)
+      const offers = stop.traders.flatMap((t) => campStock(c, t, stop.depth)).filter((o) => 'item' in o.goods && o.goods.item === item && !bargainOf(o));
+      if (!offers.length || !wanted(heroOf(c, cls)) || gold(c) < offers[0].price) continue;
+      c = campBuy(lend(c, cls, offers[0].price), cls, offers[0]);
+      log.supplies += offers[0].price;
+    }
+  };
   // the first victory's bargain, for whoever has the fewest
-  const cheap = campStock(c, seller, stop.depth).find((o) => bargainOf(o) > 0);
+  const cheap = stop.traders.flatMap((t) => campStock(c, t, stop.depth)).find((o) => bargainOf(o) > 0);
   if (cheap && gold(c) >= cheap.price) {
     const { cls } = c.party.reduce((a, h) => (h.draughts < a.draughts ? h : a));
     c = campBuy(lend(c, cls, cheap.price), cls, cheap);
     log.supplies += cheap.price;
   }
-  for (let k = 1; k <= draughtsFor(c.completed.length); k++)
-    for (const { cls } of c.party) {
-      if (heroOf(c, cls).draughts >= k || gold(c) < draught.price) continue;
-      c = campBuy(lend(c, cls, draught.price), cls, draught);
-      log.supplies += draught.price;
-    }
+  for (let k = 1; k <= draughtsFor(c); k++) drink('draught', (h) => h.draughts < k);
   // a vial for each caster, where they are sold
-  const vials = stop.traders.find((t) => TRADERS[t].items.includes('mana_vial'));
-  const vial = vials && campStock(c, vials, stop.depth).find((o) => 'item' in o.goods && o.goods.item === 'mana_vial');
-  if (vial && draughtsFor(c.completed.length))
-    for (const { cls, schools } of c.party) {
-      if (!schools.length || heroOf(c, cls).belt.mana_vial || gold(c) < vial.price) continue;
-      c = campBuy(lend(c, cls, vial.price), cls, vial);
-      log.supplies += vial.price;
-    }
+  if (draughtsFor(c)) drink('mana_vial', (h) => h.schools.length > 0 && !h.belt.mana_vial);
   return c;
 }
 
@@ -190,10 +185,10 @@ export interface Build {
   rises: RiseStat[];
 }
 export const BUILDS: Record<HeroClass, Build> = {
-  sellsword: { talents: ['blood_rush', 'first_blood', 'reaping', 'hard_edge'], rises: ['body', 'body', 'body', 'move', 'move'] },
-  runesmith: { talents: ['stoneward', 'field_medic', 'living_wall', 'wide_aegis'], rises: ['body', 'move', 'body', 'move', 'body'] },
-  ranger: { talents: ['keen_eye', 'needle_point', 'second_arrow', 'steady_aim'], rises: ['body', 'body', 'move', 'body', 'mind'] },
-  arcanist: { talents: ['deep_well', 'afterburn', 'wildfire', 'cinder_step'], rises: ['mind', 'body', 'mind', 'body', 'mind'] },
+  sellsword: { talents: ['blood_rush', 'first_blood', 'reaping', 'hard_edge', 'iron_hide', 'last_stand', 'hold_the_line'], rises: ['body', 'body', 'body', 'move', 'move', 'mind', 'mind', 'mind'] },
+  runesmith: { talents: ['stoneward', 'field_medic', 'living_wall', 'wide_aegis', 'grudge', 'rune_breaker', 'cracked_plate'], rises: ['body', 'move', 'body', 'move', 'body', 'mind', 'mind', 'mind'] },
+  ranger: { talents: ['keen_eye', 'needle_point', 'second_arrow', 'steady_aim', 'fleetfoot', 'barbed_shot', 'pathfinder'], rises: ['body', 'body', 'move', 'body', 'mind', 'move', 'mind', 'mind'] },
+  arcanist: { talents: ['deep_well', 'afterburn', 'wildfire', 'cinder_step', 'echo', 'ash_robe', 'heavy_words'], rises: ['mind', 'body', 'mind', 'body', 'mind', 'body', 'move', 'move'] },
 };
 /** A blessing is bought once the company has this much left over. */
 const BLESSING_PURSE = 500;
@@ -216,7 +211,7 @@ export function betweenQuests(c: Campaign, log: CampLog = noLog(), depth = campD
   c = makeChoices(c);
   for (const h of c.party) while (heroOf(c, h.cls).wounds && gold(c) >= WOUND_HEAL_COST) c = healWound(lend(c, h.cls, WOUND_HEAL_COST), h.cls);
   c = campTurn(c, log, { traders: CAMP, depth, forge: true });
-  return !c.blessing && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;
+  return !canBless(c, 'vigour') && gold(c) >= BLESSING_PURSE ? bless(c, 'vigour') : c;
 }
 
 /** Every find the company has, worn or carried (a rune once), and how many it wears. */

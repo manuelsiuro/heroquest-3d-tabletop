@@ -3,6 +3,7 @@
 
 import { tierOf } from '../bestiary/haunting';
 import type { FindId } from './finds';
+import { GREAT_TIER } from './placing';
 
 export const GRADES = [1, 2, 3, 4, 5] as const;
 export type Grade = (typeof GRADES)[number];
@@ -10,8 +11,7 @@ export type Grade = (typeof GRADES)[number];
 export const gradeOf = (id: FindId): Grade => tierOf(id) as Grade;
 
 /** From this grade on, a find is a moment of its own: a light and a chord on the board, a card on the results. */
-const GREAT: Grade = 4;
-export const isGreat = (id: FindId): boolean => gradeOf(id) >= GREAT;
+export const isGreat = (id: FindId): boolean => gradeOf(id) >= GREAT_TIER;
 
 /** Never alone: the pips and the name say the grade too. */
 export const GRADE_COLOR: Record<Grade, string> = {

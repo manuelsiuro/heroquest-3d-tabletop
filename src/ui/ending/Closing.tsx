@@ -1,10 +1,10 @@
 // The page after the last: who went down, what this campaign came to, and the ways on from here.
-import { WORLD_QUESTS } from '../../content/world/quests';
 import type { LedgerWay } from '../../content/ending';
 import { QUESTS } from '../../content/quests';
-import { FOLK_HOME } from '../../content/world/folk';
 import { difficultyOf } from '../../content/difficulty';
+import { cycleOf } from '../../content/reckoning';
 import { companyGold, type Campaign } from '../../engine/campaign';
+import { valeSums } from '../../engine/ending';
 import { worldOf } from '../../engine/journey';
 import { loadBook, slainIn, type Book } from '../../game/book';
 import { getLang, t, useLang } from '../../i18n';
@@ -13,6 +13,7 @@ import { Icon, type IconName } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';
 import { StatSocket } from '../forge/screen';
 import { useState, type Ref } from 'react';
+import { companyTitle } from '../text';
 import { StoryFrame } from './StorySheet';
 
 type Figures = ReadonlyArray<readonly [id: string, value: number]>;
@@ -20,14 +21,13 @@ type Figures = ReadonlyArray<readonly [id: string, value: number]>;
 /** What the campaign itself remembers. */
 function campaignFigures(c: Campaign): Figures {
   const w = worldOf(c);
-  const villages: readonly string[] = Object.values(FOLK_HOME);
-  const vale = [...WORLD_QUESTS.keys()].map((id) => id.replace('vale.', '')).filter((q) => !villages.includes(q) && w.facts.includes(`won:${q}`));
+  const { vale, works } = valeSums(c);
   return [
     ['chapters', c.completed.length],
-    ['vale', vale.length],
+    ['vale', vale],
     ['days', w.day],
     ['met', (w.met?.length ?? 0) + (c.roads?.length ?? 0)],
-    ['works', w.facts.filter((f) => f.startsWith('built:')).length],
+    ['works', works],
     ['finds', c.party.reduce((n, h) => n + Object.keys(h.finds.worn).length + h.finds.spare.length + h.finds.pack.length, 0)],
     ['talents', c.party.reduce((n, h) => n + (h.talents?.length ?? 0), 0)],
     ['gold', companyGold(c)],
@@ -56,7 +56,7 @@ const Sums = ({ of }: { of: Figures }) => (
 
 /** A way on from the end. */
 export interface Door {
-  id: 'camp' | 'vale' | 'delve';
+  id: 'camp' | 'again' | 'vale' | 'delve';
   icon: IconName;
   go(): void;
 }
@@ -71,7 +71,7 @@ export function Closing({ campaign, way, doors, panel }: { campaign: Campaign; w
       <article className="f-panel anim-rise pointer-events-auto flex min-h-0 flex-col [--fw:20px]">
         <div className="scroll-y flex min-h-0 flex-1 flex-col gap-3 px-5 pt-6 pb-2 text-center sm:px-6 [@media(max-height:520px)]:pt-4">
           <div className="flex flex-col items-center gap-1.5">
-            <p className="f-kicker">{t('game.title')}</p>
+            <p className="f-kicker">{companyTitle(cycleOf(campaign)) ?? t('game.title')}</p>
             <h1 className="f-title text-[1.6rem] leading-tight sm:text-[2rem]">{t('ending.closed')}</h1>
             <div className="f-rule w-52" aria-hidden="true" />
             <p className="text-[0.98rem] text-balance text-[#e3d3b4] italic">{t('ending.closed.text')}</p>
@@ -110,7 +110,7 @@ export function Closing({ campaign, way, doors, panel }: { campaign: Campaign; w
         </div>
         <nav className="grid grid-cols-2 gap-1.5 px-5 pt-2 pb-5 sm:px-6 [@media(max-height:520px)]:pb-3.5" aria-label={t('ending.on')}>
           {doors.map((d, i) => (
-            <button key={d.id} className={`f-btn !min-h-12 min-w-0 ${i ? '' : 'f-btn-ember col-span-2 text-[1.02rem]'}`} onClick={d.go} autoFocus={!i}>
+            <button key={d.id} className={`f-btn !min-h-12 min-w-0 ${i ? (d.id === 'again' ? 'col-span-2' : '') : 'f-btn-ember col-span-2 text-[1.02rem]'}`} onClick={d.go} autoFocus={!i}>
               <Icon name={d.icon} size={16} />
               {t(`ending.on.${d.id}`)}
             </button>

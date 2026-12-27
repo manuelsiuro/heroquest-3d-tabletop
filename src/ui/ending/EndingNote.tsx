@@ -5,7 +5,7 @@ import { ledgerOf, ledgerWaits } from '../../engine/ending';
 import { t } from '../../i18n';
 import { Icon } from '../forge/icons';
 
-export function EndingNote({ campaign, onEnding }: { campaign: Campaign; onEnding(): void }) {
+export function EndingNote({ campaign, onEnding, onAgain }: { campaign: Campaign; onEnding(): void; onAgain(): void }) {
   const waits = ledgerWaits(campaign);
   if (!waits && !ledgerOf(campaign)) return null;
   return (
@@ -15,6 +15,12 @@ export function EndingNote({ campaign, onEnding }: { campaign: Campaign; onEndin
         <Icon name="book" size={16} />
         {t(waits ? 'ending.decideNow' : 'ending.again')}
       </button>
+      {!waits && (
+        <button className="f-btn !min-h-11" onClick={onAgain}>
+          <Icon name="scroll" size={16} />
+          {t('ending.on.again')}
+        </button>
+      )}
     </div>
   );
 }

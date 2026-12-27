@@ -1,7 +1,7 @@
 // Where the player is and with what: the screen up, the slot's campaign, and every way from one quest
 // or screen to another that also writes progress.
 import { useCallback, useEffect, useState } from 'react';
-import { delveId, parseDelveId } from '../../content/delve/spec';
+import { delveId, isDelve, parseDelveId } from '../../content/delve/spec';
 import { questById } from '../../content/quests';
 import { isWorld } from '../../content/world/ids';
 import type { PlaceId } from '../../content/world/places';
@@ -28,7 +28,7 @@ export type Screen =
   | { id: 'opening' }
   | { id: 'camp' }
   /** `back`: where the traders stand, if not at the camp: a village on the map. */
-  | { id: 'market'; back?: 'vale' }
+  | { id: 'market'; back?: 'vale' | 'again' }
   | { id: 'delve' }
   /** `to`: the place to look at first. */
   | { id: 'vale'; to?: PlaceId }
@@ -36,7 +36,9 @@ export type Screen =
   | { id: 'custom'; view: ScenarioView }
   | { id: 'descend'; questId: string; mutators?: DelveMutator[] }
   /** The king has fallen: the last choice, or what it led to. */
-  | { id: 'ending' }
+  | { id: 'ending'; /** One of the stories before this one, by its place. */ story?: number }
+  /** Setting out again, harder. */
+  | { id: 'again' }
   /** `back`: where it was opened from, if not from the title. */
   | { id: 'journal'; back?: 'camp' | 'vale' }
   | { id: 'daily' }
@@ -80,7 +82,7 @@ export function useSession() {
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
     const c = campaign ?? newCampaign();
     const quest = questById(questId);
-    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
+    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, ...(isDelve(questId) ? {} : { cycle: c.cycle, oaths: c.oaths }), ...(isWorld(questId) ? { facts: worldOf(c).facts, hour: worldOf(c).watch } : {}) });
     setScreen({ id: 'game', start, resume: null, key: Date.now() });
   };
 

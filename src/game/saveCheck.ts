@@ -9,7 +9,10 @@ import { EVENT_CARDS } from '../content/events';
 import { FINDS, type FindId } from '../content/finds/finds';
 import { ownsFind } from '../engine/finds/carry';
 import { FIND_SLOTS } from '../content/finds/powers';
-import { classTalents, MAX_LEVEL } from '../content/growth';
+import { CAMPAIGN, classTalents, MAX_LEVEL } from '../content/growth';
+import { LEDGER_WAYS } from '../content/ending';
+import { OATH_IDS } from '../content/reckoning';
+import type { PastStory } from '../engine/reckoning';
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
 import { MONSTERS } from '../content/monsters';
@@ -81,7 +84,7 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
   // (a talent once, and only the class's own)
   if (h.talents !== undefined) h.talents = known(classTalents(h.cls), [...new Set(list(h.talents))]);
   if (h.rises !== undefined) h.rises = known(RISE_STATS, h.rises);
-  if (h.level !== undefined) h.level = Math.min(MAX_LEVEL, Math.max(1, count(h.level)));
+  if (h.level !== undefined) h.level = Math.min(CAMPAIGN.maxLevel, Math.max(1, count(h.level)));
   if (h.honed !== undefined) h.honed = counts(h.honed, Object.keys(FINDS));
   if (h.wounds !== undefined) h.wounds = count(h.wounds);
   if (h.growth !== undefined) put(h as PartyHero, 'growth', mendGrowth(h.growth));
@@ -123,6 +126,29 @@ function mendLog(v: unknown): LogDates | undefined {
   return { lines, read: Math.min(lines.length, count(v.read)) };
 }
 
+/** Which Reckoning it is, and its oaths (of a campaign or of a quest under way), in place. */
+function mendAgain(o: { cycle?: number; oaths?: PastStory['oaths'] }) {
+  if (o.cycle !== undefined) put(o, 'cycle', count(o.cycle) > 1 ? count(o.cycle) : undefined);
+  const oaths = [...new Set(known(OATH_IDS, o.oaths))];
+  if (o.oaths !== undefined) put(o, 'oaths', o.cycle && oaths.length ? oaths : undefined);
+}
+
+function mendStory(v: unknown): PastStory | null {
+  if (!isRaw(v) || !oneOf(LEDGER_WAYS, v.way)) return null;
+  return {
+    cycle: Math.max(1, count(v.cycle, 1)),
+    way: v.way,
+    begun: count(v.begun),
+    ended: count(v.ended),
+    days: Math.max(1, count(v.days, 1)),
+    vale: count(v.vale),
+    works: count(v.works),
+    difficulty: oneOf(DIFFICULTIES, v.difficulty) ? v.difficulty : 'standard',
+    oaths: known(OATH_IDS, v.oaths),
+    facts: strings(v.facts),
+  };
+}
+
 const isQuest = (id: string): boolean => {
   try {
     return Boolean(questById(id));
@@ -160,6 +186,8 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.world !== undefined) put(c, 'world', mendWorld(c.world));
   if (c.log !== undefined) put(c, 'log', mendLog(c.log));
   if (c.past !== undefined) c.past = count(c.past);
+  mendAgain(c);
+  if (c.stories !== undefined) c.stories = list(c.stories).flatMap((x) => mendStory(x) ?? []);
   // (a company from before the campaign's levels: they come from what it won, and their choices wait)
   return risen(c);
 }
@@ -193,7 +221,7 @@ const placed = (o: unknown, w: number, h: number, ...nums: string[]): o is Raw =
 /** The lists a game always has. */
 const LISTS = ['searchedRooms', 'deck', 'dropped', 'fired', 'loot', 'smoke', 'kindled', 'events', 'vents', 'masonry', 'entered', 'pieces', 'bones', 'cracks', 'habitats', 'traders'] as const;
 /** Those only some games have. */
-const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'facts'] as const;
+const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'oaths', 'facts'] as const;
 
 /** Whether a saved game can be gone on with: its quest is known, its lists fit that quest's board, its figures are whole. */
 export function soundGame(raw: unknown): raw is GameState {
@@ -230,5 +258,7 @@ export function mendGame(s: GameState): GameState {
     delete (h as unknown as Raw).usedSpells;
   }
   const cards = (pile: unknown[], pack: readonly unknown[]) => pile.filter((i): i is number => isNum(i) && i in pack);
-  return { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  const out = { ...s, heroes, deck: cards(s.deck, CARDS), events: cards(s.events, EVENT_CARDS) };
+  mendAgain(out);
+  return out;
 }

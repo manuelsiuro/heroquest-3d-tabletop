@@ -89,7 +89,7 @@ function Retraining({ campaign, who, onChange }: { campaign: Campaign; who: Hero
   const words = { hero: t(`hero.${who}.name`), n: choicesMade(h), gold: retrainCost(h), each: CAMPAIGN.retrain };
   return (
     <>
-      <ServiceRow title={t('retrain.title')} rule={t('retrain.desc', words)} cost={words.gold} why={canRetrain(h)} onBuy={() => setStep('ask')} />
+      <ServiceRow title={t('retrain.title')} rule={t('retrain.desc', words)} cost={words.gold} why={canRetrain(campaign, h)} onBuy={() => setStep('ask')} />
       {step &&
         // (out of the stall's panel, which would cut it)
         createPortal(

@@ -3,6 +3,7 @@
 
 import type { BlessingId } from '../src/content/blessings';
 import { questById } from '../src/content/quests';
+import type { Again } from '../src/content/reckoning';
 import { tradeOf, TRADERS } from '../src/content/traders';
 import { gainOptions, hasTalent, pendingPicks, statPicks } from '../src/engine/growth';
 import { offerCost } from '../src/engine/market';
@@ -228,9 +229,10 @@ export function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
-export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId): BotRun {
+/** `again`: the campaign's Reckoning and oaths, when it is not the first time through. */
+export function playQuest(questId: string, party: PartyHero[], seed: number, maxRounds = 60, blessing?: BlessingId, again: Again = {}): BotRun {
   const q = questById(questId);
-  const run: BotRun = { state: createGame(q, party, seed, { blessing }), events: [], actions: [] };
+  const run: BotRun = { state: createGame(q, party, seed, { blessing, cycle: again.cycle, oaths: again.oaths }), events: [], actions: [] };
   let guard = 0;
   while (run.state.phase === 'heroes' && run.state.round <= maxRounds && guard++ < 5000) heroTurn(run);
   return run;

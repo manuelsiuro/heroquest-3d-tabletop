@@ -1,7 +1,7 @@
 // The talents on screen: a class's two paths side by side, what is learnt, what may be and what still
 // asks for others, and why. Read anywhere; a level's talent is learnt here too (LevelUp.tsx).
 import { useState } from 'react';
-import { TALENT_PATHS } from '../../content/growth';
+import { MAX_LEVEL, TALENT_PATHS } from '../../content/growth';
 import { hasTalent, nextTalentLevel, talentNeeds } from '../../engine/growth';
 import type { HeroClass, PartyHero, TalentId } from '../../engine/types';
 import { t, useLang } from '../../i18n';
@@ -40,7 +40,8 @@ function standing(h: TalentHero, id: TalentId, choosing: boolean): string | null
   if (n) return t('talents.needs', { n, path: t(`path.${TALENT_PATHS[h.cls].find((p) => p.talents.includes(id))!.id}`) });
   if (choosing) return null;
   const level = nextTalentLevel(h);
-  return level ? t('talents.next', { n: level }) : t('talents.none');
+  if (!level) return t('talents.none');
+  return level > MAX_LEVEL ? t('talents.again', { n: level, max: MAX_LEVEL }) : t('talents.next', { n: level });
 }
 
 /** The two paths in columns, and under them what the chosen talent does. `choosing`: a level lets one be learnt now. */

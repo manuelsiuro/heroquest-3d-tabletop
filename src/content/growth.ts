@@ -23,10 +23,13 @@ export const STAT_CAP_IN_ALL: Partial<Record<GrowthStat, number>> = { mind: 5, m
 /**
  * The campaign's levels, kept for good: one for each chapter won for the first time and one for two
  * of the vale's quests (engine/campaign.ts companyLevel), up to MAX_LEVEL. Each asks for one choice.
+ * The levels past it are for those who set out again (content/reckoning.ts levelEvery): the last one
+ * raises the last stat its cap allows.
  */
 export const CAMPAIGN = {
+  maxLevel: 16,
   /** The levels that teach a talent; the others raise a stat by one. */
-  talentLevels: [3, 5, 7, 9] as readonly number[],
+  talentLevels: [3, 5, 7, 9, 12, 14, 16] as readonly number[],
   /** How often a stat may be raised. */
   cap: { body: 3, mind: 3, move: 2 } satisfies Record<RiseStat, number>,
   /** Gold a trader asks to give a hero every choice back, for each choice made. */

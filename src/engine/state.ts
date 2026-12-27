@@ -3,6 +3,7 @@ import { DIFFICULTY_DEFS, type DifficultyDef, difficultyOf, hasMutator, MUTATOR_
 import { eliteChance } from '../content/elites';
 import { deckFor } from '../content/events';
 import { HEROES } from '../content/heroes';
+import { answerAt, answerOf, isLesson, oathMutators, swore, type Again } from '../content/reckoning';
 import { startFinds } from './finds/carry';
 import { MONSTERS } from '../content/monsters';
 import { CARDS } from '../content/treasure';
@@ -36,17 +37,21 @@ export function freshParty(): PartyHero[] {
 export const freshTurn = (): HeroTurn => ({ rolled: null, moveLeft: 0, moveBonus: 0, acted: false, done: false, cleave: 0, kills: 0 });
 
 /** A new game of `quest` for `party`, fully determined by `seed`. */
-export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number }): GameState {
+export function createGame(quest: QuestDef, party: PartyHero[], seed: number, opts?: { difficulty?: Difficulty; mutators?: DelveMutator[]; blessing?: BlessingId; facts?: readonly string[]; hour?: number } & Again): GameState {
   const diff = difficultyOf(opts?.difficulty);
   const diffDef = DIFFICULTY_DEFS[diff];
-  const muts = opts?.mutators?.length ? [...new Set(opts.mutators)] : undefined;
+  const muts = [...new Set([...(opts?.mutators ?? []), ...oathMutators(opts?.oaths)])];
+  const again: Pick<GameState, 'cycle' | 'oaths'> = { ...(opts?.cycle ? { cycle: opts.cycle } : {}), ...(opts?.oaths?.length ? { oaths: opts.oaths.slice() } : {}) };
+  const quiet = isLesson(quest, again) || Boolean(quest.peaceful);
+  // (under the Oath of the Bare Head no blessing helps; an omen is no blessing)
+  const blessing = swore(again, 'bare') && opts?.blessing !== 'omen' ? undefined : opts?.blessing;
   const b = boardFor(quest, opts?.facts);
-  const heroes = HERO_ORDER.map((cls, i) => heroState(party.find((p) => p.cls === cls) ?? freshParty()[i], quest.start[i], diffDef, opts?.blessing));
+  const heroes = HERO_ORDER.map((cls, i) => heroState(party.find((p) => p.cls === cls) ?? freshParty()[i], quest.start[i], diffDef, blessing));
   // a delve floor: the run's experience, levels and gains (any other quest: none)
   startGrowth(heroes, quest.id);
   startFinds(heroes);
   raiseWall(heroes);
-  const cast = castQuest(quest, party, seed);
+  const cast = castQuest(quest, party, seed, again);
 
   const s: GameState = {
     v: 2,
@@ -74,7 +79,7 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     dry: 0,
     smoke: [],
     terrain: questTerrain(quest, b.w, b.h),
-    dread: quest.tutorial || quest.peaceful ? 0 : diffDef.startDread + (opts?.blessing === 'omen' ? BLESSING.dread : 0),
+    dread: quiet ? 0 : diffDef.startDread + (blessing === 'omen' ? BLESSING.dread : 0),
     kindled: [],
     events: [],
     vents: [],
@@ -93,8 +98,9 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
     // keys lying on the floor, for locked doors
     ...(quest.doors.some((d) => d.lock !== undefined) ? { keys: (quest.keys ?? []).map((k) => ({ ...k })) } : {}),
     ...(diff !== 'standard' ? { difficulty: diff } : {}),
-    ...(muts ? { mutators: muts } : {}),
-    ...(opts?.blessing ? { blessing: opts.blessing } : {}),
+    ...(muts.length ? { mutators: muts } : {}),
+    ...(blessing ? { blessing } : {}),
+    ...again,
     // what the company knows: where somebody may speak of it
     ...(quest.world || quest.folk?.length || quest.talks ? { facts: [...(opts?.facts ?? [])] } : {}),
     ...(quest.world ? { hour: opts?.hour ?? 1 } : {}),
@@ -102,7 +108,8 @@ export function createGame(quest: QuestDef, party: PartyHero[], seed: number, op
   s.deck = treasureDeck(s);
   s.events = shuffledEvents(s, quest);
   // (never in the tutorial)
-  if (!quest.tutorial && !quest.peaceful) crownElites(s, eliteChance(quest.order) * diffDef.eliteMult);
+  const answer = answerOf(again);
+  if (!quiet) crownElites(s, (answer ? answerAt(answer.elites, quest.order) : eliteChance(quest.order)) * diffDef.eliteMult);
   // a delve floor's side quests (engine/sidequest.ts)
   initSidequests(s, quest);
   updateVision({ s, b, q: quest, ev: [] });
@@ -177,7 +184,7 @@ export const treasureDeck = (s: GameState): number[] => shuffle(s, CARDS.map((_,
 
 /** The quest's dungeon event pile, shuffled (empty in the tutorial and in a village). */
 export function shuffledEvents(s: GameState, q: QuestDef): number[] {
-  return q.tutorial || q.peaceful ? [] : shuffle(s, deckFor(q.biome));
+  return isLesson(q, s) || q.peaceful ? [] : shuffle(s, deckFor(q.biome));
 }
 
 /** Rooms the party starts in. */

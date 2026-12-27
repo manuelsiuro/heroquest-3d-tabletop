@@ -1,8 +1,9 @@
 import { BLESSING_COST, type BlessingId } from '../content/blessings';
 import { CAMPAIGN, MAX_LEVEL } from '../content/growth';
-import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, paidReward, WOUND_HEAL_COST } from '../content/difficulty';
+import { DIFFICULTY_DEFS, difficultyOf, MAX_WOUNDS, WOUND_HEAL_COST } from '../content/difficulty';
 import { HEROES } from '../content/heroes';
-import { questDepth } from '../content/depth';
+import { lootDepth } from '../content/depth';
+import { cycleOf, questPay, RECKONING, swore, type OathId } from '../content/reckoning';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
 import { questById, QUESTS } from '../content/quests';
@@ -14,6 +15,7 @@ import { WORLD_QUESTS } from '../content/world/quests';
 import { isRune, lookedAt, ownsFind, piled, putOnFind, stowFind, takeFind, takeOffFind } from './finds/carry';
 import { carriedGrowth, nextChoice } from './growth';
 import { withHero } from './party';
+import type { PastStory } from './reckoning';
 import { hash, int } from './rng';
 import { freshParty } from './state';
 import { afterChapter, newWorld, worldAfter, type World } from './vale';
@@ -45,6 +47,11 @@ export interface Campaign {
   world?: World;
   /** The company's logbook (engine/logbook.ts); a campaign from before there was one starts it as it goes on. */
   log?: LogDates;
+  /** Which Reckoning this is, 2 and more (none: the first time through), and the oaths still kept in it (content/reckoning.ts). */
+  cycle?: number;
+  oaths?: OathId[];
+  /** The stories it ended before this one (engine/reckoning.ts). */
+  stories?: PastStory[];
 }
 
 /** When each line of the logbook was written, by the vale's days (0: nobody noted it), in their order, and how many of them were read. */
@@ -82,7 +89,7 @@ export function unlockedQuests(c: Campaign): string[] {
 }
 
 /** How deep the camp's traders are stocked: as the deepest quest the company may start. */
-export const campDepth = (c: Campaign): number => Math.max(...unlockedQuests(c).map((id) => questDepth(QUESTS.find((q) => q.id === id)!)));
+export const campDepth = (c: Campaign): number => Math.max(...unlockedQuests(c).map((id) => lootDepth(QUESTS.find((q) => q.id === id)!, c)));
 
 /**
  * A trinket offer still waiting at the end of a won quest (a boss's often ends the quest at
@@ -118,10 +125,12 @@ export function finishQuest(c: Campaign, end: GameState, reward: number, pick?: 
   const effDiff = difficultyOf(end.difficulty);
   const diffDef = DIFFICULTY_DEFS[effDiff];
   const survivors = end.heroes.filter((h) => h.alive);
-  const share = survivors.length ? Math.floor(paidReward(reward, effDiff, end.mutators) / survivors.length) : 0;
+  const share = survivors.length ? Math.floor(questPay(reward, end) / survivors.length) : 0;
   const party: PartyHero[] = end.heroes.map((h) => {
     const prevWounds = h.wounds ?? 0;
-    const wounds = diffDef.woundsOnFall && !h.alive ? Math.min(MAX_WOUNDS, prevWounds + 1) : prevWounds;
+    // (under the Oath of Scars every fall counts, helped up or not)
+    const hurt = (diffDef.woundsOnFall && !h.alive) || (swore(end, 'scars') && Boolean(h.falls));
+    const wounds = hurt ? Math.min(MAX_WOUNDS, prevWounds + 1) : prevWounds;
     return {
       cls: h.cls,
       gold: h.alive ? h.gold + share : 0,
@@ -196,7 +205,7 @@ export function forgeUpgrade(c: Campaign, cls: HeroClass, kind: ForgeKind): Camp
 
 /** Why the company cannot buy this blessing, or null. */
 export const canBless = (c: Campaign, id: BlessingId): string | null =>
-  c.blessing === id ? 'shop.owned' : companyGold(c) < BLESSING_COST ? 'shop.tooPoor' : null;
+  swore(c, 'bare') ? 'oath.bare.why' : c.blessing === id ? 'shop.owned' : companyGold(c) < BLESSING_COST ? 'shop.tooPoor' : null;
 
 /** The company pays together for a blessing on its next quest (it takes the place of the last, an omen too). */
 export const bless = (c: Campaign, id: BlessingId): Campaign => (canBless(c, id) ? c : { ...companyPays(c, BLESSING_COST), blessing: id });
@@ -207,9 +216,16 @@ export const bless = (c: Campaign, id: BlessingId): Campaign => (canBless(c, id)
 export const companyLevel = (c: Campaign): number =>
   Math.min(MAX_LEVEL - 1, c.completed.length + Math.floor((c.world?.facts ?? []).filter((f) => WORLD_QUESTS.has(f.replace('won:', 'vale.'))).length / 2));
 
+/** The victories a company brings with it into a scenario: a story it has ended counts whole. */
+export const veteranOf = (c: Campaign): number => (cycleOf(c) > 1 ? MAX_LEVEL - 1 : companyLevel(c));
+
+/** The level a company that has set out again has reached: it began at MAX_LEVEL, and each Reckoning that hardens gives as many more. */
+const levelAgain = (c: Campaign): number =>
+  Math.min(CAMPAIGN.maxLevel, MAX_LEVEL + (cycleOf(c) - 2) * Math.floor(QUESTS.length / RECKONING.levelEvery) + Math.floor(c.completed.length / RECKONING.levelEvery));
+
 /** The company with the levels its victories earned (those it brought from elsewhere too). A level is never lost. */
 export function risen(c: Campaign): Campaign {
-  const earned = 1 + Math.min(MAX_LEVEL - 1, companyLevel(c) + (c.past ?? 0));
+  const earned = cycleOf(c) > 1 ? levelAgain(c) : 1 + Math.min(MAX_LEVEL - 1, companyLevel(c) + (c.past ?? 0));
   return c.party.every((h) => (h.level ?? 1) >= earned) ? c : { ...c, party: c.party.map((h) => ({ ...h, level: Math.max(h.level ?? 1, earned) })) };
 }
 
@@ -230,13 +246,13 @@ export const choicesMade = (h: PartyHero): number => (h.rises?.length ?? 0) + (h
 
 export const retrainCost = (h: PartyHero): number => choicesMade(h) * CAMPAIGN.retrain;
 
-/** Why a hero cannot take their choices back, or null. */
-export const canRetrain = (h: PartyHero): string | null => (!choicesMade(h) ? 'retrain.nothing' : h.gold < retrainCost(h) ? 'shop.tooPoor' : null);
+/** Why a hero of the company cannot take their choices back, or null. */
+export const canRetrain = (c: Campaign, h: PartyHero): string | null => (swore(c, 'stone') ? 'oath.stone.why' : !choicesMade(h) ? 'retrain.nothing' : h.gold < retrainCost(h) ? 'shop.tooPoor' : null);
 
 /** A hero pays to have every choice back, to make again. */
 export const retrain = (c: Campaign, cls: HeroClass): Campaign =>
   withHero(c, cls, (h) => {
-    if (canRetrain(h)) return;
+    if (canRetrain(c, h)) return;
     h.gold -= retrainCost(h);
     delete h.rises;
     delete h.talents;

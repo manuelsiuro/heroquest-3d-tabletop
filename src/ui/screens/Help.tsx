@@ -17,6 +17,7 @@ import { MANA, SCHOOLS, spellsOfSchool } from '../../content/spells';
 import { CACHE_GOLD, CARDS } from '../../content/treasure';
 import { DREAD } from '../../content/dread';
 import { QUESTS } from '../../content/quests';
+import { OATH_IDS, RECKONING } from '../../content/reckoning';
 import { EVENT_CARDS, EVENTS, ROOM, ROOM_WEIGHTS, type EventCardDef } from '../../content/events';
 import { TRINKET } from '../../content/trinkets';
 import { ELITE } from '../../content/elites';
@@ -26,6 +27,7 @@ import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
 import { blessingRule } from '../camp/Road';
 import { TalentList } from '../camp/Talents';
+import { OathWords } from '../reckoning/oaths';
 import { RuneFace, SchoolIcon } from '../components/art';
 import { heroBaseStats, StatIcon } from '../forge/stats';
 import { Icon } from '../forge/icons';
@@ -231,7 +233,7 @@ function Heroes() {
 function Company() {
   return (
     <>
-      <Section title={t('help.talents.title')} body={t('help.talents.body', { max: MAX_LEVEL, levels: CAMPAIGN.talentLevels.join(', '), needs: CAPSTONE_NEEDS })} />
+      <Section title={t('help.talents.title')} body={t('help.talents.body', { max: MAX_LEVEL, levels: CAMPAIGN.talentLevels.filter((l) => l <= MAX_LEVEL).join(', '), needs: CAPSTONE_NEEDS })} />
       <div className="mb-4 grid gap-2 sm:grid-cols-2">
         {HERO_ORDER.map((cls) => (
           <section key={cls} className="f-socket p-3">
@@ -252,6 +254,15 @@ function Company() {
         {BLESSING_IDS.map((id) => (
           <li key={id} className="f-socket px-3 py-2 text-[0.86rem] leading-snug text-[#cdbb98]">
             <b className={id === 'omen' ? 'text-[#ff9c86]' : 'text-[#ffd59a]'}>{t(`blessing.${id}`)}</b> {blessingRule(id)}
+          </li>
+        ))}
+      </ul>
+      <Section title={t('help.reckoning.title')} body={t('help.reckoning.body', { purse: RECKONING.purse, level: MAX_LEVEL, every: RECKONING.levelEvery, max: CAMPAIGN.maxLevel })} />
+      <Section title={t('help.oaths.title')} body={t('help.oaths.body')} />
+      <ul className="mb-4 grid gap-2 sm:grid-cols-2">
+        {OATH_IDS.map((id) => (
+          <li key={id} className="f-socket px-3 py-2">
+            <OathWords id={id} />
           </li>
         ))}
       </ul>

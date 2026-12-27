@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { QUESTS } from '../../content/quests';
+import { cycleOf } from '../../content/reckoning';
 import type { PlaceId } from '../../content/world/places';
 import { Campaign, unlockedQuests } from '../../engine/campaign';
 import { audio } from '../../game/audio';
@@ -15,7 +16,9 @@ import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
 import { LogButton, type LogOpener } from '../log/LogButton';
 import { SpellBookButton } from '../market/SpellBook';
+import { ReckoningButton } from '../reckoning/ReckoningButton';
 import { useMenuStage, useShort } from '../stage/menuStage';
+import { companyTitle } from '../text';
 
 /** The war table: the descent drawn on a map, one marker per quest. */
 export function CampaignScreen(props: {
@@ -26,6 +29,9 @@ export function CampaignScreen(props: {
   onVale(to?: PlaceId): void;
   /** The last choice once the king has fallen, and the ending to read again. */
   onEnding(): void;
+  /** Setting out again, harder, once all is ended; and the ending of the nth story before this one. */
+  onAgain(): void;
+  onStory(n: number): void;
   onCampaign(c: Campaign): void;
   /** Opens the levels' choices, while any waits. */
   onLevels?(): void;
@@ -88,29 +94,32 @@ export function CampaignScreen(props: {
     </div>
   );
 
+  const again = cycleOf(c) > 1;
+  const waits = Boolean(props.onLevels || c.blessing || again);
   const waiting = (
     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
+      {again && <ReckoningButton campaign={c} onCampaign={props.onCampaign} onStory={props.onStory} />}
       {props.onLevels && <ChoicesButton campaign={c} onClick={props.onLevels} />}
       {c.blessing && <BlessingChip id={c.blessing} />}
     </div>
   );
 
   const company = <CampCompany campaign={c} tall={tall} onMarket={props.onMarket} onCampaign={props.onCampaign} />;
-  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onCampaign={props.onCampaign} onEnding={props.onEnding} />;
+  const detail = <QuestSheet key={sel} campaign={c} quest={q} mark={mark(sel)} sideways={sideways} onStart={props.onStart} onVale={props.onVale} onCampaign={props.onCampaign} onEnding={props.onEnding} onAgain={props.onAgain} />;
 
   if (tall)
     return (
       <div className="forge-ui pointer-events-none relative flex h-full w-full flex-col">
         <div className="f-wash-b absolute inset-x-0 bottom-0 h-[74%]" />
         <div className="relative flex items-start justify-between gap-2 px-4">
-          <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+          <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
           {tools}
         </div>
         <div className="flex-1" />
         <div className="relative flex max-h-[74%] flex-col gap-2 px-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 10px)' }}>
           <QuestChips sel={sel} mark={mark} onPick={choose} />
           {detail}
-          {(props.onLevels || c.blessing) && waiting}
+          {waits && waiting}
           <div className="flex justify-center">{company}</div>
         </div>
       </div>
@@ -124,20 +133,20 @@ export function CampaignScreen(props: {
         className={`absolute top-0 bottom-0 left-0 flex flex-col pl-6 ${short ? 'w-[min(20.625rem,33%)] gap-1' : 'w-[min(20.625rem,28%)] gap-4'}`}
         style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}
       >
-        <ScreenHeader kicker={t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
+        <ScreenHeader kicker={companyTitle(cycleOf(c)) ?? t('menu.campaign')} title={t('campaign.title')} onBack={props.onBack} />
         <div className="scroll-y min-h-0 flex-1"><QuestList list={listRef} sel={sel} mark={mark} short={short} onPick={choose} /></div>
       </div>
       {!short && (
         <div className="absolute right-0 bottom-0 left-0 flex justify-center px-6" style={{ paddingBottom: 'calc(var(--safe-bottom) + 18px)' }}>
           <div className="mr-[min(440px,36%)] ml-[min(330px,28%)] flex flex-col items-center gap-3">
-            {(props.onLevels || c.blessing) && waiting}
+            {waits && waiting}
             {company}
           </div>
         </div>
       )}
       <div className={`absolute top-0 right-0 bottom-0 flex flex-col ${sideways ? 'w-[43%] gap-2 pr-3' : 'w-[min(27.5rem,36%)] gap-3 pr-5'}`} style={{ paddingBottom: `calc(var(--safe-bottom) + ${sideways ? 10 : 18}px)` }}>
         <div className="flex justify-end">{tools}</div>
-        {short && (props.onLevels || c.blessing) && waiting}
+        {short && waits && waiting}
         <div className="flex min-h-0 flex-1 flex-col justify-center">{detail}</div>
       </div>
     </div>

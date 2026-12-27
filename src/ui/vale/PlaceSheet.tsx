@@ -1,6 +1,6 @@
 // The sheet of a place: what it is, the quest it holds, and what the company can do there.
 import type { Ref } from 'react';
-import { paidReward } from '../../content/difficulty';
+import { questPay } from '../../content/reckoning';
 import { PLACES, type PlaceId } from '../../content/world/places';
 import type { Campaign } from '../../engine/campaign';
 import { errands, worldOf } from '../../engine/journey';
@@ -54,7 +54,7 @@ export function PlaceSheet({ campaign: c, sel, here, walking, short, quest, agai
               <span>{place.story ? `${chapterName(quest.order)} · ${questT(quest.id, 'title')}` : again ? t('vale.again.desc', { n: quest.order }) : t('vale.level', { n: quest.order })}</span>
               <span className="f-num flex items-center gap-1.5">
                 <Icon name="coin" size={13} />
-                {t('campaign.reward', { n: paidReward(quest.reward, c.difficulty) })}
+                {t('campaign.reward', { n: questPay(quest.reward, c) })}
               </span>
             </span>
           </p>

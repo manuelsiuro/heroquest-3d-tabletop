@@ -1,4 +1,5 @@
 import type { MonsterPlacement } from '../engine/types';
+import { answerAt, RECKONING, type Answer } from './reckoning';
 import { FINDS } from './finds/finds';
 import { slotOf } from './finds/powers';
 import type { FindsOwner } from './finds/sum';
@@ -60,6 +61,14 @@ export function hardenQuest(foes: readonly MonsterPlacement[], order: number, r:
   const at = Math.max(0, Math.min(HARDENED.atk.length - 1, order));
   harden(foes, HARDENED.atk[at], HARDENED.body[at], HARDENED.maxAtk, r);
   for (const m of bosses) m.body = (m.body ?? MONSTERS[m.type].body) + HARDENED.boss[at];
+}
+
+/** Hardens all the foes of a quest of this order in a later Reckoning (in place): those of the story too, for the company has met them. */
+export function hardenAgain(foes: readonly MonsterPlacement[], answer: Answer, order: number, r: Rand) {
+  const at = (n: readonly [number, number]) => answerAt(n, order);
+  const { atk, body, king } = order >= 9 ? answer.finale : { atk: 0, body: 0, king: 0 };
+  harden(foes.filter((m) => !m.boss), at(answer.atk) + atk, at(answer.body) + body, RECKONING.maxAtk, r);
+  harden(foes.filter((m) => m.boss), at(answer.bossAtk) + atk, at(answer.bossBody) + king, RECKONING.maxAtk, r);
 }
 
 /**

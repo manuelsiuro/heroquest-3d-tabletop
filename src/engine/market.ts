@@ -2,6 +2,7 @@
 // is for sale is drawn from a seed; prices and shares are in content/traders.ts.
 
 import { VALUABLE_GOLD } from '../content/chests';
+import { CUP_DRINKS, swore, type Again } from '../content/reckoning';
 import { tierOf } from '../content/bestiary/haunting';
 import { findTable } from '../content/finds/placing';
 import { FINDS, type FindId } from '../content/finds/finds';
@@ -30,6 +31,10 @@ export function traderStock(trader: TraderId, depth: number, r: Rand): Offer[] {
   }
   return [...rule.items.map((item): Offer => ({ goods: { item }, price: ITEMS[item].price })), ...finds];
 }
+
+/** The Oath of the Cup: a trader sells one of each drink only. */
+export const rationed = (stock: Offer[], again: Again): Offer[] =>
+  swore(again, 'cup') ? stock.map((o): Offer => ('item' in o.goods && CUP_DRINKS.some((d) => d === (o.goods as { item: ItemId }).item) ? { ...o, once: true } : o)) : stock;
 
 /** What a hero gets from this trader for one of something. Gems and valuables fetch their gold, more with the magpie charm; a rune forged on gear counts in its price. */
 export function sellPrice(h: Pick<PartyHero, 'trinket' | 'equipment'>, trader: TraderId, goods: Goods): number {
@@ -101,7 +106,8 @@ export interface CampOffer extends Offer {
 /** What a trader of the camp has for sale since the last quest won, at this depth. */
 export function campStock(c: Campaign, trader: TraderId, depth: number): CampOffer[] {
   const r = rng(hashStr(`${c.started}:${c.market.visit}:${trader}`));
-  const stock: CampOffer[] = traderStock(trader, depth, r).map((o) => ({ ...o, key: `${trader}:${Object.values(o.goods)[0]}` }));
+  // (the peddler is only met this way at a delve's stair, where no oath holds)
+  const stock: CampOffer[] = rationed(traderStock(trader, depth, r), trader === 'peddler' ? {} : c).map((o) => ({ ...o, key: `${trader}:${Object.values(o.goods)[0]}` }));
   if (c.market.visit === 1 && trader === BARGAIN.trader) stock.push({ goods: { item: BARGAIN.item }, price: BARGAIN.price, once: true, key: `${trader}:bargain` });
   return stock.filter((o) => !c.market.sold.includes(o.key));
 }

@@ -238,7 +238,9 @@ export function Wares({
         {side === 'buy' && (
           <>
             {offers(stock.filter((o) => bargainOf(o) > 0), t('market.bargain'))}
-            {offers(stock.filter((o) => o.once && !bargainOf(o)), t('market.rare'))}
+            {offers(stock.filter((o) => 'find' in o.goods), t('market.rare'))}
+            {/* (an item there is one of: the Oath of the Cup) */}
+            {offers(stock.filter((o) => o.once && 'item' in o.goods && !bargainOf(o)), t('oath.cup'))}
             {offers(stock.filter((o) => !o.once), t('market.usual'))}
             {!stock.length && <Note>{t('market.soldOut')}</Note>}
           </>

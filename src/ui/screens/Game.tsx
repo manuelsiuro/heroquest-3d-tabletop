@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isLesson } from '../../content/reckoning';
 import { questById } from '../../content/quests';
 import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
@@ -244,7 +245,7 @@ export function Game(props: {
   const { banner, bark, eventCard, toast, diceCaption, foesTurn } = feedback;
   /** A question stands over the action bar. */
   const asking = Boolean(endConfirm || choices || pendingMove || groundTip?.strike);
-  const tip = quest.tutorial && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
+  const tip = isLesson(quest, s) && !coach.hidden && settings.coach && !intro ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : null;
 
   return (
     <div ref={rootRef} className="relative h-full w-full overflow-hidden bg-ink select-none" {...pointerProps}>

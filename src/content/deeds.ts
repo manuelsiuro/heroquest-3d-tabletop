@@ -2,6 +2,7 @@
 // test each one takes; words: `deed.<id>` and `deed.<id>.desc` texts.
 
 import type { LedgerWay } from './ending';
+import { cycleOf, swore } from './reckoning';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
 import { easiestOf, type Campaign } from '../engine/campaign';
@@ -34,6 +35,9 @@ const real = (f: DeedFacts) => f.won && (f.order === null || f.order >= 2);
 /** What was decided about the king's ledger: earned as it is said (`earnDeed`, game/book.ts), or with the next quest. */
 const ledger = (way: LedgerWay) => (f: DeedFacts) => f.campaign.world?.facts.includes(`ledger:${way}`) ?? false;
 
+/** The king brought down, with something more to it (an oath is sworn before the first chapter only: one held here was held all along). */
+const throne = (more: (f: DeedFacts) => boolean) => (f: DeedFacts) => f.won && f.order === 9 && more(f);
+
 export const DEEDS = {
   first_light: (f) => f.won,
   all_home: (f) => real(f) && !f.tally.partial && falls(f) === 0,
@@ -53,6 +57,17 @@ export const DEEDS = {
   ledger_burned: ledger('burned'),
   ledger_read: ledger('read'),
   ledger_kept: ledger('kept'),
+  reckoning_2: throne((f) => cycleOf(f.end) === 2),
+  reckoning_3: throne((f) => cycleOf(f.end) === 3),
+  reckoning_4: throne((f) => cycleOf(f.end) >= 4),
+  oath_lamp: throne((f) => swore(f.end, 'lamp')),
+  oath_water: throne((f) => swore(f.end, 'water')),
+  oath_worthy: throne((f) => swore(f.end, 'worthy')),
+  oath_bare: throne((f) => swore(f.end, 'bare')),
+  oath_scars: throne((f) => swore(f.end, 'scars')),
+  oath_cup: throne((f) => swore(f.end, 'cup')),
+  oath_stone: throne((f) => swore(f.end, 'stone')),
+  oath_drums: throne((f) => swore(f.end, 'drums')),
   wayfarers: (f) => (f.campaign.roads?.length ?? 0) >= 6,
   masters: (f) => f.campaign.party.every((h) => (h.talents?.length ?? 0) >= 3),
   purse: (f) => f.campaign.party.reduce((n, h) => n + h.gold, 0) >= 1500,
