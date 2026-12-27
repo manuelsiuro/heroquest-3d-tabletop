@@ -759,7 +759,7 @@ objective, reward and validation result.
 of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
 `tests/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
 [campaigns] [--kits]` plays the whole campaign with one kept company, finds and trade included,
-prints a table per quest, and with `--kits` writes `tests/kits.json` anew (do so after changing
+prints a table per quest, and with `--kits` writes `tests/kits.json` and `src/content/companies.json` anew (do so after changing
 rewards, prices or foes). The ordinary foes harden with the quest's order (`HARDENED`,
 `content/elites.ts`).
 
@@ -914,7 +914,11 @@ also listens on the network for phones, and those requests are refused.
 everything a quest can hold, shows them in the game's own 3D, previews what a seed draws, checks with
 the game's `validateQuest`, lets the bot or you play them, and imports and exports. The ten bundled
 scenarios and any playable one saved in the editor are on the title screen under Custom scenarios,
-apart from the campaign's save. `editor/README.md` has the rest.
+apart from the campaign's save. A scenario of several chapters is played as a campaign with a company of
+its own (`src/engine/scenario.ts` on top of `finishQuest`; the next chapter: `editor/core/campaign.ts`;
+the screens: `src/ui/screens/ScenarioPlay.tsx` and `src/ui/scenario/`), saved for each pack under
+`ashenvaults.scenario.<pack id>` and `ashenvaults.scenarioQuest.<pack id>`. The same screen imports a
+scenario's `.json`, so the live site plays what the editor makes. `editor/README.md` has the rest.
 
 ## Offline app (PWA)
 

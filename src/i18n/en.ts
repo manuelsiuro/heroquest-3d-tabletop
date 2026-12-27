@@ -1632,7 +1632,7 @@ export const en = {
   'scenario.progress': 'Under way: {n} chapter won|Under way: {n} chapters won',
   'scenario.done': 'Finished',
   'scenario.again': 'Start again',
-  'scenario.againText': 'Start again from the first chapter? The company and all it has won here are lost. Your own campaign is not touched.',
+  'scenario.againText': 'Start again from the beginning? What the company has won here is lost. Your own campaign is not touched.',
   'scenario.end': 'How it ended',
   'scenario.changed': 'This scenario has changed since you began it. What you have won stays; a chapter that has changed starts over.',
   'scenario.fault.broken': 'Chapter {n}, “{title}”, cannot be played as it is drawn. Its author has to mend it first.',

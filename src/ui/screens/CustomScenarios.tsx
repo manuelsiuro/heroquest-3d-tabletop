@@ -24,7 +24,9 @@ function readRows(): Row[] {
   const runs = new Map(listRuns().map((r) => [r.pack, r]));
   const packs = listScenarios().map((x) => ({ ...x, run: runs.get(x.pack.id) }));
   const lost = [...runs.values()].filter((run) => !packs.some((x) => x.pack.id === run.pack));
-  return [...packs, ...lost.map((run) => ({ run }))];
+  // the player's own first: those begun or imported
+  const known = (x: (typeof packs)[number]) => x.own || x.run !== undefined;
+  return [...packs.filter(known), ...lost.map((run) => ({ run })), ...packs.filter((x) => !known(x))];
 }
 
 /** A line under a scenario's title in the list. */
@@ -112,12 +114,12 @@ export function CustomScenariosScreen(props: {
             </button>
           )}
           {run && (
-            <button className="f-btn !min-h-[3.25rem]" disabled={faults.length > 0} onClick={() => (run.over ? begin(pack) : setAsk('again'))}>
+            <button className="f-btn !min-h-[3.25rem] max-sm:flex-1" disabled={faults.length > 0} onClick={() => (run.over ? begin(pack) : setAsk('again'))}>
               {t('scenario.again')}
             </button>
           )}
           <button
-            className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[3.25rem] text-[1.02rem]"
+            className="f-btn f-btn-ember min-w-0 flex-1 !min-h-[3.25rem] text-[1.02rem] max-sm:basis-full"
             disabled={faults.length > 0}
             onClick={() => {
               if (!run) return begin(pack);

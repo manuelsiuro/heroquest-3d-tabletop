@@ -12,7 +12,7 @@ import { validateQuest } from '../engine/validate';
 import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
 
 /** A quest that bears the id of one of the game (a changed copy of it) plays under another. */
-export const playedId = (questId: string): string => (isGameQuest(questId) ? `custom.${questId}` : questId);
+const playedId = (questId: string): string => (isGameQuest(questId) ? `custom.${questId}` : questId);
 
 /** Why a chapter cannot be played: the engine finds fault with it, or it shares its id with one before. */
 export interface ChapterFault {

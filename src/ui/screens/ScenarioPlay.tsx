@@ -177,7 +177,7 @@ export function ScenarioPlay({ mine, onView, onBack, onHelp, onSettings }: { /**
           <>
             <Results
               end={end}
-              campaign={run.campaign}
+              campaign={several ? run.campaign : at.before.campaign}
               before={at.before.campaign}
               custom={!several}
               onCamp={() => (!several ? toList() : end.won || toCamp ? goOn(pack, run) : toList())}

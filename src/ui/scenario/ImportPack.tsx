@@ -1,5 +1,6 @@
 // A scenario from a file of the device: read and checked first, shown, and only then kept.
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ScenarioPack } from '../../../editor/core/types';
 import { keepPack, PACK_FILE_MAX, readPackFile } from '../../content/customScenarios';
 import { audio } from '../../game/audio';
@@ -54,35 +55,38 @@ export function ImportPack({ has, onKept }: { /** The library has one of this id
           {error}
         </p>
       )}
-      {read && (
-        <Modal
-          title={said(read.title)}
-          kicker={read.author || t('menu.customScenarios')}
-          onClose={() => setRead(null)}
-          footer={
-            <>
-              <button className="f-btn" onClick={() => setRead(null)}>
-                {t('menu.cancel')}
-              </button>
-              <button className="f-btn f-btn-ember" onClick={() => keep(read)} data-autofocus>
-                {t(has(read.id) ? 'scenario.replace' : 'scenario.keep')}
-              </button>
-            </>
-          }
-        >
-          {said(read.description) && <p className="mb-3 text-[0.95rem] leading-relaxed whitespace-pre-line">{said(read.description)}</p>}
-          <h3 className="f-kicker mb-1.5">{t('scenario.chapters', { n: read.chapters.length })}</h3>
-          <ol className="flex flex-col gap-1">
-            {read.chapters.map((c, i) => (
-              <li key={i} className="f-socket flex items-center gap-2.5 px-3 py-1.5 text-[0.9rem]">
-                <span className="f-num text-[#d9a35a]">{i + 1}</span>
-                <span className="min-w-0 break-words">{said(c.i18n.title)}</span>
-              </li>
-            ))}
-          </ol>
-          {has(read.id) && <p className="mt-3 text-[0.88rem] text-[#ffb05a]">{t('scenario.replaceText')}</p>}
-        </Modal>
-      )}
+      {read &&
+        // out of the panel it stands in, whose frame would hold a fixed box inside it
+        createPortal(
+          <Modal
+            title={said(read.title)}
+            kicker={read.author || t('menu.customScenarios')}
+            onClose={() => setRead(null)}
+            footer={
+              <>
+                <button className="f-btn" onClick={() => setRead(null)}>
+                  {t('menu.cancel')}
+                </button>
+                <button className="f-btn f-btn-ember" onClick={() => keep(read)} data-autofocus>
+                  {t(has(read.id) ? 'scenario.replace' : 'scenario.keep')}
+                </button>
+              </>
+            }
+          >
+            {said(read.description) && <p className="mb-3 text-[0.95rem] leading-relaxed whitespace-pre-line">{said(read.description)}</p>}
+            <h3 className="f-kicker mb-1.5">{t('scenario.chapters', { n: read.chapters.length })}</h3>
+            <ol className="flex flex-col gap-1">
+              {read.chapters.map((c, i) => (
+                <li key={i} className="f-socket flex items-center gap-2.5 px-3 py-1.5 text-[0.9rem]">
+                  <span className="f-num text-[#d9a35a]">{i + 1}</span>
+                  <span className="min-w-0 break-words">{said(c.i18n.title)}</span>
+                </li>
+              ))}
+            </ol>
+            {has(read.id) && <p className="mt-3 text-[0.88rem] text-[#ffb05a]">{t('scenario.replaceText')}</p>}
+          </Modal>,
+          document.body,
+        )}
     </div>
   );
 }

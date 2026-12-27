@@ -24,7 +24,7 @@ export function ScenarioCamp({ pack, run, onChange, onStart, onBack }: { pack: S
   const [market, setMarket] = useState(false);
   const [bags, setBags] = useState<HeroClass | null>(null);
   const [later, setLater] = useState(false);
-  const tall = useMenuStage('company', { hero: null, wide: [-0.2, 0], tall: [0, -0.3] });
+  const tall = useMenuStage('company', { hero: null, wide: [-0.13, 0], tall: [0, -0.3] });
   const short = useShort() && !tall;
   const c = run.campaign;
   const next = pack.chapters[chapterOf(pack, run)];

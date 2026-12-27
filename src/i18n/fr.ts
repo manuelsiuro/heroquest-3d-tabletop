@@ -1617,7 +1617,7 @@ const raw: Record<Key, string> = {
   'scenario.progress': 'En cours : {n} chapitre gagné|En cours : {n} chapitres gagnés',
   'scenario.done': 'Terminée',
   'scenario.again': 'Recommencer',
-  'scenario.againText': 'Recommencer au premier chapitre ? La compagnie et tout ce qu’elle a gagné ici sont perdus. Ta propre campagne n’est pas touchée.',
+  'scenario.againText': 'Reprendre depuis le début ? Ce que la compagnie a gagné ici est perdu. Ta propre campagne n’est pas touchée.',
   'scenario.end': 'Revoir la fin',
   'scenario.changed': 'Ce scénario a changé depuis ton départ. Ce que tu as gagné reste ; un chapitre modifié reprend au début.',
   'scenario.fault.broken': 'Le chapitre {n}, « {title} », n’est pas jouable tel qu’il est dessiné. Son auteur doit d’abord le corriger.',
