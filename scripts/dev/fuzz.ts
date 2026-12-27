@@ -1,6 +1,6 @@
-// The long run of the random player (tests/fuzz.ts): any legal action, game after game, and what must
+// The long run of the random player (bot/fuzz.ts): any legal action, game after game, and what must
 // hold after each. Usage: npm run fuzz -- [games=400] [first=1] [steps=1500]
-import { fuzz, fuzzGame } from '../../tests/fuzz';
+import { fuzz, fuzzGame } from '../../bot/fuzz';
 
 const [games = 400, first = 1, steps = 1500] = process.argv.slice(2).filter((a) => !a.startsWith('--')).map(Number);
 const done: Record<string, number> = {};

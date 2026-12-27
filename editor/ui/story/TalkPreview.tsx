@@ -7,7 +7,7 @@ import { greeting, nodeOf, pledge, replies } from '../../../src/engine/talk';
 import { consumableLabel } from '../../core/catalog';
 import type { FactChoice } from '../../core/conditions';
 import { answerText, factsToOpen, folkLabel, nodesOf, saidKey, talkFacts, talkText } from '../../core/talks';
-import type { LocaleText, ScenarioChapter } from '../../core/types';
+import type { LocaleText, ScenarioChapter } from '../../../src/scenario/pack';
 
 const PURSE = 50;
 

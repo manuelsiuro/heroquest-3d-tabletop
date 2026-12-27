@@ -1,17 +1,17 @@
 // The level editor's packs in the game: the bundled ones, and those of the library kept under
 // `asheneditor.library` (made in the editor, or imported from a file). While one is played its quests
-// and texts stand beside the game's own, which they never replace. Pure data imports only (no
-// editor/ui or src/dev leaks).
+// and texts stand beside the game's own, which they never replace. Of the editor
+// itself nothing is imported.
 
-import { getBundledScenarios, isBundledCopy } from '../../editor/core/bundledScenarios';
-import { chapterTexts, isBlank, talkKeys } from '../../editor/core/chapterTexts';
-import { parseScenario, parseScenarioObject } from '../../editor/core/parseScenario';
-import { EDITOR_KEYS, upsertLibraryPack } from '../../editor/core/storage';
-import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../editor/core/types';
+import { getBundledScenarios, isBundledCopy } from './bundled';
+import { chapterTexts, isBlank, talkKeys } from './chapterTexts';
+import { parseScenario } from './parseScenario';
+import { libraryPacks, upsertLibraryPack } from './library';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from './pack';
 import { isGameKey, removeI18nOverlayKeys, setI18nOverlay } from '../i18n';
 import { validateQuest } from '../engine/validate';
-import { FOLK_IDS } from './world/folk';
-import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from './quests';
+import { FOLK_IDS } from '../content/world/folk';
+import { isGameQuest, registerCustomQuest, unregisterCustomQuest } from '../content/quests';
 
 /** A quest that bears the id of one of the game (a changed copy of it), or of a place of the vale, whose words it would have, plays under another. */
 const playedId = (questId: string): string => (isGameQuest(questId) || isGameKey(`quest.${questId}.title`) ? `custom.${questId}` : questId);
@@ -43,17 +43,6 @@ export interface ListedScenario {
 }
 
 const isUnfinished = ({ pack, faults }: Pick<ListedScenario, 'pack' | 'faults'>) => faults.length === pack.chapters.length;
-
-/** The packs of the library that can be read. */
-function libraryPacks(): ScenarioPack[] {
-  try {
-    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(EDITOR_KEYS.library) : null;
-    const saved = raw ? (JSON.parse(raw) as unknown) : null;
-    return (Array.isArray(saved) ? saved : []).flatMap((item) => parseScenarioObject(item).pack ?? []);
-  } catch {
-    return []; // blocked or malformed editor storage
-  }
-}
 
 /** Whether a pack of this id would take another's place: one of the list, or a draft too unfinished to be on it. */
 export const isPackId = (id: string): boolean => [...getBundledScenarios(), ...libraryPacks()].some((p) => p.id === id);

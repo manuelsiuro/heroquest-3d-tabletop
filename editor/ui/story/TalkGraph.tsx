@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FolkId } from '../../../src/content/world/folk';
 import type { TalkNode } from '../../../src/content/world/talks';
 import { answerText, CARD, nodesOf, saidKey, talkGraph, talkText } from '../../core/talks';
-import type { ScenarioChapter } from '../../core/types';
+import type { ScenarioChapter } from '../../../src/scenario/pack';
 import { conditionText } from './FactFields';
 
 const rem = (n: number) => `${n / 16}rem`;

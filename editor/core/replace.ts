@@ -5,7 +5,8 @@ import { mapSize } from './grid';
 import { inArea, KINDS, rebuild, refKey, type Tile } from './objects';
 import { objectsOf } from './selecting';
 import { compressTerrainRects, terrainMapFromQuest } from './terrain';
-import { ALL_FURNITURE, ALL_THEMES, ALL_TRAPS, PAINTABLE_TERRAINS, type ObjectKind, type Selection } from './types';
+import { PAINTABLE_TERRAINS, type ObjectKind, type Selection } from './types';
+import { ALL_FURNITURE, ALL_THEMES, ALL_TRAPS } from '../../src/scenario/pack';
 import type { QuestDef, Theme } from '../../src/engine/types';
 import type { PaintableTerrain } from './terrain';
 

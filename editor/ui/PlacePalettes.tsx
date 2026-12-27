@@ -1,7 +1,7 @@
 // The tool palettes for the open air: villagers and scenery.
 
 import type { ToolOptions } from '../core/types';
-import { SCENERY_MAX } from '../core/types';
+import { SCENERY_MAX } from '../../src/scenario/pack';
 import { FOLK_CATALOG, FOLK_IDS, SCENERY_CATALOG } from '../core/catalog';
 import { turned } from '../core/places';
 import { SCENERY, type QuestDef, type SceneryDef } from '../../src/engine/types';

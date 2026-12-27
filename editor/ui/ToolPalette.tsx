@@ -2,16 +2,8 @@
 
 import { useState, type ReactNode } from 'react';
 import type { FolkId } from '../../src/content/world/folk';
-import {
-  ALL_FURNITURE,
-  ALL_PROPS,
-  ALL_THEMES,
-  ALL_TRAPS,
-  PAINTABLE_TERRAINS,
-  type Selection,
-  type ToolId,
-  type ToolOptions,
-} from '../core/types';
+import { PAINTABLE_TERRAINS, type Selection, type ToolId, type ToolOptions } from '../core/types';
+import { ALL_FURNITURE, ALL_PROPS, ALL_THEMES, ALL_TRAPS } from '../../src/scenario/pack';
 import {
   CHEST_KINDS,
   CHEST_KIND_LABELS,

@@ -4,9 +4,9 @@
 
 import { FOLK_IDS } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
-import { isBlank, talkKeys } from './chapterTexts';
+import { isBlank, talkKeys } from '../../src/scenario/chapterTexts';
 import { BLANK, gameText, setTalkText } from './talks';
-import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
+import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { frenchFixed, hasFrenchTypographyIssue } from './validate';
 
 export const TEXT_KINDS = ['pack', 'chapter', 'boss', 'relic', 'message', 'captive', 'champion', 'talk', 'name'] as const;

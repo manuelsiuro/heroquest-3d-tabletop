@@ -37,7 +37,7 @@ import { createGame, freshParty } from '../src/engine/state';
 import { spawnOutOfSight } from '../src/engine/spawn';
 import { ELITE_TRAITS, EliteTrait, GameState, HeroClass, QuestDef, TRINKETS, TrinketId } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
-import { kitFor, playQuest } from './bot';
+import { kitFor, playQuest } from '../bot/bot';
 
 import { endRound, hero, kinds, of, ok, place, run, sandbox, tile } from './helpers';
 

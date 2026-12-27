@@ -7,7 +7,7 @@ import type { QuestDef } from '../../src/engine/types';
 import { wonFact } from './facts';
 import { createBlankChapter, ensureUniqueId } from './grid';
 import { tidyCondition } from './places';
-import type { CampaignSettings, ScenarioChapter, ScenarioPack } from './types';
+import type { CampaignSettings, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 /** The rules know ten levels, those of the game's own campaign: past the last one nothing grows. */
 export const TOP_LEVEL = 9;

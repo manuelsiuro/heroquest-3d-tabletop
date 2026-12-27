@@ -1,7 +1,8 @@
 // The story of a scenario, on the whole screen: who says what, and every text in both languages.
 
 import { useEffect, useRef, useState } from 'react';
-import type { ScenarioChapter, ScenarioPack, StoryPlace } from '../../core/types';
+import type { StoryPlace } from '../../core/types';
+import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
 import { TalkEditor } from './TalkEditor';
 import { TextTable } from './TextTable';

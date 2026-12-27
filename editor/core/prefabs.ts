@@ -1,9 +1,9 @@
 // The library of ready pieces: those that come with the editor, and the author's own, kept in the browser.
 
 import { parseFragment, type Fragment } from './fragment';
-import { isRaw } from './questSchema';
+import { isRaw } from '../../src/scenario/questSchema';
 import { READY_PIECES, type Prefab } from './readyPieces';
-import { getStore } from './storage';
+import { getStore } from '../../src/scenario/library';
 
 export type { Prefab } from './readyPieces';
 

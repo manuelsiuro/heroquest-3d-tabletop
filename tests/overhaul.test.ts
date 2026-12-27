@@ -3,7 +3,7 @@ import { ITEMS } from '../src/content/items';
 import { describe, expect, it } from 'vitest';
 import { ASHGATE, SUNKEN } from './fixtures/quests';
 import { SPELL_NUMBERS } from '../src/content/spells';
-import { activateCustomScenario, deactivateCustomScenario, listScenarios } from '../src/content/customScenarios';
+import { activateCustomScenario, deactivateCustomScenario, listScenarios } from '../src/scenario/customScenarios';
 import { finishQuest, newCampaign, resolvePendingTrinket, setHeroSchools, transferGold } from '../src/engine/campaign';
 import { buy, canBuy, tradeInRefund } from '../src/engine/gear';
 import { KEYS, loadQuest } from '../src/game/storage';

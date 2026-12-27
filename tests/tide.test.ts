@@ -28,7 +28,7 @@ import { createGame, freshParty } from '../src/engine/state';
 import { stepsFrom } from '../src/engine/world';
 import { GameEvent, GameState, QuestDef, Terrain, TERRAINS } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
-import { kitFor, playQuest } from './bot';
+import { kitFor, playQuest } from '../bot/bot';
 
 import { sandbox as board, ctxOf, endRound, hero, of, ok, place, revive, tile } from './helpers';
 

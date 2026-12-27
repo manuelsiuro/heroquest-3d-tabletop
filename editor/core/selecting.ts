@@ -6,7 +6,8 @@ import { isRoomChar, mapSize, nextFreeRoomLetter } from './grid';
 import { ALL_ROWS, boxOf, idOf, inArea, isObject, KINDS, nameOf, objectOf, OBJECT_KINDS, rebuild, refKey, refTo, standing, tilesOf, trimmed, type Tile, type Turn } from './objects';
 import { openPlots, seatScenery } from './places';
 import { clearTerrainOnTiles, compressTerrainRects, terrainMapFromQuest } from './terrain';
-import type { Area, ObjectKind, ObjectRef, ScenarioChapter, Selection } from './types';
+import type { Area, ObjectKind, ObjectRef, Selection } from './types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 
 // ---------------------------------------------------------------- picking
 

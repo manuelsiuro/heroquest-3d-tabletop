@@ -5,7 +5,7 @@
 import { questById } from '../../src/content/quests';
 import { delveId, type DelveSize } from '../../src/content/delve/spec';
 import { SIDEQUEST_KINDS, type SidequestKind } from '../../src/engine/types';
-import { kitFor, playQuest } from '../../tests/bot';
+import { kitFor, playQuest } from '../../bot/bot';
 
 const size = (process.argv[2] ?? 'long') as DelveSize;
 const floors = Number(process.argv[3] ?? 3);

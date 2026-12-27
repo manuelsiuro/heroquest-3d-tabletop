@@ -6,7 +6,7 @@ import { DX, DY, type FolkDef, type QuestDef, type SceneryDef, type SceneryKind 
 import { SCENERY_CATALOG } from './catalog';
 import { setTiles } from './digging';
 import { isFloorChar, isValidFloorTile, mapSize, takenTiles } from './grid';
-import { SCENERY_MAX } from './types';
+import { SCENERY_MAX } from '../../src/scenario/pack';
 
 // ---------------------------------------------------------------- villagers
 

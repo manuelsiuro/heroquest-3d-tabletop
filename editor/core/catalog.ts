@@ -44,7 +44,8 @@ import {
 import { BIOME_DEFS } from '../../src/render/biomes';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
-import type { DoorPreset, LocaleText } from './types';
+import type { DoorPreset } from './types';
+import type { LocaleText } from '../../src/scenario/pack';
 
 export interface BiomeMeta {
   id: Biome;

@@ -1,7 +1,7 @@
 // Prints the bot's win rate and average rounds per quest.
 // Usage: npx tsx scripts/winrates.ts [seeds=100] [questId]
 import { QUESTS } from '../src/content/quests';
-import { measureQuest } from '../tests/bot';
+import { measureQuest } from '../bot/bot';
 
 const seeds = Number(process.argv[2] ?? 100);
 for (const q of QUESTS) {

@@ -1,6 +1,6 @@
 // Plays campaigns away from the page (./campaignRunner.ts): one message in, one campaign out.
 
-import type { ScenarioPack } from '../core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 import { playCampaign, type CampaignOptions, type CampaignRun } from './campaignSimulator';
 
 export interface Job {

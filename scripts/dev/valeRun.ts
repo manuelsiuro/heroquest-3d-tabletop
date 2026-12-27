@@ -1,10 +1,10 @@
-// How the vale's quests and the ambushes on its roads go for the test bot (tests/bot.ts) with the kits
+// How the vale's quests and the ambushes on its roads go for the test bot (bot/bot.ts) with the kits
 // of a company as far on: wins, heroes lost a run, falls a run (helped up or not), rounds.
 // Usage: npx tsx scripts/dev/valeRun.ts [seeds=40] [level…] [--only=<part of an id or kind>]
 // (no level: each quest's own, and ambushes at 1, 3, 6 and 9)
 import { placeQuestId, type Wild, WILD_KINDS, wildId, WILDS } from '../../src/content/world/ids';
 import { WORLD_QUESTS } from '../../src/content/world/quests';
-import { kitFor, playQuest } from '../../tests/bot';
+import { kitFor, playQuest } from '../../bot/bot';
 
 const args = process.argv.slice(2);
 const only = args.find((a) => a.startsWith('--only='))?.slice('--only='.length) ?? '';

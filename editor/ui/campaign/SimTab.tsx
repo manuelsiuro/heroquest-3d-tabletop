@@ -5,7 +5,7 @@ import { MONSTER_CATALOG } from '../../core/catalog';
 import { setLevel } from '../../core/chapters';
 import { chapterTitle } from '../../core/conditions';
 import { AnswersField } from './AnswersField';
-import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../../core/types';
+import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { playsTheSame, tune, type CampaignReport } from '../../runtime/campaignSimulator';
 import { EdIcon } from '../icons';
 import { ChapterChart } from './ChapterChart';

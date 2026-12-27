@@ -1,8 +1,8 @@
 // A scenario from a file of the device: read and checked first, shown, and only then kept.
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ScenarioPack } from '../../../editor/core/types';
-import { keepPack, PACK_FILE_MAX, readPackFile } from '../../content/customScenarios';
+import type { ScenarioPack } from '../../scenario/pack';
+import { keepPack, PACK_FILE_MAX, readPackFile } from '../../scenario/customScenarios';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';

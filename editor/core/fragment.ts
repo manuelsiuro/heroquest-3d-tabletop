@@ -10,10 +10,11 @@ import { cheapestWay, clearArea, digWay, doorFits, edgeKey, regionAt, setTiles }
 import { ensureUniqueId, isRoomChar, mapSize, nextFreeRoomLetter, pruneUnusedThemes } from './grid';
 import { ALL_ROWS, boxOf, inArea, KINDS, mirrored, nameOf, quarterTurn, rebuild, refKey, refTo, relink, shiftBy, standing, trimmed, turnMap, type Tile } from './objects';
 import { freeFolk } from './places';
-import { isRaw, readQuest } from './questSchema';
+import { isRaw, readQuest } from '../../src/scenario/questSchema';
 import { boundsOf, objectsOf, selectionOf, spanChasms } from './selecting';
 import { clearTerrainOnTiles, compressTerrainRects, terrainMapFromQuest } from './terrain';
-import type { DoorSide, LocaleText, ObjectKind, ObjectRef, ScenarioChapter, Selection } from './types';
+import type { DoorSide, ObjectKind, ObjectRef, Selection } from './types';
+import type { LocaleText, ScenarioChapter } from '../../src/scenario/pack';
 
 const TEXTS = ['bosses', 'relics', 'messages', 'captives', 'champions', 'talks'] as const;
 type TextTable = (typeof TEXTS)[number];

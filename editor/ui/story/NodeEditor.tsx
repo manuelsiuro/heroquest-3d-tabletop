@@ -9,7 +9,7 @@ import {
   patchNode, patchReply, renameNode, renameReply, replyIdError, replyKey, saidKey, setTalkText, talkText,
 } from '../../core/talks';
 import type { FactChoice } from '../../core/conditions';
-import type { ScenarioChapter } from '../../core/types';
+import type { ScenarioChapter } from '../../../src/scenario/pack';
 import { EdIcon, type EdIconName } from '../icons';
 import { ItemCounter, NameField, OptionalNumberField } from '../inspector/fields';
 import { ConditionFields, FactList } from './FactFields';

@@ -1,16 +1,16 @@
-// The bot plays the whole campaign in order with one kept party, as a player would (tests/bot.ts,
-// tests/botCamp.ts): lost quests are tried again, and between two quests it dresses, sells and buys.
+// The bot plays the whole campaign in order with one kept party, as a player would (bot/bot.ts,
+// bot/botCamp.ts): lost quests are tried again, and between two quests it dresses, sells and buys.
 // Prints, for each quest, how it went and what the company held as it set out.
 // Usage: npx tsx scripts/campaignRun.ts [campaigns=20] [--kits]
-// --kits: writes what the first campaigns' companies held into tests/kits.json, the kits quests are measured with,
+// --kits: writes what the first campaigns' companies held into bot/kits.json, the kits quests are measured with,
 // and the first one's into src/content/companies.json, those a scenario's own company sets out with.
 import { writeFileSync } from 'node:fs';
 import { tierOf } from '../src/content/bestiary/haunting';
 import { QUESTS } from '../src/content/quests';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../src/engine/campaign';
 import type { PartyHero } from '../src/engine/types';
-import { betweenQuests, findsOf, noLog } from '../tests/botCamp';
-import { playQuest } from '../tests/bot';
+import { betweenQuests, findsOf, noLog } from '../bot/botCamp';
+import { playQuest } from '../bot/bot';
 
 /** Tries at one quest before a campaign is given up. */
 const TRIES = 12;
@@ -90,6 +90,6 @@ if (process.argv.includes('--kits')) {
   // by quest order (one more: the campaign won), then by campaign
   const kits = [...QUESTS, null].map((_, i) => parties.slice(0, KITS).map((c) => c[i]));
   const written = (list: unknown[], pad: string) => list.map((x) => `${pad}${JSON.stringify(x)}`).join(',\n');
-  writeFileSync(new URL('../tests/kits.json', import.meta.url), `[\n${kits.map((k) => ` [\n${written(k, '  ')}\n ]`).join(',\n')}\n]\n`);
+  writeFileSync(new URL('../bot/kits.json', import.meta.url), `[\n${kits.map((k) => ` [\n${written(k, '  ')}\n ]`).join(',\n')}\n]\n`);
   writeFileSync(new URL('../src/content/companies.json', import.meta.url), `[\n${written(kits.map((k) => k[0]), ' ')}\n]\n`);
 }

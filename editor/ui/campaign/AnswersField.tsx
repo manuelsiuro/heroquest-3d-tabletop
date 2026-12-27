@@ -1,7 +1,7 @@
 // The answers a company gives in the conversations on its way: the bot does not talk.
 
 import { knownFacts } from '../../core/facts';
-import type { ScenarioPack } from '../../core/types';
+import type { ScenarioPack } from '../../../src/scenario/pack';
 
 /** `end`: only what is said before this chapter. */
 export function AnswersField({ pack, end, said, onSaid }: { pack: ScenarioPack; end?: number; said: string[]; onSaid(said: string[]): void }) {

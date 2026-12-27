@@ -4,7 +4,8 @@ import { shapeMask } from '../../src/content/delve/roomShapes';
 import { furnitureTiles } from '../../src/engine/board';
 import { DX, DY, type QuestDef, type RoomShape, type Theme } from '../../src/engine/types';
 import { shiftBy, turnMap, type Turn } from './objects';
-import { MAP_MAX, type PaintTarget, type ResizeAnchorOpt, type ScenarioChapter, type ScenarioPack } from './types';
+import { type PaintTarget, type ResizeAnchorOpt } from './types';
+import { MAP_MAX, type ScenarioChapter, type ScenarioPack } from '../../src/scenario/pack';
 
 const ROOM_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 

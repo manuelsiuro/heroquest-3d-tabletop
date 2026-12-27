@@ -5,7 +5,7 @@ import { FOLK_IDS, folkFigure, type FolkId } from '../../../src/content/world/fo
 import { factChoices } from '../../core/conditions';
 import { addNode, applyDraft, BLANK, deleteTalk, diagnoseTalks, folkLabel, gameText, nodesOf, setFolkName, type TalkDraft, talkText, valeDraft, withoutUnmet } from '../../core/talks';
 import { TALK_TEMPLATES } from '../../core/talkTemplates';
-import type { ScenarioChapter, ScenarioPack } from '../../core/types';
+import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
 import { CheckField } from '../inspector/fields';
 import { LocalePair } from './LocalePair';

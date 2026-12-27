@@ -2,20 +2,20 @@
 // how it is saved, and what a file somebody made may do.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextChapter } from '../editor/core/campaign';
-import { parseScenario } from '../editor/core/parseScenario';
-import { EDITOR_KEYS } from '../editor/core/storage';
-import type { ScenarioPack } from '../editor/core/types';
+import { nextChapter } from '../src/scenario/nextChapter';
+import { parseScenario } from '../src/scenario/parseScenario';
+import { LIBRARY_KEYS } from '../src/scenario/library';
+import type { ScenarioPack } from '../src/scenario/pack';
 import companies from '../src/content/companies.json';
-import { activateCustomScenario, deactivateCustomScenario, faultsOf, isPackId, keepPack, listScenarios, PACK_FILE_MAX, readPackFile } from '../src/content/customScenarios';
+import { activateCustomScenario, deactivateCustomScenario, faultsOf, isPackId, keepPack, listScenarios, PACK_FILE_MAX, readPackFile } from '../src/scenario/customScenarios';
 import { questById } from '../src/content/quests';
 import { learners, newCampaign } from '../src/engine/campaign';
-import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, newRun, onPack, packPrint, pastOf, type ScenarioRun } from '../src/engine/scenario';
+import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, newRun, onPack, packPrint, pastOf, type ScenarioRun } from '../src/scenario/run';
 import { createGame, freshParty } from '../src/engine/state';
 import type { FolkDef, GameState, PartyHero } from '../src/engine/types';
 import * as st from '../src/game/storage';
 import { t } from '../src/i18n';
-import { kitFor } from './bot';
+import { kitFor } from '../bot/bot';
 import { memoryStorage } from './helpers';
 
 const FILE = readFileSync(new URL('./fixtures/three-mills.json', import.meta.url), 'utf8');
@@ -251,14 +251,14 @@ describe('a file from the device', () => {
   });
 
   it('would take the place of a draft too, though the list leaves it out', () => {
-    localStorage.setItem(EDITOR_KEYS.library, JSON.stringify([mills((p) => p.chapters.forEach((c) => delete c.quest.exit))]));
+    localStorage.setItem(LIBRARY_KEYS.library, JSON.stringify([mills((p) => p.chapters.forEach((c) => delete c.quest.exit))]));
     expect(listScenarios().some((x) => x.pack.id === 'three_mills')).toBe(false);
     expect(isPackId('three_mills')).toBe(true);
     expect(isPackId('other')).toBe(false);
   });
 
   it('one with a broken chapter is shown with its fault', () => {
-    localStorage.setItem(EDITOR_KEYS.library, JSON.stringify([mills((p) => delete p.chapters[2].quest.exit)]));
+    localStorage.setItem(LIBRARY_KEYS.library, JSON.stringify([mills((p) => delete p.chapters[2].quest.exit)]));
     expect(listScenarios().find((x) => x.pack.id === 'three_mills')!.faults).toEqual([{ chapter: 2, why: 'broken' }]);
   });
 

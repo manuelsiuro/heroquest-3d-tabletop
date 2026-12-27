@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { QUESTS, questById } from '../../src/content/quests';
-import { kitFor, playQuest } from '../../tests/bot';
+import { kitFor, playQuest } from '../../bot/bot';
 
 const SEEDS = 40;
 const all = createHash('sha256');

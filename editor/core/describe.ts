@@ -2,7 +2,7 @@
 // history, whoever made it.
 
 import { ALL_ROWS, rebuild } from './objects';
-import type { ScenarioChapter, ScenarioPack } from './types';
+import type { ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import type { QuestDef } from '../../src/engine/types';
 
 const some = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);

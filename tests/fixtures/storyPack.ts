@@ -1,7 +1,7 @@
 // A scenario of two chapters with people of its own to talk to: a ferryman who asks for a fare, and
 // remembers in the second chapter whether he had it.
 import { createBlankChapter, createBlankScenario } from '../../editor/core/grid';
-import type { ScenarioPack } from '../../editor/core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 
 const both = (en: string, fr: string) => ({ en, fr });
 

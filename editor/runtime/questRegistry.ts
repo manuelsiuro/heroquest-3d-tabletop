@@ -5,8 +5,8 @@ import { registerCustomQuest, unregisterCustomQuest } from '../../src/content/qu
 import type { QuestDef } from '../../src/engine/types';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
-import { chapterTexts } from '../core/chapterTexts';
-import type { ScenarioChapter } from '../core/types';
+import { chapterTexts } from '../../src/scenario/chapterTexts';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 
 export interface RegisteredQuest {
   questId: string;

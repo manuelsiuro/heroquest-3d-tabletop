@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createHistory, jumpHistory, pushHistory, redoHistory, resetCoalesce, undoHistory, type History } from '../core/history';
-import type { ScenarioChapter, ScenarioPack } from '../core/types';
+import type { ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 export function usePackHistory(initial: () => ScenarioPack) {
   const [hist, setHist] = useState(() => createHistory(initial()));

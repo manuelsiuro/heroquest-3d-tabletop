@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { BLANK, gameText } from '../../core/talks';
 import { hasBoss, usedKeys } from '../../core/textTable';
-import type { LocaleText, PartyPreset, ScenarioChapter, ScenarioPack, StoryPlace } from '../../core/types';
+import type { StoryPlace } from '../../core/types';
+import type { LocaleText, PartyPreset, ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
 import { LocalePair } from '../story/LocalePair';
 import { TextField } from './fields';

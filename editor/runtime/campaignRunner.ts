@@ -1,6 +1,6 @@
 // Many simulated campaigns at once, in Web Workers; on the page itself, one at a time, where there are none.
 
-import type { ScenarioPack } from '../core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 import { playCampaign, type CampaignOptions, type CampaignRun } from './campaignSimulator';
 import type { Answer, Job } from './campaignWorker';
 

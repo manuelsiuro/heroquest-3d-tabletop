@@ -15,7 +15,7 @@ import { LANGS, setLang, t } from '../src/i18n';
 import { linesFor } from '../src/ui/chronicle';
 import { objectiveProgress } from '../src/ui/objective';
 import { questT, questText } from '../src/ui/text';
-import { kitFor, playQuest } from './bot';
+import { kitFor, playQuest } from '../bot/bot';
 import { ok, place } from './helpers';
 
 /** The n-th ambush of a kind on a land. */

@@ -1,7 +1,8 @@
 // The campaign as a whole, over the map editor: its chapters, its curves, its simulation and the check before it is published.
 
 import { useEffect, useMemo, useRef } from 'react';
-import type { EditorIssue, ScenarioChapter, ScenarioPack } from '../../core/types';
+import type { EditorIssue } from '../../core/types';
+import type { ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { diagnoseChapter } from '../../core/validate';
 import { EdIcon, type EdIconName } from '../icons';
 import type { ChapterActions } from '../inspector/ScenarioTab';

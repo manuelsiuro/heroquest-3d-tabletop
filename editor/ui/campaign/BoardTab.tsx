@@ -5,7 +5,7 @@ import { BIOME_CATALOG, OBJECTIVE_CATALOG } from '../../core/catalog';
 import { campaignOf, levelsByPosition, setCondition, setLevel, TOP_LEVEL } from '../../core/chapters';
 import { chapterTitle, checkConditions, factLabel, type ConditionCheck } from '../../core/conditions';
 import { chapterStats } from '../../core/stats';
-import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../core/types';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../../src/scenario/pack';
 import { diagnoseChapter } from '../../core/validate';
 import { EdIcon } from '../icons';
 import type { ChapterActions } from '../inspector/ScenarioTab';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../../src/content/quests';
 import { WORLD_QUESTS } from '../../src/content/world/quests';
 import { rng } from '../../src/lib/math';
-import { getBundledScenarios } from '../../editor/core/bundledScenarios';
+import { getBundledScenarios } from '../../src/scenario/bundled';
 import { castOf } from '../../editor/core/cast';
 import {
   exportAsciiOverview,
@@ -16,7 +16,7 @@ import {
 import { createBlankChapter, createBlankQuest } from '../../editor/core/grid';
 import { addSidequest, addTrigger, placeChest, placeMonster, placePiece, placeTrader, updateDoor } from '../../editor/core/ops';
 import { PLACE_TEMPLATES } from '../../editor/core/placeTemplates';
-import type { ScenarioChapter } from '../../editor/core/types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 import { computeReachability, diagnoseChapter } from '../../editor/core/validate';
 
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;

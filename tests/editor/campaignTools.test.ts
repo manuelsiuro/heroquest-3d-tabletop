@@ -2,20 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../../src/content/quests';
 import { createGame } from '../../src/engine/state';
 import type { FolkDef } from '../../src/engine/types';
-import { BUNDLED_SCENARIOS } from '../../editor/core/bundledScenarios';
-import { nextChapter } from '../../editor/core/campaign';
+import { BUNDLED_SCENARIOS } from '../../src/scenario/bundled';
+import { nextChapter } from '../../src/scenario/nextChapter';
 import { addChapter, chapterAfterStep, deleteChapter, duplicateChapter, levelsByPosition, loadChapter, moveChapter, questIdError, renameQuest, setCondition, setLevel } from '../../editor/core/chapters';
 import { checkConditions, factChoices, pathOf } from '../../editor/core/conditions';
 import { factName, factsBefore, knownFacts } from '../../editor/core/facts';
 import { createBlankChapter } from '../../editor/core/grid';
 import { preflight } from '../../editor/core/preflight';
 import { chapterStats, goalDistance, packStats } from '../../editor/core/stats';
-import type { ScenarioChapter, ScenarioPack } from '../../editor/core/types';
+import type { ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { campaignReport, playCampaign, playsTheSame, tune, type CampaignOptions, type ChapterReport } from '../../editor/runtime/campaignSimulator';
 import { startingAt } from '../../editor/runtime/playtestRun';
 import { runBalanceSimulation } from '../../editor/runtime/simulator';
 import { byRoom, noTrace, traceGame } from '../../editor/runtime/trace';
-import { kitFor, playQuest } from '../bot';
+import { kitFor, playQuest } from '../../bot/bot';
 
 /** The first `n` bundled scenarios as one pack. */
 const bundled = (n: number): ScenarioPack => ({ ...BUNDLED_SCENARIOS[0], id: 'tour', chapters: BUNDLED_SCENARIOS.slice(0, n).map((p) => structuredClone(p.chapters[0])) });

@@ -18,7 +18,7 @@ import {
 } from '../core/codec';
 import { createBlankChapter } from '../core/grid';
 import { PLACE_TEMPLATES } from '../core/placeTemplates';
-import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
+import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { runBalanceSimulation, type SimulationReport } from '../runtime/simulator';
 import type { Trace } from '../runtime/trace';
 import { downloadText } from './download';
@@ -553,7 +553,7 @@ export function BalanceModal({
       }
     >
       <div style={{ fontSize: '0.75rem', color: 'var(--ed-text-2)' }}>
-        Plays this chapter headlessly using the game’s official AI bot (<code>tests/bot.ts</code>) across multiple seeds to gauge win rate, lethality, and pacing.
+        Plays this chapter headlessly using the game’s official AI bot (<code>bot/bot.ts</code>) across multiple seeds to gauge win rate, lethality, and pacing.
       </div>
       <div className="ed-field-row" style={{ gridTemplateColumns: '1.6fr 1fr 0.8fr 0.9fr' }}>
         <label className="ed-field">

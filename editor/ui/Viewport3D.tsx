@@ -17,7 +17,8 @@ import { tileToWorld } from '../../src/render/scene/tiles';
 import { FOLK_CATALOG, TRADER_CATALOG } from '../core/catalog';
 import { folkLabel } from '../core/talks';
 import { asWritten } from '../core/cast';
-import type { ScenarioChapter, Selection } from '../core/types';
+import type { Selection } from '../core/types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 import { registerEditorQuest, type RegisteredQuest } from '../runtime/questRegistry';
 import { EdIcon } from './icons';
 

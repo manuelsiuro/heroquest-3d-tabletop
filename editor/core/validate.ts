@@ -15,8 +15,9 @@ import { diagnoseTalks } from './talks';
 import { factsBefore } from './facts';
 import { settleScenery, updateFolk } from './places';
 import { clearTerrainOnTiles, terrainMapFromQuest } from './terrain';
-import { chapterTexts, isBlank, mapTexts } from './chapterTexts';
-import type { EditorIssue, LocaleText, QuickFixId, ScenarioChapter, ScenarioPack, Selection } from './types';
+import { chapterTexts, isBlank, mapTexts } from '../../src/scenario/chapterTexts';
+import type { EditorIssue, QuickFixId, Selection } from './types';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 const CAMPAIGN_QUEST_IDS = new Set(QUESTS.map((q) => q.id));
 

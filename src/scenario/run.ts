@@ -1,13 +1,13 @@
 // A pack of the level editor played as a campaign of its own: its company, what it did and what comes
 // next. The player's campaign, book and deeds know nothing of it. Quest ids are the author's here;
-// the game may play a chapter under another (content/customScenarios.ts).
+// the game may play a chapter under another (scenario/customScenarios.ts).
 
-import { nextChapter } from '../../editor/core/campaign';
-import type { LocaleText, ScenarioPack } from '../../editor/core/types';
+import { nextChapter } from './nextChapter';
+import type { LocaleText, ScenarioPack } from './pack';
 import { BLESSING_IDS, type BlessingId } from '../content/blessings';
 import { hashStr } from '../lib/math';
-import { finishQuest, newCampaign, pendingOffer, type Campaign } from './campaign';
-import type { Difficulty, GameState, PartyHero } from './types';
+import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../engine/campaign';
+import type { Difficulty, GameState, PartyHero } from '../engine/types';
 
 /** A chapter won, for the summary at the end. */
 export interface ChapterTale {

@@ -1,4 +1,4 @@
-// Nobody ends up where nobody can stand, nor two on one tile: found by the random player (tests/fuzz.ts).
+// Nobody ends up where nobody can stand, nor two on one tile: found by the random player (bot/fuzz.ts).
 import { describe, expect, it } from 'vitest';
 import { questById } from '../src/content/quests';
 import { boardOfState, reachable, standable } from '../src/engine/queries';
@@ -6,8 +6,8 @@ import { step } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';
 import { enterRoom, eruptVents } from '../src/engine/tide';
 import type { GameState, HeroClass } from '../src/engine/types';
-import { kitFor } from './bot';
-import { flaws } from './fuzz';
+import { kitFor } from '../bot/bot';
+import { flaws } from '../bot/fuzz';
 import { ASHGATE } from './fixtures/quests';
 import { hero, ok, of, place, revive, run, sandbox, tile } from './helpers';
 

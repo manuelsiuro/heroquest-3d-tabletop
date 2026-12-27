@@ -3,8 +3,8 @@ import { tierOf } from '../src/content/bestiary/haunting';
 import { QUESTS } from '../src/content/quests';
 import { TRADE } from '../src/content/traders';
 import type { PartyHero } from '../src/engine/types';
-import { KITS, kitFor, measureQuest, playQuest } from './bot';
-import { findsOf } from './botCamp';
+import { KITS, kitFor, measureQuest, playQuest } from '../bot/bot';
+import { findsOf } from '../bot/botCamp';
 
 /** (a multiple of the kits kept: each plays as often as the others) */
 const SEEDS = 36;
@@ -35,7 +35,7 @@ describe('every quest is winnable and the curve rises', () => {
   });
 });
 
-describe('what a company holds as the campaign goes on (tests/kits.json)', () => {
+describe('what a company holds as the campaign goes on (bot/kits.json)', () => {
   const mean = (kits: PartyHero[][], of: (party: PartyHero[]) => number) => kits.reduce((n, p) => n + of(p), 0) / kits.length;
   const worn = (p: PartyHero[]) => findsOf(p).worn.length / p.length;
   const best = (p: PartyHero[]) => findsOf(p).worn.filter((id) => tierOf(id) >= 4).length / p.length;

@@ -23,7 +23,7 @@ npm run dev        # http://localhost:5291; the dev dashboard is at /dev/, the l
 npm test           # Vitest: engine, content, campaign, balance bot, i18n, storage, models, editor
 npm run typecheck  # tsc over src, editor, dev, tests and scripts
 npm run deadcode   # knip: unused files, exports and dependencies (should print nothing)
-npm run cycles     # import cycles between modules (CI fails on any)
+npm run cycles     # import cycles between modules, and what each folder may import (CI fails on any fault)
 npm run fuzz       # a random player: any legal action, game after game, and what must hold after each
 npm run rules:hash # fingerprint of the rules (the bot plays every quest; compare before and after)
 npm run build      # type-check + production build (with the offline service worker)
@@ -40,8 +40,9 @@ npm run delve:wins # the bot's win rates on generated floors
 
 | Folder | What it holds |
 | --- | --- |
-| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign (`scenario.ts`: one made in the level editor) and quest validation. No React, Three.js or DOM. |
-| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `customScenarios` (the editor's scenarios in the game: registered while they are played), `companies.json` (the companies they set out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
+| `src/engine` | The rules: a pure, deterministic reducer `step(state, action) → {state, events}` (`reducer.ts` dispatches; `ctx.ts` is what every rule gets; `combat`, `effects` (spells and belt items), `world` (sight, terrain, steps, Ash Tide changes), `doors` (opening, keys, bashing, seals, secrets, searching), `loot`, `chests` (opening a chest of any kind), `spawn`, `party`, `outcome` (winning, losing, `holdingWin`), `tide` (Ash Tide and event cards), `collapse`, and the Deep Vaults' `growth` (XP and levels), `sidequest`, `foeWays` (the later monsters' ways) hold the rules; their layer order is in `ctx.ts`'s first comment), `clone.ts` (the state copy), `casting.ts` (what each game of a quest draws), `gear` (plain gear), `market` and `trade` (buying and selling, at the camp and on the map), `finds/` (finds worn, used, handed over) and `traits/` (the creatures' ways), `devOps.ts` (the dev drawer's cheats, through the same reducer), `queries.ts` (read-only questions the UI asks too), seeded RNG, board, line of sight, paths, monster AI, campaign and quest validation. No React, Three.js or DOM. |
+| `src/content` | Heroes, monsters (and their ways' numbers, `BEHAVIOUR`), spells, items, treasure cards, events, traps, terrain and the ten quests (`quests/<id>.ts`, ASCII maps), `depth` (how deep a quest plays), `traders`, `chests`, `finds/` and `bestiary/` (the rules of the 243 finds and 283 creatures), `catalogue/` (their names), `companies.json` (the companies a scenario sets out with); the Deep Vaults' numbers (`doors`, `growth`, `sidequests`) and their generator, `delve/` (`spec` sizes, ids, streams and the `DELVE` numbers, `generate`, `roomShapes`, `enemies`, `sidequests`, `loot`, `doors`, `grid` the helpers they share). Every rule number lives here, and the texts take their numbers from it. |
+| `src/scenario` | Scenarios, what the level editor writes and the game plays: `pack.ts` (the shape of a pack), `parseScenario` and `questSchema` (the checks on a file), `library` (the packs kept in the browser), `bundled` (the ten that come with the game), `chapterTexts`, `nextChapter`, `customScenarios` (registers a pack's quests and texts while it is played), `run` (its campaign: company, camp, facts). |
 | `src/lib` | `math.ts`: small pure helpers shared by every layer (clamp, easing, seeded random, hashes, value noise). |
 | `src/i18n` | `en.ts` defines every key; `fr.ts` must cover all of them (tested). `t()`, plurals, keyboard labels. |
 | `src/game` | Storage (versioned, never throws), settings, audio (`audio.ts` for effects, `soundscape.ts` for the synth background, `music.ts` for the generated music loops, `voice.ts` for the texts read aloud). |
@@ -57,9 +58,10 @@ npm run delve:wins # the bot's win rates on generated floors
 | `public/voice` | The spoken lines (`<language>/<text key>.ogg`) and `manifest.json`, which names them. |
 | `src/ui` | React screens and HUD (see Interface); the chronicle stores translatable references, not strings. `screens/game/` holds the game screen's hooks and pure helpers (picking, target modes), `market/` the camp's stalls, `hud/keys.ts` the one key table, `contentText.ts` every rule text built from content numbers. |
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
-| `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build, but for the few modules of `core/` the game plays scenarios with (the bundled ones, the checks on a file, the next chapter, the text keys). |
-| `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
+| `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build: what it shares with the game is in `src/scenario`. |
+| `bot` | The scripted players of the tests, the balance scripts and the editor's simulator: `bot.ts` plays a quest, `botCamp.ts` trades and dresses between two, `fuzz.ts` takes any legal action; `kits.json` what companies hold as a campaign goes on. |
+| `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 ## Where to add things
@@ -86,12 +88,12 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A delve chest kind or a loot table | `CHEST_KINDS` (`engine/types.ts`), `CHEST_LOOT`, `CHEST_KINDS_OF` and the depth tables (`content/chests.ts`), its opening in `engine/chests.ts` | `render/models/treasure.ts`, `log.open.<kind>` texts |
 | A rarer belt item or a valuable | as any belt item, and `RARE_BELT_ITEMS` (`content/items.ts`); `VALUABLE_GOLD` (`content/chests.ts`) | `RARE_ITEM_MODELS` (`render/models/treasure.ts`), a picture in `blender/items.py`'s `DELVE` list, texts |
 | A depths monster or a variant | a `MONSTERS` row with `deep: true` (and `base` for a variant that wears another kind's figure), its rule in `engine/foeWays.ts` (and, if it moves someone, its landing in `eventful` there), its chances in `content/delve/upgrades.ts`; a champion kind in `championTypes` (`content/sidequests.ts`, never one that rises) | a figure, or a `VARIANT_LOOKS` row (`render/models/variants.ts`) for a variant; `monster.<id>.*` texts |
-| A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`tests/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
+| A side quest kind | `SIDEQUEST_KINDS` (`engine/types.ts`), its placing in `PLACE` (`content/delve/sidequests.ts`), its numbers, reward and XP in `content/sidequests.ts`, its rules in `engine/sidequest.ts` (and its tile in `sidequestSpot`), its checks in `sidequestErrors` (`engine/validate.ts`), the bot's way to it in `sideGoal` and `tour` (`bot/bot.ts`) | `ui/sidequests.ts`, `render/anim/sidequest.ts`, `side.<kind>.*` texts |
 | Experience, a level or a talent | every number in `content/growth.ts` (`XP`, `XP_FOR_LEVEL`, `CLASS_TALENTS`, `TALENT`, `FOE_MATCH`); a new reason in `XpReason` (`engine/types.ts`) and a `gainXp` call where it happens | `talent.<id>.*` texts, `ui/hud/Growth.tsx` |
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its case in `draft` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
-| An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `tests/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
+| An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `bot/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), or a quest's own `talks`, which stand in for them there (`talksOf`, `engine/talk.ts`), where they stand in the quest's `folk` (with `when`, only once those quests are won; in a scenario, any fact of the chapters before), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -565,7 +567,7 @@ nearby); **rune-sealed doors** open only from their rune stone elsewhere (both g
 colour once seen; breaking the seal pushes the tide back); **secret rooms** off a room, behind a
 secret door, an **illusory wall** (found by a search, then walked through) or a hidden passage
 opened by a **sconce** a search finds; some secret doors show cracks or a draught. The bot
-(`tests/bot.ts`) fetches keys, works switches and breaks doors down. Models in
+(`bot/bot.ts`) fetches keys, works switches and breaks doors down. Models in
 `render/models/doorworks.ts` (on the Set pieces page); the developer drawer's doors section gives
 keys, opens every door, reveals every secret and lists which switch opens which door.
 
@@ -655,7 +657,7 @@ progress (`ui/hud/Sidequests.tsx`), the level map marks them once seen, the brie
 and Results tell them, and the developer drawer's *Side quests* section completes or fails one, moves
 a hero next to it, or starts a new floor carrying the kinds asked for.
 
-The bot (`tests/bot.ts`, `sideGoal`) plans the open side quests as one route on to the main goal
+The bot (`bot/bot.ts`, `sideGoal`) plans the open side quests as one route on to the main goal
 (the stair, or the last floor's master): every place to go (the captive, the relic's chest or the
 secret door to search by, each brazier still dark, the vault's chest, the champion) is ordered by
 walking distance (`tour`: planning costs from each place, kept a few rounds while no door changes),
@@ -742,7 +744,7 @@ written quests never see it (the rules fingerprint is unchanged). The depths ans
 company's strength (`matchFoes`, at the start of every round, `FOE_MATCH`): a foe not met yet
 (unaware, on ground nobody has seen) gains 1 Body for each level of the living heroes' mean level
 above 1, at most 2; a foe already met never changes. The bot takes a talent when one
-is offered, else its class's stats in turn (`botGain`, `tests/bot.ts`).
+is offered, else its class's stats in turn (`botGain`, `bot/bot.ts`).
 The depths also answer the finds a company brings (`DELVE_ANSWER`, `content/elites.ts`, applied by
 `castQuest`): the more slots its heroes can fill, worn or carried, the more foes and the harder.
 `npx tsx scripts/dev/delveRun.ts [size] [floors] [seeds] [quests won] [rounds]` plays whole runs with
@@ -757,13 +759,13 @@ objective, reward and validation result.
 `npx tsx scripts/winrates.ts [seeds] [questId]` reports bot win rates, rounds and deaths per quest.
 `tests/balance.test.ts` has the bot win every quest often enough (the final one at least 40%
 of the time) and checks that difficulty rises across the ten. The heroes' kits (`kitFor` in
-`tests/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
+`bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
 [campaigns] [--kits]` plays the whole campaign with one kept company, finds and trade included,
-prints a table per quest, and with `--kits` writes `tests/kits.json` and `src/content/companies.json` anew (do so after changing
+prints a table per quest, and with `--kits` writes `bot/kits.json` and `src/content/companies.json` anew (do so after changing
 rewards, prices or foes). The ordinary foes harden with the quest's order (`HARDENED`,
 `content/elites.ts`).
 The level editor's simulation plays a scenario's chapters the same way (`editor/runtime/campaignSimulator.ts`),
-by the rules of `engine/scenario.ts` between them.
+by the rules of `src/scenario/run.ts` between them.
 
 In a dev build the game screen exposes `window.__world`, `window.__state()` and `window.__win()` for debugging in the console.
 
@@ -921,7 +923,7 @@ whole of it with one company, and checks it before it is shared; its story works
 villagers' conversations and every text in both languages. The ten bundled
 scenarios and any playable one saved in the editor are on the title screen under Custom scenarios,
 apart from the campaign's save. A scenario of several chapters is played as a campaign with a company of
-its own (`src/engine/scenario.ts` on top of `finishQuest`; the next chapter: `editor/core/campaign.ts`;
+its own (`src/scenario/run.ts` on top of `finishQuest`; the next chapter: `src/scenario/nextChapter.ts`;
 the screens: `src/ui/screens/ScenarioPlay.tsx` and `src/ui/scenario/`), saved for each pack under
 `ashenvaults.scenario.<pack id>` and `ashenvaults.scenarioQuest.<pack id>`. The same screen imports a
 scenario's `.json` (`src/ui/scenario/ImportPack.tsx`, at most 2 MB), so the live site plays what the editor

@@ -4,7 +4,8 @@ import { useState } from 'react';
 import type { QuestDef } from '../../../src/engine/types';
 import { autoCropMap, mapSize, pruneUnusedThemes, resizeMap, shiftMap } from '../../core/grid';
 import { countObjects } from '../../core/objects';
-import { MAP_MAX, type ResizeAnchorOpt } from '../../core/types';
+import { type ResizeAnchorOpt } from '../../core/types';
+import { MAP_MAX } from '../../../src/scenario/pack';
 import { NumberField, type EditQuest } from './fields';
 
 type Anchor = ResizeAnchorOpt['anchor'];

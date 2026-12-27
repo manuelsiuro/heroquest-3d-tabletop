@@ -5,7 +5,7 @@ import { finishQuest, newCampaign, unlockedQuests } from '../src/engine/campaign
 import { buy, canBuy } from '../src/engine/gear';
 import { createGame } from '../src/engine/state';
 import { SITES } from '../src/render/menuStages';
-import { playQuest } from './bot';
+import { playQuest } from '../bot/bot';
 
 describe('campaign', () => {
   it('unlocks quests one at a time', () => {

@@ -11,7 +11,8 @@ import { rotateFurniture } from '../core/ops';
 import { rotateScenery } from '../core/places';
 import { allAlike, boundsOf, clearObjects, moveObjects, objectsIn, objectsInRoom, objectsOf, objectsWhere, removeSelected, selectionOf, turnArea, turnedArea } from '../core/selecting';
 import { takeSnapshot } from '../core/snapshots';
-import type { Area, LayerFlags, ObjectKind, ScenarioChapter, ScenarioPack, Selection, ToolId, ToolOptions } from '../core/types';
+import type { Area, LayerFlags, ObjectKind, Selection, ToolId, ToolOptions } from '../core/types';
+import type { ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import type { BlueprintHandle, MapWork } from './BlueprintCanvas';
 
 interface StudioDeps {

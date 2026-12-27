@@ -14,7 +14,7 @@ import { eraseAtTile, placeMonster, placePiece, toggleOrPlaceDoor, updatePiece }
 import { outline } from '../../editor/core/outline';
 import { presentIn, replaceType } from '../../editor/core/replace';
 import { allAlike, moveObjects, objectsIn, objectsInRoom, removeObjects, renameObject, selectionOf, toggled, turnArea } from '../../editor/core/selecting';
-import type { ScenarioChapter } from '../../editor/core/types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 import { storyPack } from '../fixtures/storyPack';
 
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;

@@ -11,10 +11,10 @@ import type { MonsterType, PieceType, QuestDef, SceneryKind, Terrain } from '../
 import { validateQuest } from '../../src/engine/validate';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
-import { chapterTexts } from './chapterTexts';
+import { chapterTexts } from '../../src/scenario/chapterTexts';
 import { conditionText } from './places';
 import { applyDraft, valeDraft, withoutUnmet } from './talks';
-import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 const IDENT_RE = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
 
@@ -212,7 +212,7 @@ export function serializeScenario(pack: ScenarioPack): string {
   return JSON.stringify(pack, null, 2);
 }
 
-export { parseScenario, parseScenarioObject } from './parseScenario';
+export { parseScenario, parseScenarioObject } from '../../src/scenario/parseScenario';
 
 function lookup(table: Record<string, string>, key: string): string {
   return table[key] ?? '';

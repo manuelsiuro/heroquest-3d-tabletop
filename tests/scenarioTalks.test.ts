@@ -1,8 +1,8 @@
 // A scenario's own conversations, boss line and words of victory, as the game plays them.
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ScenarioPack } from '../editor/core/types';
+import type { ScenarioPack } from '../src/scenario/pack';
 import { registerEditorQuest } from '../editor/runtime/questRegistry';
-import { activateCustomScenario, deactivateCustomScenario } from '../src/content/customScenarios';
+import { activateCustomScenario, deactivateCustomScenario } from '../src/scenario/customScenarios';
 import { questById } from '../src/content/quests';
 import { TALKS } from '../src/content/world/talks';
 import { step } from '../src/engine/reducer';

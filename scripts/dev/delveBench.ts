@@ -5,7 +5,7 @@ import { delveId, type DelveSize } from '../../src/content/delve/spec';
 import { computeVisible } from '../../src/engine/los';
 import { boardOf } from '../../src/engine/board';
 import { createGame } from '../../src/engine/state';
-import { kitFor, playQuest } from '../../tests/bot';
+import { kitFor, playQuest } from '../../bot/bot';
 
 const size = (process.argv[2] ?? 'stress') as DelveSize;
 const seed = Number(process.argv[3] ?? 1);

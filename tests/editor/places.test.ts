@@ -16,7 +16,8 @@ import { entitiesAtTile, eraseAtTile, moveDoor, moveTriggerSpawn, placeMonster, 
 import { badScenery, moveFolk, moveScenery, placeFolk, placeScenery, removeScenery, rotateScenery, setPeaceful, updateFolk, updateScenery } from '../../editor/core/places';
 import { moveObjects, objectsIn, removeSelected, turnArea } from '../../editor/core/selecting';
 import { PLACE_TEMPLATES } from '../../editor/core/placeTemplates';
-import { ALL_BIOMES, type ScenarioChapter } from '../../editor/core/types';
+import { ALL_BIOMES } from '../../editor/core/types';
+import { type ScenarioChapter } from '../../src/scenario/pack';
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../../editor/core/validate';
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 

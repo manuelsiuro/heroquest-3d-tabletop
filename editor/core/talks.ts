@@ -8,10 +8,11 @@ import type { Reply, TalkNode } from '../../src/content/world/talks';
 import { talksOf } from '../../src/engine/talk';
 import { en } from '../../src/i18n/en';
 import { fr } from '../../src/i18n/fr';
-import { isBlank } from './chapterTexts';
+import { isBlank } from '../../src/scenario/chapterTexts';
 import { inTime, knownFacts } from './facts';
 import { tidyCondition } from './places';
-import type { LocaleText, ScenarioChapter, ScenarioPack, StoryPlace } from './types';
+import type { StoryPlace } from './types';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 const EN = en as Record<string, string>;
 const FR = fr as Record<string, string>;

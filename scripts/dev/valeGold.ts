@@ -1,5 +1,5 @@
 // What a company that also takes Harrow Vale's quests holds along the campaign: the bot plays each chapter
-// (tests/bot.ts), and before it the vale's quests of its level with their thanks; then the return visits.
+// (bot/bot.ts), and before it the vale's quests of its level with their thanks; then the return visits.
 // The villages' works (WORKS) are paid for as soon as the company has their price and a little over.
 // Usage: npx tsx scripts/dev/valeGold.ts [campaigns=10] [returns=6]
 import { placeQuestId, WILD_KINDS, wildId } from '../../src/content/world/ids';
@@ -9,8 +9,8 @@ import { QUESTS, questById } from '../../src/content/quests';
 import { WORKS } from '../../src/content/world/places';
 import { placeOf, withWorld, worldOf } from '../../src/engine/journey';
 import { companyGets, companyGold, companyPays, finishQuest, newCampaign, pendingOffer, type Campaign } from '../../src/engine/campaign';
-import { betweenQuests, noLog } from '../../tests/botCamp';
-import { playQuest } from '../../tests/bot';
+import { betweenQuests, noLog } from '../../bot/botCamp';
+import { playQuest } from '../../bot/bot';
 
 const [n = 10, returns = 6] = process.argv.slice(2).map(Number);
 /** What the villagers give for a quest (the heartstone given, not sold). */

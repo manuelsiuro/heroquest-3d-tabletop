@@ -3,7 +3,7 @@ import { copyOf, lay, mirroredPiece, turnedRight } from '../../editor/core/fragm
 import { createBlankChapter, resizeMap } from '../../editor/core/grid';
 import { allPrefabs, deletePrefab, exportPrefabs, importPrefabs, ownPrefabs, PREFAB_KEY, renamePrefab, savePrefab } from '../../editor/core/prefabs';
 import { READY_PIECES } from '../../editor/core/readyPieces';
-import type { ScenarioChapter } from '../../editor/core/types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 import { validateQuest } from '../../src/engine/validate';
 
 const store = new Map<string, string>();

@@ -19,7 +19,7 @@ import { MEETING_IDS } from '../content/world/meetings';
 import { PLACE_IDS, TRACKS } from '../content/world/places';
 import { boardFor } from '../engine/board';
 import type { Campaign } from '../engine/campaign';
-import type { ScenarioRun } from '../engine/scenario';
+import type { ScenarioRun } from '../scenario/run';
 import { freshParty } from '../engine/state';
 import {
   BELT_ITEMS, DIFFICULTIES, GROWTH_STATS, HERO_ORDER, TALENTS, TRINKETS, VALUABLES,

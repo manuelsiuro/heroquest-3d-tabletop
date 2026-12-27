@@ -20,7 +20,7 @@ import { canTravel, travelGoesOn, travelPath } from '../src/engine/travel';
 import { pickOutcome } from '../src/ui/screens/game/pick';
 import type { GameEvent, GameState, HeroClass } from '../src/engine/types';
 import { ASHGATE, LANTERNS } from './fixtures/quests';
-import { kitFor } from './bot';
+import { kitFor } from '../bot/bot';
 import { ctxOf, endRound, hero, kinds, of, ok, place, revive, sandbox, tile } from './helpers';
 
 const calm = (q = ASHGATE) => sandbox(q, 1, { quietEvents: true });

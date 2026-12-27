@@ -8,7 +8,7 @@ import { DX, DY, OBJECTIVE_NEEDS_EXIT, type Biome, type MonsterPlacement, type O
 import { castOf } from './cast';
 import { BIOME_CATALOG, OBJECTIVE_CATALOG } from './catalog';
 import { isFloorChar, mapSize } from './grid';
-import type { LocaleText, ScenarioChapter, ScenarioPack } from './types';
+import type { LocaleText, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 export interface RoomThreat {
   /** The room's letter, '.' for the corridors. */

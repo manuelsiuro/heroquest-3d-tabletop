@@ -5,7 +5,7 @@ import { startingCompany } from '../runtime/campaignSimulator';
 import { companyAt } from '../runtime/campaignRunner';
 import type { PlaytestRun } from '../runtime/playtestRun';
 import { chapterTitle, pathOf } from '../core/conditions';
-import type { PartyPreset, ScenarioPack } from '../core/types';
+import type { PartyPreset, ScenarioPack } from '../../src/scenario/pack';
 import { AnswersField } from './campaign/AnswersField';
 import { PRESET_LABELS } from './campaign/presets';
 import { EdIcon } from './icons';

@@ -1,13 +1,13 @@
 // Whole delve runs played by the bot, floor after floor with the company carried down the stair
 // (finishQuest) and the peddler visited there, as a player would. The company is one that has won
-// the campaign's first `won` quests (tests/kits.json; 10: all of them).
+// the campaign's first `won` quests (bot/kits.json; 10: all of them).
 // Usage: npx tsx scripts/dev/delveRun.ts [size=long] [floors=3] [runs=12] [won=3] [maxRounds=90, 220 on bigger floors]
 import { questDepth } from '../../src/content/depth';
 import { questById, QUESTS } from '../../src/content/quests';
 import { delveId, type DelveSize } from '../../src/content/delve/spec';
 import { finishQuest, newCampaign, pendingOffer, type Campaign } from '../../src/engine/campaign';
-import { kitFor, playQuest } from '../../tests/bot';
-import { campTurn, findsOf, noLog } from '../../tests/botCamp';
+import { kitFor, playQuest } from '../../bot/bot';
+import { campTurn, findsOf, noLog } from '../../bot/botCamp';
 
 const size = (process.argv[2] ?? 'long') as DelveSize;
 const floors = Number(process.argv[3] ?? 3);

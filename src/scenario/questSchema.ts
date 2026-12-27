@@ -2,14 +2,14 @@
 // and in range, every tile on the map. The editor and the game trust what passes; what a quest still
 // lacks to be playable (an exit, a reachable chest) is validateQuest's to say.
 
-import { HABITATS } from '../../src/content/bestiary/habitats';
-import { MAX_DEPTH } from '../../src/content/depth';
-import { FINDS, type FindId } from '../../src/content/finds/finds';
-import { ITEMS } from '../../src/content/items';
-import { MONSTERS } from '../../src/content/monsters';
-import { TRADERS } from '../../src/content/traders';
-import { FOLK_IDS, type Condition } from '../../src/content/world/folk';
-import type { Reply, TalkNode } from '../../src/content/world/talks';
+import { HABITATS } from '../content/bestiary/habitats';
+import { MAX_DEPTH } from '../content/depth';
+import { FINDS, type FindId } from '../content/finds/finds';
+import { ITEMS } from '../content/items';
+import { MONSTERS } from '../content/monsters';
+import { TRADERS } from '../content/traders';
+import { FOLK_IDS, type Condition } from '../content/world/folk';
+import type { Reply, TalkNode } from '../content/world/talks';
 import {
   BIOMES,
   CHEST_KINDS,
@@ -35,8 +35,8 @@ import {
   type TraderDef,
   type TrapDef,
   type TriggerDef,
-} from '../../src/engine/types';
-import { ALL_FURNITURE, ALL_PROPS, ALL_THEMES, ALL_TRAPS, MAP_MAX, SCENERY_MAX } from './types';
+} from '../engine/types';
+import { ALL_FURNITURE, ALL_PROPS, ALL_THEMES, ALL_TRAPS, MAP_MAX, SCENERY_MAX } from './pack';
 
 export type Raw = Record<string, unknown>;
 

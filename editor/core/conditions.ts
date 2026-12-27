@@ -4,7 +4,7 @@
 import { holds } from '../../src/engine/folk';
 import { factsSaid, inTime, type KnownFact, knownFacts, WON, wonFact } from './facts';
 import { folkLabel } from './talks';
-import type { ScenarioChapter, ScenarioPack } from './types';
+import type { ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 
 /** A fact to choose for a chapter, as the editor shows it. */
 export interface FactChoice {

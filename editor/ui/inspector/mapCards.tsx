@@ -5,7 +5,7 @@ import type { RoomShape, Theme } from '../../../src/engine/types';
 import { ROOM_SHAPE_LABELS, ROOM_SHAPES, THEME_CATALOG } from '../../core/catalog';
 import { isRoomChar, renameRoomLetter, usedRoomLetters } from '../../core/grid';
 import { isOpenAir } from '../../runtime/previewCatalog';
-import { ALL_THEMES } from '../../core/types';
+import { ALL_THEMES } from '../../../src/scenario/pack';
 import type { CardProps } from './fields';
 
 export function NoneCard({ q, tools }: Omit<CardProps, 'index' | 'edit'>) {

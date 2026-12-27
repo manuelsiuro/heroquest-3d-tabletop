@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { freeAutoSnapshots } from '../core/snapshots';
 import { EDITOR_KEYS, saveActiveScenario } from '../core/storage';
-import type { ScenarioPack } from '../core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 
 /** `elsewhere`: another tab saved its own work over this one's. */
 export type SaveState = 'saved' | 'saving' | 'error' | 'elsewhere';

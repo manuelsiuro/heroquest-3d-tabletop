@@ -1,8 +1,8 @@
 // The texts of a chapter by the keys the game looks them up with: what the editor registers for a
 // playtest, what the game registers to play it, and what the export writes. (The game imports this.)
 
-import { FOLK_IDS } from '../../src/content/world/folk';
-import type { LocaleText, QuestLocalization, ScenarioChapter } from './types';
+import { FOLK_IDS } from '../content/world/folk';
+import type { LocaleText, QuestLocalization, ScenarioChapter } from './pack';
 
 export const isBlank = (v: LocaleText | undefined): boolean => !v?.en.trim() && !v?.fr.trim();
 

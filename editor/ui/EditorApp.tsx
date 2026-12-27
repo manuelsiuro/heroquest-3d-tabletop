@@ -53,33 +53,13 @@ import {
   toggleBridgeTile,
   toggleOrPlaceDoor,
 } from '../core/ops';
-import {
-  deleteLibraryPack,
-  loadActiveScenario,
-  loadLibrary,
-  loadPrefs,
-  restoreBundledLibrary,
-  savePrefs,
-  upsertLibraryPack,
-} from '../core/storage';
+import { loadActiveScenario, loadPrefs, savePrefs } from '../core/storage';
+import { deleteLibraryPack, loadLibrary, restoreBundledLibrary, upsertLibraryPack } from '../../src/scenario/library';
 import { replaceType } from '../core/replace';
 import { boundsOf, renameObject } from '../core/selecting';
 import { paintTerrainTile } from '../core/terrain';
-import {
-  DEFAULT_LAYERS,
-  type DoorSide,
-  type EditorIssue,
-  type LayerFlags,
-  type PartyPreset,
-  type QuickFixId,
-  type ScenarioChapter,
-  type ScenarioPack,
-  type Selection,
-  type StoryPlace,
-  type ToolId,
-  type ToolOptions,
-  type ViewMode,
-} from '../core/types';
+import { DEFAULT_LAYERS, type DoorSide, type EditorIssue, type LayerFlags, type QuickFixId, type Selection, type StoryPlace, type ToolId, type ToolOptions, type ViewMode } from '../core/types';
+import { type PartyPreset, type ScenarioChapter, type ScenarioPack } from '../../src/scenario/pack';
 import { applyQuickFix, computeReachability, diagnoseChapter } from '../core/validate';
 import { BlueprintCanvas, type BlueprintHandle } from './BlueprintCanvas';
 import type { PlaytestRun } from '../runtime/playtestRun';

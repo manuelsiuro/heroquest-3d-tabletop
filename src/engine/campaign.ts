@@ -23,7 +23,7 @@ export interface Campaign {
   party: PartyHero[];
   /** Quest ids won, in order. */
   completed: string[];
-  /** Victories the company brought from elsewhere: a scenario's company need not be a new one (engine/scenario.ts). */
+  /** Victories the company brought from elsewhere: a scenario's company need not be a new one (src/scenario/run.ts). */
   past?: number;
   started: number;
   /** The camp's traders: they restock with each quest won (`visit`), and what was bought since (engine/market.ts). */

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { ScenarioPack } from '../../../editor/core/types';
-import { deleteLibraryPack } from '../../../editor/core/storage';
-import { isPackId, listScenarios, type ListedScenario } from '../../content/customScenarios';
+import type { ScenarioPack } from '../../scenario/pack';
+import { deleteLibraryPack } from '../../scenario/library';
+import { isPackId, listScenarios, type ListedScenario } from '../../scenario/customScenarios';
 import type { Campaign } from '../../engine/campaign';
-import { chapterOf, isCampaign, packPrint, type ScenarioRun } from '../../engine/scenario';
+import { chapterOf, isCampaign, packPrint, type ScenarioRun } from '../../scenario/run';
 import { audio } from '../../game/audio';
 import { forgetRun, listRuns } from '../../game/storage';
 import { t, useLang } from '../../i18n';

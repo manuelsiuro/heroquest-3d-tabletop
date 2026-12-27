@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBlankScenario } from '../../editor/core/grid';
 import { AUTO_KEPT, deleteSnapshot, freeAutoSnapshots, listSnapshots, readSnapshot, SNAPSHOT_BUDGET, SNAPSHOT_KEYS, takeSnapshot } from '../../editor/core/snapshots';
-import type { ScenarioPack } from '../../editor/core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 
 const store = new Map<string, string>();
 /** Characters the browser takes in all. */

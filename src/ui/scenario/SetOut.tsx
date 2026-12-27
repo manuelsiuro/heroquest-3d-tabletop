@@ -1,9 +1,9 @@
 // Before a scenario's campaign: which company goes, and how hard it is to be.
 import { useState, type ReactNode } from 'react';
-import type { ScenarioPack } from '../../../editor/core/types';
+import type { ScenarioPack } from '../../scenario/pack';
 import companies from '../../content/companies.json';
 import type { Campaign } from '../../engine/campaign';
-import { newRun, pastOf, type ScenarioRun } from '../../engine/scenario';
+import { newRun, pastOf, type ScenarioRun } from '../../scenario/run';
 import { DIFFICULTIES, type Difficulty, type PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';

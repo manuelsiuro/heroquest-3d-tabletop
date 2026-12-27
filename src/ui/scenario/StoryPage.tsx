@@ -1,6 +1,6 @@
 // The first and the last page of a scenario's campaign: its prologue; its epilogue, with what was won.
-import type { ScenarioPack } from '../../../editor/core/types';
-import type { ScenarioRun } from '../../engine/scenario';
+import type { ScenarioPack } from '../../scenario/pack';
+import type { ScenarioRun } from '../../scenario/run';
 import { t, useLang } from '../../i18n';
 import { Icon } from '../forge/icons';
 import { FramedPortrait } from '../forge/parts';

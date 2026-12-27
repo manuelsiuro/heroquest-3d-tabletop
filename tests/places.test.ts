@@ -12,7 +12,7 @@ import { firesAtRound } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';
 import { GameState, QuestDef } from '../src/engine/types';
 import { validateQuest } from '../src/engine/validate';
-import { kitFor, playQuest } from './bot';
+import { kitFor, playQuest } from '../bot/bot';
 
 import { sandbox as board, endRound, hero, of, ok, place, revive, run, tile } from './helpers';
 

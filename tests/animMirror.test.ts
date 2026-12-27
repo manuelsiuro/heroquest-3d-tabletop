@@ -22,7 +22,7 @@ import { step } from '../src/engine/reducer';
 import { createGame } from '../src/engine/state';
 import { BELT_ITEMS, type Action, type GameEvent, type GameState, type SidequestKind, type StepResult } from '../src/engine/types';
 import { MIRROR, mirrorEvent } from '../src/render/anim/mirror';
-import { kitFor, playQuest } from './bot';
+import { kitFor, playQuest } from '../bot/bot';
 import { sandbox } from './helpers';
 
 /**

@@ -13,7 +13,7 @@ import { validateQuest } from '../src/engine/validate';
 import { loadBook, writeQuest, type Book } from '../src/game/book';
 import { en } from '../src/i18n/en';
 import { DEED_ICON } from '../src/ui/camp/deedIcons';
-import { type BotRun, heroTurn, kitFor } from './bot';
+import { type BotRun, heroTurn, kitFor } from '../bot/bot';
 
 /** The bot's game of a quest, its events counted step by step as the screen does. */
 function played(questId: string, seed: number, start?: GameState) {

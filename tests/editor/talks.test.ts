@@ -6,7 +6,7 @@ import {
 import { factChoices } from '../../editor/core/conditions';
 import { TALK_TEMPLATES } from '../../editor/core/talkTemplates';
 import { createBlankChapter } from '../../editor/core/grid';
-import type { ScenarioChapter } from '../../editor/core/types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 import { diagnoseChapter, hasFrenchTypographyIssue } from '../../editor/core/validate';
 import { FOLK_IDS } from '../../src/content/world/folk';
 import { type TalkNode, TALKS } from '../../src/content/world/talks';

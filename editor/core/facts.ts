@@ -3,7 +3,7 @@
 import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
 import { talksOf } from '../../src/engine/talk';
-import type { ScenarioChapter } from './types';
+import type { ScenarioChapter } from '../../src/scenario/pack';
 
 export const WON = 'won:';
 export const wonFact = (questId: string) => `${WON}${questId}`;

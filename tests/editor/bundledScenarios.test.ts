@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../../src/content/quests';
 import { validateQuest } from '../../src/engine/validate';
-import { playQuest } from '../bot';
-import { BUNDLED_SCENARIOS, getBundledScenarios } from '../../editor/core/bundledScenarios';
+import { playQuest } from '../../bot/bot';
+import { BUNDLED_SCENARIOS, getBundledScenarios } from '../../src/scenario/bundled';
 import { exportAsciiOverview, exportQuestTs, parseScenario, serializeScenario } from '../../editor/core/codec';
 import { ALL_BIOMES } from '../../editor/core/types';
 import { isOpenAir } from '../../editor/runtime/previewCatalog';
@@ -10,7 +10,7 @@ import { diagnoseChapter } from '../../editor/core/validate';
 import { registerEditorQuest } from '../../editor/runtime/questRegistry';
 import { partyForPreset } from '../../editor/runtime/simulator';
 
-describe('editor/core/bundledScenarios', () => {
+describe('the bundled scenarios', () => {
   it('speak French to the player as the game does ("tu")', () => {
     const french = [JSON.stringify(BUNDLED_SCENARIOS)].flatMap((s) => [...s.matchAll(/"fr":"([^"]*)"/g)].map((m) => m[1]));
     expect(french.length).toBeGreaterThan(50);

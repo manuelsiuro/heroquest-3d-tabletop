@@ -1,7 +1,7 @@
 // A scenario from the library, whatever its author wrote, stays apart from the game's own quests and words.
 import { afterEach, expect, it } from 'vitest';
-import type { ScenarioPack } from '../editor/core/types';
-import { activateCustomScenario, deactivateCustomScenario, listScenarios } from '../src/content/customScenarios';
+import type { ScenarioPack } from '../src/scenario/pack';
+import { activateCustomScenario, deactivateCustomScenario, listScenarios } from '../src/scenario/customScenarios';
 import { questById } from '../src/content/quests';
 import { t } from '../src/i18n';
 

@@ -31,7 +31,7 @@ const POWER_WORTH: Partial<Record<PowerId, number>> = {
 const CASTER: Partial<Record<HeroClass, number>> = { arcanist: 1.6, ranger: 0.7 };
 
 /** How much a hero is worth as equipped, roughly: what the bot compares two pieces by. */
-export function worth(h: PartyHero): number {
+function worth(h: PartyHero): number {
   const caster = CASTER[h.cls] ?? 0;
   let n = heroDef(h) * 2 + heroSpeed(h) * 0.3 + (h.equipment.focus ?? 0) * caster;
   // the arcanist casts more than they strike

@@ -1,4 +1,4 @@
-import type { PartyPreset } from '../../core/types';
+import type { PartyPreset } from '../../../src/scenario/pack';
 
 export const PRESET_LABELS: Record<PartyPreset, string> = {
   fresh: 'A fresh company',

@@ -1,7 +1,7 @@
 // 10 handcrafted, balanced Scenario Packs across all 10 biomes and all 6 objectives.
 // Auto-seeded into the Level Editor Scenario Library under `asheneditor.*`.
 
-import type { ScenarioPack } from './types';
+import type { ScenarioPack } from './pack';
 
 const BASE_TS = 1766190000000;
 

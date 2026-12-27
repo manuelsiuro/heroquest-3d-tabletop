@@ -1,7 +1,7 @@
 // The simulated campaigns: it goes on while the author looks elsewhere in the editor.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PartyPreset, ScenarioPack } from '../../core/types';
+import type { PartyPreset, ScenarioPack } from '../../../src/scenario/pack';
 import { runCampaigns } from '../../runtime/campaignRunner';
 import { campaignReport, type CampaignOptions, type CampaignReport, type CampaignRun } from '../../runtime/campaignSimulator';
 

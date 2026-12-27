@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { describeStep } from '../core/describe';
 import type { History } from '../core/history';
 import { deleteSnapshot, listSnapshots, readSnapshot, SNAPSHOT_BUDGET, takeSnapshot, type Snapshot } from '../core/snapshots';
-import type { ScenarioPack } from '../core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 import { EdIcon } from './icons';
 import { Dialog } from './Modals';
 

@@ -1,13 +1,13 @@
 // The scenarios, from their list to the last page of one: its prologue, its chapters on the table,
 // their results and the camp between them. All of it lies apart from the player's campaign.
 import { useEffect, useRef, useState } from 'react';
-import type { ScenarioPack } from '../../../editor/core/types';
-import { activateCustomScenario, deactivateCustomScenario } from '../../content/customScenarios';
+import type { ScenarioPack } from '../../scenario/pack';
+import { activateCustomScenario, deactivateCustomScenario } from '../../scenario/customScenarios';
 import { questById } from '../../content/quests';
 import { devBridge } from '../../dev/bridge';
 import { newCampaign, resolvePendingTrinket, type Campaign } from '../../engine/campaign';
 import { villageSeed } from '../../engine/journey';
-import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, isCampaign, newRun, onPack, type ScenarioRun } from '../../engine/scenario';
+import { afterScenarioChapter, chapterOf, chapterPrint, hasCamp, isCampaign, newRun, onPack, type ScenarioRun } from '../../scenario/run';
 import { createGame } from '../../engine/state';
 import type { GameState } from '../../engine/types';
 import { chapterStore, chapterUnderWay, forgetRun, keepOurs, loadChapter, loadRun, onOtherTab, saveRun, type QuestSave } from '../../game/storage';

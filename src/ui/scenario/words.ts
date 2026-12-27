@@ -1,4 +1,4 @@
-import type { LocaleText } from '../../../editor/core/types';
+import type { LocaleText } from '../../scenario/pack';
 import { getLang } from '../../i18n';
 
 /** A pack's words in the player's language, or in the one it was written in. */

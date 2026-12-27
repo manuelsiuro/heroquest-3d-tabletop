@@ -1,10 +1,10 @@
-// Async AI balance simulator powered by the game's real bot (tests/bot.ts).
+// Async AI balance simulator powered by the game's real bot (bot/bot.ts).
 
 import { noFinds } from '../../src/content/finds/sum';
 import { HERO_ORDER, type GameState, type HeroClass, type PartyHero } from '../../src/engine/types';
 import { createGame } from '../../src/engine/state';
-import { kitFor, playQuest } from '../../tests/bot';
-import type { PartyPreset, ScenarioChapter } from '../core/types';
+import { kitFor, playQuest } from '../../bot/bot';
+import type { PartyPreset, ScenarioChapter } from '../../src/scenario/pack';
 import { mapSize } from '../core/grid';
 import { registerEditorQuest } from './questRegistry';
 import { addTrace, noTrace, traceGame, type Trace } from './trace';

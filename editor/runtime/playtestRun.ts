@@ -3,7 +3,7 @@
 import type { Campaign } from '../../src/engine/campaign';
 import type { QuestDef } from '../../src/engine/types';
 import { fillStarts } from '../core/grid';
-import type { ScenarioPack } from '../core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 
 export interface PlaytestRun {
   /** The company that sets out (none: the preset chosen in the playtest). */

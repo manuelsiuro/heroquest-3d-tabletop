@@ -9,7 +9,7 @@ import { boardOf, EDGE_WALL, type Board } from '../src/engine/board';
 import { computeVisible, lineOfSight } from '../src/engine/los';
 import { createGame } from '../src/engine/state';
 import { DX, DY, SIDEQUEST_KINDS } from '../src/engine/types';
-import { kitFor, playQuest } from './bot';
+import { kitFor, playQuest } from '../bot/bot';
 
 /** Steps from a tile to every tile, through open edges and doors (secret ones too). */
 function stepsFrom(b: Board, x: number, y: number): Int32Array {

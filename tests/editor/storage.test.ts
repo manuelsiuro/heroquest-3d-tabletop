@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listScenarios } from '../../src/content/customScenarios';
-import { getBundledScenarios } from '../../editor/core/bundledScenarios';
+import { listScenarios } from '../../src/scenario/customScenarios';
+import { getBundledScenarios } from '../../src/scenario/bundled';
 import { createBlankScenario } from '../../editor/core/grid';
-import { deleteLibraryPack, EDITOR_KEYS, loadActiveScenario, loadLibrary, restoreBundledLibrary, saveActiveScenario, upsertLibraryPack } from '../../editor/core/storage';
+import { EDITOR_KEYS, loadActiveScenario, saveActiveScenario } from '../../editor/core/storage';
+import { LIBRARY_KEYS, deleteLibraryPack, loadLibrary, restoreBundledLibrary, upsertLibraryPack } from '../../src/scenario/library';
 
 const store = new Map<string, string>();
 let full = false;
-const stored = () => JSON.parse(store.get(EDITOR_KEYS.library)!) as Array<{ id: string }>;
+const stored = () => JSON.parse(store.get(LIBRARY_KEYS.library)!) as Array<{ id: string }>;
 
 beforeEach(() => {
   store.clear();
@@ -40,8 +41,8 @@ describe('editor/core/storage', () => {
     const [a, b, ...rest] = getBundledScenarios();
     const old = { ...a, title: { en: 'Old', fr: 'Vieux' } };
     const edited = { ...b, title: { en: 'Mine', fr: 'À moi' }, updatedAt: b.updatedAt + 1e6 };
-    store.set(EDITOR_KEYS.library, JSON.stringify([old, edited, ...rest]));
-    store.set(EDITOR_KEYS.seeded, 'v1');
+    store.set(LIBRARY_KEYS.library, JSON.stringify([old, edited, ...rest]));
+    store.set(LIBRARY_KEYS.seeded, 'v1');
     // the game may be opened before the editor
     const inGame = listScenarios().map((x) => x.pack);
     expect(inGame.find((p) => p.id === a.id)!.title.en).toBe(a.title.en);
@@ -53,7 +54,7 @@ describe('editor/core/storage', () => {
   });
 
   it('never drops what it cannot read', () => {
-    store.set(EDITOR_KEYS.library, JSON.stringify([{ id: 'broken', version: 9 }]));
+    store.set(LIBRARY_KEYS.library, JSON.stringify([{ id: 'broken', version: 9 }]));
     loadLibrary();
     upsertLibraryPack({ ...createBlankScenario(), id: 'mine' });
     expect(stored().map((p) => p.id)).toEqual(expect.arrayContaining(['broken', 'mine']));
@@ -80,7 +81,7 @@ describe('editor/core/storage', () => {
     const cut = createBlankScenario();
     cut.chapters[0].quest.exit = undefined;
     const fine = createBlankScenario();
-    store.set(EDITOR_KEYS.library, JSON.stringify([wip, cut, fine]));
+    store.set(LIBRARY_KEYS.library, JSON.stringify([wip, cut, fine]));
     const ids = listScenarios().map((x) => x.pack).map((p) => p.id);
     expect(ids).toContain(fine.id);
     expect(ids).not.toContain(wip.id);

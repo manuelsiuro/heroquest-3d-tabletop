@@ -38,7 +38,7 @@ type Rand = () => number;
 const pick = <T>(r: Rand, list: readonly T[]): T => list[Math.floor(r() * list.length)];
 
 /** Every kind of thing the hero may do now, a few of each (the interface offers no others). */
-export function legalActions(s: GameState, r: Rand): Action[][] {
+function legalActions(s: GameState, r: Rand): Action[][] {
   if (s.phase !== 'heroes') return [];
   const out: Action[][] = [[{ a: 'end' }]];
   const b = boardOfState(s);
@@ -170,7 +170,7 @@ export function flaws(s: GameState): string[] {
 }
 
 /** Nobody who is dead or gone strikes or walks, told by the events of one action. */
-export function ghosts(before: GameState, events: readonly GameEvent[]): string[] {
+function ghosts(before: GameState, events: readonly GameEvent[]): string[] {
   const out: string[] = [];
   const gone = new Set<string>([...before.monsters.filter((m) => !m.alive).map((m) => m.id), ...before.heroes.filter((h) => !onBoard(h)).map((h) => h.id as string)]);
   const id = (a: { kind: string; id?: string }) => a.id ?? a.kind;
@@ -226,7 +226,7 @@ export interface FuzzResult {
 }
 
 /** The start of game `g`: the company, its goods and the rules in force all come from the seed. */
-export function fuzzStart({ questId, seed }: FuzzGame): GameState {
+function fuzzStart({ questId, seed }: FuzzGame): GameState {
   const r = rng(seed * 7127 + 11);
   const q = questById(questId);
   const party = kitFor(Math.floor(r() * 11), seed);

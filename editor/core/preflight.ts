@@ -3,9 +3,10 @@
 import { castReport, type CastReport } from './cast';
 import { checkConditions } from './conditions';
 import { mapSize } from './grid';
-import { parseScenario } from './parseScenario';
+import { parseScenario } from '../../src/scenario/parseScenario';
 import { packStats } from './stats';
-import type { EditorIssue, LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
+import type { EditorIssue } from './types';
+import type { LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { computeReachability, diagnoseChapter } from './validate';
 import type { QuestDef } from '../../src/engine/types';
 

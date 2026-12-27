@@ -2,10 +2,10 @@
 // under its own key and only a short list is read to show them, for a scenario may be large. They share the
 // browser's few megabytes with the scenario itself, so they are bounded, and the automatic ones go first.
 
-import { parseScenario } from './parseScenario';
-import { isRaw } from './questSchema';
-import { getStore } from './storage';
-import type { ScenarioPack } from './types';
+import { parseScenario } from '../../src/scenario/parseScenario';
+import { isRaw } from '../../src/scenario/questSchema';
+import { getStore } from '../../src/scenario/library';
+import type { ScenarioPack } from '../../src/scenario/pack';
 
 export const SNAPSHOT_KEYS = { list: 'asheneditor.snapshots', one: 'asheneditor.snapshot.' } as const;
 

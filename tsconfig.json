@@ -16,5 +16,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "editor", "tests", "scripts", "voice", "dev", "vite.config.ts"]
+  "include": ["src", "editor", "tests", "bot", "scripts", "voice", "dev", "vite.config.ts"]
 }

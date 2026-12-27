@@ -15,9 +15,9 @@ import { mendCampaign, soundGame } from '../src/game/saveCheck';
 import { mergeSettings } from '../src/game/settings';
 import * as st from '../src/game/storage';
 import { rng } from '../src/lib/math';
-import { kitFor } from './bot';
+import { kitFor } from '../bot/bot';
 import { memoryStorage } from './helpers';
-import { randomAction } from './fuzz';
+import { randomAction } from '../bot/fuzz';
 
 let mem: Map<string, string>;
 beforeEach(() => {

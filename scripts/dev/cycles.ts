@@ -1,12 +1,34 @@
 /**
- * Import cycles in src/ at run time (type-only imports don't count): each group of modules
- * that import each other round in a circle, biggest first. Run before and after moving code
- * between modules: a cleanup should leave fewer, never more. `npm run cycles` (exits 1 while any cycle is left).
+ * The shape of the code, `npm run cycles` (exits 1 on any fault):
+ * - import cycles in src/ and editor/ at run time (type-only imports don't count): each group of modules
+ *   that import each other round in a circle, biggest first;
+ * - layers: what each folder may import (`MAY`), types included.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 
-const root = join(dirname(new URL(import.meta.url).pathname), '../../src');
+const root = join(dirname(new URL(import.meta.url).pathname), '../..');
+
+/** The folders (or the single files) each one may import, besides itself and libraries. The rules and their numbers (engine, content) are one layer. */
+const MAY: Record<string, readonly string[]> = {
+  'src/lib': [],
+  'src/engine': ['src/lib', 'src/content'],
+  'src/content': ['src/lib', 'src/engine'],
+  // (the names of creatures and finds stand in the catalogue)
+  'src/i18n': ['src/lib', 'src/content'],
+  'src/scenario': ['src/lib', 'src/engine', 'src/content', 'src/i18n'],
+  'src/game': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario'],
+  'src/render': ['src/lib', 'src/engine', 'src/content', 'src/i18n'],
+  // (src/dev: the developer drawer, loaded in the dev server only)
+  'src/ui': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/game', 'src/render', 'src/dev'],
+  'src/dev': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/game', 'src/render', 'src/ui'],
+  bot: ['src/lib', 'src/engine', 'src/content'],
+  // (biomes.ts: a table of colours, without three.js)
+  'editor/core': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'src/render/biomes.ts'],
+  'editor/runtime': ['src/lib', 'src/engine', 'src/content', 'src/i18n', 'src/scenario', 'bot', 'editor/core'],
+};
+const FOLDERS = Object.keys(MAY);
+const folderOf = (file: string) => FOLDERS.find((f) => relative(root, file).startsWith(`${f}/`));
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -15,14 +37,14 @@ function files(dir: string): string[] {
   });
 }
 
-/** The modules a file needs at run time. */
-function deps(file: string): string[] {
+/** The modules a file imports: those it needs at run time, or its types' too. */
+function deps(file: string, types = false): string[] {
   const out: string[] = [];
   const re = /^(?:import|export)\s+(type\s+)?(?:\{([^}]*)\}|\*(?:\s+as\s+\w+)?|[\w$]+(?:\s*,\s*\{[^}]*\})?)?\s*(?:from\s+)?'(\.[^']+)';/gm;
   for (const m of readFileSync(file, 'utf8').matchAll(re)) {
-    if (m[1]) continue;
+    if (m[1] && !types) continue;
     const names = m[2]?.split(',').map((x) => x.trim()).filter(Boolean);
-    if (names?.length && names.every((x) => x.startsWith('type '))) continue;
+    if (!types && names?.length && names.every((x) => x.startsWith('type '))) continue;
     const p = normalize(join(dirname(file), m[3]));
     const hit = [`${p}.ts`, `${p}.tsx`, join(p, 'index.ts'), join(p, 'index.tsx'), p].find((c) => existsSync(c) && statSync(c).isFile());
     if (hit) out.push(hit);
@@ -30,7 +52,8 @@ function deps(file: string): string[] {
   return out;
 }
 
-const graph = new Map(files(root).map((f) => [f, deps(f)]));
+const all = ['src', 'editor', 'bot'].flatMap((d) => files(join(root, d)));
+const graph = new Map(all.map((f) => [f, deps(f)]));
 
 // Tarjan's strongly connected components.
 let next = 0;
@@ -65,4 +88,17 @@ for (const v of graph.keys()) if (!index.has(v)) visit(v);
 groups.sort((a, b) => b.length - a.length);
 for (const g of groups) console.log(`${g.length}: ${g.map((f) => relative(root, f)).sort().join(', ')}`);
 console.log(groups.length ? `${groups.length} cycle group(s)` : 'no import cycles');
-if (groups.length) process.exitCode = 1;
+
+const breaches = all.flatMap((file) => {
+  const from = folderOf(file);
+  if (!from) return [];
+  return deps(file, true)
+    .filter((to) => {
+      const folder = folderOf(to);
+      return folder !== from && !(folder && MAY[from].includes(folder)) && !MAY[from].includes(relative(root, to));
+    })
+    .map((to) => `${relative(root, file)} may not import ${relative(root, to)}`);
+});
+for (const b of breaches) console.log(b);
+console.log(breaches.length ? `${breaches.length} import(s) against the layers` : 'layers respected');
+if (groups.length || breaches.length) process.exitCode = 1;

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { dropUnused, exportCsv, fixAllFrench, importCsv, lacks, rowId, setRowText, TEXT_KINDS, type TextKind, type TextRow, textRows } from '../../core/textTable';
-import type { ScenarioPack } from '../../core/types';
+import type { ScenarioPack } from '../../../src/scenario/pack';
 import { frenchFixed, hasFrenchTypographyIssue } from '../../core/validate';
 import { downloadText } from '../download';
 import { EdIcon } from '../icons';

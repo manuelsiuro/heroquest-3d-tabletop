@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { Condition } from '../../../src/content/world/folk';
 import { factChoices, factLabel, type ConditionCheck } from '../../core/conditions';
 import { factName } from '../../core/facts';
-import type { ScenarioPack } from '../../core/types';
+import type { ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
 
 const SIDES = [

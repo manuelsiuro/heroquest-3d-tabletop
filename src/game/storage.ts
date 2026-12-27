@@ -4,7 +4,7 @@
 import { DELVE_GEN, isDelve } from '../content/delve/spec';
 import { parseWorldId, WILD_GEN } from '../content/world/ids';
 import type { Campaign } from '../engine/campaign';
-import type { ScenarioRun } from '../engine/scenario';
+import type { ScenarioRun } from '../scenario/run';
 import type { Tally } from '../engine/tally';
 import type { GameState } from '../engine/types';
 import { isRaw, mendCampaign, mendGame, mendRun, soundGame } from './saveCheck';
@@ -22,7 +22,7 @@ export const KEYS = {
   /** The company's book (game/book.ts) and today's vault under way: one for all the slots. */
   book: `${PREFIX}book`,
   daily: `${PREFIX}daily`,
-  /** Followed by a pack's id: how far its campaign has come, and its chapter under way (engine/scenario.ts). */
+  /** Followed by a pack's id: how far its campaign has come, and its chapter under way (src/scenario/run.ts). */
   scenario: `${PREFIX}scenario.`,
   scenarioQuest: `${PREFIX}scenarioQuest.`,
 } as const;

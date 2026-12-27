@@ -1,18 +1,18 @@
-// The bot (tests/bot.ts) plays a pack's chapters as one campaign, with one kept company that trades between them
+// The bot (bot/bot.ts) plays a pack's chapters as one campaign, with one kept company that trades between them
 // as scripts/campaignRun.ts has it do in the game's own. One campaign at a time: ./campaignRunner.ts plays many
 // off the main thread, and adds them up.
 
 import { questDepth } from '../../src/content/depth';
 import { newCampaign, resolvePendingTrinket, type Campaign } from '../../src/engine/campaign';
-import { afterScenarioChapter, chapterOf, hasCamp } from '../../src/engine/scenario';
+import { afterScenarioChapter, chapterOf, hasCamp } from '../../src/scenario/run';
 import { createGame } from '../../src/engine/state';
 import type { GameState, MonsterType, PartyHero } from '../../src/engine/types';
-import { kitFor, playQuest } from '../../tests/bot';
-import { betweenQuests, findsOf, noLog, takeTalents } from '../../tests/botCamp';
-import { nextChapter } from '../core/campaign';
+import { kitFor, playQuest } from '../../bot/bot';
+import { betweenQuests, findsOf, noLog, takeTalents } from '../../bot/botCamp';
+import { nextChapter } from '../../src/scenario/nextChapter';
 import { factsSaid } from '../core/facts';
 import { mapSize } from '../core/grid';
-import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../core/types';
+import type { PartyPreset, ScenarioChapter, ScenarioPack } from '../../src/scenario/pack';
 import { registerEditorQuest } from './questRegistry';
 import { addTrace, byRoom, noTrace, traceGame, type Trace } from './trace';
 
@@ -66,7 +66,7 @@ export interface OnTheWay {
   done: string[];
 }
 
-/** After a chapter is won, by the game's own rules (engine/scenario.ts); then the camp, stocked for the chapter to come, or the talents alone where there is none. */
+/** After a chapter is won, by the game's own rules (src/scenario/run.ts); then the camp, stocked for the chapter to come, or the talents alone where there is none. */
 export function afterWin(pack: ScenarioPack, at: OnTheWay, chapter: number, end: GameState): OnTheWay {
   const run = afterScenarioChapter(pack, { v: 1, pack: pack.id, title: pack.title, print: '', campaign: at.company, facts: at.facts, done: at.done, tales: [] }, chapter, end);
   const offer = run.campaign.pendingTrinket;

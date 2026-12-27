@@ -6,7 +6,7 @@ import type { FolkId } from '../../src/content/world/folk';
 import type { QuestDef } from '../../src/engine/types';
 import { applyDraft, setFolkName } from './talks';
 import { TALK_TEMPLATES } from './talkTemplates';
-import type { LocaleText, QuestLocalization, ScenarioChapter } from './types';
+import type { LocaleText, QuestLocalization, ScenarioChapter } from '../../src/scenario/pack';
 
 const VILLAGE: QuestDef = {
   id: 'open_village',

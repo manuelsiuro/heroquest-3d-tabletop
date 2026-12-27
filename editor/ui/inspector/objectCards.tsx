@@ -5,7 +5,7 @@ import { TRADERS } from '../../../src/content/traders';
 import type { KeyColor, PieceType, QuestDef, TrapType } from '../../../src/engine/types';
 import { FURNITURE_CATALOG, goodsLabel, KEY_CATALOG, KEY_COLORS, PIECE_CATALOG, PIECE_TYPES, PROP_CATALOG, TRADER_CATALOG, TRADER_IDS, traderDeals, TRAP_CATALOG } from '../../core/catalog';
 import { moveFurniture, moveKey, movePiece, moveProp, moveTrader, moveTrap, rotateFurniture, updateFurniture, updateKey, updatePiece, updateProp, updateTrader, updateTrap } from '../../core/ops';
-import { ALL_FURNITURE, ALL_TRAPS } from '../../core/types';
+import { ALL_FURNITURE, ALL_TRAPS } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
 import { type CardProps, CheckField, CoordRow, NumberField, ObjectHead, TextField } from './fields';
 

@@ -11,7 +11,8 @@ import { measure, sightFrom, type Measure, type Sight } from '../core/measuring'
 import { areaOf, countObjects, inArea, KINDS, objectOf, refKey, tilesOf, type Tile } from '../core/objects';
 import { doorAtEdge, entitiesAtTile } from '../core/ops';
 import { boundsOf, objectsIn, objectsOf, selectionOf, toggled } from '../core/selecting';
-import { MAP_MAX, type Area, type ObjectKind, type ObjectRef, type Selection, type ToolId, type ToolOptions } from '../core/types';
+import { type Area, type ObjectKind, type ObjectRef, type Selection, type ToolId, type ToolOptions } from '../core/types';
+import { MAP_MAX } from '../../src/scenario/pack';
 import { drawPlan } from './plan';
 
 /** A piece in hand, over the map until it is put down. */

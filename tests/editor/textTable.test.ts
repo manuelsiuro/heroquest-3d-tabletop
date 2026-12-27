@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exportI18nSnippets, exportQuestTs, importCampaignQuest, parseScenario, serializeScenario } from '../../editor/core/codec';
 import { dropUnused, exportCsv, fixAllFrench, importCsv, lacks, parseCsv, rowId, setRowText, textRows, type TextRow } from '../../editor/core/textTable';
-import type { ScenarioPack } from '../../editor/core/types';
+import type { ScenarioPack } from '../../src/scenario/pack';
 import { applyQuickFix, diagnoseChapter } from '../../editor/core/validate';
 import { storyPack } from '../fixtures/storyPack';
 

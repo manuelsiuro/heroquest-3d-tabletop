@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { BIOME_CATALOG, OBJECTIVE_CATALOG } from '../../core/catalog';
 import { chapterTitle } from '../../core/conditions';
 import { packStats } from '../../core/stats';
-import type { ScenarioPack } from '../../core/types';
+import type { ScenarioPack } from '../../../src/scenario/pack';
 import { EdIcon } from '../icons';
 import { ChapterChart } from './ChapterChart';
 

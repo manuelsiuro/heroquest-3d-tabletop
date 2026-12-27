@@ -1,9 +1,9 @@
 // Pure ScenarioPack / QuestDef JSON parsing helpers. The game reads saved scenarios with them, so
 // they import only content the game has anyway, never the editor's own tables (nor the French texts).
 
-import type { QuestDef } from '../../src/engine/types';
+import type { QuestDef } from '../engine/types';
 import { conditionError, isRaw, readQuest } from './questSchema';
-import type { CampaignSettings, LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './types';
+import type { CampaignSettings, LocaleText, QuestLocalization, ScenarioChapter, ScenarioPack } from './pack';
 
 function emptyI18nForQuest(q: QuestDef): QuestLocalization {
   return {

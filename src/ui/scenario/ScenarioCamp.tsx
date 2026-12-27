@@ -1,10 +1,10 @@
 // The camp between two chapters of a scenario: the company, its traders, and where it goes next.
 import { useState } from 'react';
-import type { ScenarioPack } from '../../../editor/core/types';
+import type { ScenarioPack } from '../../scenario/pack';
 import { questDepth } from '../../content/depth';
 import { paidReward } from '../../content/difficulty';
 import { learners, type Campaign } from '../../engine/campaign';
-import { chapterOf, type ScenarioRun } from '../../engine/scenario';
+import { chapterOf, type ScenarioRun } from '../../scenario/run';
 import type { HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t, useLang } from '../../i18n';
