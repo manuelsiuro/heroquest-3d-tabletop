@@ -4,6 +4,7 @@
 import { type FindId } from '../../content/finds/finds';
 import { activePowers, findSum } from '../../content/finds/sum';
 import { TALENT } from '../../content/growth';
+import { TOGETHER } from '../../content/guard';
 import { HEROES } from '../../content/heroes';
 import { MONSTERS } from '../../content/monsters';
 import { TRINKET } from '../../content/trinkets';
@@ -11,7 +12,7 @@ import { cheb } from '../board';
 import type { Ctx } from '../ctx';
 import { hasTalent, talentDice, talentPierce } from '../growth';
 import { hold } from '../hold';
-import { dreadLevel, onBoard, steady } from '../queries';
+import { boardOfState, dreadLevel, onBoard, steady, touching } from '../queries';
 import { next } from '../rng';
 import { heroAtk, heroRanged } from '../stats';
 import type { GameState, HeroState, MonsterState } from '../types';
@@ -28,15 +29,21 @@ export function findDice(s: GameState, h: HeroState, m: MonsterState): number {
   if (m.boss) n += findSum(h, 'lord');
   if (m.body < m.maxBody) n += findSum(h, 'cull');
   if (!s.heroes.some((o) => o !== h && onBoard(o) && near(o, h))) n += findSum(h, 'solo');
-  if (s.heroes.some((o) => o !== h && onBoard(o) && near(o, m))) n += findSum(h, 'gang');
   if (h.body * 2 <= h.maxBody) n += findSum(h, 'brink');
   if (dreadLevel(s) >= 2) n += findSum(h, 'gloam');
   return n;
 }
 
+/** The standing ally who touches foe m too: a blow of hero h's there is struck together. */
+export const besideFoe = (s: GameState, h: HeroState, m: MonsterState): HeroState | undefined => s.heroes.find((o) => o !== h && onBoard(o) && touching(s, boardOfState(s), o.x, o.y, m.x, m.y));
+
+/** Attack dice for the others beside foe m: a blow struck together, and the finds that ask for company, never more than TOGETHER.most in all. */
+const togetherDice = (s: GameState, h: HeroState, m: MonsterState, ranged: boolean): number =>
+  Math.min(TOGETHER.most, (!ranged && besideFoe(s, h, m) ? TOGETHER.dice : 0) + (s.heroes.some((o) => o !== h && onBoard(o) && near(o, m)) ? findSum(h, 'gang') : 0));
+
 /** All the attack dice of hero h's own blow (or, `ranged`, shot) at foe m, before any gloom. */
 export const blowDice = (s: GameState, h: HeroState, m: MonsterState, ranged: boolean): number =>
-  (ranged ? heroRanged(h, m) : heroAtk(h, m)) + (MONSTERS[m.type].construct ? (HEROES[h.cls].constructDice ?? 0) : 0) + talentDice(h, m, ranged) + findDice(s, h, m);
+  (ranged ? heroRanged(h, m) : heroAtk(h, m)) + (MONSTERS[m.type].construct ? (HEROES[h.cls].constructDice ?? 0) : 0) + talentDice(h, m, ranged) + findDice(s, h, m) + togetherDice(s, h, m, ranged);
 
 /** The blocks of foe m that whatever hero h strikes with goes through: the cinder ring's (the dead only), the finds' and the talents'. */
 export const blowPierce = (h: HeroState, m: MonsterState): number => (h.trinket === 'cinder_ring' && MONSTERS[m.type].undead ? TRINKET.ringPierce : 0) + findSum(h, 'pierce') + talentPierce(h);

@@ -1,11 +1,12 @@
 // What the action bar, the keys and the inventory ask of the active hero: done at once when there is
 // one way to do it, else a target mode or a list to choose from.
-import { useCallback, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { FindId } from '../../../content/finds/finds';
 import { HEROES } from '../../../content/heroes';
 import { SKILLS } from '../../../content/skills';
 import { canUseFind, findTargets, useRule } from '../../../engine/finds/targets';
 import { activeHero, attackTargets, beltTargets, canAct, canUse, holyWaterTargets, pieceById, pieceTargets } from '../../../engine/queries';
+import { guardBlock } from '../../../engine/guard';
 import { skillTargets } from '../../../engine/skills';
 import type { Action, BeltItem, SpellId } from '../../../engine/types';
 import { audio } from '../../../game/audio';
@@ -13,7 +14,7 @@ import { t } from '../../../i18n';
 import { BELT_UI, beltError } from '../../contentText';
 import type { ActId } from '../../hud/heroButtons';
 import { bashChoices, doorChoices, interactChoices, type DisambigOption } from './disambiguate';
-import { leftUndone } from './leftUndone';
+import { leftUndone, mayGuard } from './leftUndone';
 import type { Mode } from './modes';
 import type { QuestTable } from './useQuestPlay';
 
@@ -25,6 +26,9 @@ export function useOrders(
     /** The question before the turn ends (an i18n key), if it is up. */
     endConfirm: string | null;
     setEndConfirm(key: string | null): void;
+    /** Standing guard waits for a yes, its tiles lit. */
+    guarding: boolean;
+    setGuarding(on: boolean): void;
     openTrade(): void;
     openTalk(): void;
     /** Strikes a foe (a finger sees the odds first). */
@@ -32,7 +36,9 @@ export function useOrders(
   }
 ) {
   const { dispatch, showToast } = table;
-  const { setMode, setChoices, endConfirm, setEndConfirm, openTrade, openTalk, strike } = o;
+  const { setMode, setChoices, endConfirm, setEndConfirm, guarding, setGuarding, openTrade, openTalk, strike } = o;
+  /** Guard was offered to a hero ending their turn with nothing to strike: once a quest, no more. */
+  const offered = useRef(false);
 
   /** An order that cannot be carried out: why (in words), and the error's sound. */
   const refused = useCallback(
@@ -77,6 +83,17 @@ export function useOrders(
           else setMode((m) => (m?.kind === 'skill' ? null : { kind: 'skill', skill }));
           break;
         }
+        case 'guard': {
+          const err = guardBlock(s, h);
+          if (err) return refuse(err);
+          setEndConfirm(null);
+          if (guarding) void dispatch({ a: 'guard' });
+          else {
+            setMode(null);
+            setGuarding(true);
+          }
+          break;
+        }
         case 'undo':
           table.undoMove();
           break;
@@ -114,8 +131,10 @@ export function useOrders(
           break;
         }
         case 'end': {
-          const left = leftUndone(s, h);
+          setGuarding(false);
+          const left = leftUndone(s, h) ?? (!offered.current && mayGuard(s, h) ? 'hud.endConfirm.guard' : null);
           if (left && !endConfirm) {
+            offered.current ||= mayGuard(s, h);
             setEndConfirm(left);
             return;
           }
@@ -125,7 +144,7 @@ export function useOrders(
         }
       }
     },
-    [dispatch, endConfirm, openTalk, openTrade, refused, setChoices, setEndConfirm, setMode, strike, table]
+    [dispatch, endConfirm, guarding, openTalk, openTrade, refused, setChoices, setEndConfirm, setGuarding, setMode, strike, table]
   );
 
   /** A spell picked in the book: always shown first (its effect, its price, its targets), cast by a second tap. */

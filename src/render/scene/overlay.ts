@@ -10,6 +10,10 @@ export interface Highlights {
   targets?: number[];
   tiles?: number[];
   aoe?: number[];
+  /** Tiles a hero watches on guard. */
+  guarded?: number[];
+  /** An ally whose place beside the foe aimed at is worth a die. */
+  allies?: number[];
   hover?: number | null;
   selected?: number | null;
 }
@@ -132,8 +136,15 @@ export class TileOverlay {
             float core = 1.0 - smoothstep(0.12, 0.24, dm);
             float beat = 0.8 + 0.25 * sin(uTime * 4.5);
             alpha = (edge * 0.7 + fill + (ring * 0.95 + core * 0.65) * beat) * pulse;
+          } else if (vPat > 6.5) {
+            // guarded: the corners of a frame round a small shield, for everybody (a boss's marks are full and hatched: omenMarks.ts)
+            vec2 p = vUv - 0.5;
+            float corners = edge * step(0.5, min(q.x, q.y));
+            float wide = p.y > 0.0 ? 0.13 : 0.13 * sqrt(max(0.0, 1.0 + p.y / 0.2));
+            float shield = (1.0 - smoothstep(wide - 0.02, wide + 0.02, abs(p.x))) * step(p.y, 0.15) * step(-0.2, p.y);
+            alpha = corners * 0.95 + shield * 0.75 + fill * 0.4;
           } else if (uColorblind > 0.5 && vPat > 0.5) {
-            // Colorblind geometric patterns: 1=reach(dots), 2=tiles(dashed ring), 3=aoe(crosshatch), 4=targets(stripes), 5=usable(corners), 6=selected(double frame)
+            // Colorblind geometric patterns: 1=reach(dots), 2=tiles(dashed ring), 3=aoe(crosshatch), 4=targets(stripes), 5=usable(corners), 6=selected, an ally beside the foe(double frame)
             vec2 p = vUv - 0.5;
             float pat = 0.0;
             if (vPat < 1.5) {
@@ -185,11 +196,13 @@ export class TileOverlay {
       colors.set(i, new THREE.Color(c).multiplyScalar(mul));
       pats.set(i, pat);
     };
+    for (const i of h.guarded ?? []) set(i, 0x6fb4ff, 0.6, 7);
     for (const i of h.reach ?? []) set(i, 0xffc861, 0.95, 1);
     for (const i of h.tiles ?? []) set(i, 0x9d7bff, 0.8, 2);
     for (const i of h.aoe ?? []) set(i, 0xff8b3a, 0.95, 3);
     for (const i of h.path ?? []) set(i, 0xffd27a, 1.1, 0);
     for (const i of h.targets ?? []) set(i, 0xff4a3a, 1.1, 4);
+    for (const i of h.allies ?? []) set(i, 0x7fe08a, 1.1, 6);
     // braziers and shrines within reach of the active hero, when nothing else is asked
     if (h.selected != null) for (const i of usable) if (!colors.has(i)) set(i, 0xff9a3a, 0.5, 5);
     if (h.selected != null) set(h.selected, 0xffe2a0, 0.9, 6);

@@ -15,6 +15,8 @@ import { patchRig, type RigUniforms, rigUniforms } from './rigShader';
 const DISSOLVE = 1.0;
 /** How far a figure drives forward into a blow, in tiles. */
 const LUNGE = 0.2;
+/** Where in a blow's wind-up a guard holds still, as a share of the way to the strike. */
+const WIND_UP = 0.55;
 const TINT = new THREE.Color();
 const ASH_COUNT = 48;
 
@@ -58,6 +60,10 @@ class GltfRig implements Rig {
   /** The rim the figure always has (a boss's ember rim), before any tint. */
   private baseRim = new THREE.Color(0, 0, 0);
   private bodyH: number;
+  /** On guard: the raised weapon (made the first time), and how much of it shows. */
+  private onGuard = false;
+  private stance?: THREE.AnimationAction;
+  private stanceW = 0;
   /** Where a blow pushed it, off its tile's centre (world space), and how fast it slides. */
   private push = new THREE.Vector2();
   private pushV = new THREE.Vector2();
@@ -191,6 +197,17 @@ class GltfRig implements Rig {
 
   setReducedMotion(v: boolean) {
     this.opts = { ...this.opts, reducedMotion: v };
+  }
+
+  setGuard(on: boolean) {
+    this.onGuard = on;
+    if (!on || this.stance) return;
+    // the blow's own wind-up, held (a copy of the clip: the blow itself plays over it)
+    const clip = this.asset.clips.attack.clone();
+    this.stance = this.mixer.clipAction(clip);
+    this.stance.time = clip.duration * this.beat('attack') * WIND_UP;
+    this.stance.timeScale = 0;
+    this.stance.play();
   }
 
   setDown(down: boolean) {
@@ -378,6 +395,10 @@ class GltfRig implements Rig {
     this.idle.setEffectiveWeight(reduced || this.dead || this.down ? 0 : 1 - this.walkW * 0.6);
     this.walk.setEffectiveWeight(this.walkW);
     this.walk.timeScale = 0.4 + 0.6 * this.walkW;
+    if (this.stance) {
+      this.stanceW += ((this.onGuard && !this.anim && !this.moving && !this.down && !this.dead ? 1 : 0) - this.stanceW) * Math.min(1, dt * 8);
+      this.stance.setEffectiveWeight(this.stanceW);
+    }
     this.mixer.update(dt);
   }
 

@@ -20,6 +20,8 @@ export interface Settings {
   shapes: boolean;
   fast: boolean;
   coach: boolean;
+  /** The lesson about standing guard was given (or the player found it first). */
+  guardTold: boolean;
   tapToConfirm: boolean;
   /** A finger on a foe first shows the odds; a second tap, or the button, strikes. */
   strikeConfirm: boolean;
@@ -45,6 +47,7 @@ export const DEFAULTS: Settings = {
   shapes: false,
   fast: false,
   coach: true,
+  guardTold: false,
   tapToConfirm: false,
   strikeConfirm: true,
   textSize: 'normal',

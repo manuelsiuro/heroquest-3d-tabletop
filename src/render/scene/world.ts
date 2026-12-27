@@ -600,8 +600,16 @@ export class World {
   setWard(key: FigureKey, on: boolean) {
     this.figs.setWard(key, on);
   }
+  setGuard(key: FigureKey, on: boolean) {
+    this.figs.setGuard(key, on);
+  }
   setWebbed(key: FigureKey, on: boolean) {
     this.figs.setWebbed(key, on);
+  }
+  /** Glides the camera to a figure if it is far from the view's centre. */
+  keepInView(key: FigureKey) {
+    const f = this.figs.get(key);
+    if (f) this.cam.keepInView(f.rig.root.position);
   }
   setActive(key: FigureKey | null, focus = true) {
     this.figs.setActive(key, focus);

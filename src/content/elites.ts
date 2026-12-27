@@ -37,8 +37,8 @@ export const eliteChance = (order: number) => ELITE.chance[Math.max(0, Math.min(
  * has this many more attack dice and Body, by quest order (1.4: one, and a second for four in ten).
  */
 export const HARDENED = {
-  atk: [0, 0, 0.5, 1, 1.6, 2, 2.6, 3.2, 3.4, 3.5],
-  body: [0, 0, 0.4, 0.8, 1.3, 1.7, 2.2, 2.5, 2.7, 2.8],
+  atk: [0, 0, 0.5, 1, 1.6, 2.5, 2.8, 3.4, 3.7, 3.5],
+  body: [0, 0, 0.4, 0.8, 1.4, 2.1, 2.9, 3.2, 3.2, 3.2],
   /** No foe's attack is raised past this. */
   maxAtk: 7,
   /** Bosses answer the company's talents too: Body more, by quest order. */
@@ -76,7 +76,7 @@ export function hardenAgain(foes: readonly MonsterPlacement[], answer: Answer, o
  * vaults answer them. For each find a hero can wear (on average): so many more attack dice and Body
  * for every foe, and so many more foes (a share of those in the rooms).
  */
-export const DELVE_ANSWER = { atk: 1, body: 0.3, more: 0.15, maxAtk: 8 };
+export const DELVE_ANSWER = { atk: 1.25, body: 0.8, more: 0.15, maxAtk: 8 };
 
 /** The slots a hero of the company can fill, on average: worn or carried, so undressing at the door changes nothing (runes left out: all bear one). */
 export const findsBorne = (party: readonly FindsOwner[]): number =>

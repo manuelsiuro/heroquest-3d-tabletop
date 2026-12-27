@@ -2,7 +2,7 @@
 // drop, a boss's trinket offer, a slay objective), healing, and barrels blowing up.
 
 import { findSum } from '../content/finds/sum';
-import { blowPierce, findGuard, findSaver, findWound } from './finds/blow';
+import { blowDice, blowPierce, findGuard, findSaver, findWound } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
 import { TALENT } from '../content/growth';
@@ -148,6 +148,17 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
     talentWound(ctx, attacker, m, opts);
   }
   return !m.alive;
+}
+
+/** Hero h's own blow (or, `ranged`, shot) at foe m, with whatever they had readied for it. True when it fells m. */
+export function heroBlow(ctx: Ctx, h: HeroState, m: MonsterState, ranged: boolean): boolean {
+  const dice = blowDice(ctx.s, h, m, ranged);
+  // a kindled blow is fire (a skeleton it fells stays down)
+  const fire = h.kindled;
+  h.kindled = false;
+  // a bull tonic's strength goes into this one blow
+  if (h.might) delete h.might;
+  return resolveAttack(ctx, heroActor(h.id), monsterActor(m.id), dice, { ranged, fire });
 }
 
 /** What a hero's finds add to a wound they dealt: fire, a stun, dice torn off the foe, Body drunk, a second foe swept. */

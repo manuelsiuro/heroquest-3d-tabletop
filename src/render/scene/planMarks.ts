@@ -1,6 +1,7 @@
 // What the foes in sight mean to do, over their heads on the heroes' turn: a small medallion with
 // the face of the hero they are after, ringed in that hero's colour, and the sign of the act (a
 // blade, an arrow, a star for a move of its own, a flame for a rite, a link for one held fast).
+// A shield on the other shoulder: a hero on guard will stop it on the way.
 // The plans come from the rules (engine/ai.ts foePlans); this layer only draws them.
 
 import * as THREE from 'three';
@@ -9,11 +10,13 @@ import type { FoePlan } from '../../engine/ai';
 import type { HeroClass } from '../../engine/types';
 import { getPortrait } from '../portraits';
 import type { Figure } from './figures';
+import { paintShield } from './guardMark';
 
-type Sign = Exclude<FoePlan['kind'], 'approach' | 'omen'>;
+/** (a foe that only comes closer has a mark when a guard will stop it, the shield alone; an announced move has marks of its own: omenMarks.ts) */
+type Sign = Exclude<FoePlan['kind'], 'omen'>;
 
 const SIZE = 128;
-const SIGN_COLOR: Record<Sign, string> = { strike: '#ff6a4a', shoot: '#ffc05a', power: '#ff9ad8', ritual: '#ff4a2a', held: '#9fe0ff' };
+const SIGN_COLOR: Record<Sign, string> = { strike: '#ff6a4a', shoot: '#ffc05a', power: '#ff9ad8', ritual: '#ff4a2a', held: '#9fe0ff', approach: '#a8d4ff' };
 
 /** Each sign's strokes on a 24-unit grid. */
 const SIGN: Record<Sign, string> = {
@@ -21,11 +24,13 @@ const SIGN: Record<Sign, string> = {
   shoot: 'M4 20 L19 5 M19 5 L12.5 5.6 M19 5 L18.4 11.5 M4 20 L4.6 16 M4 20 L8 19.4',
   power: 'M12 3 L14.4 9.6 L21 12 L14.4 14.4 L12 21 L9.6 14.4 L3 12 L9.6 9.6 Z',
   ritual: 'M12 3 C15 8 18 10 18 14.5 C18 18.5 15.3 21 12 21 C8.7 21 6 18.5 6 14.5 C6 11.5 8 10 9 8 C9.8 10 10.8 11 11.6 11.2 C10.8 8 11 5.5 12 3 Z',
+  approach: '',
   held: 'M9.5 14.5 L14.5 9.5 M11 7.5 L13.5 5 A3.6 3.6 0 0 1 18.8 10.3 L16.3 12.8 M13 16.5 L10.5 19 A3.6 3.6 0 0 1 5.2 13.7 L7.7 11.2',
 };
 
-function paint(g: CanvasRenderingContext2D, sign: Sign, hero: HeroClass | undefined, face: CanvasImageSource | null) {
+function paint(g: CanvasRenderingContext2D, { kind: sign, hero, stopped }: Look, face: CanvasImageSource | null) {
   g.clearRect(0, 0, SIZE, SIZE);
+  if (sign === 'approach') return paintShield(g, SIZE * 0.2, SIZE * 0.2, SIZE * 0.6);
   const c = SIZE / 2;
   const r = 46;
   const rim = hero ? HEROES[hero].color : SIGN_COLOR[sign];
@@ -67,6 +72,14 @@ function paint(g: CanvasRenderingContext2D, sign: Sign, hero: HeroClass | undefi
   }
   g.stroke(p);
   g.restore();
+  if (stopped) paintShield(g, 0, SIZE - size, size);
+}
+
+/** What a medallion shows. */
+interface Look {
+  kind: Sign;
+  hero?: HeroClass;
+  stopped: boolean;
 }
 
 interface Mark {
@@ -84,9 +97,10 @@ export class PlanMarks {
     this.root.userData.noAO = true;
   }
 
-  private texture(sign: Sign, hero: HeroClass | undefined): THREE.CanvasTexture {
+  private texture(look: Look): THREE.CanvasTexture {
+    const { kind, hero, stopped } = look;
     const face = hero ? getPortrait(hero) : null;
-    const key = `${sign}|${hero ?? ''}|${face ? 1 : 0}`;
+    const key = `${kind}|${hero ?? ''}|${stopped}|${face ? 1 : 0}`;
     const had = this.textures.get(key);
     if (had) return had;
     const canvas = document.createElement('canvas');
@@ -94,11 +108,11 @@ export class PlanMarks {
     const g = canvas.getContext('2d')!;
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
-    paint(g, sign, hero, null);
+    paint(g, look, null);
     if (face) {
       const img = new Image();
       img.onload = () => {
-        paint(g, sign, hero, img);
+        paint(g, look, img);
         tex.needsUpdate = true;
       };
       img.src = face;
@@ -111,18 +125,18 @@ export class PlanMarks {
   set(plans: readonly FoePlan[]) {
     const keep = new Set<string>();
     for (const p of plans) {
-      // (an announced move has marks of its own: omenMarks.ts)
-      if (p.kind === 'approach' || p.kind === 'omen') continue;
+      if (p.kind === 'omen' || (p.kind === 'approach' && !p.met?.stops)) continue;
+      const look = { kind: p.kind, hero: p.hero, stopped: Boolean(p.met?.stops) };
       keep.add(p.id);
-      const key = `${p.kind}|${p.hero ?? ''}`;
+      const key = `${p.kind}|${p.hero ?? ''}|${look.stopped}`;
       const m = this.marks.get(p.id);
       if (m?.key === key) continue;
       if (m) {
         m.key = key;
-        m.sprite.material.map = this.texture(p.kind, p.hero);
+        m.sprite.material.map = this.texture(look);
         continue;
       }
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(p.kind, p.hero), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(look), transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
       // beside the head, not on it: over it, the medallion hides the foe's face and the hero behind
       sprite.center.set(-0.12, 0.3);
       sprite.renderOrder = 8;
