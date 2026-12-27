@@ -8,7 +8,7 @@ import { ITEMS } from '../src/content/items';
 import { CARDS } from '../src/content/treasure';
 import { EVENT_CARDS } from '../src/content/events';
 import { eventDesc, itemDesc, spellDesc } from '../src/ui/contentText';
-import { PLACES } from '../src/ui/screens/Help';
+import { PLACES } from '../src/ui/screens/help/pages';
 import { ELITE_TRAITS, HERO_ORDER, MONSTER_TYPES, PIECE_TYPES, TERRAINS, TRINKETS, type ItemId, type SpellId } from '../src/engine/types';
 
 const placeholders = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(",");
