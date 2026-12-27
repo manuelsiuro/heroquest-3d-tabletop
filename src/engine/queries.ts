@@ -78,7 +78,6 @@ export const foesAwake = (s: GameState): boolean => s.monsters.some((m) => m.ali
 /** A foe that cannot leave its tile this round. */
 export const pinned = (s: GameState, m: MonsterState): boolean => m.pinned !== undefined && m.pinned >= s.round;
 
-export const isConstruct = (m: MonsterState) => Boolean(MONSTERS[m.type].construct);
 export const isUndead = (m: MonsterState) => Boolean(MONSTERS[m.type].undead);
 
 // ---------------------------------------------------------------- terrain
