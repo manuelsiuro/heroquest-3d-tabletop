@@ -52,7 +52,8 @@ commercial use of the game.
 - **Line up and crossfade.** The end slides a few milliseconds to line the waveforms up, then the
   first two seconds of the loop are crossfaded with what followed the end in the take. On repeat,
   the sample after the loop's last one is exactly what came next in the take: no click.
-- **Loudness.** Every loop is normalised to -18 LUFS, peaks kept under -1 dBFS.
+- **Loudness.** Every loop is normalised to -18 LUFS. Peaks are limited to stay under -1 dBFS (`limited`), so that
+  a few drum strokes do not keep a whole track quiet.
 - **Encode.** Ogg Opus at 96 kbps, with a quarter-second wrap-around pad on each side: Opus smears
   the first and last frames of a file, so the game loops only the inner part (`loopStart` and
   `loopEnd` of a Web Audio buffer source), whose edges were coded with their real neighbours.

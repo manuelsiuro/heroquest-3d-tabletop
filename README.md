@@ -5,9 +5,11 @@ Four heroes, rune dice, twenty spells in four schools (a hero carries three of e
 held by other creatures in each game; 283 creatures to meet and 243 finds to win, wear and trade
 with the traders at the camp; and beside the campaign the Deep Vaults: generated floors with their
 own rooms, locks, treasure, side quests and levels for the heroes; and Harrow Vale, an open-air
-region to travel on a map, with a village to talk in, quests and ambushes. A level editor makes more. In English and French. Nothing is downloaded from an asset
+region to travel on a map, with two villages to talk in, quests, meetings and ambushes. The story is read aloud,
+and a level editor makes more. In English and French. Nothing is downloaded from an asset
 store: the figures are built by Blender scripts kept in this repo, the music was generated with
-Stable Audio 3 from prompts kept in this repo (`music/`), and the dungeon, its textures, the
+Stable Audio 3 from prompts kept in this repo (`music/`), the voices with Qwen3-TTS from descriptions in words
+(`voice/`), and the dungeon, its textures, the
 effects and the sound are made by code at run time.
 
 Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs as an app
@@ -57,7 +59,7 @@ npm run delve:wins # the bot's win rates on generated floors
 | `src/dev` | The developer drawer (see Developer tool). Dev server only: the production build drops it. |
 | `editor` | The level editor (see Level editor and `editor/README.md`). Not part of the build, but for the bundled scenarios and the checks the game reads them with (`core/`). |
 | `tests` | Vitest suites, including a greedy bot that plays every quest over many seeds. |
-| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/devServer.ts` (the dev dashboard's back end). |
+| `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycle check), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
 
 ## Where to add things
@@ -89,7 +91,7 @@ too (they are `Record`s keyed by the same id), and the tests check the texts and
 | A quest | `content/quests/<id>.ts`, listed in `QUESTS` (`content/quests/index.ts`). `habitats`: whose creatures its rooms draw each game; `fixed: true` on a monster keeps it. `prize`: a find, a rune or `'random'`. `traders`: who stands on the map, and where. `depth` only if its order does not give the right one (`content/depth.ts`). `npx tsx scripts/showquest.ts <id>` checks it | a spot on the war table (`SITES` in `render/menuStages.ts`, tested), `quest.<id>.*` texts, `result.<id>.spoken` (what the victory leads to, on the results screen) and, if its boss speaks, `foe.<id>.line`; its place in the story: `docs/story.md` |
 | A place in Harrow Vale | `PLACE_IDS`, `PLACES` (`story` for a chapter of the campaign), what it offers once won (`deed`, `again`), its roads in `TRACKS`, every number in `VALE` (`content/world/places.ts`); its quest in `content/world/quests.ts`, listed in `WORLD_QUESTS` | its small model on the map (`placeThings` in `render/vale/things.ts`), `place.<id>.*` and `quest.vale.<id>.*` texts |
 | A kind of ambush, or a ground for one | `WILD_KINDS` (`content/world/ids.ts`: a new one changes what every seed asks), its case in `draft` and its numbers (`content/world/wild.ts`); a ground in `LAYOUTS` (`content/world/wildGround.ts`) | `quest.wild.<kind>.*` texts (`writtenText`, `ui/text.ts`) |
-| An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `tests/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
+| An objective | `Objective`, `OBJECTIVE_NEEDS_EXIT` (`engine/types.ts`), how it is won (`engine/outcome.ts`), who may leave by the exit (`mayLeave`, `engine/queries.ts`), its checks (`engine/validate.ts`), the bot's way (`mainGoal`, `tests/bot.ts`), the editor's `OBJECTIVES` (`questSchema.ts`) and `OBJECTIVE_CATALOG` (`catalog.ts`) | `objectiveProgress` (`ui/objective.ts`), `objective.<kind>` texts |
 | A villager, or something they say | `FOLK_IDS` (`content/world/folk.ts`), `TALKS` (`content/world/talks.ts`: lines, answers, and the facts they need and give), where they stand in the quest's `folk` (with `when`, only once those quests are won), their village in `FOLK_HOME`; an errand of words alone, its steps in `ERRANDS` | a figure (`blender/figures/villagers.py`, `LIGHT_FIGURES`; or one already met, `folkFigure`) and its portrait in `public/traders`, `folk.<id>.*` and `talk.<id>.*` texts (an answer given in many places: `talk.any.*`), `errand.<id>`; `tests/story.test.ts` plays the whole story |
 | A scene on the road | `ROAD` (`content/road.ts`): two options, their price, odds and effects | its picture in `SCENES` (`ui/camp/RoadArt.tsx`), `road.<id>.*` texts |
 | A blessing | `BLESSING_IDS`, `BLESSING`, `BLESSING_N` (`content/blessings.ts`), its effect where the rule lives | `blessing.<id>` and `.desc` texts |
@@ -234,6 +236,10 @@ keys: Enter takes the answer in focus, Escape says no. The chronicle is as tall 
 It starts open only from 1536px wide: on narrower windows it would cover the board. A tap the board
 has no answer for says why (`whyNothing` in `screens/game/pick.ts`: no foe in reach, too far). A
 dialog opened by a key closes on the same key (`closeKey` of `Modal`: M the map, I the bag).
+
+A tap on the exit (`exitPick`, same file) sends out the hero whose leaving ends the quest: the one who carries the
+relic or leads the captive, whoever has the turn. With foes in sight only the acting hero can go. When nobody
+can end the quest there, a message says what is missing (`hud.exit.*`).
 
 A tip opened by a finger stands beside what it tells of, clear of the panels (`placeTip.ts`), and says why
 the tap did nothing; on a phone on its side the tutorial tip makes room for it.
@@ -784,6 +790,8 @@ In a dev build the game screen exposes `window.__world`, `window.__state()` and 
 - **Down, not dead** (`engine/downed.ts`, numbers in `content/downed.ts`): a hero at 0 Body can be helped
   up by an ally beside them for a few rounds, fewer after each fall.
 - **The company walks together** (`engine/travel.ts`) when no foe is in sight and the place is far.
+- **The way out is never blocked by a friend** (`wayOut`, `engine/queries.ts`): the hero who may end the quest
+  steps onto the exit even when an ally or the captive stands there.
 - **Foes show their plans** (`setPlans` in `render/scene/world.ts`) and **heroes speak** at the big
   moments (`ui/barks.ts`, `bark.*` texts); each has a switch in the settings.
 
@@ -948,7 +956,8 @@ apart from the campaign's save. `editor/README.md` has the rest.
   - the rules: `engine`, `rules-regressions` and `engineReview` (each case a bug once reproduced), and one suite per part (`loot`, `tide`, `places`, `chests`, `finds`, `bestiary`…);
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
-  - Harrow Vale and its people: `vale`, and `story` (every line can be reached, every promise kept, every choice remembered);
+  - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
+  - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (operations, quick fixes, hostile files, storage, the bundled scenarios);
   - the generator: `delveGen` and `roomShapes` (its floors pass `validateQuest`; past bugs stay fixed);
   - the animator: `animMirror` replays quests and floors and checks the animator's copy of the state against the rules after every step;
