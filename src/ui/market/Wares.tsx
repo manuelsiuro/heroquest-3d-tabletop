@@ -2,15 +2,20 @@
 // and a trader met in a quest all show it; the parent carries out the deal.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TRADE, TRADERS, type TraderId } from '../../content/traders';
+import { FINDS } from '../../content/finds/finds';
+import { slotOf } from '../../content/finds/powers';
 import { HEROES } from '../../content/heroes';
 import { ITEMS } from '../../content/items';
+import { wearable } from '../../engine/finds/carry';
 import { tradeInRefund } from '../../engine/gear';
-import { bargainOf, buyError, offerCost, sellable, sellPrice, valuablesWorth, wornChange } from '../../engine/market';
+import { bargainOf, buyError, offerCost, sellable, sellPrice, valuablesWorth } from '../../engine/market';
 import { consumableCount } from '../../engine/party';
 import type { ConsumableId, Goods, ItemId, Offer, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
 import { t } from '../../i18n';
 import { percent } from '../contentText';
+import { Change } from '../finds/Change';
+import { FindLines } from '../finds/FindLines';
 import { Icon } from '../forge/icons';
 import { GoodsArt } from '../forge/itemArt';
 import { ItemStats } from '../forge/stats';
@@ -28,8 +33,14 @@ type Side = 'buy' | 'sell' | 'services';
 
 const isGear = (g: Goods): boolean => 'item' in g && ITEMS[g.item].slot !== 'consumable';
 
-/** A row of the counter: picture, name, rule, notes, and what to do with it. */
-function Row({ goods, count, action, children }: { goods: Goods; count?: number; action: ReactNode; children?: ReactNode }) {
+/** Who might buy, and the company they might buy for. */
+interface Buyer {
+  h: PartyHero;
+  party: readonly PartyHero[];
+}
+
+/** A row of the counter: picture, name, rule, notes, and what to do with it. `buyer`: what it would change for them. */
+function Row({ goods, count, buyer, action, children }: { goods: Goods; count?: number; buyer?: Buyer; action: ReactNode; children?: ReactNode }) {
   const kind = goodsKind(goods);
   const rule = goodsRule(goods);
   return (
@@ -43,28 +54,12 @@ function Row({ goods, count, action, children }: { goods: Goods; count?: number;
           {kind && <span className="f-kicker !text-[0.66rem]">{kind}</span>}
           {'item' in goods && <ItemStats id={goods.item} />}
         </h4>
-        {rule && <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{rule}</p>}
+        {'find' in goods ? <FindLines id={goods.find} h={buyer?.h} party={buyer?.party} /> : rule && <p className="text-[0.82rem] leading-snug text-[#cdbb98]">{rule}</p>}
+        {buyer && 'item' in goods && <Change h={buyer.h} goods={goods} />}
         {children}
       </div>
       {action}
     </li>
-  );
-}
-
-/** "Worn: Atk +1 · Def −1", when wearing it would change something. */
-function Change({ h, goods }: { h: PartyHero; goods: Goods }) {
-  const d = wornChange(h, goods);
-  const parts = (['attack', 'defence', 'speed'] as const).filter((k) => d?.[k]);
-  if (!d || !parts.length) return null;
-  return (
-    <p className="text-[0.76rem] text-[#a8977a]">
-      {t('market.worn')}
-      {parts.map((k) => (
-        <span key={k} className={`ml-1.5 font-bold ${d[k] > 0 ? 'text-[#7ccf8a]' : 'text-[#ff8a70]'}`}>
-          {t(`stat.abbr.${k}`)} {d[k] > 0 ? `+${d[k]}` : `−${-d[k]}`}
-        </span>
-      ))}
-    </p>
   );
 }
 
@@ -86,7 +81,8 @@ function TradeIn({ h, item }: { h: PartyHero; item: ItemId }) {
   );
 }
 
-function BuyRow({ h, offer, busy, onBuy }: { h: PartyHero; offer: Offer; busy: boolean; onBuy(): void }) {
+function BuyRow({ buyer, offer, busy, onBuy }: { buyer: Buyer; offer: Offer; busy: boolean; onBuy(): void }) {
+  const { h } = buyer;
   const { goods } = offer;
   const why = buyError(h, offer);
   const cost = offerCost(h, offer);
@@ -97,6 +93,7 @@ function BuyRow({ h, offer, busy, onBuy }: { h: PartyHero; offer: Offer; busy: b
   return (
     <Row
       goods={goods}
+      buyer={buyer}
       action={
         why === 'shop.owned' ? (
           <span className="flex shrink-0 items-center gap-1 font-display text-[0.76rem] font-bold text-[#d9a35a]">
@@ -111,8 +108,8 @@ function BuyRow({ h, offer, busy, onBuy }: { h: PartyHero; offer: Offer; busy: b
         )
       }
     >
-      <Change h={h} goods={goods} />
       {bargainOf(offer) > 0 && <Note tone="text-[#9bd6a4]">{t('market.bargain.why', { n: offer.price + bargainOf(offer) })}</Note>}
+      {'find' in goods && slotOf(FINDS[goods.find]) && !wearable(h.cls, goods.find) && <Note tone="text-[#ff9c86] italic">{t('err.findForbidden')}</Note>}
       {Boolean(n) && <Note>{t('shop.carried', { n: n! })}</Note>}
       {'item' in goods && why !== 'shop.owned' && <TradeIn h={h} item={goods.item} />}
       {why && why !== 'shop.owned' && <Note tone="text-[#ff9c86] italic">{t(noKit ? 'shop.noKitNeeded' : why)}</Note>}
@@ -162,6 +159,7 @@ const Heading = ({ children }: { children: ReactNode }) => <h3 className="f-kick
 
 export function Wares({
   h,
+  party,
   trader,
   stock,
   deals,
@@ -170,6 +168,7 @@ export function Wares({
   scroll,
 }: {
   h: PartyHero;
+  party: readonly PartyHero[];
   trader: TraderId;
   stock: readonly Offer[];
   deals: Deals;
@@ -208,7 +207,7 @@ export function Wares({
         <Heading>{title}</Heading>
         <ul className="flex flex-col gap-2">
           {list.map((o) => (
-            <BuyRow key={goodsKey(o.goods)} h={h} offer={o} busy={busy} onBuy={() => deal('market.bought', t(goodsKey(o.goods)), offerCost(h, o), () => deals.buy(o))} />
+            <BuyRow key={goodsKey(o.goods)} buyer={{ h, party }} offer={o} busy={busy} onBuy={() => deal('market.bought', t(goodsKey(o.goods)), offerCost(h, o), () => deals.buy(o))} />
           ))}
         </ul>
       </>

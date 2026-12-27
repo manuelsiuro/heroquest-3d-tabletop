@@ -221,5 +221,5 @@ export function worldAfter(w: World, end: GameState): World {
   const name = id.base.slice('vale.'.length);
   const facts = [...new Set([...w.facts, ...(end.facts ?? [])])];
   if (PLACES[w.at].village) return look({ ...w, facts });
-  return look({ ...passTime({ ...w, facts: [...new Set([...facts, `won:${name}`])], back: { ...w.back, [w.at]: w.day } }, 1).world });
+  return look({ ...passTime({ ...w, facts: [...new Set([...facts, `won:${name}`, ...(id.again ? [`again:${name}`] : [])])], back: { ...w.back, [w.at]: w.day } }, 1).world });
 }

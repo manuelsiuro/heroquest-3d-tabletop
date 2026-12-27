@@ -12,6 +12,7 @@ import { QuestSheet } from '../camp/QuestSheet';
 import { inFieldOrDialog, useWindowKeys } from '../components/hooks';
 import { Icon } from '../forge/icons';
 import { ScreenHeader } from '../forge/screen';
+import { LogButton, type LogOpener } from '../log/LogButton';
 import { SpellBookButton } from '../market/SpellBook';
 import { useMenuStage, useShort } from '../stage/menuStage';
 
@@ -25,6 +26,7 @@ export function CampaignScreen(props: {
   onCampaign(c: Campaign): void;
   /** Opens the talent choice, while one waits. */
   onTalents?(): void;
+  log: LogOpener;
   onBack(): void;
   onHelp(): void;
   onSettings(): void;
@@ -60,7 +62,8 @@ export function CampaignScreen(props: {
   });
 
   const tools = (
-    <div className="pointer-events-auto flex gap-2" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
+    // (a narrow phone has no room for all four beside the title: two by two)
+    <div className={`pointer-events-auto flex gap-2 ${sideways ? '' : 'max-[430px]:grid max-[430px]:grid-cols-2'}`} style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {sideways && (
         <button className="f-btn" onClick={props.onMarket}>
           <Icon name="coin" size={18} />
@@ -68,10 +71,11 @@ export function CampaignScreen(props: {
         </button>
       )}
       {sideways && <SpellBookButton icon campaign={c} onChange={props.onCampaign} />}
-      <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-11 max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
+      <button className={`f-btn ${sideways ? 'f-btn-icon' : 'max-sm:w-[2.875rem] max-sm:!px-0'}`} onClick={() => props.onVale()} aria-label={t('vale.camp')} title={t('vale.camp')}>
         <Icon name="boots" size={18} />
         {!sideways && <span className="max-sm:hidden">{t('vale.camp')}</span>}
       </button>
+      <LogButton {...props.log} />
       <button className="f-btn f-btn-icon" onClick={props.onHelp} aria-label={t('menu.help')}>
         <Icon name="book" size={20} />
       </button>

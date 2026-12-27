@@ -19,6 +19,7 @@ export const KEYS = {
   belt: ['KeyB'],
   inventory: ['KeyI'],
   map: ['KeyM'],
+  log: ['KeyJ'],
   end: ['Space'],
   camera: ['KeyV'],
   pan: ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'],

@@ -663,6 +663,16 @@ export const SOUNDS: Readonly<Record<string, (k: Kit) => void>> = {
     [659, 880, 1109, 1319].forEach((f, i) => tone(f, 1.0, { type: 'sine', vol: 0.045, attack: 0.05, delay: i * 0.12, rev: 0.8 }));
     hiss(1.2, { freq: 5000, q: 2, vol: 0.03, attack: 0.4, rev: 0.6 });
   },
+  find_renowned({ tone, hiss }) {
+    // a great find: an open fifth struck on a low bell, a bright third over it
+    [196, 294, 587, 740].forEach((f, i) => tone(f, 1.5 - i * 0.15, { type: i < 2 ? 'triangle' : 'sine', vol: i < 2 ? 0.09 : 0.05, attack: 0.01, delay: i * 0.09, rev: 0.8 }));
+    hiss(1.0, { freq: 4200, sweep: 1.6, q: 2, vol: 0.03, attack: 0.2, rev: 0.6 });
+  },
+  find_peerless({ tone, hiss }) {
+    // the best there is: the same bell lower, and a chord that climbs an octave and stays
+    [98, 196, 294, 494, 587, 784, 988].forEach((f, i) => tone(f, 2.3 - i * 0.12, { type: i < 3 ? 'triangle' : 'sine', vol: i < 3 ? 0.1 : 0.05, attack: 0.012, delay: i * 0.1, rev: 0.9 }));
+    hiss(1.8, { freq: 3600, sweep: 2.2, q: 1.6, vol: 0.04, attack: 0.5, rev: 0.7 });
+  },
   // ---- used finds (render/fx/findLooks.ts)
   item_drink({ tone }) {
     // three swallows, then warmth

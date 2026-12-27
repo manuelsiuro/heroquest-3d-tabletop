@@ -1,12 +1,34 @@
 // Generic bursts: loot, belt items, the dungeon changing, rites, deaths and arrivals.
 
 import * as THREE from 'three';
+import { GRADE_COLOR } from '../../content/finds/grades';
 import { Shape } from './particles';
 import { easeOutCubic, rand } from '../../lib/math';
 import { type FxKit, type V3, lift } from './kit';
 import { L, FIRE_HOT, FIRE, EMBER, FIRE_DEEP, FLAME_HOT, FLAME, FLAME_DEEP, SMOKE, SMOKE_END, ASH, ASH_DARK, FROST_DEEP, GROVE, GROVE_GOLD, GROVE_DEEP, GOLD, GOLD_DEEP, DUST, DUST_END, STONE, VIOLET, VIOLET_DEEP, VOID_ASH, SEAL, SEAL_CORE, CONF_GOLD, CONF_EMBER, CRIT, CRIT_HOT, CRIT_RED, GLINT, GLASS, SMOKE_DARK, SMOKE_GREY } from './palette';
 import { explode, fireBloom } from './shared';
 import type { BurstKind } from '../types';
+
+/** A great find: a column of light in its grade's colour, a star at its heart, a ring over the floor and motes rising. `k1`: its strength. */
+function greatFind(k: FxKit, at: V3, gy: number, c: V3, color: string, k1: number): number {
+  const main = L(color, 1.7);
+  const deep = L(color, 0.8);
+  const dur = 1.1 + 0.4 * k1;
+  // (a few wide, soft sprites one above the other: cheaper than a mesh, and it holds on the low tier)
+  for (let i = 0; i < 5; i++)
+    k.burstP({
+      pool: 'add', count: 1, at: lift(at, gy + 0.2 + i * 0.42 * k1), speed: [0, 0], life: [dur, dur], size: [0.62 - i * 0.07, 0.62 - i * 0.07], grow: 1.15,
+      c0: L(color, 0.42 - i * 0.04), fadeIn: 0.12 + i * 0.05, fadeOut: 0.55,
+    });
+  k.burstP({ pool: 'add', count: 1, at: k.front(at, undefined, 0.3), speed: [0, 0], life: [0.7, 0.75], size: [0.5 * k1, 0.5 * k1], grow: 0.3, c0: main, c1: main, shape: Shape.Star, rotVel: k.reduced ? 0 : 1.6, fadeIn: 0.2 });
+  k.ring(c, { style: 'soft', color: main, r0: 0.15, r1: 0.85 * k1, dur: 0.8, width: 0.06, fadeOut: 0.6 });
+  k.burstP({
+    pool: 'add', count: Math.round(20 * k1), at: lift(at, gy + 0.1), spread: 0.3, disc: true, speed: [0, 0.05], vy: 1.3 * k1, life: [0.8, 1.5], size: [0.03, 0.06],
+    c0: [main, GLINT], c1: deep, drag: 0.3, fadeIn: 0.15, fadeOut: 0.5, flicker: 0.3,
+  });
+  k.flash(lift(at, gy + 0.9), Number.parseInt(color.slice(1), 16), 4 * k1, dur, { hold: 0.4 });
+  return dur;
+}
 
 /**
  * One visual per burst kind (a new kind fails to compile until it has one): `at` is the figure's chest
@@ -278,6 +300,11 @@ export const BURSTS: Record<BurstKind, (k: FxKit, at: V3, gy: number, c: V3) => 
     k.ring(c, { style: 'disc', color: GROVE_GOLD, r0: 0.3, r1: 0.5, dur: 1.6, alpha: 0.4, fadeIn: 0.5, fadeOut: 0.5 });
     k.flash(lift(at, gy + 1.4), 0xffd98a, 6, 1.6, { hold: 0.8 });
     return 1.6;
+  },
+  renowned: (k, at, gy, c) => greatFind(k, at, gy, c, GRADE_COLOR[4], 1),
+  peerless: (k, at, gy, c) => {
+    k.after(0.18, () => k.ring(c, { style: 'rune', color: GOLD, r0: 0.3, r1: 0.95, dur: 1.1, width: 0.18, fadeOut: 0.5 }));
+    return greatFind(k, at, gy, c, GRADE_COLOR[5], 1.4);
   },
   bloodglint: (k, at, gy) => {
     // the bloodstone drinks: a small red star and a few drops rising into the hero

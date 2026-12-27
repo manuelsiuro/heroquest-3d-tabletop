@@ -200,6 +200,12 @@ const ICONS = {
     </>
   ),
   // two words exchanged
+  quill: (
+    <path
+      fillRule="evenodd"
+      d="M21.4 2.4 C13.4 2.8 7.6 6.8 6.4 13.6 L3.2 21.4 H5 L7.6 15.8 C14.8 16 20.4 11.6 21.4 2.4 Z M8.6 13.6 C10.6 10.2 13.4 7.8 17 6 C14 8.6 11.4 11 9.6 14 Z M9.4 19.6 H20 V21.4 H9.4 Z"
+    />
+  ),
   speech: (
     <path
       fillRule="evenodd"

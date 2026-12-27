@@ -5,8 +5,8 @@ import { t } from '../../i18n';
 import { Icon } from './icons';
 import { StatIcon, type Stat } from './stats';
 
-/** Back button, kicker and title, top left, clear of the notch. */
-export function ScreenHeader({ kicker, title, onBack }: { kicker?: string; title: string; onBack?(): void }) {
+/** Back button, kicker and title, top left, clear of the notch. `back`: where it goes back to, when it is not the menu. */
+export function ScreenHeader({ kicker, title, onBack, back = t('menu.back') }: { kicker?: string; title: string; onBack?(): void; back?: string }) {
   return (
     <header className="pointer-events-auto flex min-w-0 items-center gap-3" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       {onBack && (
@@ -16,7 +16,8 @@ export function ScreenHeader({ kicker, title, onBack }: { kicker?: string; title
             audio.play('click');
             onBack();
           }}
-          aria-label={t('menu.back')}
+          aria-label={back}
+          title={back}
         >
           <Icon name="back" size={20} />
         </button>

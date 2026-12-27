@@ -21,7 +21,7 @@ export function ActionButton({ b, live, on, reason, pressed, quiet, onHover, onC
 }) {
   return (
     <button
-      className={`f-socket f-slot group relative h-auto min-h-[3.75rem] last:col-end-[-1] min-w-0 px-0.5 py-2 text-[0.66rem] tracking-[0.01em] max-[400px]:tracking-[-0.02em] sm:min-w-[5.25rem] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
+      className={`f-socket f-slot group relative h-auto min-h-[3.75rem] last:col-end-[-1] min-w-0 px-0.5 py-2 text-[0.66rem] max-[400px]:text-[10.5px] tracking-[0.01em] max-[400px]:tracking-[-0.02em] sm:min-w-[5.25rem] sm:px-2 sm:text-[0.72rem] sm:tracking-[0.03em] ${on && b.primary ? 'is-primary' : ''}`}
       disabled={!live}
       aria-disabled={!on || undefined}
       aria-pressed={b.id === 'attack' || b.id === 'spells' || b.id === 'belt' ? pressed : undefined}

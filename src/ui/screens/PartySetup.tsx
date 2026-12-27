@@ -190,7 +190,7 @@ function SchoolChoice({ cls, chosen, onToggle }: { cls: HeroClass; chosen: Schoo
                 {on && <Icon name="check" size={14} className="text-[#ffcf8a]" />}
               </span>
               <span className="text-[0.8rem] leading-tight opacity-80">{t(`school.${s}.desc`)}</span>
-              <span className="mt-1 flex items-center gap-0.5" aria-hidden="true">
+              <span className="mt-1 flex items-center gap-0.5 [@media(max-height:520px)]:hidden" aria-hidden="true">
                 {spellsOfSchool(s).map((sp) => (
                   <SpellArt key={sp.id} id={sp.id} size={22} />
                 ))}

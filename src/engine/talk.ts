@@ -63,19 +63,25 @@ interface Owed {
   later?: true;
 }
 
+/** Who waits for each quest or errand of the vale, and what they say (and give) once it is done. */
+export const PLEDGES: ReadonlyArray<{ quest: string; folk: FolkId; thanks: TalkNode }> = FOLK_IDS.flatMap((folk) =>
+  TALKS[folk].flatMap((thanks) => {
+    const quest = thanks.when?.has?.find((f) => f.startsWith('won:') && thanks.when!.not?.includes(f.replace('won:', 'paid:')))?.slice('won:'.length);
+    return quest ? [{ quest, folk, thanks }] : [];
+  })
+);
+
 export function promises(facts: readonly string[]): Owed[] {
   const out: Owed[] = [];
-  for (const folk of FOLK_IDS)
-    for (const { when } of TALKS[folk]) {
-      const quest = when?.has?.find((f) => f.startsWith('won:') && when.not?.includes(f.replace('won:', 'paid:')))?.slice('won:'.length);
-      if (!quest || facts.includes(`paid:${quest}`)) continue;
-      const due = facts.includes(`won:${quest}`);
-      if (!due && !facts.includes(`take:${quest}`)) continue;
-      const step = due ? undefined : ERRANDS[quest]?.find(([fact]) => !facts.includes(fact));
-      const bearer = due ? folk : step?.[1];
-      const later = step?.[2] !== undefined && !facts.includes(step[2]);
-      out.push({ quest, folk, due, ...(later && { later }), to: bearer ? FOLK_HOME[bearer] : PLACE_IDS.find((p) => PLACES[p].quest === quest)! });
-    }
+  for (const { quest, folk } of PLEDGES) {
+    if (facts.includes(`paid:${quest}`)) continue;
+    const due = facts.includes(`won:${quest}`);
+    if (!due && !facts.includes(`take:${quest}`)) continue;
+    const step = due ? undefined : ERRANDS[quest]?.find(([fact]) => !facts.includes(fact));
+    const bearer = due ? folk : step?.[1];
+    const later = step?.[2] !== undefined && !facts.includes(step[2]);
+    out.push({ quest, folk, due, ...(later && { later }), to: bearer ? FOLK_HOME[bearer] : PLACE_IDS.find((p) => PLACES[p].quest === quest)! });
+  }
   return out;
 }
 

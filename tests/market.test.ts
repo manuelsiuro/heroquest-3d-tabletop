@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { QUESTS } from '../src/content/quests';
 import { type Campaign, campDepth, campGive, campShed, campWear, findsGained, newCampaign } from '../src/engine/campaign';
-import { campBuy, campSellValuables, campStock, sellable, sellGoods, valuablesWorth, wornChange } from '../src/engine/market';
+import { wornChange } from '../src/engine/finds/compare';
+import { campBuy, campSellValuables, campStock, sellable, sellGoods, valuablesWorth } from '../src/engine/market';
 import type { GameState } from '../src/engine/types';
 import { linesFor } from '../src/ui/chronicle';
 import { pickOutcome } from '../src/ui/screens/game/pick';
@@ -56,8 +57,8 @@ describe('the market at the camp', () => {
 
   it('says what wearing something changes, and nothing for what is not worn', () => {
     const h = newCampaign().party[0];
-    expect(wornChange(h, { item: 'helm' })).toMatchObject({ attack: 0, defence: 1 });
-    expect(wornChange(h, { find: 'oakhewer' })!.attack).toBeGreaterThan(0);
+    expect(wornChange(h, { item: 'helm' })).toMatchObject({ off: null, stats: { defence: 1 } });
+    expect(wornChange(h, { find: 'oakhewer' })!.stats.attack).toBeGreaterThan(0);
     expect(wornChange(h, { item: 'draught' })).toBeNull();
     expect(wornChange(h, { valuable: 'garnet' })).toBeNull();
     expect(h.finds.worn).toEqual({});
