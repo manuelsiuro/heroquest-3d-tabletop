@@ -21,8 +21,8 @@ Play it at **https://manuelsiuro.github.io/heroquest-3d-tabletop/**. It installs
 npm install        # .npmrc sets legacy-peer-deps
 npm run dev        # http://localhost:5291; the dev dashboard is at /dev/, the level editor at /editor/
 npm test           # Vitest: engine, content, campaign, balance bot, i18n, storage, models, editor
-npm run typecheck  # tsc over src, editor, dev, tests and scripts
-npm run deadcode   # knip: unused files, exports and dependencies (should print nothing)
+npm run typecheck  # tsc over all the TypeScript: src, editor, bot, dev, tests, scripts and voice
+npm run deadcode   # knip: unused files, exports and dependencies (should list none; its hint about .css is normal)
 npm run cycles     # import cycles between modules, and what each folder may import (CI fails on any fault)
 npm run fuzz       # a random player: any legal action, game after game, and what must hold after each
 npm run rules:hash # fingerprint of the rules (the bot plays every quest; compare before and after)
@@ -63,6 +63,26 @@ npm run delve:wins # the bot's win rates on generated floors
 | `tests` | Vitest suites; in some, the bot plays every quest over many seeds. |
 | `scripts` | `showquest.ts` (map overlay and validation), `winrates.ts` (balance report), `models.ts` and `pack-models.ts` (figure build), `glbinfo.ts` (what is inside a `.glb`), `items.ts` (the plain items' pictures), `catalogue.ts` (the catalogue's models), `dev/cycles.ts` (import cycles, and the layers: its table `MAY` says what each folder may import), `dev/rulesHash.ts` (rules fingerprint, and the generated floors' `delve-gen-*` lines), `dev/delve.ts`, `delveRun.ts`, `delveWins.ts`, `delveBench.ts`, `dailyWins.ts` (generated floors: maps, a run, the bot's win rates, timings, the coming days' vaults), `dev/valeRun.ts` and `dev/valeGold.ts` (Harrow Vale: the bot's win rates, a company's gold), `campaignRun.ts` (the campaign with one kept company), `dev/fuzz.ts` (the random player), `dev/devServer.ts` (the dev dashboard's back end). |
 | `dev` | The dev dashboard (`/dev/` on `npm run dev`, see Dev dashboard): `index.ts` (the dashboard), one page per tool (`characters`, `voices`, `catalogue`, `props`, `setpieces`, `environments`, `fx`, `dice`, `title`, `spells`, `audio`, `music`, `checks`), `sceneHash.ts` (scene fingerprint), `uiSweep.ts` and `uiAudit.ts` (layout check), `stage.ts` (the 3D stage the previews share) and `kit/` (the tool list, the look and controls, the checks). Not part of the build. |
+
+The folders are layers, and each imports only from those it may (types too); `npm run cycles` fails on
+any other import:
+
+| Folder | May import |
+| --- | --- |
+| `src/lib` | nothing |
+| `src/engine`, `src/content` | `lib` and each other: the rules and their numbers are one layer |
+| `src/i18n` | `lib`, `content` |
+| `src/scenario` | the rules, `i18n` |
+| `src/game` | the rules, `i18n`, `scenario` |
+| `src/render` | the rules, `i18n` |
+| `src/ui` | all of `src` |
+| `src/dev` | all of `src` but `scenario` |
+| `bot` | the rules |
+| `editor/core` | the rules, `i18n`, `scenario` (and `render/biomes.ts`, a table of colours) |
+| `editor/runtime` | the rules, `i18n`, `scenario`, `bot`, `editor/core` |
+
+`editor/ui` may import any of them. The game never imports from `editor` or `bot`. When two layers need the same thing, it goes in the lower
+one. A new folder needs its row in `MAY` (`scripts/dev/cycles.ts`), or nothing is checked for it.
 
 ## Where to add things
 
@@ -193,7 +213,7 @@ The fog of war paints it over hidden tiles and a backdrop fills the rest of the 
 unexplored land lies under haze instead.
 
 Walls between the camera and the party sink to a knee-high stub (the cutaway shader in
-`src/render/scene/board.ts`; `cutAt()` gives the same factor on the CPU); a Deep Vaults carved
+`src/render/scene/cutaway.ts`; `cutFactor()` there gives the same factor on the CPU); a Deep Vaults carved
 column in that band fades to see-through instead of sinking (`columnFade` in
 `src/render/scene/cutaway.ts`, see below). What stands in or on
 a wall follows it in `Furnishings.updateWallHung()` (`scene/furnish.ts`, called each frame by World): torches and wall decor shrink away, and doors
@@ -543,8 +563,8 @@ crosses, L-shapes, octagons, diamonds, rings around a rock core, and pillared ha
 of whole tiles in the room's box; the rest stays rock, so walls step along tile edges and a pillar is
 a 1-tile rock column that blocks the way and sight. On a floor such a pillar (a rock tile with
 its room all round it; a ring's core stays walls) is drawn as a carved stone column instead of a
-wall block (`models/column.ts`: plinth, fluted shaft with two bands, capital; `columnRoom` and
-`buildBoardMeshes` in `scene/board.ts`): it stands on its room's paving, belongs to the chunk of its
+wall block (`models/column.ts`: plinth, fluted shaft with two bands, capital; `columnRoom` in
+`scene/boardPlan.ts`, built by `buildBoardMeshes` in `scene/board.ts`): it stands on its room's paving, belongs to the chunk of its
 tile, casts a shadow and, where the wall cutaway would lower it, fades to a quarter instead (`columnFade` in `scene/cutaway.ts`: its base stays solid, it still casts its whole shadow); the tile is still rock to the rules. Doors, furniture, the start, the stair, chests,
 monsters and terrain keep to the mask. Shapes are weighted by setting and theme (`SHAPES_OF`,
 `THEME_BIAS`: about two rooms in five are rectangles on a long or vast floor, and a vast floor holds
@@ -584,7 +604,7 @@ The catalogue's rules live in `content/bestiary/` (creatures: stats, traits, sig
   with the four older masters on the last floor, eased to a like strength (`LORD`, `delve/spec.ts`).
 - **Finds** (`content/finds/placing.ts`, numbers in `FIND_LOOT`) lie in chests, drop from named foes
   and some elites, and are sold by the traders. They are kept from quest to quest and from delve to
-  delve (`HeroFinds`, `engine/finds/carry.ts`), a fallen hero's too. One that gives Body or Mind takes
+  delve (`HeroFinds` in `content/finds/sum.ts`, moved about by `engine/finds/carry.ts`), a fallen hero's too. One that gives Body or Mind takes
   as much away when it comes off, and stays on a hero it alone keeps standing.
 - **Traders** (`content/traders.ts`, `engine/market.ts`, `engine/trade.ts`) wait at the camp and stand
   on some quests' maps. They pay 40% of a price for the goods they deal in, a forged rune counted
@@ -894,7 +914,7 @@ step through the tools, and links that keep a tool's settings (`#/fx?q=low&rm=1`
 - **Audio**: the soundscape, the music loops and the voices pages.
 - **Checks**: run one, the quick ones, or all; results stay in the browser, a failed one opens
   with its details and output, and the sidebar counts the failures.
-  - On the dev server: unit tests, type check, dead code, import cycles, the rules
+  - On the dev server: unit tests, type check, dead code, import cycles and layers, the rules
     fingerprint, the delve bot's floors and side quests (`delve:wins`, a table per floor) and the
     production build: the npm scripts, run as from a terminal.
   - In the browser: each 3D preview draws (its picture fills its frame and is not black),
@@ -994,7 +1014,7 @@ step by step among it.
 
 ## Deploy
 
-`.github/workflows/ci.yml` builds, runs the tests and the import-cycle check, and publishes
+`.github/workflows/ci.yml` builds, runs the tests and `npm run cycles` (import cycles and layers), and publishes
 `dist/` to GitHub Pages on every push to `main`. In the repository settings, Pages must use **GitHub Actions** as its source.
 Commits in this repo are authored as `msiuro`.
 

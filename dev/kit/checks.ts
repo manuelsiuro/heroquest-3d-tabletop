@@ -215,10 +215,10 @@ const SERVER: Check[] = [
   },
   {
     id: 'cycles',
-    title: 'Import cycles',
-    about: 'npm run cycles: modules of src/ that import each other in a circle at run time.',
+    title: 'Import cycles and layers',
+    about: 'npm run cycles: modules that import each other in a circle at run time, and imports a folder may not make (the layers in the README).',
     where: 'server',
-    run: npm('cycles', (out, code) => ({ status: code ? 'fail' : 'pass', summary: code ? out.trim().split('\n')[0] || 'Cycles found' : 'No import cycles' })),
+    run: npm('cycles', (out, code) => ({ status: code ? 'fail' : 'pass', summary: code ? out.trim().split('\n').find((l) => l !== 'no import cycles') || 'Cycles found' : 'No import cycles, layers respected' })),
   },
   {
     id: 'rules',

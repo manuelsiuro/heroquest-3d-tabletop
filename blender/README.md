@@ -73,9 +73,12 @@ fig.finish()
 
 - `lib/kit.py`: shapes (`ball`, `limb`, `tube`, `lathe`, `box`, `plate`, `blade`, `sheet`, `ring`)
   and tools (`subdiv`, `solidify`, `cut`, `deform`, `noise_displace`, `inflate`, `crease`, `fuse`,
-  `aim` to point a shape built along +y in a direction).
+  `aim` to point a shape built along +y in a direction, `aim_flat` when its turn about it matters too),
+  and `curve`, `profile` and `on_path` to read a value or a point off a few given ones.
 - `lib/anatomy.py`: `biped`, `mannequin`, `head`, hands, `boot`, cloth weights, `plinth`.
-- `lib/mats.py`: `paint`. `lib/anim.py`: the clips. `lib/bake.py`: baking, export, previews.
+- `lib/mats.py`: `paint`, with `metal` and `glow` for short. `lib/rig.py`: the skeleton and skin weights.
+  `lib/anim.py`: the clips. `lib/gamemesh.py`: the reduced, joined and unwrapped game mesh.
+  `lib/bake.py`: baking, export, previews.
 
 `detail=` gives a part a bigger share of triangles; `uv=` a bigger share of the texture.
 
@@ -150,14 +153,15 @@ white. `npm run items -- trinkets` (or `items`, `delve`) renders one list only.
 | File | What it gives |
 |---|---|
 | `families/shapes.py` | blades, crystals, cut stones, chains, rivets; `hold()` puts an item's gear in a creature's hand |
-| `families/weapons.py`, `armour.py`, `magic.py` | items, by kind |
+| `families/weapons.py`, `hafted.py`, `ranged.py`, `hilts.py` | swords, axes, flails, crossbows and shields; hatchets, maces, clubs, whips and polearms; bows, guns, slings and things to throw; guards and pommels |
+| `families/armour.py`, `magic.py`, `trinkets.py`, `stones.py`, `signs.py` | body armour; staves, flasks, scrolls and talismans; orbs, rings, pendants and wands; rune tablets and gems; the signs drawn on seals and runes |
 | `families/humanoid.py`, `quadruped.py`, `serpent.py`, `scorpion.py`, `ooze.py`, `dragon.py` | creatures, by body |
 | `families/folk.py` | `Folk`: a person put together step by step (body, head, clothes, plate, gear); most creatures start here |
 | `families/beast.py`, `creepers.py`, `arachnid.py`, `wings.py` | beasts, frogs and snakes, spiders and insects, membrane and feathered wings |
 | `families/heads.py`, `gear.py`, `tomb.py` | muzzles and horns; hats, halos, helmets, vials; bandages and burial gold |
 | `lib/prop.py` | `Prop`: an item without a skeleton, and its picture |
 | `lib/plans.py` | clips for the bodies that are not bipeds, quadrupeds or spiders |
-| `lib/surface.py` | rays onto a sculpt, grooves, glowing veins, scales |
+| `lib/surface.py` | rays onto a sculpt, grooves, glowing lines laid in them (`inlay`, `veins`), scales |
 
 - `DRAFT=1` in front of the Blender command renders the sculpt only (`out/draft/<id>.jpg`, about 20 s
   against two minutes for a bake). Parts with `detail=0` float off moving limbs there; the bake holds them.
@@ -165,4 +169,6 @@ white. `npm run items -- trinkets` (or `items`, `delve`) renders one list only.
 - Creature bakes (`careful` in `lib/bake.py`) fill in the dark spots under scales and tufts, and keep a
   faint glow faint.
 - A part added with `detail=0` is only baked: scales, rivets and fur cost no triangles.
+- `Folk(upper=…)` does nothing: the recipes that pass a longer upper arm were built and shipped without it, so
+  making it work would change those models.
 - `ghost()` and `ghost_skin()` make a see-through layer (slime, water, glass), drawn as a second mesh.
