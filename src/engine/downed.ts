@@ -6,6 +6,7 @@ import { BLESSING } from '../content/blessings';
 import { TALENT } from '../content/growth';
 import { DIFFICULTY_DEFS, difficultyOf } from '../content/difficulty';
 import { DOWNED } from '../content/downed';
+import { raiseBonus } from './bonds';
 import { heroActor } from './ctx';
 import type { Ctx } from './ctx';
 import { hasTalent } from './growth';
@@ -42,11 +43,13 @@ export function helpUp(ctx: Ctx, by: HeroState, h: HeroState): boolean {
   const at = nearestFree(ctx, h.x, h.y, true, (i) => !hazardous(s, i));
   if (!at) return false;
   [h.x, h.y] = at;
-  stand(h, DOWNED.body + (hasTalent(by, 'field_medic') ? TALENT.medicBody : 0) + (s.blessing === 'mercy' ? BLESSING.mercyBody : 0));
+  const bond = raiseBonus(s, by.id, h.id);
+  stand(h, DOWNED.body + bond + (hasTalent(by, 'field_medic') ? TALENT.medicBody : 0) + (s.blessing === 'mercy' ? BLESSING.mercyBody : 0));
   h.ward = Math.max(h.ward, DOWNED.ward);
   h.turn.done = true;
   h.turn.moveLeft = 0;
   ctx.ev.push({ t: 'raise', hero: h.id, by: by.id, body: h.body, x: h.x, y: h.y });
+  if (bond) ctx.ev.push({ t: 'bond', hero: h.id, friend: by.id, how: 'raise', n: bond });
   updateVision(ctx);
   return true;
 }

@@ -1,5 +1,6 @@
 // The talk as the company would have it, by the game's own rules (src/engine/talk.ts), with the facts one chooses.
 
+import { t } from '../../../src/i18n';
 import { useState } from 'react';
 import type { FolkId } from '../../../src/content/world/folk';
 import type { Reply } from '../../../src/content/world/talks';
@@ -66,6 +67,7 @@ export function TalkPreview({ chapter, folk, known, from, onLine }: { chapter: S
         ) : (
           node && replies(node, play.facts).map((r, i) => (
             <button key={`${node.id}.${i}`} type="button" className="ed-answer" lang={lang} disabled={r.cost !== undefined && r.cost > play.gold} onClick={() => answer(r)}>
+              {r.hero && <span className="ed-badge">{t(`hero.${r.hero}.name`)}</span>}
               <span>{told(answerText(chapter, folk, node.id, r.id))}</span>
               {r.cost !== undefined && <span className="ed-badge ed-badge-warn">−{r.cost} gold</span>}
               {r.gold !== undefined && <span className="ed-badge ed-badge-brass">+{pledge(r.gold, chapter.quest.order)} gold</span>}

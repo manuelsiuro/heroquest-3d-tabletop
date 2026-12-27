@@ -11,6 +11,7 @@ import type { PlaceId } from '../content/world/places';
 import { ERRANDS } from '../content/world/talks';
 import type { Campaign } from './campaign';
 import { ownsFind } from './finds/carry';
+import { settledBonds } from './fireside';
 import { holds } from './folk';
 import { boardId, errands, nextErrand, withWorld, worldOf, type Errand } from './journey';
 import { PLEDGES, pledge, promises } from './talk';
@@ -73,7 +74,7 @@ function factsOf(c: Campaign): string[] {
     const woke = `woke:${id}`;
     return [...(has ? [`relic:${id}`] : []), ...(c.party.some((h) => isAwake(h, id)) || c.log?.lines.some(([line]) => line === woke) ? [woke] : [])];
   });
-  return [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts, ...relics];
+  return [...(w.met ?? []).map((m) => `meet:${m}`), ...Object.keys(w.deeds).map((p) => `deed:${p}`), ...w.facts, ...settledBonds(c), ...relics];
 }
 
 const heard = ({ heard }: Lead, facts: readonly string[]) => heard.some((when) => holds(when, facts));

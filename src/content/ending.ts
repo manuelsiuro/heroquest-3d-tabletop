@@ -30,7 +30,7 @@ export interface EndingCard {
   face?: FolkId | 'peddler';
   /** Of each list the first line that holds is told: the first list always has one, the others may have nothing to say. */
   tells: ReadonlyArray<readonly EndingLine[]>;
-  /** What becomes of each hero, told the same way. */
+  /** What becomes of each hero, told the same way (`bond:<pair>`: two who had their last talk by the fire, ./fireside.ts). */
   heroes?: Record<HeroClass, readonly EndingLine[]>;
 }
 
@@ -139,15 +139,16 @@ export const EPILOGUE: readonly EndingCard[] = [
     watch: 0,
     tells: [[{ id: 'four' }]],
     heroes: {
-      sellsword: [{ id: 'kaela_robbed', when: { has: ['road:robbed'], not: ['road:squared'] } }, { id: 'kaela_rich', when: { has: ['purse:full'] } }, { id: 'kaela' }],
+      sellsword: [{ id: 'kaela_robbed', when: { has: ['road:robbed'], not: ['road:squared'] } }, { id: 'kaela_linnet', when: { has: ['bond:sellsword.ranger'] } }, { id: 'kaela_rich', when: { has: ['purse:full'] } }, { id: 'kaela' }],
       runesmith: [
+        { id: 'brannoc_ford', when: { has: ['bond:sellsword.runesmith'] } },
         { id: 'brannoc_names', when: { has: ['built:names'] } },
         { id: 'brannoc_works', when: { has: ['built:palisade'] } },
         { id: 'brannoc_works', when: { has: ['built:houses'] } },
         { id: 'brannoc' },
       ],
-      ranger: [{ id: 'sylwen_wolf', when: { has: ['road:wolf'] } }, { id: 'sylwen_wood', when: { has: ['won:wolves'] } }, { id: 'sylwen' }],
-      arcanist: [{ id: 'maelis_burned', when: { has: ['ledger:burned'] } }, { id: 'maelis_read', when: { has: ['ledger:read'] } }, { id: 'maelis_kept' }],
+      ranger: [{ id: 'sylwen_nine', when: { has: ['bond:ranger.arcanist'] } }, { id: 'sylwen_wolf', when: { has: ['road:wolf'] } }, { id: 'sylwen_wood', when: { has: ['won:wolves'] } }, { id: 'sylwen' }],
+      arcanist: [{ id: 'maelis_letter', when: { has: ['bond:sellsword.arcanist'] } }, { id: 'maelis_burned', when: { has: ['ledger:burned'] } }, { id: 'maelis_read', when: { has: ['ledger:read'] } }, { id: 'maelis_kept' }],
     },
   },
 ];

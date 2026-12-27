@@ -6,11 +6,13 @@ import { blowPierce, findGuard, findSaver, findWound } from './finds/blow';
 import { CRIT_BONUS } from '../content/loot';
 import { ELITE } from '../content/elites';
 import { TALENT } from '../content/growth';
+import { BOND } from '../content/bonds';
 import { BEHAVIOUR, MONSTERS } from '../content/monsters';
 import { PIECE } from '../content/pieces';
 import { SPELLS } from '../content/spells';
 import { TRINKET } from '../content/trinkets';
 import { cheb } from './board';
+import { easing, pairOf } from './bonds';
 import { heroActor, monsterActor, type Ctx } from './ctx';
 import { countBlocks, countHits, rollRunes } from './dice';
 import { dropHeroKeys, dropMonsterKey } from './doors';
@@ -88,6 +90,9 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   const landed = damage;
   if (to.kind === 'hero') damage = findGuard(ctx, heroById(s, to.id), damage);
   const slipped = landed > 0 && damage === 0;
+  // a friend at their side takes the edge off it
+  const friend = to.kind === 'hero' && !s.dev?.invulnerable ? easing(ctx, heroById(s, to.id), damage) : undefined;
+  if (friend) damage -= BOND.ease;
   // the developer tool's invulnerable heroes take no damage (the dice still roll, so the game plays on the same)
   if (to.kind === 'hero' && s.dev?.invulnerable) damage = 0;
   ctx.ev.push({
@@ -105,6 +110,10 @@ export function resolveAttack(ctx: Ctx, from: Actor, to: Actor, dice: number, op
   });
   if (dodged) ctx.ev.push({ t: 'trait', id: struck!.id, trait: 'dodge' });
   if (slipped && to.kind === 'hero') ctx.ev.push({ t: 'findSave', hero: to.id, id: null });
+  if (friend && to.kind === 'hero') {
+    s.bonds!.eased.push(pairOf(friend.id, to.id));
+    ctx.ev.push({ t: 'bond', hero: to.id, friend: friend.id, how: 'ease', n: BOND.ease });
+  }
   if (to.kind === 'hero') {
     const h = heroById(s, to.id);
     if (damage > 0) damageHero(ctx, h, damage, null);

@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { questById } from '../../content/quests';
 import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
 import { worldOf } from '../../engine/journey';
 import { unread } from '../../engine/logbook';
-import { activeHero, beltCount, boardOfState, reachable } from '../../engine/queries';
+import { activeHero, beltCount, boardOfState, questOf, reachable } from '../../engine/queries';
 import { disarmer } from '../../engine/travel';
 import { BELT_ITEMS, type GameState, type HeroClass } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -68,7 +67,7 @@ export function Game(props: {
   const settings = useSettings();
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
-  const quest = questById(props.start.questId);
+  const quest = questOf(props.start);
   const [mode, setMode] = useState<Mode>(null);
   /** The action bar's open list (spellbook, belt). */
   const [barMenu, setBarMenu] = useState<Menu>(null);

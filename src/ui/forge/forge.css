@@ -758,6 +758,20 @@
   100% { transform: translate(26px, -26px); opacity: 0; }
 }
 :root[data-reduced-motion="true"] .road-ash { animation: none; opacity: 0.6; }
+/* the campfire breathes (ui/camp/FireArt.tsx) */
+.fire-glow { animation: fire-glow 3.4s ease-in-out infinite; }
+.fire-flame { transform-origin: 0 0; animation: fire-flame 1.7s ease-in-out infinite; }
+@keyframes fire-glow {
+  0%, 100% { opacity: 0.8; }
+  35% { opacity: 1; }
+  60% { opacity: 0.88; }
+}
+@keyframes fire-flame {
+  0%, 100% { transform: scale(1, 1); }
+  40% { transform: scale(0.94, 1.1); }
+  70% { transform: scale(1.04, 0.95); }
+}
+:root[data-reduced-motion="true"] :is(.fire-glow, .fire-flame) { animation: none; }
 @keyframes hero-bubble {
   0% { opacity: 0; transform: translateY(6px) scale(0.94); }
   7%, 86% { opacity: 1; transform: none; }

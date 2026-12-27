@@ -247,6 +247,15 @@ export const combat = {
     cx.refreshVision();
   },
 
+  bond: async (e, cx) => {
+    const { world, hooks, pause } = cx;
+    const key = `hero:${e.hero}`;
+    world.fx.burst(e.how === 'ease' ? 'ward' : 'mend', world.chest(`hero:${e.friend}`));
+    hooks.sound('buff');
+    world.floatText(world.head(key), t(`fx.bond.${e.how}`, { friend: t(`hero.${e.friend}.name`), n: e.n }), TEXT.buff, true, { dur: 1.8 });
+    await pause(0.5);
+  },
+
   pinned: async (e, cx) => {
     const { world, pause } = cx;
     const key = `monster:${e.id}` as const;

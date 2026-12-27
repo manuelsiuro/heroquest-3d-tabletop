@@ -17,6 +17,7 @@ import { CACHE_GOLD, CARDS, scaleTreasureGold } from '../content/treasure';
 import { foundGold, herbHeal } from '../content/trinkets';
 import { TALENT, XP } from '../content/growth';
 import { cheb, inside } from './board';
+import { countBonds } from './bonds';
 import { takeCache } from './chests';
 import { damageHero, damageMonster, explodeBarrel, heal, resolveAttack } from './combat';
 import { heroActor, monsterActor, type Ctx } from './ctx';
@@ -24,6 +25,7 @@ import { stuckInWeb } from './foeWays';
 import { aim, castSpell, useBeltItem } from './effects';
 import { fleetfoot, gainXp, grow, hasTalent, needsKit } from './growth';
 import { cloneState } from './clone';
+import { meetSeen } from './echoes';
 import { bashDoor, revealHidden, unlockDoor } from './doors';
 import { leap } from './leap';
 import { payMana } from './mana';
@@ -91,6 +93,8 @@ export function runStep(state: GameState, fn: (ctx: Ctx) => string | null | void
   if (!err) {
     settle(ctx);
     countDeeds(ctx);
+    if (s.echoes) meetSeen(ctx);
+    countBonds(ctx);
   }
   setWorking(s, false);
   if (err) return { state, events: [], error: err };

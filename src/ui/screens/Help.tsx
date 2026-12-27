@@ -26,6 +26,7 @@ import { BELT_ITEMS, type BeltItem, type Biome, ELITE_TRAITS, HERO_ORDER, type M
 import { useSettings } from '../../game/settings';
 import { keyLabel, t, useLang } from '../../i18n';
 import { Modal } from '../components/Modal';
+import { BondRules } from '../camp/BondRules';
 import { blessingRule } from '../camp/Road';
 import { TalentList } from '../camp/Talents';
 import { RuneFace, SchoolIcon } from '../components/art';
@@ -247,6 +248,10 @@ function Company() {
             ))}
           </section>
         ))}
+      </div>
+      <Section title={t('help.bonds.title')} body={t('help.bonds.body')} />
+      <div className="mb-4">
+        <BondRules />
       </div>
       <Section title={t('help.road.title')} body={t('help.road.body')} />
       <Section title={t('help.blessings.title')} body={t('help.blessings.body')} />

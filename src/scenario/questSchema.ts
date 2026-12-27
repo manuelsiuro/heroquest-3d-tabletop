@@ -14,6 +14,7 @@ import {
   BIOMES,
   CHEST_KINDS,
   ELITE_TRAITS,
+  HERO_ORDER,
   KEY_COLORS,
   PIECE_TYPES,
   ROOM_SHAPES,
@@ -122,6 +123,7 @@ const CONDITION: Shape<Condition> = { has: optional(list(name)), not: optional(l
 const condition = optional(fields(CONDITION));
 const REPLY: Shape<Reply> = {
   id: name,
+  hero: optional(among(HERO_ORDER)),
   when: condition,
   facts: optional(list(name)),
   gold: optional(whole(1)),
@@ -204,6 +206,8 @@ function questError(q: Raw, strays: Stray[]): string | null {
       rune: optional(flag),
       illusory: optional(flag),
       hint: optional(among(['draught', 'cracks'])),
+      open: optional(onlyTrue),
+      known: optional(onlyTrue),
     } satisfies Shape<DoorDef>), 'door'),
     monsters: list(fields({
       ...at,

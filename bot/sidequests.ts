@@ -15,7 +15,7 @@ const SIDE_TIDE = 3;
 /** A hero with this share of their Body or less goes after none themselves: they stay with a fitter ally. */
 const SIDE_WEAK = 1 / 3;
 
-/** The floor's open side quests, each with its definition (none on a written quest). */
+/** The floor's open side quests, each with its definition (on a written quest, only a puzzle's). */
 export function openSidequests(s: GameState): Array<[SidequestState, SidequestDef]> {
   const defs = questOf(s).sidequests ?? [];
   const out: Array<[SidequestState, SidequestDef]> = [];

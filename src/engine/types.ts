@@ -11,6 +11,7 @@ import type { TraderId } from '../content/traders';
 import type { HeroFinds } from '../content/finds/sum';
 import type { Condition, FolkId } from '../content/world/folk';
 import type { TalkNode } from '../content/world/talks';
+import type { QuestBonds } from './bonds';
 
 export type Dir = 0 | 1 | 2 | 3; // N E S W
 export const DX = [0, 1, 0, -1] as const;
@@ -339,6 +340,10 @@ export interface DoorDef {
   illusory?: boolean;
   /** A faint sign of a secret door a careful eye can spot: a draught, or cracks in the wall. */
   hint?: 'draught' | 'cracks';
+  // ---- what the company did in the vale (content/world/echoes.ts)
+  /** Stands open from the start; a secret one, known from the start. */
+  open?: true;
+  known?: true;
 }
 
 export interface MonsterPlacement {
@@ -530,7 +535,7 @@ export interface QuestDef {
   reward: number;
   /** Delve floors: each room's outline, by room letter (absent on written quests). */
   roomShapes?: Record<string, RoomShape>;
-  /** Delve floors only: their side quests (absent on written quests). */
+  /** Delve floors: their side quests; a written quest: the vault of a puzzle. */
   sidequests?: SidequestDef[];
   /**
    * The habitats whose creatures hold some of its rooms. On a delve floor the generator has placed
@@ -938,7 +943,7 @@ export interface GameState {
   cracks: number[];
   /** Keys lying on the floor (only on a floor with locked doors). */
   keys?: KeyDef[];
-  /** A delve floor's side quests (absent on written quests and on floors without any). */
+  /** The side quests of a delve floor or of a chapter's puzzle (absent where there are none). */
   sidequests?: SidequestState[];
   /** Difficulty mode (absent: 'standard'). */
   difficulty?: Difficulty;
@@ -953,8 +958,12 @@ export interface GameState {
   /** The find won with the quest, if any. */
   prize: FindId | null;
   traders: TraderState[];
-  /** What the company has said, promised and done in the vale (only on its quests). */
+  /** What the company has said, promised and done in the vale (not in the Deep Vaults), and what it came upon because of it. */
   facts?: string[];
+  /** What of that is felt on this board, and its puzzles (ids of content/world/echoes.ts): settled as the game begins. */
+  echoes?: string[];
+  /** What the company's heroes are to each other (engine/bonds.ts; absent: a company that knows of no bonds). */
+  bonds?: QuestBonds;
   /** The watch of the day the company came in (World.watch): the light of an open-air board. */
   hour?: number;
   /** Developer-tool switches (dev server only; never set in normal play). */
@@ -1044,6 +1053,8 @@ export type GameEvent =
   | { t: 'down'; hero: HeroClass; rounds: number }
   /** A downed hero stands again on (x, y), with `body` Body: helped up `by` an ally, or carried out of a won quest. */
   | { t: 'raise'; hero: HeroClass; by?: HeroClass; body: number; x: number; y: number }
+  /** `friend`'s bond with `hero` shows (content/bonds.ts): `n` more Body as they help them up, or less lost to the blow just struck. */
+  | { t: 'bond'; hero: HeroClass; friend: HeroClass; how: 'raise' | 'ease'; n: number }
   /** The company sets out together behind `hero`. */
   | { t: 'travel'; hero: HeroClass }
   | { t: 'frozen'; id: string }
@@ -1076,6 +1087,8 @@ export type GameEvent =
   | { t: 'empty'; hero: HeroClass }
   | { t: 'spawn'; id: string; type: MonsterType; cause: SpawnCause; elite?: EliteTrait }
   | { t: 'message'; key: string }
+  /** The company comes upon something it did in the vale, or a puzzle's clue (content/world/echoes.ts), as it is seen or felt. */
+  | { t: 'echo'; id: string }
   | { t: 'free'; hero: HeroClass }
   | { t: 'seal'; hero: HeroClass; id: string; sealed: number; total: number }
   | { t: 'escape'; who: Actor }

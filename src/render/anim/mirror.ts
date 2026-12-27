@@ -195,6 +195,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
     if (m) sh.monsters.push(structuredClone(m));
   },
   message: null,
+  echo: null,
   free: follow,
   seal: propSealed,
   escape: (sh, e) => {
@@ -248,6 +249,7 @@ export const MIRROR: { [K in GameEvent['t']]: Mirror<K> } = {
   pick: null,
   sigil: null,
   lastStand: null,
+  bond: null,
   drain: null,
   explode: pieceGone,
   chandelier: pieceGone,
