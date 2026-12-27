@@ -5,6 +5,7 @@ import type { CreatureId } from '../content/bestiary/creatures';
 import type { Ail, AilState, TraitId } from '../content/bestiary/traits';
 import type { HabitatId } from '../content/bestiary/habitats';
 import type { BlessingId } from '../content/blessings';
+import type { OathId } from '../content/reckoning';
 import type { MoveId } from '../content/bosses';
 import type { FindId } from '../content/finds/finds';
 import type { FindSlot } from '../content/finds/powers';
@@ -987,6 +988,9 @@ export interface GameState {
   mutators?: DelveMutator[];
   /** What rests on the company in this quest (content/blessings.ts). */
   blessing?: BlessingId;
+  /** Which Reckoning it is played in, and the oaths kept in it (content/reckoning.ts; absent: the first time, none). */
+  cycle?: number;
+  oaths?: OathId[];
   /** The kind that wanders in, drawn with the quest's creatures. */
   wanderer: MonsterType;
   /** The habitats holding this game's rooms. */

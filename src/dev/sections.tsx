@@ -7,11 +7,12 @@ import { moveOf } from '../content/bosses';
 import { DREAD } from '../content/dread';
 import { EVENT_CARDS } from '../content/events';
 import { CONSUMABLES } from '../content/items';
-import { MAX_LEVEL } from '../content/growth';
+import { CAMPAIGN } from '../content/growth';
 import { QUESTS, questById } from '../content/quests';
 import { PASTS } from '../content/world/echoes';
 import type { Campaign } from '../engine/campaign';
 import * as dev from '../engine/devOps';
+import { beginAgain } from '../engine/reckoning';
 import { dreadLevel, onBoard, steady, terrainAt } from '../engine/queries';
 import type { Ctx } from '../engine/ctx';
 import { consumableCount } from '../engine/party';
@@ -434,7 +435,7 @@ export function CampaignSection(props: {
             </Row>
           )}
           <Row label="Level, all">
-            {Array.from({ length: MAX_LEVEL }, (_, i) => i + 1).map((l) => (
+            {Array.from({ length: CAMPAIGN.maxLevel }, (_, i) => i + 1).map((l) => (
               <Btn key={l} onClick={() => camp((c) => dev.campaignLevel(c, l))}>
                 {l}
               </Btn>
@@ -442,6 +443,8 @@ export function CampaignSection(props: {
           </Row>
           <Row>
             <Btn onClick={() => camp(dev.unlockAll)}>Unlock all quests</Btn>
+            <Btn onClick={() => camp(dev.endStory)}>End the story</Btn>
+            <Btn onClick={() => camp((c) => beginAgain(dev.endStory(c), c.oaths ?? [], Date.now()))}>Next Reckoning</Btn>
           </Row>
           <Row label="Done in the vale">
             {Object.entries(PASTS).map(([name, facts]) => (

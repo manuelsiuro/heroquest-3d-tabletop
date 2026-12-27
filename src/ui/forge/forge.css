@@ -268,6 +268,31 @@
       linear-gradient(180deg, rgba(58, 50, 43, 0.55), rgba(0, 0, 0, 0.4)),
       var(--tex-iron, none) 0 0 / 256px #1f1a16;
   }
+  /* a company that has begun again: a red stone at the foot of the frame for each Reckoning (App.tsx data-studs) */
+  .f-studs {
+    position: absolute;
+    z-index: 1;
+    bottom: -1px;
+    left: 50%;
+    display: none;
+    height: max(6px, calc(var(--fw) * 0.55));
+    aspect-ratio: var(--studs) / 1;
+    transform: translateX(-50%);
+    background: radial-gradient(circle at 50% 38%, #ffd9a0 0 12%, #e2482a 34%, #6d140c 62%, transparent 66%) 0 0 / calc(100% / var(--studs)) 100%;
+    filter: drop-shadow(0 1px 1px #000);
+  }
+  [data-studs] .f-studs {
+    display: block;
+  }
+  [data-studs="1"] {
+    --studs: 1;
+  }
+  [data-studs="2"] {
+    --studs: 2;
+  }
+  [data-studs="3"] {
+    --studs: 3;
+  }
   .f-portrait.is-hot {
     --frame: var(--frame-portraitHot);
   }

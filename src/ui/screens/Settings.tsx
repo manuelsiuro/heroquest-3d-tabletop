@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { LANG_SETTINGS, QUALITY_SETTINGS, TEXT_SIZES, QualitySetting, Settings, reloadSettings, resetSettings, updateSettings, useSettings } from '../../game/settings';
 import { resetProgress } from '../../game/saves';
-import { exportSaveData, importSaveData } from '../../game/transfer';
+import { importSaveData } from '../../game/transfer';
 import { t, useLang } from '../../i18n';
 import { Confirm, Modal } from '../components/Modal';
 import { audio } from '../../game/audio';
 import { useVoicesExist } from '../../game/voice';
 import { OFFLINE_MB } from '../../lib/catalogueUrl';
 import { downloadOfflinePack } from '../pwa';
+import { downloadSave } from '../saveFile';
 
 function Row({ label, children, id }: { label: string; children: React.ReactNode; id: string }) {
   return (
@@ -84,14 +85,7 @@ export function SettingsPanel({ onClose, onReset }: { onClose(): void; onReset()
     audio.play('click');
   };
   const onExport = () => {
-    const blob = new Blob([exportSaveData()], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ashen-vaults-save-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    // (some browsers read the file only after the click)
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    downloadSave();
     audio.play('click');
   };
   const onImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {

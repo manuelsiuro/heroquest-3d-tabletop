@@ -15,7 +15,10 @@ import { FIRE_IDS, FIRESIDE, type FireId } from '../content/fireside';
 import { ownsFind } from '../engine/finds/carry';
 import { linkSets } from '../engine/finds/sets';
 import { FIND_SLOTS } from '../content/finds/powers';
-import { classTalents, MAX_LEVEL } from '../content/growth';
+import { CAMPAIGN, classTalents, MAX_LEVEL } from '../content/growth';
+import { LEDGER_WAYS } from '../content/ending';
+import { OATH_IDS } from '../content/reckoning';
+import type { PastStory } from '../engine/reckoning';
 import { HEROES } from '../content/heroes';
 import { ITEMS } from '../content/items';
 import { ORDER_IDS } from '../content/orders';
@@ -94,7 +97,7 @@ function mendHero(h: PartyHero & Raw, fresh: PartyHero) {
   // (a talent once, and only the class's own)
   if (h.talents !== undefined) h.talents = known(classTalents(h.cls), [...new Set(list(h.talents))]);
   if (h.rises !== undefined) h.rises = known(RISE_STATS, h.rises);
-  if (h.level !== undefined) h.level = Math.min(MAX_LEVEL, Math.max(1, count(h.level)));
+  if (h.level !== undefined) h.level = Math.min(CAMPAIGN.maxLevel, Math.max(1, count(h.level)));
   if (h.honed !== undefined) h.honed = counts(h.honed, Object.keys(FINDS));
   if (h.wounds !== undefined) h.wounds = count(h.wounds);
   if (h.growth !== undefined) put(h as PartyHero, 'growth', mendGrowth(h.growth));
@@ -134,6 +137,29 @@ function mendLog(v: unknown): LogDates | undefined {
   if (!isRaw(v)) return undefined;
   const lines = list(v.lines).flatMap((x): LogDates['lines'] => (Array.isArray(x) && typeof x[0] === 'string' ? [[x[0], count(x[1])]] : []));
   return { lines, read: Math.min(lines.length, count(v.read)) };
+}
+
+/** Which Reckoning it is, and its oaths (of a campaign or of a quest under way), in place. */
+function mendAgain(o: { cycle?: number; oaths?: PastStory['oaths'] }) {
+  if (o.cycle !== undefined) put(o, 'cycle', count(o.cycle) > 1 ? count(o.cycle) : undefined);
+  const oaths = [...new Set(known(OATH_IDS, o.oaths))];
+  if (o.oaths !== undefined) put(o, 'oaths', o.cycle && oaths.length ? oaths : undefined);
+}
+
+function mendStory(v: unknown): PastStory | null {
+  if (!isRaw(v) || !oneOf(LEDGER_WAYS, v.way)) return null;
+  return {
+    cycle: Math.max(1, count(v.cycle, 1)),
+    way: v.way,
+    begun: count(v.begun),
+    ended: count(v.ended),
+    days: Math.max(1, count(v.days, 1)),
+    vale: count(v.vale),
+    works: count(v.works),
+    difficulty: oneOf(DIFFICULTIES, v.difficulty) ? v.difficulty : 'standard',
+    oaths: known(OATH_IDS, v.oaths),
+    facts: strings(v.facts),
+  };
 }
 
 /** The talks that are over keep the lines they had: one that is no longer written is left out. */
@@ -212,6 +238,8 @@ export function mendCampaign(raw: unknown): Campaign | null {
   if (c.bonds !== undefined) put(c, 'bonds', mendBonds(c.bonds));
   if (c.pouch !== undefined) put(c, 'pouch', mendPouch(c.pouch));
   if (c.past !== undefined) c.past = count(c.past);
+  mendAgain(c);
+  if (c.stories !== undefined) c.stories = list(c.stories).flatMap((x) => mendStory(x) ?? []);
   // (a company from before the campaign's levels: they come from what it won, and their choices wait)
   return risen(c);
 }
@@ -245,7 +273,7 @@ const placed = (o: unknown, w: number, h: number, ...nums: string[]): o is Raw =
 /** The lists a game always has. */
 const LISTS = ['searchedRooms', 'deck', 'dropped', 'fired', 'loot', 'smoke', 'kindled', 'events', 'vents', 'masonry', 'entered', 'pieces', 'bones', 'cracks', 'habitats', 'traders'] as const;
 /** Those only some games have. */
-const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'facts', 'echoes'] as const;
+const SOME_LISTS = ['keys', 'sidequests', 'coals', 'mutators', 'oaths', 'facts', 'echoes'] as const;
 
 /** Whether a saved game can be gone on with: its quest is known, its lists fit that quest's board, its figures are whole. */
 export function soundGame(raw: unknown): raw is GameState {
@@ -297,5 +325,6 @@ export function mendGame(s: GameState): GameState {
   if (s.hunt !== undefined) put(out, 'hunt', mendHunt(s.hunt));
   out.loot = s.loot.map((l) => (l.trophies === undefined ? l : { ...l, trophies: known(TROPHY_IDS, l.trophies) }));
   if (s.bonds !== undefined) put(out, 'bonds', mendQuestBonds(s.bonds));
+  mendAgain(out);
   return out;
 }

@@ -8,7 +8,7 @@ import type { FindId } from '../content/finds/finds';
 import { isRelic, RELICS } from '../content/finds/legends';
 import { SETS, type SetId } from '../content/finds/sets';
 import { gainFind, ownsFind } from './finds/carry';
-import { luckOf } from './finds/sets';
+import { leanOf } from './finds/sets';
 import { EVENT_CARDS, EventCardId } from '../content/events';
 import { ITEMS } from '../content/items';
 import { maxMana } from './mana';
@@ -17,6 +17,7 @@ import { QUESTS } from '../content/quests';
 import { PART_IDS, type TrophyId } from '../content/trophies';
 import { PASTS } from '../content/world/echoes';
 import { risen, type Campaign } from './campaign';
+import { settleLedger } from './ending';
 import { GearSlot, unequip, wearFree } from './gear';
 import { heroAt, heroById, isFree, monsterAt, onBoard, terrainOf } from './queries';
 import { damageMonster, makeOffer } from './combat';
@@ -411,6 +412,9 @@ export const unlockAll = (c: Campaign): Campaign => risen({
   completed: [...new Set([...c.completed, ...QUESTS.slice(0, -1).map((q) => q.id)])],
 });
 
+/** Every quest won and the king's ledger settled, so that the company may begin again. */
+export const endStory = (c: Campaign): Campaign => settleLedger(risen({ ...c, completed: QUESTS.map((q) => q.id) }), 'kept');
+
 export const campaignEquip = (c: Campaign, cls: HeroClass, item: ItemId): Campaign => ({
   ...c,
   party: c.party.map((p) => (p.cls === cls ? equipFree(p, item) : p)),
@@ -492,11 +496,11 @@ export const spawnChests = (who: HeroClass, kinds: readonly ChestKind[] = CHEST_
   // finds have dice of their own
   const found = rngOf(seed * 6101 + s.nextId);
   const met = new Set<FindId>();
-  const luck = luckOf(s.heroes);
+  const lean = leanOf(s.heroes);
   kinds.forEach((kind, k) => {
     const i = chosen[k];
     const def = fillChest(kind, i % b.w, Math.floor(i / b.w), depth, r);
-    const find = chestFind(kind, depth, found, met, luck);
+    const find = chestFind(kind, depth, found, met, 0, lean);
     if (find) met.add(find);
     s.chests.push({
       id: `dc${s.nextId++}`,

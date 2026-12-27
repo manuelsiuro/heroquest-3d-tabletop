@@ -13,6 +13,8 @@ import { Title } from "./ui/screens/Title";
 import { dailyOf } from "./engine/daily";
 import { recordEnd } from "./game/record";
 import { earnDeed } from "./game/book";
+import { beginAgain, mayBeginAgain } from "./engine/reckoning";
+import { cycleOf, stepsHarder } from "./content/reckoning";
 import { ledgerOf, ledgerWaits, settleLedger } from "./engine/ending";
 import { useAudioUnlock, useHoverSound, useSettingsAtWork } from "./ui/app/globalEffects";
 import { UpdateBanner, useUpdate } from "./ui/app/UpdateBanner";
@@ -44,6 +46,7 @@ const JournalScreen = lazy(() => import("./ui/screens/Journal").then((m) => ({ d
 const ValeScreen = lazy(() => import("./ui/screens/Vale").then((m) => ({ default: m.ValeScreen })));
 const OpeningScreen = lazy(() => import("./ui/screens/Opening").then((m) => ({ default: m.OpeningScreen })));
 const EndingScreen = lazy(() => import("./ui/screens/Ending").then((m) => ({ default: m.EndingScreen })));
+const NextReckoning = lazy(() => import("./ui/screens/NextReckoning").then((m) => ({ default: m.NextReckoning })));
 const DailyScreen = lazy(() => import("./ui/screens/Daily").then((m) => ({ default: m.DailyScreen })));
 const ScenarioPlay = lazy(() => import("./ui/screens/ScenarioPlay").then((m) => ({ default: m.ScenarioPlay })));
 
@@ -71,7 +74,10 @@ export default function App() {
   useEffect(() => setLog(null), [screen.id]);
 
   // (the epilogue is told over the same map)
-  const onVale = screen.id === "vale" || (screen.id === "ending" && session.campaign !== null && ledgerOf(session.campaign) !== null);
+  const onVale = screen.id === "vale" || (screen.id === "ending" && session.campaign !== null && (screen.story !== undefined || ledgerOf(session.campaign) !== null));
+  // the studs on the portraits' frames: the company's own, not those of today's vault nor of a scenario
+  const own = screen.id !== "daily" && screen.id !== "custom" && !("day" in screen && screen.day);
+  const studs = own && session.campaign ? stepsHarder(session.campaign) : 0;
   // outside a quest the title's background plays, or the road song on the vale's map (it starts once a tap or key lets audio run)
   const view = screen.id === "custom" ? screen.view : screen.id;
   const inQuest = view === "game" || view === "results" || view === "descend";
@@ -85,7 +91,7 @@ export default function App() {
 
   return (
     <ErrorBoundary onReset={() => setScreen({ id: "title" })}>
-      <div className="relative h-full w-full bg-ink">
+      <div className="relative h-full w-full bg-ink" data-studs={studs || undefined}>
         {/* the 3D menu scene stays up between menu screens; the game and the vale's map have their own */}
         {view !== "game" && !onVale && <MenuBackdrop />}
         <Suspense fallback={null}>
@@ -187,7 +193,7 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
         />
       );
     case "opening":
-      return <OpeningScreen onDone={() => setScreen({ id: "camp" })} />;
+      return <OpeningScreen cycle={campaign ? cycleOf(campaign) : 1} onDone={() => setScreen({ id: "camp" })} />;
     case "camp": {
       if (!campaign) return null;
       // with a quest still under way the party that counts is the one down there: the road and the levels wait for it
@@ -201,6 +207,8 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
             onMarket={(order) => setScreen({ id: "market", order })}
             onVale={(to) => setScreen({ id: "vale", to })}
             onEnding={() => setScreen({ id: "ending" })}
+            onAgain={() => setScreen({ id: "again" })}
+            onStory={(story) => setScreen({ id: "ending", story })}
             onCampaign={updateCampaign}
             onLevels={levelsTo(session, campaign, away)}
             log={{ unread: unread(campaign, quest?.facts), onOpen: () => onLog(quest) }}
@@ -256,17 +264,34 @@ function CurrentScreen({ session, onLog, onHelp, onSettings }: ScreenProps) {
         campaign && (
           <EndingScreen
             campaign={campaign}
+            story={campaign.stories?.[screen.story ?? -1]}
             onDecide={(way) => {
               updateCampaign(settleLedger(campaign, way));
               earnDeed(`ledger_${way}`, Date.now());
             }}
             onLater={() => setScreen({ id: "camp" })}
-            // (another way on, such as beginning again, is one more door)
             doors={[
               { id: "camp", icon: "candle", go: () => setScreen({ id: "camp" }) },
+              { id: "again", icon: "scroll", go: () => setScreen({ id: "again" }) },
               { id: "vale", icon: "boots", go: () => setScreen({ id: "vale" }) },
               { id: "delve", icon: "door", go: () => setScreen({ id: "delve" }) },
             ]}
+          />
+        )
+      );
+    case "again":
+      return (
+        campaign &&
+        mayBeginAgain(campaign) && (
+          <NextReckoning
+            campaign={campaign}
+            away={questUnderWay() !== null}
+            onBegin={(oaths) => {
+              session.begin(beginAgain(campaign, oaths, Date.now()));
+              setScreen({ id: "opening" });
+            }}
+            onMarket={() => setScreen({ id: "market", back: "again" })}
+            onBack={() => setScreen({ id: "camp" })}
           />
         )
       );

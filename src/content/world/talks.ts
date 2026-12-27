@@ -91,14 +91,14 @@ const ahead = (folk: FolkId, from: string): Reply[] =>
 const hints = (from: string) => about(...CHAPTERS.slice(CHAPTERS.indexOf(from)).map((q) => `ahead.${q}`));
 
 /**
- * A relic (../finds/legends.ts) someone tells of once the company has come to its quest (`has`): one at a time, for as
- * long as it was not heard. Where to look is then in the logbook.
+ * A relic (../finds/legends.ts) someone tells of once the company has come to its quest (`has`): one at a time (the
+ * first of several answers alike), for as long as it was neither heard nor found. Where to look is then in the logbook.
  */
-const relic = (id: RelicId, has: string[] = []): Reply => ({ id: 'relic', when: { has, not: [`heard:${RELICS[id].teller}.relic.${id}`] }, facts: [`heard:${RELICS[id].teller}.relic.${id}`], to: `relic.${id}` });
+const relic = (id: RelicId, has: string[] = []): Reply => ({ id: 'relic', when: { has, not: [`heard:${RELICS[id].teller}.relic.${id}`, `relic:${id}`] }, facts: [`heard:${RELICS[id].teller}.relic.${id}`], to: `relic.${id}` });
 const toldBy = (folk: FolkId): RelicId[] => RELIC_IDS.filter((id) => RELICS[id].teller === folk);
 /** Those of the chapters, by someone at Lastlight. */
 const relics = (folk: FolkId): Reply[] =>
-  toldBy(folk).map((id, i, all) => relic(id, [...CHAPTERS.slice(0, CHAPTERS.indexOf(RELICS[id].home)).slice(-1).map((x) => `won:${x}`), ...all.slice(0, i).slice(-1).map((x) => `heard:${folk}.relic.${x}`)]));
+  toldBy(folk).map((id) => relic(id, CHAPTERS.slice(0, CHAPTERS.indexOf(RELICS[id].home)).slice(-1).map((x) => `won:${x}`)));
 const legends = (folk: FolkId) => about(...toldBy(folk).map((id) => `relic.${id}`));
 
 const COBB: Reply[] = [relic('shepherds_cast')];

@@ -2,7 +2,9 @@
 // the epilogue its facts make (content/ending.ts).
 
 import { EPILOGUE, FULL_PURSE, LEDGER_WAYS, type EndingCard, type EndingLine, type LedgerWay } from '../content/ending';
+import { FOLK_HOME } from '../content/world/folk';
 import type { PlaceId } from '../content/world/places';
+import { WORLD_QUESTS } from '../content/world/quests';
 import { companyGold, type Campaign } from './campaign';
 import { settledBonds } from './fireside';
 import { holds } from './folk';
@@ -20,6 +22,14 @@ export function settleLedger(c: Campaign, way: LedgerWay): Campaign {
   if (!ledgerWaits(c)) return c;
   const w = worldOf(c);
   return withWorld(c, { ...w, facts: [...w.facts, `ledger:${way}`] });
+}
+
+/** The quests won in the vale (a talk in a village is none), and the works paid for there. */
+export function valeSums(c: Campaign): { vale: number; works: number } {
+  const { facts } = worldOf(c);
+  const villages: readonly string[] = Object.values(FOLK_HOME);
+  const quests = [...WORLD_QUESTS.keys()].map((id) => id.replace('vale.', '')).filter((q) => !villages.includes(q));
+  return { vale: quests.filter((q) => facts.includes(`won:${q}`)).length, works: facts.filter((f) => f.startsWith('built:')).length };
 }
 
 /** All that the epilogue is told by. */

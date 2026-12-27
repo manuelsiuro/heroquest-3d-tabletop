@@ -9,7 +9,7 @@ import type { CreatureId } from './creatures';
 import { HABITATS, HABITAT_IDS, NAMED, type Habitat, type HabitatId } from './habitats';
 import { threatOf } from './threat';
 import { MONSTERS } from '../monsters';
-import type { VaultBiome, MonsterPlacement, MonsterType } from '../../engine/types';
+import type { Biome, VaultBiome, MonsterPlacement, MonsterType } from '../../engine/types';
 import { floorRand, STREAM, type DelveSpec } from '../delve/spec';
 import { pick, type Rand } from '../../lib/draw';
 
@@ -57,10 +57,10 @@ export function companyOf(type: MonsterType, seen = new Set<MonsterType>()): Set
 }
 
 /** The habitats that suit a setting at a depth: those with a few kinds of the right tiers. */
-const habitatsFor = (biome: VaultBiome, depth: number): HabitatId[] =>
+export const habitatsFor = (biome: Biome, depth: number): HabitatId[] =>
   HABITAT_IDS.filter((id) => {
     const h: Habitat = HABITATS[id];
-    return (biome === 'throne' || h.biomes.includes(biome)) && h.kinds.filter((k) => tierWeight(tierOf(k), depth) >= 1).length >= 3;
+    return (biome === 'throne' || (h.biomes as Biome[]).includes(biome)) && h.kinds.filter((k) => tierWeight(tierOf(k), depth) >= 1).length >= 3;
   });
 
 interface Haunting {

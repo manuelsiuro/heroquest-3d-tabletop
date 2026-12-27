@@ -593,6 +593,17 @@ company that never went there. The closing page gives the campaign's figures; fo
 company's book, for all campaigns together, as a campaign does not count them. The camp shows it all again,
 and offers the last choice to campaigns won before it existed. A new campaign opens on three pages (`OPENING`).
 
+**Beginning again, harder** (the next Reckoning; `content/reckoning.ts` has every number, `engine/reckoning.ts` the
+way there). Once the last choice is made, the closing page and the camp offer the company the first chapter again.
+What goes along and what starts afresh is classed field by field (`CAMPAIGN_FATE`, `HERO_FATE`): a new field of
+`Campaign` or `PartyHero` does not compile before it has its line there. The story it ended is kept
+(`Campaign.stories`), its epilogue to be read again. `castQuest` answers `Campaign.cycle` with `ANSWERS`: harder
+foes, more of them, named ones and strangers from other habitats, up to the fourth Reckoning and steady after it.
+Finds are the deepest from the first chest on, a chapter won again leaves its trophies again (`TROPHY`) and every order
+not yet made stays open, and levels go on to 16. Eight **oaths** (`OATHS`) are sworn on
+setting out and may only be laid down later; three are the Deep Vaults' own conditions. Neither the cycle nor an
+oath reaches the Deep Vaults. A first campaign draws the same dice as before all this.
+
 ## The Deep Vaults (generated floors) and big boards
 
 The title menu's **The Deep Vaults** opens generated floors beside the campaign, played by the
@@ -847,7 +858,8 @@ of the time) and checks that difficulty rises across the ten. The heroes' kits (
 `bot/bot.ts`) are what companies hold in played campaigns: `npx tsx scripts/campaignRun.ts
 [campaigns] [--kits]` plays the whole campaign with one kept company, finds and trade included,
 prints a table per quest, and with `--kits` writes `bot/kits.json` and `src/content/companies.json` anew (do so after changing
-rewards, prices or foes). The ordinary foes harden with the quest's order (`HARDENED`,
+rewards, prices or foes). `--cycles=3` has each company play three Reckonings (aim: 85 to 95% of the chapters at the
+first try, 45 to 65% of the finale), `--oaths=lamp,cup` under oaths. The ordinary foes harden with the quest's order (`HARDENED`,
 `content/elites.ts`).
 The level editor's simulation plays a scenario's chapters the same way (`editor/runtime/campaignSimulator.ts`),
 by the rules of `src/scenario/run.ts` between them.
@@ -1092,7 +1104,7 @@ step by step among it.
   - what an item card says of a find (grade, comparison, who gains more, new marks): `findCards`;
   - what each game draws and the traders: `casting`, `habitats`, `trade`, `market`, `keptGoods`;
   - the balance: the bot plays every quest over many seeds (`balance`), the Deep Vaults' floors and their side quests too (`delve`; the side quests' own rules in `sidequests`);
-  - the end of the campaign: `ending` (every combination of facts gives a whole epilogue, no line is out of reach);
+  - the end of the campaign: `ending` (every combination of facts gives a whole epilogue, no line is out of reach) and `reckoning` (beginning again: what is kept, the foes' answer, every oath);
   - Harrow Vale and its people: `vale`, `travel`, `ambush`, `meetings`, and `story` (every line can be reached, every promise kept, every choice remembered);
   - walking and leaving: `walkEnds` (nobody ends where nobody can stand) and `exit` (in every campaign quest that brings something or someone out, a friend on the stairs blocks nobody);
   - the editor: `tests/editor` (map work and ready pieces, open-air places, conversations and texts, the campaign's tools, quick fixes, hostile files, storage, the bundled scenarios);

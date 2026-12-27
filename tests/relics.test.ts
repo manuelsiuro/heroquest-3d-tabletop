@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { bestWear, useless } from '../bot/botCamp';
 import { FINDS, FIND_IDS, type FindId } from '../src/content/finds/finds';
 import { gradeOf } from '../src/content/finds/grades';
-import { RELIC_IDS, RELICS, relicIn, type Relic } from '../src/content/finds/legends';
+import { RELIC_IDS, RELICS, isRelic, relicIn, type Relic } from '../src/content/finds/legends';
 import { FIND_LOOT, findTable, tableFor } from '../src/content/finds/placing';
 import { slotOf, type Powers } from '../src/content/finds/powers';
 import { SET_IDS, setOf, setRule } from '../src/content/finds/sets';
@@ -18,7 +18,7 @@ import { slay } from '../src/engine/combat';
 import { wornChange } from '../src/engine/finds/compare';
 import { countDeeds, wokenSince } from '../src/engine/finds/deeds';
 import { gainFind, giveFind, shedFind, startFinds, stowFind, wearable, wearFind } from '../src/engine/finds/carry';
-import { luckOf } from '../src/engine/finds/sets';
+import { leanOf } from '../src/engine/finds/sets';
 import { worth } from '../src/engine/finds/worth';
 import { boardId, withWorld, worldOf } from '../src/engine/journey';
 import { logbookOf, noted } from '../src/engine/logbook';
@@ -26,6 +26,9 @@ import { campStock, sellGoods } from '../src/engine/market';
 import { win } from '../src/engine/outcome';
 import { createGame, freshParty } from '../src/engine/state';
 import type { GameEvent, GameState, HeroClass, PartyHero } from '../src/engine/types';
+import { cycleOf } from '../src/content/reckoning';
+import { beginAgain } from '../src/engine/reckoning';
+import { replies, talkFacts } from '../src/engine/talk';
 import { LANGS, t } from '../src/i18n';
 import type { Ctx } from '../src/engine/ctx';
 import { calm, ctxOf, hero, of, place, revive, run } from './helpers';
@@ -123,7 +126,7 @@ describe('where they lie', () => {
 
   it('no draw and no trader gives a second one', () => {
     const c = { ...newCampaign(), party: holding('ranger', ...RELIC_IDS) };
-    const luck = luckOf(c.party);
+    const luck = leanOf(c.party);
     for (let d = 0; d <= 9; d++) expect(tableFor(findTable(d), luck).filter(([id]) => id in RELICS)).toEqual([]);
     for (let visit = 0; visit < 40; visit++)
       for (const trader of ['smith', 'jeweller', 'scribe', 'peddler'] as const)
@@ -137,16 +140,37 @@ describe('where they lie', () => {
     expect(logbookOf({ ...told, party: holding('ranger', 'oathblade') }).leads).toMatchObject([{ struck: true }]);
   });
 
-  it('they are told of one at a time, once their quest can be reached', () => {
+  let party = freshParty();
+  it('they are told of one at a time, once their quest can be reached, and never one the company has', () => {
     const asked = (...facts: string[]) => {
-      const c = { ...newCampaign(), completed: ['ashgate', 'lanterns'] };
+      const c = { ...newCampaign(), party, completed: ['ashgate', 'lanterns'] };
       const s = createGame(questById(boardId(c, 'lastlight')), c.party, 1, { facts: ['met:keeper', 'won:ashgate', 'won:lanterns', ...facts] });
-      return TALKS.keeper.find((n) => n.id === 'bowls')!.replies.filter((r) => r.id === 'relic' && (r.when?.has ?? []).every((f) => s.facts!.includes(f)) && !(r.when?.not ?? []).some((f) => s.facts!.includes(f))).map((r) => r.to);
+      return replies(TALKS.keeper.find((n) => n.id === 'bowls')!, talkFacts(s)).filter((r) => r.id === 'relic').map((r) => r.to);
     };
     expect(asked()).toEqual(['relic.watchmans_helm']);
     expect(asked('heard:keeper.relic.watchmans_helm')).toEqual(['relic.oathblade']);
     expect(asked('heard:keeper.relic.watchmans_helm', 'heard:keeper.relic.oathblade')).toEqual(['relic.bellbreaker']);
     expect(asked('heard:keeper.relic.watchmans_helm', 'heard:keeper.relic.oathblade', 'heard:keeper.relic.bellbreaker')).toEqual([]);
+    party = holding('ranger', 'watchmans_helm', 'oathblade');
+    expect(asked()).toEqual(['relic.bellbreaker']);
+  });
+
+  it('in a later campaign the company keeps its relics, with their deeds, and finds another thing in their place', () => {
+    const first: Campaign = { ...newCampaign(), party: holding('ranger', ...RELIC_IDS), completed: QUESTS.map((q) => q.id) };
+    first.party.find((h) => h.cls === 'ranger')!.finds.deeds = { yewsong: RELICS.yewsong.n, oathblade: 1 };
+    const w = worldOf(first);
+    const again = beginAgain(withWorld(first, { ...w, facts: [...w.facts, 'ledger:burned'] }), [], 9);
+    expect(cycleOf(again)).toBe(2);
+    expect(again.party.find((h) => h.cls === 'ranger')!.finds.deeds).toEqual({ yewsong: RELICS.yewsong.n, oathblade: 1 });
+    for (const id of RELIC_IDS) {
+      const home = HOMES.find(([, x]) => x === id)![0];
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = createGame(written(home), again.party, seed, { cycle: 2 });
+        const there = [...s.chests.flatMap((ch) => ch.finds ?? []), ...(s.prize ? [s.prize] : [])];
+        expect(there.length, id).toBeGreaterThan(0);
+        expect(there.some((x) => isRelic(x)), id).toBe(false);
+      }
+    }
   });
 });
 
@@ -313,7 +337,7 @@ describe('luck', () => {
     for (const set of SET_IDS)
       for (let depth = 0; depth <= 9; depth++) {
         const [first, ...missing] = setRule(set).pieces;
-        const luck = luckOf(holding('sellsword', first));
+        const luck = leanOf(holding('sellsword', first));
         expect([...luck.toward].sort()).toEqual([...missing].sort());
         const table = findTable(depth);
         const leaning = tableFor(table, luck);
@@ -327,7 +351,7 @@ describe('luck', () => {
   });
 
   it('a company with no set begun draws as before', () => {
-    expect(tableFor(findTable(4), luckOf(freshParty()))).toEqual(findTable(4));
+    expect(tableFor(findTable(4), leanOf(freshParty()))).toEqual(findTable(4));
   });
 });
 

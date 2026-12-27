@@ -4,6 +4,7 @@ import { heroesOf, type PairId } from '../content/bonds';
 import { parseDelveId } from '../content/delve/spec';
 import { parseWorldId, wildKind } from '../content/world/ids';
 import { questById } from '../content/quests';
+import { RECKONING } from '../content/reckoning';
 import { captiveKey } from '../content/sidequests';
 import type { FolkId } from '../content/world/folk';
 
@@ -21,6 +22,10 @@ export function tr(r: TextRef): string {
 
 /** What a quest of the campaign is called by its place in it. */
 export const chapterName = (order: number): string => (order ? t('campaign.chapter', { n: order }) : t('campaign.prologue'));
+
+/** What a Reckoning is called (content/reckoning.ts), and what the company that is in it is. */
+export const reckoningName = (cycle: number): string => (cycle <= RECKONING.hardest ? t(`reckoning.name.${cycle}`) : t('reckoning.name.more', { n: cycle }));
+export const companyTitle = (cycle: number): string | null => (cycle > 1 ? t(`reckoning.title.${Math.min(cycle, RECKONING.hardest)}`) : null);
 
 export const heroName = (id: string): TextRef => ref(`hero.${id}.name`);
 

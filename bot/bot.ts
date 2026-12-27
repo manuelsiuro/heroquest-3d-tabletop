@@ -3,6 +3,7 @@
 
 import type { BlessingId } from '../src/content/blessings';
 import { questById } from '../src/content/quests';
+import type { Again } from '../src/content/reckoning';
 import { tradeOf, TRADERS } from '../src/content/traders';
 import { besideFoe } from '../src/engine/finds/blow';
 import type { QuestBonds } from '../src/engine/bonds';
@@ -262,8 +263,8 @@ export function heroTurn(run: BotRun) {
   if (run.state.phase === 'heroes') act(run, { a: 'end' });
 }
 
-/** What a company comes with: what it did in the vale, and what its heroes are to each other; and what is left to hunt. */
-export interface Past {
+/** What a company comes with: what it did in the vale, what its heroes are to each other, what is left to hunt, and its Reckoning and oaths when it is not the first time through. */
+export interface Past extends Again {
   facts?: readonly string[];
   bonds?: QuestBonds;
   /** The most trophies the quest may give (engine/orders.ts). */

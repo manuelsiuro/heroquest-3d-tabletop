@@ -2,7 +2,7 @@
 
 import { BLESSING } from '../content/blessings';
 import { consumableTable } from '../content/chests';
-import { questDepth } from '../content/depth';
+import { lootDepth } from '../content/depth';
 import { LOOT, dropChance } from '../content/loot';
 import { isRelic } from '../content/finds/legends';
 import { FIND_LOOT, findTable, tableFor } from '../content/finds/placing';
@@ -11,7 +11,7 @@ import { foundGold } from '../content/trinkets';
 import { isNamed, TROPHY, trophyOf, type TrophyId } from '../content/trophies';
 import type { Ctx } from './ctx';
 import { gainFind } from './finds/carry';
-import { luckOf } from './finds/sets';
+import { leanOf } from './finds/sets';
 import { addConsumable } from './party';
 import { plusParts } from './pouch';
 import { nearestHero } from './queries';
@@ -70,10 +70,10 @@ export function rollDrop(ctx: Ctx, m: MonsterState) {
   const luck = s.blessing === 'fortune' ? BLESSING.gold : 1;
   const gold = Math.round((LOOT.goldPerBody * (m.maxBody + 1) + LOOT.goldStep * int(s, LOOT.goldSteps + 1) + (m.boss ? LOOT.bossGold : 0)) * luck);
   const items: ConsumableId[] = [];
-  const depth = questDepth(ctx.q);
+  const depth = lootDepth(ctx.q, s);
   if (sure || next(s) < LOOT.itemChance) items.push(weighted(s, consumableTable(depth)));
   const leaves = m.boss || named || next(s) < (m.elite ? FIND_LOOT.elite : FIND_LOOT.foe);
-  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, tableFor(findTable(depth), luckOf(s.heroes), relicsAbout(s)))] : [], trophyFrom(ctx, m, sure));
+  placeLoot(ctx, m.y * ctx.b.w + m.x, gold, items, m.id, leaves ? [weighted(s, tableFor(findTable(depth), leanOf(s.heroes), relicsAbout(s)))] : [], trophyFrom(ctx, m, sure));
   // a blow after the quest was already won (a blast hitting several foes): nothing is left behind
   if (s.phase === 'won') gatherAll(ctx);
 }

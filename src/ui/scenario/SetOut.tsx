@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { ScenarioPack } from '../../scenario/pack';
 import companies from '../../content/companies.json';
-import { companyLevel, type Campaign } from '../../engine/campaign';
+import { veteranOf, type Campaign } from '../../engine/campaign';
 import { newRun, pastOf, type ScenarioRun } from '../../scenario/run';
 import type { Difficulty, PartyHero } from '../../engine/types';
 import { audio } from '../../game/audio';
@@ -22,7 +22,7 @@ export function SetOut({ pack, mine, onGo, onClose }: { pack: ScenarioPack; mine
   const past = pastOf(pack);
   const go = () => {
     audio.play('select');
-    onGo(newRun(pack, own && mine ? { party: mine.party, past: companyLevel(mine) } : { party: COMPANIES[past], past }, difficulty, Date.now()));
+    onGo(newRun(pack, own && mine ? { party: mine.party, past: veteranOf(mine) } : { party: COMPANIES[past], past }, difficulty, Date.now()));
   };
   return (
     <Modal

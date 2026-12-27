@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASHGATE } from './fixtures/quests';
-import { paidReward } from '../src/content/difficulty';
+import { questPay } from '../src/content/reckoning';
 import { QUESTS } from '../src/content/quests';
 import { TRADE } from '../src/content/traders';
 import { ITEMS } from '../src/content/items';
@@ -33,7 +33,7 @@ describe('campaign', () => {
     const c = newCampaign(undefined, 'grimdark');
     const end = createGame(QUESTS[1], c.party, 3, { difficulty: 'grimdark', mutators: ['rising_tide'] });
     end.phase = 'won';
-    const paid = paidReward(200, 'grimdark', ['rising_tide']);
+    const paid = questPay(200, { difficulty: 'grimdark', mutators: ['rising_tide'] });
     expect(paid).toBe(280);
     expect(finishQuest(c, end, 200).party.reduce((n, h) => n + h.gold, 0)).toBe(paid);
   });

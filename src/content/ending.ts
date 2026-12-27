@@ -155,3 +155,5 @@ export const EPILOGUE: readonly EndingCard[] = [
 
 /** The pages a new campaign opens on. */
 export const OPENING = ['fall', 'spring', 'four'] as const;
+/** The page a company that has begun again opens on. */
+export const OPENING_AGAIN = ['again'] as const;

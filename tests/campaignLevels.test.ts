@@ -126,11 +126,11 @@ describe('paths', () => {
 describe('taking the choices back', () => {
   it('costs gold for each, and gives every one again', () => {
     let c = at(4);
-    expect(canRetrain(of1(c, 'ranger'))).toBe('retrain.nothing');
+    expect(canRetrain(c, of1(c, 'ranger'))).toBe('retrain.nothing');
     c = choose(choose(c, 'ranger', 'move'), 'ranger', 'keen_eye');
     expect(retrainCost(of1(c, 'ranger'))).toBe(2 * CAMPAIGN.retrain);
     of1(c, 'ranger').gold = 2 * CAMPAIGN.retrain - 1;
-    expect(canRetrain(of1(c, 'ranger'))).toBe('shop.tooPoor');
+    expect(canRetrain(c, of1(c, 'ranger'))).toBe('shop.tooPoor');
     expect(retrain(c, 'ranger')).toEqual(c);
     of1(c, 'ranger').gold += 1;
     c = retrain(c, 'ranger');
@@ -155,7 +155,7 @@ describe('old saves', () => {
     Object.assign(raw.party[0], { level: 99, rises: ['body', 'luck'] });
     const c = mendCampaign(raw)!;
     expect(of1(c, 'ranger').talents).toEqual(['keen_eye']);
-    expect(c.party[0]).toMatchObject({ level: MAX_LEVEL, rises: ['body'] });
+    expect(c.party[0]).toMatchObject({ level: CAMPAIGN.maxLevel, rises: ['body'] });
   });
 
   it('a quest under way opens and goes on as it was', () => {

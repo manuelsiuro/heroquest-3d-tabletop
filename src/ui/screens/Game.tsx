@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isLesson } from '../../content/reckoning';
 import { weatherOver } from '../../content/world/weather';
 import { foePlans, type FoePlan } from '../../engine/ai';
 import type { Campaign } from '../../engine/campaign';
@@ -263,7 +264,7 @@ export function Game(props: {
   /** A question stands over the action bar. */
   const asking = Boolean(endConfirm || guarding || choices || pendingMove || groundTip?.strike);
   // the lessons belong to the first quest; Guard's comes once, wherever its moment does
-  const tip = coach.hidden || !settings.coach || intro ? null : quest.tutorial ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
+  const tip = coach.hidden || !settings.coach || intro ? null : isLesson(quest, s) ? coachTip(s, coach, matchMedia('(pointer: coarse)').matches) : !settings.guardTold && guardMoment(s) ? 'guard' : null;
   if (tip === 'guard') guardLesson.current = true;
 
   return (

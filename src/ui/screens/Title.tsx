@@ -48,7 +48,7 @@ function SaveSlots({ slots, active: current, onSelect, onDelete }: { slots: Retu
                 </span>
                 <span className="f-num text-[0.7rem] text-[#b8a582]">
                   {sl.campaign
-                    ? t('slots.progress', { done: sl.campaign.completed.length, total: QUESTS.length })
+                    ? t(sl.campaign.cycle ? 'slots.reckoning' : 'slots.progress', { n: sl.campaign.cycle ?? 1, done: sl.campaign.completed.length, total: QUESTS.length })
                     : t('slots.empty')}
                 </span>
               </button>

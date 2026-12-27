@@ -31,7 +31,7 @@ export type Screen =
   | { id: 'opening' }
   | { id: 'camp' }
   /** `back`: where the traders stand, if not at the camp: a village on the map. */
-  | { id: 'market'; back?: 'vale'; order?: OrderId }
+  | { id: 'market'; back?: 'vale' | 'again'; order?: OrderId }
   | { id: 'delve' }
   /** `to`: the place to look at first. */
   | { id: 'vale'; to?: PlaceId }
@@ -39,7 +39,9 @@ export type Screen =
   | { id: 'custom'; view: ScenarioView }
   | { id: 'descend'; questId: string; mutators?: DelveMutator[] }
   /** The king has fallen: the last choice, or what it led to. */
-  | { id: 'ending' }
+  | { id: 'ending'; /** One of the stories before this one, by its place. */ story?: number }
+  /** Setting out again, harder. */
+  | { id: 'again' }
   /** `back`: where it was opened from, if not from the title. */
   | { id: 'journal'; back?: 'camp' | 'vale' }
   | { id: 'daily' }
@@ -83,7 +85,7 @@ export function useSession() {
   const newGame = (questId: string, mutators?: DelveMutator[]) => {
     const c = campaign ?? newCampaign();
     const quest = questById(questId);
-    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), hunt: huntOf(c, questId), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts }), ...(isWorld(questId) ? { hour: worldOf(c).watch } : {}) });
+    const start = createGame(quest, c.party, questSeed(c, quest), { difficulty: c.difficulty, mutators, blessing: c.blessing, bonds: questBonds(c.bonds), hunt: huntOf(c, questId), ...(isDelve(questId) ? {} : { facts: worldOf(c).facts, cycle: c.cycle, oaths: c.oaths }), ...(isWorld(questId) ? { hour: worldOf(c).watch } : {}) });
     setScreen({ id: 'game', start, resume: null, key: Date.now() });
   };
 
