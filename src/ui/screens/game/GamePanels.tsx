@@ -58,6 +58,7 @@ export function GamePanels({ s, h, busy, table, panels, orders, world, onHelp, o
             wear: (hero, find) => void dispatch({ a: 'wearFind', hero, find }),
             shed: (hero, slot) => void dispatch({ a: 'shedFind', hero, slot }),
             give: (hero, to, find) => void dispatch({ a: 'giveFind', hero, to, find }),
+            look: table.look,
             use: (find) => {
               setInventory(null);
               orders.applyFind(find);
